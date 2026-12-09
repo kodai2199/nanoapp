@@ -93,6 +93,23 @@ def test_an_action_that_raises_is_refused_and_returns_nothing(probe: Probe) -> N
     assert told == [("pick", "invalid", ""), ("boom", "os-error", "disk gone")]
 
 
+def test_an_error_with_a_code_and_a_detail_keeps_them(probe: Probe) -> None:
+    class Coded(Exception):
+        code = "no-manifest"
+        detail = "not\nthere"
+
+    told: list[tuple] = []
+    probe.refused.connect(lambda *args: told.append(args))
+    probe.launch(
+        "k",
+        lambda: 1 / 0,
+        done=lambda _: None,
+        failed=lambda _: (_ for _ in ()).throw(Coded()),
+    )
+    wait_for(lambda: bool(told))
+    assert told == [("k", "no-manifest", "not there")]
+
+
 def test_launch_runs_off_the_gui_thread_and_lands_on_it(probe: Probe) -> None:
     ran: list[int] = []
     landed: list[tuple[Any, int]] = []
@@ -171,3 +188,23 @@ def test_a_done_that_raises_is_refused_not_lost(probe: Probe) -> None:
     probe.launch("k", lambda: 1, done=done)
     wait_for(lambda: bool(told))
     assert told == [("k", "internal", "in done")]
+
+
+def test_join_launches_waits_for_the_threads_in_flight(probe: Probe) -> None:
+    gate = threading.Event()
+    probe.launch("k", lambda: gate.wait(20), done=lambda outcome: None)
+    assert probe.join_launches(0.05) is False
+    gate.set()
+    assert probe.join_launches(5.0) is True
+    wait_for(lambda: not probe.launching())
+
+
+def test_dropping_one_key_leaves_the_others_landing(probe: Probe) -> None:
+    gate = threading.Event()
+    landed: list[str] = []
+    probe.launch("a", lambda: gate.wait(20), done=lambda _: landed.append("a"))
+    probe.launch("b", lambda: gate.wait(20), done=lambda _: landed.append("b"))
+    probe.drop_launches("a")
+    gate.set()
+    wait_for(lambda: not probe.launching())
+    assert landed == ["b"]

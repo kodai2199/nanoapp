@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import NanoApp.Bridge
 import NanoApp.Theme
 import NanoApp.Controls
 
@@ -56,7 +57,7 @@ AppCard {
             AppLabel {
                 objectName: "inputWhen"
                 visible: text !== ""
-                text: (row.modelData.when ?? "") !== "" ? RunWords.when(row.modelData.when) : ""
+                text: (row.modelData.when ?? "") !== "" ? Format.when(row.modelData.when, Language.language) : ""
                 role: "muted"
             }
             Item {

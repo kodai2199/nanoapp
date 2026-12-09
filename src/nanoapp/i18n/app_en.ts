@@ -1703,10 +1703,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>enter a value</source>
         <translation type="unfinished"></translation>
     </message>

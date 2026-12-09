@@ -225,8 +225,7 @@ def test_an_install_that_cannot_update_itself_shows_the_page_or_the_command(
 
 def test_a_refusal_is_worded_under_the_line(app: ShownApp) -> None:
     bridge = offer(app)
-    bridge._action = "update"
-    bridge._fail("not-prepared", "")
+    bridge.refused.emit("update", "not-prepared", "")
     app.wait_until(lambda: shown(app, "updateMessage"), "the refusal")
     assert "Press Update again" in app.find("updateMessage").property("text")
 

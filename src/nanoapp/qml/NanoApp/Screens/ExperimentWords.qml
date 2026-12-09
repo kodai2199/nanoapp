@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import NanoApp.Bridge
 
 // The words of the experiments: what the bridges say in codes (why an experiment cannot start, what a
 // refused action was), as sentences people read, and the way out each one has. One word per state,
@@ -61,13 +62,6 @@ QtObject {
         return qsTr("This experiment cannot be opened: its plugin is damaged")
     }
 
-    // Seconds as minutes and seconds: "0:42".
-    function clock(seconds) {
-        const whole = Math.max(0, Math.floor(seconds))
-        const rest = whole % 60
-        return (Math.floor(whole / 60)) + ":" + (rest < 10 ? "0" : "") + rest
-    }
-
     // Why an experiment cannot start, as one sentence; `blocker` is {code, detail: [..]}.
     function blocker(blocker) {
         const detail = blocker.detail ?? []
@@ -89,10 +83,10 @@ QtObject {
         case "no-limits":
             return qsTr("%1 has no limits").arg(detail[0])
         case "output-not-zero":
-            return qsTr("%1 is at %2 V: bring outputs to zero first").arg(detail[0]).arg(Number(detail[1]).toFixed(3))
+            return qsTr("%1 is at %2 V: bring outputs to zero first").arg(detail[0]).arg(Format.fixed(Number(detail[1]), 3))
         case "kept":
             return typeof detail[2] === "number"
-                ? qsTr("%1 kept on at %2: zero it on the bench").arg(RunWords.keptName(detail[0])).arg(RunWords.reading(detail[2], detail[3] ?? ""))
+                ? qsTr("%1 kept on at %2: zero it on the bench").arg(RunWords.keptName(detail[0])).arg(Format.reading(detail[2], detail[3] ?? ""))
                 : qsTr("%1 is kept on: zero it on the bench").arg(RunWords.keptName(detail[0]))
         case "bench-busy":
             return qsTr("The bench is busy")
@@ -164,7 +158,7 @@ QtObject {
         if (offer.problem !== "")
             return { tone: "bad", text: qsTr("Not listed as an experiment"), action: "" }
         if (offer.preparing)
-            return { tone: "busy", text: qsTr("Preparing plugin (first time only) · %1").arg(clock(now - offer.since)), action: "cancel" } // lint-ok: cancel is a code, not shown
+            return { tone: "busy", text: qsTr("Preparing plugin (first time only) · %1").arg(Format.elapsed(now - offer.since)), action: "cancel" } // lint-ok: cancel is a code, not shown
         const first = offer.blocker ?? {}
         if (first.code === undefined)
             return { tone: "ok", text: qsTr("Ready"), action: "" }
@@ -193,11 +187,6 @@ QtObject {
         }
     }
 
-    // A number with its unit: "0.001 V" (no unit: the number alone).
-    function amount(value, unit) {
-        return unit !== "" ? qsTr("%1 %2").arg(String(value)).arg(unit) : String(value)
-    }
-
     // Why a field's value is wrong, under the field; `problem` {code, detail: [..]} from `Run.problems`.
     function problem(problem) {
         const detail = problem.detail ?? []
@@ -209,9 +198,9 @@ QtObject {
         case "not-an-integer":
             return qsTr("a whole number")
         case "below-min":
-            return qsTr("at least %1").arg(amount(detail[0], detail[1] ?? ""))
+            return qsTr("at least %1").arg(Format.amount(detail[0], detail[1] ?? ""))
         case "above-max":
-            return qsTr("at most %1").arg(amount(detail[0], detail[1] ?? ""))
+            return qsTr("at most %1").arg(Format.amount(detail[0], detail[1] ?? ""))
         case "not-a-choice":
             return qsTr("choose one of the list")
         case "unknown-parameter":
@@ -244,8 +233,8 @@ QtObject {
         if (bytes < 1024)
             return bytes === 1 ? qsTr("1 byte") : qsTr("%1 bytes").arg(String(bytes))
         if (bytes < 1024 * 1024)
-            return qsTr("%1 kB").arg((bytes / 1024).toFixed(1))
-        return qsTr("%1 MB").arg((bytes / 1024 / 1024).toFixed(1))
+            return qsTr("%1 kB").arg(Format.fixed(bytes / 1024, 1))
+        return qsTr("%1 MB").arg(Format.fixed(bytes / 1024 / 1024, 1))
     }
 
     // The file dialog's filter line for the suffixes a file parameter takes: "Files (*.csv *.txt)".
@@ -428,7 +417,7 @@ QtObject {
 
     // "vds = 0.2 V" for each parameter that differs, one entry of the queue.
     function differs(list) {
-        return list.map(item => qsTr("%1 = %2").arg(item.name).arg(amount(item.text, item.unit))).join(" · ")
+        return list.map(item => qsTr("%1 = %2").arg(item.name).arg(Format.amount(item.text, item.unit))).join(" · ")
     }
 
     // A detail from a signal as a JS array (a list from a signal is a list-like object, not always an array).
@@ -464,12 +453,12 @@ QtObject {
         case "not-an-integer":
             return qsTr("%1 is not a whole number").arg(detail[0])
         case "below-min":
-            return qsTr("%1 is below the lowest value, %2").arg(amount(detail[0], unit)).arg(amount(detail[1], unit))
+            return qsTr("%1 is below the lowest value, %2").arg(Format.amount(detail[0], unit)).arg(Format.amount(detail[1], unit))
         case "above-max":
-            return qsTr("%1 is above the highest value, %2").arg(amount(detail[0], unit)).arg(amount(detail[1], unit))
+            return qsTr("%1 is above the highest value, %2").arg(Format.amount(detail[0], unit)).arg(Format.amount(detail[1], unit))
         case "not-a-choice":
-            return qsTr("%1 is not one of: %2").arg(amount(detail[0], unit))
-                .arg(listOf(detail[1]).map(choice => amount(choice, unit)).join(", "))
+            return qsTr("%1 is not one of: %2").arg(Format.amount(detail[0], unit))
+                .arg(listOf(detail[1]).map(choice => Format.amount(choice, unit)).join(", "))
         case "not-numeric":
             return qsTr("%1 is not a number parameter").arg(labelOf(parameters, detail[0]))
         case "unknown-parameter":

@@ -3,6 +3,7 @@ no kind named in QML, and the add sheet's focus while rows arrive late. Keys and
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import replace
 from pathlib import Path
@@ -220,7 +221,9 @@ def test_the_refusals_of_a_list_are_worded(bench_screen: Make) -> None:
     }
     for (action, code, detail), sentence in said.items():
         screen.bench.refused.emit(
-            action, code, list(detail) if isinstance(detail, tuple) else detail
+            action,
+            code,
+            json.dumps(list(detail)) if isinstance(detail, tuple) else detail,
         )
         screen.wait(
             lambda s=sentence: screen.one("benchMessage").property("text") == s,

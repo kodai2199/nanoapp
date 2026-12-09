@@ -75,13 +75,13 @@ def leaving(bench_set: Set, live: FakeLive) -> None:
 
 
 def zero_job_ended(bench_set: Set) -> None:
-    """Wait, without delivering anything, until the bridge's zero job has ended: its result is
+    """Wait, without delivering anything, until the bridge's zero task has ended: its result is
     then on its way and the bridge has not heard of it (the race of a zero ending at the
     moment a person decides)."""
-    job = bench_set.bench._job
-    assert job is not None and job.kind == "zero"
+    task = bench_set.bench._task
+    assert task is not None and task.kind == "zero"
     deadline = time.monotonic() + 20
-    while not job.done:
+    while not task.ended:
         assert time.monotonic() < deadline, "the zero job did not end"
         time.sleep(0.005)
 

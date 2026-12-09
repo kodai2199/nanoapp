@@ -559,14 +559,15 @@ def test_a_conversion_that_fails_keeps_the_last_good_data_and_says_so(
     until(lambda: bench_.problems == [], what="the problem to go")
 
 
-def test_a_slot_that_fails_inside_is_logged_and_shown(
+def test_a_slot_that_fails_inside_is_logged_and_refused(
     bench_set: Set, fake_live: FakeFactory, caplog: pytest.LogCaptureFixture
 ) -> None:
     opened(bench_set, fake_live)
     bench_ = bench_set.bench
+    refused = seen(bench_.refused)
     bench_._known_names = None  # type: ignore[assignment]  (a bug, as a test)
     assert bench_.suggestName("x") == ""
-    assert bench_.problems[0]["code"] == "internal"
+    assert [(a, c) for a, c, _ in refused] == [("suggestName", "internal")]
     assert "suggestName" in caplog.text and "Traceback" in caplog.text
     bench_.zero()  # the bridge works on
 

@@ -271,7 +271,7 @@ def test_a_kept_refusal_is_worded_from_its_parts(bench_screen: BenchMake) -> Non
     screen.bench.refused.connect(lambda action, code, info: seen.append((code, info)))
     screen.shown.click(screen.items("removeChannel")[0])
     until(lambda: screen.items("benchMessage") != [], what="the reason")
-    assert seen == [("kept", ["sources[0]", "lockin1:aux1", 0.5, "V"])]
+    assert seen == [("kept", '["sources[0]", "lockin1:aux1", 0.5, "V"]')]  # JSON text
     assert (
         screen.one("benchMessage").property("text")
         == "Sources 1 is kept on at 0.500 V: zero it on the bench first."
@@ -283,7 +283,7 @@ def test_a_kept_refusal_with_no_value_is_worded_without_one(
 ) -> None:
     screen = ready(bench_screen, bench_fake.lists_view())
     screen.bench.refused.emit(
-        "removeChannel", "kept", ["sources[0]", "lockin1:aux1", None, "V"]
+        "removeChannel", "kept", '["sources[0]", "lockin1:aux1", null, "V"]'
     )
     until(
         lambda: (

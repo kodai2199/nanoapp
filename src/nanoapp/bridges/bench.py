@@ -5,12 +5,13 @@ opening, closing) runs on a thread of this bridge; the core calls `on_change` fr
 threads, and that is forwarded to the GUI thread by a queued signal, where the view is read,
 converted, compared with what QML holds and only what changed is announced. Numbers are
 formatted here, by `format_reading` and `short_number`. A refusal of the core is the signal
-`refused(action, code, detail)`, except those a field shows in place (`setLimit`, `setValue`).
+`refused(action, code, detail)`, except those a field shows in place (`setLimit`, `setValue`);
+the detail is text, JSON for `kept`: `[role, channel, value or null, unit]`.
 """
 
 from __future__ import annotations
 
-import functools
+import json
 import math
 import os
 import re
@@ -34,7 +35,7 @@ from PySide6.QtCore import Property, QObject, Qt, QTimer, Signal, Slot
 from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges._hub import RunHub
 from nanoapp.bridges._text import in_language
-from nanoapp.bridges.base import Bridge, reason
+from nanoapp.bridges.base import Bridge, action, reason, refuse, state
 from nanoapp.bridges.context import AppContext, _no_runs, log
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
@@ -666,29 +667,11 @@ def _file_names(path: Any) -> set[str]:
     return names
 
 
-def _safely(nothing: Any = None) -> Callable:
-    """Wrap a slot so nothing unexpected leaves it: it is logged, shown in `problems`, and
-    the slot returns ``nothing``."""
-
-    def wrap(slot: Callable) -> Callable:
-        @functools.wraps(slot)
-        def run(self: Bench, *args: Any) -> Any:
-            try:
-                return slot(self, *args)
-            except Exception as error:
-                self._internal_error(slot.__name__, error)
-            return nothing
-
-        return run
-
-    return wrap
-
-
 def _end_workers(live: Any) -> None:
     """Last resort: end the worker processes `live` reports (the app is quitting)."""
     try:
         pids = list(live.pids())
-    except Exception:
+    except Exception:  # last resort at quit: whatever the core says, go on without it
         return
     for pid in pids:
         try:
@@ -698,68 +681,46 @@ def _end_workers(live: Any) -> None:
     log.warning("Bench workers ended by pid at quit: %s", pids)
 
 
-class _Job:
-    """One thing the bridge does off the GUI thread: opening or closing a live bench.
+class _Task:
+    """What one step the bridge runs off the GUI thread (opening, zeroing or closing the
+    live bench) shares with its thread; the thread itself is the kit's `launch`.
 
-    A job can be abandoned while it runs (a person left before the open ended): its result is
-    then not delivered and a bench it opened is closed by its own thread.
+    A task can be abandoned while it runs (a person left before the open ended): its result
+    is not heard (`drop_launches`) and a bench it opened is closed by its own thread.
     """
 
-    def __init__(
-        self, kind: str, key: tuple | None, work: Callable[[_Job], Any]
-    ) -> None:
+    def __init__(self, kind: str, key: tuple | None = None, gen: int = 0) -> None:
         self.kind = kind
-        self.key = key
-        self.work = work
-        self.gen = 0
-        self.live: Any = None  # the live bench, as soon as there is one
-        self.names: set[str] = set()  # the names of this PC's instruments file
-        self.outcome: Any = None
-        self.error: BaseException | None = None
+        self.key = key  # an open's: what it opens
+        self.gen = gen  # an open's: the core's calls of this bench say so
+        self.live: Any = None  # the live bench, soon or already
+        self.opened = False  # an open that came through: `live` is open
+        self.names: set[str] = set()  # the names in this PC's instruments file
         self.lock = threading.Lock()
-        self.done = False
+        self.ended = False
         self.abandoned = False
-        self.thread = threading.Thread(
-            target=self.run, name=f"nanoapp-bench-{kind}", daemon=True
-        )
-        self.on_done: Callable[[_Job], None] = lambda job: None
 
-    def run(self) -> None:
-        try:
-            self.outcome = self.work(self)
-        except BaseException as error:  # reported on the GUI thread
-            self.error = error
-        finally:
-            self.work = (
-                _nothing  # the thread must not be what keeps the work's captures alive
-            )
+    def end(self) -> bool:
+        """The thread's work is over; True when it was abandoned meanwhile."""
         with self.lock:
-            self.done = True
-            abandoned = self.abandoned
-        on_done, self.on_done = self.on_done, _nothing
-        if not abandoned:
-            on_done(self)
-        elif self.kind == "open" and self.error is None and self.outcome is not None:
-            try:
-                self.outcome.close()
-            except Exception:
-                log.exception("An abandoned bench did not close")
+            self.ended = True
+            return self.abandoned
 
     def abandon(self) -> bool:
-        """Give the job up; False when it has ended already (its result is on its way)."""
+        """Give the task up; False if it ended already (its result is on the way)."""
         with self.lock:
-            if self.done:
+            if self.ended:
                 return False
             self.abandoned = True
             return True
 
 
 def _nothing(*args: Any) -> None:
-    """What a job holds once it has ended: no closure, no bridge."""
+    """What a relay holds once the bridge is released: no closure, no bridge."""
 
 
 class _Notifier:
-    """What the threads of the core and of the jobs hold: a way to the GUI thread, never the bridge.
+    """What the threads of the core hold: a way to the GUI thread, never the bridge.
 
     A PySide wrapper is destroyed on the thread that drops its last reference, and a QObject must go on the
     GUI thread. So nothing a worker thread holds may own the bridge: this holds the relay, which the bridge
@@ -779,36 +740,19 @@ class _Notifier:
         except RuntimeError:  # the bridge is gone
             pass
 
-    def job_finished(self, job: Any) -> None:
-        relay = self._relay()
-        if relay is None:
-            return
-        try:
-            relay.job_finished.emit(job)
-        except RuntimeError:  # the bridge is gone
-            pass
-
 
 class _Relay(QObject):
     """Carries what happens on other threads to the GUI thread (a queued signal each)."""
 
     core_changed = Signal(int)
-    job_finished = Signal(object)
 
-    def __init__(
-        self,
-        on_core: Callable[[int], None],
-        on_job: Callable[[Any], None],
-        parent: QObject,
-    ) -> None:
+    def __init__(self, on_core: Callable[[int], None], parent: QObject) -> None:
         super().__init__(parent)
         self._on_core = on_core
-        self._on_job = on_job
         self._wanted_lock = threading.Lock()
         self._wanted: int | None = None  # the newest generation told and not yet taken
         queued = Qt.ConnectionType.QueuedConnection
         self.core_changed.connect(self._core, queued)
-        self.job_finished.connect(self._job, queued)
 
     def want_core(self, gen: int) -> None:
         """From any thread: the core changed. Changes told before the GUI thread takes one
@@ -826,10 +770,6 @@ class _Relay(QObject):
             newest, self._wanted = self._wanted, None
         if newest is not None:
             self._on_core(newest)
-
-    @Slot(object)
-    def _job(self, job: Any) -> None:
-        self._on_job(job)
 
 
 class Bench(Bridge):
@@ -849,35 +789,42 @@ class Bench(Bridge):
     change, as `refused("leave", "close-failed", detail)`.
     """
 
-    activeChanged = Signal()
-    openingChanged = Signal()
-    closingChanged = Signal()
-    readyChanged = Signal()
-    waitingChanged = Signal()
-    todoChanged = Signal()
-    stepsChanged = Signal()
-    problemsChanged = Signal()
-    instrumentsChanged = Signal()
-    rolesChanged = Signal()
-    statusItemsChanged = Signal()
-    searchingChanged = Signal()
-    foundChanged = Signal()
-    searchedChanged = Signal()
-    driversChanged = Signal()
-    zeroingChanged = Signal()
-    notSafeChanged = Signal()
-    canZeroChanged = Signal()
-    lentChanged = Signal()
-    listsChanged = Signal()
-    keptChanged = Signal()
-    zeroRemainingChanged = Signal()
     # An action the core did; `refused` is one it did not. The screen drops a refusal's banner on it.
     done = Signal(str)
-    # action, code, detail (text; a list for `kept`: role, channel, value or None, unit)
-    refused = Signal(str, str, "QVariant")
     left = Signal()
     leaveStuck = Signal()
-    stuckChanged = Signal()
+
+    active = state(bool, False)
+    opening = state(bool, False)
+    closing = state(bool, False)
+    stuck = state(bool, False)
+    ready = state(bool, False)
+    todo = state("QVariantMap", {"code": "", "name": ""})
+    steps = state("QVariantList", [])
+    waiting = state("QVariantList", [])
+    problems = state("QVariantList", [])
+    instruments = state("QVariantList", [])
+    roles = state("QVariantList", [])
+    statusItems = state("QVariantList", [])
+    searching = state(bool, False)
+    found = state("QVariantList", [])
+    searched = state("QVariantList", [])
+    drivers = state("QVariantList", [])
+    zeroing = state(bool, False)
+    canZero = state(bool, False)
+    # instruments on loan to a run (the core view's `lent`): the screen shows what the
+    # core would refuse as "in-run" as disabled.
+    lent = state(bool, False)
+    # list roles, by role name: {kind, kindLabel, min, max (-1: no limit), neededBy, count, order
+    # (from 0: the place the experiments' declaration gives it), choices: the channels the list may still take};
+    # its channels are in `roles` as entries with `role` and an `index` from 0.
+    lists = state("QVariantMap", {})
+    # channels a run left on and the bench has not taken back, the question asked when
+    # leaving: [{instrument, channel, role, value, unit, run}].
+    kept = state("QVariantList", [])
+    # About how many seconds a zero in progress still takes, at most; -1 when none runs.
+    zeroRemaining = state(int, -1)
+    notSafe = state("QVariantList", [])
 
     def __init__(
         self,
@@ -888,16 +835,14 @@ class Bench(Bridge):
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
-        self._data = _empty()
         self._view: BenchView | None = None
-        self._active = False
-        self._opening = False
-        self._closing = False
+        self._view_problems: list[dict[str, Any]] = []  # the view's own, before ours
+        self._view_not_safe: list[dict[str, Any]] = []
         self._live: Any = None
         self._live_key: tuple | None = None
         self._live_gen = 0
         self._gen = 0
-        self._job: _Job | None = None
+        self._task: _Task | None = None
         self._parked: tuple | None = None  # a key whose open failed: not tried again
         self._pending: Callable[[], None] | None = (
             None  # the way out waiting for the close
@@ -936,7 +881,7 @@ class Bench(Bridge):
         self._rest_timer = QTimer(self)
         self._rest_timer.setSingleShot(True)
         self._rest_timer.timeout.connect(self._rested)
-        self._relay = _Relay(self._on_core_changed, self._on_job, self)
+        self._relay = _Relay(self._on_core_changed, self)
         self._notifier = _Notifier(self._relay)
         # The run control of the open project lives as long as the live bench: made right after it
         # opened, closed before it closes.
@@ -948,71 +893,6 @@ class Bench(Bridge):
         shell.projectChanged.connect(self._project_moved)
         shell.userChanged.connect(self._sync)
         settings.showSimulatedChanged.connect(self._sync)
-
-    # Properties.
-
-    active = Property(bool, lambda self: self._active, notify=activeChanged)
-    opening = Property(bool, lambda self: self._opening, notify=openingChanged)
-    closing = Property(bool, lambda self: self._closing, notify=closingChanged)
-    stuck = Property(bool, lambda self: bool(self._stuck), notify=stuckChanged)
-    ready = Property(bool, lambda self: self._data["ready"], notify=readyChanged)
-    todo = Property("QVariantMap", lambda self: self._data["todo"], notify=todoChanged)
-    steps = Property(
-        "QVariantList", lambda self: self._data["steps"], notify=stepsChanged
-    )
-    waiting = Property(
-        "QVariantList", lambda self: self._data["waiting"], notify=waitingChanged
-    )
-    problems = Property(
-        "QVariantList", lambda self: self._problems(), notify=problemsChanged
-    )
-    instruments = Property(
-        "QVariantList",
-        lambda self: self._data["instruments"],
-        notify=instrumentsChanged,
-    )
-    roles = Property(
-        "QVariantList", lambda self: self._data["roles"], notify=rolesChanged
-    )
-    statusItems = Property(
-        "QVariantList",
-        lambda self: self._data["statusItems"],
-        notify=statusItemsChanged,
-    )
-    searching = Property(
-        bool, lambda self: self._data["searching"], notify=searchingChanged
-    )
-    found = Property(
-        "QVariantList", lambda self: self._data["found"], notify=foundChanged
-    )
-    searched = Property(
-        "QVariantList", lambda self: self._data["searched"], notify=searchedChanged
-    )
-    drivers = Property(
-        "QVariantList", lambda self: self._data["drivers"], notify=driversChanged
-    )
-    zeroing = Property(bool, lambda self: self._data["zeroing"], notify=zeroingChanged)
-    canZero = Property(bool, lambda self: self._data["canZero"], notify=canZeroChanged)
-    # The instruments are on loan to a run (the core view's `lent`): the screen shows what the
-    # core would refuse "in-run" as disabled.
-    lent = Property(bool, lambda self: self._data["lent"], notify=lentChanged)
-    # The list roles, by role name: {kind, kindLabel, min, max (-1: no limit), neededBy, count, order
-    # (from 0: the place the experiments' declaration gives it), choices: the channels the list may still take};
-    # its channels are the `roles` entries
-    # with that `role` and an `index` from 0.
-    lists = Property(
-        "QVariantMap", lambda self: self._data["lists"], notify=listsChanged
-    )
-    # The channels a run left on and the bench has not taken back, for the question asked
-    # when leaving: [{instrument, channel, role, value, unit, run}].
-    kept = Property("QVariantList", lambda self: self._data["kept"], notify=keptChanged)
-    # About how many seconds the zero in progress still takes, at most; -1 when none runs.
-    zeroRemaining = Property(
-        int, lambda self: self._data["zeroRemaining"], notify=zeroRemainingChanged
-    )
-    notSafe = Property(
-        "QVariantList", lambda self: self._not_safe_now(), notify=notSafeChanged
-    )
 
     # Where plugins are looked for (also folders that are not there yet), for the empty state.
     pluginFolders = Property(
@@ -1032,15 +912,10 @@ class Bench(Bridge):
         internal = self._internal_slot or self._internal_view
         if internal:
             extra.append({"code": "internal", "detail": [internal]})
-        return extra + self._data["problems"]
+        return extra + self._view_problems
 
     def _not_safe_now(self) -> list[dict[str, Any]]:
-        return self._stuck or self._data["notSafe"]
-
-    def _set_flag(self, name: str, value: bool) -> None:
-        if getattr(self, f"_{name}") != value:
-            setattr(self, f"_{name}", value)
-            getattr(self, f"{name}Changed").emit()
+        return self._stuck or self._view_not_safe
 
     def _internal_error(
         self, where: str, error: BaseException, view: bool = False
@@ -1049,13 +924,11 @@ class Bench(Bridge):
         the bridge goes on with what it showed last."""
         log.error("Bench %s failed: %s", where, error, exc_info=error)
         text = f"{type(error).__name__}: {error}"
-        before = self._problems()
         if view:
             self._internal_view = text
         else:
             self._internal_slot = text
-        if self._problems() != before:
-            self.problemsChanged.emit()
+        self.problems = self._problems()
 
     # Life.
 
@@ -1079,7 +952,7 @@ class Bench(Bridge):
 
     def _sync(self) -> None:
         """Bring the live bench to what the Shell and the settings ask, one step at a time."""
-        if self._shut or self._hold or self._job is not None or self._stuck:
+        if self._shut or self._hold or self._task is not None or self._stuck:
             return
         want = self._desired()
         if self._live is not None:
@@ -1092,14 +965,40 @@ class Bench(Bridge):
             self._parked = None
             if self._open_error:
                 self._open_error = ""
-                self.problemsChanged.emit()
+                self.problems = self._problems()
         if want is not None:
             self._start_open(want)
 
-    def _start(self, job: _Job) -> None:
-        self._job = job
-        job.on_done = self._notifier.job_finished
-        job.thread.start()
+    def _start(self, task: _Task, body: Callable[[_Task], Any]) -> None:
+        """Run `body(task)` off the GUI thread; `_on_task` hears how it ended."""
+        self._task = task
+
+        def work() -> Any:
+            try:
+                outcome = body(task)
+            except BaseException:  # told to `_on_task` by the kit
+                task.end()
+                raise
+            if task.end() and task.kind == "open" and outcome is not None:
+                # abandoned while it ran: nobody will take this bench, so close it here
+                try:
+                    outcome.close()
+                except Exception:  # a thread of no one's: say it and end
+                    log.exception("An abandoned bench did not close")
+                return None
+            return outcome
+
+        self.launch(
+            task.kind,
+            work,
+            lambda outcome: self._on_task(task, outcome, None),
+            lambda error: self._on_task(task, None, error),
+        )
+
+    def _forget(self, task: _Task) -> None:
+        """Stop waiting for `task`: what it says is not heard."""
+        self._task = None
+        self.drop_launches(task.kind)
 
     def _start_open(self, key: tuple) -> None:
         user = self._shell.current_user()
@@ -1124,8 +1023,10 @@ class Bench(Bridge):
         names_path = instruments_path(context.folders.settings)
         notifier = self._notifier  # not `self`: the core's threads hold this closure
 
-        def work(job: _Job) -> Any:
-            job.names = _file_names(names_path)
+        task = _Task("open", key, gen)
+
+        def work(task: _Task) -> Any:
+            task.names = _file_names(names_path)
             found = plugins_module.find(
                 plugin_folders(
                     context.folders.settings,
@@ -1141,28 +1042,30 @@ class Bench(Bridge):
                 on_change=lambda parts: notifier.core_changed(gen),
                 seed=seed,
             )
-            job.live = live
+            task.live = live
             try:
                 live.open()
             except BaseException:
                 try:
                     live.close()
-                except Exception:
+                except Exception:  # the open's own failure is what is told
                     log.exception("A bench that failed to open did not close")
                 raise
+            task.opened = True
             return live
 
-        job = _Job("open", key, work)
-        job.gen = gen
-        self._set_flag("opening", True)
-        self._start(job)
+        self.opening = True
+        self._start(task, work)
 
     def _start_zero(self, live: Any) -> None:
         """First phase of leaving: every output to zero. The wait is a job; it asks the view."""
 
-        def work(job: _Job) -> Any:
+        task = _Task("zero")
+        task.live = live
+
+        def work(task: _Task) -> Any:
             live.zero()
-            while not job.abandoned:
+            while not task.abandoned:
                 zero = live.view().zero
                 if zero.state != "running":
                     if zero.state == "failed" and not zero.not_safe:
@@ -1171,26 +1074,25 @@ class Bench(Bridge):
                 time.sleep(ZERO_POLL)
             return ()
 
-        job = _Job("zero", self._live_key, work)
-        job.live = live
         self._phase = "zero"
-        self._set_flag("closing", True)
-        self._start(job)
+        self.closing = True
+        self._start(task, work)
         self._close_timer.start(int(CLOSE_WAIT * 1000))
 
     def _start_close(self, live: Any) -> None:
         """Second phase: close the bench (the core zeroes by itself and lets everything go)."""
         ended = self.hub.closing()  # a going run ends first, on the closing thread
 
-        def close(job: _Job) -> Any:
+        task = _Task("close")
+        task.live = live
+
+        def close(task: _Task) -> Any:
             ended()
             return live.close()
 
-        job = _Job("close", self._live_key, close)
-        job.live = live
         self._phase = "close"
-        self._set_flag("closing", True)
-        self._start(job)
+        self.closing = True
+        self._start(task, close)
         self._close_timer.start(int(CLOSE_WAIT * 1000))
 
     def _on_core_changed(self, gen: int) -> None:
@@ -1218,65 +1120,64 @@ class Bench(Bridge):
         took = time.monotonic() - began
         self._spared_until = time.monotonic() + 2 * took if took > REST_FROM else 0.0
 
-    def _on_job(self, job: _Job) -> None:
-        if job is not self._job or self._shut:
+    def _on_task(self, task: _Task, outcome: Any, error: BaseException | None) -> None:
+        """The task ended on its thread: `outcome`, or the `error` it raised."""
+        if self._shut:
             return
-        self._job = None
-        job.thread.join()
-        if job.kind == "open":
-            self._opened(job)
+        self._task = None
+        if task.kind == "open":
+            self._opened(task, outcome, error)
             return
         self._close_timer.stop()
-        reason = "zero-failed" if job.kind == "zero" else "close-failed"
-        if job.error is not None:
-            log.error("Bench %s failed: %s", job.kind, job.error, exc_info=job.error)
-            entries = [
-                _failed_entry(f"{type(job.error).__name__}: {job.error}", reason)
-            ]
+        reason = "zero-failed" if task.kind == "zero" else "close-failed"
+        if error is not None:
+            log.error("Bench %s failed: %s", task.kind, error, exc_info=error)
+            entries = [_failed_entry(f"{type(error).__name__}: {error}", reason)]
         else:
-            entries = _not_safe(job.outcome or (), self._view)
-        if job.kind == "zero":
-            self._zero_ended(job.live, entries)
+            entries = _not_safe(outcome or (), self._view)
+        if task.kind == "zero":
+            self._zero_ended(task.live, entries)
         else:
-            self._close_ended(job.live, entries)
+            self._close_ended(task.live, entries)
 
     def _close_timed_out(self) -> None:
-        job = self._job
-        if job is None or job.kind == "open" or not job.abandon():
+        task = self._task
+        if task is None or task.kind == "open" or not task.abandon():
             return
-        self._job = None
-        log.error("The bench did not %s in %s seconds", job.kind, CLOSE_WAIT)
-        if job.kind == "zero":
+        self._forget(task)
+        log.error("The bench did not %s in %s seconds", task.kind, CLOSE_WAIT)
+        if task.kind == "zero":
             entry = _failed_entry("did not finish in time", "zero-failed")
-            self._zero_ended(job.live, [entry])
+            self._zero_ended(task.live, [entry])
         else:
-            self._close_ended(job.live, [_failed_entry("did not finish in time")])
+            self._close_ended(task.live, [_failed_entry("did not finish in time")])
 
     def _open_failed(self, key: tuple, error: BaseException) -> None:
         log.error("Bench not opened: %s", error, exc_info=error)
         self._parked = key
         self._open_error = str(error) or type(error).__name__
-        self.problemsChanged.emit()
+        self.problems = self._problems()
         self.refused.emit("open", "internal", self._open_error)
 
-    def _opened(self, job: _Job) -> None:
-        self._set_flag("opening", False)
-        self._known_names |= job.names
-        if job.error is not None:
-            self._open_failed(job.key, job.error)
+    def _opened(self, task: _Task, outcome: Any, error: BaseException | None) -> None:
+        self.opening = False
+        self._known_names |= task.names
+        if error is not None:
+            assert task.key is not None
+            self._open_failed(task.key, error)
             if self._pending is not None:
                 self._run_pending()
             else:
                 self._sync()
             return
-        self._live = job.outcome
-        self._live_key = job.key
-        self._live_gen = job.gen
+        self._live = outcome
+        self._live_key = task.key
+        self._live_gen = task.gen
         self.hub.opened(self._live)
         if self._pending is not None:  # asked to go while the open ended: leave at once
             self._start_zero(self._live)
             return
-        self._set_flag("active", True)
+        self.active = True
         self._refresh()
         self._sync()
 
@@ -1286,8 +1187,7 @@ class Bench(Bridge):
         self._live = None
         self._live_key = None
         self._phase = ""
-        self._set_flag("closing", False)
-        self._set_flag("active", False)
+        self.assign(closing=False, active=False)
         self._reset()
         self._run_pending()
         if entries:
@@ -1300,17 +1200,14 @@ class Bench(Bridge):
             self._start_close(live)
             return
         self._phase = ""
-        self._set_flag("closing", False)
+        self.closing = False
         self._set_stuck(entries)
         self.leaveStuck.emit()
         self._refresh()
 
     def _set_stuck(self, entries: list[dict[str, Any]]) -> None:
-        was = bool(self._stuck)
         self._stuck = entries
-        self.notSafeChanged.emit()
-        if was != bool(entries):
-            self.stuckChanged.emit()
+        self.assign(notSafe=self._not_safe_now(), stuck=bool(entries))
 
     def _run_pending(self) -> None:
         """Nothing open any more: make the pending change (if any), then look again."""
@@ -1321,7 +1218,9 @@ class Bench(Bridge):
         if change is not None:
             try:
                 change()
-            except Exception as error:
+            except (
+                Exception
+            ) as error:  # the way out already happened: the look at the bench goes on
                 self._internal_error("change", error)
         self._sync()
 
@@ -1345,58 +1244,57 @@ class Bench(Bridge):
         again. `hold`: no bench opens after it (a closing window) until the project moves."""
         if self._shut:
             return False
-        job = self._job
-        if self._live is None and job is None:
+        task = self._task
+        if self._live is None and task is None:
             return False
         self._pending, self._pending_hold = change, hold
-        if job is not None:
-            if job.kind == "open" and job.abandon():  # nothing set yet: go now
-                self._job = None
-                self._set_flag("opening", False)
+        if task is not None:
+            if task.kind == "open" and task.abandon():  # nothing set yet: go now
+                self._forget(task)
+                self.opening = False
                 self._run_pending()
             return True  # a zero or close on its way, or the open's end will start it
         self._set_stuck([])
         self._start_zero(self._live)
         return True
 
-    @Slot()
-    @_safely()
+    @action("leave")
     def leave(self) -> None:
         """Leave the project: the outputs are zeroed, then the bench is closed. Asked again
         while stuck (after `leaveStuck`), it tries the zero once more."""
-        if self._stuck and self._live is not None and self._job is None:
+        if self._stuck and self._live is not None and self._task is None:
             self._set_stuck([])  # the same change stays pending
             self._start_zero(self._live)
             return
         self._shell.leaveProject()
 
-    @Slot()
-    @_safely()
+    @action("leaveAnyway")
     def leaveAnyway(self) -> None:
         """While stuck, or while the outputs are on their way to zero: stop waiting, close the
         bench (the core lets the instruments go; each driver makes its own last attempt at zero)
         and make the pending change. Without a way out on its way it does nothing, so a late
         second call cannot leave the project."""
-        if self._stuck and self._live is not None and self._job is None:
+        if self._stuck and self._live is not None and self._task is None:
             self._set_stuck([])
             self._start_close(self._live)
-        elif self._zero_job() is not None:  # the zero is slow: stop waiting and close
-            self._job = None
+        elif (
+            zero := self._zero_task()
+        ) is not None:  # the zero is slow: stop waiting and close
+            self._forget(zero)
             self._close_timer.stop()
             self._start_close(self._live)
 
-    def _zero_job(self) -> _Job | None:
-        """The zero the way out waits for, taken off the bridge (its end is not heard, also when
-        it ended this very moment and its result is on its way); the core's zero itself goes
-        on. None when no zero is being waited for."""
-        job = self._job
-        if self._live is None or job is None or job.kind != "zero":
+    def _zero_task(self) -> _Task | None:
+        """The zero the way out waits for, given up (the caller forgets it: its end is not
+        heard, also when it ended this very moment); the core's zero itself goes on. None when
+        no zero is being waited for."""
+        task = self._task
+        if self._live is None or task is None or task.kind != "zero":
             return None
-        job.abandon()
-        return job
+        task.abandon()
+        return task
 
-    @Slot()
-    @_safely()
+    @action("cancelLeave")
     def cancelLeave(self) -> None:
         """While stuck, or while the outputs are on their way to zero: drop the pending change
         and go back to the open bench, as it was (a zero in progress goes on there). Once the
@@ -1406,29 +1304,29 @@ class Bench(Bridge):
             self._set_stuck([])
             self._refresh()
             self.hub.renew()  # an abandoned run control is closed for good
-        elif self._zero_job() is not None:
+        elif (zero := self._zero_task()) is not None:
             self._pending, self._pending_hold = None, False
-            self._job = None
+            self._forget(zero)
             self._close_timer.stop()
             self._phase = ""
-            self._set_flag("closing", False)
+            self.closing = False
             self._refresh()
             self.hub.renew()  # an abandoned run control is closed for good
 
     def kept_now(self) -> list[dict[str, str]]:
         """The channels a run left on, as `kept` shows them ([] with no bench open)."""
-        return list(self._data["kept"])
+        return list(self.kept)
 
     def leaving_asks(self) -> bool:
         """Whether leaving the project must ask first because of the bench: a channel a run
         left on would be brought to zero (the window's leaving question reads this next
         to a run going or a queue on)."""
-        return bool(self._data["kept"])
+        return bool(self.kept)
 
     def way_out(self) -> bool:
         """A way out is under way: the bench zeroes or closes, or a change waits for that.
         Nothing may start a run from here on (the run bridge and the queue ask)."""
-        return bool(self._closing or self._pending is not None)
+        return bool(self.closing or self._pending is not None)
 
     def _in_run(self) -> bool:
         """A run goes or the queue is on (the run bridge's gate asks about those)."""
@@ -1438,11 +1336,11 @@ class Bench(Bridge):
                 return True
             return queue is not None and bool(queue.view().on)
         except Exception:
+            # a core that cannot say is taken as busy: the reload waits (and is logged)
             log.exception("The run was not read for reloading")
             return True  # unknown: not now
 
-    @Slot()
-    @_safely()
+    @action("reload")
     def reload(self) -> None:
         """Read the plugin folders again: the bench is reopened through the usual gate
         (outputs zeroed first). Nothing happens while a way out is waiting, the bench closes or a job
@@ -1450,24 +1348,22 @@ class Bench(Bridge):
         A run going or the queue on: refused `in-run`."""
         if (
             self._shut
-            or self._closing
+            or self.closing
             or self._stuck
             or self._pending is not None
-            or self._job is not None
+            or self._task is not None
         ):
             return
         if self._in_run():  # not a way out the run gate would ask about: refused
-            self.refused.emit("reload", "in-run", "")
-            return
+            refuse("in-run")
         self._parked = None
         if self._open_error:
             self._open_error = ""
-            self.problemsChanged.emit()
+            self.problems = self._problems()
         if not self.request(lambda: None):
             self._sync()
 
-    @Slot(result=float)
-    @_safely(0.0)
+    @action("now", result=float, nothing=0.0)
     def now(self) -> float:
         """The bridge's own clock, in monotonic seconds: what `instruments[i].since` is measured on."""
         return self._seconds()
@@ -1486,28 +1382,27 @@ class Bench(Bridge):
         self.hub.shutdown(run_wait)
         self._timer.stop()
         self._close_timer.stop()
-        job, self._job = self._job, None
+        task, self._task = self._task, None
         live, self._live = self._live, None
-        if job is not None:
-            job.thread.join(CLOSE_WAIT)
-            if job.thread.is_alive() and job.abandon():
+        if task is not None:
+            if self.join_launches(CLOSE_WAIT) and task.abandon():
                 log.error("A bench job did not end in %s seconds", CLOSE_WAIT)
-                if job.live is not None:
-                    _end_workers(job.live)
+                if task.live is not None:
+                    _end_workers(task.live)
                 return
-            if job.kind == "open" and job.error is None and job.outcome is not None:
-                live = job.outcome
-            elif job.kind == "close":
+            if task.kind == "open" and task.opened:
+                live = task.live
+            elif task.kind == "close":
                 live = None
         if live is not None:
             try:
                 live.close()
-            except Exception:
+            except Exception:  # the app is quitting: say it and let the rest go on
                 log.exception("The bench did not close")
 
     def release(self) -> None:
         """Cut the references this bridge keeps to itself, after `shutdown()`: the relay's callbacks, the
-        job and the live bench (the shell's `gate` and the settings' `report`, which point at this bridge,
+        task and the live bench (the shell's `gate` and the settings' `report`, which point at this bridge,
         are cut by the app: see `Running.close()`). The bridge then dies when the last name of it goes, by
         reference counting, on the thread that calls this, instead of waiting for a cyclic collection on
         whichever thread runs it (a QObject with children must be deleted on the GUI thread)."""
@@ -1516,8 +1411,8 @@ class Bench(Bridge):
         self._close_timer.stop()
         self._rest_timer.stop()
         self._relay._on_core = _nothing
-        self._relay._on_job = _nothing
-        self._job = None
+        self._task = None
+        self.release_launches()
         self._live = None
         self._view = None
         self._pending = None
@@ -1544,22 +1439,16 @@ class Bench(Bridge):
                 self._context.language,
                 live.kept(),
             )
-        except Exception as error:
+        except Exception as error:  # the bridge keeps showing the last good view
             self._internal_error("view", error, view=True)
             return
-        if self._internal_view:
-            self._internal_view = ""
-            self.problemsChanged.emit()
+        self._internal_view = ""
         self._view = view
-        fresh = [{**e, "back": _back(e["role"], view)} for e in self._stuck]
-        moved = (
-            fresh != self._stuck
-        )  # a stuck bench is still open: its instruments may return
-        self._stuck = fresh
+        # a stuck bench is still open: its instruments may return
+        self._stuck = [{**e, "back": _back(e["role"], view)} for e in self._stuck]
         self._date(data["instruments"])
         self._known_names |= {i["name"].casefold() for i in data["instruments"]}
-        if "notSafe" not in self._publish(data) and moved:
-            self.notSafeChanged.emit()
+        self._publish(data)
         # the countdown of a warning and the estimate of a walk or a zero age with the clock
         timed = (
             any(r.warning_remaining is not None for r in view.roles)
@@ -1581,39 +1470,48 @@ class Bench(Bridge):
             item["since"] = when
         self._since = seen
 
-    def _publish(self, new: dict[str, Any]) -> list[str]:
-        """Keep `new`, and say only what is different from what QML holds; returns the names."""
-        changed = [k for k, value in new.items() if self._data[k] != value]
-        self._data.update(new)
-        for key in changed:
-            getattr(self, f"{key}Changed").emit()
-        return changed
+    def _publish(self, new: dict[str, Any]) -> None:
+        """Keep `new`; QML is told only what differs. `problems` and `notSafe` are the
+        view's own with the bridge's before them."""
+        self._view_problems = new["problems"]
+        self._view_not_safe = new["notSafe"]
+        self.assign(
+            **{**new, "problems": self._problems(), "notSafe": self._not_safe_now()}
+        )
 
     # Slots: each returns at once.
 
-    def _try(self, method: str, *args: Any) -> tuple[str, str | list[Any]] | None:
+    def _try(self, method: str, *args: Any) -> tuple[str, str] | None:
         """Call the core; None when it worked, else ``(code, detail)`` of why not (the detail
-        is text; for `kept` a list, see `_kept_parts`)."""
+        is text; for `kept` JSON, a list: see `_kept_parts`)."""
         live = self._live
-        if live is None or self._closing:
+        if live is None or self.closing:
             return "closed", ""
         try:
             getattr(live, method)(*args)
         except BenchRefused as error:
-            if error.code == "kept" and isinstance(error.detail, (tuple, list)):
-                return error.code, _kept_parts(error.detail)
+            if error.code == "kept":
+                detail = error.detail
+                parts = (
+                    _kept_parts(detail)
+                    if isinstance(detail, (tuple, list))
+                    else [_detail(detail)]
+                )
+                return error.code, json.dumps(parts)
             return error.code, _detail(error.detail)
         except OSError as error:
             log.warning("Bench %s failed: %s", method, error, exc_info=error)
             return "os-error", reason(error)
-        except Exception as error:
+        except (
+            Exception
+        ) as error:  # a field says it in place (`setLimit`): not the action's guard
             self._internal_error(method, error)
             return "internal", f"{type(error).__name__}: {error}"
         return None
 
     def _act(
         self,
-        action: str,
+        name: str,
         method: str,
         *args: Any,
         done: Callable[[], None] | None = None,
@@ -1621,11 +1519,11 @@ class Bench(Bridge):
         """Call the core for a slot; a refusal is `refused`. True when it worked."""
         failure = self._try(method, *args)
         if failure is not None:
-            self.refused.emit(action, *failure)
+            self.refused.emit(name, *failure)
         else:
             if done is not None:
                 done()
-            self.done.emit(action)
+            self.done.emit(name)
         self._refresh()
         return failure is None
 
@@ -1635,49 +1533,40 @@ class Bench(Bridge):
             self._typed_sets.pop(name, None)
             self._error_details.pop((name, ""), None)
 
-    @Slot(str, str, str)
-    @_safely()
+    @action("addInstrument", str, str, str)
     def addInstrument(self, name: str, driver: str, address: str) -> None:
         self._act("addInstrument", "add_instrument", name, driver, address)
 
-    @Slot(str, str)
-    @_safely()
+    @action("renameInstrument", str, str)
     def renameInstrument(self, name: str, newName: str) -> None:
         if self._act("renameInstrument", "rename_instrument", name, newName):
             self._known_names.add(name.casefold())  # it stays an alias
 
-    @Slot(str, str)
-    @_safely()
+    @action("setAddress", str, str)
     def setAddress(self, name: str, address: str) -> None:
         self._act("setAddress", "set_address", name, address)
 
-    @Slot(str)
-    @_safely()
+    @action("removeInstrument", str)
     def removeInstrument(self, name: str) -> None:
         self._act("removeInstrument", "remove_instrument", name)
 
-    @Slot(str)
-    @_safely()
+    @action("connectInstrument", str)
     def connectInstrument(self, name: str) -> None:
         self._act("connectInstrument", "connect", name)
 
-    @Slot(str)
-    @_safely()
+    @action("disconnectInstrument", str)
     def disconnectInstrument(self, name: str) -> None:
         self._act("disconnectInstrument", "disconnect", name)
 
-    @Slot()
-    @_safely()
+    @action("connectAll")
     def connectAll(self) -> None:
         self._act("connectAll", "connect", None)
 
-    @Slot()
-    @_safely()
+    @action("disconnectAll")
     def disconnectAll(self) -> None:
         self._act("disconnectAll", "disconnect", None)
 
-    @Slot(str, result=str)
-    @_safely("")
+    @action("suggestName", str, result=str, nothing="")
     def suggestName(self, driver: str) -> str:
         """The first free name for an instrument of `driver`: smu1, smu2, ... or instrument1.
 
@@ -1685,9 +1574,7 @@ class Bench(Bridge):
         because they are simulated included (read when the bench opened).
         """
         view = self._view
-        taken = self._known_names | {
-            i["name"].casefold() for i in self._data["instruments"]
-        }
+        taken = self._known_names | {i["name"].casefold() for i in self.instruments}
         source = False
         if view is not None:
             source = any(
@@ -1699,25 +1586,21 @@ class Bench(Bridge):
             number += 1
         return f"{stem}{number}"
 
-    @Slot()
-    @_safely()
+    @action("search")
     def search(self) -> None:
         self._act("search", "search")
 
-    @Slot()
-    @_safely()
+    @action("cancelSearch")
     def cancelSearch(self) -> None:
         self._act("cancelSearch", "cancel_search")
 
-    @Slot(str, str)
-    @_safely()
+    @action("bind", str, str)
     def bind(self, role: str, channel: str) -> None:
         self._act(
             "bind", "bind", role, channel or None, done=lambda: self._clear_set(role)
         )
 
-    @Slot(str, str)
-    @_safely()
+    @action("addChannel", str, str)
     def addChannel(self, role: str, channel: str) -> None:
         """Add a channel ("instrument:channel") to the end of a list role."""
         self._act(
@@ -1728,8 +1611,7 @@ class Bench(Bridge):
             done=lambda: self._clear_list(role),
         )
 
-    @Slot(str, int)
-    @_safely()
+    @action("removeChannel", str, int)
     def removeChannel(self, role: str, index: int) -> None:
         """Remove the channel at `index` of a list role; the later ones move up."""
         self._act(
@@ -1740,8 +1622,7 @@ class Bench(Bridge):
             done=lambda: self._clear_list(role),
         )
 
-    @Slot(str, int, int)
-    @_safely()
+    @action("moveChannel", str, int, int)
     def moveChannel(self, role: str, source: int, target: int) -> None:
         """Move the channel at `source` of a list role to place `target`."""
         self._act(
@@ -1764,8 +1645,7 @@ class Bench(Bridge):
         for name in [n for n in self._typed_sets if n.startswith(mine)]:
             del self._typed_sets[name]
 
-    @Slot(str, str, str)
-    @_safely()
+    @action("setLimit", str, str, str)
     def setLimit(self, role: str, limit: str, text: str) -> None:
         failure = self._try("set_limit", role, limit, text)
         if failure is None:
@@ -1777,23 +1657,19 @@ class Bench(Bridge):
             self._error_details[(role, limit)] = _detail(failure[1])
         self._refresh()
 
-    @Slot(str)
-    @_safely()
+    @action("warn", str)
     def warn(self, role: str) -> None:
         self._act("warn", "warn", role)
 
-    @Slot(str)
-    @_safely()
+    @action("acceptNoLimits", str)
     def acceptNoLimits(self, role: str) -> None:
         self._act("acceptNoLimits", "accept", role)
 
-    @Slot(str)
-    @_safely()
+    @action("cancelWarning", str)
     def cancelWarning(self, role: str) -> None:
         self._act("cancelWarning", "cancel_warning", role)
 
-    @Slot(str, str)
-    @_safely()
+    @action("setValue", str, str)
     def setValue(self, role: str, text: str) -> None:
         failure = self._try("set", role, text)
         if failure is None:
@@ -1804,8 +1680,7 @@ class Bench(Bridge):
             self._error_details[(role, "")] = _detail(failure[1])
         self._refresh()
 
-    @Slot(str, str, result=str)
-    @_safely("")
+    @action("errorDetail", str, str, result=str, nothing="")
     def errorDetail(self, role: str, limit: str) -> str:
         """What goes with the code of a refused limit (or, with `limit` empty, a refused
         "Set to"): the reason of "invalid", the value of "below-output"; "" if none. For a value
@@ -1820,27 +1695,23 @@ class Bench(Bridge):
                     return _detail((held.error, STEP_DELAY_MAX))
         return ""
 
-    @Slot(str, str)
-    @_safely()
+    @action("discardLimit", str, str)
     def discardLimit(self, role: str, limit: str) -> None:
         """Forget the text (and the refusal) a refused `setLimit` left; asks the bench nothing."""
         self._typed_limits.pop((role, limit), None)
         self._error_details.pop((role, limit), None)
         self._refresh()
 
-    @Slot(str)
-    @_safely()
+    @action("discardSet", str)
     def discardSet(self, role: str) -> None:
         """Forget the text (and the refusal) a refused `setValue` left; asks the bench nothing."""
         self._clear_set(role)
         self._refresh()
 
-    @Slot(str)
-    @_safely()
+    @action("stop", str)
     def stop(self, role: str) -> None:
         self._act("stop", "stop", role, done=lambda: self._clear_set(role))
 
-    @Slot()
-    @_safely()
+    @action("zero")
     def zero(self) -> None:
         self._act("zero", "zero", done=self._clear_set)

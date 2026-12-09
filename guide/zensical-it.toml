@@ -18,7 +18,7 @@ nav = [
       { "Il banco di misura" = "use/bench.md" },
       { "Esperimenti" = "use/experiments.md" },
       { "Una misura" = "use/run.md" },
-      { "Le tue misure" = "use/runs.md" },
+      { "Le misure" = "use/runs.md" },
       { "Confrontare e analizzare le misure" = "use/analyse.md" },
       { "Impostazioni e lingue" = "use/settings.md" },
       { "I plugin nelle Impostazioni" = "use/plugins.md" },
@@ -27,7 +27,7 @@ nav = [
   ] },
   { "Scrivere plugin" = [
       { "Un plugin è una cartella" = "write/index.md" },
-      { "Il tuo primo esperimento" = "write/first-experiment.md" },
+      { "Il primo esperimento" = "write/first-experiment.md" },
       { "Un driver" = "write/driver.md" },
       { "Ruoli e relative impostazioni" = "write/roles.md" },
       { "Il modulo" = "write/form.md" },
@@ -36,6 +36,11 @@ nav = [
       { "Collaudo" = "write/testing.md" },
       { "Etichette in più lingue" = "write/languages.md" },
       { "Riferimento" = "write/reference.md" },
+      { "Riferimento delle API" = "write/api.md" },
+  ] },
+  { "Contribuire" = [
+      { "Lavorare su NanoApp" = "contribute/index.md" },
+      { "Scrivere la guida" = "contribute/guide.md" },
   ] },
 ]
 
@@ -65,6 +70,27 @@ toggle = { icon = "lucide/sun", name = "Tema chiaro" }
 
 # Writes search.js, so search works from disk (the index is read through a script tag, not fetched).
 [project.plugins.offline]
+
+# The API reference (`::: nanoapp_sdk`): read from the SDK's source, no object inventories fetched from the network.
+# The docstrings stay English in both languages.
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["@REPO@/packages/nanoapp-sdk/src"]
+inventories = []
+
+[project.plugins.mkdocstrings.handlers.python.options]
+docstring_style = "google"
+show_source = false
+show_root_heading = true
+show_root_toc_entry = false
+heading_level = 2
+show_symbol_type_heading = true
+show_signature_annotations = true
+separate_signature = true
+merge_init_into_class = true
+members_order = "source"
+filters = "public"
+inherited_members = false
+show_if_no_docstring = false
 
 [project.extra]
 # The search worker needs a shim from file://. The offline plugin would load it from unpkg; our copy
@@ -96,3 +122,8 @@ lang = "en"
 name = "Italiano"
 link = "../it/index.html"
 lang = "it"
+
+# Version selector (mike protocol): on Pages `scripts/guide.py pages` lays out `<lang>/<version>/` and `<lang>/versions.json`.
+[project.extra.version]
+provider = "mike"
+default = "latest"

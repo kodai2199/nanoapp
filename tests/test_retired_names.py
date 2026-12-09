@@ -153,6 +153,11 @@ ALLOWED: list[Allowed] = [
         "the one uv workspace that holds the app and its libraries (M0), not the data folder",
     ),
     Allowed(
+        r"^guide/(en|it)/contribute/index\.md$",
+        r"uv workspace|workspace uv|--dist loadgroup",
+        "the uv workspace and pytest-xdist's `--dist loadgroup`, in the contribution guide: the tools' words",
+    ),
+    Allowed(
         r"^(tests/test_workspace\.py|tests/test_author_flow\.py|packages/nanoapp-core/tests/test_plugin_locks\.py)$",
         r"(?i)workspace",
         "the uv workspace: the SDK version its lock file records",
@@ -183,7 +188,7 @@ ALLOWED: list[Allowed] = [
         "a form's parameter group, the heading its fields sit under (M6.4 F10): `Param(group=)`, `Group`",
     ),
     Allowed(
-        r"^guide/(en|it)/(use/experiments|write/(form|reference))\.md$",
+        r"^guide/(en|it)/(use/experiments|write/(form|reference|languages))\.md$",
         r"(?i)group|gruppo|gruppi",
         "a form's parameter group in the guide's form pages (M6.4 F10), not the retired project sense",
     ),

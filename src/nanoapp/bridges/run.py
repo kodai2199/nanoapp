@@ -2563,6 +2563,8 @@ class Run(Bridge):
             ]
             units = {str(c["name"]): str(c.get("unit") or "") for c in columns}
             labels = {str(c["name"]): c["label"] for c in columns if c.get("label")}
+            if offer is not None:  # a record from before labels: the manifest's now
+                labels = {**offer.column_labels, **labels}
         elif offer is not None:
             declared, units, labels = (
                 offer.plots,

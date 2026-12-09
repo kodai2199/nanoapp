@@ -26,9 +26,12 @@ in a name, for example `2026-05-21_140213_transfer-curve_S12_vds=0.1V`. The time
 
 ![A run going](../assets/pictures/run-running.png)
 
-While it runs, the form is locked (**Locked while measuring**{.ui}; only the notes stay editable) and so is the bench
+While it runs, its form is locked (**Locked while measuring**{.ui}; only the notes stay editable) and so is the bench
 (**In a run**{.ui}); the status line shows the state and the time on every section ("Running 00:38"). **Stop**{.ui} is
 the way to zero the outputs.
+
+The form of any other experiment stays free, so the next measurement can be set up meanwhile. Its **Start**{.ui} waits
+for the run to end; **Add to queue**{.ui} (or <kbd>Ctrl ↵</kbd>) lines it up to follow, with the parameters shown.
 
 ```mermaid
 flowchart LR

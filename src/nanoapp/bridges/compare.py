@@ -342,7 +342,7 @@ class Compare(Bridge):
     def shutdown(self) -> None:
         """Wait for the jobs (the app is quitting)."""
         self._shut = True
-        if not self.join_launches(JOIN_WAIT):
+        if self.join_launches(JOIN_WAIT):
             log.error("A compare job did not end in %s seconds", JOIN_WAIT)
         self.drop_launches()
 

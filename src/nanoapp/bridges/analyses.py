@@ -499,7 +499,7 @@ class Analyses(Bridge):
         """Stop the analysis that runs and wait for the job (the app is quitting)."""
         self._shut = True
         self.stop()
-        if not self.join_launches(JOIN_WAIT):
+        if self.join_launches(JOIN_WAIT):
             log.error("An analysis job did not end in %s seconds", JOIN_WAIT)
         self.drop_launches()
 

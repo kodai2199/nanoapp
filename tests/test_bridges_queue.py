@@ -1,10 +1,12 @@
 """The Queue bridge: properties, adding, moving, removing, editing and clearing (M6 step 8b)."""
 
+import json
 import threading
 from typing import Any
 
 import pytest
 from nanoapp_core.errors import Blocker, RunRefused
+from nanoapp.bridges.queue import Queue
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
@@ -16,8 +18,17 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_sup
 
 def refusals(queue: Any) -> list[tuple[str, str, object]]:
     seen: list[tuple[str, str, object]] = []
+    decode = isinstance(
+        queue, Queue
+    )  # the queue's detail is JSON, but under `internal`
     queue.refused.connect(
-        lambda action, code, detail: seen.append((action, code, detail))
+        lambda action, code, detail: seen.append(
+            (
+                action,
+                code,
+                json.loads(detail) if decode and code != "internal" else detail,
+            )
+        )
     )
     return seen
 

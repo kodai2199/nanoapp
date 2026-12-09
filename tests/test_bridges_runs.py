@@ -344,7 +344,7 @@ def test_leaving_the_project_clears_the_list_and_drops_a_job_in_flight(
         project.runs.rows == [] and project.runs.total == 0 and not project.runs.loading
     )
     gate.let_go()
-    until(lambda: not project.runs._jobs, what="the job's end to be delivered")
+    until(lambda: not project.runs.launching(), what="the job's end to be delivered")
     assert project.runs.rows == []
 
 
@@ -358,7 +358,7 @@ def test_a_slower_older_read_never_replaces_a_newer_one(rig, held) -> None:
     project.run("b", started=stamp(5))
     gate.let_go()
     project.runs.reload()
-    until(lambda: not project.runs._jobs, what="both jobs")
+    until(lambda: not project.runs.launching(), what="both jobs")
     assert not project.runs.loading
     assert paths(project.runs.rows) == ["b", "a"]
 

@@ -11,6 +11,7 @@ import copy
 import functools
 import logging
 import threading
+import time
 import weakref
 from collections.abc import Callable
 from typing import Any, NoReturn
@@ -176,8 +177,6 @@ class _Launch:
         self.key = key
         self.stamp = stamp
         self.work: Callable[[], Any] = work
-        self.done: Callable[[Any], None] | None = None
-        self.failed: Callable[[BaseException], None] | None = None
         self.outcome: Any = None
         self.error: BaseException | None = None
         self.thread: threading.Thread | None = None
@@ -219,16 +218,29 @@ class Bridge(QObject, metaclass=_Kit):
             key: copy.copy(one.default) for key, one in self._states.items()
         }
         self._stamps: dict[str, int] = {}
-        self._flying: set[_Launch] = set()
+        # a launch -> what lands it; held here, never by the thread, which must not keep the bridge
+        self._flying: dict[_Launch, tuple[Any, Any]] = {}
         self._landed.connect(self._land, Qt.ConnectionType.QueuedConnection)
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name in self._states:
-            if self._values[name] != value:
-                self._values[name] = value
-                getattr(self, f"{name}Changed").emit()
+            self.assign(**{name: value})
         else:
             super().__setattr__(name, value)
+
+    def assign(self, **changes: Any) -> None:
+        """Assign several states, each notifying once if it changed, after all are in place:
+        a slot that reads several never sees half of a change."""
+        changed = [key for key, value in changes.items() if self._values[key] != value]
+        for key in changed:
+            self._values[key] = changes[key]
+        for key in changed:
+            getattr(self, f"{key}Changed").emit()
+
+    def renew(self, name: str, value: Any) -> None:
+        """Assign a state and notify even if it compares equal: what it holds changed in place."""
+        self._values[name] = value
+        getattr(self, f"{name}Changed").emit()
 
     def launch(
         self,
@@ -244,8 +256,7 @@ class Bridge(QObject, metaclass=_Kit):
         """
         stamp = self._stamps[key] = self._stamps.get(key, 0) + 1
         job = _Launch(key, stamp, work)
-        job.done, job.failed = done, failed
-        self._flying.add(job)
+        self._flying[job] = (done, failed)
         job.thread = threading.Thread(
             target=_run_launch,
             args=(weakref.ref(self), job),
@@ -254,36 +265,47 @@ class Bridge(QObject, metaclass=_Kit):
         )
         job.thread.start()
 
-    def drop_launches(self, key: str | None = None) -> None:
-        """Forget what is in flight: no result lands, of ``key`` (any key without one)."""
-        for one in self._stamps:
-            if key in (None, one):
-                self._stamps[one] += 1
+    def drop_launches(self, *keys: str) -> None:
+        """Forget what is in flight under ``keys`` (any key if none): no result lands."""
+        for key in keys or list(self._stamps):
+            self._stamps[key] = self._stamps.get(key, 0) + 1
 
-    def join_launches(self, timeout: float) -> bool:
-        """Wait up to ``timeout`` seconds for the threads of what is in flight; True if all ended."""
-        for job in list(self._flying):
-            if job.thread is not None:
-                job.thread.join(timeout)
-        return not any(
-            j.thread is not None and j.thread.is_alive() for j in self._flying
-        )
+    def release_launches(self) -> None:
+        """For a closing bridge: nothing in flight lands, and nothing it would call is held
+        (the bridge then dies by reference counting, on the GUI thread)."""
+        self.drop_launches()
+        self._flying.clear()
 
     def launching(self, key: str | None = None) -> bool:
         """Whether a launch (of ``key``, or any) has not landed yet."""
         return any(key in (None, job.key) for job in self._flying)
 
+    def join_launches(self, seconds: float) -> list[str]:
+        """Wait up to ``seconds`` in all for what is in flight (a closing bridge); the keys
+        still running after it."""
+        end = time.monotonic() + seconds
+        for job in list(self._flying):
+            if job.thread is not None:
+                job.thread.join(max(0.0, end - time.monotonic()))
+                if not job.thread.is_alive():
+                    self._flying.pop(
+                        job, None
+                    )  # over: its landing is no longer waited for
+        return sorted(
+            {job.key for job in self._flying if job.thread and job.thread.is_alive()}
+        )
+
     @Slot(object)
     def _land(self, job: _Launch) -> None:
-        self._flying.discard(job)
+        done, failed = self._flying.pop(job, (None, None))
         if job.stamp != self._stamps.get(job.key):
             return
         try:
             if job.error is None:
-                assert job.done is not None
-                job.done(job.outcome)
-            elif job.failed is not None:
-                job.failed(job.error)
+                assert done is not None
+                done(job.outcome)
+            elif failed is not None:
+                failed(job.error)
             else:
                 raise job.error
         except (

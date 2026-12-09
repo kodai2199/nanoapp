@@ -54,7 +54,10 @@ def test_a_preview_that_reads_nothing_says_why(queue_set: QueueSet) -> None:
     }
     queue_set.fake.refuse["series_values"] = RuntimeError("boom")
     shown = queue_set.queue.seriesPreview("vds", "1")
-    assert shown["problem"] == {"code": "internal", "detail": ["boom"]}
+    assert shown["problem"] == {
+        "code": "internal",
+        "detail": [],
+    }  # the action refused it
 
 
 def test_a_preview_with_no_experiment_or_no_project_says_so(

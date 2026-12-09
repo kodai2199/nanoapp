@@ -6,6 +6,7 @@ series dialog. Built on the fake's queue states (`_run_fake`: `queue`, `queue-id
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from typing import Any
 
@@ -49,7 +50,9 @@ def core_says(page: PageScreen, **changes: Any) -> None:
 
 def refuse(page: PageScreen, action: str, code: str, detail: Any = "") -> str:
     """The bridge refuses `action`: what the page's message line says."""
-    page.screen.shown.bridges.queue.refused.emit(action, code, detail)
+    page.screen.shown.bridges.queue.refused.emit(
+        action, code, detail if code == "internal" else json.dumps(detail)
+    )
     page.screen.shown.settle()
     return message(page)
 

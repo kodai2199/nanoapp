@@ -492,7 +492,7 @@ class Plugins(Bridge):
         self._shut = True
         self._stop.set()
         self._unchanging()
-        if not self.join_launches(JOIN_WAIT):
+        if self.join_launches(JOIN_WAIT):
             log.error("A plugins job did not end in %s seconds", JOIN_WAIT)
         self.drop_launches()
         self.busy = False

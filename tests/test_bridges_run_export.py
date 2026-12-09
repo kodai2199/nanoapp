@@ -90,23 +90,6 @@ def test_a_job_whose_ending_raises_is_told_too(
     assert seen[0][:2] == ("export", "internal") and seen[0][2]
 
 
-def test_the_runs_bridge_tells_a_job_whose_ending_raises(
-    run_set: RunSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    runs = run_set.runs
-    seen = collect_pairs(runs.refused, 3)
-
-    class Job:
-        kind, error, outcome = "export", None, None
-
-    def broke(job: object) -> None:
-        raise RuntimeError("the ending broke")
-
-    monkeypatch.setattr(runs, "_done_export", broke)
-    runs._on_job(Job())  # type: ignore[arg-type]
-    assert seen == [("export", "internal", "the ending broke")]
-
-
 def test_the_result_says_while_the_exports_are_being_written(
     run_set: RunSet, tmp_path: Path
 ) -> None:

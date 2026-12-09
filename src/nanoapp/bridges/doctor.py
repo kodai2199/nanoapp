@@ -211,7 +211,7 @@ class Doctor(Bridge):
     def shutdown(self) -> None:
         """Wait for the checks (the app is quitting)."""
         self._shut = True
-        if not self.join_launches(JOIN_WAIT):
+        if self.join_launches(JOIN_WAIT):
             log.error("The doctor's checks did not end in %s seconds", JOIN_WAIT)
         self.drop_launches()
         self.busy = False

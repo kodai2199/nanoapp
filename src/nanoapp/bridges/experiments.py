@@ -488,7 +488,7 @@ class Experiments(Bridge):
         for plugin, stop in self._stops.items():
             stop.set()
             self._hub.set_building(plugin, False)
-        if not self.join_launches(JOIN_WAIT):
+        if self.join_launches(JOIN_WAIT):
             log.error("An experiments job did not end in %s seconds", JOIN_WAIT)
         self.drop_launches()
 

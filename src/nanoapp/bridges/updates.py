@@ -372,7 +372,7 @@ class Updates(Bridge):
     def shutdown(self) -> None:
         """Wait for the job (the app is quitting)."""
         self._shut = True
-        if not self.join_launches(JOIN_WAIT):
+        if self.join_launches(JOIN_WAIT):
             log.error("An updates job did not end in %s seconds", JOIN_WAIT)
         self.drop_launches()
 

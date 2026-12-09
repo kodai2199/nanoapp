@@ -190,21 +190,43 @@ def test_a_done_that_raises_is_refused_not_lost(probe: Probe) -> None:
     assert told == [("k", "internal", "in done")]
 
 
-def test_join_launches_waits_for_the_threads_in_flight(probe: Probe) -> None:
+def test_assign_notifies_after_every_value_is_in_place(probe: Probe) -> None:
+    seen: list[tuple[str, bool]] = []
+    probe.titleChanged.connect(lambda: seen.append((probe.title, probe.busy)))
+    probe.assign(title="a", busy=True, rows=[])
+    assert seen == [("a", True)]
+
+
+def test_join_launches_waits_for_the_work_and_names_what_stays(probe: Probe) -> None:
     gate = threading.Event()
-    probe.launch("k", lambda: gate.wait(20), done=lambda outcome: None)
-    assert probe.join_launches(0.05) is False
+    probe.launch("slow", gate.wait, lambda _: None)
+    assert probe.join_launches(0.05) == ["slow"]
     gate.set()
-    assert probe.join_launches(5.0) is True
-    wait_for(lambda: not probe.launching())
+    assert probe.join_launches(5.0) == []
 
 
-def test_dropping_one_key_leaves_the_others_landing(probe: Probe) -> None:
-    gate = threading.Event()
+def test_drop_launches_of_some_keys_leaves_the_others(probe: Probe) -> None:
     landed: list[str] = []
-    probe.launch("a", lambda: gate.wait(20), done=lambda _: landed.append("a"))
-    probe.launch("b", lambda: gate.wait(20), done=lambda _: landed.append("b"))
+    probe.launch("a", lambda: "a", landed.append)
+    probe.launch("b", lambda: "b", landed.append)
     probe.drop_launches("a")
+    wait_for(lambda: not probe.launching())
+    wait_for(lambda: landed == ["b"])
+
+
+def test_a_flying_launch_holds_no_qobject_for_its_thread_to_drop(probe: Probe) -> None:
+    from tests.test_bridges_bench_notifier import reaches_qobject
+
+    gate = threading.Event()
+    probe.launch("slow", gate.wait, lambda _: probe.rows)
+    jobs = list(probe._flying)
+    assert jobs and not any(reaches_qobject(job.work) for job in jobs)
     gate.set()
     wait_for(lambda: not probe.launching())
-    assert landed == ["b"]
+
+
+def test_renew_notifies_even_when_the_value_is_equal(probe: Probe) -> None:
+    seen: list[int] = []
+    probe.rowsChanged.connect(lambda: seen.append(1))
+    probe.renew("rows", [])
+    assert seen == [1]

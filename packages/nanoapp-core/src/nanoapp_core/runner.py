@@ -769,10 +769,15 @@ class Runner:
         """`start`'s body; `check` says what runs, `analysis` the inputs of an analysis."""
         pending: _Run | None = None
         ctx: dict[str, bool] = {}  # over: start() is settled; again: Ctrl+C came again
-        self._actor.ask(
-            StartRequested()
-        )  # the one decision: closed, ending, active, or ours
+        accepted = False  # the slot is ours: from here on, one way out
         try:
+            try:
+                # the one decision: closed, ending, active, or ours
+                self._actor.ask(StartRequested())
+            except KeyboardInterrupt:  # the answer came (`ask` waits for it): accepted
+                accepted = True
+                raise
+            accepted = True
             entry, bound, used, values, chosen = check()
             taken = self._take_over(bound, kept or {})
             pending = _Run(uuid.uuid4().hex[:12], bound, used)
@@ -798,6 +803,8 @@ class Runner:
             self._actor.wait(Cond.NOT_STARTING, _START_OVER_WAIT)
             return run.id
         except BaseException as exc:
+            if not accepted:  # refused: the slot was never ours
+                raise
             # One way out, whatever came and whenever (see `_settle`). A Ctrl+C that lands
             # inside it, or after `_begin` returned, only brings us back here.
             outcome: str | BaseException | None = None

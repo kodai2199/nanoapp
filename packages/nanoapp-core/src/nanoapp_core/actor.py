@@ -175,12 +175,12 @@ class Actor:
         if not answered:
             raise TimeoutError(f"no answer to {type(event).__name__}")
         value = ticket.value
-        if interrupted is not None:
-            raise interrupted
-        if isinstance(value, Denied):
-            raise Refused(value.text, value.code)
+        if isinstance(value, Denied):  # a refusal is raised first: an interrupt that
+            raise Refused(value.text, value.code)  # follows means the event was applied
         if isinstance(value, BaseException):
             raise value
+        if interrupted is not None:
+            raise interrupted
         return value
 
     def snapshot(self) -> Machine:

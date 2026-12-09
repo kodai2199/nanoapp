@@ -198,23 +198,23 @@ limits: a value beyond the maximum voltage is refused with **Beyond the safety l
 the channel moves, **Set**{.ui} becomes **Stop**{.ui} (or press <kbd>Esc</kbd>); the channel goes back to zero. The field
 is greyed when the channel cannot be set (no channel chosen, instrument not connected, no limits); point at it to read why.
 
-## A channel that is held {#held}
+## A channel that is kept on {#kept}
 
-An experiment can end a source in two ways: **Zero**{.ui}, which brings it back to 0 V, or **Hold**{.ui}, which leaves it where it
-is (see [the form](experiments.md#roles-card)). A held channel keeps its voltage and its output on, so you can look at the
+An experiment can end a source in two ways: **Zero**{.ui}, which brings it back to 0 V, or **Keep on**{.ui}, which leaves it where it
+is (see [the form](experiments.md#roles-card)). A kept channel keeps its voltage and its output on, so you can look at the
 sample with the field still applied.
 
 The bench says so wherever the channel appears:
 
-- on the instrument's card the row reads **held at 0.500 V** in amber, with a **Zero**{.ui} button;
+- on the instrument's card the row reads **kept on at 0.500 V** in amber, with a **Zero**{.ui} button;
 - on the role's card the same, in the row of the channel;
 - the line under the title and the status line at the bottom name the channel, for example "Sources 1 at 0.500 V".
 
 **Zero**{.ui} brings that one channel back to 0 V, in steps no bigger than **Largest jump**{.ui}.
 **All outputs to 0 V**{.ui} does the same for every channel. Both are greyed during a run.
 
-A held channel belongs to the next run that picks it: that run starts from the held value, and its record says so. Any other
-run is refused until you zero the channel; the experiment's card says, for example, "Sources 1 held at 0.500 V: zero it on
+A kept channel belongs to the next run that picks it: that run starts from the kept value, and its record says so. Any other
+run is refused until you zero the channel; the experiment's card says, for example, "Sources 1 kept on at 0.500 V: zero it on
 the bench". A queue waits for the same reason. Until then you cannot give the role another channel.
 
 ## All outputs to 0 V {#zero}
@@ -227,11 +227,11 @@ lets go of the instruments, and a sheet says so (**Bringing outputs to zero…**
 says so, and you can **Stay**{.ui} on the bench, **Try again**{.ui}, or **Leave anyway**{.ui}. Leave anyway lets the instruments go
 as they are, each with one last try at zero. Do that only after you have looked at the instruments.
 
-A held channel is not a problem for the bench, but it is for leaving. If you leave the project while a run holds a channel,
-NanoApp asks first (**Leave now?**{.ui}): it says how many channels are held and that leaving brings them to zero. **Stay**{.ui}
-keeps the project open and the channel held. **Leave**{.ui} brings it to zero, as above, and goes.
+A kept channel is not a problem for the bench, but it is for leaving. If you leave the project while a run keeps a channel on,
+NanoApp asks first (**Leave now?**{.ui}): it says how many channels are kept on and that leaving brings them to zero. **Stay**{.ui}
+keeps the project open and the channel kept on. **Leave**{.ui} brings it to zero, as above, and goes.
 
-![Leaving a project while a channel is held](../assets/pictures/leaving-held.png)
+![Leaving a project while a channel is kept on](../assets/pictures/leaving-kept.png)
 
 A banner **NOT safe** appears on every section of the project while any channel may still be live. See
 [When something goes wrong](problems.md#bench-problems).

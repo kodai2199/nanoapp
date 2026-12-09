@@ -1,7 +1,7 @@
-"""Review fixes of M6.4 steps 7-8, batch B: Before this run, the leaving sheet, held words, the queue
+"""Review fixes of M6.4 steps 7-8, batch B: Before this run, the leaving sheet, kept words, the queue
 row's summary. A summary the plugin leaves empty is a ready one; a dialog never pushes its buttons off
-the window; the sheet lists the channels of a list role; held channels are named as the bench names
-them; the refusal "held" is a list; "Show more" is a button; plugin lines are plain text."""
+the window; the sheet lists the channels of a list role; kept channels are named as the bench names
+them; the refusal "kept" is a list; "Show more" is a button; plugin lines are plain text."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from PySide6.QtQml import QQmlEngine, QQmlExpression
 from nanoapp import _run_fake as run_fake
 from nanoapp import _bench_fake as bench_fake
 from nanoapp_core.formcheck import ConfirmResult
-from nanoapp_core.live import HeldChannel
+from nanoapp_core.live import KeptChannel
 from nanoapp_core.errors import BenchRefused
 from tests.bench_screen_support import Make as BenchMake
 from tests.bench_screen_support import ready
@@ -33,7 +33,7 @@ from tests.test_experiment_page_confirm_m64 import (
     pulses,
     starts,
 )
-from tests.test_held_result_m64 import detail, hold
+from tests.test_kept_result_m64 import detail, hold
 from tests.test_leaving_screen import (
     going,
     shown_sheet,
@@ -149,20 +149,20 @@ def test_forty_lines_scroll_and_the_buttons_stay_in_the_window(
     closed(page)
 
 
-def test_twenty_four_held_channels_do_not_push_leave_off_the_window(
+def test_twenty_four_kept_channels_do_not_push_leave_off_the_window(
     experiments_screen: Make,
 ) -> None:
-    screen = going(experiments_screen, "leaving-held")
+    screen = going(experiments_screen, "leaving-kept")
     live = screen.fake.live
-    live.held_channels = [
-        HeldChannel("smu1", f"c{i}", 0.5, "V", "r1", f"sources[{i}]") for i in range(24)
+    live.kept_channels = [
+        KeptChannel("smu1", f"c{i}", 0.5, "V", "r1", f"sources[{i}]") for i in range(24)
     ]
     live.fire("roles")
-    until(lambda: len(screen.shown.bridges.bench.held) == 24, what="24 held")
+    until(lambda: len(screen.shown.bridges.bench.kept) == 24, what="24 kept")
     way_escape(screen)
     shown_sheet(screen)
     screen.shown.settle()
-    assert len(screen.items("leavingHeldRow")) == 24
+    assert len(screen.items("leavingKeptRow")) == 24
     body = screen.one("dialogBody").item()
     assert body.height() <= screen.shown.window.height() * 0.6 + 1
     assert inside(screen, "leavingStay") and inside(screen, "leavingConfirm")
@@ -204,7 +204,7 @@ def test_the_stopping_sheet_lists_the_channels_of_a_list_role(
     assert {r["name"] for r in want} >= {"sources[0]", "sources[1]"}
     assert len(screen.items("leavingRow")) == len(want)
     readings = [str(h.property("text")) for h in screen.items("leavingReading")]
-    assert "0.500 V" in readings  # the held source's reading
+    assert "0.500 V" in readings  # the kept source's reading
 
 
 # --- B4: the idle title of a map ------------------------------------------------------------------
@@ -228,23 +228,23 @@ def test_an_idle_map_plot_has_the_title_it_has_when_it_runs(
     assert page.screen.one("idleTitle").property("text") == "R against Gate and bias"
 
 
-# --- B5: held words name the role as the bench does -----------------------------------------------
+# --- B5: kept words name the role as the bench does -----------------------------------------------
 
 
 @pytest.fixture
-def held_on_lists(monkeypatch: pytest.MonkeyPatch) -> str:
+def kept_on_lists(monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setitem(
         run_fake.STATES,
-        "done-held-lists",
-        lambda: replace(run_fake.STATES["done-held"](), bench="lists"),
+        "done-kept-lists",
+        lambda: replace(run_fake.STATES["done-kept"](), bench="lists"),
     )
-    return "done-held-lists"
+    return "done-kept-lists"
 
 
-def test_the_result_line_names_a_held_role_by_its_label(
-    experiments_screen: Make, held_on_lists: str
+def test_the_result_line_names_a_kept_role_by_its_label(
+    experiments_screen: Make, kept_on_lists: str
 ) -> None:
-    page = open_run(experiments_screen, held_on_lists)
+    page = open_run(experiments_screen, kept_on_lists)
     hold(
         page,
         (
@@ -254,42 +254,42 @@ def test_the_result_line_names_a_held_role_by_its_label(
         ),
     )
     assert (
-        "Lock-in held at 1.000 V, Sources 2 held at 0.500 V, Sources 6 held"
+        "Lock-in kept on at 1.000 V, Sources 2 kept on at 0.500 V, Sources 6 kept on"
         in detail(page)
     )
 
 
-# --- B6: the refusal "held" is a list -------------------------------------------------------------
+# --- B6: the refusal "kept" is a list -------------------------------------------------------------
 
 
-def test_a_held_refusal_is_worded_from_its_parts(bench_screen: BenchMake) -> None:
+def test_a_kept_refusal_is_worded_from_its_parts(bench_screen: BenchMake) -> None:
     screen = ready(bench_screen, bench_fake.lists_view())
     screen.live.refuse["remove_channel"] = BenchRefused(
-        "held", ("sources[0]", "lockin1:aux1", 0.5, "V")
+        "kept", ("sources[0]", "lockin1:aux1", 0.5, "V")
     )
     seen: list[Any] = []
     screen.bench.refused.connect(lambda action, code, info: seen.append((code, info)))
     screen.shown.click(screen.items("removeChannel")[0])
     until(lambda: screen.items("benchMessage") != [], what="the reason")
-    assert seen == [("held", ["sources[0]", "lockin1:aux1", 0.5, "V"])]
+    assert seen == [("kept", ["sources[0]", "lockin1:aux1", 0.5, "V"])]
     assert (
         screen.one("benchMessage").property("text")
-        == "Sources 1 is held at 0.500 V: zero it on the bench first."
+        == "Sources 1 is kept on at 0.500 V: zero it on the bench first."
     )
 
 
-def test_a_held_refusal_with_no_value_is_worded_without_one(
+def test_a_kept_refusal_with_no_value_is_worded_without_one(
     bench_screen: BenchMake,
 ) -> None:
     screen = ready(bench_screen, bench_fake.lists_view())
     screen.bench.refused.emit(
-        "removeChannel", "held", ["sources[0]", "lockin1:aux1", None, "V"]
+        "removeChannel", "kept", ["sources[0]", "lockin1:aux1", None, "V"]
     )
     until(
         lambda: (
             screen.items("benchMessage") != []
             and screen.one("benchMessage").property("text")
-            == "Sources 1 is held: zero it on the bench first."
+            == "Sources 1 is kept on: zero it on the bench first."
         ),
         what="the words",
     )

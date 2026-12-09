@@ -83,21 +83,21 @@ Why settings sit on the role and not in a long list of parameters: you add a sou
 come with it, and you take it off, they go. The experiment's check reads `source.settings.use` and
 needs no matching up of "source 3" with "start of source 3".
 
-## At the end: zero or hold {#endings}
+## At the end: zero or keep {#endings}
 
 When a run ends, every channel it used goes to its safe state. For a DC source that is a walk back to
-0 V. A kind can also allow another ending: **hold**, which leaves the channel at its value with its
-output on. A lock-in's own reference, for example, is never switched off: it only holds.
+0 V. A kind can also allow another ending: **keep**, which leaves the channel at its value with its
+output on. A lock-in's own reference, for example, is never switched off: it can only be kept on.
 
 The driver's kind says which endings it allows, and the first is the default. The role can narrow
 that, and the form offers the endings both allow:
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/holds/holds.py:ending"
+--8<-- "packages/nanoapp-core/tests/plugins/keeps/keeps.py:ending"
 ```
 
-- `at_end=("hold", "zero")` on a role says the run may do either, and holds by default.
-- When a role allows both, the form shows **At the end**{.ui} with **Zero**{.ui} and **Hold**{.ui}, for
+- `at_end=("keep", "zero")` on a role says the run may do either, and keeps by default.
+- When a role allows both, the form shows **At the end**{.ui} with **Zero**{.ui} and **Keep on**{.ui}, for
   each channel. When it allows only one, there is no choice to show.
 - `Role(...)` holds the options of a single role, and `Roles(...)` of a list. They take the
   same `each`, `at_end`, `label` and `help`.
@@ -105,20 +105,20 @@ that, and the form offers the endings both allow:
 What the user sees:
 
 - **Zero** walks the channel to its safe value, as it always did.
-- **Hold** leaves the channel where it is. The result of the run says so (for example "gate held
-  1.20 V"), the run's record keeps it, and the bench shows the channel as held, with a **Zero**{.ui}
+- **Keep** leaves the channel where it is. The result of the run says so (for example "gate kept on
+  1.20 V"), the run's record keeps it, and the bench shows the channel as kept on, with a **Zero**{.ui}
   button.
-- A held channel belongs to the next run that picks it. That run starts from the held value, and
-  its record says so. Any other run that wants the channel is refused ("aux1 held at 0.50 V: zero it
+- A kept channel belongs to the next run that picks it. That run starts from the kept value, and
+  its record says so. Any other run that wants the channel is refused ("aux1 kept on at 0.50 V: zero it
   on the bench"), and the queue holds there with that reason.
 
 Why: a lock-in measurement often needs a gate that stays on between two runs, and a quiet refusal
 is safer than a surprise voltage.
 
 You write nothing for any of this. The SDK does the ending when your function returns, fails or is
-stopped, and your code never sets the held state itself.
+stopped, and your code never sets the kept state itself.
 
-In tests, `testing.run` returns `result.held`, the channels that ended held; see
+In tests, `testing.run` returns `result.kept`, the channels that left on; see
 [Testing](testing.md).
 
 Next: [the form](form.md).

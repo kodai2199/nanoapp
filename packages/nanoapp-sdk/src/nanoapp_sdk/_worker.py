@@ -38,7 +38,7 @@ from nanoapp_sdk._engine import (
     _Sink,
     arrange,
     bind,
-    held_state,
+    kept_state,
     play,
     play_sets,
 )
@@ -888,23 +888,23 @@ class _DriverWorker(_Worker):
             self._guard()
             active = self._the_run(params)
             active.control.disarm()
-            results, held = {}, {}
+            results, kept = {}, {}
             for name, (kind, link) in active.links.items():
                 if not self._connected:
                     results[name] = "the driver is not connected"
                     continue
                 try:
-                    if link.at_end == "hold":  # left as it is, and said so
-                        state = held_state(kind, link)
+                    if link.at_end == "keep":  # left as it is, and said so
+                        state = kept_state(kind, link)
                         if state is not None:
-                            held[name] = state
+                            kept[name] = state
                     else:
                         kind.make_safe(link)
                     results[name] = None
                 except Exception as exc:
                     results[name] = str(exc) or type(exc).__name__
             active.readings.flush_quietly()  # the true last state: after the walk, 0 V
-            return {"results": results, "held": held} if held else {"results": results}
+            return {"results": results, "kept": kept} if kept else {"results": results}
 
     def _end(self, params):
         with self._busy:
@@ -939,11 +939,11 @@ class _DriverWorker(_Worker):
                 run.control.disarm()
                 for name, (kind, link) in run.links.items():
                     if (
-                        link.at_end == "hold"
-                    ):  # only the core remembers a hold, and it is gone
+                        link.at_end == "keep"
+                    ):  # only the core remembers a keep, and it is gone
                         zeroed = "zero" in kind.at_end
                         _complain(
-                            f"input ended: '{name}' was to be held; "
+                            f"input ended: '{name}' was to be kept on; "
                             + (
                                 "made safe instead"
                                 if zeroed

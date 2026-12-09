@@ -1,6 +1,6 @@
 """What a saved run records since M6.4 (F4, F6-F9, R5, R7, R14): a layout's columns and
 plots, the files in `inputs/` and their hash, each role's settings, ending and what it was
-left holding, the bindings taken over held, the confirmed lines, a start that never ran."""
+left holding, the bindings taken over kept, the confirmed lines, a start that never ran."""
 
 import hashlib
 import importlib.util
@@ -22,7 +22,7 @@ def _load(name, file):
     return module
 
 
-rig = _load("record_m64_held", "held_rig.py")
+rig = _load("record_m64_kept", "kept_rig.py")
 picks = _load("record_m64_picks", "test_cli_picks.py")
 make_rig, run, requests, token = rig.make_rig, rig.run, rig.requests, rig.token
 exp, BOTH = rig.exp, rig.BOTH
@@ -66,7 +66,7 @@ def test_a_fixed_run_has_no_layout_flag_and_records_that_it_ran(
         {"name": "vg", "unit": "V"},
         {"name": "elapsed", "unit": "s"},
     ]
-    assert record["ran"] is True and record["source"]["bench"]["started_held"] == []
+    assert record["ran"] is True and record["source"]["bench"]["started_kept"] == []
     assert "problems" not in record
 
 
@@ -85,7 +85,7 @@ def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, co
         "--setting",
         "sources[1].value=0.5",
         "--end",
-        "sources[1]=hold",
+        "sources[1]=keep",
     )
     record = read(folder)
     assert record["layout"] is True
@@ -100,9 +100,9 @@ def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, co
     assert first["settings"]["use"] == "inner" and "value" not in first["settings"]
     assert first["settings"]["points"] == 3
     assert second["settings"]["value"] == 0.5 and "points" not in second["settings"]
-    assert second["at_end"] == "hold" and first["at_end"] == "zero"
-    assert second["held"] == {"value": 0.5, "unit": "V"}
-    assert first["held"] is None
+    assert second["at_end"] == "keep" and first["at_end"] == "zero"
+    assert second["kept"] == {"value": 0.5, "unit": "V"}
+    assert first["kept"] is None
     assert first["limit_units"] == {
         "max_level": "V",
         "max_step": "V",
@@ -188,22 +188,22 @@ def test_a_parameter_hidden_by_when_is_not_recorded_and_a_file_is_not_a_value(tm
     assert (tmp_path / "inputs" / "a.csv").read_bytes() == b"1\n"
 
 
-def test_a_channel_left_held_is_in_the_record_and_a_take_over_says_so(
+def test_a_channel_left_kept_is_in_the_record_and_a_take_over_says_so(
     make_rig, tmp_path, run, requests
 ):
     bench = rig.two_rig(make_rig, tmp_path)
-    first = run(bench, BOTH, exp("holds_gate"), {"level": 0.5})
+    first = run(bench, BOTH, exp("keeps_gate"), {"level": 0.5})
     roles = {r["name"]: r for r in read(folder_of(first))["source"]["bench"]["roles"]}
-    assert roles["gate"]["at_end"] == "hold"
-    assert roles["gate"]["held"] == {"value": 0.5, "unit": "V"}
-    assert roles["drain"]["held"] is None
-    assert read(folder_of(first))["source"]["bench"]["started_held"] == []
+    assert roles["gate"]["at_end"] == "keep"
+    assert roles["gate"]["kept"] == {"value": 0.5, "unit": "V"}
+    assert roles["drain"]["kept"] is None
+    assert read(folder_of(first))["source"]["bench"]["started_kept"] == []
     out = run(bench, BOTH, exp("refused"))
     record = read(folder_of(out))
-    assert record["source"]["bench"]["started_held"] == ["gate"]
+    assert record["source"]["bench"]["started_kept"] == ["gate"]
     assert record["ran"] is False
     assert [p["field"] for p in record["problems"]] == ["level"]
-    assert {r["name"]: r["held"] for r in record["source"]["bench"]["roles"]} == {
+    assert {r["name"]: r["kept"] for r in record["source"]["bench"]["roles"]} == {
         "gate": None,
         "drain": None,
     }

@@ -29,7 +29,7 @@ class Blocker:
     not-safe (role, channel), preparing (plugin), missing-role (role, kind), wrong-kind (role,
     kind wanted, kind bound; a fourth item, the methods the bound driver's kind lacks, when the
     kind is the right one), not-connected (role, instrument), limits-incomplete (role),
-    no-limits (role), held (role, channel, value, unit: a run left it held and this
+    no-limits (role), kept (role, channel, value, unit: a run left it on and this
     experiment does not use it; role is the bench's name for it, "sources[2]" in a list),
     output-not-zero (role, value), bench-busy (), wrong-shape (role, shape
     the experiment wants: the bench gave a channel for a list or a list for a single role),
@@ -56,8 +56,8 @@ class Refused(Exception):
     not_safe_unknown: bool = False
     # a request whose picks do not fit: `{"field", "message"}`, each on the form's own field
     problems: tuple[Mapping, ...] = ()
-    # a channel the bench holds that no role of the run uses: (role, channel, value, unit)
-    held: tuple = ()
+    # a channel the bench keeps on that no role of the run uses: (role, channel, value, unit)
+    kept: tuple = ()
 
     def __init__(self, message: str = "", code: str = "", detail: object = "") -> None:
         super().__init__(message)

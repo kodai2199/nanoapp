@@ -214,7 +214,7 @@ def _parser() -> _Parser:
         "--end",
         action="append",
         default=[],
-        metavar="ROLE[i]=zero|hold",
+        metavar="ROLE[i]=zero|keep",
         help="how the i-th channel picked for a role ends (repeatable)",
     )
     run.add_argument(
@@ -559,8 +559,8 @@ def _roles_of(entry, bench, picks, role_settings, endings):
     for item in endings:
         where, equals, text = item.partition("=")
         name, index = _place(where, "--end")
-        if not (equals and text in ("zero", "hold")):
-            raise _CliError(f"--end needs role[i]=zero|hold; got '{item}'")
+        if not (equals and text in ("zero", "keep")):
+            raise _CliError(f"--end needs role[i]=zero|keep; got '{item}'")
         if name not in decls:
             raise _CliError(
                 f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"

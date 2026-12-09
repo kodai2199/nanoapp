@@ -103,16 +103,16 @@ def test_counts_stay_within_min_and_max():
 
 
 def test_the_ending_must_be_one_the_role_or_the_driver_allows():
-    allow = lambda role, channel: ("zero", "hold")  # noqa: E731
+    allow = lambda role, channel: ("zero", "keep")  # noqa: E731
     # the role declares none: the driver's kind speaks
-    chosen, problems = check({"sources": (Pick(SRC[0], at_end="hold"),)}, endings=allow)
-    assert problems == [] and chosen[1].at_end == "hold"
+    chosen, problems = check({"sources": (Pick(SRC[0], at_end="keep"),)}, endings=allow)
+    assert problems == [] and chosen[1].at_end == "keep"
     _, problems = check(
-        {"sources": (Pick(SRC[0], at_end="hold"),)}, endings=lambda r, c: ("zero",)
+        {"sources": (Pick(SRC[0], at_end="keep"),)}, endings=lambda r, c: ("zero",)
     )
     assert fields(problems) == ["sources[0]"]
     # the role declares its own endings: they win over the driver's
-    role = RoleDecl("gate", "SourceMeter", (), at_end=("hold",))
+    role = RoleDecl("gate", "SourceMeter", (), at_end=("keep",))
     _, problems = check_roles(
         [role], {"gate": ["m:a"]}, {"gate": Pick("m:a", at_end="zero")}, endings=allow
     )
@@ -223,10 +223,10 @@ def test_a_run_with_picks_binds_them_in_order_with_their_settings(rig_for):
 def test_a_run_can_hold_an_ending_the_pick_names(rig_for):
     rig, result = run(
         rig_for,
-        roles={"sources": (Pick("lockin1:aux2", {"value": 0.5}, at_end="hold"),)},
+        roles={"sources": (Pick("lockin1:aux2", {"value": 0.5}, at_end="keep"),)},
     )
     assert result.state == RunState.DONE and result.safe
-    assert result.held["sources[0]"]["value"] == 0.5
+    assert result.kept["sources[0]"]["value"] == 0.5
 
 
 def test_a_pick_that_does_not_fit_refuses_the_start_with_its_problems(rig_for):

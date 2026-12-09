@@ -125,6 +125,15 @@ def _strings(block: dict, where: str, value: object, what: str) -> tuple[str, ..
     return tuple(value)
 
 
+def _endings(block: dict, where: str, value: object) -> tuple[str, ...]:
+    ends = _strings(block, where, value, "at_end")
+    if any(end not in ("zero", "keep") for end in ends):
+        raise ValueError(
+            f'{_where(block)}: {where} at_end may only list "zero" and "keep"'
+        )
+    return ends
+
+
 def _number(block: dict, where: str, value: object, what: str) -> float:
     if (
         isinstance(value, bool)
@@ -199,7 +208,7 @@ def _kind_decl(block: dict, data: object) -> KindDecl:
         bound=_optional_text(block, where, data.get("bound"), "bound"),
         zero=_number(block, where, data.get("zero", 0.0), "zero"),
         safe=_optional_text(block, where, data.get("safe"), "safe"),
-        at_end=_strings(block, where, data.get("at_end", ()), "at_end"),
+        at_end=_endings(block, where, data.get("at_end", ())),
         whole_instrument=_flag(block, where, data, "whole_instrument"),
         by_methods=_flag(block, where, data, "by_methods"),
         field_labels=dict(field_labels),
@@ -341,9 +350,7 @@ def _read_roles(block: dict) -> tuple[RoleDecl, ...]:
                 shape=shape,
                 min=low,
                 max=high,
-                at_end=None
-                if at_end is None
-                else _strings(block, where, at_end, "at_end"),
+                at_end=None if at_end is None else _endings(block, where, at_end),
                 settings=tuple(settings),
                 label=item.get("label"),
                 help=item.get("help"),

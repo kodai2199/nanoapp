@@ -38,8 +38,8 @@ quando i valori vanno bene.
 Alcuni esperimenti ti chiedono prima una conferma. **Avvia**{.ui} apre allora **Prima di questa misura**{.ui}: <kbd>Ctrl ↵</kbd> avvia, <kbd>↵</kbd> da solo
 no, <kbd>Esc</kbd> annulla. Vedi [Prima di questa misura](experiments.md#before-run).
 
-Una misura può essere rifiutata perché una precedente ha lasciato un canale [mantenuto](bench.md#held). La riga sotto **Avvia**{.ui} dice
-allora, per esempio, "Sources 1 mantenuto a 0.500 V: azzeralo dal banco". Vai al banco, premi **Azzera**{.ui} sul canale e avvia di nuovo.
+Una misura può essere rifiutata perché una precedente ha lasciato un canale [lasciato acceso](bench.md#kept). La riga sotto **Avvia**{.ui} dice
+allora, per esempio, "Sources 1 lasciato acceso a 0.500 V: azzerarlo dal banco". Vai al banco, premi **Azzera**{.ui} sul canale e avvia di nuovo.
 
 L'etichetta accanto al titolo passa da **Avvio**{.ui} a **In corso**{.ui}. Mentre la misura va:
 

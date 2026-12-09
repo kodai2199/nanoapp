@@ -19,8 +19,8 @@ the binding was last set or read, by the worker's clock. The list holds only the
 changed since the previous notice; at most four notices a second per worker (the latest values
 win), and one last notice after ``safe`` and before ``run.end`` is answered. The worker makes
 no call to the driver for it. In a driver worker ``bind`` items may carry ``"at_end"``, and
-the reply to ``safe`` may carry ``"held": {binding: {"value", "unit"}}`` beside ``"results"``:
-the channels left as they are (only when something is held).
+the reply to ``safe`` may carry ``"kept": {binding: {"value", "unit"}}`` beside ``"results"``:
+the channels left as they are (only when something is kept on).
 
 An experiment worker answers, any number of times and with or without a run (before
 ``start``, during it or after it, on the request thread): ``form`` with ``{"params": {...},
@@ -33,7 +33,7 @@ the author's own code as ``{"problems": [], "layout": null, "error": {"type", "m
 dicts), or ``{"lines": [], "error": {...}}`` likewise. ``roles`` is ``{role: null | pick |
 [pick, ...]}``, a pick being ``{"channel": text, "kind": text, "settings": {...}}``. ``start``
 takes the same ``roles`` (a pick may add ``"binding"``, the name the core routes ``kind.call``
-by, ``"role"`` or ``"role[i]"``, and ``"at_end"``, ``"zero"`` or ``"hold"``); an experiment's
+by, ``"role"`` or ``"role[i]"``, and ``"at_end"``, ``"zero"`` or ``"keep"``); an experiment's
 ``start`` without ``roles`` is refused. When the experiment has a ``layout``, the worker sends
 one notice before the first point, ``run.layout`` with ``{"run": <id>, "columns": [{"name",
 "unit", "label"?}], "plots": [...]}`` in the manifest's shapes.
@@ -58,7 +58,7 @@ same limit and before any instrument call; a problem, the author's error or an o
 refuses it with an error reply whose ``data`` is ``{"problems": [...]}`` (plus ``"error":
 {...}`` for the author's error), and two bindings with one name are refused with
 ``ParameterError``. At the end of input (the core has gone) every binding is made safe,
-``"hold"`` included, since only the core remembers a hold; the worker says so on standard
+``"keep"`` included, since only the core remembers a keep; the worker says so on standard
 error. The final ``run.state`` notice of an experiment worker also carries ``"started":
 true|false``: whether the experiment function was called (false when the layout was refused
 or raised first), so a core can skip making channels safe for a run that never touched them;

@@ -33,8 +33,8 @@ FocusScope {
         if (result.state === undefined)
             return ""
         const parts = []
-        // a channel left held is not "at zero": the line says where it was left instead
-        const outputs = result.safe === true && (result.held ?? []).length > 0 ? RunWords.heldList(result.held)
+        // a channel left on is not "at zero": the line says where it was left instead
+        const outputs = result.safe === true && (result.kept ?? []).length > 0 ? RunWords.keptList(result.kept)
             : RunWords.outputsText(result.safe ?? null)
         if (root.failed) {
             parts.push(outputs)

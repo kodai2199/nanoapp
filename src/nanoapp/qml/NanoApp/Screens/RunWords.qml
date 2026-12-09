@@ -355,22 +355,22 @@ QtObject {
         return text + " " + prefix + unit
     }
 
-    // What a held channel is called: its role as the bench names it ("Gate", "Sources 1"), never the binding name.
-    function heldName(role) {
+    // What a kept channel is called: its role as the bench names it ("Gate", "Sources 1"), never the binding name.
+    function keptName(role) {
         return BenchWords.roleNameOf(Bench.roles, String(role))
     }
 
-    // "gate held at 1.200 V" (a value the instrument would not tell: "gate held").
-    function heldText(role, value, unit) {
-        const name = heldName(role)
+    // "gate kept on at 1.200 V" (a value the instrument would not tell: "gate kept on").
+    function keptText(role, value, unit) {
+        const name = keptName(role)
         return typeof value === "number" && isFinite(value)
-            ? qsTr("%1 held at %2").arg(name).arg(reading(value, unit ?? ""))
-            : qsTr("%1 held").arg(name)
+            ? qsTr("%1 kept on at %2").arg(name).arg(reading(value, unit ?? ""))
+            : qsTr("%1 kept on").arg(name)
     }
 
-    // The channels a run left held (`Run.result.held`), for the result line.
-    function heldList(held) {
-        return (held ?? []).map(item => heldText(item.role, item.value, item.unit)).join(", ")
+    // The channels a run left on (`Run.result.kept`), for the result line.
+    function keptList(kept) {
+        return (kept ?? []).map(item => keptText(item.role, item.value, item.unit)).join(", ")
     }
 
     // What a finished action says (nothing for the ones that show themselves).

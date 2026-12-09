@@ -87,7 +87,7 @@ Other refusals:
 | "The project is closing" | You are leaving the project. |
 | "Could not start: something went wrong inside NanoApp" | A fault of NanoApp, not of your form. Try again; if it keeps happening, copy the message and tell whoever looks after NanoApp. |
 | "Could not start: %1" | The reason follows. |
-| "Sources 1 held at 0.500 V: zero it on the bench" | An earlier run left that channel on, and this run does not use it. Press **Zero**{.ui} on the bench, then start again. A queue waits for the same reason. See [A channel that is held](bench.md#held). |
+| "Sources 1 kept on at 0.500 V: zero it on the bench" | An earlier run left that channel on, and this run does not use it. Press **Zero**{.ui} on the bench, then start again. A queue waits for the same reason. See [A channel that is kept on](bench.md#kept). |
 | "The summary could not be made: %1" / "The summary stopped with an error: %1" | The experiment's own program could not write its **Before this run**{.ui} summary. Nothing started. The reason follows; show it to whoever wrote the experiment. |
 | "The form changed while the summary was made: start again" | You changed a value while the summary was being made. Press **Start**{.ui} again. |
 

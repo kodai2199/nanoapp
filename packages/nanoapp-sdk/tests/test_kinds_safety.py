@@ -290,19 +290,19 @@ def test_make_safe_with_a_read_back_that_is_not_finite_sends_zero_directly():
 # a kind that cannot be zeroed is never walked to zero ------------------------------
 
 
-class HoldOnly(Safe):
-    at_end = ("hold",)
+class KeepOnly(Safe):
+    at_end = ("keep",)
 
 
-def test_a_hold_only_kind_is_not_zeroed_but_still_calls_safe():
+def test_a_keep_only_kind_is_not_zeroed_but_still_calls_safe():
     link = Link({"max_step": 1.0}, read=3.0)
-    HoldOnly.make_safe(link)
+    KeepOnly.make_safe(link)
     assert link.calls == [("output_off",)]
 
 
-def test_a_hold_only_kind_without_safe_sends_nothing():
+def test_a_keep_only_kind_without_safe_sends_nothing():
     class Hold(kinds.SourceMeter):
-        at_end = ("hold",)
+        at_end = ("keep",)
 
     link = Link(read=3.0)
     link.state["voltage"] = 3.0

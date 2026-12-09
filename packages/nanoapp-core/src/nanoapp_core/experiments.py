@@ -38,7 +38,7 @@ _ORDER = (
     "not-connected",
     "limits-incomplete",
     "no-limits",
-    "held",
+    "kept",
     "output-not-zero",
     "bench-busy",
 )
@@ -161,8 +161,8 @@ def blockers(
     """Everything in the way of starting `entry`, the first reason first.
 
     Every fact comes from a field of `view`. `prepared` None skips the environment check
-    (an `PluginEntry` does not know its folder; `offers` supplies it). `roles` is the request's
-    `roles` (role -> None, a pick or a tuple of picks, read by their `.channel`): a held
+    (a `PluginEntry` does not know its folder; `offers` supplies it). `roles` is the request's
+    `roles` (role -> None, a pick or a tuple of picks, read by their `.channel`): a kept
     channel blocks unless the request would use it; `None`, or a role it does not name,
     means every bench channel of the role.
     """
@@ -183,12 +183,12 @@ def blockers(
         used = _used_channels(entry, view, roles)
         for item in view.roles:
             if (
-                item.held is not None
-                and not item.hold_only
+                item.kept is not None
+                and not item.keep_only
                 and item.channel is not None
                 and item.channel not in used
             ):
-                found.append(Blocker("held", (item.name, item.channel, *item.held)))
+                found.append(Blocker("kept", (item.name, item.channel, *item.kept)))
     if view is not None and (
         view.zero.state == "running"
         or view.paused
@@ -273,7 +273,7 @@ def _pick_blockers(wanted, role, view: BenchView | None) -> list[Blocker]:
             found.append(Blocker("limits-incomplete", (name,)))
         elif role.limits_state == "none":
             found.append(Blocker("no-limits", (name,)))
-    taken = role.held is not None or role.hold_only  # a held channel is taken over
+    taken = role.kept is not None or role.keep_only  # a kept channel is taken over
     if role.output is not None and role.output != role.zero and not taken:
         found.append(Blocker("output-not-zero", (name, role.output)))
     return found

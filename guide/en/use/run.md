@@ -36,8 +36,8 @@ values are fine.
 Some experiments ask you to confirm first. **Start**{.ui} then opens **Before this run**{.ui}: <kbd>Ctrl ↵</kbd> starts, <kbd>↵</kbd> alone does
 not, <kbd>Esc</kbd> cancels. See [Before this run](experiments.md#before-run).
 
-A run can be refused because an earlier one left a channel [held](bench.md#held). The line under **Start**{.ui} then says, for
-example, "Sources 1 held at 0.500 V: zero it on the bench". Go to the bench, press **Zero**{.ui} on the channel and start again.
+A run can be refused because an earlier one left a channel [kept on](bench.md#kept). The line under **Start**{.ui} then says, for
+example, "Sources 1 kept on at 0.500 V: zero it on the bench". Go to the bench, press **Zero**{.ui} on the channel and start again.
 
 The tag beside the title goes through **Starting**{.ui} to **Running**{.ui}. While it runs:
 

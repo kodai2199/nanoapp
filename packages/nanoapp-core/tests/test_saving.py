@@ -108,7 +108,7 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
     assert set(record["source"]) == {"bench"}
     assert set(record["source"]["bench"]) == {
         "roles",
-        "started_held",
+        "started_kept",
         "instruments",
         "safe",
         "not_safe",
@@ -143,7 +143,7 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
             "settings": {},
             "at_end": "zero",
             "limit_units": {"max_voltage": "V", "max_step": "V", "step_delay": "s"},
-            "held": None,
+            "kept": None,
         }
         for name, channel in (("gate", "a"), ("drain", "b"))
     ]

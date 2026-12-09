@@ -185,11 +185,11 @@ def test_a_file_is_checked_by_the_core_then_by_the_author(make):
 
 
 def test_a_check_that_raises_is_the_plugins_error_and_start_stays_off(make):
-    form = make({"gate": ["m:a"]}).form(Request("holds:holds:check_raises", {}))
+    form = make({"gate": ["m:a"]}).form(Request("keeps:keeps:check_raises", {}))
     assert not form.ok and form.problems == ()
     assert form.error["type"] == "ValueError"
     assert "the author's check broke" in form.error["message"]
-    assert form.error["file"].endswith("holds.py") and form.error["line"]
+    assert form.error["file"].endswith("keeps.py") and form.error["line"]
 
 
 def test_a_check_that_hangs_is_an_error_and_the_next_call_gets_a_new_worker(
@@ -205,7 +205,7 @@ def test_a_check_that_hangs_is_an_error_and_the_next_call_gets_a_new_worker(
 
     monkeypatch.setattr(formcheck, "WorkerProcess", Spy)
     check = make({"gate": ["m:a"]}, timeout=1.0)
-    request = Request("holds:holds:check_hangs", {})
+    request = Request("keeps:keeps:check_hangs", {})
     began = time.monotonic()
     first = check.form(request)
     assert time.monotonic() - began < 6 and first.error is not None
@@ -218,7 +218,7 @@ def test_a_check_that_hangs_is_an_error_and_the_next_call_gets_a_new_worker(
 
 def test_the_sdks_own_limit_answers_before_the_core_gives_up(make):
     check = make({"gate": ["m:a"]})
-    request = Request("holds:holds:check_hangs", {})
+    request = Request("keeps:keeps:check_hangs", {})
     first = check.form(request)
     assert first.error["type"] == "Timeout" and "5 s" in first.error["message"]
     assert check.pids() == []  # the worker still running the check was dropped
@@ -235,7 +235,7 @@ def test_a_form_call_after_the_sdks_limit_gets_a_new_worker_not_busy(make, monke
 
     monkeypatch.setattr(formcheck, "WorkerProcess", Spy)
     check = make({"gate": ["m:a"]})
-    request = Request("holds:holds:check_hangs", {})
+    request = Request("keeps:keeps:check_hangs", {})
     assert check.form(request).error["type"] == "Timeout"
     again = check.form(request)  # a fresh worker, not the one still busy
     assert again.error["type"] == "Timeout"

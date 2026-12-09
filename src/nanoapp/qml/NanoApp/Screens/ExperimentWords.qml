@@ -90,10 +90,10 @@ QtObject {
             return qsTr("%1 has no limits").arg(detail[0])
         case "output-not-zero":
             return qsTr("%1 is at %2 V: bring outputs to zero first").arg(detail[0]).arg(Number(detail[1]).toFixed(3))
-        case "held":
+        case "kept":
             return typeof detail[2] === "number"
-                ? qsTr("%1 held at %2: zero it on the bench").arg(RunWords.heldName(detail[0])).arg(RunWords.reading(detail[2], detail[3] ?? ""))
-                : qsTr("%1 is held: zero it on the bench").arg(RunWords.heldName(detail[0]))
+                ? qsTr("%1 kept on at %2: zero it on the bench").arg(RunWords.keptName(detail[0])).arg(RunWords.reading(detail[2], detail[3] ?? ""))
+                : qsTr("%1 is kept on: zero it on the bench").arg(RunWords.keptName(detail[0]))
         case "bench-busy":
             return qsTr("The bench is busy")
         case "unknown-experiment":
@@ -120,7 +120,7 @@ QtObject {
         case "limits-incomplete":
         case "no-limits":
         case "output-not-zero":
-        case "held":
+        case "kept":
         case "bench-busy":
             return "bench" // lint-ok: a code, not shown
         case "run-active":
@@ -294,21 +294,21 @@ QtObject {
         return qsTr("At the end")
     }
 
-    // How a pick ends: its channel's endings, "zero" or "hold".
+    // How a pick ends: its channel's endings, "zero" or "keep".
     function ending(code) {
         switch (code) {
         case "zero":
             return qsTr("Zero")
-        case "hold":
-            return qsTr("Hold")
+        case "keep":
+            return qsTr("Keep on")
         default:
             return String(code)
         }
     }
 
-    // A channel a run left held, on the bench: "held at 0.50 V".
-    function heldAt(held) {
-        return (held.unit ?? "") !== "" ? qsTr("held at %1 %2").arg(held.value).arg(held.unit) : qsTr("held at %1").arg(held.value)
+    // A channel a run left on, on the bench: "kept on at 0.50 V".
+    function keptAt(kept) {
+        return (kept.unit ?? "") !== "" ? qsTr("kept on at %1 %2").arg(kept.value).arg(kept.unit) : qsTr("kept on at %1").arg(kept.value)
     }
 
     // The columns a run writes, under the form: "Writes: gate, X, Y".
@@ -626,16 +626,16 @@ QtObject {
         return qsTr("The queue is on; leaving switches it off.")
     }
 
-    // Channels a run left held (`Run.leaveFacts.held`): leaving closes the bench, which brings every output to zero.
-    function leaveHeld(count) {
-        return qsTr("%n channel(s) are held by a run. Leaving brings them to zero.", "", count)
+    // Channels a run left on (`Run.leaveFacts.kept`): leaving closes the bench, which brings every output to zero.
+    function leaveKept(count) {
+        return qsTr("%n channel(s) are kept on by a run. Leaving brings them to zero.", "", count)
     }
 
-    // One of them, as the bench words it: "gate held at 1.200 V" (`item` from `Bench.held`, its value already text).
-    function leaveHeldRow(item) {
-        const name = RunWords.heldName(item.role)
-        return item.value !== "\u2013" ? qsTr("%1 held at %2").arg(name).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)
-            : qsTr("%1 held").arg(name)
+    // One of them, as the bench words it: "gate kept on at 1.200 V" (`item` from `Bench.kept`, its value already text).
+    function leaveKeptRow(item) {
+        const name = RunWords.keptName(item.role)
+        return item.value !== "\u2013" ? qsTr("%1 kept on at %2").arg(name).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)
+            : qsTr("%1 kept on").arg(name)
     }
 
     // The summary of Before this run when the plugin gave no lines.

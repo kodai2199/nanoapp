@@ -84,10 +84,10 @@ def test_the_experiment_gives_roles_with_their_settings_and_offered_channels(
         "Lock-in",
     )
     assert (lockin["shape"], lockin["min"], lockin["max"]) == ("one", 1, 1)
-    assert lockin["endings"] == ["hold"]  # the role allows both, the kind only hold
+    assert lockin["endings"] == ["keep"]  # the role allows both, the kind only hold
     assert (sources["shape"], sources["min"], sources["max"]) == ("list", 0, 6)
     assert sources["label"] == "Sources" and sources["kindLabel"] == "DC source"
-    assert sources["endings"] == ["zero", "hold"]
+    assert sources["endings"] == ["zero", "keep"]
     assert (meter["shape"], meter["min"], meter["max"]) == ("optional", 0, 1)
     assert [o["channel"] for o in sources["offered"]] == ["smu1:a", "sr830:aux1"]
     assert sources["offered"][1]["instrument"] == "sr830"
@@ -162,7 +162,7 @@ def test_the_first_picks_follow_the_shape_of_each_role(run_set: RunSet) -> None:
     picks = run_set.run.picks
     defaults = {"use": "fixed", "value": "0", "start": "0", "stop": "1", "points": "11"}
     assert picks["lockin"] == [
-        {"channel": "sr830:ref", "settings": {}, "atEnd": None, "endingDefault": "hold"}
+        {"channel": "sr830:ref", "settings": {}, "atEnd": None, "endingDefault": "keep"}
     ]
     assert picks["sources"] == [
         {
@@ -179,7 +179,7 @@ def test_the_first_picks_follow_the_shape_of_each_role(run_set: RunSet) -> None:
         },
     ]
     assert picks["meter"] == [
-        {"channel": "dmm:v", "settings": {}, "atEnd": None, "endingDefault": "hold"}
+        {"channel": "dmm:v", "settings": {}, "atEnd": None, "endingDefault": "keep"}
     ]
 
 
@@ -284,11 +284,11 @@ def test_a_setting_and_an_ending_of_a_pick_go_in_the_request(run_set: RunSet) ->
     run = run_set.run
     change(run_set, control, lambda: run.setPickSetting("sources", 1, "use", "inner"))
     change(run_set, control, lambda: run.setPickSetting("sources", 1, "start", "-2,5"))
-    request = change(run_set, control, lambda: run.setPickEnding("sources", 1, "hold"))
+    request = change(run_set, control, lambda: run.setPickEnding("sources", 1, "keep"))
     assert run.picks["sources"][1]["settings"]["start"] == "-2,5"
-    assert run.picks["sources"][1]["atEnd"] == "hold"
+    assert run.picks["sources"][1]["atEnd"] == "keep"
     assert request.roles["sources"][1] == Pick(
-        "sr830:aux1", {"use": "inner", "start": -2.5, "stop": 1.0, "points": 11}, "hold"
+        "sr830:aux1", {"use": "inner", "start": -2.5, "stop": 1.0, "points": 11}, "keep"
     )
     request = change(
         run_set, control, lambda: run.setPickChannel("sources", 1, "smu1:a")
@@ -447,15 +447,15 @@ def test_the_layouts_columns_are_what_the_run_writes(run_set: RunSet) -> None:
     until(lambda: run_set.run.columns == [], what="no columns")
 
 
-def test_a_held_blocker_keeps_its_detail(run_set: RunSet) -> None:
+def test_a_kept_blocker_keeps_its_detail(run_set: RunSet) -> None:
     from nanoapp_core.errors import Blocker
 
     control = open_lockin(run_set)
-    control.blockers = (Blocker("held", ("sources[0]", "smu1:a", 0.5, "V")),)
+    control.blockers = (Blocker("kept", ("sources[0]", "smu1:a", 0.5, "V")),)
     run_set.run.setName("x")
     until(lambda: run_set.run.blocker, what="the blocker")
     assert run_set.run.blocker == {
-        "code": "held",
+        "code": "kept",
         "detail": ["sources[0]", "smu1:a", 0.5, "V"],
     }
     assert not run_set.run.canStart
@@ -508,12 +508,12 @@ def test_a_request_put_back_restores_the_picks_settings_and_endings(
         "S1",
         "",
         roles={
-            "lockin": Pick("sr830:ref", {}, "hold"),
+            "lockin": Pick("sr830:ref", {}, "keep"),
             "sources": (
                 Pick(
                     "sr830:aux1",
                     {"use": "inner", "start": 0.5, "stop": 2.0, "points": 21},
-                    "hold",
+                    "keep",
                 ),
             ),
             "meter": None,
@@ -530,7 +530,7 @@ def test_a_request_put_back_restores_the_picks_settings_and_endings(
                 "stop": "2",
                 "points": "21",
             },
-            "atEnd": "hold",
+            "atEnd": "keep",
             "endingDefault": "zero",
         }
     ]

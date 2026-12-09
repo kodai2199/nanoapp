@@ -28,7 +28,7 @@ class LockIn(kinds.Kind):
         "set_reference",
         "set_time_constant",
     )
-    at_end = ("hold",)
+    at_end = ("keep",)
 
 
 class DCSource(kinds.Kind):
@@ -39,13 +39,13 @@ class DCSource(kinds.Kind):
     setting = ("level", "V", "set_level")
     level = "level"
     bound = "max_level"
-    at_end = ("zero", "hold")
+    at_end = ("zero", "keep")
 
 
 class Voltmeter(kinds.Kind):
     label = {"en": "Voltmeter", "it": "Voltmetro"}
     methods = ("read_voltage",)
-    at_end = ("hold",)
+    at_end = ("keep",)
 
 
 # --8<-- [end:kinds]

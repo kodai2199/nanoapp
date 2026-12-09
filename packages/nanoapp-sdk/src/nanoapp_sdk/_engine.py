@@ -53,9 +53,9 @@ class Result:
     error: RunError | None = None
     progress: tuple | None = None  # the last (done, total) reported
     layout: object = None  # the Layout of an experiment that has a layout function
-    held: dict = field(
+    kept: dict = field(
         default_factory=dict
-    )  # binding name -> {"value", "unit"} left held
+    )  # binding name -> {"value", "unit"} left on
     started: bool = False  # the experiment function was called (False: refused before)
     problems: list = field(
         default_factory=list
@@ -78,7 +78,7 @@ class Binding:
     role: str = ""  # the role argument it belongs to
     index: int | None = None  # its place in a list role
     settings: object = None  # a Settings object, or None
-    at_end: str = "zero"  # "zero" or "hold": how the run leaves the channel
+    at_end: str = "zero"  # "zero" or "keep": how the run leaves the channel
     text: str = ""  # the channel as people read it: "Rack:c1"
     role_kind: type | None = None  # the experiment's own kind when it is not ``kind``
 
@@ -138,7 +138,7 @@ class Port:
         self._carry = carry  # how a call is carried out; None: ``kind.call`` here
         self.settings = settings  # a Settings object, or None
         self.channel = channel  # the channel as people read it: "Rack:c1"
-        self.at_end = at_end  # "zero" or "hold": how the run leaves the channel
+        self.at_end = at_end  # "zero" or "keep": how the run leaves the channel
 
     def __getattr__(self, method):
         kind = self._kind
@@ -242,7 +242,7 @@ def bind(spec, roles: dict, limits: dict | None, at_end: dict | None = None):
     value or a ``max_step`` of zero is refused with ``ParameterError``.
 
     ``at_end`` maps a role argument (or one item, ``"sources[1]"``) to ``"zero"`` or
-    ``"hold"``; the rest end as the role's first ending says. An ending the role does not
+    ``"keep"``; the rest end as the role's first ending says. An ending the role does not
     allow is refused.
 
     The result is a list of ``Binding``, one per instrument, in the experiment's order.
@@ -586,8 +586,8 @@ def _number(value):
         return None
 
 
-def held_state(kind, link):
-    """What a held channel is left at: ``{"value": float | None, "unit": text}``.
+def kept_state(kind, link):
+    """What a kept channel is left at: ``{"value": float | None, "unit": text}``.
 
     None when the kind has no setting. The value is the one the run set (the walk's state,
     else the last value the setter was given), else what the kind's ``level`` reads, else
@@ -713,8 +713,8 @@ def execute(
     disarmed and every binding is left as its ending says. ``Kind.make_safe`` is called for
     each one that ends "zero", each on its own: a failure there adds the log line ``safe
     state failed: <argument>: <message>`` and does not stop the others; a run that was
-    "done" becomes "failed" with that error. A binding that ends "hold" is left as it is,
-    and ``result.held`` says what it was left at (see ``held_state``); a value that could
+    "done" becomes "failed" with that error. A binding that ends "keep" is left as it is,
+    and ``result.kept`` says what it was left at (see ``kept_state``); a value that could
     not be read is None there and the log says so. When the function never started (the
     layout was refused or raised), no ending runs at all: no channel was touched.
 
@@ -769,13 +769,13 @@ def execute(
         for binding, link in zip(bindings, links):
             if not started:
                 break  # the function never ran: no channel was touched, none is ended
-            if binding.at_end == "hold":
-                held = held_state(binding.kind, link)
-                if held is not None:
-                    result.held[binding.argument] = held
-                    if held["value"] is None:
+            if binding.at_end == "keep":
+                kept = kept_state(binding.kind, link)
+                if kept is not None:
+                    result.kept[binding.argument] = kept
+                    if kept["value"] is None:
                         sink.log(
-                            f"held: the value of {binding.argument} is unknown "
+                            f"kept on: the value of {binding.argument} is unknown "
                             "(it could not be read)"
                         )
                 continue

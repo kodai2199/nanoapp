@@ -773,6 +773,10 @@
         <translation>Senza limiti</translation>
     </message>
     <message>
+        <source>kept on at %1</source>
+        <translation>lasciato acceso a %1</translation>
+    </message>
+    <message>
         <source>Limits incomplete</source>
         <translation>Limiti incompleti</translation>
     </message>
@@ -879,10 +883,6 @@
     <message>
         <source>No free channel.</source>
         <translation>Nessun canale libero.</translation>
-    </message>
-    <message>
-        <source>held at %1</source>
-        <translation>mantenuto a %1</translation>
     </message>
     <message>
         <source>%1: only for %2</source>
@@ -1162,6 +1162,13 @@
         <source>%1 · Simulated</source>
         <translation>%1 · Simulato</translation>
     </message>
+    <message numerus="yes">
+        <source>%n channel(s) kept on</source>
+        <translation>
+            <numerusform>%n&#xa0;canale lasciato acceso</numerusform>
+            <numerusform>%n&#xa0;canali lasciati accesi</numerusform>
+        </translation>
+    </message>
     <message>
         <source>%1: nothing found</source>
         <translation>%1: nessun risultato</translation>
@@ -1201,13 +1208,6 @@
     <message>
         <source>Bring outputs to zero to clear this.</source>
         <translation>Portare le uscite a zero per toglierlo.</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s) held</source>
-        <translation>
-            <numerusform>%n&#xa0;canale tenuto</numerusform>
-            <numerusform>%n&#xa0;canali tenuti</numerusform>
-        </translation>
     </message>
     <message>
         <source>limits set</source>
@@ -1611,14 +1611,6 @@
         <translation>%1 è a %2 V: portare prima le uscite a zero</translation>
     </message>
     <message>
-        <source>%1 held at %2: zero it on the bench</source>
-        <translation>%1 mantenuto a %2: azzerarlo dal banco</translation>
-    </message>
-    <message>
-        <source>%1 is held: zero it on the bench</source>
-        <translation>%1 è mantenuto: azzerarlo dal banco</translation>
-    </message>
-    <message>
         <source>The bench is busy</source>
         <translation>Il banco di misura è occupato</translation>
     </message>
@@ -1827,18 +1819,6 @@
         <translation>Azzera</translation>
     </message>
     <message>
-        <source>Hold</source>
-        <translation>Mantieni</translation>
-    </message>
-    <message>
-        <source>held at %1 %2</source>
-        <translation>mantenuto a %1 %2</translation>
-    </message>
-    <message>
-        <source>held at %1</source>
-        <translation>mantenuto a %1</translation>
-    </message>
-    <message>
         <source>Writes: %1</source>
         <translation>Scrive: %1</translation>
     </message>
@@ -1939,6 +1919,26 @@
         <translation>Il modulo non si può cambiare mentre una misura è in corso</translation>
     </message>
     <message>
+        <source>%1 kept on at %2: zero it on the bench</source>
+        <translation>%1 lasciato acceso a %2: azzerarlo dal banco</translation>
+    </message>
+    <message>
+        <source>%1 is kept on: zero it on the bench</source>
+        <translation>%1 è lasciato acceso: azzerarlo dal banco</translation>
+    </message>
+    <message>
+        <source>Keep on</source>
+        <translation>Lascia acceso</translation>
+    </message>
+    <message>
+        <source>kept on at %1 %2</source>
+        <translation>lasciato acceso a %1 %2</translation>
+    </message>
+    <message>
+        <source>kept on at %1</source>
+        <translation>lasciato acceso a %1</translation>
+    </message>
+    <message>
         <source>Something went wrong inside NanoApp</source>
         <translation>Qualcosa è andato storto dentro NanoApp</translation>
     </message>
@@ -2025,6 +2025,21 @@
     <message>
         <source>Held here, as you asked</source>
         <translation>In attesa qui, come richiesto</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s) are kept on by a run. Leaving brings them to zero.</source>
+        <translation>
+            <numerusform>%n&#xa0;canale è lasciato acceso da una misura. Uscendo viene azzerato.</numerusform>
+            <numerusform>%n&#xa0;canali sono lasciati accesi da una misura. Uscendo vengono azzerati.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 kept on at %2</source>
+        <translation>%1 lasciato acceso a %2</translation>
+    </message>
+    <message>
+        <source>%1 kept on</source>
+        <translation>%1 lasciato acceso</translation>
     </message>
     <message>
         <source>Leave anyway closes the project without waiting; the program and the instruments may be left as they are.</source>
@@ -2139,21 +2154,6 @@
     <message>
         <source>The queue is on; leaving switches it off.</source>
         <translation>La coda è attiva; uscendo viene disattivata.</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s) are held by a run. Leaving brings them to zero.</source>
-        <translation>
-            <numerusform>%n&#xa0;canale è mantenuto da una misura. Uscendo viene azzerato.</numerusform>
-            <numerusform>%n&#xa0;canali sono mantenuti da una misura. Uscendo vengono azzerati.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>%1 held at %2</source>
-        <translation>%1 mantenuto a %2</translation>
-    </message>
-    <message>
-        <source>%1 held</source>
-        <translation>%1 mantenuto</translation>
     </message>
     <message>
         <source>Nothing to confirm</source>
@@ -3753,6 +3753,14 @@
         <translation>NanoApp non ha potuto confermare che i canali siano a zero. Controllare gli strumenti.</translation>
     </message>
     <message>
+        <source>%1 is kept on at %2: zero it on the bench first.</source>
+        <translation>%1 è lasciato acceso a %2: azzerarlo prima dal banco.</translation>
+    </message>
+    <message>
+        <source>%1 is kept on: zero it on the bench first.</source>
+        <translation>%1 è lasciato acceso: azzerarlo prima dal banco.</translation>
+    </message>
+    <message>
         <source>Bring outputs to zero first.</source>
         <translation>Portare prima le uscite a zero.</translation>
     </message>
@@ -3875,14 +3883,6 @@
     <message>
         <source>Choose a model first.</source>
         <translation>Scegliere prima un modello.</translation>
-    </message>
-    <message>
-        <source>%1 is held at %2: zero it on the bench first.</source>
-        <translation>%1 è mantenuto a %2: azzerarlo prima dal banco.</translation>
-    </message>
-    <message>
-        <source>%1 is held: zero it on the bench first.</source>
-        <translation>%1 è mantenuto: azzerarlo prima dal banco.</translation>
     </message>
     <message>
         <source>The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.</source>
@@ -5004,12 +5004,12 @@
         <translation>Codice di uscita</translation>
     </message>
     <message>
-        <source>%1 held at %2</source>
-        <translation>%1 mantenuto a %2</translation>
+        <source>%1 kept on at %2</source>
+        <translation>%1 lasciato acceso a %2</translation>
     </message>
     <message>
-        <source>%1 held</source>
-        <translation>%1 mantenuto</translation>
+        <source>%1 kept on</source>
+        <translation>%1 lasciato acceso</translation>
     </message>
     <message>
         <source>Exported: %1</source>

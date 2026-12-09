@@ -17,13 +17,13 @@ make_rig, token, control = base.make_rig, base.token, base.control
 WAIT = base.WAIT
 
 
-def holds(name):
-    return Request(f"holds:holds:{name}", {})
+def keeps(name):
+    return Request(f"keeps:keeps:{name}", {})
 
 
 def test_the_layout_of_the_run_reaches_on_layout_and_the_view(control):
     b = control()
-    run = b.rc.start(holds("laid_out"))
+    run = b.rc.start(keeps("laid_out"))
     result = b.rc.wait(WAIT)
     assert result.state is RunState.DONE
     base.until(lambda: b.layouts, "the layout")
@@ -36,10 +36,10 @@ def test_the_layout_of_the_run_reaches_on_layout_and_the_view(control):
 
 def test_a_run_without_a_layout_gives_none(control):
     b = control()
-    b.rc.start(holds("holds_gate"))
+    b.rc.start(keeps("keeps_gate"))
     assert b.rc.wait(WAIT).state is RunState.DONE
     assert b.layouts == [] and b.rc.view().layout is None
-    assert b.rc.view().experiment == "holds:holds:holds_gate"
+    assert b.rc.view().experiment == "keeps:keeps:keeps_gate"
 
 
 def test_a_raising_on_layout_is_logged_and_changes_nothing(control, caplog):
@@ -49,28 +49,28 @@ def test_a_raising_on_layout_is_logged_and_changes_nothing(control, caplog):
         raise RuntimeError("window gone")
 
     b.rc._on_layout = boom
-    b.rc.start(holds("laid_out"))
+    b.rc.start(keeps("laid_out"))
     assert b.rc.wait(WAIT).state is RunState.DONE
     assert b.rc.view().layout is not None
 
 
-def test_the_view_says_what_the_run_left_held(control):
+def test_the_view_says_what_the_run_left_kept(control):
     b = control()
-    assert b.rc.view().held == ()
+    assert b.rc.view().kept == ()
     request = Request(
-        "holds:holds:holds_gate",
+        "keeps:keeps:keeps_gate",
         {"level": 0.5},
-        roles={"gate": Pick("m:a", at_end="hold"), "drain": Pick("n:a")},
+        roles={"gate": Pick("m:a", at_end="keep"), "drain": Pick("n:a")},
     )
     b.rc.start(request)
     result = b.rc.wait(WAIT)
-    assert result.state is RunState.DONE and result.held
-    assert b.rc.view().held == (("gate", "m:a", 0.5, "V"),)
+    assert result.state is RunState.DONE and result.kept
+    assert b.rc.view().kept == (("gate", "m:a", 0.5, "V"),)
     base.until(lambda: not b.rig.view().lent, "the loan to end")
 
 
-def test_a_run_that_leaves_nothing_held_says_so(control):
+def test_a_run_that_leaves_nothing_kept_says_so(control):
     b = control()
-    b.rc.start(holds("uses_drain"))
+    b.rc.start(keeps("uses_drain"))
     assert b.rc.wait(WAIT).state is RunState.DONE
-    assert b.rc.view().held == ()
+    assert b.rc.view().kept == ()

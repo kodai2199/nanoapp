@@ -65,7 +65,7 @@ class LockIn(kinds.Kind):
         ("r", "V", "read_r"),
         ("phase", "deg", "read_phase"),
     )
-    at_end = ("hold",)
+    at_end = ("keep",)
 
 
 # --8<-- [end:kind-lockin]
@@ -87,7 +87,7 @@ class FrequencySource(kinds.Kind):
     setting = ("frequency", "Hz", "set_frequency")
     level = "frequency"
     bound = "max_frequency"
-    at_end = ("hold",)
+    at_end = ("keep",)
 
 
 # --8<-- [start:kind-dc]
@@ -108,7 +108,7 @@ class DCSource(kinds.Kind):
     setting = ("level", "V", "set_level")
     level = "level"
     bound = "max_level"
-    at_end = ("zero", "hold")
+    at_end = ("zero", "keep")
 
 
 # --8<-- [end:kind-dc]
@@ -121,7 +121,7 @@ class Voltmeter(kinds.Kind):
     field_labels = {"voltage": {"en": "Voltage", "it": "Tensione"}}
     methods = ("read_voltage",)
     readings = (("voltage", "V", "read_voltage"),)
-    at_end = ("hold",)
+    at_end = ("keep",)
 
 
 # --8<-- [start:driver]

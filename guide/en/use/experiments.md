@@ -35,7 +35,7 @@ The reasons you can meet, and what to do:
 | **smu1 is not connected** | Connect the instrument on the bench. |
 | **gate has no limits** or **has incomplete limits** | Set the three safety limits, or accept working without limits. |
 | **gate is at 2.000 V: bring outputs to zero first** | Press **All outputs to 0 V**{.ui}. |
-| **Sources 1 held at 0.500 V: zero it on the bench** | An earlier run left that channel on. Press **Zero**{.ui} on the bench (see [A channel that is held](bench.md#held)). |
+| **Sources 1 kept on at 0.500 V: zero it on the bench** | An earlier run left that channel on. Press **Zero**{.ui} on the bench (see [A channel that is kept on](bench.md#kept)). |
 | **A run is going: Transfer curve** | Wait for it, or go to it with **Go to the run**{.ui}. |
 | **NOT safe: smu1 may still be live** | Look at the instrument and bring it to zero on the bench. |
 | **Plugin not prepared yet (first time only)** | Press **Prepare**{.ui}; see below. |
@@ -107,12 +107,12 @@ A block can carry **settings of its own**, in a row under its channel. In the pi
 two sources can do different things. The queue, a series and the run's record keep them like any other value.
 
 When the experiment lets you choose what happens to a channel at the end, the block has **At the end**{.ui} with
-**Zero**{.ui} and **Hold**{.ui}. **Zero**{.ui} brings the channel back to 0 V when the run ends, as always. **Hold**{.ui} leaves it at
-its voltage with the output on; the result line says so ("gate held at 1.200 V") and the bench shows the channel as
-[held](bench.md#held). When a channel can only be held, such as the reference of a lock-in, there is no choice to make.
-Under a channel that is held now, the block says "held at 0.500 V".
+**Zero**{.ui} and **Keep on**{.ui}. **Zero**{.ui} brings the channel back to 0 V when the run ends, as always. **Keep on**{.ui} leaves it at
+its voltage with the output on; the result line says so ("gate kept on at 1.200 V") and the bench shows the channel as
+[kept on](bench.md#kept). When a channel can only be kept on, such as the reference of a lock-in, there is no choice to make.
+Under a channel that is kept on now, the block says "kept on at 0.500 V".
 
-![A finished run that held its gate](../assets/pictures/run-done-held.png)
+![A finished run that kept its gate on](../assets/pictures/run-done-kept.png)
 
 ### Groups {#groups}
 

@@ -104,8 +104,8 @@
     </div>
     <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="f8">
       <h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">F8</span>At the end: zero or hold, per role</h3>
-      <p>A kind says which endings it allows, and in what order (the first is the default): a DC source allows <i>zero</i> or <i>hold</i>, and a SINE OUT only <i>hold</i>. When a role allows both, its row in the form has <b>At the end: Zero | Hold</b>.</p>
-      <p>A held channel keeps its value and its output. The result line says so: “gate held at 1.20 V”. The bench shows the channel as <i>held</i> and offers <b>Zero</b>. A held channel belongs to the next run that picks it (Q3): that run starts from the held value, and its record says so. Any other start is refused, “aux1 held at 0.50 V: zero it on the bench”, and a queue holds there with that reason.</p>
+      <p>A kind says which endings it allows, and in what order (the first is the default): a DC source allows <i>zero</i> or <i>hold</i>, and a SINE OUT only <i>hold</i>. When a role allows both, its row in the form has <b>At the end: Zero | Keep on</b>.</p>
+      <p>A kept channel keeps its value and its output. The result line says so: “gate kept on at 1.20 V”. The bench shows the channel as <i>held</i> and offers <b>Zero</b>. A kept channel belongs to the next run that picks it (Q3): that run starts from the held value, and its record says so. Any other start is refused, “aux1 kept on at 0.50 V: zero it on the bench”, and a queue holds there with that reason.</p>
     </div>
     <div class="card bg-base-200 p-5 space-y-3 min-w-0" id="f9">
       <h3 class="font-semibold text-lg"><span class="badge badge-primary mr-2">F9</span>A confirmation before the start</h3>
@@ -182,12 +182,12 @@
         <div class="card2 space-y-2">
           <div style="display:flex;gap:8px;align-items:center"><b>sr830</b><span class="muted">SR830 lock-in · GPIB0::8</span><span class="tag" style="margin-left:auto">Connected</span></div>
           <div class="row"><b>ref</b><span class="tag">Lock-in</span><span class="tag">Frequency source</span><span class="muted">X 1.2 µV · 137.0 Hz</span></div>
-          <div class="row"><b>aux1</b><span class="tag">DC source</span><span class="warn">held at 0.50 V</span><span class="btn2" style="margin-left:auto">Zero</span></div>
+          <div class="row"><b>aux1</b><span class="tag">DC source</span><span class="warn">kept on at 0.50 V</span><span class="btn2" style="margin-left:auto">Zero</span></div>
           <div class="row"><b>aux2</b><span class="tag">DC source</span><span class="muted">0.00 V</span></div>
           <div class="row"><b>in1</b><span class="tag">Voltmeter</span><span class="muted">0.031 V</span></div>
         </div>
       </div>
-      <figcaption class="text-sm opacity-75">F2 and F8 on the bench: one instrument, its channels with their kinds and readings, and a held channel with Zero.</figcaption>
+      <figcaption class="text-sm opacity-75">F2 and F8 on the bench: one instrument, its channels with their kinds and readings, and a kept channel with Zero.</figcaption>
     </figure>
   </div>
 </section>
@@ -226,7 +226,7 @@ class DCSource(kinds.Kind):
     methods = ("set_level", "level")
     setting = ("level", "V", "level")
     limits = ("max_level", "max_step", "step_delay")
-    at_end = ("zero", "hold")      <span class="c"># first is the default</span>
+    at_end = ("zero", "keep")      <span class="c"># first is the default</span>
 
 @driver(name="SR830 (simulated)", channels={
     "ref": (LockIn, FrequencySource),
@@ -320,14 +320,14 @@ def summary(p):
     <tbody>
       <tr><td>Optional role</td><td>None</td><td>Nessuno</td></tr>
       <tr><td>List role</td><td>Add a source</td><td>Aggiungi: Sorgente DC (the kind’s label, as the plugin gives it; as built, since the label’s gender is unknown)</td></tr>
-      <tr><td>Ending</td><td>At the end: Zero | Hold</td><td>Alla fine: Azzera | Mantieni</td></tr>
-      <tr><td>Result</td><td>gate held at 1.20 V</td><td>gate mantenuto a 1.20 V</td></tr>
-      <tr><td>Bench</td><td>held at 0.50 V · Zero</td><td>mantenuto a 0.50 V · Azzera</td></tr>
+      <tr><td>Ending</td><td>At the end: Zero | Keep on</td><td>Alla fine: Azzera | Lascia acceso</td></tr>
+      <tr><td>Result</td><td>gate kept on at 1.20 V</td><td>gate lasciato acceso a 1.20 V</td></tr>
+      <tr><td>Bench</td><td>kept on at 0.50 V · Zero</td><td>lasciato acceso a 0.50 V · Azzera</td></tr>
       <tr><td>File</td><td>Choose… · 412 values</td><td>Scegli… (the count is the plugin’s text)</td></tr>
       <tr><td>Confirmation</td><td>Before this run · Start · Cancel</td><td>Prima di questa misura · Avvia · Annulla</td></tr>
       <tr><td>Columns</td><td>Writes: gate, X, Y</td><td>Scrive: gate, X, Y</td></tr>
       <tr><td>File</td><td>gate-pulses.csv changed on disk · Read again</td><td>gate-pulses.csv è cambiato sul disco · Rileggi</td></tr>
-      <tr><td>Start refused</td><td>aux1 held at 0.50 V: zero it on the bench</td><td>aux1 mantenuto a 0.50 V: azzeralo dal banco</td></tr>
+      <tr><td>Start refused</td><td>aux1 kept on at 0.50 V: zero it on the bench</td><td>aux1 lasciato acceso a 0.50 V: azzeralo dal banco</td></tr>
       <tr><td>Form</td><td>Show more · Show less (a folded group)</td><td>Mostra altro · Mostra meno</td></tr>
     </tbody>
   </table></div>
@@ -373,7 +373,7 @@ def summary(p):
     <li><b>The PNG export</b> draws with the screen’s palette and map colours (one core module); it keeps the declared colour scale, since a scale picked on screen is view state; its folded curve says <code class="p">others (N)</code> in either language.</li>
     <li><b>Checks</b>: a check’s problem on a field the form hides is dropped (R14); the layout is computed once per run; an edited check, layout or confirm is used without restarting the app.</li>
     <li><b>Checked by</b>: SDK tests on Python 3.11–3.14, core, bridge and screen tests, the picture tool’s views, the plugins in their own environments in CI on the three systems, the guide check and the guide walk.</li>
-    <li><b>Known limits</b>: held channels are kept in memory: closing the app brings them to zero (the leaving question says so), and after a crash the driver’s own safe state applies; a map’s repaint runs on the window’s thread (changed cells only); the Italian “Aggiungi: %1” carries no article.</li>
+    <li><b>Known limits</b>: kept channels are kept in memory: closing the app brings them to zero (the leaving question says so), and after a crash the driver’s own safe state applies; a map’s repaint runs on the window’s thread (changed cells only); the Italian “Aggiungi: %1” carries no article.</li>
   </ul>
 </section>
 

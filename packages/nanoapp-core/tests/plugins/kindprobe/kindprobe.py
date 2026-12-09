@@ -23,7 +23,7 @@ class FrequencySource(kinds.Kind):
     setting = ("frequency", "Hz", "set_frequency")
     level = "frequency"
     bound = "max_frequency"
-    at_end = ("hold",)
+    at_end = ("keep",)
 
 
 class DCSource(kinds.Kind):
@@ -35,7 +35,7 @@ class DCSource(kinds.Kind):
     setting = ("level", "V", "set_level")
     level = "level"
     bound = "max_level"
-    at_end = ("zero", "hold")
+    at_end = ("zero", "keep")
 
 
 class OddSource(kinds.Kind):
@@ -47,7 +47,7 @@ class OddSource(kinds.Kind):
     setting = ("voltage", "V", "set_v")
     level = "get_v"
     bound = "max_v"
-    at_end = ("zero", "hold")
+    at_end = ("zero", "keep")
 
 
 @driver(

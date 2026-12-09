@@ -6,7 +6,7 @@ script are the core's (`nanoapp_core.updates`); this bridge asks at start-up (wh
 allows), off the GUI thread and silent when offline, keeps what was found, and on `update()` has
 the core prepare the hand-over. Nothing starts until the user has been through the same leaving
 question as for any other way out: `update()` says `readyToLeave()`, the screen calls `askToLeave()`
-(the Run bridge's gate: a run, a queue, held channels), and only when the user goes on does `leave()`
+(the Run bridge's gate: a run, a queue, kept channels), and only when the user goes on does `leave()`
 start the hand-over and quit. A "stay" calls `cancelUpdate()`: the prepared script is forgotten.
 """
 
@@ -314,7 +314,7 @@ class Updates(Bridge):
     @guarded()
     def askToLeave(self) -> None:
         """The answer to `readyToLeave()`: ask the app's leaving question (a run or entries
-        waiting, channels a run left held, the bench's own zero), then `leave()`. With nothing
+        waiting, channels a run left on, the bench's own zero), then `leave()`. With nothing
         open it leaves at once. A way out asked after this one replaces it: nothing is started."""
         self._begin("askToLeave")
         if self._script is None:

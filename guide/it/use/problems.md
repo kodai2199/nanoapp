@@ -92,7 +92,7 @@ Altri rifiuti:
 | "Il progetto si sta chiudendo" | Stai lasciando il progetto. |
 | "Non è stato possibile avviare: qualcosa è andato storto dentro NanoApp" | Un errore di NanoApp, non del tuo modulo. Riprova; se continua a succedere, copia il messaggio e dillo a chi si occupa di NanoApp. |
 | "Non è stato possibile avviare: %1" | Segue il motivo. |
-| "Sources 1 mantenuto a 0.500 V: azzeralo dal banco" | Una misura precedente ha lasciato acceso quel canale, e questa misura non lo usa. Premi **Azzera**{.ui} sul banco, poi avvia di nuovo. Una coda aspetta per lo stesso motivo. Vedi [Un canale mantenuto](bench.md#held). |
+| "Sources 1 lasciato acceso a 0.500 V: azzerarlo dal banco" | Una misura precedente ha lasciato acceso quel canale, e questa misura non lo usa. Premi **Azzera**{.ui} sul banco, poi avvia di nuovo. Una coda aspetta per lo stesso motivo. Vedi [Un canale lasciato acceso](bench.md#kept). |
 | "Non è stato possibile preparare il riepilogo: %1" / "Il riepilogo si è fermato con un errore: %1" | Il programma dell'esperimento non è riuscito a scrivere il riepilogo di **Prima di questa misura**{.ui}. Non è partito niente. Segue il motivo; mostralo a chi ha scritto l'esperimento. |
 | "Il modulo è cambiato mentre si preparava il riepilogo: ricomincia" | Hai cambiato un valore mentre si preparava il riepilogo. Premi di nuovo **Avvia**{.ui}. |
 

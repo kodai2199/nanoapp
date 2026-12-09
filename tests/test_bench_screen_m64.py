@@ -1,4 +1,4 @@
-"""The bench screen M6.4 (step 7d): channels with their kinds, list roles, held channels with Zero,
+"""The bench screen M6.4 (step 7d): channels with their kinds, list roles, kept channels with Zero,
 no kind named in QML, and the add sheet's focus while rows arrive late. Keys and mouse, on the fake bench."""
 
 from __future__ import annotations
@@ -77,9 +77,9 @@ def test_an_instrument_shows_once_with_its_channels_their_kinds_and_roles(
     kinds_at = [h.rect_in(first).x() for h in screen.items("channelKinds")]
     assert max(kinds_at) - min(kinds_at) < 0.5
     assert "X 1.20 mV" in texts(screen, "channelReading")[0]
-    assert texts(screen, "heldLine") == [
-        "held at 0.500 V"
-    ]  # aux1 is held: it says so where a reading would be
+    assert texts(screen, "keptLine") == [
+        "kept on at 0.500 V"
+    ]  # aux1 is kept on: it says so where a reading would be
     assert "Level 0 V" in texts(screen, "channelReading")[1]
 
 
@@ -203,9 +203,9 @@ def test_the_refusals_of_a_list_are_worded(bench_screen: Make) -> None:
     said = {
         (
             "removeChannel",
-            "held",
+            "kept",
             ("sources[0]", "lockin1:aux1", 0.5, "V"),
-        ): "Sources 1 is held at 0.500 V: zero it on the bench first.",
+        ): "Sources 1 is kept on at 0.500 V: zero it on the bench first.",
         (
             "removeChannel",
             "output-not-zero",
@@ -240,27 +240,27 @@ def test_the_list_shape_problems_are_worded(bench_screen: Make) -> None:
     ]
 
 
-# a held channel and Zero
+# a kept channel and Zero
 
 
-def test_a_held_channel_says_so_and_zero_walks_it_back(bench_screen: Make) -> None:
+def test_a_kept_channel_says_so_and_zero_walks_it_back(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    assert texts(screen, "heldLine") == ["held at 0.500 V"]
-    assert len(screen.items("zeroHeld")) == 1
-    screen.shown.click(screen.items("zeroHeld")[0])
+    assert texts(screen, "keptLine") == ["kept on at 0.500 V"]
+    assert len(screen.items("zeroKept")) == 1
+    screen.shown.click(screen.items("zeroKept")[0])
     screen.wait(lambda: ("stop", "sources[0]") in screen.live.calls, "the stop call")
 
 
-def test_zero_on_a_held_channel_is_reached_by_keys(bench_screen: Make) -> None:
+def test_zero_on_a_kept_channel_is_reached_by_keys(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    screen.focus_on(screen.items("zeroHeld")[0].item())
+    screen.focus_on(screen.items("zeroKept")[0].item())
     screen.key(Qt.Key.Key_Return)
     screen.wait(lambda: ("stop", "sources[0]") in screen.live.calls, "the stop call")
 
 
-def test_a_channel_that_is_not_held_has_no_zero_button(bench_screen: Make) -> None:
+def test_a_channel_that_is_not_kept_has_no_zero_button(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    assert screen.items("zeroHeld") == [] and screen.items("heldLine") == []
+    assert screen.items("zeroKept") == [] and screen.items("keptLine") == []
 
 
 # no kind named in QML
@@ -365,7 +365,7 @@ def test_the_readings_are_si_and_whole(bench_screen: Make) -> None:
     assert texts(screen, "channelReading")[0] == (
         "X 1.20 mV · Y 300 µV · R 1.20 mV · Phase 14.0 deg"
     )
-    assert texts(screen, "heldLine") == ["held at 0.500 V"]
+    assert texts(screen, "keptLine") == ["kept on at 0.500 V"]
 
 
 def test_the_roles_line_is_silent_when_every_role_has_its_channel(
@@ -390,11 +390,11 @@ def test_the_status_line_keeps_to_the_state_and_what_needs_attention(
     )
 
 
-def test_a_held_member_says_so_in_its_row_and_its_zero_walks_it_back(
+def test_a_kept_member_says_so_in_its_row_and_its_zero_walks_it_back(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    assert texts(screen, "memberHeld") == ["held at 0.500 V"]
+    assert texts(screen, "memberKept") == ["kept on at 0.500 V"]
     assert len(screen.items("memberZero")) == 1
     screen.shown.click(screen.items("memberZero")[0])
     screen.wait(lambda: ("stop", "sources[0]") in screen.live.calls, "the stop call")

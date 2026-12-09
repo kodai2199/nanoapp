@@ -5,7 +5,7 @@ properties what its name promises."""
 from typing import Any
 
 import pytest
-from nanoapp_core.live import HeldChannel
+from nanoapp_core.live import KeptChannel
 from nanoapp_core.runcontrol import Request
 
 from nanoapp import _bench_fake as bench_fake
@@ -20,7 +20,7 @@ PROMISED = (
     "running-noprogress paused stopping making-safe done stopped failed notsafe lost awake nosave "
     "queue queue-holds queue-idle queue-held-stopped queue-held-failed queue-held-refused "
     "queue-held-notsafe queue-held-point leaving-run leaving-queue leaving-stopping leaving-stuck "
-    "done-held queue-confirm leaving-held family curves map map-symmetric"
+    "done-kept queue-confirm leaving-kept family curves map map-symmetric"
 ).split()
 GOING = ("starting", "running", "paused", "stopping", "making safe")
 FINAL = ("done", "aborted", "failed")
@@ -56,9 +56,9 @@ RUNS: dict[str, tuple[str, int]] = {
     "leaving-queue": ("idle", 0),
     "leaving-stopping": ("stopping", 47),
     "leaving-stuck": ("stopping", 47),
-    "done-held": ("done", 81),
+    "done-kept": ("done", 81),
     "queue-confirm": ("idle", 0),
-    "leaving-held": ("idle", 0),
+    "leaving-kept": ("idle", 0),
     "family": ("running", 130),
     "curves": ("done", 81),
     "map": ("running", 231),
@@ -431,7 +431,7 @@ LEAVING = {
     "leaving-queue": "asking",
     "leaving-stopping": "stopping",
     "leaving-stuck": "stuck",
-    "leaving-held": "asking",
+    "leaving-kept": "asking",
 }
 
 
@@ -441,12 +441,12 @@ def test_a_leaving_state_makes_the_run_bridge_say_what_the_sheet_needs(
 ) -> None:
     seams = start(name, real_queue_set)
     run, queue = real_queue_set.rs.run, real_queue_set.queue
-    if name == "leaving-held":  # the bench remembers what its first source was left at
-        fake_live.live.held_channels = [
-            HeldChannel("lockin1", "aux1", 0.5, "V", "r1", "sources[0]")
+    if name == "leaving-kept":  # the bench remembers what its first source was left at
+        fake_live.live.kept_channels = [
+            KeptChannel("lockin1", "aux1", 0.5, "V", "r1", "sources[0]")
         ]
         fake_live.live.fire("roles")
-        until(lambda: real_queue_set.rs.base.bench.held, what="the held channel")
+        until(lambda: real_queue_set.rs.base.bench.kept, what="the kept channel")
     until(lambda: queue.waiting == seams.scene.queue.waiting, what="the queue")
     assert run.leaving == ""  # nothing asked until the way out is
     seams.drive(run)
@@ -462,13 +462,13 @@ def test_a_leaving_state_makes_the_run_bridge_say_what_the_sheet_needs(
         }
     if name == "leaving-queue":
         assert facts == {"running": False, "title": "", "waiting": 3, "queueOn": False}
-    if name == "leaving-held":
+    if name == "leaving-kept":
         assert facts["running"] is False and facts["waiting"] == 0
-        assert [(h["role"], h["value"], h["unit"]) for h in facts["held"]] == [
+        assert [(h["role"], h["value"], h["unit"]) for h in facts["kept"]] == [
             ("sources[0]", "0.500", "V")
         ]
     else:
-        assert "held" not in facts
+        assert "kept" not in facts
     if name == "leaving-stopping":
         assert run.leaveCanForce and run.leaveReason == ""
     if name == "leaving-stuck":

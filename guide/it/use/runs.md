@@ -25,7 +25,7 @@ La pagina di una misura finita mostra che cosa hai chiesto e che cosa hai ottenu
 - **Strumenti**{.ui}: quale strumento e quale canale hanno fatto ogni ruolo, con i limiti che valevano.
 - Il grafico, con la riga del risultato, e il **Registro**{.ui} della misura.
   Il grafico è quello che la misura ha disegnato: più curve con una legenda, una famiglia, una mappa e una scheda per ogni grafico, come
-  nella [pagina della misura](run.md#plot). Se un canale è stato mantenuto alla fine, la riga del risultato lo dice.
+  nella [pagina della misura](run.md#plot). Se un canale è stato lasciato acceso alla fine, la riga del risultato lo dice.
 
 Premi **Tutte le misure**{.ui} (oppure <kbd>Esc</kbd>) per tornare alla lista. Una misura finita **NON in sicurezza** ha un avviso
 in alto.

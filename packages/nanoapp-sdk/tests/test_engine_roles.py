@@ -24,7 +24,7 @@ class DC(kinds.Kind):
     methods = ("set_level", "level")
     setting = ("level", "V", "set_level")
     level = "level"
-    at_end = ("zero", "hold")
+    at_end = ("zero", "keep")
 
 
 class Volt(kinds.Kind):

@@ -1,8 +1,8 @@
-"""A helper for the owner-dies test with a held channel: opens a LiveBench, runs `holds_gate`
-on a loan (the gate ends held at 0.5 V), gives the loan back and blocks.
+"""A helper for the owner-dies test with a kept channel: opens a LiveBench, runs `keeps_gate`
+on a loan (the gate ends kept on at 0.5 V), gives the loan back and blocks.
 
 Arguments: instruments file, bench file, plugins folder. Prints `READY <pid>...` (the
-driver workers) once the bench shows the gate held, then waits for the test to kill it.
+driver workers) once the bench shows the gate kept, then waits for the test to kill it.
 """
 
 import sys
@@ -56,10 +56,10 @@ runner = Runner(
     instruments=loan.instruments,
     settings=RunSettings(env=env),
 )
-runner.start("holds:holds:holds_gate", {"level": 0.5}, held=loan.held)
+runner.start("keeps:keeps:keeps_gate", {"level": 0.5}, kept=loan.kept)
 result = runner.wait(60)
 runner.close()
 loan.give_back(result)
-until(lambda v: any(r.name == "gate" and r.held == (0.5, "V") for r in v.roles))
+until(lambda v: any(r.name == "gate" and r.kept == (0.5, "V") for r in v.roles))
 print("READY", *live.pids(), flush=True)
 time.sleep(3600)

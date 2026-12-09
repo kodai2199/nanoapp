@@ -284,3 +284,14 @@ def test_the_filter_finds_an_analysis_by_a_declared_label(rig: Any) -> None:
     project.runs.filter = "Fit window"
     until(lambda: len(project.runs.rows) == 1, what="the filter")
     assert project.runs.rows[0]["kind"] == "analysis"
+
+
+def test_an_analysis_result_of_another_project_is_not_blocked_in_the_menu(
+    rig: Any,
+) -> None:
+    project: Rig = rig()
+    there = analysis_run(project.project.parent / "wafer-b" / "ana")
+    project.reload()
+    project.runs.scope = "all"
+    project.settle()
+    assert project.runs.useBlocked(str(there)) is False

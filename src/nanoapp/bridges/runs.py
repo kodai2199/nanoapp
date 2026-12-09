@@ -388,12 +388,15 @@ def _read_list(
 
 
 def _refs_of(summaries: list[RunSummary], project: Path) -> dict[str, str]:
-    """The experiment entry each run of another project names (folder -> entry): what
+    """The experiment entry each run of another project names (folder -> entry; an analysis
+    result names none: it is used on the runs it read): what
     `useBlocked` answers from, without a read on the GUI thread."""
     return {
         str(summary.folder): summary.entry
         for summary in summaries
-        if summary.entry and summary.folder.parent != project
+        if summary.entry
+        and summary.kind != "analysis"
+        and summary.folder.parent != project
     }
 
 

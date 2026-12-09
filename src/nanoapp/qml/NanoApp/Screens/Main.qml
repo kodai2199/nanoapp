@@ -48,7 +48,7 @@ ApplicationWindow {
     readonly property bool showsExperimentPage: Navigator.showsExperimentPage
     // A run goes or the queue is on: the run bar shows then, on every screen but the run's own page.
     readonly property bool runGoing: Run.busy || Queue.on
-    readonly property bool onRunPage: win.inProject && Shell.section === "experiments" && win.showsExperimentPage
+    readonly property bool onRunPage: win.inProject && Shell.section === "experiments" && win.showsExperimentPage && Run.runShown
 
     // The screen of the section the project shows.
     readonly property var sectionScreen: Shell.section === "overview" ? shell.overview

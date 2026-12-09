@@ -20,7 +20,7 @@ FocusScope {
     readonly property var parameters: root.experiment.parameters ?? []
     readonly property var blocker: Run.blocker
     // The run is one, whatever experiment is shown: this page shows it only when it is this
-    // experiment's (`Run.runShown`); another one shows its own form and, while the run goes, a note.
+    // experiment's (`Run.runShown`); another one shows its own form (the run bar tells the run).
     readonly property bool mine: Run.runShown
     readonly property bool elsewhere: Run.busy && !root.mine
     readonly property string runState: root.mine ? Run.state : "idle" // lint-ok: the bridge's state name, not shown
@@ -509,33 +509,6 @@ FocusScope {
                 Layout.alignment: Qt.AlignTop
                 Layout.maximumWidth: Math.round(root.width / 2)
 
-                RowLayout {
-                    objectName: "otherRunRow"
-                    visible: root.elsewhere
-                    spacing: Theme.space2
-                    Layout.alignment: Qt.AlignRight
-                    Layout.maximumWidth: Theme.cardMinWidth
-
-                    AppLabel {
-                        objectName: "otherRunLine"
-                        text: qsTr("%1 is running").arg(Run.runExperiment)
-                        role: "detail"
-                        color: Theme.textSecondary
-                        horizontalAlignment: Text.AlignRight
-                        wrap: true
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                    }
-                    AppButton {
-                        objectName: "otherRunShow"
-                        text: qsTr("Show")
-                        variant: "quiet"
-                        small: true
-                        Layout.alignment: Qt.AlignTop
-                        Layout.minimumWidth: implicitWidth
-                        onClicked: Experiments.open(Run.runRef)
-                    }
-                }
                 AppButton {
                     id: startButton
                     objectName: "startButton"

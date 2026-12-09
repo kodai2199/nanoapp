@@ -203,6 +203,7 @@ Item {
 
                                 ExperimentPage {
                                     id: experimentPage
+                                    windowActions: root.win.actions
                                     anchors.fill: parent
                                     prevItem: nav.lastTop
                                     nextItem: nav.firstFoot

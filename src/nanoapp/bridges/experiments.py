@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 import logging
 import re
 import threading
@@ -21,9 +20,8 @@ from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins
-from nanoapp.bridges._hub import Feed, Job, launch, release_feed
 from nanoapp.bridges._text import in_language
-from nanoapp.bridges.base import Bridge
+from nanoapp.bridges.base import Bridge, action, one_line, refusal, refuse, state
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.finder import fold
@@ -38,10 +36,6 @@ REFRESH_MS = (
 JOIN_WAIT = 5.0  # seconds a closing app waits for a job
 _BLANKS = re.compile(r"\s+")
 _PLUGIN_WORDS = re.compile(r"[\s\-_.]+")
-
-
-def _one_line(text: object) -> str:
-    return " ".join(str(text).split())
 
 
 def _plain(value: object) -> Any:
@@ -178,24 +172,6 @@ def _read(
     return offers, newest, declared, values
 
 
-def _safely(action: str) -> Callable:
-    """Wrap a slot so nothing leaves it: a failure is `refused(action, "internal", text)`."""
-
-    def wrap(slot: Callable) -> Callable:
-        @functools.wraps(slot)
-        def run(self: Experiments, *args: Any) -> Any:
-            try:
-                return slot(self, *args)
-            except Exception as error:
-                log.exception("Experiments.%s failed", action)
-                self.refused.emit(action, "internal", _one_line(error))
-            return None
-
-        return run
-
-    return wrap
-
-
 class Experiments(Bridge):
     """The experiments of the open project.
 
@@ -209,13 +185,12 @@ class Experiments(Bridge):
     `internal`); `done(action, detail)` that it did.
     """
 
-    offersChanged = Signal()
+    offers = state("QVariantList", [])
+    shown = state("QVariantList", [])
+    lastUsed = state(str, "")
+    lastValues = state("QVariantMap", {})
+    loading = state(bool, False)
     filterChanged = Signal()
-    shownChanged = Signal()
-    lastUsedChanged = Signal()
-    lastValuesChanged = Signal()
-    loadingChanged = Signal()
-    refused = Signal(str, str, str)  # action, code, detail
     done = Signal(str, str)  # action, detail
 
     def __init__(
@@ -228,29 +203,20 @@ class Experiments(Bridge):
         super().__init__(context, parent)
         self._shell = shell
         self._hub = bench.hub
-        self._offers: list[dict[str, Any]] = []
-        self._shown: list[dict[str, Any]] = []
         self._filter = ""
         self._found: dict[str, Offer] = {}
         self._declared: dict[str, Mapping] = {}
-        self._last_used = ""
         self._last_read: Mapping | None = None
-        self._last_values: dict[str, Any] = {}
-        self._loading = False
         self._preparing: dict[str, float] = {}
         self._stops: dict[str, threading.Event] = {}
-        self._token = 0
-        self._running = False  # a job reads the offers
         self._again = False  # the offers changed again meanwhile
         self._listed = False  # the offers of this control were read once
-        self._jobs: set[Job] = set()
         self._shut = False
         # Set by the Run bridge: called with the offer that `open` chose.
         self.on_open: Callable[[Offer], None] | None = None
         # Set by the Run bridge: called when a read of the offers ends, changed or not.
         self.on_listed: Callable[[], None] | None = None
         self.clock: Callable[[], float] = time.time
-        self._feed = Feed(self._on_job, self)
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(REFRESH_MS)
@@ -266,13 +232,6 @@ class Experiments(Bridge):
 
     # Properties.
 
-    offers = Property("QVariantList", lambda self: self._offers, notify=offersChanged)
-    shown = Property("QVariantList", lambda self: self._shown, notify=shownChanged)
-    lastUsed = Property(str, lambda self: self._last_used, notify=lastUsedChanged)
-    lastValues = Property(
-        "QVariantMap", lambda self: self._last_values, notify=lastValuesChanged
-    )
-    loading = Property(bool, lambda self: self._loading, notify=loadingChanged)
     pluginFolders = Property(
         "QVariantList", lambda self: self._plugin_places(), constant=True
     )
@@ -297,17 +256,15 @@ class Experiments(Bridge):
         if words:
             shown = [
                 offer
-                for offer in self._offers
+                for offer in self.offers
                 if all(
                     any(one.startswith(word) for one in _haystack(offer))
                     for word in words
                 )
             ]
         else:
-            shown = list(self._offers)
-        if shown != self._shown:
-            self._shown = shown
-            self.shownChanged.emit()
+            shown = list(self.offers)
+        self.shown = shown
 
     def _plugin_places(self) -> list[str]:
         folders = plugin_folders(
@@ -332,9 +289,10 @@ class Experiments(Bridge):
     def _control_moved(self, *unused: object) -> None:
         self._listed = False
         if self._hub.control is None:
-            self._token += 1
+            self.drop_launches("reload")
+            self._again = False
             self._set_offers([], {}, "")
-            self._set_loading(False)
+            self.loading = False
         else:
             self._recompute()
 
@@ -348,14 +306,12 @@ class Experiments(Bridge):
         ):
             self._timer.start()
 
-    @Slot()
-    @_safely("reload")
+    @action("reload")
     def reload(self) -> None:
         """Read the plugin folders again, in a job."""
         self._recompute()
 
-    @Slot(str)
-    @_safely("showPluginFolder")
+    @action("showPluginFolder", str)
     def showPluginFolder(self, path: str) -> None:
         """Show one of `pluginFolders` in the file manager (any other path is refused: `not-found`)."""
         from nanoapp.bridges import (
@@ -363,35 +319,30 @@ class Experiments(Bridge):
         )  # looked up at call time: tests replace `open_folder`
 
         if path not in self.pluginFolders:
-            self.refused.emit("showPluginFolder", "not-found", path)
-        elif settings.open_folder(Path(path)):
-            self.done.emit("showPluginFolder", path)
-        else:
-            self.refused.emit("showPluginFolder", "os-error", path)
+            refuse("not-found", path)
+        if not settings.open_folder(Path(path)):
+            refuse("os-error", path)
+        self.done.emit("showPluginFolder", path)
 
     def _recompute(self) -> None:
         control = self._hub.control
         if control is None or self._shut:
             return
-        if self._running:
+        if self.launching("reload"):
             self._again = True
             return
         user = self._shell.current_user()
         project = self._shell.project
         folder = user.folder / project if user is not None and project else None
         data_folder = self._context.data_folder
-        self._token += 1
-        self._running = True
         # "Reading" shows only until the first read: a later one (the bench changed) keeps the
         # empty state, which would otherwise flicker away under the user's click
-        self._set_loading(not self._offers and not self._listed)
-        self._jobs.add(
-            launch(
-                self._feed,
-                "offers",
-                self._token,
-                lambda: _read(control, folder, data_folder),
-            )
+        self.loading = not self.offers and not self._listed
+        self.launch(
+            "reload",
+            lambda: _read(control, folder, data_folder),
+            self._read_done,
+            self._read_failed,
         )
 
     def relabel(self) -> None:
@@ -399,11 +350,6 @@ class Experiments(Bridge):
         self._set_offers(
             list(self._found.values()), self._preparing, self._last_used_name()
         )
-
-    def _set_loading(self, loading: bool) -> None:
-        if loading != self._loading:
-            self._loading = loading
-            self.loadingChanged.emit()
 
     def _set_offers(
         self,
@@ -418,82 +364,76 @@ class Experiments(Bridge):
         # role's settings, `confirm`) is a change too, for the form open on it
         moved = declared_moved or fresh != self._found
         self._found = fresh
-        if maps != self._offers or moved:
-            self._offers = maps
+        if maps != self.offers or moved:
+            forced = maps == self.offers  # only the rest of an offer moved
+            self.offers = maps
             self._apply_filter()
-            self.offersChanged.emit()
+            if forced:
+                self.offersChanged.emit()
         last = next(
             (o.ref for o in found if plain_text(o.name) == newest and not o.problem), ""
         )
-        if last != self._last_used:
-            self._last_used = last
-            self.lastUsedChanged.emit()
+        self.lastUsed = last
         values = _last_map(fresh.get(last), self._last_read)
-        if values != self._last_values:
-            self._last_values = values
-            self.lastValuesChanged.emit()
+        self.lastValues = values
 
-    def _on_job(self, job: Job) -> None:
-        self._jobs.discard(job)
+    def _read_done(self, outcome: Any) -> None:
+        again, self._again = self._again, False
         if self._shut:
             return
-        if job.kind == "offers":
-            self._offers_read(job)
-        else:
-            self._prepared(job)
-
-    def _offers_read(self, job: Job) -> None:
-        self._running = False
-        again, self._again = self._again, False
-        if self._hub.control is not None and job.key == self._token:
-            if job.error is not None:
-                log.error("The offers were not read: %s", job.error)
-                self.refused.emit("reload", "internal", _one_line(job.error))
-            else:
-                offers, newest, declared, self._last_read = job.outcome
-                self._listed = True
-                moved = declared != self._declared
-                self._declared = declared
-                self._set_offers(offers, self._preparing, newest, moved)
-            # loading ends once the offers are in: a listener told of the end finds them
-            self._set_loading(False)
-            if self.on_listed is not None:
-                self.on_listed()  # a later read leaves `loading` as it was
+        if self._hub.control is not None:
+            offers, newest, declared, self._last_read = outcome
+            self._listed = True
+            moved = declared != self._declared
+            self._declared = declared
+            self._set_offers(offers, self._preparing, newest, moved)
+            self._listing_over()
         if again:
             self._recompute()
 
+    def _read_failed(self, error: BaseException) -> None:
+        again, self._again = self._again, False
+        if self._shut:
+            return
+        if self._hub.control is not None:
+            self.refused.emit("reload", *refusal(error, (), "reload"))
+            self._listing_over()
+        if again:
+            self._recompute()
+
+    def _listing_over(self) -> None:
+        """Loading ends once the offers are in: the listener is told, and a later read leaves
+        `loading` alone."""
+        self.loading = False
+        if self.on_listed is not None:
+            self.on_listed()
+
     # Opening and preparing.
 
-    @Slot(str)
-    @_safely("open")
+    @action("open", str)
     def open(self, ref: str) -> None:
         """Make `ref` the experiment of the Run bridge and show its page."""
         offer = self._found.get(ref)
         if offer is None:
-            self.refused.emit("open", "not-found", ref)
-            return
+            refuse("not-found", ref)
         if offer.problem:
-            self.refused.emit("open", "unreadable", ref)
-            return
+            refuse("unreadable", ref)
         if self.on_open is not None:
             self.on_open(offer)
         self._shell.setSection("experiments")
         self.done.emit("open", ref)
 
-    @Slot(str)
-    @_safely("prepare")
+    @action("prepare", str)
     def prepare(self, ref: str) -> None:
         """Build the environment of the experiment's plugin, in a job."""
         offer = self._found.get(ref)
         if offer is None or offer.problem:
-            self.refused.emit("prepare", "not-found", ref)
-            return
+            refuse("not-found", ref)
         plugin, folder = offer.plugin, Path(offer.folder)
         if plugin in self._preparing:
             return
         if self._hub.changing(plugin):
-            self.refused.emit("prepare", "plugin-changing", plugin)
-            return
+            refuse("plugin-changing", plugin)
         stop = threading.Event()
         self._stops[plugin] = stop
         self._hub.set_building(plugin, True)
@@ -501,46 +441,39 @@ class Experiments(Bridge):
         self._set_offers(
             list(self._found.values()), self._preparing, self._last_used_name()
         )
-        self._jobs.add(
-            launch(
-                self._feed,
-                "prepare",
-                (plugin, ref),
-                lambda: environments.ensure(plugin, folder, stop=stop),
-            )
+        self.launch(
+            f"prepare:{plugin}",  # one key a plugin: builds of other plugins run side by side
+            lambda: environments.ensure(plugin, folder, stop=stop),
+            lambda _: self._built(plugin, ref, None),
+            lambda error: self._built(plugin, ref, error),
         )
 
     def _last_used_name(self) -> str:
-        found = self._found.get(self._last_used)
+        found = self._found.get(self.lastUsed)
         return plain_text(found.name) if found is not None else ""
 
-    @Slot(str)
-    @_safely("cancelPrepare")
+    @action("cancelPrepare", str)
     def cancelPrepare(self, ref: str) -> None:
         """Stop building the environment of the experiment's plugin."""
         offer = self._found.get(ref)
         stop = self._stops.get(offer.plugin) if offer is not None else None
         if stop is None:
-            self.refused.emit("cancelPrepare", "not-found", ref)
-            return
+            refuse("not-found", ref)
         stop.set()
 
-    def _prepared(self, job: Job) -> None:
-        plugin, ref = job.key  # type: ignore[misc]
+    def _built(self, plugin: str, ref: str, error: BaseException | None) -> None:
         cancelled = self._stops.pop(plugin, None)
         self._preparing.pop(plugin, None)
         self._hub.set_building(plugin, False)
-        error = job.error
         cause = getattr(error, "cause", "")
         if error is None:
             self.done.emit("prepare", ref)
         elif cause == "cancelled" or (cancelled is not None and cancelled.is_set()):
             self.done.emit("cancelPrepare", ref)
         elif isinstance(error, environments.EnvironmentProblem):
-            self.refused.emit("prepare", cause, _one_line(error))
+            self.refused.emit("prepare", cause, one_line(error))
         else:
-            log.error("The environment of %s was not built: %s", plugin, error)
-            self.refused.emit("prepare", "internal", _one_line(error))
+            self.refused.emit("prepare", *refusal(error, (), "prepare"))
         self._set_offers(
             list(self._found.values()), self._preparing, self._last_used_name()
         )
@@ -555,20 +488,14 @@ class Experiments(Bridge):
         for plugin, stop in self._stops.items():
             stop.set()
             self._hub.set_building(plugin, False)
-        for job in list(self._jobs):
-            job.thread.join(JOIN_WAIT)
-            if job.thread.is_alive():
-                log.error(
-                    "An experiments job (%s) did not end in %s seconds",
-                    job.kind,
-                    JOIN_WAIT,
-                )
-        self._jobs.clear()
+        if not self.join_launches(JOIN_WAIT):
+            log.error("An experiments job did not end in %s seconds", JOIN_WAIT)
+        self.drop_launches()
 
     def release(self) -> None:
         """Cut what this bridge keeps to itself, after `shutdown()` (see `Running.close`)."""
         self._shut = True
-        release_feed(self._feed)
+        self.drop_launches()
         self.on_open = None
         self.on_listed = None
-        self._offers, self._shown, self._found, self._declared = [], [], {}, {}
+        self.offers, self.shown, self._found, self._declared = [], [], {}, {}

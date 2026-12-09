@@ -7,7 +7,7 @@ import NanoApp.Theme
 // needs (the plugin and its version are in a tooltip), and at the foot the one line that says whether it can
 // start with the way out of what stops it. A plugin that could not be read has a problem sentence instead
 // (`problem` not empty), and under "Details" what the plugin said and its file: a red border. Shows what it is given; decides nothing.
-RowControl {
+AppRow {
     id: root
 
     property string name

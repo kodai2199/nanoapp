@@ -32,6 +32,14 @@ COMPONENTS: dict[str, str] = {
     "AppConfirmDialog": (
         'AppConfirmDialog { title: "Remove?"; message: "Sure?"; confirmText: "Yes"; cancelText: "No" }'
     ),
+    "AppFormDialog": (
+        'AppFormDialog { title: "Name"; cancelText: "Cancel"; submitText: "Create"; AppTextField { label: "Name" } }'
+    ),
+    "AppChoiceList": (
+        'AppChoiceList { width: 300; items: [{ text: "One", icon: "folder" }, { text: "Two" }] }'
+    ),
+    "AppCard": 'AppCard { width: 300; title: "Details"; AppLabel { text: "Body" } }',
+    "AppRow": 'AppRow { width: 300; height: 40; hasMenu: true; accessibleTitle: "Row" }',
     "AppMessage": 'AppMessage { tone: "warning"; text: "Careful"; closeLabel: "Close"; width: 300 }',
     "AppEmptyState": (
         'AppEmptyState { iconName: "users"; title: "Nothing"; text: "Add one"; width: 300;'

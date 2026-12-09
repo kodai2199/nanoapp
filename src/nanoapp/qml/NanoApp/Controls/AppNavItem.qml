@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import NanoApp.Theme
 
 // A row of the side bar: an icon or a user's badge, a title, a line under it, a trailing text and key caps.
-RowControl {
+AppRow {
     id: root
 
     property string title

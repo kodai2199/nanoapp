@@ -8,7 +8,7 @@ import NanoApp.Theme
 // line, the description and the address, and at the bottom the state (colour and words) with the
 // channels as chips, or, when `actionText` is set, a small button instead of the chips.
 // `status` is one of the AppStateDot states.
-RowControl {
+AppRow {
     id: root
 
     property string name

@@ -4,7 +4,7 @@ import NanoApp.Theme
 
 // The card naming the user: whose it is (badge and name). The project is named by the header's crumb.
 // It is a way into a small menu: a click, Enter and Space send `clicked` / `activated` (the screen opens it).
-RowControl {
+AppRow {
     id: root
 
     property string initials

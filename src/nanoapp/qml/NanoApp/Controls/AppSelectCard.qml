@@ -4,7 +4,7 @@ import NanoApp.Theme
 
 // A selectable card: title and tag on the first line, a line with an icon, a number at the left and a date
 // at the right at the foot. Selected: an accent border in a soft ring.
-RowControl {
+AppRow {
     id: root
 
     property string title

@@ -42,7 +42,6 @@ __all__ = [
     "declared_from_code",
     "describe",
     "load",
-    "read",
     "render",
     "sync",
 ]
@@ -112,14 +111,14 @@ class Manifest:
     @classmethod
     def read(cls, folder) -> Manifest:
         """The manifest of ``folder/pyproject.toml``; the plugin's code is not imported."""
-        data = read(folder)
+        data = _read(folder)
         try:
             return cls.from_data(data)
         except ManifestError as error:
             raise ManifestError(f"{_pyproject(folder)}: {error}") from None
 
 
-def read(folder) -> dict:
+def _read(folder) -> dict:
     """Return ``[tool.nanoapp]`` of ``folder/pyproject.toml`` as plain data, checked.
 
     The result has ``name`` and ``version`` (from ``[project]``), ``entries``, ``systems``
@@ -160,7 +159,7 @@ def read(folder) -> dict:
 
         >>> with tempfile.TemporaryDirectory() as folder:
         ...     make(folder)
-        ...     data = manifest.read(folder)
+        ...     data = manifest._read(folder)
         >>> data["name"], data["entries"]
         ('demo', ['demo_plugin:demo'])
     """
@@ -495,7 +494,7 @@ def load(folder) -> dict:
         'Demo'
     """
     path = _pyproject(folder)
-    entries = read(folder)["entries"]
+    entries = _read(folder)["entries"]
     root = Path(folder).resolve()
     saved_path = list(sys.path)
     saved_modules = dict(sys.modules)
@@ -635,7 +634,7 @@ def sync(folder) -> bool:
             text += eol
         new = (text + eol if text else "") + block
     else:
-        if read(folder)["declared"] == code:
+        if _read(folder)["declared"] == code:
             return False
         start, end = span
         new = text[:start] + block + text[end:]

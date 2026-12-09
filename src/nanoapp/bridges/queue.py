@@ -18,8 +18,8 @@ from typing import Any
 from nanoapp_core.errors import RunRefused
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
-from nanoapp.bridges._text import in_language, keep_units
 from nanoapp.bridges._hub import Feed, Job, launch, release_feed
+from nanoapp.bridges._text import in_language, keep_units
 from nanoapp.bridges.base import Bridge
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
@@ -365,7 +365,7 @@ class Queue(Bridge):
                 str(r["name"]): r
                 for r in (
                     _role_map(decl, (), language)
-                    for decl in _decls(offer, self._experiments.declared(offer.ref))
+                    for decl in _decls(offer, self._experiments.spec(offer.ref))
                 )
             }
             if offer

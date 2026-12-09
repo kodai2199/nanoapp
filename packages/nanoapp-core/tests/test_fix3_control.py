@@ -12,9 +12,9 @@ from types import SimpleNamespace
 
 import pytest
 from nanoapp_core import cli, formcheck, plugins, runqueue
-from nanoapp_core.declared import RoleDecl
 from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
 from nanoapp_core.runcontrol import Pick, Request
+from nanoapp_sdk.manifest import RoleSpec
 from nanoapp_core.errors import RunRefused
 
 HERE = Path(__file__).resolve().parent
@@ -171,7 +171,7 @@ def test_form_and_confirm_carry_the_request_they_answer(make):
 
 
 def _role(**keys):
-    return RoleDecl("s", "Source", (), **keys)
+    return RoleSpec("s", "Source", (), **keys)
 
 
 def _codes(decl, offered, roles, **keys):
@@ -338,7 +338,7 @@ picks_base = _load("cli_picks_fix3", HERE / "test_cli_picks.py")
 
 
 def _roles(*picks, settings=(), endings=()):
-    entry = SimpleNamespace(declared=m64._declared())
+    entry = SimpleNamespace(spec=m64._spec())
     return cli._roles_of(entry, None, list(picks), list(settings), list(endings))
 
 
@@ -461,7 +461,7 @@ def test_a_run_that_uses_a_missing_list_item_is_refused_and_one_that_skips_it_is
 
 
 def test_one_instrument_is_not_a_whole_and_a_channel_in_one_run():
-    decls = [RoleDecl("s", "Source", ()), RoleDecl("t", "Source", ())]
+    decls = [RoleSpec("s", "Source", ()), RoleSpec("t", "Source", ())]
     offered = {"s": ["a", "a:1", "b:1"], "t": ["a", "a:1", "b:1"]}
     for first, second in [("a", "a:1"), ("a:1", "a")]:
         chosen, problems = check_roles(

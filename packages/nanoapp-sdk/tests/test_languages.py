@@ -129,7 +129,7 @@ def test_the_manifest_stores_text_as_written_and_sync_and_check_agree(tmp_path):
     assert manifest.sync(tmp_path) is True
     assert manifest.sync(tmp_path) is False
     assert manifest.check(tmp_path) == []
-    blocks = {b["entry"]: b for b in manifest.read(tmp_path)["declared"]}
+    blocks = {b["entry"]: b for b in manifest._read(tmp_path)["declared"]}
     experiment_block = blocks["demo_plugin:demo"]
     assert experiment_block["name"] == {"en": "Demo", "it": "Prova"}
     assert experiment_block["columns"] == [

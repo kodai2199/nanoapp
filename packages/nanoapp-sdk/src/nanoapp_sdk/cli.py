@@ -164,7 +164,7 @@ def _sync(folder) -> int:
 
 
 def _check(folder) -> int:
-    manifest.read(folder)  # a mistake in the author's part is one "error:" line
+    manifest._read(folder)  # a mistake in the author's part is one "error:" line
     problems = manifest.check(folder)
     if not problems:
         print("the manifest matches the code")

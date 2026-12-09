@@ -82,7 +82,7 @@ def _offers(view):
 def two_drivers(tmp_path):
     """Two driver plugins declaring DCSource differently, and a tiny experiment."""
     (base,) = [p for p in found(REAL_PLUGINS) if p.name == "sim-lock-in"]
-    block = next(e.declared for e in base.entries if e.kind == "driver")
+    block = next(e.spec for e in base.entries if e.kind == "driver").to_data()
     for name, unit in (("drv-a", "V"), ("drv-b", "mV")):
         other = copy.deepcopy(block)
         other["entry"] = f"{name.replace('-', '_')}:Drv"

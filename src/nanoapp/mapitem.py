@@ -17,17 +17,17 @@ from __future__ import annotations
 
 import math
 import time
-from decimal import Decimal
 from collections.abc import Callable, Sequence
+from decimal import Decimal
 from typing import Any
 
 import shiboken6
+from nanoapp_core import palette
 from PySide6.QtCore import Property, QObject, QPointF, QRectF, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 
-from nanoapp_core import palette
 from nanoapp.mapfeed import SCALES
 from nanoapp.plotmath import axis_prefix, log_ticks, si
 

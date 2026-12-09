@@ -17,17 +17,17 @@ from PySide6.QtQml import QJSValue, QQmlEngine, qmlRegisterSingletonType
 
 from nanoapp.bridges.analyses import Analyses
 from nanoapp.bridges.bench import Bench
+from nanoapp.bridges.compare import Compare
 from nanoapp.bridges.context import AppContext, log
 from nanoapp.bridges.doctor import Doctor
 from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.finder import Finder
-from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.language import Language
 from nanoapp.bridges.notifier import Notifier
 from nanoapp.bridges.plugins import Plugins
+from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.queue import Queue
 from nanoapp.bridges.run import Run
-from nanoapp.bridges.compare import Compare
 from nanoapp.bridges.runs import Runs
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell

@@ -4,6 +4,8 @@ that can alter the check is never taken for a reading and skipped."""
 from types import SimpleNamespace
 
 from nanoapp_core import experiments
+from nanoapp_sdk.manifest import RoleSpec
+from tests.entry_support import experiment_entry
 from nanoapp.bridges.run import _CHECKED_ROLE_KEYS
 
 # Each attribute the core's check may read from a role, and the keys of the bridge's role map
@@ -67,9 +69,7 @@ def role(seen: set[str], **changes: object) -> Watched:
 def read_by_the_check() -> set[str]:
     """The role attributes the core's check reads, over every way through it."""
     seen: set[str] = set()
-    entry = SimpleNamespace(
-        plugin="plug", declared={"roles": [{"name": "gate", "kind": "SourceMeter"}]}
-    )
+    entry = experiment_entry(roles=[RoleSpec("gate", "SourceMeter", ())], plugin="plug")
     for changes in (
         {},
         {"missing": ("gone", "smu1")},

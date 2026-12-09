@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import time
 
 import pytest
 from nanoapp_core import runstate as rs
@@ -277,3 +278,17 @@ def test_an_effector_thread_cannot_wait_on_the_actor(actors):
     while not problems and not deadline.wait(0.01):
         pass
     assert problems and "cannot wait on the actor" in str(problems[0])
+
+
+def test_a_caller_whose_event_came_after_the_last_read_is_not_left_waiting(actors):
+    actor = actors()
+    assert actor.close(WAIT)
+    actor._closed = (
+        False  # the race: `close` began after the caller looked, before it put
+    )
+    started = time.monotonic()
+    assert not actor.wait(Cond.FREED, WAIT)
+    with pytest.raises(Refused) as caught:
+        actor.ask(rs.StopRequested())
+    assert caught.value.code == "closed"
+    assert time.monotonic() - started < WAIT / 2

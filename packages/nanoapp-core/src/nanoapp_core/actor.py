@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import queue
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import replace
 
@@ -32,6 +33,9 @@ from nanoapp_core.runstate import (
 __all__ = ["Actor", "Effectors", "LaneEffectors", "Ticket"]
 
 _log = logging.getLogger(__name__)
+_POLL = (
+    0.1  # how often a waiting caller looks whether the actor's thread is still there
+)
 
 
 class Ticket:
@@ -65,6 +69,11 @@ class Effectors:
     def threads(self) -> list[threading.Thread]:
         return []
 
+    def lanes(self) -> list[threading.Thread]:
+        """The threads the actor must never wait on: a lane that waited on the actor would
+        keep it from answering (`threads` also lists threads that only report events)."""
+        return []
+
 
 class LaneEffectors(Effectors):
     """Effects carried out in order on one thread of their own (a lane): a slow one delays the ones
@@ -94,6 +103,9 @@ class LaneEffectors(Effectors):
 
     def threads(self) -> list[threading.Thread]:
         return [self._thread] if self._thread.is_alive() else []
+
+    def lanes(self) -> list[threading.Thread]:
+        return [self._thread]
 
     def _loop(self) -> None:
         while True:
@@ -160,19 +172,21 @@ class Actor:
         interrupted: KeyboardInterrupt | None = None
         while True:
             try:
-                answered = ticket.wait(timeout)
+                answered = self._answered(ticket, timeout)
                 break
             except KeyboardInterrupt as exc:
                 interrupted = exc
         if not answered:
+            if not self._thread.is_alive():  # closed after the event reached the inbox
+                raise Refused("The runner is closed.", "closed")
             raise TimeoutError(f"no answer to {type(event).__name__}")
         value = ticket.value
-        if interrupted is not None:
-            raise interrupted
-        if isinstance(value, Denied):
-            raise Refused(value.text, value.code)
+        if isinstance(value, Denied):  # a refusal is raised first: an interrupt that
+            raise Refused(value.text, value.code)  # follows means the event was applied
         if isinstance(value, BaseException):
             raise value
+        if interrupted is not None:
+            raise interrupted
         return value
 
     def snapshot(self) -> Machine:
@@ -184,9 +198,24 @@ class Actor:
         self._not_inside()
         ticket = Ticket()
         self._inbox.put(Wait(cond, ticket))
-        if not ticket.wait(timeout):
+        if not self._answered(ticket, timeout):
             self._inbox.put(_Cancel(ticket))
         return ticket.value is True
+
+    def _answered(self, ticket: Ticket, timeout: float | None) -> bool:
+        """Wait for `ticket`; False when `timeout` ran out, or the actor's thread ended first
+        (a caller whose event reached the inbox after the thread's last read is never answered)."""
+        deadline = None if timeout is None else time.monotonic() + timeout
+        while True:
+            step = _POLL
+            if deadline is not None:
+                step = min(step, max(0.0, deadline - time.monotonic()))
+            if ticket.wait(step):
+                return True
+            if not self._thread.is_alive():
+                return ticket.wait(0)
+            if deadline is not None and time.monotonic() >= deadline:
+                return False
 
     def close(self, timeout: float | None = None) -> bool:
         """Apply what is in the inbox, end the actor thread and the effectors' threads. True when
@@ -204,8 +233,34 @@ class Actor:
 
     # the thread
 
+    def inside(self) -> bool:
+        """True on a thread the actor depends on (its own, or a lane of its effectors)."""
+        return threading.current_thread() in [self._thread, *self._effectors.lanes()]
+
+    def preview(self, event: Event) -> object:
+        """What the actor would answer `event` now, from the snapshot: `Refused` is raised
+        for a refusal. The state may change before the event is applied."""
+        marker = Ticket()
+        _, effects = self._step(self._state, replace(event, ticket=marker))  # type: ignore[type-var]
+        for effect in effects:
+            if isinstance(effect, Reply) and effect.ticket is marker:  # type: ignore[attr-defined]
+                value = effect.value  # type: ignore[attr-defined]
+                if isinstance(value, Denied):
+                    raise Refused(value.text, value.code)
+                return value
+        return None
+
+    def tell(self, event: Event) -> object:
+        """`ask`, except on a thread the actor depends on, where waiting would deadlock:
+        there the event is sent and the answer is the `preview`'s."""
+        if not self.inside():
+            return self.ask(event)
+        answer = self.preview(event)
+        self.send(event)
+        return answer
+
     def _not_inside(self) -> None:
-        if threading.current_thread() in self.threads():
+        if self.inside():
             raise RuntimeError("the actor's own threads cannot wait on the actor")
 
     def _loop(self) -> None:

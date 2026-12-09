@@ -40,6 +40,12 @@ Rectangle {
     Accessible.role: Accessible.Pane
     Accessible.name: name
 
+    // The brand row's top: with our own title bar, a margin under the top edge; under the system's, the row is
+    // level with the traffic lights (centred in the bar). The body does not move: the row's bottom margin takes up
+    // the difference. Without a system bar to match (no inset: our own frame, or a bare control) it is the usual margin.
+    readonly property int brandTop: Theme.ownFrame || Theme.titleInsetTop <= 0
+        ? Theme.space4 : Math.round(Theme.titleInsetTop / 2 - Theme.space6 / 2)
+
     Rectangle {
         anchors.right: parent.right
         width: Theme.borderWidth
@@ -54,20 +60,24 @@ Rectangle {
     }
     ColumnLayout {
         anchors.fill: parent
-        anchors.topMargin: Theme.space4
+        anchors.topMargin: root.brandTop
         anchors.bottomMargin: Theme.space3
         anchors.leftMargin: Theme.space3
         anchors.rightMargin: Theme.space3 + Theme.borderWidth
         spacing: 0
 
         RowLayout {
+            objectName: "brandRow"
+
             spacing: Theme.space3 - Theme.borderWidth * 2
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.space6
             Layout.leftMargin: Theme.space2 + Theme.titleInsetLeft
-            Layout.bottomMargin: Theme.space5 - Theme.space1
+            Layout.bottomMargin: Theme.space5 - Theme.space1 + Theme.space4 - root.brandTop
 
             AppMark {
+                objectName: "brandMark"
+
                 Layout.alignment: Qt.AlignVCenter
             }
             AppLabel {

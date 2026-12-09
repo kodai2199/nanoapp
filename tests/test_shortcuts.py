@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import plistlib
 import stat
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from nanoapp import __version__, shortcuts
+from nanoapp import __version__, identity, shortcuts
 from nanoapp.shortcuts import Folders
 
 FAKE = Path("/opt/nanoapp/bin/nanoapp-gui")
@@ -138,6 +139,11 @@ def test_the_powershell_text_makes_both_links_to_the_gui_launcher(
     assert script.count(r"$link.TargetPath = 'C:\x\Scripts\nanoapp-gui.exe'") == 2
     assert f"$link.IconLocation = '{icon},0'" in script
     assert script.count("$link.Save()") == 2
+    # each link is stamped with the ID the running app sets, after it is saved
+    stamp = f"[NanoAppLink]::Stamp({{}}, '{identity.WINDOWS_ID}')"
+    assert script.count("Add-Type") == 1 and "System.AppUserModel.ID" in script
+    for link in links:
+        assert f"$link.Save()\n{stamp.format(shortcuts._quoted(link))}" in script
 
 
 def test_the_powershell_text_doubles_a_quote_in_a_path(tmp_path: Path) -> None:
@@ -178,6 +184,24 @@ def test_windows_removes_what_it_made(
     assert not any(p.is_file() for p in tmp_path.rglob("*"))
 
 
+def link_id(link: Path) -> str:
+    """The System.AppUserModel.ID of a .lnk, as Explorer reads it."""
+    script = (
+        "(New-Object -ComObject Shell.Application)"
+        f".NameSpace({shortcuts._quoted(link.parent)})"
+        f".ParseName({shortcuts._quoted(link.name)})"
+        ".ExtendedProperty('System.AppUserModel.ID')"
+    )
+    done = subprocess.run(
+        shortcuts._powershell(script),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    return done.stdout.strip()
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="a real .lnk needs Windows")
 def test_a_real_lnk_is_made_and_removed_on_windows(tmp_path: Path) -> None:
     folders = windows_folders(tmp_path)
@@ -188,6 +212,8 @@ def test_a_real_lnk_is_made_and_removed_on_windows(tmp_path: Path) -> None:
     )
     assert all(path.is_file() for path in made)
     assert made[1].read_bytes()[:4] == b"L\x00\x00\x00"  # a shell link header
+    for link in made[1:]:  # the taskbar finds the link through the ID the process sets
+        assert link_id(link) == identity.WINDOWS_ID
     shortcuts.remove(system="windows", folders=folders)
     assert not any(path.exists() for path in made)
 

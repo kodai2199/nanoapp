@@ -126,12 +126,16 @@ QtObject {
     readonly property int contentMaxWidth: 1280
     readonly property int windowMinWidth: 960
     readonly property int windowMinHeight: 600
-    // Own title bar (the window draws its frame): the window binds `ownFrame` and the two insets,
+    // Own title bar (the window draws its frame): the window binds `ownFrame` and the three insets,
     // like `scheme`. Right: the window buttons' width (0 on macOS); left: room for the traffic
-    // lights (0 with our frame).
+    // lights (0 with our frame); top: the height of the system's title bar our content extends
+    // under (macOS; 0 with our frame).
     property bool ownFrame: false
     property int titleInsetLeft: 0
     property int titleInsetRight: 0
+    property int titleInsetTop: 0
+    // The standard macOS title bar: used when Qt's safe area reports none (e.g. off-screen).
+    readonly property int macTitleBarHeight: 28
     readonly property int titleBarHeight: 40
     readonly property int windowButtonWidth: 46
     // The window buttons' glyphs: thin, on a 10 px grid, like the system's.

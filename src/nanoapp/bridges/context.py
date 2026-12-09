@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from nanoapp_core.datafolder import DataFolder
 from nanoapp_core.names import SystemFolders, system_folders
 from nanoapp_core.settings import (
     AppSettings,
@@ -17,7 +18,6 @@ from nanoapp_core.settings import (
     load_settings,
     save_settings,
 )
-from nanoapp_core.datafolder import DataFolder
 
 log = logging.getLogger("nanoapp.app")
 

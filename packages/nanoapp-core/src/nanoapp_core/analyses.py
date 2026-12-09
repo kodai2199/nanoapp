@@ -20,9 +20,11 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from nanoapp_sdk.manifest import AnalysisSpec
+
 from nanoapp_core import names, samples, table
 from nanoapp_core.datafolder import RunSummary, _subfolders, _summary, is_run
-from nanoapp_core.declared import AnalysisDecl, analysis_decl
+from nanoapp_core.errors import Refused
 from nanoapp_core.plugins import Plugin, PluginNotFound, resolve
 from nanoapp_core.record import (
     RUN_FILE,
@@ -32,7 +34,6 @@ from nanoapp_core.record import (
     read_record,
 )
 from nanoapp_core.runner import Runner, SaveTo
-from nanoapp_core.errors import Refused
 from nanoapp_core.table import StoredRun
 
 __all__ = [
@@ -117,7 +118,7 @@ class Offer:
     ref: str  # "plugin:module:object"
     name: str | Mapping[str, str]  # as declared: text, or one text per language
     plugin: str
-    decl: AnalysisDecl
+    decl: AnalysisSpec
     columns: tuple[InputColumn, ...]
     suggested: bool = False  # the runs' experiment names it
     last_used: bool = False  # it was the choice for this experiment before
@@ -258,7 +259,7 @@ def _pick(wanted: str, candidates: tuple[str, ...], last: str | None) -> str | N
     return last if last in candidates else None
 
 
-def _match(decl: AnalysisDecl, fit: _Fit, ref: str) -> tuple[InputColumn, ...] | str:
+def _match(decl: AnalysisSpec, fit: _Fit, ref: str) -> tuple[InputColumn, ...] | str:
     """The input columns of `decl` for these runs, or why it does not fit (a sentence)."""
     runs = decl.runs
     if fit.count < runs.min:
@@ -280,7 +281,7 @@ def _match(decl: AnalysisDecl, fit: _Fit, ref: str) -> tuple[InputColumn, ...] |
     return tuple(found)
 
 
-def _offer(plugin: Plugin, decl: AnalysisDecl, fit: _Fit) -> Offer | str:
+def _offer(plugin: Plugin, decl: AnalysisSpec, fit: _Fit) -> Offer | str:
     ref = f"{plugin.name}:{decl.ref}"
     columns = _match(decl, fit, ref)
     if isinstance(columns, str):
@@ -333,7 +334,7 @@ class Unfit:
     detail: tuple  # (the count,) or (the input column, its unit)
 
 
-def _lack(decl: AnalysisDecl, fit: _Fit) -> tuple[str, tuple] | None:
+def _lack(decl: AnalysisSpec, fit: _Fit) -> tuple[str, tuple] | None:
     """Why `decl` does not fit (the code and detail of `Unfit`), None when it does."""
     runs = decl.runs
     if fit.count < runs.min:
@@ -413,7 +414,7 @@ def offer_for(
     except PluginNotFound as exc:
         raise Refused(str(exc)) from None
     plugin = next(p for p in plugins if p.name == entry.plugin)
-    decl = analysis_decl(dict(entry.declared))
+    decl = entry.spec
     if not runs:
         raise Refused("No runs were given to analyse.")
     found = _offer(plugin, decl, _fit(plugins, [_record(r) for r in runs], user_folder))
@@ -456,7 +457,7 @@ def _numbers(
         raise ValueError(f"{where}: {error}.") from None
 
 
-def sample_fields(decl: AnalysisDecl) -> list[str]:
+def sample_fields(decl: AnalysisSpec) -> list[str]:
     """The names of the analysis's ``remember="sample"`` parameters, in declared order."""
     return [str(p["name"]) for p in decl.parameters if p.get("remember") == "sample"]
 
@@ -564,7 +565,7 @@ def _relative(path: Path, start: Path) -> str:
         return path.as_posix()
 
 
-def _title(decl: AnalysisDecl, label: str, count: int) -> str:
+def _title(decl: AnalysisSpec, label: str, count: int) -> str:
     """The name of an analysis's result: ``Threshold voltage · 4 runs``, or the run's."""
     what = names.plain_text(decl.name) or decl.ref
     return f"{what} · {label if count == 1 else f'{count} runs'}"

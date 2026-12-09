@@ -9,10 +9,10 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 
+from nanoapp_core.settings import save_settings
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
-from nanoapp_core.settings import save_settings
 from nanoapp.bridges.base import Bridge, guarded, reason
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.shell import Shell

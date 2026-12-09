@@ -22,27 +22,26 @@ from pathlib import Path
 
 from nanoapp_core import (
     awake,
+    datafolder,
     environments,
     experiments,
     export,
     names,
     plugins,
-    datafolder,
 )
-from nanoapp_core.experiments import Offer
 from nanoapp_core.errors import (
-    Blocker,
     BenchRefused,
-    RunRefused,
+    Blocker,
     Refused,
+    RunRefused,
     StoppedBeforeStart,
 )
+from nanoapp_core.experiments import Offer
+from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
 from nanoapp_core.live import Loan
 from nanoapp_core.record import now_iso, read_json
-from nanoapp_core.runstate import RunState, RunResult
-from nanoapp_core.declared import driver_decl, role_decls
-from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
-from nanoapp_core.runner import Event, Pick, SaveTo, Runner, RunSettings
+from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo
+from nanoapp_core.runstate import RunResult, RunState
 
 _logger = logging.getLogger("nanoapp.core.runcontrol")
 
@@ -1436,7 +1435,7 @@ class RunControl:
         try:
             driver = next(i.driver for i in view.instruments if i.name == instrument)
             entry = plugins.resolve(plugins.find(self._folders), driver, "driver")
-            decl = driver_decl(entry.declared).kinds.get(role.kind)
+            decl = entry.spec.kinds.get(role.kind)
         except StopIteration, plugins.PluginNotFound, ValueError:
             return ("zero", "keep")  # the start's own check says what is wrong
         return decl.at_end if decl is not None else ()
@@ -1449,7 +1448,7 @@ class RunControl:
         view = self._live.view()
         seen = list(view.roles) if view is not None else []
         names: list[str] = []
-        for decl in role_decls(entry.declared):
+        for decl in entry.spec.roles:
             wanted = order = None
             if request.roles is not None and decl.name in request.roles:
                 given = request.roles[decl.name]
@@ -1490,7 +1489,7 @@ class RunControl:
         converted, problems = experiments.check_parameters(entry, request.values)
         if request.roles is not None:
             _, found = check_roles(
-                role_decls(entry.declared),
+                entry.spec.roles,
                 self._offered_channels(),
                 request.roles,
                 endings=self._endings_of,

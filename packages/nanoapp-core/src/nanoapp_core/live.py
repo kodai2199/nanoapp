@@ -35,17 +35,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-
-from nanoapp_core import bench, numtext, plugins, search
-from nanoapp_core.declared import DriverDecl, KindDecl, driver_decl, role_decls
-from nanoapp_core.names import plain_text
-from nanoapp_core.bench import BenchError, ProjectRole, Instrument
-from nanoapp_core.errors import BenchRefused
-from nanoapp_core.runstate import RunResult
-from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
-from nanoapp_core.plugins import PluginEntry, Plugin, PluginNotFound
 from nanoapp_sdk.errors import LimitError
 from nanoapp_sdk.kinds import MAX_STEPS, usable_level
+from nanoapp_sdk.manifest import DriverSpec, KindSpec
+
+from nanoapp_core import bench, numtext, plugins, search
+from nanoapp_core.bench import BenchError, Instrument, ProjectRole
+from nanoapp_core.errors import BenchRefused
+from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
+from nanoapp_core.names import plain_text
+from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
+from nanoapp_core.runstate import RunResult
 
 __all__ = [
     "BenchView",
@@ -375,7 +375,7 @@ def _number(value: object) -> float | None:
 
 @dataclass(frozen=True)
 class _Kind:
-    """What a driver declares about a kind (see `declared.KindDecl`)."""
+    """What a driver declares about a kind (see `declared.KindSpec`)."""
 
     name: str
     limits: tuple[tuple[str, str], ...]  # (name, unit) in the declaration's order
@@ -397,7 +397,7 @@ class _Kind:
         )
 
 
-def _kind(decl: KindDecl) -> _Kind:
+def _kind(decl: KindSpec) -> _Kind:
     units = decl.limit_units
     return _Kind(
         decl.name,
@@ -753,7 +753,7 @@ class LiveBench:
             for entry in plugin.entries:
                 if entry.kind != "experiment":
                     continue
-                for item in role_decls(entry.declared):
+                for item in entry.spec.roles:
                     name, kind = item.name, item.kind
                     if item.label and name not in labels:
                         labels[name] = item.label
@@ -830,12 +830,12 @@ class LiveBench:
                 if entry.kind != "driver":
                     continue
                 try:
-                    found = driver_decl(entry.declared).kinds.get(name)
+                    found = entry.spec.kinds.get(name)
                 except ValueError:
                     continue
                 if found is not None:
                     return _kind(found)
-        return _kind(KindDecl.named(name))
+        return _kind(KindSpec(name))
 
     def _bound_methods(
         self, info: _RoleInfo, target: _Target
@@ -846,12 +846,12 @@ class LiveBench:
         found = offer.kinds.get(info.kind) if offer else None
         return found.methods if found is not None else None
 
-    def _declares(self, entry: PluginEntry | None) -> DriverDecl | None:
+    def _declares(self, entry: PluginEntry | None) -> DriverSpec | None:
         """What a driver entry declares, or None for no driver or a damaged block."""
         if entry is None:
             return None
         try:
-            return driver_decl(entry.declared)
+            return entry.spec
         except ValueError:
             return None
 

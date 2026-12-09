@@ -19,7 +19,7 @@ from nanoapp_sdk._protocol import RemoteError
 from nanoapp_core import environments, plugins
 from nanoapp_core.bench import Bench, Instrument
 from nanoapp_core.environments import EnvironmentProblem
-from nanoapp_core.plugins import PluginEntry, Plugin, PluginNotFound
+from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
 from nanoapp_core.worker import (
     WorkerDied,
     WorkerProcess,

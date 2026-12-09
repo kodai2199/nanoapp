@@ -20,9 +20,9 @@ from types import SimpleNamespace
 
 from nanoapp_sdk._form import _check_each
 from nanoapp_sdk._protocol import RemoteError
+from nanoapp_sdk.manifest import RoleSpec
 
 from nanoapp_core import environments, experiments, plugins
-from nanoapp_core.declared import RoleDecl, role_decls
 from nanoapp_core.worker import (
     WorkerDied,
     WorkerProcess,
@@ -95,11 +95,11 @@ def _flaw(field_name: str, message: str, code: str = "") -> dict:
 
 
 def check_roles(
-    decls: Sequence[RoleDecl],
+    decls: Sequence[RoleSpec],
     offered: Mapping[str, Sequence[str]],
     roles: Mapping[str, object],
     *,
-    endings: Callable[[RoleDecl, str], Sequence[str]] | None = None,
+    endings: Callable[[RoleSpec, str], Sequence[str]] | None = None,
 ) -> tuple[list[Chosen], list[dict]]:
     """`(chosen, problems)`: the request's `roles` against what the bench offers.
 
@@ -129,7 +129,7 @@ def check_roles(
             )
     taken: dict[str, str] = {}  # channel -> the field that holds it
 
-    def one(role: RoleDecl, index: int | None, pick: object) -> None:
+    def one(role: RoleSpec, index: int | None, pick: object) -> None:
         label = _label(role.name, index)
         if not isinstance(pick, Pick):
             problems.append(
@@ -265,7 +265,7 @@ def check_roles(
 _OMITTED = object()
 
 
-def _settings(role: RoleDecl, label: str, given: object) -> tuple[dict, list[dict]]:
+def _settings(role: RoleSpec, label: str, given: object) -> tuple[dict, list[dict]]:
     """`(values, problems)` for one pick's settings: every fault, each on its field."""
     if given is None:
         given = {}
@@ -306,7 +306,7 @@ def _settings(role: RoleDecl, label: str, given: object) -> tuple[dict, list[dic
 
 
 def roles_payload(
-    decls: Sequence[RoleDecl],
+    decls: Sequence[RoleSpec],
     chosen: Sequence[Chosen],
     *,
     bindings: bool = False,
@@ -420,7 +420,7 @@ class FormCheck:
         folders: Sequence[Path],
         *,
         offered: Callable[[], Mapping[str, Sequence[str]]] | None = None,
-        endings: Callable[[RoleDecl, str], Sequence[str]] | None = None,
+        endings: Callable[[RoleSpec, str], Sequence[str]] | None = None,
         env: Mapping[str, object] | None = None,
         timeout: float = _CALL_TIMEOUT,
         hello_timeout: float = _HELLO_TIMEOUT,
@@ -498,7 +498,7 @@ class FormCheck:
         if getattr(request, "roles", None) is not None:
             return problems
         bound = {c.role for c in chosen}
-        unbound = {r.name for r in role_decls(entry.declared)} - bound
+        unbound = {r.name for r in entry.spec.roles} - bound
         return tuple(
             p
             for p in problems
@@ -561,7 +561,7 @@ class FormCheck:
             for name, (code, detail) in found.items()
         ]
         roles = getattr(request, "roles", None)
-        decls = role_decls(entry.declared)
+        decls = entry.spec.roles
         if roles is None:
             offered = self._offered() if self._offered is not None else {}
             # no picks asked for: every bench channel, and the bench's blockers speak
@@ -583,7 +583,7 @@ class FormCheck:
         """`(answer, error)`: the worker's reply, or the error that kept one from coming."""
         key = f"{plugin.name}:{entry.ref}"
         converted, _ = experiments.check_parameters(entry, request.values)
-        decls = role_decls(entry.declared)
+        decls = entry.spec.roles
         params = _wire(converted)
         roles = roles_payload(decls, chosen)
         try:

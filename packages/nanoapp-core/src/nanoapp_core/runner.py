@@ -21,16 +21,16 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk._form import _check_each
-from nanoapp_sdk.params import File, check_values, file_name_problem
 from nanoapp_sdk._protocol import RemoteError
+from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.manifest import KindSpec
+from nanoapp_sdk.params import File, check_values, file_name_problem
 
 from nanoapp_core import environments, names, plugins, table
 from nanoapp_core.bench import Bench
-from nanoapp_core.errors import Refused, StoppedBeforeStart
-from nanoapp_core.declared import KindDecl, driver_decl, role_decls
 from nanoapp_core.environments import EnvironmentProblem
+from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.formcheck import Chosen, Pick, check_roles
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
 from nanoapp_core.plugins import Plugin, PluginNotFound
@@ -239,7 +239,7 @@ def _offered(item, bench) -> list[tuple[str, str | None]]:
 def _picks(entry, roles: Mapping[str, object]) -> list[tuple[object, list[str]]]:
     """`(declared role, its binding names)` for the roles an experiment is run with."""
     found = []
-    for item in role_decls(entry.declared):
+    for item in entry.spec.roles:
         if item.shape == "list":
             bound = []
             while f"{item.name}[{len(bound)}]" in roles:
@@ -307,7 +307,7 @@ class _Run:
             set()
         )  # instruments the runner sent a call of this run to
         # experiment argument -> (the bound driver's declaration of the kind, its ending)
-        self.kind_decls: dict[str, tuple[KindDecl, str | None]] = {}
+        self.kind_decls: dict[str, tuple[KindSpec, str | None]] = {}
         # binding name -> the request's pick, settings and ending checked (empty: defaults)
         self.picks: dict[str, Chosen] = {}
         # the lines the user confirmed (the request's `confirmation`), as written
@@ -739,13 +739,13 @@ class Runner:
         roles: dict[str, tuple[str, str | None]] = {}
         chosen: dict[str, Chosen] = {}
         if picked is None:
-            for item in role_decls(entry.declared):
+            for item in entry.spec.roles:
                 for name, (instrument, channel) in _bench_targets(item, bench):
                     self._refuse_absent(name)
                     self._check_pick(item, name, instrument, channel, warned)
                     roles[name] = (instrument, channel)
         else:
-            decls = role_decls(entry.declared)
+            decls = entry.spec.roles
             offered = {item.name: _offered(item, bench) for item in decls}
             found, problems = check_roles(
                 decls,
@@ -862,7 +862,7 @@ class Runner:
             ) from None
         self._warn(driver_entry.plugin, warned)
         try:
-            offer = driver_decl(driver_entry.declared)
+            offer = driver_entry.spec
         except ValueError as exc:
             raise Refused(f"The driver {driver} is damaged: {exc}") from None
         miss = offer.plays(channel, kind, item.methods)
@@ -1944,7 +1944,7 @@ class Runner:
         entry,
         roles: Mapping[str, tuple[str, str | None]],
         picks: Mapping[str, Chosen] | None = None,
-    ) -> dict[str, tuple[KindDecl, str | None]]:
+    ) -> dict[str, tuple[KindSpec, str | None]]:
         """Each role's kind as its bound driver declares it, and how the role ends.
 
         The ending is the role's own `at_end` or else the kind's first one; None when the

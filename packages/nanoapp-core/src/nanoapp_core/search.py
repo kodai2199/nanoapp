@@ -13,10 +13,9 @@ from pathlib import Path
 from nanoapp_sdk._protocol import RemoteError
 
 from nanoapp_core import environments
-from nanoapp_core.declared import driver_decl
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.names import plain_text
-from nanoapp_core.plugins import PluginEntry, Plugin, current_system
+from nanoapp_core.plugins import Plugin, PluginEntry, current_system
 from nanoapp_core.worker import (
     WorkerDied,
     WorkerProcess,
@@ -145,7 +144,7 @@ def drivers(plugins: Sequence[Plugin], *, simulated: bool) -> list[DriverInfo]:
                 )
             )
             continue
-        offer = driver_decl(entry.declared)
+        offer = entry.spec
         infos.append(
             DriverInfo(
                 plugin=plugin.name,

@@ -25,15 +25,15 @@ from typing import Any
 
 from nanoapp_core import bench as bench_module
 from nanoapp_core import plugins as plugins_module
+from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live import _MAX_STEP_DELAY as STEP_DELAY_MAX
 from nanoapp_core.live import BenchView, KeptChannel, LiveBench, RoleView
-from nanoapp_core.errors import BenchRefused
 from nanoapp_core.settings import instruments_path, plugin_folders
 from PySide6.QtCore import Property, QObject, Qt, QTimer, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins
-from nanoapp.bridges._text import in_language
 from nanoapp.bridges._hub import RunHub
+from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import Bridge, reason
 from nanoapp.bridges.context import AppContext, _no_runs, log
 from nanoapp.bridges.settings import Settings

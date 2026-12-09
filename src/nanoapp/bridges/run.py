@@ -22,7 +22,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from nanoapp_core.declared import RoleDecl, role_decls
+from nanoapp_core.datafolder import last_values
+from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.experiments import (
     _FILE_CEILING_KB,
     _FILE_KB,
@@ -31,8 +32,7 @@ from nanoapp_core.experiments import (
 )
 from nanoapp_core.formcheck import FormResult, Pick
 from nanoapp_core.runcontrol import LeftBehind, Request
-from nanoapp_core.errors import RunRefused, Refused
-from nanoapp_core.datafolder import last_values
+from nanoapp_sdk.manifest import RoleSpec
 from PySide6.QtCore import (
     Property,
     QAbstractListModel,
@@ -47,8 +47,8 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QGuiApplication
 
-from nanoapp.bridges._text import column_label, in_language
 from nanoapp.bridges._hub import Feed, Job, launch, release_feed
+from nanoapp.bridges._text import column_label, in_language
 from nanoapp.bridges.base import Bridge, reason
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
@@ -154,7 +154,7 @@ def _when(when: object) -> dict[str, Any] | None:
     return {"name": str(when["name"]), "values": list(when.get("values") or [])}
 
 
-def _decls(offer: Offer, declared: Mapping | None) -> tuple[RoleDecl, ...]:
+def _decls(offer: Offer, declared: Mapping | None) -> tuple[RoleSpec, ...]:
     """The roles of `offer` as its manifest declares them; the offer's (name, kind) when the
     manifest is not at hand."""
     if declared is not None:
@@ -162,7 +162,7 @@ def _decls(offer: Offer, declared: Mapping | None) -> tuple[RoleDecl, ...]:
             return role_decls(dict(declared))
         except ValueError:
             pass
-    return tuple(RoleDecl(name, kind, ()) for name, kind in offer.roles)
+    return tuple(RoleSpec(name, kind, ()) for name, kind in offer.roles)
 
 
 def _base(name: str) -> str:
@@ -186,7 +186,7 @@ def _channels(bench: Sequence[Mapping[str, Any]], role: str) -> list[dict[str, A
 
 
 def _endings(
-    decl: RoleDecl, keep_only: bool, kind_endings: Sequence[str] = ()
+    decl: RoleSpec, keep_only: bool, kind_endings: Sequence[str] = ()
 ) -> list[str]:
     """The endings the role allows that the bench's kind allows; the first is the default."""
     if decl.at_end is not None:
@@ -197,7 +197,7 @@ def _endings(
 
 
 def _offered(
-    decl: RoleDecl, bench: Sequence[Mapping[str, Any]]
+    decl: RoleSpec, bench: Sequence[Mapping[str, Any]]
 ) -> list[dict[str, Any]]:
     return [
         {
@@ -211,7 +211,7 @@ def _offered(
 
 
 def _role_map(
-    decl: RoleDecl, bench: Sequence[Mapping[str, Any]], language: str
+    decl: RoleSpec, bench: Sequence[Mapping[str, Any]], language: str
 ) -> dict[str, Any]:
     offered = _offered(decl, bench)
     base = decl.at_end if decl.at_end is not None else ("zero", "keep")
@@ -240,7 +240,7 @@ def _role_map(
 
 def _groups(
     parameters: Sequence[Mapping[str, Any]],
-    decls: Sequence[RoleDecl],
+    decls: Sequence[RoleSpec],
     language: str,
 ) -> list[dict[str, Any]]:
     """The groups of the form in declared order (parameters first); a group starts open
@@ -432,7 +432,7 @@ class _Pick:
         }
 
 
-def _ending_default(decl: RoleDecl | None, offered: Mapping[str, Any] | None) -> str:
+def _ending_default(decl: RoleSpec | None, offered: Mapping[str, Any] | None) -> str:
     """The ending the core uses for a pick that names none: the role's first declared one, else
     the kind's (the first the channel allows), else "zero"."""
     endings = offered["endings"] if offered is not None else ()
@@ -461,12 +461,12 @@ def _hidden_in(
     return converted, problems, hidden
 
 
-def _field(decl: RoleDecl, index: int) -> str:
+def _field(decl: RoleSpec, index: int) -> str:
     """What the SDK calls a pick: `sources[1]`, or `gate` for a role of one."""
     return f"{decl.name}[{index}]" if decl.shape == "list" else decl.name
 
 
-def _native(decl: RoleDecl, pick: _Pick) -> Pick:
+def _native(decl: RoleSpec, pick: _Pick) -> Pick:
     """The core's pick: settings its `when` hides left out, numbers as numbers; a text that is no
     number goes on as typed, for the core to say so on its field."""
     converted, problems, _ = _hidden_in(decl.settings, pick.settings)
@@ -1156,7 +1156,7 @@ class Run(Bridge):
     def _declared(self, offer: Offer | None) -> Mapping | None:
         return self._experiments.declared(offer.ref) if offer is not None else None
 
-    def _role_decls(self) -> tuple[RoleDecl, ...]:
+    def _role_decls(self) -> tuple[RoleSpec, ...]:
         offer = self._offer
         return _decls(offer, self._declared(offer)) if offer is not None else ()
 
@@ -1165,13 +1165,13 @@ class Run(Bridge):
             offer, self._context.language, self._declared(offer), self._bench_roles()
         )
 
-    def _offered(self, decl: RoleDecl) -> list[dict[str, Any]]:
+    def _offered(self, decl: RoleSpec) -> list[dict[str, Any]]:
         return _offered(decl, self._bench_roles())
 
-    def _new_pick(self, decl: RoleDecl, channel: dict[str, Any]) -> _Pick:
+    def _new_pick(self, decl: RoleSpec, channel: dict[str, Any]) -> _Pick:
         return _Pick(channel["channel"], _defaults_of(decl.settings), None)
 
-    def _initial(self, decl: RoleDecl) -> list[_Pick]:
+    def _initial(self, decl: RoleSpec) -> list[_Pick]:
         """The picks a form starts with: the bench's channel of a role of one (or an optional
         one), every bench channel of a list up to its largest."""
         offered = self._offered(decl)
@@ -1277,7 +1277,7 @@ class Run(Bridge):
         )
         self._schedule()
 
-    def _on_role(self, action: str, role: str) -> tuple[_Form, RoleDecl] | None:
+    def _on_role(self, action: str, role: str) -> tuple[_Form, RoleSpec] | None:
         """The form and the declaration of `role` for a slot, or None after telling why not."""
         form = self._form
         if form is None or self._offer is None:

@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from nanoapp_core import tidy
-from nanoapp_core.names import folder_name
 from nanoapp_core.datafolder import RunStats, User, is_run
+from nanoapp_core.names import folder_name
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nanoapp.bridges import trash
@@ -14,7 +14,6 @@ from nanoapp.bridges.base import Bridge, guarded
 from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
-
 
 # `tidy.Refused` codes as the codes of `failed`; any other is ``invalid``.
 _REFUSED = {

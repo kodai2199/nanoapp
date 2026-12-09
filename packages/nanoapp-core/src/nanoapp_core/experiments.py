@@ -16,7 +16,6 @@ from pathlib import Path
 from nanoapp_sdk.params import ParameterError, check_value, file_name_problem
 
 from nanoapp_core import environments, plugins
-from nanoapp_core.declared import driver_kind_labels, role_decls
 from nanoapp_core.errors import Blocker
 from nanoapp_core.instruments import State
 from nanoapp_core.live import BenchView
@@ -147,7 +146,7 @@ def _is_ready(plugin: plugins.Plugin) -> Callable[[str], bool]:
 
 
 def _roles(entry: PluginEntry) -> tuple[tuple[str, str], ...]:
-    return tuple((role.name, role.kind) for role in role_decls(entry.declared))
+    return tuple((role.name, role.kind) for role in entry.spec.roles)
 
 
 def blockers(
@@ -177,7 +176,7 @@ def blockers(
     seen: dict[str, list] = {}
     for item in view.roles if view is not None else ():
         seen.setdefault(item.role or item.name, []).append(item)
-    for wanted in role_decls(entry.declared):
+    for wanted in entry.spec.roles:
         found.extend(_role_blockers(wanted, seen.get(wanted.name, []), view))
     if view is not None:
         used = _used_channels(entry, view, roles)
@@ -201,7 +200,7 @@ def blockers(
 def _used_channels(entry: PluginEntry, view: BenchView, roles) -> set[str]:
     """The bench channels a start of `entry` with these `roles` would use."""
     used: set[str] = set()
-    for wanted in role_decls(entry.declared):
+    for wanted in entry.spec.roles:
         given = roles[wanted.name] if roles and wanted.name in roles else ...
         if given is None:
             continue  # an optional role left out

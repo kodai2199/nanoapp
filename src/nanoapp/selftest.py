@@ -48,14 +48,15 @@ def _line(text: str) -> str:
 
 def _plugin_folders(settings: Path) -> list[Path]:
     """The folders the app finds plugins in, the way its bridges ask for them."""
+    from nanoapp_core.environments import keep_outside
+    from nanoapp_core.settings import plugin_folders
+
     from nanoapp._shipped import (
         checkout_folder,
         envs_folder,
         repair_zip_envs,
         shipped_plugins,
     )
-    from nanoapp_core.environments import keep_outside
-    from nanoapp_core.settings import plugin_folders
 
     # as at the app's start: an installed app's plugins are read-only, their environments go outside
     shipped = shipped_plugins()

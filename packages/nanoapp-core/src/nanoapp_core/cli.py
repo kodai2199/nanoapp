@@ -13,17 +13,16 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from nanoapp_sdk.cli import (
+    _MIN_WIDTH,
     _cell,
     _CliError,
     _convert,
-    _MIN_WIDTH,
     _one_line,
-    _Parser,
     _params,
+    _Parser,
 )
 
 from nanoapp_core import analyses
-from nanoapp_core.names import folder_name, plain_text, system_folders
 from nanoapp_core.bench import (
     Bench,
     BenchError,
@@ -34,18 +33,18 @@ from nanoapp_core.bench import (
     load_instruments,
     load_project,
 )
+from nanoapp_core.datafolder import DataFolder, User
+from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.export import after_run, export, export_run_list
 from nanoapp_core.instruments import State
+from nanoapp_core.names import folder_name, plain_text, system_folders
 from nanoapp_core.plugins import PluginNotFound, find, resolve
 from nanoapp_core.record import BenchSnapshot, Inputs, RecordFormatError, read_record
 from nanoapp_core.runcontrol import Guard
-from nanoapp_core.runstate import RunState, RunResult
+from nanoapp_core.runner import Event, Pick, Runner, SaveTo, _channel_text, _offered
+from nanoapp_core.runstate import RunResult, RunState
 from nanoapp_core.settings import instruments_path
-from nanoapp_core.declared import role_decls
-from nanoapp_core.runner import Event, Pick, SaveTo, Runner, _channel_text, _offered
-from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.table import StoredRun, open_run
-from nanoapp_core.datafolder import User, DataFolder
 
 
 class _Usage(_CliError):
@@ -518,7 +517,7 @@ def _roles_of(entry, bench, picks, role_settings, endings):
     that takes one); `--setting` and `--end` on a list role name the pick: `role[i]`."""
     if not (picks or role_settings or endings):
         return None
-    decls = {item.name: item for item in role_decls(entry.declared)}
+    decls = {item.name: item for item in entry.spec.roles}
     channels: dict[str, list[str]] = {}
     asked: set[str] = set()  # roles a --pick names, even with no channel
     for item in picks:
@@ -612,7 +611,7 @@ def _roles_of(entry, bench, picks, role_settings, endings):
 def _refuse_absent(entry, bench, roles) -> None:
     """Refuse a run that would use a list item bound to an instrument this PC lacks
     (`bench.absent`); an item the picks leave out does not matter."""
-    for item in role_decls(entry.declared):
+    for item in entry.spec.roles:
         if item.shape != "list":
             continue
         given = None if roles is None else roles.get(item.name)

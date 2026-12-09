@@ -15,7 +15,6 @@ from nanoapp.bridges.base import Bridge, guarded
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.shell import Shell
 
-
 _WORDS = re.compile(r"[\s\-_]+")
 
 

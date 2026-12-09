@@ -19,8 +19,8 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from nanoapp_core.names import folder_name, plain_text, unique_folder
 from nanoapp_core.record import (
     RUN_FILE,
-    RecordFormatError,
     SETTINGS_FORMAT,
+    RecordFormatError,
     check_format,
     read_json,
     read_record,

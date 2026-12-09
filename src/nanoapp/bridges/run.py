@@ -717,7 +717,10 @@ class Run(Bridge):
     `folderName`, `canStart`, `blocker` ({code, detail}: a wrong field is code "field", detail [name],
     before a bench blocker), `locked`. Run: `state`, `busy`, `runTitle`, `runName`, `points`,
     `doneCount`, `total`, `progress`, `elapsed`, `remaining`, `started`, `folder`, `result`,
-    `awakeProblem`, `noLimits`, `simulated`, `usedRoles`, `plots`, `plot`, `log`.
+    `awakeProblem`, `noLimits`, `simulated`, `usedRoles`, `plots`, `plot`, `log`. The run is one,
+    whatever experiment is shown: `runRef` (the experiment it started from, kept after its end until
+    another run starts or the project moves), `runExperiment` (its name) and `runShown` (the form
+    shown is the run's, or there is no run yet); another experiment's page shows its own form.
     `refused(action, code, detail)`: `locked`, `not-found`, `no-experiment`, `no-bench`, `field`,
     `no-run`, `not-saved`, `invalid`, `refused` (the runner's), a blocker's code (detail: JSON list)
     and the usual `not-writable`, `os-error`, `internal`; `done(action, detail)`; `ended(state)`.
@@ -759,6 +762,9 @@ class Run(Bridge):
     usedRoles = state("QVariantList", [])
     plots = state("QVariantList", [])
     plot = state(int, 0)
+    runRef = state(str, "")
+    runExperiment = state(str, "")
+    runShown = state(bool, True)
     leaving = state(str, "")
     leaveFacts = state("QVariantMap", {})
     leaveCanForce = state(bool, False)
@@ -804,6 +810,7 @@ class Run(Bridge):
         self._ends = _Ends()
         self._unlisten: Callable[[], None] | None = None
         self._starting = False
+        self._ran_before = ""  # the run's experiment before a start under way
         # Before this run (F9): the form that was asked about, the lines the core gave (as
         # given: they go into the record), whether they came, and which ask is the current one
         self._confirmed: Request | None = None
@@ -889,6 +896,17 @@ class Run(Bridge):
         ):
             signal.connect(self._bench_moved)
 
+    def _own_run(self, ref: str) -> None:
+        """The run (going, or last) belongs to experiment `ref`."""
+        offer = self._experiments.offer(ref) if ref else None
+        self._set(runRef=ref, runExperiment=offer.name if offer is not None else ref)
+        self._sync_shown()
+
+    def _sync_shown(self) -> None:
+        """`runShown`: the form shown is the run's experiment's (or there is no run yet)."""
+        ref, offer = self.runRef, self._offer
+        self._set(runShown=not ref or offer is None or offer.ref == ref)
+
     def _set(self, **changes: Any) -> None:
         """Change what differs and tell it (see `assign`): a file field shows what was read, and
         a file's own problem stays with the form's."""
@@ -934,6 +952,7 @@ class Run(Bridge):
         """Show the form of `offer`: the one kept for it, or a new one (declared defaults first,
         then the last values of the project, read in a launch)."""
         self._offer = offer
+        self._sync_shown()
         form = self._forms.get(offer.ref)
         if form is None:
             form = _Form(_defaults(offer))
@@ -2012,6 +2031,8 @@ class Run(Bridge):
 
     def _begin(self, control: Any, request: Request) -> None:
         self._starting = True
+        self._ran_before = self.runRef
+        self._own_run(request.experiment)
         self._since_run = True
         self._set(busy=True, locked=True)
         self.launch(
@@ -2049,6 +2070,8 @@ class Run(Bridge):
         self._on_changed()  # the view is what says busy
         if error is None:
             return
+        if not self.busy:  # no run began: the last one stays the page's it was
+            self._own_run(self._ran_before)
         if isinstance(error, RunRefused):
             blocker = error.blockers[0] if error.blockers else None
             if blocker is not None:
@@ -2468,6 +2491,7 @@ class Run(Bridge):
         shown = self._shown
         shown.started, shown.run, shown.ended, shown.extra = view.started, "", False, []
         self._set(result={}, plot=0)
+        self._own_run(view.experiment or self.runRef)
         self._clear_plots()
         self._pending_lines.clear()
         self._log.clear()
@@ -2803,6 +2827,8 @@ class Run(Bridge):
         self._shown = _Shown()
         self._told.clear()
         self._starting = False
+        self._set(runRef="", runExperiment="")
+        self._sync_shown()
         self._check_again = False
         self._since_run = False
         self._pending_lines.clear()

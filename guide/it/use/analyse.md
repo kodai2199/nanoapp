@@ -71,7 +71,7 @@ perché.
 
 ## Confrontare le misure {#compare}
 
-Selezionare due o più misure e premere <kbd>C</kbd>, oppure **Confronta**{.ui} accanto a **Analizza…**{.ui} (dice **Scegli due o più misure**{.ui} finché non bastano). NanoApp legge le misure e disegna ogni grafico che dichiarano tutte su un'unica figura: una
+Selezionare due o più misure e premere <kbd>C</kbd>, oppure **Confronta**{.ui} accanto a **Analizza…**{.ui} (dice **Scegliere due o più misure**{.ui} finché non bastano). NanoApp legge le misure e disegna ogni grafico che dichiarano tutte su un'unica figura: una
 scheda per grafico, un colore per misura.
 
 - Si condividono solo i grafici con le stesse colonne sui due assi. Un grafico con più curve o una mappa viene escluso e una riga

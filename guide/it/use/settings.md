@@ -22,13 +22,13 @@ su **Generale**{.ui}.
 | **Quando si apre un progetto**{.ui} | La sezione su cui si apre un progetto: **Panoramica**{.ui}, **Banco di misura**{.ui}, **Esperimenti**{.ui}, **Misure**{.ui} oppure **La sezione lasciata**{.ui}. Per utente. |
 | **Carattere**{.ui} | **Inter**{.ui} arriva con NanoApp e ha lo stesso aspetto su ogni computer; **Sistema**{.ui} usa quello del computer. |
 | **Strumenti simulati**{.ui} | **Attivo**{.ui} permette di aggiungere al banco il source meter simulato, per esercitarsi o per provare un esperimento prima di toccare un campione. Tutto ciò che si fa con lui porta l'etichetta **Simulato**{.ui}. **Disattivo**{.ui} lo nasconde. |
-| **Dopo ogni misura scrivi anche**{.ui} | **CSV**{.ui} e **PNG**{.ui}, entrambi accesi per un utente nuovo. Se accesi, ogni misura che finisce ottiene quel file nella sua cartella `exports`. Per utente. |
-| **Coda**{.ui} | **Avvisami quando la coda si mette in attesa o finisce**{.ui}, acceso all’inizio: una notifica quando la coda aspetta o finisce (vedi [Quando non si è davanti alla finestra](run.md#queue-tells)). Spento, il titolo della finestra e la barra delle applicazioni cambiano lo stesso. |
+| **Dopo ogni misura si scrive anche**{.ui} | **CSV**{.ui} e **PNG**{.ui}, entrambi accesi per un utente nuovo. Se accesi, ogni misura che finisce ottiene quel file nella sua cartella `exports`. Per utente. |
+| **Coda**{.ui} | **Avviso quando la coda si mette in attesa o finisce**{.ui}, acceso all’inizio: una notifica quando la coda aspetta o finisce (vedi [Quando non si è davanti alla finestra](run.md#queue-tells)). Spento, il titolo della finestra e la barra delle applicazioni cambiano lo stesso. |
 
 ??? note "Dettagli: sezione di apertura, interruttore del tema, strumenti simulati"
     - **La sezione lasciata**{.ui} è quella in cui si era l'ultima volta che si è lasciato un progetto, finché NanoApp resta aperto;
       dopo un riavvio il progetto si apre sulla Panoramica. La stessa scelta è nella barra laterale: clic destro su
-      **Banco di misura**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui}, poi **Apri questa sezione all'apertura di un progetto**{.ui}.
+      **Banco di misura**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui}, poi **Aprire questa sezione all'apertura di un progetto**{.ui}.
     - L'interruttore con il sole e la luna in fondo alla barra laterale è una scorciatoia per **Chiaro**{.ui} e **Scuro**{.ui}; il
       cercatore (<kbd>Ctrl F</kbd>) ha un comando per ogni aspetto.
     - **Strumenti simulati** appartiene al computer, non a un utente né a un progetto. Cambiarlo riapre il banco di un progetto
@@ -41,7 +41,7 @@ La sezione **Cartella dei dati**{.ui} mostra dove NanoApp conserva utenti, proge
 esportati. Per impostazione predefinita è una cartella nell'area dell'utente.
 
 - **Mostra cartella**{.ui} la apre nel gestore file.
-- **Cambia…**{.ui} apre **Scegli la cartella dei dati**{.ui}. NanoApp deve poterci scrivere.
+- **Cambia…**{.ui} apre **Scegliere la cartella dei dati**{.ui}. NanoApp deve poterci scrivere.
 - **Predefinita**{.ui} torna alla cartella solita; è spento mentre questa è già in uso.
 
 Una cartella nuova parte con utenti e progetti suoi. La vecchia non viene copiata né spostata: scegliendola di nuovo si rivedono i
@@ -72,7 +72,7 @@ Ogni riga ha un segno, una parola e una frase. La parola c'è sempre, così i se
     | ✓ | **Va bene**{.ui} | Controllato, tutto a posto. |
     | ! | **Attenzione**{.ui} | Funziona, ma da guardare: per esempio un plugin che non dice di essere fatto per questo sistema. |
     | ✗ | **Problema**{.ui} | Manca qualcosa e un plugin o l'app non funzionerà senza. |
-    | ? | **Verifica tu**{.ui} | NanoApp non può controllarlo. La riga dice che cosa guardare e ha **Apri la pagina**{.ui} se c'è una pagina da leggere. |
+    | ? | **Da verificare a mano**{.ui} | NanoApp non può controllarlo. La riga dice che cosa guardare e ha **Apri la pagina**{.ui} se c'è una pagina da leggere. |
 
     Le righe controllano:
 
@@ -95,10 +95,10 @@ che avvia NanoApp (vedi [Le icone](install.md#icons)). Una copia estratta da uno
 ### Aggiornamenti {#updates}
 
 **Aggiornamenti**{.ui} mostra la versione installata, per esempio **NanoApp 0.7.0**, e l'interruttore
-**Cerca una nuova versione una volta al giorno**{.ui}, acceso all'inizio. NanoApp interroga GitHub una volta al giorno, tace se non
+**Cercare una nuova versione una volta al giorno**{.ui}, acceso all'inizio. NanoApp interroga GitHub una volta al giorno, tace se non
 riceve risposta e non installa mai senza un clic. Una riga sotto l'interruttore dice che cosa si sa:
 **Cerco una nuova versione…**{.ui}, **NanoApp è aggiornato.**{.ui}, **Non cerco nuove versioni.**{.ui} oppure
-**È uscito NanoApp 0.8.0. Hai la versione 0.7.0.**
+**È uscito NanoApp 0.8.0. La versione in uso è la 0.7.0.**
 
 Quando è uscita una versione più nuova, la pagina offre ciò che si addice al modo in cui NanoApp è stato installato:
 
@@ -106,7 +106,7 @@ Quando è uscita una versione più nuova, la pagina offre ciò che si addice al 
 |---|---|
 | La riga di installazione o l'installer | **Aggiorna alla 0.8.0**: NanoApp si chiude, installa e riparte. Spento finché una misura è in corso o ci sono voci in attesa nella coda. |
 | Uno zip o un AppImage | **Apri la pagina della versione**{.ui}: scaricare la nuova e usare quella da lì in poi. |
-| winget, Homebrew o AUR | **Aggiorna NanoApp con questo comando:**{.ui} e un comando da copiare. |
+| winget, Homebrew o AUR | **Aggiornare NanoApp con questo comando:**{.ui} e un comando da copiare. |
 
 ??? note "Dettagli: quando un aggiornamento non parte o fallisce"
     Una riga rossa sotto lo stato dice perché. Le frasi sono in [Un aggiornamento è fallito](problems.md#update-problems); il

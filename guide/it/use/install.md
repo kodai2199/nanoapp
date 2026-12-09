@@ -126,7 +126,7 @@ L'icona avvia NanoApp senza finestra di console. `nanoapp --shortcuts remove` to
 ## Aggiornare {#updating}
 
 Una volta al giorno NanoApp chiede a GitHub se è uscita una release più recente. In tal caso una riga discreta nella schermata
-iniziale dice **È uscito NanoApp 0.8.0. Hai la versione 0.7.0.**, con **Aggiorna**{.ui}, **Le novità**{.ui} e una croce che nasconde la
+iniziale dice **È uscito NanoApp 0.8.0. La versione in uso è la 0.7.0.**, con **Aggiorna**{.ui}, **Le novità**{.ui} e una croce che nasconde la
 riga fino alla versione successiva.
 
 Che cosa offre la riga dipende dall'installazione:

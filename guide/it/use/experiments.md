@@ -35,7 +35,7 @@ pagina dice perché. **Vai al banco di misura**{.ui} (o <kbd>1</kbd>) porta al b
     | **Serve gate: nessun canale scelto** | Scegliere sul banco un canale per il ruolo. |
     | **smu1 non è connesso** | Connettere lo strumento sul banco. |
     | **gate non ha limiti** oppure **ha limiti incompleti** | Impostare i tre limiti di sicurezza, oppure accettare di lavorare senza limiti. |
-    | **gate è a 2.000 V: porta prima le uscite a zero** | Premere **Tutte le uscite a 0 V**{.ui}. |
+    | **gate è a 2.000 V: portare prima le uscite a zero** | Premere **Tutte le uscite a 0 V**{.ui}. |
     | **Sources 1 lasciato acceso a 0.500 V: azzerarlo dal banco** | Una misura precedente ha lasciato acceso quel canale. Premere **Azzera**{.ui} sul banco (vedi [Un canale lasciato acceso](bench.md#kept)). |
     | **Una misura è in corso: Curva di trasferimento** | Attendere, oppure premere **Vai alla misura**{.ui}. |
     | **NON in sicurezza: smu1 potrebbe essere ancora sotto tensione** | Controllare lo strumento e portarlo a zero sul banco. |
@@ -80,12 +80,12 @@ Un valore sbagliato è spiegato sotto il suo campo, e **Avvia**{.ui} resta spent
 ??? note "Dettagli: che cosa dice il modulo di un campo"
     | Dice | Significa |
     |---|---|
-    | **inserisci un valore** | Il campo è vuoto. |
+    | **inserire un valore** | Il campo è vuoto. |
     | **non è un numero** | Il testo non è un numero. |
     | **un numero intero** | Il parametro deve essere un intero, come 21. |
     | **almeno 0.001 V** | Sotto il valore più basso che l’esperimento accetta. |
     | **al massimo 100 V** | Sopra il più alto che accetta. |
-    | **scegli uno della lista** | Un parametro a lista non ha una scelta valida. |
+    | **scegliere uno della lista** | Un parametro a lista non ha una scelta valida. |
 
 Sotto **Parametri**{.ui}, **Più di una misura?**{.ui} contiene **Aggiungi alla coda**{.ui} e **Aggiungi una serie…**{.ui}: vedi
 [la coda](run.md#queue).

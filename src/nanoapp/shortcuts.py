@@ -271,7 +271,7 @@ def _make_linux(launcher: Path, folders: Folders) -> list[Path]:
     icon.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(logo.BRAND_DIR / "mark.svg", icon)
     entry = _desktop_file(folders)
-    # the app names itself `nanoapp` (`identity.name_app`: the Wayland app_id, KDE's desktop file
+    # the app names itself `nanoapp` (`identity.before_app`: the Wayland app_id, KDE's desktop file
     # name), which is what matches this entry's name and icon; no StartupWMClass is needed
     _text(
         entry,

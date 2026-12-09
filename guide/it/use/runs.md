@@ -55,7 +55,7 @@ il pulsante è spento e la misura dice **Non è in questo progetto**{.ui}.
 
 Entrambe partono dalla schermata Misure. Selezionare una o più misure (o aprirne una) e premere <kbd>Shift A</kbd>, oppure
 scegliere **Analizza…**{.ui} nel menu della misura o sulla misura aperta. Selezionarne due o più e premere <kbd>C</kbd> o
-**Confronta**{.ui}; con meno di due il pulsante dice **Scegli due o più misure**{.ui}. Nessuna delle due accetta una misura ancora
+**Confronta**{.ui}; con meno di due il pulsante dice **Scegliere due o più misure**{.ui}. Nessuna delle due accetta una misura ancora
 in corso. Il resto è in [Confrontare e analizzare le misure](analyse.md).
 
 ## Esportare {#export}
@@ -74,7 +74,7 @@ la misura, clic destro sulla riga e scelta del formato.
 ??? note "Dettagli: che cosa contiene la cartella di una misura"
     `run.json` (la registrazione), `points.jsonl`, `log.jsonl`, `inputs/` (una copia di ogni file usato come parametro) ed
     `exports/`. La cartella sta in `<cartella dei dati>/<utente>/<progetto>/<cartella della misura>/`; la cartella dei dati si
-    imposta in [Impostazioni](settings.md#data-folder). **Dopo ogni misura scrivi anche**{.ui} nelle
+    imposta in [Impostazioni](settings.md#data-folder). **Dopo ogni misura si scrive anche**{.ui} nelle
     [Impostazioni](settings.md#settings) parte con **CSV**{.ui} e **PNG**{.ui} accesi, quindi `exports` contiene già entrambi
     prima di ogni esportazione manuale.
 
@@ -115,7 +115,7 @@ misura ancora in corso non si può mandare nel cestino.
 ![Il menu di una misura](../assets/pictures/runs-menu.png)
 
 Per selezionarne più d'una: <kbd>Ctrl</kbd>-clic ne aggiunge o ne toglie una, <kbd>Shift</kbd>-clic o <kbd>Shift ↑</kbd>
-<kbd>↓</kbd> estende, <kbd>Ctrl A</kbd> le prende tutte. Una riga le conta. Solo **Sposta in un progetto…**{.ui} e **Sposta nel cestino**{.ui} agiscono su più misure; le altre voci dicono **Scegli una sola misura**{.ui}.
+<kbd>↓</kbd> estende, <kbd>Ctrl A</kbd> le prende tutte. Una riga le conta. Solo **Sposta in un progetto…**{.ui} e **Sposta nel cestino**{.ui} agiscono su più misure; le altre voci dicono **Scegliere una sola misura**{.ui}.
 
 NanoApp non ha un pulsante per ripristinare né per svuotare il cestino: per riavere una misura si estrae la sua cartella dal
 cestino del sistema con il gestore file.

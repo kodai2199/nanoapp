@@ -468,9 +468,8 @@ def _create(
         QQuickStyle.setStyle("Basic")
         # a QApplication, not a QGuiApplication: the tray icon that shows the notifications
         # (`bridges/notifier.py`) is a widgets class.
-        identity.before_app()  # the process name: read by the system when the app starts
+        identity.before_app()  # the name: read by the system as the application starts
         app = QApplication([sys.argv[0] if sys.argv else "nanoapp"])
-        identity.name_app()
     app.setWindowIcon(QIcon(str(logo.BRAND_DIR / "mark.svg")))
     engine = QQmlApplicationEngine()
     warnings: list[str] = []

@@ -28,7 +28,7 @@ Il **Banco di misura**{.ui} ha due parti:
 - **Ruoli · questo progetto**: quale canale svolge quale parte nel progetto, ciascuno con i suoi limiti. Un ruolo è il
   nome con cui un esperimento indica ciò che gli serve.
 
-Sotto il titolo il banco indica il passo successivo, per esempio **Prossimo passo: aggiungi uno strumento.**; il grande
+Sotto il titolo il banco indica il passo successivo, per esempio **Prossimo passo: aggiungere uno strumento.**; il grande
 pulsante in alto a destra lo esegue. Su un banco vuoto i passi sono tre schede numerate (**Aggiungi uno strumento**{.ui},
 **Scegli i canali**{.ui}, **Imposta limiti**{.ui}); in seguito tre pulsanti, **Strumenti**{.ui}, **Ruoli**{.ui} e
 **Limiti di sicurezza**{.ui}, portano a ciascuna parte e mostrano una spunta quando è a posto.
@@ -179,8 +179,8 @@ il gate da -20 V a 20 V per impostazione predefinita: con una **Tensione massima
     | Maggiore di zero. | **Salto massimo**{.ui} uguale a zero. |
     | Al massimo 60 s. | **Attesa tra i passi**{.ui} troppo lunga. |
     | Sotto il valore attuale del canale (x). | **Tensione massima**{.ui} sotto l'uscita presente. |
-    | Porta prima le uscite a zero. | Limite tolto con il canale lontano da zero. |
-    | Aspetta che il canale raggiunga il valore. | Il canale è in movimento. |
+    | Portare prima le uscite a zero. | Limite tolto con il canale lontano da zero. |
+    | Attendere che il canale raggiunga il valore. | Il canale è in movimento. |
 
 ### Lavorare senza limiti {#no-limits}
 

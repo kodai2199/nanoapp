@@ -145,7 +145,7 @@ I dati vengono salvati mentre la misura va. Poi:
     La cartella contiene `run.json` (la registrazione), `points.jsonl`, `log.jsonl`, `inputs/` (una copia di ogni
     [parametro file](experiments.md#file)) e `exports/`.
 
-    Per un utente nuovo **Dopo ogni misura scrivi anche**{.ui} nelle [Impostazioni](settings.md#settings) ha **CSV**{.ui} e **PNG**{.ui}
+    Per un utente nuovo **Dopo ogni misura si scrive anche**{.ui} nelle [Impostazioni](settings.md#settings) ha **CSV**{.ui} e **PNG**{.ui}
     accesi: la riga del risultato dice "salvata come CSV e PNG" e `exports` contiene già `points.csv` e il grafico.
     **Esporta come…**{.ui} di nuovo scrive `points (2).csv`, perché NanoApp non sovrascrive mai un file. Con gli interruttori
     spenti non viene scritto nulla finché non si esporta.
@@ -200,7 +200,7 @@ flowchart LR
    oppure che cosa non va.
 3. Premere **Aggiungi**{.ui}. Se l’esperimento rifiuta anche un solo valore non viene aggiunto nulla, e la finestra dice quale.
 
-**Aspettami tra una misura e l’altra**{.ui} (all’inizio spento) mette un punto di attesa tra ogni due misure: misura, attesa,
+**Attesa tra una misura e l’altra**{.ui} (all’inizio spento) mette un punto di attesa tra ogni due misure: misura, attesa,
 misura, attesa, misura.
 
 ![Una serie che aspetta](../assets/pictures/series-wait.png)
@@ -220,9 +220,9 @@ flowchart LR
   classDef queue fill:#d9770626,stroke:#c27a0e
 ```
 
-La coda aspetta, e ne dice il motivo in ambra o in rosso, dopo una misura fermata (**Fermata da te**), fallita (**Fallita: …**) o
+La coda aspetta, e ne dice il motivo in ambra o in rosso, dopo una misura fermata (**Fermata a mano**), fallita (**Fallita: …**) o
 finita **NON in sicurezza**; quando la voce successiva non può partire (**Non si può avviare: …**); a un punto di attesa
-(**In attesa qui, come hai chiesto**); e quando il riepilogo differisce da quello conservato (**Quello che eseguirebbe è cambiato da
+(**In attesa qui, come richiesto**); e quando il riepilogo differisce da quello conservato (**Quello che eseguirebbe è cambiato da
 quando è in coda**, con righe "Prima: …" e "Ora: …").
 
 Non viene scartato niente. **Continua**{.ui} guarda di nuovo il banco e avvia la voce successiva; se il riepilogo differisce ancora, la
@@ -250,10 +250,10 @@ anche il punto di attesa.
 
 Ogni volta che la coda aspetta, il titolo della finestra comincia con "In attesa · ", la voce nella barra delle applicazioni chiede
 attenzione e, se NanoApp non è la finestra davanti, una notifica dice che cosa è successo ("Coda in attesa": "La misura 3 di 5
-attende. In attesa qui, come hai chiesto."). Lo stesso succede quando la coda finisce ("Coda finita"). Una misura singola non viene
+attende. In attesa qui, come richiesto."). Lo stesso succede quando la coda finisce ("Coda finita"). Una misura singola non viene
 annunciata.
 
-**Avvisami quando la coda si mette in attesa o finisce**{.ui} nelle [Impostazioni](settings.md#settings) spegne la notifica; il
+**Avviso quando la coda si mette in attesa o finisce**{.ui} nelle [Impostazioni](settings.md#settings) spegne la notifica; il
 titolo e la barra delle applicazioni cambiano comunque.
 
 Avanti: [guardare le misure](runs.md).

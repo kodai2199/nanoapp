@@ -38,7 +38,7 @@ stato. La riga indica l'origine, poi la versione e i sistemi, quando il plugin n
 | **Incluso in NanoApp**{.ui} | Arriva con l'app: la curva di trasferimento, la curva di uscita, la curva I-V, le analisi FET, il source meter simulato e il lock-in simulato. Sola lettura, si aggiorna con l'app. Si può nascondere, non rimuovere. |
 | **Git**{.ui} | Aggiunto da un indirizzo Git. NanoApp ne tiene una copia nella cartella dei plugin e mostra il tag o il ramo. |
 | **Cartella**{.ui} | Aggiunto da una cartella e usato dov'è, così l'autore può modificarlo sul posto. La riga mostra il percorso. |
-| **La tua cartella dei plugin**{.ui} | Messo a mano nella cartella `plugins` della cartella delle impostazioni di NanoApp. |
+| **Cartella dei plugin dell’utente**{.ui} | Messo a mano nella cartella `plugins` della cartella delle impostazioni di NanoApp. |
 | **Nella copia del progetto**{.ui} | Solo quando NanoApp parte da una copia del suo repository: i plugin di quella copia. |
 
 | Stato | Significato |
@@ -53,7 +53,7 @@ Un plugin con un aggiornamento disponibile mostra **aggiornamento: v0.3.0** (il 
 
 ## Aggiungere da una cartella {#add-folder}
 
-Premere **Aggiungi da una cartella…**{.ui} e scegliere la cartella del plugin in **Scegli la cartella del plugin**{.ui}. La cartella
+Premere **Aggiungi da una cartella…**{.ui} e scegliere la cartella del plugin in **Scegliere la cartella del plugin**{.ui}. La cartella
 deve contenere un plugin: un `pyproject.toml` con una tabella `[tool.nanoapp]`; altrimenti NanoApp lo dice e non aggiunge nulla. La
 cartella non viene copiata: per cambiare il plugin si modifica quella.
 
@@ -85,7 +85,7 @@ oppure **Ogni plugin da Git è aggiornato.** Un plugin con un aggiornamento most
 ## Mentre una misura usa un plugin {#in-use}
 
 Un plugin usato da una misura o dalla coda non viene cambiato: aggiornarlo, rimuoverlo o prepararlo di nuovo dà
-**Una misura o la coda sta usando questo plugin. Riprova quando finisce.** Lo stesso quando si sta ancora facendo altro: attendere
+**Una misura o la coda sta usando questo plugin. Riprovare quando finisce.** Lo stesso quando si sta ancora facendo altro: attendere
 che il segnale di attività si fermi.
 
 ??? note "Dettagli: rifiuti e guasti della pagina Plugin"
@@ -94,8 +94,8 @@ che il segnale di attività si fermi.
     | "Quella cartella non contiene un plugin di NanoApp: il suo pyproject.toml non ha la tabella [tool.nanoapp]." | La cartella non è un plugin. |
     | "Non si riesce a leggere il manifesto del plugin: %1" | Un errore nel `pyproject.toml`; segue il motivo. |
     | "Quel plugin è già nell’elenco." | Aggiunto due volte. |
-    | "Git non è installato. Installalo (la pagina Diagnostica spiega come), poi riprova." | Manca Git. |
+    | "Git non è installato. Installarlo (la pagina Diagnostica spiega come), poi riprovare." | Manca Git. |
     | "uv non è installato e NanoApp ne ha bisogno per preparare un plugin. La pagina Diagnostica spiega come installarlo." | Manca uv. |
-    | "Un plugin incluso in NanoApp non si può rimuovere. Nascondilo." | **Rimuovi**{.ui} su un plugin incluso. |
+    | "Un plugin incluso in NanoApp non si può rimuovere. Nasconderlo." | **Rimuovi**{.ui} su un plugin incluso. |
 
     Gli altri sono in [Un plugin non si può preparare](problems.md#not-prepared) e in [Altri problemi](problems.md#other-problems).

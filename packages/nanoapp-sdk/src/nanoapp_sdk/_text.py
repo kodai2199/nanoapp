@@ -57,3 +57,18 @@ def plain(value) -> str:
     if isinstance(value, dict):
         return str(value.get(DEFAULT_LANGUAGE, ""))
     return str(value)
+
+
+def readable(name: str) -> str:
+    """An argument or column name made readable: ``vg_start`` is ``Vg start``.
+
+    Underscores become spaces and the first letter is a capital; the rest stays as written.
+
+    Example:
+
+        >>> from nanoapp_sdk._text import readable
+        >>> readable("drain_v")
+        'Drain v'
+    """
+    text = name.replace("_", " ").strip()
+    return text[:1].upper() + text[1:]

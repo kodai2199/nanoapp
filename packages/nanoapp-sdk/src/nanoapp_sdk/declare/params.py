@@ -38,7 +38,7 @@ import types
 import typing
 import unicodedata
 
-from nanoapp_sdk._text import check_text, plain
+from nanoapp_sdk._text import check_text, plain, readable
 from nanoapp_sdk.errors import DeclarationError, ParameterError
 
 __all__ = ["File", "Group", "Param", "Settings", "check_value", "check_values"]
@@ -284,7 +284,8 @@ class Param:
                     f'must be True or False, for example Group("Advanced", folded=True); got {group.folded!r}',
                 )
             group, folded = group.text, group.folded
-        texts = {"label": self.label, "help": self.help, "group": group}
+        label = readable(name) if self.label is None else self.label
+        texts = {"label": label, "help": self.help, "group": group}
         if self.unit is not None and not isinstance(self.unit, str):
             refuse("unit", f'must be text, for example unit="V"; got {self.unit!r}')
         for key in ("label", "help", "group"):

@@ -33,6 +33,15 @@ AppCard {
     // Ctrl+Shift+Enter in Notes, after it committed (the page adds the form to the queue).
     signal addRequested
 
+    // Ctrl+Enter in the Notes field starts the run, Ctrl+Shift+Enter queues it (the footer tells both).
+    AppActions {
+        id: keys
+        actions: [
+            { id: "add", key: "Ctrl+Shift+Return", silent: true, run: () => { root.commit(); root.addRequested() } }, // lint-ok: a key sequence, not shown
+            { id: "start", key: "Ctrl+Return", silent: true, run: () => { root.commit(); root.startRequested() } } // lint-ok: a key sequence, not shown
+        ]
+    }
+
     // The text of the notes field is what is kept: said once, when the field is left or Ctrl+Enter is pressed.
     function commit() {
         if (notesEditable && notesArea.text !== notes)
@@ -149,19 +158,7 @@ AppCard {
         text: root.notes
         field.objectName: "runNotesInput"
         field.onActiveFocusChanged: if (!field.activeFocus) root.commit()
-        field.Keys.onPressed: event => {
-            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
-                // a held key repeats: only its first press acts
-                if (!event.isAutoRepeat) {
-                    root.commit()
-                    if (event.modifiers & Qt.ShiftModifier)
-                        root.addRequested()
-                    else
-                        root.startRequested()
-                }
-                event.accepted = true
-            }
-        }
+        field.Keys.onPressed: event => { event.accepted = keys.handle(event) }
         Layout.fillWidth: true
         Layout.minimumWidth: 0
     }

@@ -352,8 +352,6 @@ class Updates(Bridge):
         if self._shut:
             return
         self._discard_work()
-        if isinstance(error, updates.UpdateError):
-            refuse(error.code, error.detail)
         raise error
 
     # --- state ----------------------------------------------------------------------

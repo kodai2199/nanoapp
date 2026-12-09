@@ -83,7 +83,9 @@ def refusal(
 
     A ``Refused`` with a code keeps it; a damaged settings, a refusal of the system
     (``not-writable``), another OSError (``os-error``) and a ``ValueError`` (``invalid``, the
-    first text argument as detail) have theirs; anything else is ``internal`` and logged.
+    first text argument as detail) have theirs; any other exception that carries a text ``code``
+    and a ``detail`` (a core's ``SourceError``, ``UpdateError``) keeps them; anything else is
+    ``internal`` and logged.
     """
     if isinstance(error, Refused) and error.code:
         detail = error.detail
@@ -93,6 +95,9 @@ def refusal(
     if isinstance(error, OSError):
         code = "not-writable" if isinstance(error, PermissionError) else "os-error"
         return code, reason(error)
+    code = getattr(error, "code", None)
+    if isinstance(code, str) and code and not isinstance(error, ValueError):
+        return code, one_line(getattr(error, "detail", ""))
     if isinstance(error, ValueError):
         return "invalid", args[0] if args and isinstance(args[0], str) else ""
     log.error("Bridge %s failed: %s", action, error, exc_info=error)

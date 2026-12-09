@@ -186,7 +186,7 @@ FocusScope {
             linkedCrumbs: [0]
             onCrumbPicked: Bench.leave()
             title: Shell.project
-            subtitle: OverviewWords.subtitle(Runs.runCount, Runs.latest.length > 0 ? RunWords.day(Runs.latest[0].when, true) : "")
+            subtitle: OverviewWords.subtitle(Runs.runCount, Runs.latest.length > 0 ? Format.day(Runs.latest[0].when, true, Language.language) : "")
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
 
@@ -559,7 +559,7 @@ FocusScope {
                                 Layout.minimumWidth: 0
                             }
                             AppLabel {
-                                text: RunWords.day(runRow.modelData.when, false)
+                                text: Format.day(runRow.modelData.when, false, Language.language)
                                 role: "detail"
                                 color: Theme.textMuted
                             }

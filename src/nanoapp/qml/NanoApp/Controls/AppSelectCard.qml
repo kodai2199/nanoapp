@@ -4,7 +4,7 @@ import NanoApp.Theme
 
 // A selectable card: title and tag on the first line, a line with an icon, a number at the left and a date
 // at the right at the foot. Selected: an accent border in a soft ring.
-RowControl {
+AppRow {
     id: root
 
     property string title
@@ -34,16 +34,8 @@ RowControl {
         border.width: Theme.borderWidth
         border.color: root.selected || root.focusShown || root.chosen ? Theme.accent : root.hot ? Theme.dividerStrong : Theme.divider
 
-        Rectangle {
-            objectName: "selectionRing"
+        SelectionRing {
             visible: root.focusShown || root.chosen
-            anchors.fill: parent
-            anchors.margins: -Theme.selectionRingWidth
-            radius: parent.radius + Theme.selectionRingWidth
-            color: Theme.clear
-            border.width: Theme.selectionRingWidth
-            border.color: Theme.accentRing
-            z: -1
         }
     }
 

@@ -84,7 +84,9 @@ def refusal(
 
     A ``Refused`` with a code keeps it; a damaged settings, a refusal of the system
     (``not-writable``), another OSError (``os-error``) and a ``ValueError`` (``invalid``, the
-    first text argument as detail) have theirs; anything else is ``internal`` and logged.
+    first text argument as detail) have theirs; any other exception that carries a text ``code``
+    and a ``detail`` (a core's ``SourceError``, ``UpdateError``) keeps them; anything else is
+    ``internal`` and logged.
     """
     if isinstance(error, Refused) and error.code:
         detail = error.detail
@@ -94,6 +96,9 @@ def refusal(
     if isinstance(error, OSError):
         code = "not-writable" if isinstance(error, PermissionError) else "os-error"
         return code, reason(error)
+    code = getattr(error, "code", None)
+    if isinstance(code, str) and code and not isinstance(error, ValueError):
+        return code, one_line(getattr(error, "detail", ""))
     if isinstance(error, ValueError):
         return "invalid", args[0] if args and isinstance(args[0], str) else ""
     log.error("Bridge %s failed: %s", action, error, exc_info=error)
@@ -200,12 +205,10 @@ def _run_launch(relay: weakref.ref, job: _Launch) -> None:
 class Bridge(QObject, metaclass=_Kit):
     """A QObject the QML talks to.
 
-    ``refused(action, code, detail)`` is how an action says it did not work. ``failed(code,
-    detail)`` is the older form, until the last bridge has moved to ``action``.
+    ``refused(action, code, detail)`` is how an action says it did not work.
     """
 
     refused = Signal(str, str, str)
-    failed = Signal(str, str)
     _landed = Signal(object)
 
     def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
@@ -257,7 +260,7 @@ class Bridge(QObject, metaclass=_Kit):
         job.thread = threading.Thread(
             target=_run_launch,
             args=(weakref.ref(self), job),
-            name=f"nanoapp-{key}",
+            name=f"nanoapp-run-{key}",
             daemon=True,
         )
         job.thread.start()
@@ -311,7 +314,7 @@ class Bridge(QObject, metaclass=_Kit):
             self.refused.emit(job.key, *refusal(error, (), job.key))
 
     def _fail(self, code: str, detail: str = "") -> None:
-        self.failed.emit(code, detail)
+        self.refused.emit("", code, detail)
 
     def _os_failed(self, error: OSError) -> None:
         """Report an OSError: ``not-writable`` for a refusal of the system, else ``os-error``."""

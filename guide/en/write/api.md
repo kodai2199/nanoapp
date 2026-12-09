@@ -1,0 +1,46 @@
+# API reference
+
+This page lists everything the plugin SDK (`nanoapp_sdk`) exports, with its signatures and docstrings, generated from the source.
+For worked examples and the reasons behind each name, see [Reference](reference.md).
+
+## The decorators {#decorators}
+
+::: nanoapp_sdk.experiment.experiment
+    options:
+      heading_level: 3
+
+::: nanoapp_sdk.driver.driver
+    options:
+      heading_level: 3
+
+::: nanoapp_sdk.analysis.analysis
+    options:
+      heading_level: 3
+
+## Names in nanoapp_sdk {#names}
+
+::: nanoapp_sdk
+    options:
+      heading_level: 3
+      show_root_heading: false
+
+## Instrument kinds {#kinds}
+
+::: nanoapp_sdk.kinds
+    options:
+      heading_level: 3
+      show_root_heading: false
+
+## Device fields {#device}
+
+::: nanoapp_sdk.device
+    options:
+      heading_level: 3
+      show_root_heading: false
+
+## Testing helpers {#testing}
+
+::: nanoapp_sdk.testing
+    options:
+      heading_level: 3
+      show_root_heading: false

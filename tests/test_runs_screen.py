@@ -494,7 +494,7 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
     screen = runs_screen(swept)
     shown = screen.shown
     experiments = shown.bridges.experiments
-    experiments._offers = []
+    experiments.offers = []
     experiments.offersChanged.emit()
     shown.settle()
     text = cell(screen.items("runRow")[0].item(), "parameters").property("text")
@@ -503,7 +503,7 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
         text == "vds 0.1 V \u00b7 Vg \u221220\u202620 V, step 0.5 \u00b7 settle 0.02 s"
     )
     # the experiment's declared labels, in the app's language
-    experiments._offers = [
+    experiments.offers = [
         {
             "name": "Transfer curve",
             "parameters": [

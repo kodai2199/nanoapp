@@ -1,95 +1,112 @@
 # Collaudo
 
-Un esperimento si può provare senza l'app, senza Qt e senza uno strumento. Lo chiami da un test, su
-un source meter simulato, e guardi i punti che ha dato. Un test dura un secondo e gira sul tuo
-portatile, a casa, in treno.
+!!! abstract "In breve"
+    Un esperimento gira in un test senza app, senza Qt e senza strumenti: `testing.run` lega strumenti simulati
+    e restituisce i punti. `testing.check`, `testing.layout` e `testing.confirm` provano le funzioni del
+    modulo. `python -m nanoapp_sdk sync | check | run` tiene il manifest allineato e prova un esperimento da
+    terminale.
 
-## pytest sul tuo portatile {#pytest}
+## Far girare un esperimento in un test {#pytest}
 
-`pytest` è già nel tuo ambiente: è il gruppo `dev` del `pyproject.toml` del
-[tuo primo esperimento](first-experiment.md#folder). Metti un file di nome `test_iv_curve.py` nella
-cartella del plugin. `pytest` raccoglie i file il cui nome comincia con `test_` e fa girare ogni
-funzione al loro interno il cui nome comincia con `test_`.
+`pytest` sta nel gruppo `dev` del `pyproject.toml` del [primo esperimento](first-experiment.md#folder).
+Il file `test_iv_curve.py` va nella cartella del plugin; `pytest` esegue ogni funzione `test_` di ogni file
+`test_`.
 
 ```python
 --8<-- "plugins/iv-curve/test_iv_curve.py"
 ```
 
-La funzione di aiuto `sweep` lega il ruolo `smu` al canale `c` del source meter simulato, un diodo,
-quindi i test vedono la curva di un diodo; il canale `a`, quello predefinito, darebbe solo rumore.
-L'unica cosa nuova è `testing.run`. Fa girare il tuo esperimento dall'inizio alla fine, nel thread
-che lo chiama, e restituisce un risultato:
+La funzione di aiuto `sweep` lega il ruolo `smu` al canale `c` del source meter simulato, un diodo, così i test
+vedono la curva di un diodo; il canale `a`, predefinito, darebbe solo rumore. `testing.run` esegue l'esperimento
+dall'inizio alla fine nel thread chiamante e restituisce un `testing.Result`:
 
-- `state` è `"done"`, `"aborted"` (qualcuno ha premuto Ferma) o `"failed"` (il tuo codice ha
-  sollevato un errore).
-- `points` è una lista con un dizionario per punto, con le colonne come chiavi.
-- `log` è la lista delle righe scritte con `run.log`, `progress` l'ultimo `(done, total)`, `times`
-  i secondi di ogni punto dall'inizio della misura.
-- `error` è `None` a meno che lo stato sia `"failed"`. Dopo un fallimento ha cinque campi: `type`,
-  il nome della classe dell'eccezione; `message`; `file` e `line`, la riga più interna del
-  traceback che non fa parte dell'SDK, quindi di solito la tua; e `traceback`, il testo completo. Il
-  risultato è l'oggetto che `testing.run` restituisce; la sua classe è `testing.Result`.
+| Campo | Contiene |
+|---|---|
+| `state` | `"done"`, `"aborted"` (è stato premuto Ferma) o `"failed"` (il codice ha sollevato un errore). |
+| `points` | Un dizionario per punto, con le colonne come chiavi. |
+| `log`, `progress`, `times` | Le righe di `run.log`, l'ultimo `(done, total)`, i secondi di ogni punto dall'inizio. |
+| `error` | `None`, oppure dopo un fallimento `type`, `message`, `file`, `line` (la riga più interna fuori dall'SDK, di solito del plugin) e `traceback`. |
 
-Cosa gli puoi dare:
+??? note "Dettagli: gli altri campi di Result"
+    `kept` elenca i canali lasciati accesi (vedi [Ruoli](roles.md)); `layout` è ciò che ha restituito la funzione
+    layout; `problems` ciò che ha trovato `check`; `started` è `False` quando `check` ha rifiutato la misura prima
+    di toccare uno strumento.
+
+Argomenti di `testing.run`:
 
 - `params={"points": 9}` cambia i parametri per nome. Un valore che il modulo rifiuterebbe solleva
-  `ParameterError` prima che la misura parta: il test `test_a_parameter_out_of_limits_is_refused`
-  mostra come aspettarselo.
-- `roles={"smu": (meter, "c")}` lega uno strumento a un ruolo: una coppia di un oggetto e un nome
-  di canale. Se lo lasci fuori, un ruolo di source meter riceve un nuovo `testing.SimSourceMeter()`,
-  canale per canale nell'ordine degli argomenti.
-- `limits={...}` imposta limiti di sicurezza solo per questa misura: `max_voltage`, `max_step` e
-  `step_delay`.
-- `stop_after=5` preme Ferma subito dopo che il quinto `run.emit` ha registrato il suo punto. Quel punto resta.
-  L'esperimento finisce al punto di controllo successivo, cioè alla chiamata successiva a `run` o a
-  uno strumento, e lo stato è `"aborted"`. Lo è anche quando quel quinto `emit` era l'ultima cosa
-  che l'esperimento faceva. Se l'esperimento registra meno di cinque punti, Ferma non viene mai
-  premuto e lo stato è `"done"`. `test_stop_leaves_the_output_at_zero` lo usa per
-  controllare che un esperimento fermato lasci il canale a 0 V.
+  `ParameterError` prima dell'avvio; `test_a_parameter_out_of_limits_is_refused` mostra come attenderselo.
+- `roles={"smu": (meter, "c")}` lega un ruolo a una coppia oggetto e nome del canale.
+- `limits={...}` imposta `max_voltage`, `max_step` e `step_delay` solo per questa misura.
+- `stop_after=5` preme Ferma subito dopo il quinto `run.emit`; quel punto resta. La misura termina al punto di
+  controllo successivo con stato `"aborted"`, anche se il quinto `emit` era l'ultima cosa. Con meno di cinque
+  punti Ferma non viene premuto e lo stato è `"done"`. `test_stop_leaves_the_output_at_zero` lo usa.
+- `at_end={"smu": "zero"}` stabilisce come la misura lascia un ruolo, `"zero"` o `"keep"`; per un elemento di una
+  lista, `"sources[1]"`.
 
-I test girano in tempo reale. Sotto `testing.run`, `run.sleep` aspetta davvero, e così `step_delay`
-se lo metti in `limits`. L'SDK non ha modo di accelerare l'orologio. Quindi tieni piccole le attese
-nei test: passa valori brevi con `params`, per esempio `params={"settle": 0, "points": 5}` o una
-`duration` di pochi decimi di secondo, e lascia fuori `step_delay` a meno che il test non riguardi
-proprio lui. Il `settle` della curva IV è 0,02 s, quindi la funzione di aiuto dei suoi test passa `settle=0`:
-tutto il file dura una frazione di secondo.
+`testing.start` ha gli stessi argomenti, gira in un altro thread e restituisce un oggetto di controllo:
+`pause()`, `resume()`, `stop()`, `wait()` e `points`.
 
-In `test_a_reading_over_the_limit_ends_the_sweep` il test si fa un finto suo: una classe costruita
-sopra `testing.SimSourceMeter` il cui `measure_current` risponde sempre 1 A, così la prima lettura è
-oltre il limite dell'esperimento. Vedi [Un driver](driver.md#fake).
+## Finti: strumenti simulati {#fakes}
 
-L'ultimo test del file, `test_the_manifest_matches_the_code`, chiama `testing.check_plugin()`. Ogni
-plugin porta questo test. Fallisce quando `pyproject.toml` non corrisponde più al tuo codice, per
-esempio dopo che hai cambiato un limite e non hai eseguito `sync`. Vedi sotto.
+Un ruolo omesso da `roles` viene legato automaticamente, ma solo per alcuni tipi:
 
-Fai girare i test, nella cartella del plugin:
+- I source meter condividono un nuovo `testing.SimSourceMeter()`: il primo riceve il canale `a` (il gate di un
+  transistor), il successivo `b` (il drain). Il canale `c`, un diodo, solo se richiesto. Un terzo source meter
+  viene rifiutato.
+- Un argomento `Raw` riceve lo stesso strumento simulato; `query("*IDN?")` risponde `NanoApp,SimSourceMeter`,
+  ogni altro comando solleva `ValueError`.
+- Ogni altro tipo viene rifiutato con un `ParameterError`: va legato con `roles=`.
 
-```sh
-uv run pytest
-```
+Un ruolo a lista vuole una lista di coppie: `roles={"sources": [(meter, "a"), (meter, "b")]}`. Un driver scritto
+dall'autore si usa così com'è; `connect` non viene chiamato, quindi va chiamato prima della misura
+(`meter.connect("ADDR")`).
 
-```text
-.........                                                                [100%]
-9 passed in 0.15s
-```
+Per provare un guasto si costruisce un finto sopra `SimSourceMeter`. In
+`test_a_reading_over_the_limit_ends_the_sweep` il suo `measure_current` risponde sempre 1 A, così la prima lettura
+supera il limite. `meter.history` elenca ogni `(canale, volt)` richiesto dall'esperimento. Vedi
+[Un driver](driver.md#fake).
 
-Per fermare e mettere in pausa un esperimento da un test, `testing.start` lo fa girare in un altro
-thread e ti dà un oggetto di controllo: `handle.pause()`, `handle.resume()`, `handle.stop()`,
-`handle.wait()` e `handle.points`. Vedi [il riferimento](reference.md#testing-module).
+??? note "Dettagli: SimSourceMeter"
+    `SimSourceMeter(seed=0, noise=1e-9)`: lo stesso seed dà lo stesso rumore, `noise=0` lo spegne.
+    `meter.voltages` contiene la tensione attuale di ogni canale. Il transistor è `meter.FET`, sostituibile per
+    un singolo strumento.
 
-## check in CI {#check}
+## Il tempo nei test {#time}
 
-Il manifest è generato dal tuo codice, e l'app legge il manifest. Se differiscono, l'app mostra un
-modulo che non corrisponde a ciò che fa il codice. Due cose lo scoprono:
+I test girano in tempo reale: `run.sleep` e `step_delay` aspettano davvero, e l'SDK non può accelerare
+l'orologio. Conviene passare valori brevi con `params`, per esempio `params={"settle": 0, "points": 5}`, e
+tralasciare `step_delay` se il test non lo riguarda. Il `settle` della curva IV è 0,02 s, quindi la sua funzione
+di aiuto passa `settle=0`.
 
-- Il test `testing.check_plugin()`, come sopra. Prima di `sync` fallisce, dice che la parte generata
-  manca e ti dice di eseguire `python -m nanoapp_sdk sync`.
+`elapsed`, la colonna che NanoApp aggiunge nell'app, non compare in `result.points`: nei test non va verificata.
 
-- Il comando `uv run python -m nanoapp_sdk check`. Non cambia nulla. Stampa
-  `the manifest matches the code` ed esce con 0, oppure elenca cosa differisce ed esce con 1.
+## Provare le funzioni del modulo {#form}
 
-CI è una macchina che fa girare i tuoi test a ogni modifica, per esempio GitHub Actions. Falle
-eseguire questi tre comandi nella cartella del plugin, e falla fallire se uno di loro fallisce:
+Tre funzioni chiamano senza misura le funzioni del [modulo](form.md) e del [layout](layout.md):
+
+| Chiamata | Restituisce |
+|---|---|
+| `testing.check(experiment, params=..., roles=...)` | I problemi trovati dal `check`, come `[{"field", "message"}]`; vuoto quando il modulo è accettabile. |
+| `testing.layout(experiment, params=..., roles=...)` | Il `Layout` che il `layout` dà per questi valori, oppure `None`. |
+| `testing.confirm(experiment, params=..., roles=...)` | Le righe del `confirm`; vuoto se manca. |
+
+I ruoli si legano come in `run`, con le impostazioni di un canale come terzo elemento:
+`(driver, "a", {"use": "inner"})`. Quando una funzione restituisce qualcosa di inutilizzabile, `testing.FormError`
+nomina la funzione, il file e la riga.
+
+## Verificare il manifest in CI {#check}
+
+L'app legge il manifest, che `sync` genera dal codice. Se divergono, il modulo mostra ciò che il codice non fa
+più. Due controlli lo scoprono:
+
+- Il test `testing.check_plugin()`, presente in ogni plugin. Fallisce quando la parte generata manca o è
+  superata, e indica di eseguire `python -m nanoapp_sdk sync`.
+- `uv run python -m nanoapp_sdk check`: non cambia nulla, stampa `the manifest matches the code` ed esce con 0,
+  oppure elenca le differenze ed esce con 1.
+
+In CI si eseguono questi comandi nella cartella del plugin, su ogni Python dichiarato in `requires-python` (l'SDK
+gira dalla 3.11 in poi):
 
 ```sh
 uv sync --locked
@@ -97,7 +114,31 @@ uv run python -m nanoapp_sdk check
 uv run pytest
 ```
 
-`--locked` fa fallire `uv sync` quando `uv.lock` è vecchio, che è la stessa cosa di cui si
-lamenterebbe l'app quando prepara il plugin. Esegui i comandi con ogni Python che prometti in
-`requires-python`: l'SDK funziona con la 3.11 e successive, e un plugin che dice `>=3.11` va
-provato con la 3.11.
+`--locked` fallisce quando `uv.lock` è superato, come farebbe l'app preparando il plugin.
+
+## Il comando dell'SDK {#command}
+
+`python -m nanoapp_sdk <verbo>`, nella cartella del plugin (con `uv run` davanti quando l'SDK è nell'ambiente del
+plugin). Un problema insuperabile stampa una riga che comincia con `error:`, senza traceback, ed esce con 1.
+
+| Verbo | Fa |
+|---|---|
+| `sync` | Riscrive la parte generata di `pyproject.toml`; stampa `pyproject.toml updated` oppure `pyproject.toml is already up to date`. |
+| `check` | Non cambia nulla; esce con 0 se il manifest corrisponde, con 1 e le differenze altrimenti. |
+| `run [entry]` | Esegue un esperimento sul source meter simulato e stampa la tabella dei punti. |
+
+`entry` è `modulo:oggetto` o il solo nome dell'oggetto; si omette quando il plugin ha un solo esperimento.
+Opzioni di `run`:
+
+- `--set NOME=VALORE` cambia un parametro; si ripete.
+- `--role NOME=CANALE` lega un ruolo di source meter al canale `a`, `b` o `c`. Un ruolo a lista vuole un
+  `--role` per canale oppure un elenco separato da virgole: `--role sources=a,b`. In questo modo si legano solo
+  i ruoli di source meter; i ruoli omessi seguono le regole dei [finti](#fakes). Un ruolo o un canale sbagliato dà
+  una riga `error:`.
+- `--runs CARTELLA ...` esegue un'analisi su misure salvate (ogni cartella contiene `run.json` e `points.csv`).
+  `--field CARTELLA NOME=VALORE` assegna il campo del campione (`remember="sample"`) di una di quelle cartelle;
+  si ripete.
+
+Ctrl+C equivale a Ferma. Codice di uscita 0 a misura finita, 1 in caso di fallimento, 130 se fermata. `run` non
+usa mai un driver dell'autore: per provarne uno si chiama `testing.run` da un test o da uno script. Analisi:
+[Scrivere un'analisi](analysis.md#test).

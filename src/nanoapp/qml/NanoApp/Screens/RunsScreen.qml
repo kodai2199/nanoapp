@@ -102,7 +102,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
             return Runs.loading ? qsTr("Reading the runs…") : qsTr("No runs yet")
         if (Runs.filter.trim() !== "")
             return qsTr("%1 of %n run(s)", "", Runs.total).arg(Runs.rows.length)
-        return root.lastStamp !== "" ? qsTr("%n run(s) · last %1", "", Runs.total).arg(RunWords.longWhen(root.lastStamp))
+        return root.lastStamp !== "" ? qsTr("%n run(s) · last %1", "", Runs.total).arg(Format.longWhen(root.lastStamp, Language.language))
             : RunWords.runsText(Runs.total)
     }
 
@@ -790,7 +790,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
 
                                 objectName: "runRow"
                                 width: list.width
-                                when: RunWords.when(modelData.when)
+                                when: Format.when(modelData.when, Language.language)
                                 experiment: modelData.experiment
                                 analysis: modelData.kind === "analysis"
                                 showProject: root.all

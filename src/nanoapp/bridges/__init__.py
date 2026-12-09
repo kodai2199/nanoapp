@@ -34,6 +34,7 @@ from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.updates import Updates
 from nanoapp.bridges.users import Users
 
+from nanoapp.formatqml import register_type as register_format
 from nanoapp.plot import PlotFeed, register_type
 
 __all__ = [
@@ -58,6 +59,7 @@ URI = "NanoApp.Bridge"
 # registered once per process (see `_register_types`); their factory looks the engine up here.
 # The plot feed is no singleton: a plain creatable type, registered when this package is imported.
 register_type()
+register_format()  # `Format`: stateless, one for every engine
 _by_engine: dict[int, dict[str, QObject]] = {}
 _tokens = count(1)
 TOKEN = "nanoappBridgesToken"

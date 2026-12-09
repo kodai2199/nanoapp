@@ -1,8 +1,149 @@
+/* The guide in the app's look: its typefaces, its colours (src/nanoapp/qml/NanoApp/Theme/Theme.qml) in light
+   and dark, its key caps. The fonts and the mark are staged from src/nanoapp by scripts/guide.py. */
+
+@font-face { font-family: "Inter"; font-weight: 400; font-style: normal; src: url("fonts/Inter-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-style: normal; src: url("fonts/Inter-Medium.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 600 700; font-style: normal; src: url("fonts/Inter-SemiBold.ttf") format("truetype"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 300 700; src: url("fonts/SpaceGrotesk-Variable.ttf") format("truetype"); }
+
+:root {
+  --md-text-font-family: "Inter", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --md-code-font-family: "JetBrains Mono", "Cascadia Code", "SF Mono", Consolas, ui-monospace, monospace;
+}
+
+/* Light: Theme.qml with dark false. */
+:root, [data-md-color-scheme="default"] {
+  --md-default-bg-color: #ffffff;            /* surfaceCanvas */
+  --md-default-fg-color: #101828;            /* text */
+  --md-default-fg-color--light: #475467;     /* textSecondary */
+  --md-default-fg-color--lighter: #848d9f;   /* textFaint */
+  --md-default-fg-color--lightest: #e4e7ec;  /* divider */
+  --md-primary-fg-color: #2563eb;            /* accent */
+  --md-primary-fg-color--light: #1d54cf;
+  --md-primary-fg-color--dark: #1847b0;
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: #1d54cf;             /* accentHover */
+  --md-accent-fg-color--transparent: #2563eb1a;
+  --md-typeset-color: #101828;
+  --md-typeset-a-color: #1d4fd8;             /* accentText */
+  --md-code-bg-color: #f2f4f7;               /* surfaceSunken */
+  --md-code-fg-color: #101828;
+  --md-typeset-table-color: #e4e7ec;
+  --md-typeset-table-color--light: #f6f8fb;
+  --md-typeset-kbd-color: #ffffff;           /* keyFill */
+  --md-typeset-kbd-border-color: #d0d5dd;    /* keyLine */
+  --md-admonition-bg-color: #ffffff;
+  --md-mermaid-node-bg-color: #eef3ff;       /* accentSoft */
+  --md-mermaid-node-fg-color: #101828;
+  --md-mermaid-edge-color: #5b6577;          /* textMuted */
+  --md-mermaid-label-bg-color: #ffffff;
+  --md-mermaid-label-fg-color: #101828;
+  --nano-side: #f6f7f9;                      /* surfaceSide */
+  --nano-soft: #eef3ff;                      /* accentSoft */
+  --nano-ring: #c2d3fb;                      /* accentRing */
+}
+
+/* Dark: Theme.qml with dark true. */
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #0b0e14;
+  --md-default-bg-color--light: #0b0e14b3;
+  --md-default-fg-color: #e8ebf2;
+  --md-default-fg-color--light: #b4bccb;
+  --md-default-fg-color--lighter: #6b7587;
+  --md-default-fg-color--lightest: #202734;
+  --md-primary-fg-color: #5b8cff;
+  --md-primary-fg-color--light: #7aa2ff;
+  --md-primary-fg-color--dark: #4a78e6;
+  --md-primary-bg-color: #0b1220;
+  --md-accent-fg-color: #7aa2ff;
+  --md-accent-fg-color--transparent: #5b8cff26;
+  --md-typeset-color: #e8ebf2;
+  --md-typeset-a-color: #7aa0ff;
+  --md-code-bg-color: #111620;               /* surfaceCard */
+  --md-code-fg-color: #e8ebf2;
+  --md-typeset-table-color: #202734;
+  --md-typeset-table-color--light: #12161d;
+  --md-typeset-kbd-color: #161c27;
+  --md-typeset-kbd-border-color: #2c3546;
+  --md-admonition-bg-color: #0b0e14;
+  --md-mermaid-node-bg-color: #16203a;
+  --md-mermaid-node-fg-color: #e8ebf2;
+  --md-mermaid-edge-color: #98a2b3;
+  --md-mermaid-label-bg-color: #0b0e14;
+  --md-mermaid-label-fg-color: #e8ebf2;
+  --nano-side: #0f131a;
+  --nano-soft: #16203a;
+  --nano-ring: #293e71;
+}
+
+/* Reading: a comfortable measure and line height, headings in the app's weights. */
+.md-typeset { font-size: 0.8rem; line-height: 1.65; }
+.md-content__inner { max-width: 46rem; }
+.md-typeset h1 { font-weight: 600; letter-spacing: -0.01em; color: var(--md-default-fg-color); margin-bottom: 1rem; }
+.md-typeset h2 { font-weight: 600; letter-spacing: -0.005em; margin-top: 2rem; }
+.md-typeset h3 { font-weight: 600; }
+.md-typeset p, .md-typeset ul, .md-typeset ol { margin-block: 0.7em; }
+
+/* The header: the mark and the title in the wordmark's typeface. */
+.md-header__title { font-family: "Space Grotesk", var(--md-text-font-family); font-weight: 600; letter-spacing: -0.01em; }
+.md-header__button.md-logo img, .md-header__button.md-logo svg { height: 1.5rem; width: 1.5rem; border-radius: 0.35rem; }
+/* The mark is dark itself: in the dark scheme a hairline keeps its edge. */
+[data-md-color-scheme="slate"] .md-header__button.md-logo img { box-shadow: 0 0 0 1px var(--nano-ring); }
+
+/* Code: the sunken surface of the app, square corners softened like its fields. */
+.md-typeset pre > code, .md-typeset code { border-radius: 6px; }
+.md-typeset pre > code { border: 1px solid var(--md-default-fg-color--lightest); }
+
+/* Tables: hairlines, a quiet header. */
+.md-typeset table:not([class]) { border: 1px solid var(--md-typeset-table-color); border-radius: 10px; font-size: 0.75rem; box-shadow: none; }
+.md-typeset table:not([class]) th { background: var(--md-typeset-table-color--light); font-weight: 600; }
+
+/* "At a glance": an admonition in the accent's soft fill. */
+.md-typeset .admonition.abstract, .md-typeset details.abstract {
+  border: 1px solid var(--nano-ring);
+  background: var(--nano-soft);
+  border-radius: 10px;
+  box-shadow: none;
+}
+.md-typeset .abstract > .admonition-title, .md-typeset .abstract > summary { background: transparent; }
+.md-typeset .abstract > .admonition-title::before, .md-typeset .abstract > summary::before { background-color: var(--md-primary-fg-color); }
+.md-typeset .admonition, .md-typeset details { border-radius: 10px; font-size: 0.75rem; }
+
+/* Keys as the app draws them: a filled cap with a one-pixel line and a slightly heavier bottom. */
+.md-typeset kbd {
+  font-family: var(--md-text-font-family);
+  font-weight: 500;
+  font-size: 0.72em;
+  padding: 0.05em 0.45em;
+  border-radius: 4px;
+  background: var(--md-typeset-kbd-color);
+  box-shadow: 0 0 0 1px var(--md-typeset-kbd-border-color), 0 1px 0 1px var(--md-typeset-kbd-border-color);
+}
+
 /* A name the app shows (a button, a screen, a key): marked **Name**{.ui} in the Markdown. */
 .ui {
-  padding: 0 0.3em;
-  border: 1px solid var(--md-default-fg-color--lightest, #ccc);
-  border-radius: 0.25em;
+  padding: 0 0.35em;
+  border: 1px solid var(--md-typeset-kbd-border-color);
+  border-radius: 6px;
+  background: var(--md-typeset-kbd-color);
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* Diagrams: centred, a little air around them. */
+.md-typeset .mermaid { margin: 1.2em 0; text-align: center; }
+
+/* The language switch: the theme shows only an icon; the page's language beside it says what it is. */
+.md-select > .md-header__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  width: auto;
+}
+.md-select > .md-header__button::after {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+html[lang="en"] .md-select > .md-header__button::after { content: "EN"; }
+html[lang="it"] .md-select > .md-header__button::after { content: "IT"; }

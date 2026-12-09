@@ -12,12 +12,16 @@ AppSearchField 1.0 AppSearchField.qml
 AppComboBox 1.0 AppComboBox.qml
 AppDialog 1.0 AppDialog.qml
 AppConfirmDialog 1.0 AppConfirmDialog.qml
+AppFormDialog 1.0 AppFormDialog.qml
+AppChoiceList 1.0 AppChoiceList.qml
+AppCard 1.0 AppCard.qml
 AppMessage 1.0 AppMessage.qml
 AppEmptyState 1.0 AppEmptyState.qml
 AppBusy 1.0 AppBusy.qml
 AppToolTip 1.0 AppToolTip.qml
 AppScroller 1.0 AppScroller.qml
 internal FocusRing FocusRing.qml
+SelectionRing 1.0 SelectionRing.qml
 internal TickProbe TickProbe.qml
 AppScrollBar 1.0 AppScrollBar.qml
 AppShadow 1.0 AppShadow.qml
@@ -43,7 +47,7 @@ AppSegmented 1.0 AppSegmented.qml
 AppSteps 1.0 AppSteps.qml
 AppSettingRow 1.0 AppSettingRow.qml
 AppFinder 1.0 AppFinder.qml
-internal RowControl RowControl.qml
+AppRow 1.0 AppRow.qml
 internal MoreButton MoreButton.qml
 AppStateDot 1.0 AppStateDot.qml
 AppNumberField 1.0 AppNumberField.qml

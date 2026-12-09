@@ -7,7 +7,7 @@ import NanoApp.Bridge
 // "Add a series…": one run of the open experiment for each value of one numeric parameter, typed as a list
 // ("0.1, 0.2, 0.5") or a range ("0.1:0.5:0.1"). `Queue.seriesPreview` reads it as it is typed and says how
 // many runs it makes or what is wrong; Add is on only for a good one. The page adds (it keeps the form's notes).
-AppDialog {
+AppFormDialog {
     id: root
     objectName: "seriesDialog"
 
@@ -21,16 +21,20 @@ AppDialog {
         && root.preview.problem.code === undefined && root.preview.count > 0
     // ask the queue to hold between the runs of the series (off each time the sheet opens)
     property bool waitBetween: false
-    signal submitted(string parameter, string text, bool waitBetween)
+    // Add was chosen on a good series.
+    signal added(string parameter, string text, bool waitBetween)
 
-    function submit() {
-        if (!root.good)
-            return
-        root.submitted(root.parameter, valuesField.text, root.waitBetween)
+    ready: root.good
+    onSubmitted: {
+        root.added(root.parameter, valuesField.text, root.waitBetween)
         root.close()
     }
 
     title: qsTr("Add a series")
+    cancelText: qsTr("Cancel")
+    cancelName: "seriesCancel"
+    submitText: qsTr("Add")
+    submitName: "seriesAdd"
     initialFocus: valuesField.field
     onAboutToShow: {
         valuesField.text = ""
@@ -55,7 +59,6 @@ AppDialog {
         label: qsTr("Values")
         placeholderText: qsTr("0.1, 0.2, 0.5 or 0.1:0.5:0.1")
         Layout.fillWidth: true
-        onAccepted: root.submit()
     }
     AppSwitch {
         objectName: "seriesWaitBetween"
@@ -81,19 +84,4 @@ AppDialog {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
     }
-
-    buttons: [
-        AppButton {
-            objectName: "seriesCancel"
-            text: qsTr("Cancel")
-            onClicked: root.close()
-        },
-        AppButton {
-            objectName: "seriesAdd"
-            text: qsTr("Add")
-            variant: "accent"
-            enabled: root.good
-            onClicked: root.submit()
-        }
-    ]
 }

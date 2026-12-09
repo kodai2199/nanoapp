@@ -1,12 +1,15 @@
 # The en guide. `scripts/guide.py` stages the sources and assets beside this file's copy (docs/, site/)
 # and replaces @REPO@ with the repository's absolute path.
 [project]
-site_name = "nanoapp guide"
+site_name = "NanoApp guide"
 docs_dir = "docs"
 site_dir = "site"
 # Plain file links: the pages are opened from disk (file://), where a folder URL does not resolve.
 use_directory_urls = false
 extra_css = ["assets/guide.css"]
+# Mermaid for the diagrams (MIT, guide/assets/vendor/mermaid, 12.4.1). With it loaded the theme does not fetch
+# its own copy from unpkg, so the diagrams draw from disk.
+extra_javascript = ["assets/vendor/mermaid/mermaid.min.js"]
 nav = [
   { "Contents" = "index.md" },
   { "Using nanoapp" = [
@@ -26,24 +29,68 @@ nav = [
       { "A plugin is a folder" = "write/index.md" },
       { "Your first experiment" = "write/first-experiment.md" },
       { "A driver" = "write/driver.md" },
- { "Roles and their settings" = "write/roles.md" },
+ { "Roles and settings" = "write/roles.md" },
  { "The form" = "write/form.md" },
  { "Columns and plots from the parameters" = "write/layout.md" },
       { "Writing an analysis" = "write/analysis.md" },
       { "Testing" = "write/testing.md" },
-      { "Labels in several languages" = "write/languages.md" },
+      { "Labels in languages" = "write/languages.md" },
       { "Reference" = "write/reference.md" },
+      { "API reference" = "write/api.md" },
+  ] },
+  { "Contributing" = [
+      { "Working on NanoApp" = "contribute/index.md" },
+      { "Writing the guide" = "contribute/guide.md" },
   ] },
 ]
 
 [project.theme]
 language = "en"
-# No web font: nothing may load from the network.
+# No web font: nothing may load from the network. guide.css sets the app's Inter, staged with the build.
 font = false
 features = ["search.highlight"]
+# The app's mark, staged from src/nanoapp/brand by scripts/guide.py.
+logo = "assets/brand/mark.svg"
+favicon = "assets/brand/mark.svg"
+
+# Light and dark follow the system, with a switch; guide.css gives both the app's colours (Theme.qml).
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle = { icon = "lucide/moon", name = "Dark theme" }
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle = { icon = "lucide/sun", name = "Light theme" }
 
 # Writes search.js, so search works from disk (the index is read through a script tag, not fetched).
 [project.plugins.offline]
+
+# The API reference (`::: nanoapp_sdk`): read from the SDK's source, no object inventories fetched from the network.
+# The docstrings stay English in both languages.
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["@REPO@/packages/nanoapp-sdk/src"]
+inventories = []
+
+[project.plugins.mkdocstrings.handlers.python.options]
+docstring_style = "google"
+show_source = false
+show_root_heading = true
+show_root_toc_entry = false
+heading_level = 2
+show_symbol_type_heading = true
+show_signature_annotations = true
+separate_signature = true
+merge_init_into_class = true
+members_order = "source"
+filters = "public"
+inherited_members = false
+show_if_no_docstring = false
 
 [project.extra]
 # The search worker needs a shim from file://. The offline plugin would load it from unpkg; our copy
@@ -51,11 +98,32 @@ features = ["search.highlight"]
 polyfills = [{ path = "assets/vendor/iframe-worker/shim.js" }]
 
 [project.markdown_extensions]
+# "At a glance" boxes (!!! abstract) and folded details (??? note).
+admonition = {}
+pymdownx.details = {}
 attr_list = {}
 toc.permalink = true
 pymdownx.highlight = {}
-pymdownx.superfences = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
 # Code samples come from the example plugin's files; a missing file or section fails the build.
 pymdownx.snippets.base_path = ['@REPO@']
 pymdownx.snippets.check_paths = true
 pymdownx.snippets.dedent_subsections = true
+
+# The language switch. `scripts/guide.py` rewrites each link to the same page in that language.
+[[project.extra.alternate]]
+name = "English"
+link = "../en/index.html"
+lang = "en"
+
+[[project.extra.alternate]]
+name = "Italiano"
+link = "../it/index.html"
+lang = "it"
+
+# Version selector (mike protocol): on Pages `scripts/guide.py pages` lays out `<lang>/<version>/` and `<lang>/versions.json`.
+[project.extra.version]
+provider = "mike"
+default = "latest"

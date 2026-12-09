@@ -93,6 +93,23 @@ def test_an_action_that_raises_is_refused_and_returns_nothing(probe: Probe) -> N
     assert told == [("pick", "invalid", ""), ("boom", "os-error", "disk gone")]
 
 
+def test_an_error_with_a_code_and_a_detail_keeps_them(probe: Probe) -> None:
+    class Coded(Exception):
+        code = "no-manifest"
+        detail = "not\nthere"
+
+    told: list[tuple] = []
+    probe.refused.connect(lambda *args: told.append(args))
+    probe.launch(
+        "k",
+        lambda: 1 / 0,
+        done=lambda _: None,
+        failed=lambda _: (_ for _ in ()).throw(Coded()),
+    )
+    wait_for(lambda: bool(told))
+    assert told == [("k", "no-manifest", "not there")]
+
+
 def test_launch_runs_off_the_gui_thread_and_lands_on_it(probe: Probe) -> None:
     ran: list[int] = []
     landed: list[tuple[Any, int]] = []

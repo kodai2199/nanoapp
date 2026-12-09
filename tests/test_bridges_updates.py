@@ -80,7 +80,9 @@ class Kit:
         self.seen: list[tuple[str, str]] = []
         self.quit = kit_quits
         self.leave: list[int] = []
-        bridge.failed.connect(lambda code, detail: self.seen.append((code, detail)))
+        bridge.refused.connect(
+            lambda _name, code, detail: self.seen.append((code, detail))
+        )
         bridge.readyToLeave.connect(lambda: self.leave.append(1))
 
     @property
@@ -301,6 +303,7 @@ def test_only_a_self_updating_install_can_update(kit: Kit) -> None:
     kit.bridge.start()
     kit.settle()
     kit.bridge._how = "page"
+    kit.bridge._settle()
     assert kit.bridge.canUpdate is False
     kit.bridge.update()
     assert kit.seen == [("not-self", "page")] and kit.net.asked == []

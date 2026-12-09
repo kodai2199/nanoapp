@@ -117,7 +117,7 @@ class PluginsSet:
     rs: RunSet
     plugins: Plugins
     shipped: Path
-    seen: list[tuple[str, str]]  # `failed` (code, detail), in order
+    seen: list[tuple[str, str]]  # `refused` (code, detail), in order
     done: list[tuple[str, str]]  # `done` (action, detail), in order
 
     def __getattr__(self, name: str) -> Any:

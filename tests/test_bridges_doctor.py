@@ -47,7 +47,7 @@ def doctor(plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch) -> Any:
     bridge.checker = Checker()
     bridge.find_uv = lambda: "/fake/uv"
     seen: list[tuple[str, str]] = []
-    bridge.failed.connect(lambda code, detail: seen.append((code, detail)))
+    bridge.refused.connect(lambda _a, code, detail: seen.append((code, detail)))
     bridge.seen = seen  # type: ignore[attr-defined]
     yield bridge
     bridge.shutdown()
@@ -209,7 +209,7 @@ def test_closing_waits_for_the_checks_and_leaves_no_thread(
     assert not [
         t
         for t in threading.enumerate()
-        if t.name == "nanoapp-run-check" and t.is_alive()
+        if t.name == "nanoapp-run-checkAgain" and t.is_alive()
     ]
     doctor.checkAgain()  # after shutdown: nothing starts
     assert len(checker.calls) == 1
@@ -248,7 +248,7 @@ def test_the_icons_are_made_off_the_gui_thread_and_it_is_told(
     assert doctor.busy is True
     until(lambda: done, what="the icons")
     assert done == [("makeShortcuts", "2")] and doctor.busy is False
-    assert threads == ["nanoapp-run-shortcuts"] and doctor.message == {}
+    assert threads == ["nanoapp-run-makeShortcuts"] and doctor.message == {}
 
 
 def test_a_zip_install_makes_no_icons_and_says_why(doctor: Doctor) -> None:

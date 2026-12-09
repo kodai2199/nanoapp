@@ -129,14 +129,14 @@ def test_the_list_is_read_again_when_the_bench_changes_and_after_reload(
 
 def test_bursts_of_changes_are_read_once_per_interval(run_set: RunSet) -> None:
     control = open_project(run_set)
-    until(lambda: not run_set.experiments._running, what="the first read")
+    until(lambda: not run_set.experiments.launching("reload"), what="the first read")
     before = len(control.called("offers"))
     for _ in range(50):
         run_set.base.bench.rolesChanged.emit()
     until(lambda: len(control.called("offers")) > before, what="a read")
     until(
         lambda: (
-            not run_set.experiments._running
+            not run_set.experiments.launching("reload")
             and not run_set.experiments._timer.isActive()
         ),
         what="quiet",

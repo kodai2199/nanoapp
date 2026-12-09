@@ -271,6 +271,18 @@ def test_the_list_is_driven_from_outside_by_its_functions(
     assert shown.focus_name() != "mixed"
 
 
+def test_a_list_that_activates_on_click_activates_once_per_click(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(MIXED)
+    mixed = shown.find("mixed")
+    mixed.setProperty("clickActivates", True)
+    items = _walk_named(shown, "line_item")
+    shown.click(items[1])
+    assert mixed.property("current") == 2
+    assert mixed.property("entered") == 2
+
+
 def test_no_selectable_row_leaves_nothing_chosen(
     show_window: Callable[..., Any],
 ) -> None:

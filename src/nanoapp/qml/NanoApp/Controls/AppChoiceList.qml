@@ -28,6 +28,8 @@ Control {
     property var selectable: null
     // item => string: the row's accessible name. Null: the item's `text`.
     property var nameOf: null
+    // True: one click activates (after choosing), and a double click adds nothing to it.
+    property bool clickActivates: false
     // What a row shows: the root Item draws the whole row (its background and hover too) and
     // declares `entry` (the item), `index` and `picked` (this row is the chosen one), which the list
     // sets, and an `implicitHeight` (the row's height). Default: the icon and the text.
@@ -236,8 +238,11 @@ Control {
                 onClicked: {
                     root.choose(row.index)
                     root.clicked(row.index)
+                    if (root.clickActivates)
+                        root.activated(row.index)
                 }
-                onDoubleClicked: root.activated(row.index)
+                onDoubleClicked: if (!root.clickActivates)
+                    root.activated(row.index)
             }
         }
     }

@@ -32,8 +32,10 @@ in cui si preme **Avvia**{.ui}.
 
 ![Una misura in corso](../assets/pictures/run-running.png)
 
-Finché la misura è in corso, il modulo resta bloccato (**Bloccato durante la misura**{.ui}) e si possono modificare solo le
-note. È bloccato anche il banco, che mostra **In una misura**{.ui}, e in ogni sezione la riga di stato riporta lo stato della
+Finché la misura è in corso, il suo modulo resta bloccato (**Bloccato durante la misura**{.ui}) e si possono modificare
+solo le note. Il modulo di un altro esperimento resta libero, per preparare la misura successiva: **Avvia**{.ui} aspetta la
+fine di quella in corso, mentre **Aggiungi alla coda**{.ui} (o <kbd>Ctrl ↵</kbd>) la mette in coda con i parametri mostrati.
+È bloccato anche il banco, che mostra **In una misura**{.ui}, e in ogni sezione la riga di stato riporta lo stato della
 misura e il tempo ("In corso: 00:38"). Per portare le uscite a zero si usa **Ferma**{.ui}.
 
 ```mermaid

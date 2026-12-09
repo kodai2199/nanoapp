@@ -65,6 +65,11 @@ class Effectors:
     def threads(self) -> list[threading.Thread]:
         return []
 
+    def lanes(self) -> list[threading.Thread]:
+        """The threads the actor must never wait on: a lane that waited on the actor would
+        keep it from answering (`threads` also lists threads that only report events)."""
+        return []
+
 
 class LaneEffectors(Effectors):
     """Effects carried out in order on one thread of their own (a lane): a slow one delays the ones
@@ -94,6 +99,9 @@ class LaneEffectors(Effectors):
 
     def threads(self) -> list[threading.Thread]:
         return [self._thread] if self._thread.is_alive() else []
+
+    def lanes(self) -> list[threading.Thread]:
+        return [self._thread]
 
     def _loop(self) -> None:
         while True:
@@ -204,8 +212,34 @@ class Actor:
 
     # the thread
 
+    def inside(self) -> bool:
+        """True on a thread the actor depends on (its own, or a lane of its effectors)."""
+        return threading.current_thread() in [self._thread, *self._effectors.lanes()]
+
+    def preview(self, event: Event) -> object:
+        """What the actor would answer `event` now, from the snapshot: `Refused` is raised
+        for a refusal. The state may change before the event is applied."""
+        marker = Ticket()
+        _, effects = self._step(self._state, replace(event, ticket=marker))  # type: ignore[type-var]
+        for effect in effects:
+            if isinstance(effect, Reply) and effect.ticket is marker:  # type: ignore[attr-defined]
+                value = effect.value  # type: ignore[attr-defined]
+                if isinstance(value, Denied):
+                    raise Refused(value.text, value.code)
+                return value
+        return None
+
+    def tell(self, event: Event) -> object:
+        """`ask`, except on a thread the actor depends on, where waiting would deadlock:
+        there the event is sent and the answer is the `preview`'s."""
+        if not self.inside():
+            return self.ask(event)
+        answer = self.preview(event)
+        self.send(event)
+        return answer
+
     def _not_inside(self) -> None:
-        if threading.current_thread() in self.threads():
+        if self.inside():
             raise RuntimeError("the actor's own threads cannot wait on the actor")
 
     def _loop(self) -> None:

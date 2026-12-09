@@ -519,5 +519,5 @@ def test_a_start_interrupted_again_and_again_says_its_state_is_unknown(
         rig.runner.start(exp("sweep"))
     assert caught.value.not_safe_unknown
     monkeypatch.undo()
-    runner_module.Runner._start_over(rig.runner, None, None, False, {})
+    runner_module.Runner._start_over(rig.runner, False, {})
     assert rig.run(exp("sweep")).state is RunState.DONE

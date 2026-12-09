@@ -14,7 +14,6 @@ import platform
 import queue
 import shutil
 import threading
-import time
 import uuid
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -47,24 +46,40 @@ from nanoapp_core.record import (
 )
 from nanoapp_core.runstate import (
     FINAL,
+    ArmGrace,
     BodyEnded,
+    CallRouted,
     Change,
+    CloseRequested,
+    CloseResources,
+    Cond,
     Effect,
+    Finish,
     Gate,
+    GraceOver,
+    Kill,
     Machine,
     MadeSafe,
     Notify,
+    Observed,
     PauseRequested,
     Reached,
     RecordClosed,
     ResumeRequested,
     RunResult,
     RunState,
+    RunStatus,
+    Signal,
+    StartFailed,
     StartOver,
     StartRequested,
     StopRequested,
+    WorkerExited,
+    WorkerReportedEnd,
+    WorkerSpawned,
     WorkerUp,
 )
+from nanoapp_core.runstate import InstrumentLost as LostEvent
 from nanoapp_core.worker import (
     WorkerDied,
     WorkerProcess,
@@ -87,7 +102,7 @@ _CLOSE_WAIT = 60.0  # longest `close` waits for an active run to end
 _SETTLE_WAIT = 60.0  # longest a failed start waits for its run to be made safe
 _STDERR_LINES = 5
 _SETTLE_TRIES = 50  # most times a Ctrl+C may bring `start` back into its safe path
-_LAUNCH_WAIT = 1.0  # longest a second start of the finisher waits to see the first one
+_START_OVER_WAIT = 30.0  # longest `start` waits to see that it is over
 
 
 @dataclass(frozen=True)
@@ -297,16 +312,69 @@ _CORE_ERRORS = ("WorkerDied", "ProtocolError", "RecordError")
 
 
 class _RunEffects(LaneEffectors):
-    """The model's effects for a runner: its changes go to the events, in order, on one thread.
-    The rest (signals, the grace timer, the finisher) the runner still does itself (stage G1b)."""
+    """Carries out the model's effects for one runner. On the lane, in order: changes become
+    events, the experiment and the instruments are told, the grace timer is armed. What blocks
+    (the ending, a kill, letting go of the instruments) gets a thread of its own, named
+    `nanoapp-*`, which reports back by events."""
 
     def __init__(self, runner: "Runner") -> None:
         self._runner = runner
+        self._spawned: list[threading.Thread] = []  # only the lane touches it
+        self._timers: list[threading.Timer] = []
         super().__init__("runner-changes")
 
     def handle(self, effect: Effect) -> None:
-        if isinstance(effect, Notify) and effect.kind == "change":
-            self._runner._changed(effect.payload)  # type: ignore[arg-type]
+        runner = self._runner
+        if isinstance(effect, Notify):
+            if effect.kind == "change":
+                runner._changed(effect.payload)  # type: ignore[arg-type]
+            return
+        if isinstance(effect, CloseResources):
+            self._spawn("close", runner._close_resources)
+            return
+        run = runner._by_id.get(getattr(effect, "run", ""))
+        if run is None:
+            return
+        if isinstance(effect, Signal):
+            runner._signal(run, effect.method)
+        elif isinstance(effect, ArmGrace):
+            self._timers.append(runner._arm_grace(run))
+        elif isinstance(effect, Kill):
+            self._spawn("kill", runner._kill_overdue, run)
+        elif isinstance(effect, Finish):
+            claim = effect.claim
+            run.ending = True
+            if claim.abandon:
+                run.started.set()  # nothing waits for the experiment to have started
+            self._spawn(
+                "finish",
+                runner._finish,
+                run,
+                claim.outcome,
+                claim.error,
+                claim.detail,
+                claim.abandon,
+            )
+
+    def _spawn(self, name: str, target: Callable[..., None], *args: object) -> None:
+        thread = threading.Thread(
+            target=target, args=args, name=f"nanoapp-{name}", daemon=True
+        )
+        self._spawned = [t for t in self._spawned if t.is_alive()] + [thread]
+        thread.start()
+
+    def threads(self) -> list[threading.Thread]:
+        spawned = [t for t in (*self._spawned, *self._timers) if t.is_alive()]
+        return super().threads() + spawned
+
+    def close(self, timeout: float | None = None) -> bool:
+        done = super().close(timeout)
+        for timer in self._timers:
+            timer.cancel()
+        for thread in (*self._spawned, *self._timers):
+            if thread is not threading.current_thread():
+                thread.join(timeout)
+        return done and not any(t.is_alive() for t in self._spawned)
 
 
 class _Run:
@@ -347,13 +415,11 @@ class _Run:
         self.worker: WorkerProcess | None = None
         self.live = False  # the experiment accepted its start
         self.started = threading.Event()  # ... and the machine knows it
-        self.ending = False  # the end of the body was claimed (guarded by runner lock)
-        self.lost: str | None = None  # an instrument was lost during the run
+        self.ending = False  # the ending was claimed and its finisher is on its way
         self.lost_names: dict[str, str] = {}  # instrument -> why it stopped answering
         self.bindings: dict[
             str, list[dict]
         ] = {}  # instrument -> its run.begin bindings
-        self.overdue = False  # the experiment ignored Stop and was killed
         self.timer: threading.Timer | None = None
         self.detail: Mapping | None = None
         self.final: Change | None = None
@@ -364,7 +430,7 @@ class _Run:
         self.writer: RecordWriter | None = None
         self.instrument_rows: list[dict] = []  # the record's `instruments`
         self.save_error: str | None = None  # the data could not be written
-        self.record_lock = threading.Lock()  # never held with the runner lock
+        self.record_lock = threading.Lock()  # one write to the record at a time
         self.record_closed = False
         self.begun: list[str] = []  # instruments whose run.begin was answered, in order
         self.beginning: str | None = (
@@ -374,9 +440,9 @@ class _Run:
         # an analysis: the `inputs` its `start` carries, and the record's `source.inputs`
         self.inputs: list[dict] | None = None
         self.sources: list[Input] = []
-        self.abandon = False  # the end was forced: kill the experiment before `safe`
-        self.finisher: threading.Thread | None = None
-        self.launching = threading.Lock()  # one start of the finisher at a time
+        self.actor: Actor | None = None  # the runner's: the model's facts of this run
+        self.seen: RunStatus | None = None  # the last of them
+        self.points_total = 0
 
     def touched(self) -> list[str]:
         """Instruments that may have a run in their driver: those begun, then the one in flight."""
@@ -406,6 +472,34 @@ class _Run:
         path is the only way out."""
         return bool(self.begun) or self.beginning is not None or self.worker is not None
 
+    def facts(self) -> RunStatus | None:
+        """The model's status of this run, while it is the current or the previous one."""
+        if self.actor is None:
+            return None
+        slot = self.actor.snapshot().slot
+        for status in (slot.run, slot.previous):
+            if status is not None and status.id == self.id:
+                self.seen = status
+                return status
+        return self.seen
+
+    def claimed(self) -> bool:
+        """The ending of the run's body has been claimed."""
+        facts = self.facts()
+        return facts is not None and facts.claim is not None
+
+    @property
+    def lost(self) -> str | None:
+        """Why an instrument was lost during the run (the first one's text), if one was."""
+        facts = self.facts()
+        return None if facts is None else facts.lost
+
+    @property
+    def overdue(self) -> bool:
+        """The experiment ignored Stop for the whole grace and was killed."""
+        facts = self.facts()
+        return facts is not None and facts.overdue
+
 
 class Runner:
     """Runs one experiment at a time on the bench. Methods may be called from any thread.
@@ -422,18 +516,15 @@ class Runner:
         on_event: Callable[[Event], None] | None = None,
         settings: RunSettings = RunSettings(),
         instruments: Instruments | None = None,
+        worker_factory: Callable[..., WorkerProcess] | None = None,  # a seam for tests
     ) -> None:
         self._bench = bench
         self._settings = settings
         self._on_event = on_event
         self.plugins: list[Plugin] = plugins.find(plugin_folders)
-        self._lock = threading.Lock()  # the fields below; never held across a call out
-        self._run: _Run | None = None  # the current run, or the last one
-        self._starting = False  # a start is in its checks and nothing else exists yet
-        self._closed = False
-        self._stop_early = False  # a Stop came while a start was still checking
-        self._start_over_event = threading.Event()  # no start is in its checks
-        self._start_over_event.set()
+        self._worker_factory = worker_factory or WorkerProcess
+        self._to_close = [True]  # the instruments are let go of once
+        self._resources_closed = threading.Event()
         self._events: queue.SimpleQueue[Event | None] = queue.SimpleQueue()
         self._sealed = False
         self._recording: _Run | None = None  # the run whose events are written
@@ -469,6 +560,22 @@ class Runner:
                 hello_timeout=settings.hello_timeout,
                 env=settings.env,
             )
+
+    @property
+    def _run(self) -> "_Run | None":
+        """The current run, or the last one: the model's, with the runner's own books."""
+        status = self._actor.snapshot().slot.run
+        return None if status is None else self._by_id.get(status.id)
+
+    @property
+    def _starting(self) -> bool:
+        """A start is in its checks, or has not returned."""
+        return self._actor.snapshot().slot.starting
+
+    @property
+    def _stop_early(self) -> bool:
+        """A Stop came while a start was still checking."""
+        return self._actor.snapshot().slot.stop_early
 
     # events
 
@@ -525,7 +632,12 @@ class Runner:
             return  # a driver says no more than that
         elif method == "run.points":
             run.points_seen = True
-            self._emit("points", run.id, points=list(params.get("points") or []))
+            points = list(params.get("points") or [])
+            run.points_total += len(points)
+            self._actor.send(
+                Observed(run.id, "points", run.points_total)
+            )  # one per batch
+            self._emit("points", run.id, points=points)
         elif method == "run.layout":
             if run.layout_seen or run.points_seen:  # the columns never change in a run
                 self._emit(
@@ -544,9 +656,22 @@ class Runner:
                 columns=list(params.get("columns") or []),
                 plots=list(params.get("plots") or []),
             )
+            self._actor.send(
+                Observed(
+                    run.id,
+                    "layout",
+                    {
+                        "columns": list(params.get("columns") or []),
+                        "plots": list(params.get("plots") or []),
+                    },
+                )
+            )
         elif method == "run.progress":
             self._emit(
                 "progress", run.id, done=params.get("done"), total=params.get("total")
+            )
+            self._actor.send(
+                Observed(run.id, "progress", (params.get("done"), params.get("total")))
             )
         elif method == "run.state":
             self._notice_state(
@@ -644,30 +769,10 @@ class Runner:
         """`start`'s body; `check` says what runs, `analysis` the inputs of an analysis."""
         pending: _Run | None = None
         ctx: dict[str, bool] = {}  # over: start() is settled; again: Ctrl+C came again
-        with self._lock:
-            if self._closed:
-                raise Refused("The runner is closed.", "closed")
-            run = self._run
-            if run is not None and not run.finished.is_set():
-                if run.ending:
-                    raise Refused(
-                        "The previous run is still being brought to its safe state; "
-                        "one run at a time.",
-                        "ending",
-                    )
-                raise Refused(
-                    "A run is already active; one run at a time.", "run-active"
-                )
-            if self._starting:
-                raise Refused(
-                    "A run is already active; one run at a time.", "run-active"
-                )
-            self._starting = True
-            self._start_over_event.clear()
-            self._stop_early = False
-            previous = run
+        self._actor.ask(
+            StartRequested()
+        )  # the one decision: closed, ending, active, or ours
         try:
-            self._actor.ask(StartRequested())
             entry, bound, used, values, chosen = check()
             taken = self._take_over(bound, kept or {})
             pending = _Run(uuid.uuid4().hex[:12], bound, used)
@@ -677,8 +782,7 @@ class Runner:
             pending.started_kept = taken
             if analysis is not None:
                 pending.inputs, pending.sources = analysis
-            with self._lock:
-                self._folder = None
+            self._folder = None
             if save is not None:
                 missing = (
                     self._without_limits(bound, accept_no_limits)
@@ -689,11 +793,9 @@ class Runner:
             self._connect_used(used)
             self._record_instruments(pending)
             run = self._begin(pending, entry, values)
-            with self._lock:
-                self._actor.send(StartOver())
-                self._starting = False
-                self._start_over_event.set()
-                ctx["over"] = True
+            ctx["over"] = True
+            self._actor.send(StartOver())
+            self._actor.wait(Cond.NOT_STARTING, _START_OVER_WAIT)
             return run.id
         except BaseException as exc:
             # One way out, whatever came and whenever (see `_settle`). A Ctrl+C that lands
@@ -701,7 +803,7 @@ class Runner:
             outcome: str | BaseException | None = None
             for _ in range(_SETTLE_TRIES):
                 try:
-                    outcome = self._settle(exc, pending, previous, ctx)
+                    outcome = self._settle(exc, pending, ctx)
                     break
                 except KeyboardInterrupt:
                     ctx["again"] = True
@@ -968,10 +1070,8 @@ class Runner:
         run.reached = gate is Gate.PROCEED
         if not run.reached:  # a Stop came to the model first
             raise StoppedBeforeStart("Stopped before the run started.")
-        with self._lock:
-            if self._stop_early:  # a Stop came in while the checks and connects ran
-                raise StoppedBeforeStart("Stopped before the run started.")
-            self._run = run
+        if run.folder is not None:
+            self._actor.send(Observed(run.id, "folder", run.folder))
         kinds = _binding_kinds(entry, roles)
         run.kinds = kinds
         run.kind_decls = self._kind_decls(entry, roles, run.picks)
@@ -1013,7 +1113,7 @@ class Runner:
             run.beginning = None
         plugin = next(p for p in self.plugins if p.name == entry.plugin)
         python = environments.ensure(plugin.name, plugin.folder, **self._settings.env)
-        worker = WorkerProcess(
+        worker = self._worker_factory(
             "experiment",
             worker_command(python, entry.ref),
             plugin.folder,
@@ -1025,6 +1125,7 @@ class Runner:
             ),
         )
         run.worker = worker
+        self._actor.send(WorkerSpawned(run.id))  # a Stop now arms the grace
         hello = worker.start(self._settings.hello_timeout)
         self._update_record(run, "made_by", {"sdk": hello.sdk})
         worker.check_declared(entry.spec, timeout=self._settings.hello_timeout)
@@ -1056,9 +1157,6 @@ class Runner:
         except Refused:
             pass  # the run was claimed meanwhile
         run.started.set()
-        if self._stop_asked(run):
-            self._signal(run, "run.stop")
-            self._arm_grace(run)  # a Stop that came before the experiment existed
         if not worker.alive:  # it ended before we looked: its exit was not counted
             self._worker_exit(run, worker.exit_code)
         return run
@@ -1067,7 +1165,6 @@ class Runner:
         self,
         exc: BaseException,
         pending: _Run | None,
-        previous: _Run | None,
         ctx: dict[str, bool],
     ) -> str | BaseException:
         """The one way a start that did not complete ends. Returns the run id (the run exists
@@ -1094,20 +1191,18 @@ class Runner:
             error.__suppress_context__ = True
         if pending is not None and pending.armed():
             if interrupted:
-                self._claim(pending, "aborted", None, None, abandon=True)
-                self._start_over(pending, previous, False, ctx)
+                self._claim(pending, "aborted", None)
+                self._start_over(False, ctx)
                 self._note_held(pending, ctx)
                 return pending.id
             reason = known or str(exc) or type(exc).__name__
-            self._claim(
-                pending, "aborted" if stopped else "failed", reason, None, abandon=True
-            )
+            self._claim(pending, "aborted" if stopped else "failed", reason)
             if pending.finished.wait(_SETTLE_WAIT):
-                self._start_over(pending, previous, True, ctx)
+                self._start_over(True, ctx)
                 self._note_held(pending, ctx)  # the instruments are safe: Ctrl+C spent
                 _carry(error, pending.result)
             else:
-                self._start_over(pending, previous, False, ctx)
+                self._start_over(False, ctx)
                 error = _still_unsafe(reason)
             return error
         if interrupted:
@@ -1118,28 +1213,18 @@ class Runner:
             self._abandon(
                 pending, "aborted" if interrupted or stopped else "failed", reason
             )
-        self._start_over(pending, previous, True, ctx)
+        self._start_over(True, ctx)
         if ctx.get("again") and not interrupted:
             return KeyboardInterrupt()  # nothing was touched: let the user out
         return error
 
-    def _start_over(
-        self,
-        pending: _Run | None,
-        previous: _Run | None,
-        restore: bool,
-        ctx: dict[str, bool],
-    ) -> None:
-        """start() is over (once): another may begin. A failed start gives `_run` back."""
-        with self._lock:
-            if ctx.get("over"):
-                return
-            ctx["over"] = True
-            self._actor.send(StartOver(restore=restore))
-            self._starting = False
-            self._start_over_event.set()
-            if restore and pending is not None and self._run is pending:
-                self._run = previous
+    def _start_over(self, restore: bool, ctx: dict[str, bool]) -> None:
+        """start() is over (once): another may begin. A failed start gives the last run back."""
+        if ctx.get("over"):
+            return
+        ctx["over"] = True
+        self._actor.send(StartOver(restore=restore))
+        self._actor.wait(Cond.NOT_STARTING, _START_OVER_WAIT)
 
     def _note_held(self, run: _Run, ctx: dict[str, bool]) -> None:
         """Say that a further Ctrl+C was held back until the instruments were safe."""
@@ -1305,8 +1390,7 @@ class Runner:
                     f"{folder}: {exc.strerror or exc}."
                 ) from None
             raise
-        with self._lock:
-            self._folder = folder
+        self._folder = folder
         self._recording = run
         if missing:
             self._core_line(run, "warning", _NO_LIMITS)
@@ -1424,12 +1508,12 @@ class Runner:
             text = run.save_error
         self._emit("log", run.id, source="core", text=text, level="error")
         threading.Thread(
-            target=self._stop_unsaved, args=(run,), name="runner-unsaved", daemon=True
+            target=self._stop_unsaved, args=(run,), name="nanoapp-unsaved", daemon=True
         ).start()
 
     def _stop_unsaved(self, run: _Run) -> None:
         try:
-            self._stop_run(run)
+            self.stop()
         except Exception:
             pass
 
@@ -1575,10 +1659,16 @@ class Runner:
                 f"{', '.join(run.roles) or 'none'}",
             )
         instrument = target[0]
-        with self._lock:
-            if run.ending:  # `safe` may be asked already: nothing may follow it
-                raise RemoteError("StaleRun", f"run {run.id!r} is ending")
-            run.routed.add(instrument)
+        if run.ending or run.claimed():  # cheap: the model decides what is close
+            raise RemoteError("StaleRun", f"run {run.id!r} is ending")
+        added = instrument not in run.routed
+        run.routed.add(instrument)  # before the model is asked: the ending must see it
+        try:
+            self._actor.ask(CallRouted(run.id, instrument))
+        except Refused as exc:  # claimed meanwhile, or not active: `safe` may be asked
+            if added:
+                run.routed.discard(instrument)
+            raise RemoteError("StaleRun", str(exc)) from None
         try:
             return self._instruments.request(
                 instrument,
@@ -1591,10 +1681,7 @@ class Runner:
             )
         except InstrumentLost as exc:
             self._note_lost(run, instrument, exc)
-            with self._lock:
-                if run.lost is None:
-                    run.lost = str(exc)
-            self._stop_run(run)
+            self._actor.send(LostEvent(run.id, str(exc)))  # the model stops the run
             raise RemoteError("InstrumentLost", str(exc)) from exc
 
     def _signal(self, run: _Run, method: str) -> None:
@@ -1615,14 +1702,12 @@ class Runner:
         return run
 
     def pause(self) -> None:
-        run = self._current("pause")
-        self._actor.ask(PauseRequested())
-        self._signal(run, "run.pause")
+        self._actor.tell(
+            PauseRequested()
+        )  # the lane tells the experiment and instruments
 
     def resume(self) -> None:
-        run = self._current("resume")
-        self._actor.ask(ResumeRequested())
-        self._signal(run, "run.resume")
+        self._actor.tell(ResumeRequested())
 
     def set_notes(self, text: str) -> None:
         """Change the notes of the run that is going, through its record writer.
@@ -1668,47 +1753,28 @@ class Runner:
         interrupted code holding a lock of the runner: let the handler set a flag and have
         another thread call `stop()`.
         """
-        with self._lock:
-            run = self._run
-            if self._starting and (run is None or run.finished.is_set()):
-                self._stop_early = True  # `_begin` honours it before it makes the run
-                return True
-        if run is None or run.finished.is_set():
-            return False
         try:
-            return self._stop_run(run)
+            return bool(self._actor.tell(StopRequested()))
         except Exception:
             return False
 
-    def _stop_run(self, run: _Run) -> bool:
-        if not self._actor.ask(StopRequested()):
-            return False
-        self._signal(run, "run.stop")
-        if run.worker is not None:  # else `_begin` arms it when the experiment is there
-            self._arm_grace(run)
-        return True
-
-    def _arm_grace(self, run: _Run) -> None:
-        """Start the clock after which an experiment that ignores Stop is killed (once)."""
-        timer = threading.Timer(self._settings.stop_grace, self._overdue, args=(run,))
+    def _arm_grace(self, run: _Run) -> threading.Timer:
+        """Start the clock after which an experiment that ignores Stop is killed: when it
+        runs out the model is told, and decides."""
+        timer = threading.Timer(
+            self._settings.stop_grace, self._actor.send, args=(GraceOver(run.id),)
+        )
+        timer.name = "nanoapp-grace"
         timer.daemon = True
-        with self._lock:
-            if run.timer is not None:
-                return
-            run.timer = timer
-            if run.ending:
-                return
+        run.timer = timer
         timer.start()
+        return timer
 
-    def _overdue(self, run: _Run) -> None:
+    def _kill_overdue(self, run: _Run) -> None:
         """The experiment ignored Stop for the whole grace: kill its worker."""
         worker = run.worker
         if worker is None:
             return
-        with self._lock:
-            if run.ending:
-                return
-            run.overdue = True
         self._emit(
             "log",
             run.id,
@@ -1725,7 +1791,8 @@ class Runner:
         if run.ending or not run.live:
             return
         tail = run.worker.stderr_tail()[-_STDERR_LINES:] if run.worker else []
-        if run.overdue:
+        facts = run.facts()
+        if facts is not None and facts.overdue:
             text = (
                 f"The experiment did not stop within {self._settings.stop_grace:g} s "
                 f"and its process was killed."
@@ -1734,8 +1801,7 @@ class Runner:
             text = f"The experiment's process ended unexpectedly (exit code {code})."
             if tail:
                 text += " Its last lines: " + " / ".join(tail)
-        detail = {"type": "WorkerDied", "message": text, "exit_code": code}
-        self._claim(run, "crashed", text, detail)
+        self._actor.send(WorkerExited(run.id, code, text))
 
     def _notice_state(
         self, run: _Run, state: object, error: object, started: object = True
@@ -1750,59 +1816,22 @@ class Runner:
                 "type": "ProtocolError",
                 "message": "the experiment's end is unclear",
             }
-        self._claim(run, str(state), _describe(detail) if detail else None, detail)
-
-    def _claim(
-        self,
-        run: _Run,
-        outcome: str,
-        text: str | None,
-        detail,
-        *,
-        abandon: bool = False,
-    ) -> None:
-        """Claim the end of the run's body (once) and finish it on a runner thread.
-
-        `abandon`: the experiment is not asked, it is killed before the instruments are made
-        safe, and nothing waits for it to have started. Safe to call again, and again after
-        an interrupt: the claim is the one assignment `ending = True`, made after the
-        finisher and `abandon` are in place, so an interrupt can never leave a run claimed
-        and without a finisher; every call makes sure the thread has started.
-        """
-        thread = threading.Thread(
-            target=self._finish,
-            args=(run, outcome, text, detail),
-            name="runner-finish",
-            daemon=True,
+        self._actor.send(
+            WorkerReportedEnd(
+                run.id,
+                str(state),
+                _describe(detail) if detail else None,
+                detail,
+                started is not False,
+            )
         )
-        with self._lock:
-            if not run.ending:
-                run.finisher = thread
-                run.abandon = abandon
-                run.ending = True  # last: the claim
-        if abandon:
-            run.started.set()
-        self._launch(run)
 
-    def _launch(self, run: _Run) -> None:
-        """Start the run's finishing thread if no one has; a Ctrl+C may have come between."""
-        thread = run.finisher
-        if thread is None:
-            return
-        # Stop and a Ctrl+C can both get here: one start at a time, so the second sees the
-        # first's thread (two at once may fail before the thread has an ident).
-        with run.launching:
-            if thread.ident is not None:
-                return
-            try:
-                thread.start()
-            except RuntimeError:
-                # Started by a call a Ctrl+C cut short: its ident shows within moments.
-                deadline = time.monotonic() + _LAUNCH_WAIT
-                while thread.ident is None and time.monotonic() < deadline:
-                    time.sleep(0.01)
-                if thread.ident is None:  # it could not start
-                    raise
+    def _claim(self, run: _Run, outcome: str, reason: str | None) -> None:
+        """A start that did not complete, once an instrument may have begun: the model claims
+        the ending (the experiment is killed before the instruments are made safe).
+        Safe to call again, and again after an interrupt: the model claims once."""
+        kind = "stopped" if outcome == "aborted" else "failed"
+        self._actor.send(StartFailed(run.id, kind, reason, True))  # type: ignore[arg-type]
 
     def _release(self, run: _Run) -> None:
         """Give back the instruments the run held (once)."""
@@ -1818,38 +1847,32 @@ class Runner:
         except Exception:
             pass
 
-    def _finish(self, run, outcome, error, detail) -> None:
+    def _finish(self, run, outcome, error, detail, abandon=False) -> None:
         """The one ending of a run. No step may stop the others: each is guarded, and the
         instruments' `safe` comes before anything that can fail for another reason."""
         notes: list[str] = []  # errors of the ending itself
         not_safe: tuple[str, ...] = ()
         made_safe = False
+        failure: str | None = None  # why the ending says the run failed, if it does
         try:
-            if run.abandon and run.worker is not None:
+            if abandon and run.worker is not None:
                 self._guard(run, notes, "kill the experiment", run.worker.kill)
             run.started.wait(_STARTED_WAIT)
-            with self._lock:
-                timer = run.timer
-                lost = run.lost
+            timer = run.timer
+            facts = run.facts()
+            failure = None if facts is None else facts.lost  # an instrument was lost
             if timer is not None:
                 self._guard(run, notes, "cancel the stop timer", timer.cancel)
-            if lost is not None:
-                outcome, error = "failed", lost
             crashed = outcome == "crashed"
             unsaved = self._guard(
                 run, notes, "look for a failed write", self._save_problem, run
             )
             if unsaved is not None:  # the data was not kept: the run failed
-                outcome, error = "failed", unsaved
+                failure = unsaved
                 detail = {"type": "RecordError", "message": unsaved}
+            if failure is not None:
+                error = failure
             run.detail = detail if detail is not None else run.detail
-            self._guard(
-                run,
-                notes,
-                "end the run's body",
-                self._actor.ask,
-                BodyEnded(run.id, outcome, error),
-            )
             if crashed:  # a call still running must end
                 self._guard(
                     run, notes, "signal the stop", self._signal, run, "run.stop"
@@ -1879,7 +1902,7 @@ class Runner:
                 notes,
                 "report the instruments safe",
                 self._actor.ask,
-                MadeSafe(run.id, tuple(not_safe)),
+                MadeSafe(run.id, tuple(not_safe), failed=failure),
             )
             run.final_seen.wait(_FINAL_WAIT)
         except Exception as exc:  # nothing above should get here; if it does, say so
@@ -2069,10 +2092,8 @@ class Runner:
         status = self._instruments.status(name)
         reason = status.reason if status.state is State.NOT_RESPONDING else None
         reason = reason or str(exc)
-        with self._lock:
-            if name in run.lost_names:
-                return
-            run.lost_names[name] = reason
+        if run.lost_names.setdefault(name, reason) is not reason:
+            return  # said already
         self._emit(
             "log", run.id, source="core", text=f"{name} stopped answering: {reason}"
         )
@@ -2119,20 +2140,21 @@ class Runner:
         return [text]
 
     def _remember(self, run: _Run) -> None:
-        """The model's effects name a run by id: keep the ones that may still be delivering."""
-        for other in [r for r in self._by_id.values() if r.finished.is_set()]:
+        """The model's effects name a run by id: keep the current and the previous one, and
+        the ones that may still be delivering."""
+        slot = self._actor.snapshot().slot
+        keep = {s.id for s in (slot.run, slot.previous) if s is not None}
+        for other in [
+            r for r in self._by_id.values() if r.finished.is_set() and r.id not in keep
+        ]:
             del self._by_id[other.id]
+        run.actor = self._actor
         self._by_id[run.id] = run
 
     def _changed(self, change: Change) -> None:
         run = self._by_id.get(change.run)
         if run is not None:
             self._run_changed(run, change)
-
-    def _stop_asked(self, run: _Run) -> bool:
-        """The run's stop latch, as the model has it."""
-        status = self._actor.snapshot().slot.run
-        return status is not None and status.id == run.id and status.stop_asked
 
     def _record_closed(self, run: _Run) -> None:
         """Tell the model the ending is over: the slot may be taken again."""
@@ -2191,30 +2213,37 @@ class Runner:
     def close(self) -> None:
         """Stop an active run (or a start still checking), wait for it to end safely, then
         close everything."""
-        with self._lock:
-            if self._closed:
-                return
-            self._closed = True
-            run = self._run
-            if self._starting and (run is None or run.finished.is_set()):
-                self._stop_early = True  # that start ends before anything begins
-        self._start_over_event.wait(_CLOSE_WAIT)
-        with self._lock:
-            run = self._run
-        if run is not None and not run.finished.is_set():
-            self.stop()
-            if not run.finished.wait(_CLOSE_WAIT + self._settings.stop_grace):
-                if run.worker is not None:
-                    run.worker.kill()
-        if self._unlisten is not None:
-            self._unlisten()  # borrowed: they stay open and connected
-        else:
-            self._instruments.close()
+        try:
+            self._actor.ask(
+                CloseRequested()
+            )  # a start in its checks ends before it begins
+        except Refused:  # closed already
+            return
+        if not self._actor.wait(Cond.OVER, _CLOSE_WAIT + self._settings.stop_grace):
+            run = self._run  # it would not end: its process goes
+            if run is not None and run.worker is not None:
+                run.worker.kill()
+        self._close_resources()  # the model asks for it too, once the slot is free
+        self._resources_closed.wait(_CLOSE_WAIT)
         self._actor.close(5.0)  # its changes reach the events first
         self._events.put(None)
         self._sealed = True
         if threading.current_thread() is not self._dispatcher:
             self._dispatcher.join(5.0)
+
+    def _close_resources(self) -> None:
+        """Let go of the instruments, once (the model's `CloseResources`, or `close`)."""
+        try:
+            self._to_close.pop()
+        except IndexError:
+            return
+        try:
+            if self._unlisten is not None:
+                self._unlisten()  # borrowed: they stay open and connected
+            else:
+                self._instruments.close()
+        finally:
+            self._resources_closed.set()
 
     def __enter__(self) -> "Runner":
         return self

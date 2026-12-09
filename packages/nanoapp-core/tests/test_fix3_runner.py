@@ -513,12 +513,25 @@ def _fake_run():
         settings=RunSettings(),
     )
     fake = runner_module._Run("r1", {}, [])
-    runner._run = fake
+    # the runner's current run is the model's: let the model have this one, already over
+    runner._remember(fake)
+    for event in (
+        runner_module.StartRequested(),
+        runner_module.Reached(fake.id),
+        runner_module.BodyEnded(fake.id, "done"),
+        runner_module.MadeSafe(fake.id),
+        runner_module.RecordClosed(fake.id),
+    ):
+        runner._actor.ask(event)
+    runner._actor.send(runner_module.StartOver())
 
     def drain():
+        drained.clear()
         runner._events.put(runner_module.Event("drained", None, {}))
         assert drained.wait(10)
 
+    drain()  # the changes of the setup are delivered, and not the test's business
+    events.clear()
     return runner, fake, events, drain
 
 

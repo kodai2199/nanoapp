@@ -403,7 +403,8 @@ class RunControl:
     are called outside every lock; one that raises is logged once and changes nothing.
     `on_change` follows every change of the view, and at most about ten times a second for
     progress and points (the last one is never lost). `on_log` gets
-    `{"time", "level", "source", "text"}` for every line of the run's log, and (with a
+    `{"time", "level", "source", "text"}` (and `key`, `args` for a line the core words
+    itself, as in the saved log) for every line of the run's log, and (with a
     run of None) for a core line held back for a run that was then refused. No step of the ending
     itself calls back before the loan is back (the runner's last events, on its own thread,
     may still reach `on_change` and `on_log` first). See `start` for the invariant of
@@ -1311,6 +1312,8 @@ class RunControl:
                     "source": str(data.get("source") or "core"),
                     "text": str(data.get("text")),
                 }
+                if data.get("key") is not None:  # a line the app words itself
+                    log.update(key=data["key"], args=dict(data.get("args") or {}))
         if not ended:
             self._quietly(self._note_folder, go)
         if points is not None and self._on_points is not None:

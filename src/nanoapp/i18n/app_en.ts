@@ -1446,10 +1446,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 is running</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Holds after run %1 of %2</source>
         <translation type="unfinished"></translation>
     </message>

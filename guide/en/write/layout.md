@@ -1,111 +1,80 @@
 # Columns and plots from the parameters
 
-Until now your experiment declared its columns and plots in the decorator, once for all. When the
-columns depend on what the user chose, give the experiment a `layout` function instead. It returns
-the columns and the plots for these parameters. This page also shows every kind of plot.
+!!! abstract "At a glance"
+    When the columns depend on what the user chose, give the experiment a `layout(form)` function instead of
+    `columns=` and `plots=` in the decorator. It returns `Layout(columns, plots)`. Plots come in three kinds:
+    several curves against one `x`, a family of curves by the values of a column, and a `Map` for 2D sweeps.
+    Signatures: [API reference](api.md).
 
-## A layout function {#layout}
+## Declare columns from the parameters {#layout}
 
-`layout(form)` gets the same form as `check`: every parameter, the roles that were picked and their
-settings. It returns `Layout(columns, plots)`. The lock-in sweep writes one column for each source,
-then the readings, a voltmeter column only if a voltmeter was picked, and different plots for a
-point, a line and a map:
+`layout(form)` gets the same form as `check`: every parameter, the roles picked and their settings. The
+lock-in sweep writes one column per source, then the readings, a voltmeter column only if a voltmeter was
+picked, and different plots for a point, a line and a map:
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:layout"
 ```
 
-- `columns` and `plots` take what `@experiment(columns=..., plots=...)` takes, in the same forms. A
-  column is a unit, or `Column(unit, label=...)`.
-- Give either `layout` or `columns`, not both. With `layout`, leave `plots` out of the decorator
-  too: the plots go in `Layout(columns, plots=[...])`.
-- `Layout(columns)` alone, with no plots, is fine: the run has a table and nothing to draw.
-- A column that a plot names must be in `columns`. A layout that names an unknown column is refused
-  before the run starts, with a message that says which one.
-- `elapsed` stays reserved, as before.
+- `columns` and `plots` take what `@experiment(columns=..., plots=...)` takes. A column is a unit, or
+  `Column(unit, label=...)`. `Layout(columns)` alone is fine: the run has a table and nothing to draw.
+- Give `layout` or `columns`, not both. With `layout`, leave `plots` out of the decorator too.
+- A plot may only name columns that are in `columns`; an unknown one is refused before the run, with its
+  name. `elapsed` stays reserved.
 
-When it runs:
+The layout runs at every check of the form, so the form can show "Writes: gate, X, Y" under the fields, and
+once more when the run starts; the experiment must then emit exactly those columns. The record keeps what the
+layout returned, so the CSV, the live plots and the export use the same columns.
 
-- At every check of the form, so the form can say "Writes: gate, X, Y" under the fields, the columns
-  this run will write.
-- Once more when the run starts. Your experiment must then emit exactly these columns.
-- The run's record keeps what the layout returned, so the CSV, the live plots and the export all use
-  the same columns.
+It runs in the plugin's worker, like `check`, while the user types: keep it quick and open no file or
+instrument. To test it without the app, see `testing.layout` in [Testing](testing.md).
 
-Why a function and not a rule: the columns are named after the channels the user picked, and a
-list of sources gives a different list of columns each time.
+## Draw several curves on one plot {#curves}
 
-The layout runs in the plugin's worker, like `check`, and it must be quick: it runs while the user
-types. Do not open files or instruments in it.
+`Plot(x, [y1, y2])` draws several columns against `x`, with a legend: `Plot("gate", ["X", "Y"])` draws X and
+Y against gate, and the user can hide a curve from the legend. `log_x=True` and `log_y=True` take the
+absolute value of each axis. A plain pair `("gate", "R")` is a plot with one curve.
 
-## Several curves on one plot {#curves}
+## Draw a family of curves {#families}
 
-`Plot(x, [y1, y2])` draws several columns against `x` on one plot, with a legend:
-
-- `Plot("gate", ["X", "Y"])` draws X and Y against gate.
-- The user can hide a curve from the legend.
-- `log_x=True` and `log_y=True` still work; each axis is drawn on the absolute value.
-- A plain pair `("gate", "R")` is still a plot with one curve.
-
-## A family of curves {#families}
-
-`Plot(x, y, by=column)` draws one curve of `y` against `x` for each value of the `by` column. The
-pulses experiment uses it to draw one current curve for each bias value:
+`Plot(x, y, by=column)` draws one curve of `y` against `x` for each value of the `by` column, named by that
+value in the legend. The pulses experiment draws one current curve per bias value:
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:declaration"
 ```
 
-Here `Plot("gate", "current", by="bias")` is in the decorator, but a layout can return it as well.
+`Plot("gate", "current", by="bias")` is in the decorator here; a layout can return it as well. `by` cannot go
+with a list of y columns and cannot name `x` or `y`.
 
-- `by` cannot go with a list of y columns, and cannot name `x` or `y`.
-- A plot shows at most 24 curves. Past that, the rest are folded into one grey curve called
-  **Others**{.ui} on screen, which is `others (N)` in the exported image (N is how many values it
-  holds), so no row is lost.
-- Each curve is named by its value in the legend.
+A plot shows at most 24 curves. The rest are folded into one grey curve, **Others**{.ui} on screen and
+`others (N)` in the exported image (N is how many values it holds), so no row is lost.
 
-## A map {#maps}
+## Draw a map {#maps}
 
-`Map(x, y, z)` draws the column `z` as coloured cells on a grid of `x` and `y`: a 2D sweep. The
-three columns must be different. The lock-in sweep returns two maps when it has an outer axis, in
-the layout above:
+`Map(x, y, z)` draws the column `z` as coloured cells on a grid of `x` and `y`, for a 2D sweep. The three
+columns must differ. The lock-in sweep returns two maps when it has an outer axis (see the layout above).
 
-- A cell stays empty until its point arrives. They can arrive in any order, a serpentine sweep
-  included, so the map fills while the run goes.
-- `xs` and `ys` list the values of the grid, in the order the axes show them. Without them the grid
-  is built from the points as they arrive. Give them when you know the grid: then the empty cells
-  are drawn from the start.
-- `scale` is `"linear"` (the default), `"log"` or `"symmetric"`. The colours follow the data: log
-  for values that span decades, symmetric for signed values such as X, Y or a phase, so zero stays
-  in the middle.
-- `label` is a text, or one text per language, for the colour bar.
-- A run can have several maps, for example R, X, Y and phase. The plot card shows each one.
-- Hovering a cell shows its x, y and z.
+- A cell stays empty until its point arrives, in any order, a serpentine sweep included: the map fills as
+  the run goes. A run can have several maps (R, X, Y, phase); the plot card shows each. Hovering a cell
+  shows its x, y and z.
+- `xs` and `ys` list the grid values in the order the axes show them. Without them the grid is built from
+  the points as they arrive. Give them when the sweep is known: the empty cells are then drawn from the
+  start. The app cannot tell cells yet to come from cells that do not exist.
+- `scale` is `"linear"` (default), `"log"` for values spanning decades, or `"symmetric"` for signed values
+  such as X, Y or a phase, so zero stays in the middle.
+- `label` is text, or one text per language, for the colour bar.
 
-Why `xs` and `ys` are yours to give: you know the sweep, and the app cannot tell the cells that are
-yet to come from the cells that do not exist.
+## Put parameters in the run's name {#in-name}
 
-## Export {#export}
+`in_name=("vds",)` in the decorator adds those parameters to the name of the run's folder, so runs that
+differ only in `vds` are told apart in the file manager. Each must be a parameter of the function (not a
+`File`) and listed once.
 
-**Export as…**{.ui} on the run writes the data as **Export as CSV**{.ui} or **Export as Feather**{.ui},
-with the columns your layout returned, or **Export as PNG**{.ui}: one image for each plot, family
-and map the run declares, in print quality. A map keeps the colour scale you declared: the scale
-the user picks on screen is only a view and is not saved.
+## What the export writes {#export}
 
-## What stays out {#limits}
-
-The SDK gives you columns, plots and maps. These stay out of it, for now:
-
-- A plugin ships no windows of its own: no QML. What a plugin declares is drawn in every language and
-  theme, and cannot break the app.
-- A plugin cannot ask the user something in the middle of a run. The queue's hold points do it
-  between runs.
-- No 3D plots. A map shows the same data more readably. They will be added the day a plugin needs
-  them.
-- Conversions, a serpentine order, a frequency axis and reading a CSV file are plain code of your
-  own, in the plugin. The SDK has no helper for them until a second plugin needs the same one.
-- One table of points for each run: a whole array for each point, a spectrum for example, is not
-  supported.
-- A second y axis on the right is not supported yet.
+**Export as…**{.ui} on a run writes **Export as CSV**{.ui} or **Export as Feather**{.ui} with the columns the
+layout returned, or **Export as PNG**{.ui}: one print-quality image per plot, family and map the run
+declares. A map keeps the colour scale declared; the scale picked on screen is only a view and is not saved.
 
 Next: [test it](testing.md) without the app.

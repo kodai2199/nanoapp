@@ -1,36 +1,35 @@
 # Keys
 
-Everything in NanoApp can be done with the mouse, and most of it with the keyboard. The status line at the bottom of the window
-always shows the keys that work on the screen you are on. Press <kbd>F1</kbd> to see the same list in **Help**{.ui}.
-
-On macOS the <kbd>Ctrl</kbd> key is the Command key, and NanoApp shows it as <kbd>⌘</kbd>. This page writes <kbd>Ctrl</kbd>.
+!!! abstract "At a glance"
+    The status line shows the keys of the screen in front; <kbd>F1</kbd> lists them in **Help**{.ui}. <kbd>Ctrl F</kbd> opens
+    the finder anywhere and <kbd>F3</kbd> goes to the screen's filter or find field. On macOS <kbd>Ctrl</kbd> is
+    <kbd>⌘</kbd> (Command); this page writes <kbd>Ctrl</kbd>.
 
 ## Everywhere {#everywhere}
 
 | Keys | What they do |
 |---|---|
-| <kbd>Ctrl F</kbd> | Open the finder: type to find a user, a project, a run or a command. <kbd>↑</kbd> <kbd>↓</kbd> choose, <kbd>↵</kbd> goes, <kbd>Esc</kbd> closes. |
+| <kbd>Ctrl F</kbd> | Open the finder: type to find a user, a project, a run or a command (pause, stop, add to queue, run the queue, export, open an experiment). <kbd>↑</kbd> <kbd>↓</kbd> choose, <kbd>↵</kbd> goes, <kbd>Esc</kbd> closes. |
 | <kbd>Ctrl ,</kbd> | Open **Settings**{.ui}. |
 | <kbd>F1</kbd> | Open **Help**{.ui}, with the keys of the screen you are on. |
 | <kbd>Esc</kbd> | Close the dialog or sheet that is open; otherwise go back one step. |
 | <kbd>Tab</kbd> | Move to the next field or button. |
-| <kbd>Ctrl .</kbd> | Stop the run, when the bar that shows the running experiment is at the top of the window. |
+| <kbd>Ctrl .</kbd> | Stop the run, while the bar of the running experiment is at the top of the window. |
 
-If no field has the focus and no dialog is open, typing a letter or a digit opens the finder with that character already in it.
-Inside a project, the digits <kbd>1</kbd>, <kbd>2</kbd> and <kbd>3</kbd> are the exception (see below), and so are the letters that
-a screen uses as keys, such as <kbd>A</kbd> and <kbd>D</kbd> below.
+With no field focused and no dialog open, typing a letter or digit opens the finder with it already typed. Inside a project the
+digits <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> and the letters a screen uses (<kbd>A</kbd>, <kbd>C</kbd>, <kbd>D</kbd>,
+<kbd>H</kbd>, <kbd>L</kbd>) are keys instead.
 
 Inside a project, these work on every section:
 
 | Keys | What they do |
 |---|---|
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Go to **Bench**{.ui}, **Experiments**{.ui} or **Runs**{.ui}. |
-| <kbd>Ctrl 1</kbd> <kbd>Ctrl 2</kbd> <kbd>Ctrl 3</kbd> | The same, and they also work while you type in a field, where a plain digit would be typed. |
+| <kbd>Ctrl 1</kbd> <kbd>Ctrl 2</kbd> <kbd>Ctrl 3</kbd> | The same, also while typing in a field. |
 | <kbd>Esc</kbd> or <kbd>Alt ←</kbd> | Go back one level: from an experiment's page to the list of experiments, from an open run to the list of runs; from the Bench and from the lists, to the Overview; from the Overview, out of the project. |
 | <kbd>Ctrl I</kbd> | Add an instrument. |
 
-The last row of the side bar does the same as <kbd>Esc</kbd> from a section: it reads **Overview**{.ui} and goes to the Overview. On
-the Overview it reads **All projects**{.ui} and leaves the project at once.
+The last row of the side bar does what <kbd>Esc</kbd> does: **Overview**{.ui} from a section, **All projects**{.ui} from the Overview.
 
 ## Screen by screen {#by-screen}
 
@@ -85,8 +84,9 @@ In the list of channels of a role it is the same.
 
 | Keys | What they do |
 |---|---|
-| <kbd>↑</kbd> <kbd>↓</kbd> | Move between the cards. |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Move between the cards. |
 | <kbd>↵</kbd> | Open the experiment, or prepare its plugin the first time. |
+| <kbd>F3</kbd> | Go to **Filter experiments**{.ui}. <kbd>Esc</kbd> clears it, then returns to the list. |
 | <kbd>D</kbd> | The details of a plugin that cannot be opened. |
 
 ### A run {#keys-run}
@@ -119,14 +119,16 @@ In the list of channels of a role it is the same.
 
 | Keys | What they do |
 |---|---|
-| <kbd>↑</kbd> <kbd>↓</kbd> | Move between the rows. With <kbd>Shift</kbd>, select more than one. |
+| <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Page ↑</kbd> <kbd>Page ↓</kbd> <kbd>Home</kbd> <kbd>End</kbd> | Move between the rows. With <kbd>Shift</kbd>, extend the selection. |
+| <kbd>←</kbd> | Go to the side bar. |
 | <kbd>↵</kbd> | Open the run. |
 | <kbd>F3</kbd> | Go to **Filter runs**{.ui}. |
 | <kbd>A</kbd> | Switch between **This project**{.ui} and **All projects**{.ui}. Only when no text field has the focus. |
 | <kbd>Ctrl A</kbd> | Select all the rows. |
-| <kbd>Shift A</kbd> | Analyse the selected runs (or the row you are on), or the open run: **Analyse…**{.ui}. See [Comparing and analysing runs](analyse.md#analyse). |
-| <kbd>C</kbd> | Compare the selected runs, when two or more are selected. <kbd>Esc</kbd> goes back to the list. See [Compare](analyse.md#compare). |
+| <kbd>Shift A</kbd> | **Analyse…**{.ui} the selected runs (or the current row), or the open run, if it is not measuring. See [Choose an analysis](analyse.md#analyse). |
+| <kbd>C</kbd> | Compare two or more selected runs. <kbd>Esc</kbd> goes back to the list. See [Compare runs](analyse.md#compare). |
 | <kbd>F2</kbd> | Edit the details of the run. |
 | <kbd>Del</kbd> | Move the run, or the selected runs, to the trash. NanoApp asks first. |
+| <kbd>Menu</kbd> or <kbd>Shift F10</kbd> | Open the menu of the row. |
 | <kbd>Ctrl E</kbd> | In an open run, export it. |
 | <kbd>Esc</kbd> | In an open run, back to the list (**All runs**{.ui}). |

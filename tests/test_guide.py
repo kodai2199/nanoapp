@@ -1,9 +1,11 @@
 """The guide's tooling: the checks of `scripts/guide.py` on tiny trees, then the real guide built and checked."""
 
 import importlib.util
+import json
 from xml.sax.saxutils import escape
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -208,6 +210,90 @@ def test_the_real_guide_builds_and_passes_every_check(built: Path) -> None:
     assert (built / "it" / "use" / "bench.html").is_file()
     assert guide.check_links(built) == []
     assert guide.check_offline(built) == []
+
+
+LANGUAGE_LINK = re.compile(r'<a href="([^"]*)" hreflang="(\w+)"')
+
+
+@needs_zensical
+@pytest.mark.xdist_group("guide")
+def test_every_page_switches_to_the_same_page_in_the_other_language(
+    built: Path,
+) -> None:
+    for lang, other in (("en", "it"), ("it", "en")):
+        for page in sorted((built / lang).rglob("*.html")):
+            if page.name == "404.html":
+                continue
+            links = dict(
+                (to, href)
+                for href, to in LANGUAGE_LINK.findall(page.read_text(encoding="utf-8"))
+            )
+            assert set(links) == {"en", "it"}, page
+            same = built / other / page.relative_to(built / lang)
+            assert (page.parent / links[other]).resolve() == same.resolve(), page
+            assert (page.parent / links[lang]).resolve() == page.resolve(), page
+
+
+@needs_zensical
+@pytest.mark.xdist_group("guide")
+def test_pages_carry_no_head_alternate_for_the_theme_script_to_redirect(
+    built: Path,
+) -> None:
+    # The theme's script would send a click to the other language's front page (its sitemap is empty).
+    for page in built.rglob("*.html"):
+        assert 'rel="alternate"' not in page.read_text(encoding="utf-8"), page
+
+
+@needs_zensical
+@pytest.mark.xdist_group("guide")
+def test_every_page_loads_the_local_mermaid_so_the_theme_fetches_none(
+    built: Path,
+) -> None:
+    # The theme loads Mermaid from unpkg unless a `mermaid` global is already there.
+    for page in [*built.glob("en/**/*.html"), *built.glob("it/**/*.html")]:
+        if page.name == "404.html":
+            continue
+        found = re.search(
+            r'<script src="([^"]*assets/vendor/mermaid/mermaid\.min\.js)"',
+            page.read_text(encoding="utf-8"),
+        )
+        assert found, page
+        assert (page.parent / found.group(1)).resolve().is_file(), page
+
+
+@needs_zensical
+@pytest.mark.xdist_group("guide")
+def test_the_guide_carries_the_app_mark_and_every_font_its_css_names(
+    built: Path,
+) -> None:
+    for lang in ("en", "it"):
+        assets = built / lang / "assets"
+        page = (built / lang / "use" / "bench.html").read_text(encoding="utf-8")
+        assert 'src="../assets/brand/mark.svg"' in page
+        assert (assets / "brand" / "mark.svg").is_file()
+        css = (assets / "guide.css").read_text(encoding="utf-8")
+        fonts = re.findall(r'url\("([^"]+)"\)', css)
+        assert fonts
+        for font in fonts:
+            assert (assets / font).is_file(), font
+
+
+def test_language_links_fall_back_to_the_front_page(tmp_path: Path) -> None:
+    switch = (
+        '<a href="/en/" hreflang="en" class="md-select__link">English</a>'
+        '<a href="/it/" hreflang="it" class="md-select__link">Italiano</a>'
+    )
+    head = '<link rel="alternate" href="/en/" hreflang="en">\n'
+    for lang in ("en", "it"):
+        write(tmp_path / lang / "index.html", head + switch)
+    write(tmp_path / "en" / "use" / "only.html", head + switch)
+    guide.link_languages(tmp_path)
+    page = (tmp_path / "en" / "use" / "only.html").read_text(encoding="utf-8")
+    assert dict((to, href) for href, to in LANGUAGE_LINK.findall(page)) == {
+        "en": "only.html",
+        "it": "../../it/index.html",
+    }
+    assert "rel=" not in page
 
 
 @needs_zensical
@@ -532,3 +618,149 @@ def test_sync_follows_deletions_and_picture_changes(tmp_path: Path) -> None:
     assert not (docs / "old.md").exists()
     assert (docs / "assets" / "pictures" / "p.png").read_text() == "version two"
     assert (docs / "index.md").is_file()
+
+
+@needs_zensical
+@pytest.mark.xdist_group("guide")
+def test_the_api_reference_documents_the_sdks_public_names(built: Path) -> None:
+    import nanoapp_sdk
+
+    names = ("Param", "Settings", "Roles", "Layout", "Aborted", "LimitError")
+    assert set(names) <= set(nanoapp_sdk.__all__)
+    for lang in ("en", "it"):
+        page = (built / lang / "write" / "api.html").read_text(encoding="utf-8")
+        for name in names:
+            assert f'id="nanoapp_sdk.{name}"' in page, (lang, name)
+        for decorator in ("experiment", "driver", "analysis"):
+            assert f'id="nanoapp_sdk.{decorator}.{decorator}"' in page, (
+                lang,
+                decorator,
+            )
+
+
+# Pages: one folder per version, a versions.json, a latest alias
+
+SWITCH = (
+    '<a href="/en/" hreflang="en" class="md-select__link">English</a>'
+    '<a href="/it/" hreflang="it" class="md-select__link">Italiano</a>'
+)
+
+
+def fake_version(root: Path, label: str) -> Path:
+    """A built tree as `build_language` leaves it: `en/` and `it/`, each with a front page and a sub page."""
+    for lang in ("en", "it"):
+        for name in ("index.html", "use/bench.html"):
+            write(root / lang / name, f"<p>{label} {lang} {name}</p>" + SWITCH)
+    return root
+
+
+def published(tmp_path: Path, versions: list[str]) -> Path:
+    built = {v: fake_version(tmp_path / "built" / v, v) for v in versions}
+    out = tmp_path / "site"
+    guide.publish(built, out)
+    return out
+
+
+def listing(out: Path, lang: str = "en") -> list[dict]:
+    return json.loads((out / lang / "versions.json").read_text(encoding="utf-8"))
+
+
+def test_releases_sort_as_numbers() -> None:
+    assert guide.version_key("0.10.0") > guide.version_key("0.9.2")
+    with pytest.raises(ValueError):
+        guide.version_key("1.0")
+
+
+def test_versions_json_lists_releases_newest_first_then_master(tmp_path: Path) -> None:
+    out = published(tmp_path, ["0.9.0", "master", "0.10.0", "0.2.1"])
+    expected = [
+        {"version": "0.10.0", "title": "0.10.0", "aliases": ["latest"]},
+        {"version": "0.9.0", "title": "0.9.0", "aliases": []},
+        {"version": "0.2.1", "title": "0.2.1", "aliases": []},
+        {"version": "master", "title": "master (development)", "aliases": []},
+    ]
+    assert listing(out, "en") == expected
+    assert listing(out, "it") == expected
+
+
+def test_latest_is_a_copy_of_the_newest_release(tmp_path: Path) -> None:
+    out = published(tmp_path, ["0.9.0", "0.10.0", "master"])
+    page = out / "en" / "latest" / "use" / "bench.html"
+    assert "0.10.0 en use/bench.html" in page.read_text(encoding="utf-8")
+    assert (out / "it" / "latest" / "index.html").is_file()
+    assert "master en index.html" in (out / "en" / "master" / "index.html").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_latest_is_master_while_no_release_exists(tmp_path: Path) -> None:
+    out = published(tmp_path, ["master"])
+    assert listing(out) == [
+        {"version": "master", "title": "master (development)", "aliases": ["latest"]}
+    ]
+    page = out / "it" / "latest" / "index.html"
+    assert "master it index.html" in page.read_text(encoding="utf-8")
+
+
+def test_language_links_stay_inside_their_version(tmp_path: Path) -> None:
+    out = published(tmp_path, ["0.1.0", "master"])
+    for version in ("0.1.0", "master", "latest"):
+        for lang, other in (("en", "it"), ("it", "en")):
+            page = out / lang / version / "use" / "bench.html"
+            links = {
+                to: href
+                for href, to in LANGUAGE_LINK.findall(page.read_text(encoding="utf-8"))
+            }
+            same = out / other / version / "use" / "bench.html"
+            assert (page.parent / links[other]).resolve() == same.resolve()
+            assert (page.parent / links[lang]).resolve() == page.resolve()
+
+
+def test_the_front_page_goes_to_the_latest_english_guide(tmp_path: Path) -> None:
+    out = published(tmp_path, ["0.1.0", "master"])
+    text = (out / "index.html").read_text(encoding="utf-8")
+    assert 'url=en/latest/index.html"' in text
+    assert 'href="it/latest/index.html"' in text
+    assert (out / "en" / "latest" / "index.html").is_file()
+
+
+def test_publishing_again_drops_versions_that_are_gone(tmp_path: Path) -> None:
+    out = published(tmp_path, ["0.1.0", "master"])
+    guide.publish({"master": fake_version(tmp_path / "again", "again")}, out)
+    assert not (out / "en" / "0.1.0").exists()
+    assert [entry["version"] for entry in listing(out)] == ["master"]
+
+
+def test_old_config_gets_the_selectors_appended() -> None:
+    import tomllib
+
+    old = '[project]\nsite_name = "x"\n\n[project.extra]\npolyfills = []\n'
+    extra = tomllib.loads(guide.with_selectors(old))["project"]["extra"]
+    assert [a["lang"] for a in extra["alternate"]] == ["en", "it"]
+    assert extra["version"] == {"provider": "mike", "default": "latest"}
+    assert guide.with_selectors(guide.with_selectors(old)) == guide.with_selectors(old)
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+
+
+def test_release_tags_and_their_export_come_from_git(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    write(repo / "guide" / "en" / "index.md", "old\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "one")
+    for tag in ("v0.2.0", "v0.10.0", "v1.0.0-rc1", "other"):
+        git(repo, "tag", tag)
+    write(repo / "guide" / "en" / "index.md", "new\n")
+    git(repo, "commit", "-qam", "two")
+    assert list(guide.release_tags(repo)) == ["0.10.0", "0.2.0"]
+    export = guide.export_tag("v0.2.0", tmp_path / "export", repo)
+    assert (export / "guide" / "en" / "index.md").read_text() == "old\n"

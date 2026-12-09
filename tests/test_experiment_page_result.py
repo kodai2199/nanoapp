@@ -592,3 +592,34 @@ def test_a_failed_run_says_the_kept_channel_it_brought_to_zero(
     control.on_change()
     screen.shown.wait_until(lambda: page.run.result.get("keptZeroed") == ["gate"], "it")
     screen.shown.wait_until(lambda: detail(page) == line, f"the line in {code}")
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize(
+    ("code", "line"),
+    [
+        ("en", "outputs at zero · gate not kept on, brought to zero · 47 points saved"),
+        (
+            "it",
+            "uscite a zero · gate non lasciato acceso, portato a zero · 47 punti salvati",
+        ),
+    ],
+)
+def test_the_result_line_wraps_the_kept_and_zeroed_part_instead_of_cutting_it(
+    experiments_screen: Make, code: str, line: str, size: tuple[int, int]
+) -> None:
+    page = open_run(experiments_screen, "failed", size=size)
+    screen = page.screen
+    screen.shown.bridges.language.setLanguage(code)
+    control = screen.seams.controls[-1]
+    view = replace(control.scene.view, kept_zeroed=("gate",))
+    control.scene = replace(control.scene, view=view)
+    control.on_change()
+    screen.shown.wait_until(lambda: detail(page) == line, f"the line in {code}")
+    inside_window(screen)
+    label = screen.one("detail")
+    assert not label.property("truncated"), label.property("text")
+    # all of it is laid out: the label is as tall as its text, and sits in the result line
+    assert label.height() + 1 >= label.property("contentHeight"), size
+    assert label.property("contentWidth") <= label.width() + 1, size
+    assert screen.one("runResult").contains(label.item()), size

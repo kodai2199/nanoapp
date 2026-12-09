@@ -4,6 +4,7 @@ log axis, the PNG and CSV files in the exports folder, and what is refused."""
 from __future__ import annotations
 
 import csv
+import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -217,3 +218,84 @@ def test_a_second_open_replaces_the_first(compare) -> None:
         "vds = 0.5 V",
         "vds = 0.9 V",
     ]
+
+
+def _made_by(folder: Path, made_by: dict, parameters: list) -> Path:
+    """The run in `folder` as the record of a plugin's entry (`made_by`) with `parameters`."""
+    path = folder / "run.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["made_by"] = made_by
+    record["parameters"] = parameters
+    path.write_text(json.dumps(record), encoding="utf-8")
+    return folder
+
+
+ANALYSIS = {
+    "kind": "analysis",
+    "plugin": "fet-analyses",
+    "version": "0.1.0",
+    "entry": "fet_analyses:threshold_voltage",
+    "name": {"en": "Threshold voltage", "it": "Tensione di soglia"},
+}
+
+
+def test_the_legend_words_the_parameters_by_their_declared_labels(compare) -> None:
+    bridge, one = compare
+    a = _made_by(
+        compare_run(one.project / "a", "A"),
+        ANALYSIS,
+        [{"name": "channel_length", "value": None, "unit": "m"}],
+    )
+    b = _made_by(
+        compare_run(one.project / "b", "B", scale=2.0),
+        ANALYSIS,
+        [{"name": "channel_length", "value": 1e-05, "unit": "m"}],
+    )
+    opened(bridge, a, b)
+    shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
+    assert shown == ["Channel length = \u2013", "Channel length = 1e-05 m"]
+
+
+def test_the_legend_labels_follow_the_apps_language(compare) -> None:
+    bridge, one = compare
+    one.bridges.context.language = "it"
+    a = _made_by(
+        compare_run(one.project / "a", "A"),
+        ANALYSIS,
+        [{"name": "channel_length", "value": 2e-05, "unit": "m"}],
+    )
+    b = _made_by(
+        compare_run(one.project / "b", "B", scale=2.0),
+        ANALYSIS,
+        [{"name": "channel_length", "value": 1e-05, "unit": "m"}],
+    )
+    opened(bridge, a, b)
+    shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
+    assert shown == [
+        "Lunghezza del canale = 2e-05 m",
+        "Lunghezza del canale = 1e-05 m",
+    ]
+
+
+def test_the_legend_labels_the_parameters_of_an_experiment_run(compare) -> None:
+    bridge, one = compare
+    made = {
+        "kind": "experiment",
+        "plugin": "transfer-curve",
+        "version": "0.1.0",
+        "entry": "transfer_curve:transfer_curve",
+        "name": "Transfer curve",
+    }
+    a = _made_by(
+        compare_run(one.project / "a", "A"),
+        made,
+        [{"name": "vds", "value": 0.1, "unit": "V"}],
+    )
+    b = _made_by(
+        compare_run(one.project / "b", "B", scale=2.0),
+        made,
+        [{"name": "vds", "value": 0.5, "unit": "V"}],
+    )
+    opened(bridge, a, b)
+    shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
+    assert shown == ["Drain voltage Vds = 0.1 V", "Drain voltage Vds = 0.5 V"]

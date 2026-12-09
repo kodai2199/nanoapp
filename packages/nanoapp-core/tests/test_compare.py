@@ -311,3 +311,21 @@ def test_a_plot_whose_units_are_not_the_same_quantity_is_left_out_and_said(
         result.clashes
     )  # the facts behind the sentence, for a window to say its own way
     assert (x, y) == ("vg", "ig") and found == [("ig", "A", "V")]
+
+
+def test_legend_uses_the_labels_it_is_given(tmp_path: Path) -> None:
+    a = make(tmp_path / "a", parameters=[param("vds", 5, "V")])
+    b = make(tmp_path / "b", parameters=[param("vds", 0.1, "V")])
+    labels = [{"vds": "Drain voltage"}, {"vds": "Drain voltage"}]
+    assert legend([a, b], labels) == ["Drain voltage = 5 V", "Drain voltage = 0.1 V"]
+    assert legend([a, b], [{}, {}]) == ["vds = 5 V", "vds = 0.1 V"]
+
+
+def test_legend_a_missing_value_is_a_dash_alone(tmp_path: Path) -> None:
+    a = make(tmp_path / "a", parameters=[param("length", None, "m")])
+    b = make(tmp_path / "b", parameters=[param("length", 1e-05, "m")])
+    assert legend([a, b]) == ["length = –", "length = 1e-05 m"]
+    assert legend([a, b], [{"length": "Channel length"}, {}]) == [
+        "Channel length = –",
+        "length = 1e-05 m",
+    ]

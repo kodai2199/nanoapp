@@ -32,16 +32,15 @@ from nanoapp_core.record import (
     read_json,
     read_record,
 )
-from nanoapp_core.settings import plugin_folders
 from nanoapp_core.table import StoredRun, open_run
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
-from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges import trash as system_trash
 from nanoapp.bridges._text import group_name, in_language
 from nanoapp.bridges.base import Bridge, action, one_line, refusal, state
 from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.finder import fold
+from nanoapp.bridges.labels import declared_parameters, plugin_folders_of
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
 from nanoapp.formatting import DASH
@@ -626,18 +625,9 @@ def _read_to_use(
 def _declared_of(found: Any, folders: Sequence[Path]) -> list[Mapping[str, Any]]:
     """The parameters the analysis that made a result declares (its manifest's; none for an
     experiment's run, or when the plugin is gone): their labels and groups word the card."""
-    if found.kind != "analysis":
-        return []
-    made = found.made_by
-    try:
-        entry = core_plugins.resolve(
-            core_plugins.find(folders),
-            f"{made.get('plugin')}:{made.get('entry')}",
-            "analysis",
-        )
-    except core_plugins.PluginNotFound:
-        return []
-    return list(entry.spec.parameters)
+    return (
+        declared_parameters(found.made_by, folders) if found.kind == "analysis" else []
+    )
 
 
 def _read_opened(
@@ -1259,11 +1249,7 @@ class Runs(Bridge):
         )
 
     def _plugin_folders(self) -> list[Path]:
-        return plugin_folders(
-            self._context.folders.settings,
-            self._context.app_root,
-            shipped=shipped_plugins(),
-        )
+        return plugin_folders_of(self._context)
 
     def _shown_parameters(self) -> list[dict[str, Any]]:
         """The opened run's parameters; an analysis result's carry the labels and groups the

@@ -8,7 +8,7 @@ read as they are on disk, never completed or rewritten (a run that is going can 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -20,6 +20,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nanoapp.bridges.base import Bridge, action, one_line, refuse, state
 from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.labels import parameter_labels, plugin_folders_of
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
 from nanoapp.plot import BuiltPlot, LineSpec
@@ -46,9 +47,13 @@ def _stored(folder: Path) -> StoredRun:
     return StoredRun(folder, read_record(read_json(folder / RUN_FILE)).raw, False)
 
 
-def _load(folders: list[Path]) -> _Loaded:
+def _load(folders: list[Path], plugins: Sequence[Path], language: str) -> _Loaded:
     runs = [_stored(folder) for folder in folders]
-    comparison = core_compare.compare(runs)
+    words = [
+        parameter_labels(read_record(run.record).made_by, plugins, language)
+        for run in runs
+    ]
+    comparison = core_compare.compare(runs, words)
     labels: dict[str, object] = {}
     for column in runs[0].record.get("columns") or ():
         if isinstance(column, Mapping) and column.get("label"):
@@ -188,7 +193,13 @@ class Compare(Bridge):
         self._clear()
         self._folders = folders
         self.loading = True
-        self.launch("compare", lambda: _load(folders), self._opened, self._unopened)
+        context = self._context
+        self.launch(
+            "compare",
+            lambda: _load(folders, plugin_folders_of(context), context.language),
+            self._opened,
+            self._unopened,
+        )
 
     def _opened(self, loaded: _Loaded) -> None:
         self.loading = False

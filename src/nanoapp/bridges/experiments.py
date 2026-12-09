@@ -7,6 +7,7 @@ import re
 import threading
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +34,8 @@ log = logging.getLogger("nanoapp.experiments")
 REFRESH_MS = (
     300  # the offers are worked out at most this often (the bench changes all the time)
 )
+# what a run going shows that its end takes away: the run itself, and the outputs it moved (zero again)
+_WITH_THE_RUN = ("run-active", "output-not-zero")
 JOIN_WAIT = 5.0  # seconds a closing app waits for a job
 _BLANKS = re.compile(r"\s+")
 _PLUGIN_WORDS = re.compile(r"[\s\-_.]+")
@@ -210,6 +213,10 @@ class Experiments(Bridge):
         self._preparing: dict[str, float] = {}
         self._stops: dict[str, threading.Event] = {}
         self._again = False  # the offers changed again meanwhile
+        self._reads = 0  # reads launched, counted
+        self._stale_to = (
+            0  # reads up to this one began before the core let its control go
+        )
         self._listed = False  # the offers of this control were read once
         self._shut = False
         # Set by the Run bridge: called with the offer that `open` chose.
@@ -306,6 +313,41 @@ class Experiments(Bridge):
         ):
             self._timer.start()
 
+    def says_run_active(self) -> bool:
+        """Some offer (as last read) still has "a run is going" among its blockers."""
+        return any(
+            blocker.code == "run-active"
+            for offer in self._found.values()
+            for blocker in offer.blockers
+        )
+
+    def control_free(self) -> None:
+        """A check of a form found the core has let the control go of the run it named: the
+        offers read before it still say "a run is going" (and the outputs it moved are away from
+        zero), and any read out began before it. They say it is over now, as the check did, and are
+        read again for the rest."""
+        named = {
+            ref: offer
+            for ref, offer in self._found.items()
+            if any(b.code == "run-active" and b.detail for b in offer.blockers)
+        }
+        if not named:
+            return
+        self._stale_to = self._reads
+        found = {
+            ref: replace(
+                offer,
+                blockers=tuple(
+                    b for b in offer.blockers if b.code not in _WITH_THE_RUN
+                ),
+            )
+            if ref in named
+            else offer
+            for ref, offer in self._found.items()
+        }
+        self._set_offers(list(found.values()), self._preparing, self._last_used_name())
+        self.refresh()
+
     @action("reload")
     def reload(self) -> None:
         """Read the plugin folders again, in a job."""
@@ -338,10 +380,12 @@ class Experiments(Bridge):
         # "Reading" shows only until the first read: a later one (the bench changed) keeps the
         # empty state, which would otherwise flicker away under the user's click
         self.loading = not self.offers and not self._listed
+        self._reads += 1
+        number = self._reads
         self.launch(
             "reload",
             lambda: _read(control, folder, data_folder),
-            self._read_done,
+            lambda outcome: self._read_done(outcome, number),
             self._read_failed,
         )
 
@@ -377,9 +421,15 @@ class Experiments(Bridge):
         values = _last_map(fresh.get(last), self._last_read)
         self.lastParameters = values
 
-    def _read_done(self, outcome: Any) -> None:
+    def _read_done(self, outcome: Any, number: int = 0) -> None:
         again, self._again = self._again, False
         if self._shut:
+            return
+        if number <= self._stale_to:
+            # began before the control was let go: it still says "a run is going", the offers
+            # already say it is over
+            if again:
+                self._recompute()
             return
         if self._hub.control is not None:
             offers, newest, specs, self._last_read = outcome

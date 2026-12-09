@@ -179,9 +179,10 @@ def test_three_entries_run_one_after_another_each_ending_safe(rig):
     assert before == [(0.0, 0.0)] * 3
     assert filemeter.last(r.b.tmp_path / "m")["a"] == 0.0
     assert filemeter.last(r.b.tmp_path / "n")["a"] == 0.0
-    # "Run n of 3" at each moment, then off
+    # on and none begun, then "Run n of 3" at each moment, then off
     assert r.positions() == [
         (False, None, None),
+        (True, 0, 3),
         (True, 1, 3),
         (True, 2, 3),
         (True, 3, 3),

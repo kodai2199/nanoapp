@@ -50,7 +50,7 @@ Rectangle {
             objectName: "runBarTitle"
             text: {
                 const running = Run.busy ? (Run.state === "paused" ? qsTr("Paused %1") : qsTr("Running %1")).arg(root.runTitle) : ""
-                return Queue.on && Queue.total > 0 ? ExperimentWords.queueStatus(Queue.position, Queue.total, running) : running
+                return Queue.on && Queue.position > 0 ? ExperimentWords.queueStatus(Queue.position, Queue.total, running) : running
             }
             role: "strong"
             elide: Text.ElideRight

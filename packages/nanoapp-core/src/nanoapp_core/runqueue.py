@@ -58,9 +58,9 @@ class QueueEntry:
 @dataclass(frozen=True)
 class QueueView:
     """The queue as a window shows it. `position` and `total` ("Run 2 of 5") count the
-    runs this queue started since it was last switched on, the going one included (at
-    least 1 while on), and those plus the waiting runs (hold points are not counted);
-    None when off. `waiting` is the number of waiting runs. `held` is `(reason, detail)`,
+    runs this queue started since it was last switched on, the going one included (0
+    while it is on and waits for a run it did not start, one begun with Start, to end),
+    and those plus the waiting runs (hold points are not counted); None when off. `waiting` is the number of waiting runs. `held` is `(reason, detail)`,
     structured, never text to parse: "stopped" (), "failed" (sentence,), "point" (): the
     queue reached a hold point;
     "refused" and a "not-safe" found at a turn's check: `(blockers, problems)` exactly as
@@ -421,6 +421,10 @@ class RunQueue:
                     True  # `_settle` holds when the start in hand returns
                 )
                 return True
+            if (
+                not self._items
+            ):  # the last run just ended: nothing waits, so nothing is held
+                return True
             self._hold_it(("stopped", ()))
         self._sync_awake()
         self._changed()
@@ -479,7 +483,7 @@ class RunQueue:
         return QueueView(
             tuple(entries),
             on,
-            max(started, 1) if on else None,
+            started if on else None,
             started + waiting if on else None,
             held,
             on and bool(items) and items[0].kind == "hold",
@@ -532,6 +536,8 @@ class RunQueue:
                     return
                 if ended is not None:
                     held = _hold_for(ended[0])
+                    if held is not None and held[0] == "stopped" and not self._items:
+                        held = None  # the last run was stopped: nothing waits, so nothing is held
                     if held is None and self._items and self._items[0].kind == "hold":
                         held = ("point", ())  # the hold stays first, shown
                     if held is not None:
@@ -627,6 +633,7 @@ class RunQueue:
                     return "dropped"
                 if self._stop_asked:
                     return "stopped", ()
+            self._changed()  # "Run n of m" is told before the run is: the window never shows the run first
             self._control.start(item.request)
             return "started"
         except StoppedBeforeStart:

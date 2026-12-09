@@ -62,12 +62,18 @@ QtObject {
         return qsTr("This experiment cannot be opened: its plugin is damaged")
     }
 
+    // The run is over for the window (it ended or was stopped) but the core may still be finishing it.
+    function finished(busy, state) {
+        return !busy && RunWords.outcome(state) !== ""
+    }
+
     // Why an experiment cannot start, as one sentence; `blocker` is {code, detail: [..]}.
-    function blocker(blocker) {
+    function blocker(blocker, ended) {
         const detail = blocker.detail ?? []
         switch (blocker.code) {
         case "run-active":
-            return qsTr("A run is going: %1").arg(detail[0])
+            // `ended`: the run is over for the window (stopped, done) and the core still finishes it (safe, exports)
+            return ended && detail[0] ? qsTr("Finishing the last run: %1").arg(detail[0]) : qsTr("A run is going: %1").arg(detail[0])
         case "not-safe":
             return qsTr("NOT safe: %1 may still be live").arg(detail[0])
         case "preparing":
@@ -105,7 +111,7 @@ QtObject {
 
     // The way out of a blocker: "bench" (the Bench section), "run" (the page of the run that goes),
     // "prepare" (build the plugin's environment) or "" (none).
-    function blockerAction(blocker) {
+    function blockerAction(blocker, ended) {
         switch (blocker.code) {
         case "not-safe":
         case "missing-role":
@@ -118,7 +124,7 @@ QtObject {
         case "bench-busy":
             return "bench" // lint-ok: a code, not shown
         case "run-active":
-            return "run" // lint-ok: a code, not shown
+            return ended ? "" : "run" // lint-ok: a code, not shown (a run that is over has nowhere to go to)
         case "preparing":
             return "prepare" // lint-ok: a code, not shown
         default:
@@ -126,9 +132,9 @@ QtObject {
         }
     }
 
-    // The tag of the experiment opened last: the name the projects of the start screen give theirs.
-    function lastOpened() {
-        return qsTr("Last opened")
+    // The tag of the experiment run last (the start screen's projects have their own "Last opened").
+    function lastRun() {
+        return qsTr("Last run")
     }
 
     // The name of a way out, on its button or link.
@@ -154,7 +160,7 @@ QtObject {
     // The one line that says whether an experiment can start: {tone, text, action}. `tone` is an
     // AppStateDot status; `action` a way out (see `blockerAction`, or "cancel" while preparing). `now`
     // is the clock in seconds, as `offer.since` is.
-    function status(offer, now) {
+    function status(offer, now, ended) {
         if (offer.problem !== "")
             return { tone: "bad", text: qsTr("Not listed as an experiment"), action: "" }
         if (offer.preparing)
@@ -162,7 +168,7 @@ QtObject {
         const first = offer.blocker ?? {}
         if (first.code === undefined)
             return { tone: "ok", text: qsTr("Ready"), action: "" }
-        return { tone: first.code === "not-safe" ? "bad" : "warn", text: blocker(first), action: blockerAction(first) }
+        return { tone: first.code === "not-safe" ? "bad" : "warn", text: blocker(first, ended), action: blockerAction(first, ended) }
     }
 
     // A refused action of the list, as one sentence.
@@ -354,7 +360,7 @@ QtObject {
     }
 
     // The line under Start: why it is off, one sentence; `blocker` {code, detail: [..]}.
-    function startLine(blocker, parameters) {
+    function startLine(blocker, parameters, ended) {
         const detail = blocker.detail ?? []
         switch (blocker.code) {
         case "field":
@@ -384,13 +390,13 @@ QtObject {
         case "no-confirmation":
             return qsTr("There is no summary to confirm")
         default:
-            return ExperimentWords.blocker(blocker)
+            return ExperimentWords.blocker(blocker, ended)
         }
     }
 
     // The way out of the line under Start: as the list's, and "zero" for outputs that are not at zero.
-    function startAction(blocker) {
-        return blocker.code === "output-not-zero" ? "zero" : blockerAction(blocker) // lint-ok: a code, not shown
+    function startAction(blocker, ended) {
+        return blocker.code === "output-not-zero" ? "zero" : blockerAction(blocker, ended) // lint-ok: a code, not shown
     }
 
     // A detail of `Run.refused` as a list: the JSON text of one (a blocker's), else the text alone in a list.
@@ -407,6 +413,9 @@ QtObject {
 
     // A refusal of the page, as one sentence; `action` the slot refused, `detail` the text `Run.refused` gave.
     function pageRefusal(action, code, detail, parameters) {
+        // a Stop, Pause or Resume that finds the run over (it ended as the key was pressed): nothing to say
+        if (["stop", "pause", "resume"].includes(action) && code === "no-run") // lint-ok: codes, not shown
+            return ""
         if (action === "start" || action === "confirmStart") {
             const list = listFrom(detail)
             switch (code) {

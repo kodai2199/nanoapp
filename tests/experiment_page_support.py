@@ -23,6 +23,7 @@ __all__ = [
     "open_page",
     "open_run",
     "page",
+    "ready_other",
 ]
 
 PARAMETERS: tuple[dict[str, Any], ...] = (
@@ -157,3 +158,16 @@ def go(found: PageScreen, state: str) -> None:
     control.on_change()
     until(lambda: found.run.state == view.state, what=f"the run to say {view.state}")
     found.screen.shown.settle()
+
+
+def ready_other(found: PageScreen) -> None:
+    """While a run goes, the other experiment has a channel for each role: only the run is in its way
+    (`Resistance over time` is otherwise blocked by a role without a channel)."""
+    control = found.screen.seams.controls[-1]
+    running = (Blocker("run-active", ("Transfer curve",)),)
+    offers = tuple(
+        replace(o, blockers=running) if o.ref == run_fake.RESISTANCE else o
+        for o in control.scene.offers
+    )
+    control.scene = replace(control.scene, offers=offers)
+    control.on_change()

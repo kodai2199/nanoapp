@@ -1462,6 +1462,14 @@
         <translation>Aggiungi alla coda</translation>
     </message>
     <message>
+        <source>Queued: starts when %1 ends</source>
+        <translation>In coda: parte quando finisce “%1”</translation>
+    </message>
+    <message>
+        <source>Holds after this run</source>
+        <translation>Attenderà dopo questa misura</translation>
+    </message>
+    <message>
         <source>Run several, one after the other</source>
         <translation>Più misure, una dopo l’altra</translation>
     </message>
@@ -1583,6 +1591,10 @@
         <translation>Una misura è in corso: %1</translation>
     </message>
     <message>
+        <source>Finishing the last run: %1</source>
+        <translation>Si sta concludendo l’ultima misura: %1</translation>
+    </message>
+    <message>
         <source>NOT safe: %1 may still be live</source>
         <translation>NON in sicurezza: %1 potrebbe essere ancora sotto tensione</translation>
     </message>
@@ -1637,10 +1649,6 @@
     <message>
         <source>Cannot start</source>
         <translation>Non si può avviare</translation>
-    </message>
-    <message>
-        <source>Last opened</source>
-        <translation>Ultimo aperto</translation>
     </message>
     <message>
         <source>Go to the bench</source>
@@ -2072,6 +2080,10 @@
     <message>
         <source>This experiment cannot be opened: its plugin is damaged</source>
         <translation>Questo esperimento non si può aprire: il suo plugin è danneggiato</translation>
+    </message>
+    <message>
+        <source>Last run</source>
+        <translation>Ultima misura</translation>
     </message>
     <message>
         <source>All outputs to 0 V</source>

@@ -61,8 +61,8 @@ def run(
     ``kinds.Raw`` argument gets that same instrument; any other kind, or a third source
     meter, is refused with ``ParameterError`` asking for ``roles``. ``limits`` is passed
     with this run only. ``stop_after=N`` presses Stop after N points. ``at_end`` maps a role
-    argument (or one item of a list, ``"sources[1]"``) to ``"zero"`` or ``"hold"``: how the run
-    leaves it (see ``result.held``).
+    argument (or one item of a list, ``"sources[1]"``) to ``"zero"`` or ``"keep"``: how the run
+    leaves it (see ``result.kept``).
 
     An analysis (``@analysis``) is run on ``runs=[...]``: each item a dict ``{"name", "columns":
     {column: [numbers]}, "parameters": {...}, "sample": ..., "fields": {...}}`` (columns named as

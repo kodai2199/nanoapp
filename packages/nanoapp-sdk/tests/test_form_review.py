@@ -21,7 +21,7 @@ class DC(kinds.Kind):
     methods = ("set_level", "level")
     setting = ("level", "V", "set_level")
     level = "level"
-    at_end = ("zero", "hold")
+    at_end = ("zero", "keep")
 
 
 class Source(Settings):
@@ -33,7 +33,7 @@ def make(check=None):
     @experiment(name="Rev", columns={"x": "V"}, check=check)
     def rev(
         run,
-        gate: DC = Role(at_end=("hold", "zero")),
+        gate: DC = Role(at_end=("keep", "zero")),
         sources: list[DC] = Roles(min=1, max=2, each=Source),
         x: float = Param(1.0, max=5),
         table: File = Param(suffixes=(".csv",), max_kb=5),
@@ -114,10 +114,10 @@ def test_a_pick_of_another_kind_is_a_problem_on_that_pick():
 
 def test_a_pick_carries_its_ending_its_own_else_the_roles_first():
     spec = make()
-    roles = {"gate": pick("R:1"), "sources": [pick("R:2", at_end="hold"), pick("R:3")]}
+    roles = {"gate": pick("R:1"), "sources": [pick("R:2", at_end="keep"), pick("R:3")]}
     form = build_form(spec, {"table": FILE}, roles)
-    assert form.gate.at_end == "hold"  # the role's first ending
-    assert [p.at_end for p in form.sources] == ["hold", "zero"]
+    assert form.gate.at_end == "keep"  # the role's first ending
+    assert [p.at_end for p in form.sources] == ["keep", "zero"]
     roles["gate"]["at_end"] = "zero"
     assert build_form(spec, {"table": FILE}, roles).gate.at_end == "zero"
 

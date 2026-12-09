@@ -50,9 +50,9 @@ QtObject {
         return qsTr("Add a %1").arg(list.kindLabel)
     }
 
-    // "held at 0.50 V": what a run left a channel at.
-    function heldText(held) {
-        return qsTr("held at %1").arg(held.unit !== "" ? held.value + " " + held.unit : held.value)
+    // "kept on at 0.50 V": what a run left a channel at.
+    function keptText(kept) {
+        return qsTr("kept on at %1").arg(kept.unit !== "" ? kept.value + " " + kept.unit : kept.value)
     }
 
     // "Lock-in · Frequency source": the kinds one channel plays, as the driver words them.
@@ -124,9 +124,9 @@ QtObject {
         return (readings ?? []).filter(item => item.value !== "–").map(item => readingSi(item))
     }
 
-    // How many held channels the status line counts that its voltages do not already say.
-    function heldCount(roles) {
-        return roles.filter(role => !!role.held && !role.away && !role.holdOnly).length
+    // How many kept channels the status line counts that its voltages do not already say.
+    function keptCount(roles) {
+        return roles.filter(role => !!role.kept && !role.away && !role.keepOnly).length
     }
 
     // "5 V · 0.1 V · 0.05 s": a list member's limits, the values alone (the fields name them); "No limits" when none is set.
@@ -558,9 +558,9 @@ QtObject {
         const away = awayTexts(roles)
         if (away.length > 0)
             parts.push(away.join(", "))
-        const held = heldCount(roles)
-        if (held > 0)
-            parts.push(qsTr("%n channel(s) held", "", held))
+        const kept = keptCount(roles)
+        if (kept > 0)
+            parts.push(qsTr("%n channel(s) kept on", "", kept))
         if (bound.length > 0) {
             parts.push(unlimited.length === 0 ? qsTr("limits set")
                 : unlimited.length === bound.length ? qsTr("no limits, accepted")

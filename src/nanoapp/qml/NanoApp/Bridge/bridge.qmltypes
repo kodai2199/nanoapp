@@ -294,7 +294,7 @@ Module {
         Property { name: "canZero"; type: "bool"; notify: "canZeroChanged"; index: 17; isReadonly: true }
         Property { name: "lent"; type: "bool"; notify: "lentChanged"; index: 18; isReadonly: true }
         Property { name: "lists"; type: "QVariantMap"; notify: "listsChanged"; index: 19; isReadonly: true }
-        Property { name: "held"; type: "QVariantList"; notify: "heldChanged"; index: 20; isReadonly: true }
+        Property { name: "kept"; type: "QVariantList"; notify: "keptChanged"; index: 20; isReadonly: true }
         Property { name: "zeroRemaining"; type: "int"; notify: "zeroRemainingChanged"; index: 21; isReadonly: true }
         Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 22; isReadonly: true }
         Property { name: "pluginFolders"; type: "QVariantList"; index: 23; isReadonly: true; isConstant: true }
@@ -318,7 +318,7 @@ Module {
         Signal { name: "canZeroChanged" }
         Signal { name: "lentChanged" }
         Signal { name: "listsChanged" }
-        Signal { name: "heldChanged" }
+        Signal { name: "keptChanged" }
         Signal { name: "zeroRemainingChanged" }
         Signal {
             name: "done"
@@ -1184,6 +1184,10 @@ Module {
         Method {
             name: "setWidth"
             Parameter { name: "pixels"; type: "int" }
+        }
+        Method {
+            name: "setPixelRatio"
+            Parameter { name: "ratio"; type: "double" }
         }
         Method {
             name: "setHeight"

@@ -63,7 +63,7 @@ nanoapp_sdk.testing.layout
 nanoapp_sdk.testing.run
 nanoapp_sdk.testing.start
 result.error
-result.held
+result.kept
 result.layout
 result.log
 result.points

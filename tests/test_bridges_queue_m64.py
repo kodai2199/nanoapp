@@ -9,7 +9,8 @@ from typing import Any
 import pytest
 from nanoapp import _run_fake
 from nanoapp_core.formcheck import Pick
-from nanoapp_core.runcontrol import Request, RunRefused
+from nanoapp_core.runcontrol import Request
+from nanoapp_core.errors import RunRefused
 
 from tests.bridges_support import until
 from tests.queue_support import REF, QueueSet, make_entry, ready
@@ -510,7 +511,7 @@ def test_edit_gives_the_form_the_whole_request_picks_included(
         "later",
         "S",
         "",
-        roles={"gate": Pick("k:a", {"level": 2.0}, "hold")},
+        roles={"gate": Pick("k:a", {"level": 2.0}, "keep")},
         confirmation=("Heats.",),
     )
     filled: list[Request] = []
@@ -522,7 +523,7 @@ def test_edit_gives_the_form_the_whole_request_picks_included(
     entry_id = queue_set.queue.entries[0]["id"]
     queue_set.queue.edit(entry_id)
     assert filled == [request]
-    assert filled[0].roles == {"gate": Pick("k:a", {"level": 2.0}, "hold")}
+    assert filled[0].roles == {"gate": Pick("k:a", {"level": 2.0}, "keep")}
     assert ("edit", REF) in seen
     until(lambda: queue_set.queue.waiting == 0, what="the entry taken")
 

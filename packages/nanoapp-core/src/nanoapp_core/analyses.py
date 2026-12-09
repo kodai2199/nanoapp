@@ -21,10 +21,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from nanoapp_core import names, samples, table
-from nanoapp_core import plugins as plugins_module
 from nanoapp_core.datafolder import RunSummary, _subfolders, _summary, is_run
 from nanoapp_core.declared import AnalysisDecl, analysis_decl
-from nanoapp_core.plugins import Plugin, PluginNotFound
+from nanoapp_core.plugins import Plugin, PluginNotFound, resolve
 from nanoapp_core.record import (
     RUN_FILE,
     Input,
@@ -32,7 +31,8 @@ from nanoapp_core.record import (
     read_json,
     read_record,
 )
-from nanoapp_core.runner import Refused, Runner, SaveTo
+from nanoapp_core.runner import Runner, SaveTo
+from nanoapp_core.errors import Refused
 from nanoapp_core.table import StoredRun
 
 __all__ = [
@@ -409,7 +409,7 @@ def offer_for(
     `ref` is a plugin name (when it has one analysis) or ``plugin:module:object``.
     """
     try:
-        entry = plugins_module.resolve(plugins, ref, "analysis")
+        entry = resolve(plugins, ref, "analysis")
     except PluginNotFound as exc:
         raise Refused(str(exc)) from None
     plugin = next(p for p in plugins if p.name == entry.plugin)

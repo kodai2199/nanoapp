@@ -28,7 +28,7 @@ class DC(kinds.Kind):
     bound = "max_level"
     limits = ("max_level",)
     limit_units = {"max_level": "V"}
-    at_end = ("zero", "hold")
+    at_end = ("zero", "keep")
 
 
 class Volt(kinds.Kind):
@@ -38,7 +38,7 @@ class Volt(kinds.Kind):
 
 class Sine(kinds.Kind):
     methods = ("set_frequency",)
-    at_end = ("hold",)
+    at_end = ("keep",)
 
 
 class Source(Settings):
@@ -69,9 +69,9 @@ class Two(DC, Volt, Sine):
 def everything(
     run,
     lockin: Volt,
-    sources: list[DC] = Roles(min=1, max=6, each=Source, at_end=("hold", "zero")),
+    sources: list[DC] = Roles(min=1, max=6, each=Source, at_end=("keep", "zero")),
     meter: Volt | None = Role(label="Meter", help="Optional."),
-    fixed: DC = Role(at_end=("hold",)),
+    fixed: DC = Role(at_end=("keep",)),
     tau: float = Param(0.1, unit="s"),
 ):
     pass
@@ -113,7 +113,7 @@ def test_an_experiment_block_is_format_2_with_methods_on_every_role():
     assert lockin == {"name": "lockin", "kind": "Volt", "methods": ["read"]}
     assert sources["shape"] == "list"
     assert (sources["min"], sources["max"]) == (1, 6)
-    assert sources["at_end"] == ["hold", "zero"]
+    assert sources["at_end"] == ["keep", "zero"]
     assert sources["methods"] == ["set_level", "level"]
     assert [s["name"] for s in sources["settings"]] == ["use", "value"]
     assert "label" not in sources
@@ -125,7 +125,7 @@ def test_an_experiment_block_is_format_2_with_methods_on_every_role():
         "label": "Meter",
         "help": "Optional.",
     }
-    assert fixed["at_end"] == ["hold"] and "shape" not in fixed
+    assert fixed["at_end"] == ["keep"] and "shape" not in fixed
     assert list(sources) == [
         "name",
         "kind",
@@ -276,7 +276,7 @@ class Aux(kinds.Kind):
     methods = ("set_aux", "read_aux")
     setting = ("level", "V", "set_aux")
     level = "read_aux"
-    at_end = ("hold", "zero")
+    at_end = ("keep", "zero")
 
 
 @driver(name="Two", channels={"a": (kinds.SourceMeter, Aux), "b": Aux})

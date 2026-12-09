@@ -3,9 +3,8 @@
 import threading
 
 import pytest
-from nanoapp_core.experiments import Blocker
-from nanoapp_core.runcontrol import Request, RunRefused
-from nanoapp_core.runner import Refused
+from nanoapp_core.errors import Blocker, RunRefused, Refused
+from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
 from tests.run_support import (

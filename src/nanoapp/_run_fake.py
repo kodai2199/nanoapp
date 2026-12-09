@@ -21,10 +21,11 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core import names
-from nanoapp_core.experiments import Blocker, Offer
+from nanoapp_core.experiments import Offer
+from nanoapp_core.errors import Blocker
 from nanoapp_core.formcheck import ConfirmResult, FormResult
 from nanoapp_core.runcontrol import LeftBehind, Request, RunView
-from nanoapp_core.runqueue import Entry, QueueView, RunQueue
+from nanoapp_core.runqueue import QueueEntry, QueueView, RunQueue
 
 STARTED = time.mktime(datetime(2026, 5, 21, 14, 2, 13).timetuple())
 REF = "transfer-curve:transfer_curve:transfer_curve"
@@ -438,10 +439,10 @@ def exports() -> tuple[Path, ...]:
     return (FOLDER / "transfer-curve.csv", FOLDER / "ids-against-vg.png")
 
 
-def entries(*values: float, first: int = 1) -> tuple[Entry, ...]:
+def entries(*values: float, first: int = 1) -> tuple[QueueEntry, ...]:
     """Entries that differ in `vds`, as the mockup's queue (0.2 V, 0.5 V, 1 V)."""
     return tuple(
-        Entry(
+        QueueEntry(
             id=i,
             request=Request(REF, {**VALUES, "vds": value}, f"S{12 + i}", "", ""),
             title="Transfer curve",
@@ -451,9 +452,9 @@ def entries(*values: float, first: int = 1) -> tuple[Entry, ...]:
     )
 
 
-def hold(entry_id: int) -> Entry:
+def hold(entry_id: int) -> QueueEntry:
     """A hold point (`Hold here`) among the entries."""
-    return Entry(entry_id, None, "", (), "hold")
+    return QueueEntry(entry_id, None, "", (), "hold")
 
 
 def queue_view(**changes: Any) -> QueueView:
@@ -552,11 +553,11 @@ def _done() -> Scene:
     )  # fmt: skip
 
 
-def _done_held() -> Scene:
-    """A run that ended with its gate left held (F8): the result line says where."""
+def _done_kept() -> Scene:
+    """A run that ended with its gate left on (F8): the result line says where."""
     return _ended(
-        "done", TOTAL, line(63.5, "Gate held at 1.200 V"), line(64, "State: done"),
-        done=TOTAL, elapsed=64.0, held=(("gate", "smu1:a", 1.2, "V"),),
+        "done", TOTAL, line(63.5, "Gate kept on at 1.200 V"), line(64, "State: done"),
+        done=TOTAL, elapsed=64.0, kept=(("gate", "smu1:a", 1.2, "V"),),
     )  # fmt: skip
 
 
@@ -837,7 +838,7 @@ STATES: dict[str, Callable[[], Scene]] = {
         opened=LOCKIN,
         declared={LOCKIN: lockin_declared()},
         layout=lockin_layout(),
-        bench="lockin-form",  # the lock-in, a list of two sources (one held) and the voltmeter its meter may take
+        bench="lockin-form",  # the lock-in, a list of two sources (one kept on) and the voltmeter its meter may take
     ),
     "confirm-form": lambda: Scene(
         (pulses_offer(), transfer_offer()),
@@ -869,7 +870,7 @@ STATES: dict[str, Callable[[], Scene]] = {
         "making safe", log=log_of(47, line(39, "State: making safe"))
     ),
     "done": _done,
-    "done-held": _done_held,
+    "done-kept": _done_kept,
     "family": _family,
     "curves": _curves,
     "map": lambda: _mapped("R"),
@@ -903,7 +904,7 @@ STATES: dict[str, Callable[[], Scene]] = {
     ),
     "leaving-run": lambda: replace(_going(), leaving="asking"),
     # the bench holds a channel a run left (`_bench_fake`'s lists state): leaving brings it to zero
-    "leaving-held": lambda: replace(
+    "leaving-kept": lambda: replace(
         Scene(
             (lockin_offer(), resistance_offer()),
             opened=LOCKIN,
@@ -1127,7 +1128,7 @@ class StillQueue:
     def view(self) -> QueueView:
         return self.scene.queue if self.begun else queue_view()
 
-    def add(self, request: Request) -> Entry:
+    def add(self, request: Request) -> QueueEntry:
         self.calls.append(("add", request))
         return entries(float(request.values.get("vds", 0.1)))[0]  # type: ignore[arg-type]
 
@@ -1153,7 +1154,7 @@ class StillQueue:
         self.calls.append(("add_series", request, parameter, text, wait_between))
         return ()
 
-    def add_hold(self, before: int) -> Entry:
+    def add_hold(self, before: int) -> QueueEntry:
         self._record("add_hold", before)
         return hold(0)
 

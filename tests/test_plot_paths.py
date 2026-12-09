@@ -137,3 +137,35 @@ def test_the_shape_draws_the_line_in_the_curve_colour(
     at = (hits[0] + hits[-1]) / 2 / area.height()
     assert at == pytest.approx(0.75, abs=0.04)
     shown.window.setProperty("feed", None)
+
+
+def dense(feed: PlotFeed, n: int = 4000) -> None:
+    feed.append([i / n for i in range(n)], [math.sin(i * 0.37) for i in range(n)])
+    feed.flush()
+
+
+def test_the_line_is_thinned_to_device_pixels_but_drawn_in_logical_ones(
+    qapp: Any,
+) -> None:
+    plain, sharp = make(200, 100), make(200, 100)
+    sharp.setPixelRatio(2.0)
+    dense(plain)
+    dense(sharp)
+    assert plain._thinner.columns == 200 and sharp._thinner.columns == 400
+    assert len(sharp._line[0]) > 1.5 * len(plain._line[0])  # the finer line
+    runs = points(sharp)
+    assert len(runs) == 1
+    assert all(0.0 <= x <= 200.0 and 0.0 <= y <= 100.0 for x, y in runs[0])
+    assert runs[0][-1][0] == pytest.approx(200.0, abs=0.5)  # the logical width, not 400
+
+
+def test_a_change_of_screen_ratio_redraws_the_line(qapp: Any) -> None:
+    feed = make(200, 100)
+    dense(feed)
+    before = len(feed._line[0])
+    feed.setPixelRatio(1.5)
+    feed.flush()
+    assert feed._thinner.columns == 300 and len(feed._line[0]) > before
+    feed.setPixelRatio(0.5)  # below one device pixel per pixel is no screen
+    feed.flush()
+    assert feed._thinner.columns == 200

@@ -12,9 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core import bench as bench_module, runner as runner_module, table
+from nanoapp_core import bench as bench_module, errors, runner as runner_module, table
 from nanoapp_core.runstate import RunMachine, RunState
-from nanoapp_core.runner import Refused, SaveTo
+from nanoapp_core.runner import SaveTo
+from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk._protocol import RemoteError
 
@@ -516,9 +517,7 @@ def test_a_stop_during_the_checks_ends_the_start_before_anything_is_touched(
     save = SaveTo(
         tmp_path / "data" / "Project", user=USER, project_name="Project", name="e"
     )
-    with pytest.raises(
-        runner_module.StoppedBeforeStart, match="before the run started"
-    ):
+    with pytest.raises(errors.StoppedBeforeStart, match="before the run started"):
         runner.start(exp("sweep"), save=save)
     thread.join(WAIT)
     assert answer == [True]

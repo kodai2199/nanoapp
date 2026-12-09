@@ -1,4 +1,4 @@
-"""Helpers for the tests of held channels: a run on a loan from a live bench of file meters.
+"""Helpers for the tests of kept channels: a run on a loan from a live bench of file meters.
 
 Loaded by path (the tests do not import each other).
 """
@@ -7,7 +7,8 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-from nanoapp_core.runner import Refused, Runner, SaveTo, Settings
+from nanoapp_core.runner import Runner, SaveTo, RunSettings
+from nanoapp_core.errors import Refused
 
 HERE = Path(__file__).resolve().parent
 
@@ -19,7 +20,7 @@ def _load(name, path):
     return module
 
 
-lend_run = _load("held_for_lend_run", HERE / "test_lend_run.py")
+lend_run = _load("kept_for_lend_run", HERE / "test_lend_run.py")
 support = lend_run.support
 make_rig = lend_run.make_rig
 token = lend_run.token
@@ -33,7 +34,7 @@ FOLDERS = [support.REPO / "plugins", support.PLUGINS]
 
 
 def exp(name):
-    return f"holds:holds:{name}"
+    return f"keeps:keeps:{name}"
 
 
 class Outcome:
@@ -65,7 +66,7 @@ def run(tmp_path):
             loan.bench,
             on_event=lambda e: (e.run and loan.expect(e.run), out.events.append(e)),
             instruments=loan.instruments,
-            settings=Settings(env=support.ENV),
+            settings=RunSettings(env=support.ENV),
         )
         try:
             try:
@@ -82,7 +83,7 @@ def run(tmp_path):
                         if save
                         else None
                     ),
-                    held=loan.held,
+                    kept=loan.kept,
                     **more,
                 )
                 out.result = runner.wait(WAIT)

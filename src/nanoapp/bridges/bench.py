@@ -26,13 +26,8 @@ from typing import Any
 from nanoapp_core import bench as bench_module
 from nanoapp_core import plugins as plugins_module
 from nanoapp_core.live import _MAX_STEP_DELAY as STEP_DELAY_MAX
-from nanoapp_core.live import (
-    BenchRefused,
-    BenchView,
-    HeldChannel,
-    LiveBench,
-    RoleView,
-)
+from nanoapp_core.live import BenchView, KeptChannel, LiveBench, RoleView
+from nanoapp_core.errors import BenchRefused
 from nanoapp_core.settings import instruments_path, plugin_folders
 from PySide6.QtCore import Property, QObject, Qt, QTimer, Signal, Slot
 
@@ -152,8 +147,8 @@ def _detail(detail: object) -> str:
     return str(detail)
 
 
-def _held_parts(detail: object) -> list[Any]:
-    """The detail of the refusal `held` as `[role, channel, value, unit]`: the screen words it."""
+def _kept_parts(detail: object) -> list[Any]:
+    """The detail of the refusal `kept` as `[role, channel, value, unit]`: the screen words it."""
     role, channel, value, unit = (list(detail) + [None] * 4)[:4]  # type: ignore[call-overload]
     number = float(value) if _finite(value) else None
     return [str(role or ""), str(channel or ""), number, str(unit or "")]
@@ -195,7 +190,7 @@ def _empty() -> dict[str, Any]:
         "canZero": False,
         "lent": False,
         "lists": {},
-        "held": [],
+        "kept": [],
     }
 
 
@@ -217,8 +212,8 @@ def _field_label(role: RoleView, name: str, language: str) -> str:
     return in_language(role.field_labels.get(name), language)
 
 
-def _held(found: tuple[float | None, str] | None) -> dict[str, str] | None:
-    """What a run left a channel at, shown like a reading; None when it is not held."""
+def _kept(found: tuple[float | None, str] | None) -> dict[str, str] | None:
+    """What a run left a channel at, shown like a reading; None when it is not kept."""
     if found is None:
         return None
     value, unit = format_reading(found[0], found[1])
@@ -314,13 +309,13 @@ def _role(
             role.walk.remaining_seconds if role.walk else None
         ),
         "output": _output(role, unit),
-        # a hold-only kind has no way back to zero: never away, as the core's check has it
+        # a keep-only kind has no way back to zero: never away, as the core's check has it
         "away": (
-            not role.hold_only and role.output is not None and role.output != role.zero
+            not role.keep_only and role.output is not None and role.output != role.zero
         ),
         "zero": role.zero,
-        "held": _held(role.held),
-        "holdOnly": role.hold_only,
+        "kept": _kept(role.kept),
+        "keepOnly": role.keep_only,
         "endings": list(role.endings),
         "walkTarget": (short_number(role.walk.target) if role.walk is not None else ""),
     }
@@ -331,10 +326,10 @@ def convert(
     typed_limits: dict[tuple[str, str], tuple[str, str]],
     typed_sets: dict[str, tuple[str, str]],
     language: str = "en",
-    held: Sequence[HeldChannel] = (),
+    kept: Sequence[KeptChannel] = (),
 ) -> dict[str, Any]:
-    """Everything QML reads, as plain data, from one view of the core (`held`: the
-    channels a run left held, from `LiveBench.held()`)."""
+    """Everything QML reads, as plain data, from one view of the core (`kept`: the
+    channels a run left on, from `LiveBench.kept()`)."""
     known = {(i.driver, i.address) for i in view.instruments}
     simulated = frozenset(i.name for i in view.instruments if i.simulated)
     instruments = [
@@ -431,7 +426,7 @@ def convert(
             item.role: _list(item, view, language) | {"order": place}
             for place, item in enumerate(view.lists)
         },
-        "held": [_held_channel(item) for item in held],
+        "kept": [_kept_channel(item) for item in kept],
     }
 
 
@@ -489,8 +484,8 @@ def _list(item: Any, view: BenchView, language: str) -> dict[str, Any]:
     }
 
 
-def _held_channel(item: HeldChannel) -> dict[str, str]:
-    """One channel a run left held, for the question asked when leaving."""
+def _kept_channel(item: KeptChannel) -> dict[str, str]:
+    """One channel a run left on, for the question asked when leaving."""
     value, unit = format_reading(item.value, item.unit)
     return {
         "instrument": item.instrument,
@@ -513,13 +508,13 @@ def _owner(role: RoleView) -> str:
 
 
 def _can_zero(view: BenchView) -> bool:
-    """Whether some bound channel is on an instrument connected (so zero can act); a hold-only
+    """Whether some bound channel is on an instrument connected (so zero can act); a keep-only
     kind is never zeroed, so it does not count."""
     connected = {i.name for i in view.instruments if i.state == "connected"}
     return any(
         _owner(role) in connected
         for role in view.roles
-        if role.channel and not role.hold_only
+        if role.channel and not role.keep_only
     )
 
 
@@ -874,11 +869,11 @@ class Bench(Bridge):
     canZeroChanged = Signal()
     lentChanged = Signal()
     listsChanged = Signal()
-    heldChanged = Signal()
+    keptChanged = Signal()
     zeroRemainingChanged = Signal()
     # An action the core did; `refused` is one it did not. The screen drops a refusal's banner on it.
     done = Signal(str)
-    # action, code, detail (text; a list for `held`: role, channel, value or None, unit)
+    # action, code, detail (text; a list for `kept`: role, channel, value or None, unit)
     refused = Signal(str, str, "QVariant")
     left = Signal()
     leaveStuck = Signal()
@@ -1008,9 +1003,9 @@ class Bench(Bridge):
     lists = Property(
         "QVariantMap", lambda self: self._data["lists"], notify=listsChanged
     )
-    # The channels a run left held and the bench has not taken back, for the question asked
+    # The channels a run left on and the bench has not taken back, for the question asked
     # when leaving: [{instrument, channel, role, value, unit, run}].
-    held = Property("QVariantList", lambda self: self._data["held"], notify=heldChanged)
+    kept = Property("QVariantList", lambda self: self._data["kept"], notify=keptChanged)
     # About how many seconds the zero in progress still takes, at most; -1 when none runs.
     zeroRemaining = Property(
         int, lambda self: self._data["zeroRemaining"], notify=zeroRemainingChanged
@@ -1420,15 +1415,15 @@ class Bench(Bridge):
             self._refresh()
             self.hub.renew()  # an abandoned run control is closed for good
 
-    def held_now(self) -> list[dict[str, str]]:
-        """The channels a run left held, as `held` shows them ([] with no bench open)."""
-        return list(self._data["held"])
+    def kept_now(self) -> list[dict[str, str]]:
+        """The channels a run left on, as `kept` shows them ([] with no bench open)."""
+        return list(self._data["kept"])
 
     def leaving_asks(self) -> bool:
         """Whether leaving the project must ask first because of the bench: a channel a run
-        left held would be brought to zero (the window's leaving question reads this next
+        left on would be brought to zero (the window's leaving question reads this next
         to a run going or a queue on)."""
-        return bool(self._data["held"])
+        return bool(self._data["kept"])
 
     def way_out(self) -> bool:
         """A way out is under way: the bench zeroes or closes, or a change waits for that.
@@ -1547,7 +1542,7 @@ class Bench(Bridge):
                 self._typed_limits,
                 self._typed_sets,
                 self._context.language,
-                live.held(),
+                live.kept(),
             )
         except Exception as error:
             self._internal_error("view", error, view=True)
@@ -1598,15 +1593,15 @@ class Bench(Bridge):
 
     def _try(self, method: str, *args: Any) -> tuple[str, str | list[Any]] | None:
         """Call the core; None when it worked, else ``(code, detail)`` of why not (the detail
-        is text; for `held` a list, see `_held_parts`)."""
+        is text; for `kept` a list, see `_kept_parts`)."""
         live = self._live
         if live is None or self._closing:
             return "closed", ""
         try:
             getattr(live, method)(*args)
         except BenchRefused as error:
-            if error.code == "held" and isinstance(error.detail, (tuple, list)):
-                return error.code, _held_parts(error.detail)
+            if error.code == "kept" and isinstance(error.detail, (tuple, list)):
+                return error.code, _kept_parts(error.detail)
             return error.code, _detail(error.detail)
         except OSError as error:
             log.warning("Bench %s failed: %s", method, error, exc_info=error)

@@ -17,7 +17,7 @@ LOCKIN = {
     "level": "frequency",
     "bound": "max_frequency",
     "zero": 1000.0,
-    "at_end": ["hold"],
+    "at_end": ["keep"],
 }
 
 
@@ -48,7 +48,7 @@ def test_driver_reads_kinds_and_channels():
     assert lockin.bound == "max_frequency"
     assert lockin.limit_units == {"max_frequency": "Hz"}
     assert lockin.zero == 1000.0
-    assert lockin.at_end == ("hold",)
+    assert lockin.at_end == ("keep",)
     assert lockin.level == "frequency"
     assert lockin.whole_instrument is False
     assert decl.kinds["SourceMeter"].bound == "max_voltage"
@@ -123,7 +123,7 @@ def test_role_decls_fills_defaults():
                 "shape": "list",
                 "min": 1,
                 "max": 3,
-                "at_end": ["hold"],
+                "at_end": ["keep"],
                 "settings": [{"name": "f"}],
                 "label": "Lock",
                 "help": "h",
@@ -135,7 +135,7 @@ def test_role_decls_fills_defaults():
     assert (out.shape, out.min, out.max, out.at_end) == ("one", 0, None, None)
     assert out.settings == () and out.label is None and out.help is None
     assert (lock.shape, lock.min, lock.max) == ("list", 1, 3)
-    assert lock.at_end == ("hold",)
+    assert lock.at_end == ("keep",)
     assert lock.settings == ({"name": "f"},)
     assert (lock.label, lock.help) == ("Lock", "h")
 

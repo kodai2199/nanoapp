@@ -3,8 +3,7 @@
 import threading
 
 import pytest
-from nanoapp_core.experiments import Blocker
-from nanoapp_core.runcontrol import RunRefused
+from nanoapp_core.errors import Blocker, RunRefused
 
 from tests.bridges_support import settle, until
 from tests.queue_support import REF, QueueSet, make_entry, ready

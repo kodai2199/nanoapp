@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 from nanoapp_core.runcontrol import Request
-from nanoapp_core.runqueue import Entry, QueueView
+from nanoapp_core.runqueue import QueueEntry, QueueView
 
 from nanoapp.bridges.queue import Queue
 from tests.bridges_support import until
@@ -29,7 +29,9 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support")
 REF = "plug:mod:exp"
 
 
-def make_entry(entry_id: int, vds: object = 0.1, ref: str = REF, **more: Any) -> Entry:
+def make_entry(
+    entry_id: int, vds: object = 0.1, ref: str = REF, **more: Any
+) -> QueueEntry:
     """An entry as the core builds it: one parameter differs."""
     fields: dict[str, Any] = {
         "id": entry_id,
@@ -38,12 +40,12 @@ def make_entry(entry_id: int, vds: object = 0.1, ref: str = REF, **more: Any) ->
         "differs": (("vds", vds, "V"),),
     }
     fields.update(more)
-    return Entry(**fields)
+    return QueueEntry(**fields)
 
 
-def make_hold(entry_id: int) -> Entry:
+def make_hold(entry_id: int) -> QueueEntry:
     """A hold point core builds it: no request, no title, nothing that differs."""
-    return Entry(entry_id, None, "", (), "hold")
+    return QueueEntry(entry_id, None, "", (), "hold")
 
 
 def make_queue_view(**changes: Any) -> QueueView:
@@ -91,7 +93,7 @@ class FakeQueue:
         if self.on_change is not None:
             self.on_change()
 
-    def _entries(self) -> list[Entry]:
+    def _entries(self) -> list[QueueEntry]:
         return list(self.current.entries)
 
     def _index(self, entry_id: int) -> int | None:
@@ -103,12 +105,12 @@ class FakeQueue:
         """The view's fields but `waiting`, which follows the entries."""
         return {k: v for k, v in self.current.__dict__.items() if k != "waiting"}
 
-    def _put(self, entries: list[Entry], **more: Any) -> None:
+    def _put(self, entries: list[QueueEntry], **more: Any) -> None:
         self.current = make_queue_view(
             **{**self._kept(), **more, "entries": tuple(entries)}
         )
 
-    def add(self, request: Request) -> Entry:
+    def add(self, request: Request) -> QueueEntry:
         self._do("add", request)
         if self.gate is not None:
             assert self.gate.wait(30)
@@ -129,13 +131,13 @@ class FakeQueue:
         text: str,
         *,
         wait_between: bool = False,
-    ) -> tuple[Entry, ...]:
+    ) -> tuple[QueueEntry, ...]:
         self._do("add_series", request, parameter, text, wait_between)
         entries = tuple(
             make_entry(next(self._ids), value, request.experiment)
             for value in self.series[0]
         )
-        mixed: list[Entry] = []
+        mixed: list[QueueEntry] = []
         for entry in entries:
             if wait_between and mixed:
                 mixed.append(make_hold(next(self._ids)))
@@ -144,7 +146,7 @@ class FakeQueue:
         self._changed()
         return entries
 
-    def add_hold(self, before: int) -> Entry:
+    def add_hold(self, before: int) -> QueueEntry:
         self._do("add_hold", before)
         index = self._index(before)
         entries = self._entries()

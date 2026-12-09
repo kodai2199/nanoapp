@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core import analyses, samples
+from nanoapp_core import analyses, errors, samples
 
 _spec = importlib.util.spec_from_file_location(
     "analyses_support", Path(__file__).with_name("analyses_support.py")
@@ -358,7 +358,7 @@ def test_a_run_still_recording_is_not_offered_for_analysis(tmp_path):
     done = support.record_of({"vg": "V"}, state="done")
     going = support.record_of({"vg": "V"}, state="running", name="Live sweep")
     assert analyses.offers([plugin], [done])
-    with pytest.raises(analyses.Refused, match="Live sweep.*still being recorded"):
+    with pytest.raises(errors.Refused, match="Live sweep.*still being recorded"):
         analyses.offers([plugin], [done, going])
-    with pytest.raises(analyses.Refused, match="still being recorded"):
+    with pytest.raises(errors.Refused, match="still being recorded"):
         analyses.offer_for([plugin], "ana", [going])

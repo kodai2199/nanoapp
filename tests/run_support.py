@@ -18,9 +18,10 @@ import pytest
 from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.run import Run
 from nanoapp.bridges.runs import Runs
-from nanoapp_core.experiments import Blocker, Offer
+from nanoapp_core.experiments import Offer
+from nanoapp_core.errors import Blocker, RunRefused
 from nanoapp_core.formcheck import ConfirmResult, FormResult
-from nanoapp_core.runcontrol import LeftBehind, Request, RunRefused, RunView
+from nanoapp_core.runcontrol import LeftBehind, Request, RunView
 
 from tests.bridges_support import FakeFactory, Set
 
@@ -388,7 +389,7 @@ def bench_role(
     channel: str,
     kind: str = "SourceMeter",
     *,
-    hold_only: bool = False,
+    keep_only: bool = False,
     label: str | None = None,
     missing: str = "",
     endings: tuple[str, ...] = (),
@@ -404,16 +405,16 @@ def bench_role(
         "kindLabel": label or kind,
         "channel": channel,
         "missingCode": missing,
-        "holdOnly": hold_only,
+        "keepOnly": keep_only,
         "endings": list(endings),
     }
 
 
 LOCKIN_BENCH = (
-    bench_role("lockin", "sr830:ref", "LockIn", hold_only=True, label="Lock-in"),
+    bench_role("lockin", "sr830:ref", "LockIn", keep_only=True, label="Lock-in"),
     bench_role("sources[0]", "smu1:a", "DCSource", label="DC source"),
     bench_role("sources[1]", "sr830:aux1", "DCSource", label="DC source"),
-    bench_role("meter", "dmm:v", "Voltmeter", hold_only=True, label="Voltmeter"),
+    bench_role("meter", "dmm:v", "Voltmeter", keep_only=True, label="Voltmeter"),
 )
 
 

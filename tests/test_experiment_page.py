@@ -12,8 +12,7 @@ from nanoapp import _run_fake as run_fake
 from tests.bench_screen_support import accessible
 from tests.bridges_support import until
 from nanoapp import _bench_fake as bench_fake
-from nanoapp_core.experiments import Blocker
-from nanoapp_core.runcontrol import RunRefused
+from nanoapp_core.errors import Blocker, RunRefused
 
 from tests.experiment_page_support import FORM, PageScreen, form_offer, open_page
 from tests.experiments_screen_support import ExperimentsScreen, Make, offer

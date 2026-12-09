@@ -177,12 +177,12 @@ def test_a_list_role_given_none_is_empty_when_min_is_zero(smu):
 
 def test_start_honours_at_end(smu):
     handle = testing.start(
-        climb, roles={"srcs": [(smu, "a"), (smu, "b")]}, at_end={"srcs[1]": "hold"}
+        climb, roles={"srcs": [(smu, "a"), (smu, "b")]}, at_end={"srcs[1]": "keep"}
     )
     result = handle.wait(timeout=20)
     assert result.state == "done", result.error
     assert smu.voltages["a"] == 0.0 and smu.voltages["b"] == 2.0
-    assert result.held == {"srcs[1]": {"value": 2.0, "unit": "V"}}
+    assert result.kept == {"srcs[1]": {"value": 2.0, "unit": "V"}}
 
 
 def test_a_port_says_how_its_channel_ends(smu):
@@ -193,12 +193,12 @@ def test_a_port_says_how_its_channel_ends(smu):
         seen["ends"] = [source.at_end for source in srcs]
 
     testing.run(
-        ends, roles={"srcs": [(smu, "a"), (smu, "b")]}, at_end={"srcs[1]": "hold"}
+        ends, roles={"srcs": [(smu, "a"), (smu, "b")]}, at_end={"srcs[1]": "keep"}
     )
-    assert seen["ends"] == ["zero", "hold"]
+    assert seen["ends"] == ["zero", "keep"]
 
 
-def test_a_held_value_that_cannot_be_read_is_logged():
+def test_a_kept_value_that_cannot_be_read_is_logged():
     class Deaf(testing.SimSourceMeter):
         def measure_voltage(self, channel):
             raise OSError("no reply")
@@ -209,14 +209,14 @@ def test_a_held_value_that_cannot_be_read_is_logged():
     def idle(run, s: kinds.SourceMeter):
         pass
 
-    result = testing.run(idle, roles={"s": (deaf, "a")}, at_end={"s": "hold"})
-    assert result.held == {"s": {"value": None, "unit": "V"}}
+    result = testing.run(idle, roles={"s": (deaf, "a")}, at_end={"s": "keep"})
+    assert result.kept == {"s": {"value": None, "unit": "V"}}
     assert any("unknown" in line and "s" in line for line in result.log)
     assert result.state == "done"
 
 
-def test_a_held_value_that_is_known_adds_no_log_line(smu):
-    result = testing.run(climb, roles={"srcs": [(smu, "a")]}, at_end={"srcs": "hold"})
+def test_a_kept_value_that_is_known_adds_no_log_line(smu):
+    result = testing.run(climb, roles={"srcs": [(smu, "a")]}, at_end={"srcs": "keep"})
     assert result.log == []
 
 

@@ -22,15 +22,14 @@ from dataclasses import dataclass, replace
 
 from nanoapp_core import awake
 from nanoapp_core.declared import role_decls
-from nanoapp_core.experiments import Blocker
+from nanoapp_core.errors import Blocker, RunRefused, StoppedBeforeStart
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.numtext import parse_number
-from nanoapp_core.runcontrol import Request, RunControl, RunRefused
+from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runstate import RunState
 from nanoapp_sdk._form import _check_each
-from nanoapp_core.runner import StoppedBeforeStart
 
-__all__ = ["Entry", "QueueView", "RunQueue"]
+__all__ = ["QueueEntry", "QueueView", "RunQueue"]
 
 MAX_SERIES = 200
 _LAND = 1e-9  # a range lands on its end within this, relative
@@ -40,7 +39,7 @@ _SETTING = re.compile(r"^([A-Za-z_]\w*)(?:\[(\d+)\])?\.([A-Za-z_]\w*)$")
 
 
 @dataclass(frozen=True)
-class Entry:
+class QueueEntry:
     """One run that waits, or a hold point (`kind` "hold": no request, no title, no
     `differs`). `differs` is `(name, value, unit)` for what differs from the run
     before it (for the first: from the run going or last): parameters, and picks (`role`:
@@ -70,7 +69,7 @@ class QueueView:
     "refused" with `((), {"": ("error", (sentence,))})`; a run that ended not safe:
     "not-safe" `result.not_safe`."""
 
-    entries: tuple[Entry, ...]
+    entries: tuple[QueueEntry, ...]
     on: bool
     position: int | None
     total: int | None
@@ -122,7 +121,7 @@ class RunQueue:
 
     # adding
 
-    def add(self, request: Request) -> Entry:
+    def add(self, request: Request) -> QueueEntry:
         """Line the request up at the end. RunRefused (with `problems`, or the
         blocker `unknown-experiment`) when it could not run whatever the bench; what
         the bench lacks does not refuse."""
@@ -173,7 +172,7 @@ class RunQueue:
         text: str,
         *,
         wait_between: bool = False,
-    ) -> tuple[Entry, ...]:
+    ) -> tuple[QueueEntry, ...]:
         """One entry per value, in order, each a copy of `request` with it, checked and
         confirmed on its own: all or none. With `wait_between`, a hold point sits
         between each two runs. Returns the run entries only. RunRefused (`problems` names the parameter) for what
@@ -319,7 +318,7 @@ class RunQueue:
             self._items.insert(at, item)
         return item
 
-    def add_hold(self, before: int) -> Entry:
+    def add_hold(self, before: int) -> QueueEntry:
         """A hold point just above the waiting run `before`; the one already there
         when there is one. KeyError when `before` is not a waiting run."""
         with self._lock:
@@ -671,7 +670,9 @@ class RunQueue:
             del self._items[0]
             self._tidy()
 
-    def _entries(self, items: list[_Item], last: Request | None) -> tuple[Entry, ...]:
+    def _entries(
+        self, items: list[_Item], last: Request | None
+    ) -> tuple[QueueEntry, ...]:
         """Under the lock: the entries of these waiting items, as `view` shows them."""
         found = []
         for item in items:
@@ -683,11 +684,11 @@ class RunQueue:
             found.append(self._entry(item, before))
         return tuple(found)
 
-    def _entry(self, item: _Item, before: Request | None) -> Entry:
+    def _entry(self, item: _Item, before: Request | None) -> QueueEntry:
         if item.kind == "hold":
-            return Entry(item.id, None, "", (), "hold")
+            return QueueEntry(item.id, None, "", (), "hold")
         title, parameters, in_name = self._specs.get(item.ref, (item.ref, (), ()))
-        return Entry(
+        return QueueEntry(
             item.id,
             item.request,
             title,
@@ -947,10 +948,10 @@ def _unconfirmed(why: str, problems: Mapping[str, tuple]) -> RunRefused:
 
 
 def _blocker_text(blocker: Blocker) -> str:
-    """`code:detail...`; a held channel reads `held:role:channel at value unit`."""
-    if blocker.code == "held" and len(blocker.detail) == 4:
+    """`code:detail...`; a kept channel reads `kept:role:channel at value unit`."""
+    if blocker.code == "kept" and len(blocker.detail) == 4:
         role, channel, value, unit = blocker.detail
-        return f"held:{role}:{channel} at {value} {unit or ''}".rstrip()
+        return f"kept:{role}:{channel} at {value} {unit or ''}".rstrip()
     return ":".join([blocker.code, *(str(x) for x in blocker.detail)])
 
 

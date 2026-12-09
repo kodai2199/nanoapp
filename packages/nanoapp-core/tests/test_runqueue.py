@@ -8,11 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from nanoapp_core.experiments import Blocker, Offer, check_parameters
-from nanoapp_core.runcontrol import Request, RunRefused
+from nanoapp_core.experiments import Offer, check_parameters
+from nanoapp_core.errors import Blocker, RunRefused
+from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
-from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import RunResult
+from nanoapp_core.runstate import RunState, RunResult
 
 SWEEP = "p:sweep"
 OTHER = "p:other"
@@ -184,7 +184,7 @@ def test_what_the_bench_lacks_does_not_refuse_an_add(fake, made):
     assert len(queue.view().entries) == 1
 
 
-def test_adding_works_while_on_and_while_held(fake, made):
+def test_adding_works_while_on_and_while_kept(fake, made):
     queue = made()
     queue.add(sweep())
     queue.run()

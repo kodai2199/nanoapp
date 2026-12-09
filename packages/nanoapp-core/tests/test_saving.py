@@ -13,7 +13,8 @@ import pytest
 from nanoapp_core import table
 from nanoapp_core.record import RECORD_FORMAT, RecordError, RecordWriter
 from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import Refused, SaveTo
+from nanoapp_core.runner import SaveTo
+from nanoapp_core.errors import Refused
 
 HERE = Path(__file__).resolve().parent
 
@@ -107,7 +108,7 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
     assert set(record["source"]) == {"bench"}
     assert set(record["source"]["bench"]) == {
         "roles",
-        "started_held",
+        "started_kept",
         "instruments",
         "safe",
         "not_safe",
@@ -142,7 +143,7 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
             "settings": {},
             "at_end": "zero",
             "limit_units": {"max_voltage": "V", "max_step": "V", "step_delay": "s"},
-            "held": None,
+            "kept": None,
         }
         for name, channel in (("gate", "a"), ("drain", "b"))
     ]

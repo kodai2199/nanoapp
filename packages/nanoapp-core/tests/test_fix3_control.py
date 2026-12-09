@@ -14,7 +14,8 @@ import pytest
 from nanoapp_core import cli, formcheck, plugins, runqueue
 from nanoapp_core.declared import RoleDecl
 from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
-from nanoapp_core.runcontrol import Pick, Request, RunRefused
+from nanoapp_core.runcontrol import Pick, Request
+from nanoapp_core.errors import RunRefused
 
 HERE = Path(__file__).resolve().parent
 
@@ -32,7 +33,7 @@ alive = rigs.alive
 
 FOLDERS = [rigs.TEST_PLUGINS, rigs.REAL_PLUGINS]
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
-HOLDS = "holds:holds:holds_gate"
+KEEPS = "keeps:keeps:keeps_gate"
 SRC = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
 OFFERED = {
     "lockin": ["lockin1:ref"],
@@ -95,7 +96,7 @@ def test_a_slow_worker_start_delays_neither_another_experiments_form_nor_close(
     slow.start()
     try:
         assert waiting.wait(30)
-        gate = Request(HOLDS, {}, roles={"gate": Pick("m:a"), "drain": Pick("n:a")})
+        gate = Request(KEEPS, {}, roles={"gate": Pick("m:a"), "drain": Pick("n:a")})
         began = time.monotonic()
         assert check.form(gate).ok  # another entry: not behind the slow start
         assert time.monotonic() - began < 15
@@ -147,7 +148,7 @@ def test_a_plugin_problem_keeps_the_last_layout_too(make, monkeypatch):
 def test_without_a_layout_from_the_worker_the_manifests_fixed_one_else_none(make):
     check = make()
     roles = {"gate": Pick("m:a"), "drain": Pick("n:a")}
-    fixed = check.form(Request(HOLDS, {"level": "x"}, roles=roles))
+    fixed = check.form(Request(KEEPS, {"level": "x"}, roles=roles))
     assert fixed.problems and [c["name"] for c in fixed.layout["columns"]] == ["vg"]
     assert check.form(sweep({}, tau=-1)).layout is None
 
@@ -204,9 +205,9 @@ def test_setting_problems_carry_the_codes_of_the_parameters():
 
 
 def test_an_ending_must_be_allowed_by_the_role_and_by_the_drivers_kind():
-    decl = _role(at_end=("zero", "hold"))
-    pick = Pick("a:1", at_end="hold")
-    assert _codes(decl, ["a:1"], pick, endings=lambda role, ch: ("zero", "hold")) == []
+    decl = _role(at_end=("zero", "keep"))
+    pick = Pick("a:1", at_end="keep")
+    assert _codes(decl, ["a:1"], pick, endings=lambda role, ch: ("zero", "keep")) == []
     assert _codes(decl, ["a:1"], pick, endings=lambda role, ch: ("zero",)) == [
         "bad-ending"
     ]
@@ -225,9 +226,9 @@ def test_an_ending_must_be_allowed_by_the_role_and_by_the_drivers_kind():
 def test_plugin_discovery_is_cached_until_a_manifest_file_changes(
     tmp_path, monkeypatch
 ):
-    folder = tmp_path / "root" / "holds"
+    folder = tmp_path / "root" / "keeps"
     folder.mkdir(parents=True)
-    source = rigs.TEST_PLUGINS / "holds" / "pyproject.toml"
+    source = rigs.TEST_PLUGINS / "keeps" / "pyproject.toml"
     (folder / "pyproject.toml").write_bytes(source.read_bytes())
     reads = []
     real = plugins._read
@@ -271,7 +272,7 @@ def test_what_differs_between_entries_includes_picks_settings_and_endings(queue)
             {"tau": 0.01},
             roles={
                 "sources": (
-                    Pick("lockin1:aux2", {"use": "fixed", "value": 0.5}, "hold"),
+                    Pick("lockin1:aux2", {"use": "fixed", "value": 0.5}, "keep"),
                     Pick("lockin1:aux1", {"use": "fixed"}),
                 )
             },
@@ -280,7 +281,7 @@ def test_what_differs_between_entries_includes_picks_settings_and_endings(queue)
     shown = _shown(other)
     assert shown["sources"] == ("lockin1:aux2", "lockin1:aux1")
     assert shown["sources[0].value"] == 0.5
-    assert shown["sources[0].at_end"] == "hold"
+    assert shown["sources[0].at_end"] == "keep"
     assert "tau" not in shown
     same = queue.add(m64.request("fixed", "fixed", tau=0.01))
     assert "sources" in _shown(same)  # the order of the picks came back
@@ -351,7 +352,7 @@ def test_an_empty_pick_leaves_an_optional_role_empty_and_is_refused_for_a_one_ro
 @pytest.mark.parametrize(
     "extra",
     [
-        {"endings": ["sources=hold"]},
+        {"endings": ["sources=keep"]},
         {"settings": ["sources.value=0.5"]},
     ],
 )
@@ -365,7 +366,7 @@ def test_the_run_command_refuses_them_as_one_error_line(tmp_path, monkeypatch, c
     cfg = picks_base.lock_in_bench(tmp_path)
     plugins_args = [str(arg) for p in picks_base.PLUGINS for arg in ("--plugins", p)]
     for args, wanted in (
-        (["--end", "sources=hold"], "give an index: sources[0]"),
+        (["--end", "sources=keep"], "give an index: sources[0]"),
         (["--pick", "lockin="], "lockin"),
     ):
         code = cli.main(
@@ -386,9 +387,9 @@ def test_the_run_command_refuses_them_as_one_error_line(tmp_path, monkeypatch, c
         assert len(err.splitlines()) == 1
 
 
-def test_a_held_channel_reads_plainly_in_a_reason():
-    held = m64.Blocker("held", ("gate", "m:a", 0.5, "V"))
-    assert runqueue._blocker_text(held) == "held:gate:m:a at 0.5 V"
+def test_a_kept_channel_reads_plainly_in_a_reason():
+    kept = m64.Blocker("kept", ("gate", "m:a", 0.5, "V"))
+    assert runqueue._blocker_text(kept) == "kept:gate:m:a at 0.5 V"
     assert runqueue._blocker_text(m64.Blocker("not-safe", ("g", "a"))) == "not-safe:g:a"
 
 

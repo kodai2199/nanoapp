@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import plugins
-from nanoapp_core.plugins import Entry, Plugin, PluginNotFound, find, resolve
+from nanoapp_core.plugins import PluginEntry, Plugin, PluginNotFound, find, resolve
 from nanoapp_sdk import manifest
 
 REPO = Path(__file__).resolve().parents[3]
@@ -77,7 +77,7 @@ def test_find_lists_a_plugin(tmp_path: Path) -> None:
     assert found.systems == ("windows", "linux", "macos")
     assert found.requires == ()
     (entry,) = found.entries
-    assert isinstance(entry, Entry)
+    assert isinstance(entry, PluginEntry)
     assert (entry.plugin, entry.ref, entry.kind) == (
         "demo",
         "demo_mod:demo",

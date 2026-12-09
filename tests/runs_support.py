@@ -101,7 +101,7 @@ def record_of(
         key: record.pop(key)
         for key in (
             "roles",
-            "started_held",
+            "started_kept",
             "instruments",
             "safe",
             "not_safe",

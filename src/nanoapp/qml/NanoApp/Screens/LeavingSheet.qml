@@ -28,7 +28,7 @@ AppDialog {
     readonly property bool left: root.mode === "left"
     readonly property bool running: root.facts.running === true
     readonly property int waiting: root.facts.waiting ?? 0
-    readonly property var heldRows: root.facts.held ?? []
+    readonly property var keptRows: root.facts.kept ?? []
 // The plugin a Git job is changing while the window is being closed ("" when none).
 readonly property string changing: root.facts.changing ?? ""
     readonly property bool needed: Run.leaving !== "" || root.behindOpen
@@ -143,20 +143,20 @@ readonly property string changing: root.facts.changing ?? ""
         Layout.fillWidth: true
     }
     AppLabel {
-        objectName: "leavingHeld"
-        visible: root.asking && root.heldRows.length > 0
-        text: ExperimentWords.leaveHeld(root.heldRows.length)
+        objectName: "leavingKept"
+        visible: root.asking && root.keptRows.length > 0
+        text: ExperimentWords.leaveKept(root.keptRows.length)
         wrap: true
         Layout.fillWidth: true
     }
     Repeater {
-        model: root.asking ? root.heldRows : []
+        model: root.asking ? root.keptRows : []
 
         AppLabel {
             required property var modelData
 
-            objectName: "leavingHeldRow"
-            text: ExperimentWords.leaveHeldRow(modelData)
+            objectName: "leavingKeptRow"
+            text: ExperimentWords.leaveKeptRow(modelData)
             color: Theme.textSecondary
             font.features: Theme.tabularDigits
             Layout.fillWidth: true

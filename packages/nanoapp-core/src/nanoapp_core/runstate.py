@@ -5,8 +5,9 @@ from __future__ import annotations
 import enum
 import threading
 from collections import deque
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
 
 
 class RunState(enum.Enum):
@@ -48,6 +49,27 @@ class Change:
     not_safe: tuple[
         str, ...
     ] = ()  # on the final change: one text per instrument left unsafe
+
+
+@dataclass(frozen=True)
+class RunResult:
+    run: str
+    state: RunState
+    error: str | None
+    error_detail: Mapping | None
+    safe: bool
+    not_safe: tuple[str, ...]
+    folder: Path | None = None  # the run folder, when the run was saved
+    # binding -> {"value", "unit"}: channels the run left on (its `safe` reply's `kept`)
+    kept: Mapping[str, Mapping] = field(default_factory=dict)
+    started_kept: tuple[str, ...] = ()  # bindings the run took over already kept
+    problems: tuple[
+        Mapping, ...
+    ] = ()  # {"field", "message"}: why the worker refused to start
+    started: bool = True  # False: the experiment never ran, so no channel was touched
+    safed: tuple[str, ...] = ()  # the instruments `safe` was asked of
+    # binding -> "instrument:channel" ("instrument" for a whole instrument): what the run bound
+    bound: Mapping[str, str] = field(default_factory=dict)
 
 
 class RunMachine:

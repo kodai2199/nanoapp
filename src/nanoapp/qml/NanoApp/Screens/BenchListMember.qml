@@ -6,7 +6,7 @@ import NanoApp.Controls
 import NanoApp.Bridge
 
 // One channel of a list role, a row of the list's card: its place, its channel, its limits in a line (Edit
-// opens the limit fields), its state or reading, Zero when a run left it held, up and down, and Take off. It
+// opens the limit fields), its state or reading, Zero when a run left it kept, up and down, and Take off. It
 // shows what `Bench` says (`entry`) and passes what is typed or clicked back; Alt+Up and Alt+Down move it.
 ColumnLayout {
     id: root
@@ -16,7 +16,7 @@ ColumnLayout {
     // The instruments are on loan to a run: the core would refuse "in-run".
     property bool locked: false
     readonly property var entry: Bench.roles.find(item => item.role === root.listRole && item.index === root.place) ?? blank
-    readonly property var blank: ({ name: "", role: "", index: -1, label: "", channel: "", limits: [], limitsState: "", missingCode: "", accepted: false, held: null, readings: [], readingsSi: [], readAt: "" })
+    readonly property var blank: ({ name: "", role: "", index: -1, label: "", channel: "", limits: [], limitsState: "", missingCode: "", accepted: false, kept: null, readings: [], readingsSi: [], readAt: "" })
     readonly property bool member: root.entry.name !== ""
     readonly property int count: Bench.lists[root.listRole]?.count ?? 0
     // The limit fields: open when they need doing as the row arrives (none, incomplete, refused), or when asked; they
@@ -150,14 +150,14 @@ ColumnLayout {
             }
         }
         AppLabel {
-            objectName: root.entry.held ? "memberHeld" : "memberReading"
-            text: root.entry.held ? BenchWords.heldText(root.entry.held) : (BenchWords.readingsSi(root.entry.readingsSi)[0] ?? "")
-            color: root.entry.held ? Theme.warning : Theme.textSecondary
+            objectName: root.entry.kept ? "memberKept" : "memberReading"
+            text: root.entry.kept ? BenchWords.keptText(root.entry.kept) : (BenchWords.readingsSi(root.entry.readingsSi)[0] ?? "")
+            color: root.entry.kept ? Theme.warning : Theme.textSecondary
             horizontalAlignment: Text.AlignRight
             Layout.minimumWidth: implicitWidth
             Layout.alignment: Qt.AlignVCenter
         }
-        // The Zero slot is there on every row, so the readings end at the same edge whether a run left this one held or not.
+        // The Zero slot is there on every row, so the readings end at the same edge whether a run left this one kept or not.
         Item {
             implicitWidth: zeroButton.implicitWidth
             implicitHeight: zeroButton.implicitHeight
@@ -168,7 +168,7 @@ ColumnLayout {
                 id: zeroButton
 
                 objectName: "memberZero"
-                visible: !!root.entry.held && !root.entry.holdOnly // a kind that only holds has no way back to zero
+                visible: !!root.entry.kept && !root.entry.keepOnly // a kind that only holds has no way back to zero
                 text: qsTr("Zero")
                 small: true
                 enabled: !root.locked && !Bench.zeroing

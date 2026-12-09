@@ -44,7 +44,7 @@ _CALL_TIMEOUT = (
     8.0  # longest one `form` or `confirm` waits (the SDK's own limit is 5 s)
 )
 _HELLO_TIMEOUT = 20.0
-_ENDINGS = ("zero", "hold")
+_ENDINGS = ("zero", "keep")
 
 
 @dataclass(frozen=True)
@@ -52,7 +52,7 @@ class Pick:
     """One channel chosen for a role.
 
     `channel` is "instrument:channel", or "instrument" for a whole-instrument role, as the
-    bench names it. `settings` are the role's settings by name; `at_end` is "zero", "hold" or
+    bench names it. `settings` are the role's settings by name; `at_end` is "zero", "keep" or
     None (the role's default ending).
     """
 

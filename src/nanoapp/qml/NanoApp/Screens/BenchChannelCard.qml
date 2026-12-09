@@ -328,7 +328,7 @@ AppChannelCard {
                 status: root.entry.walking ? "busy" : root.live ? "ok" : "idle"
                 text: root.entry.walking ? (qsTr("going to %1 %2").arg(root.entry.walkTarget).arg(root.entry.output.unit)
                         + (root.entry.walkRemaining > 0 ? " · " + BenchWords.estimate(root.entry.walkRemaining) : ""))
-                    : root.entry.held ? BenchWords.heldText(root.entry.held)
+                    : root.entry.kept ? BenchWords.keptText(root.entry.kept)
                 : root.entry.away ? qsTr("set to %1 %2").arg(root.entry.output.value).arg(root.entry.output.unit)
                     : root.live ? qsTr("live · %1").arg(root.entry.readAt) : qsTr("not connected")
                 Layout.fillWidth: true

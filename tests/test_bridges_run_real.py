@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core.runcontrol import RunControl
-from nanoapp_core.runner import Settings
+from nanoapp_core.runner import RunSettings
 
 from tests.bridges_support import core_support, enter_project, gone, real_factory, until
 from tests.run_support import RunSet, collect_pairs
@@ -21,7 +21,7 @@ def real_control(live: Any, folders: Any, **kwargs: Any) -> RunControl:
     return RunControl(
         live,
         [support.REPO / "plugins", support.PLUGINS],
-        settings=Settings(env=support.ENV),
+        settings=RunSettings(env=support.ENV),
         **kwargs,
     )
 

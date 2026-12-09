@@ -30,8 +30,8 @@ from nanoapp_core.experiments import (
     check_parameters,
 )
 from nanoapp_core.formcheck import FormResult, Pick
-from nanoapp_core.runcontrol import LeftBehind, Request, RunRefused
-from nanoapp_core.runner import Refused
+from nanoapp_core.runcontrol import LeftBehind, Request
+from nanoapp_core.errors import RunRefused, Refused
 from nanoapp_core.datafolder import last_values
 from PySide6.QtCore import (
     Property,
@@ -175,7 +175,7 @@ def _channels(bench: Sequence[Mapping[str, Any]], role: str) -> list[dict[str, A
     return [
         {
             "channel": str(entry["channel"]),
-            "hold_only": bool(entry.get("holdOnly")),
+            "keep_only": bool(entry.get("keepOnly")),
             "endings": tuple(str(e) for e in entry.get("endings") or ()),
         }
         for entry in bench
@@ -186,14 +186,14 @@ def _channels(bench: Sequence[Mapping[str, Any]], role: str) -> list[dict[str, A
 
 
 def _endings(
-    decl: RoleDecl, hold_only: bool, kind_endings: Sequence[str] = ()
+    decl: RoleDecl, keep_only: bool, kind_endings: Sequence[str] = ()
 ) -> list[str]:
     """The endings the role allows that the bench's kind allows; the first is the default."""
     if decl.at_end is not None:
         base = decl.at_end
     else:
-        base = tuple(kind_endings) or ("zero", "hold")
-    return [e for e in base if e == "hold" or not hold_only]
+        base = tuple(kind_endings) or ("zero", "keep")
+    return [e for e in base if e == "keep" or not keep_only]
 
 
 def _offered(
@@ -204,7 +204,7 @@ def _offered(
             "channel": found["channel"],
             "instrument": found["channel"].partition(":")[0],
             "label": found["channel"],
-            "endings": _endings(decl, found["hold_only"], found["endings"]),
+            "endings": _endings(decl, found["keep_only"], found["endings"]),
         }
         for found in _channels(bench, decl.name)
     ]
@@ -214,7 +214,7 @@ def _role_map(
     decl: RoleDecl, bench: Sequence[Mapping[str, Any]], language: str
 ) -> dict[str, Any]:
     offered = _offered(decl, bench)
-    base = decl.at_end if decl.at_end is not None else ("zero", "hold")
+    base = decl.at_end if decl.at_end is not None else ("zero", "keep")
     endings = (
         list(dict.fromkeys(e for o in offered for e in o["endings"]))
         if offered
@@ -352,9 +352,9 @@ _CHECKED_ROLE_KEYS = (
     "index",
     "kind",
     "kindLabel",
-    "holdOnly",
+    "keepOnly",
     "endings",
-    "held",
+    "kept",
     "channel",
     "choices",
     "missingCode",
@@ -1396,7 +1396,7 @@ class Run(Bridge):
     @Slot(str, int, str)
     @_safely("setPickEnding")
     def setPickEnding(self, role: str, index: int, ending: str) -> None:
-        """Say how the pick at `index` ends: one of its channel's endings ("zero" or "hold")."""
+        """Say how the pick at `index` ends: one of its channel's endings ("zero" or "keep")."""
         found = self._on_role("setPickEnding", role)
         if found is None:
             return
@@ -2392,8 +2392,8 @@ class Run(Bridge):
         return True
 
     def _leave_facts(self, quitting: bool = False) -> dict[str, Any] | None:
-        """`{running, title, waiting, queueOn}` (and `held`, the bench's held channels, only
-        while some are), or None when nothing goes, nothing waits, nothing is held and the
+        """`{running, title, waiting, queueOn}` (and `kept`, the bench's kept channels, only
+        while some are), or None when nothing goes, nothing waits, nothing is kept and the
         queue is off (on between two runs it still feeds: it is asked about)."""
         control = self._hub.control
         changing = self._hub.changing_names() if quitting else []
@@ -2411,8 +2411,8 @@ class Run(Bridge):
                     waiting, queue_on = len(queue_view.entries), bool(queue_view.on)
         except Exception:
             log.exception("The run was not read for leaving")
-        held = self._held_channels()
-        if not running and not waiting and not queue_on and not held and not changing:
+        kept = self._kept_channels()
+        if not running and not waiting and not queue_on and not kept and not changing:
             return None
         facts: dict[str, Any] = {
             "running": running,
@@ -2420,21 +2420,21 @@ class Run(Bridge):
             "waiting": waiting,
             "queueOn": queue_on,
         }
-        if held:
-            facts["held"] = held
+        if kept:
+            facts["kept"] = kept
         if changing:
             facts["changing"] = changing[
                 0
             ]  # a plugin a Git job is changing: quitting asks
         return facts
 
-    def _held_channels(self) -> list[dict[str, str]]:
-        """The channels a run left held (the bench's `held_now`): leaving brings them to zero."""
-        held_now = getattr(self._bench, "held_now", None)
+    def _kept_channels(self) -> list[dict[str, str]]:
+        """The channels a run left on (the bench's `kept_now`): leaving brings them to zero."""
+        kept_now = getattr(self._bench, "kept_now", None)
         try:
-            return list(held_now()) if held_now is not None else []
+            return list(kept_now()) if kept_now is not None else []
         except Exception:
-            log.exception("The held channels were not read for leaving")
+            log.exception("The kept channels were not read for leaving")
             return []
 
     @Slot()
@@ -2848,9 +2848,9 @@ class Run(Bridge):
                 for p in paths
             ],
             "exportProblems": list(view.export_problems),
-            "held": [
+            "kept": [
                 {"role": str(r), "channel": str(c), "value": v, "unit": str(u)}
-                for r, c, v, u in getattr(view, "held", ())
+                for r, c, v, u in getattr(view, "kept", ())
             ],
             "exporting": bool(view.exporting) if exporting is None else exporting,
         }

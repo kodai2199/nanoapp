@@ -99,7 +99,11 @@ class PlotFeed(QObject):
         self._xmin = self._ymin = math.inf
         self._xmax = self._ymax = -math.inf
         self._fixed: tuple[float, float] | None = None
-        self._columns = 800
+        # plot area in logical pixels (QML's): the paths are drawn in these; the line is thinned
+        # to device pixels (width * ratio), so it stays smooth on a HiDPI screen
+        self._width = 800
+        self._ratio = 1.0
+        self._columns = 800  # width in device pixels
         self._height = 400
         self._paths: list[list[QPointF]] = []
         self._series: Any = None
@@ -189,7 +193,22 @@ class PlotFeed(QObject):
 
     @Slot(int)
     def setWidth(self, pixels: int) -> None:
-        columns = max(10, int(pixels))
+        width = max(10, int(pixels))
+        if width != self._width:
+            self._width = width
+            self._set_columns()
+
+    @Slot(float)
+    def setPixelRatio(self, ratio: float) -> None:
+        """Device pixels per logical pixel (the screen's): the line is thinned to one min/max
+        pair per device column, so it stays smooth on a HiDPI screen."""
+        ratio = max(1.0, float(ratio))
+        if ratio != self._ratio:
+            self._ratio = ratio
+            self._set_columns()
+
+    def _set_columns(self) -> None:
+        columns = max(10, round(self._width * self._ratio))
         if columns != self._columns:
             self._columns = columns
             self._schedule()
@@ -263,7 +282,7 @@ class PlotFeed(QObject):
     ) -> list[list[QPointF]]:
         """The thinned line in pixels of the plot area (y down), cut into runs at a point that is
         not a number."""
-        width, height = float(self._columns), float(self._height)
+        width, height = float(self._width), float(self._height)
         sx = width / ((xr[1] - xr[0]) or 1.0)
         sy = height / ((yr[1] - yr[0]) or 1.0)
         paths: list[list[QPointF]] = []

@@ -40,7 +40,7 @@ def _freeze(value):
     return value
 
 
-_ENDINGS = ("zero", "hold")
+_ENDINGS = ("zero", "keep")
 
 
 class LayoutError(DeclarationError):
@@ -170,9 +170,9 @@ class Role(_Options):
 
     ``Role(*, each=None, at_end=None, label=None, help=None)``. As the default of
     ``meter: kinds.SourceMeter | None`` it makes the role optional, with these options;
-    on a required role (``gate: kinds.SourceMeter = Role(at_end=("hold",))``) it stays
+    on a required role (``gate: kinds.SourceMeter = Role(at_end=("keep",))``) it stays
     required. ``each`` is a ``Settings`` subclass: the settings the picked channel
-    carries. ``at_end`` is a non-empty tuple of ``"zero"`` and ``"hold"``, the endings the
+    carries. ``at_end`` is a non-empty tuple of ``"zero"`` and ``"keep"``, the endings the
     run may give it, a part of the kind's own and the first the default; left out, the
     kind's own. ``label`` and ``help`` are texts for the form.
 
@@ -180,11 +180,11 @@ class Role(_Options):
 
     >>> from nanoapp_sdk import Role, experiment, kinds
     >>> @experiment(name="Gate", columns={"v": "V"})
-    ... def gate(run, out: kinds.SourceMeter | None = Role(at_end=("hold",))):
+    ... def gate(run, out: kinds.SourceMeter | None = Role(at_end=("keep",))):
     ...     pass
     >>> role = gate.__nanoapp__.roles[0]
     >>> role.shape, role.at_end
-    ('optional', ('hold',))
+    ('optional', ('keep',))
     """
 
     def __repr__(self):
@@ -416,7 +416,7 @@ def experiment(
     function gets ``None`` when none is picked) or a list (``sources: list[DCSource] =
     Roles(max=6)``; the function gets a list, in the order picked). ``Role(...)`` and
     ``Roles(...)`` as the default carry the role's options: ``each`` (a ``Settings`` class
-    every picked channel carries), ``at_end`` (``"zero"`` and ``"hold"``, as the kind
+    every picked channel carries), ``at_end`` (``"zero"`` and ``"keep"``, as the kind
     allows), ``label``, ``help`` and, for a list, ``min`` and ``max``.
 
     ``columns`` maps each value of a point to its unit (``""`` for none) and must not be
@@ -989,8 +989,8 @@ def _role(name, annotation, default, empty, refuse, namespace=None):
             or any(end not in _ENDINGS for end in ends)
         ):
             refuse_role(
-                'at_end must be a non-empty tuple of "zero" and "hold", each once, '
-                f'for example at_end=("hold",); got {ends!r}'
+                'at_end must be a non-empty tuple of "zero" and "keep", each once, '
+                f'for example at_end=("keep",); got {ends!r}'
             )
         if any(end not in own for end in ends):
             refuse_role(

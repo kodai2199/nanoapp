@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import environments
-from nanoapp_core.experiments import Blocker
+from nanoapp_core.errors import Blocker
 
 from nanoapp.bridges.experiments import _offer_map, blocker_detail
 

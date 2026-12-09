@@ -13,7 +13,8 @@ from nanoapp_core import runner as runner_module
 from nanoapp_core.bench import Bench
 from nanoapp_core.datafolder import DataFolder
 from nanoapp_core.record import Inputs, read_record
-from nanoapp_core.runner import Refused, Runner, Settings
+from nanoapp_core.runner import Runner, RunSettings
+from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
 from nanoapp_core.worker import WorkerProcess
 
@@ -46,7 +47,7 @@ class Rig:
             [support.TEST_PLUGINS],
             Bench({}, {}),
             on_event=self.on_event,
-            settings=Settings(env=support.ENV, stop_grace=2.0),
+            settings=RunSettings(env=support.ENV, stop_grace=2.0),
         )
 
     def on_event(self, event):
@@ -153,7 +154,7 @@ def test_the_analysis_runs_and_leaves_a_record_whose_source_is_the_runs(
 
     record = read_record(folder)
     raw = record.raw
-    assert raw["format"] == 2 and raw["state"] == "done" and raw["error"] is None
+    assert raw["format"] == 3 and raw["state"] == "done" and raw["error"] is None
     assert raw["made_by"]["kind"] == "analysis"
     assert (raw["made_by"]["plugin"], raw["made_by"]["entry"]) == (
         "means",
@@ -249,7 +250,7 @@ def test_nothing_is_asked_of_any_instrument_and_the_runs_are_left_as_they_were(
     assert {name for name, _ in r.pids} == {"experiment"}  # no driver process
     assert {p.name: p.read_bytes() for a in runs for p in a.iterdir()} == before
     kinds = {e.kind for e in r.events}
-    assert "instrument" not in kinds and "held" not in kinds
+    assert "instrument" not in kinds and "kept" not in kinds
 
 
 def test_the_events_say_the_run_started_and_ended(rig, runs):
@@ -514,7 +515,7 @@ def test_start_has_a_timeout_of_its_own(rig, monkeypatch, runs):
 
     monkeypatch.setattr(WorkerProcess, "request", recording)
     r = rig()
-    r.runner._settings = Settings(
+    r.runner._settings = RunSettings(
         env=support.ENV, stop_grace=2.0, hello_timeout=20.0, start_timeout=77.0
     )
     run_to_the_end(r, MEAN, list(runs))

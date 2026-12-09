@@ -1,13 +1,14 @@
 # Scrivere la guida
 
 !!! abstract "In breve"
-    La guida è Markdown sotto `guide/en/` e `guide/it/`, costruita con Zensical. Le due lingue hanno le stesse pagine e
-    gli stessi id dei titoli. `uv run python scripts/guide.py check` lo verifica, insieme a collegamenti, nomi delle
-    etichette dell'app e regola offline; eseguirlo prima di ogni pull request.
+    La guida è scritta in Markdown, in `guide/en/` e `guide/it/`, e viene generata con Zensical. Le due lingue hanno le
+    stesse pagine e, in ogni pagina, gli stessi id dei titoli. `uv run python scripts/guide.py check` verifica questo, i
+    collegamenti, i nomi delle etichette dell’app e la regola offline, e va eseguito prima di ogni pull request.
 
-## Costruire, vedere in anteprima, controllare {#build}
+## Generare la guida, vederla in anteprima, controllarla {#build}
 
-Zensical è una dipendenza di sviluppo: `uv sync` la installa. L'app mostra le pagine già costruite e non la richiede.
+Zensical è una dipendenza di sviluppo e viene installata da `uv sync`; l’app invece mostra le pagine già generate e
+non ne ha bisogno.
 
 ```sh
 uv run python scripts/guide.py build      # le due lingue in src/nanoapp/guide/ (--out DIR per un altro posto)
@@ -16,81 +17,86 @@ uv run python scripts/guide.py serve      # anteprima di una lingua mentre si sc
 uv run python scripts/guide.py pictures   # rifà le immagini (--only NOME ...)
 ```
 
-Il risultato della costruzione non è nel repository. `guide/zensical-en.toml` e `guide/zensical-it.toml` contengono le
-impostazioni di ciascuna lingua e il suo `nav`; una pagina nuova va in entrambi, nello stesso punto. Le pagine hanno lo
-stesso percorso nelle due lingue.
+Le pagine generate non vanno nel commit. `guide/zensical-en.toml` e `guide/zensical-it.toml` contengono le
+impostazioni di ciascuna lingua, compreso il suo `nav`: una pagina nuova va aggiunta in entrambi, nella stessa
+posizione. Ogni pagina ha lo stesso percorso nelle due lingue.
 
-I test che presidiano le stesse regole:
+Le stesse regole sono presidiate anche da questi test:
 
 ```sh
 uv run pytest -q tests/test_guide.py tests/test_retired_names.py
 ```
 
-## Che cosa impone il controllo {#checks}
+## Che cosa verifica il controllo {#checks}
 
-- Le stesse pagine nelle due lingue, elencate nei due nav nello stesso ordine, e nessuna pagina fuori dal nav.
-- Ogni titolo h2 e h3 ha un id esplicito, `## Impostare i limiti {#limits}`, e le due lingue hanno gli stessi id in ogni
-  pagina. Gli id sono la destinazione dei collegamenti da altre pagine: rinominarne uno significa correggere ogni
-  collegamento che lo cita, in entrambe le lingue (`grep '#id' guide/`).
-- I collegamenti si risolvono: il file esiste e, con un `#ancora`, esiste l'id.
-- Nulla si carica dalla rete. Solo un normale collegamento può uscire dal sito; script, stili, immagini e caratteri
-  vengono dalla costruzione stessa.
-- Ogni etichetta marcata come dell'app è un testo dell'app ([sezione seguente](#ui-names)).
-- Nessun nome ritirato ritorna: `tests/test_retired_names.py` cerca anche nella guida, secondo il glossario di
-  `specs/m6_words.html`. Una parola di uno strumento che coincide per caso richiede una voce in quel test, con il
-  motivo.
+- Le pagine sono le stesse nelle due lingue, compaiono nei due nav nello stesso ordine e nessuna resta fuori dal nav.
+- Ogni titolo h2 e h3 ha un id esplicito, come in `## Impostare i limiti {#limits}`, e in ogni pagina gli id sono gli
+  stessi nelle due lingue. Poiché gli id sono le destinazioni dei collegamenti che arrivano da altre pagine, se se ne
+  rinomina uno vanno corretti tutti i collegamenti che vi puntano, in entrambe le lingue (`grep '#id' guide/`).
+- I collegamenti funzionano: il file esiste e, se c’è un `#ancora`, esiste anche l’id.
+- Niente viene caricato dalla rete. Solo un normale collegamento può portare fuori dalla guida, mentre script, stili,
+  immagini e caratteri provengono dalla build stessa.
+- Ogni etichetta marcata come testo dell’app esiste davvero tra i testi dell’app ([sezione seguente](#ui-names)).
+- Non ricompare nessun nome ritirato: il controllo di `tests/test_retired_names.py` cerca anche nella guida,
+  confrontandola con il glossario di `specs/m6_words.html`. Se la parola di uno strumento coincide per caso con un
+  nome ritirato, serve una voce in quel test che ne spieghi il motivo.
 
-## Citare le parole dell'app {#ui-names}
+## Citare le parole dell’app {#ui-names}
 
-Un'etichetta mostrata dall'app si scrive `**Nome**{.ui}`. Deve essere un testo sorgente di
-`src/nanoapp/i18n/app_en.ts` in una pagina inglese, e una traduzione finita di `app_it.ts` in una pagina italiana,
-senza i mnemonici (`&`). Il grassetto senza `{.ui}` è per tutto il resto. Una traduzione non finita non è accettata: la
-guida non può citare un testo che l'app non ha.
+Un’etichetta che l’app mostra si scrive `**Nome**{.ui}`. In una pagina inglese deve essere un testo sorgente di
+`src/nanoapp/i18n/app_en.ts`, in una pagina italiana una traduzione finita di `app_it.ts`, in entrambi i casi senza i
+mnemonici (`&`). Il grassetto senza `{.ui}` serve per tutto il resto. Le traduzioni non finite non sono accettate,
+perché la guida non può citare un testo che l’app non ha.
 
-I tasti si scrivono `<kbd>Ctrl F</kbd>`, `<kbd>Shift A</kbd>`, `<kbd>F3</kbd>`.
+I tasti si scrivono così: `<kbd>Ctrl F</kbd>`, `<kbd>Shift A</kbd>`, `<kbd>F3</kbd>`.
 
-Quando cambia la formulazione nel QML, il controllo indica ogni pagina che cita il vecchio testo.
+Quando la formulazione nel QML cambia, basta lanciare il controllo: indica tutte le pagine che citano ancora il vecchio
+testo.
 
 ## Struttura di una pagina {#structure}
 
-- Una pagina con molto da assimilare si apre con un riquadro di sintesi (`!!! abstract "In breve"`, in inglese
-  `"At a glance"`), da due a quattro righe, corpo rientrato di quattro spazi. Una pagina breve e semplice ne fa a meno.
-- I dettagli esaustivi vanno in un blocco comprimibile dentro la sezione a cui appartengono:
-  `??? note "Dettagli: <cosa>"` (`"Details: <what>"`). Tabelle di stati, messaggi esatti e casi limite stanno lì; il
-  testo principale resta scorrevole.
-- I titoli dicono il compito: «Impostare i limiti di sicurezza», non «Limiti di sicurezza».
-- Gli esempi di codice nelle pagine sui plugin non si digitano: una riga del tipo `--8<-- "plugins/iv-curve/iv_curve.py"`
-  li prende dai file del plugin, così la pagina non si discosta da codice che viene provato. Un file o una sezione
-  mancante fa fallire la costruzione.
+- Una pagina densa di contenuti si apre con un riquadro di sintesi (`!!! abstract "In breve"`, in inglese
+  `"At a glance"`) di due-quattro righe, con il corpo rientrato di quattro spazi. Una pagina breve e semplice ne fa a
+  meno.
+- I dettagli esaustivi vanno in un blocco comprimibile, all’interno della sezione a cui si riferiscono:
+  `??? note "Dettagli: <cosa>"` (`"Details: <what>"`). Lì trovano posto le tabelle degli stati, i messaggi esatti e i
+  casi limite, così il testo principale resta scorrevole.
+- I titoli indicano il compito: «Impostare i limiti di sicurezza», non «Limiti di sicurezza».
+- Gli esempi di codice nelle pagine sui plugin non si ricopiano a mano: una riga come
+  `--8<-- "plugins/iv-curve/iv_curve.py"` li preleva dai file del plugin, e così la pagina non può allontanarsi da
+  codice che viene collaudato. Se il file o la sezione mancano, la build fallisce.
 
 ## Immagini {#pictures}
 
-Le immagini sono viste dell'app disegnate offscreen, una per schema di colori e per lingua. `guide/pictures.toml`
-associa ogni nome di immagine a una vista dello strumento delle immagini (`python -m nanoapp.shots`);
-`scripts/guide.py pictures` le rifà in `guide/assets/pictures/<lingua>/`.
+Le immagini sono viste dell’app disegnate offscreen, una per ciascuno schema di colori e per ciascuna lingua.
+`guide/pictures.toml` associa ogni nome di immagine a una vista dello strumento che le produce
+(`python -m nanoapp.shots`), e `scripts/guide.py pictures` le rigenera in `guide/assets/pictures/<lingua>/`.
 
-Una pagina usa solo i nomi elencati in `pictures.toml`, con percorso relativo, qualunque sia la lingua:
+Una pagina usa soltanto i nomi elencati in `pictures.toml`, con un percorso relativo che è lo stesso in qualunque
+lingua:
 
 ```text
 ![Il banco con due canali](../assets/pictures/bench.png)
 ```
 
-Da `index.md` il percorso parte da `assets/`. Il testo alternativo dice che cosa mostra l'immagine. Dopo una modifica
-della schermata che un'immagine mostra, rifarla: un'immagine il cui testo non corrisponde più all'app è un difetto.
+Da `index.md` il percorso parte da `assets/`. Il testo alternativo descrive che cosa mostra l’immagine. Quando cambia
+la schermata ritratta in un’immagine, l’immagine va rigenerata: se il suo testo non corrisponde più all’app, è un
+difetto.
 
 ## Diagrammi {#diagrams}
 
-I diagrammi Mermaid sono disegnati da una copia della libreria contenuta nella guida, quindi funzionano offline. Se ne
-usa uno dove una relazione tra cose è difficile da dire a parole.
+I diagrammi Mermaid vengono disegnati da una copia della libreria inclusa nella guida, quindi funzionano anche offline.
+Conviene usarne uno ogni volta che una relazione tra le cose è difficile da spiegare a parole.
 
-- Contenimento («che cosa appartiene a che cosa»): riquadri `subgraph` annidati in un `flowchart TB`. Niente righe
-  `direction`; i riquadri dentro un subgraph si dispongono allora in fila. Per impilare due file si collegano i
-  subgraph con un legame invisibile: `shared ~~~ U`.
-- Flussi: `flowchart LR`, o `TB` se alto e stretto. Al massimo sei riquadri in fila, etichette di una-tre parole, nessuna
-  freccia che si incrocia. Il dettaglio sta nelle frasi sotto il diagramma.
-- Il colore solo quando significa qualcosa: per mostrare ciò che sta insieme o per rendere visibile una differenza. Un
-  diagramma i cui riquadri sono tutti dello stesso tipo resta senza colore. Si aggiunge `:::classe` ai nodi e si
-  incollano solo le righe `classDef` usate:
+- Contenimento («che cosa appartiene a che cosa»): riquadri `subgraph` annidati in un `flowchart TB`. Non si scrivono
+  righe `direction`, così i riquadri dentro un subgraph si dispongono in fila. Per avere due file una sopra l’altra si
+  collegano i subgraph con un legame invisibile: `shared ~~~ U`.
+- Flussi: `flowchart LR`, oppure `TB` se il diagramma è alto e stretto. Al massimo sei riquadri in orizzontale,
+  etichette da una a tre parole e nessuna freccia che ne incrocia un’altra. I dettagli vanno nelle frasi sotto il
+  diagramma.
+- Il colore si usa solo quando ha un significato, cioè per mostrare che cosa va insieme o per far risaltare una
+  differenza. Se tutti i riquadri sono dello stesso tipo, il diagramma resta senza colori. Si aggiunge `:::classe` ai
+  nodi e si incollano soltanto le righe `classDef` effettivamente usate:
 
 ```text
 classDef hw fill:#12926a26,stroke:#12926a
@@ -104,32 +110,36 @@ classDef queue fill:#d9770626,stroke:#c27a0e
 |---|---|
 | `hw` | strumenti e canali |
 | `plugin` | plugin, esperimenti, analisi, driver |
-| `project` | banco, ruoli, valori, progetti, utenti |
-| `made` | una misura, ciò che viene prodotto |
-| `queue` | coda, serie, attese |
+| `project` | banco di misura, ruoli, valori, progetti, utenti |
+| `made` | una misura, cioè il risultato prodotto |
+| `queue` | coda, serie, punti di attesa |
 
-Un nodo che non rientra in nessuna classe resta senza classe. La pagina inglese ha lo stesso diagramma con le
-etichette inglesi.
+Un nodo che non rientra in nessuna classe resta senza classe. Le due lingue hanno lo stesso diagramma, ciascuna con le
+etichette nella propria lingua.
 
 ## Tono {#tone}
 
-I lettori sono fisici e utenti di laboratorio: pari. Prosa diretta, concisa, orientata al compito.
+Chi legge è un fisico o comunque lavora in laboratorio: un collega, alla pari. La prosa è diretta, concisa e parte da
+ciò che c’è da fare.
 
-- Spiegare per gradi: l'idea, poi i passi, poi il dettaglio. Un'idea per paragrafo.
-- Niente accompagnamento: nessuna rassicurazione («è normale», «nessun problema»). Avvertire una volta sola. Non
-  spiegare l'interfaccia ovvia, come dov'è un campo o che un clic salva.
-- Niente schemi da automa: «X è il posto dove...», «Questo fa cinque cose».
-- Tagliare. Restano tutti i fatti utili a chi legge, il resto cade.
+- Spiegare per gradi: prima l’idea, poi i passi, infine i dettagli. Un’idea per paragrafo.
+- I passi sono comandi (nelle pagine italiane all’infinito, come spiegato in [Registro italiano](#italian)), mentre le
+  descrizioni sono al presente indicativo. Nelle pagine inglesi il «you» compare solo dove è inevitabile.
+- Niente accompagnamento del lettore: nessun «si deve», nessuna rassicurazione («è normale», «nessun problema»). Gli
+  avvertimenti si danno una volta sola, e non si spiega l’interfaccia ovvia, come dove si trova un campo o il fatto che
+  un clic salva.
+- Niente formule meccaniche: «X è il posto dove...», «Questo fa cinque cose».
+- Tagliare: restano tutti i fatti che servono a chi usa l’app, il resto si elimina.
 
 ## Registro italiano {#italian}
 
-Le pagine italiane sono scritte in italiano, non tradotte dall'inglese.
+Le pagine italiane nascono in italiano, non sono traduzioni dell’inglese.
 
-- Registro impersonale, mai la seconda persona: né tu, ti, tuo, né «premi», «scegli», «puoi».
-- I passi all'infinito: Premere **Conferma i limiti**{.ui}, «Selezionare il canale». Le descrizioni con il «si»
-  impersonale («Si apre un avviso») o la terza persona («Il banco indica il passo successivo»).
-- Il registro di un laboratorio di fisica italiano. Niente calchi («linea di lavoro», «fare un passo», «il posto dove...»,
-  «contro» per «versus»). Restano le parole inglesi di uso corrente in laboratorio: source meter, lock-in, sweep, gate,
-  drain.
-- Le etichette si citano esattamente come le ha `app_it.ts`, anche quando un'etichetta è un comando alla seconda
-  persona. Un'etichetta che suona male si cambia nell'app, poi nella guida.
+- Registro impersonale e mai la seconda persona: niente tu, ti, tuo, «premi», «scegli», «puoi».
+- I passi vanno all’infinito (`Premere **Conferma i limiti**{.ui}`, «Selezionare il canale»), mentre le descrizioni
+  usano il «si» impersonale («Si apre un avviso») o la terza persona («Il banco indica il passo successivo»).
+- Il registro è quello di un laboratorio di fisica italiano, senza calchi («linea di lavoro», «fare un passo», «il
+  posto dove...», «contro» per «versus»). Restano in inglese le parole che nei laboratori si usano così: source meter,
+  lock-in, sweep, gate, drain.
+- Le etichette si citano esattamente come compaiono in `app_it.ts`, anche quando sono un comando alla seconda persona.
+  Se un’etichetta suona male, si corregge prima nell’app e poi nella guida.

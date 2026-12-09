@@ -1,9 +1,9 @@
 # Il primo esperimento
 
-Una curva IV: impostare una tensione, attendere, leggere la corrente, ripetere su un elenco di tensioni.
-L'app disegna la corrente in funzione della tensione man mano che arrivano i punti. L'esperimento è una
-sola funzione, con una decina di righe di logica. I comandi si eseguono in un terminale dentro la cartella
-del plugin; serve `uv` ([Un plugin è una cartella](index.md#uv)).
+Come primo esempio si scrive una curva IV: si imposta una tensione, si aspetta, si legge la corrente e si ripete per
+un elenco di tensioni, mentre l’app disegna la corrente in funzione della tensione man mano che arrivano i punti.
+L’esperimento è una sola funzione, con una decina di righe di logica. I comandi di questa pagina si danno da un
+terminale aperto nella cartella del plugin e richiedono `uv` (si veda [Installare uv](index.md#uv)).
 
 ## Preparare la cartella {#folder}
 
@@ -12,7 +12,7 @@ mkdir iv-curve
 cd iv-curve
 ```
 
-Si crea `pyproject.toml`:
+Nella cartella si crea `pyproject.toml`:
 
 ```toml
 [project]
@@ -34,34 +34,34 @@ pythonpath = ["."]
 entries = ["iv_curve:iv_curve"]
 ```
 
-- `name` è il nome con cui l'app elenca il plugin.
-- `dependencies` contiene ciò che il plugin importa: l'SDK, una qualsiasi versione della serie 0.6.
-- `dev` contiene ciò che serve solo a chi scrive: `pytest`.
-- `package = false` indica una cartella di script, non un pacchetto da installare. `pythonpath` permette a
-  `pytest` di trovare il file.
-- `entries` dice che cosa offre il plugin: la funzione `iv_curve` nel file `iv_curve.py`.
+- `name` è il nome con cui l’app elenca il plugin.
+- `dependencies` raccoglie ciò che il plugin importa, cioè l’SDK, in una qualsiasi versione della serie 0.6.
+- `dev` contiene ciò che serve solo a chi sviluppa il plugin: `pytest`.
+- `package = false` dice che la cartella contiene degli script e non un pacchetto da installare, mentre
+  `pythonpath` permette a `pytest` di trovare il file.
+- `entries` indica che cosa offre il plugin: la funzione `iv_curve` del file `iv_curve.py`.
 
-`uv sync` scrive `uv.lock` e `.venv` e installa l'SDK e `pytest`. `uv.lock` va tenuto insieme al plugin:
-ricostruisce lo stesso ambiente su ogni computer.
+Il comando `uv sync` scrive `uv.lock` e `.venv` e installa l’SDK e `pytest`. `uv.lock` va conservato insieme al
+plugin, perché permette di ricostruire lo stesso ambiente su qualunque computer.
 
 ```sh
 uv sync
 ```
 
-### L'SDK da una copia del repository {#sdk-checkout}
+### L’SDK da una copia del repository {#sdk-checkout}
 
-Per provare il plugin con l'SDK di una copia del repository (una versione più recente, per esempio) si
-lascia intatto `pyproject.toml` e si aggiunge la cartella a un solo comando. In `uv.lock` non si scrive
-nulla; lo stesso vale per `pytest` e `run`.
+Per provare il plugin con l’SDK di una copia del repository (ad esempio una versione più recente) non serve toccare
+`pyproject.toml`: basta aggiungere la cartella dell’SDK al singolo comando, e in `uv.lock` non viene scritto nulla.
+Lo stesso si può fare con `pytest` e con `run`.
 
 ```sh
 uv run --with-editable /home/ada/nanoapp/packages/nanoapp-sdk python -m nanoapp_sdk check
 ```
 
-I plugin ufficiali del repository prendono l'SDK da un percorso nel loro `pyproject.toml`, perché stanno
-accanto ad esso. Quella riga non va copiata.
+I plugin ufficiali del repository prendono invece l’SDK da un percorso scritto nel loro `pyproject.toml`, perché si
+trovano accanto all’SDK: quella riga non va copiata.
 
-## Il file dell'esperimento {#code}
+## Il file dell’esperimento {#code}
 
 `iv_curve.py`:
 
@@ -72,87 +72,91 @@ accanto ad esso. Quella riga non va copiata.
 --8<-- "plugins/iv-curve/iv_curve.py:experiment"
 ```
 
-`@experiment` segna la funzione. Il primo argomento è sempre `run`, l'oggetto che parla con l'app mentre
-l'esperimento procede: punti, righe di registro, avanzamento. Ogni altro argomento è un parametro o uno
-strumento.
+Il decoratore `@experiment` contrassegna la funzione. Il suo primo argomento è sempre `run`, l’oggetto attraverso
+cui l’esperimento comunica con l’app mentre è in corso (punti, righe di registro, avanzamento); tutti gli altri
+argomenti sono parametri o strumenti.
 
 ## Parametri {#params}
 
-Un parametro è un numero, un intero, un testo, un interruttore o un file che l'utente compila nel modulo
-prima di **Avvia**{.ui}. Si scrive come argomento il cui valore predefinito è un `Param`:
+Un parametro è un valore che l’utente inserisce nel modulo prima di premere **Avvia**{.ui}: un numero, un intero, un
+testo, un interruttore o un file. Lo si scrive come argomento della funzione, con un `Param` come valore
+predefinito:
 
-- Il tipo viene dall'annotazione: `float`, `int`, `bool`, `str` o `File`.
-- Il primo valore di `Param` è quello che il modulo mostra.
-- `unit` compare accanto al campo. `min` e `max` delimitano il valore, estremi inclusi; un valore fuori
+- Il tipo si ricava dall’annotazione: `float`, `int`, `bool`, `str` o `File`.
+- Il primo valore passato a `Param` è quello che compare nel modulo.
+- `unit` compare accanto al campo, mentre `min` e `max` delimitano il valore, estremi inclusi: un valore fuori
   intervallo viene rifiutato prima che parta qualsiasi cosa.
-- `label` è il nome del campo e `help` la frase sotto di esso. Entrambi possono essere dati in più lingue
+- `label` è il nome del campo e `help` la frase che compare sotto. Entrambi si possono dare in più lingue
   ([Etichette in più lingue](languages.md)).
 
-Dentro la funzione un parametro è un valore ordinario. Tutte le firme sono nel [riferimento API](api.md).
+Dentro la funzione un parametro è un valore come un altro. Le firme complete sono nel [riferimento API](api.md).
 
-`limit` mostra a che serve `help`. Il source meter legge la corrente ma non la ferma, quindi l'esperimento
-confronta ogni lettura con `limit` e interrompe la scansione oltre quel valore. In `help` va scritto che cosa
-fa un parametro e che cosa non fa.
+Il parametro `limit` mostra a che cosa serve `help`. Il source meter legge la corrente ma non la limita, quindi è
+l’esperimento a confrontare ogni lettura con `limit` e a interrompere lo sweep quando la supera. Per questo in
+`help` conviene scrivere sia che cosa fa un parametro sia che cosa non fa.
 
 ## Ruoli {#roles}
 
-Un esperimento dice ciò che gli serve, non quale strumento. `smu: kinds.SourceMeter` è un **ruolo**: un
-canale che imposta una tensione e legge tensione e corrente. Nella schermata **Banco di misura**{.ui}
-l'utente decide quale canale fa `smu` ([Il banco di misura](../use/bench.md)), così l'esperimento funziona
-con qualsiasi source meter.
+Un esperimento dichiara ciò di cui ha bisogno, non quale strumento usare. `smu: kinds.SourceMeter` è un **ruolo**,
+cioè un canale che imposta una tensione e legge tensione e corrente. Quale canale faccia da `smu` lo decide
+l’utente nella schermata **Banco di misura**{.ui} (si veda [Il banco di misura](../use/bench.md)), e così
+l’esperimento funziona con qualsiasi source meter.
 
 Un argomento di ruolo non ha valore predefinito. I tre metodi di un source meter, `set_voltage(volts)`,
-`measure_voltage()` e `measure_current()`, non prendono il canale, perché il ruolo ne rappresenta già uno, e
-accettano solo valori posizionali: `smu.set_voltage(volts=volts)` non funziona.
+`measure_voltage()` e `measure_current()`, non ricevono il canale, perché il ruolo ne rappresenta già uno, e
+accettano solo argomenti posizionali: `smu.set_voltage(volts=volts)` dà errore.
 
-Intorno a ogni chiamata l'SDK fa due cose:
+Intorno a ogni chiamata, poi, l’SDK pensa a due cose:
 
-- Valgono i limiti di sicurezza del banco. Una tensione sopra `max_voltage` solleva `LimitError` prima di
-  raggiungere lo strumento, e un salto grande viene percorso in passi più piccoli.
-- Quando l'esperimento termina, comunque termini, il canale torna a 0 V sotto gli stessi limiti. Per questo la
-  funzione finisce con un commento.
+- Applica i limiti di sicurezza del banco: una tensione oltre `max_voltage` solleva `LimitError` prima ancora di
+  arrivare allo strumento, e un salto grande viene percorso in passi più piccoli.
+- Quando l’esperimento finisce, in qualunque modo finisca, riporta il canale a 0 V rispettando gli stessi limiti.
+  Per questo la funzione si chiude soltanto con un commento.
 
-Altri tipi, ruoli facoltativi ed elenchi di canali: [Ruoli e relative impostazioni](roles.md) e il
-[riferimento](reference.md#kinds).
+Gli altri tipi, i ruoli facoltativi e gli elenchi di canali sono descritti in
+[Ruoli e impostazioni](roles.md) e nel [riferimento](reference.md#kinds).
 
 ## Colonne e grafici {#columns}
 
-`columns` associa a ogni nome registrato un'unità; `Column("V", label=...)` aggiunge un'etichetta per tabelle e
-assi (senza, si vede il nome). `run.emit(v=volts, i=amps)` registra un punto: i nomi devono essere
-esattamente le colonne dichiarate, e uno mancante o sconosciuto è un errore che lo nomina. Un valore è un
-numero, un testo o un booleano.
+`columns` associa un’unità a ogni nome registrato; con `Column("V", label=...)` si aggiunge anche un’etichetta per
+tabelle e assi, altrimenti compare il nome. `run.emit(v=volts, i=amps)` registra un punto: i nomi devono
+corrispondere esattamente alle colonne dichiarate, e se ne manca uno o ce n’è uno sconosciuto l’errore lo indica
+per nome. Ogni valore può essere un numero, un testo o un booleano.
 
-NanoApp aggiunge a ogni punto una colonna, `elapsed`: i secondi dall'inizio della misura, pause comprese. È
-l'unico nome riservato, e un grafico non può usarlo. Per la corrente in funzione del tempo si dichiara e si
-emette una colonna di tempo propria ([riferimento](reference.md#names)).
+NanoApp aggiunge a ogni punto una colonna, `elapsed`, con i secondi trascorsi dall’inizio della misura, pause
+comprese. È l’unico nome riservato e non si può usare in un grafico: per disegnare la corrente in funzione del tempo
+bisogna dichiarare ed emettere una propria colonna di tempo ([riferimento](reference.md#names)).
 
-`plots` elenca i grafici disegnati durante la misura: `("v", "i")` mette `v` sull'asse orizzontale e `i` su
-quello verticale. `Plot("v", "i", log_y=True)` disegna il valore assoluto su asse logaritmico, come si legge
-una curva di trasferimento. Altre disposizioni: [Colonne e grafici dai parametri](layout.md).
+`plots` elenca i grafici disegnati durante la misura: `("v", "i")` mette `v` sull’asse orizzontale e `i` su quello
+verticale. `Plot("v", "i", log_y=True)` disegna il valore assoluto su un asse logaritmico, come si legge di solito
+una curva di trasferimento. Altre disposizioni sono descritte in [Colonne e grafici dai parametri](layout.md).
 
-## Punti di controllo per Ferma e Pausa {#checkpoints}
+## Quando agiscono Ferma e Pausa {#checkpoints}
 
-**Ferma**{.ui} e **Pausa**{.ui} agiscono a un **punto di controllo**, non a metà di una riga. Ogni chiamata a
-`run` (`emit`, `log`, `progress`, `sweep`, `sleep`) è un punto di controllo, come ogni chiamata a uno
-strumento. Un'attesa lunga lo è per tutta la durata: `run.sleep(settle)` termina subito con Ferma, e il tempo
-in pausa non conta. Si usa `run.sleep`, mai `time.sleep`.
+**Ferma**{.ui} e **Pausa**{.ui} non interrompono il codice a metà di una riga: hanno effetto a un **punto di
+controllo**. Sono punti di controllo tutte le chiamate a `run` (`emit`, `log`, `progress`, `sweep`, `sleep`) e tutte
+le chiamate a uno strumento. Un’attesa lunga lo è per tutta la sua durata: `run.sleep(settle)` termina subito se si
+preme Ferma, e il tempo passato in pausa non viene conteggiato. Per questo si usa sempre `run.sleep` e mai
+`time.sleep`.
 
-- **Pausa** trattiene l'esperimento al punto di controllo successivo fino a **Riprendi**{.ui}.
-- **Ferma** solleva `Aborted` al punto di controllo successivo e il canale torna a 0 V. `Aborted` non è un
-  errore ordinario: `except Exception` non lo cattura, e non va catturato. Per ripulire si usa `finally`.
+- **Pausa** sospende l’esperimento al punto di controllo successivo e lo tiene lì finché non si preme
+  **Riprendi**{.ui}.
+- **Ferma** solleva `Aborted` al punto di controllo successivo, e il canale torna a 0 V. `Aborted` non è un errore
+  come gli altri: `except Exception` non lo cattura, e non va catturato. Le operazioni di pulizia vanno in un blocco
+  `finally`.
 
-Un ciclo senza chiamate a `run` né a uno strumento richiede un `run.check()` al suo interno, altrimenti
-Ferma aspetta la fine del ciclo.
+Se un ciclo non contiene né chiamate a `run` né chiamate a uno strumento, al suo interno serve un `run.check()`;
+altrimenti Ferma deve aspettare che il ciclo finisca.
 
 ### Letture a intervalli di tempo {#time}
 
-Un esperimento che legge ogni pochi secondi per un certo tempo, invece di scorrere un valore, ha bisogno del
-numero di punti e di un'attesa. Il numero è la durata divisa per l'intervallo, più uno, perché c'è una lettura
-a 0 s e una alla fine. Si usa `round`, non `int` (`0.3 / 0.1` vale `2.9999999999999996`), e si dà
-all'intervallo un `min` nel `Param`, in modo che non possa essere zero. `run.progress(done, total)` dice
-all'app a che punto è la misura; `run.sweep` lo fa da sé, un ciclo proprio lo chiama, come la curva IV.
-Un frammento, con `duration` e `interval` parametri in secondi, `smu` un ruolo source meter e `i` unica
-colonna:
+Un esperimento che, invece di fare lo sweep di un valore, legge ogni pochi secondi per un certo tempo ha bisogno del
+numero di punti e di un’attesa. Il numero di punti è la durata divisa per l’intervallo, più uno, perché c’è una
+lettura a 0 s e una alla fine. Va calcolato con `round` e non con `int` (`0.3 / 0.1` vale `2.9999999999999996`), e
+all’intervallo si dà un `min` nel suo `Param`, in modo che non possa valere zero. Con `run.progress(done, total)` si
+comunica all’app a che punto è la misura: `run.sweep` lo fa da sé, mentre un ciclo scritto a mano deve chiamarlo,
+come fa la curva IV. Ecco un frammento in cui `duration` e `interval` sono parametri in secondi, `smu` è un ruolo
+di tipo source meter e `i` l’unica colonna:
 
 ```python
 points = round(duration / interval) + 1
@@ -163,12 +167,12 @@ for n in range(points):
         run.sleep(interval)
 ```
 
-Ogni lettura richiede un tempo suo, quindi la distanza reale supera `interval`; `elapsed` registra quando è
-stato preso ogni punto.
+Anche ogni lettura richiede un po’ di tempo, quindi la distanza reale tra i punti è maggiore di `interval`; l’istante
+in cui è stato preso ciascun punto resta comunque registrato in `elapsed`.
 
-## Sincronizzare, eseguire, vederlo nell'app {#sync-run}
+## Sincronizzare, eseguire e aprire nell’app {#sync-run}
 
-`sync` scrive il manifest a partire dal codice, e `check` conferma che sia aggiornato:
+`sync` scrive il manifest a partire dal codice e `check` verifica che sia aggiornato:
 
 ```sh
 uv run python -m nanoapp_sdk sync
@@ -186,12 +190,12 @@ uv run python -m nanoapp_sdk check
 the manifest matches the code
 ```
 
-In `pyproject.toml` c'è ora un blocco tra `# >>> nanoapp` e `# <<< nanoapp` con nome, ruolo, colonne,
-grafico e i cinque parametri. È generato: non si modifica.
+Ora `pyproject.toml` contiene, tra `# >>> nanoapp` e `# <<< nanoapp`, un blocco con nome, ruolo, colonne, grafico e
+i cinque parametri. Questo blocco è generato e non va modificato a mano.
 
-`run` esegue l'esperimento senza app, sul source meter simulato dell'SDK, senza toccare nulla di reale.
-`--role smu=c` assegna al ruolo il canale `c` di quel source meter, un diodo; `--set` cambia un parametro, e
-20 punti tengono breve l'output:
+Il comando `run` esegue l’esperimento senza l’app, sul source meter simulato dell’SDK, quindi non tocca niente di
+reale. `--role smu=c` assegna al ruolo il canale `c` del source meter simulato, che è un diodo; `--set` cambia un
+parametro, e con 20 punti l’output resta breve:
 
 ```sh
 uv run python -m nanoapp_sdk run --role smu=c --set points=20
@@ -222,16 +226,16 @@ uv run python -m nanoapp_sdk run --role smu=c --set points=20
 done: 20 points
 ```
 
-Una riga per punto, e un'ultima riga che dice come è finita. Sotto circa 0,3 V la corrente è il rumore del
-simulatore, intorno a 1 nA; poi sale ripida e sopra 0,7 V si piega verso una retta, la resistenza in serie di
-50 ohm del diodo simulato.
+C’è una riga per ogni punto e, in fondo, una riga che dice come si è conclusa l’esecuzione. Sotto circa 0,3 V la
+corrente è soltanto il rumore del simulatore, intorno a 1 nA; poi sale ripidamente e sopra 0,7 V la curva tende a
+una retta, dovuta alla resistenza in serie di 50 ohm del diodo simulato.
 
-Il source meter simulato ha tre canali indipendenti: `a` e `b` sono gate e drain di un transistor simulato,
-`c` un diodo verso massa. Senza `--role`, `smu` riceve `a`, il gate, che perde solo circa 1 pA per volt: la
-tabella mostra rumore. Il simulatore e i suoi limiti sono descritti in [Test](testing.md); per una curva vera
-serve un source meter vero nel banco.
+Il source meter simulato ha tre canali indipendenti: `a` e `b` sono gate e drain di un transistor fittizio, mentre
+`c` è un diodo verso massa. Senza `--role`, a `smu` viene assegnato `a`, cioè il gate, che perde soltanto circa
+1 pA per volt, e la tabella mostra quindi solo rumore. Il simulatore e i suoi limiti sono descritti in
+[Test](testing.md); per una curva vera serve un source meter vero sul banco.
 
-Ctrl+C equivale a Ferma. Con `settle=1` passa un secondo tra i punti, abbastanza per provarlo:
+Ctrl+C equivale a Ferma. Per provarlo basta `settle=1`, che lascia un secondo tra un punto e l’altro:
 
 ```sh
 uv run python -m nanoapp_sdk run --set settle=1
@@ -244,7 +248,7 @@ uv run python -m nanoapp_sdk run --set settle=1
 stopped: 2 points; the instruments are at their safe state
 ```
 
-Un valore che il modulo rifiuterebbe viene rifiutato anche qui, e non parte nulla:
+Anche qui i valori che il modulo non accetterebbe vengono rifiutati, prima che parta qualsiasi cosa:
 
 ```sh
 uv run python -m nanoapp_sdk run --set points=1
@@ -254,15 +258,16 @@ uv run python -m nanoapp_sdk run --set points=1
 error: parameter 'points' must be between 2 and 10000; got 1
 ```
 
-Per vederlo nell'app: **Impostazioni**{.ui}, **Plugin**{.ui}, **Aggiungi da una cartella…**{.ui}, quindi
-la cartella. Viene usata dov'è, e le modifiche valgono dopo **Aggiorna**{.ui} (vedi
-[I plugin nelle Impostazioni](../use/plugins.md#add-folder)). In alternativa si copia la cartella, senza
-`.venv` e con `uv.lock`, nella cartella `plugins` ([Dove guarda l'app](index.md#where)). `Curva IV` compare
-nella schermata **Esperimenti**{.ui}. La prima apertura prepara l'ambiente, e richiede un momento. Poi si
-assegna un canale a `smu` nella schermata **Banco di misura**{.ui} e si esegue come ogni esperimento
-([Una misura](../use/run.md)).
+Per vedere il plugin nell’app si apre **Impostazioni**{.ui}, **Plugin**{.ui}, si preme
+**Aggiungi da una cartella…**{.ui} e si sceglie la cartella. Il plugin viene usato dove si trova, quindi le modifiche
+hanno effetto dopo **Aggiorna**{.ui} (maggiori dettagli in [I plugin nelle Impostazioni](../use/plugins.md#add-folder)).
+In alternativa si può copiare la cartella, senza `.venv` ma con `uv.lock`, nella cartella `plugins` (si veda
+[Dove l’app cerca i plugin](index.md#where)). A quel punto `Curva IV` compare nella schermata **Esperimenti**{.ui};
+la prima volta che lo si apre l’app prepara l’ambiente, e serve qualche istante. Resta solo da assegnare un canale a
+`smu` nella schermata **Banco di misura**{.ui} e avviare l’esperimento come qualsiasi altro, come spiegato in
+[Eseguire una misura](../use/run.md).
 
-Se la schermata dice che un plugin non può essere letto, `check` nella sua cartella indica che cosa manca;
-dopo la correzione si preme **Aggiorna**{.ui}.
+Se la schermata segnala che un plugin non può essere letto, il comando `check` lanciato nella sua cartella dice che
+cosa manca; una volta corretto il problema si preme **Aggiorna**{.ui}.
 
-Avanti: [i test](testing.md) senza l'app.
+Si prosegue con [i test](testing.md), che non hanno bisogno dell’app.

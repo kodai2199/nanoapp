@@ -1,9 +1,10 @@
 # Riferimento delle API
 
-Questa pagina elenca tutto ciò che l'SDK dei plugin (`nanoapp_sdk`) esporta, con firme e docstring, generate dal sorgente.
-Per esempi svolti e per le ragioni di ogni nome, vedere [Riferimento](reference.md).
+Questa pagina elenca tutto quello che l’SDK dei plugin (`nanoapp_sdk`) esporta, con le firme e le docstring ricavate
+direttamente dal sorgente. Gli esempi completi e le ragioni dietro ciascun nome si trovano invece nel
+[Riferimento rapido](reference.md).
 
-## I decoratori {#decorators}
+## Decoratori {#decorators}
 
 ::: nanoapp_sdk.experiment.experiment
     options:
@@ -17,28 +18,28 @@ Per esempi svolti e per le ragioni di ogni nome, vedere [Riferimento](reference.
     options:
       heading_level: 3
 
-## I nomi di nanoapp_sdk {#names}
+## I nomi esportati da nanoapp_sdk {#names}
 
 ::: nanoapp_sdk
     options:
       heading_level: 3
       show_root_heading: false
 
-## I tipi di strumento {#kinds}
+## Tipi di strumento {#kinds}
 
 ::: nanoapp_sdk.kinds
     options:
       heading_level: 3
       show_root_heading: false
 
-## I campi del dispositivo {#device}
+## Campi del dispositivo {#device}
 
 ::: nanoapp_sdk.device
     options:
       heading_level: 3
       show_root_heading: false
 
-## Gli aiuti per i test {#testing}
+## Funzioni di supporto ai test {#testing}
 
 ::: nanoapp_sdk.testing
     options:

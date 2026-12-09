@@ -1,93 +1,106 @@
-# Il primo avvio
+# Primi passi
 
-NanoApp tiene il lavoro su quattro livelli: un **utente**, un **progetto**, il **banco di misura** del progetto e le sue **misure**.
-Per una prima misura servono i primi due, poi il [banco di misura](bench.md).
+In NanoApp il lavoro è organizzato su quattro livelli: l’**utente**, il **progetto**, il **banco di misura** del progetto e le
+sue **misure**. Prima di fare una misura bisogna quindi creare un utente e un progetto, e poi preparare il
+[banco di misura](bench.md).
 
-Al primo avvio si apre **Benvenuto in NanoApp**{.ui}. **Tre passi verso la prima misura.** li elenca: **Aggiungi un utente**{.ui},
-**Crea un progetto**{.ui} e **Prepara il banco di misura**{.ui}.
+Al primo avvio si apre la schermata **Benvenuto in NanoApp**{.ui}, che sotto **Tre passi verso la prima misura.** elenca proprio
+questi passaggi: **Aggiungi un utente**{.ui}, **Crea un progetto**{.ui} e **Prepara il banco di misura**{.ui}.
 
 ![La schermata di benvenuto](../assets/pictures/start-empty.png)
 
 ## Indicare chi sta misurando {#user}
 
-Ogni utente ha i propri progetti e le proprie impostazioni, e le sue misure stanno in una cartella a parte.
+Ogni utente ha i propri progetti e le proprie impostazioni, e le misure di ciascuno sono conservate in una cartella a parte.
 
 1. Premere **Nuovo utente**{.ui} (<kbd>Ctrl U</kbd>).
-2. Scrivere un nome in **Nome**{.ui}: serve almeno una lettera o una cifra, e non può ripetere quello di un altro utente (le maiuscole non contano).
+2. Scrivere il nome in **Nome**{.ui}. Deve contenere almeno una lettera o una cifra e non può coincidere con quello di un altro
+   utente, senza distinzione tra maiuscole e minuscole.
 3. Premere **Crea**{.ui} (<kbd>↵</kbd>).
 
-Il nuovo utente è scelto subito e si aprono i suoi progetti.
+Il nuovo utente viene selezionato subito e si apre l’elenco dei suoi progetti.
 
 ![La finestra Nuovo utente](../assets/pictures/new-user.png)
 
-Con almeno un utente, NanoApp parte da **Chi sta misurando?**{.ui}, con una scheda per utente. L'ultimo usato è selezionato e
-porta l'etichetta **Ultimo usato**{.ui}. <kbd>↵</kbd>, <kbd>Spazio</kbd> o un clic scelgono una scheda; le frecce spostano tra le schede.
+Quando esiste almeno un utente, NanoApp si apre su **Chi sta misurando?**{.ui}, dove ogni utente ha una scheda. Quello usato per
+ultimo è già selezionato e porta l’etichetta **Ultimo usato**{.ui}. Per scegliere una scheda basta un clic, <kbd>↵</kbd> o
+<kbd>Spazio</kbd>, mentre con le frecce ci si sposta da una scheda all’altra.
 
-![Chi sta misurando](../assets/pictures/users.png)
+![La scelta dell’utente](../assets/pictures/users.png)
 
-Per cambiare utente: <kbd>Esc</kbd> sui progetti, **Cambia utente**{.ui} accanto a **Apri**{.ui}, oppure la stessa voce nel
-cercatore (<kbd>Ctrl F</kbd>). Fuori da un progetto la barra laterale elenca anche tutti gli utenti sotto **Chi sta misurando?**{.ui}:
-un clic su uno, oppure <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>↵</kbd>.
+Per cambiare utente si può premere <kbd>Esc</kbd> dall’elenco dei progetti, usare **Cambia utente**{.ui} accanto ad
+**Apri**{.ui} oppure cercare lo stesso comando nel campo di ricerca (<kbd>Ctrl F</kbd>). Quando non c’è un progetto aperto,
+inoltre, la barra laterale elenca tutti gli utenti sotto **Chi sta misurando?**{.ui}: se ne sceglie uno con un clic, oppure
+spostandosi con <kbd>↑</kbd> <kbd>↓</kbd> e premendo <kbd>↵</kbd>.
 
-Il menu di un utente (tre puntini, o clic destro) ha **Mostra nel gestore file**{.ui} e **Sposta nel cestino**{.ui}. Il cestino
-porta nel cestino del sistema l'intera cartella, misure comprese, dopo aver chiesto conferma e detto quante misure contiene.
-NanoApp non cancella mai nulla in modo definitivo.
+Il menu di un utente (i tre puntini, oppure il clic destro) contiene **Mostra nel gestore file**{.ui} e
+**Sposta nel cestino**{.ui}. Quest’ultimo sposta nel cestino del sistema l’intera cartella dell’utente, misure comprese, ma prima chiede
+conferma e indica quante misure contiene. NanoApp non cancella mai nulla in modo definitivo.
 
 ## Creare un progetto {#project}
 
-Un progetto è un filone di lavoro: il suo banco di misura e tutte le misure fatte al suo interno, in una sola cartella. Se ne crea
-uno per studio, per esempio "Curve di trasferimento".
+Un progetto raccoglie un filone di lavoro: in un’unica cartella stanno il banco di misura e tutte le misure fatte nel progetto.
+Conviene quindi crearne uno per ogni studio, ad esempio "Curve di trasferimento".
 
 1. Premere **Nuovo progetto**{.ui} (<kbd>Ctrl N</kbd>).
-2. Scrivere un nome in **Nome**{.ui}: serve almeno una lettera o una cifra, niente barra né barra rovesciata, e non può ripetere quello di un altro progetto dello stesso utente.
+2. Scrivere il nome in **Nome**{.ui}. Deve contenere almeno una lettera o una cifra, non può contenere barre (`/` o `\`) e non
+   può coincidere con quello di un altro progetto dello stesso utente.
 3. Premere **Crea**{.ui} (<kbd>↵</kbd>).
 
-Il progetto compare come scheda, con il numero di misure e la data dell'ultima. **Crea**{.ui} seleziona la scheda senza aprirla.
+Il progetto compare come scheda, con il numero di misure e la data dell’ultima. **Crea**{.ui} seleziona la scheda, ma non apre
+il progetto.
 
 ![I progetti di un utente](../assets/pictures/start.png)
 
 ## Aprire il progetto {#open}
 
-Un clic sulla scheda, oppure i tasti freccia e <kbd>↵</kbd>. Il progetto si apre sulla **Panoramica**{.ui}.
+Per aprire un progetto si fa clic sulla sua scheda, oppure la si raggiunge con le frecce e si preme <kbd>↵</kbd>. Il progetto si
+apre sulla **Panoramica**{.ui}.
 
-La Panoramica è il progetto stesso, non una quarta sezione. Una riga sotto il nome dà il numero di misure e la data dell'ultima.
-Seguono tre schede, **Banco di misura**{.ui}, **Esperimenti**{.ui} e **Misure**{.ui}, nell'ordine di lavoro, ciascuna con il proprio
-stato e l'azione principale: **Apri il banco**{.ui}, **Usa questi valori**{.ui} o **Scegli un esperimento**{.ui}, **Apri le misure**{.ui}.
-Il pulsante in alto a destra esegue il passo successivo, come <kbd>↵</kbd>: **Apri Transfer curve**, per esempio, apre quell'esperimento
-con i valori dell'ultima misura e il cursore su **Avvia**{.ui}. <kbd>←</kbd> <kbd>→</kbd> spostano tra le schede.
+La Panoramica non è una quarta sezione, ma il progetto stesso. Sotto il nome, una riga riporta il numero di misure e quando è
+stata fatta l’ultima. Seguono tre schede, nell’ordine in cui si lavora: **Banco di misura**{.ui}, **Esperimenti**{.ui} e
+**Misure**{.ui}. Ciascuna ne mostra lo stato e offre l’azione principale, cioè **Apri il banco**{.ui},
+**Usa questi valori**{.ui} o **Scegli un esperimento**{.ui}, e **Apri le misure**{.ui}. Il pulsante in alto a destra, come pure
+<kbd>↵</kbd>, esegue il passo successivo: **Apri Curva di trasferimento**, ad esempio, apre quell’esperimento con i valori
+dell’ultima misura e il cursore già su **Avvia**{.ui}. Con <kbd>←</kbd> <kbd>→</kbd> ci si sposta tra le schede.
 
 ![La Panoramica di un progetto](../assets/pictures/overview.png)
 
-Un progetto senza misure mostra le stesse schede come lista di controllo: **Prepara il banco di misura**{.ui},
-**Scegli un esperimento**{.ui} e **Le misure appaiono qui**{.ui}. Il passo da fare è acceso, gli altri aspettano.
+In un progetto ancora senza misure le stesse schede diventano una lista di cose da fare: **Prepara il banco di misura**{.ui},
+**Scegli un esperimento**{.ui} e **Le misure appaiono qui**{.ui}. Il passo da fare è evidenziato, mentre gli altri restano in
+attesa.
 
 ![La Panoramica di un progetto nuovo](../assets/pictures/overview-new.png)
 
-Le schede sono ordinate per ultima apertura e l'ultima usata porta **Ultimo aperto**{.ui}. Con molti progetti, <kbd>F3</kbd> li filtra
-per nome in **Cerca un progetto**{.ui}; <kbd>Esc</kbd> toglie il filtro.
+Le schede dei progetti sono ordinate in base all’ultima apertura, e quella aperta per ultima porta l’etichetta
+**Ultimo aperto**{.ui}. Quando i progetti sono molti, con <kbd>F3</kbd> li si filtra per nome in **Cerca un progetto**{.ui};
+<kbd>Esc</kbd> toglie il filtro.
 
-??? note "Dettagli: il menu del progetto, la barra laterale e dove si apre un progetto"
-    Il menu di un progetto (tre puntini, o clic destro) ha **Apri**{.ui}, **Rinomina…**{.ui} (<kbd>F2</kbd>),
-    **Mostra nel gestore file**{.ui} e **Sposta nel cestino**{.ui} (<kbd>Canc</kbd>). Rinominare è possibile solo a progetto chiuso.
-    Un progetto va nel cestino del sistema, come un utente.
+??? note "Dettagli: menu del progetto, barra laterale e sezione di apertura"
+    Il menu di un progetto (i tre puntini, oppure il clic destro) contiene **Apri**{.ui}, **Rinomina…**{.ui} (<kbd>F2</kbd>),
+    **Mostra nel gestore file**{.ui} e **Sposta nel cestino**{.ui} (<kbd>Canc</kbd>). Un progetto si può rinominare solo quando
+    è chiuso e, come un utente, finisce nel cestino del sistema.
 
-    Dentro un progetto la barra laterale ha **Banco di misura**{.ui} (<kbd>1</kbd>), **Esperimenti**{.ui} (<kbd>2</kbd>) e
-    **Misure**{.ui} (<kbd>3</kbd>) sotto **In questo progetto**{.ui}. L'ultima riga torna indietro: **Panoramica**{.ui} da una
-    sezione, **Tutti i progetti**{.ui} dalla Panoramica. <kbd>Esc</kbd> fa lo stesso un passo alla volta (la sequenza è in
-    [Tasti](keys.md#by-screen)). Se alla chiusura del progetto uno strumento non è a zero volt, NanoApp lo porta prima a zero;
-    vedi [Tutte le uscite a 0 V](bench.md#zero).
+    Dentro un progetto, la barra laterale mostra sotto **In questo progetto**{.ui} le voci **Banco di misura**{.ui}
+    (<kbd>1</kbd>), **Esperimenti**{.ui} (<kbd>2</kbd>) e **Misure**{.ui} (<kbd>3</kbd>). L’ultima riga serve a tornare
+    indietro: da una sezione porta alla **Panoramica**{.ui}, dalla Panoramica a **Tutti i progetti**{.ui}. <kbd>Esc</kbd> fa lo
+    stesso, un passo alla volta (la sequenza completa è in [Tasti](keys.md#by-screen)). Se, quando si chiude il progetto, uno
+    strumento non è a zero volt, NanoApp lo porta prima a zero, come descritto in [Tutte le uscite a 0 V](bench.md#zero).
 
-    Il progetto si apre sulla Panoramica. Per cambiare, clic destro su **Banco di misura**{.ui}, **Esperimenti**{.ui} o
-    **Misure**{.ui} nella barra laterale e **Aprire questa sezione all'apertura di un progetto**{.ui}, oppure 
-    **Quando si apre un progetto**{.ui} in [Impostazioni](settings.md#general): **Panoramica**{.ui}, **Banco di misura**{.ui}, **Esperimenti**{.ui},
-    **Misure**{.ui} o **La sezione lasciata**{.ui}. La scelta è per utente.
+    Normalmente un progetto si apre sulla Panoramica. Per cambiare, si fa clic destro su **Banco di misura**{.ui},
+    **Esperimenti**{.ui} o **Misure**{.ui} nella barra laterale e si sceglie
+    **Aprire questa sezione all'apertura di un progetto**{.ui}; in alternativa si imposta
+    **Quando si apre un progetto**{.ui} nelle [Impostazioni](settings.md#general) su **Panoramica**{.ui},
+    **Banco di misura**{.ui}, **Esperimenti**{.ui}, **Misure**{.ui} o **La sezione lasciata**{.ui}. La scelta vale per il
+    singolo utente.
 
 ## Misurare senza strumenti {#simulated}
 
-Senza hardware, il banco di misura può aggiungere un source meter simulato, e con questo funziona tutto il percorso dal banco al
-grafico. La pagina del banco spiega come attivarlo ([strumenti simulati](bench.md#simulated)). Dove sono conservati i dati: [Cartella dei dati](settings.md#data-folder).
+Anche senza strumenti a disposizione si può provare tutto il percorso, dal banco di misura fino al grafico, aggiungendo al banco
+un source meter simulato. Come attivare gli strumenti simulati è spiegato in [Provare con gli strumenti simulati](bench.md#simulated),
+mentre [Cartella dei dati](settings.md#data-folder) indica dove viene conservato il lavoro.
 
-Il pulsante **?** nella barra laterale (<kbd>F1</kbd>) apre **Aiuto**{.ui}: i tasti della schermata corrente e **Apri la guida**{.ui}
-per la sua pagina.
+Il pulsante **?** nella barra laterale (<kbd>F1</kbd>) apre **Aiuto**{.ui}, che elenca i tasti della schermata corrente e, con
+**Apri la guida**{.ui}, porta alla pagina di questa guida che la descrive.
 
-Avanti: [preparare il banco di misura](bench.md).
+Il passo successivo è [preparare il banco di misura](bench.md).

@@ -1442,6 +1442,10 @@
         <translation>annulla l’attesa</translation>
     </message>
     <message>
+        <source>%1 is running</source>
+        <translation>%1 in corso</translation>
+    </message>
+    <message>
         <source>Holds after run %1 of %2</source>
         <translation>Attenderà dopo la misura %1 di %2</translation>
     </message>

@@ -274,6 +274,9 @@ class FakeInstruments:
         self.held: set[str] = set()
         self.lost: set[str] = set()
         self.problems: list[str] = []
+        self.log: list[
+            tuple[str, str, str | None]
+        ] = []  # (instrument, method, run), in order
         self.begun: collections.Counter = collections.Counter()
         self.ended: collections.Counter = collections.Counter()
 
@@ -307,10 +310,13 @@ class FakeInstruments:
 
     def lose(self, name):
         with self._lock:
+            self.log.append((name, "lose", None))
             self.lost.add(name)
+            self.open[name].clear()  # the driver is gone, and its runs with it
 
     def reconnect(self, name):
         with self._lock:
+            self.log.append((name, "reconnect", None))
             self.lost.discard(name)
             self.open[name].clear()  # a new process: no run in it
         return self.status(name)
@@ -324,6 +330,7 @@ class FakeInstruments:
     def request(self, name, method, /, **params):
         run = params.get("run")
         with self._lock:
+            self.log.append((name, method, run))
             if method in ("call", "safe") and name in self.lost:
                 raise InstrumentLost(name, "the instrument stopped answering")
             if method == "run.begin":
@@ -474,8 +481,9 @@ class Iteration:
             found.append(f"runs without a final state: {sorted(began - final)}")
         for name, open_runs in self.instruments.open.items():
             if open_runs:
+                story = [(m, r and r[:4]) for _, m, r in self.instruments.log]
                 found.append(
-                    f"{name}: run.begin without run.end for {sorted(open_runs)}"
+                    f"{name}: run.begin without run.end for {sorted(open_runs)}; calls: {story}"
                 )
         if self.instruments.held:
             found.append(f"instruments still held: {sorted(self.instruments.held)}")

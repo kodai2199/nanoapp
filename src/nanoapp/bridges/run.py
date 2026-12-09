@@ -616,14 +616,18 @@ class _Shown:
 
 
 class LogModel(QAbstractListModel):
-    """The run's log lines: roles `time`, `level`, `source`, `text`. Appended in batches; at
-    `LOG_CAP` the oldest go and the first line says so."""
+    """The run's log lines: roles `time`, `level`, `source`, `text` (the core's English words) and
+    `key`, `args` (the line's code and facts, "" and {} for a line that has none: the QML words
+    it). Appended in batches; at `LOG_CAP` the oldest go and the first line says so (key
+    `older-lines`)."""
 
-    TIME, LEVEL, SOURCE, TEXT = (Qt.ItemDataRole.UserRole + n for n in range(1, 5))
+    TIME, LEVEL, SOURCE, TEXT, KEY, ARGS = (
+        Qt.ItemDataRole.UserRole + n for n in range(1, 7)
+    )
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self._rows: list[dict[str, str]] = []
+        self._rows: list[dict[str, Any]] = []
         self._dropped = False
 
     def roleNames(self) -> dict:  # noqa: N802
@@ -632,6 +636,8 @@ class LogModel(QAbstractListModel):
             self.LEVEL: b"level",
             self.SOURCE: b"source",
             self.TEXT: b"text",
+            self.KEY: b"key",
+            self.ARGS: b"args",
         }
 
     def rowCount(
@@ -647,9 +653,15 @@ class LogModel(QAbstractListModel):
             self.LEVEL: "level",
             self.SOURCE: "source",
             self.TEXT: "text",
+            self.KEY: "key",
+            self.ARGS: "args",
         }
         key = names.get(role)  # type: ignore[call-overload]
-        return self._rows[index.row()][key] if key else None
+        return (
+            self._rows[index.row()].get(key, "" if key != "args" else {})
+            if key
+            else None
+        )
 
     def clear(self) -> None:
         if self._rows:
@@ -657,7 +669,7 @@ class LogModel(QAbstractListModel):
             self._rows, self._dropped = [], False
             self.endResetModel()
 
-    def append(self, lines: list[dict[str, str]]) -> None:
+    def append(self, lines: list[dict[str, Any]]) -> None:
         if not lines:
             return
         if len(lines) > LOG_CAP:  # one batch over the cap: only its end stays
@@ -682,6 +694,8 @@ class LogModel(QAbstractListModel):
                         "level": "info",
                         "source": "nanoapp",
                         "text": OLDER_LINES,
+                        "key": "older-lines",
+                        "args": {},
                     },
                 )
                 self.endInsertRows()
@@ -2713,6 +2727,10 @@ class Run(Bridge):
             {
                 **{k: str(line.get(k, "")) for k in ("level", "source", "text")},
                 "time": clock(line.get("time", "")),  # the core's stamp, local HH:MM:SS
+                "key": str(line.get("key") or ""),
+                "args": dict(args)
+                if isinstance(args := line.get("args"), dict)
+                else {},
             }
         )
         if not self._lines_timer.isActive():

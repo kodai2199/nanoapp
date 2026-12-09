@@ -1466,6 +1466,10 @@
         <translation>In coda: parte al termine di %1</translation>
     </message>
     <message>
+        <source>Holds after this run</source>
+        <translation>Attenderà dopo questa misura</translation>
+    </message>
+    <message>
         <source>Run several, one after the other</source>
         <translation>Ne fa partire diverse, una dopo l&apos;altra</translation>
     </message>

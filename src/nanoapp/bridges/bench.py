@@ -1218,7 +1218,9 @@ class Bench(Bridge):
         if change is not None:
             try:
                 change()
-            except Exception as error:
+            except (
+                Exception
+            ) as error:  # the way out already happened: the look at the bench goes on
                 self._internal_error("change", error)
         self._sync()
 
@@ -1437,7 +1439,7 @@ class Bench(Bridge):
                 self._context.language,
                 live.kept(),
             )
-        except Exception as error:
+        except Exception as error:  # the bridge keeps showing the last good view
             self._internal_error("view", error, view=True)
             return
         self._internal_view = ""

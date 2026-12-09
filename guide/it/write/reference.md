@@ -1,81 +1,84 @@
-# Riferimento
+# Riferimento rapido
 
 !!! abstract "In breve"
-    Una mappa breve di ciò che l'autore di un plugin importa da `nanoapp_sdk`, dell'oggetto `run`, delle
-    funzioni di collaudo e del comando dell'SDK, ciascuno con il rimando alla pagina che lo spiega. Ogni firma e
-    ogni docstring sta nel [riferimento API](api.md) generato.
+    Una mappa sintetica di quello che serve a chi scrive un plugin: i nomi da importare da `nanoapp_sdk`, l’oggetto
+    `run`, le funzioni per i test e il comando dell’SDK, ognuno con il rimando alla pagina che lo spiega. Firme e
+    docstring complete si trovano nel [riferimento delle API](api.md), generato automaticamente.
 
-L'SDK usa solo la libreria standard. La sua versione è `nanoapp_sdk.__version__`.
+L’SDK usa soltanto la libreria standard, e il suo numero di versione si legge in `nanoapp_sdk.__version__`.
 
 ## I nomi pubblici {#names}
 
-`from nanoapp_sdk import ...` dà questi nomi. `kinds` e `device` sono moduli; `testing` si importa allo stesso
-modo ma è un modulo, non un nome di questo elenco.
+Con `from nanoapp_sdk import ...` si importano i nomi della tabella; `kinds` e `device` sono moduli. Anche `testing`
+si importa allo stesso modo, ma è un modulo e non fa parte di questo elenco.
 
-| Nome | Cos'è |
+| Nome | Che cos’è |
 |---|---|
-| `experiment(*, name, columns=None, plots=(), in_name=(), check=None, layout=None, confirm=None, analyses=())` | Decoratore di un esperimento; restituisce la funzione invariata. Prima viene `run`, poi gli strumenti (`gate: kinds.SourceMeter`) e i parametri (`step: float = Param(0.5)`). Si dà `columns` oppure `layout`, non entrambi. Un errore solleva `DeclarationError` al caricamento. Vedi [Il primo esperimento](first-experiment.md). |
-| `analysis(*, name, columns=None, plots=(), in_name=(), check=None, layout=None)` | Decoratore di un'analisi: un esperimento i cui ingressi sono misure concluse, con un argomento `Runs(...)`. Vedi [Scrivere un'analisi](analysis.md). |
-| `driver(*, name, channels, simulated=False)` | Decoratore della classe di un driver. Vedi [Un driver](driver.md). |
-| `Param(default, *, unit, min, max, choices, choice_labels, label, help, group, when, remember, suffixes, max_kb)` | Un campo del modulo, valore predefinito di un argomento; il tipo viene dall'annotazione: `float`, `int`, `bool`, `str` o `File`. Vedi [Il modulo](form.md). |
-| `Group(text, folded=False)` | Intestazione per `Param(group=...)`. |
-| `File` | Il valore di un parametro file: `name`, `data`, `text`, `size`, `sha256`. Vedi [Un file come parametro](form.md#files). |
-| `Role(*, each, at_end, label, help)`, `Roles(*, min=0, max, each, at_end, label, help)` | Opzioni di un argomento strumento, o di una lista di canali. `Settings` è la classe dei campi che un ruolo porta per ogni canale. Vedi [Ruoli](roles.md). |
-| `Column(unit, *, label=None)` | Unità ed etichetta di una colonna per `columns=`. Un semplice `"A"` vale `Column("A")`. |
-| `Plot(x, y, *, log_x, log_y, by, directions)`, `Map(x, y, z, *, xs, ys, scale, label)` | Un grafico di colonne, una mappa di un valore su due colonne. `Layout(columns, plots=())` è ciò che restituisce una funzione `layout`. Vedi [Layout](layout.md). |
-| `Runs(min=1, max=None, **columns)` | Le misure lette da un'analisi e le unità delle colonne richieste. Vedi [Le colonne in ingresso](analysis.md#columns). |
-| `device` | Campi pronti ricordati per campione: `channel_length()`, `channel_width()`, `oxide_capacitance()`. |
-| `kinds` | Ciò che un esperimento può chiedere a uno strumento; vedi [Tipi](#kinds). |
-| `Aborted` | Sollevata al punto di controllo successivo a Ferma. È una `BaseException`: `finally` gira, `except Exception` non la cattura. Non va mai sollevata né catturata. |
-| `LimitError`, `ParameterError`, `DeclarationError`, `LayoutError` | Una richiesta oltre un limite di sicurezza; un valore di parametro rifiutato; una dichiarazione (un `TypeError`) o un layout errati, sollevati al caricamento del file. |
-| `RoleSpec` | Ciò che `@experiment` legge di un argomento strumento; i test possono leggerlo da `experiment.__nanoapp__.roles`. |
+| `experiment(*, name, columns=None, plots=(), in_name=(), check=None, layout=None, confirm=None, analyses=())` | Il decoratore di un esperimento, che restituisce la funzione così com’è. Il primo argomento è `run`, seguito dagli strumenti (`gate: kinds.SourceMeter`) e dai parametri (`step: float = Param(0.5)`). Si indica `columns` oppure `layout`, mai entrambi. Un errore nella dichiarazione solleva `DeclarationError` già al caricamento. Si veda [Il primo esperimento](first-experiment.md). |
+| `analysis(*, name, columns=None, plots=(), in_name=(), check=None, layout=None)` | Il decoratore di un’analisi, cioè di un esperimento che riceve in ingresso misure concluse: uno dei suoi argomenti è `Runs(...)`. Si veda [Scrivere un’analisi](analysis.md). |
+| `driver(*, name, channels, simulated=False)` | Il decoratore della classe di un driver di strumento. Si veda [Scrivere un driver](driver.md). |
+| `Param(default, *, unit, min, max, choices, choice_labels, label, help, group, when, remember, suffixes, max_kb)` | Un campo del modulo, usato come valore predefinito di un argomento. Il tipo lo stabilisce l’annotazione: `float`, `int`, `bool`, `str` o `File`. Si veda [Il modulo](form.md). |
+| `Group(text, folded=False)` | Un’intestazione sotto cui raccogliere campi con `Param(group=...)`. |
+| `File` | Il valore di un parametro di tipo file, con `name`, `data`, `text`, `size` e `sha256`. Si veda [Un file come parametro](form.md#files). |
+| `Role(*, each, at_end, label, help)`, `Roles(*, min=0, max, each, at_end, label, help)` | Le opzioni di un argomento strumento oppure di un elenco di canali. `Settings` è la classe dei campi che un ruolo ha per ciascun canale. Si veda [Ruoli](roles.md). |
+| `Column(unit, *, label=None)` | Unità ed etichetta di una colonna, da usare in `columns=`. Una semplice stringa come `"A"` equivale a `Column("A")`. |
+| `Plot(x, y, *, log_x, log_y, by, directions)`, `Map(x, y, z, *, xs, ys, scale, label)` | Un grafico tra colonne e una mappa di un valore in funzione di due colonne. Una funzione `layout` restituisce un `Layout(columns, plots=())`. Si veda [Colonne e grafici dai parametri](layout.md). |
+| `Runs(min=1, max=None, **columns)` | Le misure lette da un’analisi, con le unità delle colonne di cui ha bisogno. Si veda [Le colonne in ingresso](analysis.md#columns). |
+| `device` | Campi già pronti, ricordati per campione: `channel_length()`, `channel_width()`, `oxide_capacitance()`. |
+| `kinds` | Quello che un esperimento può chiedere a uno strumento, descritto in [Tipi](#kinds). |
+| `Aborted` | Viene sollevata al primo punto di controllo dopo Ferma. Essendo una `BaseException`, i blocchi `finally` vengono eseguiti, ma `except Exception` non la intercetta. Non va mai sollevata né intercettata. |
+| `LimitError`, `ParameterError`, `DeclarationError`, `LayoutError` | Nell’ordine: una richiesta che supera un limite di sicurezza, un valore di parametro rifiutato, una dichiarazione sbagliata (è un `TypeError`) e un layout sbagliato; questi ultimi due vengono sollevati quando si carica il file. |
+| `RoleSpec` | Ciò che `@experiment` ricava da un argomento strumento; nei test si legge da `experiment.__nanoapp__.roles`. |
 
-`InputRun` e `Segment`, gli oggetti che riceve un'analisi, non sono esportati: stanno in `nanoapp_sdk.analysis` e
-non si costruiscono. Vedi [Una misura](analysis.md#input-run).
+`InputRun` e `Segment`, gli oggetti che un’analisi riceve, non sono esportati: si trovano in `nanoapp_sdk.analysis` e
+non c’è mai bisogno di costruirli. Maggiori dettagli in [Leggere una misura](analysis.md#input-run).
 
-Il nome di colonna `elapsed` è riservato: lo aggiunge NanoApp, in secondi dall'inizio della misura, pause
-comprese.
+Il nome di colonna `elapsed` è riservato: NanoApp aggiunge da sé questa colonna, con i secondi trascorsi dall’inizio
+della misura, pause comprese.
 
 ## Tipi {#kinds}
 
-`from nanoapp_sdk import kinds`. Un tipo è l'interfaccia tra un esperimento e un driver.
+I tipi si importano con `from nanoapp_sdk import kinds`. Un tipo fa da interfaccia tra un esperimento e un driver.
 
-| Nome | Cos'è |
+| Nome | Che cos’è |
 |---|---|
-| `kinds.SourceMeter` | Un canale che imposta una tensione e legge tensione e corrente: `set_voltage(volts)`, `measure_voltage()`, `measure_current()`. Limiti: `max_voltage`, `max_step`, `step_delay`. A fine misura il canale torna a 0 V. |
-| `kinds.Raw` | Uno strumento intero pilotato con i suoi comandi: `write(command)` e `query(command)`. Non si controlla nulla e non c'è uno stato sicuro; ogni chiamata va nel registro della misura. |
-| `kinds.Kind` | La base per costruire un tipo proprio. Vedi [Un tipo proprio](driver.md#own-kind). |
-| `kinds.from_data(data)`, `kinds.by_name(name)` | Ricostruiscono un tipo dai dati di `Kind.describe()`; cercano un tipo per nome (`LookupError` elenca quelli noti). Li usano l'app e il worker. |
+| `kinds.SourceMeter` | Un canale che imposta una tensione e misura tensione e corrente: `set_voltage(volts)`, `measure_voltage()`, `measure_current()`. I suoi limiti sono `max_voltage`, `max_step` e `step_delay`. A fine misura il canale torna a 0 V. |
+| `kinds.Raw` | Un intero strumento, pilotato con i suoi comandi: `write(command)` e `query(command)`. Non c’è alcun controllo né uno stato sicuro, e ogni chiamata finisce nel registro della misura. |
+| `kinds.Kind` | La base da cui costruire un tipo nuovo. Si veda [Dichiarare un tipo nuovo](driver.md#own-kind). |
+| `kinds.from_data(data)`, `kinds.by_name(name)` | Il primo ricostruisce un tipo dai dati di `Kind.describe()`, il secondo cerca un tipo per nome (se non lo trova, il `LookupError` elenca quelli noti). Li usano l’app e il worker. |
 
-## L'oggetto run {#run-object}
+## L’oggetto run {#run-object}
 
-Il primo argomento di un esperimento. Ogni chiamata è un punto di controllo, dove agiscono Ferma e Pausa; lo è
-anche ogni chiamata, con soli valori posizionali, ai metodi di uno strumento.
+È il primo argomento di ogni esperimento. Ogni sua chiamata è un punto di controllo, cioè un punto in cui Ferma e
+Pausa hanno effetto; lo stesso vale per ogni chiamata a un metodo di uno strumento fatta con soli argomenti
+posizionali.
 
-| Chiamata | Cosa fa |
+| Chiamata | Che cosa fa |
 |---|---|
-| `run.emit(**values)` | Registra un punto. I nomi devono essere esattamente le colonne dichiarate (altrimenti `ValueError`); un valore è un numero, un testo o un bool (altrimenti `TypeError`). |
-| `run.sweep(start, stop, step)` | I valori da `start` a `stop`, estremi inclusi, come float, in entrambe le direzioni; un passo nullo è rifiutato. Calcolati in decimale, quindi `sweep(0, 0.3, 0.1)` termina a `0.3`; un ultimo passo più corto arriva a `stop`. Riporta l'avanzamento. |
-| `run.sleep(seconds)` | Aspetta; Ferma lo interrompe, Pausa ne ferma l'orologio. Mai `time.sleep`. |
-| `run.progress(done, total)` | Riporta l'avanzamento quando non si usa `sweep`. |
+| `run.emit(**values)` | Registra un punto. I nomi devono coincidere esattamente con le colonne dichiarate (altrimenti `ValueError`) e ogni valore dev’essere un numero, un testo o un bool (altrimenti `TypeError`). |
+| `run.sweep(start, stop, step)` | Restituisce come float i valori da `start` a `stop`, estremi compresi, sia in salita sia in discesa; un passo nullo viene rifiutato. Il calcolo è fatto in decimale, per cui `sweep(0, 0.3, 0.1)` termina a `0.3`, e se l’ultimo passo è più corto arriva comunque a `stop`. Aggiorna anche l’avanzamento. |
+| `run.sleep(seconds)` | Attende; Ferma interrompe l’attesa, mentre Pausa ne sospende il conteggio. `time.sleep` non va mai usato. |
+| `run.progress(done, total)` | Comunica l’avanzamento quando non si usa `sweep`. |
 | `run.log(message)` | Aggiunge una riga al registro della misura. |
-| `run.check()` | Un punto di controllo e nient'altro. |
+| `run.check()` | Un punto di controllo, senza fare altro. |
 
-## Collaudo {#testing-module}
+## Test {#testing-module}
 
-`from nanoapp_sdk import testing`. Non servono né l'app né strumenti; [Collaudo](testing.md) spiega ogni voce.
+Il modulo si importa con `from nanoapp_sdk import testing` e non richiede né l’app né strumenti; ogni voce è
+spiegata in [Test](testing.md).
 
-| Nome | Cos'è |
+| Nome | Che cos’è |
 |---|---|
-| `testing.run(experiment, *, params, roles, limits, stop_after, at_end, runs)` | Esegue fino alla fine nel thread chiamante e restituisce un `Result`. `runs=[...]` dà a un'analisi le misure in ingresso. |
-| `testing.start(experiment, ...)` | Lo stesso in un altro thread; restituisce un oggetto con `pause()`, `resume()`, `stop()`, `wait()`, `points`. |
-| `testing.Result` | `state`, `points`, `times`, `log`, `error`, `progress`, `kept`, `layout`, `problems`, `started`. |
-| `testing.SimSourceMeter(seed=0, noise=1e-9)` | Un source meter simulato a tre canali: un transistor su `a` (gate) e `b` (drain), un diodo su `c`. Si estende per costruire un finto. |
-| `testing.check`, `testing.layout`, `testing.confirm` | Chiamano le funzioni del modulo senza una misura; `testing.FormError` quando una restituisce qualcosa di inutilizzabile. |
-| `testing.check_plugin(folder=None)` | Il test di una riga presente in ogni plugin: fallisce quando il manifest è superato. |
+| `testing.run(experiment, *, params, roles, limits, stop_after, at_end, runs)` | Esegue l’esperimento fino alla fine nel thread chiamante e restituisce un `Result`. A un’analisi si passano le misure in ingresso con `runs=[...]`. |
+| `testing.start(experiment, ...)` | Come `testing.run`, ma in un altro thread; restituisce un oggetto con `pause()`, `resume()`, `stop()`, `wait()` e `points`. |
+| `testing.Result` | Ha i campi `state`, `points`, `times`, `log`, `error`, `progress`, `kept`, `layout`, `problems`, `started`. |
+| `testing.SimSourceMeter(seed=0, noise=1e-9)` | Un source meter simulato a tre canali: un transistor su `a` (gate) e `b` (drain), un diodo su `c`. È la base da cui partire per costruire uno strumento finto. |
+| `testing.check`, `testing.layout`, `testing.confirm` | Chiamano le funzioni del modulo senza avviare una misura; se una di queste restituisce qualcosa di inutilizzabile, viene sollevato `testing.FormError`. |
+| `testing.check_plugin(folder=None)` | Il test di una riga che ogni plugin contiene: fallisce se il manifest non è aggiornato. |
 
-## Il comando dell'SDK {#command}
+## Il comando dell’SDK {#command}
 
-`python -m nanoapp_sdk sync | check | run`, nella cartella del plugin. `sync` riscrive la parte generata di
-`pyproject.toml`, `check` segnala le differenze (uscita 1), `run [entry]` esegue un esperimento sul source meter
-simulato (`--set`, `--role`, `--runs`, `--field`). Dettagli e codici di uscita: [Collaudo](testing.md#command).
+Il comando `python -m nanoapp_sdk sync | check | run` si lancia nella cartella del plugin. `sync` riscrive la parte
+generata di `pyproject.toml`, `check` segnala le differenze (ed esce con 1), mentre `run [entry]` esegue un
+esperimento sul source meter simulato (con le opzioni `--set`, `--role`, `--runs`, `--field`). Dettagli e codici di
+uscita sono in [Test](testing.md#command).

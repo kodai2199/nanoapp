@@ -892,6 +892,6 @@ FocusScope {
     SeriesDialog {
         id: seriesDialog
         parameters: root.parameters
-        onSubmitted: (parameter, text, waitBetween) => root.addSeries(parameter, text, waitBetween)
+        onAdded: (parameter, text, waitBetween) => root.addSeries(parameter, text, waitBetween)
     }
 }

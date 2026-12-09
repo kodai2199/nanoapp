@@ -175,7 +175,7 @@ ApplicationWindow {
     }
 
     function say(text, project) {
-        shell.statusLine.say(text, project)
+        shell.statusLine.say(text, project ?? "")
     }
 
     function leaf(path) {

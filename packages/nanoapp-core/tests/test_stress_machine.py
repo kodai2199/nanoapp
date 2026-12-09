@@ -31,7 +31,7 @@ from nanoapp_core.instruments import InstrumentLost, State, Status
 from nanoapp_core.runner import Runner, RunSettings, SaveTo
 from nanoapp_core.runstate import Phase
 from nanoapp_core.worker import Hello, WorkerDied, WorkerRefused, WorkerTimeout
-from nanoapp_sdk._protocol import RemoteError
+from nanoapp_sdk.transport.protocol import RemoteError
 
 HERE = Path(__file__).resolve().parent
 BASE_SEED = 20261209

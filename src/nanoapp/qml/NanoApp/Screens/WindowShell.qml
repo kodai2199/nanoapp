@@ -191,6 +191,7 @@ Item {
 
                             ExperimentsScreen {
                                 id: experiments
+                                windowActions: root.win.actions
                                 prevItem: nav.lastTop
                                 nextItem: nav.firstFoot
                                 onEnterSidebar: nav.focusSection(Qt.TabFocusReason)

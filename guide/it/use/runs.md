@@ -51,7 +51,7 @@ cestino o non si trova più, il collegamento appare attenuato e porta l’indica
 
 ## Riusare i parametri {#reuse}
 
-**Usa questi parametri**{.ui}, disponibile sia su una misura aperta sia su una riga selezionata, passa alla sezione
+**Riusa i parametri**{.ui}, disponibile sia su una misura aperta sia su una riga selezionata, passa alla sezione
 **Esperimenti**{.ui} e apre l’esperimento della misura con il modulo compilato con gli stessi valori dei parametri e lo stesso
 campione. I parametri di tipo file non vengono ripristinati (il modulo mantiene il proprio file), e lo stesso vale per nome e
 note. Per ogni ruolo il cui canale esiste ancora sul banco di misura si ripristinano il canale, le sue impostazioni e ciò che

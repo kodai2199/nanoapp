@@ -1398,6 +1398,10 @@
         <translation>Avvia</translation>
     </message>
     <message>
+        <source>Starts when %1 ends: add it to the queue</source>
+        <translation>Parte al termine di %1: aggiungerla alla coda</translation>
+    </message>
+    <message>
         <source>Resume</source>
         <translation>Riprendi</translation>
     </message>
@@ -4137,7 +4141,7 @@
     </message>
     <message>
         <source>Use these parameters</source>
-        <translation>Usa questi parametri</translation>
+        <translation>Riusa i parametri</translation>
     </message>
     <message>
         <source>Choose experiment</source>
@@ -4581,7 +4585,7 @@
     </message>
     <message>
         <source>Use these parameters</source>
-        <translation>Usa questi parametri</translation>
+        <translation>Riusa i parametri</translation>
     </message>
     <message>
         <source>as they ran</source>
@@ -5237,7 +5241,7 @@
     </message>
     <message>
         <source>Use these parameters</source>
-        <translation>Usa questi parametri</translation>
+        <translation>Riusa i parametri</translation>
     </message>
     <message>
         <source>Export as PNG</source>

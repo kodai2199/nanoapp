@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core import environments
-from nanoapp_core.datafolder import last_values
+from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Blocker
 from nanoapp_core.experiments import Offer, sdk_kind_label
 from nanoapp_core.names import plain_text
@@ -114,7 +114,7 @@ def _offer_map(
 
 
 def _last_map(offer: Offer | None, last: Mapping | None) -> dict[str, Any]:
-    """The values of the last used experiment's last run in the project, as the Runs list's
+    """The parameters of the last used experiment's last run in the project, as the Runs list's
     `values` say them (`name`, `value`, `unit`) and the sample; {} for none. Files are left out."""
     if offer is None or last is None:
         return {}
@@ -152,7 +152,7 @@ def _read(
 ) -> tuple[list, str, dict[str, Mapping], Mapping | None]:
     """The offers, the experiment of the project's newest run, as a name ("" when none), the
     manifest block of each experiment that can be read (the form's roles, settings and groups)
-    and the values of that experiment's last run (what its page starts from; None for none)."""
+    and the parameters of that experiment's last run (what its page starts from; None for none)."""
     offers = list(control.offers())
     newest = ""
     values = None
@@ -162,7 +162,7 @@ def _read(
             newest = plain_text(
                 max(runs, key=lambda run: (run.started, run.folder.name)).experiment
             )
-            values = last_values(project_folder, newest)
+            values = last_parameters(project_folder, newest)
     specs: dict[str, ExperimentSpec] = {}
     ask = getattr(control, "spec", None)
     for offer in offers if ask is not None else ():
@@ -188,7 +188,7 @@ class Experiments(Bridge):
     offers = state("QVariantList", [])
     shown = state("QVariantList", [])
     lastUsed = state(str, "")
-    lastValues = state("QVariantMap", {})
+    lastParameters = state("QVariantMap", {})
     loading = state(bool, False)
     filterChanged = Signal()
     done = Signal(str, str)  # action, detail
@@ -375,7 +375,7 @@ class Experiments(Bridge):
         )
         self.lastUsed = last
         values = _last_map(fresh.get(last), self._last_read)
-        self.lastValues = values
+        self.lastParameters = values
 
     def _read_done(self, outcome: Any) -> None:
         again, self._again = self._again, False

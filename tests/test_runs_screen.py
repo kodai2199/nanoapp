@@ -292,7 +292,7 @@ def test_the_menu_of_a_row_reaches_the_bridge(
 ) -> None:
     screen = runs_screen(mixed)
     wanted: list[tuple] = []
-    screen.runs.valuesWanted.connect(lambda *a: wanted.append(a))
+    screen.runs.parametersWanted.connect(lambda *a: wanted.append(a))
     press(screen, Qt.Key.Key_Down, 3)
     open_row_menu(screen)
     ids = [

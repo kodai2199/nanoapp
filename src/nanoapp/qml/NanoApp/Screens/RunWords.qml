@@ -205,8 +205,8 @@ QtObject {
             return qsTr("show it in the file manager")
         case "trash":
             return qsTr("move the run to the trash")
-        case "useValues":
-            return qsTr("use the values of the run")
+        case "useParameters":
+            return qsTr("use the parameters of the run")
         case "showFolder":
             return qsTr("show it in the file manager")
         case "copyDetails":

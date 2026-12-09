@@ -54,7 +54,7 @@ WATCHED = (
 SIGNALS = ("clicked()", "toggled()")
 
 _NO_PLUGINS = (
-    "the picture's fake runs have no experiment installed: `Run.useValues` waits for offers that never come "
+    "the picture's fake runs have no experiment installed: `Run.useParameters` waits for offers that never come "
     "(a silent end when no experiment is installed at all; noted in the M6 review, not a regression of this step)"
 )
 _SAME_MESSAGE = "the sheet shows the refusal of the data folder already, and these two would show the same one"

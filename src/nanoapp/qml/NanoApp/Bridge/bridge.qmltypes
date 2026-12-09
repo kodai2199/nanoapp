@@ -462,7 +462,7 @@ Module {
             Parameter { name: "arg2"; type: "QString" }
         }
         Signal {
-            name: "valuesWanted"
+            name: "parametersWanted"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QVariantMap" }
             Parameter { name: "arg3"; type: "QString" }
@@ -522,7 +522,7 @@ Module {
             Parameter { name: "folder"; type: "QString" }
         }
         Method {
-            name: "useValues"
+            name: "useParameters"
             Parameter { name: "folder"; type: "QString" }
         }
         Method {
@@ -563,7 +563,7 @@ Module {
         Property { name: "offers"; type: "QVariantList"; notify: "offersChanged"; index: 0; isReadonly: true }
         Property { name: "shown"; type: "QVariantList"; notify: "shownChanged"; index: 1; isReadonly: true }
         Property { name: "lastUsed"; type: "QString"; notify: "lastUsedChanged"; index: 2; isReadonly: true }
-        Property { name: "lastValues"; type: "QVariantMap"; notify: "lastValuesChanged"; index: 3; isReadonly: true }
+        Property { name: "lastParameters"; type: "QVariantMap"; notify: "lastParametersChanged"; index: 3; isReadonly: true }
         Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 4; isReadonly: true }
         Property { name: "pluginFolders"; type: "QVariantList"; index: 5; isReadonly: true; isConstant: true }
         Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 6 }
@@ -576,7 +576,7 @@ Module {
         Signal { name: "offersChanged" }
         Signal { name: "shownChanged" }
         Signal { name: "lastUsedChanged" }
-        Signal { name: "lastValuesChanged" }
+        Signal { name: "lastParametersChanged" }
         Signal { name: "loadingChanged" }
         Method { name: "refresh" }
         Method { name: "reload" }
@@ -753,13 +753,13 @@ Module {
         }
         Method { name: "defaults" }
         Method {
-            name: "useValues"
+            name: "useParameters"
             Parameter { name: "ref"; type: "QString" }
             Parameter { name: "values"; type: "QVariantMap" }
             Parameter { name: "sample"; type: "QString" }
         }
         Method {
-            name: "useValuesWithRoles"
+            name: "useParametersWithRoles"
             Parameter { name: "ref"; type: "QString" }
             Parameter { name: "values"; type: "QVariantMap" }
             Parameter { name: "sample"; type: "QString" }

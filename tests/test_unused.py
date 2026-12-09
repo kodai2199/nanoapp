@@ -62,13 +62,13 @@ MEMBERS["Shell.dataFolder"] = (
     "the start screen no longer shows the path (Settings does, through Settings.dataFolder); the bridge tests read it"
 )
 
-for _member in ("unavailable runTitle noLimits simulated ended useValues").split():
+for _member in ("unavailable runTitle noLimits simulated ended useParameters").split():
     MEMBERS[f"Run.{_member}"] = (
         "the experiment page and the leaving question use it (step 9)"
     )
 
 for _member in (
-    "Run.pluginError Run.useValuesWithRoles Queue.busy Queue.seriesTargets"
+    "Run.pluginError Run.useParametersWithRoles Queue.busy Queue.seriesTargets"
 ).split():
     MEMBERS[_member] = "M6.4 step 7 (QML) reads it"
 

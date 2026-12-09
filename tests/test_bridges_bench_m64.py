@@ -9,7 +9,8 @@ from typing import Any
 import pytest
 
 from nanoapp import _bench_fake as fake
-from nanoapp.bridges.bench import DASH, convert
+from nanoapp.bridges.bench import convert
+from nanoapp.formatting import DASH
 from nanoapp_core.live import (
     KeptChannel,
     ListView,

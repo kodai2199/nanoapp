@@ -88,15 +88,23 @@ def _work(
     try:
         if stopped.is_set():
             raise StoppedBeforeStart("Stopped before the analysis began.")
-        analyses.run_analysis(
-            runner,
-            ref,
-            folders,
-            params,
-            mapping,
-            user_folder=owner,
-            sample_values=sample_values,
-        )
+        try:
+            analyses.run_analysis(
+                runner,
+                ref,
+                folders,
+                params,
+                mapping,
+                user_folder=owner,
+                sample_values=sample_values,
+            )
+        except StoppedBeforeStart:
+            # The Stop came once the run's folder was made: the core closed its record as
+            # aborted, so it ends as a run does (with its folder), not as a refusal.
+            folder = runner.run_folder()
+            if folder is None:
+                raise
+            return str(folder), "aborted", ""
         if stopped.is_set():  # asked while the runs were read: the runner has one now
             runner.stop()
         result = None

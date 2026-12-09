@@ -6193,6 +6193,10 @@
         <translation>L’elenco delle parti della release non è stato scaricato. Non è stato cambiato nulla; controllare la connessione e riprovare.</translation>
     </message>
     <message>
+        <source>The choice could not be saved: %1. The line stays.</source>
+        <translation>La scelta non può essere salvata: %1. L’avviso resta.</translation>
+    </message>
+    <message>
         <source>Something went wrong: %1. Nothing was changed.</source>
         <translation>Qualcosa è andato storto: %1. Non è stato cambiato nulla.</translation>
     </message>

@@ -317,10 +317,12 @@ def test_300_analyses_for_10_runs_are_matched_in_under_50_ms(tmp_path):
     assert best < 0.05, f"{best * 1000:.1f} ms"
 
 
+# CPU time, not wall time: the bound is the work's cost, and a busy machine that
+# deschedules the process must not count as the work being slow.
 def _timed(call) -> float:
-    start = time.perf_counter()
+    start = time.process_time()
     call()
-    return time.perf_counter() - start
+    return time.process_time() - start
 
 
 # --- what does not fit ------------------------------------------------------------

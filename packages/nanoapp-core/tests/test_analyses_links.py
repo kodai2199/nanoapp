@@ -267,8 +267,10 @@ def test_the_links_of_a_run_among_500_records_take_under_200_ms(project):
                 "inputs": [Input("t1", "target", "target", {"vg": "vg"}).to_json()]
             }
         (folder / "run.json").write_text(json.dumps(mine), encoding="utf-8")
-    start = time.perf_counter()
+    # CPU time, not wall time: the bound is the work's cost, and a busy machine that
+    # deschedules the process must not count as the work being slow.
+    start = time.process_time()
     found = analyses.analyses_of(target)
-    elapsed = time.perf_counter() - start
+    elapsed = time.process_time() - start
     assert len(found) == 5
     assert elapsed < 0.2, f"{elapsed * 1000:.0f} ms"

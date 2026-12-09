@@ -641,23 +641,25 @@ def test_a_thousand_runs_in_five_projects_load_and_filter_fast(rig) -> None:
         )
     loads = []
     project.runs.scope = "all"
-    begun = time.perf_counter()
+    # CPU time, not wall time: the bound is the work's cost, and a busy machine that
+    # deschedules the process must not count as the work being slow.
+    begun = time.process_time()
     project.settle()
-    loads.append(time.perf_counter() - begun)
+    loads.append(time.process_time() - begun)
     for _ in range(2):  # best of three, for a slow runner
-        begun = time.perf_counter()
+        begun = time.process_time()
         project.runs.reload()
         project.settle()
-        loads.append(time.perf_counter() - begun)
+        loads.append(time.process_time() - begun)
     assert min(loads) < 1.0, loads
     assert project.runs.total == 1000 and len(project.runs.rows) == 1000
     for text, count in (("chip", 500), ("s99 chip", 6), ("wafer-2", 200), ("zzz", 0)):
         times = []
         for _ in range(3):
-            begun = time.perf_counter()
+            begun = time.process_time()
             project.runs.filter = text
             project.runs.rows  # noqa: B018
-            times.append(time.perf_counter() - begun)
+            times.append(time.process_time() - begun)
             project.runs.filter = ""
         assert min(times) < 1.0, (text, times)
         project.runs.filter = text

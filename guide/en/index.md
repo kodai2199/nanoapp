@@ -51,12 +51,13 @@ flowchart LR
   classDef queue fill:#d9770626,stroke:#c27a0e
 ```
 
-An [experiment](use/experiments.md) comes from a plugin and has a form of **values**: its parameters, and the settings of the
-channels it uses. **Start** runs the values now; **Add to queue** keeps them for later. The queue runs its entries one after
+An [experiment](use/experiments.md) comes from a plugin and has a form of **parameters**: the experiment's settings for one
+run (sweep range, step, wait…), and the channels it uses. **Start** runs it now with these parameters; **Add to queue** keeps
+them for later. The queue runs its entries one after
 another, and can stop at a [hold](use/run.md#hold-points) until told to go on. A [series](use/run.md#series) adds one entry for
-each value of a parameter or of a channel setting.
+each value of a number parameter.
 
-A [run](use/run.md) is what comes out: the values, the data, the log, and the [bench](use/bench.md) as it was, kept in the
+A [run](use/run.md) is what comes out: the parameters, the data, the log, and the [bench](use/bench.md) as it was, kept in the
 project. An [analysis](use/analyse.md#analyse) is any plugin's fit or computation on one or more runs, and its result is a new
 run. [Compare](use/analyse.md#compare) draws the plots of several runs on one figure.
 

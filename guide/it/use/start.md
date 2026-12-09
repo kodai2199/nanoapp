@@ -61,7 +61,7 @@ La Panoramica non è una quarta sezione, ma il progetto stesso. Sotto il nome, u
 stata fatta l’ultima. Seguono tre schede, nell’ordine in cui si lavora: **Banco di misura**{.ui}, **Esperimenti**{.ui} e
 **Misure**{.ui}. Ciascuna ne mostra lo stato e offre l’azione principale, cioè **Apri il banco**{.ui},
 **Usa questi parametri**{.ui} o **Scegli un esperimento**{.ui}, e **Apri le misure**{.ui}. Il pulsante in alto a destra, come pure
-<kbd>↵</kbd>, esegue il passo successivo: **Apri Curva di trasferimento**, ad esempio, apre quell’esperimento con i valori
+<kbd>↵</kbd>, esegue il passo successivo: **Apri Curva di trasferimento**, ad esempio, apre quell’esperimento con i parametri
 dell’ultima misura e il cursore già su **Avvia**{.ui}. Con <kbd>←</kbd> <kbd>→</kbd> ci si sposta tra le schede.
 
 ![La Panoramica di un progetto](../assets/pictures/overview.png)

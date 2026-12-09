@@ -84,7 +84,7 @@
 
   <div class="space-y-2"><h3 class="text-lg font-bold">D · One manifest model (P4)</h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
-    <li><code class="p">nanoapp_sdk.manifest</code> gains a read-only, standard-library model of a manifest (<code class="p">Manifest</code>, <code class="p">KindSpec</code>, <code class="p">DriverSpec</code>, <code class="p">ExperimentSpec</code>, <code class="p">AnalysisSpec</code>, <code class="p">RoleSpec</code>, <code class="p">ColumnSpec</code>) and the one parser that builds it from the file. The SDK writes manifests with the same classes it reads them with.</li>
+    <li><code class="p">nanoapp_sdk.tooling.manifest</code> gains a read-only, standard-library model of a manifest (<code class="p">Manifest</code>, <code class="p">KindSpec</code>, <code class="p">DriverSpec</code>, <code class="p">ExperimentSpec</code>, <code class="p">AnalysisSpec</code>, <code class="p">RoleSpec</code>, <code class="p">ColumnSpec</code>) and the one parser that builds it from the file. The SDK writes manifests with the same classes it reads them with.</li>
     <li>Core uses it: <code class="p">declared.py</code> goes; <code class="p">live._Kind</code> goes; <code class="p">cli.py</code> and <code class="p">worker.check_declared</code> compare models, not dicts.</li>
     <li>Done when: adding a field to a kind is one edit in the SDK plus its use.</li>
   </ul></div>

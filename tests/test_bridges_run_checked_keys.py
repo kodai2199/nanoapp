@@ -4,7 +4,7 @@ that can alter the check is never taken for a reading and skipped."""
 from types import SimpleNamespace
 
 from nanoapp_core import experiments
-from nanoapp_sdk.manifest import RoleSpec
+from nanoapp_sdk.tooling.manifest import RoleSpec
 from tests.entry_support import experiment_entry
 from nanoapp.bridges.run import _CHECKED_ROLE_KEYS
 

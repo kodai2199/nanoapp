@@ -6,15 +6,15 @@ direttamente dal sorgente. Gli esempi completi e le ragioni dietro ciascun nome 
 
 ## Decoratori {#decorators}
 
-::: nanoapp_sdk.experiment.experiment
+::: nanoapp_sdk.declare.experiment.experiment
     options:
       heading_level: 3
 
-::: nanoapp_sdk.driver.driver
+::: nanoapp_sdk.declare.driver.driver
     options:
       heading_level: 3
 
-::: nanoapp_sdk.analysis.analysis
+::: nanoapp_sdk.declare.analysis.analysis
     options:
       heading_level: 3
 

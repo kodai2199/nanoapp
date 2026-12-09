@@ -4,7 +4,6 @@ run through a worker process (no bench), and the links between a record and the 
 from __future__ import annotations
 
 import threading
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -350,6 +349,13 @@ def test_a_stop_asked_while_the_runs_are_read_is_not_lost(
     assert state == "aborted" and read_record(Path(folder)).raw["state"] == "aborted"
 
 
+def _first_point(lab: Lab) -> bool:
+    runner = lab.bridge._runner_now
+    folder = runner.run_folder() if runner is not None else None
+    journal = folder / "points.jsonl" if folder is not None else None
+    return journal is not None and journal.exists() and journal.stat().st_size > 0
+
+
 def test_a_stop_once_the_record_exists_but_before_the_run_goes_ends_it_as_stopped(
     lab: Lab, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -385,7 +391,8 @@ def test_one_analysis_runs_at_a_time_and_stop_ends_it_as_stopped(lab: Lab) -> No
     assert lab.bridge.running
     lab.bridge.start(MEAN, [one], {}, MAPPING)
     assert lab.refused[-1] == ("start", "busy", "")
-    time.sleep(0.5)
+    # stopped before it is running, the job would end unstarted: wait for its first point
+    until(lambda: _first_point(lab), what="the analysis going")
     lab.bridge.stop()
     folder, state, _ = lab.wait_finished()
     assert state == "aborted" and read_record(Path(folder)).raw["state"] == "aborted"

@@ -14,8 +14,8 @@ from nanoapp_core.formcheck import Pick
 from nanoapp_core.record import RecordError
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
-from nanoapp_sdk._protocol import RemoteError
-from nanoapp_sdk.params import file_name_problem
+from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.declare.params import file_name_problem
 
 HERE = Path(__file__).resolve().parent
 

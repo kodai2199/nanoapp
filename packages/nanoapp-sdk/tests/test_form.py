@@ -14,7 +14,7 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
-from nanoapp_sdk._form import (
+from nanoapp_sdk.declare.form import (
     Form,
     Pick,
     PluginError,

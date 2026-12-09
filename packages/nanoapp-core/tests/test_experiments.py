@@ -18,8 +18,8 @@ from nanoapp_core.live import (
     WalkView,
     ZeroView,
 )
-from nanoapp_sdk import manifest
-from nanoapp_sdk.params import ParameterError, check_values
+from nanoapp_sdk.tooling import manifest
+from nanoapp_sdk.declare.params import ParameterError, check_values
 
 PARAMETERS = [
     {

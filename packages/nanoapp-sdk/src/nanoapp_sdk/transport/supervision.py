@@ -1,0 +1,309 @@
+"""What every worker shares: the protocol output, signs of life, the held-run
+watcher, the base class that says hello, answers ``describe`` and ``shutdown``."""
+
+from __future__ import annotations
+
+import os
+import queue
+import sys
+import threading
+import time
+import traceback
+
+from nanoapp_sdk import __version__
+from nanoapp_sdk.runtime.engine import (
+    _SDK_FOLDER,
+    _run_error,
+)
+from nanoapp_sdk.transport.protocol import (
+    PROTOCOL,
+    Channel,
+    ChannelClosed,
+    RemoteError,
+    decode,
+)
+from nanoapp_sdk.errors import Aborted, ParameterError
+from nanoapp_sdk.tooling.manifest import describe
+
+ALIVE_EVERY = 0.2  # fewest seconds between two ``run.alive`` notices
+_HELD_BEAT = 0.25  # while held, how often the watcher looks (a little over ALIVE_EVERY)
+
+
+class Busy(Exception):
+    """A second run, or a second start, in a worker that serves one at a time."""
+
+
+class NotSupported(Exception):
+    """The driver has no ``discover``."""
+
+
+class StaleRun(Exception):
+    """A request for a run that is not the active one."""
+
+
+class NotConnected(Exception):
+    """The driver has not been connected."""
+
+
+class Closing(Exception):
+    """The input is closed: the worker is leaving, and touches the instrument no more."""
+
+
+def _exit(code: int):
+    """Leave now, after flushing: a thread of the author must not keep the process alive."""
+    for stream in (sys.stderr, sys.__stderr__):
+        try:
+            stream.flush()
+        except (OSError, ValueError, AttributeError):
+            pass
+    os._exit(code)
+
+
+def _where(exc: BaseException) -> str | None:
+    """``file:line`` of the innermost frame outside the SDK, if there is one."""
+    error = _run_error(exc)
+    if not error.file or os.path.abspath(error.file).startswith(_SDK_FOLDER):
+        return None
+    return f"{error.file}:{error.line}"
+
+
+def _remote(exc: BaseException) -> RemoteError:
+    """The error reply for an exception, ``Aborted`` (a ``BaseException``) included."""
+    if isinstance(exc, RemoteError):
+        return exc
+    message = str(exc)
+    if isinstance(exc, Aborted) and not message:
+        message = "the run was stopped"
+    return RemoteError(type(exc).__name__, message, _where(exc))
+
+
+def _need(params: dict, key: str):
+    if key not in params:
+        raise ParameterError(f"the request needs '{key}'")
+    return params[key]
+
+
+class _Writer:
+    """The protocol output. Runs a callback once the next reply has been written.
+
+    Needed because a handler cannot do something *after* its own reply: the reply is
+    written by the Channel when the handler returns.
+    """
+
+    def __init__(self, stream):
+        self._stream = stream
+        self._last = b""
+        self._after = None
+
+    def after_reply(self, callback) -> None:
+        self._after = callback
+
+    def write(self, data) -> None:
+        self._stream.write(data)
+        self._last = data
+
+    def flush(self) -> None:
+        self._stream.flush()
+        after = self._after
+        if after is not None and self._is_reply(self._last):
+            self._after = None
+            after()
+
+    def close(self) -> None:
+        self._stream.close()
+
+    @staticmethod
+    def _is_reply(data) -> bool:
+        try:
+            frame = decode(data)
+        except ValueError:
+            return False
+        ident = frame.get("id")
+        return (
+            isinstance(ident, int)
+            and not isinstance(ident, bool)
+            and "method" not in frame
+        )
+
+
+class _Alive:
+    """``run.alive``: a sign of life, never more often than once per ``ALIVE_EVERY``.
+
+    Called only where the SDK's own code runs between two calls of the author's
+    driver (a checkpoint, a wait, a hold): never while a driver method is blocked, so
+    that silence means a hung driver.
+    """
+
+    def __init__(self, notify, run):
+        self._notify = notify
+        self._run = run
+        self._lock = threading.Lock()
+        self._last = float("-inf")
+
+    def __call__(self) -> None:
+        now = time.monotonic()
+        with self._lock:
+            if now - self._last < ALIVE_EVERY:
+                return
+            self._last = now
+        self._notify("run.alive", run=self._run)
+
+
+class _Beat:
+    """The control a ``Link`` uses: the run's, and a sign of life after each wait."""
+
+    def __init__(self, control, alive):
+        self._control = control
+        self._alive = alive
+
+    def checkpoint(self) -> None:
+        self._control.checkpoint()
+        self._alive()
+
+    def sleep(self, seconds) -> None:
+        # In pieces, so a long wait is not silent; Pause and Stop act in each piece.
+        if not isinstance(seconds, (int, float)) or not seconds > ALIVE_EVERY:
+            self._control.sleep(seconds)
+            self._alive()
+            return
+        remaining = float(seconds)
+        while remaining > 0:
+            piece = min(remaining, ALIVE_EVERY)
+            self._control.sleep(piece)
+            self._alive()
+            remaining -= piece
+
+
+class _Watcher(threading.Thread):
+    """Tells ``on_held(True|False)`` when the run's control starts and stops holding.
+
+    While it holds, also calls ``alive`` repeatedly: a held run is waiting in the SDK,
+    not in a driver method. ``end`` stops it; a hold still open then is reported closed.
+    """
+
+    def __init__(self, control, on_held, alive=None):
+        super().__init__(daemon=True, name="held-watcher")
+        self._control = control
+        self._on_held = on_held
+        self._alive = alive
+        self._over = threading.Event()
+
+    def run(self) -> None:
+        held = False
+        while not self._over.is_set():
+            now = self._control.wait_held_change(held, _HELD_BEAT if held else None)
+            if self._over.is_set():
+                break
+            if now != held:
+                held = now
+                self._on_held(held)
+            if held and self._alive is not None:
+                self._alive()
+        if held:
+            self._on_held(False)
+
+    def end(self) -> None:
+        self._over.set()
+        self._control.finish()  # wakes the watcher
+        if self.is_alive():
+            self.join(2)
+
+
+class _Worker:
+    """What both kinds share: the Channel, hello, ``describe``, ``shutdown``, end of input."""
+
+    kind = ""
+
+    def __init__(self, entry, obj, out, source):
+        self._entry = entry
+        self._obj = obj
+        self._writer = _Writer(out)
+        self._channel = Channel(
+            source,
+            self._writer,
+            on_request=self._on_request,
+            on_notice=self._on_notice,
+            on_close=self._on_close,
+            name="worker",
+        )
+        self._wake = threading.Event()
+        self._closed = False
+        self._leaving = False  # a ``shutdown`` was asked
+        self._handlers = {"describe": self._describe, "shutdown": self._shutdown}
+        self._notices = {}
+        self._actions: queue.Queue = queue.Queue()
+        threading.Thread(target=self._act_loop, daemon=True, name="control").start()
+
+    def serve(self) -> int:
+        """Say hello and serve until ``shutdown`` or the end of input; the exit code."""
+        self.notify(
+            "hello",
+            protocol=PROTOCOL,
+            sdk=__version__,
+            kind=self.kind,
+            pid=os.getpid(),
+            entry=self._entry,
+        )
+        self._channel.start()
+        self._wake.wait()
+        if self._leaving:
+            return 0
+        self._end_of_input()
+        return 0
+
+    def notify(self, method: str, **params) -> None:
+        try:
+            self._channel.notify(method, **params)
+        except ChannelClosed:
+            pass
+
+    # -- plumbing --------------------------------------------------------------------
+
+    def _on_request(self, method, params):
+        handler = self._handlers.get(method)
+        if handler is None:
+            raise LookupError(f"no method {method!r}")
+        try:
+            return handler(params)
+        except BaseException as exc:  # Aborted, and a driver's SystemExit, too
+            raise _remote(exc) from None
+
+    def _on_notice(self, method, params) -> None:
+        handler = self._notices.get(method)
+        if handler is not None:
+            handler(params)
+
+    def _on_close(self) -> None:
+        self._closed = True
+        self._input_closed()
+        self._wake.set()
+
+    def _input_closed(self) -> None:
+        """The input ended; called on whatever thread saw it, must not block."""
+
+    def _end_of_input(self) -> None:
+        """The input ended without ``shutdown``; leave the instrument safe."""
+
+    def _act(self, action) -> None:
+        """Do ``action`` on the control thread, in the order notices came."""
+        self._actions.put(action)
+
+    def _act_loop(self) -> None:
+        while True:
+            action = self._actions.get()
+            try:
+                action()
+            except Exception:
+                traceback.print_exc()
+
+    def _describe(self, params):
+        return describe(self._entry, self._obj)
+
+    def _shutdown(self, params):
+        self._leaving = True
+        self._before_leaving()
+        self._writer.after_reply(self._wake.set)
+        return {}
+
+    def _before_leaving(self) -> None:
+        pass

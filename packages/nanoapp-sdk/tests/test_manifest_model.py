@@ -4,8 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_sdk import kinds, manifest
-from nanoapp_sdk._manifest_model import (
+from nanoapp_sdk import kinds
+
+from nanoapp_sdk.tooling import manifest
+from nanoapp_sdk.tooling.manifest_model import (
     DriverSpec,
     KindSpec,
     ManifestError,

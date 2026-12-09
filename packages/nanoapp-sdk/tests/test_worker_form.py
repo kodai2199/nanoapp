@@ -13,8 +13,10 @@ import time
 
 import pytest
 
-from nanoapp_sdk import _worker, kinds
-from nanoapp_sdk._protocol import Channel, RemoteError, decode
+from nanoapp_sdk import kinds
+
+from nanoapp_sdk.transport import driver_dispatch
+from nanoapp_sdk.transport.protocol import Channel, RemoteError, decode
 
 WAIT = 5
 
@@ -364,8 +366,8 @@ def test_a_layout_the_rules_refuse_refuses_the_start_before_any_call(start):
 def test_the_kind_names_a_driver_may_be_asked_for_skip_kinds_built_from_data():
     built = kinds.from_data({"name": "OnlyFromData", "methods": ["go"]})
     assert built.__name__ == "OnlyFromData"
-    assert "OnlyFromData" not in _worker._kind_names()
-    assert "SourceMeter" in _worker._kind_names()
+    assert "OnlyFromData" not in driver_dispatch._kind_names()
+    assert "SourceMeter" in driver_dispatch._kind_names()
 
 
 # --- fix 10d: a hidden field's problem is dropped; the layout runs once per run ------------

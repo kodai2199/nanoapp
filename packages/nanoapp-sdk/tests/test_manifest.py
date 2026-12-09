@@ -5,9 +5,11 @@ import tomllib
 
 import pytest
 
-from nanoapp_sdk import ParameterError, kinds, manifest
-from nanoapp_sdk.manifest import BEGIN, END, ManifestError
-from nanoapp_sdk.params import check_values
+from nanoapp_sdk import ParameterError, kinds
+
+from nanoapp_sdk.tooling import manifest
+from nanoapp_sdk.tooling.manifest import BEGIN, END, ManifestError
+from nanoapp_sdk.declare.params import check_values
 
 AUTHOR_PART = """\
 [project]
@@ -433,7 +435,7 @@ def test_check_plugin_defaults_to_the_folder_of_the_calling_test(tmp_path):
     manifest.sync(folder)
     test_file = folder / "test_it.py"
     test_file.write_text(
-        "from nanoapp_sdk import manifest\n\ndef call():\n    manifest.check_plugin()\n",
+        "from nanoapp_sdk.tooling import manifest\n\ndef call():\n    manifest.check_plugin()\n",
         encoding="utf-8",
     )
     namespace = {"__file__": str(test_file)}

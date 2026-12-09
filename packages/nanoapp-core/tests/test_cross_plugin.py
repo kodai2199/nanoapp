@@ -5,7 +5,7 @@ from pathlib import Path
 
 from nanoapp_core import bench
 from nanoapp_core.runstate import RunState
-from nanoapp_sdk._protocol import PROTOCOL
+from nanoapp_sdk.transport.protocol import PROTOCOL
 
 _spec = importlib.util.spec_from_file_location(
     "roles_rig", Path(__file__).with_name("roles_rig.py")

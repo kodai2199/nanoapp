@@ -38,8 +38,8 @@ import types
 import typing
 import unicodedata
 
-from ._text import check_text, plain
-from .errors import DeclarationError, ParameterError
+from nanoapp_sdk._text import check_text, plain
+from nanoapp_sdk.errors import DeclarationError, ParameterError
 
 __all__ = ["File", "Group", "Param", "Settings", "check_value", "check_values"]
 
@@ -541,7 +541,7 @@ def check_value(spec: dict, value):
     Example:
 
         >>> from nanoapp_sdk import ParameterError
-        >>> from nanoapp_sdk.params import check_value
+        >>> from nanoapp_sdk.declare.params import check_value
         >>> vds = {"name": "vds", "type": "float", "default": 0.1, "min": -1.0, "max": 1.0}
         >>> check_value(vds, 1)
         1.0
@@ -686,7 +686,7 @@ def check_values(specs, given: dict | None) -> dict:
 
     Example:
 
-        >>> from nanoapp_sdk.params import check_values
+        >>> from nanoapp_sdk.declare.params import check_values
         >>> vds = {"name": "vds", "type": "float", "default": 0.1, "min": -1.0, "max": 1.0}
         >>> check_values([vds], None)
         {'vds': 0.1}
@@ -832,7 +832,7 @@ class Settings:
     Example:
 
         >>> from nanoapp_sdk import Param
-        >>> from nanoapp_sdk.params import Settings
+        >>> from nanoapp_sdk.declare.params import Settings
         >>> class Source(Settings):
         ...     use: str = Param("fixed", choices=("fixed", "inner"))
         ...     value: float = Param(0.0, unit="V", when=("use", "fixed"))

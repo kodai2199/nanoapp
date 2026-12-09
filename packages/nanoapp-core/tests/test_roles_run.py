@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from nanoapp_core import bench, plugins
-from nanoapp_sdk import manifest
+from nanoapp_sdk.tooling import manifest
 
 HERE = Path(__file__).resolve().parent
 REAL_PLUGINS = HERE.parents[2] / "plugins"

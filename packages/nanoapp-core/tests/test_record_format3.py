@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import export as export_module
-from nanoapp_core.datafolder import DataFolder, last_values, set_notes
+from nanoapp_core.datafolder import DataFolder, last_parameters, set_notes
 from nanoapp_core.record import (
     RECORD_FORMAT,
     RUN_FILE,
@@ -225,7 +225,7 @@ def test_a_run_of_another_format_is_not_opened_listed_tidied_or_read_for_values(
         set_notes(old, "again")
     # the list leaves it out, as it does any record it cannot read; the other shows
     assert [s.folder.name for s in DataFolder(tmp_path).runs(user)] == ["new"]
-    assert last_values(user / "Graphene", "Transfer curve") is not None
+    assert last_parameters(user / "Graphene", "Transfer curve") is not None
     assert snapshot(old) == before  # nothing was written
 
 

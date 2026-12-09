@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
-import inspect
-import linecache
 import math
-import os
 import types
 import typing
 from dataclasses import dataclass, field
 
-from . import kinds as _kinds
-from ._text import check_text
-from .errors import DeclarationError
-from .params import Param, Settings, _check_folding, _check_when
+from nanoapp_sdk import kinds as _kinds
+from nanoapp_sdk._text import check_text
+from nanoapp_sdk.errors import DeclarationError
+from nanoapp_sdk.declare._signature import (
+    arguments_after_run,
+    checked_name,
+    refuser,
+    takes_form,
+    where_of,
+)
+from nanoapp_sdk.declare.params import Param, Settings, _check_folding, _check_when
 
 __all__ = [
     "Column",
@@ -317,9 +321,7 @@ class ExperimentSpec:
     )
     columns: dict  # column name -> unit, in the declared order (empty with a layout)
     plots: tuple  # (x, y) pairs; a Plot or a Map where it asks for more
-    parameters: (
-        tuple  # plain-data parameters (see nanoapp_sdk.params), in argument order
-    )
+    parameters: tuple  # plain-data parameters (see nanoapp_sdk.declare.params), in argument order
     in_name: tuple = ()  # names of the parameters that go into the run folder's name
     kind: str = "experiment"
     column_labels: dict = field(default_factory=dict)  # column name -> label, if given
@@ -482,23 +484,16 @@ def experiment(
     """
 
     def decorate(func):
-        where = _where(func)
+        where = where_of(func)
+        refuse = refuser(where)
 
-        def refuse(message):
-            raise DeclarationError(f"{where} {message}")
-
-        try:
-            text = check_text(
-                name, "the experiment's name", '"Transfer curve"', blank_ok=False
-            )
-        except DeclarationError as error:
-            refuse(str(error))
+        text = checked_name(refuse, name, "the experiment's name", '"Transfer curve"')
         for option, given in (
             ("check", check),
             ("layout", layout),
             ("confirm", confirm),
         ):
-            if given is not None and not _takes_form(given):
+            if given is not None and not takes_form(given):
                 refuse(
                     f"{option} must be a function of one argument, the form: "
                     f"write 'def {option}(form): ...'; got {given!r}"
@@ -521,28 +516,9 @@ def experiment(
             units, labels = _check_columns(columns, refuse)
             plot_list = _check_plots(plots, units, refuse)
 
-        try:
-            arguments = list(inspect.signature(func, eval_str=True).parameters.values())
-        except (
-            Exception
-        ) as error:  # NameError, SyntaxError...: an annotation is not readable
-            refuse(_unreadable(func, error))
-        if not arguments or arguments[0].name != "run":
-            refuse("the first argument must be called 'run': write def f(run, ...)")
         roles, parameters = [], []
-        for arg in arguments[1:]:
+        for arg in arguments_after_run(func, refuse, "parameter or instrument"):
             arg_name, annotation, default = arg.name, arg.annotation, arg.default
-            if arg.kind in (arg.VAR_POSITIONAL, arg.VAR_KEYWORD):
-                refuse(
-                    f"'{arg_name}': *args and **kwargs are not allowed; name each argument"
-                )
-            if arg.kind is not arg.POSITIONAL_OR_KEYWORD:
-                refuse(f"'{arg_name}': write it as an ordinary argument")
-            if arg_name == "field":
-                refuse(
-                    "'field': this name is taken by Form.field(name); "
-                    "call the parameter or instrument something else"
-                )
             if isinstance(default, Param):
                 try:
                     parameters.append(default.describe(arg_name, annotation))
@@ -633,19 +609,6 @@ def _check_analyses(analyses, refuse) -> list:
             refuse(f"analyses lists '{item}' twice")
         listed.append(item)
     return listed
-
-
-def _takes_form(func) -> bool:
-    """True when ``func`` can be called with the form as its one positional argument."""
-    if not callable(func):
-        return False
-    try:
-        inspect.signature(func).bind(None)
-    except TypeError:
-        return False
-    except ValueError:  # a signature that cannot be read: take it on trust
-        pass
-    return True
 
 
 def _check_columns(columns, refuse) -> tuple:
@@ -1009,43 +972,3 @@ def _role(name, annotation, default, empty, refuse, namespace=None):
         label=label,
         help=help_,
     )
-
-
-def _annotation_texts(func) -> dict:
-    """The annotations of ``func`` as written; from 3.14 reading them may itself raise NameError."""
-    try:
-        import annotationlib  # Python 3.14 and newer
-    except ImportError:
-        return getattr(func, "__annotations__", {})
-    return annotationlib.get_annotations(func, format=annotationlib.Format.STRING)
-
-
-def _unreadable(func, error) -> str:
-    """The message for an annotation of ``func`` that ``eval_str`` could not evaluate."""
-    hint = (
-        "import every name an annotation uses at module level, not under "
-        "TYPE_CHECKING or inside a function"
-    )
-    namespace = dict(getattr(func, "__globals__", {}))
-    for argument, text in _annotation_texts(func).items():
-        if isinstance(text, str):
-            try:
-                eval(text, namespace)
-            except Exception as problem:
-                return (
-                    f"'{argument}': the annotation {text!r} cannot be read "
-                    f"({problem}); {hint}"
-                )
-    return f"the annotations cannot be read ({error}); {hint}"
-
-
-def _where(func) -> str:
-    """``file.py:line`` of the ``def`` line (the decorators come before it)."""
-    code = func.__code__
-    line = code.co_firstlineno
-    lines = linecache.getlines(code.co_filename)
-    for number in range(line, len(lines) + 1):
-        if lines[number - 1].lstrip().startswith(("def ", "async def ")):
-            line = number
-            break
-    return f"{os.path.basename(code.co_filename)}:{line}:"

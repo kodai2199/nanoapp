@@ -89,7 +89,7 @@ nei dati vale `nan`.
 
 ## Leggere una misura {#input-run}
 
-Ogni `r` di `runs` è un `InputRun` (definito in `nanoapp_sdk.analysis`):
+Ogni `r` di `runs` è un `InputRun` (definito in `nanoapp_sdk.declare.analysis`):
 
 | Nome | Che cos’è |
 |---|---|

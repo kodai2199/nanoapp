@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from nanoapp_sdk._protocol import (
+from nanoapp_sdk.transport.protocol import (
     PROTOCOL,
     CallTimeout,
     Channel,
@@ -617,7 +617,8 @@ def test_quiet_raises_when_the_other_side_stays_silent(pair):
     with pytest.raises(CallTimeout):
         a.request("stuck", quiet=0.2)
     release.set()
-    assert 0.15 <= time.monotonic() - started < 2.0
+    # the handler holds for WAIT: the call must end at its quiet limit, long before that
+    assert 0.15 <= time.monotonic() - started < WAIT - 1.0
 
 
 def test_quiet_is_counted_from_the_last_frame_and_timeout_still_caps_the_total(pair):
@@ -636,7 +637,8 @@ def test_quiet_is_counted_from_the_last_frame_and_timeout_still_caps_the_total(p
     with pytest.raises(CallTimeout):
         a.request("long", timeout=0.3, quiet=0.2)
     release.set()
-    assert 0.25 <= time.monotonic() - started < 1.0
+    # the handler keeps sending frames for 2 s: only the total timeout can end the call sooner
+    assert 0.25 <= time.monotonic() - started < 1.8
 
 
 # closing

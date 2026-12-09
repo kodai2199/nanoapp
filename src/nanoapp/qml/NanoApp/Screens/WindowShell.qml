@@ -149,7 +149,7 @@ Item {
                             nextItem: nav.firstFoot
                             onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
                             onGoTo: name => root.win.chooseSection(name)
-                            // The experiment's page, its last values in the form, Start in focus.
+                            // The experiment's page, its last parameters in the form, Start in focus.
                             onRunAgainAsked: ref => {
                                 experimentPage.startOnOpen(ref)
                                 Experiments.open(ref)

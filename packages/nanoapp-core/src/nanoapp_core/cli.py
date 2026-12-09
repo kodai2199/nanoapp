@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from nanoapp_sdk.cli import (
+from nanoapp_sdk.tooling.cli import (
     _MIN_WIDTH,
     _cell,
     _CliError,

@@ -1,4 +1,4 @@
-"""What can run on a bench: offers, the first thing in the way, and the form's values."""
+"""What can run on a bench: offers, the first thing in the way, and the form's parameters."""
 
 from __future__ import annotations
 
@@ -18,8 +18,8 @@ from nanoapp_core.live import (
     WalkView,
     ZeroView,
 )
-from nanoapp_sdk import manifest
-from nanoapp_sdk.params import ParameterError, check_values
+from nanoapp_sdk.tooling import manifest
+from nanoapp_sdk.declare.params import ParameterError, check_values
 
 PARAMETERS = [
     {
@@ -353,7 +353,7 @@ def test_a_driver_plugin_gives_no_offer(tmp_path) -> None:
     assert offers([tmp_path], None, prepared=lambda _: True) == []
 
 
-# the form's values
+# the form's parameters
 
 
 def sdk_accepts(entry, values) -> bool:

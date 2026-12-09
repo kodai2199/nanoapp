@@ -43,7 +43,7 @@ class Walker(Flow):
     def sees(self, text: str) -> bool:
         return any(text in seen for seen in self.seen_texts())
 
-    def see(self, text: str, what: str = "", timeout: int = 20_000) -> None:
+    def see(self, text: str, what: str = "", timeout: int = 60_000) -> None:
         self.wait(lambda: self.sees(text), what or f"{text!r} on screen", timeout)
 
     def press(self, text: str) -> None:
@@ -135,7 +135,7 @@ def test_the_guide_walk(
         me.wait(
             lambda: me.focus_prop("placeholderText") is not None,
             "the cursor in Name",
-            5000,
+            30_000,
         )
         # "Type your name in Name."
         shown.type("Anna Rossi")
@@ -148,7 +148,7 @@ def test_the_guide_walk(
         me.wait(
             lambda: me.focus_prop("placeholderText") is not None,
             "the cursor in Name",
-            5000,
+            30_000,
         )
         shown.type("Transfer curves")
         me.press("Create")

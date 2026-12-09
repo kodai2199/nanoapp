@@ -221,9 +221,11 @@ def test_a_run_of_100_000_points_is_prepared_and_encoded_in_well_under_2_s(
     rows = [{"vg": i * 1e-3, "ids": math.sin(i), "vds": 0.1} for i in range(100_000)]
     run = make_run(project, "r1", rows, {"vg": "V", "ids": "mA", "vds": "V"})
     offer = offer_of(tmp_path, {"vg": "V", "ids": "A", "vds": "V"}, [run])
-    start = time.perf_counter()
+    # CPU time, not wall time: the bound is the work's cost, and a busy machine that
+    # deschedules the process must not count as the work being slow.
+    start = time.process_time()
     payload = analyses.prepare(offer, [run])
     text = json.dumps(payload)
-    elapsed = time.perf_counter() - start
+    elapsed = time.process_time() - start
     assert len(payload[0]["columns"]["vg"]) == 100_000 and len(text) > 1_000_000
     assert elapsed < 2.0, f"{elapsed:.2f} s"

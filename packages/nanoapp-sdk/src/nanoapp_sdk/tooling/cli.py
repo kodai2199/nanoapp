@@ -9,15 +9,17 @@ import sys
 import threading
 from pathlib import Path
 
-from nanoapp_sdk import _worker, kinds, manifest
-from nanoapp_sdk._control import Control
-from nanoapp_sdk._engine import Result, _run_error, bind, execute
-from nanoapp_sdk._form import layout_parts
-from nanoapp_sdk.analysis import input_sets
+from nanoapp_sdk import kinds
+from nanoapp_sdk.runtime.control import Control
+from nanoapp_sdk.runtime.engine import Result, _run_error, bind, execute
+from nanoapp_sdk.declare.analysis import input_sets
+from nanoapp_sdk.declare.form import layout_parts
+from nanoapp_sdk.declare.params import check_values
 from nanoapp_sdk.errors import ParameterError
-from nanoapp_sdk.manifest import ManifestError
-from nanoapp_sdk.params import check_values
 from nanoapp_sdk.testing import SimSourceMeter, _with_defaults
+from nanoapp_sdk.tooling import manifest
+from nanoapp_sdk.tooling.manifest import ManifestError
+from nanoapp_sdk.transport import worker
 
 PROGRAM = "python -m nanoapp_sdk"
 _TRUE = ("true", "yes", "on", "1")
@@ -60,7 +62,7 @@ def main(argv=None, folder=None) -> int:
         if words[:1] == ["worker"]:  # the app core's, not the author's: no help text
             if len(words) != 2:
                 raise _CliError("worker needs one argument, module:object")
-            return _worker.main(words[1])
+            return worker.main(words[1])
         args = parser.parse_args(argv)
         if args.command is None:
             parser.print_help()

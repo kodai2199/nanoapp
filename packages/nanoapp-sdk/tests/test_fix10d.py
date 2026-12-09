@@ -10,9 +10,9 @@ from nanoapp_sdk import (
     kinds,
     testing,
 )
-from nanoapp_sdk._control import Control
-from nanoapp_sdk._engine import execute
-from nanoapp_sdk._form import collect_form, run_check
+from nanoapp_sdk.runtime.control import Control
+from nanoapp_sdk.runtime.engine import execute
+from nanoapp_sdk.declare.form import collect_form, run_check
 
 
 class DC(kinds.Kind):

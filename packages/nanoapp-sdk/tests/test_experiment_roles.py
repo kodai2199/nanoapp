@@ -14,7 +14,7 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
-from nanoapp_sdk.experiment import RoleSpec
+from nanoapp_sdk.declare.experiment import RoleSpec
 
 
 class DC(kinds.Kind):

@@ -88,9 +88,9 @@ def test_the_experiment_page_shows_until_the_user_goes_back_to_the_list(
     run_set.experiments.open(REF)  # opening one brings the page back
     assert nav.screen == "experiment"
     nav.closePage()
-    run_set.runs.valuesWanted.emit(
+    run_set.runs.parametersWanted.emit(
         "plug:mod:exp", {}, "r", {}
-    )  # a past run's values too
+    )  # a past run's parameters too
     assert nav.screen == "experiment"
 
 

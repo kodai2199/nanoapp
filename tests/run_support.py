@@ -20,7 +20,7 @@ from nanoapp.bridges.run import Run
 from nanoapp.bridges.runs import Runs
 from nanoapp_core.experiments import Offer
 from nanoapp_core.errors import Blocker, RunRefused
-from nanoapp_sdk.manifest import ExperimentSpec
+from nanoapp_sdk.tooling.manifest import ExperimentSpec
 from nanoapp_core.formcheck import ConfirmResult, FormResult
 from nanoapp_core.runcontrol import LeftBehind, Request, RunView
 
@@ -359,7 +359,7 @@ def record_run(
     values: dict[str, Any] | None = None,
     sample: str = "",
 ) -> Path:
-    """A run folder with the record the core reads (`last_values`, `Runs`)."""
+    """A run folder with the record the core reads (`last_parameters`, `Runs`)."""
     from nanoapp_core.record import RECORD_FORMAT, write_json
 
     folder.mkdir(parents=True, exist_ok=True)

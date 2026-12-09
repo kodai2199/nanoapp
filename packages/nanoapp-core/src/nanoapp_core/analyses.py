@@ -20,7 +20,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from nanoapp_sdk.manifest import AnalysisSpec
+from nanoapp_sdk.tooling.manifest import AnalysisSpec
 
 from nanoapp_core import names, samples, table
 from nanoapp_core.datafolder import RunSummary, _subfolders, _summary, is_run
@@ -583,7 +583,7 @@ def run_analysis(
     """Start the analysis `ref` on `runs` through `runner` (no bench); returns the run id.
 
     `runs` are folders (or ``RunSummary`` / ``StoredRun``) of finished runs. `params` are
-    the analysis's form values; `mapping` the run column for each input column (default:
+    the analysis's form parameters; `mapping` the run column for each input column (default:
     the pre-picks). A ``Param(remember="sample")`` field has one value per sample:
     `sample_values` is ``{sample: {field: value}}`` (a sample missing there takes the
     field from `params`, else what the sample remembers), and each run's input carries its

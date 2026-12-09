@@ -83,7 +83,7 @@ class Navigator(Bridge):
         ):
             signal.connect(self._refresh)
         experiments.done.connect(self._experiments_done)
-        runs.valuesWanted.connect(self._values_wanted)
+        runs.parametersWanted.connect(self._parameters_wanted)
         self._refresh()
 
     # What follows from the other bridges.
@@ -135,7 +135,7 @@ class Navigator(Bridge):
             self._page_closed = False
             self._refresh()
 
-    def _values_wanted(self, *_: Any) -> None:
+    def _parameters_wanted(self, *_: Any) -> None:
         self._page_closed = False
         self._refresh()
 

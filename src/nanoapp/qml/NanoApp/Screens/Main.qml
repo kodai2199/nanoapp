@@ -25,6 +25,8 @@ ApplicationWindow {
     // traffic lights, moving and resizing, and our content extends under its bar. The one place
     // this is decided; `Theme` and the title bar controls follow it.
     readonly property bool ownFrame: !(Qt.platform.os === "osx" || Qt.platform.os === "macos")
+    // The height of the system's title bar over our content, as Qt reports it (0 off macOS, or when it knows none).
+    readonly property int safeTop: SafeArea.margins.top
     readonly property bool overlayOpen: newUser.opened || newProject.opened || renameProject.opened || removeUser.opened
         || removeProject.opened || settings.opened || help.opened || finder.opened || menu.opened || bench.overlayOpen
         || runsScreen.overlayOpen || experimentPage.overlayOpen || leavingSheet.opened
@@ -627,11 +629,18 @@ ApplicationWindow {
         property: "titleInsetRight"
         value: win.ownFrame ? windowButtons.width : 0
     }
-    // The traffic lights' room: Qt's safe area tells the bar's height, not their width, so 72.
+    // The traffic lights' room: Qt's safe area tells the bar's height, not their width, so the width is fixed
+    // (72) and the height is read.
     Binding {
         target: Theme
         property: "titleInsetLeft"
         value: win.ownFrame ? 0 : Theme.trafficLightsWidth
+    }
+    // The system title bar's height: Qt's safe area, or the standard bar when it reports none.
+    Binding {
+        target: Theme
+        property: "titleInsetTop"
+        value: win.ownFrame ? 0 : win.safeTop > 0 ? win.safeTop : Theme.macTitleBarHeight
     }
     Binding {
         target: Theme

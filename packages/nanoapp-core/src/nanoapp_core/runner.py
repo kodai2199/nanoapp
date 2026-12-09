@@ -2011,6 +2011,8 @@ class Runner:
             "safe",
             quiet=self._bench.instruments[name].call_timeout,
             run=run.id,
+            failed=run.machine.result
+            is RunState.FAILED,  # a kept channel goes to zero too
         )
         results = reply.get("results") if isinstance(reply, dict) else None
         if isinstance(reply, dict):  # channels the driver left as they are (step 3b-2)

@@ -101,6 +101,13 @@ class RunMachine:
             return self._state
 
     @property
+    def result(self) -> RunState:
+        """The state the run will end in (FAILED until the body has ended): DONE, ABORTED
+        (the user stopped it, even if the process then crashed) or FAILED."""
+        with self._lock:
+            return self._result
+
+    @property
     def stop_requested(self) -> bool:
         with self._lock:
             return self._stop_requested

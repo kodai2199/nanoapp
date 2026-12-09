@@ -889,12 +889,15 @@ class _DriverWorker(_Worker):
             active = self._the_run(params)
             active.control.disarm()
             results, kept = {}, {}
+            failed = params.get("failed") is True  # a failed run keeps nothing on
             for name, (kind, link) in active.links.items():
                 if not self._connected:
                     results[name] = "the driver is not connected"
                     continue
                 try:
-                    if link.at_end == "keep":  # left as it is, and said so
+                    if (
+                        link.at_end == "keep" and not failed
+                    ):  # left as it is, and said so
                         state = kept_state(kind, link)
                         if state is not None:
                             kept[name] = state

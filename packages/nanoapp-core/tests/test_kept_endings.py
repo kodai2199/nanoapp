@@ -1,0 +1,132 @@
+"""How a run's ending treats a channel it keeps on: a run that finishes or is stopped by the
+user leaves it where it is; a run that fails brings it to zero, like any other channel, and
+an instrument that cannot be reached is reported not safe. Real workers on file meters; the
+experiments are in `plugins/keeps`."""
+
+import importlib.util
+import os
+import signal
+import sys
+from pathlib import Path
+
+import pytest
+
+from nanoapp_core.runstate import RunMachine, RunState
+
+_spec = importlib.util.spec_from_file_location(
+    "kept_rig", Path(__file__).with_name("kept_rig.py")
+)
+rig = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(rig)
+make_rig, token, run = rig.make_rig, rig.token, rig.run
+until, exp, BOTH = rig.until, rig.exp, rig.BOTH
+filemeter = rig.filemeter
+linux_only = pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
+HELD = {"gate": {"value": 0.5, "unit": "V"}}
+
+
+def gate_at(tmp_path):
+    return filemeter.last(tmp_path / "m")["a"]
+
+
+def set_by_the_run(tmp_path):
+    until(
+        lambda: any(v == 0.5 for _, v in filemeter.voltages(tmp_path / "m")),
+        "the run to set the gate",
+    )
+
+
+def stop_when_set(tmp_path):
+    def meanwhile(runner):
+        set_by_the_run(tmp_path)
+        assert runner.stop()
+
+    return meanwhile
+
+
+def kill_the_driver(bench, tmp_path):
+    def meanwhile(runner):
+        set_by_the_run(tmp_path)
+        os.kill(bench.live.pids()[0], signal.SIGKILL)
+
+    return meanwhile
+
+
+def test_a_run_that_finishes_leaves_the_kept_channel_on(make_rig, tmp_path, run):
+    bench = rig.two_rig(make_rig, tmp_path)
+    out = run(bench, BOTH, exp("keeps_gate"), {"level": 0.5})
+    assert out.result.state is RunState.DONE and out.result.safe
+    assert out.result.kept == HELD and gate_at(tmp_path) == 0.5
+
+
+def test_a_run_stopped_by_the_user_leaves_the_kept_channel_on(make_rig, tmp_path, run):
+    bench = rig.two_rig(make_rig, tmp_path)
+    out = run(bench, BOTH, exp("keeps_then_holds"), meanwhile=stop_when_set(tmp_path))
+    assert out.result is not None, out.refused
+    assert out.result.state is RunState.ABORTED and out.result.safe
+    assert out.result.kept == HELD and gate_at(tmp_path) == 0.5
+    assert bench.role("gate").kept == (0.5, "V")
+
+
+@pytest.mark.parametrize(
+    "experiment", ["keeps_then_fails", "keeps_then_instrument_error", "keeps_then_dies"]
+)
+def test_a_failed_run_brings_the_kept_channel_to_zero(
+    make_rig, tmp_path, run, experiment
+):
+    bench = rig.two_rig(make_rig, tmp_path)
+    out = run(bench, BOTH, exp(experiment))
+    assert out.result.state is RunState.FAILED and out.result.safe
+    assert out.result.kept == {}
+    assert gate_at(tmp_path) == 0.0
+    assert not any("kept on" in text for text in out.logs())
+    bench.wait_until(lambda v: bench.role("gate").kept is None, what="no kept channel")
+    assert bench.live.kept() == []
+
+
+@linux_only
+def test_a_lost_instrument_is_started_again_and_its_kept_channel_zeroed(
+    make_rig, tmp_path, run
+):
+    bench = rig.two_rig(make_rig, tmp_path)
+    out = run(
+        bench,
+        BOTH,
+        exp("keeps_then_calls"),
+        meanwhile=kill_the_driver(bench, tmp_path),
+    )
+    assert out.result.state is RunState.FAILED and out.result.safe
+    assert out.result.kept == {} and gate_at(tmp_path) == 0.0
+    assert not any("kept on" in text for text in out.logs())
+
+
+@linux_only
+def test_an_instrument_that_cannot_be_reached_is_reported_not_safe(
+    make_rig, tmp_path, run
+):
+    bench = rig.two_rig(make_rig, tmp_path)
+    filemeter.set_flags(tmp_path / "m", fail_connect_from=2)
+    out = run(
+        bench,
+        BOTH,
+        exp("keeps_then_calls"),
+        meanwhile=kill_the_driver(bench, tmp_path),
+    )
+    assert out.result.state is RunState.FAILED and out.result.safe is False
+    (entry,) = out.result.not_safe
+    assert entry.startswith("m: ")
+    assert out.result.kept == {}
+
+
+@pytest.mark.parametrize(
+    "stopped, final", [(True, RunState.ABORTED), (False, RunState.FAILED)]
+)
+def test_a_crash_after_stop_ends_the_run_stopped_and_a_crash_alone_failed(
+    stopped, final
+):
+    machine = RunMachine("r", lambda change: None)
+    machine.started()
+    if stopped:
+        assert machine.stop()
+    machine.body_ended("crashed", "the process died")
+    assert machine.result is final

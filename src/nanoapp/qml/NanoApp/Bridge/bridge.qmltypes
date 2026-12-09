@@ -1017,13 +1017,13 @@ Module {
         isSingleton: true
         exportMetaObjectRevisions: [256]
         Property { name: "running"; type: "bool"; notify: "runningChanged"; index: 0; isReadonly: true }
-        Signal { name: "runningChanged" }
         Signal {
             name: "finished"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QString" }
             Parameter { name: "arg3"; type: "QString" }
         }
+        Signal { name: "runningChanged" }
         Method {
             name: "offer"
             type: "QVariantList"

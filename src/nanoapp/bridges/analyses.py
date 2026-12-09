@@ -14,7 +14,7 @@ import threading
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, NoReturn
 
 from nanoapp_core import analyses, samples
 from nanoapp_core import plugins as plugins_module
@@ -26,12 +26,11 @@ from nanoapp_core.record import read_record
 from nanoapp_core.runner import Runner
 from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.settings import plugin_folders
-from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
+from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins
-from nanoapp.bridges._hub import Feed, Job, launch, release_feed
 from nanoapp.bridges._text import in_language
-from nanoapp.bridges.base import Bridge, reason
+from nanoapp.bridges.base import Bridge, action, one_line, refuse, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.run import _groups, _parameter, _plain, _text, _typed
 from nanoapp.bridges.runs import ENDINGS, _local
@@ -44,8 +43,12 @@ JOIN_WAIT = 10.0  # seconds closing the app waits for an analysis to stop
 SEPARATOR = "@"
 
 
-def _one_line(text: object) -> str:
-    return " ".join(str(text).split())
+def _unfit(error: Refused) -> NoReturn:
+    """The core refuses in a sentence when an analysis does not fit the runs; a refusal made
+    here (it has a code) is left as it is."""
+    if error.code:
+        raise error
+    refuse("not-fit", one_line(error))
 
 
 def _folders(context: AppContext) -> list[Path]:
@@ -193,24 +196,18 @@ class Analyses(Bridge):
     `not-writable`, `os-error`, `internal`.
     """
 
-    runningChanged = Signal()
+    running = state(bool, False)
     finished = Signal(str, str, str)  # folder, state, error
-    refused = Signal(str, str, str)  # action, code, detail
 
     def __init__(
         self, context: AppContext, shell: Shell, parent: QObject | None = None
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
-        self._running = False
         self._runner_now: Runner | None = None
         self._form: tuple[str, tuple[str, ...], analyses.Offer, list[str]] | None = None
         self._stopped = threading.Event()  # Stop was asked since the last Start
-        self._jobs: set[Job] = set()
         self._shut = False
-        self._feed = Feed(self._on_job, self)
-
-    running = Property(bool, lambda self: self._running, notify=runningChanged)
 
     # reading what fits
 
@@ -222,46 +219,32 @@ class Analyses(Bridge):
         return plugins_module.find(_folders(self._context))
 
     def _records(self, run_ids: Sequence[Any]) -> list[dict[str, Any]]:
-        """The records of `run_ids`; ValueError when one is not a run (any more)."""
+        """The records of `run_ids`; refused `not-found` for one that is not a run (any more)."""
         records = []
         for text in run_ids:
             folder = Path(str(text))
             if not is_run(folder):
-                raise ValueError(str(text))
-            records.append(read_record(folder).raw)
+                refuse("not-found", str(text))
+            try:
+                records.append(read_record(folder).raw)
+            except FileNotFoundError as error:
+                refuse("not-found", one_line(error))
         return records
 
-    def _guard(self, action: str, error: Exception) -> None:
-        if isinstance(error, PermissionError):
-            self.refused.emit(action, "not-writable", reason(error))
-        elif isinstance(error, FileNotFoundError):
-            self.refused.emit(action, "not-found", _one_line(error))
-        elif isinstance(error, OSError):
-            self.refused.emit(action, "os-error", reason(error))
-        elif isinstance(error, ValueError):
-            self.refused.emit(action, "not-found", _one_line(error))
-        else:
-            log.exception("Analyses.%s failed", action)
-            self.refused.emit(action, "internal", _one_line(error))
-
-    @Slot("QVariantList", result="QVariantList")
+    @action("offer", "QVariantList", result="QVariantList", nothing=[])
     def offer(self, runIds: list) -> list:
         """The installed analyses for `runIds`: those that fit first, then those that do not."""
-        try:
-            records = self._records(runIds)
-            if not records:
-                return []
-            found = self._plugins()
-            owner = self._user_folder()
-            language = self._context.language
-            fits = analyses.offers(found, records, user_folder=owner)
-            rest = analyses.unfit(found, records, user_folder=owner)
-            return [_offer_map(o, language) for o in fits] + [
-                _unfit_map(u, language) for u in rest
-            ]
-        except Exception as error:
-            self._guard("offer", error)
+        records = self._records(runIds)
+        if not records:
             return []
+        found = self._plugins()
+        owner = self._user_folder()
+        language = self._context.language
+        fits = analyses.offers(found, records, user_folder=owner)
+        rest = analyses.unfit(found, records, user_folder=owner)
+        return [_offer_map(o, language) for o in fits] + [
+            _unfit_map(u, language) for u in rest
+        ]
 
     # the form
 
@@ -283,7 +266,7 @@ class Analyses(Bridge):
         """The samples of the runs of the last offer (`""` for a run with none)."""
         return list(self._form[3]) if self._form is not None else []
 
-    @Slot(str, "QVariantList", result="QVariantMap")
+    @action("formFor", str, "QVariantList", result="QVariantMap", nothing={})
     def formFor(self, ref: str, runIds: list) -> dict:
         """The form of analysis `ref` on `runIds` ({} when refused)."""
         try:
@@ -320,10 +303,7 @@ class Analyses(Bridge):
                 "samples": names,
             }
         except Refused as error:
-            self.refused.emit("formFor", "not-fit", _one_line(error))
-        except Exception as error:
-            self._guard("formFor", error)
-        return {}
+            _unfit(error)
 
     def _problems(
         self,
@@ -373,7 +353,15 @@ class Analyses(Bridge):
                 }
         return converted, problems
 
-    @Slot(str, "QVariantList", "QVariantMap", "QVariantMap", result="QVariantMap")
+    @action(
+        "check",
+        str,
+        "QVariantList",
+        "QVariantMap",
+        "QVariantMap",
+        result="QVariantMap",
+        nothing={"ok": False, "problems": {}},
+    )
     def check(self, ref: str, runIds: list, values: dict, mapping: dict) -> dict:
         """`{ok, problems}` of the form as filled; Start is allowed while `ok`."""
         try:
@@ -381,32 +369,22 @@ class Analyses(Bridge):
             _, problems = self._problems(offer, values, mapping, self._samples_of())
             return {"ok": not problems, "problems": problems}
         except Refused as error:
-            self.refused.emit("check", "not-fit", _one_line(error))
-        except Exception as error:
-            self._guard("check", error)
-        return {"ok": False, "problems": {}}
+            _unfit(error)
 
     # running
 
-    def _set_running(self, running: bool) -> None:
-        if running != self._running:
-            self._running = running
-            self.runningChanged.emit()
-
-    @Slot(str, "QVariantList", "QVariantMap", "QVariantMap")
+    @action("start", str, "QVariantList", "QVariantMap", "QVariantMap")
     def start(self, ref: str, runIds: list, values: dict, mapping: dict) -> None:
         """Run analysis `ref` on `runIds` in a job; `finished` says how it ended."""
         try:
-            if self._running or self._shut:
-                self.refused.emit("start", "busy", "")
-                return
+            if self.running or self._shut:
+                refuse("busy")
             offer = self._offer_of(ref, runIds)
             converted, problems = self._problems(
                 offer, values, mapping, self._samples_of()
             )
             if problems:
-                self.refused.emit("start", "invalid", next(iter(problems)))
-                return
+                refuse("invalid", next(iter(problems)))
             specs = list(offer.decl.parameters)
             fields = _sample_fields(specs)
             owner = self._user_folder()
@@ -426,37 +404,31 @@ class Analyses(Bridge):
             folders = [Path(str(r)) for r in runIds]
             runner = _runner(_folders(self._context))
         except Refused as error:
-            self.refused.emit("start", "not-fit", _one_line(error))
-            return
-        except Exception as error:
-            self._guard("start", error)
-            return
+            _unfit(error)
         self._runner_now = runner
         self._stopped.clear()
-        self._set_running(True)
+        self.running = True
         chosen = {str(k): str(v) for k, v in mapping.items() if v}
-        self._jobs.add(
-            launch(
-                self._feed,
-                "start",
-                None,
-                lambda: _work(
-                    runner,
-                    ref,
-                    folders,
-                    params,
-                    chosen,
-                    owner,
-                    sample_values,
-                    self._stopped,
-                ),
-            )
+        self.launch(
+            "start",
+            lambda: _work(
+                runner,
+                ref,
+                folders,
+                params,
+                chosen,
+                owner,
+                sample_values,
+                self._stopped,
+            ),
+            self._ended,
+            self._broke,
         )
 
     @Slot()
     def stop(self) -> None:
         """Stop the analysis that is running (also while it still reads the runs)."""
-        if not self._running:
+        if not self.running:
             return
         self._stopped.set()
         self._push_stop()
@@ -465,72 +437,62 @@ class Analyses(Bridge):
         """Ask the runner to stop; until it takes it (it has none while the runs are read) ask
         again every 100 ms, until the job ends. The job itself ends unstarted when it sees it."""
         runner = self._runner_now
-        if runner is None or not self._running:
+        if runner is None or not self.running:
             return
         if not runner.stop() and not self._shut:
             QTimer.singleShot(100, self._push_stop)
 
-    def _on_job(self, job: Job) -> None:
-        self._jobs.discard(job)
+    def _ended(self, outcome: tuple[str, str, str]) -> None:
         self._runner_now = None
-        self._set_running(False)
+        self.running = False
+        if not self._shut:
+            self.finished.emit(*outcome)
+
+    def _broke(self, error: BaseException) -> None:
+        self._runner_now = None
+        self.running = False
         if self._shut:
             return
-        error = job.error
-        if error is None:
-            folder, state, message = job.outcome
-            self.finished.emit(folder, state, message)
-        elif isinstance(error, StoppedBeforeStart):
-            self.refused.emit("start", "stopped", "")
-        elif isinstance(error, Refused):
-            self.refused.emit("start", "refused", _one_line(error))
-        elif isinstance(error, PermissionError):
-            self.refused.emit("start", "not-writable", reason(error))
-        elif isinstance(error, OSError):
-            self.refused.emit("start", "os-error", reason(error))
-        else:
-            log.error("The analysis job broke: %s", error)
-            self.refused.emit("start", "failed", _one_line(error))
+        if isinstance(error, StoppedBeforeStart):
+            refuse("stopped")
+        if isinstance(error, Refused):
+            refuse("refused", one_line(error))
+        if isinstance(error, OSError):
+            raise error
+        log.error("The analysis job broke: %s", error)
+        refuse("failed", one_line(error))
 
     # links
 
-    @Slot(str, result="QVariantList")
+    @action("analysesOf", str, result="QVariantList", nothing=[])
     def analysesOf(self, runId: str) -> list:
         """The analysis records that read the run in folder `runId`, newest first."""
-        try:
-            language = self._context.language
-            return [
-                {
-                    "folder": str(found.folder),
-                    "name": found.name,
-                    "analysis": in_language(found.experiment, language),
-                    "when": _local(found.started),
-                    "ending": ENDINGS.get(found.state, "failed"),
-                }
-                for found in analyses.analyses_of(runId, within=self._user_folder())
-            ]
-        except Exception as error:
-            self._guard("analysesOf", error)
-            return []
+        language = self._context.language
+        return [
+            {
+                "folder": str(found.folder),
+                "name": found.name,
+                "analysis": in_language(found.experiment, language),
+                "when": _local(found.started),
+                "ending": ENDINGS.get(found.state, "failed"),
+            }
+            for found in analyses.analyses_of(runId, within=self._user_folder())
+        ]
 
-    @Slot(str, result="QVariantList")
+    @action("inputsOf", str, result="QVariantList", nothing=[])
     def inputsOf(self, runId: str) -> list:
         """The runs the analysis record in folder `runId` read: `{id, name, folder, state}`, state
         `found`, `trashed` or `not found`; `folder` is where the run is now (empty when not found)."""
-        try:
-            return [
-                {
-                    "id": item.input.run,
-                    "name": item.input.name,
-                    "folder": str(item.folder) if item.folder is not None else "",
-                    "state": item.state,
-                    "columns": dict(item.input.columns),
-                }
-                for item in analyses.resolve_inputs(runId, within=self._user_folder())
-            ]
-        except Exception as error:
-            self._guard("inputsOf", error)
-            return []
+        return [
+            {
+                "id": item.input.run,
+                "name": item.input.name,
+                "folder": str(item.folder) if item.folder is not None else "",
+                "state": item.state,
+                "columns": dict(item.input.columns),
+            }
+            for item in analyses.resolve_inputs(runId, within=self._user_folder())
+        ]
 
     # end
 
@@ -538,15 +500,13 @@ class Analyses(Bridge):
         """Stop the analysis that runs and wait for the job (the app is quitting)."""
         self._shut = True
         self.stop()
-        for job in list(self._jobs):
-            job.thread.join(JOIN_WAIT)
-            if job.thread.is_alive():
-                log.error("An analysis job did not end in %s seconds", JOIN_WAIT)
-        self._jobs.clear()
+        if not self.join_launches(JOIN_WAIT):
+            log.error("An analysis job did not end in %s seconds", JOIN_WAIT)
+        self.drop_launches()
 
     def release(self) -> None:
         """Cut what this bridge keeps to itself, after `shutdown()`."""
         self._shut = True
-        release_feed(self._feed)
+        self.drop_launches()
         self._form = None
         self._runner_now = None

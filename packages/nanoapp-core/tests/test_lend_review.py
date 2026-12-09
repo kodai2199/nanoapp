@@ -10,11 +10,10 @@ import time
 from pathlib import Path
 
 import pytest
-from nanoapp_core import runner as runner_module
 from nanoapp_core.instruments import Instruments
-from nanoapp_core.live import BenchRefused, LiveBench
-from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import Refused
+from nanoapp_core.live import LiveBench
+from nanoapp_core.errors import BenchRefused, Refused
+from nanoapp_core.runstate import RunResult, RunState
 
 HERE = Path(__file__).resolve().parent
 
@@ -44,8 +43,8 @@ until = lending.until
 BOTH = lending.BOTH
 WAIT = lending.WAIT
 
-OK = runner_module.RunResult("r", RunState.DONE, None, None, True, ())
-NOT_SAFE = runner_module.RunResult("r", RunState.FAILED, "x", None, False, ("m: boom",))
+OK = RunResult("r", RunState.DONE, None, None, True, ())
+NOT_SAFE = RunResult("r", RunState.FAILED, "x", None, False, ("m: boom",))
 
 
 class Boom(BaseException):

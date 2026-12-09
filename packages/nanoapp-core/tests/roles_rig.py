@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core import bench, instruments
 from nanoapp_core import runner as runner_module
-from nanoapp_core.runner import Runner, Settings
+from nanoapp_core.runner import Runner, RunSettings
 from nanoapp_core.worker import WorkerProcess
 
 HERE = Path(__file__).resolve().parent
@@ -41,7 +41,7 @@ class BenchRig(_runner.Rig):
             list(folders),
             built,
             on_event=self._on_event,
-            settings=Settings(env={**ENV, **settings.pop("env", {})}, **settings),
+            settings=RunSettings(env={**ENV, **settings.pop("env", {})}, **settings),
         )
 
 

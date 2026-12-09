@@ -28,6 +28,7 @@ from nanoapp_sdk._protocol import RemoteError
 
 from nanoapp_core import environments, names, plugins, table
 from nanoapp_core.bench import Bench
+from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.declared import KindDecl, driver_decl, role_decls
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.formcheck import Chosen, Pick, check_roles
@@ -47,6 +48,7 @@ from nanoapp_core.runstate import (
     Change,
     IllegalTransition,
     RunMachine,
+    RunResult,
     RunState,
 )
 from nanoapp_core.worker import (
@@ -60,12 +62,9 @@ from nanoapp_core.worker import (
 __all__ = [
     "Event",
     "Pick",
-    "Refused",
-    "RunResult",
     "SaveTo",
     "Runner",
-    "Settings",
-    "StoppedBeforeStart",
+    "RunSettings",
 ]
 
 _STARTED_WAIT = 5.0  # longest the end of a run waits for its start to be recorded
@@ -75,27 +74,6 @@ _SETTLE_WAIT = 60.0  # longest a failed start waits for its run to be made safe
 _STDERR_LINES = 5
 _SETTLE_TRIES = 50  # most times a Ctrl+C may bring `start` back into its safe path
 _LAUNCH_WAIT = 1.0  # longest a second start of the finisher waits to see the first one
-
-
-class Refused(Exception):
-    """A request the runner did not carry out; the message is one plain sentence.
-
-    A start that failed after an instrument's run began carries how that run ended:
-    `run_result` is its result (`safe`, `not_safe`), or None when the run was still being
-    made safe when `start` gave up waiting, and then `not_safe_unknown` is True: the state
-    of the instruments is not known.
-    """
-
-    run_result: "RunResult | None" = None
-    not_safe_unknown: bool = False
-    # a request whose picks do not fit: `{"field", "message"}`, each on the form's own field
-    problems: tuple[Mapping, ...] = ()
-    # a channel the bench holds that no role of the run uses: (role, channel, value, unit)
-    held: tuple = ()
-
-
-class StoppedBeforeStart(Refused):
-    """A Stop came while `start` was still checking or connecting: nothing began, nothing is held."""
 
 
 @dataclass(frozen=True)
@@ -108,34 +86,13 @@ class Event:
 
 
 @dataclass(frozen=True)
-class Settings:
+class RunSettings:
     hello_timeout: float = 20.0
     start_timeout: float = (
         60.0  # the `start` request, which carries an analysis's input runs
     )
     stop_grace: float = 5.0  # how long an experiment may ignore Stop before its kill
     env: Mapping[str, object] = field(default_factory=dict)  # for environments.ensure
-
-
-@dataclass(frozen=True)
-class RunResult:
-    run: str
-    state: RunState
-    error: str | None
-    error_detail: Mapping | None
-    safe: bool
-    not_safe: tuple[str, ...]
-    folder: Path | None = None  # the run folder, when the run was saved
-    # binding -> {"value", "unit"}: channels the run left held (its `safe` reply's `held`)
-    held: Mapping[str, Mapping] = field(default_factory=dict)
-    started_held: tuple[str, ...] = ()  # bindings the run took over already held
-    problems: tuple[
-        Mapping, ...
-    ] = ()  # {"field", "message"}: why the worker refused to start
-    started: bool = True  # False: the experiment never ran, so no channel was touched
-    safed: tuple[str, ...] = ()  # the instruments `safe` was asked of
-    # binding -> "instrument:channel" ("instrument" for a whole instrument): what the run bound
-    bound: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -436,7 +393,7 @@ class Runner:
         bench: Bench,
         *,
         on_event: Callable[[Event], None] | None = None,
-        settings: Settings = Settings(),
+        settings: RunSettings = RunSettings(),
         instruments: Instruments | None = None,
     ) -> None:
         self._bench = bench
@@ -1188,7 +1145,7 @@ class Runner:
         self,
         run: _Run,
         save: SaveTo,
-        entry: plugins.Entry,
+        entry: plugins.PluginEntry,
         values: Mapping[str, object],
         missing: Sequence[str],
     ) -> None:

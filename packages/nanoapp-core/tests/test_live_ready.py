@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import environments
-from nanoapp_core.live import BenchRefused
+from nanoapp_core.errors import BenchRefused
 
 HERE = Path(__file__).resolve().parent
 

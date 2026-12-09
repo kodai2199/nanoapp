@@ -6,8 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from nanoapp_core.runcontrol import Pick, Request, RunControl
-from nanoapp_core.runner import RunResult
-from nanoapp_core.runstate import RunState
+from nanoapp_core.runstate import RunResult, RunState
 
 HERE = Path(__file__).resolve().parent
 _spec = importlib.util.spec_from_file_location(

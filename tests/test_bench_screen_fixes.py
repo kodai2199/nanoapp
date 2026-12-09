@@ -9,7 +9,8 @@ from typing import Any, NamedTuple
 import pytest
 
 from nanoapp import _bench_fake as bench_fake
-from nanoapp_core.live import BenchRefused, Reason
+from nanoapp_core.live import Reason
+from nanoapp_core.errors import BenchRefused
 from PySide6.QtCore import Qt
 
 from tests.item_walk import Handle, walk

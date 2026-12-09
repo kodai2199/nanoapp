@@ -14,7 +14,8 @@ import pytest
 from nanoapp_core import cli, formcheck, plugins, runqueue
 from nanoapp_core.declared import RoleDecl
 from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
-from nanoapp_core.runcontrol import Pick, Request, RunRefused
+from nanoapp_core.runcontrol import Pick, Request
+from nanoapp_core.errors import RunRefused
 
 HERE = Path(__file__).resolve().parent
 

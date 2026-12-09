@@ -13,7 +13,8 @@ import pytest
 from nanoapp_core import table
 from nanoapp_core.record import RECORD_FORMAT, RecordError, RecordWriter
 from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import Refused, SaveTo
+from nanoapp_core.runner import SaveTo
+from nanoapp_core.errors import Refused
 
 HERE = Path(__file__).resolve().parent
 

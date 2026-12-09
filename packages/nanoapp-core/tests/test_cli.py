@@ -23,8 +23,7 @@ from nanoapp_core.bench import (
     save_instruments,
 )
 from nanoapp_core.record import RUN_FILE, read_json
-from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import RunResult
+from nanoapp_core.runstate import RunState, RunResult
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -597,11 +596,11 @@ def test_the_third_ctrl_c_gives_up_and_the_drivers_zero_their_own_outputs(
 # A start that fails after an instrument began says how the instruments ended.
 FAILED_START = """
 import os, sys
-from nanoapp_core import cli, environments, runner
+from nanoapp_core import cli, environments, errors, runner
 from nanoapp_sdk._protocol import RemoteError
 
 def ensure(name, *args, **kwargs):
-    raise runner.Refused("the environment could not be built")
+    raise errors.Refused("the environment could not be built")
 if os.environ["EARLY_CTRL_C"] == "unsafe":
     def ask(self, run, name):
         raise RemoteError("Broken", "the output cannot be set to zero")

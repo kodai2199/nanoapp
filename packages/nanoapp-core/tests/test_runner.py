@@ -14,7 +14,8 @@ import pytest
 
 from nanoapp_core import bench, instruments, runner as runner_module
 from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import Event, Refused, Runner, Settings
+from nanoapp_core.runner import Event, Runner, RunSettings
+from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk import testing
 
@@ -92,7 +93,7 @@ class Rig:
             list(folders),
             bench.parse(data),
             on_event=self._on_event,
-            settings=Settings(env={**ENV, **settings.pop("env", {})}, **settings),
+            settings=RunSettings(env={**ENV, **settings.pop("env", {})}, **settings),
         )
 
     def _on_event(self, event):
@@ -654,7 +655,7 @@ def test_callbacks_that_raise_change_nothing(make, tmp_path):
         [PLUGINS],
         bench.parse(bench_data(tmp_path)),
         on_event=boom,
-        settings=Settings(env=ENV),
+        settings=RunSettings(env=ENV),
     )
     try:
         quiet.start(exp("sweep"))
@@ -711,11 +712,11 @@ LOOK = """
 import json, sys
 from pathlib import Path
 from nanoapp_core import bench
-from nanoapp_core.runner import Runner, Settings
+from nanoapp_core.runner import Runner, RunSettings
 
 data = json.loads(sys.argv[1])
 folders = [Path(p) for p in json.loads(sys.argv[2])]
-runner = Runner(folders, bench.parse(data), settings=Settings(env={"offline": True, "python": sys.executable}))
+runner = Runner(folders, bench.parse(data), settings=RunSettings(env={"offline": True, "python": sys.executable}))
 try:
     runner.start("scenarios:scenarios:sweep")
     result = runner.wait(30)

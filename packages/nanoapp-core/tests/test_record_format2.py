@@ -13,7 +13,7 @@ from nanoapp_core.datafolder import DataFolder, last_values, set_notes
 from nanoapp_core.record import (
     RECORD_FORMAT,
     RUN_FILE,
-    Bench,
+    BenchSnapshot,
     Input,
     Inputs,
     Record,
@@ -101,7 +101,7 @@ def test_a_format_2_record_reads_with_its_bench() -> None:
     assert isinstance(record, Record) and record.kind == "experiment"
     assert RECORD_FORMAT == 2 and record.raw == data
     assert record.made_by == data["made_by"]
-    assert record.source == Bench(
+    assert record.source == BenchSnapshot(
         roles=BENCH["roles"],
         started_held=["gate"],
         instruments=BENCH["instruments"],
@@ -123,7 +123,7 @@ def test_a_format_2_record_with_a_bench_that_says_little_reads_with_an_empty_ben
 ):
     record = read_record({"format": 2, "started": STARTED, "source": {"bench": {}}})
     assert record.kind == "experiment" and record.made_by == {}
-    assert record.source == Bench()
+    assert record.source == BenchSnapshot()
     assert (record.simulated, record.safe, record.not_safe, record.unlimited) == (
         False,
         None,

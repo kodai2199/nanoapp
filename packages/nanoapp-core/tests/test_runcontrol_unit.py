@@ -8,8 +8,8 @@ import pytest
 
 from nanoapp_core import runcontrol
 from nanoapp_core.runcontrol import Guard, RunControl
-from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import Event, RunResult
+from nanoapp_core.runstate import RunState, RunResult
+from nanoapp_core.runner import Event
 
 WAIT = 10.0
 

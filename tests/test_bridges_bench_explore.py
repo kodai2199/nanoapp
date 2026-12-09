@@ -9,7 +9,8 @@ from typing import Any
 
 import pytest
 from nanoapp.bridges.bench import convert
-from nanoapp_core.live import BenchRefused, LimitView, NotSafe, WalkView, ZeroView
+from nanoapp_core.live import LimitView, NotSafe, WalkView, ZeroView
+from nanoapp_core.errors import BenchRefused
 
 from tests.bridges_support import (
     FakeFactory,

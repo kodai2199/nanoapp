@@ -15,7 +15,7 @@ from collections import deque
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from nanoapp_core.runcontrol import RunRefused
+from nanoapp_core.errors import RunRefused
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges._text import in_language, keep_units

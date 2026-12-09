@@ -92,7 +92,7 @@ def _list(value: object) -> list:
 
 
 @dataclass(frozen=True)
-class Bench:
+class BenchSnapshot:
     """Where an experiment's data came from: the bench it ran on (`source.bench`)."""
 
     roles: list = field(default_factory=list)
@@ -103,7 +103,7 @@ class Bench:
     no_limits: Mapping | None = None
 
     @classmethod
-    def from_json(cls, data: object) -> Bench:
+    def from_json(cls, data: object) -> BenchSnapshot:
         data = data if isinstance(data, Mapping) else {}
         safe = data.get("safe")
         no_limits = data.get("no_limits")
@@ -191,17 +191,17 @@ def bench_changed(record: Mapping, **fields: object) -> dict:
     """The `source` block of a bench record with `fields` of the bench replaced."""
     source = record.get("source")
     bench = source.get("bench") if isinstance(source, Mapping) else None
-    return {"bench": {**(bench or Bench().to_json()), **fields}}
+    return {"bench": {**(bench or BenchSnapshot().to_json()), **fields}}
 
 
 @dataclass(frozen=True)
 class Record:
     """A run's record, in format 2. The common part is read the same
-    way for every kind; `source` is a `Bench` or an `Inputs` and only the few places that
+    way for every kind; `source` is a `BenchSnapshot` or an `Inputs` and only the few places that
     show it should ask. `raw` is the format-2 dict, to write back or to read other keys."""
 
     raw: dict
-    source: Bench | Inputs
+    source: BenchSnapshot | Inputs
 
     def get(self, key: str, default: object = None) -> object:
         return self.raw.get(key, default)
@@ -233,21 +233,21 @@ class Record:
 
     @property
     def simulated(self) -> bool:
-        return isinstance(self.source, Bench) and self.source.simulated
+        return isinstance(self.source, BenchSnapshot) and self.source.simulated
 
     @property
     def safe(self) -> bool | None:
-        return self.source.safe if isinstance(self.source, Bench) else None
+        return self.source.safe if isinstance(self.source, BenchSnapshot) else None
 
     @property
     def not_safe(self) -> tuple[str, ...]:
-        if isinstance(self.source, Bench):
+        if isinstance(self.source, BenchSnapshot):
             return tuple(str(item) for item in self.source.not_safe)
         return ()
 
     @property
     def unlimited(self) -> tuple[str, ...]:
-        return self.source.unlimited if isinstance(self.source, Bench) else ()
+        return self.source.unlimited if isinstance(self.source, BenchSnapshot) else ()
 
 
 class RecordFormatError(ValueError):
@@ -295,9 +295,9 @@ def read_record(source: Path | str | Mapping) -> Record:
             data.get("format"), "its record has no complete source block"
         )
     if "inputs" in block:
-        found: Bench | Inputs = Inputs.from_json(block["inputs"])
+        found: BenchSnapshot | Inputs = Inputs.from_json(block["inputs"])
     else:
-        found = Bench.from_json(block["bench"])
+        found = BenchSnapshot.from_json(block["bench"])
     return Record(raw, found)
 
 

@@ -15,7 +15,7 @@ from nanoapp_core import analyses as core_analyses
 from nanoapp_core import samples, table
 from nanoapp_core.bench import Bench as CoreBench
 from nanoapp_core.record import Inputs, read_record
-from nanoapp_core.runner import Runner, Settings
+from nanoapp_core.runner import Runner, RunSettings
 
 from nanoapp.bridges import analyses as analyses_module
 from nanoapp.bridges.analyses import Analyses
@@ -71,7 +71,7 @@ def lab(rig: Callable[..., Rig], monkeypatch: pytest.MonkeyPatch) -> Any:
         lambda found: Runner(
             found,
             CoreBench({}, {}),
-            settings=Settings(env=support.ENV, stop_grace=2.0),
+            settings=RunSettings(env=support.ENV, stop_grace=2.0),
         ),
     )
     bridge = Analyses(built.bridges.context, built.bridges.shell)

@@ -19,11 +19,11 @@ from types import SimpleNamespace
 import pytest
 
 from nanoapp_core import runcontrol
-from nanoapp_core.live import BenchRefused
-from nanoapp_core.runcontrol import Request, RunRefused
+from nanoapp_core.errors import BenchRefused, RunRefused, StoppedBeforeStart
+from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
-from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import RunResult, Runner, Settings, StoppedBeforeStart
+from nanoapp_core.runstate import RunState, RunResult
+from nanoapp_core.runner import Runner, RunSettings
 
 HERE = Path(__file__).resolve().parent
 
@@ -468,7 +468,7 @@ def test_abandon_calls_the_ending_listeners_and_a_queue_on_holds_not_safe(
     queue = RunQueue(b.rc, keep_awake=NOAWAKE)
     queue.add(Request(ref("ignores_stop"), {}))
     queue.add(Request(ref("ignores_stop"), {}))
-    b.rc._settings = Settings(env=support.ENV, stop_grace=60.0)
+    b.rc._settings = RunSettings(env=support.ENV, stop_grace=60.0)
     release, real = threading.Event(), Runner._ask_safe
 
     def ask_safe(self, run, name):

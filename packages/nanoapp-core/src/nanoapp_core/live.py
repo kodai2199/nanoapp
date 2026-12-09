@@ -33,26 +33,21 @@ import traceback
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 
-from nanoapp_core import bench as bench_module
-from nanoapp_core import numtext
-from nanoapp_core import plugins as plugins_module
-from nanoapp_core import search as search_module
+from nanoapp_core import bench, numtext, plugins, search
 from nanoapp_core.declared import DriverDecl, KindDecl, driver_decl, role_decls
 from nanoapp_core.names import plain_text
 from nanoapp_core.bench import BenchError, ProjectRole, Instrument
+from nanoapp_core.errors import BenchRefused
+from nanoapp_core.runstate import RunResult
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
-from nanoapp_core.plugins import Entry, Plugin, PluginNotFound
+from nanoapp_core.plugins import PluginEntry, Plugin, PluginNotFound
 from nanoapp_sdk.errors import LimitError
 from nanoapp_sdk.kinds import MAX_STEPS, usable_level
 
-if TYPE_CHECKING:
-    from nanoapp_core.runner import RunResult
-
 __all__ = [
-    "BenchRefused",
     "BenchView",
     "Choice",
     "HeldChannel",
@@ -77,15 +72,6 @@ _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _MAX_STEP_DELAY = 60.0  # seconds: the one limit with an upper bound
 _GAP = 0.05  # least time between two `on_change` calls: at most 20 a second
 _AGENT_JOIN = 3.0  # `close` waits this long for the instrument threads before it cuts
-
-
-class BenchRefused(Exception):
-    """An action that cannot be done: `code` is a stable string, `detail` plain data."""
-
-    def __init__(self, code: str, detail: object = None):
-        super().__init__(code if detail in (None, "") else f"{code}: {detail}")
-        self.code = code
-        self.detail = detail
 
 
 # what the owner sees
@@ -140,8 +126,8 @@ class SearchView:
     """The instrument search: whether it runs, what it found and how each driver ended."""
 
     searching: bool
-    found: tuple[search_module.Found, ...] = ()
-    searched: tuple[search_module.Searched, ...] = ()
+    found: tuple[search.Found, ...] = ()
+    searched: tuple[search.Searched, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -296,7 +282,7 @@ class BenchView:
     next: str  # "add-instrument" | "choose-channels" | "connect" | ""
     waiting: tuple[Reason, ...]
     search: SearchView
-    drivers: tuple[search_module.DriverInfo, ...]
+    drivers: tuple[search.DriverInfo, ...]
     zero: ZeroView
     problems: tuple[Problem, ...]
     paused: bool = False
@@ -325,7 +311,7 @@ class Loan:
     stays; `give_back` and `reclaim` forget it.
     """
 
-    bench: bench_module.Bench
+    bench: bench.Bench
     instruments: Instruments
     accepted: frozenset[str]
     simulated: frozenset[str]
@@ -660,11 +646,11 @@ class LiveBench:
         self._held: dict[tuple[str, str | None], _Held] = {}
         self._accepted: set[str] = set()
         self._warned: dict[str, float] = {}
-        self._search: search_module.Search | None = None
+        self._search: search.Search | None = None
         self._searching = False
-        self._found: list[search_module.Found] = []
-        self._searched: list[search_module.Searched] = []
-        self._drivers: tuple[search_module.DriverInfo, ...] = ()
+        self._found: list[search.Found] = []
+        self._searched: list[search.Searched] = []
+        self._drivers: tuple[search.DriverInfo, ...] = ()
         self._zero_state = "idle"
         self._zero_not_safe: list[NotSafe] = []
         self._zero_open: set[str] = set()
@@ -704,29 +690,27 @@ class LiveBench:
 
     def _open(self) -> None:
         try:
-            self._file = bench_module.load_instruments(self._instruments_path)
+            self._file = bench.load_instruments(self._instruments_path)
         except BenchError:
             self._file = {}
             self._set_aside("damaged-instruments", self._instruments_path)
         try:
-            bench_module.seed_project(self._bench_path, self._seed)
+            bench.seed_project(self._bench_path, self._seed)
         except OSError:
             pass
         try:
-            project = bench_module.load_project(self._bench_path)
+            project = bench.load_project(self._bench_path)
             self._project = dict(project.roles)
         except BenchError:
             self._project = {}
             self._set_aside("damaged-bench", self._bench_path)
         self._read_roles()
-        self._drivers = tuple(
-            search_module.drivers(self._plugins, simulated=self._simulated)
-        )
+        self._drivers = tuple(search.drivers(self._plugins, simulated=self._simulated))
         shown = {
             name: item for name, item in self._file.items() if not self._hidden(item)
         }
         self._instruments = Instruments(
-            bench_module.Bench(shown, {}),
+            bench.Bench(shown, {}),
             self._plugins,
             on_change=self._on_status,
             env=self._env,
@@ -744,7 +728,7 @@ class LiveBench:
 
     def _set_aside(self, code: str, path: Path) -> None:
         """Keep a file the bench cannot read beside itself; say where it went."""
-        moved = bench_module.keep_damaged(path)
+        moved = bench.keep_damaged(path)
         if moved is None and path.exists():
             number = 0
             moved = path.with_name(path.name + ".damaged")
@@ -804,7 +788,7 @@ class LiveBench:
             held = self._project.get(name)
             if held is not None and held.channel is not None and not held.channels:
                 self._project[name] = ProjectRole(
-                    channels=(bench_module.ProjectChannel(held.channel, held.limits),),
+                    channels=(bench.ProjectChannel(held.channel, held.limits),),
                     is_list=True,
                 )
         self._expand_roles()
@@ -862,7 +846,7 @@ class LiveBench:
         found = offer.kinds.get(info.kind) if offer else None
         return found.methods if found is not None else None
 
-    def _declares(self, entry: Entry | None) -> DriverDecl | None:
+    def _declares(self, entry: PluginEntry | None) -> DriverDecl | None:
         """What a driver entry declares, or None for no driver or a damaged block."""
         if entry is None:
             return None
@@ -873,14 +857,16 @@ class LiveBench:
 
     # looking things up (under the model's lock)
 
-    def _lookup(self, driver: str) -> tuple[Entry | None, Plugin | None, str | None]:
+    def _lookup(
+        self, driver: str
+    ) -> tuple[PluginEntry | None, Plugin | None, str | None]:
         """The entry and plugin a driver text names, else a plain reason why not."""
         try:
-            entry = plugins_module.resolve(self._plugins, driver, "driver")
+            entry = plugins.resolve(self._plugins, driver, "driver")
         except PluginNotFound as error:
             return None, None, str(error)
         plugin = next(p for p in self._plugins if p.name == entry.plugin)
-        system = plugins_module.current_system()
+        system = plugins.current_system()
         if system not in plugin.systems:
             works = ", ".join(plugin.systems) or "no system"
             return (
@@ -2328,7 +2314,7 @@ class LiveBench:
                 found.add(name)
         return frozenset(found)
 
-    def _loan_bench(self, loan: _Lent) -> bench_module.Bench:
+    def _loan_bench(self, loan: _Lent) -> bench.Bench:
         """The bench for the lent roles: limits as `_bindings` would send them, except
         that a role whose limits are invalid or incomplete and was not accepted has none
         (the runner then refuses it), and an accepted one keeps the valid limits the
@@ -2358,12 +2344,10 @@ class LiveBench:
                 loan.names[role] = role
             else:  # one channel of a list role: back into its list, in order
                 held = project.get(info.role, ProjectRole()).channels
-                item = bench_module.ProjectChannel(str(saved.channel), limits)
+                item = bench.ProjectChannel(str(saved.channel), limits)
                 project[info.role] = ProjectRole(None, {}, (*held, item))
                 loan.names[f"{info.role}[{len(held)}]"] = role
-        return bench_module.compose(
-            instruments, bench_module.ProjectBench(project)
-        ).bench
+        return bench.compose(instruments, bench.ProjectBench(project)).bench
 
     def reclaim(self, reason: str = "") -> bool:
         """Take the loan back without its borrower; False when nothing is lent or the loan
@@ -2388,7 +2372,7 @@ class LiveBench:
     def _give_back(
         self,
         loan: _Lent,
-        result: "RunResult | None",
+        result: RunResult | None,
         not_safe_unknown: Collection[str] = (),
     ) -> None:
         """`Loan.give_back`: once, never raising."""
@@ -2400,7 +2384,7 @@ class LiveBench:
     def _end_loan(
         self,
         loan: _Lent,
-        result: "RunResult | None",
+        result: RunResult | None,
         not_safe_unknown: Collection[str] = (),
         *,
         reclaimed: str | None = None,
@@ -2437,7 +2421,7 @@ class LiveBench:
     def _record_end(
         self,
         loan: _Lent,
-        result: "RunResult | None",
+        result: RunResult | None,
         not_safe_unknown: Collection[str],
         reclaimed: str | None,
     ) -> None:
@@ -2486,7 +2470,7 @@ class LiveBench:
                     self._lose_lent(role, None)
 
     def _note_held(
-        self, loan: _Lent, result: "RunResult", only: Collection[str] | None = None
+        self, loan: _Lent, result: RunResult, only: Collection[str] | None = None
     ) -> None:
         """A run that began ended: its lent channels are held again only if its `safe`
         reply said so, else clear. A run not safe for some instruments still leaves the
@@ -2711,16 +2695,14 @@ class LiveBench:
 
     def _save_instruments(self, before: dict[str, Instrument]) -> None:
         try:
-            bench_module.save_instruments(self._instruments_path, self._file)
+            bench.save_instruments(self._instruments_path, self._file)
         except (BenchError, OSError) as error:
             self._file = before
             raise BenchRefused("not-saved", str(error)) from None
 
     def _save_project(self, before: dict[str, ProjectRole]) -> None:
         try:
-            bench_module.save_project(
-                self._bench_path, bench_module.ProjectBench(self._project)
-            )
+            bench.save_project(self._bench_path, bench.ProjectBench(self._project))
         except (BenchError, OSError) as error:
             self._project = before
             raise BenchRefused("not-saved", str(error)) from None
@@ -3108,7 +3090,7 @@ class LiveBench:
                 return
             self._searching = True
             self._found, self._searched = [], []
-            current = search_module.Search(
+            current = search.Search(
                 self._plugins,
                 simulated=self._simulated,
                 on_found=self._on_found,
@@ -3120,12 +3102,12 @@ class LiveBench:
         current.start()
         self._mark("search")
 
-    def _on_found(self, found: search_module.Found) -> None:
+    def _on_found(self, found: search.Found) -> None:
         with self._lock:
             self._found.append(found)
         self._mark("search")
 
-    def _on_searched(self, searched: search_module.Searched) -> None:
+    def _on_searched(self, searched: search.Searched) -> None:
         with self._lock:
             self._searched.append(searched)
         self._mark("search")
@@ -3286,7 +3268,7 @@ class LiveBench:
             )
             text = name if rest is None else f"{name}:{rest}"
             held = self._project.get(role, ProjectRole(is_list=True))
-            items = (*held.channels, bench_module.ProjectChannel(text))
+            items = (*held.channels, bench.ProjectChannel(text))
             woken = self._set_list(
                 role, items, {i: i for i in range(len(held.channels))}
             )
@@ -3362,7 +3344,7 @@ class LiveBench:
     def _set_list(
         self,
         role: str,
-        items: Sequence[bench_module.ProjectChannel],
+        items: Sequence[bench.ProjectChannel],
         moves: Mapping[int, int],
     ) -> list[_Agent]:
         """Save the list's new channels and carry what the bench knows of each channel

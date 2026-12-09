@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from PySide6.QtCore import Qt
 
-from nanoapp_core.experiments import Blocker
+from nanoapp_core.errors import Blocker
 from tests.bench_screen_support import TEXT_SLACK
 from tests.experiments_screen_support import (
     ExperimentsScreen,

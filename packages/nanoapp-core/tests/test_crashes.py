@@ -15,7 +15,7 @@ import pytest
 from nanoapp_core.instruments import State
 from nanoapp_core.record import JOURNAL
 from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import Refused
+from nanoapp_core.errors import Refused
 from nanoapp_core.table import open_run
 
 HERE = Path(__file__).resolve().parent
@@ -241,7 +241,7 @@ HOST = """
 import json, sys, threading, time
 from pathlib import Path
 from nanoapp_core import bench
-from nanoapp_core.runner import SaveTo, Runner, Settings
+from nanoapp_core.runner import SaveTo, Runner, RunSettings
 
 data, folders, params, mode, project = (json.loads(a) for a in sys.argv[1:6])
 first = threading.Event()
@@ -249,7 +249,7 @@ runner = Runner(
     [Path(p) for p in folders],
     bench.parse(data),
     on_event=lambda e: first.set() if e.kind == "points" else None,
-    settings=Settings(env={"offline": True, "python": sys.executable}),
+    settings=RunSettings(env={"offline": True, "python": sys.executable}),
 )
 save = SaveTo(Path(project), {"folder": "u", "name": "U"}, "g") if project else None
 runner.start("scenarios:scenarios:sweep", params, save=save)

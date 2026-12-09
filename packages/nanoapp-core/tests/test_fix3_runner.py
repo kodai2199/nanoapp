@@ -10,12 +10,12 @@ import threading
 from pathlib import Path
 
 import pytest
-from nanoapp_core import bench, plugins
+from nanoapp_core import bench, plugins, environments
 from nanoapp_core import live as live_module
-from nanoapp_core import environments
 from nanoapp_core import runner as runner_module
 from nanoapp_core.formcheck import Pick
-from nanoapp_core.runner import Refused, Runner, SaveTo, Settings
+from nanoapp_core.runner import Runner, SaveTo, RunSettings
+from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
 from nanoapp_core.worker import WorkerDied, WorkerProcess, WorkerRefused, WorkerTimeout
 from nanoapp_sdk._protocol import RemoteError
@@ -508,7 +508,10 @@ def _fake_run():
             events.append(event)
 
     runner = Runner(
-        [HERE / "plugins"], rigs.compose({}, {}), on_event=on_event, settings=Settings()
+        [HERE / "plugins"],
+        rigs.compose({}, {}),
+        on_event=on_event,
+        settings=RunSettings(),
     )
     fake = runner_module._Run("r1", {}, [])
     runner._run = fake

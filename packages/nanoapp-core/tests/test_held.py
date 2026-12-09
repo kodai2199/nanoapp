@@ -10,8 +10,8 @@ import sys
 from pathlib import Path
 
 import pytest
-from nanoapp_core import bench, experiments
-from nanoapp_core.live import BenchRefused
+from nanoapp_core import bench, errors, experiments
+from nanoapp_core.errors import BenchRefused
 from nanoapp_core.runner import held_text
 from nanoapp_core.runstate import RunState
 
@@ -63,7 +63,7 @@ def test_a_hold_ending_leaves_the_channel_held(make_rig, tmp_path, run):
 def test_a_start_that_leaves_it_out_is_blocked_and_refused(make_rig, tmp_path, run):
     bench, out = held_gate(make_rig, tmp_path, run)
     blockers = blockers_of(bench.view(), "uses_drain")
-    assert experiments.Blocker("held", ("gate", "m:a", 0.5, "V")) in blockers
+    assert errors.Blocker("held", ("gate", "m:a", 0.5, "V")) in blockers
     for name in ("uses_gate", "holds_gate"):
         codes = {b.code for b in blockers_of(bench.view(), name)}
         assert not codes & {"held", "output-not-zero"}, name

@@ -86,7 +86,8 @@ before **Start**{.ui}. Write it as an argument whose default is a `Param`:
 - `unit` appears beside the field. `min` and `max` bound the value, both included; a value outside
   is refused before anything runs.
 - `label` names the field and `help` is the sentence under it. Both can be given per language
-  ([Labels in several languages](languages.md)).
+  ([Labels in several languages](languages.md)). Without a `label` the argument's name is made
+  readable: `vg_start` shows as "Vg start".
 
 Inside the function a parameter is an ordinary value. Every signature is in the [API reference](api.md).
 
@@ -118,7 +119,7 @@ Other kinds, optional roles and lists of channels: [Roles and their settings](ro
 ## Columns and plots {#columns}
 
 `columns` maps each recorded name to a unit; `Column("V", label=...)` adds a label for tables and
-axes (the name is shown without one). `run.emit(v=volts, i=amps)` records a point: the names must be
+axes (without one the name is made readable, `vg_start` shows as "Vg start"). `run.emit(v=volts, i=amps)` records a point: the names must be
 exactly the declared columns, and a missing or unknown one is an error that names it. A value is a
 number, a text or a boolean.
 

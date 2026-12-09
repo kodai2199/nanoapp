@@ -49,7 +49,7 @@ cestino o non si trova più, il collegamento appare attenuato e porta l’indica
 
 ## Riusare i valori {#reuse}
 
-**Usa questi valori**{.ui}, disponibile sia su una misura aperta sia su una riga selezionata, apre l’esperimento della misura
+**Usa questi parametri**{.ui}, disponibile sia su una misura aperta sia su una riga selezionata, apre l’esperimento della misura
 con il modulo già compilato con gli stessi valori dei parametri e lo stesso campione. Se il banco di misura li ha ancora,
 vengono ripristinati anche i canali usati dai ruoli, con le relative impostazioni e con ciò che deve succedere al canale a fine
 misura. A quel punto basta cambiare quello che serve e premere **Avvia**{.ui} nella pagina dell’esperimento.

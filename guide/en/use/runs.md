@@ -42,7 +42,7 @@ a link to each run it read. A run that has been read by analyses shows **Analyse
 
 ## Reuse the values {#reuse}
 
-**Use these values**{.ui}, on an open run or a selected row, opens the run's experiment with its parameter values and sample
+**Use these parameters**{.ui}, on an open run or a selected row, opens the run's experiment with its parameter values and sample
 in the form. It also restores the channel each role used, with that channel's settings and ending, where the bench still
 has them. Change what is needed and press **Start**{.ui} there.
 

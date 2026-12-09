@@ -32,9 +32,10 @@ While it runs, the form is locked (**Locked while measuring**{.ui}; only the not
 (**In a run**{.ui}); the status line shows the state and the time on every section ("Running 00:38").
 
 However a run ends (the experiment reaches its end, **Stop**{.ui} or an error), NanoApp then brings every output to zero.
-The one exception is a channel whose **At the end**{.ui} is **Keep on**{.ui}: it stays on, as it is, after **Done**{.ui},
-**Stopped**{.ui} and **Failed**{.ui} alike, and the result line names it ("gate kept on at 1.200 V"). **All outputs to 0 V**{.ui}
-on the bench zeroes it afterwards.
+The one exception is a channel whose **At the end**{.ui} is **Keep on**{.ui}: it stays on, as it is, after **Done**{.ui}
+and after **Stopped**{.ui}, and the result line names it ("gate kept on at 1.200 V"). **All outputs to 0 V**{.ui}
+on the bench zeroes it afterwards. After **Failed**{.ui} there is no exception: NanoApp tries to bring every channel to
+zero, kept ones included.
 
 ```mermaid
 flowchart LR
@@ -134,8 +135,8 @@ end, <kbd>Ctrl C</kbd> copies the selected lines.
 
 A run fails when the experiment raises an error, its program stops, an instrument stops answering, or the data cannot be
 saved. It also fails when an output cannot be brought to zero at the end: then even a run that was stopped or had finished is
-**Failed**{.ui} and **NOT safe**{.ui}. NanoApp keeps every point measured and brings the outputs to zero, except a channel set
-to **Keep on**{.ui}, which stays on after a failure as after any other end. The tag says **Failed**{.ui}.
+**Failed**{.ui} and **NOT safe**{.ui}. NanoApp keeps every point measured and tries to bring every output to zero, a channel
+set to **Keep on**{.ui} included. An instrument it cannot reach is reported **NOT safe**{.ui}. The tag says **Failed**{.ui}.
 
 ![A run that failed](../assets/pictures/run-failed.png)
 

@@ -150,8 +150,8 @@ registrazione della misura li conservano come i parametri, mentre una serie può
 Se l’esperimento lascia decidere che cosa fare di un canale alla fine della misura, il blocco ha anche **Alla fine**{.ui}:
 
 - con **Azzera**{.ui} il canale torna a 0 V quando la misura termina;
-- con **Lascia acceso**{.ui} resta alla tensione cui si trova, con l’uscita accesa, sia dopo una misura **Completata**{.ui} sia
-  dopo una **Fermata**{.ui} o una **Fallita**{.ui}. La riga con l’esito lo segnala ("gate lasciato acceso a 1.200 V"), e sul
+- con **Lascia acceso**{.ui} resta alla tensione cui si trova, con l’uscita accesa, dopo una misura **Completata**{.ui} o **Fermata**{.ui}.
+  Dopo una misura **Fallita**{.ui} NanoApp prova a portarlo a zero come tutti gli altri canali. La riga con l’esito lo segnala ("gate lasciato acceso a 1.200 V"), e sul
   banco il canale risulta [lasciato acceso](bench.md#kept).
 
 Tutti gli altri canali vengono portati a zero alla fine della misura. Per i canali che possono soltanto restare accesi, come il

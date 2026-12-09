@@ -137,8 +137,8 @@ keep them like the parameters; a series can vary only a parameter.
 When the experiment lets you choose what happens to a channel at the end, the block has **At the end**{.ui}:
 
 - **Zero**{.ui} brings the channel to 0 V when the run ends;
-- **Keep on**{.ui} leaves it at its voltage with the output on, after **Done**{.ui}, **Stopped**{.ui} and **Failed**{.ui} alike.
-  The result line says so ("gate kept on at 1.200 V") and the bench shows the channel as [kept on](bench.md#kept).
+- **Keep on**{.ui} leaves it at its voltage with the output on, after **Done**{.ui} and after **Stopped**{.ui}. After **Failed**{.ui}
+  NanoApp tries to bring it to zero like every other channel. The result line says so ("gate kept on at 1.200 V") and the bench shows the channel as [kept on](bench.md#kept).
 
 Every other channel is brought to zero at the end of the run.
 

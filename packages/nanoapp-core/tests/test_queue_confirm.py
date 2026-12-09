@@ -2,6 +2,7 @@
 other is added with () and nothing is asked, so a bench that cannot take it yet holds the
 queue at its blocker instead of refusing the add."""
 
+import dataclasses
 import importlib.util
 from pathlib import Path
 
@@ -24,11 +25,11 @@ class Control(m64.Control):
         super().__init__()
         self.confirms = confirms
 
-    def declared(self, ref):
-        block = m64._declared() if ref == m64.REF else None
-        if block is None or self.confirms:
-            return block
-        return {k: v for k, v in block.items() if k != "confirm"}
+    def spec(self, ref):
+        found = m64._spec() if ref == m64.REF else None
+        if found is None or self.confirms:
+            return found
+        return dataclasses.replace(found, confirm=False)
 
     def confirm(self, request):
         self.confirmed.append(request)
@@ -51,7 +52,7 @@ def _queue(control):
 
 
 def test_the_sweep_declares_confirm_in_its_manifest():
-    assert m64._declared().get("confirm") is True
+    assert m64._spec().confirm is True
 
 
 def test_without_confirm_an_entry_is_added_unasked_and_holds_at_its_blocker(plain):
@@ -97,11 +98,11 @@ class Turn(m64.Control):
         super().__init__()
         self.declares = declares
 
-    def declared(self, ref):
-        block = super().declared(ref)
-        if block is None or self.declares:
-            return block
-        return {k: v for k, v in block.items() if k != "confirm"}
+    def spec(self, ref):
+        found = super().spec(ref)
+        if found is None or self.declares:
+            return found
+        return dataclasses.replace(found, confirm=False)
 
 
 def test_a_queued_run_whose_summary_is_unchanged_starts_with_its_lines():

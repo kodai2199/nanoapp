@@ -21,11 +21,12 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core import names
-from nanoapp_core.experiments import Offer
 from nanoapp_core.errors import Blocker
+from nanoapp_core.experiments import Offer
 from nanoapp_core.formcheck import ConfirmResult, FormResult
 from nanoapp_core.runcontrol import LeftBehind, Request, RunView
 from nanoapp_core.runqueue import QueueEntry, QueueView, RunQueue
+from nanoapp_core.plugins import ExperimentSpec
 
 STARTED = time.mktime(datetime(2026, 5, 21, 14, 2, 13).timetuple())
 REF = "transfer-curve:transfer_curve:transfer_curve"
@@ -117,91 +118,93 @@ def unreadable_offer() -> Offer:
     )  # fmt: skip
 
 
-def lockin_declared() -> dict[str, Any]:
-    """The manifest block of a lock-in sweep, as the test plugin `lockin-sweep` declares it: one
+def lockin_spec() -> ExperimentSpec:
+    """The manifest spec of a lock-in sweep, as the test plugin `lockin-sweep` declares it: one
     lock-in, a list of sources (use, value, start, stop, points with `when`), an optional meter,
     two parameter groups, and a layout the worker gives."""
     when_fixed = {"name": "use", "values": ["fixed"]}
     when_axis = {"name": "use", "values": ["inner", "outer"]}
-    return {
-        "entry": "lockin_sweep:lockin_sweep",
-        "kind": "experiment",
-        "name": {"en": "Lock-in sweep", "it": "Sweep lock-in"},
-        "roles": [
-            {
-                "name": "lockin",
-                "kind": "LockIn",
-                "methods": ["read_x"],
-                "label": {"en": "Lock-in", "it": "Lock-in"},
-            },
-            {
-                "name": "sources",
-                "kind": "DCSource",
-                "methods": ["set_level"],
-                "shape": "list",
-                "max": 6,
-                "label": {"en": "Sources", "it": "Sorgenti"},
-                "settings": [
-                    {
-                        "name": "use",
-                        "type": "str",
-                        "default": "fixed",
-                        "choices": ["fixed", "inner", "outer"],
-                        "choice_labels": {
-                            "fixed": {"en": "Fixed", "it": "Fisso"},
-                            "inner": {"en": "Inner", "it": "Interno"},
-                            "outer": {"en": "Outer", "it": "Esterno"},
+    return ExperimentSpec.from_data(
+        {
+            "entry": "lockin_sweep:lockin_sweep",
+            "kind": "experiment",
+            "name": {"en": "Lock-in sweep", "it": "Sweep lock-in"},
+            "roles": [
+                {
+                    "name": "lockin",
+                    "kind": "LockIn",
+                    "methods": ["read_x"],
+                    "label": {"en": "Lock-in", "it": "Lock-in"},
+                },
+                {
+                    "name": "sources",
+                    "kind": "DCSource",
+                    "methods": ["set_level"],
+                    "shape": "list",
+                    "max": 6,
+                    "label": {"en": "Sources", "it": "Sorgenti"},
+                    "settings": [
+                        {
+                            "name": "use",
+                            "type": "str",
+                            "default": "fixed",
+                            "choices": ["fixed", "inner", "outer"],
+                            "choice_labels": {
+                                "fixed": {"en": "Fixed", "it": "Fisso"},
+                                "inner": {"en": "Inner", "it": "Interno"},
+                                "outer": {"en": "Outer", "it": "Esterno"},
+                            },
+                            "label": {"en": "Use", "it": "Uso"},
                         },
-                        "label": {"en": "Use", "it": "Uso"},
-                    },
-                    {
-                        "name": "value",
-                        "type": "float",
-                        "unit": "V",
-                        "default": 0.0,
-                        "label": {"en": "Value", "it": "Valore"},
-                        "when": when_fixed,
-                    },
-                    {
-                        "name": "start",
-                        "type": "float",
-                        "unit": "V",
-                        "default": 0.0,
-                        "label": {"en": "Start", "it": "Inizio"},
-                        "when": when_axis,
-                    },
-                    {
-                        "name": "stop",
-                        "type": "float",
-                        "unit": "V",
-                        "default": 1.0,
-                        "label": {"en": "Stop", "it": "Fine"},
-                        "when": when_axis,
-                    },
-                    {
-                        "name": "points",
-                        "type": "int",
-                        "default": 11,
-                        "min": 2,
-                        "max": 201,
-                        "label": {"en": "Points", "it": "Punti"},
-                        "when": when_axis,
-                    },
-                ],
-            },
-            {
-                "name": "meter",
-                "kind": "Voltmeter",
-                "methods": ["read_voltage"],
-                "shape": "optional",
-                "label": {"en": "Meter", "it": "Voltmetro"},
-            },
-        ],
-        "layout": True,
-        "check": True,
-        "confirm": True,
-        "parameters": list(lockin_parameters()),
-    }
+                        {
+                            "name": "value",
+                            "type": "float",
+                            "unit": "V",
+                            "default": 0.0,
+                            "label": {"en": "Value", "it": "Valore"},
+                            "when": when_fixed,
+                        },
+                        {
+                            "name": "start",
+                            "type": "float",
+                            "unit": "V",
+                            "default": 0.0,
+                            "label": {"en": "Start", "it": "Inizio"},
+                            "when": when_axis,
+                        },
+                        {
+                            "name": "stop",
+                            "type": "float",
+                            "unit": "V",
+                            "default": 1.0,
+                            "label": {"en": "Stop", "it": "Fine"},
+                            "when": when_axis,
+                        },
+                        {
+                            "name": "points",
+                            "type": "int",
+                            "default": 11,
+                            "min": 2,
+                            "max": 201,
+                            "label": {"en": "Points", "it": "Punti"},
+                            "when": when_axis,
+                        },
+                    ],
+                },
+                {
+                    "name": "meter",
+                    "kind": "Voltmeter",
+                    "methods": ["read_voltage"],
+                    "shape": "optional",
+                    "label": {"en": "Meter", "it": "Voltmetro"},
+                },
+            ],
+            "layout": True,
+            "check": True,
+            "confirm": True,
+            "parameters": list(lockin_parameters()),
+        }
+    )
 
 
 def lockin_parameters() -> tuple[dict[str, Any], ...]:
@@ -331,9 +334,9 @@ def pulses_parameters() -> tuple[dict[str, Any], ...]:
     )  # fmt: skip
 
 
-def pulses_declared() -> dict[str, Any]:
-    """The manifest block of the gate pulses: a file parameter, a check, and a `confirm`."""
-    return {
+def pulses_spec() -> ExperimentSpec:
+    """The manifest spec of the gate pulses: a file parameter, a check, and a `confirm`."""
+    return ExperimentSpec.from_data({
         "entry": "gate_pulses:gate_pulses",
         "kind": "experiment",
         "name": {"en": "Gate pulses", "it": "Impulsi di gate"},
@@ -342,7 +345,7 @@ def pulses_declared() -> dict[str, Any]:
         "check": True,
         "confirm": True,
         "parameters": list(pulses_parameters()),
-    }  # fmt: skip
+    })  # fmt: skip
 
 
 def pulses_offer() -> Offer:
@@ -488,7 +491,7 @@ class Scene:
     leaving: str = (
         ""  # what `Run.leaving` says after `Seams.drive`: asking, stopping, stuck
     )
-    declared: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    specs: Mapping[str, ExperimentSpec] = field(default_factory=dict)
     layout: Mapping[str, Any] | None = (
         None  # what the worker's `form` gives, when asked
     )
@@ -821,7 +824,7 @@ def _mapped(first: str, count: int = 7 * len(MAP_GATES) + 14) -> Scene:
         log=(line(0, "State: starting"), line(0.5, "State: running"),
              line(0.8 * count, text, source="experiment")),
         opened=LOCKIN,
-        declared={LOCKIN: lockin_declared()},
+        specs={LOCKIN: lockin_spec()},
         bench="lockin-form",
     )  # fmt: skip
 
@@ -836,14 +839,14 @@ STATES: dict[str, Callable[[], Scene]] = {
     "lockin-form": lambda: Scene(
         (lockin_offer(), resistance_offer()),
         opened=LOCKIN,
-        declared={LOCKIN: lockin_declared()},
+        specs={LOCKIN: lockin_spec()},
         layout=lockin_layout(),
         bench="lockin-form",  # the lock-in, a list of two sources (one kept on) and the voltmeter its meter may take
     ),
     "confirm-form": lambda: Scene(
         (pulses_offer(), transfer_offer()),
         opened=PULSES,
-        declared={PULSES: pulses_declared()},
+        specs={PULSES: pulses_spec()},
         confirm=PULSES_LINES,
         file={"name": "gate-pulses.csv", "path": "/data/Anna/gate-pulses.csv"},
     ),
@@ -908,7 +911,7 @@ STATES: dict[str, Callable[[], Scene]] = {
         Scene(
             (lockin_offer(), resistance_offer()),
             opened=LOCKIN,
-            declared={LOCKIN: lockin_declared()},
+            specs={LOCKIN: lockin_spec()},
             layout=lockin_layout(),
             bench="lists",
         ),
@@ -997,8 +1000,8 @@ class StillControl:
                 problems[name] = problem
         return dict(request.values), problems, tuple(found.blockers)
 
-    def declared(self, ref: str) -> Mapping[str, Any] | None:
-        return self.scene.declared.get(ref)
+    def spec(self, ref: str) -> ExperimentSpec | None:
+        return self.scene.specs.get(ref)
 
     def form(self, request: Request) -> FormResult:
         """What the form shows: the problems `check` finds (one per field), and the scene's layout."""
@@ -1013,20 +1016,16 @@ class StillControl:
     def _pick_problems(self, request: Request) -> dict[str, tuple[str, tuple]]:
         """What core says of the picks' settings (a number's range), on the field the SDK names:
         `sources[1].points`, or `gate.level` for a role of one channel."""
-        declared = self.scene.declared.get(request.experiment) or {}
+        spec = self.scene.specs.get(request.experiment)
         found: dict[str, tuple[str, tuple]] = {}
-        for role in declared.get("roles", ()):
-            given = (request.roles or {}).get(role["name"])
+        for role in spec.roles if spec else ():
+            given = (request.roles or {}).get(role.name)
             picks = given if isinstance(given, (tuple, list)) else [given]
             for index, pick in enumerate(picks):
                 if pick is None:
                     continue
-                field = (
-                    f"{role['name']}[{index}]"
-                    if role.get("shape") == "list"
-                    else role["name"]
-                )
-                specs = {str(s["name"]): s for s in role.get("settings", ())}
+                field = f"{role.name}[{index}]" if role.shape == "list" else role.name
+                specs = {str(s["name"]): s for s in role.settings}
                 for name, value in pick.settings.items():
                     problem = _problem(specs.get(name, {}), value)
                     if problem is not None:

@@ -23,7 +23,7 @@ PLUGINS = sorted(
 
 @pytest.mark.parametrize("folder", PLUGINS, ids=lambda folder: folder.name)
 def test_a_generated_manifest_reads_into_specs_that_write_it_back(folder):
-    written = manifest.read(folder)["declared"]
+    written = manifest._read(folder)["declared"]
     found = manifest.Manifest.read(folder)
     assert [spec.to_data() for spec in found.specs] == written
     assert [spec_from_data(spec.to_data()) for spec in found.specs] == list(found.specs)

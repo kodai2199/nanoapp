@@ -165,62 +165,41 @@ AppDialog {
         Layout.minimumWidth: 0
     }
 
-    Rectangle {
+    AppCard {
         objectName: "analyseColumns"
         visible: root.columns.length > 0
-        implicitHeight: columnsBox.implicitHeight + Theme.space4 * 2
-        radius: Theme.radiusLarge
-        color: Theme.surfaceCard
-        border.width: Theme.borderWidth
-        border.color: Theme.divider
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        Accessible.role: Accessible.Grouping
-        Accessible.name: qsTr("Columns")
+        title: qsTr("Columns")
+        spacing: Theme.space3
 
-        ColumnLayout {
-            id: columnsBox
-            x: Theme.space4
-            y: Theme.space4
-            width: parent.width - Theme.space4 * 2
-            spacing: Theme.space3
+        Repeater {
+            model: root.columns
 
-            AppLabel {
-                text: qsTr("Columns")
-                role: "name"
+            ColumnLayout {
+                id: pick
+                required property var modelData
+                objectName: "analyseColumn"
+                spacing: Theme.space1
                 Layout.fillWidth: true
-            }
+                Layout.minimumWidth: 0
 
-            Repeater {
-                model: root.columns
+                AppComboBox {
+                    field.objectName: "analyseColumn_" + pick.modelData.name
+                    label: pick.modelData.unit !== "" ? pick.modelData.name + " (" + pick.modelData.unit + ")" : pick.modelData.name
+                    model: (pick.modelData.optional ? [{ value: "", text: qsTr("None") }] : []).concat(pick.modelData.candidates.map(c => ({ value: c, text: c })))
+                    currentValue: root.mapping[pick.modelData.name] ?? ""
+                    onActivated: value => root.setPick(pick.modelData.name, value)
+                    Layout.fillWidth: true
+                }
 
-                ColumnLayout {
-                    id: pick
-                    required property var modelData
-                    objectName: "analyseColumn"
-                    spacing: Theme.space1
+                AppLabel {
+                    objectName: "analyseColumnProblem"
+                    visible: text !== ""
+                    text: root.columnProblem(pick.modelData.name)
+                    role: "small"
+                    color: Theme.danger
+                    wrap: true
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-
-                    AppComboBox {
-                        field.objectName: "analyseColumn_" + pick.modelData.name
-                        label: pick.modelData.unit !== "" ? pick.modelData.name + " (" + pick.modelData.unit + ")" : pick.modelData.name
-                        model: (pick.modelData.optional ? [{ value: "", text: qsTr("None") }] : []).concat(pick.modelData.candidates.map(c => ({ value: c, text: c })))
-                        currentValue: root.mapping[pick.modelData.name] ?? ""
-                        onActivated: value => root.setPick(pick.modelData.name, value)
-                        Layout.fillWidth: true
-                    }
-
-                    AppLabel {
-                        objectName: "analyseColumnProblem"
-                        visible: text !== ""
-                        text: root.columnProblem(pick.modelData.name)
-                        role: "small"
-                        color: Theme.danger
-                        wrap: true
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                    }
                 }
             }
         }

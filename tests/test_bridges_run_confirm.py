@@ -243,4 +243,4 @@ def test_a_control_that_cannot_confirm_starts_the_run(run_set: RunSet) -> None:
 
 
 def test_the_lockin_scene_declares_confirm() -> None:
-    assert _run_fake.lockin_declared()["confirm"] is True
+    assert _run_fake.lockin_spec().confirm is True

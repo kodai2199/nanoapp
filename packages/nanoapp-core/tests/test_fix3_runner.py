@@ -375,14 +375,13 @@ def test_a_run_whose_picks_leave_the_missing_item_out_starts(rig_for):
 
 def _zero_only_driver(tmp_path):
     """A copy of the simulated source meter whose SourceMeter can only end at zero."""
-    import copy
 
     from nanoapp_sdk import manifest
 
     (base,) = [
         p for p in plugins.find([rigs.REAL_PLUGINS]) if p.name == "sim-source-meter"
     ]
-    block = copy.deepcopy(next(e.declared for e in base.entries if e.kind == "driver"))
+    block = next(e.spec for e in base.entries if e.kind == "driver").to_data()
     block["entry"] = "drv_zero:Drv"
     for kind in block["kinds"]:
         if kind["name"] == "SourceMeter":

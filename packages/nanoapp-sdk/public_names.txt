@@ -46,7 +46,6 @@ nanoapp_sdk.manifest.check_plugin
 nanoapp_sdk.manifest.declared_from_code
 nanoapp_sdk.manifest.describe
 nanoapp_sdk.manifest.load
-nanoapp_sdk.manifest.read
 nanoapp_sdk.manifest.render
 nanoapp_sdk.manifest.sync
 nanoapp_sdk.params.File

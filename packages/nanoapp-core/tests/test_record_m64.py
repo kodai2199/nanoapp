@@ -169,15 +169,18 @@ def test_two_files_with_one_name_do_not_overwrite_each_other():
 
 def test_a_parameter_hidden_by_when_is_not_recorded_and_a_file_is_not_a_value(tmp_path):
     from nanoapp_core.runner import Runner
+    from nanoapp_sdk.manifest import ExperimentSpec
     from nanoapp_sdk.params import File
 
-    declared = {
-        "parameters": [
+    declared = ExperimentSpec(
+        "m:x",
+        "X",
+        parameters=(
             {"name": "use", "type": "str", "unit": ""},
             {"name": "v", "type": "float", "unit": "V"},
             {"name": "f", "type": "file", "unit": ""},
-        ]
-    }
+        ),
+    )
     values = {
         "use": "inner",
         "f": File("a.csv", b"1\n"),

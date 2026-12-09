@@ -23,6 +23,7 @@ from nanoapp_core.worker import (
     worker_command,
 )
 from nanoapp_sdk import _protocol
+from nanoapp_sdk.manifest import spec_from_data
 from nanoapp_sdk._protocol import RemoteError
 
 WAIT = 5.0
@@ -277,22 +278,28 @@ park()
 """
 
 
-def test_check_declared_accepts_equal_data_though_tuples_and_lists(make):
-    worker = make(describing('{"params": [1, 2], "roles": ["a"], "name": "x"}'))
+def _experiment_data(*roles):
+    return {
+        "entry": "m:x",
+        "kind": "experiment",
+        "format": 2,
+        "name": "x",
+        "roles": [{"name": r, "kind": "SourceMeter", "methods": []} for r in roles],
+    }
+
+
+def test_check_declared_accepts_an_answer_that_reads_as_the_same_spec(make):
+    worker = make(describing(repr(_experiment_data("a"))))
     worker.start(hello_timeout=WAIT)
-    worker.check_declared(
-        {"name": "x", "roles": ("a",), "params": (1, 2)}, timeout=WAIT
-    )
+    worker.check_declared(spec_from_data(_experiment_data("a")), timeout=WAIT)
     assert worker.alive
 
 
 def test_check_declared_refuses_a_difference_and_kills(make, tmp_path):
-    worker = make(describing('{"name": "x", "roles": ["a", "b"], "params": [1]}'))
+    worker = make(describing(repr(_experiment_data("a", "b"))))
     worker.start(hello_timeout=WAIT)
     with pytest.raises(WorkerRefused) as info:
-        worker.check_declared(
-            {"name": "x", "roles": ("a",), "params": (1,)}, timeout=WAIT
-        )
+        worker.check_declared(spec_from_data(_experiment_data("a")), timeout=WAIT)
     text = str(info.value)
     assert (
         "fake" in text

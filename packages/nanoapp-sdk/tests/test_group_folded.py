@@ -151,5 +151,5 @@ def test_the_manifest_round_trips_the_folded_key(tmp_path):
     assert block["parameters"][0]["folded"] is True
     assert "folded" not in block["parameters"][1]
     manifest.sync(tmp_path)
-    assert manifest.read(tmp_path)["declared"] == [block]
+    assert manifest._read(tmp_path)["declared"] == [block]
     assert manifest.check(tmp_path) == []

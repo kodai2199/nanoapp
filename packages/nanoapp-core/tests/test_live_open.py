@@ -9,6 +9,7 @@ import pytest
 from nanoapp_core import bench
 from nanoapp_core.plugins import current_system
 from nanoapp_core.errors import BenchRefused
+from nanoapp_sdk.manifest import RoleSpec
 
 HERE = Path(__file__).resolve().parent
 
@@ -83,9 +84,13 @@ def test_two_experiments_that_declare_different_kinds_for_a_role_are_a_problem(
     entry = scenarios.entries[0]
     other = dataclasses.replace(
         entry,
-        name="Odd",
         ref="odd",
-        declared={**entry.declared, "roles": [{"name": "gate", "kind": "Raw"}]},
+        spec=dataclasses.replace(
+            entry.spec,
+            entry="odd",
+            name="Odd",
+            roles=(RoleSpec("gate", "Raw", ()),),
+        ),
     )
     odd = dataclasses.replace(scenarios, name="zzz", entries=(other,))
     rig = make_rig(plugins_=[scenarios, odd]).open()

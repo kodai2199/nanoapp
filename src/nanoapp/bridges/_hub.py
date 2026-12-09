@@ -21,8 +21,8 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core.runcontrol import RunControl
-from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runner import SaveTo
+from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import QObject, QTimer, Signal
 

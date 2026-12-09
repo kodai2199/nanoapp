@@ -14,8 +14,8 @@ from typing import Any
 from nanoapp_core.live import (
     BenchView,
     Choice,
-    KeptChannel,
     InstrumentView,
+    KeptChannel,
     LimitView,
     ListView,
     NotSafe,

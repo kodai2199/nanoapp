@@ -171,7 +171,7 @@ def test_the_new_words_of_the_sheet_and_the_banner_are_in_italian(
         screen.show(bench_fake.back_view())
         assert (
             screen.prop("notSafeMessage", "text")
-            == "smu1 è di nuovo qui. Porta le uscite a zero per toglierlo."
+            == "smu1 è di nuovo qui. Portare le uscite a zero per toglierlo."
         )
     finally:
         gate.set()

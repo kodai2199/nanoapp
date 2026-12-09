@@ -23,33 +23,62 @@ def offscreen(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
 
 
-def test_name_app_sets_the_desktop_file_name(qapp: Any) -> None:
+def test_before_app_names_the_desktop_file_on_linux(
+    qapp: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from PySide6.QtCore import QCoreApplication
     from PySide6.QtGui import QGuiApplication
 
-    before = QGuiApplication.desktopFileName()
+    monkeypatch.setattr(identity, "desktop_entry", lambda: tmp_path / "nanoapp.desktop")
+    before, name = QGuiApplication.desktopFileName(), QCoreApplication.applicationName()
     try:
-        identity.name_app()
+        identity.before_app("linux")
         assert QGuiApplication.desktopFileName() == "nanoapp"
+        assert (
+            QCoreApplication.applicationName() == name
+        )  # the data folders stay where they are
     finally:
         QGuiApplication.setDesktopFileName(before)
 
 
-def test_name_app_leaves_the_data_folders_alone(qapp: Any) -> None:
-    from PySide6.QtCore import QCoreApplication
+def test_the_desktop_entry_is_found_where_the_desktop_looks(tmp_path: Path) -> None:
+    home, shared = tmp_path / "home", tmp_path / "shared"
+    env = {
+        "XDG_DATA_HOME": str(home),
+        "XDG_DATA_DIRS": str(shared),
+    }  # one folder: no separator
+    assert identity.desktop_entry(env) is None
+    entry = shared / "applications" / "nanoapp.desktop"
+    entry.parent.mkdir(parents=True)
+    entry.write_text("[Desktop Entry]\n")
+    assert identity.desktop_entry(env) == entry
+    mine = home / "applications" / "nanoapp.desktop"
+    mine.parent.mkdir(parents=True)
+    mine.write_text("[Desktop Entry]\n")
+    assert identity.desktop_entry(env) == mine
 
-    before = QCoreApplication.applicationName()
-    identity.name_app()
-    assert QCoreApplication.applicationName() == before
+
+def test_without_an_entry_the_portal_warning_is_quiet(
+    qapp: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from PySide6.QtCore import QLoggingCategory
+    from PySide6.QtGui import QGuiApplication
+
+    rules: list[str] = []
+    monkeypatch.setattr(identity, "desktop_entry", lambda: None)
+    monkeypatch.setattr(QLoggingCategory, "setFilterRules", rules.append)
+    before = QGuiApplication.desktopFileName()
+    try:
+        identity.before_app("linux")
+    finally:
+        QGuiApplication.setDesktopFileName(before)
+    assert rules == ["qt.qpa.services.warning=false"]
 
 
 def test_the_desktop_id_is_the_name_of_every_desktop_file(tmp_path: Path) -> None:
     ours = shortcuts._desktop_file(shortcuts.Folders(menu=tmp_path))
     assert ours.stem == identity.DESKTOP_ID
     assert (ROOT / "packaging/aur/nanoapp.desktop").stem == identity.DESKTOP_ID
-
-
-def test_before_app_does_nothing_on_linux() -> None:
-    identity.before_app("linux")
 
 
 @pytest.mark.parametrize("platform", ["darwin", "win32"])

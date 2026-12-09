@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import queue
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import replace
 
@@ -32,6 +33,9 @@ from nanoapp_core.runstate import (
 __all__ = ["Actor", "Effectors", "LaneEffectors", "Ticket"]
 
 _log = logging.getLogger(__name__)
+_POLL = (
+    0.1  # how often a waiting caller looks whether the actor's thread is still there
+)
 
 
 class Ticket:
@@ -168,11 +172,13 @@ class Actor:
         interrupted: KeyboardInterrupt | None = None
         while True:
             try:
-                answered = ticket.wait(timeout)
+                answered = self._answered(ticket, timeout)
                 break
             except KeyboardInterrupt as exc:
                 interrupted = exc
         if not answered:
+            if not self._thread.is_alive():  # closed after the event reached the inbox
+                raise Refused("The runner is closed.", "closed")
             raise TimeoutError(f"no answer to {type(event).__name__}")
         value = ticket.value
         if isinstance(value, Denied):  # a refusal is raised first: an interrupt that
@@ -192,9 +198,24 @@ class Actor:
         self._not_inside()
         ticket = Ticket()
         self._inbox.put(Wait(cond, ticket))
-        if not ticket.wait(timeout):
+        if not self._answered(ticket, timeout):
             self._inbox.put(_Cancel(ticket))
         return ticket.value is True
+
+    def _answered(self, ticket: Ticket, timeout: float | None) -> bool:
+        """Wait for `ticket`; False when `timeout` ran out, or the actor's thread ended first
+        (a caller whose event reached the inbox after the thread's last read is never answered)."""
+        deadline = None if timeout is None else time.monotonic() + timeout
+        while True:
+            step = _POLL
+            if deadline is not None:
+                step = min(step, max(0.0, deadline - time.monotonic()))
+            if ticket.wait(step):
+                return True
+            if not self._thread.is_alive():
+                return ticket.wait(0)
+            if deadline is not None and time.monotonic() >= deadline:
+                return False
 
     def close(self, timeout: float | None = None) -> bool:
         """Apply what is in the inbox, end the actor thread and the effectors' threads. True when

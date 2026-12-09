@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import bench, plugins, table
-from nanoapp_core.declared import RoleDecl, role_decls
 from nanoapp_core.formcheck import Pick, check_roles, roles_payload
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
+from nanoapp_sdk.manifest import RoleSpec
 
 HERE = Path(__file__).resolve().parent
 _spec = importlib.util.spec_from_file_location("roles_rig", HERE / "roles_rig.py")
@@ -30,7 +30,7 @@ SRC_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
 def _decls():
     (plugin,) = [p for p in plugins.find(list(FOLDERS)) if p.name == "lockin-sweep"]
     (entry,) = [e for e in plugin.entries if e.kind == "experiment"]
-    return role_decls(entry.declared)
+    return entry.spec.roles
 
 
 def check(roles, offered=OFFERED, **keys):
@@ -97,7 +97,7 @@ def test_counts_stay_within_min_and_max():
         {"sources": tuple(Pick(c) for c in many[:7])}, {**OFFERED, "sources": many}
     )
     assert fields(problems) == ["sources"] and "at most 6" in problems[0]["message"]
-    role = RoleDecl("s", "DCSource", (), shape="list", min=2)
+    role = RoleSpec("s", "DCSource", (), shape="list", min=2)
     _, problems = check_roles([role], {"s": ["a", "b"]}, {"s": (Pick("a"),)})
     assert fields(problems) == ["s"] and "at least 2" in problems[0]["message"]
 
@@ -112,7 +112,7 @@ def test_the_ending_must_be_one_the_role_or_the_driver_allows():
     )
     assert fields(problems) == ["sources[0]"]
     # the role declares its own endings: they win over the driver's
-    role = RoleDecl("gate", "SourceMeter", (), at_end=("keep",))
+    role = RoleSpec("gate", "SourceMeter", (), at_end=("keep",))
     _, problems = check_roles(
         [role], {"gate": ["m:a"]}, {"gate": Pick("m:a", at_end="zero")}, endings=allow
     )

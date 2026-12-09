@@ -21,17 +21,17 @@ from typing import Any
 from nanoapp_core import analyses as core_analyses
 from nanoapp_core import export as core_export
 from nanoapp_core import tidy
+from nanoapp_core.datafolder import DataFolder, RunSummary, User, is_run, set_notes
 from nanoapp_core.names import folder_name
 from nanoapp_core.record import (
     RUN_FILE,
     BenchSnapshot,
     Inputs,
+    RecordFormatError,
     read_json,
     read_record,
-    RecordFormatError,
 )
 from nanoapp_core.table import StoredRun, open_run
-from nanoapp_core.datafolder import RunSummary, DataFolder, is_run, set_notes, User
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges import trash as system_trash

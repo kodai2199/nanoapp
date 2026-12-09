@@ -20,29 +20,30 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from nanoapp_sdk.manifest import ExperimentSpec
+
 from nanoapp_core import (
     awake,
+    datafolder,
     environments,
     experiments,
     export,
     names,
     plugins,
-    datafolder,
 )
-from nanoapp_core.experiments import Offer
 from nanoapp_core.errors import (
-    Blocker,
     BenchRefused,
-    RunRefused,
+    Blocker,
     Refused,
+    RunRefused,
     StoppedBeforeStart,
 )
+from nanoapp_core.experiments import Offer
+from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
 from nanoapp_core.live import Loan
 from nanoapp_core.record import now_iso, read_json
-from nanoapp_core.runstate import RunState, RunResult
-from nanoapp_core.declared import driver_decl, role_decls
-from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
-from nanoapp_core.runner import Event, Pick, SaveTo, Runner, RunSettings
+from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo
+from nanoapp_core.runstate import RunResult, RunState
 
 _logger = logging.getLogger("nanoapp.core.runcontrol")
 
@@ -504,11 +505,11 @@ class RunControl:
         `start` does not ask for confirmation itself. May block like `form`."""
         return self._forms.confirm(request)
 
-    def declared(self, ref: str) -> Mapping | None:
-        """The manifest block of an experiment (`Offer.ref`), None when unknown: the queue
+    def spec(self, ref: str) -> ExperimentSpec | None:
+        """The manifest spec of an experiment (`Offer.ref`), None when unknown: the queue
         reads the settings of its roles from it."""
         found = self._find(ref)
-        return None if found is None else found[1].declared
+        return None if found is None else found[1].spec
 
     def folder_name(self, request: Request) -> str:
         """The name the run folder would get now ("" for an unknown experiment)."""
@@ -518,13 +519,13 @@ class RunControl:
         _, entry = found
         converted, _ = experiments.check_parameters(entry, request.values)
         values = {**request.values, **converted}
-        declared = entry.declared
-        units = {p["name"]: p.get("unit", "") for p in declared["parameters"]}
+        spec = entry.spec
+        units = {p["name"]: p.get("unit", "") for p in spec.parameters}
         return names.run_folder_name(
             datetime.now(),
-            names.plain_text(declared.get("name")) or entry.ref,
+            names.plain_text(entry.name) or entry.ref,
             request.name,
-            [(n, values.get(n), units.get(n, "")) for n in declared.get("in_name", ())],
+            [(n, values.get(n), units.get(n, "")) for n in spec.in_name],
         )
 
     # the run
@@ -615,7 +616,7 @@ class RunControl:
         if problems or blockers:
             raise RunRefused(_sentence(blockers, problems), blockers, problems)
         plugin, entry = self._find(request.experiment)  # type: ignore[misc]
-        go.title = names.plain_text(entry.declared.get("name")) or entry.ref
+        go.title = names.plain_text(entry.name) or entry.ref
         try:
             loan = self._live.lend(self._lend_names(entry, request))
         except BenchRefused as error:
@@ -1436,8 +1437,8 @@ class RunControl:
         try:
             driver = next(i.driver for i in view.instruments if i.name == instrument)
             entry = plugins.resolve(plugins.find(self._folders), driver, "driver")
-            decl = driver_decl(entry.declared).kinds.get(role.kind)
-        except StopIteration, plugins.PluginNotFound, ValueError:
+            decl = entry.spec.kind_named(role.kind)
+        except StopIteration, plugins.PluginNotFound:
             return ("zero", "keep")  # the start's own check says what is wrong
         return decl.at_end if decl is not None else ()
 
@@ -1449,7 +1450,7 @@ class RunControl:
         view = self._live.view()
         seen = list(view.roles) if view is not None else []
         names: list[str] = []
-        for decl in role_decls(entry.declared):
+        for decl in entry.spec.roles:
             wanted = order = None
             if request.roles is not None and decl.name in request.roles:
                 given = request.roles[decl.name]
@@ -1490,7 +1491,7 @@ class RunControl:
         converted, problems = experiments.check_parameters(entry, request.values)
         if request.roles is not None:
             _, found = check_roles(
-                role_decls(entry.declared),
+                entry.spec.roles,
                 self._offered_channels(),
                 request.roles,
                 endings=self._endings_of,

@@ -15,20 +15,20 @@ from pathlib import Path
 
 from nanoapp_core import palette
 from nanoapp_core.analyses import same_unit, scale
+from nanoapp_core.errors import Refused
 from nanoapp_core.export import (
-    _Lines,
     _MAX_CURVES,
-    _Part,
     _families,
+    _Lines,
     _number_text,
     _numbers,
+    _Part,
     _parts,
     _plot_spec,
     _write_csv,
     free_path,
 )
 from nanoapp_core.names import folder_name, plain_text
-from nanoapp_core.errors import Refused
 from nanoapp_core.table import StoredRun
 
 log = logging.getLogger("nanoapp.core.compare")

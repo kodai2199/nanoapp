@@ -357,7 +357,7 @@ def test_a_driver_plugin_gives_no_offer(tmp_path) -> None:
 
 
 def sdk_accepts(entry, values) -> bool:
-    specs = entry.declared["parameters"]
+    specs = entry.spec.parameters
     try:
         check_values(specs, values)
     except ParameterError:

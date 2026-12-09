@@ -6,8 +6,8 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from nanoapp_core.settings import FONTS
 from nanoapp_core.datafolder import LANDINGS, THEMES, SettingsDamaged, User
+from nanoapp_core.settings import FONTS
 from PySide6.QtCore import Property, QObject, Signal
 
 from nanoapp import __version__, fonts

@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import NanoApp.Theme
 import NanoApp.Controls
@@ -22,7 +21,7 @@ AppDialog {
     property var expanded: ({})
     property bool lackingShown: false
     // The entry (index of `entries`) that Enter takes; -1 when none.
-    property int current: -1
+    property alias current: list.current
     // How many analyses of a plugin show before the rest folds.
     readonly property int fold: 7
     readonly property int rowHeight: Theme.controlHeightLarge
@@ -91,26 +90,17 @@ AppDialog {
         return entry.kind === "item" || entry.kind === "fold" || entry.kind === "lack"
     }
 
-    // The first entry Enter can take, or -1.
-    function first() {
-        return root.entries.findIndex(entry => root.selectable(entry))
+    // What a screen reader says of an entry.
+    function entryName(entry) {
+        return entry.kind === "heading" ? entry.text
+            : entry.kind === "fold" ? qsTr("%n more", "", entry.hidden)
+            : entry.kind === "lack" ? AnalyseWords.lackingLine(entry.count)
+            : entry.item.name
     }
 
-    function move(by) {
-        let index = root.current
-        for (;;) {
-            index += by
-            if (index < 0 || index >= root.entries.length)
-                return
-            if (root.selectable(root.entries[index])) {
-                root.current = index
-                return
-            }
-        }
-    }
-
-    function activate() {
-        const entry = root.entries[root.current]
+    // Takes the entry at `index` of `entries`: an analysis is chosen, a fold or the muted line opens.
+    function take(index) {
+        const entry = root.entries[index]
         if (!entry)
             return
         if (entry.kind === "item") {
@@ -119,7 +109,6 @@ AppDialog {
             const next = Object.assign({}, root.expanded)
             next[entry.plugin] = true
             root.expanded = next
-            root.current = Math.min(root.current, root.entries.length - 1)
         } else if (entry.kind === "lack") {
             root.lackingShown = !root.lackingShown
         }
@@ -139,13 +128,12 @@ AppDialog {
         root.asking = true // `offer` says its refusal at once, before the sheet is open
         root.offers = Analyses.offer(folders)
         root.asking = false
-        root.current = root.first()
+        list.first()
         search.text = ""
         root.open()
     }
 
-    onQueryChanged: root.current = root.first()
-    onCurrentChanged: list.positionViewAtIndex(Math.max(0, root.current), ListView.Contain)
+    onQueryChanged: list.first()
 
     title: qsTr("Analyse %n run(s)", "", root.runIds.length)
     width: parent ? Math.min(Theme.finderWidth + Theme.space7, parent.width - Theme.space6 * 2) : Theme.finderWidth
@@ -167,7 +155,7 @@ AppDialog {
         clearLabel: qsTr("Clear the search")
         Layout.fillWidth: true
         onTextChanged: root.query = search.text
-        onAccepted: root.activate()
+        onAccepted: list.activate()
         field.Keys.onPressed: event => {
             // A key pressed again is no longer the one that opened the sheet.
             const held = event.isAutoRepeat && event.key === root.heldKey
@@ -176,127 +164,127 @@ AppDialog {
             if (held) {
                 event.accepted = true
             } else if (event.key === Qt.Key_Up) {
-                root.move(-1)
+                list.previous()
                 event.accepted = true
             } else if (event.key === Qt.Key_Down) {
-                root.move(1)
+                list.next()
                 event.accepted = true
             } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
-                root.move(event.key === Qt.Key_PageUp ? -6 : 6)
+                list.move(event.key === Qt.Key_PageUp ? -6 : 6)
                 event.accepted = true
             }
         }
     }
 
-    ListView {
+    AppChoiceList {
         id: list
-        objectName: "analyseList"
-        clip: true
-        model: root.entries
-        currentIndex: root.current
-        boundsBehavior: Flickable.StopAtBounds
-        interactive: contentHeight > height
-        visible: root.entries.length > 0
-        Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(contentHeight, root.rowHeight * 8)
-        ScrollBar.vertical: AppScrollBar {}
-        Accessible.role: Accessible.List
-        Accessible.name: qsTr("Analyses")
-        delegate: Item {
-            id: row
-            required property int index
-            required property var modelData
-            readonly property string kind: modelData.kind
-            readonly property bool chosen: root.current === index && root.selectable(modelData)
-            objectName: "analyse_" + kind
-            width: list.width
-            height: kind === "heading" ? Theme.controlHeightSmall + Theme.space2
-                : kind === "lack" || kind === "fold" || kind === "lacking" ? Theme.controlHeight
-                : root.rowHeight
-            Accessible.role: kind === "heading" ? Accessible.StaticText : Accessible.ListItem
-            Accessible.name: kind === "item" ? modelData.item.name
-                : kind === "heading" ? modelData.text
-                : kind === "fold" ? qsTr("%n more", "", modelData.hidden)
-                : kind === "lack" ? AnalyseWords.lackingLine(modelData.count)
-                : modelData.item.name
-            Accessible.selected: row.chosen
 
-            Rectangle {
-                anchors.fill: parent
-                anchors.topMargin: row.kind === "heading" ? 0 : 1
-                visible: row.kind !== "heading"
-                radius: Theme.radiusMedium
-                color: row.chosen ? Theme.surfaceSelected : area.containsMouse ? Theme.surfaceHover : Theme.clear
-            }
-            AppLabel {
-                visible: row.kind === "heading"
-                text: row.modelData.text ?? ""
-                role: "caps"
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: Theme.space3
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: Theme.space1
-            }
-            RowLayout {
-                visible: row.kind === "item"
-                anchors.fill: parent
-                anchors.leftMargin: Theme.space3
-                anchors.rightMargin: Theme.space3
-                spacing: Theme.space2
-                AppLabel {
-                    text: row.kind === "item" ? row.modelData.item.name : ""
-                    role: "name"
-                    font.weight: row.chosen ? Theme.weightBold : Theme.weightRegular
-                    Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignVCenter
+        objectName: "analyseList"
+        items: root.entries
+        current: -1
+        maxRows: 8
+        rowHeight: root.rowHeight
+        clickActivates: true
+        visible: root.entries.length > 0
+        selectable: entry => root.selectable(entry)
+        nameOf: entry => root.entryName(entry)
+        Accessible.name: qsTr("Analyses")
+        Layout.fillWidth: true
+        onActivated: index => root.take(index)
+
+        rowContent: Component {
+            Item {
+                id: line
+
+                property var entry
+                property int index
+                property bool picked
+                readonly property string kind: entry.kind
+                // The lacking rows only say what is missing; they take no click.
+                readonly property bool hoverable: kind !== "heading" && kind !== "lacking"
+
+                objectName: "analyse_" + kind
+                implicitHeight: kind === "heading" ? Theme.controlHeightSmall + Theme.space2
+                    : kind === "lack" || kind === "fold" || kind === "lacking" ? Theme.controlHeight
+                    : root.rowHeight
+
+                HoverHandler {
+                    id: hover
+
+                    enabled: line.hoverable
                 }
-                AppLabel {
-                    visible: row.kind === "item" && row.modelData.plugin
-                    text: row.kind === "item" ? row.modelData.item.plugin : ""
-                    role: "detail"
-                    Layout.alignment: Qt.AlignVCenter
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.topMargin: line.kind === "heading" ? 0 : 1
+                    visible: line.kind !== "heading"
+                    radius: Theme.radiusMedium
+                    color: line.picked ? Theme.surfaceSelected : hover.hovered ? Theme.surfaceHover : Theme.clear
                 }
-            }
-            AppLabel {
-                visible: row.kind === "fold" || row.kind === "lack"
-                text: row.kind === "fold" ? qsTr("Show %n more", "", row.modelData.hidden)
-                    : row.kind === "lack" ? AnalyseWords.lackingLine(row.modelData.count) : ""
-                role: row.kind === "fold" ? "body" : "detail"
-                color: row.kind === "fold" ? Theme.accent : Theme.textMuted
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.leftMargin: Theme.space3
-                anchors.rightMargin: Theme.space3
-                anchors.verticalCenter: parent.verticalCenter
-            }
-            RowLayout {
-                visible: row.kind === "lacking"
-                anchors.fill: parent
-                anchors.leftMargin: Theme.space5
-                anchors.rightMargin: Theme.space3
-                spacing: Theme.space2
+
                 AppLabel {
-                    text: row.kind === "lacking" ? row.modelData.item.name : ""
-                    role: "detail"
-                    Layout.alignment: Qt.AlignVCenter
+                    visible: line.kind === "heading"
+                    text: line.entry.text ?? ""
+                    role: "caps"
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: Theme.space3
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.space1
                 }
+
+                RowLayout {
+                    visible: line.kind === "item"
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.space3
+                    anchors.rightMargin: Theme.space3
+                    spacing: Theme.space2
+                    AppLabel {
+                        text: line.kind === "item" ? line.entry.item.name : ""
+                        role: "name"
+                        font.weight: line.picked ? Theme.weightBold : Theme.weightRegular
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+                    AppLabel {
+                        visible: line.kind === "item" && line.entry.plugin
+                        text: line.kind === "item" ? line.entry.item.plugin : ""
+                        role: "detail"
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+                }
+
                 AppLabel {
-                    text: row.kind === "lacking" ? AnalyseWords.lack(row.modelData.item) : ""
-                    role: "detail"
-                    color: Theme.textFaint
-                    Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignVCenter
+                    visible: line.kind === "fold" || line.kind === "lack"
+                    text: line.kind === "fold" ? qsTr("Show %n more", "", line.entry.hidden)
+                        : line.kind === "lack" ? AnalyseWords.lackingLine(line.entry.count) : ""
+                    role: line.kind === "fold" ? "body" : "detail"
+                    color: line.kind === "fold" ? Theme.accent : Theme.textMuted
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: Theme.space3
+                    anchors.rightMargin: Theme.space3
+                    anchors.verticalCenter: parent.verticalCenter
                 }
-            }
-            MouseArea {
-                id: area
-                anchors.fill: parent
-                hoverEnabled: row.kind !== "heading" && row.kind !== "lacking"
-                enabled: row.kind !== "heading" && row.kind !== "lacking"
-                onClicked: {
-                    root.current = row.index
-                    root.activate()
+
+                RowLayout {
+                    visible: line.kind === "lacking"
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.space5
+                    anchors.rightMargin: Theme.space3
+                    spacing: Theme.space2
+                    AppLabel {
+                        text: line.kind === "lacking" ? line.entry.item.name : ""
+                        role: "detail"
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+                    AppLabel {
+                        text: line.kind === "lacking" ? AnalyseWords.lack(line.entry.item) : ""
+                        role: "detail"
+                        color: Theme.textFaint
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                    }
                 }
             }
         }

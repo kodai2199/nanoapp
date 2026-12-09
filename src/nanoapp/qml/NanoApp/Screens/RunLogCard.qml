@@ -5,7 +5,7 @@ import NanoApp.Controls
 
 // The log of a run: `lines`, a list of `{time, level, source, text}`, in a log view; Ctrl+C on selected lines
 // copies them (`copied` says what, the clipboard is the window's).
-Rectangle {
+AppCard {
     id: root
     objectName: "runLogCard"
 
@@ -35,14 +35,7 @@ Rectangle {
         log.model = lines.length > 0 ? linesModel : null
     }
 
-    implicitHeight: log.implicitHeight + Theme.space3 * 2
-    implicitWidth: Theme.cardMinWidth
-    radius: Theme.radiusLarge
-    color: Theme.surfaceCard
-    border.width: Theme.borderWidth
-    border.color: Theme.divider
-    Layout.fillWidth: true
-    Layout.minimumWidth: 0
+    padding: Theme.space3
 
     ListModel {
         id: linesModel
@@ -53,15 +46,15 @@ Rectangle {
         title: qsTr("Log")
         minLines: 6
         maxLines: 10
-        anchors.fill: parent
-        anchors.margins: Theme.space3
+        Layout.fillWidth: true
         onCopy: text => root.copied(text)
-    }
-    AppLabel {
-        objectName: "runLogEmpty"
-        visible: log.lineCount === 0
-        anchors.centerIn: parent
-        text: qsTr("The log is empty")
-        role: "muted"
+
+        AppLabel {
+            objectName: "runLogEmpty"
+            visible: log.lineCount === 0
+            anchors.centerIn: parent
+            text: qsTr("The log is empty")
+            role: "muted"
+        }
     }
 }

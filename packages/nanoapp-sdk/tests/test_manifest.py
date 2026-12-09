@@ -89,7 +89,7 @@ def toml_bytes(folder):
 
 
 def test_read_gives_plain_data_with_the_defaults_filled_in(tmp_path):
-    data = manifest.read(plugin(tmp_path))
+    data = manifest._read(plugin(tmp_path))
     assert data == {
         "name": "transfer-curve",
         "version": "0.1.0",
@@ -102,7 +102,7 @@ def test_read_gives_plain_data_with_the_defaults_filled_in(tmp_path):
 
 def test_read_never_imports_the_plugin(tmp_path):
     folder = plugin(tmp_path, code="raise RuntimeError('the plugin was imported')\n")
-    manifest.read(folder)
+    manifest._read(folder)
     assert "transfer_curve" not in sys.modules
 
 
@@ -112,7 +112,7 @@ def test_read_accepts_systems_and_requires(tmp_path):
         "[[tool.nanoapp.requires]]\n"
         'name = "A VISA library"\nwhy = "talks to the instrument over GPIB"\nurl = "https://example.org/visa"\n'
     )
-    data = manifest.read(plugin(tmp_path, toml=toml))
+    data = manifest._read(plugin(tmp_path, toml=toml))
     assert data["systems"] == ["windows", "linux"]
     assert data["requires"] == [
         {
@@ -145,14 +145,14 @@ def test_read_accepts_systems_and_requires(tmp_path):
 )
 def test_a_mistaken_manifest_is_reported_by_key(tmp_path, toml, word):
     with pytest.raises(ManifestError) as caught:
-        manifest.read(plugin(tmp_path, toml=toml))
+        manifest._read(plugin(tmp_path, toml=toml))
     assert word in str(caught.value)
     assert "pyproject.toml" in str(caught.value)
 
 
 def test_a_folder_without_pyproject_is_reported(tmp_path):
     with pytest.raises(ManifestError, match="pyproject.toml"):
-        manifest.read(tmp_path)
+        manifest._read(tmp_path)
 
 
 # --- from the code ---------------------------------------------------------------------
@@ -340,7 +340,7 @@ def test_sync_adds_the_generated_part_and_leaves_the_authors_part_alone(tmp_path
     assert manifest.sync(folder) is True
     after = toml_bytes(folder)
     assert after.startswith(AUTHOR_PART.encode())
-    data = manifest.read(folder)
+    data = manifest._read(folder)
     assert data["declared"] == [DECLARED]
     assert data["entries"] == ["transfer_curve:transfer_curve"]
     assert manifest.sync(folder) is False
@@ -355,7 +355,7 @@ def test_sync_replaces_only_what_is_between_the_markers(tmp_path):
     assert manifest.sync(folder) is True
     after = toml_bytes(folder).decode()
     assert after.startswith(head) and after.endswith(tail)
-    assert manifest.read(folder)["declared"] == [DECLARED]
+    assert manifest._read(folder)["declared"] == [DECLARED]
     assert tomllib.loads(after)["tool"]["other"] == {"keep": "this"}
 
 
@@ -365,7 +365,7 @@ def test_sync_keeps_windows_line_endings_outside_the_markers(tmp_path):
     (folder / "pyproject.toml").write_bytes(crlf)
     manifest.sync(folder)
     assert toml_bytes(folder).startswith(crlf)
-    assert manifest.read(folder)["declared"] == [DECLARED]
+    assert manifest._read(folder)["declared"] == [DECLARED]
 
 
 def test_sync_refuses_a_damaged_generated_part(tmp_path):
@@ -488,7 +488,7 @@ def test_values_get_the_same_verdict_from_the_manifest_as_from_the_code(tmp_path
     toml = AUTHOR_PART.replace("transfer_curve:transfer_curve", "rules_plugin:rules")
     folder = plugin(tmp_path, toml=toml, code=RULES_CODE, module="rules_plugin")
     manifest.sync(folder)
-    from_manifest = manifest.read(folder)["declared"][0]["parameters"]
+    from_manifest = manifest._read(folder)["declared"][0]["parameters"]
     assert "rules_plugin" not in sys.modules
     namespace = {}
     exec(RULES_CODE, namespace)
@@ -515,7 +515,7 @@ def test_in_name_is_written_only_when_it_is_not_empty(tmp_path):
     assert block["in_name"] == ["vds"]
     manifest.sync(folder)
     assert 'in_name = ["vds"]' in (folder / "pyproject.toml").read_text("utf-8")
-    assert manifest.read(folder)["declared"] == [block]
+    assert manifest._read(folder)["declared"] == [block]
     assert manifest.check(folder) == []
 
 
@@ -594,7 +594,7 @@ def test_a_simulated_driver_is_written_and_read_back(tmp_path):
     )
     assert manifest.sync(folder) is True
     assert "simulated = true" in (folder / "pyproject.toml").read_text(encoding="utf-8")
-    assert manifest.read(folder)["declared"][0]["simulated"] is True
+    assert manifest._read(folder)["declared"][0]["simulated"] is True
     assert manifest.check(folder) == []
 
 

@@ -58,7 +58,7 @@ QtObject {
             return qsTr("Held · ")
         if (state === "paused")
             return qsTr("Paused · ")
-        if (queueOn)
+        if (queueOn && position > 0)
             return qsTr("Run %1 of %2 · ").arg(position).arg(total)
         if (busy)
             return qsTr("Running · ")

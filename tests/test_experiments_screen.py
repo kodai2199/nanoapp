@@ -197,8 +197,8 @@ def test_the_first_focus_is_the_last_used_experiment_and_it_wears_the_tag(
     screen = experiments_screen(LISTED, last="Resistance over time")
     assert screen.experiments.lastUsed == RESISTANCE.ref
     assert screen.current() == 1
-    assert screen.texts("experimentTag") == ["Last opened", "Cannot be opened"]
-    assert screen.says(1, "experimentTag") == "Last opened"
+    assert screen.texts("experimentTag") == ["Last run", "Cannot be opened"]
+    assert screen.says(1, "experimentTag") == "Last run"
     assert screen.shown.focus_names()[0] == "experimentGrid"
     assert screen.main_text() == "Open Resistance over time"
 
@@ -208,7 +208,7 @@ def test_without_a_last_used_the_first_card_has_the_focus(
 ) -> None:
     screen = experiments_screen(LISTED)
     assert screen.current() == 0
-    assert "Last opened" not in screen.texts("experimentTag")
+    assert "Last run" not in screen.texts("experimentTag")
     assert screen.main_text() == "Open Transfer curve"
 
 

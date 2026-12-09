@@ -71,9 +71,17 @@ FocusScope {
     }
     // Pause holds a run at its next checkpoint: only one that runs, or one that is held (Resume).
     readonly property bool canPause: root.runState === "running" || root.runState === "paused"
-    readonly property bool blocked: root.blocker.code !== undefined
-    readonly property var line: root.blocked ? ({ text: ExperimentWords.startLine(root.blocker, root.parameters),
-        action: ExperimentWords.startAction(root.blocker) }) : ({ text: "", action: "" })
+    // What is wrong with this form itself (a run going elsewhere passes): it cannot be queued either.
+    readonly property bool queueable: Run.ownBlocker.code === undefined
+    // The reason the line gives: while another experiment runs, the form's own one before "a run is going".
+    readonly property var lineBlocker: root.elsewhere && !root.queueable ? Run.ownBlocker : root.blocker
+    readonly property bool blocked: root.lineBlocker.code !== undefined
+    readonly property var line: root.blocked ? ({ text: ExperimentWords.startLine(root.lineBlocker, root.parameters, ExperimentWords.finished(Run.busy, Run.state)),
+        action: ExperimentWords.startAction(root.lineBlocker, ExperimentWords.finished(Run.busy, Run.state)) }) : ({ text: "", action: "" })
+    // This form already waits in the queue (just added, or an earlier one with the same parameters),
+    // ... and as it stands now: an edit after it was added is another run, not yet in the queue.
+    readonly property bool queuedHere: Queue.entries.some(entry => entry.kind === "run" && entry.experiment === root.ref
+        && Object.keys(entry.values).every(name => Run.values[name] === undefined || String(Run.values[name]) === String(entry.values[name])))
     readonly property var problemTexts: {
         const found = {}
         for (const name of Object.keys(Run.problems))
@@ -109,7 +117,7 @@ FocusScope {
     // One tag: the state of the run, and which run of the queue it is while the queue goes.
     readonly property string stateText: {
         const state = root.going ? RunWords.going(Run.state) : root.ended ? (root.notSafe ? RunWords.endingNotSafe(root.outcome) : RunWords.ending(root.outcome)) : qsTr("Ready to configure")
-        return root.mine && Queue.on && Queue.total > 0 ? qsTr("%1 · %2").arg(state).arg(ExperimentWords.queuePosition(Queue.position, Queue.total)) : state
+        return root.mine && Queue.on && Queue.position > 0 ? qsTr("%1 · %2").arg(state).arg(ExperimentWords.queuePosition(Queue.position, Queue.total)) : state
     }
     readonly property bool overlayOpen: exportMenu.opened || seriesDialog.opened || beforeRunDialog.opened
     readonly property alias body: body
@@ -127,7 +135,7 @@ FocusScope {
                     ...(root.holdsAfterShown ? [{ keys: [KeyLabels.ctrlH], label: qsTr("undo hold") }] : []),
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
         if (root.elsewhere)
-            return [{ keys: [KeyLabels.ctrlEnter], label: qsTr("add to queue") },
+            return [...(root.queueable ? [{ keys: [KeyLabels.ctrlEnter], label: qsTr("add to queue") }] : []),
                     { keys: [KeyLabels.esc], label: qsTr("all experiments") },
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
         if (root.afterRun)
@@ -407,9 +415,13 @@ FocusScope {
     Connections {
         target: Run
         function onRefused(action, code, detail) {
-            root.message = ExperimentWords.pageRefusal(action, code, detail, root.parameters)
+            const text = ExperimentWords.pageRefusal(action, code, detail, root.parameters)
+            if (text !== "")
+                root.message = text
         }
         function onUsedRolesChanged() { root.syncRoles() }
+        // a refusal is about the form it was said of: an edit takes it back
+        function onValuesChanged() { root.message = "" }
         function onRunShownChanged() { root.syncRoles() }
         function onPicksChanged() { root.syncRoles() }
         function onDone(action, detail) {
@@ -533,8 +545,9 @@ FocusScope {
                 // Another experiment runs: Start waits for its end, and this is the way on.
                 AppLabel {
                     objectName: "startWaitLine"
-                    visible: root.elsewhere
-                    text: qsTr("Starts when %1 ends: add it to the queue").arg(Run.runExperiment)
+                    visible: root.elsewhere && root.queueable
+                    text: root.queuedHere ? qsTr("Queued: starts when %1 ends").arg(Run.runExperiment)
+                        : qsTr("Starts when %1 ends: add it to the queue").arg(Run.runExperiment)
                     role: "detail"
                     color: Theme.textSecondary
                     horizontalAlignment: Text.AlignRight
@@ -547,6 +560,7 @@ FocusScope {
                     id: queueNextButton
                     objectName: "queueNextButton"
                     visible: root.elsewhere
+                    enabled: root.queueable
                     text: qsTr("Add to queue")
                     variant: "accent"
                     large: true
@@ -572,7 +586,7 @@ FocusScope {
                         AppLabel {
                             objectName: "holdsAfterLine"
                             visible: root.holdsAfterShown
-                            text: qsTr("Holds after run %1 of %2").arg(Queue.position).arg(Queue.total)
+                            text: Queue.position > 0 ? qsTr("Holds after run %1 of %2").arg(Queue.position).arg(Queue.total) : qsTr("Holds after this run")
                             color: Theme.warning
                             font.features: Theme.tabularDigits
                             Layout.alignment: Qt.AlignVCenter
@@ -648,7 +662,7 @@ FocusScope {
                 }
                 RowLayout {
                     objectName: "startLineRow"
-                    visible: root.blocked && !root.going && !(root.elsewhere && root.blocker.code === "run-active")
+                    visible: root.blocked && !root.going && !(root.elsewhere && root.lineBlocker.code === "run-active")
                     spacing: Theme.space2
                     Layout.alignment: Qt.AlignRight
                     Layout.maximumWidth: Theme.cardMinWidth
@@ -785,7 +799,9 @@ FocusScope {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 0
 
+                            // while another experiment runs, the one above is the way on: not two of them
                             ColumnLayout {
+                                visible: !root.elsewhere
                                 spacing: Theme.space1
                                 width: Math.min(moreRuns.width, Math.max(addToQueueButton.implicitWidth, Math.floor((moreRuns.width - moreRuns.spacing) / 2)))
 
@@ -793,6 +809,7 @@ FocusScope {
                                     id: addToQueueButton
                                     objectName: "addToQueueButton"
                                     text: qsTr("Add to queue")
+                                    enabled: root.queueable
                                     keys: [KeyLabels.ctrlShiftEnter]
                                     onClicked: root.addToQueue()
                                 }

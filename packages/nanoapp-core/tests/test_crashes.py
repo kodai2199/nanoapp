@@ -228,7 +228,9 @@ def test_a_driver_lost_while_made_safe_is_started_again(make, tmp_path):
     rig = make(bench(tmp_path), hook=hang_in_safe)
     result = rig.run(exp("sweep"), {"stop": 1, "step": 0.5})
     assert filemeter.connects(directory) == 2, "the driver never hung"
-    assert result.state is RunState.DONE  # the safe state was reached in the end
+    assert (
+        result.state is RunState.FAILED
+    )  # lost while made safe; its safe state was reached
     assert result.safe is True and result.not_safe == ()
     assert filemeter.last(directory) == ZERO
     assert steps_within(filemeter.voltages(directory), SLOW["max_step"])

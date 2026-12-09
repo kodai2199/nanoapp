@@ -2084,6 +2084,7 @@ class Runner:
                 return self._ask_safe(run, name)
             except InstrumentLost as exc:
                 self._note_lost(run, name, exc)
+                self._actor.send(LostEvent(run.id, str(exc)))  # the run ends FAILED
             except RemoteError as exc:
                 if exc.type == "StaleRun" and name not in run.begun:
                     return []  # its begin never arrived: nothing to make safe
@@ -2098,6 +2099,8 @@ class Runner:
         instrument was lost."""
         status = self._actor.snapshot().slot.run
         if status is None or status.id != run.id:
+            return True
+        if run.lost_names:  # found lost here: the model may not have heard yet
             return True
         if status.lost:  # the machine ends a run with a lost instrument FAILED
             return True

@@ -1186,6 +1186,10 @@ Module {
             Parameter { name: "pixels"; type: "int" }
         }
         Method {
+            name: "setPixelRatio"
+            Parameter { name: "ratio"; type: "double" }
+        }
+        Method {
             name: "setHeight"
             Parameter { name: "pixels"; type: "int" }
         }

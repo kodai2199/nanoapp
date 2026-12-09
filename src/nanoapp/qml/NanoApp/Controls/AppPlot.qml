@@ -174,6 +174,22 @@ Control {
         }
     }
 
+    // The size the feeds thin to: the plot area, and the screen's device pixels per logical one (the
+    // paths stay in the logical pixels, the min/max columns are the physical ones)
+    readonly property real pixelRatio: Screen.devicePixelRatio
+
+    function fit(feed): void {
+        feed.setWidth(Math.round(area.width))
+        feed.setHeight(Math.round(area.height))
+        feed.setPixelRatio(pixelRatio)
+    }
+
+    function refit(): void {
+        for (const line of lines)
+            if (line.feed)
+                fit(line.feed)
+    }
+
     // One shape for each curve; a curve that arrives adds one, and the lines of the others are
     // left as they are (their points, their feeds). The shape of a curve that goes is destroyed.
     function bind(series, entry): void {
@@ -202,8 +218,7 @@ Control {
             root.bind(series, entry)
             kept.push({ feed: entry.feed, series: series })
             // the size first: attach draws the points already held, and the first frame maps with it
-            entry.feed.setWidth(Math.round(area.width))
-            entry.feed.setHeight(Math.round(area.height))
+            root.fit(entry.feed)
             entry.feed.attach(series)
         }
         lines = kept
@@ -260,6 +275,9 @@ Control {
                 property bool dashed: false
                 anchors.fill: parent
                 antialiasing: true
+                // the generic renderer's strokes are aliased (stairs, gaps on steep slopes) unless the
+                // window is multisampled, which it is not; this one antialiases in its shader
+                preferredRendererType: Shape.CurveRenderer
                 ShapePath {
                     strokeWidth: 1.5
                     strokeColor: shape.lineColour
@@ -528,12 +546,6 @@ Control {
         }
     }
 
-    onAreaChanged: {
-        for (const line of lines) {
-            if (line.feed) {
-                line.feed.setWidth(Math.round(area.width))
-                line.feed.setHeight(Math.round(area.height))
-            }
-        }
-    }
+    onAreaChanged: refit()
+    onPixelRatioChanged: refit()
 }

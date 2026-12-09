@@ -7,10 +7,10 @@ from pathlib import Path
 from nanoapp_core import tidy
 from nanoapp_core.names import folder_name
 from nanoapp_core.datafolder import RunStats, User, is_run
-from PySide6.QtCore import Property, QObject, Signal
+from PySide6.QtCore import QObject, Signal
 
 from nanoapp.bridges import trash
-from nanoapp.bridges.base import Bridge, action, refuse
+from nanoapp.bridges.base import Bridge, action, refuse, state
 from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
@@ -47,7 +47,7 @@ class Projects(Bridge):
     selects with `Shell.lastProject` and `Shell.startState`.
     """
 
-    projectsChanged = Signal()
+    projects = state("QVariantList", [])
     renamed = Signal(str, str)  # old path, new path
     done = Signal(str, str)  # action ("rename"), detail ("old\tnew")
 
@@ -56,15 +56,9 @@ class Projects(Bridge):
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
-        self._projects: list[dict] = []
         self.refresh()
         shell.userChanged.connect(self.refresh)
         shell.lastProjectChanged.connect(self._mark_last)
-
-    def _get_projects(self) -> list:
-        return self._projects
-
-    projects = Property("QVariantList", _get_projects, notify=projectsChanged)
 
     @action("refresh")
     def refresh(self) -> None:
@@ -91,8 +85,7 @@ class Projects(Bridge):
         rows.sort(key=lambda row: row["path"].casefold())
         rows.sort(key=lambda row: row["lastRun"], reverse=True)
         rows.sort(key=lambda row: not row["last"])
-        self._projects = rows
-        self.projectsChanged.emit()
+        self.projects = rows
 
     def _folder(self, path: str) -> Path | None:
         """The folder of an existing project of the chosen user, else None."""
@@ -108,7 +101,7 @@ class Projects(Bridge):
         and this fires on every choice of a project. The flag is live in `projects` all the same.
         """
         last = self._shell.lastProject
-        for row in self._projects:
+        for row in self.projects:
             row["last"] = row["path"] == last
 
     @action("openFolder", str, result=bool, nothing=False)

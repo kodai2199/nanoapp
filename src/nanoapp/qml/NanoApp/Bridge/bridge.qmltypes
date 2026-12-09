@@ -141,7 +141,6 @@ Module {
         isSingleton: true
         exportMetaObjectRevisions: [256]
         Property { name: "projects"; type: "QVariantList"; notify: "projectsChanged"; index: 0; isReadonly: true }
-        Signal { name: "projectsChanged" }
         Signal {
             name: "renamed"
             Parameter { name: "arg1"; type: "QString" }
@@ -152,6 +151,7 @@ Module {
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QString" }
         }
+        Signal { name: "projectsChanged" }
         Method { name: "refresh" }
         Method {
             name: "openFolder"

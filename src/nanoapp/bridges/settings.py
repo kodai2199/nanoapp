@@ -178,6 +178,7 @@ class Settings(Bridge):
                 self.report("setShowSimulated", "os-error", reason(error))
             else:
                 self.refused.emit("setShowSimulated", *refusal(error))
+            return
         self.showSimulatedChanged.emit()
 
     @action("setQueueNotifications", bool)

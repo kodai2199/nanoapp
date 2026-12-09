@@ -8,14 +8,12 @@ from typing import Any
 
 from nanoapp_core.datafolder import SettingsDamaged
 from PySide6.QtCore import (
-    Property,
     QCoreApplication,
     QObject,
     QTranslator,
-    Signal,
 )
 
-from nanoapp.bridges.base import Bridge, action, refuse
+from nanoapp.bridges.base import Bridge, action, refuse, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.shell import Shell
 
@@ -53,9 +51,11 @@ def _scan(i18n_dir: Path) -> list[dict[str, str]]:
 class Language(Bridge):
     """The interface language. ``engine`` is set by the app and may stay None."""
 
-    languageChanged = Signal()
-    languagesChanged = Signal()
-    pairChanged = Signal()
+    language = state(str, "en")
+    languages = state("QVariantList", [])
+    # English and one other language, the side bar's switch (the language in use if not English,
+    # else the one last chosen, Italian by default); English alone when no other is installed.
+    pair = state("QVariantList", [])
 
     def __init__(
         self,
@@ -68,35 +68,18 @@ class Language(Bridge):
         self._shell = shell
         self._i18n_dir = Path(i18n_dir)
         self.engine: Any = None
-        self._languages = _scan(self._i18n_dir)
-        self._language = "en"
+        self.languages = _scan(self._i18n_dir)
         self._translator: QTranslator | None = None
-        self._pair: list[dict[str, str]] = []
         self._apply(context.settings.language or "en")
         shell.userChosen.connect(self._on_user_chosen)
 
-    def _get_language(self) -> str:
-        return self._language
-
-    def _get_languages(self) -> list:
-        return self._languages
-
-    def _get_pair(self) -> list:
-        return self._pair
-
-    language = Property(str, _get_language, notify=languageChanged)
-    languages = Property("QVariantList", _get_languages, notify=languagesChanged)
-    # English and one other language, for the side bar's switch (the language in use if not English,
-    # else the one last chosen, Italian by default); English alone when no other is installed.
-    pair = Property("QVariantList", _get_pair, notify=pairChanged)
-
     def _entry(self, code: str) -> dict[str, str]:
-        return next(entry for entry in self._languages if entry["code"] == code)
+        return next(entry for entry in self.languages if entry["code"] == code)
 
     def _compute_pair(self) -> list[dict[str, str]]:
-        others = [e["code"] for e in self._languages if e["code"] != "en"]
-        if self._language != "en":
-            other = self._language
+        others = [e["code"] for e in self.languages if e["code"] != "en"]
+        if self.language != "en":
+            other = self.language
         else:
             user = self._shell.current_user()
             remembered = [
@@ -119,12 +102,10 @@ class Language(Bridge):
 
     def _refresh_pair(self) -> None:
         pair = self._compute_pair()
-        if pair != self._pair:
-            self._pair = pair
-            self.pairChanged.emit()
+        self.pair = pair
 
     def _available(self, code: str) -> bool:
-        return any(entry["code"] == code for entry in self._languages)
+        return any(entry["code"] == code for entry in self.languages)
 
     def _apply(self, code: str) -> None:
         """Install the translator of ``code`` (none for English without a file)."""
@@ -142,10 +123,9 @@ class Language(Bridge):
             translator.deleteLater()
         if self.engine is not None:
             self.engine.retranslate()
-        if code != self._language:
-            self._language = code
+        if code != self.language:
             self._context.language = code
-            self.languageChanged.emit()
+            self.language = code
         self._refresh_pair()
 
     def close(self) -> None:
@@ -165,7 +145,7 @@ class Language(Bridge):
         if not self._available(code):
             refuse("invalid", code)
         # The switch keeps the last language other than English: the one chosen, or the one left for English.
-        remember = code if code != "en" else self._language
+        remember = code if code != "en" else self.language
         changes: dict[str, str] = {"language": code}
         if remember != "en":
             changes["other_language"] = remember

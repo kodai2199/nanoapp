@@ -256,10 +256,11 @@ class Bridge(QObject, metaclass=_Kit):
         )
         job.thread.start()
 
-    def drop_launches(self) -> None:
-        """Forget what is in flight: no result lands, of any key."""
-        for key in self._stamps:
-            self._stamps[key] += 1
+    def drop_launches(self, key: str | None = None) -> None:
+        """Forget what is in flight: no result lands, of ``key`` (any key without one)."""
+        for one in self._stamps:
+            if key in (None, one):
+                self._stamps[one] += 1
 
     def join_launches(self, timeout: float) -> bool:
         """Wait up to ``timeout`` seconds for the threads of what is in flight; True if all ended."""

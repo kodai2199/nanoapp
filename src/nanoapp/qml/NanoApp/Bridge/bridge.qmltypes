@@ -1070,20 +1070,20 @@ Module {
         isCreatable: false
         isSingleton: true
         exportMetaObjectRevisions: [256]
-        Property { name: "plots"; type: "QVariantList"; notify: "plotsChanged"; index: 0; isReadonly: true }
-        Property { name: "runs"; type: "QVariantList"; notify: "runsChanged"; index: 1; isReadonly: true }
-        Property { name: "notes"; type: "QVariantList"; notify: "runsChanged"; index: 2; isReadonly: true }
-        Property { name: "count"; type: "int"; notify: "runsChanged"; index: 3; isReadonly: true }
-        Property { name: "shared"; type: "int"; notify: "plotsChanged"; index: 4; isReadonly: true }
-        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 5; isReadonly: true }
+        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 0; isReadonly: true }
+        Property { name: "plots"; type: "QVariantList"; notify: "plotsChanged"; index: 1; isReadonly: true }
+        Property { name: "runs"; type: "QVariantList"; notify: "runsChanged"; index: 2; isReadonly: true }
+        Property { name: "notes"; type: "QVariantList"; notify: "runsChanged"; index: 3; isReadonly: true }
+        Property { name: "count"; type: "int"; notify: "runsChanged"; index: 4; isReadonly: true }
+        Property { name: "shared"; type: "int"; notify: "plotsChanged"; index: 5; isReadonly: true }
         Signal { name: "plotsChanged" }
         Signal { name: "runsChanged" }
-        Signal { name: "loadingChanged" }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QString" }
         }
+        Signal { name: "loadingChanged" }
         Method {
             name: "open"
             Parameter { name: "run_ids"; type: "QVariantList" }

@@ -197,3 +197,14 @@ def test_join_launches_waits_for_the_threads_in_flight(probe: Probe) -> None:
     gate.set()
     assert probe.join_launches(5.0) is True
     wait_for(lambda: not probe.launching())
+
+
+def test_dropping_one_key_leaves_the_others_landing(probe: Probe) -> None:
+    gate = threading.Event()
+    landed: list[str] = []
+    probe.launch("a", lambda: gate.wait(20), done=lambda _: landed.append("a"))
+    probe.launch("b", lambda: gate.wait(20), done=lambda _: landed.append("b"))
+    probe.drop_launches("a")
+    gate.set()
+    wait_for(lambda: not probe.launching())
+    assert landed == ["b"]

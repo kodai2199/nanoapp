@@ -901,6 +901,6 @@ def test_the_row_of_the_run_that_is_going_counts_its_points_live(
     screen.wait(lambda: points() == "2700", "the live count")
     run._set(doneCount=2800, points=2800)
     screen.wait(lambda: points() == "2800", "the count follows")
-    other = [i for i, row in enumerate(screen.rows()) if row["ending"] != "running"][0]
+    other = [i for i, one in enumerate(screen.rows()) if one["ending"] != "running"][0]
     old = screen.items("runRow")[other].item()
     assert cell(old, "points").property("text") == str(screen.rows()[other]["points"])

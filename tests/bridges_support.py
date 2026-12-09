@@ -225,9 +225,9 @@ class FakeLive:
         self.current = blank_view()
         self.dynamic: Callable[[], BenchView] | None = None
         self.refuse: dict[str, Exception] = {}
-        self.held_channels: list[
+        self.kept_channels: list[
             Any
-        ] = []  # what `held()` answers (core's `HeldChannel`s)
+        ] = []  # what `kept()` answers (core's `KeptChannel`s)
         self.not_safe: tuple[Any, ...] = ()  # what the (first) close returns
         self.zero_not_safe: tuple[Any, ...] = ()  # what the next zero ends with
         self.zero_gate: threading.Event | None = None
@@ -276,8 +276,8 @@ class FakeLive:
         if self._zero is None or self._zero[1] is None or self._zero[1].is_set():
             self._zero = (tuple(self.zero_not_safe), self.zero_gate)
 
-    def held(self) -> list[Any]:
-        return list(self.held_channels)
+    def kept(self) -> list[Any]:
+        return list(self.kept_channels)
 
     def pids(self) -> list[int]:
         return list(self.worker_pids)

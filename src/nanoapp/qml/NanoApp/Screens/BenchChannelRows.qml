@@ -6,7 +6,7 @@ import NanoApp.Controls
 import NanoApp.Bridge
 
 // The channels of one instrument, as rows inside its card: the channel, the kinds it plays (as the driver words
-// them), the role using it, what it reads or holds, and Zero for a channel a run left held. The columns line up
+// them), the role using it, what it reads or holds, and Zero for a channel a run left kept. The columns line up
 // across rows: each is as wide as its widest cell. It shows what `Bench` says; Zero asks the bench to walk the
 // role's channel to zero.
 ColumnLayout {
@@ -63,7 +63,7 @@ ColumnLayout {
             required property int index
             readonly property string value: root.instrument.name + ":" + modelData.name
             readonly property var bound: Bench.roles.find(entry => entry.channel === line.value)
-            readonly property var held: line.bound && line.bound.held ? line.bound.held : null
+            readonly property var kept: line.bound && line.bound.kept ? line.bound.kept : null
             readonly property var parts: line.bound ? BenchWords.readingsSi(line.bound.readingsSi) : []
             // The longest start of the readings that fits the column, whole readings only, saying how many it leaves
             // out ("x 1.20 mV · y 300 µV +2"); all of them are in the tooltip.
@@ -78,8 +78,8 @@ ColumnLayout {
                 return Math.max(count, line.parts.length > 0 ? 1 : 0)
             }
             readonly property bool widthsReady: fits.count === line.prefixes.length
-            // What the reading cell keeps whatever the window: one whole reading (or the held line).
-            readonly property real readingFloor: line.held ? reading.implicitWidth
+            // What the reading cell keeps whatever the window: one whole reading (or the kept line).
+            readonly property real readingFloor: line.kept ? reading.implicitWidth
                 : line.widthsReady && fits.count > 0 ? (fits.itemAt(0) as AppLabel).implicitWidth : 0
             readonly property real idWidth: channelId.implicitWidth
             readonly property real kindsWidth: kinds.implicitWidth
@@ -168,11 +168,11 @@ ColumnLayout {
                     AppLabel {
                         id: reading
 
-                        objectName: line.held ? "heldLine" : "channelReading"
+                        objectName: line.kept ? "keptLine" : "channelReading"
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        text: line.held ? BenchWords.heldText(line.held) : line.fitting > 0 ? line.prefixes[line.fitting - 1] : ""
-                        color: line.held ? Theme.warning : Theme.textSecondary
+                        text: line.kept ? BenchWords.keptText(line.kept) : line.fitting > 0 ? line.prefixes[line.fitting - 1] : ""
+                        color: line.kept ? Theme.warning : Theme.textSecondary
                         horizontalAlignment: Text.AlignRight
                     }
                     HoverHandler {
@@ -181,20 +181,20 @@ ColumnLayout {
                     AppToolTip {
                         objectName: "channelReadingTip"
                         text: line.parts.join("\n")
-                        visible: readingHover.hovered && !line.held && line.fitting < line.parts.length
+                        visible: readingHover.hovered && !line.kept && line.fitting < line.parts.length
                     }
                 }
                 Item {
-                    implicitHeight: zeroHeld.implicitHeight
+                    implicitHeight: zeroKept.implicitHeight
                     Layout.preferredWidth: root.actionWidth
                     Layout.minimumWidth: root.actionWidth
                     Layout.alignment: Qt.AlignVCenter
 
                     AppButton {
-                        id: zeroHeld
+                        id: zeroKept
 
-                        objectName: "zeroHeld"
-                        visible: !!line.held && !line.bound.holdOnly // a kind that only holds has no way back to zero
+                        objectName: "zeroKept"
+                        visible: !!line.kept && !line.bound.keepOnly // a kind that only holds has no way back to zero
                         text: qsTr("Zero")
                         small: true
                         enabled: !root.locked && !Bench.zeroing

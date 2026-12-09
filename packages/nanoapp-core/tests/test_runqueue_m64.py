@@ -1,5 +1,5 @@
 """The queue since M6.4 (F4, Q4, R14): an entry keeps the request whole and the lines the
-user confirmed, a series may run over a pick's setting, and a held channel holds the queue
+user confirmed, a series may run over a pick's setting, and a kept channel holds the queue
 like any blocker. On fake control; the real settings come from the lockin-sweep manifest."""
 
 import importlib.util
@@ -276,14 +276,14 @@ def test_the_series_over_a_parameter_still_works_as_before(fake, made):
     assert all(e.confirmation == () for e in entries)  # this control cannot confirm
 
 
-def test_a_held_channel_holds_the_queue_with_its_blocker(control, queue):
-    held = Blocker("held", ("gate", "m:a", 0.5, "V"))
-    control.blockers = (held,)
+def test_a_kept_channel_holds_the_queue_with_its_blocker(control, queue):
+    kept = Blocker("kept", ("gate", "m:a", 0.5, "V"))
+    control.blockers = (kept,)
     queue.add(request("fixed"))
     queue.run()
     assert control.started == []
     reason, (blockers, problems) = queue.view().held
-    assert reason == "refused" and blockers == (held,) and problems == {}
+    assert reason == "refused" and blockers == (kept,) and problems == {}
     assert len(queue.view().entries) == 1  # nothing dropped
     control.blockers = ()
     queue.proceed()

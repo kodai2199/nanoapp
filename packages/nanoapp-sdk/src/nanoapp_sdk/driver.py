@@ -296,7 +296,7 @@ _DECLARATIONS = (
 def _kinds_of(cls) -> tuple:
     """The kinds the class builds on, in MRO order, then Raw if it has write and query.
 
-    A class on a kind that declares anything of its own (``at_end = ("hold",)`` is
+    A class on a kind that declares anything of its own (``at_end = ("keep",)`` is
     enough) is a kind of its own: it, not the kind it refines, is the one played.
     """
     found = []

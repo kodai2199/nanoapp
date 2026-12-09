@@ -25,7 +25,7 @@
     <thead><tr><th></th><th>What it is</th><th>New code</th><th>Built on</th></tr></thead>
     <tbody>
       <tr><th>Map</th><td>An experiment: the gate steps, the drain sweeps at each gate value, the current fills a colour map point by point.</td><td>one plugin</td><td>the SDK's <code class="p">Map</code> plot and the app's live map (M6.4)</td></tr>
-      <tr><th>Series</th><td>The series grows: it can repeat <i>several</i> queued runs per value, and the value can be a temperature, reached by a <i>Set temperature</i> run that waits until stable.</td><td>the series dialog; a kind; two plugins</td><td>the queue's series and holds (M6.3); held channels</td></tr>
+      <tr><th>Series</th><td>The series grows: it can repeat <i>several</i> queued runs per value, and the value can be a temperature, reached by a <i>Set temperature</i> run that waits until stable.</td><td>the series dialog; a kind; two plugins</td><td>the queue's series and hold points (M6.3); kept channels</td></tr>
       <tr><th>Index</th><td>A file in the nanoapp repository naming known plugins; Settings shows it and installs one with a click.</td><td>a reader and a dialog</td><td>M7's install from a Git address</td></tr>
     </tbody>
   </table></div>
@@ -85,7 +85,7 @@ def gate_drain_map(
   <h3 class="text-lg font-bold">Over a temperature: a run that sets it and waits</h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li>With Temperature as the value, each step starts with a <b>Set temperature</b> run (F3): set the controller, wait until the temperature stays within a tolerance for a time, record it all. Then the step's runs.</li>
-    <li>Set temperature ends by <b>holding</b> the controller (its only ending), so the temperature stays through the step's runs, through a held or stopped queue, and after the series. Nothing new holds it: held channels already outlive runs.</li>
+    <li>Set temperature ends by <b>keeping</b> the controller on (its only ending), so the temperature stays through the step's runs, through a held or stopped queue, and after the series. Nothing new keeps it: kept channels already outlive runs.</li>
     <li>A temperature that does not settle in time makes Set temperature <b>fail</b> with a sentence ("79.2 K, not within 0.1 K of 80 K after 30 min"); the queue holds as for any failed run (title, taskbar, notification), and the step's runs wait. Continue retries it; Remove skips it.</li>
   </ul>
   <h3 class="text-lg font-bold">In the queue, the records and the Runs screen</h3>
@@ -109,7 +109,7 @@ class TemperatureController(Kind):
     level = "read_temperature"
     bound = "max_temperature"
     label = {"en": "Temperature controller", "it": "Controllore di temperatura"}
-    at_end = ("hold",)
+    at_end = ("keep",)
 
 # plugins/temperature: one experiment
 @experiment(name={"en": "Set temperature", "it": "Imposta la temperatura"},

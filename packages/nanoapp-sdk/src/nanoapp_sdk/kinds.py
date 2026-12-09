@@ -85,7 +85,7 @@ class Kind:
         the walk to ``zero``.
     ``at_end``
         The endings a run may give the channel, the first the default: ``"zero"``
-        (walk to ``zero`` and call ``safe``) or ``"hold"`` (leave it). Never empty.
+        (walk to ``zero`` and call ``safe``) or ``"keep"`` (leave it). Never empty.
 
     ``call`` and ``make_safe`` receive a *link*, the SDK's line to one bound channel:
 
@@ -160,7 +160,7 @@ class Kind:
         """
         cls._refuse_unwalkable()
         first = None
-        if cls._walks() and "zero" in cls.at_end:  # a hold-only kind may refuse zero
+        if cls._walks() and "zero" in cls.at_end:  # a keep-only kind may refuse zero
             try:
                 cls._walk(link, cls.zero, bounded=False)
             except BaseException as error:
@@ -374,7 +374,7 @@ class Kind:
             >>> from nanoapp_sdk import kinds
             >>> data = kinds.SourceMeter.describe()
             >>> data["setting"], data["level"], data["bound"], data["at_end"]
-            (['voltage', 'V', 'set_voltage'], 'measure_voltage', 'max_voltage', ['zero', 'hold'])
+            (['voltage', 'V', 'set_voltage'], 'measure_voltage', 'max_voltage', ['zero', 'keep'])
             >>> kinds.from_data(data).describe() == data
             True
         """
@@ -448,9 +448,9 @@ class Kind:
             refuse("zero", f"must be a finite number; got {zero!r}")
         ends = cls.at_end
         if not isinstance(ends, (tuple, list)) or not ends:
-            refuse("at_end", 'must list the endings, for example ("zero", "hold")')
-        if any(end not in ("zero", "hold") for end in ends):
-            refuse("at_end", f'may only hold "zero" and "hold"; got {tuple(ends)!r}')
+            refuse("at_end", 'must list the endings, for example ("zero", "keep")')
+        if any(end not in ("zero", "keep") for end in ends):
+            refuse("at_end", f'may only list "zero" and "keep"; got {tuple(ends)!r}')
         if len(set(ends)) != len(ends):
             refuse("at_end", f"has a repeated ending; got {tuple(ends)!r}")
 
@@ -518,7 +518,7 @@ class SourceMeter(Kind):
     level = "measure_voltage"
     bound = "max_voltage"
     label = {"en": "Source meter", "it": "Source meter"}
-    at_end = ("zero", "hold")
+    at_end = ("zero", "keep")
 
 
 class Raw(Kind):
@@ -546,7 +546,7 @@ class Raw(Kind):
     whole_instrument = True
     by_methods = True
     label = {"en": "Raw", "it": "Grezzo"}
-    at_end = ("hold",)
+    at_end = ("keep",)
 
     @classmethod
     def call(cls, link, method, *args):
@@ -689,8 +689,12 @@ def from_data(data: dict) -> type[Kind]:
         bad("zero", "must be a finite number", zero)
     space["zero"] = float(zero)
     ends = data.get("at_end", ["zero"])
-    if not isinstance(ends, (list, tuple)) or not ends:
-        bad("at_end", 'must list the endings, "zero" or "hold"', ends)
+    if (
+        not isinstance(ends, (list, tuple))
+        or not ends
+        or any(end not in ("zero", "keep") for end in ends)
+    ):
+        bad("at_end", 'must list the endings, "zero" or "keep"', ends)
     space["at_end"] = tuple(ends)
     if "label" in data:
         space["label"] = data["label"]

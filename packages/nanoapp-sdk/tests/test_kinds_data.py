@@ -49,7 +49,7 @@ class Heater(kinds.Kind):
     zero = 0.0
     safe = "cool_down"
     label = {"en": "Heater", "it": "Riscaldatore"}
-    at_end = ("hold", "zero")
+    at_end = ("keep", "zero")
 
 
 class Plain(kinds.Kind):
@@ -79,13 +79,13 @@ def test_source_meter_is_declarations_only():
     assert kinds.SourceMeter.bound == "max_voltage"
     assert kinds.SourceMeter.setting == ("voltage", "V", "set_voltage")
     assert kinds.SourceMeter.label == {"en": "Source meter", "it": "Source meter"}
-    assert kinds.SourceMeter.at_end == ("zero", "hold")
+    assert kinds.SourceMeter.at_end == ("zero", "keep")
     for name in ("call", "make_safe", "_walk"):
         assert name not in vars(kinds.SourceMeter)
 
 
-def test_raw_ends_held_and_has_a_label():
-    assert kinds.Raw.at_end == ("hold",)
+def test_raw_ends_kept_and_has_a_label():
+    assert kinds.Raw.at_end == ("keep",)
     assert kinds.Raw.label == {"en": "Raw", "it": "Grezzo"}
 
 
@@ -218,7 +218,7 @@ def test_describe_lists_the_keys_in_order_and_omits_the_empty_ones():
     assert data["readings"] == [["temperature", "K", "read_temperature"]]
     assert data["setting"] == ["power", "W", "set_power"]
     assert data["methods"] == list(Heater.methods)
-    assert data["at_end"] == ["hold", "zero"]
+    assert data["at_end"] == ["keep", "zero"]
     assert data["zero"] == 0.0 and isinstance(data["zero"], float)
     assert list(Plain.describe()) == ["name", "methods", "zero", "at_end"]
 

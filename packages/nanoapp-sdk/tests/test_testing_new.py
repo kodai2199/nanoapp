@@ -144,10 +144,10 @@ def test_an_exception_in_check_is_raised_as_it_is():
         testing.check(raising)
 
 
-def test_run_takes_the_same_shapes_and_has_layout_and_held(smu):
+def test_run_takes_the_same_shapes_and_has_layout_and_kept(smu):
     roles = {"sources": [(smu, "a", {"value": 1.0}), (smu, "b")]}
     result = testing.run(full, roles=roles)
     assert result.state == "done", result.error
     assert list(result.layout.columns) == ["v0", "v1", "i"]
-    assert result.held == {}
+    assert result.kept == {}
     assert smu.history[0] == ("a", 1.0)

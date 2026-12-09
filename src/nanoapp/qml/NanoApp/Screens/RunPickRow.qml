@@ -6,7 +6,7 @@ import NanoApp.Controls
 
 // One pick of a role in the form: the channel it takes (a box of the channels the bench offers, with "None" first
 // for an optional role), its settings, how it ends ("At the end: Zero | Hold", only when its channel allows more
-// than one ending), and the problems and the held value under it. A list role's pick is a row of its own with a
+// than one ending), and the problems and the kept value under it. A list role's pick is a row of its own with a
 // remove button; a role of one channel has its label above. Alt+Up and Alt+Down move a pick of a list, Delete
 // removes it. Reads what the form holds, says what the person did through signals; the card wires them to `Run`.
 FocusScope {
@@ -23,8 +23,8 @@ FocusScope {
     // names of the fields the form hides (`Run.hidden`), problems by field (`Run.problems`)
     property var hidden: []
     property var problems: ({})
-    // what the bench says this pick's channel is held at (`{value, unit}`), or null
-    property var held: null
+    // what the bench says this pick's channel is kept at (`{value, unit}`), or null
+    property var kept: null
     property bool locked: false
     // the first pick of a list is not the last: where Alt+Up and Alt+Down may go
     property int count: 1
@@ -185,9 +185,9 @@ FocusScope {
                 }
             }
             AppLabel {
-                objectName: "pickHeld"
-                visible: root.held !== null
-                text: root.held !== null ? ExperimentWords.heldAt(root.held) : ""
+                objectName: "pickKept"
+                visible: root.kept !== null
+                text: root.kept !== null ? ExperimentWords.keptAt(root.kept) : ""
                 color: Theme.warning
                 font.features: Theme.tabularDigits
                 wrap: true

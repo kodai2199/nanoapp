@@ -948,10 +948,10 @@ def _unconfirmed(why: str, problems: Mapping[str, tuple]) -> RunRefused:
 
 
 def _blocker_text(blocker: Blocker) -> str:
-    """`code:detail...`; a held channel reads `held:role:channel at value unit`."""
-    if blocker.code == "held" and len(blocker.detail) == 4:
+    """`code:detail...`; a kept channel reads `kept:role:channel at value unit`."""
+    if blocker.code == "kept" and len(blocker.detail) == 4:
         role, channel, value, unit = blocker.detail
-        return f"held:{role}:{channel} at {value} {unit or ''}".rstrip()
+        return f"kept:{role}:{channel} at {value} {unit or ''}".rstrip()
     return ":".join([blocker.code, *(str(x) for x in blocker.detail)])
 
 

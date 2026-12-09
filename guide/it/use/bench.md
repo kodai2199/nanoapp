@@ -204,24 +204,24 @@ viene fatta a passi. Mentre il canale si muove, **Imposta**{.ui} diventa **Ferma
 torna a zero. Il campo è grigio quando il canale non si può impostare (nessun canale scelto, strumento non connesso, nessun
 limite); mettici sopra il puntatore per leggere il motivo.
 
-## Un canale mantenuto {#held}
+## Un canale lasciato acceso {#kept}
 
-Un esperimento può finire una sorgente in due modi: **Azzera**{.ui}, che la riporta a 0 V, oppure **Mantieni**{.ui}, che la lascia
-dov'è (vedi [il modulo](experiments.md#roles-card)). Un canale mantenuto tiene la sua tensione e l'uscita accesa, così puoi guardare
+Un esperimento può finire una sorgente in due modi: **Azzera**{.ui}, che la riporta a 0 V, oppure **Lascia acceso**{.ui}, che la lascia
+dov'è (vedi [il modulo](experiments.md#roles-card)). Un canale lasciato acceso tiene la sua tensione e l'uscita accesa, così puoi guardare
 il campione con il campo ancora applicato.
 
 Il banco lo dice ovunque compaia il canale:
 
-- sulla scheda dello strumento la riga dice **mantenuto a 0.500 V**, in ambra, con un pulsante **Azzera**{.ui};
+- sulla scheda dello strumento la riga dice **lasciato acceso a 0.500 V**, in ambra, con un pulsante **Azzera**{.ui};
 - sulla scheda del ruolo lo stesso, nella riga del canale;
 - la riga sotto il titolo e la riga di stato in basso nominano il canale, per esempio "Sources 1 a 0.500 V".
 
 **Azzera**{.ui} riporta quel solo canale a 0 V, a passi non più grandi del **Salto massimo**{.ui}. **Tutte le uscite a 0 V**{.ui} lo fa per
 ogni canale. Entrambi sono grigi durante una misura.
 
-Un canale mantenuto appartiene alla prima misura che lo sceglie: quella misura parte dal valore mantenuto, e la sua registrazione lo
+Un canale lasciato acceso appartiene alla prima misura che lo sceglie: quella misura parte dal valore lasciato, e la sua registrazione lo
 dice. Ogni altra misura viene rifiutata finché non azzeri il canale; la scheda dell'esperimento dice, per esempio, "Sources 1
-mantenuto a 0.500 V: azzeralo dal banco". Una coda aspetta per lo stesso motivo. Finché non lo azzeri non puoi dare al ruolo un altro
+lasciato acceso a 0.500 V: azzeralo dal banco". Una coda aspetta per lo stesso motivo. Finché non lo azzeri non puoi dare al ruolo un altro
 canale.
 
 ## Tutte le uscite a 0 V {#zero}
@@ -236,11 +236,11 @@ pannello lo dice e puoi scegliere **Resta**{.ui} per restare sul banco, **Riprov
 **Esci comunque**{.ui}. Esci comunque lascia gli strumenti come sono, ciascuno con un ultimo tentativo di andare a zero. Fallo
 solo dopo aver guardato gli strumenti.
 
-Un canale mantenuto non è un problema per il banco, ma lo è per l'uscita. Se lasci il progetto mentre una misura mantiene un
-canale, NanoApp chiede prima (**Uscire adesso?**{.ui}): dice quanti canali sono mantenuti e che uscendo vanno a zero. **Resta**{.ui} lascia
-il progetto aperto e il canale mantenuto. **Esci**{.ui} lo porta a zero, come sopra, ed esce.
+Un canale lasciato acceso non è un problema per il banco, ma lo è per l'uscita. Se lasci il progetto mentre una misura lascia acceso un
+canale, NanoApp chiede prima (**Uscire adesso?**{.ui}): dice quanti canali sono lasciati accesi e che uscendo vanno a zero. **Resta**{.ui} lascia
+il progetto aperto e il canale lasciato acceso. **Esci**{.ui} lo porta a zero, come sopra, ed esce.
 
-![Uscire da un progetto mentre un canale è mantenuto](../assets/pictures/leaving-held.png)
+![Uscire da un progetto mentre un canale è lasciato acceso](../assets/pictures/leaving-kept.png)
 
 Un avviso **NON in sicurezza** compare in ogni sezione del progetto finché un canale può essere ancora sotto tensione. Vedi
 [Quando qualcosa va storto](problems.md#bench-problems).

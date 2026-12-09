@@ -3,7 +3,7 @@ revision = 5
 requires-python = ">=3.11"
 
 [[package]]
-name = "holds"
+name = "keeps"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
@@ -15,5 +15,5 @@ requires-dist = [{ name = "nanoapp-sdk", editable = "../../../../nanoapp-sdk" }]
 
 [[package]]
 name = "nanoapp-sdk"
-version = "0.6.0"
+version = "0.7.0"
 source = { editable = "../../../../nanoapp-sdk" }

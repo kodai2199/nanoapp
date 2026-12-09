@@ -14,7 +14,7 @@ from typing import Any
 from nanoapp_core.live import (
     BenchView,
     Choice,
-    HeldChannel,
+    KeptChannel,
     InstrumentView,
     LimitView,
     ListView,
@@ -66,11 +66,11 @@ class StillLive:
         self.calls: list[tuple[Any, ...]] = []
         self.open_gate: threading.Event | None = None
         self.close_gate: threading.Event | None = None
-        # what `held()` answers: the roles the view shows as held, as the core remembers them
-        self.held_channels: list[Any] = [
-            HeldChannel(*role.channel.partition(":")[::2], *role.held, "r11", role.name)
+        # what `kept()` answers: the roles the view shows as kept, as the core remembers them
+        self.kept_channels: list[Any] = [
+            KeptChannel(*role.channel.partition(":")[::2], *role.kept, "r11", role.name)
             for role in view.roles
-            if role.held is not None and role.channel
+            if role.kept is not None and role.channel
         ]
         self.not_safe: tuple[Any, ...] = ()
         self.zero_not_safe: tuple[Any, ...] = ()
@@ -100,8 +100,8 @@ class StillLive:
         if "on_change" in self.kwargs:  # the core says so when a zero begins
             self.kwargs["on_change"](frozenset({"zero"}))
 
-    def held(self) -> list[Any]:
-        return list(self.held_channels)
+    def kept(self) -> list[Any]:
+        return list(self.kept_channels)
 
     def view(self) -> BenchView:
         if self._zeroed is None or self.current.zero.state == "running":
@@ -650,8 +650,8 @@ def lockin_ref(**changes: Any) -> RoleView:
         role="lockin",
         label="Lock-in",
         field_labels=LOCKIN_FIELD_LABELS,
-        hold_only=True,
-        endings=("hold",),
+        keep_only=True,
+        endings=("keep",),
         kind_label=dict(KIND_LABELS)["LockIn"],
     )
     return replace(base, **changes)
@@ -689,17 +689,17 @@ def source(number: int, /, **changes: Any) -> RoleView:
 
 
 def lists_view() -> BenchView:
-    """A list role of two sources, the first left held at 0.50 V by a run (it blocks), and
-    a hold-only reference."""
-    held = source(
+    """A list role of two sources, the first left on at 0.50 V by a run (it blocks), and
+    a keep-only reference."""
+    kept = source(
         0,
         output=0.5,
-        held=(0.5, "V"),
+        kept=(0.5, "V"),
         readings=(ReadingView("level", "V", 0.5, READ_AT),),
     )
     return view(
         instruments=(lockin(),),
-        roles=(lockin_ref(), held, source(1)),
+        roles=(lockin_ref(), kept, source(1)),
         lists=(
             ListView(
                 "sources", "DCSource", 1, 6, ("Lock-in sweep",), 2, DC, label="Sources"
@@ -738,8 +738,8 @@ def voltmeter(**changes: Any) -> RoleView:
         kind_methods=("read_voltage",),
         role="meter",
         label="Meter",
-        hold_only=True,
-        endings=("hold",),
+        keep_only=True,
+        endings=("keep",),
         kind_label=dict(KIND_LABELS)["Voltmeter"],
     )
     return replace(base, **changes)

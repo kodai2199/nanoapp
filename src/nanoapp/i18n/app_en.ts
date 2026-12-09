@@ -773,6 +773,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>kept on at %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Limits incomplete</source>
         <translation type="unfinished"></translation>
     </message>
@@ -878,10 +882,6 @@
     </message>
     <message>
         <source>No free channel.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>held at %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1162,6 +1162,13 @@
         <source>%1 · Simulated</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>%n channel(s) kept on</source>
+        <translation type="unfinished">
+            <numerusform>%n channel kept on</numerusform>
+            <numerusform>%n channels kept on</numerusform>
+        </translation>
+    </message>
     <message>
         <source>%1: nothing found</source>
         <translation type="unfinished"></translation>
@@ -1201,13 +1208,6 @@
     <message>
         <source>Bring outputs to zero to clear this.</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s) held</source>
-        <translation type="unfinished">
-            <numerusform>%n channel held</numerusform>
-            <numerusform>%n channels held</numerusform>
-        </translation>
     </message>
     <message>
         <source>limits set</source>
@@ -1611,14 +1611,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 held at %2: zero it on the bench</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is held: zero it on the bench</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>The bench is busy</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1827,18 +1819,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Hold</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>held at %1 %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>held at %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Writes: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1939,6 +1919,26 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 kept on at %2: zero it on the bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is kept on: zero it on the bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>kept on at %1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>kept on at %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Something went wrong inside NanoApp</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2024,6 +2024,21 @@
     </message>
     <message>
         <source>Held here, as you asked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s) are kept on by a run. Leaving brings them to zero.</source>
+        <translation>
+            <numerusform>%n channel is kept on by a run. Leaving brings it to zero.</numerusform>
+            <numerusform>%n channels are kept on by a run. Leaving brings them to zero.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 kept on at %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 kept on</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2138,21 +2153,6 @@
     </message>
     <message>
         <source>The queue is on; leaving switches it off.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>%n channel(s) are held by a run. Leaving brings them to zero.</source>
-        <translation>
-            <numerusform>%n channel is held by a run. Leaving brings it to zero.</numerusform>
-            <numerusform>%n channels are held by a run. Leaving brings them to zero.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>%1 held at %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 held</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3753,6 +3753,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 is kept on at %2: zero it on the bench first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is kept on: zero it on the bench first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Bring outputs to zero first.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3874,14 +3882,6 @@
     </message>
     <message>
         <source>Choose a model first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is held at %2: zero it on the bench first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is held: zero it on the bench first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5004,11 +5004,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 held at %2</source>
+        <source>%1 kept on at %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 held</source>
+        <source>%1 kept on</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

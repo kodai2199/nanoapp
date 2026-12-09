@@ -22,7 +22,7 @@ The page of a finished run shows what you asked and what you got:
 - **Instruments**{.ui}: which instrument and channel played each role, with the limits that held.
 - The plot, with the result line, and the **Log**{.ui} of the run.
   The plot is the one the run drew: several curves with a legend, a family, a map, and a tab for each plot, as on the
-  [run's page](run.md#plot). If a channel was held at the end, the result line says so.
+  [run's page](run.md#plot). If a channel was kept on at the end, the result line says so.
 
 Press **All runs**{.ui} (or <kbd>Esc</kbd>) to go back to the list. A run that ended **NOT safe** has a banner at the top.
 

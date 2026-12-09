@@ -22,12 +22,12 @@ class DC(kinds.Kind):
     methods = ("set_level", "level")
     setting = ("level", "V", "set_level")
     level = "level"
-    at_end = ("zero", "hold")
+    at_end = ("zero", "keep")
 
 
 class Sine(kinds.Kind):
     methods = ("set_frequency",)
-    at_end = ("hold",)
+    at_end = ("keep",)
 
 
 class Volt(kinds.Kind):
@@ -60,7 +60,7 @@ def test_a_required_role_is_one_with_no_options():
         None,
         None,
     )
-    assert role.at_end == ("zero", "hold")
+    assert role.at_end == ("zero", "keep")
 
 
 def test_a_role_still_unpacks_and_compares_as_name_and_kind():
@@ -108,7 +108,7 @@ def test_a_list_role_carries_bounds_settings_and_ending():
             min=1,
             max=6,
             each=Source,
-            at_end=("hold", "zero"),
+            at_end=("keep", "zero"),
             label={"en": "Sources", "it": "Sorgenti"},
             help="Pick some.",
         ),
@@ -124,7 +124,7 @@ def test_a_list_role_carries_bounds_settings_and_ending():
         6,
     )
     assert sources.settings == tuple(Source.describe())
-    assert sources.at_end == ("hold", "zero")
+    assert sources.at_end == ("keep", "zero")
     assert sources.label == {"en": "Sources", "it": "Sorgenti"}
     assert sources.help == "Pick some."
     assert (free.min, free.max, free.settings, free.at_end) == (0, None, (), ("zero",))
@@ -132,20 +132,20 @@ def test_a_list_role_carries_bounds_settings_and_ending():
 
 def test_a_required_role_may_take_role_options_and_stays_required():
     @experiment(name="A", columns={"x": ""})
-    def one(run, gate: DC = Role(at_end=("hold",), each=Source)):
+    def one(run, gate: DC = Role(at_end=("keep",), each=Source)):
         pass
 
     (gate,) = one.__nanoapp__.roles
-    assert (gate.shape, gate.at_end) == ("one", ("hold",))
+    assert (gate.shape, gate.at_end) == ("one", ("keep",))
     assert gate.settings == tuple(Source.describe())
 
 
 def test_an_ending_the_kind_does_not_allow_is_refused():
     @experiment(name="A", columns={"x": ""})
-    def good(run, gate: Sine | None = Role(at_end=("hold",))):
+    def good(run, gate: Sine | None = Role(at_end=("keep",))):
         pass
 
-    assert good.__nanoapp__.roles[0].at_end == ("hold",)
+    assert good.__nanoapp__.roles[0].at_end == ("keep",)
 
     def build():
         @experiment(name="A", columns={"x": ""})
@@ -153,7 +153,7 @@ def test_an_ending_the_kind_does_not_allow_is_refused():
             pass
 
     message = refused(build)
-    assert "gate" in message and "at_end" in message and "hold" in message
+    assert "gate" in message and "at_end" in message and "keep" in message
 
 
 @pytest.mark.parametrize("ends", [(), ("bogus",), ("zero", "zero"), "zero"])

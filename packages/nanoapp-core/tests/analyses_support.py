@@ -93,7 +93,7 @@ def record_of(
     """A record dict as far as `offers` reads one: its columns and who made it (plugin, entry)."""
     plugin, entry = experiment
     record = {
-        "format": 2,
+        "format": 3,
         "run": f"r{next(_counter)}",
         "made_by": {"kind": "experiment", "plugin": plugin, "entry": entry},
         "columns": [{"name": n, "unit": u} for n, u in columns.items()],
@@ -150,7 +150,7 @@ def make_run(
         "source": {
             "bench": {
                 "roles": [],
-                "started_held": [],
+                "started_kept": [],
                 "instruments": [],
                 "safe": True,
                 "not_safe": [],

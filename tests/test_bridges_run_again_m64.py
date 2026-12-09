@@ -1,5 +1,5 @@
 """M6.4 step 6e1 on the bridges: the run's own layout reaches the live plots, the run-again button gives
-back the picks of the old run, and the result says what the run left held."""
+back the picks of the old run, and the result says what the run left on."""
 
 from __future__ import annotations
 
@@ -102,10 +102,10 @@ def test_a_view_without_a_layout_leaves_the_forms(run_set: RunSet) -> None:
     assert titles(run_set) == ["ids / vg"]
 
 
-# the result's held channels ----------------------------------------------------------
+# the result's kept channels ----------------------------------------------------------
 
 
-def test_the_result_lists_what_the_run_left_held(run_set: RunSet) -> None:
+def test_the_result_lists_what_the_run_left_kept(run_set: RunSet) -> None:
     control = ready(run_set)
     begin(control, run_set)
     control.show(
@@ -115,21 +115,21 @@ def test_the_result_lists_what_the_run_left_held(run_set: RunSet) -> None:
         started=100.0,
         folder=Path("/data/u/g/r1"),
         safe=True,
-        held=(("gate", "m:a", 0.5, "V"), ("sources[1]", "smu1:b", None, "V")),
+        kept=(("gate", "m:a", 0.5, "V"), ("sources[1]", "smu1:b", None, "V")),
     )
     until(lambda: run_set.run.result.get("state") == "done", what="the result")
-    assert run_set.run.result["held"] == [
+    assert run_set.run.result["kept"] == [
         {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"},
         {"role": "sources[1]", "channel": "smu1:b", "value": None, "unit": "V"},
     ]
 
 
-def test_a_run_that_left_nothing_held_has_an_empty_list(run_set: RunSet) -> None:
+def test_a_run_that_left_nothing_kept_has_an_empty_list(run_set: RunSet) -> None:
     control = ready(run_set)
     begin(control, run_set)
     control.show(state="done", run="r1", experiment=REF, started=100.0, safe=True)
     until(lambda: run_set.run.result.get("state") == "done", what="the result")
-    assert run_set.run.result["held"] == []
+    assert run_set.run.result["kept"] == []
 
 
 # Running again ---------------------------------------------------------------------------
@@ -141,8 +141,8 @@ ROWS = [
         "instrument": "sr830",
         "channel": "ref",
         "settings": {},
-        "at_end": "hold",
-        "held": None,
+        "at_end": "keep",
+        "kept": None,
     },
     {
         "name": "sources[0]",
@@ -151,7 +151,7 @@ ROWS = [
         "channel": "a",
         "settings": {"use": "outer", "value": 1.5},
         "at_end": "zero",
-        "held": None,
+        "kept": None,
     },
     {
         "name": "sources[1]",
@@ -159,8 +159,8 @@ ROWS = [
         "instrument": "sr830",
         "channel": "aux1",
         "settings": {"use": "inner", "start": 0.5, "stop": 2.0, "points": 21},
-        "at_end": "hold",
-        "held": None,
+        "at_end": "keep",
+        "kept": None,
     },
 ]
 
@@ -188,7 +188,7 @@ def test_use_values_gives_the_picks_of_the_record_in_the_forms_shape(rig) -> Non
     until(lambda: new, what="the values")
     assert len(new) == 1
     assert new[0][3] == {
-        "lockin": [{"channel": "sr830:ref", "settings": {}, "atEnd": "hold"}],
+        "lockin": [{"channel": "sr830:ref", "settings": {}, "atEnd": "keep"}],
         "sources": [
             {
                 "channel": "smu1:a",
@@ -198,7 +198,7 @@ def test_use_values_gives_the_picks_of_the_record_in_the_forms_shape(rig) -> Non
             {
                 "channel": "sr830:aux1",
                 "settings": {"use": "inner", "start": 0.5, "stop": 2.0, "points": 21},
-                "atEnd": "hold",
+                "atEnd": "keep",
             },
         ],
     }
@@ -223,7 +223,7 @@ def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
         {"frequency": 200},
         "S1",
         {
-            "lockin": [{"channel": "sr830:ref", "settings": {}, "atEnd": "hold"}],
+            "lockin": [{"channel": "sr830:ref", "settings": {}, "atEnd": "keep"}],
             "sources": [
                 {
                     "channel": "sr830:aux1",
@@ -233,7 +233,7 @@ def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
                         "stop": 2.0,
                         "points": 21,
                     },
-                    "atEnd": "hold",
+                    "atEnd": "keep",
                 }
             ],
         },
@@ -250,7 +250,7 @@ def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
                 "stop": "2",
                 "points": "21",
             },
-            "atEnd": "hold",
+            "atEnd": "keep",
             "endingDefault": "zero",
         }
     ]

@@ -30,25 +30,25 @@ def _load(name, path):
     return module
 
 
-held = _load("fix3_held_rig", HERE / "held_rig.py")
+kept = _load("fix3_kept_rig", HERE / "kept_rig.py")
 rigs = _load("fix3_roles_rig", HERE / "roles_rig.py")
-make_rig, token, run, requests = held.make_rig, held.token, held.run, held.requests
+make_rig, token, run, requests = kept.make_rig, kept.token, kept.run, kept.requests
 rig_for = rigs.rig_for
-exp, BOTH, filemeter = held.exp, held.BOTH, held.filemeter
+exp, BOTH, filemeter = kept.exp, kept.BOTH, kept.filemeter
 
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 PULSES = "pulses:pulses:pulses"
-GATE_ONLY = "holds:holds:uses_gate"
+GATE_ONLY = "keeps:keeps:uses_gate"
 FOLDERS = (rigs.TEST_PLUGINS, rigs.REAL_PLUGINS)
 LIM = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 0.0}
 SRC_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
 
 
-def held_bench(make_rig, tmp_path, run):
-    """A bench whose gate a first run left held at 0.5 V."""
-    bench_ = held.two_rig(make_rig, tmp_path)
-    run(bench_, BOTH, exp("holds_gate"), {"level": 0.5})
-    assert bench_.role("gate").held == (0.5, "V")
+def kept_bench(make_rig, tmp_path, run):
+    """A bench whose gate a first run left kept at 0.5 V."""
+    bench_ = kept.two_rig(make_rig, tmp_path)
+    run(bench_, BOTH, exp("keeps_gate"), {"level": 0.5})
+    assert bench_.role("gate").kept == (0.5, "V")
     return bench_
 
 
@@ -57,18 +57,18 @@ def safe_calls(requests, start):
 
 
 def assert_untouched(bench_, out, requests, first, tmp_path):
-    """The run never started: no `safe`, no zero line, the gate still held at 0.5 V."""
+    """The run never started: no `safe`, no zero line, the gate still kept at 0.5 V."""
     result = out.result  # None when the start ended before any instrument was asked
     if result is not None:
         assert result.state is RunState.FAILED
         assert result.started is False
-        assert result.held == {}
+        assert result.kept == {}
     assert safe_calls(requests, first) == []
     assert not any("brought to zero" in (t or "") for t in out.logs())
-    assert bench_.role("gate").held == (0.5, "V")
+    assert bench_.role("gate").kept == (0.5, "V")
     assert bench_.role("gate").output == 0.5
     assert filemeter.last(tmp_path / "m")["a"] == 0.5
-    assert [h.role for h in bench_.live.held()] == ["gate"]
+    assert [h.role for h in bench_.live.kept()] == ["gate"]
 
 
 # -- 1, 2: never started ---------------------------------------------------------------
@@ -90,7 +90,7 @@ def _env_fails(monkeypatch):
     original = environments.ensure
 
     def ensure(name, *args, **kwargs):
-        if name == "holds":
+        if name == "keeps":
             raise environments.EnvironmentProblem(name, "build-failed", "no env")
         return original(name, *args, **kwargs)
 
@@ -176,7 +176,7 @@ FAILURES = {
 def test_a_run_that_fails_before_its_start_was_accepted_touches_nothing(
     failure, make_rig, tmp_path, run, requests, monkeypatch
 ):
-    bench_ = held_bench(make_rig, tmp_path, run)
+    bench_ = kept_bench(make_rig, tmp_path, run)
     setup, name = FAILURES[failure]
     setup(monkeypatch)
     first = len(requests)
@@ -187,7 +187,7 @@ def test_a_run_that_fails_before_its_start_was_accepted_touches_nothing(
 def test_a_failed_start_that_sent_a_call_makes_that_instrument_safe(
     make_rig, tmp_path, run, requests, monkeypatch
 ):
-    bench_ = held_bench(make_rig, tmp_path, run)
+    bench_ = kept_bench(make_rig, tmp_path, run)
     original = WorkerProcess.request
 
     def request(self, method, /, **params):
@@ -214,13 +214,13 @@ def test_a_failed_start_that_sent_a_call_makes_that_instrument_safe(
 
 
 def _hold_drain(bench_, value=0.3):
-    """The drain (on meter n) held too, by a kind that only holds, so a start may leave it out."""
+    """The drain (on meter n) kept too, by a kind that only holds, so a start may leave it out."""
     live = bench_.live
     with live._lock:
-        live._held[("n", "a")] = live_module._Held(
+        live._kept[("n", "a")] = live_module._Kept(
             "drain", "n", "a", value, "V", "r0", blocking=False
         )
-    assert {h.role for h in live._held.values()} == {"gate", "drain"}
+    assert {h.role for h in live._kept.values()} == {"gate", "drain"}
 
 
 def _moves_gate_then_times_out(monkeypatch):
@@ -246,7 +246,7 @@ def _moves_gate_then_times_out(monkeypatch):
 def test_a_never_started_run_that_made_an_instrument_safe_clears_its_holds_only(
     make_rig, tmp_path, run, requests, monkeypatch
 ):
-    bench_ = held_bench(make_rig, tmp_path, run)
+    bench_ = kept_bench(make_rig, tmp_path, run)
     _hold_drain(bench_)
     _moves_gate_then_times_out(monkeypatch)
     first = len(requests)
@@ -254,30 +254,30 @@ def test_a_never_started_run_that_made_an_instrument_safe_clears_its_holds_only(
     assert out.result is not None, out.refused
     assert out.result.started is False and out.result.safed == ("m",)
     assert safe_calls(requests, first) == ["m"]
-    assert bench_.role("gate").held is None  # m was made safe: no longer held
+    assert bench_.role("gate").kept is None  # m was made safe: no longer kept
     assert bench_.role("gate").output == 0.0
-    assert {h.role for h in bench_.live._held.values()} == {"drain"}  # n: not asked
+    assert {h.role for h in bench_.live._kept.values()} == {"drain"}  # n: not asked
 
 
 def test_a_never_started_run_that_made_nothing_safe_changes_no_hold(
     make_rig, tmp_path, run, requests, monkeypatch
 ):
-    bench_ = held_bench(make_rig, tmp_path, run)
+    bench_ = kept_bench(make_rig, tmp_path, run)
     _hold_drain(bench_)
     _times_out_in_start(monkeypatch)
     first = len(requests)
     out = run(bench_, BOTH, exp("uses_gate"))
     assert out.refused is not None and out.result.safed == ()
     assert safe_calls(requests, first) == []
-    assert bench_.role("gate").held == (0.5, "V")
+    assert bench_.role("gate").kept == (0.5, "V")
     assert bench_.role("gate").output == 0.5
-    assert {h.role for h in bench_.live._held.values()} == {"gate", "drain"}
+    assert {h.role for h in bench_.live._kept.values()} == {"gate", "drain"}
 
 
 def test_the_result_and_the_record_say_a_run_that_never_started_did_not_run(
     make_rig, tmp_path, run, monkeypatch
 ):
-    bench_ = held.two_rig(make_rig, tmp_path)
+    bench_ = kept.two_rig(make_rig, tmp_path)
     _env_fails(monkeypatch)
     out = run(bench_, BOTH, exp("uses_gate"))
     assert out.refused is not None and out.result.started is False
@@ -287,7 +287,7 @@ def test_the_result_and_the_record_say_a_run_that_never_started_did_not_run(
 
 
 def test_the_record_of_a_run_that_started_says_it_ran(make_rig, tmp_path, run):
-    bench_ = held.two_rig(make_rig, tmp_path)
+    bench_ = kept.two_rig(make_rig, tmp_path)
     out = run(bench_, BOTH, exp("uses_gate"))
     assert out.result.started is True
     (record,) = (tmp_path / "data" / "Project").glob("*/run.json")
@@ -318,15 +318,15 @@ def test_each_pick_of_a_list_role_reaches_its_own_channel(rig_for):
         {"tau": 0.01},
         roles={
             "sources": (
-                Pick("lockin1:aux3", {"use": "fixed", "value": 0.3}, at_end="hold"),
-                Pick("lockin1:aux1", {"use": "fixed", "value": 0.5}, at_end="hold"),
+                Pick("lockin1:aux3", {"use": "fixed", "value": 0.3}, at_end="keep"),
+                Pick("lockin1:aux1", {"use": "fixed", "value": 0.5}, at_end="keep"),
             )
         },
     )
     assert result.state is RunState.DONE and result.safe, result
     # what each channel was left at, read back from the driver at the end of the run
-    assert result.held["sources[0]"]["value"] == 0.3  # the first pick: aux3
-    assert result.held["sources[1]"]["value"] == 0.5  # the second pick: aux1
+    assert result.kept["sources[0]"]["value"] == 0.3  # the first pick: aux3
+    assert result.kept["sources[1]"]["value"] == 0.5  # the second pick: aux1
 
 
 # -- absent list items -------------------------------------------------------------------
@@ -405,13 +405,13 @@ def test_an_ending_the_bound_driver_does_not_allow_refuses_the_start(rig_for, tm
         {"gate": bench.ProjectRole("x:a", LIM), "drain": bench.ProjectRole("x:b", LIM)},
     )
     rig = rig_for(built, (folder, *FOLDERS), env={"offline": False})
-    # the experiment's own copy of the kind allows "hold"; this driver's does not
+    # the experiment's own copy of the kind allows "keep"; this driver's does not
     with pytest.raises(Refused) as caught:
         rig.runner.start(
-            exp("holds_gate"), None, roles={"gate": Pick("x:a", at_end="hold")}
+            exp("keeps_gate"), None, roles={"gate": Pick("x:a", at_end="keep")}
         )
     assert [p["field"] for p in caught.value.problems] == ["gate"]
-    assert "hold" in caught.value.problems[0]["message"]
+    assert "keep" in caught.value.problems[0]["message"]
     assert rig.experiment_pids() == []
 
 
@@ -549,17 +549,17 @@ def test_only_the_first_layout_before_any_point_is_accepted():
 
 
 def test_a_start_the_plugin_refuses_keeps_the_authors_error(make_rig, tmp_path, run):
-    bench_ = held.two_rig(make_rig, tmp_path)
+    bench_ = kept.two_rig(make_rig, tmp_path)
     out = run(bench_, BOTH, exp("check_raises"))
     detail = out.result.error_detail
     assert detail["type"] == "ValueError"
     assert detail["message"] == "the author's check broke"
-    assert detail["file"].endswith("holds.py") and isinstance(detail["line"], int)
+    assert detail["file"].endswith("keeps.py") and isinstance(detail["line"], int)
     assert out.result.problems == ()
 
 
 def test_the_problems_of_a_refused_start_are_field_and_message(make_rig, tmp_path, run):
-    bench_ = held.two_rig(make_rig, tmp_path)
+    bench_ = kept.two_rig(make_rig, tmp_path)
     out = run(bench_, BOTH, exp("refused"))
     assert out.result.problems == (
         {"field": "level", "message": "this form is never right"},
@@ -579,10 +579,10 @@ def test_a_call_for_an_unknown_role_says_role_not_instrument():
         runner.close()
 
 
-# -- 9: the held refusal -----------------------------------------------------------------
+# -- 9: the kept refusal -----------------------------------------------------------------
 
 
-def test_a_held_channel_no_role_uses_is_refused_with_its_detail(rig_for):
+def test_a_kept_channel_no_role_uses_is_refused_with_its_detail(rig_for):
     sim = bench.Instrument("sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0)
     built = rigs.compose(
         {"sim": sim},
@@ -593,6 +593,6 @@ def test_a_held_channel_no_role_uses_is_refused_with_its_detail(rig_for):
     )
     rig = rig_for(built, FOLDERS, env={"offline": False})
     with pytest.raises(Refused) as caught:  # the experiment uses the gate only
-        rig.runner.start(GATE_ONLY, {"level": 0.2}, held={"sim:b": (0.4, "V")})
-    assert caught.value.held == ("drain", "sim:b", 0.4, "V")
+        rig.runner.start(GATE_ONLY, {"level": 0.2}, kept={"sim:b": (0.4, "V")})
+    assert caught.value.kept == ("drain", "sim:b", 0.4, "V")
     assert rig.experiment_pids() == []

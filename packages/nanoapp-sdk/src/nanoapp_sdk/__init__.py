@@ -17,7 +17,7 @@ from nanoapp_sdk.experiment import (
 )
 from nanoapp_sdk.params import File, Group, Param, Settings
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 __all__ = [
     "Aborted",

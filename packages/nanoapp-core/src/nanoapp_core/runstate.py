@@ -60,9 +60,9 @@ class RunResult:
     safe: bool
     not_safe: tuple[str, ...]
     folder: Path | None = None  # the run folder, when the run was saved
-    # binding -> {"value", "unit"}: channels the run left held (its `safe` reply's `held`)
-    held: Mapping[str, Mapping] = field(default_factory=dict)
-    started_held: tuple[str, ...] = ()  # bindings the run took over already held
+    # binding -> {"value", "unit"}: channels the run left on (its `safe` reply's `kept`)
+    kept: Mapping[str, Mapping] = field(default_factory=dict)
+    started_kept: tuple[str, ...] = ()  # bindings the run took over already kept
     problems: tuple[
         Mapping, ...
     ] = ()  # {"field", "message"}: why the worker refused to start

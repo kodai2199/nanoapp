@@ -1,4 +1,4 @@
-"""Test-only experiments for held channels (M6.4): each a few lines."""
+"""Test-only experiments for kept channels (M6.4): each a few lines."""
 
 import time
 
@@ -6,10 +6,10 @@ from nanoapp_sdk import Layout, Param, Plot, Role, experiment, kinds
 
 
 # --8<-- [start:ending]
-@experiment(name="Holds the gate", columns={"vg": "V"})
-def holds_gate(
+@experiment(name="Keeps the gate on", columns={"vg": "V"})
+def keeps_gate(
     run,
-    gate: kinds.SourceMeter = Role(at_end=("hold", "zero")),
+    gate: kinds.SourceMeter = Role(at_end=("keep", "zero")),
     drain: kinds.SourceMeter = Role(),
     level: float = Param(0.5, unit="V"),
 ):

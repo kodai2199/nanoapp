@@ -1,5 +1,5 @@
 """The live bench and run control, second review round (M6.4): a hold lands on the channel
-the pick named, the two locks keep one order, a held binding that cannot be matched is
+the pick named, the two locks keep one order, a kept binding that cannot be matched is
 not believed at zero, a hand set keeps the hold until it takes its first step, a zero
 that `safe` finished clears the hold, and a refused lend carries its own detail."""
 
@@ -57,7 +57,7 @@ def test_a_hold_on_the_third_channel_picked_first_lands_on_the_third_channel(
     request = sweep(
         {
             "sources": (
-                Pick("lockin1:aux3", {"use": "fixed", "value": 0.7}, "hold"),
+                Pick("lockin1:aux3", {"use": "fixed", "value": 0.7}, "keep"),
                 Pick("lockin1:aux1", {"use": "fixed", "value": 0.2}),
             )
         }
@@ -65,20 +65,20 @@ def test_a_hold_on_the_third_channel_picked_first_lands_on_the_third_channel(
     assert b.rc.check(request)[1:] == ({}, ())
     result = run_through_control(b, request)
     assert result.state == RunState.DONE and result.safe, result
-    assert result.held == {"sources[0]": {"value": 0.7, "unit": "V"}}
-    (held,) = rig.live.held()
-    assert (held.instrument, held.channel, held.value, held.unit) == (
+    assert result.kept == {"sources[0]": {"value": 0.7, "unit": "V"}}
+    (kept,) = rig.live.kept()
+    assert (kept.instrument, kept.channel, kept.value, kept.unit) == (
         "lockin1",
         "aux3",
         0.7,
         "V",
     )
-    assert held.role == "sources[2]"
+    assert kept.role == "sources[2]"
     views = {r.name: r for r in rig.view().roles}
-    assert views["sources[2]"].held == (0.7, "V") and views["sources[2]"].output == 0.7
-    assert views["sources[0]"].held is None and views["sources[1]"].held is None
+    assert views["sources[2]"].kept == (0.7, "V") and views["sources[2]"].output == 0.7
+    assert views["sources[0]"].kept is None and views["sources[1]"].kept is None
     assert views["sources[0]"].output != 0.7
-    # the held blocker names the same channel: a run that leaves it out is refused
+    # the kept blocker names the same channel: a run that leaves it out is refused
     (found,) = [e for p, e in [b.rc._find(SWEEP)]]
     blockers = experiments.blockers(
         found,
@@ -86,7 +86,7 @@ def test_a_hold_on_the_third_channel_picked_first_lands_on_the_third_channel(
         prepared=lambda _: True,
         roles={"sources": (Pick("lockin1:aux1"),)},
     )
-    assert [x.detail for x in blockers if x.code == "held"] == [
+    assert [x.detail for x in blockers if x.code == "kept"] == [
         ("sources[2]", "lockin1:aux3", 0.7, "V")
     ]
 
@@ -182,17 +182,17 @@ def test_zero_against_view_from_another_thread_ends_in_bounded_time(make_rig):
     assert rounds == 25
 
 
-# 3: a held binding the loan cannot match is not believed at zero
+# 3: a kept binding the loan cannot match is not believed at zero
 
 
-def test_a_held_binding_that_cannot_be_matched_marks_the_lent_roles_lost(
+def test_a_kept_binding_that_cannot_be_matched_marks_the_lent_roles_lost(
     make_rig, caplog
 ):
     rig = fix3.lock_rig(make_rig)
     loan = rig.live.lend(["sources[1]", "sources[2]"])
     with caplog.at_level(logging.WARNING, logger="nanoapp.core.live"):
         fix3.finish(rig, loan, fix3.result({"sources[9]": {"value": 0.7, "unit": "V"}}))
-    assert rig.live.held() == []
+    assert rig.live.kept() == []
     lost = sorted(n.role for n in rig.view().zero.not_safe)
     assert lost == ["sources[1]", "sources[2]"]
     assert "sources[9]" in caplog.text
@@ -202,10 +202,10 @@ def test_a_held_binding_that_cannot_be_matched_marks_the_lent_roles_lost(
 
 
 def _hold_third(rig, value=0.7):
-    """A finished run says it left aux3 held at `value` (the instrument is not moved)."""
+    """A finished run says it left aux3 kept at `value` (the instrument is not moved)."""
     loan = rig.live.lend(["sources[2]"])
     fix3.finish(rig, loan, fix3.result({"sources[0]": {"value": value, "unit": "V"}}))
-    assert rig.role("sources[2]").held == (value, "V")
+    assert rig.role("sources[2]").kept == (value, "V")
 
 
 def _fail_sets(monkeypatch, live):
@@ -227,14 +227,14 @@ def test_a_set_whose_first_step_fails_keeps_the_hold(make_rig, monkeypatch):
     broken = _fail_sets(monkeypatch, rig.live)
     agent = rig.live._agents["lockin1"]
     rig.live.set("sources[2]", "0.1")
-    assert rig.role("sources[2]").held == (0.7, "V")  # not before the walk begins
+    assert rig.role("sources[2]").kept == (0.7, "V")  # not before the walk begins
     until(lambda: "sources[2]" in agent.walk_errors, "the first step to fail")
-    assert rig.role("sources[2]").held == (0.7, "V")
-    assert [h.channel for h in rig.live.held()] == ["aux3"]
+    assert rig.role("sources[2]").kept == (0.7, "V")
+    assert [h.channel for h in rig.live.kept()] == ["aux3"]
     broken.set()  # the instrument answers now
     rig.live.set("sources[2]", "0.1")
-    until(lambda: rig.role("sources[2]").held is None, "the hold to be taken")
-    assert rig.live.held() == []
+    until(lambda: rig.role("sources[2]").kept is None, "the hold to be taken")
+    assert rig.live.kept() == []
 
 
 # 5: `safe` has the last word on a zero that failed
@@ -249,8 +249,8 @@ def test_a_zero_walk_that_failed_but_whose_safe_succeeded_clears_the_hold(
     rig.live._agents["lockin1"].last_set["sources[2]"] = 0.7  # the run left it there
     rig.live.zero()
     assert rig.live._zero_event.wait(WAIT)
-    assert rig.live.held() == []
-    assert rig.role("sources[2]").held is None
+    assert rig.live.kept() == []
+    assert rig.role("sources[2]").kept is None
     # the failed walk stays flagged, with its real output (see test_live_mutations)
     (entry,) = rig.view().zero.not_safe
     # the failed step may have been applied: the level is not known

@@ -169,17 +169,17 @@ def test_a_channel_away_from_zero_is_not_removed_and_the_others_keep_their_outpu
     refused("output-not-zero", rig.live.remove_channel, "sources", 0)
 
 
-def test_a_held_channel_is_not_removed_and_its_hold_follows_it(make_rig):
+def test_a_kept_channel_is_not_removed_and_its_hold_follows_it(make_rig):
     rig = fix3.lock_rig(make_rig)
     fix4._hold_third(rig)
-    error = refused("held", rig.live.remove_channel, "sources", 2)
+    error = refused("kept", rig.live.remove_channel, "sources", 2)
     assert error.detail[0] == "sources[2]"
     rig.live.remove_channel("sources", 0)
-    assert rig.role("sources[1]").held == (0.7, "V")
+    assert rig.role("sources[1]").kept == (0.7, "V")
     assert rig.role("sources[1]").channel == "lockin1:aux3"
-    assert rig.role("sources[0]").held is None
-    (held,) = rig.live.held()
-    assert (held.channel, held.role) == ("aux3", "sources[1]")
+    assert rig.role("sources[0]").kept is None
+    (kept,) = rig.live.kept()
+    assert (kept.channel, kept.role) == ("aux3", "sources[1]")
 
 
 # move
@@ -206,12 +206,12 @@ def test_a_channel_is_moved_and_the_order_is_saved(make_rig):
 def test_a_move_carries_the_output_and_the_hold_with_the_channel(make_rig):
     rig = fix3.lock_rig(make_rig)
     fix4._hold_third(rig)
-    rig.live.move_channel("sources", 2, 0)  # a held channel may move
+    rig.live.move_channel("sources", 2, 0)  # a kept channel may move
     assert rig.role("sources[0]").channel == "lockin1:aux3"
-    assert rig.role("sources[0]").held == (0.7, "V")
-    assert rig.role("sources[1]").held is None and rig.role("sources[2]").held is None
-    (held,) = rig.live.held()
-    assert (held.channel, held.role) == ("aux3", "sources[0]")
+    assert rig.role("sources[0]").kept == (0.7, "V")
+    assert rig.role("sources[1]").kept is None and rig.role("sources[2]").kept is None
+    (kept,) = rig.live.kept()
+    assert (kept.channel, kept.role) == ("aux3", "sources[0]")
 
 
 # limits per channel
@@ -425,8 +425,8 @@ def test_b1_a_single_channel_stays_single_while_an_experiment_asks_it_so(make_ri
     ).open()
     (found,) = problems(rig, "role-shape-conflict")
     assert found.detail == ("sources",)
-    held = rig.live._project["sources"]
-    assert held.channel == "lockin1:aux1" and not held.is_list
+    kept = rig.live._project["sources"]
+    assert kept.channel == "lockin1:aux1" and not kept.is_list
 
 
 class Counting:
@@ -532,9 +532,9 @@ def test_b5_a_not_safe_channel_carries_the_unit_of_its_kind(make_rig):
 
 def test_a_role_view_carries_the_endings_its_kind_declares(make_rig):
     rig = fix3.lock_rig(make_rig)
-    assert rig.role("sources[1]").endings == ("zero", "hold")
-    assert rig.role("lockin").endings == ("hold",)
-    assert rig.role("meter").endings == ("hold",)
+    assert rig.role("sources[1]").endings == ("zero", "keep")
+    assert rig.role("lockin").endings == ("keep",)
+    assert rig.role("meter").endings == ("keep",)
 
 
 def test_c8_a_list_below_its_minimum_is_a_reason_the_bench_is_not_ready(

@@ -234,13 +234,18 @@ BENCH = Bench({}, {"gate": ("sim", "a")}, {"src": [("sim", "a"), ("sim", "b")]},
 
 @pytest.mark.parametrize(
     "settings, endings, flag",
-    [([], ["nope=hold"], "--end"), (["nope.x=1"], [], "--setting")],
+    [([], ["nope=keep"], "--end"), (["nope.x=1"], [], "--setting")],
 )
 def test_an_unknown_role_names_the_roles(settings, endings, flag):
     with pytest.raises(cli._CliError, match="unknown role 'nope'.*src, gate"):
         cli._roles_of(ENTRY, BENCH, [], settings, endings)
 
 
-def test_an_end_that_is_not_zero_or_hold_keeps_its_own_message():
+def test_an_end_that_is_not_zero_or_keep_keeps_its_own_message():
     with pytest.raises(cli._CliError, match="--end needs role"):
         cli._roles_of(ENTRY, BENCH, [], [], ["gate=bogus"])
+
+
+def test_the_old_ending_name_is_refused_and_the_message_names_keep():
+    with pytest.raises(cli._CliError, match=r"zero\|keep; got 'gate=hold'"):
+        cli._roles_of(ENTRY, BENCH, [], [], ["gate=hold"])

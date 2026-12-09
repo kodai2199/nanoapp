@@ -119,8 +119,8 @@ def test_a_run_the_core_made_is_listed_and_opened_with_its_table_plots_and_log(
     (plot,) = project.runs.plots
     assert (
         plot["feed"].count == 3
-        and plot["feed"].xName == "vg"
-        and plot["feed"].yName == "i"
+        and plot["feed"].xName == "Vg"  # the label the run recorded
+        and plot["feed"].yName == "I"
     )
     assert project.runs.log and {"time", "level", "source", "text"} == set(
         project.runs.log[0]

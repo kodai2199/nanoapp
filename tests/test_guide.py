@@ -242,6 +242,23 @@ def test_pages_carry_no_head_alternate_for_the_theme_script_to_redirect(
         assert 'rel="alternate"' not in page.read_text(encoding="utf-8"), page
 
 
+@needs_zensical
+@pytest.mark.xdist_group("guide")
+def test_every_page_loads_the_local_mermaid_so_the_theme_fetches_none(
+    built: Path,
+) -> None:
+    # The theme loads Mermaid from unpkg unless a `mermaid` global is already there.
+    for page in [*built.glob("en/**/*.html"), *built.glob("it/**/*.html")]:
+        if page.name == "404.html":
+            continue
+        found = re.search(
+            r'<script src="([^"]*assets/vendor/mermaid/mermaid\.min\.js)"',
+            page.read_text(encoding="utf-8"),
+        )
+        assert found, page
+        assert (page.parent / found.group(1)).resolve().is_file(), page
+
+
 def test_language_links_fall_back_to_the_front_page(tmp_path: Path) -> None:
     switch = (
         '<a href="/en/" hreflang="en" class="md-select__link">English</a>'

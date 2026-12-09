@@ -7,6 +7,9 @@ site_dir = "site"
 # Plain file links: the pages are opened from disk (file://), where a folder URL does not resolve.
 use_directory_urls = false
 extra_css = ["assets/guide.css"]
+# Mermaid for the diagrams (MIT, guide/assets/vendor/mermaid, 12.4.1). With it loaded the theme does not fetch
+# its own copy from unpkg, so the diagrams draw from disk.
+extra_javascript = ["assets/vendor/mermaid/mermaid.min.js"]
 nav = [
   { "Indice" = "index.md" },
   { "Usare nanoapp" = [
@@ -54,7 +57,9 @@ polyfills = [{ path = "assets/vendor/iframe-worker/shim.js" }]
 attr_list = {}
 toc.permalink = true
 pymdownx.highlight = {}
-pymdownx.superfences = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
 # Code samples come from the example plugin's files; a missing file or section fails the build.
 pymdownx.snippets.base_path = ['@REPO@']
 pymdownx.snippets.check_paths = true

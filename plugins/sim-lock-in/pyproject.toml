@@ -4,7 +4,7 @@ version = "0.1.0"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.6.0"]
+dependencies = ["nanoapp-sdk>=0.7.0"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -33,10 +33,10 @@ kind = "driver"
 format = 2
 name = { en = "SR830 lock-in (simulated)", it = "Lock-in SR830 (simulato)" }
 kinds = [
-  { name = "LockIn", label = { en = "Lock-in", it = "Lock-in" }, field_labels = { x = { en = "X (in phase)", it = "X (in fase)" }, y = { en = "Y (quadrature)", it = "Y (in quadratura)" }, r = { en = "R (magnitude)", it = "R (modulo)" }, phase = { en = "Phase", it = "Fase" }, max_frequency = { en = "Largest frequency", it = "Frequenza massima" } }, methods = ["read_x", "read_y", "read_r", "read_phase", "set_reference", "set_time_constant"], limits = ["max_frequency"], limit_units = { max_frequency = "Hz" }, readings = [["x", "V", "read_x"], ["y", "V", "read_y"], ["r", "V", "read_r"], ["phase", "deg", "read_phase"]], zero = 0.0, at_end = ["hold"] },
-  { name = "FrequencySource", label = { en = "Frequency source", it = "Sorgente di frequenza" }, field_labels = { frequency = { en = "Frequency", it = "Frequenza" }, amplitude = { en = "Amplitude", it = "Ampiezza" }, max_frequency = { en = "Largest frequency", it = "Frequenza massima" } }, methods = ["set_frequency", "frequency", "set_amplitude", "amplitude"], limits = ["max_frequency"], limit_units = { max_frequency = "Hz" }, readings = [["frequency", "Hz", "frequency"], ["amplitude", "V", "amplitude"]], setting = ["frequency", "Hz", "set_frequency"], level = "frequency", bound = "max_frequency", zero = 0.0, at_end = ["hold"] },
-  { name = "DCSource", label = { en = "DC source", it = "Sorgente DC" }, field_labels = { level = { en = "Level", it = "Livello" }, max_level = { en = "Largest level", it = "Livello massimo" }, max_step = { en = "Largest jump", it = "Salto massimo" }, step_delay = { en = "Wait between steps", it = "Attesa tra i passi" } }, methods = ["set_level", "level"], limits = ["max_level", "max_step", "step_delay"], limit_units = { max_level = "V", max_step = "V", step_delay = "s" }, readings = [["level", "V", "level"]], setting = ["level", "V", "set_level"], level = "level", bound = "max_level", zero = 0.0, at_end = ["zero", "hold"] },
-  { name = "Voltmeter", label = { en = "Voltmeter", it = "Voltmetro" }, field_labels = { voltage = { en = "Voltage", it = "Tensione" } }, methods = ["read_voltage"], readings = [["voltage", "V", "read_voltage"]], zero = 0.0, at_end = ["hold"] },
+  { name = "LockIn", label = { en = "Lock-in", it = "Lock-in" }, field_labels = { x = { en = "X (in phase)", it = "X (in fase)" }, y = { en = "Y (quadrature)", it = "Y (in quadratura)" }, r = { en = "R (magnitude)", it = "R (modulo)" }, phase = { en = "Phase", it = "Fase" }, max_frequency = { en = "Largest frequency", it = "Frequenza massima" } }, methods = ["read_x", "read_y", "read_r", "read_phase", "set_reference", "set_time_constant"], limits = ["max_frequency"], limit_units = { max_frequency = "Hz" }, readings = [["x", "V", "read_x"], ["y", "V", "read_y"], ["r", "V", "read_r"], ["phase", "deg", "read_phase"]], zero = 0.0, at_end = ["keep"] },
+  { name = "FrequencySource", label = { en = "Frequency source", it = "Sorgente di frequenza" }, field_labels = { frequency = { en = "Frequency", it = "Frequenza" }, amplitude = { en = "Amplitude", it = "Ampiezza" }, max_frequency = { en = "Largest frequency", it = "Frequenza massima" } }, methods = ["set_frequency", "frequency", "set_amplitude", "amplitude"], limits = ["max_frequency"], limit_units = { max_frequency = "Hz" }, readings = [["frequency", "Hz", "frequency"], ["amplitude", "V", "amplitude"]], setting = ["frequency", "Hz", "set_frequency"], level = "frequency", bound = "max_frequency", zero = 0.0, at_end = ["keep"] },
+  { name = "DCSource", label = { en = "DC source", it = "Sorgente DC" }, field_labels = { level = { en = "Level", it = "Livello" }, max_level = { en = "Largest level", it = "Livello massimo" }, max_step = { en = "Largest jump", it = "Salto massimo" }, step_delay = { en = "Wait between steps", it = "Attesa tra i passi" } }, methods = ["set_level", "level"], limits = ["max_level", "max_step", "step_delay"], limit_units = { max_level = "V", max_step = "V", step_delay = "s" }, readings = [["level", "V", "level"]], setting = ["level", "V", "set_level"], level = "level", bound = "max_level", zero = 0.0, at_end = ["zero", "keep"] },
+  { name = "Voltmeter", label = { en = "Voltmeter", it = "Voltmetro" }, field_labels = { voltage = { en = "Voltage", it = "Tensione" } }, methods = ["read_voltage"], readings = [["voltage", "V", "read_voltage"]], zero = 0.0, at_end = ["keep"] },
 ]
 channels = [
   { name = "ref", kinds = ["LockIn", "FrequencySource"] },

@@ -87,7 +87,7 @@ def confirmed(form):
 @experiment(name="Top", layout=laid, check=checked, confirm=confirmed)
 def top(
     run,
-    out: kinds.SourceMeter = Role(at_end=("zero", "hold")),
+    out: kinds.SourceMeter = Role(at_end=("zero", "keep")),
     other: kinds.SourceMeter | None = None,
     top: float = Param(1.0, max=10),
 ):
@@ -104,7 +104,7 @@ def oddly(run, out: kinds.SourceMeter):
 
 
 @experiment(name="Ends", columns={{"n": ""}})
-def ends(run, out: kinds.SourceMeter = Role(at_end=("zero", "hold"))):
+def ends(run, out: kinds.SourceMeter = Role(at_end=("zero", "keep"))):
     run.log(f"ends {{out.at_end}}")
     run.emit(n=1)
 
@@ -388,11 +388,11 @@ def test_confirm_with_bad_parameters_returns_problems_not_an_error(plugin):
 def test_confirm_says_what_each_channel_ends_as(plugin):
     core = plugin("top")
     roles = {
-        "out": dict(pick("A:1"), at_end="hold"),
+        "out": dict(pick("A:1"), at_end="keep"),
         "other": pick("A:2"),
     }
     reply = core.request("confirm", params={}, roles=roles)
-    assert reply == {"lines": ["out A:1 ends hold", "other A:2 ends zero"]}
+    assert reply == {"lines": ["out A:1 ends keep", "other A:2 ends zero"]}
 
 
 def test_a_field_that_is_not_text_is_the_unknown_field_error(plugin, tmp_path):
@@ -434,12 +434,12 @@ def test_form_and_confirm_are_answered_while_a_run_is_in_progress(plugin):
 
 def test_a_port_carries_the_chosen_ending_and_the_state_says_it_started(plugin):
     core = plugin("ends")
-    roles = {"out": dict(pick("A:1"), at_end="hold")}
+    roles = {"out": dict(pick("A:1"), at_end="keep")}
     core.request("start", run=1, params={}, roles=roles)
     state = core.wait_notice("run.state")
     assert state["state"] == "done" and state["started"] is True
     texts = [p["text"] for m, p in core.notices if m == "run.log"]
-    assert texts == ["ends hold"]
+    assert texts == ["ends keep"]
     core = plugin("ends")
     core.request("start", run=1, params={}, roles=GOOD)
     core.wait_notice("run.state")

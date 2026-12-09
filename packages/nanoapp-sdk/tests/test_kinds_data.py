@@ -49,7 +49,7 @@ class Heater(kinds.Kind):
     zero = 0.0
     safe = "cool_down"
     label = {"en": "Heater", "it": "Riscaldatore"}
-    at_end = ("hold", "zero")
+    at_end = ("keep", "zero")
 
 
 class Plain(kinds.Kind):
@@ -79,13 +79,13 @@ def test_source_meter_is_declarations_only():
     assert kinds.SourceMeter.bound == "max_voltage"
     assert kinds.SourceMeter.setting == ("voltage", "V", "set_voltage")
     assert kinds.SourceMeter.label == {"en": "Source meter", "it": "Source meter"}
-    assert kinds.SourceMeter.at_end == ("zero", "hold")
+    assert kinds.SourceMeter.at_end == ("zero", "keep")
     for name in ("call", "make_safe", "_walk"):
         assert name not in vars(kinds.SourceMeter)
 
 
-def test_raw_ends_held_and_has_a_label():
-    assert kinds.Raw.at_end == ("hold",)
+def test_raw_ends_kept_and_has_a_label():
+    assert kinds.Raw.at_end == ("keep",)
     assert kinds.Raw.label == {"en": "Raw", "it": "Grezzo"}
 
 
@@ -218,7 +218,7 @@ def test_describe_lists_the_keys_in_order_and_omits_the_empty_ones():
     assert data["readings"] == [["temperature", "K", "read_temperature"]]
     assert data["setting"] == ["power", "W", "set_power"]
     assert data["methods"] == list(Heater.methods)
-    assert data["at_end"] == ["hold", "zero"]
+    assert data["at_end"] == ["keep", "zero"]
     assert data["zero"] == 0.0 and isinstance(data["zero"], float)
     assert list(Plain.describe()) == ["name", "methods", "zero", "at_end"]
 
@@ -440,3 +440,17 @@ def test_a_kind_error_starts_with_the_file_and_line_of_the_kind_class():
 def test_a_kind_built_from_data_keeps_its_plain_message():
     with pytest.raises(ValueError, match=r"^kind Odd: level "):
         kinds.from_data({"name": "Odd", "methods": ["read_x"], "level": "read_y"})
+
+
+def test_the_old_ending_name_is_refused_naming_keep():
+    with pytest.raises(
+        ValueError, match=r'at_end must list the endings, "zero" or "keep"'
+    ):
+        kinds.from_data({"name": "Odd", "methods": ["read_x"], "at_end": ["hold"]})
+
+    class Old(kinds.Kind):
+        methods = ("read_x",)
+        at_end = ("hold",)
+
+    with pytest.raises(DeclarationError, match=r'may only list "zero" and "keep"'):
+        Old.describe()

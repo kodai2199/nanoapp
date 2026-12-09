@@ -142,22 +142,22 @@ def test_each_channel_plays_only_its_own_kinds():
         testing.run(meter, roles={"src": (sim, "aux1"), "volts": (sim, "aux2")})
 
 
-def test_a_dc_source_held_is_reported_and_left_where_it_is():
+def test_a_dc_source_kept_is_reported_and_left_where_it_is():
     sim = lock_in(noise=0)
     result = testing.run(
         meter,
         roles={"src": (sim, "aux1"), "volts": (sim, "in1")},
-        at_end={"src": "hold"},
+        at_end={"src": "keep"},
     )
-    assert result.held == {"src": {"value": 0.5, "unit": "V"}}
+    assert result.kept == {"src": {"value": 0.5, "unit": "V"}}
     assert sim.level("aux1") == 0.5
 
 
-def test_a_lock_in_is_only_ever_held():
+def test_a_lock_in_is_only_ever_kept():
     sim = lock_in(noise=0)
     roles = {"src": (sim, "aux1"), "lock": (sim, "ref")}
     result = testing.run(tiny, roles=roles)
-    assert "lock" not in result.held and "src" not in result.held
+    assert "lock" not in result.kept and "src" not in result.kept
     with pytest.raises(ParameterError, match="lock"):
         testing.run(tiny, roles=roles, at_end={"lock": "zero"})
 

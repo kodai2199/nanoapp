@@ -261,7 +261,7 @@ def test_wrong_channel_dicts_are_refused(channels):
 
 
 class Gentle(kinds.SourceMeter):
-    at_end = ("hold",)
+    at_end = ("keep",)
 
 
 class GentleMeter(Gentle):
@@ -298,7 +298,7 @@ def test_a_dict_of_channels_may_name_such_a_kind():
 
 def test_a_driver_on_a_kind_that_overrides_raw_does_not_play_raw_twice():
     class Quiet(kinds.Raw):
-        at_end = ("hold",)
+        at_end = ("keep",)
 
     @driver(name="Quiet", channels=("a",))
     class QuietBox(Quiet):

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 from nanoapp_sdk import testing
-from nanoapp_sdk._simfet import FetModel, drain_current, gate_current
-from nanoapp_sdk.analysis import AnalysisSpec
+from nanoapp_sdk.tooling.simfet import FetModel, drain_current, gate_current
+from nanoapp_sdk.declare.analysis import AnalysisSpec
 
 from fet_analyses import (
     gate_leakage,

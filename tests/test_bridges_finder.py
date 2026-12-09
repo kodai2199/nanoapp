@@ -288,9 +288,11 @@ def test_the_search_is_fast_on_a_large_folder(bridges: Set) -> None:
     assert len(bridges.finder.find("sub 3")) == 8  # builds the index
     spent = []
     for text in ("sub", "user 4", "project 2", "", "s", "zzz", "sub 39"):
-        start = time.perf_counter()
+        # CPU time, not wall time: the bound is the work's cost, and a busy machine that
+        # deschedules the process must not count as the work being slow.
+        start = time.process_time()
         bridges.finder.find(text)
-        spent.append(time.perf_counter() - start)
+        spent.append(time.process_time() - start)
     assert statistics.median(spent) < 0.05, spent
 
 

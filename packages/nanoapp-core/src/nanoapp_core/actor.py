@@ -1,0 +1,250 @@
+"""The actor: one inbox, one thread, the pure machine of `runstate` moved one event at a time.
+
+Callers `send` an event (never blocks, safe in a `finally`), `ask` one that wants an answer (the
+refusal is raised in the caller's thread), read `snapshot()` (one reference, replaced whole, so no
+lock is needed) or `wait` for a condition. The actor thread applies `transition`, swaps the state,
+and hands the effects, in order, to the `Effectors`: those that block never run on the actor thread.
+All the threads of the machinery are named `nanoapp-*` and `threads()` lists them for a leak check.
+"""
+
+from __future__ import annotations
+
+import logging
+import queue
+import threading
+from collections.abc import Callable
+from dataclasses import replace
+
+from nanoapp_core.errors import Refused
+from nanoapp_core.runstate import (
+    Cond,
+    Denied,
+    Effect,
+    Event,
+    Machine,
+    Park,
+    Reply,
+    Wait,
+    holds,
+    transition,
+)
+
+__all__ = ["Actor", "Effectors", "LaneEffectors", "Ticket"]
+
+_log = logging.getLogger(__name__)
+
+
+class Ticket:
+    """What a caller waits on for the answer to one event."""
+
+    def __init__(self) -> None:
+        self._done = threading.Event()
+        self.value: object = None
+
+    def set(self, value: object) -> None:
+        self.value = value
+        self._done.set()
+
+    def wait(self, timeout: float | None = None) -> bool:
+        return self._done.wait(timeout)
+
+
+class Effectors:
+    """What carries out the effects of a transition. `run` must not block: the actor calls it.
+
+    This one only answers tickets; a real one hands the rest to threads of its own."""
+
+    def run(self, effect: Effect) -> None:
+        if isinstance(effect, Reply):
+            effect.ticket.set(effect.value)  # type: ignore[attr-defined]
+
+    def close(self, timeout: float | None = None) -> bool:
+        """Finish what was handed over and end the threads; True when they have ended."""
+        return True
+
+    def threads(self) -> list[threading.Thread]:
+        return []
+
+
+class LaneEffectors(Effectors):
+    """Effects carried out in order on one thread of their own (a lane): a slow one delays the ones
+    behind it, never the actor. `handle` does the work; an error in it is logged and the lane goes on.
+
+    A `Reply` goes through the lane too, so a caller that asked is answered only after the effects
+    that came before the answer (a notice delivered, a signal sent) were carried out."""
+
+    def __init__(self, name: str) -> None:
+        self._effects: queue.SimpleQueue[Effect | None] = queue.SimpleQueue()
+        self._thread = threading.Thread(
+            target=self._loop, name=f"nanoapp-{name}", daemon=True
+        )
+        self._thread.start()
+
+    def run(self, effect: Effect) -> None:
+        self._effects.put(effect)
+
+    def handle(self, effect: Effect) -> None:
+        """Carry out one effect other than `Reply`."""
+
+    def close(self, timeout: float | None = None) -> bool:
+        self._effects.put(None)
+        if threading.current_thread() is not self._thread:
+            self._thread.join(timeout)
+        return not self._thread.is_alive()
+
+    def threads(self) -> list[threading.Thread]:
+        return [self._thread] if self._thread.is_alive() else []
+
+    def _loop(self) -> None:
+        while True:
+            effect = self._effects.get()
+            if effect is None:
+                return
+            try:
+                if isinstance(effect, Reply):
+                    effect.ticket.set(effect.value)  # type: ignore[attr-defined]
+                else:
+                    self.handle(effect)
+            except Exception:
+                _log.exception("effect %s failed", type(effect).__name__)
+
+
+class _Cancel:
+    """A caller gave up waiting: forget its ticket."""
+
+    def __init__(self, ticket: Ticket) -> None:
+        self.ticket = ticket
+
+
+class Actor:
+    """One machine, one thread. `effectors` carries out what each transition asks."""
+
+    def __init__(
+        self,
+        machine: Machine,
+        effectors: Effectors | None = None,
+        name: str = "actor",
+        *,
+        step: Callable = transition,  # a seam for tests: what applies an event
+    ) -> None:
+        self._state = machine
+        self._effectors = effectors if effectors is not None else Effectors()
+        self._step = step
+        self._inbox: queue.SimpleQueue[Event | _Cancel | None] = queue.SimpleQueue()
+        self._waiting: list[
+            tuple[Cond, Ticket]
+        ] = []  # only the actor thread touches it
+        self._closed = False
+        self._thread = threading.Thread(
+            target=self._loop, name=f"nanoapp-{name}", daemon=True
+        )
+        self._thread.start()
+
+    # callers
+
+    def send(self, event: Event) -> None:
+        """Put the event in the inbox. Never blocks. After `close` it is dropped."""
+        if not self._closed:
+            self._inbox.put(event)
+
+    def ask(self, event: Event, timeout: float | None = None) -> object:
+        """Send the event with a ticket and wait for the answer. A `Denied` answer is raised as
+        `Refused` here, in the caller's thread; an error of the transition is raised as it came.
+        A Ctrl+C while waiting does not send the event again: the wait goes on and the interrupt is
+        raised once the answer is in."""
+        self._not_inside()
+        if self._closed:
+            raise Refused("The runner is closed.", "closed")
+        ticket = Ticket()
+        self.send(replace(event, ticket=ticket))  # type: ignore[type-var]
+        interrupted: KeyboardInterrupt | None = None
+        while True:
+            try:
+                answered = ticket.wait(timeout)
+                break
+            except KeyboardInterrupt as exc:
+                interrupted = exc
+        if not answered:
+            raise TimeoutError(f"no answer to {type(event).__name__}")
+        value = ticket.value
+        if interrupted is not None:
+            raise interrupted
+        if isinstance(value, Denied):
+            raise Refused(value.text, value.code)
+        if isinstance(value, BaseException):
+            raise value
+        return value
+
+    def snapshot(self) -> Machine:
+        """The state now: a value that is never changed afterwards."""
+        return self._state
+
+    def wait(self, cond: Cond, timeout: float | None = None) -> bool:
+        """True once `holds(cond)`; False if `timeout` ran out or the actor closed first."""
+        self._not_inside()
+        ticket = Ticket()
+        self._inbox.put(Wait(cond, ticket))
+        if not ticket.wait(timeout):
+            self._inbox.put(_Cancel(ticket))
+        return ticket.value is True
+
+    def close(self, timeout: float | None = None) -> bool:
+        """Apply what is in the inbox, end the actor thread and the effectors' threads. True when
+        none is left."""
+        self._not_inside()
+        self._closed = True
+        self._inbox.put(None)
+        self._thread.join(timeout)
+        return self._effectors.close(timeout) and not self._thread.is_alive()
+
+    def threads(self) -> list[threading.Thread]:
+        """The threads of the machinery that are alive."""
+        found = [self._thread] if self._thread.is_alive() else []
+        return found + self._effectors.threads()
+
+    # the thread
+
+    def _not_inside(self) -> None:
+        if threading.current_thread() in self.threads():
+            raise RuntimeError("the actor's own threads cannot wait on the actor")
+
+    def _loop(self) -> None:
+        while True:
+            item = self._inbox.get()
+            if item is None:
+                break
+            if isinstance(item, _Cancel):
+                self._waiting = [w for w in self._waiting if w[1] is not item.ticket]
+                continue
+            self._apply(item)
+        for _, ticket in self._waiting:
+            ticket.set(False)
+        self._waiting = []
+
+    def _apply(self, event: Event) -> None:
+        try:
+            state, effects = self._step(self._state, event)
+        except Exception as exc:
+            _log.exception("%s was not applied", type(event).__name__)
+            ticket = getattr(event, "ticket", None)
+            if ticket is not None:
+                failure = RuntimeError(f"{type(event).__name__} failed: {exc!r}")
+                failure.__cause__ = exc
+                ticket.set(failure)
+            return
+        self._state = state
+        for effect in effects:
+            if isinstance(effect, Park):
+                self._waiting.append((effect.cond, effect.ticket))
+                continue
+            try:
+                self._effectors.run(effect)
+            except Exception:
+                _log.exception("effect %s was not handed over", type(effect).__name__)
+        still = []
+        for cond, ticket in self._waiting:
+            if holds(cond, state):
+                ticket.set(True)
+            else:
+                still.append((cond, ticket))
+        self._waiting = still

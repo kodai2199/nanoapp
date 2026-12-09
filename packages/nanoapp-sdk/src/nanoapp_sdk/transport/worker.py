@@ -1,0 +1,62 @@
+"""The worker process: ``python -m nanoapp_sdk worker <module:object>``. Standard library only.
+
+The app core starts one worker per driver and experiment plugin, with the
+plugin folder as working directory, and talks to it over stdin and stdout
+with ``protocol.Channel``. The author's code is the one of milestone M1: the same ``run``
+object, roles, limits, Stop and Pause, whether a run is in one process (``testing.run``)
+or spread over workers. Private: not part of the plugin API.
+
+The notices a worker sends are listed beside the code that sends them; the requests and
+notices it understands are the keys of ``_handlers`` and ``_notices`` of the class.
+
+This module picks the worker class; ``supervision`` holds what all workers share,
+``driver_dispatch`` the driver's and ``run_dispatch`` the experiment's and analysis'.
+"""
+
+from __future__ import annotations
+
+import importlib
+import os
+import signal
+import sys
+import traceback
+
+from nanoapp_sdk.transport.driver_dispatch import _DriverWorker
+from nanoapp_sdk.transport.run_dispatch import _AnalysisWorker, _ExperimentWorker
+from nanoapp_sdk.transport.supervision import _exit
+
+
+def main(entry: str) -> int:
+    """Serve the entry until ``shutdown`` or the end of input. Never returns normally."""
+    # A worker is controlled through its protocol only: the Ctrl+C of a terminal reaches
+    # the whole process group, and the core answers it by itself.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    out = os.fdopen(os.dup(1), "wb")  # the protocol keeps the real standard output
+    os.dup2(2, 1)  # what the author prints, or a C library writes, goes to stderr
+    sys.stdout = sys.stderr
+    try:
+        worker = _make(entry, out, sys.stdin.buffer)
+    except BaseException:
+        traceback.print_exc()
+        _exit(1)
+    _exit(worker.serve())
+
+
+def _make(entry, out, source):
+    module_name, colon, name = entry.partition(":")
+    if not (module_name and colon and name):
+        raise ValueError(f"the entry must be written module:object; got {entry!r}")
+    sys.dont_write_bytecode = True  # a rewritten file must never meet a stale .pyc
+    sys.path.insert(0, os.getcwd())
+    importlib.invalidate_caches()
+    obj = getattr(importlib.import_module(module_name), name)
+    kind = getattr(getattr(obj, "__nanoapp__", None), "kind", None)
+    if kind == "driver":
+        return _DriverWorker(entry, obj, out, source)
+    if kind == "experiment":
+        return _ExperimentWorker(entry, obj, out, source)
+    if kind == "analysis":
+        return _AnalysisWorker(entry, obj, out, source)
+    raise TypeError(
+        f"entry '{entry}' is neither an @experiment, an @analysis nor a @driver"
+    )

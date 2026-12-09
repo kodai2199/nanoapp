@@ -1,4 +1,4 @@
-"""Review fix of M6.4 step 6 (C3): using a past run's values fills the form once and a refusal fires once,
+"""Review fix of M6.4 step 6 (C3): using a past run's parameters fills the form once and a refusal fires once,
 with the Runs and the Run bridge wired together."""
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ def test_one_use_values_fills_the_form_once(run_set: RunSet) -> None:
     open_lockin(run_set)
     calls = _spy(run_set)
     folder = _record(run_set, "r1", _run_fake.LOCKIN, "S9")
-    run_set.runs.useValues(str(folder))
+    run_set.runs.useParameters(str(folder))
     # the form's own read of the newest run may set the sample first: wait for the fill itself
     until(lambda: calls and run_set.run.sample == "S9", what="the values")
     assert len(calls) == 1
@@ -53,7 +53,7 @@ def test_a_refusal_of_use_values_fires_once(run_set: RunSet) -> None:
     folder = _record(run_set, "r2", "nobody:nothing:here", "S8")
     seen: list[tuple[str, str, str]] = []
     run_set.run.refused.connect(lambda *a: seen.append(a))
-    run_set.runs.useValues(str(folder))
+    run_set.runs.useParameters(str(folder))
     until(lambda: seen, what="the refusal")
     until(lambda: run_set.run.experiment.get("ref"), what="the form still there")
-    assert seen == [("useValues", "not-found", "nobody:nothing:here")]
+    assert seen == [("useParameters", "not-found", "nobody:nothing:here")]

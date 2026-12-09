@@ -18,7 +18,7 @@ from nanoapp_core.runner import Runner, SaveTo, RunSettings
 from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
 from nanoapp_core.worker import WorkerDied, WorkerProcess, WorkerRefused, WorkerTimeout
-from nanoapp_sdk._protocol import RemoteError
+from nanoapp_sdk.transport.protocol import RemoteError
 
 HERE = Path(__file__).resolve().parent
 
@@ -376,7 +376,7 @@ def test_a_run_whose_picks_leave_the_missing_item_out_starts(rig_for):
 def _zero_only_driver(tmp_path):
     """A copy of the simulated source meter whose SourceMeter can only end at zero."""
 
-    from nanoapp_sdk import manifest
+    from nanoapp_sdk.tooling import manifest
 
     (base,) = [
         p for p in plugins.find([rigs.REAL_PLUGINS]) if p.name == "sim-source-meter"

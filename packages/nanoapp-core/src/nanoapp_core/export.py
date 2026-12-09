@@ -15,11 +15,11 @@ from typing import NamedTuple, Protocol
 
 import pyarrow as pa
 import pyarrow.feather as feather
-from nanoapp_sdk.analysis import InputRun
+from nanoapp_sdk.declare.analysis import InputRun
 
 from nanoapp_core import palette
 from nanoapp_core.names import folder_name, plain_text
-from nanoapp_core.record import read_record
+from nanoapp_core.record import EXPORTS_DIR, read_record
 from nanoapp_core.table import StoredRun, append_log, open_run
 
 log = logging.getLogger("nanoapp.core.export")
@@ -870,7 +870,7 @@ def export(run: StoredRun, kinds: Sequence[str], out: Path | None = None) -> lis
             raise ValueError(
                 f"Unknown export '{kind}'; the known ones are: {', '.join(EXPORTERS)}."
             )
-    out = Path(out) if out is not None else run.folder / "exports"
+    out = Path(out) if out is not None else run.folder / EXPORTS_DIR
     out.mkdir(parents=True, exist_ok=True)
     return [path for kind in kinds for path in EXPORTERS[kind].export(run, out)]
 

@@ -84,7 +84,7 @@
 
   <div class="space-y-2"><h3 class="text-lg font-bold">D · One manifest model (P4)</h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
-    <li><code class="p">nanoapp_sdk.manifest</code> gains a read-only, standard-library model of a manifest (<code class="p">Manifest</code>, <code class="p">KindSpec</code>, <code class="p">DriverSpec</code>, <code class="p">ExperimentSpec</code>, <code class="p">AnalysisSpec</code>, <code class="p">RoleSpec</code>, <code class="p">ColumnSpec</code>) and the one parser that builds it from the file. The SDK writes manifests with the same classes it reads them with.</li>
+    <li><code class="p">nanoapp_sdk.tooling.manifest</code> gains a read-only, standard-library model of a manifest (<code class="p">Manifest</code>, <code class="p">KindSpec</code>, <code class="p">DriverSpec</code>, <code class="p">ExperimentSpec</code>, <code class="p">AnalysisSpec</code>, <code class="p">RoleSpec</code>, <code class="p">ColumnSpec</code>) and the one parser that builds it from the file. The SDK writes manifests with the same classes it reads them with.</li>
     <li>Core uses it: <code class="p">declared.py</code> goes; <code class="p">live._Kind</code> goes; <code class="p">cli.py</code> and <code class="p">worker.check_declared</code> compare models, not dicts.</li>
     <li>Done when: adding a field to a kind is one edit in the SDK plus its use.</li>
   </ul></div>
@@ -113,9 +113,9 @@
 
   <div class="space-y-2"><h3 class="text-lg font-bold">G · One run state machine (P8)</h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
-    <li><code class="p">runstate.py</code> becomes the one owner of a run's and the queue's state: a pure transition function <code class="p">(state, event) → (state, effects)</code>, tested exhaustively without threads.</li>
+    <li><code class="p">runstate.py</code> becomes the one owner of a run's and the queue's state: a pure transition function <code class="p">(state, event) → (state, effects)</code>, tested exhaustively without threads. The state is a frozen <code class="p">RunStatus</code> per run inside a <code class="p">Machine</code> (the enum <code class="p">RunState</code> keeps its name and meaning).</li>
     <li>One actor thread applies events in order and carries out effects; <code class="p">Runner</code>, <code class="p">RunControl</code> and <code class="p">RunQueue</code> send it events and read snapshots. Their own locks go; the worker's pipe reader and the bench's walk thread stay, and talk to it by events.</li>
-    <li>Done when: the run machinery holds one lock (the actor's queue), lock-order comments are gone, and a stress test (start, stop, queue, close, worker crash, in random order, 10 000 times) never deadlocks or leaks a worker.</li>
+    <li>Done when: no mutex guards the run, control or queue state (one inbox; <code class="p">Guard</code> holds an OS resource and stays), lock-order comments are gone, and a stress test (start, stop, queue, close, worker crash, in random order, 10 000 times) never deadlocks or leaks a worker.</li>
   </ul></div>
 
   <div class="space-y-2"><h3 class="text-lg font-bold">H · SDK structure and authoring (P10, P7)</h3>

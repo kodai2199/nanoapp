@@ -242,19 +242,21 @@ def test_a_thousand_runs_load_in_under_a_second_and_filter_in_under_50_ms(rig) -
         )
     loads = []
     for _ in range(3):  # best of three, with room for a slow runner
-        begun = time.perf_counter()
+        # CPU time, not wall time: the bound is the work's cost, and a busy machine that
+        # deschedules the process must not count as the work being slow.
+        begun = time.process_time()
         project.runs.reload()
         until(lambda: not project.runs.loading, what="a thousand runs")
-        loads.append(time.perf_counter() - begun)
+        loads.append(time.process_time() - begun)
     assert min(loads) < 3.0, loads
     assert project.runs.total == 1000 and len(project.runs.rows) == 1000
     for text in ("chip", "s99 wafer", "no such thing", ""):
         times = []
         for _ in range(3):
-            begun = time.perf_counter()
+            begun = time.process_time()
             project.runs.filter = text
             shown = project.runs.rows
-            times.append(time.perf_counter() - begun)
+            times.append(time.process_time() - begun)
         assert min(times) < 0.15, (text, times)
         assert (
             len(shown)

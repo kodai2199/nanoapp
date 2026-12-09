@@ -1,5 +1,6 @@
 import pytest
-from nanoapp_sdk import Param, experiment, manifest, kinds, testing
+from nanoapp_sdk import Param, experiment, kinds, testing
+from nanoapp_sdk.tooling import manifest
 from sim_source_meter import SimSourceMeter
 
 

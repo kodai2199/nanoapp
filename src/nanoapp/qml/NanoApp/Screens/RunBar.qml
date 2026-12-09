@@ -12,7 +12,7 @@ Rectangle {
     objectName: "runBar"
 
     // The experiment's name, and the user's name for the run when there is one.
-    readonly property string experimentName: Run.experiment.name ?? ""
+    readonly property string experimentName: Run.runExperiment !== "" ? Run.runExperiment : (Run.experiment.name ?? "")
     readonly property string runTitle: Run.runName !== "" ? qsTr("%1 · %2").arg(Run.runName).arg(experimentName) : experimentName
     // First and last stop of the bar in the Tab order.
     readonly property Item firstItem: showButton

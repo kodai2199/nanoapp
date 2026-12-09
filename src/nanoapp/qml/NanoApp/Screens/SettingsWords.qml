@@ -273,6 +273,8 @@ QtObject {
         case "no-previous":
         case "no-constraints":
             return qsTr("NanoApp could not get what it needs to update safely: %1").arg(detail)
+        case "not-writable":
+            return qsTr("NanoApp cannot write in its settings folder: %1").arg(detail)
         case "os-error":
             return qsTr("The system refused: %1").arg(detail)
         default:

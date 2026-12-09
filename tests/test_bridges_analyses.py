@@ -4,7 +4,6 @@ run through a worker process (no bench), and the links between a record and the 
 from __future__ import annotations
 
 import threading
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -350,13 +349,50 @@ def test_a_stop_asked_while_the_runs_are_read_is_not_lost(
     assert state == "aborted" and read_record(Path(folder)).raw["state"] == "aborted"
 
 
+def _first_point(lab: Lab) -> bool:
+    runner = lab.bridge._runner_now
+    folder = runner.run_folder() if runner is not None else None
+    journal = folder / "points.jsonl" if folder is not None else None
+    return journal is not None and journal.exists() and journal.stat().st_size > 0
+
+
+def test_a_stop_once_the_record_exists_but_before_the_run_goes_ends_it_as_stopped(
+    lab: Lab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The window: the run folder is made, the analysis is not going yet. The Stop is kept and
+    # the run ends unstarted; it is said as an ending (with its folder), not as a refusal.
+    one = lab.run("r1")
+    real = Runner._open_record
+    made, go = threading.Event(), threading.Event()
+
+    def open_record(self: Runner, *args: Any, **kwargs: Any) -> None:
+        real(self, *args, **kwargs)
+        made.set()
+        assert go.wait(30)
+
+    monkeypatch.setattr(Runner, "_open_record", open_record)
+    lab.bridge.start("means:means:slow", [one], {}, {"vg": "vg"})
+    assert made.wait(30)
+    lab.bridge.stop()
+    go.set()
+    until(lambda: lab.finished or lab.refused, 30, "the end")
+    assert not lab.refused, lab.refused
+    folder, state, error = lab.finished[0]
+    assert state == "aborted" and error == ""
+    assert read_record(Path(folder)).raw["state"] == "aborted"
+    until(lambda: not lab.bridge.running, what="the end")
+    lab.bridge.start(MEAN, [one], {}, MAPPING)  # the bridge is free again
+    assert lab.wait_finished(2)[1] == "done"
+
+
 def test_one_analysis_runs_at_a_time_and_stop_ends_it_as_stopped(lab: Lab) -> None:
     one = lab.run("r1")
     lab.bridge.start("means:means:slow", [one], {}, {"vg": "vg"})
     assert lab.bridge.running
     lab.bridge.start(MEAN, [one], {}, MAPPING)
     assert lab.refused[-1] == ("start", "busy", "")
-    time.sleep(0.5)
+    # stopped before it is running, the job would end unstarted: wait for its first point
+    until(lambda: _first_point(lab), what="the analysis going")
     lab.bridge.stop()
     folder, state, _ = lab.wait_finished()
     assert state == "aborted" and read_record(Path(folder)).raw["state"] == "aborted"

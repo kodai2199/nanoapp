@@ -1398,6 +1398,10 @@
         <translation>Avvia</translation>
     </message>
     <message>
+        <source>Starts when %1 ends: add it to the queue</source>
+        <translation>Parte al termine di %1: aggiungerla alla coda</translation>
+    </message>
+    <message>
         <source>Resume</source>
         <translation>Riprendi</translation>
     </message>
@@ -1442,6 +1446,10 @@
         <translation>annulla l’attesa</translation>
     </message>
     <message>
+        <source>%1 is running</source>
+        <translation>%1 in corso</translation>
+    </message>
+    <message>
         <source>Holds after run %1 of %2</source>
         <translation>Attenderà dopo la misura %1 di %2</translation>
     </message>
@@ -1478,8 +1486,8 @@
         <translation>Dettagli (facoltativi)</translation>
     </message>
     <message>
-        <source>in this project, named with your values</source>
-        <translation>in questo progetto, col nome fatto dai valori</translation>
+        <source>in this project, named with your parameters</source>
+        <translation>in questo progetto, col nome fatto dai parametri</translation>
     </message>
     <message>
         <source>%1 of %2 points</source>
@@ -4132,8 +4140,8 @@
         <translation>campione %1</translation>
     </message>
     <message>
-        <source>Use these values</source>
-        <translation>Usa questi valori</translation>
+        <source>Use these parameters</source>
+        <translation>Riusa i parametri</translation>
     </message>
     <message>
         <source>Choose experiment</source>
@@ -4163,12 +4171,12 @@
         <translation>Gli strumenti connessi a questo PC e quale canale fa cosa in questo progetto, ciascuno con i suoi limiti di sicurezza.</translation>
     </message>
     <message>
-        <source>A kind of measurement that a plugin offers: a form of values and a plot.</source>
-        <translation>Un tipo di misura offerto da un plugin: un modulo di valori e un grafico.</translation>
+        <source>A kind of measurement that a plugin offers: a form of parameters and a plot.</source>
+        <translation>Un tipo di misura offerto da un plugin: un modulo di parametri e un grafico.</translation>
     </message>
     <message>
-        <source>One measurement: an experiment started once, with its values, data, plot and log, saved in its own folder.</source>
-        <translation>Una misura: un esperimento avviato una volta, con i suoi valori, i dati, il grafico e il registro, salvata nella sua cartella.</translation>
+        <source>One measurement: an experiment started once, with its parameters, data, plot and log, saved in its own folder.</source>
+        <translation>Una misura: un esperimento avviato una volta, con i suoi parametri, i dati, il grafico e il registro, salvata nella sua cartella.</translation>
     </message>
     <message>
         <source>Project · %1 · last %2</source>
@@ -4207,12 +4215,12 @@
         <translation>Aggiungere gli strumenti collegati a questo PC, poi scegliere quale canale svolge ogni ruolo e i suoi limiti di sicurezza.</translation>
     </message>
     <message>
-        <source>Choose what to measure: each experiment says what it needs from the bench, and its form starts from the last values.</source>
-        <translation>Scegliere cosa misurare: ogni esperimento dice cosa gli serve dal banco e il suo modulo parte dagli ultimi valori.</translation>
+        <source>Choose what to measure: each experiment says what it needs from the bench, and its form starts from the last parameters used.</source>
+        <translation>Scegliere cosa misurare: ogni esperimento dice cosa gli serve dal banco e il suo modulo parte dagli ultimi parametri usati.</translation>
     </message>
     <message>
-        <source>Every run is saved in this project with its values, data, plot and log.</source>
-        <translation>Ogni misura è salvata in questo progetto con i suoi valori, i dati, il grafico e il registro.</translation>
+        <source>Every run is saved in this project with its parameters, data, plot and log.</source>
+        <translation>Ogni misura è salvata in questo progetto con i suoi parametri, i dati, il grafico e il registro.</translation>
     </message>
     <message>
         <source>No instruments yet</source>
@@ -4576,8 +4584,8 @@
         <translation>Tutte le misure</translation>
     </message>
     <message>
-        <source>Use these values</source>
-        <translation>Usa questi valori</translation>
+        <source>Use these parameters</source>
+        <translation>Riusa i parametri</translation>
     </message>
     <message>
         <source>as they ran</source>
@@ -4808,8 +4816,8 @@
         <translation>spostare la misura nel cestino</translation>
     </message>
     <message>
-        <source>use the values of the run</source>
-        <translation>usare i valori della misura</translation>
+        <source>use the parameters of the run</source>
+        <translation>usare i parametri della misura</translation>
     </message>
     <message>
         <source>copy the details</source>
@@ -5232,8 +5240,8 @@
         <translation>Esporta come Feather</translation>
     </message>
     <message>
-        <source>Use these values</source>
-        <translation>Usa questi valori</translation>
+        <source>Use these parameters</source>
+        <translation>Riusa i parametri</translation>
     </message>
     <message>
         <source>Export as PNG</source>
@@ -6187,6 +6195,10 @@
     <message>
         <source>The list of parts of the release could not be fetched. Nothing was changed; check the connection and try again.</source>
         <translation>L’elenco delle parti della release non è stato scaricato. Non è stato cambiato nulla; controllare la connessione e riprovare.</translation>
+    </message>
+    <message>
+        <source>The choice could not be saved: %1. The line stays.</source>
+        <translation>La scelta non può essere salvata: %1. L’avviso resta.</translation>
     </message>
     <message>
         <source>Something went wrong: %1. Nothing was changed.</source>

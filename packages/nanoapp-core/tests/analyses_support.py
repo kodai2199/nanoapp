@@ -10,7 +10,7 @@ from pathlib import Path
 
 from nanoapp_core import plugins, table
 from nanoapp_core.record import RecordWriter
-from nanoapp_sdk import manifest
+from nanoapp_sdk.tooling import manifest
 
 HERE = Path(__file__).resolve().parent
 TEST_PLUGINS = HERE / "plugins"

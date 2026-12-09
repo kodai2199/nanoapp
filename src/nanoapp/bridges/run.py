@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core.datafolder import last_values
+from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.experiments import (
     _FILE_CEILING_KB,
@@ -324,11 +324,11 @@ def _defaults(offer: Offer) -> dict[str, object]:
 def _read_start(
     data_folder: Any, folder: Path | None, name: str
 ) -> tuple[Mapping | None, str]:
-    """What a new form starts from: the last values of the experiment in the project, and the
+    """What a new form starts from: the last parameters of the experiment in the project, and the
     sample of the project's newest run."""
     if folder is None:
         return None, ""
-    values = last_values(folder, name)
+    values = last_parameters(folder, name)
     runs = data_folder.runs(folder, below=False)
     sample = ""
     if runs:
@@ -392,9 +392,9 @@ class _Form:
     sample: str = ""
     notes: str = ""
     touched: bool = (
-        False  # a person changed something: the last values no longer replace it
+        False  # a person changed something: the last parameters no longer replace it
     )
-    read: bool = False  # the last values were asked for
+    read: bool = False  # the last parameters were asked for
     # the picks of the instrument roles (None: not made yet), whether a person made one, the
     # channels a request put back named that the bench no longer has, and what the last check said
     # of the layout and of the plugin
@@ -717,7 +717,11 @@ class Run(Bridge):
     `folderName`, `canStart`, `blocker` ({code, detail}: a wrong field is code "field", detail [name],
     before a bench blocker), `locked`. Run: `state`, `busy`, `runTitle`, `runName`, `points`,
     `doneCount`, `total`, `progress`, `elapsed`, `remaining`, `started`, `folder`, `result`,
-    `awakeProblem`, `noLimits`, `simulated`, `usedRoles`, `plots`, `plot`, `log`.
+    `awakeProblem`, `noLimits`, `simulated`, `usedRoles`, `plots`, `plot`, `log`. The run is one,
+    whatever experiment is shown: `runRef` (the experiment it started from, kept after its end until
+    another run starts or the project moves), `runExperiment` (its name) and `runShown` (the form
+    shown is the run's, or there is no run yet); another experiment's page shows its own form, and
+    that form is free (`locked` refuses only the running experiment's form: editing touches no instrument).
     `refused(action, code, detail)`: `locked`, `not-found`, `no-experiment`, `no-bench`, `field`,
     `no-run`, `not-saved`, `invalid`, `refused` (the runner's), a blocker's code (detail: JSON list)
     and the usual `not-writable`, `os-error`, `internal`; `done(action, detail)`; `ended(state)`.
@@ -759,6 +763,9 @@ class Run(Bridge):
     usedRoles = state("QVariantList", [])
     plots = state("QVariantList", [])
     plot = state(int, 0)
+    runRef = state(str, "")
+    runExperiment = state(str, "")
+    runShown = state(bool, True)
     leaving = state(str, "")
     leaveFacts = state("QVariantMap", {})
     leaveCanForce = state(bool, False)
@@ -804,6 +811,7 @@ class Run(Bridge):
         self._ends = _Ends()
         self._unlisten: Callable[[], None] | None = None
         self._starting = False
+        self._ran_before = ""  # the run's experiment before a start under way
         # Before this run (F9): the form that was asked about, the lines the core gave (as
         # given: they go into the record), whether they came, and which ask is the current one
         self._confirmed: Request | None = None
@@ -872,7 +880,7 @@ class Run(Bridge):
         experiments.on_listed = self._resolve_wanted
         experiments.offersChanged.connect(self._offers_changed)
         experiments.loadingChanged.connect(self._loading_moved)
-        runs.valuesWanted.connect(self.useValuesWithRoles)
+        runs.parametersWanted.connect(self.useParametersWithRoles)
         self._hub.subscribe(self._control_moved)
         self._hub.on_changing = self._leave_refresh
         closing = getattr(bench, "closingChanged", None)
@@ -888,6 +896,19 @@ class Run(Bridge):
             bench.readyChanged,
         ):
             signal.connect(self._bench_moved)
+
+    def _own_run(self, ref: str) -> None:
+        """The run (going, or last) belongs to experiment `ref`."""
+        offer = self._experiments.offer(ref) if ref else None
+        name = in_language(offer.name, self._context.language) if offer else ref
+        self._set(runRef=ref, runExperiment=name)
+        self._sync_shown()
+
+    def _sync_shown(self) -> None:
+        """`runShown`: the form shown is the run's experiment's (or there is no run yet)."""
+        offer = self._offer
+        # a run of an experiment not known here is shown on every form (nothing tells them apart)
+        self._set(runShown=offer is None or self._is_run_of(offer.ref))
 
     def _set(self, **changes: Any) -> None:
         """Change what differs and tell it (see `assign`): a file field shows what was read, and
@@ -932,8 +953,9 @@ class Run(Bridge):
 
     def _open(self, offer: Offer) -> None:
         """Show the form of `offer`: the one kept for it, or a new one (declared defaults first,
-        then the last values of the project, read in a launch)."""
+        then the last parameters of the project, read in a launch)."""
         self._offer = offer
+        self._sync_shown()
         form = self._forms.get(offer.ref)
         if form is None:
             form = _Form(_defaults(offer))
@@ -1248,9 +1270,25 @@ class Run(Bridge):
             form.touched = True
         self._since_run = False
 
-    def _not_locked(self) -> None:
-        """Refuse `locked` while a run goes: the form is not ours to change."""
-        if self.locked:
+    def _locked_for(self, ref: str) -> bool:
+        """A run goes and the form of `ref` is its own. Another experiment's form stays free, to
+        set up the next measurement: editing a form touches no instrument."""
+        if not self.locked:
+            return False
+        return self._is_run_of(ref)
+
+    def _is_run_of(self, ref: str) -> bool:
+        """The run (going, or last) is `ref`'s; a run of an experiment not known here cannot be
+        told from any form, so it is every form's."""
+        run = self.runRef
+        return not run or ref == run or self._experiments.offer(run) is None
+
+    def _not_locked(self, ref: str | None = None) -> None:
+        """Refuse `locked` while a run goes: the form (of `ref`, else the shown one) is not ours
+        to change."""
+        if ref is None and self._offer is not None:
+            ref = self._offer.ref
+        if self._locked_for(ref or ""):
             refuse("locked")
 
     @action("setValue", str, "QVariant")
@@ -1309,7 +1347,7 @@ class Run(Bridge):
         self._set(notes=text)
         control = self._hub.control
         if control is None or not (
-            self.locked or (self._since_run and self._shown.ended)
+            self.runShown and (self.locked or (self._since_run and self._shown.ended))
         ):
             return
         try:
@@ -1340,16 +1378,16 @@ class Run(Bridge):
         )
         self._schedule()
 
-    @action("useValues", str, "QVariantMap", str)
-    def useValues(self, ref: str, values: Mapping, sample: str) -> None:
-        """Open the experiment `ref` with these values and sample (what a past run used)."""
-        self.useValuesWithRoles(ref, values, sample, None)
+    @action("useParameters", str, "QVariantMap", str)
+    def useParameters(self, ref: str, values: Mapping, sample: str) -> None:
+        """Open the experiment `ref` with these parameters and sample (what a past run used)."""
+        self.useParametersWithRoles(ref, values, sample, None)
 
-    @action("useValues", str, "QVariantMap", str, "QVariantMap")
-    def useValuesWithRoles(
+    @action("useParameters", str, "QVariantMap", str, "QVariantMap")
+    def useParametersWithRoles(
         self, ref: str, values: Mapping, sample: str, roles: Mapping | None
     ) -> None:
-        """`useValues`, and the picks of that run too: role -> [{channel, settings, atEnd}]
+        """`useParameters`, and the picks of that run too: role -> [{channel, settings, atEnd}]
         (the form's `picks` shape). A channel the bench no longer has is dropped and the form
         says `not-on-bench`. None or empty leaves the picks as they are."""
         offer = self._experiments.offer(ref)
@@ -1362,7 +1400,7 @@ class Run(Bridge):
                     dict(roles) if roles else None,
                 )  # the offers are not read yet
             else:
-                self.refused.emit("useValues", "not-found", ref)
+                self.refused.emit("useParameters", "not-found", ref)
             return
         self._wanted = None
         self._use(offer, values, sample, roles)
@@ -1374,7 +1412,7 @@ class Run(Bridge):
         sample: str,
         roles: Mapping | None = None,
     ) -> None:
-        self._not_locked()
+        self._not_locked(offer.ref)
         form = self._forms.get(offer.ref) or _Form(_defaults(offer))
         form.read = True
         form.touched = True
@@ -1410,6 +1448,8 @@ class Run(Bridge):
             self._set(plots=self._plot_entries())
         if self._offer is not None:
             self._set(experiment=self._map(self._offer))
+        if self.runRef:
+            self._own_run(self.runRef)
         if self.confirming:
             self._set(confirmation=self._confirm_text())
 
@@ -1427,16 +1467,16 @@ class Run(Bridge):
         self._resolve_wanted()
 
     def _resolve_wanted(self) -> None:
-        """The first finished load of the offers settles a `useValues` that waited for it: the
-        experiment is there and the values go in, or it is not and the wish is dropped."""
+        """The first finished load of the offers settles a `useParameters` that waited for it: the
+        experiment is there and the parameters go in, or it is not and the wish is dropped."""
         wanted = self._wanted
         if wanted is None or self._experiments.loading:
             return
         self._wanted = None
         if self._experiments.offer(wanted[0]) is None:
-            self._refuse("useValues", "not-found", wanted[0])
+            self._refuse("useParameters", "not-found", wanted[0])
             return
-        self.useValuesWithRoles(*wanted)
+        self.useParametersWithRoles(*wanted)
 
     # The check.
 
@@ -1870,7 +1910,7 @@ class Run(Bridge):
         error: BaseException | None,
     ) -> None:
         form = self._forms.get(ref)
-        if form is None or self.locked:
+        if form is None or self._locked_for(ref):
             return
         if error is None:
             form.values[name] = outcome["value"]
@@ -1938,7 +1978,7 @@ class Run(Bridge):
     def fill_form(self, request: Request) -> str:
         """Give the form a request taken back from the queue and show its experiment.
         Answers "" when done, else the code that refused (`locked`, `not-found`)."""
-        if self.locked:
+        if self._locked_for(request.experiment):
             return (
                 "locked"  # a run of this project goes: its form is not ours to change
             )
@@ -2012,6 +2052,8 @@ class Run(Bridge):
 
     def _begin(self, control: Any, request: Request) -> None:
         self._starting = True
+        self._ran_before = self.runRef
+        self._own_run(request.experiment)
         self._since_run = True
         self._set(busy=True, locked=True)
         self.launch(
@@ -2049,6 +2091,11 @@ class Run(Bridge):
         self._on_changed()  # the view is what says busy
         if error is None:
             return
+        # no run of ours began: the last one, or the one that goes (it refused us), stays the
+        # page's it was
+        view = self._view()
+        going = view.experiment if view is not None and view.busy else ""
+        self._own_run(going or self._ran_before)
         if isinstance(error, RunRefused):
             blocker = error.blockers[0] if error.blockers else None
             if blocker is not None:
@@ -2468,6 +2515,7 @@ class Run(Bridge):
         shown = self._shown
         shown.started, shown.run, shown.ended, shown.extra = view.started, "", False, []
         self._set(result={}, plot=0)
+        self._own_run(view.experiment or self.runRef)
         self._clear_plots()
         self._pending_lines.clear()
         self._log.clear()
@@ -2803,6 +2851,8 @@ class Run(Bridge):
         self._shown = _Shown()
         self._told.clear()
         self._starting = False
+        self._set(runRef="", runExperiment="")
+        self._sync_shown()
         self._check_again = False
         self._since_run = False
         self._pending_lines.clear()

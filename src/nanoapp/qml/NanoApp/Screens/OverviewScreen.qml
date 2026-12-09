@@ -28,6 +28,8 @@ FocusScope {
     // What the project has: a run (going, queued or saved) and an instrument on the bench. A card is live once
     // its step is done, else it is a step of the checklist.
     readonly property bool going: Run.busy || Queue.on
+    // The experiment the run belongs to (the shown one when the run does not say).
+    readonly property string runExperiment: Run.runExperiment !== "" ? Run.runExperiment : (Run.experiment.name ?? "")
     readonly property bool hasRuns: Runs.runCount > 0 || root.going
     readonly property bool benchLive: Bench.instruments.length > 0 || root.hasRuns
     // The step to do now: 1 (the bench) or 2 (an experiment); 0 once all is done.
@@ -392,7 +394,7 @@ FocusScope {
                         Layout.fillWidth: true
                         Repeater {
                             model: {
-                                const last = Experiments.lastValues
+                                const last = Experiments.lastParameters
                                 const parts = RunWords.parameterParts(last.values, Experiments.offers, root.offer?.name ?? "")
                                 if ((last.sample ?? "") !== "")
                                     parts.push(qsTr("sample %1").arg(last.sample))
@@ -435,7 +437,7 @@ FocusScope {
                             KeyNavigation.backtab: root.neighbour(runAgain, -1)
                             objectName: "runAgain"
                             visible: root.hasRuns && root.canRun
-                            text: qsTr("Use these values")
+                            text: qsTr("Use these parameters")
                             small: true
                             variant: "accent"
                             keys: root.step === "run" ? [KeyLabels.enter] : []
@@ -522,7 +524,7 @@ FocusScope {
                         objectName: "runsState"
                         visible: root.hasRuns
                         status: root.going ? "accent" : "idle"
-                        text: OverviewWords.runLine(Run.busy, Run.runName !== "" ? qsTr("%1 · %2").arg(Run.runName).arg(Run.experiment.name ?? "") : (Run.experiment.name ?? ""), Run.remaining, Queue.waiting)
+                        text: OverviewWords.runLine(Run.busy, Run.runName !== "" ? qsTr("%1 · %2").arg(Run.runName).arg(root.runExperiment) : root.runExperiment, Run.remaining, Queue.waiting)
                         Layout.fillWidth: true
                     }
                     AppLabel {

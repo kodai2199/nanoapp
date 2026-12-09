@@ -1,272 +1,292 @@
 # Quando qualcosa va storto
 
 !!! abstract "In breve"
-    NanoApp spiega con parole semplici che cosa non ha funzionato, proprio nel punto in cui è successo: sotto un campo, in un
-    avviso o nella riga sotto un pulsante. Se rifiuta un’operazione, lascia tutto com’era. Basta cercare qui sotto il sintomo;
-    le frasi esatte dell’app sono raccolte nei riquadri **Dettagli** (`%1` sta per un nome o un valore che NanoApp inserisce
-    al momento).
+    NanoApp segnala un problema nel punto in cui si presenta: sotto un campo, in un avviso, nella riga sotto un pulsante.
+    Un’operazione rifiutata non modifica nulla e non viene ripetuta in automatico: si elimina la causa e si ripete
+    l’operazione. Qui sotto i problemi sono ordinati per sintomo; i riquadri **Dettagli** spiegano i messaggi che non si
+    spiegano da soli (`%1` sta per il nome o il numero che NanoApp inserisce).
 
-- [Il banco non è pronto](#bench-problems): uno strumento non si trova, un canale o un limite vengono rifiutati, le uscite non
+- [Il banco non è pronto](#bench-problems): uno strumento non risponde, un canale o un limite vengono rifiutati, le uscite non
   sono a zero.
-- [Una misura non parte o non va a buon fine](#run-problems): un rifiuto, un valore sbagliato, una serie, una misura che si è
-  fermata, la coda, il salvataggio.
-- [Un plugin non compare o non funziona](#plugin-problems): nessun esperimento nell’elenco, un plugin che non si apre o che non
-  si riesce a preparare.
-- [Un aggiornamento è fallito](#update-problems).
-- [Altri problemi](#other-problems): la cartella dei dati, il file delle impostazioni, i nomi.
+- [Una misura non parte o non va a buon fine](#run-problems): un rifiuto, un parametro, una serie, una misura che si è fermata,
+  la coda, l’elenco delle misure.
+- [Un plugin non compare o non funziona](#plugin-problems): nessun esperimento nell’elenco, un plugin che non si apre o non si
+  riesce a preparare.
+- [Un aggiornamento non è riuscito](#update-problems).
+- [Altri problemi](#other-problems): la cartella dei dati, i file delle impostazioni, i nomi.
 
 ## Il banco non è pronto {#bench-problems}
 
 ### Uno strumento non si trova o non risponde {#bench-instruments}
 
-Che la ricerca non trovi nulla o che la scheda indichi **Non raggiungibile**{.ui} o **Non risponde**{.ui}, i controlli da fare
-sono gli stessi: il cavo, l’alimentazione e l’indirizzo. Dopo di che si ripete la ricerca con **Cerca di nuovo**{.ui} (per GPIB
-e USB si passa invece da **Per indirizzo**{.ui}), oppure si preme **Riprova**{.ui} sulla scheda. Uno strumento simulato non
-compare quando nelle [Impostazioni](settings.md#general) l’opzione **Strumenti simulati**{.ui} è disattivata. Se l’elenco degli
-strumenti o il file del banco risultano danneggiati, NanoApp ne conserva una copia nella cartella indicata dal messaggio.
+La scheda di uno strumento indica **Non raggiungibile**{.ui} quando la connessione non è riuscita, e **Non risponde**{.ui}
+quando uno strumento già connesso ha smesso di rispondere; il motivo segue l’etichetta. NanoApp non ritenta da solo: eliminata
+la causa, si preme **Riprova**{.ui} sulla scheda.
 
-??? note "Dettagli: i messaggi esatti"
-    | Messaggio | Causa e rimedio |
-    |---|---|
-    | "Scrivere prima un nome." / "Scrivere prima un indirizzo." / "Scegliere prima un modello." | Il campo è obbligatorio nel pannello **Aggiungi strumento**{.ui}: compilarlo. |
-    | "Un nome può usare lettere, cifre, - e _ (al massimo 40)." | Correggere il nome. |
-    | "Esiste già uno strumento chiamato “%1”. Scegliere un altro nome." | Sullo stesso PC due strumenti non possono avere lo stesso nome. |
-    | "%1 ha già questo indirizzo." | Lo strumento è già sul banco. |
-    | "Gli strumenti GPIB e USB non si possono cercare: scrivere l’indirizzo" | Usare **Per indirizzo**{.ui}. |
-    | "%1: nessun risultato" | La ricerca non ha trovato alcuno strumento. Controllare cavo e alimentazione e premere **Cerca di nuovo**{.ui}, oppure inserire l’indirizzo. |
-    | **Non raggiungibile**{.ui} | All’indirizzo non risponde nulla; subito dopo è indicato il motivo. Controllare cavo, alimentazione e indirizzo, poi premere **Riprova**{.ui}. |
-    | **Non risponde**{.ui} | Lo strumento c’era, ma a un certo punto ha smesso di rispondere. Controllarlo e premere **Riprova**{.ui}. |
-    | "%1 è simulato: gli strumenti simulati sono disattivati nelle Impostazioni" | Riportare **Strumenti simulati**{.ui} su **Attivo**{.ui}, oppure assegnare al ruolo un canale reale. |
-    | "“%1” non c’è più." | Nel frattempo lo strumento è stato rimosso o rinominato. Ricontrollare l’elenco. |
-    | "Non è stato possibile leggere l’elenco degli strumenti. Una copia è conservata in %1." | Il file con gli strumenti del PC è danneggiato e la copia si trova in quella cartella. Controllare l’elenco e aggiungere di nuovo gli strumenti che mancano. |
-    | "Non è stato possibile leggere il file del banco di misura di questo progetto. Una copia è conservata in %1." | Lo stesso problema, per i ruoli di un singolo progetto. Ricontrollare canali e limiti. |
-    | "Non è stato possibile aprire il banco di misura: %1" | Il motivo è dopo i due punti; controllare gli strumenti e la cartella dei dati. |
+Una ricerca che finisce con "%1: nessun risultato" è stata eseguita, ma nessuno strumento di quel modello ha risposto. Si
+controllano il cavo, l’alimentazione e che l’interfaccia dello strumento sia attiva, poi si ripete con **Cerca di nuovo**{.ui}
+oppure si aggiunge lo strumento **Per indirizzo**{.ui}. Nel pannello **Aggiungi strumento**{.ui}, sotto ogni campo compare che
+cosa manca o non è ammesso.
+
+??? note "Dettagli: i messaggi"
+    | Messaggio | Che cosa è successo | Che cosa fare |
+    |---|---|---|
+    | **Non raggiungibile**{.ui}: … | La connessione non è riuscita. Il motivo dice dove: nessuna risposta entro il tempo previsto (cavo, alimentazione, indirizzo), un errore del driver, oppure un ambiente del plugin che non si è potuto preparare. | Risolvere quanto indicato dal motivo, poi premere **Riprova**{.ui}. Per l’ambiente si veda [Un plugin non si può preparare](#not-prepared). |
+    | **Non risponde**{.ui}: … | Lo strumento era connesso e ha smesso di rispondere: un comando è andato in timeout, oppure il programma del plugin si è chiuso. Se aveva un canale fuori dallo zero, quel canale ora è **NON in sicurezza**{.ui}. | Controllare strumento e cavo, premere **Riprova**{.ui} e poi portare le uscite a zero (si veda [Un’uscita non è a zero](#not-at-zero)). |
+    | "Gli strumenti GPIB e USB non si possono cercare: scrivere l’indirizzo" | Questo modello non è in grado di cercare gli strumenti da solo, come di solito accade con GPIB e USB. | Aggiungerlo **Per indirizzo**{.ui}. |
+    | "%1 ha già questo indirizzo." | Sul PC c’è già %1, uno strumento dello stesso modello con questo indirizzo. | Usare %1, oppure correggere l’indirizzo. |
+    | "Esiste già uno strumento chiamato “%1”. Scegliere un altro nome." | Sullo stesso PC i nomi degli strumenti sono unici, senza distinzione tra maiuscole e minuscole. | Scegliere un altro nome. |
+    | "%1 è simulato: gli strumenti simulati sono disattivati nelle Impostazioni" | Il canale del ruolo appartiene a uno strumento simulato e **Strumenti simulati**{.ui} è disattivato, quindi il ruolo resta senza canale. | Mettere **Strumenti simulati**{.ui} su **Attivo**{.ui} nelle [Impostazioni](settings.md#general), oppure assegnare al ruolo un canale reale. |
+    | "Non è stato possibile leggere l’elenco degli strumenti. Una copia è conservata in %1." | Il file con gli strumenti del PC era danneggiato. NanoApp lo ha messo da parte in %1 e ha ripreso con l’elenco vuoto. | Aggiungere di nuovo gli strumenti; la copia permette di ricostruire che cosa c’era. |
+    | "Non è stato possibile leggere il file del banco di misura di questo progetto. Una copia è conservata in %1." | Lo stesso, per ruoli, canali e limiti del progetto, che ripartono da vuoti. | Riassegnare i canali ai ruoli e reimpostare i limiti. |
+    | "Non è stato possibile aprire il banco di misura: %1" | L’apertura del banco non è riuscita per il motivo %1, e il banco resta chiuso: ogni operazione risponde "Il banco di misura non è aperto." | Eliminare la causa, poi riaprire il progetto. |
 
 ### NanoApp rifiuta un canale o un limite {#bench-limits}
 
-Ogni canale può servire un solo ruolo, e i limiti si cambiano soltanto con l’uscita a zero. Se un numero non è accettabile,
-il messaggio compare sotto il suo campo: il **Salto massimo**{.ui} deve essere maggiore di zero e l’**Attesa tra i passi**{.ui}
-non può superare 60 s. Un ruolo a cui manca il canale, la connessione o i limiti non è pronto; in questo caso basta seguire,
-sul banco, l’indicazione della riga. Come si impostano i limiti è spiegato in
-[Impostare i limiti di sicurezza](bench.md#limits).
+Se un numero non si può usare, non viene salvato e un messaggio sotto il campo spiega perché: il **Salto massimo**{.ui} deve
+essere maggiore di zero, l’**Attesa tra i passi**{.ui} non può superare 60 s, un limite non può essere negativo. Quasi tutti gli altri rifiuti
+dipendono da due regole: un canale serve un solo ruolo, e finché un canale non è a zero NanoApp non ne cambia l’assegnazione,
+non ne toglie i limiti e non scollega né rimuove il suo strumento. Si veda [Impostare i limiti di sicurezza](bench.md#limits).
 
-??? note "Dettagli: i messaggi esatti"
-    | Messaggio | Causa e rimedio |
-    |---|---|
-    | "Attendere che il canale raggiunga il valore." | Il canale si sta ancora portando al valore richiesto. Attendere, oppure premere **Ferma**{.ui}. |
-    | "Portare prima le uscite a zero." | Finché l’uscita non è a zero non si può cambiare il canale né togliere un limite. Premere **Tutte le uscite a 0 V**{.ui}. |
-    | "Sotto il valore attuale del canale (%1)." | La **Tensione massima**{.ui} non può essere inferiore alla tensione a cui si trova il canale. Portare prima le uscite a zero. |
-    | "Oltre il limite di sicurezza (%1)." | Il valore supera la **Tensione massima**{.ui}: chiedere un valore più basso, oppure alzare il limite. |
-    | "Serve un numero." / "Serve un numero finito." / "Zero o più." / "Maggiore di zero." / "Al massimo %1 s." | Il contenuto del campo non è utilizzabile. |
-    | "Quel canale è usato da %1." | Scegliere un altro canale, oppure toglierlo all’altro ruolo. |
-    | "Quello strumento non può svolgere questo ruolo." / "Il canale (%1) non esiste." | Scegliere un altro canale. |
-    | "%1 ha già dei limiti." | L’avviso per lavorare senza limiti riguarda solo i ruoli che non ne hanno. |
-    | "Leggere prima l’avviso." / "Non ancora: attendere il conto alla rovescia." | Nella finestra "Lavorare senza limiti su gate?" (con il nome del ruolo al posto di `gate`) il pulsante si attiva solo alla fine del conto alla rovescia ("Disponibile tra 7 s"). |
-    | "Scegliere prima un canale per %1." / "%1 non è connesso." / "Impostare prima i limiti di %1." | Il ruolo non è ancora pronto. |
-    | "%1 non ha nulla da impostare." | Per quel ruolo non c’è una tensione da impostare a mano. |
-    | "Gli esperimenti non concordano su quanti canali prende %1 (da %2 a %3). Cambiare uno dei due." | Due esperimenti del progetto prevedono per lo stesso ruolo elenchi di lunghezza diversa. |
-    | "%1 è un canale in un esperimento e un elenco in un altro. Cambiare uno dei due." | Lo stesso ruolo ha due forme diverse: va modificato uno dei due esperimenti. |
+??? note "Dettagli: i messaggi"
+    | Messaggio | Che cosa è successo | Che cosa fare |
+    |---|---|---|
+    | "Attendere che il canale raggiunga il valore." | Il canale si sta ancora portando, un passo alla volta, al valore impostato, oppure sta tornando a zero dopo **Ferma**{.ui}. Fino all’arrivo le sue impostazioni sono bloccate. | Attendere che il pulsante torni **Imposta**{.ui}. **Ferma**{.ui} non blocca il canale dov’è: lo riporta a zero. |
+    | "Portare prima le uscite a zero." | Il canale non è a zero: è stato impostato a mano, è rimasto acceso dopo una misura, oppure il suo livello è sconosciuto dopo un errore. | Premere **Ferma**{.ui} sul canale, oppure **Tutte le uscite a 0 V**{.ui}, e ripetere. |
+    | "Sotto il valore attuale del canale (%1)." | La **Tensione massima**{.ui} inserita è più bassa dell’uscita attuale del canale, %1. | Abbassare prima l’uscita, poi il limite. |
+    | "Oltre il limite di sicurezza (%1)." | La tensione chiesta in **Valore**{.ui} supera in modulo la **Tensione massima**{.ui}, %1: una tensione negativa conta per il suo valore assoluto. Non è stato impostato nulla. | Chiedere meno, oppure alzare il limite se il dispositivo lo sopporta. |
+    | "Quel canale è usato da %1." | Un canale serve un solo ruolo, e lo ha già %1. | Scegliere un altro canale, oppure toglierlo prima a %1. |
+    | "Quello strumento non può svolgere questo ruolo." | Il modello dello strumento non offre ciò che serve al ruolo. | Scegliere il canale di uno strumento adatto. |
+    | "Leggere prima l’avviso." / "Non ancora: attendere il conto alla rovescia." | Per lavorare senza limiti bisogna leggere l’avviso: il suo pulsante si attiva solo a fine conto alla rovescia ("Disponibile tra 7 s"), e se nel frattempo i limiti cambiano l’avviso riparte. | Riaprire **Lavora senza limiti…**{.ui} e attendere la fine del conto alla rovescia. |
+    | "Scegliere prima un canale per %1." / "%1 non è connesso." / "Impostare prima i limiti di %1." | Per impostare una tensione a mano il ruolo deve essere pronto: un canale, lo strumento connesso, tutti i limiti impostati oppure l’avviso accettato. | Fare sul banco quanto indicato dal messaggio. |
+    | "Gli esperimenti non concordano su quanti canali prende %1 (da %2 a %3). Cambiare uno dei due." | Tra gli esperimenti installati, uno chiede per il ruolo a elenco %1 almeno %2 canali e un altro al massimo %3: nessun elenco va bene per entrambi. | Chi gestisce i plugin modifica o rimuove uno dei due esperimenti. |
+    | "%1 è un canale in un esperimento e un elenco in un altro. Cambiare uno dei due." | Due esperimenti installati dichiarano il ruolo %1 in due forme diverse. | Come sopra: uno dei due esperimenti va modificato. |
 
 ### Il banco è occupato {#bench-busy}
 
-Mentre le uscite stanno andando a zero, o mentre una misura usa il banco, strumenti, canali e limiti non si possono cambiare:
-bisogna aspettare che la misura finisca, oppure fermarla. Se invece non si riesce a scrivere il file del banco, conviene
-controllare lo spazio libero e i permessi della cartella dei dati.
+Mentre una misura usa il banco, o mentre le uscite vengono portate a zero, NanoApp non accetta modifiche a strumenti, canali e
+limiti. Non cambia nulla e nulla viene ritentato: l’operazione si ripete quando il banco è libero.
 
-??? note "Dettagli: i messaggi esatti"
-    | Messaggio | Causa e rimedio |
-    |---|---|
-    | "Le uscite stanno andando a zero. Riprovare tra un momento." | Attendere che le uscite arrivino a zero. |
-    | "Il banco di misura è in pausa per una misura." / "Una misura è in corso: attendere che finisca." / "Una misura sta usando %1: attendere che finisca." | Attendere la fine della misura, oppure fermarla. |
-    | "Il banco di misura non è aperto." | NanoApp sta aprendo o chiudendo il banco: basta attendere un momento. |
-    | "Non è stato modificato nulla: non è stato possibile scrivere il file (%1)." / "Il sistema ha segnalato un problema: %1. Non è stato modificato nulla." | NanoApp non è riuscito a scrivere il file del banco. Controllare il motivo indicato, lo spazio libero e i permessi della cartella dei dati. |
+??? note "Dettagli: i messaggi"
+    | Messaggio | Che cosa è successo | Che cosa fare |
+    |---|---|---|
+    | "Le uscite stanno andando a zero. Riprovare tra un momento." | È in corso un azzeramento (**Tutte le uscite a 0 V**{.ui}, oppure quello che NanoApp esegue uscendo da un progetto), che porta i canali a 0 V un passo alla volta, e l’operazione richiesta riguarda proprio quei canali. | Attendere che **Tutte le uscite a 0 V**{.ui} non mostri più il tempo residuo, poi ripetere. |
+    | "Una misura è in corso: attendere che finisca." / "Una misura sta usando %1: attendere che finisca." | L’esperimento in corso tiene gli strumenti del banco, o %1, e nessun altro può usarli finché non li restituisce. | Attendere la fine della misura, oppure fermarla. |
+    | "Il banco di misura non è aperto." | Il banco si sta ancora aprendo o si sta già chiudendo, oppure la sua apertura non è riuscita (il messaggio "Non è stato possibile aprire il banco di misura" spiega perché). | Attendere un momento; se il banco non si apre, eliminare la causa e riaprire il progetto. |
+    | "Non è stato modificato nulla: non è stato possibile scrivere il file (%1)." / "Il sistema ha segnalato un problema: %1. Non è stato modificato nulla." | Non si è riusciti a salvare la modifica nell’elenco degli strumenti o nel file del banco del progetto, per il motivo %1; NanoApp ha annullato la modifica. | Liberare spazio o sistemare i permessi della [cartella dei dati](settings.md#data-folder), poi ripetere. |
 
 ### Un’uscita non è a zero {#not-at-zero}
 
-Se un canale potrebbe avere ancora una tensione in uscita, in ogni sezione del progetto compare un avviso che lo segnala come
-**NON in sicurezza**{.ui}. In questo caso si controlla lo strumento, se possibile se ne spegne l’uscita e poi si preme
-**Tutte le uscite a 0 V**{.ui}: l’avviso scompare non appena NanoApp conferma che i canali sono a zero.
+NanoApp segna un canale come **NON in sicurezza**{.ui} quando non può essere certo che l’uscita sia a 0 V: lo strumento ha
+smesso di rispondere con il canale acceso, una misura è finita senza confermarlo in sicurezza, oppure un azzeramento non è
+riuscito. L’avviso compare in ogni sezione del progetto e resta finché NanoApp non rilegge lo zero su quel canale, cosa
+possibile solo attraverso uno strumento connesso.
 
-Se si esce dal progetto con qualche uscita ancora lontana da zero, si apre la finestra **Alcune uscite non sono a zero**{.ui}.
-**Resta**{.ui} riporta al banco e **Riprova**{.ui} ripete la richiesta, mentre **Esci comunque**{.ui} rilascia gli strumenti
-dopo un ultimo tentativo di portarli a zero. Maggiori dettagli in [Tutte le uscite a 0 V](bench.md#zero).
+1. Controllare lo strumento: l’uscita potrebbe avere ancora la tensione indicata nell’avviso. Se si può farlo in sicurezza,
+   spegnerla dallo strumento.
+2. Se lo strumento non è connesso, premere **Riprova**{.ui} sulla sua scheda; l’avviso indica allora "%1 è di nuovo qui.".
+3. Premere **Tutte le uscite a 0 V**{.ui} (il **Riprova**{.ui} dell’avviso avvia lo stesso azzeramento). L’avviso scompare
+   quando i canali arrivano a zero.
 
-??? note "Dettagli: i messaggi esatti"
-    - "%1 non ha raggiunto lo zero in tempo", "Non è stato possibile portare %1 a zero" e "Non è stato possibile portare le
-      uscite a zero".
-    - "NanoApp non ha potuto confermare che questi canali siano a zero: %1. Controllare gli strumenti."
-    - "Il banco di misura non si è chiuso bene: controllare gli strumenti." e "Il banco di misura si stava ancora chiudendo.
-      Controllare gli strumenti."
-    - "Contatto con %1 perso: %2 era a %3 %4. Controllare lo strumento": riporta il valore a cui era impostato il canale nel
-      momento in cui lo strumento ha smesso di rispondere.
-    - "Portare le uscite a zero per toglierlo.": compare sotto l’avviso.
+Uscendo da un progetto, NanoApp porta prima da solo tutte le uscite a zero (**Uscite a zero in corso…**{.ui}). Solo se questo
+azzeramento non riesce si apre **Alcune uscite non sono a zero**{.ui}: **Resta**{.ui} riporta al banco, **Riprova**{.ui}
+ripete l’azzeramento, **Esci comunque**{.ui} rilascia gli strumenti dopo un ultimo tentativo di ciascun driver, e le uscite
+possono restare accese. Si veda [Tutte le uscite a 0 V](bench.md#zero).
+
+??? note "Dettagli: i messaggi"
+    | Messaggio | Che cosa è successo | Che cosa fare |
+    |---|---|---|
+    | "Contatto con %1 perso: %2 era a %3 %4. Controllare lo strumento" | Lo strumento %1 ha smesso di rispondere mentre il ruolo %2 era impostato a %3 %4, l’ultimo valore inviato (non misurato). L’uscita potrebbe essere ancora lì. | Riconnetterlo con **Riprova**{.ui}, controllare l’uscita, poi premere **Tutte le uscite a 0 V**{.ui}. |
+    | "Non è stato possibile portare %1 a zero: …" | Un passo dell’azzeramento non è riuscito per il ruolo %1; il motivo è quello del driver. | Controllare lo strumento, spegnerne l’uscita se serve e azzerare di nuovo. |
+    | "%1 non ha raggiunto lo zero in tempo" | Si stava uscendo dal progetto e dopo 60 s l’azzeramento di %1 non era finito. NanoApp ha rilasciato lo strumento, dopo un ultimo tentativo del driver. | Controllare l’uscita sullo strumento. |
+    | "Non è stato possibile portare le uscite a zero: …" | L’azzeramento stesso non è riuscito, oppure ha superato i 90 s: NanoApp non sa quali canali siano arrivati a zero. | Controllare tutti gli strumenti, poi azzerare di nuovo. |
+    | "NanoApp non ha potuto confermare che questi canali siano a zero: %1. Controllare gli strumenti." | Compare una volta, dopo essere usciti dal progetto con dei canali ancora accesi: gli strumenti sono stati rilasciati, e per i canali %1 lo zero non è confermato. | Controllare quelle uscite sugli strumenti. |
+    | "Il banco di misura non si è chiuso bene: controllare gli strumenti." / "Il banco di misura si stava ancora chiudendo. Controllare gli strumenti." | La chiusura del banco si è interrotta, oppure era ancora in corso quando il progetto si è chiuso: NanoApp non conosce lo stato delle uscite. | Controllare le uscite sugli strumenti. |
 
 ## Una misura non parte o non va a buon fine {#run-problems}
 
 ### La misura non parte {#no-start}
 
-La riga sotto **Avvia**{.ui} spiega il motivo e spesso propone anche il pulsante che lo risolve. Sono le stesse frasi
-dell’[elenco degli esperimenti](experiments.md#choose): manca un canale, uno strumento non è connesso, i limiti mancano o sono
-incompleti, un’uscita non è a zero, c’è già una misura in corso, un plugin non è preparato oppure il banco è occupato. Se una
-misura precedente ha lasciato acceso un canale, prima di avviare bisogna azzerarlo dal banco; per lo stesso motivo resta in
-attesa anche la coda, come spiegato in [Un canale lasciato acceso](bench.md#kept).
+La riga sotto **Avvia**{.ui} dice il motivo e spesso offre il pulsante che lo risolve. Le sue frasi sono le stesse
+dell’[elenco degli esperimenti](experiments.md#choose): manca un canale, uno strumento non è connesso, mancano i limiti,
+un’uscita non è a zero, c’è già una misura in corso, il plugin non è preparato oppure il banco è occupato. Un avvio rifiutato non
+cambia nulla: nessuno strumento viene impegnato e non viene creata la cartella della misura.
 
 ??? note "Dettagli: gli altri motivi di rifiuto"
-    | Messaggio | Causa e rimedio |
-    |---|---|
-    | "%1 richiede questo tipo di strumento: %2 (non %3)" | Il canale assegnato al ruolo appartiene a un altro tipo di strumento: sceglierne un altro sul [banco di misura](bench.md#roles). |
-    | "Non è stato possibile avviare: una misura è in corso" | Si può eseguire una sola misura alla volta. Attendere che finisca, oppure fermarla. |
-    | "Il modulo non si può cambiare mentre una misura è in corso" | Attendere la fine della misura. Le note, invece, restano modificabili. |
-    | "Questo esperimento non c’è più" / "Quell'esperimento non c'è più: aggiornare" | Il plugin è stato spostato o rimosso: premere **Aggiorna**{.ui} nell’elenco degli esperimenti. |
-    | "Il progetto si sta chiudendo" | Si sta uscendo dal progetto. |
-    | "Non è stato possibile avviare: qualcosa è andato storto dentro NanoApp" | Il problema è in NanoApp, non nel modulo. Riprovare; se si ripete, copiare il messaggio e passarlo a chi si occupa di NanoApp. |
-    | "Non è stato possibile avviare: %1" | Il motivo è dopo i due punti. |
-    | "Sources 1 lasciato acceso a 0.500 V: azzerarlo dal banco" | Una misura precedente ha lasciato acceso il canale, che questa misura non usa. Premere **Azzera**{.ui} sul banco e poi avviare di nuovo. |
-    | "Non è stato possibile preparare il riepilogo: %1" / "Il riepilogo si è fermato con un errore: %1" | Il programma dell’esperimento non è riuscito a preparare il riepilogo di **Prima di questa misura**{.ui}, quindi non è partito nulla. Il motivo va mostrato a chi ha scritto l’esperimento. |
-    | "Il modulo è cambiato mentre si preparava il riepilogo: ricominciare" | Premere di nuovo **Avvia**{.ui}. |
+    | Messaggio | Che cosa è successo | Che cosa fare |
+    |---|---|---|
+    | "%1 lasciato acceso a %2: azzerarlo dal banco" | Una misura precedente si è conclusa lasciando acceso questo canale, e la nuova misura non lo usa. NanoApp non lo azzera da solo. | Premere **Azzera**{.ui} su quel canale nel banco, oppure assegnare il canale a questa misura, che partirà da %2 (si veda [Un canale lasciato acceso](bench.md#kept)). |
+    | "%1 richiede questo tipo di strumento: %2 (non %3)" | Il canale assegnato al ruolo %1 appartiene a uno strumento di tipo %3, mentre l’esperimento richiede %2. | Assegnare al ruolo un altro canale sul [banco di misura](bench.md#roles). |
+    | "Non è stato possibile avviare: una misura è in corso" | Si esegue una sola misura alla volta, e una è già in corso. | Attendere che finisca, oppure fermarla. |
+    | "Questo esperimento non c’è più" / "Quell'esperimento non c'è più: aggiornare" | Dall’ultima lettura dell’elenco, il plugin dell’esperimento è stato spostato o rimosso, oppure non è più leggibile. | Premere **Aggiorna**{.ui} nell’elenco degli esperimenti; se l’esperimento non ricompare, si veda [Un plugin non si può aprire](#damaged). |
+    | "Il progetto si sta chiudendo" | Si sta uscendo dal progetto, e lì non parte più nulla. | Per continuare, scegliere **Resta**{.ui} nella finestra di uscita, oppure riaprire il progetto. |
+    | "Il riepilogo si è fermato con un errore: %1" | Il codice dell’esperimento che scrive **Prima di questa misura**{.ui} ha dato un errore, oppure il suo programma non ha risposto. Non è partito nulla. | Se %1 indica un file e una riga, inviarlo a chi ha scritto l’esperimento; se parla di tempi o dell’ambiente, riprovare. |
+    | "Il riepilogo è stato rifiutato: %1" | L’esperimento non accetta uno dei parametri per questa misura; %1 dice quale e perché. | Correggere quel parametro e premere di nuovo **Avvia**{.ui}. |
+    | "Il modulo è cambiato mentre si preparava il riepilogo: ricominciare" | Mentre si preparava **Prima di questa misura**{.ui} è cambiato un parametro, un canale o il banco. | Premere di nuovo **Avvia**{.ui}. |
+    | "Non è stato possibile preparare il riepilogo: %1" / "Non è stato possibile avviare: qualcosa è andato storto dentro NanoApp" | Un errore di NanoApp, non del modulo né dell’esperimento. Non è partito nulla. | Riprovare; se si ripete, passare il messaggio e il registro (Impostazioni, **Diagnostica**{.ui}) a chi si occupa di NanoApp. |
 
-### Un valore del modulo non è valido {#wrong-value}
+### Un parametro non viene accettato {#wrong-value}
 
-Il messaggio compare sotto il campo, e finché tutti i campi non sono a posto **Avvia**{.ui} resta disattivato. Per rimediare si
-corregge il valore, si sceglie un altro file oppure si assegna il canale che manca nella scheda **Canali**{.ui} (si veda
-[Scegliere i canali](experiments.md#roles-card)).
+Il messaggio compare sotto il campo del parametro, e finché un campo non è corretto **Avvia**{.ui} resta disattivato; la riga
+sotto **Avvia**{.ui} indica il primo campo da sistemare ("%1 non è valido"). I messaggi dicono che cosa il campo accetta:
+"inserire un valore", "un numero intero", "almeno %1", "scegliere uno della lista". Per i canali: "scegliere un canale",
+"questo canale è già usato", "sceglierne almeno %1". Si veda [Scegliere i canali](experiments.md#roles-card).
 
-??? note "Dettagli: i messaggi esatti"
-    - "inserire un valore", "non è un numero", "un numero intero", "almeno %1", "al massimo %1", "scegliere uno della lista":
-      il valore non è adatto al campo.
-    - "%1 non è valido": il valore è stato rifiutato dal controllo proprio dell’esperimento, che ne spiega anche il motivo.
-    - "scegliere un file", "deve essere un file .csv", "più grande di 512 kB", "non si può leggere: %1": il campo non accetta
-      quel file (tipo e dimensione sono solo esempi, perché cambiano da campo a campo). "cambiato sul disco: rileggerlo" indica
-      invece che il file è stato modificato dopo essere stato scelto: premere **Rileggi**{.ui}.
-    - "scegliere un canale", "questo canale è già usato", "sceglierne almeno %1", "sceglierne al massimo %1": manca un canale o
-      lo stesso canale è usato due volte, oppure un elenco ne contiene troppo pochi o troppi.
+??? note "Dettagli: i campi file"
+    - "scegliere un file": un parametro di tipo file non ha un valore predefinito, quindi il file va scelto.
+    - "deve essere un file .csv" e "più grande di 512 kB": il tipo e la dimensione che il campo accetta (sono esempi: dipendono
+      dall’esperimento).
+    - "non si può leggere: %1": il sistema non ha permesso di aprire il file; %1 dice perché.
+    - "cambiato sul disco: rileggerlo": il file è cambiato dopo la lettura, e la misura userebbe ancora il contenuto vecchio.
+      Premere **Rileggi**{.ui}.
 
 ### Una serie non è valida {#wrong-series}
 
-Che cosa non va lo dice la riga sotto **Valori**{.ui}, in **Aggiungi una serie**{.ui}. Un elenco si scrive `0.1, 0.2, 0.5`
-(con il punto decimale), un intervallo `0.1:0.5:0.1` (da:a:passo). Una serie può contenere al massimo 200 misure.
+La riga sotto **Valori**{.ui}, in **Aggiungi una serie**{.ui}, dice che cosa non va, e finché non è a posto non entra nulla in
+coda. Un elenco si scrive `0.1, 0.2, 0.5`; con la virgola decimale gli elementi si separano con il punto e virgola:
+`0,1; 0,2; 0,5`. Un intervallo si scrive `da:a:passo`, per esempio `0.1:0.5:0.1`, e comprende l’estremo finale se i passi ci
+arrivano. Una serie produce al massimo 200 misure, e ogni valore deve essere accettato dal parametro.
 
-??? note "Dettagli: i messaggi esatti"
-    - "Scrivere un elenco (0.1, 0.2, 0.5) o un intervallo (0.1:0.5:0.1)".
-    - "Un intervallo è fatto di tre numeri, da:a:passo, per esempio 0.1:0.5:0.1", "Il passo non può essere zero" e "Il passo
-      si allontana dalla fine dell’intervallo".
-    - "Sono %1 misure: troppe per una sola serie".
-    - "%1 è sotto il valore minimo, %2" e "%1 è sopra il valore massimo, %2": l’esperimento non accetta quel valore.
-    - "%1 non è tra: %2" e "%1 non è un numero intero".
+??? note "Dettagli: i messaggi"
+    - "Il passo si allontana dalla fine dell’intervallo": il segno del passo è sbagliato, come in `0.5:0.1:0.1`. Per scendere il
+      passo va negativo: `0.5:0.1:-0.1`.
+    - "%1 è sotto il valore minimo, %2" e "%1 è sopra il valore massimo, %2": %1 è il primo valore fuori da quanto il parametro
+      accetta, %2 il limite. Restringere l’intervallo.
+    - "%1 non è un parametro numerico": si possono variare solo i parametri numerici. Sceglierne un altro.
 
 ### Una misura si è fermata da sola {#stopped}
 
-Per prima cosa si apre la misura con **Dettagli**{.ui} e se ne legge il messaggio, come spiegato in
-[Se una misura non va a buon fine](run.md#failed). A seconda dell’esito e del messaggio:
+Per prima cosa si apre la misura con **Dettagli**{.ui} e se ne legge il messaggio (si veda
+[Se una misura non va a buon fine](run.md#failed)). In entrambi i casi i punti acquisiti fino a quel momento restano salvati.
 
-- **Fallita**{.ui}, e il messaggio nomina un limite di sicurezza: l’esperimento ha chiesto più di quanto il limite consente. Se
-  lo strumento lo sopporta si può alzare il limite sul [banco di misura](bench.md#limits), oppure si cambia il valore nel
-  modulo.
-- **Fallita**{.ui}, e il messaggio parla di uno strumento che ha smesso di rispondere: controllare lo strumento e il cavo.
-- **Fallita**{.ui}, con l’indicazione di un file e di una riga del codice dell’esperimento: si tratta di un errore nel codice, e
-  messaggio, file e riga vanno inviati a chi l’ha scritto.
-- **Interrotta**{.ui}: NanoApp o il computer si sono chiusi durante la misura. Conviene controllare gli strumenti, perché
-  un’uscita potrebbe essere rimasta al valore che aveva.
+- **Fallita**{.ui}: l’esperimento si è chiuso con un errore. NanoApp ha poi portato a zero tutte le uscite, tranne quelle dei
+  canali impostati su **Lascia acceso**{.ui}; l’etichetta
+  **NON in sicurezza**{.ui} accanto a **Fallita**{.ui} indica che per uno non ha avuto conferma, e il banco lo segnala (si veda
+  [Un’uscita non è a zero](#not-at-zero)). Il messaggio dice la causa:
+    - un limite di sicurezza, come "gate: 30.0 V is beyond the limit of 25.0 V (max_voltage)" (il testo resta in inglese):
+      l’esperimento ha chiesto più del limite, e lo strumento non è stato portato a quel valore. Si abbassa il parametro, oppure
+      si alza il limite sul [banco di misura](bench.md#limits) se il dispositivo lo sopporta.
+    - uno strumento che ha smesso di rispondere: controllare lo strumento e il cavo.
+    - un file e una riga del codice dell’esperimento: è un errore dell’esperimento. Messaggio, file e riga vanno inviati a chi lo
+      ha scritto.
+- **Interrotta**{.ui}: NanoApp o il computer si sono fermati durante la misura, quindi nessuno ha portato le uscite a zero.
+  Controllare gli strumenti e azzerarli dal banco.
 
-??? note "Dettagli: i messaggi esatti"
-    - "gate: 30.0 V is beyond the limit of 25.0 V (max_voltage)": un esempio di limite di sicurezza superato (il messaggio resta
-      in inglese).
-    - "Il progetto è stato chiuso e la misura %1 è stata abbandonata.": si è usciti dal progetto con **Esci comunque**{.ui}
-      mentre la misura era in corso.
-    - "Il programma della misura non si è fermato." insieme a "Strumenti prestati alla misura e non restituiti: %1.": il
-      programma non si è fermato quando gli è stato chiesto. Controllare gli strumenti e portarli a zero.
+??? note "Dettagli: uscire durante una misura"
+    Uscendo da un progetto con una misura in corso, NanoApp chiede di fermarla (**Ferma ed esci**{.ui}). Se dopo 10 s la misura
+    non è finita compare **Esci comunque**{.ui}, che chiude il programma dell’esperimento senza attendere: la misura viene
+    registrata come fallita e NON in sicurezza. La finestra elenca poi che cosa va controllato:
+
+    - "Il progetto è stato chiuso e la misura %1 è stata abbandonata.": la misura non si è conclusa ed è stata lasciata. I suoi
+      punti restano.
+    - "Il programma della misura non si è fermato.": non è stato possibile fermare il programma. Premendo di nuovo
+      **Esci comunque**{.ui} il progetto si chiude comunque.
+    - "Strumenti prestati alla misura e non restituiti: %1.": NanoApp non raggiunge più questi strumenti e non li ha azzerati.
+      Le loro uscite vanno spente dagli strumenti.
 
 ### La coda non va avanti {#queue-waits}
 
-Il motivo è indicato nella scheda **Coda**{.ui}, e non viene scartato nulla: i vari casi sono descritti in
-[Quando la coda aspetta](run.md#hold). Se compare "Non è stato possibile aggiungere alla coda: si sta lasciando il progetto"
-oppure "Non si può modificare durante una misura: il modulo è bloccato", basta aspettare e riprovare. Il messaggio "La voce
-non si è potuta rimettere nella coda ed è andata persa" significa invece che una voce tolta dalla coda per modificarla non è
-stata rimessa al suo posto: va aggiunta di nuovo.
+La scheda **Coda**{.ui} dice perché è in attesa, e non viene scartato nulla: si veda [Quando la coda aspetta](run.md#hold).
 
-### Salvare, esportare e spostare le misure {#saving}
+??? note "Dettagli: i messaggi"
+    | Messaggio | Che cosa è successo | Che cosa fare |
+    |---|---|---|
+    | "Non è stato possibile aggiungere alla coda: si sta lasciando il progetto" | Il progetto si sta chiudendo, quindi la coda non si può modificare. | Per continuare, scegliere **Resta**{.ui} nella finestra di uscita e aggiungere di nuovo. |
+    | "Non si può modificare durante una misura: il modulo è bloccato" | Per modificare una voce bisogna caricarne i parametri nel modulo, che durante una misura è bloccato. La voce resta in coda così com’è. | Modificarla quando la misura è finita. |
+    | "La voce non si è potuta rimettere nella coda ed è andata persa" | Una voce tolta dalla coda per modificarla non è rientrata, e i suoi parametri non sono neppure nel modulo. | Aggiungerla di nuovo dalla pagina dell’esperimento. |
 
-Anche quando i dati di una misura non si riescono a leggere, la cartella della misura resta dov’è e si può aprire con
-**Mostra nel gestore file**{.ui}. Per i permessi e lo spazio libero della cartella dei dati si veda
-[Cartella dei dati](settings.md#data-folder).
+### L’elenco delle misure {#saving}
 
-??? note "Dettagli: i messaggi esatti"
-    | Messaggio | Causa e rimedio |
-    |---|---|
-    | "I dati della misura non si possono leggere." | Il file della misura è danneggiato. La cartella si apre con **Mostra nel gestore file**{.ui}. |
-    | "La misura è stata scritta da un'altra versione di sviluppo di NanoApp." | Va aperta con la versione che l’ha scritta; la cartella resta com’è. |
-    | "Nella cartella non si può scrivere." | Controllare i permessi e lo spazio libero della cartella dei dati. |
-    | "La misura non è più nell’elenco." | È stata spostata o rimossa fuori da NanoApp; adesso l’elenco è aggiornato. |
-    | "Una misura è in corso: non si può modificare finché non termina." | Attendere la fine della misura. |
-    | "Nome e Campione sono una sola riga di al massimo 80 caratteri." | Accorciarli. |
-    | "La misura è già in quel progetto." / "Questo progetto non offre l’esperimento di quella misura." / "Quel progetto non esiste più." | Scegliere un altro progetto in **Sposta in un progetto…**{.ui}. |
-    | "Questo sistema non ha un cestino dove spostarlo (%1), quindi non è stato rimosso nulla. NanoApp non elimina mai in modo definitivo." | Se la misura deve sparire davvero, rimuoverne la cartella dal gestore file. |
+La cartella di una misura resta anche quando i suoi dati non si possono leggere: **Mostra nel gestore file**{.ui} la apre. Per
+i permessi e lo spazio libero della cartella dei dati si veda [Cartella dei dati](settings.md#data-folder).
+
+??? note "Dettagli: i messaggi"
+    | Messaggio | Che cosa è successo | Che cosa fare |
+    |---|---|---|
+    | "I dati della misura non si possono leggere." | Il file `run.json` della misura è danneggiato, manca, oppure viene da un’altra versione di sviluppo. NanoApp non lo ripara; i file dei dati restano. | Aprire la cartella con **Mostra nel gestore file**{.ui}. |
+    | "Il sistema ha risposto: %1" | Il salvataggio dei dettagli o lo spostamento delle misure non è riuscito, per il motivo %1 dato dal sistema. Le misure già spostate restano dove sono arrivate. | Eliminare la causa (permessi, spazio libero), poi ripetere. |
+    | "La misura non è più nell’elenco." | La cartella è stata spostata o rimossa fuori da NanoApp; ora l’elenco è aggiornato. | Nulla. |
+    | "Una misura è in corso: non si può modificare finché non termina." | Quella misura è in corso. | Attendere che finisca. |
+    | "Nome e Campione sono una sola riga di al massimo 80 caratteri." | C’è un a capo, oppure più di 80 caratteri. | Accorciarli. |
+    | "La misura è già in quel progetto." / "Quel progetto non esiste più." | Una delle misure è già nel progetto scelto, quindi non si è spostato nulla; oppure il progetto è stato rimosso o rinominato nel frattempo. | Scegliere un altro progetto in **Sposta in un progetto…**{.ui}. |
 
 ## Un plugin non compare o non funziona {#plugin-problems}
 
 ### L’elenco non mostra esperimenti o modelli di strumento {#no-plugin}
 
-Quando l’elenco degli esperimenti mostra **Nessun esperimento installato**{.ui}, o il banco mostra
-**Nessun modello di strumento tra cui scegliere**{.ui}, NanoApp non ha trovato alcun plugin. Entrambe le schermate indicano la
-cartella in cui l’app cerca i plugin: basta mettervi la cartella del plugin e premere **Aggiorna**{.ui} (**Apri la cartella**{.ui} la mostra).
-Le stesse cartelle sono elencate anche in **I plugin si cercano in**{.ui}; se non ne esiste ancora nessuna, NanoApp lo segnala con "La cartella dei plugin non esiste ancora", e a quel punto la cartella va creata.
+Esperimenti e modelli di strumento arrivano con i plugin. **Nessun esperimento installato**{.ui} significa che nessuno dei
+plugin trovati offre un esperimento; **Nessun modello di strumento tra cui scegliere**{.ui}, sul banco, che nessuno offre un
+modello di strumento. Entrambe le schermate indicano le cartelle in cui NanoApp cerca: basta mettere la cartella del plugin in
+una di queste e premere **Aggiorna**{.ui} (nella schermata degli esperimenti **Apri la cartella**{.ui} la apre), oppure
+aggiungere il plugin dalle [Impostazioni](plugins.md#list). Il messaggio "La cartella dei plugin non esiste ancora" indica che
+nessuna di quelle cartelle esiste: in questo caso la via più semplice è aggiungere il plugin dalle Impostazioni.
 
-Anche il source meter simulato è un plugin, e compare solo se nelle [Impostazioni](settings.md#general) 
-**Strumenti simulati**{.ui} è su **Attivo**{.ui}. Se l’opzione è attiva e il modello continua a mancare, il plugin è nascosto oppure non è
-pronto: si veda [I plugin nelle Impostazioni](plugins.md#list).
+Un’installazione normale porta con sé i plugin di NanoApp, quindi un elenco vuoto di solito vuol dire che sono stati nascosti
+nelle Impostazioni. Il source meter simulato compare solo con **Strumenti simulati**{.ui} su **Attivo**{.ui}: il banco offre
+**Mostra gli strumenti simulati**{.ui}.
 
 ### Un plugin non si può aprire {#damaged}
 
-Una scheda con l’etichetta **Non si può aprire**{.ui} appartiene a un plugin danneggiato oppure a un plugin che non dichiara
-alcun esperimento (**Non elencato come esperimento**{.ui}). Il motivo si legge con **Dettagli**{.ui} (o con il tasto
-<kbd>D</kbd>). Sistemarlo spetta a chi ha scritto il plugin; si veda [Scrivere un plugin](../write/index.md).
+Una scheda con **Non si può aprire**{.ui} e **Non elencato come esperimento**{.ui} appartiene a un plugin che NanoApp non è
+riuscito a leggere. **Dettagli**{.ui} (o il tasto <kbd>D</kbd>) mostra il motivo e il file del plugin. I casi più comuni, per
+chi gestisce il plugin:
+
+- il `pyproject.toml` non è valido: il motivo indica la riga;
+- un esperimento o un driver è nel codice ma non nel manifesto: eseguire `python -m nanoapp_sdk sync` nella cartella del
+  plugin;
+- due cartelle contengono un plugin con lo stesso nome: NanoApp ignora la seconda; rimuoverne o nasconderne una.
+
+Poi si preme **Aggiorna**{.ui}. Si veda [Scrivere un plugin](../write/index.md).
 
 ### Un plugin non si può preparare {#not-prepared}
 
-La prima volta che si usa un plugin, NanoApp gli costruisce un ambiente dedicato (**Prepara**{.ui}); il perché è spiegato in
-[Perché un plugin va preparato](plugins.md#environments). Se la preparazione non riesce, la scheda o la pagina Plugin dicono
-il motivo. Il rimedio è uno di questi: installare `uv` (la pagina Diagnostica spiega come), avere un lock file preparato
-dall’autore del plugin (con `uv lock` nella cartella del plugin) oppure, per un plugin preso da Git, installare Git.
+Prima del primo uso ogni plugin riceve un ambiente Python tutto suo, che `uv` costruisce a partire dal lock file del plugin,
+`uv.lock` (si veda [Perché un plugin va preparato](plugins.md#environments)). La prima costruzione scarica dei pacchetti, quindi
+serve la connessione a internet. Se non riesce, la scheda e la pagina Plugin delle Impostazioni ne dicono il motivo.
 
-??? note "Dettagli: i messaggi esatti"
-    | Messaggio | Che cosa fare |
-    |---|---|
-    | "Il plugin non si può preparare: uv non è installato" (scheda) | Installare `uv` e premere di nuovo **Prepara**{.ui}. |
-    | "uv non è installato e NanoApp ne ha bisogno per preparare un plugin. La pagina Diagnostica spiega come installarlo." (pagina Plugin) | Come sopra. |
-    | "Git non è installato. Installarlo (la pagina Diagnostica spiega come), poi riprovare." | Installare Git, che serve per aggiungere o aggiornare un plugin da Git. |
-    | "Il plugin non si può preparare: il suo lock file non è aggiornato" / "Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo." | Il lock file va aggiornato dall’autore del plugin. |
-    | "Il plugin non si può preparare: non ha un lock file" / "Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo." | Come sopra, ma qui il lock file manca del tutto. |
-    | "Non è stato possibile preparare il plugin: %1" / "Non si è potuto costruire l’ambiente del plugin: %1" | Il motivo è dopo i due punti. |
-    | "La preparazione è stata interrotta." | Preparare di nuovo il plugin. |
-    | "Si sta ancora facendo altro. Riprovare quando finisce." / "Una misura o la coda sta usando questo plugin. Riprovare quando finisce." | Attendere che l’indicatore di attività si fermi. |
+??? note "Dettagli: i messaggi"
+    | Messaggio | Che cosa è successo | Che cosa fare |
+    |---|---|---|
+    | "Il plugin non si può preparare: uv non è installato" / "uv non è installato e NanoApp ne ha bisogno per preparare un plugin. La pagina Diagnostica spiega come installarlo." | NanoApp non ha trovato `uv`, né accanto a sé né nel sistema. Un plugin già preparato funziona anche senza. | Installare `uv` (la pagina **Diagnostica**{.ui} spiega come), poi premere di nuovo **Prepara**{.ui}. |
+    | "Il plugin non si può preparare: il suo lock file non è aggiornato" | L’`uv.lock` del plugin non corrisponde ai pacchetti richiesti dal suo `pyproject.toml`, e NanoApp costruisce solo da un lock esatto. | Chi gestisce il plugin esegue `uv lock` nella sua cartella; poi si preme di nuovo **Prepara**{.ui}. |
+    | "Il plugin non si può preparare: non ha un lock file" | Nella cartella del plugin manca `uv.lock`. | Come sopra: `uv lock` nella sua cartella. Per un plugin da Git è l’autore ad aggiungere il file al repository. |
+    | "Non è stato possibile preparare il plugin: %1" / "Non si è potuto costruire l’ambiente del plugin: %1" | `uv` non è riuscito, oppure ha impiegato più di 10 minuti. %1 è la parte finale del suo output: di solito manca la connessione, un pacchetto non si trova o non è disponibile la versione di Python richiesta. | Risolvere quanto indicato da %1 (di solito, collegarsi a internet), poi preparare di nuovo. |
+    | "Git non è installato. Installarlo (la pagina Diagnostica spiega come), poi riprovare." | Per aggiungere, aggiornare o controllare un plugin da Git serve il programma `git`. | Installare Git, poi ripetere. |
+    | "Git non ci è riuscito: %1" | Git è partito ma non è riuscito; %1 è il suo messaggio, per esempio un indirizzo sbagliato o la rete assente. | Correggere l’indirizzo o la connessione, poi ripetere. |
+    | "Si sta ancora facendo altro. Riprovare quando finisce." | La pagina Plugin svolge un lavoro alla volta, e uno è già in corso (un download, una costruzione, un controllo degli aggiornamenti). | Attendere che finisca, poi ripetere. |
+    | "Una misura o la coda sta usando questo plugin. Riprovare quando finisce." | Un plugin non si può modificare mentre lo usa una misura, una voce in coda o, per un driver, uno strumento connesso al banco. | Lasciar finire misura e coda; per un driver, uscire dal progetto così che il banco si chiuda. Poi ripetere. |
 
-## Un aggiornamento è fallito {#update-problems}
+## Un aggiornamento non è riuscito {#update-problems}
 
-Se un aggiornamento non va a buon fine, NanoApp ripristina la versione precedente e lo segnala. Con
-**Mostra il registro**{.ui} si legge che cosa è successo; per riparare basta eseguire di nuovo la stessa riga di installazione, come
-spiegato in [Aggiornare](install.md#updating). Se invece l’aggiornamento viene rifiutato, la pagina Aggiornamenti delle
-Impostazioni lo segnala con una riga rossa.
+**Aggiorna**{.ui} prepara la nuova versione, chiude NanoApp e la installa; al riavvio NanoApp dice com’è andata.
+"L’aggiornamento alla %1 non è riuscito: %2. La %3 è ancora qui." significa che l’installazione non è riuscita ed è stata
+rimessa la versione precedente. Se invece il messaggio finisce con "non è stata rimessa: eseguire di nuovo la riga di
+installazione", bisogna fare proprio questo (si veda [Aggiornare](install.md#updating)). **Mostra il registro**{.ui} apre la
+cartella con il registro dell’aggiornamento.
 
-??? note "Dettagli: i messaggi esatti"
-    | Messaggio | Causa e rimedio |
-    |---|---|
-    | "Una misura o la coda è in corso. Aggiornare quando finisce." | L’aggiornamento chiuderebbe misure e coda: attendere che finiscano. |
-    | "Non c’è una nuova versione a cui aggiornare." | Non è uscita nessuna versione più recente. |
-    | "NanoApp qui non può aggiornarsi da solo. Usare il comando o la pagina indicati." | NanoApp è stato installato con un gestore di pacchetti o da un file zip: usare il comando indicato o la pagina della versione. |
-    | "Nessun aggiornamento era pronto a partire. Riprovare ad aggiornare." | Premere di nuovo **Aggiorna**{.ui}. |
-    | "NanoApp non ha potuto ottenere ciò che serve per aggiornarsi in sicurezza: %1" | Il motivo è dopo i due punti; la versione installata resta com’è. |
-    | "Il sistema ha rifiutato: %1" / "Si è verificato un errore: %1" | Il motivo è dopo i due punti; controllare i permessi e lo spazio su disco. |
+??? note "Dettagli: i rifiuti"
+    La pagina Aggiornamenti delle Impostazioni segnala un rifiuto con una riga rossa; non è stato installato nulla.
+
+    | Messaggio | Che cosa è successo | Che cosa fare |
+    |---|---|---|
+    | "Una misura o la coda è in corso. Aggiornare quando finisce." | L’aggiornamento chiude NanoApp, e quindi interromperebbe la misura e la coda; viene rifiutato anche mentre si prepara un aggiornamento o si cerca una nuova versione. | Lasciar finire misura e coda, oppure attendere un momento, poi premere di nuovo **Aggiorna**{.ui}. |
+    | "Non c’è una nuova versione a cui aggiornare." | Non è uscita una versione più recente, oppure è stata nascosta fino alla successiva. | Nulla. |
+    | "NanoApp qui non può aggiornarsi da solo. Usare il comando o la pagina indicati." | Questa copia viene da uno zip, da un AppImage o da un gestore di pacchetti (Homebrew, AUR, winget), che la aggiornano a modo loro. | Eseguire il comando indicato, oppure scaricare la nuova versione dalla pagina. |
+    | "Nessun aggiornamento era pronto a partire. Riprovare ad aggiornare." | Non c’era nulla di pronto da installare, per esempio dopo aver scelto di restare quando NanoApp ha chiesto di chiudersi. | Premere di nuovo **Aggiorna**{.ui}. |
+    | "NanoApp non ha potuto ottenere ciò che serve per aggiornarsi in sicurezza: %1" | Prima di installare, NanoApp scarica l’elenco dei componenti della nuova versione e di quella attuale, per poter annullare un aggiornamento fallito. Un download non è riuscito (%1 dice quale e perché), oppure questa copia non è una release. | Controllare la connessione e riprovare. Una copia di sviluppo si aggiorna a mano. |
+    | "Il sistema ha rifiutato: %1" | Il sistema ha rifiutato un passaggio dell’aggiornamento, per esempio la scrittura nella cartella temporanea. | Controllare spazio libero e permessi, poi ripetere. |
 
 ## Altri problemi {#other-problems}
 
-??? note "Dettagli: i messaggi esatti"
-    | Messaggio | Causa e rimedio |
-    |---|---|
-    | "NanoApp non può usare la cartella dei dati. Scegliere un’altra cartella nelle Impostazioni o cambiare i permessi della cartella." | NanoApp non riesce a scrivere nella cartella in cui conserva il lavoro. Si veda [Cartella dei dati](settings.md#data-folder). |
-    | "NanoApp non può scrivere lì (%1)." | La cartella scelta è di sola lettura: sceglierne un’altra. |
-    | "Il file delle impostazioni %1 non si può leggere, quindi la scelta non è stata salvata. Riparare o rimuovere quel file." / "Non è stato possibile leggere il file delle impostazioni, quindi NanoApp è partito con le impostazioni predefinite. Una copia del file è conservata in %1." | Il file delle impostazioni è danneggiato e le scelte sono tornate ai valori predefiniti; il vecchio file è conservato come copia. |
-    | "“%1” esiste già qui. Scegliere un altro nome." | Esiste già un utente o un progetto con quel nome. |
-    | "Questo progetto è aperto. Uscire prima dal progetto, poi rinominarlo." / "Una misura sta scrivendo in questo progetto. Attendere che finisca, poi rinominarlo." | Un progetto si può rinominare solo quando è chiuso e non ci sono misure in corso. |
-    | "Un nome non può contenere una barra o una barra rovesciata." | Scegliere un altro nome. |
-    | "Il numero di misure è cambiato mentre si decideva (ora %1). Non è stato rimosso nulla: controllare di nuovo e confermare ancora." | Nel frattempo una misura è stata creata o rimossa: confermare di nuovo. |
-    | "Si è verificato un errore: %1" / "Si è verificato un errore. Non è stato modificato nulla." | È un errore interno di NanoApp. Riprovare; se si ripete, riferire a chi si occupa di NanoApp che cosa si stava facendo e che cosa dice il messaggio. |
+??? note "Dettagli: i messaggi"
+    | Messaggio | Che cosa è successo | Che cosa fare |
+    |---|---|---|
+    | "NanoApp non può usare la cartella dei dati. Scegliere un’altra cartella nelle Impostazioni o cambiare i permessi della cartella." | Sulla cartella dei dati, dove si trovano utenti, progetti e misure, mancano i permessi, oppure al suo posto c’è un file. Nel frattempo **Nuovo utente**{.ui} e **Nuovo progetto**{.ui} sono disattivati. | Scegliere un’altra cartella nelle [Impostazioni](settings.md#data-folder), oppure sistemarne i permessi (o collegare il disco su cui si trova). |
+    | "NanoApp non può scrivere lì (%1). Scegliere un’altra cartella o cambiare i permessi di quella cartella." | La scrittura non è riuscita per il motivo %1 dato dal sistema (sola lettura, disco pieno): in una cartella appena scelta come cartella dei dati, che quindi non viene usata, oppure creando un utente o un progetto. | Scegliere un’altra cartella, oppure eliminare la causa. |
+    | "Non è stato possibile leggere il file delle impostazioni, quindi NanoApp è partito con le impostazioni predefinite. Una copia del file è conservata in %1." | Il file delle impostazioni generali di NanoApp (cartella dei dati, lingua, finestra) era danneggiato. NanoApp è partito con i valori predefiniti e ha conservato il file danneggiato come %1. | Se la cartella dei dati non era quella predefinita, sceglierla di nuovo, poi le altre impostazioni; la copia contiene i valori di prima. |
+    | "Il file delle impostazioni %1 non si può leggere, quindi la scelta non è stata salvata. Riparare o rimuovere quel file." | Il file delle impostazioni dell’utente, %1, è danneggiato. La scelta appena fatta vale solo fino alla chiusura di NanoApp. | Riparare il file o cancellarlo (NanoApp ne scrive uno nuovo), poi scegliere di nuovo. |
+    | "“%1” esiste già qui. Scegliere un altro nome." | Esiste già un utente o un progetto con quel nome, senza distinzione tra maiuscole e minuscole. | Scegliere un altro nome. |
+    | "Questo progetto è aperto. Uscire prima dal progetto, poi rinominarlo." / "Una misura sta scrivendo in questo progetto. Attendere che finisca, poi rinominarlo." | Rinominare un progetto vuol dire rinominarne la cartella, cosa impossibile mentre è aperto o mentre una misura ci scrive. | Uscire dal progetto, o attendere la fine della misura, poi rinominarlo. |
+    | "Il numero di misure è cambiato mentre si decideva (ora %1). Non è stato rimosso nulla: controllare di nuovo e confermare ancora." | Tra l’apertura della rimozione e la conferma, una misura è stata creata, conclusa o rimossa. | Leggere il nuovo numero e confermare di nuovo. |
+    | "Questo sistema non ha un cestino dove spostarlo (%1), quindi non è stato rimosso nulla. NanoApp non elimina mai in modo definitivo." | Rimuovere un utente o un progetto sposta la sua cartella nel cestino, e questo sistema non ne ha uno. | Se va eliminata davvero, cancellare la cartella dal gestore file. |
+    | "Si è verificato un errore: %1" / "Si è verificato un errore. Non è stato modificato nulla." | Un errore imprevisto dentro NanoApp, scritto nel registro con i dettagli. | Riprovare una volta; se si ripete, passare il messaggio e il registro (Impostazioni, **Diagnostica**{.ui}) a chi si occupa di NanoApp. |

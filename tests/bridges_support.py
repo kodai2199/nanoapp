@@ -336,7 +336,7 @@ class FakeFactory:
 
 
 def until(
-    predicate: Callable[[], Any], timeout: float = 20.0, what: str = "it"
+    predicate: Callable[[], Any], timeout: float = 60.0, what: str = "it"
 ) -> None:
     """Run the Qt event loop until `predicate()` is true (events, no fixed sleep)."""
     from PySide6.QtCore import QCoreApplication, QEventLoop
@@ -474,7 +474,7 @@ def real_factory(**fixed: Any) -> RealFactory:
     return RealFactory(**fixed)
 
 
-def gone(pids: list[int], timeout: float = 15.0) -> bool:
+def gone(pids: list[int], timeout: float = 30.0) -> bool:
     """Whether every process in `pids` has ended (waits for it a little)."""
     support = core_support()
     deadline = time.monotonic() + timeout

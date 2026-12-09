@@ -17,17 +17,16 @@ import shiboken6
 from PySide6.QtCore import Property, QObject, QPointF, QTimer, Signal, Slot
 from PySide6.QtQml import qmlRegisterType
 
+from nanoapp.formatting import PREFIXES, prefixed, reading_parts
 from nanoapp.mapfeed import MapFeed
 from nanoapp.mapitem import register as register_map_types
 from nanoapp.plotmath import (
-    PREFIXES,
     Thinner,
     axis_prefix,
     log_ticks,
     nearest,
     nice_bounds,
     nice_ticks,
-    si,
     tick_text,
 )
 
@@ -44,12 +43,6 @@ def register_type() -> None:
         qmlRegisterType(PlotFeed, URI, 1, 0, "PlotFeed")
         register_map_types()
         _registered = True
-
-
-def _prefixed(unit: str) -> bool:
-    from nanoapp.bridges.bench import _prefixed as already
-
-    return already(unit)
 
 
 def _drawn(y: float, log: bool) -> float:
@@ -337,13 +330,13 @@ class PlotFeed(QObject):
     def _title(self, name: str, unit: str, lo: float, hi: float, log: bool) -> str:
         if not unit:
             return name
-        if log or _prefixed(unit):
+        if log or prefixed(unit):
             return f"{name} ({unit})"
         return f"{name} ({axis_prefix(lo, hi)[0]}{unit})"
 
     def _linear_ticks(self, lo: float, hi: float, unit: str) -> list[dict[str, Any]]:
         ticks = nice_ticks(lo, hi, 6)
-        factor = 1.0 if (not unit or _prefixed(unit)) else axis_prefix(lo, hi)[1]
+        factor = 1.0 if (not unit or prefixed(unit)) else axis_prefix(lo, hi)[1]
         step = (ticks[1] - ticks[0]) if len(ticks) > 1 else (hi - lo)
         span = hi - lo or 1.0
         return [
@@ -356,7 +349,7 @@ class PlotFeed(QObject):
 
     def _log_labels(self, lo: float, hi: float, unit: str) -> list[dict[str, Any]]:
         out = []
-        plain = bool(unit) and not _prefixed(unit)  # only a plain unit takes a prefix
+        plain = bool(unit) and not prefixed(unit)  # only a plain unit takes a prefix
         for value in log_ticks(10.0**lo, 10.0**hi):
             group = (
                 max(-15, min(9, math.floor(math.log10(value) / 3 + 1e-9) * 3))
@@ -519,8 +512,8 @@ class PlotFeed(QObject):
         xr, yr = self._xrange(), self._yrange()
         return {
             "index": index,
-            "xText": _say(self._names["x"], si(x, self._names["xu"])),
-            "yText": _say(self._names["y"], si(y, self._names["yu"])),
+            "xText": _say(self._names["x"], reading_parts(x, self._names["xu"])),
+            "yText": _say(self._names["y"], reading_parts(y, self._names["yu"])),
             "xAt": _fraction(self._tx[index], xr)
             if math.isfinite(self._tx[index])
             else 0.0,

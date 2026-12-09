@@ -1,7 +1,8 @@
 """A role is played by a channel when the driver declares the kind with every method the role lists."""
 
 import pytest
-from nanoapp_sdk import kinds as sdk_kinds, manifest
+from nanoapp_sdk import kinds as sdk_kinds
+from nanoapp_sdk.tooling import manifest
 
 from nanoapp_core import bench, errors, experiments
 from nanoapp_core.live import (
@@ -14,7 +15,7 @@ from nanoapp_core.live import (
 )
 from nanoapp_core.runner import Runner, RunSettings
 from nanoapp_core.errors import Refused
-from nanoapp_sdk.manifest import spec_from_data
+from nanoapp_sdk.tooling.manifest import spec_from_data
 from tests.entry_support import entry_of
 
 LEVEL = {
@@ -204,7 +205,7 @@ class _Say:
 
 
 def _zeroed(decls, roles, begun):
-    from nanoapp_sdk.manifest import KindSpec
+    from nanoapp_sdk.tooling.manifest import KindSpec
     from nanoapp_core.runner import _Run
 
     run = _Run("r", roles, list(begun))
@@ -252,7 +253,7 @@ def test_log_zero_says_the_zero_and_unit_of_each_setting():
 
 def test_a_live_kind_comes_from_the_drivers_declaration():
     from nanoapp_core import live
-    from nanoapp_sdk.manifest import spec_from_data
+    from nanoapp_sdk.tooling.manifest import spec_from_data
 
     block = {
         "entry": "drv:Drv",

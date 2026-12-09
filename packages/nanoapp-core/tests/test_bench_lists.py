@@ -169,7 +169,7 @@ def entry_with(tmp_path, roles):
     }
     make(tmp_path, "demo", [block], sync=False)
     text = (tmp_path / "demo" / "pyproject.toml").read_text()
-    from nanoapp_sdk import manifest
+    from nanoapp_sdk.tooling import manifest
 
     (tmp_path / "demo" / "pyproject.toml").write_text(
         text + "\n" + manifest.render([block])

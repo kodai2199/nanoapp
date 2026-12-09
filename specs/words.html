@@ -34,8 +34,9 @@
     <tr><th>User</th><td>Who is measuring. Each user has their own projects and preferences (language, light or dark, which files to write after each run). The start screen asks “Who is measuring?”.</td><td>Utente</td></tr>
     <tr><th>Project <span class="opacity-60">(was Group)</span></th><td>One line of work, for example “Graphene FETs / Transfer curves”: the bench set up for it and every run made in it, kept together in one folder.</td><td>Progetto</td></tr>
     <tr><th>Bench</th><td>The instruments connected to this PC, and which channel does what in this project (gate, drain), each with its safety limits.</td><td>Banco</td></tr>
-    <tr><th>Experiment</th><td>A kind of measurement that a plugin offers, for example “Transfer curve”: a form of values and a plot.</td><td>Esperimento</td></tr>
-    <tr><th>Run</th><td>One measurement: an experiment started once, with its values, data, plot and log, saved in its own folder.</td><td>Misura</td></tr>
+    <tr><th>Experiment</th><td>A kind of measurement that a plugin offers, for example “Transfer curve”: a form of parameters and a plot.</td><td>Esperimento</td></tr>
+    <tr><th>Parameters</th><td>The fields of an experiment’s form: what the experiment is run with, saved with each run. One number a field holds is its <em>value</em>.</td><td>Parametri</td></tr>
+    <tr><th>Run</th><td>One measurement: an experiment started once, with its parameters, data, plot and log, saved in its own folder.</td><td>Misura</td></tr>
     <tr><th>Queue, series</th><td>Runs waiting to start one after another; a series adds several at once, one value stepping.</td><td>Coda, serie</td></tr>
     <tr><th>Plugin</th><td>A small package that adds experiments or instrument drivers. Users meet the word only when one cannot be read or is being prepared.</td><td>Plugin</td></tr>
     </tbody>
@@ -59,7 +60,7 @@
     <tr><th>What an instrument must be able to do (source meter)</th><td>kind (<code>kinds.SourceMeter</code>, run record <code>roles[].kind</code>)</td><td>role (in <code>roles.SourceMeter</code>)</td><td>An SDK change for plugin authors; nothing is released.</td></tr>
     <tr><th>A plugin’s instrument driver</th><td>driver; the bench file says <code>plugin =</code> where it holds a plugin’s name</td><td><code>driver =</code> holding a plugin name</td><td></td></tr>
     <tr><th>A kind of measurement a plugin offers</th><td>experiment</td><td>measurement (6 strings), procedure</td><td></td></tr>
-    <tr><th>An experiment’s inputs</th><td>parameter</td><td>field (for a parameter)</td><td>“Field” stays only as the name of an input box in the interface code.</td></tr>
+    <tr><th>An experiment’s inputs</th><td>parameter (Italian parametro); “Parameters” / “Parametri” as a heading and in “Use these parameters”</td><td>field (for a parameter); “values” / “valori” for the form as a whole (“use these values”, “its values”, “form of values”, “ultimi valori”)</td><td>“Field” stays only as the name of an input box in the interface code. “Value” stays where it means one number: a field’s value, a limit, a channel’s set value, the stepping value of a series.</td></tr>
     <tr><th>Name, sample and notes of a run</th><td>run details</td><td>run fields</td><td>The card is titled “Details”.</td></tr>
     <tr><th>One measurement made</th><td>run (Misura)</td><td>measurement, session (in the core)</td><td>The core’s <code>Session</code>, which carries out one run, becomes <code>Runner</code>.</td></tr>
     <tr><th>The side bar card naming user and project</th><td>see Q7</td><td>“Session”</td><td>“Session” today means three things.</td></tr>
@@ -261,7 +262,7 @@
   <div class="overflow-x-auto"><table class="table api">
     <thead><tr><th>Topic</th><th>Version 1.1 said</th><th>As built</th></tr></thead>
     <tbody>
-    <tr><th>Retired names</th><td>a test keeps them from coming back</td><td><code class="p">tests/test_retired_names.py</code> reads QML, the words and translation files, Python of the app, the core, the SDK and the plugins, the data keys written, the specs and the README. Tools’ own words (Qt’s <code class="p">Accessible.Grouping</code>, uv dependency groups, a regex’s <code class="p">.group(</code>, “process group”…) are allowed by a list, each with its reason</td></tr>
+    <tr><th>Retired names</th><td>a test keeps them from coming back</td><td><code class="p">tests/test_retired_names.py</code> reads only the text people read: the app’s translation sources, the guide, the first-party plugins’ manifest texts, the SDK’s refusal messages and the specs. Code, comments and config are not read. A word of a tool (uv workspace, dependency groups) or a legitimate sense is allowed by a list, each with its reason</td></tr>
     <tr><th>Every button does something</th><td>not said</td><td><code class="p">tests/test_every_button.py</code> clicks, with a real mouse event, every visible enabled button, link, card and row of every view the picture tool draws, and asks for something to happen. Allowed to do nothing: “Defaults” on a form that already holds them, “Use these values” on a run whose plugin is not installed, the two buttons of a settings message that repeat the same message</td></tr>
     <tr><th>The bench’s next step</th><td>U5 “Next: …”</td><td>The bridge gives one list (<code class="p">todo</code>) for the Next line, the checklist and the header’s main button; the older single <code class="p">nextStep</code> is gone</td></tr>
     <tr><th>The Help sheet</th><td>“Open the guide”</td><td>The row appears only when a guide is shipped: none yet, M6.2 adds it</td></tr>

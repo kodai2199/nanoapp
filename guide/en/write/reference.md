@@ -30,7 +30,7 @@ same way but is a module, not a name in this list.
 | `LimitError`, `ParameterError`, `DeclarationError`, `LayoutError` | A request beyond a safety limit; a refused parameter value; a wrong declaration (a `TypeError`) or layout, raised when the file loads. |
 | `RoleSpec` | What `@experiment` reads about one instrument argument; tests may read it from `experiment.__nanoapp__.roles`. |
 
-`InputRun` and `Segment`, the objects an analysis receives, are not exported: they live in `nanoapp_sdk.analysis`
+`InputRun` and `Segment`, the objects an analysis receives, are not exported: they live in `nanoapp_sdk.declare.analysis`
 and you never build them. See [One run](analysis.md#input-run).
 
 The column name `elapsed` is reserved: NanoApp adds it, in seconds since the run began, pauses included.

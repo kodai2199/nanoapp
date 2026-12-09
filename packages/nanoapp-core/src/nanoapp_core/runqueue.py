@@ -20,7 +20,7 @@ import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
-from nanoapp_sdk._form import _check_each
+from nanoapp_sdk.declare.form import _check_each
 
 from nanoapp_core import awake
 from nanoapp_core.errors import Blocker, RunRefused, StoppedBeforeStart

@@ -401,18 +401,25 @@ EARLY_CTRL_C = """
 import json, os, signal, sys, threading, time
 from pathlib import Path
 from nanoapp_core import cli, environments, runner
-from nanoapp_core.runstate import RunMachine
+from nanoapp_core.actor import Actor
+from nanoapp_core.runstate import StopRequested, WorkerUp
 
 where = os.environ["EARLY_CTRL_C"]
 voltages = Path(os.environ["EARLY_CTRL_C_METER"]) / "voltages.jsonl"
 stopped, said = threading.Event(), []
 
-real_stop = RunMachine.stop
-def stop(machine):
-    taken = real_stop(machine)
-    stopped.set()
-    return taken
-RunMachine.stop = stop
+real_send = Actor.send
+def send(self, event):
+    if isinstance(event, WorkerUp) and where == "started":
+        deadline = time.monotonic() + 60
+        while not moving():
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        press(stopped.is_set)
+    real_send(self, event)
+    if isinstance(event, StopRequested):
+        stopped.set()
+Actor.send = send
 
 real_say = cli._CtrlC._say
 def say(self, text):
@@ -453,17 +460,6 @@ def claim(self, *args, **kwargs):
         press(lambda: any("still bringing" in text for text in said))
     return real_claim(self, *args, **kwargs)
 runner.Runner._claim = claim
-
-real_started = RunMachine.started
-def started(machine):
-    if where == "started":
-        deadline = time.monotonic() + 60
-        while not moving():
-            assert time.monotonic() < deadline
-            time.sleep(0.01)
-        press(stopped.is_set)
-    return real_started(machine)
-RunMachine.started = started
 
 sys.exit(cli.main())
 """
@@ -597,7 +593,7 @@ def test_the_third_ctrl_c_gives_up_and_the_drivers_zero_their_own_outputs(
 FAILED_START = """
 import os, sys
 from nanoapp_core import cli, environments, errors, runner
-from nanoapp_sdk._protocol import RemoteError
+from nanoapp_sdk.transport.protocol import RemoteError
 
 def ensure(name, *args, **kwargs):
     raise errors.Refused("the environment could not be built")

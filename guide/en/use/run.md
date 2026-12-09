@@ -1,6 +1,6 @@
 # A run
 
-A run is one measurement: an experiment started once, with its values, data, plot and log, saved in a folder of its own. It is
+A run is one measurement: an experiment started once, with its parameters, data, plot and log, saved in a folder of its own. It is
 made from an experiment's page; read [Experiments](experiments.md) first for the form.
 
 !!! abstract "At a glance"
@@ -13,42 +13,55 @@ made from an experiment's page; read [Experiments](experiments.md) first for the
 **Details (optional)**{.ui} has three fields, all optional and all searchable later: **Name**{.ui} (a short name, for example
 `S12`), **Sample**{.ui} (`chip 4`) and **Notes**{.ui} (saved when the field is left).
 
-**Saved as**{.ui} shows the run's folder: date and time, experiment, **Name**{.ui} and the parameters the experiment puts
-in a name, for example `2026-05-21_140213_transfer-curve_S12_vds=0.1V`. The time is that of the press on **Start**{.ui}.
+**Saved as**{.ui} shows the name the run's folder would get now: date and time, experiment, **Name**{.ui} and the parameters
+the experiment puts in a name, for example `2026-05-21_140213_transfer-curve_S12_vds=0.1V`. The time follows the clock until
+**Start**{.ui} is pressed, and the folder takes the time of that press. If the name is taken, the folder gets ` (2)` after it.
 
 ## Start, pause and stop {#start-pause-stop}
 
 1. Fill in the form. If the run cannot start, a red line under **Start**{.ui} says why and may offer **Go to the bench**{.ui},
    **All outputs to 0 V**{.ui}, **Go to the run**{.ui} or **Prepare**{.ui}. A channel [kept on](bench.md#kept) by an earlier
-   run also refuses it.
+   run also refuses it, unless the experiment uses that channel: the run then takes it over and starts from the value it has.
 2. Press **Start**{.ui} or <kbd>Ctrl ↵</kbd> (also in **Notes**{.ui}). An experiment with a summary opens
-   **Before this run**{.ui} (see [Confirm before the run](experiments.md#before-run)) first.
+   **Before this run**{.ui} (see [Confirm before the run](experiments.md#before-run)) first. While the [queue](#queue) is on,
+   **Start**{.ui} is hidden and <kbd>Ctrl ↵</kbd> is refused.
 
 ![A run going](../assets/pictures/run-running.png)
 
-While it runs, the form is locked (**Locked while measuring**{.ui}; only the notes stay editable) and so is the bench
-(**In a run**{.ui}); the status line shows the state and the time on every section ("Running 00:38"). **Stop**{.ui} is
-the way to zero the outputs.
+While it runs, its form is locked (**Locked while measuring**{.ui}; only the notes stay editable) and so is the bench
+(**In a run**{.ui}); the status line shows the state and the time on every section ("Running 00:38").
+
+However a run ends (the experiment reaches its end, **Stop**{.ui} or an error), NanoApp then brings every output to zero.
+The one exception is a channel whose **At the end**{.ui} is **Keep on**{.ui}: it stays on, as it is, after **Done**{.ui},
+**Stopped**{.ui} and **Failed**{.ui} alike, and the result line names it ("gate kept on at 1.200 V"). **All outputs to 0 V**{.ui}
+on the bench zeroes it afterwards.
+
+The form of any other experiment stays free, so the next measurement can be set up meanwhile. Its **Start**{.ui} waits
+for the run to end; **Add to queue**{.ui} (or <kbd>Ctrl ↵</kbd>) lines it up to follow, with the parameters shown.
 
 ```mermaid
 flowchart LR
   A["Starting"] --> B["Running"]
   B <--> C["Paused"]
-  B --> D["Done"]
-  B --> E["Stopping"]
-  E --> F["Bringing instruments safe"]
+  A & B & C -- Stop --> E["Stopping"]
+  A & B & C -- "experiment ends" --> F["Bringing instruments safe"]
+  E --> F
+  F --> D["Done"]
   F --> G["Stopped"]
-  B --> H["Failed"]
+  F --> H["Failed"]
 ```
 
-- **Pause**{.ui} (or <kbd>Space</kbd>) stops the run at its next checkpoint, a point the experiment chose as safe to wait.
-  Instruments stay where they are. **Resume**{.ui} goes on.
-- **Stop**{.ui} (or <kbd>Ctrl .</kbd>) ends the run at its next checkpoint, then brings every output to zero. The run ends
-  **Stopped**{.ui} with the points measured so far.
-- **Failed**{.ui}: see [A run that fails](#failed). **Done**{.ui}: the experiment reached its end.
+- **Pause**{.ui} (or <kbd>Space</kbd>, when the cursor is not in a text field such as **Notes**{.ui}) works only while the
+  run is running. It stops the run at its next checkpoint, a point the experiment chose as safe to wait. Instruments stay where
+  they are. **Resume**{.ui} goes on.
+- **Stop**{.ui} (or <kbd>Ctrl .</kbd>) works while the run starts, runs or is paused. It ends the run at its next checkpoint
+  and the outputs are brought to zero as described above. The run ends **Stopped**{.ui} with the points measured so far.
+- **Done**{.ui}: the experiment reached its end. **Failed**{.ui}: see [A run that fails](#failed). Both, like **Stopped**{.ui},
+  come after "Bringing instruments safe".
 
-The run goes on when its page is left. A bar at the top of every screen shows it ("Running S12 · Transfer curve", "47 of 81
-points · 00:38"), with **Show**{.ui} to come back and **Stop**{.ui}; <kbd>Ctrl .</kbd> stops from any section. The finder
+The run goes on when its page is left. On every other screen a bar at the top shows it ("Running S12 · Transfer curve", "47 of 81
+points · 00:38"; while a queue runs, "Run 2 of 5 · Running S12 · Transfer curve"), with **Show**{.ui} to come back and
+**Stop**{.ui}; <kbd>Ctrl .</kbd> stops from any section. The finder
 (<kbd>Ctrl F</kbd>) also lists pause, stop, queue and export commands.
 
 Leaving the project during a run asks **Stop and leave**{.ui} or **Stay**{.ui}; if the run would not end,
@@ -57,8 +70,10 @@ Leaving the project during a run asks **Stop and leave**{.ui} or **Stay**{.ui}; 
 ## Read the plot {#plot}
 
 The plot draws the run point by point, with progress, time elapsed and roughly the time left. When the run ends, a line
-says **Done**{.ui}, **Stopped**{.ui} or **Stopped by an error**{.ui}, with the points, the time and whether the outputs
-are at zero.
+says **Done**{.ui}, **Stopped**{.ui} or, for a run that failed, **Stopped by an error**{.ui}. It continues with the points, the
+duration (for a run that finished only), the state of the outputs ("outputs at zero", "gate kept on at 1.200 V", **NOT safe**{.ui}
+or "safety not recorded") and what was exported ("saved as CSV and PNG", "Exporting…"). For a failed run it gives the outputs
+and "N points saved".
 
 Point at the curve, or click the plot and use <kbd>←</kbd> <kbd>→</kbd>, to read a point.
 **Logarithmic scale**{.ui} (<kbd>L</kbd>) puts the vertical axis in logarithms, for currents that span decades. The plot
@@ -98,7 +113,7 @@ cell per pair of values, coloured by the value (colour bar on the right), fillin
 
 **Colour scale**: **Linear**{.ui} divides the range evenly; **Log**{.ui} suits values over decades (cells at zero or below
 are grey and counted); **Symmetric**{.ui} puts zero mid-bar, for signed values such as X, Y or a phase. Point at a cell,
-or click the map and use the arrow keys, to read it. A grid over 400 by 400 cells is not drawn, but the data is saved.
+or click the map and use the arrow keys, to read it. A grid of more than 160 000 cells in all (400 × 400) is not drawn ("This grid has too many cells to draw"), but the data is saved.
 A map goes into **Export as PNG**{.ui} like a line plot (see [Export](runs.md#export)).
 
 ### Several plots, as tabs {#tabs}
@@ -120,16 +135,18 @@ end, <kbd>Ctrl C</kbd> copies the selected lines.
 
 ## A run that fails {#failed}
 
-A run fails when the experiment errors or an instrument stops answering. NanoApp brings the outputs to zero and keeps every
-point measured. The tag says **Failed**{.ui}.
+A run fails when the experiment raises an error, its program stops, an instrument stops answering, or the data cannot be
+saved. It also fails when an output cannot be brought to zero at the end: then even a run that was stopped or had finished is
+**Failed**{.ui} and **NOT safe**{.ui}. NanoApp keeps every point measured and brings the outputs to zero, except a channel set
+to **Keep on**{.ui}, which stays on after a failure as after any other end. The tag says **Failed**{.ui}.
 
 ![A run that failed](../assets/pictures/run-failed.png)
 
 **Details**{.ui} shows the error, the file and the line; **Copy details**{.ui} puts them on the clipboard for the
 author of the experiment.
 
-If an output could not be brought to zero, **NOT safe**{.ui} shows in red on the result line, in a banner and on the bench. Look
-at the instrument first, then press **All outputs to 0 V**{.ui}; see [When something goes wrong](problems.md#run-problems).
+If an output could not be brought to zero, the tag says "Failed · NOT safe" and **NOT safe**{.ui} shows in red on the result
+line, in a banner and on the bench. Look at the instrument first, then press **All outputs to 0 V**{.ui}; see [When something goes wrong](problems.md#run-problems).
 After a failure or a stop, change the form and press **Start**{.ui} again.
 
 ## After a run {#after}
@@ -173,7 +190,9 @@ flowchart LR
 
 After each run that ends **Done**, the next entry starts ("Run 2 of 5"). Entries can still be added while the queue is on.
 <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> move an entry, <kbd>Del</kbd> removes it, <kbd>↵</kbd> (or **Edit**{.ui}) takes it back
-into the form to change and add again.
+into the form to change and add again. While a run goes the form is locked: the entry stays and the page says "Cannot edit while
+a run goes: the form is locked". If the form refuses the entry, it cannot always be put back: "The entry could not be put back
+into the queue and is lost" means it is gone and has to be added again from the form.
 
 An experiment with a [summary](experiments.md#before-run) gets it made when the entry is added, so the queue does not stop to
 ask; it shows under the entry and goes into the run's record. Before the entry starts, the queue asks the experiment
@@ -183,7 +202,7 @@ again: see [When the queue waits](#hold).
 
 ### One entry for each value {#series}
 
-**Add a series…**{.ui} measures the same thing at many values of one parameter, or of one setting of a channel block.
+**Add a series…**{.ui} measures the same thing at many values of one parameter. The button is off when the experiment has no numeric parameter.
 
 ```mermaid
 flowchart LR
@@ -193,11 +212,13 @@ flowchart LR
   classDef queue fill:#d9770626,stroke:#c27a0e
 ```
 
-1. Choose the **Parameter**{.ui}: a numeric parameter, or a numeric setting of a channel block, such as the **Start**{.ui}
-   or **Stop**{.ui} of a source.
-2. Type the **Values**{.ui}: a list, `0.1, 0.2, 0.5` (with `;` where the decimal comma is used), or a range `0.1:0.5:0.1`
-   (from, to, step, last value included). The line under the field says how many runs that makes (at most 200), or what is wrong.
-3. Press **Add**{.ui}. If the experiment refuses any value, nothing is added and the dialog says which.
+1. Choose the **Parameter**{.ui}. The list holds the experiment's numeric parameters (number and whole number); fields of
+   channel blocks, such as the **Start**{.ui} of a source, are not offered.
+2. Type the **Values**{.ui}: a list, `0.1, 0.2, 0.5` (separated by `;` where the decimal comma is used), or a range
+   `0.1:0.5:0.1` (from, to, step). The last value is included when the steps reach it exactly: `0.1:0.5:0.15` gives 0.1, 0.25
+   and 0.4. The line under the field says how many runs that makes (at most 200), or what is wrong.
+3. Press **Add**{.ui}, which is on only while that line shows no problem. The dialog closes. If the experiment or the bench
+   still refuses a value, the page shows "Could not add the series: …" and nothing is added: a series goes in whole or not at all.
 
 **Wait for me between runs**{.ui} (off at first) puts a hold point between each two runs: run, hold, run, hold, run.
 
@@ -222,9 +243,11 @@ The queue waits, and says why in amber or red, after a run stopped (**Stopped by
 **NOT safe**; when the next entry cannot start (**Cannot start: …**); at a hold point (**Held here, as you asked**); and when
 the summary differs from the kept one (**What it would run changed since it was queued**, with "Was: …" and "Now: …" lines).
 
-Nothing is dropped. **Continue**{.ui} checks the bench again and starts the next entry; if the summary still differs, take
-the entry back with **Edit**{.ui} and add it again. **Clear the queue**{.ui} drops what waits and the
-hold points (**Keep it**{.ui} cancels). Leaving the project switches the queue off and drops its entries.
+Nothing is dropped. While the queue waits, the card offers **Continue**{.ui} and **Clear the queue**{.ui}. **Continue**{.ui}
+checks the bench again and starts the next entry; if the summary still differs, take the entry back with **Edit**{.ui} and add
+it again. **Clear the queue**{.ui} drops what waits and the hold points. When more than one run waits it asks first ("2 runs
+waiting will be dropped"; **Keep it**{.ui} cancels); with one it clears at once. A run that is going is not touched, and the
+queue switches off when it ends. Leaving the project switches the queue off and drops its entries.
 
 ### Hold points {#hold-points}
 
@@ -235,7 +258,8 @@ also removes the hold point.
 
 - <kbd>H</kbd> on an entry, or **Hold before this run**{.ui} in its **⋯** menu, puts a hold point before it; <kbd>H</kbd> again
   or **Remove the hold before this run**{.ui} takes it away.
-- While a queue runs, **Hold after this run**{.ui} (<kbd>Ctrl H</kbd>) puts one before the next run; **Undo**{.ui} takes it back.
+- While a queue run goes and at least one run waits, **Hold after this run**{.ui} (<kbd>Ctrl H</kbd>) puts one before the next
+  run. The page then says "Holds after run 2 of 5", and **Undo**{.ui} (<kbd>Ctrl H</kbd> again) takes it back.
 
 ??? note "Details: hold points"
     A hold point moves and goes like an entry (<kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd>, <kbd>Del</kbd> or its **×**). It is not a
@@ -243,9 +267,11 @@ also removes the hold point.
 
 ### Know when the queue waits while you are away {#queue-tells}
 
-Whenever the queue waits, the window title starts with "Held · ", the taskbar entry asks for attention and a notification
-says what happened ("Queue held: Run 3 of 5 waits. Held here, as you asked."), when NanoApp is not in front. The same
-happens when the queue ends ("Queue done"). A single run is not announced.
+Whenever the queue waits, the window title starts with "Held · " and the taskbar entry asks for attention. A notification
+says what happened ("Queue held", with "Run 3 of 5 waits. Held here, as you asked."); it is not sent while NanoApp is the
+window in front. When the queue has run at least two runs and ends, a notification "Queue done" ("5 runs") follows in the same
+way, unless the queue was emptied with **Clear the queue**{.ui}. A single run is not announced. While a queue run goes the
+title starts with "Run 2 of 5 · ", and "Paused · " when it is paused.
 
 **Tell me when the queue holds or ends**{.ui} in [Settings](settings.md#settings) turns the notification off; the title and
 the taskbar still change.

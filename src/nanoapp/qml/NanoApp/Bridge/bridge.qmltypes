@@ -462,7 +462,7 @@ Module {
             Parameter { name: "arg2"; type: "QString" }
         }
         Signal {
-            name: "valuesWanted"
+            name: "parametersWanted"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QVariantMap" }
             Parameter { name: "arg3"; type: "QString" }
@@ -522,7 +522,7 @@ Module {
             Parameter { name: "folder"; type: "QString" }
         }
         Method {
-            name: "useValues"
+            name: "useParameters"
             Parameter { name: "folder"; type: "QString" }
         }
         Method {
@@ -563,7 +563,7 @@ Module {
         Property { name: "offers"; type: "QVariantList"; notify: "offersChanged"; index: 0; isReadonly: true }
         Property { name: "shown"; type: "QVariantList"; notify: "shownChanged"; index: 1; isReadonly: true }
         Property { name: "lastUsed"; type: "QString"; notify: "lastUsedChanged"; index: 2; isReadonly: true }
-        Property { name: "lastValues"; type: "QVariantMap"; notify: "lastValuesChanged"; index: 3; isReadonly: true }
+        Property { name: "lastParameters"; type: "QVariantMap"; notify: "lastParametersChanged"; index: 3; isReadonly: true }
         Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 4; isReadonly: true }
         Property { name: "pluginFolders"; type: "QVariantList"; index: 5; isReadonly: true; isConstant: true }
         Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 6 }
@@ -576,7 +576,7 @@ Module {
         Signal { name: "offersChanged" }
         Signal { name: "shownChanged" }
         Signal { name: "lastUsedChanged" }
-        Signal { name: "lastValuesChanged" }
+        Signal { name: "lastParametersChanged" }
         Signal { name: "loadingChanged" }
         Method { name: "refresh" }
         Method { name: "reload" }
@@ -638,16 +638,19 @@ Module {
         Property { name: "usedRoles"; type: "QVariantList"; notify: "usedRolesChanged"; index: 30; isReadonly: true }
         Property { name: "plots"; type: "QVariantList"; notify: "plotsChanged"; index: 31; isReadonly: true }
         Property { name: "plot"; type: "int"; notify: "plotChanged"; index: 32; isReadonly: true }
-        Property { name: "leaving"; type: "QString"; notify: "leavingChanged"; index: 33; isReadonly: true }
-        Property { name: "leaveFacts"; type: "QVariantMap"; notify: "leaveFactsChanged"; index: 34; isReadonly: true }
-        Property { name: "leaveCanForce"; type: "bool"; notify: "leaveCanForceChanged"; index: 35; isReadonly: true }
-        Property { name: "leaveReason"; type: "QString"; notify: "leaveReasonChanged"; index: 36; isReadonly: true }
-        Property { name: "confirming"; type: "bool"; notify: "confirmingChanged"; index: 37; isReadonly: true }
-        Property { name: "confirmation"; type: "QVariantList"; notify: "confirmationChanged"; index: 38; isReadonly: true }
-        Property { name: "confirmReady"; type: "bool"; notify: "confirmReadyChanged"; index: 39; isReadonly: true }
-        Property { name: "files"; type: "QVariantMap"; notify: "filesChanged"; index: 40; isReadonly: true }
-        Property { name: "log"; type: "QObject"; isPointer: true; index: 41; isReadonly: true; isConstant: true }
-        Property { name: "state"; type: "QString"; notify: "stateChanged"; index: 42; isReadonly: true }
+        Property { name: "runRef"; type: "QString"; notify: "runRefChanged"; index: 33; isReadonly: true }
+        Property { name: "runExperiment"; type: "QString"; notify: "runExperimentChanged"; index: 34; isReadonly: true }
+        Property { name: "runShown"; type: "bool"; notify: "runShownChanged"; index: 35; isReadonly: true }
+        Property { name: "leaving"; type: "QString"; notify: "leavingChanged"; index: 36; isReadonly: true }
+        Property { name: "leaveFacts"; type: "QVariantMap"; notify: "leaveFactsChanged"; index: 37; isReadonly: true }
+        Property { name: "leaveCanForce"; type: "bool"; notify: "leaveCanForceChanged"; index: 38; isReadonly: true }
+        Property { name: "leaveReason"; type: "QString"; notify: "leaveReasonChanged"; index: 39; isReadonly: true }
+        Property { name: "confirming"; type: "bool"; notify: "confirmingChanged"; index: 40; isReadonly: true }
+        Property { name: "confirmation"; type: "QVariantList"; notify: "confirmationChanged"; index: 41; isReadonly: true }
+        Property { name: "confirmReady"; type: "bool"; notify: "confirmReadyChanged"; index: 42; isReadonly: true }
+        Property { name: "files"; type: "QVariantMap"; notify: "filesChanged"; index: 43; isReadonly: true }
+        Property { name: "log"; type: "QObject"; isPointer: true; index: 44; isReadonly: true; isConstant: true }
+        Property { name: "state"; type: "QString"; notify: "stateChanged"; index: 45; isReadonly: true }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -690,6 +693,9 @@ Module {
         Signal { name: "usedRolesChanged" }
         Signal { name: "plotsChanged" }
         Signal { name: "plotChanged" }
+        Signal { name: "runRefChanged" }
+        Signal { name: "runExperimentChanged" }
+        Signal { name: "runShownChanged" }
         Signal { name: "leavingChanged" }
         Signal { name: "leaveFactsChanged" }
         Signal { name: "leaveCanForceChanged" }
@@ -753,13 +759,13 @@ Module {
         }
         Method { name: "defaults" }
         Method {
-            name: "useValues"
+            name: "useParameters"
             Parameter { name: "ref"; type: "QString" }
             Parameter { name: "values"; type: "QVariantMap" }
             Parameter { name: "sample"; type: "QString" }
         }
         Method {
-            name: "useValuesWithRoles"
+            name: "useParametersWithRoles"
             Parameter { name: "ref"; type: "QString" }
             Parameter { name: "values"; type: "QVariantMap" }
             Parameter { name: "sample"; type: "QString" }

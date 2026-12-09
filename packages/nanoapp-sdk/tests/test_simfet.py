@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from nanoapp_sdk import testing
-from nanoapp_sdk._simfet import FetModel, drain_current, gate_current
+from nanoapp_sdk.tooling.simfet import FetModel, drain_current, gate_current
 
 N = FetModel(noise=0)
 P = replace(N, polarity=-1)

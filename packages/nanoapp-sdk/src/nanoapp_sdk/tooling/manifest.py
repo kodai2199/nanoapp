@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nanoapp_sdk.errors import DeclarationError
-from nanoapp_sdk._manifest_model import (
+from nanoapp_sdk.tooling.manifest_model import (
     FORMAT,
     AnalysisSpec,
     ChannelSpec,
@@ -29,7 +29,7 @@ from nanoapp_sdk._manifest_model import (
     Spec,
     spec_from_data,
 )
-from nanoapp_sdk.experiment import Map, Plot
+from nanoapp_sdk.declare.experiment import Map, Plot
 
 __all__ = [
     "BEGIN",
@@ -69,7 +69,7 @@ class Manifest:
     Example:
 
         >>> import pathlib, tempfile
-        >>> from nanoapp_sdk import manifest
+        >>> from nanoapp_sdk.tooling import manifest
         >>> project = "\\n".join(
         ...     ["[project]", 'name = "demo"', 'version = "0.1.0"', "[tool.nanoapp]"]
         ...     + ['entries = ["demo_plugin:demo"]']
@@ -137,7 +137,7 @@ def _read(folder) -> dict:
     Example:
 
         >>> import pathlib, tempfile
-        >>> from nanoapp_sdk import manifest
+        >>> from nanoapp_sdk.tooling import manifest
         >>> code = '''
         ... from nanoapp_sdk import experiment
         ...
@@ -265,7 +265,7 @@ def describe(entry: str, obj) -> dict:
     for an experiment (no roles, no ``confirm``). ``runs`` is ``{"argument", "min",
     "max"?, "columns"}``: ``columns`` maps each input column to its unit, or to
     ``{"unit", "optional": true}`` when a run may lack it. A parameter may also hold
-    ``optional`` and ``remember`` (see ``nanoapp_sdk.params``).
+    ``optional`` and ``remember`` (see ``nanoapp_sdk.declare.params``).
 
     A driver: ``entry``, ``kind``, ``format``, ``name``, ``kinds`` (what
     ``Kind.describe()`` gives for each kind it plays) and ``channels``
@@ -275,7 +275,9 @@ def describe(entry: str, obj) -> dict:
 
     Example:
 
-        >>> from nanoapp_sdk import experiment, manifest
+        >>> from nanoapp_sdk import experiment
+
+        >>> from nanoapp_sdk.tooling import manifest
         >>> @experiment(name="Demo", columns={"x": "V"})
         ... def demo(run):
         ...     run.emit(x=1.0)
@@ -426,7 +428,7 @@ def declared_from_code(folder) -> list:
     Example:
 
         >>> import pathlib, tempfile
-        >>> from nanoapp_sdk import manifest
+        >>> from nanoapp_sdk.tooling import manifest
         >>> code = '''
         ... from nanoapp_sdk import experiment
         ...
@@ -465,7 +467,7 @@ def load(folder) -> dict:
     Example:
 
         >>> import pathlib, tempfile
-        >>> from nanoapp_sdk import manifest
+        >>> from nanoapp_sdk.tooling import manifest
         >>> code = '''
         ... from nanoapp_sdk import experiment
         ...
@@ -553,7 +555,8 @@ def render(declared: list) -> str:
     Example:
 
         >>> import tomllib
-        >>> from nanoapp_sdk import experiment, manifest
+        >>> from nanoapp_sdk import experiment
+        >>> from nanoapp_sdk.tooling import manifest
         >>> @experiment(name="Demo", columns={"x": "V"})
         ... def demo(run):
         ...     run.emit(x=1.0)
@@ -596,7 +599,7 @@ def sync(folder) -> bool:
     Example:
 
         >>> import pathlib, tempfile
-        >>> from nanoapp_sdk import manifest
+        >>> from nanoapp_sdk.tooling import manifest
         >>> code = '''
         ... from nanoapp_sdk import experiment
         ...
@@ -652,7 +655,7 @@ def check(folder) -> list:
     Example:
 
         >>> import pathlib, tempfile
-        >>> from nanoapp_sdk import manifest
+        >>> from nanoapp_sdk.tooling import manifest
         >>> code = '''
         ... from nanoapp_sdk import experiment
         ...
@@ -720,7 +723,7 @@ def check_plugin(folder=None) -> None:
     Example:
 
         >>> import pathlib, tempfile
-        >>> from nanoapp_sdk import manifest
+        >>> from nanoapp_sdk.tooling import manifest
         >>> code = '''
         ... from nanoapp_sdk import experiment
         ...

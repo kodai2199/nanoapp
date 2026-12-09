@@ -71,8 +71,8 @@ Item {
                     onUserMenu: (row, anchor, where) => root.win.overlays.openUserMenu(row, anchor, where)
         onCardMenu: (anchor, where) => root.win.overlays.openCardMenu(anchor, where)
         onSectionMenu: (name, title, keys, anchor, where) => root.win.overlays.openSectionMenu(name, title, keys, anchor, where)
-                    onSettings: Navigator.open("settings", {})
-                    onHelp: Navigator.open("help", {})
+                    onSettings: Navigator.open("settings", {}) // lint-ok: a name or a code, not shown
+                    onHelp: Navigator.open("help", {}) // lint-ok: a name or a code, not shown
                     onBack: root.win.backRow()
                     onSectionChosen: name => root.win.chooseSection(name)
                     onEnterContent: root.win.focusMain()
@@ -115,7 +115,7 @@ Item {
                             onMessageClosed: root.win.message = ""
                             onSwitchUser: root.win.switchUser()
                             onEntered: root.win.changed()
-                            onOpenSettings: Navigator.open("settings", {})
+                            onOpenSettings: Navigator.open("settings", {}) // lint-ok: a name or a code, not shown
                             onNewUser: root.win.askNewUser()
                             onNewProject: root.win.askNewProject()
                 onStateChanged: Qt.callLater(root.win.settle)
@@ -134,7 +134,7 @@ Item {
                             onMessageClosed: root.win.message = ""
                             onChosen: folder => root.win.chooseFromSelect(folder)
                             onNewUser: root.win.askNewUser()
-                            onOpenSettings: Navigator.open("settings", {})
+                            onOpenSettings: Navigator.open("settings", {}) // lint-ok: a name or a code, not shown
                             onRemoveUser: row => root.win.overlays.askRemoveUser(row)
                             onUserMenu: (row, anchor, where) => root.win.overlays.openUserMenu(row, anchor, where)
                             onEnterSidebar: nav.firstFoot.forceActiveFocus(Qt.TabFocusReason)

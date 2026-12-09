@@ -3,13 +3,13 @@ import QtQuick
 import QtQml
 
 // The keys of one place and the hints that tell them, declared once. `actions` is a list of
-// `{id, key, label, enabled, run}` (`key` a sequence such as "Ctrl+N", "Esc", "F3", "1"; `enabled`
-// default true; `silent: true` for a key told somewhere else than the status line; `global: true`
-// for a chord that works wherever focus is, a text field included; `repeat: true` to run again on a
-// held key). `sets` names what the status line says in each state: a list of action ids, in the
-// order shown, or `{keys, label, by}` for keys a list handles itself (`by` says which). `set` is the
-// one in force. A hint is made from its action, so it cannot exist without its key, and a key with
-// no hint (and not `silent`) is a `problem`: a test reads `problems`.
+// `{id, key, label, enabled, run}`: `key` a sequence such as "Ctrl+N", "Esc", "F3" or "1"; `enabled`
+// true by default; `silent: true` for a key told somewhere else than the status line; `global: true`
+// for a chord that works wherever focus is, a text field included (once per press); `repeat: true`
+// for a host key that runs again while held. `sets` names what the status line says in each state:
+// a list of action ids, in the order shown, or `{keys, label, by}` for keys a list handles itself
+// (`by` says which). `set` is the one in force. A hint is made from its action, so it cannot exist
+// without its key, and a key with no hint (and not `silent`) is a `problem`: a test reads `problems`.
 // The host calls `handle(event)` from its `Keys.onPressed`; the global ones need no host.
 QtObject {
     id: root
@@ -117,7 +117,7 @@ QtObject {
         delegate: Shortcut {
             required property var modelData
             sequence: modelData.key
-            autoRepeat: modelData.repeat === true
+            autoRepeat: false
             enabled: root.enabled && root._on(modelData)
             onActivated: modelData.run()
         }

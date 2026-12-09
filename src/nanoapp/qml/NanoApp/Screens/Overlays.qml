@@ -75,7 +75,7 @@ Item {
     function askRenameProject(row) {
         if (!row)
             return
-        if (Navigator.open("renameProject", { path: row.path, name: row.name }))
+        if (Navigator.open("renameProject", { path: row.path, name: row.name })) // lint-ok: a name or a code, not shown
             root.win.message = ""
     }
 
@@ -84,7 +84,7 @@ Item {
         const runs = Users.runCount(row.folder)
         if (root.win.message !== "")
             return
-        Navigator.open("removeUser", { folder: row.folder, name: row.name, runs: runs })
+        Navigator.open("removeUser", { folder: row.folder, name: row.name, runs: runs }) // lint-ok: a name or a code, not shown
     }
 
     function askRemoveProject(row) {
@@ -92,7 +92,7 @@ Item {
         const runs = Projects.runCount(row.path)
         if (root.win.message !== "")
             return
-        Navigator.open("removeProject", { path: row.path, name: row.name, runs: runs })
+        Navigator.open("removeProject", { path: row.path, name: row.name, runs: runs }) // lint-ok: a name or a code, not shown
     }
 
     function openUserMenu(row, anchor, where) {
@@ -193,7 +193,7 @@ Item {
 
     NewUserDialog {
         id: newUser
-        onOpenedChanged: Navigator.shown("newUser", opened)
+        onOpenedChanged: Navigator.shown("newUser", opened) // lint-ok: a name or a code, not shown
         onSubmitted: {
             const folder = Users.create(newUser.name)
             if (folder === "")
@@ -206,7 +206,7 @@ Item {
 
     RenameProjectSheet {
         id: renameProject
-        onOpenedChanged: Navigator.shown("renameProject", opened)
+        onOpenedChanged: Navigator.shown("renameProject", opened) // lint-ok: a name or a code, not shown
         onSubmitted: {
             const renamed = Projects.rename(renameProject.path, renameProject.newName)
             if (renamed === "")
@@ -221,7 +221,7 @@ Item {
 
     NewProjectDialog {
         id: newProject
-        onOpenedChanged: Navigator.shown("newProject", opened)
+        onOpenedChanged: Navigator.shown("newProject", opened) // lint-ok: a name or a code, not shown
         onSubmitted: {
             const path = Projects.create(newProject.name)
             if (path === "")
@@ -237,7 +237,7 @@ Item {
 
     AppConfirmDialog {
         id: removeUser
-        onOpenedChanged: Navigator.shown("removeUser", opened)
+        onOpenedChanged: Navigator.shown("removeUser", opened) // lint-ok: a name or a code, not shown
 
         property string folder
         property string name
@@ -258,7 +258,7 @@ Item {
 
     AppConfirmDialog {
         id: removeProject
-        onOpenedChanged: Navigator.shown("removeProject", opened)
+        onOpenedChanged: Navigator.shown("removeProject", opened) // lint-ok: a name or a code, not shown
 
         property string path
         property string name
@@ -278,7 +278,7 @@ Item {
 
     LeavingSheet {
         id: leavingSheet
-        onOpenedChanged: Navigator.shown("leaving", opened)
+        onOpenedChanged: Navigator.shown("leaving", opened) // lint-ok: a name or a code, not shown
     }
 
     QueueTelling {
@@ -287,7 +287,7 @@ Item {
 
     SettingsSheet {
         id: settings
-        onOpenedChanged: Navigator.shown("settings", opened)
+        onOpenedChanged: Navigator.shown("settings", opened) // lint-ok: a name or a code, not shown
         onFolderChanged: {
             close()
             Qt.callLater(root.win.ensureUser)
@@ -296,11 +296,11 @@ Item {
 
     HelpSheet {
         id: help
-        onOpenedChanged: Navigator.shown("help", opened)
+        onOpenedChanged: Navigator.shown("help", opened) // lint-ok: a name or a code, not shown
     }
     AppMenu {
         id: menu
-        onOpenedChanged: Navigator.shown("menu", opened)
+        onOpenedChanged: Navigator.shown("menu", opened) // lint-ok: a name or a code, not shown
         objectName: "menu"
         onTriggered: itemId => root.runMenu(itemId)
         onClosed: root.afterMenu()
@@ -308,7 +308,7 @@ Item {
 
     AppFinder {
         id: finder
-        onOpenedChanged: Navigator.shown("finder", opened)
+        onOpenedChanged: Navigator.shown("finder", opened) // lint-ok: a name or a code, not shown
         objectName: "finder"
         placeholderText: qsTr("Find a user, a project, a run or a command")
         emptyText: qsTr("Nothing found")
@@ -325,9 +325,9 @@ Item {
             initials: entry.kind === "user" ? (Users.users.find(user => user.folder === entry.user)?.initials ?? "") : ""
         }))
         hints: [
-            { keys: KeyLabels.vertical, label: qsTr("choose"), by: "the finder" },
-            { keys: [KeyLabels.enter], label: qsTr("go"), by: "the finder" },
-            { keys: [KeyLabels.esc], label: qsTr("close"), by: "the finder" }
+            { keys: KeyLabels.vertical, label: qsTr("choose"), by: "the finder" }, // lint-ok: the finder are codes and key names, not shown
+            { keys: [KeyLabels.enter], label: qsTr("go"), by: "the finder" }, // lint-ok: the finder are codes and key names, not shown
+            { keys: [KeyLabels.esc], label: qsTr("close"), by: "the finder" } // lint-ok: the finder are codes and key names, not shown
         ]
         onQueryChanged: text => root.found = Finder.find(text)
         onActivated: index => root.win.commands.goTo(root.found[index])

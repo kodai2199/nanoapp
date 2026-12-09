@@ -165,12 +165,12 @@ ApplicationWindow {
     }
 
     function askNewUser() {
-        if (Navigator.open("newUser", {}))
+        if (Navigator.open("newUser", {})) // lint-ok: a name or a code, not shown
             win.message = ""
     }
 
     function askNewProject() {
-        if (Navigator.open("newProject", {}))
+        if (Navigator.open("newProject", {})) // lint-ok: a name or a code, not shown
             win.message = ""
     }
 
@@ -194,7 +194,7 @@ ApplicationWindow {
             return false
         if (text.toLowerCase() === text.toUpperCase() && !(text >= "0" && text <= "9"))
             return false
-        return Navigator.open("finder", { query: text })
+        return Navigator.open("finder", { query: text }) // lint-ok: a name or a code, not shown
     }
 
     // Does the focus sit on something that can be used, in the frame?

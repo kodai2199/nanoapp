@@ -88,9 +88,9 @@ QtObject {
         } else if (id === "switch-user") {
             root.win.switchUser()
         } else if (id === "settings") {
-            Navigator.open("settings", {})
+            Navigator.open("settings", {}) // lint-ok: a name or a code, not shown
         } else if (id === "help") {
-            Navigator.open("help", {})
+            Navigator.open("help", {}) // lint-ok: a name or a code, not shown
         } else if (id === "bench-add") {
             root.win.shell.bench.openAdd()
         } else if (id === "bench-search") {

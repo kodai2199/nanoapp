@@ -45,14 +45,20 @@ FocusScope {
         // a channel left on is not "at zero": the line says where it was left instead
         const outputs = result.safe === true && (result.kept ?? []).length > 0 ? RunWords.keptList(result.kept)
             : RunWords.outputsText(result.safe ?? null)
+        // a channel meant to stay on that the ending zeroed: the line says so
+        const zeroed = result.safe === true && (result.keptZeroed ?? []).length > 0 ? RunWords.keptZeroed(result.keptZeroed) : ""
         if (root.failed) {
             parts.push(outputs)
+            if (zeroed !== "")
+                parts.push(zeroed)
             parts.push(RunWords.pointsSaved(result.points ?? 0))
         } else {
             parts.push(RunWords.pointsText(result.points ?? 0))
             if (root.outcome === "done")
                 parts.push(Format.duration(result.duration ?? 0))
             parts.push(outputs)
+            if (zeroed !== "")
+                parts.push(zeroed)
             const saved = RunWords.savedAs(result.exported ?? [])
             if (result.exporting === true)
                 parts.push(qsTr("Exporting…"))
@@ -901,7 +907,7 @@ FocusScope {
                     RunInstrumentsCard {
                         id: instrumentsCard
                         roles: root.roleRows
-                        inRun: root.going
+                        inRun: root.going || Bench.lent // a run has the bench: another page's channels are in it too
                         onGoToBench: root.goTo("bench") // lint-ok: code, not shown
                     }
                     RunLogCard {

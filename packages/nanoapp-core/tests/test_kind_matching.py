@@ -204,7 +204,7 @@ class _Say:
         self.lines.append((level, text))
 
 
-def _zeroed(decls, roles, begun):
+def _run_of(decls, roles, begun, kept):
     from nanoapp_sdk.tooling.manifest import KindSpec
     from nanoapp_core.runner import _Run
 
@@ -215,6 +215,14 @@ def _zeroed(decls, roles, begun):
         arg: (KindSpec(**data) if isinstance(data, dict) else data, ending)
         for arg, (data, ending) in decls.items()
     }
+    run.kept_channels = dict(kept or {})
+    return run
+
+
+def _zeroed(decls, roles, begun, kept=None):
+    from nanoapp_core.runner import Runner
+
+    run = _run_of(decls, roles, begun, kept)
     say = _Say()
     Runner._log_zero(say, run)
     return say.lines
@@ -249,6 +257,37 @@ def test_log_zero_says_the_zero_and_unit_of_each_setting():
         ("info", "Outputs brought to zero: gate 0.000 V, lock 1000.000 Hz")
     ]
     assert _zeroed(decls, roles, []) == []
+
+
+def test_log_zero_says_a_keep_on_channel_that_the_run_did_not_keep():
+    """A failed run's safe state brings a `keep` channel to zero too: the log says so; one it
+    did keep is left to `_log_kept`."""
+    keep = dict(name="SourceMeter", setting=("voltage", "V", "set_voltage"))
+    decls = {"gate": (keep, "keep"), "drain": (keep, "zero")}
+    roles = {k: ("m", None) for k in decls}
+    assert _zeroed(decls, roles, ["m"]) == [
+        ("info", "Outputs brought to zero: gate 0.000 V, drain 0.000 V")
+    ]
+    kept = {"gate": {"value": 0.5, "unit": "V"}}
+    assert _zeroed(decls, roles, ["m"], kept) == [
+        ("info", "Outputs brought to zero: drain 0.000 V")
+    ]
+
+
+def test_the_result_names_the_keep_channels_the_safe_state_zeroed():
+    from nanoapp_core.runner import _brought_to_zero
+
+    keep = dict(name="SourceMeter", setting=("voltage", "V", "set_voltage"))
+    plain = dict(name="SourceMeter", setting=("voltage", "V", "set_voltage"))
+    decls = {"gate": (keep, "keep"), "drain": (plain, "zero")}
+    roles = {k: ("m", None) for k in decls}
+    run = _run_of(decls, roles, ["m"], None)
+    assert [(a, e) for a, _d, e in _brought_to_zero(run)] == [
+        ("gate", "keep"),
+        ("drain", "zero"),
+    ]
+    run = _run_of(decls, roles, ["m"], {"gate": {"value": 0.5, "unit": "V"}})
+    assert [a for a, _d, _e in _brought_to_zero(run)] == ["drain"]
 
 
 def test_a_live_kind_comes_from_the_drivers_declaration():

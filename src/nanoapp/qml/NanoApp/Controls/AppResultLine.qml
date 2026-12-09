@@ -67,6 +67,7 @@ GridLayout {
             // a detail that wraps onto a row of its own starts there without the separator
             text: Math.ceil(verdict.width) + words.spacing + Math.ceil(probe.implicitWidth) <= words.width ? probe.text : root.detail
             color: Theme.textSecondary
+            wrap: true // a long detail wraps: the kept and zeroed part is never cut
             width: Math.min(Math.ceil(implicitWidth), words.width)
         }
     }

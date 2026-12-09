@@ -4155,6 +4155,10 @@
         <translation>Ancora nessuno strumento</translation>
     </message>
     <message>
+        <source>Paused: %1</source>
+        <translation>In pausa: %1</translation>
+    </message>
+    <message>
         <source>Running: %1 · %2 left</source>
         <translation>In corso: %1 · mancano %2</translation>
     </message>
@@ -4284,6 +4288,10 @@
     <message>
         <source>Running %1</source>
         <translation>In corso: %1</translation>
+    </message>
+    <message>
+        <source>Paused %1</source>
+        <translation>In pausa: %1</translation>
     </message>
     <message>
         <source>%1 of %2 points</source>
@@ -4942,6 +4950,10 @@
     <message>
         <source>%1 kept on</source>
         <translation>%1 lasciato acceso</translation>
+    </message>
+    <message>
+        <source>%1 not kept on, brought to zero</source>
+        <translation>%1 non lasciato acceso, portato a zero</translation>
     </message>
     <message>
         <source>Exported: %1</source>

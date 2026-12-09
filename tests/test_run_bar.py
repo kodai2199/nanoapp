@@ -12,7 +12,7 @@ import pytest
 
 from tests.experiments_screen_support import ExperimentsScreen, Make
 from nanoapp import _run_fake as run_fake
-from tests.experiment_page_support import open_page, open_run
+from tests.experiment_page_support import go, open_page, open_run
 from tests.test_leaving_screen import ends
 from tests.test_screens import box
 
@@ -257,3 +257,26 @@ def test_a_queue_that_is_on_keeps_the_bar_between_two_runs(
     assert not screen.find("runBarProgress").property("visible")
     screen.shown.click(screen.one("runBarStop"))
     screen.shown.wait_until(lambda: "stop" in calls(screen), "Stop")
+
+
+@pytest.mark.parametrize(
+    ("code", "running_word", "paused_word"),
+    [("en", "Running", "Paused"), ("it", "In corso", "In pausa")],
+)
+def test_the_bar_says_paused_while_the_run_is_held(
+    experiments_screen: Make, code: str, running_word: str, paused_word: str
+) -> None:
+    page = open_run(experiments_screen, "running")
+    screen = page.screen
+    screen.shown.bridges.language.setLanguage(code)
+    elsewhere(screen)
+    assert text(screen, "runBarTitle").startswith(running_word)
+    go(page, "paused")
+    screen.shown.wait_until(
+        lambda: text(screen, "runBarTitle").startswith(paused_word), "paused"
+    )
+    assert "S12" in text(screen, "runBarTitle"), "the run's name stays"
+    go(page, "running")
+    screen.shown.wait_until(
+        lambda: text(screen, "runBarTitle").startswith(running_word), "resumed"
+    )

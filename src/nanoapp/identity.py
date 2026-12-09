@@ -126,7 +126,7 @@ def _name_bundle() -> None:
 
 
 def _name_process() -> None:
-    """Group the taskbar button under our own ID, not under pythonw.exe's."""
+    """Put the taskbar button under our own ID, not under pythonw.exe's."""
     shell32 = ctypes.WinDLL("shell32")
     shell32.SetCurrentProcessExplicitAppUserModelID.argtypes = [ctypes.c_wchar_p]
     shell32.SetCurrentProcessExplicitAppUserModelID.restype = ctypes.c_long

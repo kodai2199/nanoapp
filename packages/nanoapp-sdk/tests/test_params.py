@@ -17,9 +17,23 @@ def test_a_param_becomes_plain_data_with_only_the_keys_given():
         "default": 0.1,
         "min": -1.0,
         "max": 1.0,
+        "label": "Vds",
     }
-    assert list(spec) == ["name", "type", "unit", "default", "min", "max"]
-    assert Param(3).describe("n", int) == {"name": "n", "type": "int", "default": 3}
+    assert list(spec) == [
+        "name",
+        "type",
+        "unit",
+        "default",
+        "min",
+        "max",
+        "label",
+    ]
+    assert Param(3).describe("n", int) == {
+        "name": "n",
+        "type": "int",
+        "default": 3,
+        "label": "N",
+    }
 
 
 def test_a_float_param_stores_whole_numbers_as_floats():
@@ -37,6 +51,7 @@ def test_every_key_in_its_order():
         "name": "hold",
         "type": "bool",
         "default": True,
+        "label": "Hold",
     }
 
 

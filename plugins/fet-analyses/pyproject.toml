@@ -32,21 +32,21 @@ format = 2
 name = { en = "Threshold voltage", it = "Tensione di soglia" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
 columns = [
-  { name = "run", unit = "" },
-  { name = "vds", unit = "V" },
-  { name = "direction", unit = "" },
-  { name = "cycle", unit = "" },
-  { name = "regime", unit = "" },
-  { name = "vth", unit = "V" },
-  { name = "vext", unit = "V" },
-  { name = "ss", unit = "mV/dec" },
-  { name = "on_off", unit = "" },
-  { name = "i_on", unit = "A" },
-  { name = "i_off", unit = "A" },
-  { name = "gm_max", unit = "S" },
-  { name = "mu_lin", unit = "cm2/Vs" },
-  { name = "mu_sat", unit = "cm2/Vs" },
-  { name = "dvth", unit = "V" },
+  { name = "run", unit = "", label = "Run" },
+  { name = "vds", unit = "V", label = "Vds" },
+  { name = "direction", unit = "", label = "Direction" },
+  { name = "cycle", unit = "", label = "Cycle" },
+  { name = "regime", unit = "", label = "Regime" },
+  { name = "vth", unit = "V", label = "Vth" },
+  { name = "vext", unit = "V", label = "Vext" },
+  { name = "ss", unit = "mV/dec", label = "SS" },
+  { name = "on_off", unit = "", label = "Ion/Ioff" },
+  { name = "i_on", unit = "A", label = "Ion" },
+  { name = "i_off", unit = "A", label = "Ioff" },
+  { name = "gm_max", unit = "S", label = "gm max" },
+  { name = "mu_lin", unit = "cm2/Vs", label = "μlin" },
+  { name = "mu_sat", unit = "cm2/Vs", label = "μsat" },
+  { name = "dvth", unit = "V", label = "ΔVth" },
 ]
 plots = [{ x = "vds", y = "vth", by = "direction" }, ["vds", "ss"]]
 parameters = [
@@ -64,13 +64,13 @@ format = 2
 name = { en = "Transconductance and mobility", it = "Transconduttanza e mobilità" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
 columns = [
-  { name = "run", unit = "" },
-  { name = "vds", unit = "V" },
-  { name = "direction", unit = "" },
-  { name = "cycle", unit = "" },
-  { name = "vg", unit = "V" },
-  { name = "gm", unit = "S" },
-  { name = "mu", unit = "cm2/Vs" },
+  { name = "run", unit = "", label = "Run" },
+  { name = "vds", unit = "V", label = "Vds" },
+  { name = "direction", unit = "", label = "Direction" },
+  { name = "cycle", unit = "", label = "Cycle" },
+  { name = "vg", unit = "V", label = "Vg" },
+  { name = "gm", unit = "S", label = "gm" },
+  { name = "mu", unit = "cm2/Vs", label = "μ" },
 ]
 plots = [
   { x = "vg", y = "gm", by = "run", directions = true },
@@ -90,9 +90,9 @@ format = 2
 name = { en = "Output resistance", it = "Resistenza di uscita" }
 runs = { argument = "runs", min = 1, columns = { vds = "V", ids = "A", vg = "V" } }
 columns = [
-  { name = "run", unit = "" },
-  { name = "vg", unit = "V" },
-  { name = "ron", unit = "ohm" },
+  { name = "run", unit = "", label = "Run" },
+  { name = "vg", unit = "V", label = "Vg" },
+  { name = "ron", unit = "ohm", label = "Ron" },
 ]
 plots = [
   { x = "vg", y = "ron", log_y = true },
@@ -108,10 +108,10 @@ format = 2
 name = { en = "Gate leakage", it = "Perdita di gate" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", ig = "A" } }
 columns = [
-  { name = "run", unit = "" },
-  { name = "vds", unit = "V" },
-  { name = "ig_max", unit = "A" },
-  { name = "ratio", unit = "" },
+  { name = "run", unit = "", label = "Run" },
+  { name = "vds", unit = "V", label = "Vds" },
+  { name = "ig_max", unit = "A", label = "Ig max" },
+  { name = "ratio", unit = "", label = "Ratio" },
 ]
 plots = [["vds", "ig_max"]]
 parameters = []

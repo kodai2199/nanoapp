@@ -26,9 +26,9 @@ roles = [
   { name = "bias", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
-  { name = "gate", unit = "V" },
-  { name = "bias", unit = "V" },
-  { name = "current", unit = "A" },
+  { name = "gate", unit = "V", label = "Gate" },
+  { name = "bias", unit = "V", label = "Bias" },
+  { name = "current", unit = "A", label = "Current" },
 ]
 plots = [
   { x = "gate", y = "current", by = "bias" },

@@ -30,7 +30,7 @@ from nanoapp_core.runstate import (
     transition,
 )
 
-__all__ = ["Actor", "Effectors", "LaneEffectors", "Ticket"]
+__all__ = ["Actor", "Effectors", "Lane", "LaneEffectors", "Ticket"]
 
 _log = logging.getLogger(__name__)
 _POLL = (
@@ -119,6 +119,78 @@ class LaneEffectors(Effectors):
                     self.handle(effect)
             except Exception:
                 _log.exception("effect %s failed", type(effect).__name__)
+
+
+class Lane:
+    """One thread and one queue of jobs: what is put runs in order, one at a time.
+
+    The owner of something that must be touched by one thread only (a record on disk, the
+    callbacks of a listener) hands its jobs to a lane instead of guarding it with a lock. A
+    slow job delays the ones behind it, never the thread that put them."""
+
+    def __init__(self, name: str) -> None:
+        self._jobs: queue.SimpleQueue[Callable[[], None] | None] = queue.SimpleQueue()
+        self._closed = False
+        self._thread = threading.Thread(
+            target=self._loop, name=f"nanoapp-{name}", daemon=True
+        )
+        self._thread.start()
+
+    def on_lane(self) -> bool:
+        return threading.current_thread() is self._thread
+
+    def put(self, job: Callable[[], None]) -> None:
+        """Queue `job`. Never blocks. After `close` it is dropped. An error in a job is
+        logged and the lane goes on."""
+        if not self._closed:
+            self._jobs.put(job)
+
+    def call(self, function: Callable[..., object], *args: object) -> object:
+        """Run `function` on the lane, after every job put before it, and wait for it:
+        its value, or its error raised here. Inline when already on the lane, or when the
+        lane has ended (a late caller)."""
+        if self.on_lane() or not self._thread.is_alive():
+            return function(*args)
+        done = threading.Event()
+        outcome: list[tuple[bool, object]] = []
+
+        def job() -> None:
+            try:
+                outcome.append((True, function(*args)))
+            except BaseException as exc:
+                outcome.append((False, exc))
+            finally:
+                done.set()
+
+        self._jobs.put(job)
+        while not done.wait(_POLL):
+            if not self._thread.is_alive() and not done.is_set():
+                return function(*args)  # closed behind the job: it will never run
+        ok, value = outcome[0]
+        if not ok:
+            raise value  # type: ignore[misc]
+        return value
+
+    def close(self, timeout: float | None = None) -> bool:
+        """Run what was put before, then end the thread; True once it has ended."""
+        self._closed = True
+        self._jobs.put(None)
+        if not self.on_lane():
+            self._thread.join(timeout)
+        return not self._thread.is_alive()
+
+    def threads(self) -> list[threading.Thread]:
+        return [self._thread] if self._thread.is_alive() else []
+
+    def _loop(self) -> None:
+        while True:
+            job = self._jobs.get()
+            if job is None:
+                return
+            try:
+                job()
+            except Exception:
+                _log.exception("a job of %s failed", self._thread.name)
 
 
 class _Cancel:

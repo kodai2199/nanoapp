@@ -59,6 +59,7 @@ from nanoapp.bridges.base import (
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, _plain, blocker_detail
+from nanoapp.bridges.labels import column_labels
 from nanoapp.bridges.runs import (
     EXPORT_KINDS,
     Runs,
@@ -2617,7 +2618,9 @@ class Run(Bridge):
                 if isinstance(c, Mapping) and "name" in c
             ]
             units = {str(c["name"]): str(c.get("unit") or "") for c in columns}
-            labels = {str(c["name"]): c["label"] for c in columns if c.get("label")}
+            labels = column_labels(
+                columns, lambda: offer.column_labels if offer is not None else {}
+            )
         elif offer is not None:
             declared, units, labels = (
                 offer.plots,

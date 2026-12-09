@@ -11,7 +11,6 @@ import base64
 import hashlib
 import importlib.metadata
 import platform
-import queue
 import shutil
 import threading
 import uuid
@@ -27,7 +26,7 @@ from nanoapp_sdk.tooling.manifest import KindSpec
 from nanoapp_sdk.declare.params import File, check_values, file_name_problem
 
 from nanoapp_core import environments, names, plugins, table
-from nanoapp_core.actor import Actor, LaneEffectors
+from nanoapp_core.actor import Actor, Lane, LaneEffectors
 from nanoapp_core.bench import Bench
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import Refused, StoppedBeforeStart
@@ -448,8 +447,7 @@ class _Run:
         self.writer: RecordWriter | None = None
         self.instrument_rows: list[dict] = []  # the record's `instruments`
         self.save_error: str | None = None  # the data could not be written
-        self.record_lock = threading.Lock()  # one write to the record at a time
-        self.record_closed = False
+        self.record_closed = False  # the io lane's
         self.begun: list[str] = []  # instruments whose run.begin was answered, in order
         self.beginning: str | None = (
             None  # the one whose run.begin was sent, unanswered
@@ -543,14 +541,12 @@ class Runner:
         self._worker_factory = worker_factory or WorkerProcess
         self._to_close = [True]  # the instruments are let go of once
         self._resources_closed = threading.Event()
-        self._events: queue.SimpleQueue[Event | None] = queue.SimpleQueue()
-        self._sealed = False
+        # The record is written by the io lane alone and the listeners are called by the
+        # notifier lane alone: an event is written, then handed on, in the order it was emitted.
+        self._io = Lane("runner-io")
+        self._notifier = Lane("runner-events")
         self._recording: _Run | None = None  # the run whose events are written
         self._folder: Path | None = None  # folder of the current or last run
-        self._dispatcher = threading.Thread(
-            target=self._dispatch, name="runner-events", daemon=True
-        )
-        self._dispatcher.start()
         self._by_id: dict[str, _Run] = {}  # the runs the model's effects name
         self._actor = Actor(Machine(), _RunEffects(self), "runner")
         self._borrowed = instruments is not None
@@ -598,21 +594,30 @@ class Runner:
     # events
 
     def _emit(self, kind: str, run: str | None, **data: object) -> None:
-        if run is not None:
-            self._record_event(kind, run, data)
-        if not self._sealed:
-            self._events.put(Event(kind, run, data))
+        self._publish(Event(kind, run, data))
 
-    def _dispatch(self) -> None:
-        while True:
-            event = self._events.get()
-            if event is None:
-                return
-            if self._on_event is not None:
-                try:
-                    self._on_event(event)
-                except Exception:
-                    pass
+    def _publish(self, event: Event) -> None:
+        """Hand `event` to the io lane: written to the record (if it belongs to a run), then
+        delivered. Never waits. From the io lane itself (a line the writing of an event
+        adds) it is handled at once, so the lines come in the order they used to."""
+        if self._io.on_lane():
+            self._write_then_deliver(event)
+        else:
+            self._io.put(lambda: self._write_then_deliver(event))
+
+    def _write_then_deliver(self, event: Event) -> None:
+        """On the io lane: the point is on disk before any listener sees it."""
+        if event.run is not None:
+            self._record_event(event.kind, event.run, event.data)
+        self._notifier.put(lambda: self._deliver(event))
+
+    def _deliver(self, event: Event) -> None:
+        """On the notifier lane: one listener, one event at a time; its error is its own."""
+        if self._on_event is not None:
+            try:
+                self._on_event(event)
+            except Exception:
+                pass
 
     def _instrument_changed(self, status: Status) -> None:
         self._emit(
@@ -1512,6 +1517,10 @@ class Runner:
 
     def _update_record(self, run: _Run, key: str, fields: Mapping) -> None:
         """Merge `fields` into a record block while the run is live."""
+        self._io.call(self._update_block, run, key, fields)
+
+    def _update_block(self, run: _Run, key: str, fields: Mapping) -> None:
+        """On the io lane."""
         if run.writer is None:
             return
         try:
@@ -1520,21 +1529,24 @@ class Runner:
             self._save_failed(run, exc)
 
     def _save_problem(self, run: _Run) -> str | None:
-        """The message of a failed write in `run`, if any."""
-        with run.record_lock:
-            if run.save_error is None and run.writer is not None:
-                failure = run.writer.failed
-                if failure is not None:
-                    run.save_error = _unsaved(failure)
-            return run.save_error
+        """The message of a failed write in `run`, if any (after every write emitted so far)."""
+        return self._io.call(self._save_error, run)  # type: ignore[return-value]
+
+    def _save_error(self, run: _Run) -> str | None:
+        """On the io lane."""
+        if run.save_error is None and run.writer is not None:
+            failure = run.writer.failed
+            if failure is not None:
+                run.save_error = _unsaved(failure)
+        return run.save_error
 
     def _save_failed(self, run: _Run, exc: RecordError) -> None:
-        """A write failed: say so once and stop the run (from a thread of its own)."""
-        with run.record_lock:
-            if run.save_error is not None:
-                return
-            run.save_error = _unsaved(exc)
-            text = run.save_error
+        """A write failed: say so once and stop the run (from a thread of its own). On the
+        io lane."""
+        if run.save_error is not None:
+            return
+        run.save_error = _unsaved(exc)
+        text = run.save_error
         self._emit("log", run.id, source="core", text=text, level="error")
         threading.Thread(
             target=self._stop_unsaved, args=(run,), name="nanoapp-unsaved", daemon=True
@@ -1640,12 +1652,23 @@ class Runner:
         safe: bool,
         not_safe: Sequence[str],
     ) -> None:
-        """Write the ending of a saved run and seal its table; never raises."""
-        with run.record_lock:
-            writer = run.writer
-            if writer is None or run.record_closed:
-                return
-            run.record_closed = True
+        """Write the ending of a saved run and seal its table; never raises. Done on the io
+        lane, so after every point emitted before it and before the caller goes on."""
+        self._io.call(self._close_written, run, state, error, safe, not_safe)
+
+    def _close_written(
+        self,
+        run: _Run,
+        state: str,
+        error: str | None,
+        safe: bool,
+        not_safe: Sequence[str],
+    ) -> None:
+        """On the io lane."""
+        writer = run.writer
+        if writer is None or run.record_closed:
+            return
+        run.record_closed = True
         # an analysis has no bench to close: its source stays as it was opened
         closing = (
             {}
@@ -1757,26 +1780,25 @@ class Runner:
 
         Refused when no run is going, the run is not saved, its record is already closed
         or failed (the notes were not applied: never a silent nothing). Whatever the run
-        saved before is kept; the notes are in run.json at once. Takes the record's lock
-        for the write only, so it never waits on the run.
+        saved before is kept; the notes are in run.json at once. Written by the io lane, in
+        order with the points: when it returns, every point emitted before it is on disk.
+        It never waits on the run, only on the writes queued before it.
         """
         run = self._current("change the notes of")
-        failure: RecordError | None = None
-        with run.record_lock:
-            writer = run.writer
-            if writer is None or run.record_closed:
-                raise Refused("The run is not saved, or its record is already closed.")
-            try:
-                writer.update(notes=text)
-            except RecordError as exc:
-                failure = exc
-            else:
-                if writer.failed is not None or writer.record.get("notes") != text:
-                    raise Refused(
-                        "The notes could not be written: the record is closed."
-                    )
-        if failure is not None:
-            self._save_failed(run, failure)
+        self._io.call(self._write_notes, run, text)
+
+    def _write_notes(self, run: _Run, text: str) -> None:
+        """On the io lane."""
+        writer = run.writer
+        if writer is None or run.record_closed:
+            raise Refused("The run is not saved, or its record is already closed.")
+        try:
+            writer.update(notes=text)
+        except RecordError as exc:
+            self._save_failed(run, exc)
+        else:
+            if writer.failed is not None or writer.record.get("notes") != text:
+                raise Refused("The notes could not be written: the record is closed.")
 
     def log(self, text: str, *, level: str = "info") -> None:
         """Add a line from the core to the log of the run that is going (and its events).
@@ -2317,11 +2339,9 @@ class Runner:
                 run.worker.kill()
         self._close_resources()  # the model asks for it too, once the slot is free
         self._resources_closed.wait(_CLOSE_WAIT)
-        self._actor.close(5.0)  # its changes reach the events first
-        self._events.put(None)
-        self._sealed = True
-        if threading.current_thread() is not self._dispatcher:
-            self._dispatcher.join(5.0)
+        self._actor.close(5.0)  # its changes reach the io lane first
+        self._io.close(5.0)  # what was emitted is written, then handed to the listeners
+        self._notifier.close(5.0)  # ... and delivered, unless a listener hangs
 
     def _close_resources(self) -> None:
         """Let go of the instruments, once (the model's `CloseResources`, or `close`)."""

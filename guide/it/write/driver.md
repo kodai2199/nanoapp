@@ -136,7 +136,7 @@ Ogni attributo è facoltativo tranne `methods`:
 - `limits` e `limit_units`: i limiti di sicurezza che il tipo conosce e l'unità di ciascuno, così il banco può
   disegnare il modulo dei limiti.
 - `setting`: ciò che si può impostare a mano, come `(nome, unità, metodo)`; il banco mostra un campo.
-- `at_end`: i finali che una misura può dare al canale, il primo è quello predefinito: `"zero"`, `"hold"` o
+- `at_end`: i finali che una misura può dare al canale, il primo è quello predefinito: `"zero"`, `"keep"` o
   entrambi. Predefinito `("zero",)`. Vedi [Ruoli e impostazioni](roles.md#endings).
 
 Un tipo con un `setting` descrive anche il suo stato sicuro, come dati:
@@ -153,7 +153,7 @@ Lo stato sicuro è fatto di dati perché l'esperimento non possa indebolirlo: no
 dice.
 
 Un tipo di sola lettura è molto più breve. Quello del lock-in elenca le letture e ammette solo il finale
-`"hold"`:
+`"keep"`:
 
 ```python
 --8<-- "plugins/sim-lock-in/sim_lock_in.py:kind-lockin"

@@ -133,7 +133,7 @@ Every attribute is optional except `methods`:
 - `limits` and `limit_units`: the safety limits the kind understands and the unit of each, so the bench
   can draw the limits form.
 - `setting`: what can be set by hand, as `(name, unit, method)`; the bench shows a field for it.
-- `at_end`: the endings a run may give the channel, the first being the default: `"zero"`, `"hold"` or
+- `at_end`: the endings a run may give the channel, the first being the default: `"zero"`, `"keep"` or
   both. Default `("zero",)`. See [Roles and settings](roles.md#endings).
 
 A kind with a `setting` also describes its safe state as data:
@@ -149,7 +149,7 @@ A kind with a `setting` also describes its safe state as data:
 The safe state is data so that the experiment cannot weaken it: it cannot change what the kind says.
 
 A kind that only reads is much shorter. The lock-in's lists its readings and allows only the ending
-`"hold"`:
+`"keep"`:
 
 ```python
 --8<-- "plugins/sim-lock-in/sim_lock_in.py:kind-lockin"

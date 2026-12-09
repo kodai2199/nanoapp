@@ -27,7 +27,7 @@ start to end on the calling thread and returns a `testing.Result`:
 | `error` | `None`, or after a failure `type`, `message`, `file`, `line` (the innermost line outside the SDK, usually yours) and `traceback`. |
 
 ??? note "Details: the other Result fields"
-    `held` lists the channels that ended held (see [Roles](roles.md)); `layout` is what the layout function
+    `kept` lists the channels left on (see [Roles](roles.md)); `layout` is what the layout function
     returned; `problems` is what `check` found; `started` is `False` when `check` refused the run before
     any instrument was touched.
 
@@ -40,7 +40,7 @@ What `testing.run` takes:
 - `stop_after=5` presses Stop right after the fifth `run.emit`; that point is kept. The run ends at its next
   checkpoint with state `"aborted"`, even if the fifth `emit` was the last thing it did. With fewer than five
   points Stop is never pressed and the state is `"done"`. `test_stop_leaves_the_output_at_zero` uses it.
-- `at_end={"smu": "zero"}` sets how the run leaves a role, `"zero"` or `"hold"`; for one item of a list,
+- `at_end={"smu": "zero"}` sets how the run leaves a role, `"zero"` or `"keep"`; for one item of a list,
   `"sources[1]"`.
 
 `testing.start` takes the same arguments, runs on another thread and returns a handle: `pause()`,

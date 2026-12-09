@@ -95,7 +95,7 @@ returns to the bench, **Try again**{.ui} asks again, **Leave anyway**{.ui} lets 
 The line under **Start**{.ui} says why and often offers the button that fixes it. Its sentences are those of the
 [experiments list](experiments.md#choose): no channel, an instrument not connected, limits missing or incomplete, an output not at
 zero, a run already going, a plugin not prepared, or the bench busy. A channel kept on by an earlier run is zeroed on the bench
-first; a queue waits for the same reason (see [A channel that is held](bench.md#held)).
+first; a queue waits for the same reason (see [A channel kept on](bench.md#kept)).
 
 ??? note "Details: the other refusals"
     | NanoApp says | Cause and fix |
@@ -107,7 +107,7 @@ first; a queue waits for the same reason (see [A channel that is held](bench.md#
     | "The project is closing" | The project is being left. |
     | "Could not start: something went wrong inside NanoApp" | A fault of NanoApp, not of the form. Try again; if it repeats, copy the message for whoever looks after NanoApp. |
     | "Could not start: %1" | The reason follows. |
-    | "Sources 1 held at 0.500 V: zero it on the bench" | An earlier run left the channel on and this run does not use it. **Zero**{.ui} on the bench, then start again. |
+    | "Sources 1 kept on at 0.500 V: zero it on the bench" | An earlier run left the channel on and this run does not use it. **Zero**{.ui} on the bench, then start again. |
     | "The summary could not be made: %1" / "The summary stopped with an error: %1" | The experiment's program could not write its **Before this run**{.ui} summary; nothing started. Show the reason to whoever wrote the experiment. |
     | "The form changed while the summary was made: start again" | Press **Start**{.ui} again. |
 

@@ -205,8 +205,8 @@ La parte bassa di ogni scheda di ruolo monitora il canale: **imposta** è l'ulti
 strumenti in uso: verde se connesso, ambra se c'è qualcosa da guardare, rosso se c'è un problema.
 
 ??? note "Dettagli: l'intestazione e altri motivi di Non pronto"
-    Un canale lontano da zero viene per primo ("Pronto · gate a 2.000 V · limiti impostati"), un canale mantenuto è contato
-    ("Pronto · 1 canale tenuto · limiti impostati") e i ruoli accettati senza limiti compaiono come "senza limiti, accettato" o
+    Un canale lontano da zero viene per primo ("Pronto · gate a 2.000 V · limiti impostati"), un canale lasciato acceso è contato
+    ("Pronto · 1 canale lasciato acceso · limiti impostati") e i ruoli accettati senza limiti compaiono come "senza limiti, accettato" o
     "gate senza limiti". La riga sotto **imposta** e **misurato** dice **in diretta**, **non connesso**, **va a** un valore o
     **impostato a** un valore. Altri motivi: "in pausa per una misura", "una misura è in corso", "uscite a zero in corso", "gate non è a zero", "2 strumenti non raggiungibili", "Sources richiede almeno 1".
 
@@ -214,31 +214,31 @@ Un canale si può anche impostare a mano: scrivere una tensione in **Valore**{.u
 limiti valgono: un valore oltre il massimo è rifiutato (**Oltre il limite di sicurezza**) e una variazione grande si fa a passi.
 Mentre il canale si muove, **Ferma**{.ui} (o <kbd>Esc</kbd>) lo riporta a zero.
 
-## Un canale mantenuto {#held}
+## Un canale lasciato acceso {#kept}
 
-Un esperimento termina una sorgente in due modi: **Azzera**{.ui}, che la riporta a 0 V, oppure **Mantieni**{.ui}, che la
+Un esperimento termina una sorgente in due modi: **Azzera**{.ui}, che la riporta a 0 V, oppure **Lascia acceso**{.ui}, che la
 lascia dov'è con l'uscita accesa (vedi [il modulo](experiments.md#roles-card)), per osservare il campione con il campo
 applicato.
 
-La riga del canale dice **mantenuto a 0.500 V** in ambra, con un pulsante **Azzera**{.ui} che lo riporta a 0 V a passi non più
+La riga del canale dice **lasciato acceso a 0.500 V** in ambra, con un pulsante **Azzera**{.ui} che lo riporta a 0 V a passi non più
 ampi del **Salto massimo**{.ui} (grigio durante una misura).
 
-Un canale mantenuto appartiene alla prima misura che lo sceglie, che parte dal valore mantenuto (la registrazione lo
-riporta). Ogni altra misura viene rifiutata ("Sources 1 mantenuto a 0.500 V: azzeralo dal banco"), e così una coda,
+Un canale lasciato acceso appartiene alla prima misura che lo sceglie, che parte dal valore a cui era rimasto (la registrazione lo
+riporta). Ogni altra misura viene rifiutata ("Sources 1 lasciato acceso a 0.500 V: azzerarlo dal banco"), e così una coda,
 finché il canale non è azzerato. Nel frattempo il ruolo non può cambiare canale.
 
 ## Tutte le uscite a 0 V {#zero}
 
 **Tutte le uscite a 0 V**{.ui} (in alto a destra) riporta a zero ogni canale che si può azzerare, a passi non più ampi del
-**Salto massimo**{.ui}, con una stima del tempo. Un canale che può solo essere mantenuto, come il riferimento di un lock-in,
+**Salto massimo**{.ui}, con una stima del tempo. Un canale che può solo restare acceso, come il riferimento di un lock-in,
 viene saltato.
 
 Lasciare un progetto fa lo stesso (**Uscite a zero in corso…**{.ui}). Se un canale non si riesce a mettere in sicurezza, il
 pannello "Alcune uscite non sono a zero" offre **Resta**{.ui}, **Riprova**{.ui} ed **Esci comunque**{.ui}, che rilascia gli
 strumenti come sono dopo un ultimo tentativo di andare a zero. Prima conviene controllare gli strumenti. Uscire mentre una
-misura mantiene un canale richiede prima conferma (**Uscire adesso?**{.ui}): **Esci**{.ui} azzera i canali mantenuti ed esce.
+misura lascia acceso un canale richiede prima conferma (**Uscire adesso?**{.ui}): **Esci**{.ui} azzera i canali lasciati accesi ed esce.
 
-![Uscire da un progetto mentre un canale è mantenuto](../assets/pictures/leaving-held.png)
+![Uscire da un progetto mentre un canale è lasciato acceso](../assets/pictures/leaving-kept.png)
 
 Finché un canale può essere ancora sotto tensione, in ogni sezione del progetto compare l'avviso **NON in sicurezza**.
 Vedi [Quando qualcosa va storto](problems.md#bench-problems).

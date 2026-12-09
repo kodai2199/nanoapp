@@ -20,7 +20,7 @@ nel nome, per esempio `2026-05-21_140213_transfer-curve_S12_vds=0.1V`. L’ora �
 
 1. Compilare il modulo. Se la misura non può partire, una riga rossa sotto **Avvia**{.ui} ne dice il motivo e può offrire
    **Vai al banco di misura**{.ui}, **Tutte le uscite a 0 V**{.ui}, **Vai alla misura**{.ui} o **Prepara**{.ui}. Anche un canale
-   [mantenuto](bench.md#held) da una misura precedente la rifiuta.
+   [lasciato acceso](bench.md#kept) da una misura precedente la rifiuta.
 2. Premere **Avvia**{.ui} o <kbd>Ctrl ↵</kbd> (anche in **Note**{.ui}). Un esperimento con un riepilogo apre prima
    **Prima di questa misura**{.ui} (vedi [Confermare prima della misura](experiments.md#before-run)).
 

@@ -27,7 +27,7 @@ La pagina mostra che cosa era stato richiesto e che cosa è risultato:
   si salvano quando il campo perde il cursore (**Salvato**{.ui}).
 - **Strumenti**{.ui}: quale strumento e quale canale hanno fatto ogni ruolo, con i limiti in vigore.
 - Il grafico con la riga del risultato, e il **Registro**{.ui}. Il grafico è quello disegnato dalla misura (curve con legenda,
-  famiglia, mappa, una scheda per grafico; vedi [la pagina della misura](run.md#plot)). Un canale mantenuto alla fine è
+  famiglia, mappa, una scheda per grafico; vedi [la pagina della misura](run.md#plot)). Un canale lasciato acceso alla fine è
   nominato nella riga del risultato.
 
 Una misura finita **NON in sicurezza** ha un avviso in alto. Una misura ancora in corso si apre ma non si cambia: **Modifica dettagli…**{.ui}, **Sposta in un progetto…**{.ui} e **Sposta nel cestino**{.ui} sono spenti.

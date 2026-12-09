@@ -95,7 +95,7 @@ tentativo di andare a zero. Vedi [Portare le uscite a zero](bench.md#zero).
 La riga sotto **Avvia**{.ui} dice perché e spesso offre il pulsante che risolve. Le sue frasi sono quelle della
 [lista degli esperimenti](experiments.md#choose): nessun canale, uno strumento non connesso, limiti mancanti o incompleti, un'uscita
 non a zero, una misura già in corso, un plugin non preparato, il banco occupato. Un canale lasciato dalla misura precedente si
-azzera prima dal banco; la coda aspetta per lo stesso motivo (vedi [Un canale mantenuto](bench.md#held)).
+azzera prima dal banco; la coda aspetta per lo stesso motivo (vedi [Un canale lasciato acceso](bench.md#kept)).
 
 ??? note "Dettagli: gli altri rifiuti"
     | NanoApp dice | Causa e rimedio |
@@ -107,7 +107,7 @@ azzera prima dal banco; la coda aspetta per lo stesso motivo (vedi [Un canale ma
     | "Il progetto si sta chiudendo" | Il progetto sta per essere lasciato. |
     | "Non è stato possibile avviare: qualcosa è andato storto dentro NanoApp" | Un errore di NanoApp, non del modulo. Riprovare; se si ripete, copiare il messaggio per chi si occupa di NanoApp. |
     | "Non è stato possibile avviare: %1" | Segue il motivo. |
-    | "Sources 1 mantenuto a 0.500 V: azzeralo dal banco" | Una misura precedente ha lasciato acceso il canale e questa non lo usa. **Azzera**{.ui} sul banco, poi avviare di nuovo. |
+    | "Sources 1 lasciato acceso a 0.500 V: azzerarlo dal banco" | Una misura precedente ha lasciato acceso il canale e questa non lo usa. **Azzera**{.ui} sul banco, poi avviare di nuovo. |
     | "Non è stato possibile preparare il riepilogo: %1" / "Il riepilogo si è fermato con un errore: %1" | Il programma dell'esperimento non è riuscito a scrivere il riepilogo di **Prima di questa misura**{.ui}; non è partito nulla. Mostrare il motivo a chi ha scritto l'esperimento. |
     | "Il modulo è cambiato mentre si preparava il riepilogo: ricomincia" | Premere di nuovo **Avvia**{.ui}. |
 

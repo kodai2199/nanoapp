@@ -19,7 +19,7 @@ in a name, for example `2026-05-21_140213_transfer-curve_S12_vds=0.1V`. The time
 ## Start, pause and stop {#start-pause-stop}
 
 1. Fill in the form. If the run cannot start, a red line under **Start**{.ui} says why and may offer **Go to the bench**{.ui},
-   **All outputs to 0 V**{.ui}, **Go to the run**{.ui} or **Prepare**{.ui}. A channel [held](bench.md#held) by an earlier
+   **All outputs to 0 V**{.ui}, **Go to the run**{.ui} or **Prepare**{.ui}. A channel [kept on](bench.md#kept) by an earlier
    run also refuses it.
 2. Press **Start**{.ui} or <kbd>Ctrl ↵</kbd> (also in **Notes**{.ui}). An experiment with a summary opens
    **Before this run**{.ui} (see [Confirm before the run](experiments.md#before-run)) first.

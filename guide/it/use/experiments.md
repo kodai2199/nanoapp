@@ -36,7 +36,7 @@ pagina dice perché. **Vai al banco di misura**{.ui} (o <kbd>1</kbd>) porta al b
     | **smu1 non è connesso** | Connettere lo strumento sul banco. |
     | **gate non ha limiti** oppure **ha limiti incompleti** | Impostare i tre limiti di sicurezza, oppure accettare di lavorare senza limiti. |
     | **gate è a 2.000 V: porta prima le uscite a zero** | Premere **Tutte le uscite a 0 V**{.ui}. |
-    | **Sources 1 mantenuto a 0.500 V: azzeralo dal banco** | Una misura precedente ha lasciato acceso quel canale. Premere **Azzera**{.ui} sul banco (vedi [Un canale mantenuto](bench.md#held)). |
+    | **Sources 1 lasciato acceso a 0.500 V: azzerarlo dal banco** | Una misura precedente ha lasciato acceso quel canale. Premere **Azzera**{.ui} sul banco (vedi [Un canale lasciato acceso](bench.md#kept)). |
     | **Una misura è in corso: Curva di trasferimento** | Attendere, oppure premere **Vai alla misura**{.ui}. |
     | **NON in sicurezza: smu1 potrebbe essere ancora sotto tensione** | Controllare lo strumento e portarlo a zero sul banco. |
     | **Plugin non ancora preparato (solo la prima volta)** | Premere **Prepara**{.ui}; vedi [più sotto](#prepare). |
@@ -115,13 +115,13 @@ altro valore.
 Quando l’esperimento permette di scegliere che cosa succede a un canale alla fine, il blocco ha **Alla fine**{.ui}:
 
 - **Azzera**{.ui} riporta il canale a 0 V quando la misura finisce;
-- **Mantieni**{.ui} lo lascia alla sua tensione con l’uscita accesa. La riga del risultato lo dice ("gate mantenuto a 1.200 V") e
-  il banco mostra il canale come [mantenuto](bench.md#held).
+- **Lascia acceso**{.ui} lo lascia alla sua tensione con l’uscita accesa. La riga del risultato lo dice ("gate lasciato acceso a 1.200 V") e
+  il banco mostra il canale come [lasciato acceso](bench.md#kept).
 
-Dove un canale può solo essere mantenuto, come il riferimento di un lock-in, non c’è niente da scegliere. Un canale mantenuto
-adesso mostra "mantenuto a 0.500 V" nel suo blocco.
+Dove un canale può solo restare acceso, come il riferimento di un lock-in, non c’è niente da scegliere. Un canale lasciato acceso
+adesso mostra "lasciato acceso a 0.500 V" nel suo blocco.
 
-![Una misura finita che ha mantenuto il suo gate](../assets/pictures/run-done-held.png)
+![Una misura finita che ha lasciato acceso il suo gate](../assets/pictures/run-done-kept.png)
 
 ### Chiudere i campi usati di rado {#groups}
 

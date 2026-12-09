@@ -35,7 +35,7 @@ does: **Open**{.ui} or **Prepare**{.ui}, with the experiment's name. A card that
     | **smu1 is not connected** | Connect the instrument on the bench. |
     | **gate has no limits** or **has incomplete limits** | Set the three safety limits, or accept working without limits. |
     | **gate is at 2.000 V: bring outputs to zero first** | Press **All outputs to 0 V**{.ui}. |
-    | **Sources 1 held at 0.500 V: zero it on the bench** | An earlier run left that channel on. Press **Zero**{.ui} on the bench (see [A channel that is held](bench.md#held)). |
+    | **Sources 1 kept on at 0.500 V: zero it on the bench** | An earlier run left that channel on. Press **Zero**{.ui} on the bench (see [A channel kept on](bench.md#kept)). |
     | **A run is going: Transfer curve** | Wait, or press **Go to the run**{.ui}. |
     | **NOT safe: smu1 may still be live** | Look at the instrument and bring it to zero on the bench. |
     | **Plugin not prepared yet (first time only)** | Press **Prepare**{.ui}; see [below](#prepare). |
@@ -113,13 +113,13 @@ keep them like any other value.
 When the experiment lets you choose what happens to a channel at the end, the block has **At the end**{.ui}:
 
 - **Zero**{.ui} brings the channel to 0 V when the run ends;
-- **Hold**{.ui} leaves it at its voltage with the output on. The result line says so ("gate held at 1.200 V") and the bench
-  shows the channel as [held](bench.md#held).
+- **Keep on**{.ui} leaves it at its voltage with the output on. The result line says so ("gate kept on at 1.200 V") and the bench
+  shows the channel as [kept on](bench.md#kept).
 
-Where a channel can only be held, such as the reference of a lock-in, there is nothing to choose. A channel held now shows "held
+Where a channel can only be kept on, such as the reference of a lock-in, there is nothing to choose. A channel kept on now shows "kept on
 at 0.500 V" in its block.
 
-![A finished run that held its gate](../assets/pictures/run-done-held.png)
+![A finished run that kept its gate on](../assets/pictures/run-done-kept.png)
 
 ### Fold the rarely used fields {#groups}
 

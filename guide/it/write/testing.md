@@ -28,7 +28,7 @@ dall'inizio alla fine nel thread chiamante e restituisce un `testing.Result`:
 | `error` | `None`, oppure dopo un fallimento `type`, `message`, `file`, `line` (la riga più interna fuori dall'SDK, di solito del plugin) e `traceback`. |
 
 ??? note "Dettagli: gli altri campi di Result"
-    `held` elenca i canali finiti mantenuti (vedi [Ruoli](roles.md)); `layout` è ciò che ha restituito la funzione
+    `kept` elenca i canali lasciati accesi (vedi [Ruoli](roles.md)); `layout` è ciò che ha restituito la funzione
     layout; `problems` ciò che ha trovato `check`; `started` è `False` quando `check` ha rifiutato la misura prima
     di toccare uno strumento.
 
@@ -41,7 +41,7 @@ Argomenti di `testing.run`:
 - `stop_after=5` preme Ferma subito dopo il quinto `run.emit`; quel punto resta. La misura termina al punto di
   controllo successivo con stato `"aborted"`, anche se il quinto `emit` era l'ultima cosa. Con meno di cinque
   punti Ferma non viene premuto e lo stato è `"done"`. `test_stop_leaves_the_output_at_zero` lo usa.
-- `at_end={"smu": "zero"}` stabilisce come la misura lascia un ruolo, `"zero"` o `"hold"`; per un elemento di una
+- `at_end={"smu": "zero"}` stabilisce come la misura lascia un ruolo, `"zero"` o `"keep"`; per un elemento di una
   lista, `"sources[1]"`.
 
 `testing.start` ha gli stessi argomenti, gira in un altro thread e restituisce un oggetto di controllo:

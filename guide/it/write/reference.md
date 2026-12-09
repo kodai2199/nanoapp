@@ -69,7 +69,7 @@ anche ogni chiamata, con soli valori posizionali, ai metodi di uno strumento.
 |---|---|
 | `testing.run(experiment, *, params, roles, limits, stop_after, at_end, runs)` | Esegue fino alla fine nel thread chiamante e restituisce un `Result`. `runs=[...]` dà a un'analisi le misure in ingresso. |
 | `testing.start(experiment, ...)` | Lo stesso in un altro thread; restituisce un oggetto con `pause()`, `resume()`, `stop()`, `wait()`, `points`. |
-| `testing.Result` | `state`, `points`, `times`, `log`, `error`, `progress`, `held`, `layout`, `problems`, `started`. |
+| `testing.Result` | `state`, `points`, `times`, `log`, `error`, `progress`, `kept`, `layout`, `problems`, `started`. |
 | `testing.SimSourceMeter(seed=0, noise=1e-9)` | Un source meter simulato a tre canali: un transistor su `a` (gate) e `b` (drain), un diodo su `c`. Si estende per costruire un finto. |
 | `testing.check`, `testing.layout`, `testing.confirm` | Chiamano le funzioni del modulo senza una misura; `testing.FormError` quando una restituisce qualcosa di inutilizzabile. |
 | `testing.check_plugin(folder=None)` | Il test di una riga presente in ogni plugin: fallisce quando il manifest è superato. |

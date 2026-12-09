@@ -834,11 +834,11 @@
     </message>
     <message>
         <source>%1 not connected</source>
-        <translation>%1 non connesso</translation>
+        <translation>Nessuna connessione con %1</translation>
     </message>
     <message>
         <source>%1 connecting</source>
-        <translation>%1 in connessione</translation>
+        <translation>%1: connessione in corso</translation>
     </message>
     <message>
         <source>%1 has no limits</source>
@@ -938,7 +938,7 @@
     </message>
     <message>
         <source>%1 is not connected</source>
-        <translation>%1 non è connesso</translation>
+        <translation>Nessuna connessione con %1</translation>
     </message>
     <message>
         <source>Next: add an instrument.</source>
@@ -1088,7 +1088,7 @@
     </message>
     <message>
         <source>%1 is declared as two different kinds: %2.</source>
-        <translation>%1 è dichiarato con due tipi diversi: %2.</translation>
+        <translation>Per %1 sono dichiarati due tipi diversi: %2.</translation>
     </message>
     <message>
         <source>The bench could not be opened: %1</source>
@@ -1096,7 +1096,7 @@
     </message>
     <message>
         <source>%1 refused to start: %2</source>
-        <translation>%1 non si è avviato: %2</translation>
+        <translation>Avvio di %1 non riuscito: %2</translation>
     </message>
     <message>
         <source>%1 could not be set: %2</source>
@@ -1152,11 +1152,11 @@
     </message>
     <message>
         <source>%1 connected</source>
-        <translation>%1 connesso</translation>
+        <translation>%1: connessione attiva</translation>
     </message>
     <message>
         <source>%1 not reachable</source>
-        <translation>%1 non raggiungibile</translation>
+        <translation>Impossibile raggiungere %1</translation>
     </message>
     <message>
         <source>%1 · Simulated</source>
@@ -1179,7 +1179,7 @@
     </message>
     <message>
         <source>%1 is simulated, turned off in Settings</source>
-        <translation>%1 è simulato: gli strumenti simulati sono disattivati nelle Impostazioni</translation>
+        <translation>%1 è uno strumento simulato: gli strumenti simulati sono disattivati nelle Impostazioni</translation>
     </message>
     <message>
         <source>The bench file of this project could not be read. A copy is kept in %1.</source>
@@ -1399,7 +1399,7 @@
     </message>
     <message>
         <source>Starts when %1 ends: add it to the queue</source>
-        <translation>Parte al termine di %1: aggiungerla alla coda</translation>
+        <translation>Parte quando finisce “%1”: si può mettere in coda</translation>
     </message>
     <message>
         <source>Resume</source>
@@ -1447,7 +1447,7 @@
     </message>
     <message>
         <source>Holds after run %1 of %2</source>
-        <translation>Attenderà dopo la misura %1 di %2</translation>
+        <translation>Attesa dopo la misura %1 di %2</translation>
     </message>
     <message>
         <source>Hold after this run</source>
@@ -1463,11 +1463,11 @@
     </message>
     <message>
         <source>Run several, one after the other</source>
-        <translation>Ne fa partire diverse, una dopo l&apos;altra</translation>
+        <translation>Più misure, una dopo l’altra</translation>
     </message>
     <message>
         <source>Adds to the running queue</source>
-        <translation>Aggiunge alla coda in corso</translation>
+        <translation>Va in fondo alla coda già avviata</translation>
     </message>
     <message>
         <source>Add a series…</source>
@@ -1483,7 +1483,7 @@
     </message>
     <message>
         <source>in this project, named with your parameters</source>
-        <translation>in questo progetto, col nome fatto dai parametri</translation>
+        <translation>in questo progetto, con un nome ricavato dai parametri</translation>
     </message>
     <message>
         <source>%1 of %2 points</source>
@@ -1600,7 +1600,7 @@
     </message>
     <message>
         <source>%1 is not connected</source>
-        <translation>%1 non è connesso</translation>
+        <translation>Nessuna connessione con %1</translation>
     </message>
     <message>
         <source>%1 has incomplete limits</source>
@@ -1864,7 +1864,7 @@
     </message>
     <message>
         <source>%1 is not valid</source>
-        <translation>%1 non è valido</translation>
+        <translation>%1: valore non valido</translation>
     </message>
     <message>
         <source>No experiment is open</source>
@@ -1888,7 +1888,7 @@
     </message>
     <message>
         <source>What it would run changed since it was queued</source>
-        <translation>Quello che eseguirebbe è cambiato da quando è in coda</translation>
+        <translation>Quello che verrebbe eseguito è cambiato da quando è in coda</translation>
     </message>
     <message>
         <source>A summary is already waiting for your answer</source>
@@ -1920,11 +1920,11 @@
     </message>
     <message>
         <source>%1 kept on at %2: zero it on the bench</source>
-        <translation>%1 lasciato acceso a %2: azzerarlo dal banco</translation>
+        <translation>Il canale %1 è lasciato acceso a %2: azzerarlo dal banco</translation>
     </message>
     <message>
         <source>%1 is kept on: zero it on the bench</source>
-        <translation>%1 è lasciato acceso: azzerarlo dal banco</translation>
+        <translation>Il canale %1 è lasciato acceso: azzerarlo dal banco</translation>
     </message>
     <message>
         <source>Keep on</source>
@@ -1984,7 +1984,7 @@
     </message>
     <message>
         <source>%1 is not one of: %2</source>
-        <translation>%1 non è tra: %2</translation>
+        <translation>%1 non è tra i valori ammessi: %2</translation>
     </message>
     <message>
         <source>%1 is not a number parameter</source>
@@ -2004,11 +2004,11 @@
     </message>
     <message>
         <source>That makes one run: %1</source>
-        <translation>Fa una misura: %1</translation>
+        <translation>Una sola misura: %1</translation>
     </message>
     <message>
         <source>That makes %1 runs: %2</source>
-        <translation>Fanno %1 misure: %2</translation>
+        <translation>Sono %1 misure: %2</translation>
     </message>
     <message>
         <source>Could not add the series: %1</source>
@@ -2035,15 +2035,15 @@
     </message>
     <message>
         <source>%1 kept on at %2</source>
-        <translation>%1 lasciato acceso a %2</translation>
+        <translation>Canale %1 lasciato acceso a %2</translation>
     </message>
     <message>
         <source>%1 kept on</source>
-        <translation>%1 lasciato acceso</translation>
+        <translation>Canale %1 lasciato acceso</translation>
     </message>
     <message>
         <source>Leave anyway closes the project without waiting; the program and the instruments may be left as they are.</source>
-        <translation>Esci comunque chiude il progetto senza aspettare; il programma e gli strumenti possono restare come sono.</translation>
+        <translation>Con “Esci comunque” il progetto si chiude senza aspettare; il programma e gli strumenti possono restare come sono.</translation>
     </message>
     <message>
         <source>The project was closed and the run %1 was abandoned.</source>
@@ -2161,7 +2161,7 @@
     </message>
     <message>
         <source>Leave anyway ends the run&apos;s program; the instruments may be left as they are.</source>
-        <translation>Esci comunque termina il programma della misura; gli strumenti possono restare come sono.</translation>
+        <translation>Con “Esci comunque” il programma della misura termina; gli strumenti possono restare come sono.</translation>
     </message>
     <message>
         <source>A plugin is being changed: %1. Quitting now stops the job and leaves it unfinished.</source>
@@ -3589,11 +3589,11 @@
     </message>
     <message>
         <source>%1 is kept on at %2: zero it on the bench first.</source>
-        <translation>%1 è lasciato acceso a %2: azzerarlo prima dal banco.</translation>
+        <translation>Il canale %1 è lasciato acceso a %2: azzerarlo prima dal banco.</translation>
     </message>
     <message>
         <source>%1 is kept on: zero it on the bench first.</source>
-        <translation>%1 è lasciato acceso: azzerarlo prima dal banco.</translation>
+        <translation>Il canale %1 è lasciato acceso: azzerarlo prima dal banco.</translation>
     </message>
     <message>
         <source>Bring outputs to zero first.</source>
@@ -3633,7 +3633,7 @@
     </message>
     <message>
         <source>%1 is not connected.</source>
-        <translation>%1 non è connesso.</translation>
+        <translation>Nessuna connessione con %1.</translation>
     </message>
     <message>
         <source>Set the limits of %1 first.</source>
@@ -4353,7 +4353,7 @@
     </message>
     <message>
         <source>%1 changed on disk</source>
-        <translation>%1 è cambiato sul disco</translation>
+        <translation>Il file %1 è cambiato sul disco</translation>
     </message>
     <message>
         <source>Read again</source>
@@ -4945,15 +4945,25 @@
     </message>
     <message>
         <source>%1 kept on at %2</source>
-        <translation>%1 lasciato acceso a %2</translation>
+        <translation>Canale %1 lasciato acceso a %2</translation>
+    </message>
+    <message>
+        <source>%1 kept on at %2</source>
+        <comment>in the middle of a line</comment>
+        <translation>canale %1 lasciato acceso a %2</translation>
     </message>
     <message>
         <source>%1 kept on</source>
-        <translation>%1 lasciato acceso</translation>
+        <translation>Canale %1 lasciato acceso</translation>
+    </message>
+    <message>
+        <source>%1 kept on</source>
+        <comment>in the middle of a line</comment>
+        <translation>canale %1 lasciato acceso</translation>
     </message>
     <message>
         <source>%1 not kept on, brought to zero</source>
-        <translation>%1 non lasciato acceso, portato a zero</translation>
+        <translation>canale %1 non lasciato acceso, portato a zero</translation>
     </message>
     <message>
         <source>Exported: %1</source>
@@ -6306,7 +6316,7 @@
     <name>Wiring</name>
     <message>
         <source>Renamed %1 to %2</source>
-        <translation>%1 rinominato in %2</translation>
+        <translation>Rinominato da %1 a %2</translation>
     </message>
     <message>
         <source>Details saved</source>

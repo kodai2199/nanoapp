@@ -389,7 +389,7 @@ def test_the_status_line_tags_simulated_instruments_only(bench_screen: Make) -> 
         ("bad", "smu2 not reachable"),
     ]
     language(screen, "it")
-    assert screen.entries()[0] == ("ok", "smu1 connesso · Simulato")
+    assert screen.entries()[0] == ("ok", "smu1: connessione attiva · Simulato")
 
 
 # --- an accepted role, in the status line -----------------------------------------------------------

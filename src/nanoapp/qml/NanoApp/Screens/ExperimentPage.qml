@@ -43,7 +43,7 @@ FocusScope {
             return ""
         const parts = []
         // a channel left on is not "at zero": the line says where it was left instead
-        const outputs = result.safe === true && (result.kept ?? []).length > 0 ? RunWords.keptList(result.kept)
+        const outputs = result.safe === true && (result.kept ?? []).length > 0 ? RunWords.keptList(result.kept, !root.failed)
             : RunWords.outputsText(result.safe ?? null)
         // a channel meant to stay on that the ending zeroed: the line says so
         const zeroed = result.safe === true && (result.keptZeroed ?? []).length > 0 ? RunWords.keptZeroed(result.keptZeroed) : ""

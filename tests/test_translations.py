@@ -59,3 +59,51 @@ def test_the_italian_register_is_impersonal() -> None:
     """Italian texts never address the user as tu: infinitive for instructions, si for descriptions."""
     found = [text for text in italian_translations() if SECOND_PERSON.search(text)]
     assert found == []
+
+
+# A placeholder that opens a sentence is a name the plugin or user chose, of any gender: an adjective or
+# participle right after it ("Frequenza non è valido") cannot agree. A noun before it ("Canale %1 lasciato
+# acceso") says what agrees.
+AGREES_WITH_PLACEHOLDER = re.compile(
+    r"(?:^|[.:;] )%\d (?:non )?(?:(?:è|sono) )?(?!stat[oaie]\b)"
+    r"\w*(?:ato|ata|ati|ate|uto|uta|ito|ita|so|sa|bile|valido|valida)\b"
+)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "%1 non è valido",
+        "%1 è lasciato acceso a %2",
+        "%1 lasciato acceso",
+        "%1 non connesso",
+        "%1 non raggiungibile",
+        "Fermato. %1 è simulato",
+    ],
+)
+def test_the_gendered_wordings_are_what_the_check_catches(text: str) -> None:
+    assert AGREES_WITH_PLACEHOLDER.search(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "%1: valore non valido",
+        "Il canale %1 è lasciato acceso a %2",
+        "Canale %1 lasciato acceso",
+        "Nessuna connessione con %1",
+        "%1 non è su questo PC",
+        "%1 è un canale in un esperimento",
+        "Il progetto è stato chiuso e la misura %1 è stata abbandonata.",
+    ],
+)
+def test_the_neutral_wordings_pass_the_check(text: str) -> None:
+    assert not AGREES_WITH_PLACEHOLDER.search(text)
+
+
+def test_no_italian_text_agrees_an_adjective_with_a_placeholder() -> None:
+    """A label may be feminine ("Frequenza", "Tensione di drain Vds"): no "%1 non è valido"."""
+    found = [
+        text for text in italian_translations() if AGREES_WITH_PLACEHOLDER.search(text)
+    ]
+    assert found == []

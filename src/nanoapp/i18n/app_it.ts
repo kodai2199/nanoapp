@@ -838,7 +838,7 @@
     </message>
     <message>
         <source>%1 connecting</source>
-        <translation>%1 in connessione</translation>
+        <translation>%1: connessione in corso</translation>
     </message>
     <message>
         <source>%1 has no limits</source>
@@ -1096,7 +1096,7 @@
     </message>
     <message>
         <source>%1 refused to start: %2</source>
-        <translation>%1 ha rifiutato l’avvio: %2</translation>
+        <translation>Avvio di %1 non riuscito: %2</translation>
     </message>
     <message>
         <source>%1 could not be set: %2</source>
@@ -4944,8 +4944,18 @@
         <translation>Canale %1 lasciato acceso a %2</translation>
     </message>
     <message>
+        <source>%1 kept on at %2</source>
+        <comment>in the middle of a line</comment>
+        <translation>canale %1 lasciato acceso a %2</translation>
+    </message>
+    <message>
         <source>%1 kept on</source>
         <translation>Canale %1 lasciato acceso</translation>
+    </message>
+    <message>
+        <source>%1 kept on</source>
+        <comment>in the middle of a line</comment>
+        <translation>canale %1 lasciato acceso</translation>
     </message>
     <message>
         <source>Exported: %1</source>

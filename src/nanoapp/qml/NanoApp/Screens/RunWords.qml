@@ -328,16 +328,20 @@ QtObject {
     }
 
     // "gate kept on at 1.200 V" (a value the instrument would not tell: "gate kept on").
-    function keptText(role, value, unit) {
+    function keptText(role, value, unit, midLine) {
         const name = keptName(role)
-        return typeof value === "number" && isFinite(value)
-            ? qsTr("%1 kept on at %2").arg(name).arg(Format.reading(value, unit ?? ""))
-            : qsTr("%1 kept on").arg(name)
+        const mid = midLine === true
+        // Italian says "Canale gate ..." at a line start and "canale gate ..." after a "·" or a ","
+        const withValue = typeof value === "number" && isFinite(value)
+        if (withValue)
+            return (mid ? qsTr("%1 kept on at %2", "in the middle of a line") : qsTr("%1 kept on at %2")).arg(name).arg(Format.reading(value, unit ?? ""))
+        return (mid ? qsTr("%1 kept on", "in the middle of a line") : qsTr("%1 kept on")).arg(name)
     }
 
-    // The channels a run left on (`Run.result.kept`), for the result line.
-    function keptList(kept) {
-        return (kept ?? []).map(item => keptText(item.role, item.value, item.unit)).join(", ")
+    // The channels a run left on (`Run.result.kept`), as the result line says them; `midLine` when the line
+    // has something before them (the later ones always follow a comma).
+    function keptList(kept, midLine) {
+        return (kept ?? []).map((item, i) => keptText(item.role, item.value, item.unit, midLine === true || i > 0)).join(", ")
     }
 
     // What a finished action says (nothing for the ones that show themselves).

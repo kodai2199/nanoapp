@@ -139,7 +139,7 @@ def test_the_changed_summary_is_worded_in_italian_with_lines_translated_by_the_b
     core_says(page, held=held_for("confirm-changed", (old, new)))
     assert (
         text_of(page, "queueHeldText")
-        == "Quello che eseguirebbe è cambiato da quando è in coda"
+        == "Quello che verrebbe eseguito è cambiato da quando è in coda"
     )
     assert lines_of(page) == ["Prima: 81 punti", "Ora: 161 punti"]
     page.screen.shown.bridges.language.setLanguage("en")

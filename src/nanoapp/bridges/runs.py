@@ -1201,9 +1201,8 @@ class Runs(Bridge):
         if self._plots:
             for built in self._plots:
                 built.relabel(self._context.language)
-            self.plots = (
-                self._entries()
-            )  # the series' labels and the title words follow too
+            # the series' labels and the title words follow, in the feeds too
+            self.renew("plots", self._entries())
         self._rebuild_rows()
         if self.opened and (
             self.opened.get("title") != self._shown_title()

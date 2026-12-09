@@ -206,3 +206,10 @@ def test_a_flying_launch_holds_no_qobject_for_its_thread_to_drop(probe: Probe) -
     assert jobs and not any(reaches_qobject(job.work) for job in jobs)
     gate.set()
     wait_for(lambda: not probe.launching())
+
+
+def test_renew_notifies_even_when_the_value_is_equal(probe: Probe) -> None:
+    seen: list[int] = []
+    probe.rowsChanged.connect(lambda: seen.append(1))
+    probe.renew("rows", [])
+    assert seen == [1]

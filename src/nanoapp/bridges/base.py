@@ -234,6 +234,11 @@ class Bridge(QObject, metaclass=_Kit):
         for key in changed:
             getattr(self, f"{key}Changed").emit()
 
+    def renew(self, name: str, value: Any) -> None:
+        """Assign a state and notify even if it compares equal: what it holds changed in place."""
+        self._values[name] = value
+        getattr(self, f"{name}Changed").emit()
+
     def launch(
         self,
         key: str,

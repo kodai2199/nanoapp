@@ -1442,6 +1442,10 @@
         <translation>annulla l’attesa</translation>
     </message>
     <message>
+        <source>%1 is running</source>
+        <translation>%1 in corso</translation>
+    </message>
+    <message>
         <source>Holds after run %1 of %2</source>
         <translation>Attenderà dopo la misura %1 di %2</translation>
     </message>
@@ -4133,7 +4137,7 @@
     </message>
     <message>
         <source>Use these parameters</source>
-        <translation>Usa questi parametri</translation>
+        <translation>Riusa i parametri</translation>
     </message>
     <message>
         <source>Choose experiment</source>
@@ -4577,7 +4581,7 @@
     </message>
     <message>
         <source>Use these parameters</source>
-        <translation>Usa questi parametri</translation>
+        <translation>Riusa i parametri</translation>
     </message>
     <message>
         <source>as they ran</source>
@@ -5233,7 +5237,7 @@
     </message>
     <message>
         <source>Use these parameters</source>
-        <translation>Usa questi parametri</translation>
+        <translation>Riusa i parametri</translation>
     </message>
     <message>
         <source>Export as PNG</source>

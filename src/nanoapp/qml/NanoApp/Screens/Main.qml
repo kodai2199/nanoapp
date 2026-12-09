@@ -113,6 +113,8 @@ ApplicationWindow {
     function showRun() {
         if (!win.inProject)
             return
+        if (Run.runRef !== "" && !Run.runShown)
+            Experiments.open(Run.runRef)
         win.pageClosed = false
         win.chooseSection("experiments") // lint-ok: code, not shown
     }

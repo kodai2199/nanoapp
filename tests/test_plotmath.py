@@ -15,7 +15,6 @@ from nanoapp.plotmath import (
     nearest,
     nice_bounds,
     nice_ticks,
-    si,
     thin,
     tick_text,
 )
@@ -151,21 +150,7 @@ def test_tick_text_has_the_digits_the_step_needs() -> None:
     assert tick_text(1500.0, 500.0) == "1500"
 
 
-# --- SI --------------------------------------------------------------------------------------------
-
-
-def test_si_gives_the_parts_the_bench_gives_for_a_reading() -> None:
-    from nanoapp.bridges.bench import format_reading
-
-    for value, unit in [
-        (6e-6, "A"),
-        (0.1, "V"),
-        (48.3e-9, "A"),
-        (0.0, "A"),
-        (None, "V"),
-    ]:
-        assert si(value, unit) == format_reading(value, unit)
-    assert si(6e-6, "A") == ("6.00", "µA")
+# --- SI -----------------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(

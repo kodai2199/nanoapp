@@ -184,7 +184,7 @@ def test_what_the_bench_lacks_does_not_refuse_an_add(fake, made):
     assert len(queue.view().entries) == 1
 
 
-def test_adding_works_while_on_and_while_held(fake, made):
+def test_adding_works_while_on_and_while_kept(fake, made):
     queue = made()
     queue.add(sweep())
     queue.run()

@@ -4,7 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = ["nanoapp-sdk"]
 
-# A test plugin: a driver with a hold-only kind, a zeroable one and one whose level and
+# A test plugin: a driver with a keep-only kind, a zeroable one and one whose level and
 # reading are named unlike its setting, and an experiment for each, so the live bench
 # can bind them. No dev group, so its environment needs no network.
 [tool.uv]
@@ -23,9 +23,9 @@ kind = "driver"
 format = 2
 name = "Kind probe"
 kinds = [
-  { name = "FrequencySource", label = { en = "Frequency source", it = "Sorgente di frequenza" }, methods = ["set_frequency", "frequency"], limits = ["max_frequency"], limit_units = { max_frequency = "Hz" }, readings = [["frequency", "Hz", "frequency"]], setting = ["frequency", "Hz", "set_frequency"], level = "frequency", bound = "max_frequency", zero = 0.0, at_end = ["hold"] },
-  { name = "DCSource", label = { en = "DC source", it = "Sorgente DC" }, methods = ["set_level", "level"], limits = ["max_level", "max_step", "step_delay"], limit_units = { max_level = "V", max_step = "V", step_delay = "s" }, readings = [["level", "V", "level"]], setting = ["level", "V", "set_level"], level = "level", bound = "max_level", zero = 0.0, at_end = ["zero", "hold"] },
-  { name = "OddSource", label = { en = "Odd source", it = "Sorgente strana" }, methods = ["set_v", "get_v"], limits = ["max_v", "max_step", "step_delay"], limit_units = { max_v = "V", max_step = "V", step_delay = "s" }, readings = [["v_meas", "V", "get_v"]], setting = ["voltage", "V", "set_v"], level = "get_v", bound = "max_v", zero = 0.0, at_end = ["zero", "hold"] },
+  { name = "FrequencySource", label = { en = "Frequency source", it = "Sorgente di frequenza" }, methods = ["set_frequency", "frequency"], limits = ["max_frequency"], limit_units = { max_frequency = "Hz" }, readings = [["frequency", "Hz", "frequency"]], setting = ["frequency", "Hz", "set_frequency"], level = "frequency", bound = "max_frequency", zero = 0.0, at_end = ["keep"] },
+  { name = "DCSource", label = { en = "DC source", it = "Sorgente DC" }, methods = ["set_level", "level"], limits = ["max_level", "max_step", "step_delay"], limit_units = { max_level = "V", max_step = "V", step_delay = "s" }, readings = [["level", "V", "level"]], setting = ["level", "V", "set_level"], level = "level", bound = "max_level", zero = 0.0, at_end = ["zero", "keep"] },
+  { name = "OddSource", label = { en = "Odd source", it = "Sorgente strana" }, methods = ["set_v", "get_v"], limits = ["max_v", "max_step", "step_delay"], limit_units = { max_v = "V", max_step = "V", step_delay = "s" }, readings = [["v_meas", "V", "get_v"]], setting = ["voltage", "V", "set_v"], level = "get_v", bound = "max_v", zero = 0.0, at_end = ["zero", "keep"] },
 ]
 channels = [
   { name = "ref", kinds = ["FrequencySource"] },

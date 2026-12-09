@@ -14,7 +14,7 @@ AppDialog {
     objectName: "zeroingSheet"
 
     readonly property bool stuck: Bench.stuck && !Bench.closing
-    // With no channel held there is nothing to bring to zero: no sheet to flash and block clicks.
+    // With no channel kept on there is nothing to bring to zero: no sheet to flash and block clicks.
     readonly property bool needed: Bench.closing && bound.length > 0 || stuck
     // The outputs are on their way to zero and the bench waits for them: "Stay" is there from the
     // start, "Leave anyway" once `lateAfter` milliseconds have passed.

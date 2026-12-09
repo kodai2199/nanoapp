@@ -130,7 +130,7 @@ class RunView:
     busy: bool
     exporting: bool = False
     layout: Mapping | None = None  # {"columns", "plots"}, once the run's layout ran
-    held: tuple[tuple[str, str, float | None, str], ...] = ()
+    kept: tuple[tuple[str, str, float | None, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -398,7 +398,7 @@ class _Go:
     export_problems: tuple[str, ...] = ()
     exporting: bool = False  # the exports of the ending are being written
     layout: Mapping | None = None  # the run's layout, once it came
-    held: tuple[tuple[str, str, float | None, str], ...] = ()
+    kept: tuple[tuple[str, str, float | None, str], ...] = ()
 
 
 _IDLE = RunView(
@@ -641,7 +641,7 @@ class RunControl:
             if code == "bench-busy" or error.detail in (None, ""):
                 detail = ()
             elif isinstance(error.detail, (tuple, list)):
-                # held (role, channel, value, unit), output-not-zero (role, value)
+                # kept (role, channel, value, unit), output-not-zero (role, value)
                 detail = tuple(error.detail)
             else:
                 detail = (error.detail,)
@@ -685,7 +685,7 @@ class RunControl:
             converted,
             accept_no_limits=loan.accepted,
             save=save_to,
-            held=loan.held,
+            kept=loan.kept,
             roles=request.roles,
             confirmation=request.confirmation,
         )
@@ -767,13 +767,13 @@ class RunControl:
             )
         folder = None if result is None else result.folder
         kinds = [] if folder is None else self._kinds()
-        held = self._quietly(self._held_rows, go, told) or ()
+        kept = self._quietly(self._kept_rows, go, told) or ()
         with go.lock:
             if go.ended:
                 return
             go.ended = True
             go.result = told
-            go.held = held
+            go.kept = kept
         try:
             self._quietly(
                 self._apply,
@@ -1081,7 +1081,7 @@ class RunControl:
                 go.safe, go.not_safe, go.error, go.error_detail, go.no_limits,
                 go.simulated, go.exported, go.export_problems,
                 None if guard is None else guard.awake, go.busy, go.exporting,
-                copy.deepcopy(go.layout), go.held,
+                copy.deepcopy(go.layout), go.kept,
             )  # fmt: skip
 
     def wait(self, timeout: float | None = None) -> RunResult | None:
@@ -1339,11 +1339,11 @@ class RunControl:
             self._changed(soft=soft)
 
     @staticmethod
-    def _held_rows(go: _Go, result: RunResult) -> tuple:
-        """What the run left held, `(role, channel, value, unit)`: the channel is
+    def _kept_rows(go: _Go, result: RunResult) -> tuple:
+        """What the run left on, `(role, channel, value, unit)`: the channel is
         `instrument:channel` text of what the run bound (`result.bound`; "" when unknown)."""
         rows = []
-        for binding, item in (result.held or {}).items():
+        for binding, item in (result.kept or {}).items():
             if not isinstance(item, Mapping):
                 continue
             channel = (result.bound or {}).get(binding, "")
@@ -1454,7 +1454,7 @@ class RunControl:
             entry = plugins.resolve(plugins.find(self._folders), driver, "driver")
             decl = driver_decl(entry.declared).kinds.get(role.kind)
         except StopIteration, plugins.PluginNotFound, ValueError:
-            return ("zero", "hold")  # the start's own check says what is wrong
+            return ("zero", "keep")  # the start's own check says what is wrong
         return decl.at_end if decl is not None else ()
 
     def _lend_names(self, entry, request: Request) -> list[str]:

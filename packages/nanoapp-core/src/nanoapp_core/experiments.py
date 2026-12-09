@@ -40,7 +40,7 @@ _ORDER = (
     "not-connected",
     "limits-incomplete",
     "no-limits",
-    "held",
+    "kept",
     "output-not-zero",
     "bench-busy",
 )
@@ -54,7 +54,7 @@ class Blocker:
     not-safe (role, channel), preparing (plugin), missing-role (role, kind), wrong-kind (role,
     kind wanted, kind bound; a fourth item, the methods the bound driver's kind lacks, when the
     kind is the right one), not-connected (role, instrument), limits-incomplete (role),
-    no-limits (role), held (role, channel, value, unit: a run left it held and this
+    no-limits (role), kept (role, channel, value, unit: a run left it on and this
     experiment does not use it; role is the bench's name for it, "sources[2]" in a list),
     output-not-zero (role, value), bench-busy (), wrong-shape (role, shape
     the experiment wants: the bench gave a channel for a list or a list for a single role),
@@ -185,7 +185,7 @@ def blockers(
 
     Every fact comes from a field of `view`. `prepared` None skips the environment check
     (an `Entry` does not know its folder; `offers` supplies it). `roles` is the request's
-    `roles` (role -> None, a pick or a tuple of picks, read by their `.channel`): a held
+    `roles` (role -> None, a pick or a tuple of picks, read by their `.channel`): a kept
     channel blocks unless the request would use it; `None`, or a role it does not name,
     means every bench channel of the role.
     """
@@ -206,12 +206,12 @@ def blockers(
         used = _used_channels(entry, view, roles)
         for item in view.roles:
             if (
-                item.held is not None
-                and not item.hold_only
+                item.kept is not None
+                and not item.keep_only
                 and item.channel is not None
                 and item.channel not in used
             ):
-                found.append(Blocker("held", (item.name, item.channel, *item.held)))
+                found.append(Blocker("kept", (item.name, item.channel, *item.kept)))
     if view is not None and (
         view.zero.state == "running"
         or view.paused
@@ -296,7 +296,7 @@ def _pick_blockers(wanted, role, view: BenchView | None) -> list[Blocker]:
             found.append(Blocker("limits-incomplete", (name,)))
         elif role.limits_state == "none":
             found.append(Blocker("no-limits", (name,)))
-    taken = role.held is not None or role.hold_only  # a held channel is taken over
+    taken = role.kept is not None or role.keep_only  # a kept channel is taken over
     if role.output is not None and role.output != role.zero and not taken:
         found.append(Blocker("output-not-zero", (name, role.output)))
     return found

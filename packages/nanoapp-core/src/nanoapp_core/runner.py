@@ -90,8 +90,8 @@ class Refused(Exception):
     not_safe_unknown: bool = False
     # a request whose picks do not fit: `{"field", "message"}`, each on the form's own field
     problems: tuple[Mapping, ...] = ()
-    # a channel the bench holds that no role of the run uses: (role, channel, value, unit)
-    held: tuple = ()
+    # a channel the bench keeps on that no role of the run uses: (role, channel, value, unit)
+    kept: tuple = ()
 
 
 class StoppedBeforeStart(Refused):
@@ -126,9 +126,9 @@ class RunResult:
     safe: bool
     not_safe: tuple[str, ...]
     folder: Path | None = None  # the run folder, when the run was saved
-    # binding -> {"value", "unit"}: channels the run left held (its `safe` reply's `held`)
-    held: Mapping[str, Mapping] = field(default_factory=dict)
-    started_held: tuple[str, ...] = ()  # bindings the run took over already held
+    # binding -> {"value", "unit"}: channels the run left on (its `safe` reply's `kept`)
+    kept: Mapping[str, Mapping] = field(default_factory=dict)
+    started_kept: tuple[str, ...] = ()  # bindings the run took over already kept
     problems: tuple[
         Mapping, ...
     ] = ()  # {"field", "message"}: why the worker refused to start
@@ -173,11 +173,11 @@ def _ending(run, name: str) -> dict:
     return {} if held is None or held[1] is None else {"at_end": held[1]}
 
 
-def held_text(binding: str, value: float | None, unit: str) -> str:
-    """The log line for a channel a run left held (the one place the words live)."""
+def kept_text(binding: str, value: float | None, unit: str) -> str:
+    """The log line for a channel a run left on on (the one place the words live)."""
     if value is None:
-        return f"{binding} held, value not known"
-    return f"{binding} held at {value:.3f} {unit}"
+        return f"{binding} kept on, value not known"
+    return f"{binding} kept on at {value:.3f} {unit}"
 
 
 def _channel_text(instrument: str, channel: str | None) -> str:
@@ -338,8 +338,8 @@ class _Run:
         self.roles = dict(roles)  # experiment argument -> (instrument, channel)
         self.kinds: dict[str, str] = {}  # binding name -> its kind
         # binding name -> {"value", "unit"} of a channel a driver left as it is at the end
-        self.held_channels: dict[str, dict] = {}
-        self.started_held: tuple[str, ...] = ()  # bindings taken over already held
+        self.kept_channels: dict[str, dict] = {}
+        self.started_kept: tuple[str, ...] = ()  # bindings taken over already held
         self.problems: tuple[
             Mapping, ...
         ] = ()  # the worker refused to start with these
@@ -594,7 +594,7 @@ class Runner:
         *,
         accept_no_limits: bool | Collection[str] = False,
         save: SaveTo | None = None,
-        held: Mapping[str, tuple[float | None, str]] | None = None,
+        kept: Mapping[str, tuple[float | None, str]] | None = None,
         roles: Mapping[str, None | Pick | tuple[Pick, ...]] | None = None,
         confirmation: Sequence[object] = (),
     ) -> str:
@@ -624,7 +624,7 @@ class Runner:
         return self._start(
             lambda: self._check(experiment, params, accept_no_limits, roles),
             accept_no_limits,
-            held,
+            kept,
             save,
             tuple(confirmation),
         )
@@ -654,7 +654,7 @@ class Runner:
             (list(inputs), list(sources)),
         )
 
-    def _start(self, check, accept_no_limits, held, save, confirmation, analysis=None):
+    def _start(self, check, accept_no_limits, kept, save, confirmation, analysis=None):
         """`start`'s body; `check` says what runs, `analysis` the inputs of an analysis."""
         pending: _Run | None = None
         ctx: dict[str, bool] = {}  # over: start() is settled; again: Ctrl+C came again
@@ -677,11 +677,11 @@ class Runner:
             previous = run
         try:
             entry, bound, used, values, chosen = check()
-            taken = self._take_over(bound, held or {})
+            taken = self._take_over(bound, kept or {})
             pending = _Run(uuid.uuid4().hex[:12], bound, used)
             pending.picks = chosen
             pending.confirmation = confirmation
-            pending.started_held = taken
+            pending.started_kept = taken
             if analysis is not None:
                 pending.inputs, pending.sources = analysis
             with self._lock:
@@ -724,22 +724,22 @@ class Runner:
                 raise
             raise outcome from None
 
-    def _take_over(self, roles, held: Mapping) -> tuple[str, ...]:
-        """The bindings on a channel the bench holds (`start`'s `held`, by `instrument:channel`
-        text); a held channel no role binds refuses the start."""
+    def _take_over(self, roles, kept: Mapping) -> tuple[str, ...]:
+        """The bindings on a channel the bench keeps on (`start`'s `kept`, by `instrument:channel`
+        text); a kept channel no role binds refuses the start."""
         bound = {_channel_text(i, c): name for name, (i, c) in roles.items()}
-        for text, (value, unit) in held.items():
+        for text, (value, unit) in kept.items():
             if text not in bound:
                 shown = (
                     "at an unknown value" if value is None else f"at {value:.3f} {unit}"
                 )
                 error = Refused(
-                    f"{text} is held {shown}: zero it on the bench, or run an "
+                    f"{text} is kept on {shown}: zero it on the bench, or run an "
                     f"experiment that uses it."
                 )
-                error.held = (self._bench_role(text), text, value, unit)
+                error.kept = (self._bench_role(text), text, value, unit)
                 raise error
-        return tuple(name for text, name in bound.items() if text in held)
+        return tuple(name for text, name in bound.items() if text in kept)
 
     def _refuse_absent(self, label: str) -> None:
         """Refuse a run that uses a list item bound to an instrument this PC lacks."""
@@ -880,7 +880,7 @@ class Runner:
                 plugins.resolve(self.plugins, driver, "driver").declared
             )
         except KeyError, PluginNotFound, ValueError:
-            return ("zero", "hold")  # `_check_pick` says what is wrong with the binding
+            return ("zero", "keep")  # `_check_pick` says what is wrong with the binding
         decl = offer.kinds.get(item.kind)
         return decl.at_end if decl is not None else ()
 
@@ -1263,7 +1263,7 @@ class Runner:
         }
         bench = {
             "roles": self._record_roles(entry, run, kinds),
-            "started_held": list(run.started_held),
+            "started_kept": list(run.started_kept),
             "instruments": run.instrument_rows,
             "safe": None,
             "not_safe": [],
@@ -1343,7 +1343,7 @@ class Runner:
 
     def _record_roles(self, entry, run: _Run, kinds: Mapping[str, str]) -> list[dict]:
         """One row per binding: where it is, its settings (hidden ones left out) and its
-        ending; `held` comes at the end."""
+        ending; `kept` comes at the end."""
         try:
             decls = self._kind_decls(entry, run.roles, run.picks)
         except Exception:  # the checks passed: only a stale bench gets here
@@ -1371,7 +1371,7 @@ class Runner:
                     "settings": settings,
                     "at_end": ending,
                     "limit_units": dict(held[0].limit_units) if held else {},
-                    "held": None,
+                    "kept": None,
                 }
             )
         return rows
@@ -1533,8 +1533,8 @@ class Runner:
                     writer.record,
                     safe=safe,
                     not_safe=list(not_safe),
-                    roles=_with_held(
-                        writer.record["source"]["bench"]["roles"], run.held_channels
+                    roles=_with_kept(
+                        writer.record["source"]["bench"]["roles"], run.kept_channels
                     ),
                 )
             }
@@ -1867,7 +1867,7 @@ class Runner:
                 not_safe = self._make_safe(run, notes)
                 if not not_safe:
                     self._guard(run, notes, "log the outputs", self._log_zero, run)
-                self._guard(run, notes, "log the held outputs", self._log_held, run)
+                self._guard(run, notes, "log the kept outputs", self._log_kept, run)
             made_safe = True
             for name in run.touched():
                 if name in run.lost_names:
@@ -1942,8 +1942,8 @@ class Runner:
                 safe=safe,
                 not_safe=unsafe,
                 folder=run.folder,
-                held=dict(run.held_channels),
-                started_held=run.started_held,
+                kept=dict(run.kept_channels),
+                started_kept=run.started_kept,
                 problems=run.problems,
                 started=not run.unstarted(),
                 safed=tuple(run.safe_targets()),
@@ -2029,11 +2029,11 @@ class Runner:
                 run, "info", f"Outputs brought to zero: {', '.join(zeroed)}"
             )
 
-    def _log_held(self, run: _Run) -> None:
-        """Say, in the run's log, which outputs the run left held and at what."""
-        for binding, item in run.held_channels.items():
+    def _log_kept(self, run: _Run) -> None:
+        """Say, in the run's log, which outputs the run left on and at what."""
+        for binding, item in run.kept_channels.items():
             if isinstance(item, Mapping):
-                text = held_text(
+                text = kept_text(
                     binding, item.get("value"), str(item.get("unit") or "")
                 )
                 self._core_line(run, "info", text)
@@ -2062,7 +2062,7 @@ class Runner:
         )
         results = reply.get("results") if isinstance(reply, dict) else None
         if isinstance(reply, dict):  # channels the driver left as they are (step 3b-2)
-            run.held_channels.update(reply.get("held") or {})
+            run.kept_channels.update(reply.get("kept") or {})
         texts = []
         for argument, message in (results or {}).items():
             if message is None:
@@ -2235,15 +2235,15 @@ def _still_unsafe(reason: str) -> Refused:
     return error
 
 
-def _with_held(rows: Sequence[Mapping], held: Mapping[str, Mapping]) -> list[dict]:
+def _with_kept(rows: Sequence[Mapping], kept: Mapping[str, Mapping]) -> list[dict]:
     """The record's role rows with what each channel was left at: `{value, unit}` or None."""
     found = []
     for row in rows:
-        left = held.get(row["name"])
+        left = kept.get(row["name"])
         found.append(
             {
                 **row,
-                "held": (
+                "kept": (
                     {"value": left.get("value"), "unit": left.get("unit")}
                     if isinstance(left, Mapping)
                     else None

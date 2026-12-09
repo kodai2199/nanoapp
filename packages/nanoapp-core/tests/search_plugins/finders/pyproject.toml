@@ -31,7 +31,7 @@ kind = "driver"
 format = 2
 name = "Pair finder"
 kinds = [
-  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
 ]
 channels = [
   { name = "a", kinds = ["SourceMeter"] },
@@ -44,7 +44,7 @@ kind = "driver"
 format = 2
 name = "Bare finder"
 kinds = [
-  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
 ]
 channels = [
   { name = "a", kinds = ["SourceMeter"] },
@@ -57,7 +57,7 @@ kind = "driver"
 format = 2
 name = "Empty finder"
 kinds = [
-  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
 ]
 channels = [
   { name = "a", kinds = ["SourceMeter"] },
@@ -70,7 +70,7 @@ kind = "driver"
 format = 2
 name = "Sleeping finder"
 kinds = [
-  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
 ]
 channels = [
   { name = "a", kinds = ["SourceMeter"] },
@@ -83,7 +83,7 @@ kind = "driver"
 format = 2
 name = "Raising finder"
 kinds = [
-  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
 ]
 channels = [
   { name = "a", kinds = ["SourceMeter"] },
@@ -96,7 +96,7 @@ kind = "driver"
 format = 2
 name = "Crashing finder"
 kinds = [
-  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
 ]
 channels = [
   { name = "a", kinds = ["SourceMeter"] },
@@ -109,7 +109,7 @@ kind = "driver"
 format = 2
 name = "Plain driver"
 kinds = [
-  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
 ]
 channels = [
   { name = "a", kinds = ["SourceMeter"] },
@@ -121,7 +121,7 @@ kind = "driver"
 format = 2
 name = "Pretend finder"
 kinds = [
-  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "hold"] },
+  { name = "SourceMeter", label = { en = "Source meter", it = "Source meter" }, methods = ["set_voltage", "measure_voltage", "measure_current"], limits = ["max_voltage", "max_step", "step_delay"], limit_units = { max_voltage = "V", max_step = "V", step_delay = "s" }, readings = [["voltage", "V", "measure_voltage"], ["current", "A", "measure_current"]], setting = ["voltage", "V", "set_voltage"], level = "measure_voltage", bound = "max_voltage", zero = 0.0, at_end = ["zero", "keep"] },
 ]
 channels = [
   { name = "a", kinds = ["SourceMeter"] },

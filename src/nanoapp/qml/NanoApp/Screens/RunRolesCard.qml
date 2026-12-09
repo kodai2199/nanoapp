@@ -19,7 +19,7 @@ Rectangle {
     property var picks: ({})
     property var hidden: []
     property var problems: ({})
-    // the bench's roles (`Bench.roles`): which channel is held, and at what
+    // the bench's roles (`Bench.roles`): which channel is kept, and at what
     property var benchRoles: []
     property bool locked: false
     // Only an experiment with something to choose has the card: a list, an optional role, or settings.
@@ -55,10 +55,10 @@ Rectangle {
         return root.choicesFor(role, null)[0]?.channel ?? ""
     }
 
-    function heldOf(pick) {
+    function keptOf(pick) {
         if (!pick)
             return null
-        return root.benchRoles.find(item => item.channel === pick.channel && item.held)?.held ?? null
+        return root.benchRoles.find(item => item.channel === pick.channel && item.kept)?.kept ?? null
     }
 
     implicitHeight: column.implicitHeight + Theme.space4 * 2
@@ -130,7 +130,7 @@ Rectangle {
                         choices: root.choicesFor(block.role, row.pick)
                         hidden: root.hidden
                         problems: root.problems
-                        held: root.heldOf(row.pick)
+                        kept: root.keptOf(row.pick)
                         locked: root.locked
                         count: block.mine.length
                         onChannelChosen: channel => root.channelChosen(block.role.name, row.index, channel)

@@ -153,7 +153,7 @@ def test_the_analysis_runs_and_leaves_a_record_whose_source_is_the_runs(
 
     record = read_record(folder)
     raw = record.raw
-    assert raw["format"] == 2 and raw["state"] == "done" and raw["error"] is None
+    assert raw["format"] == 3 and raw["state"] == "done" and raw["error"] is None
     assert raw["made_by"]["kind"] == "analysis"
     assert (raw["made_by"]["plugin"], raw["made_by"]["entry"]) == (
         "means",
@@ -249,7 +249,7 @@ def test_nothing_is_asked_of_any_instrument_and_the_runs_are_left_as_they_were(
     assert {name for name, _ in r.pids} == {"experiment"}  # no driver process
     assert {p.name: p.read_bytes() for a in runs for p in a.iterdir()} == before
     kinds = {e.kind for e in r.events}
-    assert "instrument" not in kinds and "held" not in kinds
+    assert "instrument" not in kinds and "kept" not in kinds
 
 
 def test_the_events_say_the_run_started_and_ended(rig, runs):

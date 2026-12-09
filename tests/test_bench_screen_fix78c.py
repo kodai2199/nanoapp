@@ -108,7 +108,7 @@ def test_c3_a_moved_member_keeps_its_editor(bench_screen: Make) -> None:
         roles=(
             base.roles[0],
             replace(first, channel=second.channel),
-            replace(second, channel=first.channel, held=None),
+            replace(second, channel=first.channel, kept=None),
         ),
     )
     screen.show(
@@ -183,7 +183,7 @@ def test_c5_long_kind_labels_elide_and_never_reach_the_reading(
     checked = 0
     for row in screen.items("channelRow"):
         kinds = row.named_below("channelKinds")
-        for name in ("channelReading", "heldLine"):
+        for name in ("channelReading", "keptLine"):
             if not items_named(row.item(), name):
                 continue
             reading = row.named_below(name)
@@ -258,10 +258,10 @@ def test_c10_the_toggle_says_what_it_does(bench_screen: Make) -> None:
 def test_c10_the_readings_of_all_rows_end_at_the_same_edge(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
     (card,) = screen.items("benchList")
-    held = screen.items("memberHeld")
+    kept = screen.items("memberKept")
     plain = screen.items("memberReading")
-    assert len(held) == 1 and len(plain) == 1
-    a = held[0].rect_in(card)
+    assert len(kept) == 1 and len(plain) == 1
+    a = kept[0].rect_in(card)
     b = plain[0].rect_in(card)
     assert abs(a.right() - b.right()) < 0.5
 

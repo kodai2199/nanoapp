@@ -22,7 +22,7 @@ def _load(name, path):
     return module
 
 
-rig = _load("live_walks_held_rig", HERE / "held_rig.py")
+rig = _load("live_walks_kept_rig", HERE / "kept_rig.py")
 make_rig, token = rig.make_rig, rig.token
 until, filemeter, support = rig.until, rig.filemeter, rig.support
 
@@ -202,7 +202,7 @@ HOLD = {
 }
 
 
-def test_zero_leaves_a_hold_only_kind_where_it_is_and_still_zeroes_the_others(
+def test_zero_leaves_a_keep_only_kind_where_it_is_and_still_zeroes_the_others(
     make_rig, tmp_path
 ):
     bench_ = probe_rig(make_rig, tmp_path, HOLD)
@@ -220,7 +220,7 @@ def test_zero_leaves_a_hold_only_kind_where_it_is_and_still_zeroes_the_others(
     assert ("aux", "set_level", 0.0) in sent(tmp_path)
 
 
-def test_closing_leaves_a_hold_only_kind_where_it_is_and_reports_nothing(
+def test_closing_leaves_a_keep_only_kind_where_it_is_and_reports_nothing(
     make_rig, tmp_path
 ):
     bench_ = probe_rig(make_rig, tmp_path, HOLD)
@@ -249,8 +249,8 @@ def blocker_codes(**role):
         choices=(),
         accepted=True,
         limits_state="ok",
-        held=None,
-        hold_only=False,
+        kept=None,
+        keep_only=False,
         output=None,
         zero=0.0,
         walk=None,
@@ -281,8 +281,8 @@ def test_a_channel_at_its_kinds_own_zero_does_not_block_and_away_from_it_does():
     assert "output-not-zero" not in blocker_codes(zero=0.0, output=0.0)
 
 
-def test_a_hold_only_kind_never_blocks_for_its_output():
-    assert "output-not-zero" not in blocker_codes(hold_only=True, output=500.0)
+def test_a_keep_only_kind_never_blocks_for_its_output():
+    assert "output-not-zero" not in blocker_codes(keep_only=True, output=500.0)
 
 
 # a walk's start read back is checked as the SDK's own walks check it

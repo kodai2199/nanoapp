@@ -21,6 +21,17 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 
+# The channel sense of "hold": an ending value ("zero" or "hold"), the held channel and its code names, and the
+# Italian words that said it. The queue's own "hold" (entry kind, hold points, held reasons) is not matched.
+_HOLD_ENDING = (
+    r"""(?i)at_end\s*=\s*["'(\[]+\s*["']hold["']|["']zero["']\s*,\s*["']hold["']|["']hold["']\s*,\s*["']zero["']"""
+    r"""|\b(?:atEnd|endingDefault|endings?|at_end)\b[^\n]*["']hold["']|zero\|hold|hold\|zero|\bmantieni\b"""
+)
+_HELD_CHANNEL = (
+    r"(?i)held channels?|channels? (?:are |is )?held\b|left held|\bheld at (?:\d|%)|%1 (?:is )?held\b"
+    r"|\bHeldChannel|started_held|holdOnly|hold_only|hold-only|mantenut[oiae]\b|canal[ei] mantenut"
+)
+
 # The retired names: name -> regular expression. An identifier, a string or a comment that matches is a fault.
 RETIRED: dict[str, str] = {
     # "Group" for a line of work is the project. The verbs "grouped" and "grouping" are plain English.
@@ -37,6 +48,9 @@ RETIRED: dict[str, str] = {
     "Step delay": r"Step delay",
     "data directory": r"(?i)data director(?:y|ies)",
     "preferences": r"(?i)\bpreferences\b|\bpreferenz[ae]\b",
+    # "Hold" is the queue's alone (hold points, a held queue, Hold after this run); a channel left on is kept.
+    "hold as a channel's ending": _HOLD_ENDING,
+    "a held channel": _HELD_CHANNEL,
 }
 
 # A data key that holds a plugin's name is "plugin"; "driver" is the instrument's driver, never the key.
@@ -172,6 +186,11 @@ ALLOWED: list[Allowed] = [
         r"^guide/(en|it)/write/",
         r"dependency-groups|`dev` group|gruppo `dev`",
         "uv's dependency groups (`[dependency-groups]`, the `dev` group): the tool's word, in the SDK pages",
+    ),
+    Allowed(
+        r"^packages/nanoapp-sdk/tests/test_(ending|kinds_data)\.py$",
+        r"\"hold\"",
+        'the tests that the old ending name "hold" is refused with a message that names "keep"',
     ),
     # A form's parameters sit under a heading, a "group" (M6.4 F10: `Param(group=...)`, `Group(text,
     # folded=)`, the manifest keys `group` and `folded`, the bridge's `groups`). It is not the retired
@@ -394,6 +413,36 @@ PLANTED = [
     ("specs/m9_x_frame/a.html", '<div class="eyebrow">Group</div>', "group"),
     ("README.md", "The data directory holds runs.", "data directory"),
     (
+        "plugins/p/a.py",
+        'gate: kinds.SourceMeter = Role(at_end=("hold", "zero"))',
+        "hold as a channel's ending",
+    ),
+    (
+        "src/nanoapp/qml/NanoApp/Screens/A.qml",
+        'if (pick.atEnd === "hold")',
+        "hold as a channel's ending",
+    ),
+    (
+        "src/nanoapp/bridges/a.py",
+        'if endings == ("hold",):',
+        "hold as a channel's ending",
+    ),
+    (
+        "src/nanoapp/i18n/app_it.ts",
+        "<translation>Mantieni</translation>",
+        "hold as a channel's ending",
+    ),
+    ("src/nanoapp/qml/A.qml", 'qsTr("%1 held at %2")', "a held channel"),
+    ("src/nanoapp/qml/A.qml", 'qsTr("a held channel")', "a held channel"),
+    (
+        "src/nanoapp/i18n/app_it.ts",
+        "<translation>mantenuto a %1</translation>",
+        "a held channel",
+    ),
+    ("src/nanoapp_core/a.py", "class HeldChannel: ...", "a held channel"),
+    ("src/nanoapp_core/a.py", 'row["started_held"] = []', "a held channel"),
+    ("src/nanoapp/bridges/a.py", '"holdOnly": role.hold_only', "a held channel"),
+    (
         "plugins/p/bench.toml",
         'driver = "sim-source-meter"',
         'a key "driver" holding a plugin name',
@@ -428,6 +477,17 @@ def test_a_planted_retired_name_is_found(
         ("specs/m0_foundations.html", "<p>One uv workspace holds the app.</p>"),
         ("src/nanoapp/qml/A.qml", 'qsTr("Bring outputs to zero first.")'),
         ("src/nanoapp/qml/A.qml", 'qsTr("Largest jump")'),
+        # the queue's own "hold": hold points, a held queue, Hold after this run
+        ("src/nanoapp/qml/A.qml", 'qsTr("Hold after this run")'),
+        ("src/nanoapp/qml/A.qml", 'qsTr("Held here, as you asked")'),
+        ("src/nanoapp/qml/A.qml", 'qsTr("Hold before this run")'),
+        ("src/nanoapp/bridges/queue.py", 'if entry.kind == "hold":'),
+        ("src/nanoapp/bridges/queue.py", "queue.hold_after = True  # a hold point"),
+        (
+            "src/nanoapp/i18n/app_it.ts",
+            "<translation>Attendi dopo questa misura</translation>",
+        ),
+        ("src/nanoapp/qml/A.qml", 'qsTr("%1 kept on at %2")'),
     ],
 )
 def test_the_tools_own_words_pass(tmp_path: Path, path: str, line: str) -> None:

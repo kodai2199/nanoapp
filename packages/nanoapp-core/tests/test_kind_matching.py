@@ -235,7 +235,7 @@ def test_log_zero_says_the_zero_and_unit_of_each_setting():
             ),
             "zero",
         ),
-        "held": (
+        "kept": (
             dict(name="SourceMeter", setting=("voltage", "V", "set_voltage")),
             "hold",
         ),
@@ -269,7 +269,7 @@ def test_a_live_kind_comes_from_the_drivers_declaration():
                 "level": "frequency",
                 "bound": "max_frequency",
                 "zero": 10.0,
-                "at_end": ["hold", "zero"],
+                "at_end": ["keep", "zero"],
             }
         ],
         "channels": [{"name": "a", "kinds": ["Gen"]}],
@@ -280,7 +280,7 @@ def test_a_live_kind_comes_from_the_drivers_declaration():
     assert (kind.bound, kind.zero, kind.at_end) == (
         "max_frequency",
         10.0,
-        ("hold", "zero"),
+        ("keep", "zero"),
     )
     assert kind.label == {"en": "Generator"}
     # The hand-set check uses the kind's own bound, not a voltage's.

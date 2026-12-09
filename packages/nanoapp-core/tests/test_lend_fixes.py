@@ -1,5 +1,5 @@
 """Lending, after the second look: a loan only reads the run it expects, and exactly
-one of `give_back` and `reclaim` records the ending. Races are held on a seam
+one of `give_back` and `reclaim` records the ending. Races are kept on a seam
 (`LiveBench._record_end`), never won by luck."""
 
 from __future__ import annotations

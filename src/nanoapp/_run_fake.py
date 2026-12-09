@@ -552,11 +552,11 @@ def _done() -> Scene:
     )  # fmt: skip
 
 
-def _done_held() -> Scene:
-    """A run that ended with its gate left held (F8): the result line says where."""
+def _done_kept() -> Scene:
+    """A run that ended with its gate left on (F8): the result line says where."""
     return _ended(
-        "done", TOTAL, line(63.5, "Gate held at 1.200 V"), line(64, "State: done"),
-        done=TOTAL, elapsed=64.0, held=(("gate", "smu1:a", 1.2, "V"),),
+        "done", TOTAL, line(63.5, "Gate kept on at 1.200 V"), line(64, "State: done"),
+        done=TOTAL, elapsed=64.0, kept=(("gate", "smu1:a", 1.2, "V"),),
     )  # fmt: skip
 
 
@@ -837,7 +837,7 @@ STATES: dict[str, Callable[[], Scene]] = {
         opened=LOCKIN,
         declared={LOCKIN: lockin_declared()},
         layout=lockin_layout(),
-        bench="lockin-form",  # the lock-in, a list of two sources (one held) and the voltmeter its meter may take
+        bench="lockin-form",  # the lock-in, a list of two sources (one kept on) and the voltmeter its meter may take
     ),
     "confirm-form": lambda: Scene(
         (pulses_offer(), transfer_offer()),
@@ -869,7 +869,7 @@ STATES: dict[str, Callable[[], Scene]] = {
         "making safe", log=log_of(47, line(39, "State: making safe"))
     ),
     "done": _done,
-    "done-held": _done_held,
+    "done-kept": _done_kept,
     "family": _family,
     "curves": _curves,
     "map": lambda: _mapped("R"),
@@ -903,7 +903,7 @@ STATES: dict[str, Callable[[], Scene]] = {
     ),
     "leaving-run": lambda: replace(_going(), leaving="asking"),
     # the bench holds a channel a run left (`_bench_fake`'s lists state): leaving brings it to zero
-    "leaving-held": lambda: replace(
+    "leaving-kept": lambda: replace(
         Scene(
             (lockin_offer(), resistance_offer()),
             opened=LOCKIN,

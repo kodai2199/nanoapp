@@ -1,5 +1,5 @@
 """The form's roles (M6.4, step 7a): a row for a role of one channel, an optional role with "None", a list with
-its picks, settings in the row, how a pick ends, what is held, "Add a ..." and the remove button, Alt+Up and
+its picks, settings in the row, how a pick ends, what is kept on, "Add a ..." and the remove button, Alt+Up and
 Alt+Down, the problems under a row, and the "Writes:" line. Drawn on the lock-in sweep's form (`lockin-form`:
 a lock-in, a list of two sources with settings, an optional meter), by keys and by mouse."""
 
@@ -248,10 +248,10 @@ def test_a_wrong_setting_says_why_under_it(experiments_screen: Make) -> None:
     screen.shown.wait_until(lambda: not page.run.canStart, "Start off")
 
 
-# 3. how a pick ends, and what is held
+# 3. how a pick ends, and what is kept on
 
 
-def test_a_pick_that_can_end_two_ways_asks_and_a_hold_only_one_does_not(
+def test_a_pick_that_can_end_two_ways_asks_and_a_keep_only_one_does_not(
     experiments_screen: Make,
 ) -> None:
     screen, page = lockin(experiments_screen)
@@ -264,11 +264,11 @@ def test_a_pick_that_can_end_two_ways_asks_and_a_hold_only_one_does_not(
     )  # the default while the form says nothing
     segment(screen, ending, 0.75)
     screen.shown.wait_until(
-        lambda: page.run.picks["sources"][0]["atEnd"] == "hold", "hold"
+        lambda: page.run.picks["sources"][0]["atEnd"] == "keep", "keep"
     )
     assert (
         rows(screen, "sources")[0].named_below("pickEnding").property("currentValue")
-        == "hold"
+        == "keep"
     )
     assert second.named_below("pickEnding").property("currentValue") == "zero"
     # keys: Left on the focused row goes back to Zero
@@ -279,11 +279,11 @@ def test_a_pick_that_can_end_two_ways_asks_and_a_hold_only_one_does_not(
     )
 
 
-def test_a_held_channel_says_where_it_is_held(experiments_screen: Make) -> None:
+def test_a_kept_channel_says_where_it_is_kept(experiments_screen: Make) -> None:
     screen, _ = lockin(experiments_screen)
     first, second = rows(screen, "sources")
-    assert first.named_below("pickHeld").property("text") == "held at 0.500 V"
-    assert not items_named(second.item(), "pickHeld")
+    assert first.named_below("pickKept").property("text") == "kept on at 0.500 V"
+    assert not items_named(second.item(), "pickKept")
 
 
 # 4. adding, removing, moving

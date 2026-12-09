@@ -17,7 +17,7 @@ LOCKIN = {
     "level": "frequency",
     "bound": "max_frequency",
     "zero": 1000.0,
-    "at_end": ["hold"],
+    "at_end": ["keep"],
 }
 
 
@@ -48,7 +48,7 @@ def test_driver_reads_kinds_and_channels():
     assert lockin.bound == "max_frequency"
     assert lockin.limit_units == {"max_frequency": "Hz"}
     assert lockin.zero == 1000.0
-    assert lockin.at_end == ("hold",)
+    assert lockin.at_end == ("keep",)
     assert lockin.level == "frequency"
     assert lockin.whole_instrument is False
     assert decl.kinds["SourceMeter"].bound == "max_voltage"
@@ -123,7 +123,7 @@ def test_role_decls_fills_defaults():
                 "shape": "list",
                 "min": 1,
                 "max": 3,
-                "at_end": ["hold"],
+                "at_end": ["keep"],
                 "settings": [{"name": "f"}],
                 "label": "Lock",
                 "help": "h",
@@ -135,7 +135,7 @@ def test_role_decls_fills_defaults():
     assert (out.shape, out.min, out.max, out.at_end) == ("one", 0, None, None)
     assert out.settings == () and out.label is None and out.help is None
     assert (lock.shape, lock.min, lock.max) == ("list", 1, 3)
-    assert lock.at_end == ("hold",)
+    assert lock.at_end == ("keep",)
     assert lock.settings == ({"name": "f"},)
     assert (lock.label, lock.help) == ("Lock", "h")
 
@@ -240,3 +240,12 @@ def test_malformed_field_labels_are_refused(bad):
                 kinds=[sdk_kinds.SourceMeter.describe(), dict(LOCKIN, field_labels=bad)]
             )
         )
+
+
+def test_a_manifest_with_the_old_ending_name_is_refused_naming_keep():
+    role = {"name": "x", "kind": "A", "methods": [], "at_end": ["hold"]}
+    block = {"entry": "m:e", "kind": "experiment", "format": 2, "roles": [role]}
+    with pytest.raises(ValueError, match=r'at_end may only list "zero" and "keep"'):
+        declared.role_decls(block)
+    with pytest.raises(ValueError, match=r'at_end may only list "zero" and "keep"'):
+        declared.driver_decl(_driver2(kinds=[dict(LOCKIN, at_end=["hold"])]))

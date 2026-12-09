@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO
 
-RECORD_FORMAT = 2
+RECORD_FORMAT = 3
 SETTINGS_FORMAT = 1  # settings.json files, which are not records
 RUN_FILE = "run.json"
 JOURNAL = "points.jsonl"
@@ -79,7 +79,7 @@ def read_json(path: Path) -> dict:
 
 _BENCH_KEYS = (
     "roles",
-    "started_held",
+    "started_kept",
     "instruments",
     "safe",
     "not_safe",
@@ -96,7 +96,7 @@ class Bench:
     """Where an experiment's data came from: the bench it ran on (`source.bench`)."""
 
     roles: list = field(default_factory=list)
-    started_held: list = field(default_factory=list)
+    started_kept: list = field(default_factory=list)
     instruments: list = field(default_factory=list)
     safe: bool | None = None
     not_safe: list = field(default_factory=list)
@@ -109,7 +109,7 @@ class Bench:
         no_limits = data.get("no_limits")
         return cls(
             roles=_list(data.get("roles")),
-            started_held=_list(data.get("started_held")),
+            started_kept=_list(data.get("started_kept")),
             instruments=_list(data.get("instruments")),
             safe=safe if isinstance(safe, bool) else None,
             not_safe=_list(data.get("not_safe")),
@@ -196,9 +196,9 @@ def bench_changed(record: Mapping, **fields: object) -> dict:
 
 @dataclass(frozen=True)
 class Record:
-    """A run's record, in format 2. The common part is read the same
+    """A run's record, in format 3. The common part is read the same
     way for every kind; `source` is a `Bench` or an `Inputs` and only the few places that
-    show it should ask. `raw` is the format-2 dict, to write back or to read other keys."""
+    show it should ask. `raw` is the format-3 dict, to write back or to read other keys."""
 
     raw: dict
     source: Bench | Inputs
@@ -275,14 +275,14 @@ def check_format(data: Mapping) -> None:
 
 def read_record(source: Path | str | Mapping) -> Record:
     """The record in a run folder, or an already read `run.json` dict.
-    ValueError if it is not a JSON object; RecordFormatError if its format is not 2."""
+    ValueError if it is not a JSON object; RecordFormatError if its format is not 3."""
     data = source if isinstance(source, Mapping) else read_json(Path(source) / RUN_FILE)
     if not isinstance(data, Mapping):
         raise ValueError("not a JSON object")
     check_format(data)
     raw = dict(data)
     block = raw.get("source")
-    # format 2 carries one source block, in full: the bench, or the runs an analysis read
+    # format 3 carries one source block, in full: the bench, or the runs an analysis read
     if (
         not isinstance(block, Mapping)
         or ("bench" in block) == ("inputs" in block)

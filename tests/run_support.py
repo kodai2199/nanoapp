@@ -388,7 +388,7 @@ def bench_role(
     channel: str,
     kind: str = "SourceMeter",
     *,
-    hold_only: bool = False,
+    keep_only: bool = False,
     label: str | None = None,
     missing: str = "",
     endings: tuple[str, ...] = (),
@@ -404,16 +404,16 @@ def bench_role(
         "kindLabel": label or kind,
         "channel": channel,
         "missingCode": missing,
-        "holdOnly": hold_only,
+        "keepOnly": keep_only,
         "endings": list(endings),
     }
 
 
 LOCKIN_BENCH = (
-    bench_role("lockin", "sr830:ref", "LockIn", hold_only=True, label="Lock-in"),
+    bench_role("lockin", "sr830:ref", "LockIn", keep_only=True, label="Lock-in"),
     bench_role("sources[0]", "smu1:a", "DCSource", label="DC source"),
     bench_role("sources[1]", "sr830:aux1", "DCSource", label="DC source"),
-    bench_role("meter", "dmm:v", "Voltmeter", hold_only=True, label="Voltmeter"),
+    bench_role("meter", "dmm:v", "Voltmeter", keep_only=True, label="Voltmeter"),
 )
 
 

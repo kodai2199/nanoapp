@@ -1,6 +1,6 @@
 """The runner's second round of review fixes (M6.4 fix 4, G2): a run that ran is never reported
 as unstarted, no folder is left by a failed record, a missing list item is a per-field problem,
-no instrument call follows the end, a held channel names its list item, one file-name rule."""
+no instrument call follows the end, a kept channel names its list item, one file-name rule."""
 
 import base64
 import hashlib
@@ -123,7 +123,7 @@ def test_any_error_in_the_record_leaves_no_run_folder(rig_for, tmp_path, monkeyp
     assert list((tmp_path / "project").iterdir()) == []
 
 
-# -- 3, 5: a missing list item and a held list item -----------------------------------------
+# -- 3, 5: a missing list item and a kept list item -----------------------------------------
 
 
 def _ghost_rig(rig_for):
@@ -156,7 +156,7 @@ def test_a_pick_of_a_missing_list_item_is_a_problem_on_its_field(rig_for):
     assert rig.experiment_pids() == []
 
 
-def test_a_held_channel_no_role_uses_names_its_list_item(rig_for):
+def test_a_kept_channel_no_role_uses_names_its_list_item(rig_for):
     instrument = bench.Instrument(
         "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
     )
@@ -171,7 +171,7 @@ def test_a_held_channel_no_role_uses_names_its_list_item(rig_for):
     rig = rig_for(rigs.compose({"lockin1": instrument}, roles), FOLDERS)
     with pytest.raises(Refused) as caught:
         rig.runner._take_over({}, {"lockin1:aux2": (0.5, "V")})
-    assert caught.value.held == ("sources[1]", "lockin1:aux2", 0.5, "V")
+    assert caught.value.kept == ("sources[1]", "lockin1:aux2", 0.5, "V")
 
 
 # -- 4: no call once the end began ----------------------------------------------------------

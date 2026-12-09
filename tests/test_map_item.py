@@ -246,14 +246,16 @@ def test_a_map_of_200_by_200_cells_is_one_image_made_fast(qapp: Any) -> None:
         [(i % 37) * 1e-6 for i in range(n * n)],
     )
     item = item_of(feed)
-    start = time.perf_counter()
+    # CPU time, not wall time: the bound is the work's cost, and a busy machine that
+    # deschedules the process must not count as the work being slow.
+    start = time.process_time()
     item.render()
-    spent = time.perf_counter() - start
+    spent = time.process_time() - start
     print(f"200 x 200 cells: one image in {spent * 1000:.1f} ms")
     assert item.image().size().width() == n and spent < 0.2, spent
-    start = time.perf_counter()
+    start = time.process_time()
     shown = painted(item, 600, 600)
-    assert time.perf_counter() - start < 0.2
+    assert time.process_time() - start < 0.2
     assert rgb(shown, 1, 598) == colour_at("linear", 0.0)  # cell (0, 0), bottom left
 
 
@@ -580,11 +582,11 @@ def test_a_400_by_400_fill_costs_each_update_little(qapp: Any) -> None:
     ]
     for start in range(0, len(cells), 300):
         batch = [(x, y, rng.random()) for x, y in cells[start : start + 300]]
-        began = time.perf_counter()
+        began = time.process_time()
         fill(feed, batch)
         feed.flush()
         item.render()
-        spent.append(time.perf_counter() - began)
+        spent.append(time.process_time() - began)
     assert item.full_renders == full  # never again from every cell
     assert feed.filled == 160_000
     spent.sort()

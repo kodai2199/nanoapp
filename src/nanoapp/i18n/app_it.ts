@@ -203,7 +203,7 @@
     </message>
     <message>
         <source>An analysis is running: wait for it to end.</source>
-        <translation>Un’analisi è in corso: aspetta che finisca.</translation>
+        <translation>Un’analisi è in corso: attendere che finisca.</translation>
     </message>
     <message>
         <source>The analysis could not start.</source>
@@ -235,7 +235,7 @@
     </message>
     <message>
         <source>choose a column</source>
-        <translation>scegli una colonna</translation>
+        <translation>scegliere una colonna</translation>
     </message>
     <message>
         <source>not a column of these runs</source>
@@ -695,11 +695,11 @@
     </message>
     <message>
         <source>Find one, or give its address.</source>
-        <translation>Cercalo, oppure indica il suo indirizzo.</translation>
+        <translation>Cercarlo, oppure indicare il suo indirizzo.</translation>
     </message>
     <message>
         <source>Say which channel each role of the project uses.</source>
-        <translation>Indica quale canale usa ogni ruolo del progetto.</translation>
+        <translation>Indicare quale canale usa ogni ruolo del progetto.</translation>
     </message>
     <message>
         <source>Roles · this project</source>
@@ -890,19 +890,19 @@
     </message>
     <message>
         <source>%1 needs %2: choose its channel.</source>
-        <translation>%1 richiede %2: scegli il suo canale.</translation>
+        <translation>%1 richiede %2: scegliere il suo canale.</translation>
     </message>
     <message>
         <source>%1 need %2: choose its channel.</source>
-        <translation>%1 richiedono %2: scegli il suo canale.</translation>
+        <translation>%1 richiedono %2: scegliere il suo canale.</translation>
     </message>
     <message>
         <source>%1 needs %2: choose the channel for each.</source>
-        <translation>%1 richiede %2: scegli il canale per ciascuno.</translation>
+        <translation>%1 richiede %2: scegliere il canale per ciascuno.</translation>
     </message>
     <message>
         <source>%1 need %2: choose the channel for each.</source>
-        <translation>%1 richiedono %2: scegli il canale per ciascuno.</translation>
+        <translation>%1 richiedono %2: scegliere il canale per ciascuno.</translation>
     </message>
     <message>
         <source>set</source>
@@ -934,7 +934,7 @@
     </message>
     <message>
         <source>wait for the bench to finish</source>
-        <translation>aspetta che il banco di misura finisca</translation>
+        <translation>attendere che il banco di misura finisca</translation>
     </message>
     <message>
         <source>%1 is not connected</source>
@@ -942,27 +942,27 @@
     </message>
     <message>
         <source>Next: add an instrument.</source>
-        <translation>Prossimo passo: aggiungi uno strumento.</translation>
+        <translation>Prossimo passo: aggiungere uno strumento.</translation>
     </message>
     <message>
         <source>Next: connect %1.</source>
-        <translation>Prossimo passo: connetti %1.</translation>
+        <translation>Prossimo passo: connettere %1.</translation>
     </message>
     <message>
         <source>Next: choose the channel for %1.</source>
-        <translation>Prossimo passo: scegli il canale per %1.</translation>
+        <translation>Prossimo passo: scegliere il canale per %1.</translation>
     </message>
     <message>
         <source>Next: choose a channel for each role.</source>
-        <translation>Prossimo passo: scegli il canale per ogni ruolo.</translation>
+        <translation>Prossimo passo: scegliere il canale per ogni ruolo.</translation>
     </message>
     <message>
         <source>Next: set the safety limits for %1.</source>
-        <translation>Prossimo passo: imposta i limiti di sicurezza di %1.</translation>
+        <translation>Prossimo passo: impostare i limiti di sicurezza di %1.</translation>
     </message>
     <message>
         <source>Bench ready. Next: choose an experiment.</source>
-        <translation>Banco pronto. Prossimo passo: scegli un esperimento.</translation>
+        <translation>Banco pronto. Prossimo passo: scegliere un esperimento.</translation>
     </message>
     <message>
         <source>Add instrument</source>
@@ -1064,11 +1064,11 @@
     </message>
     <message>
         <source>Bring outputs to zero first.</source>
-        <translation>Porta prima le uscite a zero.</translation>
+        <translation>Portare prima le uscite a zero.</translation>
     </message>
     <message>
         <source>Wait for the channel to arrive.</source>
-        <translation>Aspetta che il canale raggiunga il valore.</translation>
+        <translation>Attendere che il canale raggiunga il valore.</translation>
     </message>
     <message>
         <source>Beyond the safety limit (%1).</source>
@@ -1080,11 +1080,11 @@
     </message>
     <message>
         <source>Experiments disagree on how many channels %1 takes (%2 to %3). Change one of them.</source>
-        <translation>Gli esperimenti non concordano su quanti canali prende %1 (da %2 a %3). Cambia uno dei due.</translation>
+        <translation>Gli esperimenti non concordano su quanti canali prende %1 (da %2 a %3). Cambiare uno dei due.</translation>
     </message>
     <message>
         <source>%1 is one channel in one experiment and a list in another. Change one of them.</source>
-        <translation>%1 è un canale in un esperimento e un elenco in un altro. Cambia uno dei due.</translation>
+        <translation>%1 è un canale in un esperimento e un elenco in un altro. Cambiare uno dei due.</translation>
     </message>
     <message>
         <source>%1 is declared as two different kinds: %2.</source>
@@ -1112,7 +1112,7 @@
     </message>
     <message>
         <source>%1 was lost with %2 at %3 %4: check the instrument</source>
-        <translation>Contatto con %1 perso: %2 era a %3 %4. Controlla lo strumento</translation>
+        <translation>Contatto con %1 perso: %2 era a %3 %4. Controllare lo strumento</translation>
     </message>
     <message>
         <source>The bench was still closing</source>
@@ -1128,7 +1128,7 @@
     </message>
     <message>
         <source>The bench did not close cleanly: check the instruments</source>
-        <translation>Il banco di misura non si è chiuso bene: controlla gli strumenti</translation>
+        <translation>Il banco di misura non si è chiuso bene: controllare gli strumenti</translation>
     </message>
     <message>
         <source>The outputs could not be brought to zero: %1</source>
@@ -1200,7 +1200,7 @@
     </message>
     <message>
         <source>Bring outputs to zero to clear this.</source>
-        <translation>Porta le uscite a zero per toglierlo.</translation>
+        <translation>Portare le uscite a zero per toglierlo.</translation>
     </message>
     <message numerus="yes">
         <source>%n channel(s) held</source>
@@ -1239,7 +1239,7 @@
     </message>
     <message>
         <source>GPIB and USB instruments cannot be searched: type the address</source>
-        <translation>Gli strumenti GPIB e USB non si possono cercare: scrivi l’indirizzo</translation>
+        <translation>Gli strumenti GPIB e USB non si possono cercare: scrivere l’indirizzo</translation>
     </message>
     <message>
         <source>%1: could not search</source>
@@ -1479,7 +1479,7 @@
     </message>
     <message>
         <source>in this project, named with your values</source>
-        <translation>in questo progetto, col nome fatto dai tuoi valori</translation>
+        <translation>in questo progetto, col nome fatto dai valori</translation>
     </message>
     <message>
         <source>%1 of %2 points</source>
@@ -1608,15 +1608,15 @@
     </message>
     <message>
         <source>%1 is at %2 V: bring outputs to zero first</source>
-        <translation>%1 è a %2 V: porta prima le uscite a zero</translation>
+        <translation>%1 è a %2 V: portare prima le uscite a zero</translation>
     </message>
     <message>
         <source>%1 held at %2: zero it on the bench</source>
-        <translation>%1 mantenuto a %2: azzeralo dal banco</translation>
+        <translation>%1 mantenuto a %2: azzerarlo dal banco</translation>
     </message>
     <message>
         <source>%1 is held: zero it on the bench</source>
-        <translation>%1 è mantenuto: azzeralo dal banco</translation>
+        <translation>%1 è mantenuto: azzerarlo dal banco</translation>
     </message>
     <message>
         <source>The bench is busy</source>
@@ -1632,7 +1632,7 @@
     </message>
     <message>
         <source>%1 is being changed in Settings; try again when it is done</source>
-        <translation>%1 è in modifica nelle Impostazioni; riprova quando ha finito</translation>
+        <translation>%1 è in modifica nelle Impostazioni; riprovare quando ha finito</translation>
     </message>
     <message>
         <source>Runs are not available</source>
@@ -1680,7 +1680,7 @@
     </message>
     <message>
         <source>That plugin is being changed in Settings; try again when it is done</source>
-        <translation>Quel plugin è in modifica nelle Impostazioni; riprova quando ha finito</translation>
+        <translation>Quel plugin è in modifica nelle Impostazioni; riprovare quando ha finito</translation>
     </message>
     <message>
         <source>The plugin cannot be prepared: uv is not installed</source>
@@ -1716,7 +1716,7 @@
     </message>
     <message>
         <source>enter a value</source>
-        <translation>inserisci un valore</translation>
+        <translation>inserire un valore</translation>
     </message>
     <message>
         <source>not a number</source>
@@ -1736,7 +1736,7 @@
     </message>
     <message>
         <source>choose one of the list</source>
-        <translation>scegli uno della lista</translation>
+        <translation>scegliere uno della lista</translation>
     </message>
     <message>
         <source>not a parameter of this experiment</source>
@@ -1744,7 +1744,7 @@
     </message>
     <message>
         <source>choose a file</source>
-        <translation>scegli un file</translation>
+        <translation>scegliere un file</translation>
     </message>
     <message>
         <source>the file name cannot be used</source>
@@ -1772,7 +1772,7 @@
     </message>
     <message>
         <source>changed on disk: read it again</source>
-        <translation>cambiato sul disco: rileggilo</translation>
+        <translation>cambiato sul disco: rileggerlo</translation>
     </message>
     <message>
         <source>not a valid value</source>
@@ -1856,11 +1856,11 @@
     </message>
     <message>
         <source>pick at least %1</source>
-        <translation>scegline almeno %1</translation>
+        <translation>sceglierne almeno %1</translation>
     </message>
     <message>
         <source>pick at most %1</source>
-        <translation>scegline al massimo %1</translation>
+        <translation>sceglierne al massimo %1</translation>
     </message>
     <message>
         <source>this channel cannot end that way</source>
@@ -1868,7 +1868,7 @@
     </message>
     <message>
         <source>choose a channel</source>
-        <translation>scegli un canale</translation>
+        <translation>scegliere un canale</translation>
     </message>
     <message>
         <source>That instrument has its channel already</source>
@@ -1912,11 +1912,11 @@
     </message>
     <message>
         <source>A summary is already waiting for your answer</source>
-        <translation>Un riepilogo aspetta già la tua risposta</translation>
+        <translation>Un riepilogo aspetta già una risposta</translation>
     </message>
     <message>
         <source>The form changed while the summary was made: start again</source>
-        <translation>Il modulo è cambiato mentre si preparava il riepilogo: ricomincia</translation>
+        <translation>Il modulo è cambiato mentre si preparava il riepilogo: ricominciare</translation>
     </message>
     <message>
         <source>There is no summary to confirm</source>
@@ -1948,7 +1948,7 @@
     </message>
     <message>
         <source>Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)</source>
-        <translation>Scrivi un elenco (0.1, 0.2, 0.5) o un intervallo (0.1:0.5:0.1)</translation>
+        <translation>Scrivere un elenco (0.1, 0.2, 0.5) o un intervallo (0.1:0.5:0.1)</translation>
     </message>
     <message>
         <source>“%1” is not a number</source>
@@ -2024,7 +2024,7 @@
     </message>
     <message>
         <source>Held here, as you asked</source>
-        <translation>In attesa qui, come hai chiesto</translation>
+        <translation>In attesa qui, come richiesto</translation>
     </message>
     <message>
         <source>Leave anyway closes the project without waiting; the program and the instruments may be left as they are.</source>
@@ -2048,7 +2048,7 @@
     </message>
     <message>
         <source>Experiments come in plugins: put them in %1.</source>
-        <translation>Gli esperimenti arrivano con i plugin: mettili in %1.</translation>
+        <translation>Gli esperimenti arrivano con i plugin: metterli in %1.</translation>
     </message>
     <message>
         <source>Plugins are looked for in</source>
@@ -2064,7 +2064,7 @@
     </message>
     <message>
         <source>That experiment is not there any more: refresh</source>
-        <translation>Quell&apos;esperimento non c&apos;è più: aggiorna</translation>
+        <translation>Quell&apos;esperimento non c&apos;è più: aggiornare</translation>
     </message>
     <message>
         <source>Take off</source>
@@ -2100,7 +2100,7 @@
     </message>
     <message>
         <source>Stopped by you</source>
-        <translation>Fermata da te</translation>
+        <translation>Fermata a mano</translation>
     </message>
     <message>
         <source>Failed: %1</source>
@@ -2485,7 +2485,7 @@
     </message>
     <message>
         <source>Your runs are kept in a folder of your own.</source>
-        <translation>Le tue misure sono salvate in una cartella tutta tua.</translation>
+        <translation>Le misure sono salvate in una cartella a parte.</translation>
     </message>
     <message>
         <source>Make a project</source>
@@ -2737,7 +2737,7 @@
     </message>
     <message>
         <source>NOT safe · smu1 did not answer while gate was at 3.000 V. Check the instrument.</source>
-        <translation>NON in sicurezza · smu1 non ha risposto mentre il gate era a 3.000 V. Controlla lo strumento.</translation>
+        <translation>NON in sicurezza · smu1 non ha risposto mentre il gate era a 3.000 V. Controllare lo strumento.</translation>
     </message>
     <message>
         <source>81 points · 01:04 · safe · Exported: CSV, PNG</source>
@@ -3001,7 +3001,7 @@
     </message>
     <message>
         <source>Everything you make is kept here.</source>
-        <translation>Tutto quello che fai è conservato qui.</translation>
+        <translation>Tutto il lavoro è conservato qui.</translation>
     </message>
     <message>
         <source>Change</source>
@@ -3025,7 +3025,7 @@
     </message>
     <message>
         <source>Add the first one to begin.</source>
-        <translation>Aggiungi il primo per iniziare.</translation>
+        <translation>Aggiungere il primo per iniziare.</translation>
     </message>
     <message>
         <source>Older parts</source>
@@ -3081,7 +3081,7 @@
     </message>
     <message>
         <source>Type a name</source>
-        <translation>Scrivi un nome</translation>
+        <translation>Scrivere un nome</translation>
     </message>
     <message>
         <source>Clear</source>
@@ -3145,7 +3145,7 @@
     </message>
     <message>
         <source>Add yourself</source>
-        <translation>Aggiungiti</translation>
+        <translation>Aggiungi un utente</translation>
     </message>
     <message>
         <source>Set up the bench</source>
@@ -3419,7 +3419,7 @@
     </message>
     <message>
         <source>Open this when a project opens</source>
-        <translation>Apri questa sezione all&apos;apertura di un progetto</translation>
+        <translation>Aprire questa sezione all&apos;apertura di un progetto</translation>
     </message>
     <message>
         <source>Go to %1</source>
@@ -3694,7 +3694,7 @@
     <name>Messages</name>
     <message>
         <source>Type a name first.</source>
-        <translation>Scrivi prima un nome.</translation>
+        <translation>Scrivere prima un nome.</translation>
     </message>
     <message>
         <source>A name can use letters, digits, - and _ (40 at most).</source>
@@ -3702,7 +3702,7 @@
     </message>
     <message>
         <source>There is already an instrument called “%1”. Choose another name.</source>
-        <translation>Esiste già uno strumento chiamato “%1”. Scegli un altro nome.</translation>
+        <translation>Esiste già uno strumento chiamato “%1”. Scegliere un altro nome.</translation>
     </message>
     <message>
         <source>“%1” is not there any more.</source>
@@ -3710,11 +3710,11 @@
     </message>
     <message>
         <source>Type an address first.</source>
-        <translation>Scrivi prima un indirizzo.</translation>
+        <translation>Scrivere prima un indirizzo.</translation>
     </message>
     <message>
         <source>Outputs are going to zero. Try again in a moment.</source>
-        <translation>Le uscite stanno andando a zero. Riprova tra un momento.</translation>
+        <translation>Le uscite stanno andando a zero. Riprovare tra un momento.</translation>
     </message>
     <message>
         <source>The bench is paused for a run.</source>
@@ -3722,15 +3722,15 @@
     </message>
     <message>
         <source>Wait for the channel to arrive.</source>
-        <translation>Aspetta che il canale raggiunga il valore.</translation>
+        <translation>Attendere che il canale raggiunga il valore.</translation>
     </message>
     <message>
         <source>A run is using %1: wait for it to end.</source>
-        <translation>Una misura sta usando %1: aspetta che finisca.</translation>
+        <translation>Una misura sta usando %1: attendere che finisca.</translation>
     </message>
     <message>
         <source>A run goes: wait for it to end.</source>
-        <translation>Una misura è in corso: aspetta che finisca.</translation>
+        <translation>Una misura è in corso: attendere che finisca.</translation>
     </message>
     <message>
         <source>%1 is already at this address.</source>
@@ -3738,23 +3738,23 @@
     </message>
     <message>
         <source>The bench was still closing. Check the instruments.</source>
-        <translation>Il banco di misura si stava ancora chiudendo. Controlla gli strumenti.</translation>
+        <translation>Il banco di misura si stava ancora chiudendo. Controllare gli strumenti.</translation>
     </message>
     <message>
         <source>The bench did not close cleanly: check the instruments.</source>
-        <translation>Il banco di misura non si è chiuso bene: controlla gli strumenti.</translation>
+        <translation>Il banco di misura non si è chiuso bene: controllare gli strumenti.</translation>
     </message>
     <message>
         <source>NanoApp could not confirm these channels at zero: %1. Check the instruments.</source>
-        <translation>NanoApp non ha potuto confermare che questi canali siano a zero: %1. Controlla gli strumenti.</translation>
+        <translation>NanoApp non ha potuto confermare che questi canali siano a zero: %1. Controllare gli strumenti.</translation>
     </message>
     <message>
         <source>NanoApp could not confirm that the channels are at zero. Check the instruments.</source>
-        <translation>NanoApp non ha potuto confermare che i canali siano a zero. Controlla gli strumenti.</translation>
+        <translation>NanoApp non ha potuto confermare che i canali siano a zero. Controllare gli strumenti.</translation>
     </message>
     <message>
         <source>Bring outputs to zero first.</source>
-        <translation>Porta prima le uscite a zero.</translation>
+        <translation>Portare prima le uscite a zero.</translation>
     </message>
     <message>
         <source>Below what the channel is at now (%1).</source>
@@ -3778,15 +3778,15 @@
     </message>
     <message>
         <source>Read the warning first.</source>
-        <translation>Leggi prima l’avviso.</translation>
+        <translation>Leggere prima l’avviso.</translation>
     </message>
     <message>
         <source>Not yet: wait for the countdown.</source>
-        <translation>Non ancora: aspetta il conto alla rovescia.</translation>
+        <translation>Non ancora: attendere il conto alla rovescia.</translation>
     </message>
     <message>
         <source>Choose a channel for %1 first.</source>
-        <translation>Scegli prima un canale per %1.</translation>
+        <translation>Scegliere prima un canale per %1.</translation>
     </message>
     <message>
         <source>%1 is not connected.</source>
@@ -3794,7 +3794,7 @@
     </message>
     <message>
         <source>Set the limits of %1 first.</source>
-        <translation>Imposta prima i limiti di %1.</translation>
+        <translation>Impostare prima i limiti di %1.</translation>
     </message>
     <message>
         <source>%1 has nothing to set.</source>
@@ -3818,7 +3818,7 @@
     </message>
     <message>
         <source>“%1” already exists here. Choose another name.</source>
-        <translation>“%1” esiste già qui. Scegli un altro nome.</translation>
+        <translation>“%1” esiste già qui. Scegliere un altro nome.</translation>
     </message>
     <message>
         <source>“%1” is not there any more. It was moved or removed outside NanoApp. The list is up to date now.</source>
@@ -3830,15 +3830,15 @@
     </message>
     <message>
         <source>NanoApp may not write there (%1). Choose another folder, or change the folder’s permissions.</source>
-        <translation>NanoApp non può scrivere lì (%1). Scegli un’altra cartella o cambia i permessi di quella cartella.</translation>
+        <translation>NanoApp non può scrivere lì (%1). Scegliere un’altra cartella o cambiare i permessi di quella cartella.</translation>
     </message>
     <message>
         <source>This project is open. Leave it first, then rename it.</source>
-        <translation>Questo progetto è aperto. Esci prima dal progetto, poi rinominalo.</translation>
+        <translation>Questo progetto è aperto. Uscire prima dal progetto, poi rinominarlo.</translation>
     </message>
     <message>
         <source>A run is writing in this project. Wait for it to end, then rename it.</source>
-        <translation>Una misura sta scrivendo in questo progetto. Aspetta che finisca, poi rinominalo.</translation>
+        <translation>Una misura sta scrivendo in questo progetto. Attendere che finisca, poi rinominarlo.</translation>
     </message>
     <message>
         <source>A name cannot contain a slash or a backslash.</source>
@@ -3846,11 +3846,11 @@
     </message>
     <message>
         <source>The settings file %1 cannot be read, so the choice was not saved. Repair or remove that file.</source>
-        <translation>Il file delle impostazioni %1 non si può leggere, quindi la scelta non è stata salvata. Ripara o rimuovi quel file.</translation>
+        <translation>Il file delle impostazioni %1 non si può leggere, quindi la scelta non è stata salvata. Riparare o rimuovere quel file.</translation>
     </message>
     <message>
         <source>The system reported a problem: %1. Nothing was changed. Try again, or check the folder.</source>
-        <translation>Il sistema ha segnalato un problema: %1. Non è stato modificato nulla. Riprova o controlla la cartella.</translation>
+        <translation>Il sistema ha segnalato un problema: %1. Non è stato modificato nulla. Riprovare o controllare la cartella.</translation>
     </message>
     <message>
         <source>The settings file could not be read, so NanoApp started with the default settings. A copy of the file is kept in %1.</source>
@@ -3862,11 +3862,11 @@
     </message>
     <message>
         <source>NanoApp cannot use the data folder. Choose another folder in Settings, or change the folder’s permissions.</source>
-        <translation>NanoApp non può usare la cartella dei dati. Scegli un’altra cartella nelle Impostazioni o cambia i permessi della cartella.</translation>
+        <translation>NanoApp non può usare la cartella dei dati. Scegliere un’altra cartella nelle Impostazioni o cambiare i permessi della cartella.</translation>
     </message>
     <message>
         <source>The data folder cannot be used. Choose another one in Settings first.</source>
-        <translation>La cartella dei dati non è utilizzabile. Scegline prima un’altra nelle Impostazioni.</translation>
+        <translation>La cartella dei dati non è utilizzabile. Sceglierne prima un’altra nelle Impostazioni.</translation>
     </message>
     <message>
         <source>Project: %1</source>
@@ -3874,19 +3874,19 @@
     </message>
     <message>
         <source>Choose a model first.</source>
-        <translation>Scegli prima un modello.</translation>
+        <translation>Scegliere prima un modello.</translation>
     </message>
     <message>
         <source>%1 is held at %2: zero it on the bench first.</source>
-        <translation>%1 è mantenuto a %2: azzeralo prima dal banco.</translation>
+        <translation>%1 è mantenuto a %2: azzerarlo prima dal banco.</translation>
     </message>
     <message>
         <source>%1 is held: zero it on the bench first.</source>
-        <translation>%1 è mantenuto: azzeralo prima dal banco.</translation>
+        <translation>%1 è mantenuto: azzerarlo prima dal banco.</translation>
     </message>
     <message>
         <source>The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.</source>
-        <translation>Il numero di misure è cambiato mentre decidevi (ora %1). Non è stato rimosso nulla: controlla di nuovo e conferma ancora.</translation>
+        <translation>Il numero di misure è cambiato mentre si decideva (ora %1). Non è stato rimosso nulla: controllare di nuovo e confermare ancora.</translation>
     </message>
     <message>
         <source>“%1” cannot be used here. A name needs at least one letter or digit, and a folder must be given with its full path.</source>
@@ -4208,11 +4208,11 @@
     </message>
     <message>
         <source>Add the instruments connected to this PC, then choose which channel plays each role and its safety limits.</source>
-        <translation>Aggiungi gli strumenti collegati a questo PC, poi scegli quale canale svolge ogni ruolo e i suoi limiti di sicurezza.</translation>
+        <translation>Aggiungere gli strumenti collegati a questo PC, poi scegliere quale canale svolge ogni ruolo e i suoi limiti di sicurezza.</translation>
     </message>
     <message>
         <source>Choose what to measure: each experiment says what it needs from the bench, and its form starts from the last values.</source>
-        <translation>Scegli cosa misurare: ogni esperimento dice cosa gli serve dal banco e il suo modulo parte dagli ultimi valori.</translation>
+        <translation>Scegliere cosa misurare: ogni esperimento dice cosa gli serve dal banco e il suo modulo parte dagli ultimi valori.</translation>
     </message>
     <message>
         <source>Every run is saved in this project with its values, data, plot and log.</source>
@@ -4949,7 +4949,7 @@
     </message>
     <message>
         <source>Give the project a name.</source>
-        <translation>Dai un nome al progetto.</translation>
+        <translation>Dare un nome al progetto.</translation>
     </message>
     <message>
         <source>A project name cannot hold a slash or a backslash.</source>
@@ -5105,7 +5105,7 @@
     </message>
     <message>
         <source>Choose one run</source>
-        <translation>Scegli una sola misura</translation>
+        <translation>Scegliere una sola misura</translation>
     </message>
     <message>
         <source>A run is going</source>
@@ -5165,7 +5165,7 @@
     </message>
     <message>
         <source>Choose two or more runs</source>
-        <translation>Scegli due o più misure</translation>
+        <translation>Scegliere due o più misure</translation>
     </message>
     <message>
         <source>Del moves the selected runs to the trash</source>
@@ -5299,7 +5299,7 @@
     </message>
     <message>
         <source>Wait for me between runs</source>
-        <translation>Aspettami tra una misura e l’altra</translation>
+        <translation>Attesa tra una misura e l’altra</translation>
     </message>
     <message numerus="yes">
         <source>%n runs, holding between them</source>
@@ -5455,7 +5455,7 @@
     </message>
     <message>
         <source>After each run also write</source>
-        <translation>Dopo ogni misura scrivi anche</translation>
+        <translation>Dopo ogni misura si scrive anche</translation>
     </message>
     <message>
         <source>CSV</source>
@@ -5471,14 +5471,14 @@
     </message>
     <message>
         <source>Tell me when the queue holds or ends</source>
-        <translation>Avvisami quando la coda si mette in attesa o finisce</translation>
+        <translation>Avviso quando la coda si mette in attesa o finisce</translation>
     </message>
 </context>
 <context>
     <name>SettingsGitDialog</name>
     <message>
         <source>Type an address first.</source>
-        <translation>Scrivi prima un indirizzo.</translation>
+        <translation>Scrivere prima un indirizzo.</translation>
     </message>
     <message>
         <source>Add a plugin from Git</source>
@@ -5486,7 +5486,7 @@
     </message>
     <message>
         <source>NanoApp copies the repository into your plugins folder. Leave the tag or branch empty for the newest tag.</source>
-        <translation>NanoApp copia il repository nella tua cartella dei plugin. Lascia vuoti tag e ramo per usare il tag più recente.</translation>
+        <translation>NanoApp copia il repository nella cartella dei plugin. Lasciare vuoti tag e ramo per usare il tag più recente.</translation>
     </message>
     <message>
         <source>Address</source>
@@ -5536,7 +5536,7 @@
     </message>
     <message>
         <source>No plugins yet. Add one from a folder or from Git.</source>
-        <translation>Ancora nessun plugin. Aggiungine uno da una cartella o da Git.</translation>
+        <translation>Ancora nessun plugin. Aggiungerne uno da una cartella o da Git.</translation>
     </message>
     <message>
         <source>update: %1</source>
@@ -5556,7 +5556,7 @@
     </message>
     <message>
         <source>Choose the plugin’s folder</source>
-        <translation>Scegli la cartella del plugin</translation>
+        <translation>Scegliere la cartella del plugin</translation>
     </message>
 </context>
 <context>
@@ -5595,7 +5595,7 @@
     </message>
     <message>
         <source>Choose the data folder</source>
-        <translation>Scegli la cartella dei dati</translation>
+        <translation>Scegliere la cartella dei dati</translation>
     </message>
 </context>
 <context>
@@ -5610,11 +5610,11 @@
     </message>
     <message>
         <source>NanoApp asks GitHub once a day, and says nothing when it cannot. Nothing is installed without your click.</source>
-        <translation>NanoApp interroga GitHub una volta al giorno e non dice nulla se non ci riesce. Non installa nulla senza un tuo clic.</translation>
+        <translation>NanoApp interroga GitHub una volta al giorno e non dice nulla se non ci riesce. Non installa nulla senza un clic dell’utente.</translation>
     </message>
     <message>
         <source>Look for a new version once a day</source>
-        <translation>Cerca una nuova versione una volta al giorno</translation>
+        <translation>Cercare una nuova versione una volta al giorno</translation>
     </message>
     <message>
         <source>Looking for a new version…</source>
@@ -5622,7 +5622,7 @@
     </message>
     <message>
         <source>NanoApp %1 is out. You have %2.</source>
-        <translation>È uscito NanoApp %1. Hai la versione %2.</translation>
+        <translation>È uscito NanoApp %1. La versione in uso è la %2.</translation>
     </message>
     <message>
         <source>NanoApp is up to date.</source>
@@ -5646,7 +5646,7 @@
     </message>
     <message>
         <source>Update NanoApp with this command:</source>
-        <translation>Aggiorna NanoApp con questo comando:</translation>
+        <translation>Aggiornare NanoApp con questo comando:</translation>
     </message>
     <message>
         <source>Command</source>
@@ -5689,7 +5689,7 @@
     </message>
     <message>
         <source>Your plugins folder</source>
-        <translation>La tua cartella dei plugin</translation>
+        <translation>Cartella dei plugin dell’utente</translation>
     </message>
     <message>
         <source>Folder</source>
@@ -5800,11 +5800,11 @@
     </message>
     <message>
         <source>That plugin is not in the list any more. Look for it again.</source>
-        <translation>Quel plugin non è più nell’elenco. Cercalo di nuovo.</translation>
+        <translation>Quel plugin non è più nell’elenco. Cercarlo di nuovo.</translation>
     </message>
     <message>
         <source>Git is not installed. Install it (the Doctor page says how), then try again.</source>
-        <translation>Git non è installato. Installalo (la pagina Diagnostica spiega come), poi riprova.</translation>
+        <translation>Git non è installato. Installarlo (la pagina Diagnostica spiega come), poi riprovare.</translation>
     </message>
     <message>
         <source>Git could not do it: %1</source>
@@ -5824,7 +5824,7 @@
     </message>
     <message>
         <source>A plugin that comes with NanoApp cannot be removed. Hide it instead.</source>
-        <translation>Un plugin incluso in NanoApp non si può rimuovere. Nascondilo.</translation>
+        <translation>Un plugin incluso in NanoApp non si può rimuovere. Nasconderlo.</translation>
     </message>
     <message>
         <source>uv is not installed, and NanoApp needs it to prepare a plugin. The Doctor page says how to install it.</source>
@@ -5832,11 +5832,11 @@
     </message>
     <message>
         <source>The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again.</source>
-        <translation>Il file di blocco del plugin non è aggiornato. Chiedine uno nuovo al suo autore, oppure esegui “uv lock” nella sua cartella, poi preparalo di nuovo.</translation>
+        <translation>Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
     </message>
     <message>
         <source>The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.</source>
-        <translation>Il plugin non ha un file di blocco. Chiedilo al suo autore, oppure esegui “uv lock” nella sua cartella, poi preparalo di nuovo.</translation>
+        <translation>Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
     </message>
     <message>
         <source>The plugin’s environment could not be built: %1</source>
@@ -5848,15 +5848,15 @@
     </message>
     <message>
         <source>Something else is still being done. Try again when it ends.</source>
-        <translation>Si sta ancora facendo altro. Riprova quando finisce.</translation>
+        <translation>Si sta ancora facendo altro. Riprovare quando finisce.</translation>
     </message>
     <message>
         <source>A run or the queue is using this plugin. Try again when it ends.</source>
-        <translation>Una misura o la coda sta usando questo plugin. Riprova quando finisce.</translation>
+        <translation>Una misura o la coda sta usando questo plugin. Riprovare quando finisce.</translation>
     </message>
     <message>
         <source>Type an address first.</source>
-        <translation>Scrivi prima un indirizzo.</translation>
+        <translation>Scrivere prima un indirizzo.</translation>
     </message>
     <message>
         <source>That address or folder cannot be used.</source>
@@ -5888,7 +5888,7 @@
     </message>
     <message>
         <source>Look yourself</source>
-        <translation>Verifica tu</translation>
+        <translation>Da verificare a mano</translation>
     </message>
     <message>
         <source>uv</source>
@@ -5920,7 +5920,7 @@
     </message>
     <message>
         <source>Its environment is not prepared yet. Open the Plugins page and prepare it.</source>
-        <translation>Il suo ambiente non è ancora preparato. Apri la pagina Plugin e preparalo.</translation>
+        <translation>Il suo ambiente non è ancora preparato. Aprire la pagina Plugin e prepararlo.</translation>
     </message>
     <message>
         <source>Its environment could not be built.</source>
@@ -5988,11 +5988,11 @@
     </message>
     <message>
         <source>This copy of NanoApp runs from where you unpacked it, so it makes no icons. Start it from there.</source>
-        <translation>Questa copia di NanoApp parte da dove l’hai estratta, quindi non crea icone. Avviala da lì.</translation>
+        <translation>Questa copia di NanoApp parte da dove è stata estratta, quindi non crea icone. Avviarla da lì.</translation>
     </message>
     <message>
         <source>The checks are still running. Try again when they end.</source>
-        <translation>I controlli sono ancora in corso. Riprova quando finiscono.</translation>
+        <translation>I controlli sono ancora in corso. Riprovare quando finiscono.</translation>
     </message>
     <message>
         <source>The icons could not be made: %1</source>
@@ -6000,7 +6000,7 @@
     </message>
     <message>
         <source>A run or the queue is going. Update when it ends.</source>
-        <translation>Una misura o la coda è in corso. Aggiorna quando finisce.</translation>
+        <translation>Una misura o la coda è in corso. Aggiornare quando finisce.</translation>
     </message>
     <message>
         <source>There is no new version to update to.</source>
@@ -6008,11 +6008,11 @@
     </message>
     <message>
         <source>NanoApp cannot update itself here. Use the command or the page shown.</source>
-        <translation>NanoApp qui non può aggiornarsi da solo. Usa il comando o la pagina indicati.</translation>
+        <translation>NanoApp qui non può aggiornarsi da solo. Usare il comando o la pagina indicati.</translation>
     </message>
     <message>
         <source>No update was ready to start. Try Update again.</source>
-        <translation>Nessun aggiornamento era pronto a partire. Riprova ad aggiornare.</translation>
+        <translation>Nessun aggiornamento era pronto a partire. Riprovare ad aggiornare.</translation>
     </message>
     <message>
         <source>NanoApp could not get what it needs to update safely: %1</source>
@@ -6042,7 +6042,7 @@
     </message>
     <message>
         <source>Three steps to your first run.</source>
-        <translation>Tre passi verso la tua prima misura.</translation>
+        <translation>Tre passi verso la prima misura.</translation>
     </message>
     <message>
         <source>No projects yet</source>
@@ -6095,7 +6095,7 @@
     </message>
     <message>
         <source>Your runs are kept in a folder of your own.</source>
-        <translation>Le tue misure sono salvate in una cartella tutta tua.</translation>
+        <translation>Le misure sono salvate in una cartella a parte.</translation>
     </message>
     <message>
         <source>Make a project</source>
@@ -6131,7 +6131,7 @@
     </message>
     <message>
         <source>Add yourself</source>
-        <translation>Aggiungiti</translation>
+        <translation>Aggiungi un utente</translation>
     </message>
     <message>
         <source>Set up the bench</source>
@@ -6154,7 +6154,7 @@
     </message>
     <message>
         <source>see the log</source>
-        <translation>vedi il registro</translation>
+        <translation>vedere il registro</translation>
     </message>
     <message>
         <source>The update to %1 failed: %2. %3 is still here.</source>
@@ -6162,7 +6162,7 @@
     </message>
     <message>
         <source>The update to %1 failed: %2, and %3 could not be put back: run the install line again.</source>
-        <translation>L’aggiornamento alla %1 non è riuscito: %2, e la %3 non è stata rimessa: esegui di nuovo la riga di installazione.</translation>
+        <translation>L’aggiornamento alla %1 non è riuscito: %2, e la %3 non è stata rimessa: eseguire di nuovo la riga di installazione.</translation>
     </message>
     <message>
         <source>The update to %1 failed: %2.</source>
@@ -6170,7 +6170,7 @@
     </message>
     <message>
         <source>Not now: an update is being prepared, or a run or a queue is going. Try again when it is done.</source>
-        <translation>Non ora: un aggiornamento è in preparazione, oppure una misura o una coda è in corso. Riprova quando ha finito.</translation>
+        <translation>Non ora: un aggiornamento è in preparazione, oppure una misura o una coda è in corso. Riprovare quando ha finito.</translation>
     </message>
     <message>
         <source>There is no update to install.</source>
@@ -6178,11 +6178,11 @@
     </message>
     <message>
         <source>This install is updated another way. Use the page or the command shown.</source>
-        <translation>Questa installazione si aggiorna in un altro modo. Usa la pagina o il comando indicato.</translation>
+        <translation>Questa installazione si aggiorna in un altro modo. Usare la pagina o il comando indicato.</translation>
     </message>
     <message>
         <source>No update was ready to start. Press Update again.</source>
-        <translation>Nessun aggiornamento era pronto. Premi di nuovo Aggiorna.</translation>
+        <translation>Nessun aggiornamento era pronto. Premere di nuovo Aggiorna.</translation>
     </message>
     <message>
         <source>This version is not a release, so an update could not be undone. Nothing was changed.</source>
@@ -6190,7 +6190,7 @@
     </message>
     <message>
         <source>The list of parts of the release could not be fetched. Nothing was changed; check the connection and try again.</source>
-        <translation>L’elenco delle parti della release non è stato scaricato. Non è stato cambiato nulla; controlla la connessione e riprova.</translation>
+        <translation>L’elenco delle parti della release non è stato scaricato. Non è stato cambiato nulla; controllare la connessione e riprovare.</translation>
     </message>
     <message>
         <source>Something went wrong: %1. Nothing was changed.</source>
@@ -6206,7 +6206,7 @@
     </message>
     <message>
         <source>NanoApp %1 is out. You have %2.</source>
-        <translation>È uscito NanoApp %1. Hai la versione %2.</translation>
+        <translation>È uscito NanoApp %1. La versione in uso è la %2.</translation>
     </message>
     <message>
         <source>The command that updates NanoApp</source>
@@ -6301,7 +6301,7 @@
     </message>
     <message>
         <source>NanoApp could not make these channels safe. Check the instruments.</source>
-        <translation>NanoApp non è riuscito a mettere in sicurezza questi canali. Controlla gli strumenti.</translation>
+        <translation>NanoApp non è riuscito a mettere in sicurezza questi canali. Controllare gli strumenti.</translation>
     </message>
     <message>
         <source>It is taking long. “Stay” goes back to the bench, where the outputs keep going to zero; “Leave anyway” lets the instruments go: each makes one last attempt at zero.</source>

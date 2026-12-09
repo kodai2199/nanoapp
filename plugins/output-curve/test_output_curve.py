@@ -46,6 +46,13 @@ def test_the_refusal_is_given_in_italian_too():
     assert problem["gate_voltages"]["it"].startswith("'x' non è un numero")
 
 
+def test_the_italian_refusals_do_not_address_the_user():
+    for text in ("0, x", "0, , 1", ", ".join("0" for _ in range(100))):
+        form = type("Form", (), {"gate_voltages": text})()
+        italian = check_gate_voltages(form)["gate_voltages"]["it"]
+        assert "scrivi" not in italian and "hai" not in italian.split()
+
+
 def test_every_gate_voltage_shows_saturation_on_the_simulated_transistor():
     smu, roles = sim_roles()
     result = testing.run(

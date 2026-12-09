@@ -108,8 +108,8 @@ class Doctor(Bridge):
         self.make_icons: Callable[[], list[Path]] = _make_icons
         self.refused.connect(self._remember)
 
-    def _remember(self, action: str, code: str, detail: str) -> None:
-        self.message = {"action": action, "code": code, "detail": detail}
+    def _remember(self, name: str, code: str, detail: str) -> None:
+        self.message = {"action": name, "code": code, "detail": detail}
 
     # --- checks ------------------------------------------------------------------
 

@@ -981,11 +981,12 @@ Module {
         Property { name: "checking"; type: "bool"; notify: "checkingChanged"; index: 1; isReadonly: true }
         Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 2; isReadonly: true }
         Property { name: "enabled"; type: "bool"; notify: "enabledChanged"; index: 3; isReadonly: true }
-        Property { name: "outcome"; type: "QVariantMap"; notify: "outcomeChanged"; index: 4; isReadonly: true }
-        Property { name: "message"; type: "QVariantMap"; notify: "messageChanged"; index: 5; isReadonly: true }
-        Property { name: "how"; type: "QString"; index: 6; isReadonly: true; isConstant: true }
-        Property { name: "command"; type: "QString"; index: 7; isReadonly: true; isConstant: true }
-        Property { name: "canUpdate"; type: "bool"; notify: "canUpdateChanged"; index: 8; isReadonly: true }
+        Property { name: "canUpdate"; type: "bool"; notify: "canUpdateChanged"; index: 4; isReadonly: true }
+        Property { name: "outcome"; type: "QVariantMap"; notify: "outcomeChanged"; index: 5; isReadonly: true }
+        Property { name: "message"; type: "QVariantMap"; notify: "messageChanged"; index: 6; isReadonly: true }
+        Property { name: "how"; type: "QString"; index: 7; isReadonly: true; isConstant: true }
+        Property { name: "command"; type: "QString"; index: 8; isReadonly: true; isConstant: true }
+        Signal { name: "readyToLeave" }
         Signal { name: "availableChanged" }
         Signal { name: "checkingChanged" }
         Signal { name: "busyChanged" }
@@ -993,7 +994,6 @@ Module {
         Signal { name: "canUpdateChanged" }
         Signal { name: "outcomeChanged" }
         Signal { name: "messageChanged" }
-        Signal { name: "readyToLeave" }
         Method { name: "start" }
         Method {
             name: "setEnabled"

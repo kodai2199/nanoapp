@@ -279,6 +279,10 @@ def _qt_trim_reason(path: Path, parent_names: tuple[str, ...]) -> str | None:
         name in DENY_QML_NESTED or (path.is_dir() and _qt_prefixed_denied(name))
     ):
         return f"qml/{name}"
+    # CMake's object files left in a QML module (`Qt/labs/assetdownloader/objects-Debug/...cpp.obj`):
+    # nothing loads them, and their paths pass Windows' 260 characters under winget's folder.
+    if "qml" in parent_names and path.is_dir() and low.startswith("objects-"):
+        return "qml build objects"
     if "platforminputcontexts" in parent_names and "virtualkeyboard" in low:
         return "VirtualKeyboard"
     stem = low[:-4] if low.endswith(".exe") else low
@@ -426,6 +430,18 @@ _STALE_SUFFIXES = (
     ".sh",
     "",
 )
+
+
+# The longest path a Windows zip may hold under its top. Unpacked in a user's winget folder
+# (`C:\Users\<up to 20>\AppData\Local\Microsoft\WinGet\Packages\<id>_<source>\`, about 105
+# characters) it stays under the 260 that Windows' file calls take: past it, winget cannot remove it.
+LONGEST_WINDOWS_PATH = 150
+
+
+def too_long(root: Path, limit: int = LONGEST_WINDOWS_PATH) -> list[str]:
+    """The paths under ``root`` (relative, with ``\\``) longer than ``limit`` characters, longest first."""
+    names = (str(p.relative_to(root)).replace("/", "\\") for p in root.rglob("*"))
+    return sorted((n for n in names if len(n) > limit), key=len, reverse=True)
 
 
 def stale_paths(root: Path, *, windows: bool = WINDOWS) -> list[Path]:
@@ -731,6 +747,11 @@ def build_tree(
             + "\n".join(f"  {p}" for p in leftovers[:20])
         )
     _launcher(stage)
+    if WINDOWS and (long := too_long(stage)):
+        raise SystemExit(
+            f"paths longer than {LONGEST_WINDOWS_PATH} characters:\n"
+            + "\n".join(f"  {n} ({len(n)})" for n in long[:20])
+        )
     shutil.rmtree(store, ignore_errors=True)
     sizes["unzipped"] = folder_size(stage)
     return sizes

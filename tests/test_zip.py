@@ -102,6 +102,9 @@ def _fake_pyside(root: Path) -> Path:
         "Qt/qml/QtQuick3D/qmldir",
         "Qt/qml/QtMultimedia/qmldir",
         "Qt/qml/QtGraphs/qmldir",
+        "Qt/qml/Qt/labs/assetdownloader/objects-Debug/X_resources_1/.qt/rcc/qrc_X_init.cpp.obj",
+        "Qt/qml/Qt/labs/assetdownloader/objects-RelWithDebInfo/X_init/X_init.cpp.obj",
+        "Qt/qml/Qt/labs/assetdownloader/qmldir",
         "Qt/modules/Pdf.json",
         "Qt/modules/Core.json",
         "Qt/metatypes/qt6pdf_metatypes.json",
@@ -151,6 +154,8 @@ def test_the_trim_removes_the_denied_parts_and_keeps_the_rest(tmp_path: Path):
         "Qt/qml/QtQuick3D/qmldir",
         "Qt/qml/QtMultimedia/qmldir",
         "Qt/qml/QtGraphs/qmldir",
+        "Qt/qml/Qt/labs/assetdownloader/objects-Debug/X_resources_1/.qt/rcc/qrc_X_init.cpp.obj",
+        "Qt/qml/Qt/labs/assetdownloader/objects-RelWithDebInfo/X_init/X_init.cpp.obj",
         "Qt/modules/Pdf.json",
         "Qt/metatypes/qt6pdf_metatypes.json",
         "Qt/translations/qtbase_de.qm",
@@ -176,12 +181,25 @@ def test_the_trim_removes_the_denied_parts_and_keeps_the_rest(tmp_path: Path):
         "Qt/qml/QtQuick/Controls/Basic/Button.qml",
         "Qt/qml/QtQuick/Shapes/qmldir",
         "Qt/qml/QtQml/Models/qmldir",
+        "Qt/qml/Qt/labs/assetdownloader/qmldir",
         "Qt/modules/Core.json",
         "Qt/metatypes/qt6core_metatypes.json",
         "Qt/translations/qtbase_en.qm",
         "Qt/translations/qtbase_it.qm",
     ):
         assert kept in left, kept
+
+
+def test_paths_past_the_windows_limit_are_named_longest_first(tmp_path: Path):
+    _touch(tmp_path / "a" / ("b" * 20) / "c.txt")
+    _touch(tmp_path / "a" / ("d" * 30) / "e.txt")
+    _touch(tmp_path / "short.txt")
+    assert build_zip.too_long(tmp_path, limit=26) == [
+        "a\\" + "d" * 30 + "\\e.txt",
+        "a\\" + "d" * 30,
+        "a\\" + "b" * 20 + "\\c.txt",
+    ]
+    assert build_zip.too_long(tmp_path) == []
 
 
 def test_the_trim_never_touches_what_the_app_imports():

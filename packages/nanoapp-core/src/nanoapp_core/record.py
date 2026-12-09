@@ -18,6 +18,28 @@ SETTINGS_FORMAT = 1  # settings.json files, which are not records
 RUN_FILE = "run.json"
 JOURNAL = "points.jsonl"
 LOG = "log.jsonl"
+INPUTS_DIR = "inputs"  # the files a run was given as file parameters, beside run.json
+EXPORTS_DIR = "exports"  # where a run's exports go unless told otherwise
+# The keys of run.json besides `format` and `source`: the common part every record has from its
+# start (the runner writes them; tests/test_spec_facts.py checks it), and what its ending sets
+# (`problems` only when there were some).
+COMMON_KEYS = (
+    "run",
+    "name",
+    "sample",
+    "notes",
+    "user",
+    "project",
+    "made_by",
+    "parameters",
+    "columns",
+    "plots",
+    "in_name",
+    "started",
+    "offset",
+    "app",
+)
+ENDING_KEYS = ("state", "ended", "error", "ran", "problems", "points")
 
 _REPLACE_TRIES = 6  # the first try and five more, 50 ms apart
 _REPLACE_PAUSE = 0.05

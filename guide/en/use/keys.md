@@ -60,7 +60,7 @@ The last row of the side bar does what <kbd>Esc</kbd> does: **Overview**{.ui} fr
 | Keys | What they do |
 |---|---|
 | <kbd>←</kbd> <kbd>→</kbd> | Move between the cards (<kbd>↑</kbd> <kbd>↓</kbd> when they are stacked in a narrow window). |
-| <kbd>↵</kbd> | The next step, for example **Run Transfer curve again**. |
+| <kbd>↵</kbd> | The next step, for example **Open Transfer curve**. |
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Go to **Bench**{.ui}, **Experiments**{.ui} or **Runs**{.ui}. |
 | <kbd>Esc</kbd> | Leave the project, back to its projects. |
 

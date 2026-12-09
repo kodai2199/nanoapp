@@ -1,25 +1,26 @@
 # Lavorare su NanoApp
 
 !!! abstract "In breve"
-    Un solo repository contiene l'app, il core, l'SDK e i plugin ufficiali. `uv sync --python 3.14` prepara
-    l'ambiente, `uv run pytest` esegue i test, `uv run ruff check` controlla lo stile. Il lavoro procede per specifica,
-    piano, test che falliscono, codice; un ramo e una pull request per ogni milestone. I test non toccano mai uno
+    Un unico repository raccoglie l’app, il core, l’SDK e i plugin ufficiali. Per prepararlo basta `uv sync --python 3.14`;
+    poi `uv run pytest` esegue i test e `uv run ruff check` il lint. Il lavoro segue sempre lo stesso ordine (specifica,
+    piano, test che falliscono, codice), con un ramo e una pull request per ogni milestone. I test non toccano mai uno
     strumento vero.
 
-## Com'è organizzato il repository {#layout}
+## Com’è organizzato il repository {#layout}
 
-L'app e i due pacchetti su cui poggia formano un unico workspace uv, con un solo file di lock. I plugin no: ognuno è un progetto a sé, con il
-proprio file di lock e il proprio ambiente, come sarà su un PC di laboratorio.
+L’app e i due pacchetti su cui si appoggia formano un unico workspace uv, con un solo lock file. I plugin invece ne
+restano fuori: ciascuno è un progetto a sé, con lock file e ambiente propri, esattamente come sarà poi su un PC di
+laboratorio.
 
 ```mermaid
 flowchart TB
   subgraph REPO["Repository"]
-    subgraph UV["Un workspace uv, un file di lock"]
+    subgraph UV["Un workspace uv, un solo lock file"]
       APP["App · src/nanoapp"]
       CORE["Core · packages/nanoapp-core"]
       SDK["SDK · packages/nanoapp-sdk"]
     end
-    subgraph PL["plugins/ · ognuno un progetto e un ambiente propri"]
+    subgraph PL["plugins/ · ciascuno con progetto e ambiente propri"]
       P1["transfer-curve"]:::plugin
       P2["sim-source-meter"]:::plugin
       P3["iv-curve e altri"]:::plugin
@@ -29,51 +30,55 @@ flowchart TB
   classDef plugin fill:#8b3fd926,stroke:#8b3fd9
 ```
 
-| Cartella | Contenuto |
+| Cartella | Che cosa contiene |
 |---|---|
-| `src/nanoapp/` | La finestra: QML, i bridge che la collegano al core, le traduzioni (`i18n/`). |
-| `packages/nanoapp-core/` | Trova i plugin, costruisce i loro ambienti, avvia e sorveglia i worker, conserva i dati. |
-| `packages/nanoapp-sdk/` | Ciò che l'autore di un plugin importa, e il worker che gira nell'ambiente del plugin. |
+| `src/nanoapp/` | La finestra: il QML, i bridge che la collegano al core e le traduzioni (`i18n/`). |
+| `packages/nanoapp-core/` | Trova i plugin, ne costruisce gli ambienti, avvia e sorveglia i worker, conserva i dati. |
+| `packages/nanoapp-sdk/` | Quello che importa chi scrive un plugin, più il worker che gira nell’ambiente del plugin. |
 | `plugins/` | I plugin ufficiali, tra cui `transfer-curve` e `sim-source-meter`. |
-| `tests/` | I test che attraversano più pacchetti e quelli della finestra. Ogni pacchetto ha anche un proprio `tests/`. |
-| `specs/` | Il progetto, in HTML: i file si aprono in un browser. |
-| `guide/` | Questa guida. Vedere [Scrivere la guida](guide.md). |
+| `tests/` | I test che coinvolgono più pacchetti e quelli della finestra. Ogni pacchetto ha poi una propria cartella `tests/`. |
+| `specs/` | Le specifiche di progettazione, in file HTML da aprire in un browser. |
+| `guide/` | Questa guida; [Scrivere la guida](guide.md) spiega come lavorarci. |
 
-I plugin usati solo nei test stanno in `packages/nanoapp-core/tests/plugins/`.
+I plugin che servono solo ai test si trovano in `packages/nanoapp-core/tests/plugins/`.
 
-## Preparare l'ambiente ed eseguire i test {#setup}
+## Preparare l’ambiente ed eseguire i test {#setup}
 
-Serve soltanto [uv](https://docs.astral.sh/uv/), che scarica Python da sé.
+L’unico prerequisito è [uv](https://docs.astral.sh/uv/), che si procura Python da solo.
 
 ```sh
 uv sync --python 3.14
 uv run pytest
 ```
 
-Indicare sempre `--python 3.14`: la versione fissata in `.python-version` non è tracciata, e un semplice `uv sync` in
-un worktree nuovo può scegliere un interprete più recente.
+`--python 3.14` va indicato esplicitamente perché `.python-version`, il file che fissa la versione, non è sotto
+controllo di versione: in un worktree appena creato un `uv sync` senza opzioni potrebbe scegliere un interprete più
+recente.
 
-`uv run pytest` raccoglie `tests/` e `packages/`. Qt gira offscreen (la preparazione dei test imposta
-`QT_QPA_PLATFORM`), quindi non serve uno schermo.
+`uv run pytest` raccoglie i test di `tests/` e di `packages/`. Non serve uno schermo, perché Qt gira offscreen (è la
+preparazione dei test a impostare `QT_QPA_PLATFORM`).
 
-- `--quick` esclude i test che in CI hanno impiegato più di un secondo. Va bene per il ciclo locale; la CI li esegue
-  tutti.
-- `-n 8 --dist loadgroup` distribuisce i test su otto processi (pytest-xdist) e tiene sullo stesso processo i test che
-  condividono una build. Tenere il numero basso: i test Qt sono pesanti, e un processo per core (`-n auto`) può
-  esaurire la memoria del computer.
-- `NANOAPP_REQUIRE_DRAW=1` trasforma in errore un test di schermata che non è riuscito a disegnare la finestra, invece
-  di saltarlo. La CI lo imposta; impostarlo anche in locale prima di fidarsi di un test di schermata verde.
+- `--quick` lascia fuori i test che in CI hanno richiesto più di un secondo: è l’opzione adatta al lavoro in locale,
+  mentre la CI li esegue tutti.
+- `-n 8 --dist loadgroup` distribuisce i test su otto processi (pytest-xdist), tenendo sullo stesso worker quelli che
+  condividono una build. Conviene non esagerare con il numero, perché i test Qt sono pesanti e con un worker per core
+  (`-n auto`) la memoria di un computer da scrivania può esaurirsi.
+- Con `NANOAPP_REQUIRE_DRAW=1` un test di schermata che non è riuscito a disegnare la finestra fallisce, invece di
+  essere saltato. La CI imposta questa variabile, ed è bene impostarla anche in locale prima di fidarsi di un test di
+  schermata verde.
 
 ??? note "Dettagli: test con processi worker veri"
-    I test del core avviano veri processi worker su strumenti finti. Attendono eventi, mai pause fisse, e non lasciano
-    processi `nanoapp_sdk worker` in giro. Pochi file che pilotano plugin reali attraverso la finestra girano da soli in
-    CI, perché sotto carico i loro tempi non sono l'oggetto del test.
+    I test del core avviano processi worker veri, collegati a strumenti finti. Aspettano eventi e mai pause di durata
+    fissa, e alla fine non lasciano in giro nessun processo `nanoapp_sdk worker`. Alcuni file, che pilotano processi di
+    plugin reali attraverso la finestra, in CI vengono eseguiti da soli: sotto carico le loro tempistiche cambiano, e
+    non sono quelle l’oggetto del test.
 
-    La preparazione dei test (`conftest.py`) punta `HOME` e le cartelle per utente a una cartella temporanea e rifiuta
-    ogni scrittura sotto la vera home. Tutto ciò che sta nella home di un utente è dato vivo: un test non vi scrive mai.
+    La preparazione dei test (`conftest.py`) fa puntare `HOME` e le cartelle dell’utente a una cartella temporanea e
+    rifiuta qualsiasi scrittura nella home vera. Tutto ciò che si trova nella home di un utente sono dati reali, in uso:
+    un test non vi scrive mai.
 
-??? note "Dettagli: plugin, e l'SDK sul Python più vecchio"
-    Un plugin si prova nel proprio ambiente, dalla propria cartella:
+??? note "Dettagli: i plugin e l’SDK sul Python più vecchio"
+    Ogni plugin si collauda nel proprio ambiente, lanciando i comandi dalla sua cartella:
 
     ```sh
     cd plugins/transfer-curve
@@ -81,36 +86,38 @@ un worktree nuovo può scegliere un interprete più recente.
     uv run python -m nanoapp_sdk check
     ```
 
-    L'SDK deve girare su Python 3.11 e successivi. I suoi test si eseguono sul più vecchio:
+    L’SDK deve funzionare con Python 3.11 e successivi, quindi i suoi test si eseguono sulla versione più vecchia:
 
     ```sh
     uv run --no-project --python 3.11 --with pytest --with-editable packages/nanoapp-sdk pytest packages/nanoapp-sdk/tests
     ```
 
-    Il manifest di un plugin è generato. Dopo aver cambiato una dichiarazione `@experiment` o `@driver`, eseguire
-    `uv run python -m nanoapp_sdk sync` nella cartella del plugin.
+    Il manifest di un plugin è generato. Dopo aver modificato una dichiarazione `@experiment` o `@driver`, quindi,
+    eseguire `uv run python -m nanoapp_sdk sync` nella cartella del plugin.
 
-## Tenere pulito il lint {#lint}
+## Superare il lint {#lint}
 
 ```sh
 uv run ruff check
 uv run ruff format
 ```
 
-Il codice che gira nell'ambiente di un plugin (SDK, plugin) deve essere letto dal Python più vecchio dei plugin. Ruff
-lo prende di mira cartella per cartella, così `ruff format` non vi scrive sintassi solo 3.14. Si segue lo stile del
-codice circostante; un diff non porta rifacimenti collaterali.
+Il codice che gira nell’ambiente di un plugin (l’SDK e i plugin stessi) deve poter essere letto dal Python più vecchio
+ammesso per i plugin. Per questo ruff fissa la versione di riferimento cartella per cartella, e `ruff format` non vi
+introduce sintassi valida solo dalla 3.14. Quanto allo stile, ci si adegua a quello delle righe intorno a quelle
+modificate, e un diff non contiene rifacimenti estranei alla modifica.
 
-La CI esegue più controlli di questi due, da lanciare quando la modifica tocca ciò che coprono:
+Oltre a questi due, la CI esegue altri controlli, che vanno lanciati anche in locale quando la modifica tocca ciò che
+verificano:
 
 - QML: `git ls-files 'src/nanoapp/qml/**/*.qml' | xargs uv run pyside6-qmllint --max-warnings 0 -I src/nanoapp/qml`.
-  Coglie una proprietà o un metodo del bridge scritto male; non controlla il numero di argomenti di una chiamata.
-- `uv run python scripts/translations.py --check` e `uv run python scripts/bridge_types.py --check` falliscono quando
-  un file generato è vecchio (vedere [Tradurre l'app](#translate)).
-- `uv run python scripts/guide.py check` per la guida.
+  Individua una proprietà o un metodo del bridge scritti male, ma non controlla quanti argomenti riceve una chiamata.
+- `uv run python scripts/translations.py --check` e `uv run python scripts/bridge_types.py --check` falliscono se un
+  file generato non è aggiornato (si veda [Tradurre l’app](#translate)).
+- `uv run python scripts/guide.py check` controlla la guida.
 
-QML e Python sono legati dai nomi delle context property e dei segnali. Rinominare da un lato rompe l'altro senza
-avvisi: cercare in entrambi gli alberi prima di rinominare.
+QML e Python sono legati dai nomi delle context property e dei segnali, e se si rinomina qualcosa da una parte l’altra
+si rompe senza alcun avviso. Prima di rinominare, quindi, si cercano le occorrenze in entrambi gli alberi.
 
 ## Rispettare i confini {#boundaries}
 
@@ -122,12 +129,12 @@ flowchart LR
   classDef plugin fill:#8b3fd926,stroke:#8b3fd9
 ```
 
-- L'SDK importa solo la libreria standard. All'autore di un plugin servono Python e l'SDK, nient'altro.
-- Il core può importare anche l'SDK. Non importa mai Qt né codice dei plugin: i plugin girano in processi worker.
-- L'app importa il core e Qt, mai l'SDK né un plugin.
-- Un plugin importa ciò che contiene il suo ambiente e, di NanoApp, solo l'SDK.
+- L’SDK importa soltanto la libreria standard, così a chi scrive un plugin bastano Python e l’SDK.
+- Il core può importare anche l’SDK, ma mai Qt né codice dei plugin, che girano in processi worker.
+- L’app importa il core e Qt, mai l’SDK né un plugin.
+- Un plugin importa qualsiasi cosa contenga il suo ambiente, ma di NanoApp soltanto l’SDK.
 
-`tests/test_boundaries.py` legge le istruzioni `import` e fa fallire la build se un confine è violato.
+`tests/test_boundaries.py` legge le istruzioni `import` e, se un confine viene violato, fa fallire la build.
 
 ## Come procede una modifica {#flow}
 
@@ -136,46 +143,52 @@ flowchart LR
   S["Specifica"] --> P["Piano"] --> T["Test che falliscono"] --> C["Codice"] --> PR["Pull request"] --> CI["CI verde"]
 ```
 
-1. Prima la specifica, poi il codice: una milestone ha una specifica, poi un piano, poi test che falliscono, poi il
-   codice. Si leggono prima `specs/constitution.html`, `tech_stack.html` e `roadmap.html`, poi specifica e piano della
-   milestone in lavorazione (`specs/m<N>_*.html`).
-2. Un ramo e una pull request per ogni milestone (`m0-foundations`, e così via). La pull request entra in `master`
-   quando la CI è verde. Per una correzione piccola basta un ramo proprio.
-3. I messaggi di commit hanno la forma `type(scope): summary`, all'imperativo, al massimo 72 caratteri; il corpo spiega
-   il perché. Una sola questione per commit.
+1. Prima la specifica, poi il codice: ogni milestone ha una specifica, poi un piano, poi dei test che falliscono e solo
+   alla fine il codice. Per orientarsi si leggono prima `specs/constitution.html`, `tech_stack.html` e `roadmap.html`,
+   poi la specifica e il piano della milestone in corso (`specs/m<N>_*.html`).
+2. A ogni milestone corrispondono un ramo e una pull request (`m0-foundations` e così via), che viene unita a `master`
+   quando la CI è verde. Per una piccola correzione è sufficiente un ramo dedicato.
+3. Il messaggio di commit ha la forma `type(scope): summary`, all’imperativo e lungo al massimo 72 caratteri, mentre il
+   corpo spiega il perché della modifica. Ogni commit riguarda una sola questione.
 
 ??? note "Dettagli: che cosa esegue la CI"
-    `scripts/ci_plan.py` decide che cosa serve a ogni esecuzione.
+    È `scripts/ci_plan.py` a decidere che cosa serve a ciascuna esecuzione.
 
-    - Una pull request esegue lint, SDK, plugin e test su Linux. Una modifica che tocca solo le specifiche o file
-      Markdown fuori dalla guida non esegue alcun test.
-    - Windows e macOS partono anche se la modifica tocca codice specifico di un sistema o il packaging, o se la pull
-      request porta l'etichetta `full-ci`. Si possono provare solo attraverso la CI.
-    - Master, l'esecuzione notturna e un tag eseguono tutto, sui tre sistemi.
-    - L'SDK gira su Python dal 3.11 al 3.13 e i plugin su 3.11 e 3.14, ciascuno nel proprio ambiente.
-    - Il lint comprende ruff, qmllint, traduzioni, tipi dei bridge e file del logo generati, e il controllo della guida.
+    - Per una pull request girano il lint, l’SDK, i plugin e i test su Linux. Se la modifica tocca soltanto le
+      specifiche o file Markdown esterni alla guida, i test non vengono eseguiti.
+    - Windows e macOS si aggiungono quando la modifica tocca codice specifico di un sistema o il packaging, oppure
+      quando la pull request ha l’etichetta `full-ci`. Su questi due sistemi si può provare il codice soltanto
+      attraverso la CI.
+    - Su master, nell’esecuzione notturna e per un tag si esegue tutto, sui tre sistemi.
+    - L’SDK viene provato su Python dalla 3.11 alla 3.13 e i plugin sulla 3.11 e sulla 3.14, ciascuno nel proprio
+      ambiente.
+    - Il lint comprende ruff, qmllint, il controllo della guida e la verifica dei file generati: traduzioni, tipi dei
+      bridge e file del logo.
 
-    Rilanciare solo l'ultimo commit di un ramo: rilanciare un'esecuzione più vecchia annulla quella in corso.
+    Va rilanciata soltanto l’esecuzione dell’ultimo commit di un ramo, perché rilanciarne una più vecchia annulla quella
+    in corso.
 
-## Mai toccare uno strumento vero {#instruments}
+## Niente strumenti veri nei test {#instruments}
 
-Il codice degli strumenti parla con hardware di laboratorio reale, via VISA o collegamenti tipo GPIB. I test usano
-strumenti finti: ogni tipo ha un driver simulato, e `sim-source-meter` è quello a cui ricorrere. Un test non apre mai
-una sessione con uno strumento vero.
+Il codice degli strumenti comunica con hardware di laboratorio reale, tramite VISA o collegamenti di tipo GPIB. Per
+questo i test usano strumenti finti: per ogni tipo di strumento esiste un driver simulato, e quello a cui ricorrere è
+`sim-source-meter`. Nessun test apre mai una sessione con uno strumento vero.
 
-## Tradurre l'app {#translate}
+## Tradurre l’app {#translate}
 
-L'app parla inglese e italiano. Ogni testo visibile in QML è racchiuso in `qsTr`; le traduzioni stanno in
-`src/nanoapp/i18n/app_en.ts` e `app_it.ts`, compilate in file `.qm`.
+L’app è disponibile in inglese e in italiano. Nel QML ogni testo visibile è racchiuso in `qsTr`, e le traduzioni si
+trovano in `src/nanoapp/i18n/app_en.ts` e `app_it.ts`, che vengono compilati in file `.qm`.
 
-1. Cambiare o aggiungere il testo nel QML.
-2. Eseguire `uv run python scripts/translations.py`: lancia `pyside6-lupdate` sul QML e `pyside6-lrelease`. I file
-   `.ts` conservano le traduzioni esistenti e un testo nuovo arriva non finito.
-3. Scrivere la traduzione in `app_it.ts` (Qt Linguist o un editor di testo) ed eseguire di nuovo lo script per
+1. Modificare o aggiungere il testo nel QML.
+2. Eseguire `uv run python scripts/translations.py`. Lo script lancia `pyside6-lupdate` sul QML e poi
+   `pyside6-lrelease`: in questo modo i file `.ts` conservano le traduzioni già fatte, mentre un testo nuovo vi compare
+   come non finito.
+3. Scrivere la traduzione in `app_it.ts`, con Qt Linguist o con un editor di testo, e rilanciare lo script per
    compilarla.
-4. Includere nel commit i file `.ts` e `.qm` insieme alla modifica del QML. `--check` non cambia nulla ed esce con 1
-   se sono vecchi; la CI lo esegue.
+4. Mettere nel commit i file `.ts` e `.qm` insieme alla modifica del QML. Con `--check` lo script non modifica nulla ed
+   esce con codice 1 se i file non sono aggiornati; è questo il controllo che esegue la CI.
 
-La guida cita i testi dell'app: un'etichetta marcata `**Nome**{.ui}` deve esistere in questi file, quindi un cambio di
-formulazione si ripercuote sulla guida ([Scrivere la guida](guide.md#ui-names)). Le etichette fornite da un plugin si
-traducono nel plugin stesso ([Etichette in più lingue](../write/languages.md)).
+La guida cita i testi dell’app, e ogni etichetta marcata `**Nome**{.ui}` deve esistere in questi file: se cambia la
+formulazione di un testo, quindi, la modifica si riflette anche sulla guida (si veda
+[Scrivere la guida](guide.md#ui-names)). Le etichette fornite da un plugin, invece, si traducono nel plugin stesso, come
+spiegato in [Etichette in più lingue](../write/languages.md).

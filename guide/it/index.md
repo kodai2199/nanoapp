@@ -1,16 +1,17 @@
 # Guida di NanoApp
 
-NanoApp è un'applicazione desktop per le misure di laboratorio. Pilota gli strumenti, esegue esperimenti e analisi scritti come
-plugin e conserva ogni misura insieme alle impostazioni del banco che l'hanno prodotta.
+NanoApp è un’applicazione desktop per le misure di laboratorio: pilota gli strumenti, esegue esperimenti e analisi scritti
+sotto forma di plugin e conserva ogni misura insieme alle impostazioni del banco di misura con cui è stata fatta.
 
-## Come si incastrano le parti {#fits}
+## Come funziona NanoApp {#fits}
 
-Che cosa sta dove: plugin e strumenti appartengono al computer; il banco e le misure appartengono a un progetto, che appartiene a un utente.
+Plugin e strumenti appartengono al computer e sono quindi in comune a tutti gli utenti e a tutti i progetti. Il banco di misura
+e le misure appartengono invece a un progetto, che a sua volta appartiene a un utente.
 
 ```mermaid
 flowchart TB
   subgraph PC["Questo computer"]
-    subgraph shared["Condiviso da tutti gli utenti e i progetti"]
+    subgraph shared["In comune a tutti gli utenti e i progetti"]
       I["Strumenti"]:::hw
       subgraph PL["Plugin"]
         EX["Esperimenti"]:::plugin
@@ -51,22 +52,24 @@ flowchart LR
   classDef queue fill:#d9770626,stroke:#c27a0e
 ```
 
-Un [esperimento](use/experiments.md) viene da un plugin e ha un modulo di **valori**: i suoi parametri e le impostazioni dei
-canali che usa. **Avvia** esegue subito i valori; **Aggiungi alla coda** li tiene da parte. La coda esegue le voci una dopo
-l'altra e può fermarsi a un'[attesa](use/run.md#hold-points) finché non si dà il via. Una [serie](use/run.md#series) aggiunge una voce per ogni
-valore di un parametro o dell'impostazione di un canale.
+Ogni [esperimento](use/experiments.md) è fornito da un plugin e presenta un modulo di **valori**, cioè i parametri
+dell’esperimento e le impostazioni dei canali che utilizza. Con **Avvia** la misura parte subito con quei valori, mentre
+**Aggiungi alla coda** li mette da parte per più tardi. La coda esegue le sue voci una dopo l’altra, ma può fermarsi a un
+[punto di attesa](use/run.md#hold-points) e restare lì finché non le si dà il via. Una [serie](use/run.md#series), infine,
+aggiunge alla coda una voce per ciascun valore di un parametro o di un’impostazione di canale.
 
-Una [misura](use/run.md) è ciò che ne esce: i valori, i dati, il registro e il [banco di misura](use/bench.md) com'era, conservati
-nel progetto. Un'[analisi](use/analyse.md#analyse) è il fit o il calcolo di un qualunque plugin su una o più misure, e il suo
-risultato è una nuova misura. [Confronta](use/analyse.md#compare) disegna su una sola figura i grafici di più misure.
+Ne risulta una [misura](use/run.md): il progetto ne conserva i valori, i dati, il registro e il [banco di misura](use/bench.md)
+così com’era in quel momento. Un'[analisi](use/analyse.md#analyse) applica a una o più misure un fit o un calcolo fornito da
+un plugin qualsiasi, e il risultato è a sua volta una nuova misura. [Confronta](use/analyse.md#compare), invece, riporta su
+un’unica figura i grafici di più misure.
 
 ## Usare NanoApp {#use}
 
 - [Installare e aggiornare](use/install.md)
-- [Il primo avvio](use/start.md)
+- [Primi passi](use/start.md)
 - [Il banco di misura](use/bench.md)
 - [Esperimenti](use/experiments.md)
-- [Una misura](use/run.md)
+- [Eseguire una misura](use/run.md)
 - [Confrontare e analizzare le misure](use/analyse.md)
 - [Le misure](use/runs.md)
 - [Impostazioni e lingue](use/settings.md)
@@ -78,14 +81,14 @@ risultato è una nuova misura. [Confronta](use/analyse.md#compare) disegna su un
 
 - [Un plugin è una cartella](write/index.md)
 - [Il primo esperimento](write/first-experiment.md)
-- [Un driver](write/driver.md)
-- [Ruoli e relative impostazioni](write/roles.md)
+- [Scrivere un driver](write/driver.md)
+- [Ruoli e impostazioni](write/roles.md)
 - [Il modulo](write/form.md)
 - [Colonne e grafici dai parametri](write/layout.md)
-- [Collaudo](write/testing.md)
+- [Test](write/testing.md)
 - [Etichette in più lingue](write/languages.md)
-- [Riferimento](write/reference.md)
-- [Riferimento dell'API](write/api.md)
+- [Riferimento rapido](write/reference.md)
+- [Riferimento delle API](write/api.md)
 
 ## Contribuire {#contribute}
 

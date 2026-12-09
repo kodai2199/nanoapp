@@ -20,11 +20,11 @@ from nanoapp.formatqml import Format, local_time, written
         (2.5e-3, "mV", "0.00250 mV"),
         (0, "A", "0 A"),
         (3, "", "3.00 "),
-        (None, "V", "– V"),
-        ("0.5", "A", "– A"),
+        (None, "V", "–"),
+        ("0.5", "A", "–"),
         (math.nan, "", "–"),
-        (math.inf, "A", "– A"),
-        (True, "A", "– A"),
+        (math.inf, "A", "–"),
+        (True, "A", "–"),
     ],
 )
 def test_a_reading_is_written_as_the_bench_writes_it(
@@ -110,6 +110,18 @@ def test_an_amount_without_a_value_is_a_dash_alone_not_a_dash_and_a_unit() -> No
         (3, "", "3"),
         (2.5e-3, "mV", "0.0025 mV"),
         ("abc", "V", "abc V"),
+        (0.0002, "V", "0.2 mV"),
+        (0.0004, "V", "0.4 mV"),
+        (1000.5, "Hz", "1.0005 kHz"),
+        (1000, "Hz", "1 kHz"),
+        (0.12345, "A", "123.45 mA"),
+        (0, "V", "0 V"),
+        (-0.0, "V", "0 V"),
+        (-0.0002, "V", "-0.2 mV"),
+        (math.nan, "V", "–"),
+        (math.inf, "Hz", "–"),
+        (-math.inf, "", "–"),
+        ("nan", "V", "–"),
     ],
 )
 def test_a_limit_is_written_with_the_si_prefix_readings_use(
@@ -158,3 +170,37 @@ def test_a_log_stamp_shows_as_local_clock_time() -> None:
     assert formatting.clock("14:02:13") == "14:02:13"  # already a clock time
     assert formatting.clock("") == ""
     assert formatting.clock("garbage") == "garbage"
+
+
+def test_two_distinct_typed_values_never_read_the_same() -> None:
+    values = [
+        0.0002,
+        0.0004,
+        0.001,
+        0.0012,
+        1000,
+        1000.5,
+        1000.25,
+        0.12345,
+        0.1234,
+        102000,
+        102001,
+        1e9,
+        1e9 + 1,
+    ]
+    for unit in ("V", "A", "Hz", "mV", ""):
+        texts = [formatting.quantity(v, unit) for v in values]
+        assert len(set(texts)) == len(values), (unit, texts)
+
+
+def test_a_stamp_out_of_the_calendar_stays_as_written() -> None:
+    stamp = "9999-12-31T23:59:59-05:00"
+    assert formatting.clock(stamp) == stamp
+    assert Format().clock(stamp, "en") == stamp
+    assert Format().when(stamp, "en") == ""
+
+
+def test_the_slot_and_the_function_write_the_same_clock() -> None:
+    stamp = "2026-12-09T19:36:41.825+00:00"
+    assert Format().clock(stamp, "it") == formatting.clock(stamp)
+    assert Format().clock("garbage", "en") == "garbage"

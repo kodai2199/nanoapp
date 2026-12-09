@@ -46,7 +46,10 @@ def test_every_path_writes_a_reading_the_same(value: float | None, unit: str) ->
     number, shown = formatting.reading_parts(value, unit)
     text = formatting.reading(value, unit)
     assert text.split(" ")[0] == number
-    assert text.endswith(shown)
+    # a missing or not finite value is a lone dash, like `amount`
+    assert (
+        text == formatting.DASH if number == formatting.DASH else text.endswith(shown)
+    )
     assert Format().reading(value, unit) == text
 
 

@@ -27,7 +27,7 @@ from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 
-from nanoapp.formatting import fixed, prefixed, reading_parts, significant
+from nanoapp.formatting import DASH, fixed, prefixed, reading_parts, significant
 from nanoapp.mapfeed import SCALES
 from nanoapp.plotmath import axis_prefix, log_ticks
 
@@ -101,7 +101,10 @@ def _say(name: str, parts: tuple[str, str]) -> str:
 
 def _reading(value: float, unit: str) -> str:
     """ "4.20 µV", or "0" for zero."""
-    return "0" if value == 0 else _say("", _nice(value, unit))
+    if value == 0:
+        return "0"
+    parts = _nice(value, unit)
+    return DASH if parts[0] == DASH else _say("", parts)
 
 
 def _decimals(values: Sequence[float]) -> int:

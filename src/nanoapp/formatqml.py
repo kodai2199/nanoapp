@@ -6,29 +6,20 @@ names) and offers it all to QML as `NanoApp.Bridge` 1.0 `Format`. It holds no st
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any
 
 from PySide6.QtCore import QDate, QDateTime, QLocale, QObject, QTime, Slot
 from PySide6.QtQml import QQmlEngine, qmlRegisterSingletonType
 
 from nanoapp import formatting
+from nanoapp.formatting import local_time
 
 URI = "NanoApp.Bridge"
 WHEN = "yyyy-MM-dd HH:mm"
 LONG_WHEN = "d MMM yyyy HH:mm"
-CLOCK = "HH:mm:ss"
 DAY = "d MMM"
 DAY_YEAR = "d MMM yyyy"
 LONG_DAY = "d MMMM yyyy"
-
-
-def local_time(stamp: object) -> datetime | None:
-    """An ISO stamp in local time; None when it is no stamp."""
-    try:
-        return datetime.fromisoformat(str(stamp)).astimezone()
-    except ValueError:
-        return None
 
 
 def written(stamp: object, pattern: str, language: str) -> str:
@@ -88,7 +79,7 @@ class Format(QObject):
 
     @Slot("QVariant", str, result=str)
     def clock(self, stamp: Any, language: str) -> str:
-        return written(stamp, CLOCK, language)
+        return formatting.clock(stamp)
 
     @Slot("QVariant", bool, str, result=str)
     def day(self, stamp: Any, withYear: bool, language: str) -> str:

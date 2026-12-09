@@ -957,14 +957,14 @@ Module {
         Property { name: "message"; type: "QVariantMap"; notify: "messageChanged"; index: 2; isReadonly: true }
         Property { name: "appVersion"; type: "QString"; index: 3; isReadonly: true; isConstant: true }
         Property { name: "system"; type: "QString"; index: 4; isReadonly: true; isConstant: true }
-        Signal { name: "checksChanged" }
-        Signal { name: "busyChanged" }
-        Signal { name: "messageChanged" }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QString" }
         }
+        Signal { name: "checksChanged" }
+        Signal { name: "busyChanged" }
+        Signal { name: "messageChanged" }
         Method { name: "checkAgain" }
         Method { name: "makeShortcuts" }
         Method { name: "copyReport"; type: "QString" }

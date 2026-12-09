@@ -174,13 +174,58 @@ def kill_b_then_stop(bench, tmp_path):
     return meanwhile
 
 
+def kill_b_when_set(bench, tmp_path):
+    """The experiment's last call is made: its drain driver dies, the run ends by itself."""
+
+    def meanwhile(runner):
+        until(
+            lambda: any(v == 0.1 for _, v in filemeter.voltages(tmp_path / "n")),
+            "the run to set drain",
+        )
+        set_by_the_run(tmp_path)
+        os.kill(bench.live.pids()[1], signal.SIGKILL)
+
+    return meanwhile
+
+
+def check_the_loss_while_making_safe(out, tmp_path):
+    """Gate was asked `safe` before the loss was found: still on, and said so. Drain, started
+    again, is zeroed and named so; the run failed."""
+    assert out.result is not None, out.refused
+    assert out.result.state is RunState.FAILED and out.result.safe
+    assert set(out.result.kept) == {"gate"} and gate_at(tmp_path) == 0.5
+    assert out.result.kept_zeroed == ("drain",)
+    assert filemeter.last(tmp_path / "n")["a"] == 0.0
+    logs = out.logs()
+    assert any("n stopped answering" in text for text in logs), logs
+    assert any(t.startswith("gate kept on") for t in logs), logs
+    assert any(
+        t.startswith("Outputs brought to zero:")
+        and "drain 0.000 V" in t
+        and "gate" not in t
+        for t in logs
+    ), logs
+
+
 @linux_only
-def test_an_instrument_lost_while_making_safe_leaves_the_other_kept_channel_on(
+def test_an_instrument_lost_while_making_safe_fails_the_run(make_rig, tmp_path, run):
+    """Its driver died after the experiment's last call: found by `safe`, the run is told
+    of the loss and ends FAILED (not DONE)."""
+    bench = rig.two_rig(make_rig, tmp_path)
+    out = run(
+        bench,
+        BOTH,
+        exp("keeps_both_then_ends"),
+        meanwhile=kill_b_when_set(bench, tmp_path),
+    )
+    check_the_loss_while_making_safe(out, tmp_path)
+
+
+@linux_only
+def test_an_instrument_lost_while_making_safe_fails_a_stopped_run(
     make_rig, tmp_path, run
 ):
-    """Found lost during the stop, after the first was asked `safe`: the kept channel of
-    the first is still on, and the result says so, not that it was zeroed. The run is not
-    failed: the model learns of a loss only from a routed call."""
+    """The same after a user Stop: FAILED, not ABORTED. The other kept channel stays on."""
     bench = rig.two_rig(make_rig, tmp_path)
     out = run(
         bench,
@@ -188,10 +233,36 @@ def test_an_instrument_lost_while_making_safe_leaves_the_other_kept_channel_on(
         exp("keeps_both_then_holds"),
         meanwhile=kill_b_then_stop(bench, tmp_path),
     )
-    assert out.result.state is RunState.ABORTED and out.result.safe
+    check_the_loss_while_making_safe(out, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "experiment, state",
+    [
+        ("keeps_both_then_holds", RunState.ABORTED),
+        ("keeps_both_then_ends", RunState.DONE),
+    ],
+)
+def test_a_stop_while_making_safe_does_not_fail_the_run(
+    make_rig, tmp_path, run, monkeypatch, experiment, state
+):
+    """No loss: a Stop that arrives while the instruments are made safe is refused (False)
+    and the outcome stays."""
+    from nanoapp_core.runner import Runner
+
+    ask, stops = Runner._ask_safe, []
+
+    def stopping(self, run, name):
+        stops.append(self.stop())
+        return ask(self, run, name)
+
+    monkeypatch.setattr(Runner, "_ask_safe", stopping)
+    bench = rig.two_rig(make_rig, tmp_path)
+    meanwhile = stop_when_set(tmp_path) if state is RunState.ABORTED else None
+    out = run(bench, BOTH, exp(experiment), meanwhile=meanwhile)
+    assert out.result.state is state and out.result.safe
+    assert stops and not any(stops)
     assert set(out.result.kept) == {"gate", "drain"} and out.result.kept_zeroed == ()
-    assert gate_at(tmp_path) == 0.5
-    assert any("n stopped answering" in text for text in out.logs())
 
 
 @linux_only

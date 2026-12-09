@@ -421,8 +421,10 @@ class RunQueue:
                     True  # `_settle` holds when the start in hand returns
                 )
                 return True
-            if not self._items:  # the last run just ended: nothing waits to be held
-                return False
+            if (
+                not self._items
+            ):  # the last run just ended: nothing waits, so nothing is held
+                return True
             self._hold_it(("stopped", ()))
         self._sync_awake()
         self._changed()

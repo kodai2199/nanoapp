@@ -79,6 +79,6 @@ def test_a_stop_in_the_gap_after_the_last_run_does_not_hold_an_empty_queue(fake,
     q.add(base.sweep(vds=0.1))
     q.run()
     assert q.view().waiting == 0 and q.view().on
-    assert q.stop() is False
+    assert q.stop() is True  # taken: the Stop is not an error, and holds nothing
     view = q.view()
     assert view.held is None and view.waiting == 0

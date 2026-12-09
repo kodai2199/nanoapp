@@ -223,9 +223,7 @@ def _fit(
                     plugin.name,
                     entry.ref,
                 ) == experiment and entry.kind == "experiment":
-                    suggested = tuple(
-                        str(n) for n in entry.declared.get("analyses") or ()
-                    )
+                    suggested = entry.spec.analyses
     used = samples.mappings(user_folder, key) if user_folder and key else {}
     return _Fit(
         len(records),
@@ -282,7 +280,7 @@ def _match(decl: AnalysisSpec, fit: _Fit, ref: str) -> tuple[InputColumn, ...] |
 
 
 def _offer(plugin: Plugin, decl: AnalysisSpec, fit: _Fit) -> Offer | str:
-    ref = f"{plugin.name}:{decl.ref}"
+    ref = f"{plugin.name}:{decl.entry}"
     columns = _match(decl, fit, ref)
     if isinstance(columns, str):
         return columns
@@ -367,7 +365,7 @@ def unfit(
             lack = _lack(decl, fit)
             if lack is not None:
                 found.append(
-                    Unfit(f"{plugin.name}:{decl.ref}", decl.name, plugin.name, *lack)
+                    Unfit(f"{plugin.name}:{decl.entry}", decl.name, plugin.name, *lack)
                 )
     found.sort(key=lambda u: (names.plain_text(u.name).casefold(), u.ref))
     return found
@@ -567,7 +565,7 @@ def _relative(path: Path, start: Path) -> str:
 
 def _title(decl: AnalysisSpec, label: str, count: int) -> str:
     """The name of an analysis's result: ``Threshold voltage · 4 runs``, or the run's."""
-    what = names.plain_text(decl.name) or decl.ref
+    what = names.plain_text(decl.name) or decl.entry
     return f"{what} · {label if count == 1 else f'{count} runs'}"
 
 

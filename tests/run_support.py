@@ -20,6 +20,7 @@ from nanoapp.bridges.run import Run
 from nanoapp.bridges.runs import Runs
 from nanoapp_core.experiments import Offer
 from nanoapp_core.errors import Blocker, RunRefused
+from nanoapp_sdk.manifest import ExperimentSpec
 from nanoapp_core.formcheck import ConfirmResult, FormResult
 from nanoapp_core.runcontrol import LeftBehind, Request, RunView
 
@@ -124,7 +125,7 @@ class FakeControl:
         self.free_listeners: list[Callable[[], None]] = []
         # the form's answer (step 6a): the manifest blocks `declared` gives, the plugin's own problems
         # (`{"field", "message"}`), its layout and error; `form_hook` replaces the whole answer
-        self.declared_blocks: dict[str, dict[str, Any]] = {}
+        self.specs: dict[str, ExperimentSpec] = {}
         self.plugin_problems: list[dict[str, Any]] = []
         self.layout: dict[str, Any] | None = None
         self.form_error: dict[str, Any] | None = None
@@ -152,8 +153,8 @@ class FakeControl:
         self._do("check", request)
         return dict(request.values), dict(self.problems), tuple(self.blockers)
 
-    def declared(self, ref: str) -> dict[str, Any] | None:
-        return self.declared_blocks.get(ref)
+    def spec(self, ref: str) -> ExperimentSpec | None:
+        return self.specs.get(ref)
 
     def form(self, request: Request) -> FormResult:
         self._do("form", request)
@@ -434,7 +435,7 @@ def open_lockin(
 
     def setup(control: FakeControl) -> None:
         control.offer_list = [_run_fake.lockin_offer()]
-        control.declared_blocks[_run_fake.LOCKIN] = _run_fake.lockin_declared()
+        control.specs[_run_fake.LOCKIN] = _run_fake.lockin_spec()
 
     rs.controls.setup = setup
     rs.run._bench_roles = lambda: list(roles)  # type: ignore[method-assign]

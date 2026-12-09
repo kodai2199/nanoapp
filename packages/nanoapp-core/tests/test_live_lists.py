@@ -362,12 +362,14 @@ def variant(**changes):
     """The sweep plugin plus one more experiment that asks `sources` differently."""
     base, *rest = lockin_plugins()
     entry = base.entries[0]
-    roles = [
-        {**role, **changes} if role["name"] == "sources" else role
-        for role in entry.declared["roles"]
-    ]
+    roles = tuple(
+        dataclasses.replace(role, **changes) if role.name == "sources" else role
+        for role in entry.spec.roles
+    )
     other = dataclasses.replace(
-        entry, name="Odd", ref="odd", declared={**entry.declared, "roles": roles}
+        entry,
+        ref="odd",
+        spec=dataclasses.replace(entry.spec, entry="odd", name="Odd", roles=roles),
     )
     return [base, dataclasses.replace(base, name="zzz", entries=(other,)), *rest]
 
@@ -481,14 +483,15 @@ def raw_list_rig(make_rig, tmp_path):
     (entry,) = [
         e
         for e in scenarios.entries
-        if e.kind == "experiment"
-        and any(r["name"] == "inst" for r in e.declared["roles"])
+        if e.kind == "experiment" and any(r.name == "inst" for r in e.spec.roles)
     ]
-    roles = [
-        {**r, "shape": "list"} if r["name"] == "inst" else r
-        for r in entry.declared["roles"]
-    ]
-    changed = dataclasses.replace(entry, declared={**entry.declared, "roles": roles})
+    roles = tuple(
+        dataclasses.replace(r, shape="list") if r.name == "inst" else r
+        for r in entry.spec.roles
+    )
+    changed = dataclasses.replace(
+        entry, spec=dataclasses.replace(entry.spec, roles=roles)
+    )
     scenarios = dataclasses.replace(
         scenarios,
         entries=tuple(changed if e is entry else e for e in scenarios.entries),
@@ -560,15 +563,24 @@ def test_c8_a_list_at_its_minimum_is_no_reason(make_rig, monkeypatch):
 
 
 def test_a_role_view_carries_the_field_labels_its_kind_declares(make_rig, monkeypatch):
-    real = live_module.driver_decl
+    labels = {"x": {"en": "In phase"}}
+    real_declares = live_module.LiveBench._declares
+    real_kind = live_module.LiveBench._kind_declared
 
-    def labelled(block):
-        decl = real(block)
-        for kind in decl.kinds.values():
-            object.__setattr__(kind, "field_labels", {"x": {"en": "In phase"}})
-        return decl
+    def labelled(spec):
+        kinds = tuple(dataclasses.replace(k, field_labels=labels) for k in spec.kinds)
+        return dataclasses.replace(spec, kinds=kinds)
 
-    monkeypatch.setattr(live_module, "driver_decl", labelled)
+    # only the bench's reading changes: the worker still hello's the real spec
+    def declares(self, entry):
+        found = real_declares(self, entry)
+        return None if found is None else labelled(found)
+
+    def kind_declared(self, name):
+        return dataclasses.replace(real_kind(self, name), field_labels=labels)
+
+    monkeypatch.setattr(live_module.LiveBench, "_declares", declares)
+    monkeypatch.setattr(live_module.LiveBench, "_kind_declared", kind_declared)
     rig = fix3.lock_rig(make_rig)
     assert rig.role("lockin").field_labels == {"x": {"en": "In phase"}}
     assert (

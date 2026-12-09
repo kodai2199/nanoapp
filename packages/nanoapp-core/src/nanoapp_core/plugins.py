@@ -83,11 +83,7 @@ class Plugin:
     def analyses(self) -> tuple[AnalysisSpec, ...]:
         """The analyses the plugin offers, as their blocks declare them. They are
         entries of their own kind: never drivers, never experiments."""
-        return tuple(
-            entry.spec
-            for entry in self.entries
-            if entry.kind == "analysis"
-        )
+        return tuple(entry.spec for entry in self.entries if entry.kind == "analysis")
 
 
 class PluginNotFound(LookupError):
@@ -237,5 +233,12 @@ def _read(folder: Path, system: str) -> Plugin:
             )
         entries.append(PluginEntry(name, ref, spec))
     return Plugin(
-        name, found.version, folder, tuple(entries), systems, found.requires, None, warnings
+        name,
+        found.version,
+        folder,
+        tuple(entries),
+        systems,
+        found.requires,
+        None,
+        warnings,
     )

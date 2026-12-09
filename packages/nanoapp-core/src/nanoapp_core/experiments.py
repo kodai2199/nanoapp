@@ -13,6 +13,8 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from nanoapp_sdk.kinds import by_name
+from nanoapp_sdk.manifest import KindSpec, ManifestError
 from nanoapp_sdk.params import ParameterError, check_value, file_name_problem
 
 from nanoapp_core import environments, plugins
@@ -22,7 +24,15 @@ from nanoapp_core.live import BenchView
 from nanoapp_core.numtext import parse_number
 from nanoapp_core.plugins import PluginEntry
 
-__all__ = ["Offer", "blockers", "check_parameters", "offers"]
+__all__ = [
+    "Offer",
+    "blockers",
+    "check_parameter_specs",
+    "check_parameters",
+    "driver_kind_labels",
+    "offers",
+    "sdk_kind_label",
+]
 
 # the order the window shows reasons in: the first one of a list is the one it says
 _ORDER = (
@@ -69,8 +79,33 @@ class Offer:
     # that have one
     column_labels: Mapping[str, str | Mapping[str, str]] = field(default_factory=dict)
     # kind name -> label a driver plugin gives it (a text or one per language); the
-    # SDK's own kinds are not listed (`declared.kind_label` has them)
+    # SDK's own kinds are not listed (`sdk_kind_label` has them)
     kind_labels: Mapping[str, str | Mapping[str, str]] = field(default_factory=dict)
+
+
+def sdk_kind_label(name: str) -> str | dict | None:
+    """The label of a kind the SDK ships (as written: text, or one text per
+    language), else None."""
+    try:
+        return KindSpec.from_data(by_name(name).describe()).label
+    except LookupError, ManifestError:
+        return None
+
+
+def driver_kind_labels(
+    every: Iterable[plugins.Plugin],
+) -> dict[str, str | dict]:
+    """The label each kind a driver in `every` declares (by kind name; the first
+    driver, in order, to give one wins)."""
+    labels: dict[str, str | dict] = {}
+    for plugin in every:
+        for entry in plugin.entries:
+            if entry.kind != "driver":
+                continue
+            for kind in entry.spec.kinds:
+                if kind.label and kind.name not in labels:
+                    labels[kind.name] = kind.label
+    return labels
 
 
 def offers(
@@ -113,7 +148,7 @@ def offers(
         for entry in plugin.entries:
             if entry.kind != "experiment":
                 continue
-            declared = entry.declared
+            spec = entry.spec
             found.append(
                 Offer(
                     ref=f"{plugin.name}:{entry.ref}",
@@ -122,19 +157,12 @@ def offers(
                     version=plugin.version,
                     folder=plugin.folder,
                     roles=_roles(entry),
-                    parameters=tuple(declared.get("parameters", ())),
-                    columns={
-                        str(c["name"]): str(c.get("unit") or "")
-                        for c in declared.get("columns", ())
-                    },
-                    plots=tuple(declared.get("plots", ())),
-                    in_name=tuple(declared.get("in_name", ())),
+                    parameters=spec.parameters,
+                    columns={c.name: c.unit for c in spec.columns},
+                    plots=spec.plots,
+                    in_name=spec.in_name,
                     blockers=blockers(entry, view, running=running, prepared=check),
-                    column_labels={
-                        str(c["name"]): c["label"]
-                        for c in declared.get("columns", ())
-                        if c.get("label")
-                    },
+                    column_labels={c.name: c.label for c in spec.columns if c.label},
                     kind_labels=labels,
                 )
             )
@@ -318,7 +346,15 @@ def check_parameters(
     required, as in the SDK. `problems == {}` exactly when the SDK's `check_values`
     accepts `converted`.
     """
-    specs = list(entry.declared.get("parameters", ()))
+    return check_parameter_specs(entry.spec.parameters, values)
+
+
+def check_parameter_specs(
+    parameters: Iterable[Mapping], values: Mapping[str, object]
+) -> tuple[dict[str, object], dict[str, tuple]]:
+    """`check_parameters` for parameter declarations that belong to no entry (a role's
+    settings)."""
+    specs = list(parameters)
     names = {spec["name"] for spec in specs}
     problems: dict[str, tuple] = {
         str(key): ("unknown-parameter", ()) for key in values if key not in names

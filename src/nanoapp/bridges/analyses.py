@@ -13,7 +13,6 @@ import logging
 import threading
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 from nanoapp_core import analyses, samples
@@ -21,7 +20,7 @@ from nanoapp_core import plugins as plugins_module
 from nanoapp_core.bench import Bench as CoreBench
 from nanoapp_core.datafolder import is_run
 from nanoapp_core.errors import Refused, StoppedBeforeStart
-from nanoapp_core.experiments import check_parameters
+from nanoapp_core.experiments import check_parameter_specs
 from nanoapp_core.plugins import Plugin
 from nanoapp_core.record import read_record
 from nanoapp_core.runner import Runner
@@ -171,7 +170,7 @@ def _checked(
         name = str(spec["name"])
         if name not in given and "default" not in spec and not spec.get("optional"):
             given[name] = ""
-    return check_parameters(SimpleNamespace(declared={"parameters": shaped}), given)
+    return check_parameter_specs(shaped, given)
 
 
 class Analyses(Bridge):

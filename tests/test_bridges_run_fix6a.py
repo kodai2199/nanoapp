@@ -5,17 +5,16 @@ control and bench roles; files under tmp_path only."""
 
 from __future__ import annotations
 
-import copy
 import hashlib
 import threading
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 from nanoapp import _run_fake
-from nanoapp_core.experiments import check_parameters
+from nanoapp_core.experiments import check_parameter_specs
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
+from nanoapp_sdk.manifest import spec_from_data
 
 from nanoapp.bridges import run as runmod
 from tests.bridges_support import until
@@ -140,10 +139,10 @@ def test_a_manifest_only_reload_reaches_the_form(run_set: RunSet) -> None:
     control = open_lockin(run_set)
     run = run_set.run
     assert run.experiment["confirms"] is True
-    block = copy.deepcopy(control.declared_blocks[_run_fake.LOCKIN])
+    block = control.specs[_run_fake.LOCKIN].to_data()
     del block["confirm"]
     block["roles"][1]["settings"][1]["default"] = 2.5
-    control.declared_blocks[_run_fake.LOCKIN] = block
+    control.specs[_run_fake.LOCKIN] = spec_from_data(block)
     run_set.experiments.reload()
     until(lambda: run.experiment["confirms"] is False, what="the new manifest")
     sources = next(r for r in run.experiment["roles"] if r["name"] == "sources")
@@ -373,8 +372,7 @@ def test_numeric_choices_are_shown_as_text_and_the_core_takes_them(
     assert run.values["gain"] in shown["gain"]["choices"]
     assert run.values["ratio"] in shown["ratio"]["choices"]
     request = change(run_set, control, lambda: run.setValue("gain", "100"))
-    entry = SimpleNamespace(declared={"parameters": [gain, ratio]})
-    converted, problems = check_parameters(entry, request.values)
+    converted, problems = check_parameter_specs([gain, ratio], request.values)
     assert problems == {} and converted == {"gain": 100, "ratio": 2.0}
 
 

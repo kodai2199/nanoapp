@@ -16,7 +16,6 @@ import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from types import SimpleNamespace
 
 from nanoapp_sdk._form import _check_each
 from nanoapp_sdk._protocol import RemoteError
@@ -289,9 +288,7 @@ def _settings(role: RoleSpec, label: str, given: object) -> tuple[dict, list[dic
             ]
         return {}, []
     # settings are read as parameters are: text "1.5" or a whole float for an int is taken
-    converted, codes = experiments.check_parameters(
-        SimpleNamespace(declared={"parameters": role.settings}), dict(given)
-    )
+    converted, codes = experiments.check_parameter_specs(role.settings, dict(given))
     values, found = _check_each(role.settings, {**given, **converted})
     return dict(values), [
         _flaw(
@@ -645,7 +642,7 @@ class FormCheck:
                 slot.starting = worker  # `close` kills it without waiting
             try:
                 worker.start(self._hello_timeout)
-                worker.check_declared(entry.declared, timeout=self._hello_timeout)
+                worker.check_declared(entry.spec, timeout=self._hello_timeout)
             except BaseException:
                 _stop(worker)
                 raise
@@ -732,10 +729,10 @@ def _wire(converted: Mapping[str, object]) -> dict:
 
 
 def _fixed_layout(entry) -> Mapping | None:
-    declared = entry.declared
-    if "columns" not in declared:
+    spec = entry.spec
+    if spec.layout:
         return None
     return {
-        "columns": list(declared.get("columns", ())),
-        "plots": list(declared.get("plots", ())),
+        "columns": [c.to_data() for c in spec.columns],
+        "plots": list(spec.plots),
     }

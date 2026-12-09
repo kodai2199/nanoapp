@@ -19,7 +19,6 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 from nanoapp_core.datafolder import last_values
@@ -28,11 +27,11 @@ from nanoapp_core.experiments import (
     _FILE_CEILING_KB,
     _FILE_KB,
     Offer,
-    check_parameters,
+    check_parameter_specs,
 )
 from nanoapp_core.formcheck import FormResult, Pick
 from nanoapp_core.runcontrol import LeftBehind, Request
-from nanoapp_sdk.manifest import RoleSpec
+from nanoapp_sdk.manifest import ExperimentSpec, RoleSpec
 from PySide6.QtCore import (
     Property,
     QAbstractListModel,
@@ -154,14 +153,11 @@ def _when(when: object) -> dict[str, Any] | None:
     return {"name": str(when["name"]), "values": list(when.get("values") or [])}
 
 
-def _decls(offer: Offer, declared: Mapping | None) -> tuple[RoleSpec, ...]:
+def _decls(offer: Offer, spec: ExperimentSpec | None) -> tuple[RoleSpec, ...]:
     """The roles of `offer` as its manifest declares them; the offer's (name, kind) when the
     manifest is not at hand."""
-    if declared is not None:
-        try:
-            return role_decls(dict(declared))
-        except ValueError:
-            pass
+    if spec is not None:
+        return spec.roles
     return tuple(RoleSpec(name, kind, ()) for name, kind in offer.roles)
 
 
@@ -262,7 +258,7 @@ def _groups(
 def _experiment_map(
     offer: Offer,
     language: str,
-    declared: Mapping | None = None,
+    spec: ExperimentSpec | None = None,
     bench: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     plots: list[dict[str, Any]] = []
@@ -299,14 +295,14 @@ def _experiment_map(
         names.update(
             dict.fromkeys([spec.x, *ys, *([by] if by else []), *([z] if z else [])])
         )
-    decls = _decls(offer, declared)
+    decls = _decls(offer, spec)
     return {
         "ref": offer.ref,
         "name": in_language(offer.name, language),
         "plugin": offer.plugin,
         "parameters": [_parameter(spec, language) for spec in offer.parameters],
         "roles": [_role_map(decl, bench, language) for decl in decls],
-        "confirms": bool(declared and declared.get("confirm")),
+        "confirms": bool(spec and spec.confirm),
         "groups": _groups(offer.parameters, decls, language),
         "plots": plots,
         # the plots' columns by id, named in the language (the plugin gives no label)
@@ -450,9 +446,7 @@ def _hidden_in(
 ) -> tuple[dict[str, object], dict[str, tuple], list[str]]:
     """`(converted, problems, hidden names)` of `values` against `specs` by the core's own rule: a
     field its `when` hides is neither converted nor checked."""
-    converted, problems = check_parameters(
-        SimpleNamespace(declared={"parameters": list(specs)}), dict(values)
-    )
+    converted, problems = check_parameter_specs(list(specs), dict(values))
     hidden = [
         str(s["name"])
         for s in specs
@@ -1153,16 +1147,16 @@ class Run(Bridge):
         """The Bench bridge's `roles` entries (one per role, `role[i]` per place of a list)."""
         return list(getattr(self._bench, "roles", ()))
 
-    def _declared(self, offer: Offer | None) -> Mapping | None:
-        return self._experiments.declared(offer.ref) if offer is not None else None
+    def _spec(self, offer: Offer | None) -> ExperimentSpec | None:
+        return self._experiments.spec(offer.ref) if offer is not None else None
 
-    def _role_decls(self) -> tuple[RoleSpec, ...]:
+    def _role_specs(self) -> tuple[RoleSpec, ...]:
         offer = self._offer
-        return _decls(offer, self._declared(offer)) if offer is not None else ()
+        return _decls(offer, self._spec(offer)) if offer is not None else ()
 
     def _map(self, offer: Offer) -> dict[str, Any]:
         return _experiment_map(
-            offer, self._context.language, self._declared(offer), self._bench_roles()
+            offer, self._context.language, self._spec(offer), self._bench_roles()
         )
 
     def _offered(self, decl: RoleSpec) -> list[dict[str, Any]]:
@@ -1185,7 +1179,7 @@ class Run(Bridge):
         """Make the form's picks fit the bench: made anew while nobody chose, else a pick whose
         channel the bench no longer has stays (the check says `not-on-bench`) and a role never seen
         starts."""
-        decls = self._role_decls()
+        decls = self._role_specs()
         old = form.picks
         if old is None or not form.picked:
             form.picks = {decl.name: self._initial(decl) for decl in decls}
@@ -1211,7 +1205,7 @@ class Run(Bridge):
     def _off_bench(self, form: _Form) -> dict[str, list[str]]:
         """The channels picked that the bench does not offer now, by role."""
         found: dict[str, list[str]] = {}
-        for decl in self._role_decls():
+        for decl in self._role_specs():
             offered = {o["channel"] for o in self._offered(decl)}
             gone = [
                 p.channel
@@ -1223,7 +1217,7 @@ class Run(Bridge):
         return found
 
     def _picks_map(self, form: _Form) -> dict[str, list[dict[str, Any]]]:
-        decls = {decl.name: decl for decl in self._role_decls()}
+        decls = {decl.name: decl for decl in self._role_specs()}
         found: dict[str, list[dict[str, Any]]] = {}
         for name, picks in (form.picks or {}).items():
             decl = decls.get(name)
@@ -1237,7 +1231,7 @@ class Run(Bridge):
     def _hidden(self, offer: Offer, form: _Form) -> list[str]:
         """The fields `when` hides now: parameters, and settings of picks (`sources[1].start`)."""
         _, _, hidden = _hidden_in(offer.parameters, form.values)
-        for decl in self._role_decls():
+        for decl in self._role_specs():
             for index, pick in enumerate((form.picks or {}).get(decl.name, ())):
                 _, _, names = _hidden_in(decl.settings, pick.settings)
                 hidden += [f"{_field(decl, index)}.{name}" for name in names]
@@ -1247,7 +1241,7 @@ class Run(Bridge):
         """The request's picks: a role of one or an optional one gives its pick (an optional one the
         person left out, None); a list its picks in run order, as many as chosen. None when no role
         asks for an instrument."""
-        decls = self._role_decls()
+        decls = self._role_specs()
         roles: dict[str, Any] = {}
         for decl in decls:
             offered = {o["channel"] for o in self._offered(decl)}
@@ -1283,7 +1277,7 @@ class Run(Bridge):
         if form is None or self._offer is None:
             self.refused.emit(action, "no-experiment", role)
             return None
-        decl = next((d for d in self._role_decls() if d.name == role), None)
+        decl = next((d for d in self._role_specs() if d.name == role), None)
         if decl is None:
             self.refused.emit(action, "not-found", role)
             return None
@@ -1585,7 +1579,7 @@ class Run(Bridge):
         self._offer = offer
         if roles:  # the old run's picks, put back as a request's are
             asked = _picks_asked(roles)
-            for decl in _decls(offer, self._declared(offer)):
+            for decl in _decls(offer, self._spec(offer)):
                 if (
                     decl.shape == "optional"
                 ):  # the old run left it out: so does this one
@@ -1892,8 +1886,8 @@ class Run(Bridge):
         if ready is None:
             return
         request, control = ready
-        declared = self._declared(self._offer)
-        if declared and declared.get("confirm") and getattr(control, "confirm", None):
+        spec = self._spec(self._offer)
+        if spec and spec.confirm and getattr(control, "confirm", None):
             self._ask_confirm(control, request)
             return
         self._begin(control, request)
@@ -2230,7 +2224,7 @@ class Run(Bridge):
             form.picks, form.picked = None, False
             return
         picks: dict[str, list[_Pick]] = {}
-        for decl in _decls(offer, self._declared(offer)):
+        for decl in _decls(offer, self._spec(offer)):
             offered = {o["channel"]: o for o in _offered(decl, self._bench_roles())}
             if decl.name not in roles:
                 picks[decl.name] = self._initial(decl)

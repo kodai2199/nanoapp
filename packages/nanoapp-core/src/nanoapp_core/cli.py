@@ -10,7 +10,6 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
-from types import SimpleNamespace
 
 from nanoapp_sdk.cli import (
     _MIN_WIDTH,
@@ -671,14 +670,13 @@ def _run(
     except PluginNotFound as error:
         raise Refused(str(error)) from None
     if composed is not None:
-        for item in entry.declared["roles"]:
-            if item["name"] in composed.missing:
+        for item in entry.spec.roles:
+            if item.name in composed.missing:
                 raise Refused(
-                    f"{item['name']} is bound to {composed.missing[item['name']]}, "
+                    f"{item.name} is bound to {composed.missing[item.name]}, "
                     f"which this PC does not have"
                 )
-    # `_params` reads the parameter list of an experiment's spec; ours is plain data.
-    spec = SimpleNamespace(parameters=entry.declared["parameters"])
+    spec = entry.spec
     files, assignments = _files(spec, assignments)
     params = {**_params(spec, assignments), **files}
     roles = _roles_of(entry, bench, picks, role_settings, endings)
@@ -700,7 +698,7 @@ def _run(
             sample,
             notes,
         )
-    printer = _Printer(entry.declared.get("columns", ()))
+    printer = _Printer([c.to_data() for c in entry.spec.columns])
     runner = Runner(folders, bench, on_event=printer.event)
     guard = Guard("NanoApp is running an experiment", _warn)
     gave_up = False
@@ -908,7 +906,7 @@ def _analyse(folders, analysis, run_folders, assignments, maps, name) -> int:
         entry = resolve(find(folders), analysis, "analysis")
     except PluginNotFound as error:
         raise Refused(str(error)) from None
-    spec = SimpleNamespace(parameters=entry.declared["parameters"])
+    spec = entry.spec
     files, assignments = _files(spec, assignments)
     params = {**_params(spec, assignments), **files}
     mapping = {}
@@ -917,7 +915,7 @@ def _analyse(folders, analysis, run_folders, assignments, maps, name) -> int:
         if not (equals and column and source):
             raise _CliError(f"--map needs input=column; got '{item}'")
         mapping[column] = source
-    printer = _Printer(entry.declared.get("columns", ()))
+    printer = _Printer([c.to_data() for c in entry.spec.columns])
     runner = Runner(folders, Bench({}, {}), on_event=printer.event)
     try:
         with _CtrlC(runner) as ctrl_c:

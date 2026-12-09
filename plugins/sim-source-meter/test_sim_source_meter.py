@@ -50,7 +50,7 @@ def test_a_sweep_runs_with_the_driver_on_both_roles():
 
 def test_the_manifest_says_the_driver_is_simulated():
     assert SimSourceMeter.__nanoapp__.simulated is True
-    declared = manifest.read(".")["declared"]
+    declared = manifest._read(".")["declared"]
     assert declared[0]["simulated"] is True and declared[0]["discover"] is True
 
 

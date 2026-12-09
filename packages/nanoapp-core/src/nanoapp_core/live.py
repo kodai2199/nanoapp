@@ -373,48 +373,7 @@ def _number(value: object) -> float | None:
     return float(value) if math.isfinite(value) else None
 
 
-@dataclass(frozen=True)
-class _Kind:
-    """What a driver declares about a kind (see `declared.KindSpec`)."""
-
-    name: str
-    limits: tuple[tuple[str, str], ...]  # (name, unit) in the declaration's order
-    readings: tuple[tuple[str, str, str], ...]
-    setting: tuple[str, str, str] | None
-    whole: bool
-    label: str | dict | None = None
-    bound: str | None = None  # the limit a value set by hand may not exceed
-    zero: float = 0.0
-    at_end: tuple[str, ...] = ()
-    field_labels: Mapping[str, Any] = field(default_factory=dict)
-    level: str | None = None  # the method that reads the setting back
-
-    @property
-    def zeroable(self) -> bool:
-        """The core may walk it to its zero: it has a setting and does not only keep."""
-        return self.setting is not None and not (
-            self.at_end and "zero" not in self.at_end
-        )
-
-
-def _kind(decl: KindSpec) -> _Kind:
-    units = decl.limit_units
-    return _Kind(
-        decl.name,
-        tuple((limit, units.get(limit, "")) for limit in decl.limits),
-        decl.readings,
-        decl.setting,
-        decl.whole_instrument,
-        decl.label,
-        decl.bound,
-        decl.zero,
-        decl.at_end,
-        decl.field_labels,
-        decl.level,
-    )
-
-
-def _beyond(kind: _Kind, limits: Mapping[str, float], value: float) -> float | None:
+def _beyond(kind: KindSpec, limits: Mapping[str, float], value: float) -> float | None:
     """The kind's bound when `value` is larger than it (either sign), else None."""
     largest = limits.get(kind.bound) if kind.bound is not None else None
     if largest is not None and abs(value) > largest:
@@ -423,7 +382,7 @@ def _beyond(kind: _Kind, limits: Mapping[str, float], value: float) -> float | N
 
 
 def _below_output(
-    kind: _Kind, limit: str, value: float | None, output: float | None
+    kind: KindSpec, limit: str, value: float | None, output: float | None
 ) -> bool:
     """A new bound under the value the channel is at."""
     return (
@@ -633,7 +592,7 @@ class LiveBench:
             str, str | dict
         ] = {}  # role -> the label an experiment gives it
         self._shapes: dict[str, tuple[int, int | None]] = {}  # list role -> (min, max)
-        self._kinds: dict[str, _Kind] = {}
+        self._kinds: dict[str, KindSpec] = {}
         self._status: dict[str, Status] = {}
         self._agents: dict[str, _Agent] = {}
         self._readings: dict[str, dict[str, tuple[float | None, float]]] = {}
@@ -819,7 +778,7 @@ class LiveBench:
             info.kind: self._kind_declared(info.kind) for info in self._roles
         }
 
-    def _kind_declared(self, name: str) -> _Kind:
+    def _kind_declared(self, name: str) -> KindSpec:
         """The kind as the first installed driver that declares it describes it.
 
         A role is read before any driver is bound, so the declaration of the driver that ends
@@ -829,13 +788,10 @@ class LiveBench:
             for entry in plugin.entries:
                 if entry.kind != "driver":
                     continue
-                try:
-                    found = entry.spec.kinds.get(name)
-                except ValueError:
-                    continue
+                found = entry.spec.kind_named(name)
                 if found is not None:
-                    return _kind(found)
-        return _kind(KindSpec(name))
+                    return found
+        return KindSpec(name)
 
     def _bound_methods(
         self, info: _RoleInfo, target: _Target
@@ -843,17 +799,12 @@ class LiveBench:
         """The methods the bound instrument's driver declares for the role's kind."""
         item = self._file.get(target.instrument) if target.instrument else None
         offer = self._declares(self._lookup(item.driver)[0]) if item else None
-        found = offer.kinds.get(info.kind) if offer else None
+        found = offer.kind_named(info.kind) if offer else None
         return found.methods if found is not None else None
 
     def _declares(self, entry: PluginEntry | None) -> DriverSpec | None:
-        """What a driver entry declares, or None for no driver or a damaged block."""
-        if entry is None:
-            return None
-        try:
-            return entry.spec
-        except ValueError:
-            return None
+        """What a driver entry declares, or None (no driver)."""
+        return None if entry is None else entry.spec
 
     # looking things up (under the model's lock)
 
@@ -914,7 +865,7 @@ class LiveBench:
         item = entry.channels[int(number)]
         return ProjectRole(item.channel, item.limits)
 
-    def _kind_for(self, role: str, name: str | None = None) -> _Kind:
+    def _kind_for(self, role: str, name: str | None = None) -> KindSpec:
         """The kind as the driver the role is bound to declares it (two drivers may
         declare one name differently); the first installed declaration when unbound.
         `name` is the kind's name when the role may be gone (a binding still holds it)."""
@@ -927,9 +878,9 @@ class LiveBench:
             if target is not None and target.instrument in self._file:
                 item = self._file[target.instrument]
                 found = self._declares(self._lookup(item.driver)[0])
-                found = found.kinds.get(kind) if found is not None else None
+                found = found.kind_named(kind) if found is not None else None
                 if found is not None:
-                    return _kind(found)
+                    return found
             return self._kinds[kind]
 
     def _zero_of(self, role: str, name: str | None = None) -> float:
@@ -1207,7 +1158,7 @@ class LiveBench:
         """The instruments that play `kind` as a whole, when the kind is one a whole
         instrument takes; none for a kind that channels play."""
         names = self._list_names(role)
-        if not self._kind_for(names[0] if names else role, kind).whole:
+        if not self._kind_for(names[0] if names else role, kind).whole_instrument:
             return ()
         found = []
         for item in self._file.values():
@@ -1291,15 +1242,15 @@ class LiveBench:
             state=state.value,
             reason=reason,
             identity=status.identity if status else None,
-            channels=tuple(offer.channels) if offer else (),
+            channels=tuple(c.name for c in offer.channels) if offer else (),
             in_use=in_use,
             problem=problem,
             needs=needs,
             kind_labels=(
-                tuple((k, d.label) for k, d in offer.kinds.items()) if offer else ()
+                tuple((k.name, k.label) for k in offer.kinds) if offer else ()
             ),
             channel_kinds=(
-                tuple((c, tuple(k)) for c, k in offer.channels.items()) if offer else ()
+                tuple((c.name, c.kinds) for c in offer.channels) if offer else ()
             ),
         )
 
@@ -1318,8 +1269,8 @@ class LiveBench:
                 continue
             channels = (
                 [None]
-                if kind.whole
-                else [c for c in offer.channels if info.kind in offer.channels[c]]
+                if kind.whole_instrument
+                else [c.name for c in offer.channels if info.kind in c.kinds]
             )
             for channel in channels:
                 owner = owners.get((item.name, channel))
@@ -1342,7 +1293,7 @@ class LiveBench:
             LimitView(
                 name, unit, values.get(name), _limit_error(name, values.get(name))
             )
-            for name, unit in kind.limits
+            for name, unit in kind.limit_pairs
         )
         if not limits:
             return limits, "not-needed"
@@ -1850,7 +1801,7 @@ class LiveBench:
             self._mark("problems")
             return False
 
-    def _step(self, a: _Agent, role: str, walk: _Walk, kind: _Kind) -> bool:
+    def _step(self, a: _Agent, role: str, walk: _Walk, kind: KindSpec) -> bool:
         setting, _, method = kind.setting
         limits = walk.limits
         if walk.plan is None:
@@ -3173,7 +3124,7 @@ class LiveBench:
             raise BenchRefused("not-found", info.name)
 
     def _resolve_channel(
-        self, kind: _Kind, kind_name: str, channel: object, besides: str | None
+        self, kind: KindSpec, kind_name: str, channel: object, besides: str | None
     ) -> tuple[str, str | None]:
         """The instrument and the channel (None for a whole instrument) `channel` names,
         for a role of this kind; refused "unknown-channel", "wrong-kind", "in-run", or
@@ -3188,17 +3139,18 @@ class LiveBench:
         entry, _, _ = self._lookup(item.driver)
         if entry is None:
             raise BenchRefused("unknown-channel", channel)
-        if kind.whole:
+        if kind.whole_instrument:
             if colon:
                 raise BenchRefused("unknown-channel", channel)
             rest = None
         else:
             offer = self._declares(entry)
-            if offer is None or not colon or rest not in offer.channels:
+            if offer is None or not colon or offer.channel_kinds(rest) is None:
                 raise BenchRefused("unknown-channel", channel)
         offer = self._declares(entry)
         if offer is None or (
-            offer.plays(None if kind.whole else rest, kind_name, ()) is not None
+            offer.plays(None if kind.whole_instrument else rest, kind_name, ())
+            is not None
         ):
             raise BenchRefused("wrong-kind", name)
         self._check_lent(name)
@@ -3404,7 +3356,7 @@ class LiveBench:
             info = self._role_info(role)
             self._check_lent_role(role)
             self._check_not_placeholder(info)
-            names = [name for name, _ in self._kind_for(info.name).limits]
+            names = [name for name, _ in self._kind_for(info.name).limit_pairs]
             if limit not in names:
                 raise BenchRefused("not-found", limit)
             value = None

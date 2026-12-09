@@ -518,7 +518,7 @@ class Instruments:
                 slot.conn = conn
             conn.worker.start(self._hello_timeout)
             self._open_or_fail(attempt)
-            conn.worker.check_declared(entry.declared, timeout=self._hello_timeout)
+            conn.worker.check_declared(entry.spec, timeout=self._hello_timeout)
             self._open_or_fail(
                 attempt
             )  # the last look before the instrument is touched

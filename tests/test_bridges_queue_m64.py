@@ -3,6 +3,7 @@ over a role's setting, and the edit round trip."""
 
 from __future__ import annotations
 
+import dataclasses
 import threading
 from typing import Any
 
@@ -11,6 +12,7 @@ from nanoapp import _run_fake
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.errors import RunRefused
+from nanoapp_sdk.manifest import ExperimentSpec
 
 from tests.bridges_support import until
 from tests.queue_support import REF, QueueSet, make_entry, ready
@@ -130,24 +132,29 @@ def test_a_single_roles_channel_reads_as_a_list_of_one(queue_set: QueueSet) -> N
     assert (row["kind"], row["value"], row["text"]) == ("role", ["k1:a"], "k1:a")
 
 
-GATE_BLOCK = {
-    "roles": [
-        {
-            "name": "gate",
-            "kind": "SourceMeter",
-            "methods": [],
-            "label": {"en": "Gate source", "it": "Sorgente gate"},
-            "settings": [
-                {
-                    "name": "level",
-                    "type": "float",
-                    "unit": "V",
-                    "label": {"en": "Level", "it": "Livello"},
-                }
-            ],
-        }
-    ],
-}
+GATE_SPEC = ExperimentSpec.from_data(
+    {
+        "entry": "m:gate",
+        "name": "Gate",
+        "roles": [
+            {
+                "name": "gate",
+                "kind": "SourceMeter",
+                "methods": [],
+                "label": {"en": "Gate source", "it": "Sorgente gate"},
+                "settings": [
+                    {
+                        "name": "level",
+                        "type": "float",
+                        "unit": "V",
+                        "label": {"en": "Level", "it": "Livello"},
+                    }
+                ],
+            }
+        ],
+    }
+)
+
 GATE_DIFFERS = (("gate", ("k1:a",), None), ("gate[0].level", 2.0, "V"))
 
 
@@ -156,7 +163,7 @@ def _declare(qs: QueueSet, *offers: Any) -> None:
 
     def setup(control: Any) -> None:
         control.offer_list = list(offers)
-        control.declared_blocks[REF] = GATE_BLOCK
+        control.specs[REF] = GATE_SPEC
 
     qs.rs.controls.setup = setup
 
@@ -222,15 +229,14 @@ def test_a_choice_in_a_row_reads_as_its_label(queue_set: QueueSet) -> None:
         "choice_labels": {"ac": {"en": "Alternating", "it": "Alternata"}},
         "default": "dc",
     }
-    block = {
-        "roles": [
-            {**GATE_BLOCK["roles"][0], "settings": [kind]},
-        ]
-    }
+    spec = dataclasses.replace(
+        GATE_SPEC,
+        roles=(dataclasses.replace(GATE_SPEC.roles[0], settings=(kind,)),),
+    )
 
     def setup(control: Any) -> None:
         control.offer_list = [make_offer(parameters=(mode,))]
-        control.declared_blocks[REF] = block
+        control.specs[REF] = spec
 
     queue_set.rs.controls.setup = setup
     ready(queue_set)

@@ -14,9 +14,10 @@ from typing import Any
 from nanoapp_core import environments
 from nanoapp_core.datafolder import last_values
 from nanoapp_core.errors import Blocker
-from nanoapp_core.experiments import Offer
+from nanoapp_core.experiments import Offer, sdk_kind_label
 from nanoapp_core.names import plain_text
 from nanoapp_core.settings import plugin_folders
+from nanoapp_sdk.manifest import ExperimentSpec
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins
@@ -168,13 +169,13 @@ def _read(
                 max(runs, key=lambda run: (run.started, run.folder.name)).experiment
             )
             values = last_values(project_folder, newest)
-    declared: dict[str, Mapping] = {}
-    ask = getattr(control, "declared", None)
+    specs: dict[str, ExperimentSpec] = {}
+    ask = getattr(control, "spec", None)
     for offer in offers if ask is not None else ():
-        block = None if offer.problem else ask(offer.ref)
-        if block is not None:
-            declared[offer.ref] = block
-    return offers, newest, declared, values
+        found = None if offer.problem else ask(offer.ref)
+        if found is not None:
+            specs[offer.ref] = found
+    return offers, newest, specs, values
 
 
 def _safely(action: str) -> Callable:
@@ -231,7 +232,7 @@ class Experiments(Bridge):
         self._shown: list[dict[str, Any]] = []
         self._filter = ""
         self._found: dict[str, Offer] = {}
-        self._declared: dict[str, Mapping] = {}
+        self._specs: dict[str, ExperimentSpec] = {}
         self._last_used = ""
         self._last_read: Mapping | None = None
         self._last_values: dict[str, Any] = {}
@@ -321,10 +322,10 @@ class Experiments(Bridge):
         """The core's offer for `ref` as last read (Python side, for the Run bridge)."""
         return self._found.get(ref)
 
-    def declared(self, ref: str) -> Mapping | None:
-        """The manifest block of the experiment `ref` as last read (None: unknown or unreadable;
+    def spec(self, ref: str) -> ExperimentSpec | None:
+        """The manifest spec of the experiment `ref` as last read (None: unknown or unreadable;
         Python side, for the Run bridge: the form's roles, settings and groups)."""
-        return self._declared.get(ref)
+        return self._specs.get(ref)
 
     # Following the bench.
 
@@ -409,13 +410,13 @@ class Experiments(Bridge):
         found: list[Offer],
         preparing: Mapping[str, float],
         newest: str,
-        declared_moved: bool = False,
+        specs_moved: bool = False,
     ) -> None:
         maps = [_offer_map(offer, preparing, self._context.language) for offer in found]
         fresh = {offer.ref: offer for offer in found}
         # the map holds a few of an offer's fields: a change in the rest (a range, a default, a
         # role's settings, `confirm`) is a change too, for the form open on it
-        moved = declared_moved or fresh != self._found
+        moved = specs_moved or fresh != self._found
         self._found = fresh
         if maps != self._offers or moved:
             self._offers = maps
@@ -449,10 +450,10 @@ class Experiments(Bridge):
                 log.error("The offers were not read: %s", job.error)
                 self.refused.emit("reload", "internal", _one_line(job.error))
             else:
-                offers, newest, declared, self._last_read = job.outcome
+                offers, newest, specs, self._last_read = job.outcome
                 self._listed = True
-                moved = declared != self._declared
-                self._declared = declared
+                moved = specs != self._specs
+                self._specs = specs
                 self._set_offers(offers, self._preparing, newest, moved)
             # loading ends once the offers are in: a listener told of the end finds them
             self._set_loading(False)
@@ -570,4 +571,4 @@ class Experiments(Bridge):
         release_feed(self._feed)
         self.on_open = None
         self.on_listed = None
-        self._offers, self._shown, self._found, self._declared = [], [], {}, {}
+        self._offers, self._shown, self._found, self._specs = [], [], {}, {}

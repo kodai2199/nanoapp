@@ -23,7 +23,7 @@ FocusScope {
     // experiment's (`Run.runShown`); another one shows its own form and, while the run goes, a note.
     readonly property bool mine: Run.runShown
     readonly property bool elsewhere: Run.busy && !root.mine
-    readonly property string runState: root.mine ? Run.state : "idle"
+    readonly property string runState: root.mine ? Run.state : "idle" // lint-ok: the bridge's state name, not shown
     readonly property var result: root.mine ? Run.result : ({})
     readonly property var runPlots: root.mine ? Run.plots : []
     readonly property bool going: Run.busy && root.mine

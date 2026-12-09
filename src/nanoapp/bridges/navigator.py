@@ -41,8 +41,6 @@ class Navigator(Bridge):
     selecting = state(bool, False)
     # The experiment's page (not its list) shows in the Experiments section.
     showsExperimentPage = state(bool, False)
-    # The user left the page for the list; opening an experiment or its values brings it back.
-    pageClosed = state(bool, False)
     # Names of the sheets and dialogs open, in the order they opened.
     sheets = state("QVariantList", [])
     overlayOpen = state(bool, False)
@@ -73,6 +71,8 @@ class Navigator(Bridge):
         self._run = run
         self._runs = runs
         self._experiments = experiments
+        # The user left the page for the list; opening an experiment or its values brings it back.
+        self._page_closed = False
         for signal in (
             shell.projectChanged,
             shell.userChanged,
@@ -98,7 +98,7 @@ class Navigator(Bridge):
             in_project
             and section == "experiments"
             and self._run.experiment.get("ref") is not None
-            and not self.pageClosed
+            and not self._page_closed
         )
         if selecting:
             screen = "select"
@@ -122,7 +122,7 @@ class Navigator(Bridge):
             inProject=in_project,
             selecting=selecting,
             showsExperimentPage=bool(
-                self._run.experiment.get("ref") is not None and not self.pageClosed
+                self._run.experiment.get("ref") is not None and not self._page_closed
             ),
             blocked=self._settings.problem != "",
             guidePage=guide,
@@ -132,11 +132,11 @@ class Navigator(Bridge):
 
     def _experiments_done(self, name: str, *_: str) -> None:
         if name == "open":
-            self.pageClosed = False
+            self._page_closed = False
             self._refresh()
 
     def _values_wanted(self, *_: Any) -> None:
-        self.pageClosed = False
+        self._page_closed = False
         self._refresh()
 
     # Sheets and dialogs.
@@ -192,7 +192,12 @@ class Navigator(Bridge):
         run = self._run
         if run.runRef != "" and not run.runShown:
             self._experiments_open(run.runRef)
-        self.pageClosed = False
+        self.showPage()
+
+    @action("showPage")
+    def showPage(self) -> None:
+        """The Experiments section with the experiment's page, not its list."""
+        self._page_closed = False
         self._shell.setSection("experiments")
         self._refresh()
 
@@ -222,7 +227,7 @@ class Navigator(Bridge):
     @action("closePage")
     def closePage(self) -> None:
         """The experiment's page goes back to the list (the form is kept by the run bridge)."""
-        self.pageClosed = True
+        self._page_closed = True
         self._refresh()
 
     @action("leaveProject", bool)

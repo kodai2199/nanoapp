@@ -280,7 +280,9 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
                     updates,
                     analyses,
                     compare,
+                    navigator,
                 ),
+                strict=True,
             )
         )
         for bridge in bridges.values():

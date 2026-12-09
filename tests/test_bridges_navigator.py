@@ -83,19 +83,15 @@ def test_the_experiment_page_shows_until_the_user_goes_back_to_the_list(
     assert (nav.screen, nav.showsExperimentPage) == ("experiment", True)
     assert nav.guidePage == "run"
     nav.closePage()
-    assert (nav.screen, nav.pageClosed, nav.showsExperimentPage) == (
-        "experiments",
-        True,
-        False,
-    )
+    assert (nav.screen, nav.showsExperimentPage) == ("experiments", False)
     assert nav.guidePage == "experiments"
     run_set.experiments.open(REF)  # opening one brings the page back
-    assert (nav.screen, nav.pageClosed) == ("experiment", False)
+    assert nav.screen == "experiment"
     nav.closePage()
     run_set.runs.valuesWanted.emit(
         "plug:mod:exp", {}, "r", {}
     )  # a past run's values too
-    assert (nav.screen, nav.pageClosed) == ("experiment", False)
+    assert nav.screen == "experiment"
 
 
 # What may open.
@@ -285,3 +281,13 @@ def test_a_found_run_opens_in_all_projects(
     nav.openRun(path, "/some/run")
     assert (run_set.runs.scope, run_set.shell.section) == ("all", "runs")
     assert opened_folders == ["/some/run"]
+
+
+def test_show_page_brings_the_page_back_from_any_section(
+    nav: Navigator, run_set: RunSet
+) -> None:
+    open_page(run_set)
+    nav.chooseSection("bench")
+    nav.closePage()
+    nav.showPage()
+    assert (run_set.shell.section, nav.screen) == ("experiments", "experiment")

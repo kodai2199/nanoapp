@@ -1104,12 +1104,11 @@ Module {
         Property { name: "inProject"; type: "bool"; notify: "inProjectChanged"; index: 1; isReadonly: true }
         Property { name: "selecting"; type: "bool"; notify: "selectingChanged"; index: 2; isReadonly: true }
         Property { name: "showsExperimentPage"; type: "bool"; notify: "showsExperimentPageChanged"; index: 3; isReadonly: true }
-        Property { name: "pageClosed"; type: "bool"; notify: "pageClosedChanged"; index: 4; isReadonly: true }
-        Property { name: "sheets"; type: "QVariantList"; notify: "sheetsChanged"; index: 5; isReadonly: true }
-        Property { name: "overlayOpen"; type: "bool"; notify: "overlayOpenChanged"; index: 6; isReadonly: true }
-        Property { name: "toUsers"; type: "bool"; notify: "toUsersChanged"; index: 7; isReadonly: true }
-        Property { name: "blocked"; type: "bool"; notify: "blockedChanged"; index: 8; isReadonly: true }
-        Property { name: "guidePage"; type: "QString"; notify: "guidePageChanged"; index: 9; isReadonly: true }
+        Property { name: "sheets"; type: "QVariantList"; notify: "sheetsChanged"; index: 4; isReadonly: true }
+        Property { name: "overlayOpen"; type: "bool"; notify: "overlayOpenChanged"; index: 5; isReadonly: true }
+        Property { name: "toUsers"; type: "bool"; notify: "toUsersChanged"; index: 6; isReadonly: true }
+        Property { name: "blocked"; type: "bool"; notify: "blockedChanged"; index: 7; isReadonly: true }
+        Property { name: "guidePage"; type: "QString"; notify: "guidePageChanged"; index: 8; isReadonly: true }
         Signal {
             name: "opening"
             Parameter { name: "arg1"; type: "QString" }
@@ -1119,7 +1118,6 @@ Module {
         Signal { name: "inProjectChanged" }
         Signal { name: "selectingChanged" }
         Signal { name: "showsExperimentPageChanged" }
-        Signal { name: "pageClosedChanged" }
         Signal { name: "sheetsChanged" }
         Signal { name: "overlayOpenChanged" }
         Signal { name: "toUsersChanged" }
@@ -1142,6 +1140,7 @@ Module {
             Parameter { name: "name"; type: "QString" }
         }
         Method { name: "showRun" }
+        Method { name: "showPage" }
         Method { name: "backStep"; type: "QString" }
         Method { name: "sidebarStep"; type: "QString" }
         Method { name: "closePage" }

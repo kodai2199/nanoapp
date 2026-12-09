@@ -10,6 +10,10 @@ from typing import Any
 
 from PySide6.QtCore import Qt
 
+from tests.test_screens import Start, ctrl, keys, open_state
+
+pytest_plugins = ("tests.bridges_support",)
+
 PLACE = """
     Item {
         id: place
@@ -152,8 +156,38 @@ def test_no_screen_declares_a_hint_outside_the_kit() -> None:
         path.relative_to(MAIN).as_posix()
         for path in MAIN.rglob("*.qml")
         if pattern.search(path.read_text(encoding="utf-8"))
-        and path.name not in ("AppActions.qml", "Main.qml", "Shell.qml", "Overlays.qml")
+        and path.name
+        not in (
+            "AppActions.qml",
+            "Main.qml",
+            "WindowShell.qml",
+            "WindowActions.qml",
+            "Overlays.qml",
+        )
     }
     assert found <= waived, (
         f"hint literals outside AppActions: {sorted(found - waived)}"
     )
+
+
+def test_the_window_files_declare_only_list_owned_hint_literals() -> None:
+    """In the window's own files a hint literal is a `{keys, label, by}` entry of a list that
+    handles its keys itself; every other hint is made by `AppActions` from an action."""
+    pattern = re.compile(r"\{\s*keys:[^}]*\}")
+    for name in ("Main.qml", "WindowShell.qml", "WindowActions.qml", "Overlays.qml"):
+        path = MAIN / "Screens" / name
+        for literal in pattern.findall(path.read_text(encoding="utf-8")):
+            if "label:" in literal:
+                assert "by:" in literal, f"{name}: {literal}"
+
+
+def test_the_windows_hints_are_made_from_its_actions(start_app: Start) -> None:
+    key, _ = keys()
+    app = start_app()
+    kit = app.find("windowActions")
+    assert kit.property("problems").toVariant() == []
+    hints = kit.property("hints").toVariant()
+    assert [h["label"] for h in hints] == ["new user", "find"]  # the welcome
+    assert [h["keys"] for h in hints] == [["Ctrl U"], ["Ctrl F"]]
+    ctrl(app, key.Key_U)  # the hinted key does what it says
+    app.wait_until(lambda: open_state(app, "newUserDialog"), "the new user dialog")

@@ -2298,6 +2298,121 @@
     </message>
 </context>
 <context>
+    <name>FinderCommands</name>
+    <message>
+        <source>Start %1</source>
+        <translation>Avvia %1</translation>
+    </message>
+    <message>
+        <source>Open %1</source>
+        <translation>Apri %1</translation>
+    </message>
+    <message>
+        <source>Stop the run</source>
+        <translation>Ferma la misura</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pausa</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Riprendi</translation>
+    </message>
+    <message>
+        <source>Add to queue</source>
+        <translation>Aggiungi alla coda</translation>
+    </message>
+    <message>
+        <source>Run the queue</source>
+        <translation>Esegui la coda</translation>
+    </message>
+    <message>
+        <source>Export as CSV</source>
+        <translation>Esporta come CSV</translation>
+    </message>
+    <message>
+        <source>Export as Feather</source>
+        <translation>Esporta come Feather</translation>
+    </message>
+    <message>
+        <source>Export as PNG</source>
+        <translation>Esporta come PNG</translation>
+    </message>
+    <message>
+        <source>New project</source>
+        <translation>Nuovo progetto</translation>
+    </message>
+    <message>
+        <source>New user</source>
+        <translation>Nuovo utente</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Aiuto</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Impostazioni</translation>
+    </message>
+    <message>
+        <source>Appearance: Light</source>
+        <translation>Aspetto: Chiaro</translation>
+    </message>
+    <message>
+        <source>Appearance: Dark</source>
+        <translation>Aspetto: Scuro</translation>
+    </message>
+    <message>
+        <source>Appearance: Follow the system</source>
+        <translation>Aspetto: Segui il sistema</translation>
+    </message>
+    <message>
+        <source>Add instrument</source>
+        <translation>Aggiungi strumento</translation>
+    </message>
+    <message>
+        <source>Search for instruments</source>
+        <translation>Cerca strumenti</translation>
+    </message>
+    <message>
+        <source>Connect all</source>
+        <translation>Connetti tutti</translation>
+    </message>
+    <message>
+        <source>Disconnect all</source>
+        <translation>Disconnetti tutti</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
+    </message>
+    <message>
+        <source>Language: %1</source>
+        <translation>Lingua: %1</translation>
+    </message>
+    <message>
+        <source>Switch user</source>
+        <translation>Cambia utente</translation>
+    </message>
+    <message>
+        <source>Go to the overview</source>
+        <translation>Vai alla panoramica</translation>
+    </message>
+    <message>
+        <source>Go to the bench</source>
+        <translation>Vai al banco di misura</translation>
+    </message>
+    <message>
+        <source>Go to experiments</source>
+        <translation>Vai agli esperimenti</translation>
+    </message>
+    <message>
+        <source>Go to runs</source>
+        <translation>Vai alle misure</translation>
+    </message>
+</context>
+<context>
     <name>Gallery</name>
     <message>
         <source>Anna Rossi</source>
@@ -3402,292 +3517,12 @@
 <context>
     <name>Main</name>
     <message>
-        <source>Move to trash</source>
-        <translation>Sposta nel cestino</translation>
-    </message>
-    <message>
-        <source>Goes to the system trash. Nothing is deleted.</source>
-        <translation>Va nel cestino del sistema. Niente viene eliminato.</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Apri</translation>
-    </message>
-    <message>
-        <source>Rename…</source>
-        <translation>Rinomina…</translation>
-    </message>
-    <message>
-        <source>Open this when a project opens</source>
-        <translation>Aprire questa sezione all&apos;apertura di un progetto</translation>
-    </message>
-    <message>
-        <source>Go to %1</source>
-        <translation>Vai a %1</translation>
-    </message>
-    <message>
-        <source>All projects</source>
-        <translation>Tutti i progetti</translation>
-    </message>
-    <message>
-        <source>Change user</source>
-        <translation>Cambia utente</translation>
-    </message>
-    <message>
-        <source>Start %1</source>
-        <translation>Avvia %1</translation>
-    </message>
-    <message>
-        <source>Open %1</source>
-        <translation>Apri %1</translation>
-    </message>
-    <message>
-        <source>Stop the run</source>
-        <translation>Ferma la misura</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>Pausa</translation>
-    </message>
-    <message>
-        <source>Resume</source>
-        <translation>Riprendi</translation>
-    </message>
-    <message>
-        <source>Add to queue</source>
-        <translation>Aggiungi alla coda</translation>
-    </message>
-    <message>
-        <source>Run the queue</source>
-        <translation>Esegui la coda</translation>
-    </message>
-    <message>
-        <source>Export as CSV</source>
-        <translation>Esporta come CSV</translation>
-    </message>
-    <message>
-        <source>Export as Feather</source>
-        <translation>Esporta come Feather</translation>
-    </message>
-    <message>
-        <source>Export as PNG</source>
-        <translation>Esporta come PNG</translation>
-    </message>
-    <message>
-        <source>New user</source>
-        <translation>Nuovo utente</translation>
-    </message>
-    <message>
-        <source>Help</source>
-        <translation>Aiuto</translation>
-    </message>
-    <message>
-        <source>Appearance: Light</source>
-        <translation>Aspetto: Chiaro</translation>
-    </message>
-    <message>
-        <source>Appearance: Dark</source>
-        <translation>Aspetto: Scuro</translation>
-    </message>
-    <message>
-        <source>Appearance: Follow the system</source>
-        <translation>Aspetto: Segui il sistema</translation>
-    </message>
-    <message>
-        <source>Add instrument</source>
-        <translation>Aggiungi strumento</translation>
-    </message>
-    <message>
-        <source>Search for instruments</source>
-        <translation>Cerca strumenti</translation>
-    </message>
-    <message>
-        <source>Connect all</source>
-        <translation>Connetti tutti</translation>
-    </message>
-    <message>
-        <source>Disconnect all</source>
-        <translation>Disconnetti tutti</translation>
-    </message>
-    <message>
-        <source>Language: %1</source>
-        <translation>Lingua: %1</translation>
-    </message>
-    <message>
-        <source>Switch user</source>
-        <translation>Cambia utente</translation>
-    </message>
-    <message>
-        <source>Go to the overview</source>
-        <translation>Vai alla panoramica</translation>
-    </message>
-    <message>
-        <source>Go to the bench</source>
-        <translation>Vai al banco di misura</translation>
-    </message>
-    <message>
-        <source>Go to experiments</source>
-        <translation>Vai agli esperimenti</translation>
-    </message>
-    <message>
-        <source>Go to runs</source>
-        <translation>Vai alle misure</translation>
-    </message>
-    <message>
         <source>NanoApp - %1</source>
         <translation>NanoApp - %1</translation>
     </message>
     <message>
         <source>NanoApp</source>
         <translation>NanoApp</translation>
-    </message>
-    <message>
-        <source>Renamed %1 to %2</source>
-        <translation>%1 rinominato in %2</translation>
-    </message>
-    <message>
-        <source>Details saved</source>
-        <translation>Dettagli salvati</translation>
-    </message>
-    <message numerus="yes">
-        <source>Moved %n run(s) to %1</source>
-        <translation>
-            <numerusform>Spostata %n&#xa0;misura in %1</numerusform>
-            <numerusform>Spostate %n&#xa0;misure in %1</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Moved %n run(s) to the trash</source>
-        <translation>
-            <numerusform>Spostata %n&#xa0;misura nel cestino</numerusform>
-            <numerusform>Spostate %n&#xa0;misure nel cestino</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Try again</source>
-        <translation>Riprova</translation>
-    </message>
-    <message>
-        <source>No instruments in use</source>
-        <translation>Nessuno strumento in uso</translation>
-    </message>
-    <message>
-        <source>show projects</source>
-        <translation>mostra i progetti</translation>
-    </message>
-    <message>
-        <source>find</source>
-        <translation>cerca</translation>
-    </message>
-    <message>
-        <source>new project</source>
-        <translation>nuovo progetto</translation>
-    </message>
-    <message>
-        <source>switch user</source>
-        <translation>cambia utente</translation>
-    </message>
-    <message>
-        <source>Show</source>
-        <translation>Mostra</translation>
-    </message>
-    <message numerus="yes">
-        <source>The project and its %n run(s) move to the trash. Nothing is deleted outright.</source>
-        <translation>
-            <numerusform>Il progetto e la sua %n&#xa0;misura vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
-            <numerusform>Il progetto e le sue %n&#xa0;misure vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>project</source>
-        <translation>progetto</translation>
-    </message>
-    <message>
-        <source>settings</source>
-        <translation>impostazioni</translation>
-    </message>
-    <message>
-        <source>New project</source>
-        <translation>Nuovo progetto</translation>
-    </message>
-    <message>
-        <source>new user</source>
-        <translation>nuovo utente</translation>
-    </message>
-    <message>
-        <source>clear the filter</source>
-        <translation>svuota il filtro</translation>
-    </message>
-    <message>
-        <source>move</source>
-        <translation>muovi</translation>
-    </message>
-    <message>
-        <source>open</source>
-        <translation>apri</translation>
-    </message>
-    <message>
-        <source>move to trash</source>
-        <translation>cestino</translation>
-    </message>
-    <message>
-        <source>Show in the file manager</source>
-        <translation>Mostra nel gestore file</translation>
-    </message>
-    <message>
-        <source>All outputs to 0 V</source>
-        <translation>Tutte le uscite a 0 V</translation>
-    </message>
-    <message>
-        <source>Move %1 to the trash?</source>
-        <translation>Spostare %1 nel cestino?</translation>
-    </message>
-    <message numerus="yes">
-        <source>The folder, with %n run(s), moves to the trash. Nothing is deleted outright.</source>
-        <translation>
-            <numerusform>La cartella, con %n&#xa0;misura, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
-            <numerusform>La cartella, con %n&#xa0;misure, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Annulla</translation>
-    </message>
-    <message>
-        <source>Find a user, a project, a run or a command</source>
-        <translation>Cerca un utente, un progetto, una misura o un comando</translation>
-    </message>
-    <message>
-        <source>Nothing found</source>
-        <translation>Nessun risultato</translation>
-    </message>
-    <message>
-        <source>user</source>
-        <translation>utente</translation>
-    </message>
-    <message>
-        <source>run</source>
-        <translation>misura</translation>
-    </message>
-    <message>
-        <source>command</source>
-        <translation>comando</translation>
-    </message>
-    <message>
-        <source>choose</source>
-        <translation>scegli</translation>
-    </message>
-    <message>
-        <source>go</source>
-        <translation>vai</translation>
-    </message>
-    <message>
-        <source>close</source>
-        <translation>chiudi</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>Impostazioni</translation>
     </message>
 </context>
 <context>
@@ -4095,6 +3930,103 @@
     <message>
         <source>Work without limits</source>
         <translation>Lavora senza limiti</translation>
+    </message>
+</context>
+<context>
+    <name>Overlays</name>
+    <message>
+        <source>Show in the file manager</source>
+        <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>Move to trash</source>
+        <translation>Sposta nel cestino</translation>
+    </message>
+    <message>
+        <source>Goes to the system trash. Nothing is deleted.</source>
+        <translation>Va nel cestino del sistema. Niente viene eliminato.</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Rename…</source>
+        <translation>Rinomina…</translation>
+    </message>
+    <message>
+        <source>Open this when a project opens</source>
+        <translation>Aprire questa sezione all&apos;apertura di un progetto</translation>
+    </message>
+    <message>
+        <source>Go to %1</source>
+        <translation>Vai a %1</translation>
+    </message>
+    <message>
+        <source>All projects</source>
+        <translation>Tutti i progetti</translation>
+    </message>
+    <message>
+        <source>Change user</source>
+        <translation>Cambia utente</translation>
+    </message>
+    <message>
+        <source>Move %1 to the trash?</source>
+        <translation>Spostare %1 nel cestino?</translation>
+    </message>
+    <message numerus="yes">
+        <source>The folder, with %n run(s), moves to the trash. Nothing is deleted outright.</source>
+        <translation>
+            <numerusform>La cartella, con %n&#xa0;misura, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+            <numerusform>La cartella, con %n&#xa0;misure, va nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message numerus="yes">
+        <source>The project and its %n run(s) move to the trash. Nothing is deleted outright.</source>
+        <translation>
+            <numerusform>Il progetto e la sua %n&#xa0;misura vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+            <numerusform>Il progetto e le sue %n&#xa0;misure vanno nel cestino. Niente viene eliminato in modo definitivo.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Find a user, a project, a run or a command</source>
+        <translation>Cerca un utente, un progetto, una misura o un comando</translation>
+    </message>
+    <message>
+        <source>Nothing found</source>
+        <translation>Nessun risultato</translation>
+    </message>
+    <message>
+        <source>user</source>
+        <translation>utente</translation>
+    </message>
+    <message>
+        <source>project</source>
+        <translation>progetto</translation>
+    </message>
+    <message>
+        <source>run</source>
+        <translation>misura</translation>
+    </message>
+    <message>
+        <source>command</source>
+        <translation>comando</translation>
+    </message>
+    <message>
+        <source>choose</source>
+        <translation>scegli</translation>
+    </message>
+    <message>
+        <source>go</source>
+        <translation>vai</translation>
+    </message>
+    <message>
+        <source>close</source>
+        <translation>chiudi</translation>
     </message>
 </context>
 <context>
@@ -6147,6 +6079,17 @@
     </message>
 </context>
 <context>
+    <name>StatusBar</name>
+    <message>
+        <source>No instruments in use</source>
+        <translation>Nessuno strumento in uso</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Mostra</translation>
+    </message>
+</context>
+<context>
     <name>UpdateLine</name>
     <message>
         <source>Updated to %1.</source>
@@ -6287,6 +6230,89 @@
     <message>
         <source>New user</source>
         <translation>Nuovo utente</translation>
+    </message>
+</context>
+<context>
+    <name>WindowActions</name>
+    <message>
+        <source>find</source>
+        <translation>cerca</translation>
+    </message>
+    <message>
+        <source>settings</source>
+        <translation>impostazioni</translation>
+    </message>
+    <message>
+        <source>new project</source>
+        <translation>nuovo progetto</translation>
+    </message>
+    <message>
+        <source>new user</source>
+        <translation>nuovo utente</translation>
+    </message>
+    <message>
+        <source>clear the filter</source>
+        <translation>svuota il filtro</translation>
+    </message>
+    <message>
+        <source>switch user</source>
+        <translation>cambia utente</translation>
+    </message>
+    <message>
+        <source>move</source>
+        <translation>muovi</translation>
+    </message>
+    <message>
+        <source>choose</source>
+        <translation>scegli</translation>
+    </message>
+    <message>
+        <source>move to trash</source>
+        <translation>cestino</translation>
+    </message>
+    <message>
+        <source>show projects</source>
+        <translation>mostra i progetti</translation>
+    </message>
+    <message>
+        <source>open</source>
+        <translation>apri</translation>
+    </message>
+</context>
+<context>
+    <name>WindowShell</name>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+</context>
+<context>
+    <name>Wiring</name>
+    <message>
+        <source>Renamed %1 to %2</source>
+        <translation>%1 rinominato in %2</translation>
+    </message>
+    <message>
+        <source>Details saved</source>
+        <translation>Dettagli salvati</translation>
+    </message>
+    <message numerus="yes">
+        <source>Moved %n run(s) to %1</source>
+        <translation>
+            <numerusform>Spostata %n&#xa0;misura in %1</numerusform>
+            <numerusform>Spostate %n&#xa0;misure in %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Moved %n run(s) to the trash</source>
+        <translation>
+            <numerusform>Spostata %n&#xa0;misura nel cestino</numerusform>
+            <numerusform>Spostate %n&#xa0;misure nel cestino</numerusform>
+        </translation>
     </message>
 </context>
 <context>

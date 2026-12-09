@@ -12,7 +12,7 @@ import math
 import re
 import threading
 import weakref
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -20,6 +20,7 @@ from typing import Any
 
 from nanoapp_core import analyses as core_analyses
 from nanoapp_core import export as core_export
+from nanoapp_core import plugins as core_plugins
 from nanoapp_core import tidy
 from nanoapp_core.datafolder import DataFolder, RunSummary, User, is_run, set_notes
 from nanoapp_core.names import folder_name
@@ -31,16 +32,19 @@ from nanoapp_core.record import (
     read_json,
     read_record,
 )
+from nanoapp_core.settings import plugin_folders
 from nanoapp_core.table import StoredRun, open_run
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
+from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges import trash as system_trash
-from nanoapp.bridges._text import in_language
+from nanoapp.bridges._text import group_name, in_language
 from nanoapp.bridges.base import Bridge, action, one_line, refusal, state
 from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.finder import fold
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
+from nanoapp.formatting import DASH
 from nanoapp.plot import BuiltPlot, MapSpec, plot_spec
 
 log = logging.getLogger("nanoapp.runs")
@@ -166,6 +170,8 @@ def _value_text(value: object) -> str:
 
 
 def _with_unit(value: object, unit: object) -> str:
+    if value is None:  # no value: a dash alone, never a unit after it
+        return DASH
     return f"{_value_text(value)} {unit}".strip() if unit else _value_text(value)
 
 
@@ -557,16 +563,35 @@ def _error_details(error: str, lines: list[dict]) -> str:
     return "\n".join(parts)
 
 
+def _declared_of(found: Any, folders: Sequence[Path]) -> list[Mapping[str, Any]]:
+    """The parameters the analysis that made a result declares (its manifest's; none for an
+    experiment's run, or when the plugin is gone): their labels and groups word the card."""
+    if found.kind != "analysis":
+        return []
+    made = found.made_by
+    try:
+        entry = core_plugins.resolve(
+            core_plugins.find(folders),
+            f"{made.get('plugin')}:{made.get('entry')}",
+            "analysis",
+        )
+    except core_plugins.PluginNotFound:
+        return []
+    return list(entry.spec.parameters)
+
+
 def _read_opened(
     folder: Path,
     active: bool,
     within: Path | None = None,
     trash: Collection[Path] | None = None,
+    plugins: Sequence[Path] = (),
 ) -> dict[str, Any]:
     """Open the run (the core completes an interrupted one) and read its table and log. A run
     that is going or ending (`active`) is only read: its record, journal and log as they are
     on disk, nothing completed, sealed or rewritten. `within` is the user's folder: where the runs an
-    analysis read, and the analyses that read this run, are looked for (`trash`: where trashed ones are)."""
+    analysis read, and the analyses that read this run, are looked for (`trash`: where trashed ones are).
+    `plugins` are the folders the analysis of a result is looked for in (its declared labels)."""
     if active:
         stored = StoredRun(folder, read_record(read_json(folder / RUN_FILE)).raw, False)
     else:
@@ -680,6 +705,7 @@ def _read_opened(
     }
     return {
         "opened": opened,
+        "declared": _declared_of(found, plugins),
         "plots": plots,
         "log": shown,
         "analyses": _analyses_of(folder, within),
@@ -793,6 +819,8 @@ class Runs(Bridge):
         self._scope = "project"
         self._anchor: str | None = None
         self._opened_title: object = ""  # the experiment's name as the record has it
+        self._opened_parameters: list[dict[str, Any]] = []  # as read: label = name
+        self._opened_declared: list[Mapping[str, Any]] = []  # of an analysis result
         self._opened_analyses: list[
             dict[str, Any]
         ] = []  # the analyses of the opened run, as read
@@ -1152,10 +1180,51 @@ class Runs(Bridge):
         self._opening = path
         self._launch(
             "open",
-            lambda: _read_opened(path, active, within, trash),
+            lambda: _read_opened(path, active, within, trash, self._plugin_folders()),
             self._open_read,
             self._open_failed,
         )
+
+    def _plugin_folders(self) -> list[Path]:
+        return plugin_folders(
+            self._context.folders.settings,
+            self._context.app_root,
+            shipped=shipped_plugins(),
+        )
+
+    def _shown_parameters(self) -> list[dict[str, Any]]:
+        """The opened run's parameters; an analysis result's carry the labels and groups the
+        analysis declares, in the app's language (an experiment's are labelled by the screen)."""
+        language = self._context.language
+        specs = {str(spec["name"]): spec for spec in self._opened_declared}
+        return [
+            {
+                **item,
+                "label": in_language(specs[item["name"]].get("label"), language)
+                or item["name"],
+                "group": group_name(specs[item["name"]].get("group")),
+            }
+            if item["name"] in specs
+            else item
+            for item in self._opened_parameters
+        ]
+
+    def _shown_groups(self) -> dict[str, list[dict[str, Any]]]:
+        """`{"groups": ...}` of the opened analysis result's parameters, as its form has them
+        (nothing for a run that has none: an experiment's card is flat)."""
+        language = self._context.language
+        found: dict[str, dict[str, Any]] = {}
+        for spec in self._opened_declared:
+            name = group_name(spec.get("group"))
+            if name and name not in found:
+                found[name] = {
+                    "name": name,
+                    "label": in_language(spec.get("group"), language) or name,
+                    "folded": False,
+                }
+            if name and spec.get("folded") is True:
+                found[name]["folded"] = True
+        return {"groups": list(found.values())} if found else {}
 
     def _shown_title(self) -> str:
         return in_language(self._opened_title, self._context.language)
@@ -1207,11 +1276,14 @@ class Runs(Bridge):
         if self.opened and (
             self.opened.get("title") != self._shown_title()
             or self.opened.get("analyses") != self._shown_analyses()
+            or self.opened.get("parameters") != self._shown_parameters()
         ):
             self.opened = {
                 **self.opened,
                 "title": self._shown_title(),
                 "analyses": self._shown_analyses(),
+                "parameters": self._shown_parameters(),
+                **self._shown_groups(),
             }
 
     def _open_read(self, found: Any) -> None:
@@ -1219,6 +1291,8 @@ class Runs(Bridge):
         self._drop_plots()
         self._plots = [self._feed(spec) for spec in found["plots"]]
         self._opened_title = found["opened"]["title"]
+        self._opened_parameters = found["opened"]["parameters"]
+        self._opened_declared = found["declared"]
         self._opened_analyses = found["analyses"]
         self._opened_folder = Path(found["opened"]["folder"])
         self.assign(
@@ -1226,6 +1300,8 @@ class Runs(Bridge):
                 **found["opened"],
                 "title": self._shown_title(),
                 "analyses": self._shown_analyses(),
+                "parameters": self._shown_parameters(),
+                **self._shown_groups(),
                 **self._place(self._opened_folder),
             },
             plots=self._entries(),

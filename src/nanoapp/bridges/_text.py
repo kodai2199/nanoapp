@@ -17,6 +17,13 @@ def in_language(value: object, language: str) -> str:
     return "" if value is None else str(value)
 
 
+def group_name(group: object) -> str:
+    """A group's name: its text, or (one text per language) the English one."""
+    if isinstance(group, Mapping):
+        return str(group.get("en") or next(iter(group.values()), ""))
+    return "" if group is None else str(group)
+
+
 def column_label(labels: Mapping[str, object], name: str, language: str) -> str:
     """The label of column ``name`` in ``language``, or the column's id when the plugin gives none."""
     return in_language(labels.get(name), language) or name

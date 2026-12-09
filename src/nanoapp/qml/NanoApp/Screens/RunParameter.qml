@@ -68,7 +68,8 @@ ColumnLayout {
 
             AppLabel {
                 objectName: "parameterValue"
-                text: String(item.param.value)
+                // no value: a dash alone, never "undefined" or a unit after it
+                text: item.param.value === null || item.param.value === undefined ? "\u2013" : String(item.param.value)
                 font.features: Theme.tabularDigits
                 elide: Text.ElideRight
                 Layout.fillWidth: true
@@ -76,7 +77,7 @@ ColumnLayout {
             }
             AppLabel {
                 objectName: "parameterUnit"
-                visible: item.param.unit !== ""
+                visible: item.param.unit !== "" && item.param.value !== null && item.param.value !== undefined
                 text: item.param.unit
                 role: "muted"
             }

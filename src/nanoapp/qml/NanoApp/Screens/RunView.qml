@@ -79,7 +79,7 @@ FocusScope {
     // The experiment of the run, when it is still found: its declared labels name the parameters.
     readonly property var offer: Experiments.offers.find(item => item.ref === (root.run.ref ?? "")) ?? null
     readonly property var parameters: (root.run.parameters ?? []).map(item => Object.assign({}, item,
-        { label: root.offer?.parameters.find(declared => declared.name === item.name)?.label ?? item.name }))
+        { label: root.offer?.parameters.find(declared => declared.name === item.name)?.label ?? item.label ?? item.name }))
     // The roles with their limits worded as the bench words them (never the record's keys).
     readonly property var roles: (root.run.roles ?? []).map(item => Object.assign({}, item, { role: BenchWords.roleNameOf(Bench.roles, item.role), limits: BenchWords.limitsLine(item.limitItems ?? []) }))
     // What the result line says: how it ended, and the points, the time and whether it was safe.
@@ -252,6 +252,7 @@ FocusScope {
                     RunParametersCard {
                         cornerText: qsTr("as they ran")
                         parameters: root.parameters
+                        groups: root.run.groups ?? []
                     }
                     RunDetailsCard {
                         id: detailsCard

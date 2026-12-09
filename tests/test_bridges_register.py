@@ -31,6 +31,7 @@ NAMES = (
     "Updates",
     "Analyses",
     "Compare",
+    "Navigator",
 )
 
 

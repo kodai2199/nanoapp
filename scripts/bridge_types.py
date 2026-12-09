@@ -138,6 +138,7 @@ def build() -> dict[str, str]:
     from nanoapp.bridges.base import Bridge
 
     from nanoapp.bridges.compare import Compare
+    from nanoapp.bridges.navigator import Navigator
 
     lines = [
         HEADER.rstrip("\n"),
@@ -163,6 +164,7 @@ def build() -> dict[str, str]:
         Updates,
         Analyses,
         Compare,
+        Navigator,
     ):
         lines += _component(cls, Bridge, True)
     lines += _component(Notifier, None, True)  # no `failed`: not a `Bridge`

@@ -26,7 +26,7 @@ from nanoapp_core.experiments import Offer
 from nanoapp_core.formcheck import ConfirmResult, FormResult
 from nanoapp_core.runcontrol import LeftBehind, Request, RunView
 from nanoapp_core.runqueue import QueueEntry, QueueView, RunQueue
-from nanoapp_sdk.manifest import ExperimentSpec
+from nanoapp_core.plugins import ExperimentSpec
 
 STARTED = time.mktime(datetime(2026, 5, 21, 14, 2, 13).timetuple())
 REF = "transfer-curve:transfer_curve:transfer_curve"

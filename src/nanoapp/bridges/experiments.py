@@ -17,7 +17,7 @@ from nanoapp_core.errors import Blocker
 from nanoapp_core.experiments import Offer, sdk_kind_label
 from nanoapp_core.names import plain_text
 from nanoapp_core.settings import plugin_folders
-from nanoapp_sdk.manifest import ExperimentSpec
+from nanoapp_core.plugins import ExperimentSpec
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins

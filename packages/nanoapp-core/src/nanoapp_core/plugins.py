@@ -14,9 +14,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nanoapp_sdk import manifest
-from nanoapp_sdk.manifest import AnalysisSpec, DriverSpec, ExperimentSpec
+from nanoapp_sdk.manifest import AnalysisSpec, DriverSpec, ExperimentSpec, RoleSpec
 
 __all__ = [
+    "ExperimentSpec",  # the types the app reads an entry by: it imports the core only
+    "RoleSpec",
     "PluginEntry",
     "Plugin",
     "PluginNotFound",

@@ -31,7 +31,7 @@ from nanoapp_core.experiments import (
 )
 from nanoapp_core.formcheck import FormResult, Pick
 from nanoapp_core.runcontrol import LeftBehind, Request
-from nanoapp_sdk.manifest import ExperimentSpec, RoleSpec
+from nanoapp_core.plugins import ExperimentSpec, RoleSpec
 from PySide6.QtCore import (
     Property,
     QAbstractListModel,

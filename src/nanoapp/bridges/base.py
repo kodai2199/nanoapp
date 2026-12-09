@@ -51,32 +51,6 @@ def reason(error: OSError) -> str:
     return error.strerror or str(error)
 
 
-def guarded(nothing: Any = None) -> Callable:
-    """Wrap a slot so no exception leaves it: it fails once and returns ``nothing``.
-
-    A ``ValueError`` (a NUL in a path, say) is ``invalid``; the detail is the first text
-    argument. An OSError is ``not-writable`` or ``os-error``; a damaged settings is that.
-    """
-
-    def wrap(slot: Callable) -> Callable:
-        @functools.wraps(slot)
-        def run(self: Bridge, *args: Any) -> Any:
-            try:
-                return slot(self, *args)
-            except SettingsDamaged as error:
-                self._fail("damaged-user-settings", str(error.path))
-            except OSError as error:
-                self._os_failed(error)
-            except ValueError:
-                first = args[0] if args and isinstance(args[0], str) else ""
-                self._fail("invalid", first)
-            return nothing
-
-        return run
-
-    return wrap
-
-
 def refusal(
     error: BaseException, args: tuple = (), action: str = ""
 ) -> tuple[str, str]:
@@ -312,11 +286,3 @@ class Bridge(QObject, metaclass=_Kit):
             Exception
         ) as error:  # a slot's exception is only printed: tell the window
             self.refused.emit(job.key, *refusal(error, (), job.key))
-
-    def _fail(self, code: str, detail: str = "") -> None:
-        self.refused.emit("", code, detail)
-
-    def _os_failed(self, error: OSError) -> None:
-        """Report an OSError: ``not-writable`` for a refusal of the system, else ``os-error``."""
-        code = "not-writable" if isinstance(error, PermissionError) else "os-error"
-        self._fail(code, reason(error))

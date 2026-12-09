@@ -6189,6 +6189,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The choice could not be saved: %1. The line stays.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Something went wrong: %1. Nothing was changed.</source>
         <translation type="unfinished"></translation>
     </message>

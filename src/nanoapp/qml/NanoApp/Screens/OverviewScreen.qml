@@ -58,16 +58,28 @@ FocusScope {
     readonly property string benchActionText: benchZero.visible ? benchZero.text : benchOpen.text
     readonly property string experimentsActionText: runAgain.visible ? runAgain.text : chooseExperiment.text
     readonly property string runsActionText: showRun.visible ? showRun.text : qsTr("Open runs")
-    readonly property var hints: {
-        const list = [{ keys: [KeyLabels.esc], label: qsTr("projects") }]
-        if (root.cardFocused) {
-            const action = root.cardFocused === benchCard ? root.benchActionText
-                : root.cardFocused === experimentsCard ? root.experimentsActionText : root.runsActionText
-            list.push({ keys: root.stacked ? KeyLabels.vertical : [KeyLabels.arrows[0], KeyLabels.arrows[1]], label: qsTr("cards") },
-                      { keys: [KeyLabels.enter], label: action })
-        }
-        list.push({ keys: ["1", "2", "3"], label: qsTr("sections") })
-        return list
+    // What the status line says: Esc and the sections are the window's keys, the cards' arrows and Enter their own.
+    readonly property var hints: keys.hints
+    // What Enter does on the focused card, in words.
+    readonly property string cardActionText: root.cardFocused === benchCard ? root.benchActionText
+        : root.cardFocused === experimentsCard ? root.experimentsActionText : root.runsActionText
+    // The window's keys, to name them in `keys`.
+    property var windowActions
+    AppActions {
+        id: keys
+        objectName: "overviewActions"
+        inherit: root.windowActions
+        set: "all" // lint-ok: a name, not shown
+        sets: ({
+            "all": [ // lint-ok: a name, not shown
+                { ids: ["back"], label: qsTr("projects") },
+                ...(root.cardFocused ? [
+                    { keys: root.stacked ? KeyLabels.vertical : [KeyLabels.arrows[0], KeyLabels.arrows[1]], label: qsTr("cards"), by: "the cards" }, // lint-ok: keys and ids, not shown: the cards
+                    { keys: [KeyLabels.enter], label: root.cardActionText, by: "the cards" } // lint-ok: a name, not shown
+                ] : []),
+                { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") } // lint-ok: keys and ids, not shown: section-1, section-2, section-3
+            ]
+        })
     }
 
     signal enterSidebar

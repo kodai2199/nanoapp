@@ -143,6 +143,7 @@ Item {
                         }
                         OverviewScreen {
                             id: overview
+                            windowActions: root.win.actions
                             anchors.fill: parent
                             visible: root.win.inProject && Shell.section === "overview"
                             prevItem: nav.lastTop

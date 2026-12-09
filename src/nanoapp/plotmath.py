@@ -1,4 +1,4 @@
-"""The arithmetic of the plot: thinning a curve to its pixels, ticks, SI parts, the nearest point.
+"""The arithmetic of the plot: thinning a curve to its pixels, ticks, the nearest point.
 
 Pure Python, no Qt. The curve is drawn by Qt Quick Shapes from the thinned points only; everything the
 eye reads (ticks, labels, the reading under the cursor) comes from here.
@@ -9,27 +9,9 @@ from __future__ import annotations
 import math
 from bisect import bisect_left
 
-PREFIXES = {
-    -15: "f",
-    -12: "p",
-    -9: "n",
-    -6: "µ",
-    -3: "m",
-    0: "",
-    3: "k",
-    6: "M",
-    9: "G",
-}
+from nanoapp.formatting import PREFIXES, fixed
+
 _BIG = 1_000_000  # more points than this are never scanned one by one for a hover
-
-
-def si(value: float | None, unit: str) -> tuple[str, str]:
-    """The parts ("6.00", "µA") of a reading: the bench's own formatter, shared."""
-    from nanoapp.bridges.bench import (
-        format_reading,
-    )  # late: the bridges import the plot
-
-    return format_reading(value, unit)
 
 
 def _finite_all(values: list[float]) -> bool:
@@ -245,10 +227,7 @@ def tick_text(value: float, step: float) -> str:
         decimals = max(0, min(12, -math.floor(math.log10(step) + 1e-9)))
     else:
         decimals = 0
-    text = f"{value:.{decimals}f}"
-    if float(text) == 0:
-        text = f"{0:.{decimals}f}"
-    return text
+    return fixed(value, decimals)
 
 
 def _decade(value: float) -> float:

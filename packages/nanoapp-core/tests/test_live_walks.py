@@ -11,7 +11,7 @@ import pytest
 
 from nanoapp_core import bench, experiments
 from nanoapp_core.errors import BenchRefused
-from nanoapp_sdk.manifest import RoleSpec
+from nanoapp_sdk.tooling.manifest import RoleSpec
 from tests.entry_support import experiment_entry
 
 HERE = Path(__file__).resolve().parent
@@ -383,7 +383,7 @@ def test_a_walk_of_too_many_steps_is_refused_not_shortened_into_a_jump(
 def test_the_core_itself_plans_no_walk_from_an_unusable_level(junk, max_step):
     """The worker checks a level as well, but the core must not plan from junk."""
     from nanoapp_core import live
-    from nanoapp_sdk.manifest import KindSpec
+    from nanoapp_sdk.tooling.manifest import KindSpec
 
     kind = KindSpec(
         "SM",

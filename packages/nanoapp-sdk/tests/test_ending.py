@@ -5,8 +5,8 @@ import io
 import pytest
 
 from nanoapp_sdk import ParameterError, Role, Roles, driver, experiment, kinds, testing
-from nanoapp_sdk import _worker
-from nanoapp_sdk._worker import _DriverWorker
+from nanoapp_sdk.transport import driver_dispatch
+from nanoapp_sdk.transport.driver_dispatch import _DriverWorker
 
 
 class DC(kinds.Kind):
@@ -287,7 +287,7 @@ def test_a_hold_on_a_kind_that_does_not_allow_it_is_refused_naming_the_binding()
 
 def test_the_end_of_input_makes_a_kept_channel_safe_too(monkeypatch, capsys):
     # only the core remembers a hold, and at the end of input the core is gone
-    monkeypatch.setattr(_worker, "_LAST_RESORT", 3600)
+    monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 3600)
     made = worker(Rack)
     made._begin(
         {"run": 1, "bindings": [item("a"), item("b", channel="c2", at_end="keep")]}
@@ -308,8 +308,8 @@ class _DeadPipe(io.TextIOBase):
 
 def test_the_end_of_input_makes_a_kept_channel_safe_with_stderr_gone(monkeypatch):
     # the owner died: its pipes close together, and the complaint must not stop the walk
-    monkeypatch.setattr(_worker, "_LAST_RESORT", 3600)
-    monkeypatch.setattr(_worker.sys, "stderr", _DeadPipe())
+    monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 3600)
+    monkeypatch.setattr(driver_dispatch.sys, "stderr", _DeadPipe())
     made = worker(Rack)
     made._begin({"run": 1, "bindings": [item("b", channel="c2", at_end="keep")]})
     call(made, "b", "set_level", 2.0)

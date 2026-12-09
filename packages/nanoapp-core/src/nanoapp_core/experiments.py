@@ -14,8 +14,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from nanoapp_sdk.kinds import by_name
-from nanoapp_sdk.manifest import KindSpec, ManifestError
-from nanoapp_sdk.params import ParameterError, check_value, file_name_problem
+from nanoapp_sdk.tooling.manifest import KindSpec, ManifestError
+from nanoapp_sdk.declare.params import ParameterError, check_value, file_name_problem
 
 from nanoapp_core import environments, plugins
 from nanoapp_core.errors import Blocker

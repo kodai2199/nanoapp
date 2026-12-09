@@ -16,8 +16,8 @@ from nanoapp_sdk import (
     kinds,
     testing,
 )
-from nanoapp_sdk._control import Control
-from nanoapp_sdk._engine import bind, execute
+from nanoapp_sdk.runtime.control import Control
+from nanoapp_sdk.runtime.engine import bind, execute
 
 
 class DC(kinds.Kind):

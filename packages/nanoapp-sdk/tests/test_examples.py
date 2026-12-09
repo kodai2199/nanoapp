@@ -5,12 +5,12 @@ import importlib
 import pkgutil
 
 import nanoapp_sdk
-from nanoapp_sdk import _run
+from nanoapp_sdk.runtime import run as _run
 
 PUBLIC_MODULES = [
     "nanoapp_sdk",
-    "nanoapp_sdk.manifest",
-    "nanoapp_sdk.params",
+    "nanoapp_sdk.tooling.manifest",
+    "nanoapp_sdk.declare.params",
     "nanoapp_sdk.kinds",
     "nanoapp_sdk.testing",
 ]
@@ -34,9 +34,9 @@ def public_objects():
 
 def sdk_modules():
     names = ["nanoapp_sdk"] + [
-        f"nanoapp_sdk.{info.name}"
-        for info in pkgutil.iter_modules(nanoapp_sdk.__path__)
-        if info.name != "__main__"
+        info.name
+        for info in pkgutil.walk_packages(nanoapp_sdk.__path__, "nanoapp_sdk.")
+        if not info.name.endswith(".__main__")
     ]
     return [importlib.import_module(name) for name in names]
 

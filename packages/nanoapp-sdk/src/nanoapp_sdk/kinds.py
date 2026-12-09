@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from ._manifest_model import KindSpec
+from nanoapp_sdk.tooling.manifest_model import KindSpec
 from ._text import check_text
 from .errors import DeclarationError, LimitError
 
@@ -195,7 +195,9 @@ class Kind:
         """``file.py:line: `` of the kind's ``class`` statement; none for data."""
         if issubclass(cls, _FromData):
             return ""
-        from .driver import _where  # driver imports this module: late, one helper
+        from nanoapp_sdk.declare.driver import (
+            _where,
+        )  # driver imports this module: late, one helper
 
         return _where(cls) + " "
 

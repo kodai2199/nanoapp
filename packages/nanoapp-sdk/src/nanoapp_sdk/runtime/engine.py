@@ -10,7 +10,7 @@ import os
 import traceback
 from dataclasses import dataclass, field
 
-from ._form import (
+from nanoapp_sdk.declare.form import (
     PluginError,
     _where,
     build_form,
@@ -19,13 +19,13 @@ from ._form import (
     run_check,
     run_layout,
 )
-from ._run import Run
-from ._text import plain
-from .driver import DriverSpec
-from .errors import Aborted, ParameterError
-from .params import check_values
+from nanoapp_sdk.runtime.run import Run
+from nanoapp_sdk._text import plain
+from nanoapp_sdk.declare.driver import DriverSpec
+from nanoapp_sdk.errors import Aborted, ParameterError
+from nanoapp_sdk.declare.params import check_values
 
-_SDK_FOLDER = os.path.dirname(os.path.abspath(__file__)) + os.sep
+_SDK_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep
 
 
 @dataclass

@@ -14,7 +14,7 @@ from nanoapp import _run_fake
 from nanoapp_core.experiments import check_parameter_specs
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
-from nanoapp_sdk.manifest import spec_from_data
+from nanoapp_sdk.tooling.manifest import spec_from_data
 
 from nanoapp.bridges import run as runmod
 from tests.bridges_support import until

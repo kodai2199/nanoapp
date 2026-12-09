@@ -12,16 +12,18 @@ import time
 
 import pytest
 
-from nanoapp_sdk._protocol import Channel, ChannelClosed, RemoteError
+from nanoapp_sdk.transport.protocol import Channel, ChannelClosed, RemoteError
 
 WAIT = 5
 
 PLUGIN = """
 import threading
 
-from nanoapp_sdk import File, Layout, Param, Role, experiment, kinds, _worker
+from nanoapp_sdk import File, Layout, Param, Role, experiment, kinds
 
-_worker.CHECK_LIMIT = {limit}
+from nanoapp_sdk.transport import run_dispatch
+
+run_dispatch.CHECK_LIMIT = {limit}
 NEVER = threading.Event()
 
 

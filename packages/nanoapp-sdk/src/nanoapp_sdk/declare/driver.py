@@ -6,9 +6,8 @@ import inspect
 import os
 from dataclasses import dataclass, field
 
-from . import kinds as _kinds
-from ._text import check_text
-from .errors import DeclarationError
+from nanoapp_sdk import kinds as _kinds
+from nanoapp_sdk.declare._signature import checked_name, refuser
 
 
 @dataclass(frozen=True)
@@ -186,17 +185,8 @@ def driver(*, name: str, channels, simulated: bool = False):
     """
 
     def decorate(cls):
-        where = _where(cls)
-
-        def refuse(message):
-            raise DeclarationError(f"{where} {message}")
-
-        try:
-            text = check_text(
-                name, "the driver's name", '"Keithley 2636B"', blank_ok=False
-            )
-        except DeclarationError as error:
-            refuse(str(error))
+        refuse = refuser(_where(cls))
+        text = checked_name(refuse, name, "the driver's name", '"Keithley 2636B"')
         if not isinstance(simulated, bool):
             refuse(
                 f"{cls.__name__}: simulated must be True or False, "

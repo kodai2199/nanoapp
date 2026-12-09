@@ -2,7 +2,7 @@
 
 import pytest
 
-from nanoapp_sdk.cli import main
+from nanoapp_sdk.tooling.cli import main
 
 PROJECT = """\
 [project]

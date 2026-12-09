@@ -32,7 +32,7 @@ A run that ended **NOT safe** carries a banner. A run still measuring can be ope
 **Move to project…**{.ui} and **Move to the trash**{.ui} are off.
 
 A run written by an older development version of NanoApp, or one whose record is damaged, does not open; see
-[Saving, exporting and moving runs](problems.md#saving).
+[A run that cannot be read](problems.md#saving).
 
 ### Analyses and their inputs {#analysis-rows}
 

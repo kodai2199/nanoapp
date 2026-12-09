@@ -104,7 +104,7 @@ When a newer version is out, the page offers what suits the way NanoApp was inst
 | winget, Homebrew or the AUR | **Update NanoApp with this command:**{.ui} and a command to copy. |
 
 ??? note "Details: when an update does not start or fails"
-    A red line under the status says why. See [Update and uninstall problems](problems.md#update-problems) for each sentence, and
+    A red line under the status says why. See [An update failed](problems.md#update-problems) for each sentence, and
     [Install and update](install.md#updating) for the failure that puts the old version back.
 
 **Help**{.ui} (the **?** button in the side bar) shows the version too.

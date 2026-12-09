@@ -116,7 +116,7 @@ Quando è uscita una versione più recente, la pagina propone l’azione adatta 
 
 ??? note "Dettagli: se l’aggiornamento non parte o non riesce"
     In questo caso una riga rossa sotto lo stato ne indica il motivo. Il significato di ciascun messaggio è spiegato in
-    [Un aggiornamento è fallito](problems.md#update-problems), mentre [Installare e aggiornare](install.md#updating) descrive il
+    [Un aggiornamento non è riuscito](problems.md#update-problems), mentre [Installare e aggiornare](install.md#updating) descrive il
     caso in cui l’aggiornamento fallisce e NanoApp torna alla versione precedente.
 
 Anche **Aiuto**{.ui} (il pulsante **?** nella barra laterale) mostra la versione.

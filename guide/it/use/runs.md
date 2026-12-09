@@ -37,7 +37,7 @@ può aprire ma non modificare: **Modifica dettagli…**{.ui}, **Sposta in un pro
 restano disattivati.
 
 Non si aprono invece le misure scritte da una vecchia versione di sviluppo di NanoApp, né quelle la cui registrazione è
-danneggiata: se ne parla in [Salvare, esportare e spostare le misure](problems.md#saving).
+danneggiata: se ne parla in [Problemi con l’elenco delle misure](problems.md#saving).
 
 ### Analisi e misure in ingresso {#analysis-rows}
 

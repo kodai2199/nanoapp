@@ -452,14 +452,14 @@ def connect(self, used):
     return real_connect(self, used)
 runner.Runner._connect_used = connect
 
-real_claim = runner.Runner._claim
+real_claim = runner.Runner._finish
 claims = []
 def claim(self, *args, **kwargs):
     if where == "twice" and not claims:
         claims.append(1)
         press(lambda: any("still bringing" in text for text in said))
     return real_claim(self, *args, **kwargs)
-runner.Runner._claim = claim
+runner.Runner._finish = claim
 
 sys.exit(cli.main())
 """

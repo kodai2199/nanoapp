@@ -498,3 +498,47 @@ def test_stop_while_made_safe_changes_nothing_and_the_run_ends_as_it_was_ending(
     machine, effects = apply(machine, rs.MadeSafe("r1"))
     final = [e.payload for e in effects if isinstance(e, rs.Notify)][-1]
     assert final.new is RunState.DONE
+
+
+# --- rows the runner's ending relies on -----------------------------------------------
+
+
+def final_of(effects):
+    return [e.payload for e in effects if isinstance(e, rs.Notify)][-1]
+
+
+def test_made_safe_failed_makes_a_safe_run_failed_with_the_reason():
+    machine, effects = apply(
+        in_phase(Phase.MAKING_SAFE), rs.MadeSafe("r1", failed="the data was not kept")
+    )
+    final = final_of(effects)
+    assert final.new is RunState.FAILED and final.safe is True and not final.not_safe
+    assert final.error == "the data was not kept"
+    assert machine.slot.run.state is RunState.FAILED
+
+
+def test_made_safe_failed_does_not_hide_an_instrument_left_unsafe():
+    _, effects = apply(
+        in_phase(Phase.MAKING_SAFE),
+        rs.MadeSafe("r1", ("m: stuck",), failed="the data was not kept"),
+    )
+    final = final_of(effects)
+    assert final.new is RunState.FAILED and final.safe is False
+    assert final.not_safe == ("m: stuck",) and final.error == "the data was not kept"
+
+
+def test_an_instrument_lost_while_made_safe_is_kept_for_the_verdict():
+    before = in_phase(Phase.MAKING_SAFE)
+    machine, effects = apply(before, rs.InstrumentLost("r1", "m went away"))
+    assert effects == [] and machine.slot.phase is Phase.MAKING_SAFE
+    assert machine.slot.run.lost == "m went away"
+    machine, _ = apply(machine, rs.InstrumentLost("r1", "n went away"))
+    assert machine.slot.run.lost == "m went away", "the first loss is the one kept"
+    _, effects = apply(machine, rs.MadeSafe("r1"))
+    final = final_of(effects)
+    assert final.new is RunState.FAILED and final.error == "m went away"
+
+
+def test_an_instrument_lost_with_no_run_going_is_ignored():
+    machine = in_phase(Phase.IDLE)
+    assert apply(machine, rs.InstrumentLost("r1", "gone")) == (machine, [])

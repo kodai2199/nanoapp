@@ -173,6 +173,7 @@ Item {
                         }
                         RunsScreen {
                             id: runsScreen
+                            windowActions: root.win.actions
                             anchors.fill: parent
                             visible: root.win.inProject && Shell.section === "runs"
                             prevItem: nav.lastTop

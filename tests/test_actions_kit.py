@@ -145,7 +145,13 @@ def test_a_set_names_the_actions_of_the_window_around_under_its_own_label(
     item = shown.find("page")
     assert item.property("problemsNow").toVariant() == []
     hints = item.property("hintsNow").toVariant()
-    assert [h["label"] for h in hints] == ["up", "all", "analyse", "compare", "sections"]
+    assert [h["label"] for h in hints] == [
+        "up",
+        "all",
+        "analyse",
+        "compare",
+        "sections",
+    ]
     assert hints[0]["keys"] == [hints[0]["keys"][0]]
     assert hints[4]["keys"] == ["1", "2"]
 
@@ -164,7 +170,13 @@ def test_shift_counts_only_when_the_key_names_it_and_enter_is_return(
     shown.key(Qt.Key.Key_Return, ctrl_mod | shift)
     # "C" is told even when it does not work: a key that is off passes.
     shown.key(Qt.Key.Key_C)
-    assert list(item.property("log").toVariant()) == ["all", "analyse", "start", "start", "queue"]
+    assert list(item.property("log").toVariant()) == [
+        "all",
+        "analyse",
+        "start",
+        "start",
+        "queue",
+    ]
     assert "compare" in [h["label"] for h in item.property("hintsNow").toVariant()]
 
 
@@ -207,33 +219,17 @@ MAIN = Path(__file__).resolve().parent.parent / "src" / "nanoapp" / "qml" / "Nan
 
 
 def test_no_screen_declares_a_hint_outside_the_kit() -> None:
-    """A hint literal (`keys:` with `label:`) lives in `AppActions` sets and nowhere else: the screens
-    named here still build their own and leave when their keys move onto actions."""
-    waived = {
-        "Screens/BenchScreen.qml",
-        "Screens/ExperimentPage.qml",
-        "Screens/ExperimentsScreen.qml",
-        "Screens/OverviewScreen.qml",
-        "Screens/RunsScreen.qml",
-        "Dev/Gallery.qml",
-    }
-    pattern = re.compile(r"\{\s*keys:\s*[^}]*\blabel:")
-    found = {
-        path.relative_to(MAIN).as_posix()
-        for path in MAIN.rglob("*.qml")
-        if pattern.search(path.read_text(encoding="utf-8"))
-        and path.name
-        not in (
-            "AppActions.qml",
-            "Main.qml",
-            "WindowShell.qml",
-            "WindowActions.qml",
-            "Overlays.qml",
-        )
-    }
-    assert found <= waived, (
-        f"hint literals outside AppActions: {sorted(found - waived)}"
-    )
+    """A hint literal (`keys:` with `label:`) is the keys of a list or a widget that handles them
+    itself, and says so (`by:`); a key of an action is told from the action (`ids:` or its id)."""
+    pattern = re.compile(r"\{\s*keys:[^}]*\}")
+    found = []
+    for path in MAIN.rglob("*.qml"):
+        if path.name in ("AppActions.qml", "Gallery.qml"):
+            continue
+        for literal in pattern.findall(path.read_text(encoding="utf-8")):
+            if "label:" in literal and "by:" not in literal:
+                found.append(f"{path.relative_to(MAIN).as_posix()}: {literal}")
+    assert found == [], f"hint literals that no list handles: {found}"
 
 
 def test_the_window_files_declare_only_list_owned_hint_literals() -> None:

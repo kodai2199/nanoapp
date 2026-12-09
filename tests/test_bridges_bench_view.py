@@ -548,3 +548,23 @@ def test_ready_and_waiting_each_alone(bench_set: Set, fake_live: FakeFactory) ->
     threading.Thread(target=live.fire, args=("ready",)).start()
     until(lambda: len(fired) >= 2, what="the change")
     assert sorted(fired) == ["readyChanged", "waitingChanged"]
+
+
+def test_while_a_run_has_the_bench_the_set_reading_is_what_the_run_sent() -> None:
+    """The readings stop with the loan; the output (what the run last set) is the truth, and
+    the one source of every surface: the set reading says it, the measured one stays."""
+    held = role(walk=None)  # reads voltage 0.1, output 1.5
+    free = convert(blank_view(roles=(held,)), {}, {})["roles"][0]
+    assert free["readings"][0]["value"] == "0.100", "not lent: the instrument's reading"
+    lent = convert(blank_view(roles=(held,), lent=True), {}, {})["roles"][0]
+    assert lent["readings"][0] == {
+        "name": "voltage",
+        "value": "1.500",
+        "unit": "V",
+        "set": True,
+    }
+    assert lent["readingsSi"][0]["value"] == "1.50"
+    assert lent["readings"][1] == free["readings"][1], "the measured one stays"
+    assert lent["output"] == free["output"]
+    unset = convert(blank_view(roles=(replace(held, output=None),), lent=True), {}, {})
+    assert unset["roles"][0]["readings"][0]["value"] == "0.100", "nothing sent yet"

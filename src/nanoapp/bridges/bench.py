@@ -175,18 +175,28 @@ def _role(
     typed_set: tuple[str, str] | None,
     simulated: frozenset[str] = frozenset(),
     language: str = "en",
+    lent: bool = False,
 ) -> dict[str, Any]:
     unit = role.setting.unit if role.setting is not None else ""
+
+    def shown_value(item: Any) -> Any:
+        # While a run has the bench its readings stop; what it last set (`output`, the one
+        # value every surface tells) stands for the set reading
+        if lent and role.output is not None and role.setting is not None:
+            if item.name == role.setting.name:
+                return role.output
+        return item.value
+
     readings = []
     for item in role.readings:
-        value, shown = reading_parts(item.value, item.unit)
+        value, shown = reading_parts(shown_value(item), item.unit)
         is_set = role.setting is not None and item.name == role.setting.name
         readings.append(
             {"name": item.name, "value": value, "unit": shown, "set": is_set}
         )
     scaled = []
     for item in role.readings:
-        value, shown = reading_parts(item.value, item.unit, fixed_volts=False)
+        value, shown = reading_parts(shown_value(item), item.unit, fixed_volts=False)
         scaled.append(
             {
                 "name": item.name,
@@ -304,7 +314,9 @@ def convert(
         "problems": [{"code": p.code, "detail": list(p.detail)} for p in view.problems],
         "instruments": instruments,
         "roles": [
-            _role(r, typed_limits, typed_sets.get(r.name), simulated, language)
+            _role(
+                r, typed_limits, typed_sets.get(r.name), simulated, language, view.lent
+            )
             | {"onlyFor": list(r.needed_by) if r in optional else []}
             for r in view.roles
         ],

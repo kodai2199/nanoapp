@@ -901,7 +901,7 @@ FocusScope {
                     RunInstrumentsCard {
                         id: instrumentsCard
                         roles: root.roleRows
-                        inRun: root.going
+                        inRun: root.going || Bench.lent // a run has the bench: another page's channels are in it too
                         onGoToBench: root.goTo("bench") // lint-ok: code, not shown
                     }
                     RunLogCard {

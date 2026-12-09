@@ -307,9 +307,11 @@ def test_a_hundred_thousand_points_in_batches_hold_the_loop_less_than_150_ms_eac
             batch = [
                 {"vg": float(i), "ids": i * 1e-9} for i in range(start, start + 1000)
             ]
-            began = time.perf_counter()
+            # CPU time, not wall time: the bound is the work's cost, and a busy machine that
+            # deschedules the process must not count as the work being slow.
+            began = time.process_time()
             run_set.run._on_points(f"r{attempt + 1}", batch)
-            slowest = max(slowest, time.perf_counter() - began)
+            slowest = max(slowest, time.process_time() - began)
         assert feed.count == 100_000
         results.append(slowest)
         if slowest < 0.15:

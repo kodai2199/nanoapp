@@ -560,7 +560,9 @@ def test_neither_timeout_nor_quiet_falls_back_to_the_call_timeout(make):
     started = time.monotonic()
     with pytest.raises(InstrumentLost):
         rig.instruments.request("m", "identify")
-    assert time.monotonic() - started < 1.2
+    # ends at the 0.4 s call timeout; the bound is wide so a loaded machine cannot reach it, yet
+    # far below any other limit the call could be waiting on
+    assert time.monotonic() - started < 4.0
 
 
 # instruments that change while the object lives

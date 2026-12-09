@@ -7,6 +7,12 @@ Module {
         accessSemantics: "reference"
         prototype: "QObject"
         Signal {
+            name: "refused"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QString" }
+            Parameter { name: "arg3"; type: "QString" }
+        }
+        Signal {
             name: "failed"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QString" }
@@ -471,12 +477,6 @@ Module {
         Signal { name: "plotsChanged" }
         Signal { name: "logChanged" }
         Signal {
-            name: "refused"
-            Parameter { name: "arg1"; type: "QString" }
-            Parameter { name: "arg2"; type: "QString" }
-            Parameter { name: "arg3"; type: "QString" }
-        }
-        Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QString" }
@@ -584,12 +584,6 @@ Module {
         Signal { name: "lastUsedChanged" }
         Signal { name: "lastValuesChanged" }
         Signal { name: "loadingChanged" }
-        Signal {
-            name: "refused"
-            Parameter { name: "arg1"; type: "QString" }
-            Parameter { name: "arg2"; type: "QString" }
-            Parameter { name: "arg3"; type: "QString" }
-        }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -1030,12 +1024,6 @@ Module {
             Parameter { name: "arg2"; type: "QString" }
             Parameter { name: "arg3"; type: "QString" }
         }
-        Signal {
-            name: "refused"
-            Parameter { name: "arg1"; type: "QString" }
-            Parameter { name: "arg2"; type: "QString" }
-            Parameter { name: "arg3"; type: "QString" }
-        }
         Method {
             name: "offer"
             type: "QVariantList"
@@ -1091,12 +1079,6 @@ Module {
         Signal { name: "plotsChanged" }
         Signal { name: "runsChanged" }
         Signal { name: "loadingChanged" }
-        Signal {
-            name: "refused"
-            Parameter { name: "arg1"; type: "QString" }
-            Parameter { name: "arg2"; type: "QString" }
-            Parameter { name: "arg3"; type: "QString" }
-        }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }

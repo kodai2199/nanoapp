@@ -47,7 +47,7 @@ def doctor(plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch) -> Any:
     bridge.checker = Checker()
     bridge.find_uv = lambda: "/fake/uv"
     seen: list[tuple[str, str]] = []
-    bridge.failed.connect(lambda code, detail: seen.append((code, detail)))
+    bridge.refused.connect(lambda _action, code, detail: seen.append((code, detail)))
     bridge.seen = seen  # type: ignore[attr-defined]
     yield bridge
     bridge.shutdown()

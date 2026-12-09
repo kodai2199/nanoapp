@@ -92,6 +92,8 @@ def _component(
         kind = method.methodType()
         if kind not in (QMetaMethod.MethodType.Signal, QMetaMethod.MethodType.Slot):
             continue
+        if bytes(method.name()).startswith(b"_"):  # the kit's own plumbing, not QML's
+            continue
         keyword = "Signal" if kind == QMetaMethod.MethodType.Signal else "Method"
         head = [f'name: "{bytes(method.name()).decode()}"']
         returned = method.typeName()

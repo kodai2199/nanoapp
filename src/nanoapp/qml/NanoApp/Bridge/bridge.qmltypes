@@ -826,6 +826,12 @@ Module {
         Property { name: "holdAfter"; type: "bool"; notify: "holdAfterChanged"; index: 6; isReadonly: true }
         Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 7; isReadonly: true }
         Property { name: "seriesTargets"; type: "QVariantList"; notify: "seriesTargetsChanged"; index: 8; isReadonly: true }
+        Signal { name: "seriesTargetsChanged" }
+        Signal {
+            name: "done"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QVariant" }
+        }
         Signal { name: "entriesChanged" }
         Signal { name: "waitingChanged" }
         Signal { name: "onChanged" }
@@ -834,18 +840,6 @@ Module {
         Signal { name: "heldChanged" }
         Signal { name: "holdAfterChanged" }
         Signal { name: "busyChanged" }
-        Signal { name: "seriesTargetsChanged" }
-        Signal {
-            name: "refused"
-            Parameter { name: "arg1"; type: "QString" }
-            Parameter { name: "arg2"; type: "QString" }
-            Parameter { name: "arg3"; type: "QVariant" }
-        }
-        Signal {
-            name: "done"
-            Parameter { name: "arg1"; type: "QString" }
-            Parameter { name: "arg2"; type: "QVariant" }
-        }
         Method { name: "add" }
         Method {
             name: "addSeries"

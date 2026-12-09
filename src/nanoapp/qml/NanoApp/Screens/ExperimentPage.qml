@@ -402,7 +402,8 @@ FocusScope {
                 Qt.callLater(root.focusMain)
         }
         function onRefused(action, code, detail) {
-            root.message = ExperimentWords.queueRefusal(action, code, detail, root.parameters)
+            // the detail is JSON text, but under `internal`, where it is the sentence
+            root.message = ExperimentWords.queueRefusal(action, code, code === "internal" ? detail : JSON.parse(detail), root.parameters) // lint-ok: a code, not shown
         }
     }
     Connections {

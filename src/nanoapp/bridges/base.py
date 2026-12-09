@@ -11,6 +11,7 @@ import copy
 import functools
 import logging
 import threading
+import time
 import weakref
 from collections.abc import Callable
 from typing import Any, NoReturn
@@ -175,6 +176,7 @@ class _Launch:
         self.failed: Callable[[BaseException], None] | None = None
         self.outcome: Any = None
         self.error: BaseException | None = None
+        self.thread: threading.Thread | None = None
 
 
 def _nothing() -> None:
@@ -220,11 +222,18 @@ class Bridge(QObject, metaclass=_Kit):
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name in self._states:
-            if self._values[name] != value:
-                self._values[name] = value
-                getattr(self, f"{name}Changed").emit()
+            self.update(**{name: value})
         else:
             super().__setattr__(name, value)
+
+    def update(self, **changes: Any) -> None:
+        """Assign several states, each notifying once if it changed, after all are in place:
+        a slot that reads several never sees half of a change."""
+        changed = [key for key, value in changes.items() if self._values[key] != value]
+        for key in changed:
+            self._values[key] = changes[key]
+        for key in changed:
+            getattr(self, f"{key}Changed").emit()
 
     def launch(
         self,
@@ -242,12 +251,13 @@ class Bridge(QObject, metaclass=_Kit):
         job = _Launch(key, stamp, work)
         job.done, job.failed = done, failed
         self._flying.add(job)
-        threading.Thread(
+        job.thread = threading.Thread(
             target=_run_launch,
             args=(weakref.ref(self), job),
             name=f"nanoapp-{key}",
             daemon=True,
-        ).start()
+        )
+        job.thread.start()
 
     def drop_launches(self) -> None:
         """Forget what is in flight: no result lands, of any key."""
@@ -257,6 +267,17 @@ class Bridge(QObject, metaclass=_Kit):
     def launching(self, key: str | None = None) -> bool:
         """Whether a launch (of ``key``, or any) has not landed yet."""
         return any(key in (None, job.key) for job in self._flying)
+
+    def join_launches(self, seconds: float) -> list[str]:
+        """Wait up to ``seconds`` in all for what is in flight (a closing bridge); the keys
+        still running after it."""
+        end = time.monotonic() + seconds
+        for job in list(self._flying):
+            if job.thread is not None:
+                job.thread.join(max(0.0, end - time.monotonic()))
+        return sorted(
+            {job.key for job in self._flying if job.thread and job.thread.is_alive()}
+        )
 
     @Slot(object)
     def _land(self, job: _Launch) -> None:

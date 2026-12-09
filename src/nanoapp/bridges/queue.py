@@ -1,13 +1,15 @@
 """The Queue bridge: several runs in a row, fed by the core's `RunQueue` of the open project.
 
 The view comes from the queue on core threads, through the hub's weak pipe, and is read on the
-window's thread. What reads plugin files (adding, starting the feed) runs in a job, one at a
+window's thread. What reads plugin files (adding, starting the feed) runs in a launch, one at a
 time and in order; the rest is quick and runs in the slot. A refusal is `refused(action, code,
-detail)` with a structured detail (a list or a value, never a sentence to parse).
+detail)`; the detail is JSON text of a list or a value (never a sentence to parse), except under
+`internal`, where it is the plain sentence the kit gives.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import weakref
@@ -16,16 +18,15 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from nanoapp_core.errors import RunRefused
-from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
+from PySide6.QtCore import Property, QObject, Qt, Signal
 
 from nanoapp.bridges._text import in_language, keep_units
-from nanoapp.bridges._hub import Feed, Job, launch, release_feed
-from nanoapp.bridges.base import Bridge
+from nanoapp.bridges._hub import Feed
+from nanoapp.bridges.base import Bridge, action, one_line, state
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, _plain
 from nanoapp.bridges.run import Run, _decls, _parameter, _role_map, _text
-from nanoapp.bridges.runs import _one_line
 from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.run")
@@ -206,17 +207,17 @@ class Queue(Bridge):
     [{field, messages}]), `refused` (the core's sentence), `internal`. `done(action, detail)`.
     """
 
-    entriesChanged = Signal()
-    waitingChanged = Signal()
-    onChanged = Signal()
-    positionChanged = Signal()
-    totalChanged = Signal()
-    heldChanged = Signal()
-    holdAfterChanged = Signal()
-    busyChanged = Signal()
     seriesTargetsChanged = Signal()
-    refused = Signal(str, str, "QVariant")  # action, code, detail
     done = Signal(str, "QVariant")  # action, detail
+
+    entries = state("QVariantList", [])
+    waiting = state(int, 0)
+    on = state(bool, False)
+    position = state(int, 0)
+    total = state(int, 0)
+    held = state("QVariantMap", {})
+    holdAfter = state(bool, False)
+    busy = state(bool, False)
 
     def __init__(
         self,
@@ -234,26 +235,15 @@ class Queue(Bridge):
         self.leaving: Callable[[], bool] = (
             run.is_leaving  # the leaving flow says nothing may be added
         )
-        self._d: dict[str, Any] = {
-            "entries": [],
-            "waiting": 0,
-            "on": False,
-            "position": 0,
-            "total": 0,
-            "held": {},
-            "holdAfter": False,
-            "busy": False,
-        }
-        self._token = 0
         self._shut = False
-        self._out: Job | None = None
+        self._running = False
         self._later: deque[tuple[str, Any, Callable[[], Any]]] = deque()
-        self._jobs: set[Job] = set()
-        self._feed = Feed(self._on_job, self)
+        self._feed = Feed(parent=self)
         self._hub.pipe.add(self._feed)
         self._feed.queue.connect(self._on_changed, Qt.ConnectionType.QueuedConnection)
         weak = weakref.ref(self)
-        run.queue_on = lambda: (me := weak()) is not None and bool(me._d["on"])
+        run.queue_on = lambda: (me := weak()) is not None and me.on
+        self.onChanged.connect(run.queue_moved)  # Start's `canStart` follows the queue
         self._hub.subscribe(self._control_moved)
         experiments.offersChanged.connect(
             self._on_changed
@@ -263,33 +253,11 @@ class Queue(Bridge):
             if moved is not None:
                 moved.connect(self.seriesTargetsChanged)
 
-    entries = Property("QVariantList", lambda s: s._d["entries"], notify=entriesChanged)
-    waiting = Property(int, lambda s: s._d["waiting"], notify=waitingChanged)
-    on = Property(bool, lambda s: s._d["on"], notify=onChanged)
-    position = Property(int, lambda s: s._d["position"], notify=positionChanged)
-    total = Property(int, lambda s: s._d["total"], notify=totalChanged)
-    held = Property("QVariantMap", lambda s: s._d["held"], notify=heldChanged)
-    holdAfter = Property(bool, lambda s: s._d["holdAfter"], notify=holdAfterChanged)
-    busy = Property(bool, lambda s: s._d["busy"], notify=busyChanged)
     seriesTargets = Property(
         "QVariantList", lambda s: s._targets(), notify=seriesTargetsChanged
     )
 
     # The view.
-
-    def _set(self, **changes: Any) -> None:
-        """Change what differs, then tell it: every value is in place before the
-        first signal, so a slot reading several properties never sees a half view."""
-        changed = []
-        for key, value in changes.items():
-            if self._d[key] == value and type(self._d[key]) is type(value):
-                continue
-            self._d[key] = value
-            changed.append(key)
-        for key in changed:
-            getattr(self, f"{key}Changed").emit()
-        if "on" in changed:
-            self._run.queue_moved()  # Start's `canStart` follows the queue
 
     def relabel(self) -> None:
         """The app's language changed: the entries again, their texts in it."""
@@ -310,7 +278,7 @@ class Queue(Bridge):
 
     def _apply(self, view: Any) -> None:
         if view is None:
-            self._set(
+            self.update(
                 entries=[],
                 waiting=0,
                 on=False,
@@ -322,7 +290,7 @@ class Queue(Bridge):
             return
         first = next((e.id for e in view.entries if e.kind == "run"), None)
         entries = [self._entry(entry, entry.id == first) for entry in view.entries]
-        self._set(
+        self.update(
             entries=entries,
             waiting=view.waiting,
             on=bool(view.on),
@@ -390,8 +358,9 @@ class Queue(Bridge):
 
     def _control_moved(self, now: Any, before: Any) -> None:
         """A project opened or went: what jobs told of the other queue is dropped."""
-        self._token += 1
+        self.drop_launches()
         self._later.clear()
+        self._running = False
         self._sync_busy()
         self._on_changed()
 
@@ -445,7 +414,10 @@ class Queue(Bridge):
     # Slots.
 
     def _refuse(self, action: str, code: str, detail: Any = "") -> None:
-        self.refused.emit(action, code, detail)
+        """Say `action` was refused: the detail as JSON, but an `internal` one as its sentence."""
+        self.refused.emit(
+            action, code, detail if code == "internal" else json.dumps(detail)
+        )
 
     def _ready(self, action: str) -> Any:
         """The project's queue, or None after saying why not."""
@@ -479,7 +451,7 @@ class Queue(Bridge):
             self._refuse(action, "plugin-changing", [name])
         return bool(name)
 
-    @Slot()
+    @action("add")
     def add(self) -> None:
         """Line up the form as it is now: the check is Start's."""
         queue = self._ready("add")
@@ -488,7 +460,7 @@ class Queue(Bridge):
             return
         self._submit("add", None, lambda: queue.add(request))
 
-    @Slot(str, str, bool)
+    @action("addSeries", str, str, bool)
     def addSeries(self, target: str, text: str, waitBetween: bool = False) -> None:
         """One entry per value of `target` (a parameter, or `role[i].setting`; `text`: a list or
         `from:to:step`), all or none; with `waitBetween`, a hold point sits between two runs."""
@@ -504,20 +476,25 @@ class Queue(Bridge):
             ),
         )
 
-    @Slot(str, str, result="QVariantMap")
+    @action(
+        "seriesPreview",
+        str,
+        str,
+        result="QVariantMap",
+        nothing={
+            "count": 0,
+            "values": [],
+            "problem": {"code": "internal", "detail": []},
+        },
+    )
     def seriesPreview(self, target: str, text: str) -> dict[str, Any]:
         """`{count, values, problem}` of a series as it is typed: the first few values as text."""
         queue = self._hub.queue
         request = self._run.present_request()
-        problem: tuple | None
         if request is None or queue is None:
             code = "no-experiment" if request is None else "no-bench"
             return {"count": 0, "values": [], "problem": {"code": code, "detail": []}}
-        try:
-            values, problem = queue.series_values(request, target, text)
-        except Exception as error:
-            log.exception("A series was not read")
-            values, problem = (), ("internal", (_one_line(error),))
+        values, problem = queue.series_values(request, target, text)
         return {
             "count": len(values),
             "values": [_text(v) for v in values[:PREVIEW_VALUES]],
@@ -526,20 +503,20 @@ class Queue(Bridge):
             else {"code": problem[0], "detail": _plain(problem[1])},
         }
 
-    @Slot(int, int)
+    @action("move", int, int)
     def move(self, entry_id: int, by: int) -> None:
         self._direct("move", entry_id, lambda queue: queue.move(entry_id, by))
 
-    @Slot(int)
+    @action("remove", int)
     def remove(self, entry_id: int) -> None:
         self._direct("remove", entry_id, lambda queue: queue.remove(entry_id))
 
-    @Slot(int)
+    @action("addHold", int)
     def addHold(self, beforeId: int) -> None:
         """A hold point above the waiting run `beforeId` (none when one is there already)."""
         self._direct("addHold", beforeId, lambda queue: queue.add_hold(beforeId))
 
-    @Slot(int)
+    @action("removeHold", int)
     def removeHold(self, beforeId: int) -> None:
         """Take away the hold point just above the run `beforeId`; nothing when none is."""
 
@@ -551,7 +528,7 @@ class Queue(Bridge):
 
         self._direct("removeHold", beforeId, work)
 
-    @Slot(int)
+    @action("edit", int)
     def edit(self, entry_id: int) -> None:
         """Take the entry out of the queue and give it to the form, opening its experiment.
 
@@ -583,14 +560,12 @@ class Queue(Bridge):
         place = next(i for i, e in enumerate(entries) if e.id == entry_id)
         try:
             code = self._run.fill_form(request)
-        except Exception as error:
-            log.exception("Queue.edit could not fill the form")
-            code, detail = "internal", _one_line(error)
-        else:
-            detail = [ref]
+        except BaseException:  # the entry goes back; the action tells why
+            self._put_back(queue, request, place, entry_id)
+            raise
         if code:
             self._put_back(queue, request, place, entry_id)
-            self._refuse("edit", code, detail)
+            self._refuse("edit", code, [ref])
             return
         self.done.emit("edit", ref)
 
@@ -609,7 +584,7 @@ class Queue(Bridge):
 
         self._submit("putBack", entry_id, work)
 
-    @Slot()
+    @action("clear")
     def clear(self) -> None:
         queue = self._hub.queue
         if queue is None:
@@ -618,14 +593,14 @@ class Queue(Bridge):
         queue.clear()
         self.done.emit("clear", "")
 
-    @Slot()
+    @action("run")
     def run(self) -> None:
         """Switch the queue on: it starts the first entry now, or when the going run ends."""
         queue = self._ready("run")
         if queue is not None and not self._changing("run"):
             self._submit("run", None, queue.run)
 
-    @Slot(bool)
+    @action("setHoldAfter", bool)
     def setHoldAfter(self, on: bool) -> None:
         queue = self._hub.queue
         if queue is None:
@@ -634,7 +609,7 @@ class Queue(Bridge):
         queue.hold_after(bool(on))
         self.done.emit("setHoldAfter", bool(on))
 
-    @Slot()
+    @action("proceed")
     def proceed(self) -> None:
         """After a hold: look at the bench again and go on with the next entry."""
         queue = self._ready("proceed")
@@ -651,60 +626,59 @@ class Queue(Bridge):
         except KeyError:
             self._refuse(action, "not-found", entry_id)
             return
-        except Exception as error:
-            log.exception("Queue.%s failed", action)
-            self._refuse(action, "internal", _one_line(error))
-            return
         self.done.emit(action, entry_id)
 
     # Jobs: one at a time, in the order asked.
 
     def _submit(self, kind: str, key: Any, work: Callable[[], Any]) -> None:
-        if self._out is not None:
+        if self._running:
             self._later.append((kind, key, work))
         else:
-            self._launch(kind, key, work)
+            self._begin(kind, key, work)
         self._sync_busy()
 
     def _sync_busy(self) -> None:
         """`busy` while a job is out or waits its turn."""
-        self._set(busy=self._out is not None or bool(self._later))
+        self.busy = self._running or bool(self._later)
 
-    def _launch(self, kind: str, key: Any, work: Callable[[], Any]) -> None:
-        """Start the job now. One that feeds the core is checked again here: a leaving may have
+    def _begin(self, kind: str, key: Any, work: Callable[[], Any]) -> None:
+        """Start a job now. One that feeds the core is checked again here: leaving may have
         begun while it waited its turn (a `putBack` goes on: it restores what `edit` took)."""
         while kind in _FEEDING and self.leaving():
             self._refuse(kind, "leaving")
             if not self._later:
                 return
             kind, key, work = self._later.popleft()
-        job = launch(self._feed, kind, (self._token, key), work)
-        self._out = job
-        self._jobs.add(job)
+        self._running = True
+        self.launch(
+            "queue",
+            work,
+            lambda outcome: self._finished(kind, key, outcome, None),
+            lambda error: self._finished(kind, key, None, error),
+        )
 
-    def _on_job(self, job: Job) -> None:
-        self._jobs.discard(job)
-        if job is self._out:
-            self._out = None
-            self._sync_busy()
+    def _finished(
+        self, kind: str, key: Any, outcome: Any, error: BaseException | None
+    ) -> None:
+        self._running = False
+        self._sync_busy()
         if self._shut:
             return
-        if job.key[0] == self._token:
-            self._ended(job)
-        if self._later and self._out is None:
-            self._launch(*self._later.popleft())
+        self._ended(kind, key, outcome, error)
+        if self._later and not self._running:
+            self._begin(*self._later.popleft())
         self._sync_busy()
 
-    def _ended(self, job: Job) -> None:
-        action, error = job.kind, job.error
+    def _ended(
+        self, action: str, key: Any, outcome: Any, error: BaseException | None
+    ) -> None:
         if action == "putBack":  # `edit` already told the refusal
             if error is not None:
                 log.error("A taken entry was not put back: %s", error, exc_info=error)
-                self._refuse("edit", "entry-lost", job.key[1])
+                self._refuse("edit", "entry-lost", key)
             self._on_changed()
             return
         if error is None:
-            outcome = job.outcome
             if action == "add":
                 self.done.emit(action, outcome.id)
             elif action == "addSeries":
@@ -713,10 +687,10 @@ class Queue(Bridge):
                 self.done.emit(action, "")
             self._on_changed()
         elif isinstance(error, RunRefused):
-            self._refused_by_core(action, job.key[1], error)
+            self._refused_by_core(action, key, error)
         else:
             log.error("Queue.%s failed: %s", action, error, exc_info=error)
-            self._refuse(action, "internal", _one_line(error))
+            self._refuse(action, "internal", one_line(error))
 
     def _refused_by_core(self, action: str, parameter: Any, error: RunRefused) -> None:
         confirm = _confirm_refusal(error)
@@ -733,7 +707,7 @@ class Queue(Bridge):
         elif error.problems:
             self._refuse(action, "field", [next(iter(error.problems))])
         else:
-            self._refuse(action, "refused", _one_line(error))
+            self._refuse(action, "refused", one_line(error))
 
     # End.
 
@@ -741,18 +715,13 @@ class Queue(Bridge):
         """Wait for the jobs while the app quits (they end once the control is closed)."""
         self._shut = True
         self._later.clear()
-        for job in list(self._jobs):
-            job.thread.join(JOIN_WAIT)
-            if job.thread.is_alive():
-                log.error(
-                    "A queue job (%s) did not end in %s seconds", job.kind, JOIN_WAIT
-                )
-        self._jobs.clear()
+        for key in self.join_launches(JOIN_WAIT):
+            log.error("A queue job (%s) did not end in %s seconds", key, JOIN_WAIT)
 
     def release(self) -> None:
         """Cut what the bridge keeps itself (see `Running.close`)."""
         self._shut = True
-        release_feed(self._feed)
+        self.drop_launches()
         self._run.queue_on = _no
         self.leaving = _no
         self._later.clear()

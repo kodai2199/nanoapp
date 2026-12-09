@@ -70,7 +70,7 @@ def test_a_queue_that_could_not_be_made_is_told_and_the_queue_refuses(
     refused = collect_pairs(queue_set.queue.refused, 3)
     queue_set.queue.add()
     queue_set.queue.run()
-    assert refused[0] == ("add", "unavailable", ["no queue"])
+    assert refused[0] == ("add", "unavailable", '["no queue"]')  # JSON text
     assert refused[1][:2] == ("run", "unavailable")
 
 

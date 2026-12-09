@@ -84,7 +84,9 @@ class Feed(QObject):
     job = Signal(object)
     queue = Signal()
 
-    def __init__(self, on_job: Callable[[Any], None], parent: QObject) -> None:
+    def __init__(
+        self, on_job: Callable[[Any], None] = _nothing, parent: QObject | None = None
+    ) -> None:
         super().__init__(parent)
         self.on_job = on_job
         self.job.connect(self._job, Qt.ConnectionType.QueuedConnection)

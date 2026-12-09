@@ -34,7 +34,7 @@ A list opens with **Search the analyses**{.ui} ready:
 - It holds the analyses that fit: those whose columns exist, with the right unit, in every selected run, and that take this many
   runs. NanoApp decides from the plugins' declarations, without starting anything.
 - **Suggested**{.ui} comes first: what the experiment that made the run recommends. The others follow under their plugin's
-  name; a plugin with many folds the rest under `and 3 more`.
+  name; a plugin with many folds the rest under `Show 3 more`.
 - A muted line counts those that need columns the runs lack. Click it to see them dimmed, each with its reason:
   `needs a column in V for “vg”`, `does not fit these runs`.
 - Type to filter. <kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>Page ↑</kbd> <kbd>Page ↓</kbd> move six, <kbd>↵</kbd> (or a click) chooses,

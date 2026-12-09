@@ -335,7 +335,7 @@ def versions_listing(versions: list[str], development: bool) -> list[dict[str, o
         entries.append(
             {
                 "version": DEVELOPMENT,
-                "title": f"{DEVELOPMENT} (development)",
+                "title": DEVELOPMENT,
                 "aliases": [] if versions else [LATEST],
             }
         )

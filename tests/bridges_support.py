@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import shiboken6
 from nanoapp.bridges import trash
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
@@ -116,10 +117,11 @@ def make_set(qapp: Any, tmp_path: Path, folders: SystemFolders) -> Callable[...,
         return made[-1]
 
     yield build
-    for one in made:
-        if one.bench is not None:
+    for one in made:  # a set handed to an app's close() is deleted there already
+        if one.bench is not None and shiboken6.isValid(one.bench):
             one.bench.shutdown()
-        one.language.setLanguage("en")
+        if shiboken6.isValid(one.language):
+            one.language.setLanguage("en")
 
 
 @pytest.fixture

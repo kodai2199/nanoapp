@@ -302,6 +302,20 @@ class AbandonRequested(Event):
 
 
 @dataclass(frozen=True)
+class Contended(Event):
+    """A caller was told `run-active` while the slot was held: it is owed a `Freed`."""
+
+
+@dataclass(frozen=True)
+class GaveUp(Event):
+    """The control's start ended before any run existed (CHECKING): it winds down, in order,
+    `steps` (the slot stays held for its ending listeners), naming no run (`""`)."""
+
+    steps: tuple[str, ...] = RELEASE_STEPS
+    ticket: object = None
+
+
+@dataclass(frozen=True)
 class Reclaimed(Event):
     told: tuple[str, ...] = ()  # one text per instrument that could not be made safe
 
@@ -396,17 +410,20 @@ class Ended(Event):
 
 @dataclass(frozen=True)
 class LoanBack(Event):
-    run: str
+    run: str  # "" when the start made no run (`GaveUp`)
+    ticket: object = None  # answered True when this step freed the slot
 
 
 @dataclass(frozen=True)
 class Exported(Event):
-    run: str
+    run: str  # "" when the start made no run (`GaveUp`)
+    ticket: object = None  # answered True when this step freed the slot
 
 
 @dataclass(frozen=True)
 class ListenersDone(Event):
-    run: str
+    run: str  # "" when the start made no run (`GaveUp`)
+    ticket: object = None  # answered True when this step freed the slot
 
 
 # the queue
@@ -709,6 +726,7 @@ def _start_requested(machine: Machine, event: StartRequested) -> Out:
             stop_early=False,
             previous=slot.run,
             holds=False,
+            contended=False,
             releasing=(),
         )
         return new, _answer(event, True)
@@ -1101,19 +1119,23 @@ def _ended(machine: Machine, event: Ended) -> Out:
 
 
 def _step(event: type[Event], name: str):
-    """LoanBack, Exported, ListenersDone: the control gives back, in order; the last frees the slot."""
+    """LoanBack, Exported, ListenersDone: the control gives back, in order; the last frees the slot.
+    Answered True when it did; False when the step is out of order, stale, or a listener's
+    own start took the slot over (then nothing is freed and no `Freed` is owed)."""
 
     @_handles(event, IGNORE, RELEASING=ROW)
     def handler(machine: Machine, ev: Event) -> Out:
         slot = machine.slot
         owed = slot.releasing
-        if slot.phase is not Phase.RELEASING or _current(machine, ev) is None:
-            return machine, ()
+        named = ev.run == "" or _current(machine, ev) is not None  # type: ignore[attr-defined]
+        if slot.phase is not Phase.RELEASING or not named:
+            return _quiet(machine, ev, False)
         if not owed or owed[0] != name:
-            return machine, ()
+            return _quiet(machine, ev, False)
         if len(owed) > 1:
-            return _put(machine, releasing=owed[1:]), ()
-        return _idle(machine)
+            return _put(machine, releasing=owed[1:]), _answer(ev, False)
+        new, effects = _idle(machine)
+        return new, effects + _answer(ev, True)
 
     return handler
 
@@ -1138,6 +1160,22 @@ def _close_requested(machine: Machine, event: CloseRequested) -> Out:
         new, effects = _stop_run(new, slot.run)
     new, more = _close_if_free(new)
     return new, effects + more + _answer(event, True)
+
+
+@_handles(Contended, ROW)
+def _contended(machine: Machine, event: Contended) -> Out:
+    slot = machine.slot
+    if slot.phase is Phase.IDLE and not slot.starting:
+        return machine, ()
+    return _put(machine, contended=True), ()
+
+
+@_handles(GaveUp, IGNORE, CHECKING=ROW)
+def _gave_up(machine: Machine, event: GaveUp) -> Out:
+    if machine.slot.phase is not Phase.CHECKING:
+        return _quiet(machine, event)
+    new = _put(machine, phase=Phase.RELEASING, holds=True, releasing=event.steps)
+    return new, _answer(event, True)
 
 
 @_handles(AbandonRequested, ROW)

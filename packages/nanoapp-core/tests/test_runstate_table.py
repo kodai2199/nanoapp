@@ -71,6 +71,8 @@ SAMPLES = {
     rs.LoanBack: lambda: rs.LoanBack("r1"),
     rs.Exported: lambda: rs.Exported("r1"),
     rs.ListenersDone: lambda: rs.ListenersDone("r1"),
+    rs.Contended: lambda: rs.Contended(),
+    rs.GaveUp: lambda: rs.GaveUp(),
     rs.QAdd: lambda: rs.QAdd("exp"),
     rs.QAddHold: lambda: rs.QAddHold(99),
     rs.QRemove: lambda: rs.QRemove(99),

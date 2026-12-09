@@ -62,13 +62,19 @@ def plain(value) -> str:
 def readable(name: str) -> str:
     """An argument or column name made readable: ``vg_start`` is ``Vg start``.
 
-    Underscores become spaces and the first letter is a capital; the rest stays as written.
+    Runs of underscores become one space and the first letter becomes a capital. A name that
+    already has a capital letter (``dVth``, ``gateV``) is kept as written, apart from the
+    underscores.
 
     Example:
 
         >>> from nanoapp_sdk._text import readable
         >>> readable("drain_v")
         'Drain v'
+        >>> readable("dVth")
+        'dVth'
     """
-    text = name.replace("_", " ").strip()
+    text = " ".join(part for part in name.split("_") if part)
+    if any(char.isupper() for char in text):
+        return text
     return text[:1].upper() + text[1:]

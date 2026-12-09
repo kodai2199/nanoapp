@@ -188,6 +188,9 @@ class Param:
     type comes from the argument's annotation (``float``, ``int``, ``bool``, ``str`` or
     ``File``).
 
+    ``label`` names the field, a text or one text per language; without one the argument's name
+    is made readable (``vg_start`` shows as "Vg start").
+
     ``group`` is a heading the form puts the field under: text, one text per language,
     or a ``Group`` (which can say the group starts folded). ``when=(other, value)`` (or
     ``(other, [values])``) shows the field only when the field called ``other`` has

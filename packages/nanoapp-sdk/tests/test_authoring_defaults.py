@@ -1,5 +1,7 @@
 """H2a: labels default to the readable name; the top-level names authors meet."""
 
+import pytest
+
 import nanoapp_sdk
 from nanoapp_sdk import Column, Layout, Param, Runs, analysis, experiment, kinds
 from nanoapp_sdk.declare.form import layout_parts
@@ -81,3 +83,22 @@ def test_role_spec_and_layout_error_are_not_top_level_names():
     for name in ("RoleSpec", "LayoutError"):
         assert name not in nanoapp_sdk.__all__
         assert not hasattr(nanoapp_sdk, name)
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("vg_start", "Vg start"),
+        ("x", "X"),
+        ("R2", "R2"),
+        ("dVth", "dVth"),
+        ("gateV", "gateV"),
+        ("d_Vth", "d Vth"),
+        ("t__s", "T s"),
+        ("_t_", "T"),
+    ],
+)
+def test_readable_keeps_a_name_with_a_capital_and_collapses_underscores(name, text):
+    from nanoapp_sdk._text import readable
+
+    assert readable(name) == text

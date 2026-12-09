@@ -491,9 +491,7 @@ class Queue(Bridge):
             lambda: self._then_run(
                 queue,
                 follow,
-                queue.add_series(
-                    request, target, text, wait_between=bool(waitBetween)
-                ),
+                queue.add_series(request, target, text, wait_between=bool(waitBetween)),
             ),
         )
 

@@ -720,7 +720,8 @@ class Run(Bridge):
     `awakeProblem`, `noLimits`, `simulated`, `usedRoles`, `plots`, `plot`, `log`. The run is one,
     whatever experiment is shown: `runRef` (the experiment it started from, kept after its end until
     another run starts or the project moves), `runExperiment` (its name) and `runShown` (the form
-    shown is the run's, or there is no run yet); another experiment's page shows its own form.
+    shown is the run's, or there is no run yet); another experiment's page shows its own form, and
+    that form is free (`locked` refuses only the running experiment's form: editing touches no instrument).
     `refused(action, code, detail)`: `locked`, `not-found`, `no-experiment`, `no-bench`, `field`,
     `no-run`, `not-saved`, `invalid`, `refused` (the runner's), a blocker's code (detail: JSON list)
     and the usual `not-writable`, `os-error`, `internal`; `done(action, detail)`; `ended(state)`.
@@ -905,8 +906,9 @@ class Run(Bridge):
 
     def _sync_shown(self) -> None:
         """`runShown`: the form shown is the run's experiment's (or there is no run yet)."""
-        ref, offer = self.runRef, self._offer
-        self._set(runShown=not ref or offer is None or offer.ref == ref)
+        offer = self._offer
+        # a run of an experiment not known here is shown on every form (nothing tells them apart)
+        self._set(runShown=offer is None or self._is_run_of(offer.ref))
 
     def _set(self, **changes: Any) -> None:
         """Change what differs and tell it (see `assign`): a file field shows what was read, and
@@ -1271,7 +1273,15 @@ class Run(Bridge):
     def _locked_for(self, ref: str) -> bool:
         """A run goes and the form of `ref` is its own. Another experiment's form stays free, to
         set up the next measurement: editing a form touches no instrument."""
-        return self.locked and (not self.runRef or ref == self.runRef)
+        if not self.locked:
+            return False
+        return self._is_run_of(ref)
+
+    def _is_run_of(self, ref: str) -> bool:
+        """The run (going, or last) is `ref`'s; a run of an experiment not known here cannot be
+        told from any form, so it is every form's."""
+        run = self.runRef
+        return not run or ref == run or self._experiments.offer(run) is None
 
     def _not_locked(self, ref: str | None = None) -> None:
         """Refuse `locked` while a run goes: the form (of `ref`, else the shown one) is not ours
@@ -1337,8 +1347,7 @@ class Run(Bridge):
         self._set(notes=text)
         control = self._hub.control
         if control is None or not (
-            self.runShown
-            and (self.locked or (self._since_run and self._shown.ended))
+            self.runShown and (self.locked or (self._since_run and self._shown.ended))
         ):
             return
         try:

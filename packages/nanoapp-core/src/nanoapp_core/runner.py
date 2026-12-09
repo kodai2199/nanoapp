@@ -2094,9 +2094,12 @@ class Runner:
 
     def _ends_failed(self, run: _Run) -> bool:
         """Whether `run` ends failed: FAILED until its body ended DONE or ABORTED (a run the
-        user stopped stays ABORTED even if the process then crashed)."""
+        user stopped stays ABORTED even if the process then crashed), and always when an
+        instrument was lost."""
         status = self._actor.snapshot().slot.run
         if status is None or status.id != run.id:
+            return True
+        if status.lost:  # the machine ends a run with a lost instrument FAILED
             return True
         return status.outcome not in (RunState.DONE, RunState.ABORTED)
 

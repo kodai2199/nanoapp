@@ -379,7 +379,7 @@ FocusScope {
                 id: card
 
                 required property var modelData
-                readonly property var line: ExperimentWords.status(card.modelData, root.now)
+                readonly property var line: ExperimentWords.status(card.modelData, root.now, ExperimentWords.finished(Run.busy, Run.state))
                 readonly property bool damaged: card.modelData.problem !== ""
 
                 objectName: "experimentCard"

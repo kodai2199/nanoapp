@@ -381,7 +381,7 @@ FocusScope {
                     AppStateDot {
                         id: experimentState
                         objectName: "experimentState"
-                        readonly property var line: root.offer !== undefined ? ExperimentWords.status(root.offer, Date.now() / 1000) : ({ tone: "idle", text: "" })
+                        readonly property var line: root.offer !== undefined ? ExperimentWords.status(root.offer, Date.now() / 1000, ExperimentWords.finished(Run.busy, Run.state)) : ({ tone: "idle", text: "" })
                         visible: root.hasRuns && root.offer !== undefined
                         status: experimentState.line.tone
                         text: experimentState.line.text

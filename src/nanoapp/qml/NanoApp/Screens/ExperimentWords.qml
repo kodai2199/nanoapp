@@ -62,12 +62,18 @@ QtObject {
         return qsTr("This experiment cannot be opened: its plugin is damaged")
     }
 
+    // The run is over for the window (it ended or was stopped) but the core may still be finishing it.
+    function finished(busy, state) {
+        return !busy && RunWords.outcome(state) !== ""
+    }
+
     // Why an experiment cannot start, as one sentence; `blocker` is {code, detail: [..]}.
-    function blocker(blocker) {
+    function blocker(blocker, ended) {
         const detail = blocker.detail ?? []
         switch (blocker.code) {
         case "run-active":
-            return qsTr("A run is going: %1").arg(detail[0])
+            // `ended`: the run is over for the window (stopped, done) and the core still finishes it (safe, exports)
+            return ended ? qsTr("Finishing the last run: %1").arg(detail[0]) : qsTr("A run is going: %1").arg(detail[0])
         case "not-safe":
             return qsTr("NOT safe: %1 may still be live").arg(detail[0])
         case "preparing":
@@ -154,7 +160,7 @@ QtObject {
     // The one line that says whether an experiment can start: {tone, text, action}. `tone` is an
     // AppStateDot status; `action` a way out (see `blockerAction`, or "cancel" while preparing). `now`
     // is the clock in seconds, as `offer.since` is.
-    function status(offer, now) {
+    function status(offer, now, ended) {
         if (offer.problem !== "")
             return { tone: "bad", text: qsTr("Not listed as an experiment"), action: "" }
         if (offer.preparing)
@@ -162,7 +168,7 @@ QtObject {
         const first = offer.blocker ?? {}
         if (first.code === undefined)
             return { tone: "ok", text: qsTr("Ready"), action: "" }
-        return { tone: first.code === "not-safe" ? "bad" : "warn", text: blocker(first), action: blockerAction(first) }
+        return { tone: first.code === "not-safe" ? "bad" : "warn", text: blocker(first, ended), action: blockerAction(first) }
     }
 
     // A refused action of the list, as one sentence.
@@ -354,7 +360,7 @@ QtObject {
     }
 
     // The line under Start: why it is off, one sentence; `blocker` {code, detail: [..]}.
-    function startLine(blocker, parameters) {
+    function startLine(blocker, parameters, ended) {
         const detail = blocker.detail ?? []
         switch (blocker.code) {
         case "field":
@@ -384,7 +390,7 @@ QtObject {
         case "no-confirmation":
             return qsTr("There is no summary to confirm")
         default:
-            return ExperimentWords.blocker(blocker)
+            return ExperimentWords.blocker(blocker, ended)
         }
     }
 

@@ -70,7 +70,7 @@ FocusScope {
     // The reason the line gives: while another experiment runs, the form's own one before "a run is going".
     readonly property var lineBlocker: root.elsewhere && !root.queueable ? Run.ownBlocker : root.blocker
     readonly property bool blocked: root.lineBlocker.code !== undefined
-    readonly property var line: root.blocked ? ({ text: ExperimentWords.startLine(root.lineBlocker, root.parameters),
+    readonly property var line: root.blocked ? ({ text: ExperimentWords.startLine(root.lineBlocker, root.parameters, ExperimentWords.finished(Run.busy, Run.state)),
         action: ExperimentWords.startAction(root.lineBlocker) }) : ({ text: "", action: "" })
     // This experiment already waits in the queue (a form just added, or an earlier one).
     readonly property bool queuedHere: Queue.entries.some(entry => entry.kind === "run" && entry.experiment === root.ref)

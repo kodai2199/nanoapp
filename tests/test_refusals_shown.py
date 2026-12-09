@@ -20,7 +20,7 @@ QML = Path(__file__).resolve().parent.parent / "src" / "nanoapp" / "qml"
 
 
 def test_every_bridge_with_a_refused_signal_is_heard_by_some_screen() -> None:
-    text = "\n".join(path.read_text() for path in QML.rglob("*.qml"))
+    text = "\n".join(path.read_text(encoding="utf-8") for path in QML.rglob("*.qml"))
     unheard = []
     hints = get_type_hints(Bridges)
     for field in dataclasses.fields(Bridges):

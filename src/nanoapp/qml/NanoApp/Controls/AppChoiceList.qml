@@ -84,6 +84,7 @@ Control {
             required property int index
             required property var modelData
             readonly property bool picked: root.current === index
+            readonly property string glyph: modelData.icon ?? ""
 
             objectName: root.rowName
             width: view.width
@@ -107,8 +108,8 @@ Control {
                 spacing: Theme.space2
 
                 Icon {
-                    visible: (row.modelData.icon ?? "") !== ""
-                    name: row.modelData.icon ?? ""
+                    visible: row.glyph !== ""
+                    name: row.glyph
                     size: Theme.iconSmall
                     color: row.picked ? Theme.accent : Theme.textMuted
                     Layout.alignment: Qt.AlignVCenter

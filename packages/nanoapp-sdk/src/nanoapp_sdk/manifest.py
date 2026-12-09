@@ -11,15 +11,31 @@ import importlib
 import re
 import sys
 import tomllib
+from dataclasses import dataclass
 from pathlib import Path
 
 from nanoapp_sdk.errors import DeclarationError
+from nanoapp_sdk._manifest_model import (
+    FORMAT,
+    AnalysisSpec,
+    ChannelSpec,
+    ColumnSpec,
+    DriverSpec,
+    ExperimentSpec,
+    KindSpec,
+    ManifestError,
+    RoleSpec,
+    RunsSpec,
+    Spec,
+    spec_from_data,
+)
 from nanoapp_sdk.experiment import Map, Plot
 
 __all__ = [
     "BEGIN",
     "END",
     "FORMAT",
+    "Manifest",
     "ManifestError",
     "check",
     "check_plugin",
@@ -34,7 +50,6 @@ __all__ = [
 BEGIN = '# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.'
 END = "# <<< nanoapp"
 SYSTEMS = ("windows", "linux", "macos")
-FORMAT = 2  # the format of the blocks written and the only one read
 
 _KEYS = ("entries", "systems", "requires", "declared")
 _REQUIRES_KEYS = ("name", "why", "url")
@@ -44,39 +59,64 @@ _ADVICE = (
 )
 
 
-class ManifestError(ValueError):
-    """The manifest cannot be used. The message names the file and the key.
+@dataclass(frozen=True)
+class Manifest:
+    """A plugin's manifest as data: the author's part and one spec per entry.
+
+    ``read`` takes a plugin folder, ``from_data`` what ``read`` of this module gives.
+    Both refuse a damaged or out-of-date generated block with ``ManifestError``.
+    ``spec(entry)`` is None for an entry the generated part does not hold yet.
 
     Example:
 
         >>> import pathlib, tempfile
         >>> from nanoapp_sdk import manifest
-        >>> code = '''
-        ... from nanoapp_sdk import experiment
-        ...
-        ... @experiment(name="Demo", columns={"x": "V"})
-        ... def demo(run):
-        ...     run.emit(x=1.0)
-        ... '''
-        >>> project = '''
-        ... [project]
-        ... name = "demo"
-        ... version = "0.1.0"
-        ...
-        ... [tool.nanoapp]
-        ... entries = ["demo_plugin:demo"]
-        ... '''
-        >>> def make(folder):
-        ...     _ = (pathlib.Path(folder) / "demo_plugin.py").write_text(code)
-        ...     _ = (pathlib.Path(folder) / "pyproject.toml").write_text(project)
-
+        >>> project = "\\n".join(
+        ...     ["[project]", 'name = "demo"', 'version = "0.1.0"', "[tool.nanoapp]"]
+        ...     + ['entries = ["demo_plugin:demo"]']
+        ... )
         >>> with tempfile.TemporaryDirectory() as folder:
-        ...     try:
-        ...         manifest.read(folder)
-        ...     except manifest.ManifestError:
-        ...         print("no pyproject.toml in this folder")
-        no pyproject.toml in this folder
+        ...     _ = (pathlib.Path(folder) / "pyproject.toml").write_text(project)
+        ...     found = manifest.Manifest.read(folder)
+        >>> found.name, found.entries, found.spec("demo_plugin:demo")
+        ('demo', ('demo_plugin:demo',), None)
     """
+
+    name: str
+    version: str
+    entries: tuple[str, ...]
+    systems: tuple[str, ...]
+    requires: tuple[dict, ...]
+    specs: tuple[Spec, ...]
+
+    def spec(self, entry: str) -> Spec | None:
+        return next((s for s in self.specs if s.entry == entry), None)
+
+    @classmethod
+    def from_data(cls, data: dict) -> Manifest:
+        specs = []
+        for block in data["declared"]:
+            try:
+                specs.append(spec_from_data(block))
+            except ManifestError as error:
+                raise ManifestError(f"generated part {error}. {_ADVICE}") from None
+        return cls(
+            name=str(data["name"]),
+            version=str(data["version"]),
+            entries=tuple(data["entries"]),
+            systems=tuple(data["systems"]),
+            requires=tuple(dict(item) for item in data["requires"]),
+            specs=tuple(specs),
+        )
+
+    @classmethod
+    def read(cls, folder) -> Manifest:
+        """The manifest of ``folder/pyproject.toml``; the plugin's code is not imported."""
+        data = read(folder)
+        try:
+            return cls.from_data(data)
+        except ManifestError as error:
+            raise ManifestError(f"{_pyproject(folder)}: {error}") from None
 
 
 def read(folder) -> dict:
@@ -92,8 +132,7 @@ def read(folder) -> dict:
     ``ManifestError`` naming the key: no file, no ``[tool.nanoapp]``, ``entries`` missing,
     empty or not ``"module:object"`` text, an unknown system, a ``requires`` item without
     ``name``, any unknown or misspelt key (in ``[tool.nanoapp]`` or in a ``requires`` item), a
-    generated block without ``format`` or with a format other than ``FORMAT`` (out of date:
-    run ``python -m nanoapp_sdk sync``).
+    a generated block is not checked: ``Manifest.read`` does that.
     The plugin's code is not imported.
 
     Example:
@@ -125,22 +164,6 @@ def read(folder) -> dict:
         >>> data["name"], data["entries"]
         ('demo', ['demo_plugin:demo'])
     """
-    path = _pyproject(folder)
-    data = _read_any(folder)
-    for block in data["declared"]:
-        version = block.get("format")
-        if type(version) is not int or version != FORMAT:
-            raise ManifestError(
-                f"{path}: the generated block {block.get('entry', '?')} is out of "
-                f"date (it has format {version!r}, this SDK writes "
-                f"{FORMAT}). {_ADVICE}"
-            )
-    return data
-
-
-def _read_any(folder) -> dict:
-    """``read`` without the check of the blocks' format: ``sync`` and ``load`` need
-    the author's part of an out-of-date file to rewrite it."""
     path = _pyproject(folder)
     try:
         with open(path, "rb") as handle:
@@ -263,71 +286,57 @@ def describe(entry: str, obj) -> dict:
         >>> block["columns"]
         [{'name': 'x', 'unit': 'V'}]
     """
+    return spec_from_code(entry, obj).to_data()
+
+
+def spec_from_code(entry: str, obj):
+    """The spec of one entry, from its ``__nanoapp__``: what ``describe`` writes."""
     spec = obj.__nanoapp__
     if spec.kind == "experiment":
-        block = {
-            "entry": entry,
-            "kind": "experiment",
-            "format": FORMAT,
-            "name": spec.name,
-            "roles": [_role(role) for role in spec.roles],
-        }
-        if spec.layout is None:
-            block["columns"] = [
-                _column(spec, n, unit) for n, unit in spec.columns.items()
-            ]
-            block["plots"] = [_plot(plot) for plot in spec.plots]
-        for key in ("layout", "check", "confirm"):
-            if getattr(spec, key) is not None:
-                block[key] = True
-        if spec.in_name:
-            block["in_name"] = list(spec.in_name)
-        if spec.analyses:
-            block["analyses"] = list(spec.analyses)
-        block["parameters"] = [copy.deepcopy(dict(p)) for p in spec.parameters]
-        return block
+        fixed = spec.layout is None  # columns and plots are fixed, not set by layout
+        return ExperimentSpec(
+            entry=entry,
+            name=spec.name,
+            roles=tuple(_role(role) for role in spec.roles),
+            columns=_columns(spec) if fixed else (),
+            plots=tuple(_plot(plot) for plot in spec.plots) if fixed else (),
+            parameters=_parameters(spec),
+            layout=spec.layout is not None,
+            check=spec.check is not None,
+            confirm=spec.confirm is not None,
+            in_name=tuple(spec.in_name),
+            analyses=tuple(spec.analyses),
+        )
     if spec.kind == "analysis":
-        block = {
-            "entry": entry,
-            "kind": "analysis",
-            "format": FORMAT,
-            "name": spec.name,
-            "runs": _runs(spec),
-        }
-        if spec.layout is None:
-            block["columns"] = [
-                _column(spec, n, unit) for n, unit in spec.columns.items()
-            ]
-            block["plots"] = [_plot(plot) for plot in spec.plots]
-        for key in ("layout", "check"):
-            if getattr(spec, key) is not None:
-                block[key] = True
-        if spec.in_name:
-            block["in_name"] = list(spec.in_name)
-        block["parameters"] = [copy.deepcopy(dict(p)) for p in spec.parameters]
-        return block
-    block = {
-        "entry": entry,
-        "kind": "driver",
-        "format": FORMAT,
-        "name": spec.name,
-        "kinds": [_kind_block(entry, kind) for kind in spec.kinds],
-        "channels": [
-            {"name": str(channel), "kinds": [k.__name__ for k in kinds_of_channel]}
+        fixed = spec.layout is None
+        return AnalysisSpec(
+            entry=entry,
+            name=spec.name,
+            runs=_runs(spec),
+            columns=_columns(spec) if fixed else (),
+            plots=tuple(_plot(plot) for plot in spec.plots) if fixed else (),
+            parameters=_parameters(spec),
+            layout=spec.layout is not None,
+            check=spec.check is not None,
+            in_name=tuple(spec.in_name),
+        )
+    return DriverSpec(
+        entry=entry,
+        name=spec.name,
+        kinds=tuple(_kind_spec(entry, kind) for kind in spec.kinds),
+        channels=tuple(
+            ChannelSpec(str(channel), tuple(k.__name__ for k in kinds_of_channel))
             for channel, kinds_of_channel in _channel_kinds(spec)
-        ],
-    }
-    if spec.simulated:
-        block["simulated"] = True
-    if callable(getattr(spec.cls, "discover", None)):
-        block["discover"] = True
-    return block
+        ),
+        simulated=bool(spec.simulated),
+        discover=callable(getattr(spec.cls, "discover", None)),
+    )
 
 
-def _kind_block(entry, kind) -> dict:
-    """``kind.describe()``, its mistake told as a ``ManifestError`` naming the entry."""
+def _kind_spec(entry, kind) -> KindSpec:
+    """``kind.spec()``, a mistake told as ``ManifestError`` naming the entry."""
     try:
-        return copy.deepcopy(kind.describe())
+        return kind.spec()
     except DeclarationError as error:
         raise ManifestError(f"{entry}: {error}") from None
 
@@ -340,48 +349,43 @@ def _channel_kinds(spec) -> list:
     ]
 
 
-def _role(role) -> dict:
-    """A role written: its name, kind and methods, then what is not plain."""
-    block = {
-        "name": role.name,
-        "kind": role.kind.__name__,
-        "methods": list(role.kind.methods),
-    }
-    if role.shape != "one":
-        block["shape"] = role.shape
-    if role.min:
-        block["min"] = role.min
-    if role.max is not None:
-        block["max"] = role.max
-    if tuple(role.at_end) != tuple(role.kind.at_end):
-        block["at_end"] = list(role.at_end)
-    if role.settings:
-        block["settings"] = copy.deepcopy(list(role.settings))
-    for key in ("label", "help"):
-        if getattr(role, key) is not None:
-            block[key] = copy.deepcopy(getattr(role, key))
-    return block
+def _parameters(spec) -> tuple[dict, ...]:
+    return tuple(copy.deepcopy(dict(p)) for p in spec.parameters)
 
 
-def _column(spec, name: str, unit: str) -> dict:
-    """A column written: name and unit, label only when one was given."""
-    block = {"name": name, "unit": unit}
-    if name in spec.column_labels:
-        block["label"] = copy.deepcopy(spec.column_labels[name])
-    return block
+def _role(role) -> RoleSpec:
+    ends = tuple(role.at_end)
+    return RoleSpec(
+        name=role.name,
+        kind=role.kind.__name__,
+        methods=tuple(role.kind.methods),
+        shape=role.shape,
+        min=role.min,
+        max=role.max,
+        at_end=None if ends == tuple(role.kind.at_end) else ends,
+        settings=tuple(copy.deepcopy(list(role.settings))),
+        label=copy.deepcopy(role.label),
+        help=copy.deepcopy(role.help),
+    )
 
 
-def _runs(spec) -> dict:
-    """The input runs of an analysis written: argument, bounds and columns by unit."""
+def _columns(spec) -> tuple[ColumnSpec, ...]:
+    return tuple(
+        ColumnSpec(name, unit, copy.deepcopy(spec.column_labels.get(name)))
+        for name, unit in spec.columns.items()
+    )
+
+
+def _runs(spec) -> RunsSpec:
+    """The input runs an analysis written: argument, bounds and column units."""
     runs = spec.runs
-    block = {"argument": spec.runs_argument, "min": runs.min}
-    if runs.max is not None:
-        block["max"] = runs.max
-    block["columns"] = {
-        name: {"unit": unit, "optional": True} if name in runs.optional else unit
-        for name, unit in runs.columns.items()
-    }
-    return block
+    return RunsSpec(
+        argument=spec.runs_argument,
+        min=runs.min,
+        max=runs.max,
+        columns=dict(runs.columns),
+        optional=tuple(name for name in runs.columns if name in runs.optional),
+    )
 
 
 def _plot(plot) -> list | dict:
@@ -491,7 +495,7 @@ def load(folder) -> dict:
         'Demo'
     """
     path = _pyproject(folder)
-    entries = _read_any(folder)["entries"]
+    entries = read(folder)["entries"]
     root = Path(folder).resolve()
     saved_path = list(sys.path)
     saved_modules = dict(sys.modules)
@@ -631,7 +635,7 @@ def sync(folder) -> bool:
             text += eol
         new = (text + eol if text else "") + block
     else:
-        if _read_any(folder)["declared"] == code:
+        if read(folder)["declared"] == code:
             return False
         start, end = span
         new = text[:start] + block + text[end:]
@@ -679,13 +683,12 @@ def check(folder) -> list:
     """
     path = _pyproject(folder)
     try:
-        data = read(folder)
+        written = [spec.to_data() for spec in Manifest.read(folder).specs]
         _markers(path, _text(path))
         code = declared_from_code(folder)
     except ManifestError as error:
         return [str(error)]
 
-    written = data["declared"]
     if written == code:
         return []
     problems = []

@@ -3,6 +3,7 @@ it is changed (M7 review fixes: Plugins, Experiments, Run and Queue share the ru
 
 from __future__ import annotations
 
+import json
 import threading
 from dataclasses import replace
 from pathlib import Path
@@ -56,7 +57,7 @@ def test_a_run_is_refused_while_settings_changes_its_plugin(
         assert ps.plugins.busy
         ps.rs.run.start()
         assert seen[-1][:2] == ("start", "plugin-changing")
-        assert list(seen[-1][2]) == ["plug"]
+        assert json.loads(seen[-1][2]) == ["plug"]
         assert ps.rs.control_calls("start") == []
         queue.add()
         assert queued[-1][:2] == ("add", "plugin-changing")

@@ -938,7 +938,7 @@ class Run(Bridge):
 
     def _open(self, offer: Offer) -> None:
         """Show the form of `offer`: the one kept for it, or a new one (declared defaults first,
-        then the last values of the project, read in a job)."""
+        then the last values of the project, read in a launch)."""
         self._offer = offer
         form = self._forms.get(offer.ref)
         if form is None:

@@ -35,6 +35,7 @@ from nanoapp_core.formcheck import Chosen, Pick, check_roles
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
 from nanoapp_core.plugins import Plugin, PluginNotFound
 from nanoapp_core.record import (
+    INPUTS_DIR,
     Input,
     Inputs,
     RecordError,
@@ -1281,7 +1282,7 @@ class Runner:
             row = {"name": name, "value": value, "unit": specs[name].get("unit", "")}
             if isinstance(value, File):
                 stored = _input_name(value.name, taken)
-                inputs = folder / "inputs"
+                inputs = folder / INPUTS_DIR
                 inputs.mkdir(exist_ok=True)
                 written = bytes(value.data)
                 (inputs / stored).write_bytes(written)

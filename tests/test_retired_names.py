@@ -188,9 +188,14 @@ ALLOWED: list[Allowed] = [
         "uv's dependency groups (`[dependency-groups]`, the `dev` group): the tool's word, in the SDK pages",
     ),
     Allowed(
-        r"^packages/nanoapp-sdk/tests/test_(ending|kinds_data)\.py$",
+        r"^packages/(nanoapp-sdk/tests/test_(ending|kinds_data)|nanoapp-core/tests/test_declared)\.py$",
         r"\"hold\"",
         'the tests that the old ending name "hold" is refused with a message that names "keep"',
+    ),
+    Allowed(
+        r"^specs/(review_2026_12_09|m8_0_1_consolidation)\.html$",
+        r"[Hh]old|[Hh]eld",
+        "the design review and the consolidation plan, which record why the channel sense of hold went",
     ),
     # A form's parameters sit under a heading, a "group" (M6.4 F10: `Param(group=...)`, `Group(text,
     # folded=)`, the manifest keys `group` and `folded`, the bridge's `groups`). It is not the retired

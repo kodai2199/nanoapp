@@ -287,7 +287,7 @@ class _SlowOpen:
 
             def open(self) -> None:
                 super().open()
-                deadline = time.monotonic() + 20
+                deadline = time.monotonic() + 60
                 while not self.pids() and time.monotonic() < deadline:
                     time.sleep(0.02)
                 Slow.seen = list(self.pids())

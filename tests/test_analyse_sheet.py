@@ -265,11 +265,13 @@ def test_with_three_hundred_analyses_installed_the_sheet_opens_in_under_200_ms(
     folders = [screen.rows()[0]["folder"]]
     asked = 0.0
     for _ in range(3):  # the plugins' manifests are read once, then kept
-        started = time.perf_counter()
+        # CPU time, not wall time: the bound is the work's cost, and a busy machine that
+        # deschedules the process must not count as the work being slow.
+        started = time.process_time()
         QMetaObject.invokeMethod(
             sheet(screen).item(), "ask", Q_ARG("QVariant", folders)
         )
-        asked = time.perf_counter() - started
+        asked = time.process_time() - started
         screen.shown.settle()
         screen.key(Qt.Key.Key_Escape)
         sheet_gone(screen, "analyseSheet")

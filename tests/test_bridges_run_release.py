@@ -42,17 +42,23 @@ def test_change_notices_while_another_holder_keeps_the_control_do_not_check_each
     run = run_set.run
     until(lambda: run.canStart, what="Start live")
     # the last run's values read after the first check still ask for a check of their own
-    until(lambda: not any(j.kind == "last" for j in run._jobs), what="the last read")
+    until(lambda: not run.launching(), what="the last read")
     # the bench lent to someone else: run-active with no run named, and no ending to wait for
     control.blockers = (Blocker("run-active", ("",)),)
     run._schedule()
     until(lambda: run.blocker.get("code") == "run-active", what="the blocker")
-    until(lambda: not (run._checking or run._check_timer.isActive()), what="the check")
+    until(
+        lambda: not (run.launching("check") or run._check_timer.isActive()),
+        what="the check",
+    )
     checks = len(control.called("check"))
     for _ in range(20):
         control.kwargs["on_change"]()
     settle(5)
-    until(lambda: not (run._checking or run._check_timer.isActive()), what="no check")
+    until(
+        lambda: not (run.launching("check") or run._check_timer.isActive()),
+        what="no check",
+    )
     assert len(control.called("check")) == checks
 
 

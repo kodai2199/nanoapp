@@ -4,6 +4,7 @@ very lines the person confirmed. Fake control; no real instrument."""
 
 from __future__ import annotations
 
+import json
 import threading
 from typing import Any
 
@@ -33,7 +34,8 @@ def asked(rs: RunSet, control: Any) -> None:
     """Press Start and wait for the dialog's lines."""
     rs.run.start()
     until(
-        lambda: control.called("confirm") and not rs.run._confirm_busy, what="the lines"
+        lambda: control.called("confirm") and not rs.run.launching("confirm"),
+        what="the lines",
     )
 
 
@@ -140,7 +142,7 @@ def test_an_answer_after_a_change_or_a_cancel_is_dropped(run_set: RunSet) -> Non
     until(lambda: control.called("confirm"), what="the ask")
     run_set.run.setValue("harmonic", "2")  # the form changes while it is asked
     control.confirm_gate.set()
-    until(lambda: not run_set.run._confirm_busy, what="the answer")
+    until(lambda: not run_set.run.launching("confirm"), what="the answer")
     assert run_set.run.confirmation == [] and run_set.run.confirming is False
     assert control.called("start") == []
     # cancelled while asked
@@ -150,7 +152,7 @@ def test_an_answer_after_a_change_or_a_cancel_is_dropped(run_set: RunSet) -> Non
     until(lambda: len(control.called("confirm")) == 2, what="the second ask")
     run_set.run.cancelConfirm()
     control.confirm_gate.set()
-    until(lambda: not run_set.run._confirm_busy, what="the answer")
+    until(lambda: not run_set.run.launching("confirm"), what="the answer")
     assert run_set.run.confirmation == [] and run_set.run.confirming is False
     assert control.called("start") == []
 
@@ -193,7 +195,7 @@ def test_a_failed_confirm_refuses_with_the_codes_the_queue_uses(
     control.confirm_hook = boom
     run_set.run.start()
     until(lambda: seen, what="the refusal")
-    assert seen == [("start", "confirm-failed", ["worker gone"])]
+    assert seen == [("start", "confirm-failed", '["worker gone"]')]
     assert run_set.run.confirming is False and run_set.run.confirmation == []
 
     seen.clear()
@@ -203,7 +205,7 @@ def test_a_failed_confirm_refuses_with_the_codes_the_queue_uses(
     until(lambda: run_set.run.canStart, what="the form")
     run_set.run.start()
     until(lambda: seen, what="the refusal")
-    assert seen == [("start", "confirm-error", ["ValueError", "bad step"])]
+    assert seen == [("start", "confirm-error", '["ValueError", "bad step"]')]
 
     seen.clear()
     control.confirm_hook = lambda request: ConfirmResult(
@@ -218,16 +220,15 @@ def test_a_failed_confirm_refuses_with_the_codes_the_queue_uses(
     until(lambda: run_set.run.canStart, what="the form")
     run_set.run.start()
     until(lambda: seen, what="the refusal")
-    assert seen == [
-        (
-            "start",
-            "confirm-problem",
-            [
-                {"field": "harmonic", "messages": ["troppo alto"]},
-                {"field": "", "messages": ["no"]},
-            ],
-        )
-    ]
+    ((action, code, detail),) = seen
+    assert (action, code, json.loads(detail)) == (
+        "start",
+        "confirm-problem",
+        [
+            {"field": "harmonic", "messages": ["troppo alto"]},
+            {"field": "", "messages": ["no"]},
+        ],
+    )
     assert run_set.run.confirming is False
     assert control.called("start") == []
     run_set.base.context.language = "en"

@@ -78,7 +78,7 @@ readonly property string changing: root.facts.changing ?? ""
         function onRefused(action, code, detail) {
             if (action !== "leaveAnyway" || code !== "abandoned")
                 return
-            root.behind = detail
+            root.behind = JSON.parse(detail)
             root.mode = "left"  // lint-ok: a code of the sheet's mode, not shown
             root.behindOpen = true
             root.show()

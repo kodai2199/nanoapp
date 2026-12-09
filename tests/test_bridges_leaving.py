@@ -8,6 +8,7 @@ way out to the bench once nothing is busy. Fakes record the order of calls.
 
 from __future__ import annotations
 
+import json
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -448,7 +449,12 @@ def test_an_abandon_that_fails_is_stuck_and_a_second_leave_anyway_goes_through(
     assert _shell(leave).project == "g" and not leave.live.called("close")
     leave.run.leaveAnyway()  # the second time: through the bench's own "Leave anyway"
     until(lambda: _shell(leave).project == "", what="the project left regardless")
-    assert refused == [("leaveAnyway", "abandoned", WHAT_WAS_LEFT)]
+    ((action, code, detail),) = refused
+    assert (action, code, json.loads(detail)) == (
+        "leaveAnyway",
+        "abandoned",
+        WHAT_WAS_LEFT,
+    )
     assert leave.run.leaving == "" and leave.run.leaveReason == ""
     assert leave.live.closed.is_set()
     # the second one forces it, off the window's thread, and the bench's close waits for nothing

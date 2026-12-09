@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import threading
-from types import SimpleNamespace
 from pathlib import Path
 from typing import Any
 
@@ -117,10 +116,8 @@ def test_a_form_check_does_not_touch_the_plots_of_a_run_that_began(
     until(lambda: len(run_set.run.plots) == 2, what="the run's plots")
     before = [p["feed"] for p in run_set.run.plots]
     for layout in (FORM_LAYOUT, None):  # what a form check that comes late gives
-        late = SimpleNamespace(
-            error=None, outcome=(FormResult((), layout, None, None), (), "x")
-        )
-        run_set.run._show_check(late)
+        late = (FormResult((), layout, None, None), (), "x")
+        run_set.run._show_check(late, None)
         QCoreApplication.processEvents()
         assert titles(run_set) == ["X / f", "X / f"]
         assert [p["feed"] for p in run_set.run.plots] == before
@@ -155,10 +152,8 @@ def test_a_form_check_after_a_run_is_kept_for_the_next_run(run_set: RunSet) -> N
         "columns": [{"name": "a", "unit": "V"}, {"name": "b", "unit": "A"}],
         "plots": [{"x": "a", "y": ["b"]}],
     }
-    late = SimpleNamespace(
-        error=None, outcome=(FormResult((), other, None, None), (), "x")
-    )
-    run_set.run._show_check(late)
+    late = (FormResult((), other, None, None), (), "x")
+    run_set.run._show_check(late, None)
     assert titles(run_set) == ["X / f", "X / f"]  # the shown run is untouched
     begin(control, run_set, started=200.0)  # run 2 announced no layout
     assert titles(run_set) == ["b / a"]

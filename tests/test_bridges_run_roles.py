@@ -40,7 +40,7 @@ def requests(control: Any, name: str = "form") -> list[Request]:
 def checked(rs: RunSet, control: Any, before: int, name: str = "form") -> Request:
     """Wait for one more check than `before`, with the form's last state; answer its request."""
     until(lambda: len(control.called(name)) > before, what="a check")
-    until(lambda: not rs.run._checking, what="the check done")
+    until(lambda: not rs.run.launching("check"), what="the check done")
     return requests(control, name)[-1]
 
 
@@ -486,7 +486,7 @@ def test_an_answer_to_an_older_request_is_dropped(run_set: RunSet) -> None:
     run_set.run.setName("ab")
     gate.set()
     until(lambda: len(seen) == 2, what="the second check")
-    until(lambda: not run_set.run._checking, what="the checks done")
+    until(lambda: not run_set.run.launching("check"), what="the checks done")
     assert seen[1].name == "ab"
     assert not any("frequency" in item for item in shown)
     assert run_set.run.problems == {}

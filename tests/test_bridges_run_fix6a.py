@@ -35,7 +35,7 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
 
 def file_jobs(rs: RunSet) -> bool:
-    return any(job.kind == "file" for job in rs.run._jobs)
+    return rs.run.launching(f"file:{REF}:table")
 
 
 def slow_reads(monkeypatch: Any) -> threading.Event:
@@ -414,7 +414,7 @@ def test_a_confirmation_the_form_outran_is_refused_as_stale(run_set: RunSet) -> 
         run.setName("moved")
     finally:
         gate.set()
-    until(lambda: not run._confirm_busy, what="the answer")
+    until(lambda: not run.launching("confirm"), what="the answer")
     assert ("start", "stale", "") in seen
     assert run.confirming is False and run.confirmation == []
     assert control.called("start") == []

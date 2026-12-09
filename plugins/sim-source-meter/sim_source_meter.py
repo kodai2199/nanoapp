@@ -4,7 +4,7 @@ This example leans on the SDK's ready-made simulator, ``testing.SimSourceMeter``
 supplies every kind method; it only adds an address, ``discover`` and a seed. A real
 driver does not inherit a simulator: it owns its link and its state itself, opening the
 link in ``connect`` and answering ``identify`` from the instrument. For a complete
-example of that, see ``help(nanoapp_sdk.driver)``.
+example of that, see ``help(nanoapp_sdk.declare.driver)``.
 """
 
 from nanoapp_sdk import driver, testing

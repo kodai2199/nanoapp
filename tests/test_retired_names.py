@@ -201,7 +201,7 @@ ALLOWED: list[Allowed] = [
     # folded=)`, the manifest keys `group` and `folded`, the bridge's `groups`). It is not the retired
     # project sense of the word.
     Allowed(
-        r"^packages/nanoapp-sdk/(src/nanoapp_sdk/(params|device|__init__)\.py|public_names\.txt|"
+        r"^packages/nanoapp-sdk/(src/nanoapp_sdk/(declare/params|device|__init__)\.py|public_names\.txt|"
         r"tests/test_(params|settings|file_param|group_folded|analysis_decl)\.py)$",
         r"(?i)group",
         "a form's parameter group, the heading its fields sit under (M6.4 F10): `Param(group=)`, `Group`",
@@ -530,7 +530,7 @@ def test_the_help_of_the_core_command_line_holds_no_retired_name() -> None:
 
 
 def test_the_help_of_the_sdk_command_line_holds_no_retired_name() -> None:
-    from nanoapp_sdk import cli
+    from nanoapp_sdk.tooling import cli
 
     for argv in (
         ["--help"],

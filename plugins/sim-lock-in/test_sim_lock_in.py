@@ -1,7 +1,8 @@
 import math
 
 import pytest
-from nanoapp_sdk import Param, experiment, manifest, testing
+from nanoapp_sdk import Param, experiment, testing
+from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.errors import ParameterError
 from sim_lock_in import DCSource, FrequencySource, LockIn, SimLockIn, Voltmeter
 

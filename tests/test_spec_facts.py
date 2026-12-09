@@ -29,7 +29,7 @@ from typing import Any
 
 import nanoapp_core
 import nanoapp_sdk
-import nanoapp_sdk._protocol
+import nanoapp_sdk.transport.protocol
 import pytest
 from nanoapp.bridges import plugins as plugins_bridge
 from nanoapp.bridges import run as run_bridge
@@ -46,7 +46,7 @@ from nanoapp_core import (
     runner,
 )
 from nanoapp_core import samples, settings, sources, table, updates
-from nanoapp_sdk import _manifest_model
+from nanoapp_sdk.tooling import manifest_model as _manifest_model
 
 REPO = Path(__file__).resolve().parent.parent
 SPECS = REPO / "specs"
@@ -240,13 +240,14 @@ FACTS: dict[str, Callable[[], Found]] = {
     ],
     "install-python": _install_pythons,
     "protocol": lambda: _fact(
-        nanoapp_sdk._protocol.PROTOCOL, "nanoapp_sdk/_protocol.py PROTOCOL"
+        nanoapp_sdk.transport.protocol.PROTOCOL,
+        "nanoapp_sdk/transport/protocol.py PROTOCOL",
     ),
     "record-format": lambda: _fact(
         record.RECORD_FORMAT, "nanoapp_core/record.py RECORD_FORMAT"
     ),
     "manifest-format": lambda: _fact(
-        _manifest_model.FORMAT, "nanoapp_sdk/_manifest_model.py FORMAT"
+        _manifest_model.FORMAT, "nanoapp_sdk/tooling/manifest_model.py FORMAT"
     ),
     "sdk-version": lambda: [
         (nanoapp_sdk.__version__, "nanoapp_sdk/__init__.py __version__"),

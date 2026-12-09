@@ -15,8 +15,8 @@ from nanoapp_sdk import (
     device,
     experiment,
     kinds,
-    manifest,
 )
+from nanoapp_sdk.tooling import manifest
 
 # -- Runs --------------------------------------------------------------------------
 
@@ -223,7 +223,7 @@ def test_none_default_needs_an_optional_annotation():
 
 
 def test_an_optional_field_accepts_none_and_a_number_at_run_time():
-    from nanoapp_sdk.params import check_value, check_values
+    from nanoapp_sdk.declare.params import check_value, check_values
 
     spec = Param(None, min=0).describe("x", float | None)
     assert check_value(spec, None) is None

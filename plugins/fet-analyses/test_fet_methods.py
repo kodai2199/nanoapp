@@ -6,7 +6,7 @@ import random
 
 import numpy as np
 import pytest
-from nanoapp_sdk._simfet import FetModel, drain_current
+from nanoapp_sdk.tooling.simfet import FetModel, drain_current
 
 import fet_methods as fm
 

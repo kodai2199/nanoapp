@@ -1,6 +1,6 @@
 """``nanoapp_sdk run`` on an experiment whose columns come from a ``layout`` function."""
 
-from nanoapp_sdk.cli import main
+from nanoapp_sdk.tooling.cli import main
 
 PROJECT = """\
 [project]

@@ -597,7 +597,7 @@ def test_the_third_ctrl_c_gives_up_and_the_drivers_zero_their_own_outputs(
 FAILED_START = """
 import os, sys
 from nanoapp_core import cli, environments, errors, runner
-from nanoapp_sdk._protocol import RemoteError
+from nanoapp_sdk.transport.protocol import RemoteError
 
 def ensure(name, *args, **kwargs):
     raise errors.Refused("the environment could not be built")

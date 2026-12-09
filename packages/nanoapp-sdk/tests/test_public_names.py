@@ -10,12 +10,16 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_sdk import _engine, _run, testing
+from nanoapp_sdk import testing
+
+from nanoapp_sdk.runtime import engine as _engine
+
+from nanoapp_sdk.runtime import run as _run
 
 MODULES = [
     "nanoapp_sdk",
-    "nanoapp_sdk.manifest",
-    "nanoapp_sdk.params",
+    "nanoapp_sdk.tooling.manifest",
+    "nanoapp_sdk.declare.params",
     "nanoapp_sdk.kinds",
     "nanoapp_sdk.testing",
 ]

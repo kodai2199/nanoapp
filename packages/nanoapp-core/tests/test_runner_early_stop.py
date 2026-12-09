@@ -17,7 +17,7 @@ from nanoapp_core.runstate import RunMachine, RunState
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
-from nanoapp_sdk._protocol import RemoteError
+from nanoapp_sdk.transport.protocol import RemoteError
 
 HERE = Path(__file__).resolve().parent
 

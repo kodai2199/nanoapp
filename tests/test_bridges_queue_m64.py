@@ -12,7 +12,7 @@ from nanoapp import _run_fake
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.errors import RunRefused
-from nanoapp_sdk.manifest import ExperimentSpec
+from nanoapp_sdk.tooling.manifest import ExperimentSpec
 
 from tests.bridges_support import until
 from tests.queue_support import REF, QueueSet, make_entry, ready

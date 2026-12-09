@@ -5,8 +5,8 @@ import os
 import pytest
 
 from nanoapp_sdk import Param, ParameterError, experiment, testing
-from nanoapp_sdk._control import Control
-from nanoapp_sdk._engine import execute
+from nanoapp_sdk.runtime.control import Control
+from nanoapp_sdk.runtime.engine import execute
 
 
 @experiment(name="Line", columns={"x": "V", "y": "A"})

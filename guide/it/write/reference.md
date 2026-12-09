@@ -30,7 +30,7 @@ si importa allo stesso modo, ma è un modulo e non fa parte di questo elenco.
 | `LimitError`, `ParameterError`, `DeclarationError`, `LayoutError` | Nell’ordine: una richiesta che supera un limite di sicurezza, un valore di parametro rifiutato, una dichiarazione sbagliata (è un `TypeError`) e un layout sbagliato; questi ultimi due vengono sollevati quando si carica il file. |
 | `RoleSpec` | Ciò che `@experiment` ricava da un argomento strumento; nei test si legge da `experiment.__nanoapp__.roles`. |
 
-`InputRun` e `Segment`, gli oggetti che un’analisi riceve, non sono esportati: si trovano in `nanoapp_sdk.analysis` e
+`InputRun` e `Segment`, gli oggetti che un’analisi riceve, non sono esportati: si trovano in `nanoapp_sdk.declare.analysis` e
 non c’è mai bisogno di costruirli. Maggiori dettagli in [Leggere una misura](analysis.md#input-run).
 
 Il nome di colonna `elapsed` è riservato: NanoApp aggiunge da sé questa colonna, con i secondi trascorsi dall’inizio

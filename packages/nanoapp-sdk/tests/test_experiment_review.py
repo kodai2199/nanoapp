@@ -16,7 +16,7 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
-from nanoapp_sdk.experiment import RoleSpec
+from nanoapp_sdk.declare.experiment import RoleSpec
 
 
 def refused(build):
@@ -55,7 +55,7 @@ def test_log_columns_hold_x_y_and_the_z_of_a_log_map_but_not_a_symmetric_one():
 
 
 def test_log_columns_of_a_layout_follow_the_same_rule():
-    from nanoapp_sdk.experiment import log_columns_of
+    from nanoapp_sdk.declare.experiment import log_columns_of
 
     plots = (
         Layout(

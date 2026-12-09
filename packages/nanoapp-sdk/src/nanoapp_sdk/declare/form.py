@@ -12,7 +12,7 @@ pick is ``{"channel": text, "kind": text, "settings": {...}}``.
 Example:
 
     >>> from nanoapp_sdk import Param, Roles, experiment, kinds
-    >>> from nanoapp_sdk._form import build_form
+    >>> from nanoapp_sdk.declare.form import build_form
     >>> @experiment(name="Pair", columns={"x": "V"})
     ... def pair(run, outs: list[kinds.SourceMeter] = Roles(max=2), top: float = Param(1.0)):
     ...     pass
@@ -27,16 +27,16 @@ from __future__ import annotations
 
 import inspect
 
-from ._text import check_text
-from .errors import DeclarationError, ParameterError
-from .experiment import (
+from nanoapp_sdk._text import check_text
+from nanoapp_sdk.errors import DeclarationError, ParameterError
+from nanoapp_sdk.declare.experiment import (
     Layout,
     LayoutError,
     _check_columns,
     _check_plots,
     log_columns_of,
 )
-from .params import _matches, check_value
+from nanoapp_sdk.declare.params import _matches, check_value
 
 
 class PluginError(Exception):
@@ -381,7 +381,7 @@ def _where(func) -> tuple:
 
 def _misuse(func, type_name: str, message: str) -> PluginError:
     """The author's function returned something unusable: point at the function."""
-    from ._engine import RunError
+    from nanoapp_sdk.runtime.engine import RunError
 
     file, line = _where(func)
     return PluginError(RunError(type_name, message, file, line, message))
@@ -389,7 +389,7 @@ def _misuse(func, type_name: str, message: str) -> PluginError:
 
 def _call(func, form):
     """``func(form)``; any exception of the author's code becomes a ``PluginError``."""
-    from ._engine import _run_error
+    from nanoapp_sdk.runtime.engine import _run_error
 
     try:
         return func(form)

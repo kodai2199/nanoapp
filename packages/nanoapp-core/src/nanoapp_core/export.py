@@ -15,7 +15,7 @@ from typing import NamedTuple, Protocol
 
 import pyarrow as pa
 import pyarrow.feather as feather
-from nanoapp_sdk.analysis import InputRun
+from nanoapp_sdk.declare.analysis import InputRun
 
 from nanoapp_core import palette
 from nanoapp_core.names import folder_name, plain_text

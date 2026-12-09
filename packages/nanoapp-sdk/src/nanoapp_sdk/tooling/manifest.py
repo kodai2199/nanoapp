@@ -285,7 +285,7 @@ def describe(entry: str, obj) -> dict:
         >>> list(block)
         ['entry', 'kind', 'format', 'name', 'roles', 'columns', 'plots', 'parameters']
         >>> block["columns"]
-        [{'name': 'x', 'unit': 'V'}]
+        [{'name': 'x', 'unit': 'V', 'label': 'X'}]
     """
     return spec_from_code(entry, obj).to_data()
 

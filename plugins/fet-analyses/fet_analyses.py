@@ -4,7 +4,7 @@ Thin wrappers: the numbers come from ``fet_methods``, which works on arrays.
 """
 
 import numpy as np
-from nanoapp_sdk import Param, Plot, Runs, analysis, device
+from nanoapp_sdk import Column, Param, Plot, Runs, analysis, device
 
 import fet_methods as fm
 
@@ -53,16 +53,16 @@ def _log_geometry(run, length, width, cox):
         "direction": "",
         "cycle": "",
         "regime": "",
-        "vth": "V",
-        "vext": "V",
-        "ss": "mV/dec",
-        "on_off": "",
-        "i_on": "A",
-        "i_off": "A",
-        "gm_max": "S",
-        "mu_lin": "cm2/Vs",
-        "mu_sat": "cm2/Vs",
-        "dvth": "V",
+        "vth": Column("V", label="Vth"),
+        "vext": Column("V", label="Vext"),
+        "ss": Column("mV/dec", label="SS"),
+        "on_off": Column("", label="Ion/Ioff"),
+        "i_on": Column("A", label="Ion"),
+        "i_off": Column("A", label="Ioff"),
+        "gm_max": Column("S", label="gm max"),
+        "mu_lin": Column("cm2/Vs", label="μlin"),
+        "mu_sat": Column("cm2/Vs", label="μsat"),
+        "dvth": Column("V", label="ΔVth"),
     },
     plots=[Plot("vds", "vth", by="direction"), Plot("vds", "ss")],
 )
@@ -149,8 +149,8 @@ def threshold_voltage(
         "direction": "",
         "cycle": "",
         "vg": "V",
-        "gm": "S",
-        "mu": "cm2/Vs",
+        "gm": Column("S", label="gm"),
+        "mu": Column("cm2/Vs", label="μ"),
     },
     plots=[
         Plot("vg", "gm", by="run", directions=True),

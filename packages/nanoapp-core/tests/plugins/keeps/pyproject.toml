@@ -42,11 +42,11 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
-  { name = "vg", unit = "V" },
+  { name = "vg", unit = "V", label = "Vg" },
 ]
 plots = []
 parameters = [
-  { name = "level", type = "float", unit = "V", default = 0.5 },
+  { name = "level", type = "float", unit = "V", default = 0.5, label = "Level" },
 ]
 
 [[tool.nanoapp.declared]]
@@ -59,11 +59,11 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
-  { name = "vg", unit = "V" },
+  { name = "vg", unit = "V", label = "Vg" },
 ]
 plots = []
 parameters = [
-  { name = "level", type = "float", unit = "V", default = 0.5 },
+  { name = "level", type = "float", unit = "V", default = 0.5, label = "Level" },
 ]
 
 [[tool.nanoapp.declared]]
@@ -76,11 +76,11 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
-  { name = "vg", unit = "V" },
+  { name = "vg", unit = "V", label = "Vg" },
 ]
 plots = []
 parameters = [
-  { name = "level", type = "float", unit = "V", default = 0.5 },
+  { name = "level", type = "float", unit = "V", default = 0.5, label = "Level" },
 ]
 
 [[tool.nanoapp.declared]]
@@ -93,11 +93,11 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"], at_end = ["keep", "zero"] },
 ]
 columns = [
-  { name = "vg", unit = "V" },
+  { name = "vg", unit = "V", label = "Vg" },
 ]
 plots = []
 parameters = [
-  { name = "level", type = "float", unit = "V", default = 0.5 },
+  { name = "level", type = "float", unit = "V", default = 0.5, label = "Level" },
 ]
 
 [[tool.nanoapp.declared]]
@@ -110,11 +110,11 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"], at_end = ["keep", "zero"] },
 ]
 columns = [
-  { name = "vg", unit = "V" },
+  { name = "vg", unit = "V", label = "Vg" },
 ]
 plots = []
 parameters = [
-  { name = "level", type = "float", unit = "V", default = 0.5 },
+  { name = "level", type = "float", unit = "V", default = 0.5, label = "Level" },
 ]
 
 [[tool.nanoapp.declared]]
@@ -127,11 +127,11 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
-  { name = "vg", unit = "V" },
+  { name = "vg", unit = "V", label = "Vg" },
 ]
 plots = []
 parameters = [
-  { name = "level", type = "float", unit = "V", default = 0.5 },
+  { name = "level", type = "float", unit = "V", default = 0.5, label = "Level" },
 ]
 
 [[tool.nanoapp.declared]]
@@ -144,11 +144,11 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
-  { name = "vg", unit = "V" },
+  { name = "vg", unit = "V", label = "Vg" },
 ]
 plots = []
 parameters = [
-  { name = "level", type = "float", unit = "V", default = 0.5 },
+  { name = "level", type = "float", unit = "V", default = 0.5, label = "Level" },
 ]
 
 [[tool.nanoapp.declared]]
@@ -161,11 +161,11 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
-  { name = "vg", unit = "V" },
+  { name = "vg", unit = "V", label = "Vg" },
 ]
 plots = []
 parameters = [
-  { name = "level", type = "float", unit = "V", default = 0.5 },
+  { name = "level", type = "float", unit = "V", default = 0.5, label = "Level" },
 ]
 
 [[tool.nanoapp.declared]]
@@ -177,7 +177,7 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
-  { name = "vd", unit = "V" },
+  { name = "vd", unit = "V", label = "Vd" },
 ]
 plots = []
 parameters = []
@@ -191,11 +191,11 @@ roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
-  { name = "vg", unit = "V" },
+  { name = "vg", unit = "V", label = "Vg" },
 ]
 plots = []
 parameters = [
-  { name = "level", type = "float", unit = "V", default = 0.2 },
+  { name = "level", type = "float", unit = "V", default = 0.2, label = "Level" },
 ]
 
 [[tool.nanoapp.declared]]
@@ -208,12 +208,12 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
-  { name = "vg", unit = "V" },
+  { name = "vg", unit = "V", label = "Vg" },
 ]
 plots = []
 check = true
 parameters = [
-  { name = "level", type = "float", unit = "V", default = 0.3 },
+  { name = "level", type = "float", unit = "V", default = 0.3, label = "Level" },
 ]
 
 [[tool.nanoapp.declared]]
@@ -247,7 +247,7 @@ roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
-  { name = "vg", unit = "V" },
+  { name = "vg", unit = "V", label = "Vg" },
 ]
 plots = []
 check = true
@@ -262,7 +262,7 @@ roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
-  { name = "vg", unit = "V" },
+  { name = "vg", unit = "V", label = "Vg" },
 ]
 plots = []
 check = true

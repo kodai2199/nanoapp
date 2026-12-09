@@ -20,7 +20,7 @@ La curva IV del [primo esperimento](first-experiment.md) usa le tabelle dall’i
 
 Le unità di misura non si traducono: `"V"` resta `"V"` in ogni lingua. Un testo uguale in tutte le lingue non ha bisogno
 di una tabella. Omettere un’etichetta non è un errore: in quel caso un parametro mostra il nome del suo argomento e una
-colonna il nome che le è stato dato.
+colonna il nome che le è stato dato, entrambi resi leggibili (`vg_start` compare come «Vg start»).
 
 `label` e `help` di uno stesso parametro vanno scritti nelle stesse lingue, altrimenti chi usa l’app in italiano si
 trova un’etichetta in italiano sopra un testo di aiuto in inglese. Un plugin che ha solo `"en"` funziona in tutte le

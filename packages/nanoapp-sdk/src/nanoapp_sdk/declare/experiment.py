@@ -8,7 +8,7 @@ import typing
 from dataclasses import dataclass, field
 
 from nanoapp_sdk import kinds as _kinds
-from nanoapp_sdk._text import check_text
+from nanoapp_sdk._text import check_text, readable
 from nanoapp_sdk.errors import DeclarationError
 from nanoapp_sdk.declare._signature import (
     arguments_after_run,
@@ -54,10 +54,10 @@ class LayoutError(DeclarationError):
 
     Example:
 
-        >>> from nanoapp_sdk import Layout, LayoutError
+        >>> from nanoapp_sdk import DeclarationError, Layout
         >>> try:
         ...     Layout({"x": "V"}, plots=[("x", "y")]).check()
-        ... except LayoutError as error:
+        ... except DeclarationError as error:
         ...     print(error)
         plot ('x', 'y') uses 'y', which is not in columns (x)
     """
@@ -286,7 +286,12 @@ class Column:
 
     ``columns={"ids": "A"}`` says only the unit. ``Column("A", label=...)`` also gives
     the column a label, a text or one text per language (``"en"`` required), used to
-    name it in tables and plots ("Ids against Vg"); without one the column's id is used.
+    name it in tables and plots ("Ids against Vg"); without one the column's name is made readable
+    (``vg_start`` shows as "Vg start"; keep the unit out of it, the unit has its own place).
+
+    NanoApp adds one column to every point itself: ``elapsed``, in seconds since the run began,
+    pauses included. Do not declare it (the name is refused) and do not emit it; plots cannot use
+    it, so to draw against time declare a time column of your own.
 
     Example:
 
@@ -300,7 +305,7 @@ class Column:
         >>> gate_sweep.__nanoapp__.columns
         {'vg': 'V', 'ids': 'A'}
         >>> gate_sweep.__nanoapp__.column_labels
-        {'ids': {'en': 'Ids', 'it': 'Ids'}}
+        {'vg': 'Vg', 'ids': {'en': 'Ids', 'it': 'Ids'}}
     """
 
     unit: str
@@ -324,7 +329,9 @@ class ExperimentSpec:
     parameters: tuple  # plain-data parameters (see nanoapp_sdk.declare.params), in argument order
     in_name: tuple = ()  # names of the parameters that go into the run folder's name
     kind: str = "experiment"
-    column_labels: dict = field(default_factory=dict)  # column name -> label, if given
+    column_labels: dict = field(
+        default_factory=dict
+    )  # column name -> label (readable name if not given)
     check: object = None  # check(form), if given
     layout: object = None  # layout(form), if given: it returns the columns and plots
     confirm: object = None  # confirm(form), if given
@@ -389,7 +396,7 @@ class Layout:
         def refuse(message):
             raise LayoutError(message)
 
-        units, labels = _check_columns(self.columns, refuse)
+        units, labels = _check_columns(self.columns, refuse, defaults=False)
         plots = _check_plots(self.plots, units, refuse)
         columns = {
             name: Column(unit, label=labels[name]) if name in labels else unit
@@ -611,8 +618,12 @@ def _check_analyses(analyses, refuse) -> list:
     return listed
 
 
-def _check_columns(columns, refuse) -> tuple:
-    """``(units, labels)`` of a columns dict, or ``refuse(message)``."""
+def _check_columns(columns, refuse, defaults=True) -> tuple:
+    """``(units, labels)`` of a columns dict, or ``refuse(message)``.
+
+    A column without a label gets its readable name (``vg_start`` is ``Vg start``), unless
+    ``defaults`` is false.
+    """
     if not isinstance(columns, dict) or not columns:
         refuse('columns must be a non-empty dict, for example columns={"v": "V"}')
     units, labels = {}, {}
@@ -626,7 +637,10 @@ def _check_columns(columns, refuse) -> tuple:
                 f"column {column!r} needs its unit as text, "
                 f'for example columns={{"{column}": "V"}} ("" for none)'
             )
-        if label is not None:
+        if label is None:
+            if defaults and isinstance(column, str):
+                labels[column] = readable(column)
+        else:
             try:
                 labels[column] = check_text(
                     label, f"the label of column '{column}'", '"Voltage"'

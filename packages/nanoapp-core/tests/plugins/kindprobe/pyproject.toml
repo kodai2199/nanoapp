@@ -44,7 +44,7 @@ roles = [
   { name = "dc", kind = "DCSource", methods = ["set_level", "level"] },
 ]
 columns = [
-  { name = "f", unit = "Hz" },
+  { name = "f", unit = "Hz", label = "F" },
 ]
 plots = []
 parameters = []
@@ -58,7 +58,7 @@ roles = [
   { name = "odd", kind = "OddSource", methods = ["set_v", "get_v"] },
 ]
 columns = [
-  { name = "v", unit = "V" },
+  { name = "v", unit = "V", label = "V" },
 ]
 plots = []
 parameters = []

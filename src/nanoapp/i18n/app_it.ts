@@ -1703,10 +1703,6 @@
         <translation>Qualcosa è andato storto</translation>
     </message>
     <message>
-        <source>%1 %2</source>
-        <translation>%1 %2</translation>
-    </message>
-    <message>
         <source>enter a value</source>
         <translation>inserire un valore</translation>
     </message>

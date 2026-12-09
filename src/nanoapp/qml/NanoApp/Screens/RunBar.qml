@@ -65,7 +65,7 @@ Rectangle {
                 if (Run.state !== "running")
                     return RunWords.statusText(Run.state, Run.elapsed)
                 const points = Run.progress >= 0 ? qsTr("%1 of %2 points").arg(Run.doneCount).arg(Run.total) : RunWords.pointsText(Run.points)
-                return qsTr("%1 · %2").arg(points).arg(RunWords.duration(Run.elapsed))
+                return qsTr("%1 · %2").arg(points).arg(Format.duration(Run.elapsed))
             }
             role: "detail"
             color: Theme.textSecondary

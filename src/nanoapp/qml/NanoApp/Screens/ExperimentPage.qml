@@ -42,7 +42,7 @@ FocusScope {
         } else {
             parts.push(RunWords.pointsText(result.points ?? 0))
             if (root.outcome === "done")
-                parts.push(RunWords.duration(result.duration ?? 0))
+                parts.push(Format.duration(result.duration ?? 0))
             parts.push(outputs)
             const saved = RunWords.savedAs(result.exported ?? [])
             if (result.exporting === true)
@@ -810,8 +810,8 @@ FocusScope {
                         idle: Run.plots.length === 0 && !root.ended
                         going: root.showGoing
                         progressLeft: Run.progress >= 0 ? qsTr("%1 of %2 points").arg(Run.doneCount).arg(Run.total) : RunWords.pointsText(Run.points)
-                        progressMiddle: qsTr("%1 elapsed").arg(RunWords.duration(Run.elapsed))
-                        progressRight: Run.progress >= 0 && Run.remaining >= 0 && Run.state !== "stopping" && Run.state !== "making safe" ? qsTr("about %1 left").arg(RunWords.duration(Run.remaining)) : ""
+                        progressMiddle: qsTr("%1 elapsed").arg(Format.duration(Run.elapsed))
+                        progressRight: Run.progress >= 0 && Run.remaining >= 0 && Run.state !== "stopping" && Run.state !== "making safe" ? qsTr("about %1 left").arg(Format.duration(Run.remaining)) : ""
                         progressValue: Run.progress
                         idleText: qsTr("Not started")
                         emptyText: root.ended ? qsTr("No points saved") : qsTr("The plot appears when the run starts")

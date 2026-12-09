@@ -164,6 +164,9 @@ def build() -> dict[str, str]:
     ):
         lines += _component(cls, Bridge, True)
     lines += _component(Notifier, None, True)  # no `failed`: not a `Bridge`
+    from nanoapp.formatqml import Format
+
+    lines += _component(Format, None, True)  # stateless, no `failed`
     lines += _component(
         PlotFeed, None, True, singleton=False
     )  # created by QML, not a singleton

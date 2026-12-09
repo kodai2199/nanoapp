@@ -1140,6 +1140,84 @@ Module {
         }
     }
     Component {
+        name: "Format"
+        accessSemantics: "reference"
+        prototype: "QObject"
+        exports: ["NanoApp.Bridge/Format 1.0"]
+        isCreatable: false
+        isSingleton: true
+        exportMetaObjectRevisions: [256]
+        Method {
+            name: "reading"
+            type: "QString"
+            Parameter { name: "value"; type: "QVariant" }
+            Parameter { name: "unit"; type: "QString" }
+        }
+        Method {
+            name: "amount"
+            type: "QString"
+            Parameter { name: "value"; type: "QVariant" }
+            Parameter { name: "unit"; type: "QString" }
+        }
+        Method {
+            name: "fixed"
+            type: "QString"
+            Parameter { name: "value"; type: "double" }
+            Parameter { name: "places"; type: "int" }
+        }
+        Method {
+            name: "minus"
+            type: "QString"
+            Parameter { name: "text"; type: "QString" }
+        }
+        Method {
+            name: "fileName"
+            type: "QString"
+            Parameter { name: "path"; type: "QString" }
+        }
+        Method {
+            name: "elapsed"
+            type: "QString"
+            Parameter { name: "seconds"; type: "double" }
+        }
+        Method {
+            name: "duration"
+            type: "QString"
+            Parameter { name: "seconds"; type: "double" }
+        }
+        Method {
+            name: "when"
+            type: "QString"
+            Parameter { name: "stamp"; type: "QVariant" }
+            Parameter { name: "language"; type: "QString" }
+        }
+        Method {
+            name: "longWhen"
+            type: "QString"
+            Parameter { name: "stamp"; type: "QVariant" }
+            Parameter { name: "language"; type: "QString" }
+        }
+        Method {
+            name: "clock"
+            type: "QString"
+            Parameter { name: "stamp"; type: "QVariant" }
+            Parameter { name: "language"; type: "QString" }
+        }
+        Method {
+            name: "day"
+            type: "QString"
+            Parameter { name: "stamp"; type: "QVariant" }
+            Parameter { name: "withYear"; type: "bool" }
+            Parameter { name: "language"; type: "QString" }
+        }
+        Method {
+            name: "longDay"
+            type: "QString"
+            Parameter { name: "stamp"; type: "QVariant" }
+            Parameter { name: "language"; type: "QString" }
+        }
+    }
+    Component {
         name: "PlotFeed"
         accessSemantics: "reference"
         prototype: "QObject"

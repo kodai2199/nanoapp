@@ -1,0 +1,115 @@
+"""The QML singleton `Format`: how a number, a duration or a date is written.
+
+Qt-free arithmetic lives in `formatting`; this adds the dates (they need the language's month
+names) and offers it all to QML as `NanoApp.Bridge` 1.0 `Format`. It holds no state and no text.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from PySide6.QtCore import QDate, QDateTime, QLocale, QObject, QTime, Slot
+from PySide6.QtQml import QQmlEngine, qmlRegisterSingletonType
+
+from nanoapp import formatting
+
+URI = "NanoApp.Bridge"
+WHEN = "yyyy-MM-dd HH:mm"
+LONG_WHEN = "d MMM yyyy HH:mm"
+CLOCK = "HH:mm:ss"
+DAY = "d MMM"
+DAY_YEAR = "d MMM yyyy"
+LONG_DAY = "d MMMM yyyy"
+
+
+def local_time(stamp: object) -> datetime | None:
+    """An ISO stamp in local time; None when it is no stamp."""
+    try:
+        return datetime.fromisoformat(str(stamp)).astimezone()
+    except ValueError:
+        return None
+
+
+def written(stamp: object, pattern: str, language: str) -> str:
+    """`stamp` in the language's words by `pattern` (Qt's date codes); "" when it is no stamp."""
+    when = local_time(stamp)
+    if when is None:
+        return ""
+    moment = QDateTime(
+        QDate(when.year, when.month, when.day),
+        QTime(when.hour, when.minute, when.second),
+    )
+    return QLocale(language).toString(moment, pattern)
+
+
+class Format(QObject):
+    """What QML calls to write a value; the date slots take the language so a binding follows it."""
+
+    @Slot("QVariant", str, result=str)
+    def reading(self, value: Any, unit: str) -> str:
+        return formatting.reading(value, unit)
+
+    @Slot("QVariant", str, result=str)
+    def amount(self, value: Any, unit: str) -> str:
+        return formatting.amount(value, unit)
+
+    @Slot(float, int, result=str)
+    def fixed(self, value: float, places: int) -> str:
+        return formatting.fixed(value, places)
+
+    @Slot(str, result=str)
+    def minus(self, text: str) -> str:
+        return formatting.minus(text)
+
+    @Slot(str, result=str)
+    def fileName(self, path: str) -> str:
+        return formatting.file_name(path)
+
+    @Slot(float, result=str)
+    def elapsed(self, seconds: float) -> str:
+        return formatting.elapsed(seconds)
+
+    @Slot(float, result=str)
+    def duration(self, seconds: float) -> str:
+        return formatting.duration(seconds)
+
+    @Slot("QVariant", str, result=str)
+    def when(self, stamp: Any, language: str) -> str:
+        return written(stamp, WHEN, language)
+
+    @Slot("QVariant", str, result=str)
+    def longWhen(self, stamp: Any, language: str) -> str:
+        return written(stamp, LONG_WHEN, language)
+
+    @Slot("QVariant", str, result=str)
+    def clock(self, stamp: Any, language: str) -> str:
+        return written(stamp, CLOCK, language)
+
+    @Slot("QVariant", bool, str, result=str)
+    def day(self, stamp: Any, withYear: bool, language: str) -> str:
+        return written(stamp, DAY_YEAR if withYear else DAY, language)
+
+    @Slot("QVariant", str, result=str)
+    def longDay(self, stamp: Any, language: str) -> str:
+        return written(stamp, LONG_DAY, language)
+
+
+_format = Format()  # one for the process: it holds nothing
+_registered = False
+_factories: list[Any] = []  # PySide keeps no reference to a factory
+
+
+def register_type() -> None:
+    """Offer `Format` to QML (`import NanoApp.Bridge`); once per process."""
+    global _registered
+    if _registered:
+        return
+
+    def make(engine: Any) -> Any:
+        QQmlEngine.setObjectOwnership(_format, QQmlEngine.ObjectOwnership.CppOwnership)
+        return engine.newQObject(_format)
+
+    _factories.append(make)
+    qmlRegisterSingletonType(URI, 1, 0, "Format", make)
+    _registered = True

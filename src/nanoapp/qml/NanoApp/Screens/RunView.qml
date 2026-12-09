@@ -168,8 +168,8 @@ FocusScope {
             onCrumbPicked: root.back()
             crumbs: root.elsewhere ? [qsTr("Runs"), root.run.project ?? "", root.crumbName] : [qsTr("Runs"), root.crumbName]
             title: root.run.title ?? ""
-            subtitle: (root.run.name ?? "") !== "" ? qsTr("Run %1 · %2").arg(root.run.name).arg(RunWords.longWhen(root.run.when ?? ""))
-                : RunWords.longWhen(root.run.when ?? "")
+            subtitle: (root.run.name ?? "") !== "" ? qsTr("Run %1 · %2").arg(root.run.name).arg(Format.longWhen(root.run.when ?? "", Language.language))
+                : Format.longWhen(root.run.when ?? "", Language.language)
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
             detail: Flow {
@@ -343,7 +343,7 @@ FocusScope {
                     RunLogCard {
                         id: logCard
                         tabTarget: root.nextItem
-                        lines: Runs.log.map(line => Object.assign({}, line, { time: RunWords.clock(line.time) }))
+                        lines: Runs.log.map(line => Object.assign({}, line, { time: Format.clock(line.time, Language.language) }))
                         onCopied: text => root.copyText(text)
                     }
                 }

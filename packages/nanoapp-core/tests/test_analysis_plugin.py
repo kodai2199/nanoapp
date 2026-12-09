@@ -38,7 +38,7 @@ def test_an_analysis_only_plugin_is_usable_and_lists_its_analyses(tmp_path):
     assert plugin.problem is None
     assert [(e.ref, e.kind) for e in plugin.entries] == [("ana:fit", "analysis")]
     (decl,) = plugin.analyses
-    assert decl.ref == "ana:fit"
+    assert decl.entry == "ana:fit"
     assert decl.name == {"en": "Fit", "it": "Adattamento"}
     assert decl.runs.argument == "runs"
     assert (decl.runs.min, decl.runs.max) == (1, None)

@@ -63,7 +63,7 @@ def test_format_is_public():
 def test_read_refuses_another_format_and_names_it(tmp_path, value, shown):
     folder = project(tmp_path, f"format = {value}\n")
     with pytest.raises(ManifestError) as caught:
-        manifest.read(folder)
+        manifest.Manifest.read(folder)
     message = str(caught.value)
     assert "out of date" in message and "demo_plugin:demo" in message
     assert shown in message and "sync" in message
@@ -71,12 +71,12 @@ def test_read_refuses_another_format_and_names_it(tmp_path, value, shown):
 
 def test_read_refuses_a_block_without_format(tmp_path):
     with pytest.raises(ManifestError, match="out of date.*None.*sync"):
-        manifest.read(project(tmp_path, ""))
+        manifest.Manifest.read(project(tmp_path, ""))
 
 
 def test_read_accepts_the_current_format(tmp_path):
     folder = project(tmp_path, f"format = {manifest.FORMAT}\n")
-    assert manifest.read(folder)["declared"][0]["format"] == manifest.FORMAT
+    assert manifest._read(folder)["declared"][0]["format"] == manifest.FORMAT
 
 
 def test_check_reports_another_format_as_one_problem_and_sync_rewrites_it(tmp_path):

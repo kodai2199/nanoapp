@@ -5,6 +5,7 @@ import pytest
 from nanoapp_core import plugins
 from nanoapp_core.plugins import PluginEntry, Plugin, PluginNotFound, find, resolve
 from nanoapp_sdk import manifest
+from nanoapp_sdk.manifest import spec_from_data
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -84,7 +85,9 @@ def test_find_lists_a_plugin(tmp_path: Path) -> None:
         "experiment",
     )
     assert entry.name == "Name of demo_mod:demo"
-    assert entry.declared == block("demo_mod:demo", name="Name of demo_mod:demo")
+    assert entry.spec == spec_from_data(
+        block("demo_mod:demo", name="Name of demo_mod:demo")
+    )
 
 
 def test_find_skips_other_folders_silently(tmp_path: Path) -> None:

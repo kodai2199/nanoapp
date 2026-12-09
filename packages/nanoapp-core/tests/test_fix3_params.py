@@ -1,17 +1,16 @@
 """The form's check: a parameter its `when` hides, and file names (M6.4 review fixes)."""
 
 import hashlib
-from types import SimpleNamespace
-
 import pytest
 
 from nanoapp_core import experiments
+from tests.entry_support import experiment_entry
 
 CSV = b"0.0\n1.0\n"
 
 
 def entry(*specs):
-    return SimpleNamespace(declared={"parameters": list(specs)})
+    return experiment_entry(*specs)
 
 
 def file_value(name="v.csv", data=CSV):

@@ -8,7 +8,6 @@ import threading
 from typing import Any
 
 from nanoapp import _run_fake
-from nanoapp_core.declared import role_decls
 from nanoapp_core.formcheck import FormResult, Pick, check_roles
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runner import RunSettings
@@ -59,7 +58,7 @@ def offering(rs: RunSet, offer: Any) -> Any:
 
 def core_rule(control: Any) -> None:
     """The control's form answers with the core's own rule on the picks (`check_roles`)."""
-    decls = role_decls(_run_fake.lockin_declared())
+    decls = _run_fake.lockin_spec().roles
 
     def hook(request: Request) -> FormResult:
         _, found = check_roles(decls, OFFERED, request.roles or {})

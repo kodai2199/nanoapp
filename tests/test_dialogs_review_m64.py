@@ -181,7 +181,7 @@ def lists_running(monkeypatch: pytest.MonkeyPatch) -> str:
             going_,
             offers=(run_fake.lockin_offer(), run_fake.resistance_offer()),
             opened=run_fake.LOCKIN,
-            declared={run_fake.LOCKIN: run_fake.lockin_declared()},
+            specs={run_fake.LOCKIN: run_fake.lockin_spec()},
             layout=run_fake.lockin_layout(),
             bench="lists",
         )
@@ -218,7 +218,7 @@ def test_an_idle_map_plot_has_the_title_it_has_when_it_runs(
         return run_fake.Scene(
             (replace(offer, plots=offer.plots[:1]), run_fake.resistance_offer()),
             opened=run_fake.LOCKIN,
-            declared={run_fake.LOCKIN: run_fake.lockin_declared()},
+            specs={run_fake.LOCKIN: run_fake.lockin_spec()},
             layout=run_fake.lockin_layout(),
             bench="lockin-form",
         )

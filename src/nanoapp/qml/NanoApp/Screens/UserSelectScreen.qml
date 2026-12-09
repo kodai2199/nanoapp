@@ -48,14 +48,10 @@ FocusScope {
     visible: root.wanted || root.leaving
     transform: Translate { x: root.shift }
 
-    function dateOf(text, format) {
-        return new Date(text).toLocaleDateString(Qt.locale(Language.language), format)
-    }
-
     function runsText(runs, last) {
         if (runs === 0)
             return qsTr("No runs yet")
-        return last !== "" ? qsTr("%n run(s) · %1", "", runs).arg(root.dateOf(last, "d MMM"))  // lint-ok: d MMM are codes or formats, not shown
+        return last !== "" ? qsTr("%n run(s) · %1", "", runs).arg(Format.day(last, false, Language.language))
                            : qsTr("%n run(s)", "", runs)
     }
 

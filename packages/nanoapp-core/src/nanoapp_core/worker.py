@@ -1,18 +1,18 @@
 """Start one worker process, talk to it over its pipes, and notice when it ends."""
 
 import collections
-import json
 import os
 import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, fields
 from pathlib import Path
 
 from nanoapp_sdk import _protocol
 from nanoapp_sdk._protocol import CallTimeout, Channel, ChannelClosed
+from nanoapp_sdk.manifest import ManifestError, Spec, spec_from_data
 
 _TAIL_LINES = 20
 _DRAIN_WAIT = 2.0  # how long the watcher lets the pipes run dry after the process ended
@@ -45,15 +45,14 @@ def worker_command(python: Path, entry: str) -> list[str]:
     return [str(python), "-m", "nanoapp_sdk", "worker", entry]
 
 
-def _plain(value: object) -> object:
-    """`value` as JSON data, so that a tuple and a list with equal items are equal."""
-    return json.loads(json.dumps(value))
-
-
-def _differing_keys(declared: object, found: object) -> list[str]:
-    if isinstance(declared, dict) and isinstance(found, dict):
-        keys = set(declared) | set(found)
-        return sorted(k for k in keys if declared.get(k) != found.get(k))
+def _differing_fields(expected: object, found: object) -> list[str]:
+    """The fields in which two specs of one class differ; else the whole answer."""
+    if type(expected) is type(found):
+        return [
+            f.name
+            for f in fields(expected)
+            if getattr(expected, f.name) != getattr(found, f.name)
+        ]
     return ["(the whole answer)"]
 
 
@@ -231,16 +230,19 @@ class WorkerProcess:
             raise WorkerRefused(f"{self.name}: malformed hello ({exc!r})") from exc
         return self._hello
 
-    def check_declared(self, expected: Mapping, timeout: float = 10.0) -> None:
+    def check_declared(self, expected: Spec, timeout: float = 10.0) -> None:
         """Ask the worker to `describe` itself and compare with the manifest's `expected`.
 
-        On a difference the process is killed and WorkerRefused is raised.
+        On a difference the process is killed and WorkerRefused raised.
         """
-        answer = _plain(self.request("describe", timeout=timeout))
-        declared = _plain(dict(expected))
-        if answer == declared:
+        answer = self.request("describe", timeout=timeout)
+        try:
+            found: object = spec_from_data(answer)
+        except ManifestError:
+            found = answer
+        if found == expected:
             return
-        keys = ", ".join(_differing_keys(declared, answer))
+        keys = ", ".join(_differing_fields(expected, found))
         self.kill()
         raise WorkerRefused(
             f"The manifest of {self.name} no longer matches its code (differs in: {keys}); "

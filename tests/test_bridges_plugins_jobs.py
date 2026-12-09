@@ -469,7 +469,7 @@ def test_release_leaves_no_thread_after_a_clone(
     ps.settle()
     ps.plugins.shutdown()
     ps.plugins.release()
-    assert no_job_threads() and ps.plugins._items == []
+    assert no_job_threads() and ps.plugins.items == []
 
 
 def test_a_job_that_ends_after_shutdown_changes_nothing(

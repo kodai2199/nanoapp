@@ -251,6 +251,7 @@ QtObject {
         case "busy":
             return qsTr("The checks are still running. Try again when they end.")
         case "os-error":
+        case "not-writable":
             return qsTr("The icons could not be made: %1").arg(detail)
         default:
             return qsTr("Something went wrong: %1").arg(detail)

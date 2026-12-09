@@ -11,7 +11,6 @@ import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
 
 from nanoapp_core import compare as core_compare
 from nanoapp_core.datafolder import is_run
@@ -19,15 +18,8 @@ from nanoapp_core.record import RUN_FILE, RecordFormatError, read_json, read_rec
 from nanoapp_core.table import StoredRun
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from nanoapp.bridges.base import Bridge
+from nanoapp.bridges.base import Bridge, action, one_line, refuse, state
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.runs import (
-    _Job,
-    _Notifier,
-    _one_line,
-    _Relay,
-    _write_code,
-)
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
 from nanoapp.plot import BuiltPlot, LineSpec
@@ -106,8 +98,7 @@ class Compare(Bridge):
 
     plotsChanged = Signal()
     runsChanged = Signal()
-    loadingChanged = Signal()
-    refused = Signal(str, str, str)  # action, code, detail
+    loading = state(bool, False)
     done = Signal(str, str)  # action, detail
 
     def __init__(
@@ -119,12 +110,7 @@ class Compare(Bridge):
         self._comparison: core_compare.Comparison | None = None
         self._folders: list[Path] = []
         self._exported: Path | None = None  # the folder the last export went to
-        self._loading = False
-        self._token = 0
-        self._jobs: set[_Job] = set()
         self._shut = False
-        self._relay = _Relay(self._on_job, self)
-        self._notifier = _Notifier(self._relay)
 
     # Properties.
 
@@ -165,42 +151,11 @@ class Compare(Bridge):
     def _get_shared(self) -> int:
         return len(self._plots)
 
-    def _get_loading(self) -> bool:
-        return self._loading
-
     plots = Property("QVariantList", _get_plots, notify=plotsChanged)
     runs = Property("QVariantList", _get_runs, notify=runsChanged)
     notes = Property("QVariantList", _get_notes, notify=runsChanged)
     count = Property(int, _get_count, notify=runsChanged)
     shared = Property(int, _get_shared, notify=plotsChanged)
-    loading = Property(bool, _get_loading, notify=loadingChanged)
-
-    # Jobs.
-
-    def _launch(self, kind: str, work: Callable[[], Any]) -> None:
-        if kind == "open":
-            self._token += 1
-        job = _Job(kind, 0, self._token, work)
-        job.on_done = self._notifier.finished
-        self._jobs.add(job)
-        job.thread.start()
-
-    def _on_job(self, job: _Job) -> None:
-        self._jobs.discard(job)
-        if self._shut:
-            return
-        try:
-            getattr(self, f"_done_{job.kind}")(job)
-        except (
-            Exception
-        ) as error:  # a slot's exception is only printed: tell the window
-            log.exception("Compare job %s failed", job.kind)
-            self.refused.emit(job.kind, "internal", _one_line(error))
-
-    def _set_loading(self, loading: bool) -> None:
-        if loading != self._loading:
-            self._loading = loading
-            self.loadingChanged.emit()
 
     def _folder_of(self, text: object) -> Path | None:
         """The run folder `text` names, when it is a run directly in a project of the user."""
@@ -218,35 +173,27 @@ class Compare(Bridge):
 
     # Opening.
 
-    @Slot("QVariantList")
+    @action("compare", "QVariantList")
     def open(self, run_ids: list) -> None:
-        """Read the runs in these folders and compare them: ``done("compare", "")`` when the plots are
-        there. Fewer than two runs, or one that is no run of the user, is refused."""
+        """Read the runs in these folders and compare them: ``done("compare", "")`` when there
+        are plots. Fewer than two runs, or one that is no run of the user, is refused."""
         folders: list[Path] = []
         for text in dict.fromkeys(str(one) for one in run_ids):
             folder = self._folder_of(text)
             if folder is None:
-                self.refused.emit("compare", "not-found", text)
-                return
+                refuse("not-found", text)
             folders.append(folder)
         if len(folders) < 2:
-            self.refused.emit("compare", "invalid", "fewer than two runs")
-            return
+            refuse("invalid", "fewer than two runs")
         self._clear()
         self._folders = folders
-        self._set_loading(True)
-        self._launch("open", lambda: _load(folders))
+        self.loading = True
+        self.launch("compare", lambda: _load(folders), self._opened, self._unopened)
 
-    def _done_open(self, job: _Job) -> None:
-        if job.token != self._token:  # a later open, or a close, took over
+    def _opened(self, loaded: _Loaded) -> None:
+        self.loading = False
+        if self._shut:
             return
-        self._set_loading(False)
-        if job.error is not None:
-            self._folders = []
-            self.runsChanged.emit()
-            self.refused.emit("compare", _code_of(job.error), _one_line(job.error))
-            return
-        loaded: _Loaded = job.outcome
         self._comparison = loaded.comparison
         self._plots = [
             self._build(plot, loaded.labels) for plot in loaded.comparison.plots
@@ -254,9 +201,16 @@ class Compare(Bridge):
         self.runsChanged.emit()
         self.plotsChanged.emit()
         if not self._plots:
-            self.refused.emit("compare", "nothing-shared", "")
-            return
+            refuse("nothing-shared")
         self.done.emit("compare", "")
+
+    def _unopened(self, error: BaseException) -> None:
+        self.loading = False
+        if self._shut:
+            return
+        self._folders = []
+        self.runsChanged.emit()
+        refuse(_code_of(error), one_line(error))
 
     def _build(
         self, plot: core_compare.ComparedPlot, labels: Mapping[str, object]
@@ -293,11 +247,11 @@ class Compare(Bridge):
         self._plots = []
 
     def _clear(self) -> None:
-        self._token += 1  # what a job in flight reads is dropped
+        self.drop_launches("compare")  # a job in flight reads what is dropped
         had = bool(self._plots or self._folders or self._comparison)
         self._drop()
         self._comparison, self._folders = None, []
-        self._set_loading(False)
+        self.loading = False
         if had:
             self.runsChanged.emit()
             self.plotsChanged.emit()
@@ -316,17 +270,14 @@ class Compare(Bridge):
 
     # The scale.
 
-    @Slot(int, bool)
+    @action("setLogY", int, bool)
     def setLogY(self, index: int, on: bool) -> None:
         """Draw plot `index` with a logarithmic y axis (or a linear one): the PNG follows."""
         if self._comparison is None or not 0 <= index < len(self._plots):
-            self.refused.emit("setLogY", "invalid", str(index))
-            return
+            refuse("invalid", str(index))
         curves = self._plots[index].curves
         if curves is not None:
-            curves.feed.logY = bool(
-                on
-            )  # every curve of the plot follows, and `_scales_changed`
+            curves.feed.logY = bool(on)  # the curve plot follows, and `_scales_changed`
 
     def _scales_changed(self) -> None:
         """A plot's y axis turned log or linear (here, or by the L key on the plot): what is exported
@@ -348,73 +299,56 @@ class Compare(Bridge):
             return Path(folder)
         return self._folders[0] / EXPORTS if self._folders else None
 
-    def _export(self, action: str, folder: str, work: Callable[..., list[str]]) -> None:
+    def _export(self, name: str, folder: str, work: Callable[..., list[str]]) -> None:
         comparison, target = self._comparison, self._target(folder)
         if comparison is None or target is None:
-            self.refused.emit(action, "invalid", "nothing compared")
-            return
-        if any(job.kind == action for job in self._jobs):
-            self.refused.emit(action, "busy", str(target))
-            return
-        self._launch(action, lambda: (target, work(comparison, target)))
+            refuse("invalid", "nothing compared")
+        if self.launching(name):
+            refuse("busy", str(target))
 
-    @Slot(str)
+        def done(paths: list[str]) -> None:
+            self._exported = target
+            shown = paths[0] if len(paths) == 1 else str(target)
+            if not self._shut:
+                self.done.emit(name, shown)
+
+        self.launch(name, lambda: work(comparison, target), done)
+
+    @action("exportPng", str)
     def exportPng(self, folder: str) -> None:
-        """Write one PNG a shared plot into `folder` (``""``: the first run's ``exports``)."""
+        """Write one PNG per shared plot into `folder` (``""``: the first run's ``exports``)."""
         self._export("exportPng", folder, _write_png)
 
-    @Slot(str)
+    @action("exportCsv", str)
     def exportCsv(self, folder: str) -> None:
-        """Write ``compare.csv``, every plot's points of every run, into `folder` (as ``exportPng``)."""
+        """Write ``compare.csv``, the plot's points of every run, into `folder` (as ``exportPng``)."""
         self._export("exportCsv", folder, _write_csv)
 
-    def _done_exportPng(self, job: _Job) -> None:
-        self._exported_to(job, "exportPng")
-
-    def _done_exportCsv(self, job: _Job) -> None:
-        self._exported_to(job, "exportCsv")
-
-    def _exported_to(self, job: _Job, action: str) -> None:
-        if job.error is not None:
-            self.refused.emit(action, _write_code(job.error), _one_line(job.error))
-            return
-        target, paths = job.outcome
-        self._exported = target
-        shown = paths[0] if len(paths) == 1 else str(target)
-        self.done.emit(action, shown)
-
-    @Slot(str)
+    @action("show", str)
     def show(self, folder: str) -> None:
-        """Show a folder (``""``: where the last export went) in the file manager."""
+        """Show the folder (``""``: where the last export went) in the file manager."""
         path = Path(folder) if folder else self._exported
         if path is None or not path.is_dir():
-            self.refused.emit("show", "not-found", folder)
-            return
+            refuse("not-found", folder)
         shown = show_folder(path, self._context.data_folder.path)
         if shown is None:
-            self.refused.emit("show", "not-found", folder)
-        elif not shown:
-            self.refused.emit("show", "os-error", str(path))
-        else:
-            self.done.emit("show", str(path))
+            refuse("not-found", folder)
+        if not shown:
+            refuse("os-error", str(path))
+        self.done.emit("show", str(path))
 
     # The end.
 
     def shutdown(self) -> None:
         """Wait for the jobs (the app is quitting)."""
         self._shut = True
-        for job in list(self._jobs):
-            job.thread.join(JOIN_WAIT)
-            if job.thread.is_alive():
-                log.error(
-                    "A compare job (%s) did not end in %s seconds", job.kind, JOIN_WAIT
-                )
-        self._jobs.clear()
+        if not self.join_launches(JOIN_WAIT):
+            log.error("A compare job did not end in %s seconds", JOIN_WAIT)
+        self.drop_launches()
 
     def release(self) -> None:
         """Cut what this bridge keeps to itself, after `shutdown()`."""
         self._shut = True
-        self._relay._on_job = lambda *_: None
-        self._jobs.clear()
+        self.drop_launches()
         self._plots = []
         self._comparison = None

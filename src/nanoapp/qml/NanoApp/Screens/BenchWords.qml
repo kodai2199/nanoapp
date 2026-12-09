@@ -1,11 +1,11 @@
 pragma Singleton
 import QtQuick
+import NanoApp.Bridge
 
 // The words of the bench: what the Bench bridge says in codes, as sentences people read.
 QtObject {
     // A limit field that outlives its limit for a moment (the role changed, or the card is going away) reads blank.
     readonly property var blankLimit: ({ name: "", label: "", unit: "", text: "", error: "", good: "", fromFile: false })
-
 
     // A role in a person's words, from the bench's entry (`label`, `index`): "Gate", or for the place of a
     // list role "Sources 2" (counted from 1). Never the binding name ("sources[1]").
@@ -115,7 +115,7 @@ QtObject {
 
     // A reading in the SI form the channel rows use: "x 1.20 mV" (the quantity first, as the driver names it).
     function readingSi(item) {
-        return qsTr("%1 %2").arg(fieldName(item)).arg(item.unit !== "" ? item.value + " " + item.unit : item.value)
+        return qsTr("%1 %2").arg(fieldName(item)).arg(Format.amount(item.value, item.unit))
     }
 
     // The readings of a channel row, the ones that carry a value, the kind's primary reading first (the role's
@@ -147,7 +147,7 @@ QtObject {
     // A role's readings on one line: "set 0.000 V · measured 1.24 pA" (the same words as the bench's cards).
     function readingsLine(readings) {
         return readings.map((item, index) => qsTr("%1 %2").arg(readingLabel(item, index))
-                            .arg(item.unit !== "" ? item.value + " " + item.unit : item.value)).join(" · ")
+                            .arg(Format.amount(item.value, item.unit))).join(" · ")
     }
 
     // Why "All outputs to 0 V" is off.
@@ -296,20 +296,13 @@ QtObject {
         return "check" + step.charAt(0).toUpperCase() + step.slice(1) // lint-ok: an item's name, not shown
     }
 
-    // "0:42": whole seconds as minutes and seconds.
-    function elapsed(seconds) {
-        const whole = Math.max(0, Math.floor(seconds))
-        const rest = whole % 60
-        return Math.floor(whole / 60) + ":" + (rest < 10 ? "0" : "") + rest
-    }
-
     // `now` is the bridge's clock (`Bench.now()`), the same one `item.since` was read from.
     function instrumentStatus(item, now) {
         if (item.problem !== "")
             return item.problem
         switch (item.state) {
         case "preparing":
-            return qsTr("Preparing (first time only) · %1").arg(elapsed(now - item.since))
+            return qsTr("Preparing (first time only) · %1").arg(Format.elapsed(now - item.since))
         case "connecting":
             return qsTr("Connecting")
         case "connected":

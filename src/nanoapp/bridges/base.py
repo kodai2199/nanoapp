@@ -1,13 +1,23 @@
-"""The base of the bridges: one signal for failures, as a code and a detail, never a sentence."""
+"""The bridge kit: state properties, guarded actions, background launches, one `refused` signal.
+
+A bridge says it did not do something with ``refused(action, code, detail)``: a code and a
+detail, never a sentence. ``state`` makes a property that notifies by itself, ``action``
+guards a slot and ``launch`` runs work off the GUI thread, the latest launch of a key winning.
+"""
 
 from __future__ import annotations
 
+import copy
 import functools
+import logging
+import threading
+import weakref
 from collections.abc import Callable
-from typing import Any
+from typing import Any, NoReturn
 
 from nanoapp_core.datafolder import SettingsDamaged
-from PySide6.QtCore import QObject, Signal
+from nanoapp_core.errors import Refused
+from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges.context import AppContext
 
@@ -25,6 +35,14 @@ CODES = (
     "in-run",
     "damaged-user-settings",
 )
+
+
+log = logging.getLogger(__name__)
+
+
+def one_line(text: object) -> str:
+    """``text`` on one line: runs of white space become one space."""
+    return " ".join(str(text).split())
 
 
 def reason(error: OSError) -> str:
@@ -58,17 +76,223 @@ def guarded(nothing: Any = None) -> Callable:
     return wrap
 
 
-class Bridge(QObject):
-    """A QObject the QML talks to. ``failed(code, detail)`` is how a slot says it did not work."""
+def refusal(
+    error: BaseException, args: tuple = (), action: str = ""
+) -> tuple[str, str]:
+    """The ``(code, detail)`` an exception is told as; the one place it is decided.
 
-    failed = Signal(str, str)
+    A ``Refused`` with a code keeps it; a damaged settings, a refusal of the system
+    (``not-writable``), another OSError (``os-error``) and a ``ValueError`` (``invalid``, the
+    first text argument as detail) have theirs; any other exception that carries a text ``code``
+    and a ``detail`` (a core's ``SourceError``, ``UpdateError``) keeps them; anything else is
+    ``internal`` and logged.
+    """
+    if isinstance(error, Refused) and error.code:
+        detail = error.detail
+        return error.code, detail if isinstance(detail, str) else one_line(detail)
+    if isinstance(error, SettingsDamaged):
+        return "damaged-user-settings", str(error.path)
+    if isinstance(error, OSError):
+        code = "not-writable" if isinstance(error, PermissionError) else "os-error"
+        return code, reason(error)
+    code = getattr(error, "code", None)
+    if isinstance(code, str) and code and not isinstance(error, ValueError):
+        return code, one_line(getattr(error, "detail", ""))
+    if isinstance(error, ValueError):
+        return "invalid", args[0] if args and isinstance(args[0], str) else ""
+    log.error("Bridge %s failed: %s", action, error, exc_info=error)
+    return "internal", one_line(error)
+
+
+def refuse(code: str, detail: str = "") -> NoReturn:
+    """Say, from inside an action, that it did not work: ``refused(action, code, detail)``."""
+    raise Refused(code, code, detail)
+
+
+def action(
+    name: str, *types: Any, result: Any = None, nothing: Any = None
+) -> Callable[[Callable], Callable]:
+    """A slot for QML whose exception becomes ``refused(name, code, detail)``.
+
+    ``types`` and ``result`` are the slot's signature; ``nothing`` is what a refused call
+    returns. The one guard of the bridges: no exception leaves an action.
+    """
+
+    def wrap(method: Callable) -> Callable:
+        @functools.wraps(method)
+        def run(self: Bridge, *args: Any) -> Any:
+            try:
+                return method(self, *args)
+            except Exception as error:
+                self.refused.emit(name, *refusal(error, args, name))
+            return nothing
+
+        slot = Slot(*types, result=result) if result is not None else Slot(*types)
+        return slot(run)
+
+    return wrap
+
+
+class _State:
+    """What ``state(type, default)`` returns until the class is made."""
+
+    def __init__(self, kind: Any, default: Any) -> None:
+        self.kind = kind
+        self.default = default
+
+
+def state(kind: Any, default: Any) -> Any:
+    """A property QML reads that notifies (``<name>Changed``) when assigned a new value."""
+    return _State(kind, default)
+
+
+def _state_property(name: str, state_: _State, notify: Signal) -> Property:
+    def read(self: Bridge) -> Any:
+        return self._values[name]
+
+    return Property(state_.kind, read, notify=notify)
+
+
+class _Kit(type(QObject)):  # type: ignore[misc]
+    """Turns each ``state(...)`` of a class into a Qt Property and its notify signal."""
+
+    def __new__(mcs, name: str, bases: tuple, space: dict, **options: Any) -> type:
+        states = {}
+        for base in bases:
+            states.update(getattr(base, "_states", {}))
+        for key, value in list(space.items()):
+            if isinstance(value, _State):
+                states[key] = value
+                notify = space[f"{key}Changed"] = Signal()
+                space[key] = _state_property(key, value, notify)
+        space["_states"] = states
+        return super().__new__(mcs, name, bases, space, **options)
+
+
+class _Launch:
+    """One piece of work off the GUI thread; its result is plain data."""
+
+    def __init__(self, key: str, stamp: int, work: Callable[[], Any]) -> None:
+        self.key = key
+        self.stamp = stamp
+        self.work: Callable[[], Any] = work
+        self.done: Callable[[Any], None] | None = None
+        self.failed: Callable[[BaseException], None] | None = None
+        self.outcome: Any = None
+        self.error: BaseException | None = None
+        self.thread: threading.Thread | None = None
+
+
+def _nothing() -> None:
+    return None
+
+
+def _run_launch(relay: weakref.ref, job: _Launch) -> None:
+    """The thread's body: the work, then the result to the GUI thread (never the bridge itself)."""
+    try:
+        job.outcome = job.work()
+    except BaseException as error:  # told on the GUI thread
+        job.error = error
+    finally:
+        job.work = _nothing  # the thread must not keep what the work captured alive
+    bridge = relay()
+    if bridge is not None:
+        try:
+            bridge._landed.emit(job)
+        except RuntimeError:  # the bridge is gone
+            pass
+
+
+class Bridge(QObject, metaclass=_Kit):
+    """A QObject the QML talks to.
+
+    ``refused(action, code, detail)`` is how an action says it did not work.
+    """
+
+    refused = Signal(str, str, str)
+    _landed = Signal(object)
 
     def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._context = context
+        self._values = {
+            key: copy.copy(one.default) for key, one in self._states.items()
+        }
+        self._stamps: dict[str, int] = {}
+        self._flying: set[_Launch] = set()
+        self._landed.connect(self._land, Qt.ConnectionType.QueuedConnection)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name in self._states:
+            if self._values[name] != value:
+                self._values[name] = value
+                getattr(self, f"{name}Changed").emit()
+        else:
+            super().__setattr__(name, value)
+
+    def launch(
+        self,
+        key: str,
+        work: Callable[[], Any],
+        done: Callable[[Any], None],
+        failed: Callable[[BaseException], None] | None = None,
+    ) -> None:
+        """Run ``work`` off the GUI thread; then ``done(outcome)`` or ``failed(error)`` on it.
+
+        The latest launch of a ``key`` wins: an older one's result is dropped. Without
+        ``failed`` an error is told as ``refused(key, code, detail)``.
+        """
+        stamp = self._stamps[key] = self._stamps.get(key, 0) + 1
+        job = _Launch(key, stamp, work)
+        job.done, job.failed = done, failed
+        self._flying.add(job)
+        job.thread = threading.Thread(
+            target=_run_launch,
+            args=(weakref.ref(self), job),
+            name=f"nanoapp-run-{key}",
+            daemon=True,
+        )
+        job.thread.start()
+
+    def drop_launches(self, key: str | None = None) -> None:
+        """Forget what is in flight: no result lands, of ``key`` (any key without one)."""
+        for one in self._stamps:
+            if key in (None, one):
+                self._stamps[one] += 1
+
+    def join_launches(self, timeout: float) -> bool:
+        """Wait up to ``timeout`` seconds for the threads of what is in flight; True if all ended."""
+        for job in list(self._flying):
+            if job.thread is not None:
+                job.thread.join(timeout)
+        return not any(
+            j.thread is not None and j.thread.is_alive() for j in self._flying
+        )
+
+    def launching(self, key: str | None = None) -> bool:
+        """Whether a launch (of ``key``, or any) has not landed yet."""
+        return any(key in (None, job.key) for job in self._flying)
+
+    @Slot(object)
+    def _land(self, job: _Launch) -> None:
+        self._flying.discard(job)
+        if job.stamp != self._stamps.get(job.key):
+            return
+        try:
+            if job.error is None:
+                assert job.done is not None
+                job.done(job.outcome)
+            elif job.failed is not None:
+                job.failed(job.error)
+            else:
+                raise job.error
+        except (
+            Exception
+        ) as error:  # a slot's exception is only printed: tell the window
+            self.refused.emit(job.key, *refusal(error, (), job.key))
 
     def _fail(self, code: str, detail: str = "") -> None:
-        self.failed.emit(code, detail)
+        self.refused.emit("", code, detail)
 
     def _os_failed(self, error: OSError) -> None:
         """Report an OSError: ``not-writable`` for a refusal of the system, else ``os-error``."""

@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from nanoapp_core.experiments import Offer, check_parameters
+from tests.entry_support import experiment_entry
 from nanoapp_core.errors import Blocker, RunRefused
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
@@ -75,7 +76,7 @@ class FakeControl:
     def check(self, request):
         if request.experiment not in PARAMETERS:
             return {}, {}, (Blocker("unknown-experiment", (request.experiment,)),)
-        entry = SimpleNamespace(declared={"parameters": PARAMETERS[request.experiment]})
+        entry = experiment_entry(*PARAMETERS[request.experiment])
         converted, problems = check_parameters(entry, request.values)
         return converted, problems, tuple(self.blockers)
 

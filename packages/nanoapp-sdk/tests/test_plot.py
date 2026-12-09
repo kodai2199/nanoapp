@@ -224,7 +224,7 @@ def test_sync_check_and_read_handle_both_forms(tmp_path):
     assert manifest.sync(folder) is True
     assert manifest.sync(folder) is False
     assert manifest.check(folder) == []
-    plots = manifest.read(folder)["declared"][0]["plots"]
+    plots = manifest._read(folder)["declared"][0]["plots"]
     # Read back: a plot without option stays a pair (a list), one with options is a dict.
     assert plots == [["vg", "ids"], {"x": "vg", "y": "ids", "log_y": True}]
 

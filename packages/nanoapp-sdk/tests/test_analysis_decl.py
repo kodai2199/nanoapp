@@ -449,14 +449,14 @@ def test_sync_writes_an_analysis_block_and_check_passes(tmp_path):
     assert names["channel_length"]["remember"] == "sample"
     assert names["channel_length"]["optional"] is True
     assert "default" not in names["channel_length"]
-    assert manifest.read(tmp_path)["declared"] == declared
+    assert manifest._read(tmp_path)["declared"] == declared
     assert manifest.sync(tmp_path) is False  # nothing left to change
 
 
 def test_the_unbounded_runs_leaves_max_out(tmp_path):
     make_plugin(tmp_path, CODE.replace(", max=9", ""))
     manifest.sync(tmp_path)
-    ana = manifest.read(tmp_path)["declared"][1]
+    ana = manifest._read(tmp_path)["declared"][1]
     assert "max" not in ana["runs"]
 
 
@@ -484,4 +484,4 @@ def test_check_fails_when_the_suggested_analyses_change(tmp_path):
 def test_a_manifest_reads_back_as_format_2(tmp_path):
     make_plugin(tmp_path)
     manifest.sync(tmp_path)
-    assert {b["format"] for b in manifest.read(tmp_path)["declared"]} == {2}
+    assert {b["format"] for b in manifest._read(tmp_path)["declared"]} == {2}

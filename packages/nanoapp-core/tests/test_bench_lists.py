@@ -246,3 +246,68 @@ def test_the_wrong_shape_is_a_blocker(tmp_path):
     single = entry_with(tmp, [{**ONE, "name": "gate"}])
     (found,) = blockers(single, view(roles=[item("gate", 0)]), prepared=lambda _: True)
     assert found == Blocker("wrong-shape", ("gate", "one"))
+
+
+# 1 and 4: bench lists
+
+
+def _instruments():
+    one = bench.Instrument("smu", "drv", "ADDR", {}, {})
+    return {"smu": one}
+
+
+def test_a_missing_list_item_keeps_its_place():
+    project = bench.ProjectBench(
+        {
+            "src": bench.ProjectRole(
+                channels=(
+                    bench.ProjectChannel("ghost:a"),
+                    bench.ProjectChannel("smu:a", {"v": 1.0}),
+                    bench.ProjectChannel("smu:b"),
+                )
+            )
+        }
+    )
+    composed = bench.compose(_instruments(), project)
+    built = composed.bench
+    assert len(built.lists["src"]) == 3
+    assert built.lists["src"][1:] == (("smu", "a"), ("smu", "b"))
+    assert composed.missing == {"src[0]": "ghost"}
+    assert built.absent == {"src[0]": "ghost"}
+    # the limits of src[1] are smu:a's, not those of the shifted neighbour
+    assert built.without_limits_at([built.lists["src"][1]]) == []
+    assert built.without_limits_at([built.lists["src"][2]]) == ["smu:b"]
+    assert built.without_limits_at([built.lists["src"][0]]) == []  # the absent one
+
+
+def test_a_list_with_nothing_missing_has_no_absent():
+    project = bench.ProjectBench(
+        {"src": bench.ProjectRole(channels=(bench.ProjectChannel("smu:a"),))}
+    )
+    assert bench.compose(_instruments(), project).bench.absent == {}
+
+
+def test_an_empty_list_role_survives_a_write_and_read(tmp_path):
+    path = tmp_path / "bench.toml"
+    project = bench.ProjectBench(
+        {
+            "empty": bench.ProjectRole(is_list=True),
+            "gate": bench.ProjectRole("smu:a"),
+            "none": bench.ProjectRole(),
+        }
+    )
+    bench.save_project(path, project)
+    assert "channels = []" in path.read_text()
+    read = bench.load_project(path)
+    assert read == project
+    assert read.roles["empty"].is_list and not read.roles["none"].is_list
+    composed = bench.compose(_instruments(), read)
+    assert composed.bench.lists == {"empty": ()}
+    assert composed.bench.roles == {"gate": ("smu", "a")}
+
+
+def test_a_file_with_an_empty_list_is_a_list_role(tmp_path):
+    path = tmp_path / "bench.toml"
+    path.write_text("format = 2\n[roles.a]\nchannels = []\n[roles.b]\n")
+    read = bench.load_project(path)
+    assert read.roles["a"].is_list and not read.roles["b"].is_list

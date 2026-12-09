@@ -5,7 +5,7 @@ import NanoApp.Theme
 // One plugin in a list: its name, where it comes from, its state (`status` as in AppStateDot) and, when
 // `updateText` is set, an Update button. The words are the caller's. The ⋯ button (or the Menu key, or
 // a right click) asks for the menu: the caller owns it. `hidden`: dimmed and tagged `hiddenText`.
-RowControl {
+AppRow {
     id: root
 
     property string title

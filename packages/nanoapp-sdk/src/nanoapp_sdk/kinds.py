@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+from ._manifest_model import KindSpec
 from ._text import check_text
 from .errors import DeclarationError, LimitError
 
@@ -378,13 +379,18 @@ class Kind:
             >>> kinds.from_data(data).describe() == data
             True
         """
+        return cls.spec().to_data()
+
+    @classmethod
+    def spec(cls) -> KindSpec:
+        """The kind as a ``KindSpec``, or ``DeclarationError`` as ``describe`` says."""
         try:
-            return cls._describe()
+            return cls._spec()
         except DeclarationError as error:
             raise DeclarationError(f"{cls._where()}{error}") from None
 
     @classmethod
-    def _describe(cls) -> dict:
+    def _spec(cls) -> KindSpec:
         name = cls.__name__
 
         def refuse(field, problem):
@@ -458,26 +464,23 @@ class Kind:
             if not isinstance(getattr(cls, field), bool):
                 refuse(field, f"must be True or False; got {getattr(cls, field)!r}")
 
-        data = {"name": name}
-        for key, value in (
-            ("label", label),
-            ("field_labels", field_labels),
-            ("methods", list(cls.methods)),
-            ("limits", list(cls.limits)),
-            ("limit_units", dict(cls.limit_units)),
-            ("readings", [list(r) for r in cls.readings]),
-            ("setting", None if cls.setting is None else list(cls.setting)),
-            ("level", cls.level),
-            ("bound", cls.bound),
-            ("zero", float(zero)),
-            ("safe", cls.safe),
-            ("at_end", list(ends)),
-            ("whole_instrument", cls.whole_instrument),
-            ("by_methods", cls.by_methods),
-        ):
-            if key in ("name", "methods", "zero", "at_end") or value:
-                data[key] = value
-        return data
+        return KindSpec(
+            name=name,
+            label=label,
+            field_labels=field_labels,
+            methods=tuple(cls.methods),
+            limits=tuple(cls.limits),
+            limit_units=dict(cls.limit_units),
+            readings=tuple(tuple(r) for r in cls.readings),
+            setting=None if cls.setting is None else tuple(cls.setting),
+            level=cls.level,
+            bound=cls.bound,
+            zero=float(zero),
+            safe=cls.safe,
+            at_end=tuple(ends),
+            whole_instrument=cls.whole_instrument,
+            by_methods=cls.by_methods,
+        )
 
 
 class SourceMeter(Kind):

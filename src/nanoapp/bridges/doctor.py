@@ -19,13 +19,12 @@ from nanoapp_core import doctor as core_doctor
 from nanoapp_core import environments
 from nanoapp_core import plugins as core_plugins
 from nanoapp_core.settings import plugin_folders
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal
 
 from nanoapp import __version__, shortcuts
 from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges import run as run_module
-from nanoapp.bridges._hub import Feed, Job, launch, release_feed
-from nanoapp.bridges.base import Bridge, guarded
+from nanoapp.bridges.base import Bridge, action, refuse, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.plugins import Plugins
 
@@ -36,10 +35,6 @@ _ENV = {
     "ready": "ready",
     "failed": "failed",
 }  # the Plugins bridge's "preparing" is "to-prepare"
-
-
-def _one_line(text: object) -> str:
-    return " ".join(str(text).split())
 
 
 def _make_icons() -> list[Path]:
@@ -78,7 +73,7 @@ class Doctor(Bridge):
     """Is the computer ready for the app and its plugins.
 
     `checks`: a list of `{id, state, code, details}` (the core's `Check`), empty until
-    `checkAgain()` has answered; `busy` is true while they run; `appVersion` and `system`
+    `checkAgain()` has been answered; `busy` is true while a job runs; `appVersion` and `system`
     (`"windows"`, `"linux"` or `"macos"`) are for the screen's header; `message` is the last
     refusal or failure, `{action, code, detail}` (an empty map: none).
 
@@ -88,58 +83,49 @@ class Doctor(Bridge):
     `zip-install`, `busy`; failed `os-error`; made: `done("makeShortcuts", count)`).
     """
 
-    checksChanged = Signal()
-    busyChanged = Signal()
-    messageChanged = Signal()
+    checks = state("QVariantList", [])
+    busy = state(bool, False)
+    message = state("QVariantMap", {})
     done = Signal(str, str)  # action, detail
+    appVersion = Property(str, lambda self: __version__, constant=True)
+    system = Property(str, lambda self: core_plugins.current_system(), constant=True)
 
     def __init__(
         self, context: AppContext, plugins: Plugins, parent: QObject | None = None
     ) -> None:
         super().__init__(context, parent)
         self._plugins: Plugins | None = plugins
-        self._checks: list[dict[str, Any]] = []
         self._last: tuple[list[core_doctor.Check], list[core_doctor.PluginInfo]] = (
             [],
             [],
         )
-        self._busy = False
-        self._message: dict[str, str] = {}
-        self._job: Job | None = None
-        self._action = "checkAgain"
         self._shut = False
-        # What the checks ask of the machine; tests replace them.
+        # The checks ask the machine; tests replace them.
         self.checker: Callable[..., list[core_doctor.Check]] = core_doctor.run_checks
         self.find_uv: Callable[[], str] = environments.find_uv
-        # the icons: why none is made here (None: they can be), and making them.
+        # The icons: why none can be made here (None: they can be), and making them.
         self.icons_refusal: Callable[[], str | None] = shortcuts.refusal
         self.make_icons: Callable[[], list[Path]] = _make_icons
-        self._feed = Feed(self._on_job, self)
+        self.refused.connect(self._remember)
 
-    checks = Property("QVariantList", lambda self: self._checks, notify=checksChanged)
-    busy = Property(bool, lambda self: self._busy, notify=busyChanged)
-    message = Property("QVariantMap", lambda self: self._message, notify=messageChanged)
-    appVersion = Property(str, lambda self: __version__, constant=True)
-    system = Property(str, lambda self: core_plugins.current_system(), constant=True)
+    def _remember(self, name: str, code: str, detail: str) -> None:
+        self.message = {"action": name, "code": code, "detail": detail}
 
-    # --- the checks ------------------------------------------------------------------
+    # --- checks ------------------------------------------------------------------
 
-    @Slot()
-    @guarded()
+    @action("checkAgain")
     def checkAgain(self) -> None:
-        """Run every check again, in a job; `checks` changes when they are done."""
-        if self._shut or self._job is not None or self._plugins is None:
+        """Run every check again, in a job; `checks` changes when it is done."""
+        if self._shut or self.launching() or self._plugins is None:
             return
-        if self._message:
-            self._message = {}
-            self.messageChanged.emit()
+        self.message = {}
         context = self._context
         system = core_plugins.current_system()
         listed = [
             dict(item)
             for item in self._plugins.items
             if not item["hidden"]
-            and not item["problem"]  # a broken one: its own row there
+            and not item["problem"]  # a broken one has its own row
         ]
         roots = plugin_folders(
             context.folders.settings,
@@ -160,49 +146,36 @@ class Doctor(Bridge):
             found = checker(uv=find_uv(), folders=folders, plugins=infos, system=system)
             return list(found), infos
 
-        self._job = launch(self._feed, "check", "", work)
-        self._set_busy(True)
+        self.busy = True
+        self.launch("checkAgain", work, self._checked, self._ended)
 
-    @Slot()
-    @guarded()
+    @action("makeShortcuts")
     def makeShortcuts(self) -> None:
         """Make the icons (the menu entry, and on Windows the desktop one), in a job. Refused
-        `zip-install` for a zip install, `busy` while a job runs; failure is `os-error`; done is
+        `zip-install` for a zip install, `busy` while a job runs; a failure is `os-error`; done is
         `done("makeShortcuts", count)`."""
         if self._shut or self._plugins is None:
             return
-        if self._message:
-            self._message = {}
-            self.messageChanged.emit()
-        self._action = "makeShortcuts"
-        if self._job is not None:
-            self._fail("busy", "")
-            return
+        self.message = {}
+        if self.launching():
+            refuse("busy")
         if self.icons_refusal() is not None:
-            self._fail("zip-install", "")
-            return
-        self._job = launch(self._feed, "shortcuts", "", self.make_icons)
-        self._set_busy(True)
+            refuse("zip-install")
+        self.busy = True
+        self.launch("makeShortcuts", self.make_icons, self._made, self._ended)
 
-    def _on_job(self, job: Job) -> None:
-        """A job ended (the checks, or the icons), on the GUI thread."""
-        if job is not self._job:
-            return
-        self._job = None
-        self._set_busy(False)
+    def _ended(self, error: BaseException) -> None:
+        """A job failed, on the GUI thread: told as a refusal under its own action."""
+        self.busy = False
+        raise error
+
+    def _checked(self, found: tuple[list, list]) -> None:
+        self.busy = False
         if self._shut:
             return
-        if job.kind == "shortcuts":
-            self._made(job)
-            return
-        self._action = "checkAgain"
-        if job.error is not None:
-            log.error("The doctor's checks failed: %s", job.error)
-            self._fail("internal", _one_line(job.error))
-            return
-        checks, infos = job.outcome
+        checks, infos = found
         self._last = (checks, infos)
-        self._checks = [
+        self.checks = [
             {
                 "id": check.id,
                 "state": check.state,
@@ -211,32 +184,15 @@ class Doctor(Bridge):
             }
             for check in checks
         ]
-        self.checksChanged.emit()
 
-    def _made(self, job: Job) -> None:
-        error = job.error
-        if error is None:
-            self.done.emit("makeShortcuts", str(len(job.outcome)))
-        elif isinstance(error, OSError):
-            self._fail("os-error", _one_line(error))
-        else:
-            log.error("The icons could not be made: %s", error)
-            self._fail("internal", _one_line(error))
+    def _made(self, made: list) -> None:
+        self.busy = False
+        if not self._shut:
+            self.done.emit("makeShortcuts", str(len(made)))
 
-    def _fail(self, code: str, detail: str = "") -> None:
-        self._message = {"action": self._action, "code": code, "detail": detail}
-        self.messageChanged.emit()
-        super()._fail(code, detail)
+    # --- report ------------------------------------------------------------------
 
-    def _set_busy(self, busy: bool) -> None:
-        if busy != self._busy:
-            self._busy = busy
-            self.busyChanged.emit()
-
-    # --- the report ------------------------------------------------------------------
-
-    @Slot(result=str)
-    @guarded("")
+    @action("copyReport", result=str, nothing="")
     def copyReport(self) -> str:
         """Put the report of the last checks on the clipboard and return its text."""
         checks, infos = self._last
@@ -253,21 +209,19 @@ class Doctor(Bridge):
     # --- end -------------------------------------------------------------------------
 
     def shutdown(self) -> None:
-        """Wait for the checks (the app quitting)."""
+        """Wait for the checks (the app is quitting)."""
         self._shut = True
-        job = self._job
-        if job is not None:
-            job.thread.join(JOIN_WAIT)
-            if job.thread.is_alive():
-                log.error("The doctor's checks did not end in %s seconds", JOIN_WAIT)
-        self._job = None
+        if not self.join_launches(JOIN_WAIT):
+            log.error("The doctor's checks did not end in %s seconds", JOIN_WAIT)
+        self.drop_launches()
+        self.busy = False
 
     def release(self) -> None:
         """Cut what the bridge keeps, after `shutdown()` (see `Running.close`)."""
         self._shut = True
-        release_feed(self._feed)
+        self.drop_launches()
         self._plugins = None
-        self._checks = []
+        self.checks = []
         self._last = ([], [])
 
 

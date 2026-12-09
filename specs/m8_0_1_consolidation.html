@@ -20,13 +20,14 @@
   <div class="alert alert-info max-w-4xl"><span>Asked on 9 December after the <a class="link" href="review_2026_12_09.html">design review</a>: P1 to P10 before M8.1, and the rest of what the review found, "a state of the art, elegant, modular, stable, fast, consistent, usable, tested system". This page is the spec and the plan together; the decisions it makes by default are marked <span class="badge badge-sm badge-warning">default</span> and can be changed by annotation.</span></div>
 </header>
 
-<section class="space-y-4" id="principles"><h2 class="text-2xl font-bold">Five rules every stage follows</h2>
+<section class="space-y-4" id="principles"><h2 class="text-2xl font-bold">Six rules every stage follows</h2>
   <ol class="list-decimal pl-6 space-y-1 max-w-4xl">
     <li><b>One way per thing.</b> One model per fact (a kind, a manifest, a record), one helper per job (a bridge property, a background job, an error line), one word per concept.</li>
     <li><b>Small modules along real seams.</b> No module over ~800 lines, no QML file over ~400, nesting at most five levels; split where responsibilities differ, not by line count.</li>
     <li><b>Decisions out of the view.</b> QML lays out and binds; choosing, guarding and formatting live in Python where a plain test reaches them.</li>
     <li><b>Strangler, never big bang.</b> Each stage lands as its own pull request with the whole suite green; the old path goes in the same PR that the new one arrives.</li>
     <li><b>Tests prove behaviour.</b> A test is named for what it proves and sits at the lowest layer that can prove it; UI tests keep one walk per screen and the interactions only the UI has.</li>
+    <li><b>No legacy.</b> Each stage deletes compatibility code, aliases, shims, special messages for retired names and tests that exist only for old forms; the latest version is the only version.</li>
   </ol>
   <p class="max-w-4xl"><span class="badge badge-sm badge-warning">default</span> Each stage is its own pull request, merged on green, instead of one pull request for the milestone: a refactor of this size is only safe in small steps.</p>
 </section>

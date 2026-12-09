@@ -574,7 +574,10 @@ def test_a_fact_time_is_shown_as_a_clock_and_a_new_code_as_it_is(
     ("code", "line"),
     [
         ("en", "outputs at zero · gate not kept on, brought to zero · 47 points saved"),
-        ("it", "uscite a zero · gate non lasciato acceso, portato a zero · 47 punti salvati"),
+        (
+            "it",
+            "uscite a zero · gate non lasciato acceso, portato a zero · 47 punti salvati",
+        ),
     ],
 )
 def test_a_failed_run_says_the_kept_channel_it_brought_to_zero(

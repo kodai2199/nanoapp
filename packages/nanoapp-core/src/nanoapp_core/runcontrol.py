@@ -132,7 +132,7 @@ class RunView:
     exporting: bool = False
     layout: Mapping | None = None  # {"columns", "plots"}, once the run's layout ran
     kept: tuple[tuple[str, str, float | None, str], ...] = ()
-    kept_zeroed: tuple[str, ...] = ()  # roles that end "keep" the channel on, brought to zero instead
+    kept_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
 
 
 @dataclass(frozen=True)
@@ -385,7 +385,7 @@ class _Go:
     exporting: bool = False  # the exports of the ending are being written
     layout: Mapping | None = None  # the run's layout, once it came
     kept: tuple[tuple[str, str, float | None, str], ...] = ()
-    kept_zeroed: tuple[str, ...] = ()  # roles that end "keep" the channel on, brought to zero instead
+    kept_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
 
 
 _IDLE = RunView(

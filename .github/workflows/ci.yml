@@ -857,12 +857,20 @@ jobs:
           }
           # The manifest puts the package's folder on PATH (no symlink alias: NanoApp.exe finds its Python
           # from its own path, and a symlink elsewhere breaks that). This session's PATH does not have it yet.
-          $package = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Directory -Filter 'NanoApp*' | Select-Object -First 1
+          # The folder is named after the package id (<publisher>.NanoApp_<source>): find it by its NanoApp.exe.
+          $package = (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Recurse -Depth 1 -Filter NanoApp.exe | Select-Object -First 1).Directory
+          if (-not $package) { throw 'no NanoApp.exe under the WinGet Packages folder' }
+          "package folder: $($package.FullName)"
           $env:PATH = "$($package.FullName);$env:PATH"
           # NanoApp.exe is a windowed program, so --version prints nothing there: its exit code, and the
           # zip's own Python for the text. A launcher error is a message box nobody closes here, so the
-          # wait is bounded.
-          $started = Start-Process -FilePath (Get-Command nanoapp).Source -ArgumentList '--version' -PassThru
+          # wait is bounded. -NoNewWindow starts it with CreateProcess: through the shell (the default) the
+          # start itself blocked, as on a security prompt for a downloaded file, before any wait began.
+          $exe = (Get-Command nanoapp).Source
+          "nanoapp on PATH: $exe at $(Get-Date -Format o)"
+          Get-Content $exe -Stream Zone.Identifier -ErrorAction SilentlyContinue
+          $started = Start-Process -FilePath $exe -ArgumentList '--version' -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'nanoapp.txt') -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'nanoapp.err')
+          $null = $started.Handle  # keeps the exit code readable once it ends
           if (-not $started.WaitForExit(120000)) {
             Stop-Process -Id $started.Id -Force -ErrorAction SilentlyContinue
             throw 'nanoapp --version on PATH did not end in 2 minutes (a launcher error box?)'
@@ -871,7 +879,9 @@ jobs:
           $out = & (Join-Path $package.FullName 'python\python.exe') -m nanoapp --version
           $out
           if ($out -notmatch '^NanoApp ') { throw 'the installed package does not answer --version' }
-          Invoke-Winget @('uninstall', '--manifest', 'winget-files', '--disable-interactivity')
+          # uninstall looks the package up in every source, and the msstore source cancels it until its
+          # agreements are accepted.
+          Invoke-Winget @('uninstall', '--manifest', 'winget-files', '--accept-source-agreements', '--disable-interactivity')
 
   # A release is a tag vX.Y.Z on master: its notes, the locked versions the scripts install with, the
   # scripts, and each system's zip. The installers and the package managers' zips ride along; their files go

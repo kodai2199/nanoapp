@@ -29,6 +29,11 @@ _ENCODING = "utf-8-sig"  # the BOM makes Excel show µ and Ω
 _FIGURE_SIZE = (6.4, 4.8)
 _DPI = 300
 
+# matplotlib lists the system's fonts when it first builds its font cache; on macOS that is
+# `system_profiler SPFontsDataType`, which can take minutes, and the first export after a run
+# waited on it. The PNGs use matplotlib's own DejaVu fonts, so the system's are never looked at.
+os.environ.setdefault("MPL_IGNORE_SYSTEM_FONTS", "1")
+
 
 class Exporter(Protocol):
     """One way of writing a run out: a ``name`` and ``export``, which returns the files written."""

@@ -6,6 +6,7 @@ import csv
 import json
 import logging
 import math
+import os
 import struct
 import subprocess
 import sys
@@ -291,6 +292,23 @@ def test_run_list_rejects_other_kinds(tmp_path: Path) -> None:
 def test_run_list_of_nothing(tmp_path: Path) -> None:
     path = export_run_list([], tmp_path / "runs.csv", "csv")
     assert path.exists()
+
+
+def test_the_system_fonts_are_never_listed() -> None:
+    # On macOS that runs `system_profiler`, minutes on a fresh machine: the first export waited on it.
+    script = textwrap.dedent(
+        """
+        import nanoapp_core.export
+        import matplotlib.font_manager as fonts
+
+        assert fonts.findSystemFonts() == []
+        """
+    )
+    env = {k: v for k, v in os.environ.items() if k != "MPL_IGNORE_SYSTEM_FONTS"}
+    done = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, env=env
+    )
+    assert done.returncode == 0, done.stderr
 
 
 def test_pyplot_is_never_imported(tmp_path: Path) -> None:

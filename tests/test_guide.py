@@ -259,6 +259,23 @@ def test_every_page_loads_the_local_mermaid_so_the_theme_fetches_none(
         assert (page.parent / found.group(1)).resolve().is_file(), page
 
 
+@needs_zensical
+@pytest.mark.xdist_group("guide")
+def test_the_guide_carries_the_app_mark_and_every_font_its_css_names(
+    built: Path,
+) -> None:
+    for lang in ("en", "it"):
+        assets = built / lang / "assets"
+        page = (built / lang / "use" / "bench.html").read_text(encoding="utf-8")
+        assert 'src="../assets/brand/mark.svg"' in page
+        assert (assets / "brand" / "mark.svg").is_file()
+        css = (assets / "guide.css").read_text(encoding="utf-8")
+        fonts = re.findall(r'url\("([^"]+)"\)', css)
+        assert fonts
+        for font in fonts:
+            assert (assets / font).is_file(), font
+
+
 def test_language_links_fall_back_to_the_front_page(tmp_path: Path) -> None:
     switch = (
         '<a href="/en/" hreflang="en" class="md-select__link">English</a>'

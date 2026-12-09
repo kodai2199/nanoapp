@@ -30,6 +30,21 @@ REPO = Path(__file__).resolve().parent.parent
 GUIDE = REPO / "guide"
 I18N = REPO / "src" / "nanoapp" / "i18n"
 DEFAULT_OUT = REPO / "src" / "nanoapp" / "guide"
+# The app's own mark and typefaces, staged into every language's assets so the guide looks like the app.
+BRAND_FILES = {
+    "assets/brand/mark.svg": REPO / "src" / "nanoapp" / "brand" / "mark.svg",
+    **{
+        f"assets/fonts/{name}": REPO / "src" / "nanoapp" / "fonts" / name
+        for name in (
+            "Inter-Regular.ttf",
+            "Inter-Medium.ttf",
+            "Inter-SemiBold.ttf",
+            "LICENSE.txt",
+            "SpaceGrotesk-Variable.ttf",
+            "SpaceGrotesk-OFL.txt",
+        )
+    },
+}
 LANGUAGES = ("en", "it")
 SOURCE_LANGUAGE = "en"
 
@@ -54,7 +69,7 @@ INDEX_PAGE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta http-equiv="refresh" content="0; url=en/index.html">
-<title>nanoapp guide</title>
+<title>NanoApp guide</title>
 </head>
 <body>
 <p><a href="en/index.html">English</a> | <a href="it/index.html">Italiano</a></p>
@@ -97,7 +112,7 @@ def run_tool(
 
 
 def doc_files(lang: str, guide_dir: Path = GUIDE) -> dict[str, Path]:
-    """What a staged `docs/` holds: path inside it -> source file. The language's pages, the shared assets, its pictures."""
+    """What a staged `docs/` holds: path inside it -> source file. The language's pages, the shared assets, its pictures, the app's mark and fonts."""
     if not (guide_dir / lang).is_dir():
         raise GuideError(f"no sources for {lang}: {guide_dir / lang} is missing")
     files = {
@@ -112,6 +127,7 @@ def doc_files(lang: str, guide_dir: Path = GUIDE) -> dict[str, Path]:
                 files["assets/pictures/" + "/".join(parts[2:])] = path
         else:
             files["assets/" + "/".join(parts)] = path
+    files.update(BRAND_FILES)
     return {name: path for name, path in files.items() if path.is_file()}
 
 

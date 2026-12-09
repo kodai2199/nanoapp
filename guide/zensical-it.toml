@@ -1,7 +1,7 @@
 # The it guide. `scripts/guide.py` stages the sources and assets beside this file's copy (docs/, site/)
 # and replaces @REPO@ with the repository's absolute path.
 [project]
-site_name = "Guida di nanoapp"
+site_name = "Guida di NanoApp"
 docs_dir = "docs"
 site_dir = "site"
 # Plain file links: the pages are opened from disk (file://), where a folder URL does not resolve.
@@ -41,9 +41,27 @@ nav = [
 
 [project.theme]
 language = "it"
-# No web font: nothing may load from the network.
+# No web font: nothing may load from the network. guide.css sets the app's Inter, staged with the build.
 font = false
 features = ["search.highlight"]
+# The app's mark, staged from src/nanoapp/brand by scripts/guide.py.
+logo = "assets/brand/mark.svg"
+favicon = "assets/brand/mark.svg"
+
+# Light and dark follow the system, with a switch; guide.css gives both the app's colours (Theme.qml).
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle = { icon = "lucide/moon", name = "Tema scuro" }
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle = { icon = "lucide/sun", name = "Tema chiaro" }
 
 # Writes search.js, so search works from disk (the index is read through a script tag, not fetched).
 [project.plugins.offline]
@@ -54,6 +72,9 @@ features = ["search.highlight"]
 polyfills = [{ path = "assets/vendor/iframe-worker/shim.js" }]
 
 [project.markdown_extensions]
+# "At a glance" boxes (!!! abstract) and folded details (??? note).
+admonition = {}
+pymdownx.details = {}
 attr_list = {}
 toc.permalink = true
 pymdownx.highlight = {}

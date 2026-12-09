@@ -18,6 +18,7 @@ entries = [
   "keeps:keeps_then_holds",
   "keeps:keeps_then_calls",
   "keeps:keeps_both_then_holds",
+  "keeps:keeps_both_then_ends",
   "keeps:keeps_then_fails",
   "keeps:keeps_then_instrument_error",
   "keeps:keeps_then_dies",
@@ -87,6 +88,23 @@ entry = "keeps:keeps_both_then_holds"
 kind = "experiment"
 format = 2
 name = "Keeps both channels, waits"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"], at_end = ["keep", "zero"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"], at_end = ["keep", "zero"] },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+parameters = [
+  { name = "level", type = "float", unit = "V", default = 0.5 },
+]
+
+[[tool.nanoapp.declared]]
+entry = "keeps:keeps_both_then_ends"
+kind = "experiment"
+format = 2
+name = "Keeps both channels, ends by itself"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"], at_end = ["keep", "zero"] },
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"], at_end = ["keep", "zero"] },

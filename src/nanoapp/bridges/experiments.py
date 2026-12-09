@@ -34,6 +34,8 @@ log = logging.getLogger("nanoapp.experiments")
 REFRESH_MS = (
     300  # the offers are worked out at most this often (the bench changes all the time)
 )
+# what a run going shows that its end takes away: the run itself, and the outputs it moved (zero again)
+_WITH_THE_RUN = ("run-active", "output-not-zero")
 JOIN_WAIT = 5.0  # seconds a closing app waits for a job
 _BLANKS = re.compile(r"\s+")
 _PLUGIN_WORDS = re.compile(r"[\s\-_.]+")
@@ -321,8 +323,9 @@ class Experiments(Bridge):
 
     def control_free(self) -> None:
         """A check of a form found the core has let the control go of the run it named: the
-        offers read before it still say "a run is going", and any read out began before it. They
-        say it is over now, as the check did, and are read again for the rest."""
+        offers read before it still say "a run is going" (and the outputs it moved are away from
+        zero), and any read out began before it. They say it is over now, as the check did, and are
+        read again for the rest."""
         named = {
             ref: offer
             for ref, offer in self._found.items()
@@ -334,7 +337,9 @@ class Experiments(Bridge):
         found = {
             ref: replace(
                 offer,
-                blockers=tuple(b for b in offer.blockers if b.code != "run-active"),
+                blockers=tuple(
+                    b for b in offer.blockers if b.code not in _WITH_THE_RUN
+                ),
             )
             if ref in named
             else offer

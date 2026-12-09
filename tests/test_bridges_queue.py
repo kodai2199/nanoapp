@@ -73,6 +73,7 @@ def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
             "kind": "run",
             "title": "Transfer curve",
             "experiment": REF,
+            "values": {"vds": 0.1},
             "differs": [
                 {
                     "name": "vds",
@@ -91,6 +92,7 @@ def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
             "kind": "run",
             "title": "Transfer curve",
             "experiment": REF,
+            "values": {"vds": 0.25},
             "differs": [
                 {
                     "name": "vds",

@@ -8,6 +8,7 @@ import threading
 from dataclasses import replace
 
 from nanoapp import _run_fake as run_fake
+from nanoapp_core.errors import Blocker
 from tests.bridges_support import until
 from tests.experiment_page_support import PageScreen, open_run, ready_other
 from tests.experiments_screen_support import ExperimentsScreen, Make
@@ -118,6 +119,29 @@ def test_the_list_follows_the_page_when_a_read_was_out_as_the_core_let_go(
     control = screen.seams.controls[-1]
     experiments = screen.shown.bridges.experiments
     until(lambda: codes(other) == ["run-active"], what="the offers end")
+    # the outputs were away from zero while the run made them safe
+    away = Blocker("output-not-zero", ("probe", 0.4))
+    control.scene = replace(
+        control.scene,
+        offers=tuple(
+            replace(o, blockers=(*o.blockers, away))
+            if o.ref == run_fake.RESISTANCE
+            else o
+            for o in control.scene.offers
+        ),
+    )
+    experiments.reload()
+    until(
+        lambda: (
+            codes(other) == ["run-active"]
+            and bool(
+                [o for o in experiments.offers if o["ref"] == run_fake.RESISTANCE][0][
+                    "blockers"
+                ][1:]
+            )
+        ),
+        what="the offers say the outputs are away",
+    )
     until(lambda: not experiments.launching("reload"), what="no read out")
     entered, gate = threading.Event(), threading.Event()
     real = control.offers

@@ -4952,6 +4952,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 not kept on, brought to zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Exported: %1</source>
         <translation type="unfinished"></translation>
     </message>

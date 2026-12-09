@@ -164,6 +164,7 @@ def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again
         ],
         "exportProblems": ["png: no plot"],
         "kept": [],
+        "keptZeroed": [],
         "exporting": False,
     }
     until(lambda: len(control.called("offers")) > before, what="offers again")

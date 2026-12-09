@@ -568,3 +568,24 @@ def test_a_fact_time_is_shown_as_a_clock_and_a_new_code_as_it_is(
     values = [i.property("text") for i in screen.items("detailFactValue")]
     assert re.fullmatch(r"\d\d:\d\d:\d\d", values[0]), values
     assert values[1] == "x"
+
+
+@pytest.mark.parametrize(
+    ("code", "line"),
+    [
+        ("en", "outputs at zero · gate not kept on, brought to zero · 47 points saved"),
+        ("it", "uscite a zero · gate non lasciato acceso, portato a zero · 47 punti salvati"),
+    ],
+)
+def test_a_failed_run_says_the_kept_channel_it_brought_to_zero(
+    experiments_screen: Make, code: str, line: str
+) -> None:
+    page = open_run(experiments_screen, "failed")
+    screen = page.screen
+    screen.shown.bridges.language.setLanguage(code)
+    control = screen.seams.controls[-1]
+    view = replace(control.scene.view, kept_zeroed=("gate",))
+    control.scene = replace(control.scene, view=view)
+    control.on_change()
+    screen.shown.wait_until(lambda: page.run.result.get("keptZeroed") == ["gate"], "it")
+    screen.shown.wait_until(lambda: detail(page) == line, f"the line in {code}")

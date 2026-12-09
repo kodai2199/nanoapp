@@ -340,6 +340,11 @@ QtObject {
         return (kept ?? []).map(item => keptText(item.role, item.value, item.unit)).join(", ")
     }
 
+    // Channels meant to stay on (`Run.result.keptZeroed`) that the ending brought to zero instead, for the result line.
+    function keptZeroed(roles) {
+        return qsTr("%1 not kept on, brought to zero").arg(roles.join(", "))
+    }
+
     // What a finished action says (nothing for the ones that show themselves).
     function done(action, detail) {
         return action === "export" || action === "exportList" || action === "exportPng" || action === "exportCsv"

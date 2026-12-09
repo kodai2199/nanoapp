@@ -30,10 +30,11 @@ Il **Banco di misura**{.ui} è diviso in due parti:
   nome con cui un esperimento chiama qualcosa di cui ha bisogno.
 
 Sotto il titolo il banco indica che cosa fare adesso (ad esempio **Prossimo passo: aggiungere uno strumento.**), e il pulsante
-grande in alto a destra esegue proprio quel passaggio. Finché il banco è vuoto, i passaggi compaiono come tre schede numerate
-(**Aggiungi uno strumento**{.ui}, **Scegli i canali**{.ui}, **Imposta limiti**{.ui}); in seguito diventano tre pulsanti,
-**Strumenti**{.ui}, **Ruoli**{.ui} e **Limiti di sicurezza**{.ui}, che portano alla parte corrispondente e mostrano una spunta
-quando quella parte è completa.
+grande in alto a destra esegue proprio quel passaggio; quando si chiama **Connetti**{.ui}, connette tutti gli strumenti.
+Finché il banco è vuoto, i passaggi compaiono come tre schede numerate (**Aggiungi uno strumento**{.ui},
+**Scegli i canali**{.ui}, **Imposta limiti**{.ui}); dopo aver aggiunto uno strumento diventano tre pulsanti,
+**Strumenti**{.ui}, **Ruoli**{.ui} e **Limiti di sicurezza**{.ui}, che portano alla parte corrispondente e mostrano una
+spunta quando quella parte è completa. Quando lo sono tutte e tre, i pulsanti scompaiono.
 
 ![Un banco di misura pronto](../assets/pictures/bench.png)
 
@@ -42,10 +43,11 @@ quando quella parte è completa.
 Insieme a NanoApp arriva un **source meter simulato** che risponde come uno vero. Dei suoi canali, `a` e `b` fanno da gate e da
 drain di un transistor immaginario, mentre `c` è un diodo. Tutto quello che produce è contrassegnato come **Simulato**{.ui}.
 
-Il simulatore all’inizio è spento. Per accenderlo basta premere **Mostra gli strumenti simulati**{.ui} sul banco vuoto, oppure
-aprire le **Impostazioni**{.ui} con <kbd>Ctrl ,</kbd> e mettere **Strumenti simulati**{.ui} su **Attivo**{.ui}. Poiché
-l’impostazione vale per il computer e non per un singolo progetto, e in più riapre il banco, conviene farlo prima di ogni altra
-cosa; si veda [Impostazioni](settings.md#settings).
+Il simulatore all’inizio è spento. Se il banco mostra **Nessun modello di strumento tra cui scegliere**{.ui}, quella
+schermata ha il pulsante **Mostra gli strumenti simulati**{.ui}; altrimenti si aprono le **Impostazioni**{.ui} con
+<kbd>Ctrl ,</kbd> e si mette **Strumenti simulati**{.ui} su **Attivo**{.ui}. Poiché l’impostazione vale per il computer e
+non per un singolo progetto, e in più riapre il banco, conviene farlo prima di ogni altra cosa; si veda
+[Impostazioni](settings.md#settings).
 
 Se anche così il banco non elenca nessun modello, vuol dire che mancano dei plugin. In questo caso il banco mostra le cartelle in
 cui NanoApp li cerca, e **Aggiorna**{.ui} ripete la ricerca. Maggiori dettagli in
@@ -62,17 +64,19 @@ cui NanoApp li cerca, e **Aggiorna**{.ui} ripete la ricerca. Maggiori dettagli i
 ![Il pannello Aggiungi strumento alla seconda aggiunta: SIM::1 è già sul banco, quindi il nome proposto è smu2](../assets/pictures/bench-add.png)
 
 Uno strumento appena aggiunto resta **Non connesso**{.ui} finché non lo si connette, o dal suo menu con **Connetti**{.ui}, o
-assegnando uno dei suoi canali a un ruolo, come spiegato in [Assegnare i canali ai ruoli](#roles). Nello stesso menu della
-scheda, che si apre con <kbd>↵</kbd> sulla scheda o con i tre puntini, ci sono anche **Disconnetti**{.ui}, **Rinomina…**{.ui},
-**Cambia indirizzo…**{.ui} e **Rimuovi da questo PC**{.ui}. La rimozione non cancella nessun dato; i progetti che usavano lo
-strumento, però, chiederanno di nuovo un canale. Mentre una misura sta usando gli strumenti non si può modificare niente.
+assegnando uno dei suoi canali a un ruolo, come spiegato in [Assegnare i canali ai ruoli](#roles). Il menu della scheda si
+apre con i tre puntini, oppure con <kbd>↵</kbd> sulla scheda se lo strumento è connesso (su uno non connesso <kbd>↵</kbd>
+lo connette); contiene anche **Disconnetti**{.ui}, **Rinomina…**{.ui}, **Cambia indirizzo…**{.ui} e
+**Rimuovi da questo PC**{.ui}. La rimozione non cancella nessun dato; i progetti che usavano lo strumento, però,
+chiederanno di nuovo un canale. Mentre una misura sta usando gli strumenti non si può modificare niente.
 
 ??? note "Dettagli: aggiungere per indirizzo e leggere la scheda di uno strumento"
-    Alcuni modelli non sono in grado di cercare (gli strumenti GPIB e USB) e lo segnalano; per questi si usa
-    **Per indirizzo**{.ui}. Scegliere il **Modello**{.ui}, scrivere l’**Indirizzo**{.ui} nella forma prevista dallo standard
-    dello strumento (ad esempio `GPIB0::24::INSTR`), scrivere un **Nome**{.ui} e premere **Aggiungi**{.ui}. Il nome può
-    contenere lettere, cifre, - e _, fino a 40 caratteri, e due strumenti non possono avere lo stesso nome né lo stesso
-    indirizzo.
+    Un modello che non sa cercare lo dice con il messaggio "Gli strumenti GPIB e USB non si possono cercare: scrivere
+    l’indirizzo", cosa normale con GPIB e USB; lo strumento si aggiunge allora con **Per indirizzo**{.ui}. Scegliere il
+    **Modello**{.ui}, scrivere l’**Indirizzo**{.ui} nella forma prevista dallo standard dello strumento (ad esempio
+    `GPIB0::24::INSTR`), scrivere un **Nome**{.ui} e premere **Aggiungi**{.ui}. Il nome può contenere lettere, cifre, - e _,
+    fino a 40 caratteri, ed è unico su questo PC senza distinguere maiuscole e minuscole. Lo stesso indirizzo può essere usato
+    da strumenti di modelli diversi, ma non due volte dallo stesso modello.
 
     | La scheda dice | Significato |
     |---|---|
@@ -80,10 +84,10 @@ strumento, però, chiederanno di nuovo un canale. Mentre una misura sta usando g
     | **Connessione in corso**{.ui} | NanoApp sta aprendo la comunicazione. |
     | **Connesso**{.ui} | Lo strumento risponde (pallino verde). |
     | **Non connesso**{.ui} | Lo strumento è in elenco, ma non è aperto. |
-    | **Non raggiungibile**{.ui} | All’indirizzo non risponde nessuno; segue il motivo. |
+    | **Non raggiungibile**{.ui} | NanoApp non è riuscito a connetterlo (nessuna risposta, oppure il plugin o il driver non ha funzionato); segue il motivo. Non ritenta da solo. |
     | **Non risponde**{.ui} | Lo strumento c’era, ma ha smesso di rispondere. |
 
-    Negli ultimi due casi compare anche il pulsante **Riprova**{.ui}. Nel pannello, uno strumento che è già sul banco è
+    Negli ultimi due casi compare anche il pulsante **Riprova**{.ui}, che ripete la connessione. Nel pannello, uno strumento che è già sul banco è
     indicato come **già presente**{.ui}, e **Cerca di nuovo**{.ui} ripete la ricerca. Se il driver ha bisogno di un software
     installato sul computer (NI-VISA, ad esempio), la scheda aggiunge una riga "Richiede NI-VISA: …" con il motivo e un link.
 
@@ -103,8 +107,8 @@ simulato, i canali compaiono come piccole etichette (`a`, `b`). Come si dichiara
 ## Assegnare i canali ai ruoli {#roles}
 
 Sotto **Ruoli · questo progetto**{.ui} c’è una scheda per ogni ruolo, con il suo tipo (SourceMeter, ad esempio) e
-l’esperimento che lo richiede ("Usato da Curva di trasferimento"). La scheda resta finché c’è almeno un esperimento che ha
-bisogno di quel ruolo.
+l’esperimento che lo richiede ("Usato da Curva di trasferimento"). La scheda c’è per ogni ruolo dichiarato da almeno un
+esperimento installato, anche se non è del progetto.
 
 Il canale si sceglie nell’elenco **Canale**{.ui} del ruolo, che propone solo i canali del banco compatibili con il tipo del
 ruolo (`smu1 · canale a · Simulato`). Con **Nessuno**{.ui} il ruolo resta senza canale; un esperimento per cui quel ruolo è
@@ -183,17 +187,15 @@ quindi fallisce se la **Tensione massima**{.ui} del gate è sotto 20. Maggiori d
 
 ??? note "Dettagli: quando un limite viene rifiutato"
     La **Tensione massima**{.ui} non può scendere sotto il valore a cui si trova il canale in quel momento, e finché il canale
-    non è a zero non si può cancellare nessun limite. Durante una misura i limiti sono bloccati. Quando un valore viene
-    rifiutato, la frase sotto il campo ne spiega il motivo:
+    non è a zero non si può cancellare nessun limite. Durante una misura i limiti sono bloccati. Un numero che il campo non
+    accetta non viene salvato, e la frase sotto il campo dice che cosa serve ("Serve un numero.", "Zero o più.",
+    "Al massimo 60 s."). Le altre frasi:
 
-    | Messaggio | Causa |
-    |---|---|
-    | Serve un numero. | Il valore non è un numero. |
-    | Maggiore di zero. | Il **Salto massimo**{.ui} è zero. |
-    | Al massimo 60 s. | L’**Attesa tra i passi**{.ui} è troppo lunga. |
-    | Sotto il valore attuale del canale (x). | La **Tensione massima**{.ui} è più bassa dell’uscita attuale. |
-    | Portare prima le uscite a zero. | Si è cancellato un limite mentre il canale non è a zero. |
-    | Attendere che il canale raggiunga il valore. | Il canale si sta ancora muovendo. |
+    | Messaggio | Che cosa è successo | Che cosa fare |
+    |---|---|---|
+    | Sotto il valore attuale del canale (x). | La **Tensione massima**{.ui} è più bassa dell’uscita attuale del canale. | Portare prima il canale a zero o abbassarlo, oppure scrivere un massimo più alto. |
+    | Portare prima le uscite a zero. | Mentre il canale non è a zero si sta cancellando un limite, cambiando il canale di un ruolo, togliendo o spostando canali di un elenco, oppure disconnettendo, sostituendo o rimuovendo lo strumento. | Premere **Tutte le uscite a 0 V**{.ui} e ripetere l’azione. |
+    | Attendere che il canale raggiunga il valore. | Il canale è ancora in movimento (impostazione a mano, **Ferma**{.ui} o azzeramento), è in corso un azzeramento, oppure uno strumento si sta connettendo. | Attendere che il canale sia arrivato e ripetere l’azione. |
 
 ### Lavorare senza limiti {#no-limits}
 
@@ -214,9 +216,11 @@ nell’elenco delle misure ogni misura fatta in queste condizioni è contrassegn
 
 La parte bassa della scheda di un ruolo tiene sotto controllo il suo canale: **imposta** è l’ultima tensione che NanoApp vi ha
 applicato, **misurato** è il valore letto dallo strumento. L’intestazione dice se il banco è pronto ("Pronto · limiti
-impostati"); se non lo è, mostra **Non pronto** seguito dal primo motivo ("gate non ha limiti", "smu1 non connesso", "nessun
-canale scelto"). La riga di stato elenca gli strumenti in uso con un colore: verde se sono connessi, ambra se c’è qualcosa da
-controllare, rosso se c’è un problema.
+impostati"); se non lo è, mostra **Non pronto**{.ui} seguito da tutti i motivi, separati da " · " ("Non pronto · gate non
+ha limiti · smu1 non connesso"; "nessun canale scelto" è un altro motivo). La riga di stato, in fondo alla finestra,
+elenca gli strumenti in uso con un colore: verde se sono connessi, ambra se c’è qualcosa da controllare, rosso se c’è un
+problema. Segnala in ambra anche i ruoli accettati senza limiti ("gate: senza limiti (accettato)") e i canali che non
+sono a zero ("gate a 2.000 V"; in rosso se quel canale non è in sicurezza).
 
 ??? note "Dettagli: l’intestazione e gli altri motivi di Non pronto"
     Se un canale non è a zero, l’intestazione lo dice per prima cosa ("Pronto · gate a 2.000 V · limiti impostati"); i canali
@@ -229,7 +233,8 @@ controllare, rosso se c’è un problema.
 Un canale si può anche impostare a mano, scrivendo una tensione in **Valore**{.ui} e premendo <kbd>↵</kbd> o
 **Imposta**{.ui}. Anche in questo caso i limiti valgono: un valore oltre il massimo viene rifiutato
 (**Oltre il limite di sicurezza**) e le variazioni grandi vengono eseguite a passi. Mentre il canale si sta muovendo,
-**Ferma**{.ui} (o <kbd>Esc</kbd>) lo riporta a zero.
+**Ferma**{.ui} (o <kbd>Esc</kbd>, con il focus sulla scheda di quel canale) lo riporta a zero; durante un azzeramento
+**Ferma**{.ui} non viene accettato.
 
 ## Un canale lasciato acceso {#kept}
 
@@ -237,8 +242,11 @@ Alla fine di un esperimento una sorgente può essere trattata in due modi: con *
 **Lascia acceso**{.ui} resta al valore a cui si trova, con l’uscita accesa, così da poter osservare il campione sotto il campo
 applicato (si veda [il modulo](experiments.md#roles-card)).
 
-In questo caso la riga del canale riporta in ambra **lasciato acceso a 0.500 V** e offre un pulsante **Azzera**{.ui}, che
-riporta il canale a 0 V a passi non più ampi del **Salto massimo**{.ui} ed è disattivato durante una misura.
+In questo caso la riga del canale riporta in ambra **lasciato acceso a 0.500 V**. Le righe dei canali di strumenti con tipi
+dichiarati e quelle dei ruoli con elenco hanno anche un pulsante **Azzera**{.ui}, che riporta il canale a 0 V a passi non
+più ampi del **Salto massimo**{.ui}; è disattivato durante una misura e durante un azzeramento, e manca per i canali che
+possono soltanto restare accesi. Sulla scheda di un ruolo, e per i canali di strumenti senza tipi come il source meter
+simulato, la riga del monitor dice soltanto "lasciato acceso a 0.500 V": si usa [Tutte le uscite a 0 V](#zero).
 
 Un canale lasciato acceso è riservato alla prima misura che lo sceglie, la quale parte dal valore a cui il canale era rimasto
 (e lo annota nella registrazione). Qualsiasi altra misura viene rifiutata ("Sources 1 lasciato acceso a 0.500 V: azzerarlo
@@ -253,8 +261,10 @@ di un lock-in, vengono saltati.
 La stessa cosa succede quando si esce da un progetto (**Uscite a zero in corso…**{.ui}). Se non si riesce a mettere in
 sicurezza un canale, compare il pannello "Alcune uscite non sono a zero", con **Resta**{.ui}, **Riprova**{.ui} ed
 **Esci comunque**{.ui}; quest’ultimo fa un ultimo tentativo di azzerare le uscite e poi rilascia gli strumenti così come sono,
-quindi prima è bene controllare gli strumenti. Se invece si esce mentre una misura tiene acceso un canale, NanoApp chiede
-conferma (**Uscire adesso?**{.ui}) e con **Esci**{.ui} azzera i canali lasciati accesi prima di uscire.
+quindi prima è bene controllare gli strumenti. NanoApp chiede inoltre conferma (**Uscire adesso?**{.ui}) quando è in corso
+una misura, quando la coda è attiva o ha voci in attesa, quando gira un lavoro di un plugin o quando un canale è rimasto
+acceso. Se restano soltanto canali accesi, **Esci**{.ui} li azzera e poi esce; con una misura in corso il pulsante si
+chiama **Ferma ed esci**{.ui}, con un lavoro di un plugin **Esci comunque**{.ui}.
 
 ![Uscita da un progetto con un canale lasciato acceso](../assets/pictures/leaving-kept.png)
 

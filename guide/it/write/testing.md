@@ -91,7 +91,7 @@ misura:
 | Chiamata | Restituisce |
 |---|---|
 | `testing.check(experiment, params=..., roles=...)` | I problemi trovati dalla funzione `check` del plugin, nella forma `[{"field", "message"}]`; un elenco vuoto se il modulo è accettabile. |
-| `testing.layout(experiment, params=..., roles=...)` | Il `Layout` che la funzione `layout` produce per quei valori, oppure `None`. |
+| `testing.layout(experiment, params=..., roles=...)` | Il `Layout` che la funzione `layout` produce per quei parametri, oppure `None`. |
 | `testing.confirm(experiment, params=..., roles=...)` | Le righe prodotte dalla funzione `confirm`; un elenco vuoto se la funzione non c’è. |
 
 I ruoli si collegano come per `run`, con in più, come terzo elemento, le impostazioni del canale:

@@ -119,7 +119,7 @@ Problems show on the field, as for a number out of range, and **Start**{.ui} sta
 If the function raises, the form shows the error and **Start**{.ui} stays off too.
 
 The check runs in the plugin's worker, in the background while the user types, so keep it quick. It runs
-again with the same values when the run starts: a run that the check refuses cannot start. To test it
+again with the same parameters when the run starts: a run that the check refuses cannot start. To test it
 without the app, see `testing.check` in [Testing](testing.md).
 
 ## Summarise before the run {#confirm}

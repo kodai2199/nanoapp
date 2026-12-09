@@ -110,7 +110,7 @@ classDef queue fill:#d9770626,stroke:#c27a0e
 |---|---|
 | `hw` | strumenti e canali |
 | `plugin` | plugin, esperimenti, analisi, driver |
-| `project` | banco di misura, ruoli, valori, progetti, utenti |
+| `project` | banco di misura, ruoli, parametri, progetti, utenti |
 | `made` | una misura, cioè il risultato prodotto |
 | `queue` | coda, serie, punti di attesa |
 

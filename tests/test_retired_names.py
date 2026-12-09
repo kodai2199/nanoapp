@@ -1,6 +1,6 @@
 """No retired name of the glossary comes back (M6 words, step 6).
 
-`specs/m6_words.html` keeps one list of names, one per concept. The names it retires are searched for in
+`specs/words.html` keeps one list of names, one per concept. The names it retires are searched for in
 what the app is made of: QML (identifiers, object names, strings), the words files and the translation
 sources, the Python of the app, the core, the SDK and the plugins (identifiers and strings), the data keys,
 the help of the command lines, the specs with their pictures, and the README.
@@ -93,7 +93,7 @@ SKIPPED_FOLDERS = {
 GENERATED = ("src/nanoapp/guide", "tests/durations.json")
 # The pages that list the retired names are the one place they are written on purpose.
 LISTS_THEM = {
-    "specs/m6_words.html": "the glossary: it names every retired name to retire it",
+    "specs/words.html": "the glossary: it names every retired name to retire it",
     "tests/test_retired_names.py": "this test: it holds the patterns and plants the names",
 }
 
@@ -162,7 +162,7 @@ ALLOWED: list[Allowed] = [
         "uv's workspace tables and `workspace = true`: the tool's word",
     ),
     Allowed(
-        r"^specs/(m0_|m1_|roadmap|tech_stack)[^/]*\.html$",
+        r"^specs/(roadmap|tech_stack|constitution)\.html$",
         r"(?i)workspace",
         "the one uv workspace that holds the app and its libraries (M0), not the data folder",
     ),
@@ -257,7 +257,7 @@ ALLOWED: list[Allowed] = [
         "the form's parameter groups and the key `group` of a parameter (M6.4 F10)",
     ),
     Allowed(
-        r"^specs/(m6_4_[^/]*|roadmap)\.html$",
+        r"^specs/(roadmap|tech_stack)\.html$",
         r"(?i)\bgroups?\b",
         "M6.4's groups: headings a form collects its parameters under (F10), not a line of work",
     ),
@@ -299,7 +299,6 @@ def _files(root: Path) -> list[Path]:
         root / "bench.example.toml",
         root / ".github",
         *sorted((root / "specs").glob("*.html")),
-        *sorted((root / "specs").glob("*_frame/*.html")),
     ]
     for spot in spots:
         if spot.is_file():
@@ -415,7 +414,6 @@ PLANTED = [
         "the core's Session",
     ),
     ("specs/m9_x.html", "<p>Pick a group of runs.</p>", "group"),
-    ("specs/m9_x_frame/a.html", '<div class="eyebrow">Group</div>', "group"),
     ("README.md", "The data directory holds runs.", "data directory"),
     (
         "plugins/p/a.py",
@@ -479,7 +477,7 @@ def test_a_planted_retired_name_is_found(
         ("pyproject.toml", "[dependency-groups]"),
         ("src/nanoapp/plot.py", "group = math.floor(math.log10(biggest) / 3) * 3"),
         ("packages/nanoapp-core/src/nanoapp_core/a.py", "# the whole process group"),
-        ("specs/m0_foundations.html", "<p>One uv workspace holds the app.</p>"),
+        ("specs/tech_stack.html", "<p>One uv workspace holds the app.</p>"),
         ("src/nanoapp/qml/A.qml", 'qsTr("Bring outputs to zero first.")'),
         ("src/nanoapp/qml/A.qml", 'qsTr("Largest jump")'),
         # the queue's own "hold": hold points, a held queue, Hold after this run

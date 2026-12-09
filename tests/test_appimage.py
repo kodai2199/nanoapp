@@ -1,4 +1,4 @@
-"""The Linux AppImage (specs/m7_appimage.html): the Linux zip packed as an AppImage.
+"""The Linux AppImage (specs/tech_stack.html, "AppImage"): the Linux zip packed as an AppImage.
 
 The first tests are quick and always run (Linux and macOS; Windows has no AppRun to start). The ones on a
 real AppImage take minutes, so they run only where asked: `NANOAPP_APPIMAGE_FILE=<file>` uses an AppImage

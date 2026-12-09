@@ -16,7 +16,7 @@ that ships it (`kind = "brew"`, "aur" or "winget"), so the app knows who updates
 kept as `build_zip.extract` keeps them. Homebrew takes the macOS zip, the AUR the Linux one and winget the
 Windows one.
 
-`appimage` packs the Linux zip as `NanoApp-<version>-x86_64.AppImage` (Linux only; specs/m7_appimage.html): the
+`appimage` packs the Linux zip as `NanoApp-<version>-x86_64.AppImage` (Linux only; specs/tech_stack.html, "AppImage"): the
 zip's folder with `install.toml` saying `kind = "appimage"`, an `AppRun` that starts its launcher, and the
 desktop file and icon. appimagetool and the static type-2 runtime are downloaded to `--tools` (default
 `<out>/appimage-tools`) and checked against the sha256 pinned here; a file already there and whole is kept.
@@ -68,7 +68,7 @@ APPIMAGE_TOOLS: dict[str, tuple[str, str]] = {
 APPDIR_NAME = "NanoApp.AppDir"
 APPRUN = """#!/bin/sh
 # NanoApp's AppImage: the Linux zip's folder, mounted read-only at a new place on each start.
-# It runs as it is from there (specs/m7_appimage.html): nothing is copied, nothing written.
+# It runs as it is from there (specs/tech_stack.html, "AppImage"): nothing is copied, nothing written.
 here=${APPDIR:-$(dirname "$(readlink -f "$0")")}
 exec "$here/nanoapp" "$@"
 """

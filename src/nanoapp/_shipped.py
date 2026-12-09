@@ -30,7 +30,7 @@ def shipped_plugins() -> Path | None:
 
 def zip_root() -> Path | None:
     """The unzipped folder of a zip install (the one holding `install.toml`), None for any other install.
-    An AppImage is the Linux zip mounted read-only: its mount is that folder (specs/m7_appimage.html)."""
+    An AppImage is the Linux zip mounted read-only: its mount is that folder (specs/tech_stack.html, "AppImage")."""
     prefix = Path(sys.prefix)
     if read_install(prefix).kind not in ("zip", "appimage"):
         return None

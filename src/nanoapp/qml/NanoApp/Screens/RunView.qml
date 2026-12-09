@@ -21,7 +21,7 @@ FocusScope {
     property Item nextItem
     readonly property Item firstItem: header.firstLink ?? backButton
     readonly property Item lastItem: logCard.lastItem
-    // A run of another project (opened from the list of all projects): its crumbs name the project, and its values
+    // A run of another project (opened from the list of all projects): its crumbs name the project, and its parameters
     // go into this project's form only when this project offers its experiment.
     readonly property string crumbName: (root.run.name ?? "") !== "" ? root.run.name : (root.run.title ?? "")
     readonly property bool elsewhere: root.run.here === false
@@ -219,11 +219,11 @@ FocusScope {
             AppButton {
                 id: useButton
                 objectName: "useButton"
-                text: qsTr("Use these values")
+                text: qsTr("Use these parameters")
                 variant: "accent"
                 large: true
                 enabled: !root.useOff
-                onClicked: Runs.useValues(root.run.folder)
+                onClicked: Runs.useParameters(root.run.folder)
             }
         }
         AppScroller {

@@ -37,7 +37,7 @@ __all__ = [
     "User",
     "DataFolder",
     "is_run",
-    "last_values",
+    "last_parameters",
     "set_notes",
 ]
 
@@ -563,7 +563,7 @@ class DataFolder:
         return {user.folder.name: self.stats(user.folder) for user in self.users()}
 
 
-def last_values(project_folder: Path, experiment: str) -> Mapping | None:
+def last_parameters(project_folder: Path, experiment: str) -> Mapping | None:
     """What a form starts from: the newest run of `experiment` (not an analysis) directly in this project.
 
     `experiment` is the name the experiment declares. Folders below it are not looked at, nor are

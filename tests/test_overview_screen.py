@@ -1,5 +1,5 @@
 """The project's Overview (M6.5, O2, O3, O4 and O6): its three cards on the fakes, the checklist of a new
-project, the header's next step, "Use these values" landing on Start, the way NOT safe is answered, the layout by
+project, the header's next step, "Use these parameters" landing on Start, the way NOT safe is answered, the layout by
 width and the keys between cards. Off-screen, real window; the control, the queue and the bench are the
 fakes of `tests/experiments_screen_support.py`, never a real instrument."""
 
@@ -258,7 +258,7 @@ def test_a_run_ending_leaves_the_checklist_without_a_reload(
     assert len(screen.items("latestRun")) == 1
 
 
-# Use these values.
+# Use these parameters.
 
 
 def test_run_again_opens_the_page_with_the_focus_on_start(overview: Overview) -> None:

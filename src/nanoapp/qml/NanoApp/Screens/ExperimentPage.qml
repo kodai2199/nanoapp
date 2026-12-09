@@ -75,7 +75,7 @@ FocusScope {
     property bool showGoing: false
     // The run ended with the focus on Pause or Stop and Start has not taken it yet.
     property bool focusPending: false
-    // The experiment whose page is wanted with Start in focus (the Overview's "Use these values"): `focusPending` once it is open.
+    // The experiment whose page is wanted with Start in focus (the Overview's "Use these parameters"): `focusPending` once it is open.
     property string startFor: ""
     // Where the focus waits meanwhile: Start takes it from there, and only from there.
     property Item parkedOn: null
@@ -778,7 +778,7 @@ FocusScope {
                         id: detailsCard
                         editable: true
                         title: qsTr("Details (optional)")
-                        folderNote: qsTr("in this project, named with your values")
+                        folderNote: qsTr("in this project, named with your parameters")
                         locked: Run.locked
                         cornerText: Run.locked ? qsTr("Notes stay editable") : ""
                         name: Run.name

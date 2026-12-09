@@ -547,12 +547,12 @@ def test_use_values_of_a_run_of_another_project_needs_the_experiment_offered_her
     settled(project, scope="all")
     refused, _ = signals(project.runs)
     wanted: list[tuple] = []
-    project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
-    project.runs.useValues(str(there))
+    project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
+    project.runs.useParameters(str(there))
     until(lambda: refused, what="the refusal")
-    assert [item[:2] for item in refused] == [("useValues", "not-here")]
+    assert [item[:2] for item in refused] == [("useParameters", "not-here")]
     assert wanted == []
-    project.runs.useValues(str(here))  # in this project: as always
+    project.runs.useParameters(str(here))  # in this project: as always
     until(lambda: wanted, what="the values")
     assert [item[0] for item in wanted] == [REF] and wanted[0][2] == "chip 1"
     assert project.runs.useBlocked(str(there)) is True
@@ -560,7 +560,7 @@ def test_use_values_of_a_run_of_another_project_needs_the_experiment_offered_her
     assert project.runs.useBlocked(str(there) + "-nope") is False
     offers.offers = [{"name": "Transfer curve", "ref": REF, "parameters": []}]
     assert project.runs.useBlocked(str(there)) is False
-    project.runs.useValues(str(there))
+    project.runs.useParameters(str(there))
     until(lambda: len(wanted) == 2, what="the values")
     assert [item[2] for item in wanted] == ["chip 1", "chip 7"]
     assert len(refused) == 1
@@ -997,15 +997,15 @@ def test_use_values_and_use_blocked_read_no_record_on_the_gui_thread(
     monkeypatch.setattr(runs_module, "is_run", guarded(runs_module.is_run))
     refused, _ = signals(project.runs)
     wanted: list[tuple] = []
-    project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
+    project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
     assert project.runs.useBlocked(str(there)) is True
     assert project.runs.useBlocked(str(here)) is False
-    project.runs.useValues(str(here))
+    project.runs.useParameters(str(here))
     until(lambda: wanted, what="the values")
     assert wanted[0][2] == "chip 1"
-    project.runs.useValues(str(there))
+    project.runs.useParameters(str(there))
     until(lambda: refused, what="the refusal")
-    assert [item[:2] for item in refused] == [("useValues", "not-here")]
+    assert [item[:2] for item in refused] == [("useParameters", "not-here")]
     assert seen == []
 
 
@@ -1017,7 +1017,7 @@ def test_use_values_of_a_run_deleted_meanwhile_is_refused_as_not_found(
     settled(project)
     refused, _ = signals(project.runs)
     wanted: list[tuple] = []
-    project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
+    project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
     gate = threading.Event()
     real = runs_module.is_run
 
@@ -1026,11 +1026,11 @@ def test_use_values_of_a_run_deleted_meanwhile_is_refused_as_not_found(
         return real(path)
 
     monkeypatch.setattr(runs_module, "is_run", late)
-    project.runs.useValues(str(here))
+    project.runs.useParameters(str(here))
     (here / "run.json").unlink()
     gate.set()
     until(lambda: refused, what="the refusal")
-    assert refused[0][:2] == ("useValues", "not-found") and wanted == []
+    assert refused[0][:2] == ("useParameters", "not-found") and wanted == []
 
 
 def test_the_newest_use_values_request_wins_over_an_older_slower_one(
@@ -1041,7 +1041,7 @@ def test_the_newest_use_values_request_wins_over_an_older_slower_one(
     new = project.run("b", sample="NEW")
     settled(project)
     wanted: list[str] = []
-    project.runs.valuesWanted.connect(lambda *a: wanted.append(a[2]))
+    project.runs.parametersWanted.connect(lambda *a: wanted.append(a[2]))
     gate = threading.Event()
     real = runs_module.is_run
 
@@ -1051,8 +1051,8 @@ def test_the_newest_use_values_request_wins_over_an_older_slower_one(
         return real(path)
 
     monkeypatch.setattr(runs_module, "is_run", late)
-    project.runs.useValues(str(old))
-    project.runs.useValues(str(new))
+    project.runs.useParameters(str(old))
+    project.runs.useParameters(str(new))
     until(lambda: wanted, what="the newer request")
     gate.set()
     until(lambda: not project.runs.launching(), what="both jobs ended")
@@ -1067,7 +1067,7 @@ def test_use_values_of_a_record_deleted_while_it_is_read_is_refused_as_not_found
     settled(project)
     refused, _ = signals(project.runs)
     wanted: list[tuple] = []
-    project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
+    project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
     gate = threading.Event()
     real = runs_module.read_json
 
@@ -1076,8 +1076,8 @@ def test_use_values_of_a_record_deleted_while_it_is_read_is_refused_as_not_found
         return real(path)
 
     monkeypatch.setattr(runs_module, "read_json", late)
-    project.runs.useValues(str(here))
+    project.runs.useParameters(str(here))
     (here / "run.json").unlink()
     gate.set()
     until(lambda: refused, what="the refusal")
-    assert refused[0][:2] == ("useValues", "not-found") and wanted == []
+    assert refused[0][:2] == ("useParameters", "not-found") and wanted == []

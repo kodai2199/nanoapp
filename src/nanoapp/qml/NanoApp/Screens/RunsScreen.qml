@@ -223,7 +223,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
         return Runs.rows.some(row => folders.includes(row.folder) && row.ending === "running")
     }
 
-    // The entries of the menu of the row at `index`: what acts on one run (Open, Use these values, Edit details, the exports, Show) is off
+    // The entries of the menu of the row at `index`: what acts on one run (Open, Use these parameters, Edit details, the exports, Show) is off
     // with several chosen; Move and the trash take the selection; an entry that cannot is off with the reason.
     function menuFor(index, selection, rows, offers) {
         const row = rows[index]
@@ -235,7 +235,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
         const blocked = !several && !!row && Runs.useBlocked(row.folder)  // `offers` is only here so the entries follow it
         return [
             { id: "open", text: qsTr("Open"), keys: [KeyLabels.enter], off: several, reason: several ? one : "", iconName: "folder-open" },  // lint-ok: the id open of a menu entry, not shown
-            { id: "use", text: qsTr("Use these values"), off: several || blocked, reason: several ? one : blocked ? qsTr("Not in this project") : "", iconName: "flask-conical" },  // lint-ok: the id use of a menu entry, not shown
+            { id: "use", text: qsTr("Use these parameters"), off: several || blocked, reason: several ? one : blocked ? qsTr("Not in this project") : "", iconName: "flask-conical" },  // lint-ok: the id use of a menu entry, not shown
             { id: "analyse", text: qsTr("Analyse…"), keys: [KeyLabels.shiftA], off: busy, reason: busy ? run : "", iconName: "chart-line" }, // lint-ok: id analyse menu entry, not shown
             { id: "compare", text: qsTr("Compare"), keys: ["C"], off: !several || busy, reason: !several ? qsTr("Choose two or more runs") : busy ? run : "" }, // lint-ok: id compare menu entry, not shown
         { id: "edit", text: qsTr("Edit details…"), keys: [KeyLabels.f2], off: several || busy, reason: several ? one : busy ? run : "", iconName: "pencil" },  // lint-ok: the id edit of a menu entry, not shown
@@ -270,7 +270,7 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
         if (id === "open") {
             Runs.open(row.folder)
         } else if (id === "use") {
-            Runs.useValues(row.folder)
+            Runs.useParameters(row.folder)
         } else if (id === "edit") {
             root.askEdit(row)
         } else if (id === "analyse") {

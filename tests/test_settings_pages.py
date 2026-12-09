@@ -811,14 +811,16 @@ def test_the_git_dialog_keeps_what_was_typed_when_the_add_is_refused(
     app.key(Key.Key_Tab)
     app.type("v2")
     plugins = app.bridges.plugins
-    plugins._job = object()  # something else is being done: addGit is refused as busy
+    plugins.launching = lambda key=None: (
+        True
+    )  # something else is being done: addGit is refused as busy
     app.key(Key.Key_Return)
     app.settle()
     assert open_state(app, "gitDialog")
     assert text_of(app, "gitAddress") == "https://example.org/lab/plugin.git"
     assert text_of(app, "gitRef") == "v2"
     assert app.find("gitAddress").property("errorText") != ""
-    plugins._job = None
+    del plugins.launching
 
 
 @needs_git

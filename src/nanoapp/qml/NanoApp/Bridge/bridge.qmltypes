@@ -899,14 +899,14 @@ Module {
         Property { name: "items"; type: "QVariantList"; notify: "itemsChanged"; index: 0; isReadonly: true }
         Property { name: "busy"; type: "bool"; notify: "busyChanged"; index: 1; isReadonly: true }
         Property { name: "message"; type: "QVariantMap"; notify: "messageChanged"; index: 2; isReadonly: true }
-        Signal { name: "itemsChanged" }
-        Signal { name: "busyChanged" }
-        Signal { name: "messageChanged" }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QString" }
         }
+        Signal { name: "itemsChanged" }
+        Signal { name: "busyChanged" }
+        Signal { name: "messageChanged" }
         Method { name: "refresh" }
         Method {
             name: "addFolder"

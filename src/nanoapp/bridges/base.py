@@ -251,7 +251,7 @@ class Bridge(QObject, metaclass=_Kit):
         job.thread = threading.Thread(
             target=_run_launch,
             args=(weakref.ref(self), job),
-            name=f"nanoapp-{key}",
+            name=f"nanoapp-run-{key}",
             daemon=True,
         )
         job.thread.start()

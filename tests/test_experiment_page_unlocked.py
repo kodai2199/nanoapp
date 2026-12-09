@@ -35,7 +35,7 @@ def test_the_page_of_another_experiment_is_free_while_a_run_goes(
     assert page.inputs() and not any(h.property("enabled") for h in page.inputs())
     assert screen.texts("parametersCorner") == ["Locked while measuring"]
     other = other_page(page)
-    assert screen.texts("otherRunLine") == ["Transfer curve is running"]
+    assert screen.items("otherRunLine") == []
     assert other.inputs() and all(h.property("enabled") for h in other.inputs())
     assert screen.one("runNameInput").property("enabled")
     assert screen.one("runSampleInput").property("enabled")
@@ -83,7 +83,7 @@ def test_the_running_page_is_still_locked_after_a_visit_and_edits_stay(
     other = other_page(page)
     other.run.setName("next")
     screen.shown.settle()
-    screen.click(screen.one("otherRunShow"))
+    screen.shown.click(screen.one("runBarShow"))
     screen.shown.wait_until(
         lambda: page.run.experiment.get("ref") == run_fake.REF, "the run's page"
     )

@@ -57,7 +57,7 @@ def run(tmp_path):
     end are given back."""
     loans = []
 
-    def go(rig, roles, experiment, params=None, *, save=True, **more):
+    def go(rig, roles, experiment, params=None, *, save=True, meanwhile=None, **more):
         out = Outcome()
         out.loan = loan = rig.live.lend(roles)
         loans.append(loan)
@@ -86,6 +86,8 @@ def run(tmp_path):
                     kept=loan.kept,
                     **more,
                 )
+                if meanwhile is not None:  # while the run is going: `meanwhile(runner)`
+                    meanwhile(runner)
                 out.result = runner.wait(WAIT)
                 assert out.result is not None, "the run did not end"
             except Refused as error:

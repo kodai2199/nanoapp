@@ -15,6 +15,11 @@ nanoapp-sdk = { path = "../../../../nanoapp-sdk", editable = true }
 [tool.nanoapp]
 entries = [
   "keeps:keeps_gate",
+  "keeps:keeps_then_holds",
+  "keeps:keeps_then_calls",
+  "keeps:keeps_then_fails",
+  "keeps:keeps_then_instrument_error",
+  "keeps:keeps_then_dies",
   "keeps:uses_drain",
   "keeps:uses_gate",
   "keeps:refused",
@@ -30,6 +35,91 @@ entry = "keeps:keeps_gate"
 kind = "experiment"
 format = 2
 name = "Keeps the gate on"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"], at_end = ["keep", "zero"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+parameters = [
+  { name = "level", type = "float", unit = "V", default = 0.5 },
+]
+
+[[tool.nanoapp.declared]]
+entry = "keeps:keeps_then_holds"
+kind = "experiment"
+format = 2
+name = "Keeps the gate, then waits"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"], at_end = ["keep", "zero"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+parameters = [
+  { name = "level", type = "float", unit = "V", default = 0.5 },
+]
+
+[[tool.nanoapp.declared]]
+entry = "keeps:keeps_then_calls"
+kind = "experiment"
+format = 2
+name = "Keeps the gate, then keeps calling"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"], at_end = ["keep", "zero"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+parameters = [
+  { name = "level", type = "float", unit = "V", default = 0.5 },
+]
+
+[[tool.nanoapp.declared]]
+entry = "keeps:keeps_then_fails"
+kind = "experiment"
+format = 2
+name = "Keeps the gate, then fails"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"], at_end = ["keep", "zero"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+parameters = [
+  { name = "level", type = "float", unit = "V", default = 0.5 },
+]
+
+[[tool.nanoapp.declared]]
+entry = "keeps:keeps_then_instrument_error"
+kind = "experiment"
+format = 2
+name = "Keeps the gate, then the instrument refuses"
+roles = [
+  { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"], at_end = ["keep", "zero"] },
+  { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
+]
+columns = [
+  { name = "vg", unit = "V" },
+]
+plots = []
+parameters = [
+  { name = "level", type = "float", unit = "V", default = 0.5 },
+]
+
+[[tool.nanoapp.declared]]
+entry = "keeps:keeps_then_dies"
+kind = "experiment"
+format = 2
+name = "Keeps the gate, then the process dies"
 roles = [
   { name = "gate", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"], at_end = ["keep", "zero"] },
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },

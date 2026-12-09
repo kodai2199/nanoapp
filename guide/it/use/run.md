@@ -42,9 +42,10 @@ fine di quella in corso, mentre **Aggiungi alla coda**{.ui} (o <kbd>Ctrl ↵</kb
 misura e il tempo ("In corso: 00:38").
 
 Comunque finisca una misura (l’esperimento arriva in fondo, si preme **Ferma**{.ui} o c’è un errore), NanoApp porta a zero tutte
-le uscite. Fa eccezione il canale la cui opzione **Alla fine**{.ui} è **Lascia acceso**{.ui}: resta acceso così com’è, sia dopo
-una misura **Completata**{.ui} sia dopo una **Fermata**{.ui} o una **Fallita**{.ui}, e la riga del risultato lo nomina ("gate
-lasciato acceso a 1.200 V"). Per azzerarlo in seguito si usa **Tutte le uscite a 0 V**{.ui} sul banco.
+le uscite. Fa eccezione il canale la cui opzione **Alla fine**{.ui} è **Lascia acceso**{.ui}: resta acceso così com’è dopo
+una misura **Completata**{.ui} o **Fermata**{.ui}, e la riga del risultato lo nomina ("gate
+lasciato acceso a 1.200 V"). Per azzerarlo in seguito si usa **Tutte le uscite a 0 V**{.ui} sul banco. Dopo una misura
+**Fallita**{.ui} non ci sono eccezioni: NanoApp prova a portare a zero tutti i canali, anche quelli lasciati accesi.
 
 ```mermaid
 flowchart LR
@@ -157,8 +158,8 @@ righe selezionate.
 Una misura fallisce quando l’esperimento si interrompe per un errore, quando il suo programma si chiude, quando uno strumento
 smette di rispondere o quando i dati non si riescono a salvare. Fallisce anche se alla fine un’uscita non si riesce a portare a
 zero: in quel caso perfino una misura fermata o già conclusa risulta **Fallita**{.ui} e **NON in sicurezza**{.ui}. NanoApp
-conserva tutti i punti già misurati e porta le uscite a zero, tranne un canale impostato su **Lascia acceso**{.ui}, che dopo un
-fallimento resta acceso come dopo qualsiasi altra fine. L’etichetta della misura è **Fallita**{.ui}.
+conserva tutti i punti già misurati e prova a portare a zero tutte le uscite, anche un canale impostato su **Lascia acceso**{.ui}. Uno strumento
+che non riesce a raggiungere risulta **NON in sicurezza**{.ui}. L’etichetta della misura è **Fallita**{.ui}.
 
 ![Una misura fallita](../assets/pictures/run-failed.png)
 

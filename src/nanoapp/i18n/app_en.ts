@@ -4155,6 +4155,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Paused: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Running: %1 · %2 left</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4283,6 +4287,10 @@
     </message>
     <message>
         <source>Running %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paused %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

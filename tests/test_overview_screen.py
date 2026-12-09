@@ -411,3 +411,19 @@ def test_the_hints_follow_the_card_in_focus(overview: Overview) -> None:
         for h in screen.find("overviewScreen").property("hints").toVariant()
     ]
     assert labels == ["projects", "cards", "Open runs", "sections"]
+
+
+def test_the_runs_card_says_paused_while_the_run_is_held(
+    experiments_screen: Make,
+) -> None:
+    found = open_run(experiments_screen, "paused")
+    screen = found.screen
+    assert screen.shown.bridges.shell.setSection("overview")
+    screen.shown.wait_until(
+        lambda: says(screen, "runsState").startswith("Paused: "), "paused"
+    )
+    assert "S12" in says(screen, "runsState")
+    screen.shown.bridges.language.setLanguage("it")
+    screen.shown.wait_until(
+        lambda: says(screen, "runsState").startswith("In pausa: "), "Italian"
+    )

@@ -483,3 +483,24 @@ def test_a_form_that_cannot_run_is_not_added_but_a_run_going_does_not_refuse(
     done = dones(queue_set.queue)
     queue_set.queue.add()
     until(lambda: done, what="the entry added")
+
+
+def test_outputs_a_run_moves_do_not_keep_a_form_out_of_the_queue(
+    queue_set: QueueSet,
+) -> None:
+    control = ready(queue_set)
+    run = queue_set.rs.run
+    control.blockers = (
+        Blocker("run-active", ("Sweep",)),
+        Blocker("output-not-zero", ("gate", 5.5)),
+    )
+    run.setName("c")
+    until(lambda: run.blocker.get("code") == "run-active", what="the check")
+    assert run.ownBlocker == {}
+    done = dones(queue_set.queue)
+    queue_set.queue.add()
+    until(lambda: done, what="the entry added")
+    # with no run going the same output is the form's own reason
+    control.blockers = (Blocker("output-not-zero", ("gate", 5.5)),)
+    run.setName("d")
+    until(lambda: run.ownBlocker.get("code") == "output-not-zero", what="its own")

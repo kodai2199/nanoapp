@@ -1661,6 +1661,12 @@ class Run(Bridge):
             blocker = {}
         # what is wrong with the form itself: a run going (or the bench moving) passes with the run
         own = blocker
+        # a run going moves the outputs itself: they are zero again when the form's turn comes
+        passing = (
+            (*_PASSING, "output-not-zero")
+            if any(b.code == "run-active" for b in blockers)
+            else _PASSING
+        )
         if blocker.get("code") in _PASSING:
             own = next(
                 (
@@ -1673,7 +1679,7 @@ class Run(Bridge):
                         ),
                     }
                     for b in blockers
-                    if b.code not in _PASSING
+                    if b.code not in passing
                 ),
                 {},
             )

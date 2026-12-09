@@ -167,8 +167,8 @@ def quantity(value: object, unit: str) -> str:
 
     Every digit the number has is kept (the shortest text that reads back to it: 0.12345 A is
     "123.45 mA", 1000.5 Hz "1.0005 kHz"), so two different values never read the same; only the
-    prefix is chosen. Volts stay volts down to 1 mV and go to mV below that ("0.2 mV"), as the app
-    writes them. A text that is no number stays as written; no number at all is a dash alone; no
+    prefix is chosen. Volts are never prefixed, as in a reading: 0.0002 V stays "0.0002 V" and
+    1500 V "1500 V". A text that is no number stays as written; no number at all is a dash alone; no
     unit gives the number alone.
     """
     if isinstance(value, str):
@@ -184,12 +184,8 @@ def quantity(value: object, unit: str) -> str:
         return amount(0, unit)
     number = _decimal(value)
     step = 0
-    if unit and not prefixed(unit):
+    if unit and unit != "V" and not prefixed(unit):
         step = max(-15, min(9, number.adjusted() // 3 * 3))
-        if unit == "V" and abs(value) >= 1e-3:
-            step = max(0, step)
-        elif unit == "V":
-            step = -3
     text = format(number.scaleb(-step).normalize(), "f")
     shown = PREFIXES[step] + unit
     return f"{text} {shown}" if shown else text

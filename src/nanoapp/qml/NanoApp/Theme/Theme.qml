@@ -35,8 +35,8 @@ QtObject {
     readonly property color danger: dark ? "#ff9a9a" : "#b42318"
     readonly property color dangerSurface: dark ? "#2a1214" : "#fef3f2"
     readonly property color scrim: dark ? "#99000000" : "#66000000"
-    // The Frame look (M4.1), named by role; values from specs/m4_1_frame/start.html (light) and
-    // run.html (dark).
+    // The Frame look (M4.1), named by role; values as first drawn in the Frame look sheet
+    // (since dropped; the rules are in specs/tech_stack.html, "Look").
     readonly property color surfaceSide: dark ? "#0f131a" : "#f6f7f9"
     readonly property color surfaceCanvas: dark ? "#0b0e14" : "#ffffff"
     readonly property color surfaceCard: dark ? "#111620" : "#ffffff"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Moved out of ci.yml unchanged: runs from the repository root.
 set -eo pipefail
-# The AppImage (specs/m7_appimage.html): the Linux zip in an AppDir, packed by appimagetool with the static
+# The AppImage (specs/tech_stack.html, "AppImage"): the Linux zip in an AppDir, packed by appimagetool with the static
 # type-2 runtime, both pinned and checked by sha256 in the script. Then its --version through the runtime,
 # and the self-test (plugin workers on the simulated source meter) from two read-only mounts at once,
 # each at its own path; where FUSE cannot mount, from two extracted copies made read-only.

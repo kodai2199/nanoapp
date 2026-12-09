@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M8.0.1 Consolidation</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.5;overflow-x:auto}</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.0.1</span><span class="badge badge-success">Version 1.0</span><span class="badge badge-outline">Spec and plan</span><span class="badge badge-outline">Before M8.1</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8.0.1 · Consolidation</h1>
+  <p class="text-xl opacity-90 max-w-3xl">From a stack of layers added at different times in different styles to one system with one way of doing each thing. Nothing the user sees is taken away; everything a change has to go through gets smaller, single and tested.</p>
+  <div class="alert alert-info max-w-4xl"><span>Asked on 9 December after the <a class="link" href="review_2026_12_09.html">design review</a>: P1 to P10 before M8.1, and the rest of what the review found, "a state of the art, elegant, modular, stable, fast, consistent, usable, tested system". This page is the spec and the plan together; the decisions it makes by default are marked <span class="badge badge-sm badge-warning">default</span> and can be changed by annotation.</span></div>
+</header>
+
+<section class="space-y-4" id="principles"><h2 class="text-2xl font-bold">Five rules every stage follows</h2>
+  <ol class="list-decimal pl-6 space-y-1 max-w-4xl">
+    <li><b>One way per thing.</b> One model per fact (a kind, a manifest, a record), one helper per job (a bridge property, a background job, an error line), one word per concept.</li>
+    <li><b>Small modules along real seams.</b> No module over ~800 lines, no QML file over ~400, nesting at most five levels; split where responsibilities differ, not by line count.</li>
+    <li><b>Decisions out of the view.</b> QML lays out and binds; choosing, guarding and formatting live in Python where a plain test reaches them.</li>
+    <li><b>Strangler, never big bang.</b> Each stage lands as its own pull request with the whole suite green; the old path goes in the same PR that the new one arrives.</li>
+    <li><b>Tests prove behaviour.</b> A test is named for what it proves and sits at the lowest layer that can prove it; UI tests keep one walk per screen and the interactions only the UI has.</li>
+  </ol>
+  <p class="max-w-4xl"><span class="badge badge-sm badge-warning">default</span> Each stage is its own pull request, merged on green, instead of one pull request for the milestone: a refactor of this size is only safe in small steps.</p>
+</section>
+
+<section class="space-y-4" id="stages"><h2 class="text-2xl font-bold">The stages</h2>
+  <p class="max-w-4xl">Waves run in parallel where their files do not meet; each wave starts when the one before has merged.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Wave</th><th>Stage</th><th>Review item</th><th>Touches</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="3">1</td><td><b>A · CI diet</b></td><td>P1</td><td><code class="p">.github/</code>, <code class="p">scripts/</code></td></tr>
+      <tr><td><b>B · Words: keep and hold</b></td><td>P2</td><td>SDK kinds, worker, core, QML words, guide, plugins' manifests</td></tr>
+      <tr><td><b>C · Core names and errors</b></td><td>P5</td><td>core (names only)</td></tr>
+      <tr><td rowspan="3">2</td><td><b>D · One manifest model</b></td><td>P4</td><td>SDK manifest, core <code class="p">declared</code>, <code class="p">live._Kind</code>, <code class="p">cli</code></td></tr>
+      <tr><td><b>E · Bridge kit</b></td><td>P3</td><td><code class="p">src/nanoapp/bridges/</code></td></tr>
+      <tr><td><b>F · QML kit</b></td><td>review QML 4–6</td><td>Controls: card, row, form dialog, choice list; Words hold strings only</td></tr>
+      <tr><td rowspan="3">3</td><td><b>G · One run state machine</b></td><td>P8</td><td>core <code class="p">runner</code>, <code class="p">runcontrol</code>, <code class="p">runqueue</code>, <code class="p">runstate</code></td></tr>
+      <tr><td><b>H · SDK structure and authoring</b></td><td>P10, P7 (<code class="p">_worker</code>)</td><td>SDK, first-party plugins</td></tr>
+      <tr><td><b>I · Screens: actions and shell</b></td><td>P9, P7 (Main.qml)</td><td>Main.qml, screens, Hints</td></tr>
+      <tr><td rowspan="3">4</td><td><b>J · Bench model split</b></td><td>P7 (<code class="p">live.py</code>), review core 5, 7, 9</td><td>core <code class="p">live/</code>, views, threads, small utilities</td></tr>
+      <tr><td><b>K · Run bridge and big screens split</b></td><td>P7 (<code class="p">run.py</code>, Runs, Bench, Experiment)</td><td>bridges, screens</td></tr>
+      <tr><td><b>L · Tests by behaviour</b></td><td>P6</td><td><code class="p">tests/</code>, fakes out of <code class="p">src/nanoapp</code></td></tr>
+      <tr><td>5</td><td><b>M · Review again</b></td><td>all</td><td>the same five lenses as on 9 December; the numbers below must hold</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-6" id="contracts"><h2 class="text-2xl font-bold">What each stage delivers</h2>
+
+  <div class="space-y-2"><h3 class="text-lg font-bold">A · CI diet (P1)</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>A pull request runs: changes, lint, SDK on Python 3.11 and 3.14 (Linux), the plugins (Linux, 3.11 and 3.14), and the tests on Linux in shares.</li>
+    <li>Windows and macOS run in full on every push to <code class="p">master</code>, every night, on <code class="p">workflow_dispatch</code>, on a tag, and on a pull request that touches what differs per system (<code class="p">shortcuts.py</code>, <code class="p">identity.py</code>, <code class="p">app.py</code>, <code class="p">packaging/</code>, <code class="p">scripts/build_*</code>, the workflow) or carries the label <code class="p">full-ci</code>.</li>
+    <li>The packaging jobs (package, install, zip, installers, packages-check) run only when packaging could have changed, and always on <code class="p">master</code>, nightly and tags.</li>
+    <li>Required check names stay as they are: a summary job reports success when its system was not needed, and says so in its log. Branch protection is not touched.</li>
+    <li>One composite action sets up uv, the Qt environment and the cache; inline PowerShell and bash longer than a few lines move into <code class="p">scripts/</code>, with tests.</li>
+    <li>A failed nightly or <code class="p">master</code> run opens (or updates) one issue titled after the job.</li>
+    <li>Done when: a Linux-only PR finishes in under 15 minutes; <code class="p">ci.yml</code> is under 700 lines.</li>
+  </ul></div>
+
+  <div class="space-y-2"><h3 class="text-lg font-bold">B · Words: keep and hold (P2)</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>A channel's ending is <code class="p">"zero"</code> or <code class="p">"keep"</code>: the channel <b>stays on</b>. In the UI: "Zero" / "Keep on" ("Azzera" / "Lascia acceso"). A channel left on by a run is a <b>kept</b> channel (<code class="p">kept</code>, <code class="p">KeptChannel</code>, <code class="p">started_kept</code>).</li>
+    <li>"Hold" is the queue's alone: hold points, a held queue, Hold after this run.</li>
+    <li>The words list gains both, and the retired-names test retires <code class="p">at_end="hold"</code>, <code class="p">held</code> for channels and their Italian.</li>
+    <li><span class="badge badge-sm badge-warning">default</span> Record format 3; format 2 is refused with one sentence, as format 1 was. Nothing real has been measured with 0.1.0 (no real instrument drivers until M9). SDK 0.7.0; the plugins' manifests regenerated.</li>
+  </ul></div>
+
+  <div class="space-y-2"><h3 class="text-lg font-bold">C · Core names and errors (P5)</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><code class="p">record.Bench</code> → <code class="p">BenchSnapshot</code>; <code class="p">runqueue.Entry</code> → <code class="p">QueueEntry</code>; <code class="p">plugins.Entry</code> → <code class="p">PluginEntry</code>; <code class="p">runner.Settings</code> → <code class="p">RunSettings</code>.</li>
+    <li><code class="p">nanoapp_core.errors</code>: one <code class="p">Refused</code> family (<code class="p">BenchRefused</code>, <code class="p">RunRefused</code>, <code class="p">StoppedBeforeStart</code> as subclasses with a <code class="p">code</code> and a <code class="p">detail</code>); the soft import cycle live → runner → runcontrol → live goes.</li>
+    <li>No import aliases left in the core (<code class="p">bench_module</code> and the like).</li>
+  </ul></div>
+
+  <div class="space-y-2"><h3 class="text-lg font-bold">D · One manifest model (P4)</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><code class="p">nanoapp_sdk.manifest</code> gains a read-only, standard-library model of a manifest (<code class="p">Manifest</code>, <code class="p">KindSpec</code>, <code class="p">DriverSpec</code>, <code class="p">ExperimentSpec</code>, <code class="p">AnalysisSpec</code>, <code class="p">RoleSpec</code>, <code class="p">ColumnSpec</code>) and the one parser that builds it from the file. The SDK writes manifests with the same classes it reads them with.</li>
+    <li>Core uses it: <code class="p">declared.py</code> goes; <code class="p">live._Kind</code> goes; <code class="p">cli.py</code> and <code class="p">worker.check_declared</code> compare models, not dicts.</li>
+    <li>Done when: adding a field to a kind is one edit in the SDK plus its use.</li>
+  </ul></div>
+
+  <div class="space-y-2"><h3 class="text-lg font-bold">E · Bridge kit (P3)</h3>
+<pre class="code">class Run(Bridge):
+    busy = state(bool, False)            # a Property with its notify signal; assigning emits once if changed
+    title = state(str, "")
+
+    @action("start")                     # one guard: exceptions become refused("start", code, detail)
+    def start(self) -> None:
+        self.launch("start", lambda: self._control.start(self._request()),   # latest wins per key
+                    done=self._started)</pre>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><code class="p">bridges/base.py</code>: <code class="p">state(type, default)</code>, <code class="p">@action(name)</code>, <code class="p">launch(key, work, done)</code> with "latest wins per key" (no more <code class="p">_token</code>, <code class="p">_seq</code>, <code class="p">epoch</code>), one <code class="p">refused(action, code, detail)</code> signal with a string detail, one <code class="p">one_line</code>.</li>
+    <li>Every bridge moves to it; bench's and runs' <code class="p">_Job</code>, the six <code class="p">_one_line</code>s, <code class="p">run._safely</code> and the <code class="p">failed</code> signal go. QML handles one error signal.</li>
+    <li>Done when: no bridge declares a signal by hand for a plain property; <code class="p">except Exception</code> appears only inside the kit.</li>
+  </ul></div>
+
+  <div class="space-y-2"><h3 class="text-lg font-bold">F · QML kit</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>Controls gain <code class="p">AppCard</code> (frame, heading, actions, a content slot), <code class="p">AppRow</code> (the row every list uses: selection, focus ring, menu), <code class="p">AppFormDialog</code> (ready, error line, Enter/Esc, first field focus) and <code class="p">AppChoiceList</code> (keyboard list with Up/Down/Home/End).</li>
+    <li>The 9 sheets, 8 dialogs, ~15 cards and ~6 rows are rebuilt on them; each keeps its look, its <code class="p">objectName</code>s and its texts.</li>
+    <li>The six <code class="p">*Words.qml</code> hold strings and plural rules only; formatting moves to one <code class="p">Format</code> singleton backed by Python.</li>
+  </ul></div>
+
+  <div class="space-y-2"><h3 class="text-lg font-bold">G · One run state machine (P8)</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><code class="p">runstate.py</code> becomes the one owner of a run's and the queue's state: a pure transition function <code class="p">(state, event) → (state, effects)</code>, tested exhaustively without threads.</li>
+    <li>One actor thread applies events in order and carries out effects; <code class="p">Runner</code>, <code class="p">RunControl</code> and <code class="p">RunQueue</code> send it events and read snapshots. Their own locks go; the worker's pipe reader and the bench's walk thread stay, and talk to it by events.</li>
+    <li>Done when: the run machinery holds one lock (the actor's queue), lock-order comments are gone, and a stress test (start, stop, queue, close, worker crash, in random order, 10 000 times) never deadlocks or leaks a worker.</li>
+  </ul></div>
+
+  <div class="space-y-2"><h3 class="text-lg font-bold">H · SDK structure and authoring (P10, P7)</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>Subpackages by concern: <code class="p">declare/</code> (experiment, analysis, driver share one signature reader and one <code class="p">refuse</code>), <code class="p">runtime/</code> (run, engine, control), <code class="p">transport/</code> (protocol, the worker split into supervision, run and driver dispatch), <code class="p">tooling/</code> (cli, manifest, testing). The public names do not move.</li>
+    <li>Authoring: <code class="p">label</code> defaults to the argument's name made readable; translations go in one <code class="p">strings</code> table per plugin (<code class="p">strings.toml</code>, keyed by argument and column); analyses name experiments by id; an analysis' <code class="p">Runs</code> takes units from the experiment's columns; one <code class="p">Column</code> type for both; <code class="p">elapsed</code> documented; <code class="p">RoleSpec</code> and <code class="p">LayoutError</code> no longer exported.</li>
+    <li>Done when: <code class="p">transfer_curve.py</code>'s declaration is under 25 lines; the guide's first experiment teaches at most eight ideas.</li>
+  </ul></div>
+
+  <div class="space-y-2"><h3 class="text-lg font-bold">I · Screens: actions and shell (P9, P7)</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>One <code class="p">AppActions</code> per screen: a list of <code class="p">{key, label, enabled, run}</code> that makes the <code class="p">Shortcut</code>s and feeds the Hints, so a hint cannot exist without its key and the other way round. The hundred <code class="p">Keys.on…</code> handlers shrink to the list navigation the kit cannot do.</li>
+    <li>Main.qml splits into <code class="p">Shell</code> (frame, side bar, screen stack), <code class="p">Overlays</code> (one host for sheets and dialogs, opened by name) and the actions; its decisions (which sheet, leave guards) move to a <code class="p">Navigator</code> bridge.</li>
+  </ul></div>
+
+  <div class="space-y-2"><h3 class="text-lg font-bold">J · Bench model split (P7 and the core's smaller smells)</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><code class="p">live.py</code> becomes <code class="p">live/</code>: <code class="p">views.py</code> (the frozen views), <code class="p">limits.py</code> (pure parsing and rules), <code class="p">walk.py</code> (the stepping thread), <code class="p">bench.py</code> (the façade the app uses).</li>
+    <li>One small <code class="p">Service</code> helper for the core's threads (start, stop, join, named); validation of a run request once, at the entry; <code class="p">jsonio</code> for reading and writing JSON; <code class="p">_now</code> and <code class="p">_plain</code> once.</li>
+  </ul></div>
+
+  <div class="space-y-2"><h3 class="text-lg font-bold">K · Run bridge and big screens split (P7)</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>The Run bridge splits into <code class="p">RunForm</code>, <code class="p">RunConfirm</code> and <code class="p">RunLog</code> behind one small façade; Runs and Bench bridges likewise along their seams.</li>
+    <li>RunsScreen, BenchScreen, ExperimentPage and OverviewScreen become regions of at most ~400 lines each, on the QML kit.</li>
+  </ul></div>
+
+  <div class="space-y-2"><h3 class="text-lg font-bold">L · Tests by behaviour (P6)</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>Test files named for what they prove, in folders by area (<code class="p">tests/sdk</code>, <code class="p">tests/core</code>, <code class="p">tests/bridges</code>, <code class="p">tests/screens</code>, <code class="p">tests/packaging</code>); the <code class="p">_fix</code>, <code class="p">_final</code>, <code class="p">_polish</code>, <code class="p">_m64</code> files merged into them.</li>
+    <li>One screen harness (load a screen with fakes, find by handle, press keys, wait for a condition) replaces the nine <code class="p">*_support.py</code>; tests reach screens through declared handles (<code class="p">readonly property alias</code>), not discovered <code class="p">objectName</code>s.</li>
+    <li>The fakes (<code class="p">_run_fake</code>, <code class="p">_bench_fake</code>, <code class="p">_runs_fake</code>) and <code class="p">shots.py</code> leave the app package for <code class="p">tools/</code>.</li>
+    <li>Done when: <code class="p">pytest --quick</code> takes under 2 minutes on 8 workers; no test file is named after a change.</li>
+  </ul></div>
+</section>
+
+<section class="space-y-4" id="numbers"><h2 class="text-2xl font-bold">The numbers stage M checks</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Measure</th><th>9 Dec</th><th>Target</th></tr></thead>
+    <tbody>
+      <tr><td>Largest Python module</td><td>3709 (<code class="p">live.py</code>)</td><td>≤ 800</td></tr>
+      <tr><td>Largest QML file</td><td>1355 (Main.qml)</td><td>≤ 400</td></tr>
+      <tr><td>Shapes of a kind</td><td>4</td><td>1</td></tr>
+      <tr><td>Locks in the run machinery</td><td>12+</td><td>1</td></tr>
+      <tr><td>Hand-written <code class="p">xChanged</code> signals in bridges</td><td>~125</td><td>0</td></tr>
+      <tr><td>Meanings of "hold"</td><td>4</td><td>1</td></tr>
+      <tr><td><code class="p">ci.yml</code></td><td>1289 lines; 17 of 40 runs green</td><td>≤ 700 lines; a Linux PR under 15 min</td></tr>
+      <tr><td><code class="p">pytest --quick</code>, 8 workers</td><td>~3.5 min</td><td>&lt; 2 min</td></tr>
+      <tr><td>Test files named after a change</td><td>12+</td><td>0</td></tr>
+      <tr><td>Lines of a minimal experiment's declaration</td><td>~50</td><td>&lt; 25</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>New features (M8.1's map, series and index wait for it); a new look (the components keep theirs).</li>
+    <li>The record's points file format (JSON lines stays; Parquet when a large map shows the need).</li>
+  </ul>
+</section>
+
+<section class="space-y-2" id="amend"><h2 class="text-2xl font-bold">Versions</h2>
+  <p>1.0 · 9 Dec 2026 · Spec and plan, from the design review's P1 to P10 and the remaining findings, all asked for before M8.1.</p>
+</section>
+
+</main>
+</body>
+</html>

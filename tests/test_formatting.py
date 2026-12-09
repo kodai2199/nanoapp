@@ -20,11 +20,11 @@ from nanoapp.formatqml import Format, local_time, written
         (2.5e-3, "mV", "0.00250 mV"),
         (0, "A", "0 A"),
         (3, "", "3.00 "),
-        (None, "V", "– V"),
-        ("0.5", "A", "– A"),
+        (None, "V", "–"),
+        ("0.5", "A", "–"),
         (math.nan, "", "–"),
-        (math.inf, "A", "– A"),
-        (True, "A", "– A"),
+        (math.inf, "A", "–"),
+        (True, "A", "–"),
     ],
 )
 def test_a_reading_is_written_as_the_bench_writes_it(
@@ -86,5 +86,123 @@ def test_the_slots_are_the_functions() -> None:
     assert api.duration(65) == "01:05"
     assert api.elapsed(65) == "1:05"
     assert api.fixed(1.25, 1) == "1.3"
+    assert api.quantity(1e9, "Hz") == "1 GHz"
     assert api.when("2026-05-21T14:03:17+00:00", "en") != ""
     assert api.day("junk", True, "en") == ""
+
+
+def test_an_amount_without_a_value_is_a_dash_alone_not_a_dash_and_a_unit() -> None:
+    assert formatting.amount("–", "A") == "–"
+    assert formatting.amount(None, "A") == "–"
+    assert formatting.amount("", "V") == "–"
+    assert formatting.amount(0, "A") == "0 A"
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "text"),
+    [
+        (1e9, "Hz", "1 GHz"),
+        ("1000000000", "Hz", "1 GHz"),
+        (102000, "Hz", "102 kHz"),
+        (0.001, "V", "0.001 V"),
+        (1.0, "V", "1 V"),
+        (0.0, "s", "0 s"),
+        (3, "", "3"),
+        (2.5e-3, "mV", "0.0025 mV"),
+        ("abc", "V", "abc V"),
+        (0.0002, "V", "0.0002 V"),
+        (0.0004, "V", "0.0004 V"),
+        (1e-6, "V", "0.000001 V"),
+        (1500, "V", "1500 V"),
+        (1000.5, "Hz", "1.0005 kHz"),
+        (1000, "Hz", "1 kHz"),
+        (0.12345, "A", "123.45 mA"),
+        (0, "V", "0 V"),
+        (-0.0, "V", "0 V"),
+        (-0.0002, "V", "-0.0002 V"),
+        (math.nan, "V", "–"),
+        (math.inf, "Hz", "–"),
+        (-math.inf, "", "–"),
+        ("nan", "V", "–"),
+    ],
+)
+def test_a_limit_is_written_with_the_si_prefix_readings_use(
+    value: object, unit: str, text: str
+) -> None:
+    assert formatting.quantity(value, unit) == text
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        (9.995, "10"),
+        (-9.995, "-10"),
+        (6.605, "6.61"),
+        (0.4, "0.4"),
+        (0.0, "0"),
+        (-0.0, "0"),
+        (1234.5, "1230"),
+        (999.5, "1000"),
+        (-1e-12, "-1e-12"),
+        (2.5e-7, "2.5e-7"),
+        (0.00001, "0.00001"),
+    ],
+)
+def test_three_significant_digits_round_half_up_like_a_reading(
+    value: float, text: str
+) -> None:
+    assert formatting.significant(value) == text
+
+
+def test_a_map_and_a_reading_round_one_number_the_same_way() -> None:
+    from nanoapp import mapitem
+
+    assert formatting.reading(9.995, "A").startswith("10.0")
+    assert mapitem._sig(9.995) == "10"
+    assert mapitem._places(9.995) == 0
+    assert mapitem._text(0.125, 2) == "0.13"
+
+
+def test_a_log_stamp_shows_as_local_clock_time() -> None:
+    from datetime import datetime
+
+    stamp = "2026-12-09T19:36:41.825+00:00"
+    local = datetime.fromisoformat(stamp).astimezone().strftime("%H:%M:%S")
+    assert formatting.clock(stamp) == local
+    assert formatting.clock("14:02:13") == "14:02:13"  # already a clock time
+    assert formatting.clock("") == ""
+    assert formatting.clock("garbage") == "garbage"
+
+
+def test_two_distinct_typed_values_never_read_the_same() -> None:
+    values = [
+        0.0002,
+        0.0004,
+        0.001,
+        0.0012,
+        1000,
+        1000.5,
+        1000.25,
+        0.12345,
+        0.1234,
+        102000,
+        102001,
+        1e9,
+        1e9 + 1,
+    ]
+    for unit in ("V", "A", "Hz", "mV", ""):
+        texts = [formatting.quantity(v, unit) for v in values]
+        assert len(set(texts)) == len(values), (unit, texts)
+
+
+def test_a_stamp_out_of_the_calendar_stays_as_written() -> None:
+    stamp = "9999-12-31T23:59:59-05:00"
+    assert formatting.clock(stamp) == stamp
+    assert Format().clock(stamp, "en") == stamp
+    assert Format().when(stamp, "en") == ""
+
+
+def test_the_slot_and_the_function_write_the_same_clock() -> None:
+    stamp = "2026-12-09T19:36:41.825+00:00"
+    assert Format().clock(stamp, "it") == formatting.clock(stamp)
+    assert Format().clock("garbage", "en") == "garbage"

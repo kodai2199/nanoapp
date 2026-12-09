@@ -66,6 +66,7 @@ from nanoapp.bridges.runs import (
 )
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
+from nanoapp.formatting import clock
 from nanoapp.plot import BuiltPlot, MapSpec, plot_spec, title_ids
 
 log = logging.getLogger("nanoapp.run")
@@ -2709,7 +2710,10 @@ class Run(Bridge):
 
     def _on_lines(self, run: str, line: dict) -> None:
         self._pending_lines.append(
-            {k: str(line.get(k, "")) for k in ("time", "level", "source", "text")}
+            {
+                **{k: str(line.get(k, "")) for k in ("level", "source", "text")},
+                "time": clock(line.get("time", "")),  # the core's stamp, local HH:MM:SS
+            }
         )
         if not self._lines_timer.isActive():
             self._lines_timer.start()

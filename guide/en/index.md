@@ -39,7 +39,7 @@ How a run comes about:
 
 ```mermaid
 flowchart LR
-  exp[Experiment]:::plugin --> val[Values]
+  exp[Experiment]:::plugin --> val[Parameters]
   val -- Start --> run[Run]:::made
   val -- Add to queue --> que[Queue]:::queue --> run
   bench[Bench]:::project --> run

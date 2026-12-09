@@ -204,9 +204,9 @@ QtObject {
         case "not-an-integer":
             return qsTr("a whole number")
         case "below-min":
-            return qsTr("at least %1").arg(Format.amount(detail[0], detail[1] ?? ""))
+            return qsTr("at least %1").arg(Format.quantity(detail[0], detail[1] ?? ""))
         case "above-max":
-            return qsTr("at most %1").arg(Format.amount(detail[0], detail[1] ?? ""))
+            return qsTr("at most %1").arg(Format.quantity(detail[0], detail[1] ?? ""))
         case "not-a-choice":
             return qsTr("choose one of the list")
         case "unknown-parameter":
@@ -438,7 +438,7 @@ QtObject {
 
     // "vds = 0.2 V" for each parameter that differs, one entry of the queue.
     function differs(list) {
-        return list.map(item => qsTr("%1 = %2").arg(item.name).arg(Format.amount(item.text, item.unit))).join(" · ")
+        return list.map(item => qsTr("%1 = %2").arg(item.name).arg(Format.quantity(item.text, item.unit))).join(" · ")
     }
 
     // A detail from a signal as a JS array (a list from a signal is a list-like object, not always an array).
@@ -474,12 +474,12 @@ QtObject {
         case "not-an-integer":
             return qsTr("%1 is not a whole number").arg(detail[0])
         case "below-min":
-            return qsTr("%1 is below the lowest value, %2").arg(Format.amount(detail[0], unit)).arg(Format.amount(detail[1], unit))
+            return qsTr("%1 is below the lowest value, %2").arg(Format.quantity(detail[0], unit)).arg(Format.quantity(detail[1], unit))
         case "above-max":
-            return qsTr("%1 is above the highest value, %2").arg(Format.amount(detail[0], unit)).arg(Format.amount(detail[1], unit))
+            return qsTr("%1 is above the highest value, %2").arg(Format.quantity(detail[0], unit)).arg(Format.quantity(detail[1], unit))
         case "not-a-choice":
-            return qsTr("%1 is not one of: %2").arg(Format.amount(detail[0], unit))
-                .arg(listOf(detail[1]).map(choice => Format.amount(choice, unit)).join(", "))
+            return qsTr("%1 is not one of: %2").arg(Format.quantity(detail[0], unit))
+                .arg(listOf(detail[1]).map(choice => Format.quantity(choice, unit)).join(", "))
         case "not-numeric":
             return qsTr("%1 is not a number parameter").arg(labelOf(parameters, detail[0]))
         case "unknown-parameter":

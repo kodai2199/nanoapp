@@ -7,6 +7,7 @@ the screens show through here reads the same in every language, so none of it is
 from __future__ import annotations
 
 import math
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 DASH = "–"
@@ -65,7 +66,10 @@ def text_of(value: object) -> str:
 
 def amount(value: object, unit: str) -> str:
     """A number and its unit: "0.001 V" (no unit: the number alone)."""
-    return f"{text_of(value)} {unit}" if unit != "" else text_of(value)
+    text = text_of(value)
+    if text in ("", DASH):
+        return DASH  # no value: a dash alone, not "– A" (which reads like a minus)
+    return f"{text} {unit}" if unit != "" else text
 
 
 def minus(text: str) -> str:
@@ -128,8 +132,75 @@ def reading_parts(
 
 
 def reading(value: object, unit: str) -> str:
-    """A measured value as the screens show it: "0.500 V", "48.3 nA", "–" without a number."""
+    """A measured value as the screens show it: "0.500 V", "48.3 nA", "–" alone without a number."""
     number, shown = reading_parts(value, unit)
     if number == DASH:
-        return DASH + (f" {shown}" if shown else "")
+        return DASH
     return f"{number} {shown}"
+
+
+def significant(value: float, digits: int = 3) -> str:
+    """`value` to `digits` significant digits, half up like a reading, trailing zeros dropped.
+
+    ``significant(9.995)`` is "10", ``significant(0.4)`` "0.4"; plain digits, and an
+    exponent ("-1e-12") only below six decimals or far above the digits.
+    """
+    if not finite(value):
+        return DASH
+    if value == 0:
+        return "0"
+    number = _decimal(value)
+    rounded = number.quantize(
+        Decimal(1).scaleb(number.adjusted() - digits + 1), rounding=ROUND_HALF_UP
+    )
+    exponent = rounded.adjusted()
+    if exponent < -5 or exponent >= digits + 12:
+        return format(rounded.normalize(), "e").replace("e+", "e")
+    text = format(rounded, "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text
+
+
+def quantity(value: object, unit: str) -> str:
+    """A limit or a typed value with an SI prefix: ``quantity(1e9, "Hz")`` is "1 GHz".
+
+    Every digit the number has is kept (the shortest text that reads back to it: 0.12345 A is
+    "123.45 mA", 1000.5 Hz "1.0005 kHz"), so two different values never read the same; only the
+    prefix is chosen. Volts are never prefixed, as in a reading: 0.0002 V stays "0.0002 V" and
+    1500 V "1500 V". A text that is no number stays as written; no number at all is a dash alone; no
+    unit gives the number alone.
+    """
+    if isinstance(value, str):
+        try:
+            value = float(value)
+        except ValueError:
+            return amount(value, unit)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return amount(value, unit)
+    if not math.isfinite(value):
+        return DASH
+    if value == 0:
+        return amount(0, unit)
+    number = _decimal(value)
+    step = 0
+    if unit and unit != "V" and not prefixed(unit):
+        step = max(-15, min(9, number.adjusted() // 3 * 3))
+    text = format(number.scaleb(-step).normalize(), "f")
+    shown = PREFIXES[step] + unit
+    return f"{text} {shown}" if shown else text
+
+
+def local_time(stamp: object) -> datetime | None:
+    """An ISO stamp in local time; None when it is no stamp (or lies out of the calendar here)."""
+    try:
+        return datetime.fromisoformat(str(stamp)).astimezone()
+    except ValueError, OverflowError, OSError:
+        return None
+
+
+def clock(stamp: object) -> str:
+    """A log line's time as local ``HH:MM:SS``; a text that is no usable stamp stays as it is."""
+    text = str(stamp or "")
+    when = local_time(text)
+    return text if when is None else when.strftime("%H:%M:%S")

@@ -1208,6 +1208,12 @@ Module {
             Parameter { name: "unit"; type: "QString" }
         }
         Method {
+            name: "quantity"
+            type: "QString"
+            Parameter { name: "value"; type: "QVariant" }
+            Parameter { name: "unit"; type: "QString" }
+        }
+        Method {
             name: "fixed"
             type: "QString"
             Parameter { name: "value"; type: "double" }

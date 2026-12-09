@@ -338,3 +338,16 @@ def test_the_same_event_twice_changes_once():
     assert results.count(False) == 31
     assert [c.new for c in changes].count(S.STOPPING) == 1
     assert m.state is S.STOPPING
+
+
+@pytest.mark.parametrize("stopped, final", [(True, S.ABORTED), (False, S.FAILED)])
+def test_a_crash_after_stop_ends_the_run_stopped_and_a_crash_alone_failed(
+    stopped, final
+):
+    """What decides whether kept channels stay on (they do only after DONE or ABORTED)."""
+    m, _ = make()
+    m.started()
+    if stopped:
+        assert m.stop()
+    m.body_ended("crashed", "the process died")
+    assert m.machine.slot.run.outcome is final

@@ -159,7 +159,7 @@ arrivano. Una serie produce al massimo 200 misure, e ogni valore deve essere acc
 Per prima cosa si apre la misura con **Dettagli**{.ui} e se ne legge il messaggio (si veda
 [Se una misura non va a buon fine](run.md#failed)). In entrambi i casi i punti acquisiti fino a quel momento restano salvati.
 
-- **Fallita**{.ui}: l’esperimento si è chiuso con un errore. NanoApp ha poi portato a zero tutte le uscite, tranne quelle dei
+- **Fallita**{.ui}: l’esperimento si è chiuso con un errore. NanoApp ha poi provato a portare a zero tutte le uscite, anche quelle dei
   canali impostati su **Lascia acceso**{.ui}; l’etichetta
   **NON in sicurezza**{.ui} accanto a **Fallita**{.ui} indica che per uno non ha avuto conferma, e il banco lo segnala (si veda
   [Un’uscita non è a zero](#not-at-zero)). Il messaggio dice la causa:

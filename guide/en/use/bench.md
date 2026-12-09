@@ -221,7 +221,8 @@ refused while a zero is running.
 ## A channel kept on {#kept}
 
 An experiment ends a source in one of two ways: **Zero**{.ui}, back to 0 V, or **Keep on**{.ui}, which leaves it where it
-is with its output on (see [the form](experiments.md#roles-card)), to look at the sample under the applied field.
+is with its output on (see [the form](experiments.md#roles-card)), to look at the sample under the applied field. This holds when the run finishes or is stopped; a run that fails tries to
+bring every channel to zero, kept ones included.
 
 The channel's row reads **kept on at 0.500 V** in amber. Rows of channels of instruments that declare kinds, and rows of
 list roles, also have a **Zero**{.ui} button that brings it to 0 V in steps of at most **Largest jump**{.ui} (greyed

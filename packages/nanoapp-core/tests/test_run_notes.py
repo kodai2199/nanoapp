@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core.export import export_run_list
 from nanoapp_core.record import LOG, RECORD_FORMAT, RUN_FILE, read_json, write_json
-from nanoapp_core.datafolder import DataFolder, last_values, set_notes
+from nanoapp_core.datafolder import DataFolder, last_parameters, set_notes
 
 
 def record(started="2026-11-28T13:02:13.512+00:00", experiment="Transfer curve", **kw):
@@ -129,20 +129,20 @@ def test_last_values_is_the_newest_run_of_that_experiment(tmp_path) -> None:
         project / "other",
         record("2026-05-01T00:00:00.000+00:00", experiment="Output curve"),
     )
-    assert last_values(project, "Transfer curve") == {
+    assert last_parameters(project, "Transfer curve") == {
         "parameters": {"vds": 0.5},
         "sample": "S9",
     }
-    assert last_values(project, "Output curve")["parameters"] == {"vds": 0.1}
+    assert last_parameters(project, "Output curve")["parameters"] == {"vds": 0.1}
 
 
 def test_last_values_is_none_without_a_run(tmp_path) -> None:
     project = tmp_path / "g"
-    assert last_values(project, "Transfer curve") is None  # no folder at all
+    assert last_parameters(project, "Transfer curve") is None  # no folder at all
     project.mkdir()
-    assert last_values(project, "Transfer curve") is None
+    assert last_parameters(project, "Transfer curve") is None
     put(project / "r", record(experiment="Other"))
-    assert last_values(project, "Transfer curve") is None
+    assert last_parameters(project, "Transfer curve") is None
 
 
 def test_last_values_does_not_look_in_subprojects_or_at_broken_records(
@@ -163,9 +163,9 @@ def test_last_values_does_not_look_in_subprojects_or_at_broken_records(
         project / "noexp",
         {"format": RECORD_FORMAT, "started": "2027-01-01T00:00:00.000+00:00"},
     )
-    assert last_values(project, "Transfer curve") is None
+    assert last_parameters(project, "Transfer curve") is None
     put(project / "good", record("2026-01-01T00:00:00.000+00:00", sample=None))
-    assert last_values(project, "Transfer curve") == {
+    assert last_parameters(project, "Transfer curve") == {
         "parameters": {"vds": 0.1},
         "sample": "",
     }
@@ -298,4 +298,4 @@ def test_last_values_looks_at_experiment_runs_only(tmp_path) -> None:
             made_by={"kind": "analysis", "name": "Transfer curve"},
         ),
     )
-    assert last_values(project, "Transfer curve")["sample"] == "from run"
+    assert last_parameters(project, "Transfer curve")["sample"] == "from run"

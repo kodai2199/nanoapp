@@ -3,7 +3,7 @@
 import pytest
 
 from nanoapp_sdk import DeclarationError, driver, kinds
-from nanoapp_sdk.driver import DriverSpec
+from nanoapp_sdk.declare.driver import DriverSpec
 
 
 class Meter(kinds.SourceMeter):

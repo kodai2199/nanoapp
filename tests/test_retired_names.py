@@ -32,6 +32,15 @@ _HELD_CHANNEL = (
     r"|\bHeldChannel|started_held|holdOnly|hold_only|hold-only|mantenut[oiae]\b|canal[ei] mantenut"
 )
 
+# The fields of an experiment's form are its parameters; "value" is one number (a field's value, a limit, a
+# channel's set value, the stepping value of a series) and stays in that sense only.
+_FORM_VALUES = (
+    r"(?i)\buse (?:these|the|its|last) values|\busa(?:re)? (?:questi|i) valori|\bwith (?:its|their) values"
+    r"|\bi suoi valori|\bform of values|\bmodulo di valori|\bnamed with (?:your|its|the) values"
+    r"|\bfatto dai valori|\bstarts? from the last values|\blast values (?:in|of|used)\b|\bultimi valori"
+    r"|\bvalues of the run|\bvalori della misura|\b(?:form|run)'s values|\b(?:form|run) values"
+)
+
 # The retired names: name -> regular expression. An identifier, a string or a comment that matches is a fault.
 RETIRED: dict[str, str] = {
     # "Group" for a line of work is the project. The verbs "grouped" and "grouping" are plain English.
@@ -48,6 +57,8 @@ RETIRED: dict[str, str] = {
     "Step delay": r"Step delay",
     "data directory": r"(?i)data director(?:y|ies)",
     "preferences": r"(?i)\bpreferences\b|\bpreferenz[ae]\b",
+    # The fields of an experiment's form are "parameters" (parametri), not "values" (valori).
+    "form values": _FORM_VALUES,
     # "Hold" is the queue's alone (hold points, a held queue, Hold after this run); a channel left on is kept.
     "hold as a channel's ending": _HOLD_ENDING,
     "a held channel": _HELD_CHANNEL,
@@ -167,6 +178,11 @@ ALLOWED: list[Allowed] = [
         "the one uv workspace that holds the app and its libraries (M0), not the data folder",
     ),
     Allowed(
+        r"^guide/",
+        _FORM_VALUES,
+        "the guide is rewritten by its own session, which applies the parameters rename there after this one",
+    ),
+    Allowed(
         r"^guide/(en|it)/contribute/index\.md$",
         r"uv workspace|workspace uv|--dist loadgroup",
         "the uv workspace and pytest-xdist's `--dist loadgroup`, in the contribution guide: the tools' words",
@@ -201,7 +217,7 @@ ALLOWED: list[Allowed] = [
     # folded=)`, the manifest keys `group` and `folded`, the bridge's `groups`). It is not the retired
     # project sense of the word.
     Allowed(
-        r"^packages/nanoapp-sdk/(src/nanoapp_sdk/(params|device|__init__)\.py|public_names\.txt|"
+        r"^packages/nanoapp-sdk/(src/nanoapp_sdk/(declare/params|device|__init__)\.py|public_names\.txt|"
         r"tests/test_(params|settings|file_param|group_folded|analysis_decl)\.py)$",
         r"(?i)group",
         "a form's parameter group, the heading its fields sit under (M6.4 F10): `Param(group=)`, `Group`",
@@ -415,6 +431,38 @@ PLANTED = [
     ),
     ("specs/m9_x.html", "<p>Pick a group of runs.</p>", "group"),
     ("README.md", "The data directory holds runs.", "data directory"),
+    ("src/nanoapp/qml/A.qml", 'qsTr("Use these values")', "form values"),
+    (
+        "src/nanoapp/i18n/app_it.ts",
+        "<translation>Usa questi valori</translation>",
+        "form values",
+    ),
+    ("src/nanoapp/qml/A.qml", 'qsTr("a form of values and a plot")', "form values"),
+    (
+        "src/nanoapp/qml/A.qml",
+        'qsTr("An experiment with its values, data, plot")',
+        "form values",
+    ),
+    (
+        "src/nanoapp/qml/A.qml",
+        'qsTr("in this project, named with your values")',
+        "form values",
+    ),
+    (
+        "src/nanoapp/i18n/app_it.ts",
+        "<translation>dagli ultimi valori</translation>",
+        "form values",
+    ),
+    (
+        "src/nanoapp/i18n/app_it.ts",
+        "<translation>con i suoi valori, i dati</translation>",
+        "form values",
+    ),
+    (
+        "src/nanoapp/qml/A.qml",
+        'qsTr("its form starts from the last values")',
+        "form values",
+    ),
     (
         "plugins/p/a.py",
         'gate: kinds.SourceMeter = Role(at_end=("hold", "zero"))',
@@ -491,6 +539,12 @@ def test_a_planted_retired_name_is_found(
             "<translation>Attendi dopo questa misura</translation>",
         ),
         ("src/nanoapp/qml/A.qml", 'qsTr("%1 kept on at %2")'),
+        # the single-number sense of "value" stays
+        ("src/nanoapp/qml/A.qml", 'qsTr("enter a value")'),
+        ("src/nanoapp/qml/A.qml", 'qsTr("%1 is below the lowest value, %2")'),
+        ("src/nanoapp/qml/A.qml", 'qsTr("One run for each value of a parameter")'),
+        ("src/nanoapp/i18n/app_it.ts", "<translation>Valori</translation>"),
+        ("src/nanoapp/qml/A.qml", 'qsTr("Use these parameters")'),
     ],
 )
 def test_the_tools_own_words_pass(tmp_path: Path, path: str, line: str) -> None:
@@ -530,7 +584,7 @@ def test_the_help_of_the_core_command_line_holds_no_retired_name() -> None:
 
 
 def test_the_help_of_the_sdk_command_line_holds_no_retired_name() -> None:
-    from nanoapp_sdk import cli
+    from nanoapp_sdk.tooling import cli
 
     for argv in (
         ["--help"],

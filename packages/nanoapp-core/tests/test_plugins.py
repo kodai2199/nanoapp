@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 from nanoapp_core import plugins
 from nanoapp_core.plugins import PluginEntry, Plugin, PluginNotFound, find, resolve
-from nanoapp_sdk import manifest
-from nanoapp_sdk.manifest import spec_from_data
+from nanoapp_sdk.tooling import manifest
+from nanoapp_sdk.tooling.manifest import spec_from_data
 
 REPO = Path(__file__).resolve().parents[3]
 

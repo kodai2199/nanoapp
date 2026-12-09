@@ -8,16 +8,9 @@ import threading
 
 import pytest
 
-from nanoapp_sdk import (
-    Aborted,
-    ParameterError,
-    _control,
-    driver,
-    experiment,
-    kinds,
-    testing,
-)
-from nanoapp_sdk._control import Control
+from nanoapp_sdk import Aborted, ParameterError, driver, experiment, kinds, testing
+from nanoapp_sdk.runtime import control as _control
+from nanoapp_sdk.runtime.control import Control
 
 LONG = 20  # seconds: far more than any step here needs, never waited in full
 

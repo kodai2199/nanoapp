@@ -292,7 +292,7 @@ def test_the_menu_of_a_row_reaches_the_bridge(
 ) -> None:
     screen = runs_screen(mixed)
     wanted: list[tuple] = []
-    screen.runs.valuesWanted.connect(lambda *a: wanted.append(a))
+    screen.runs.parametersWanted.connect(lambda *a: wanted.append(a))
     press(screen, Qt.Key.Key_Down, 3)
     open_row_menu(screen)
     ids = [
@@ -374,13 +374,15 @@ def test_a_thousand_rows_stay_smooth(runs_screen: Make) -> None:
     screen = runs_screen(lambda project: write_runs(project, 1000))
     assert len(screen.rows()) == 1000
     assert len(screen.items("runRow")) < 60  # virtualised: only what is on screen
+    # CPU time (process_time), not wall time: these bounds say how much work a key costs, and a
+    # busy machine that deschedules the process must not count as the app being slow.
     typing = []
     for _ in range(3):  # best of three: a slow runner stalls one try, not all
         if screen.focus_name() != "findInput":  # Esc keeps the focus in the field
             screen.key(Qt.Key.Key_F3)
-        begun = time.perf_counter()
+        begun = time.process_time()
         screen.shown.type("S99")
-        typing.append(time.perf_counter() - begun)
+        typing.append(time.process_time() - begun)
         assert len(screen.rows()) == 11  # S99, S990 .. S999
         screen.key(Qt.Key.Key_Escape)
         screen.wait(lambda: len(screen.rows()) == 1000, "the list whole again")
@@ -389,9 +391,9 @@ def test_a_thousand_rows_stay_smooth(runs_screen: Make) -> None:
     ending = []
     for _ in range(3):
         screen.key(Qt.Key.Key_Home)
-        begun = time.perf_counter()
+        begun = time.process_time()
         screen.key(Qt.Key.Key_End)
-        ending.append(time.perf_counter() - begun)
+        ending.append(time.process_time() - begun)
         assert screen.current() == 999
     assert min(ending) < 0.3, ending
 

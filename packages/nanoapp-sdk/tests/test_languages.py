@@ -2,15 +2,8 @@
 
 import pytest
 
-from nanoapp_sdk import (
-    Column,
-    DeclarationError,
-    Param,
-    driver,
-    experiment,
-    kinds,
-    manifest,
-)
+from nanoapp_sdk import Column, DeclarationError, Param, driver, experiment, kinds
+from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk._text import plain
 
 PYPROJECT = """\

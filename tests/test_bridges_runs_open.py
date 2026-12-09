@@ -522,8 +522,8 @@ def test_use_values_asks_for_the_form_with_the_values_and_the_sample(rig) -> Non
     folder = project.real("r", sample="chip 9")
     project.reload()
     wanted = []
-    project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
-    project.runs.useValues(str(folder))
+    project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
+    project.runs.useParameters(str(folder))
     until(lambda: wanted, what="the values")
     (ref, values, sample, picks) = wanted[0]
     assert len(wanted) == 1
@@ -541,9 +541,9 @@ def test_use_values_of_a_run_outside_the_project_is_refused(
     project = rig()
     refused, _ = signals(project.runs)
     wanted = []
-    project.runs.valuesWanted.connect(lambda *a: wanted.append(a))
-    project.runs.useValues(str(quick_run(tmp_path / "x")))
-    assert refused[0][:2] == ("useValues", "not-found") and wanted == []
+    project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
+    project.runs.useParameters(str(quick_run(tmp_path / "x")))
+    assert refused[0][:2] == ("useParameters", "not-found") and wanted == []
 
 
 def test_the_helpers_make_runs_with_the_cores_own_writer(rig) -> None:

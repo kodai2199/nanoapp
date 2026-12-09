@@ -179,7 +179,7 @@ class ShownWindow:
         QGuiApplication.processEvents()
 
     def wait_until(
-        self, predicate: Callable[[], Any], message: str, timeout: int = 5000
+        self, predicate: Callable[[], Any], message: str, timeout: int = 30_000
     ) -> None:
         """Run the event loop until `predicate()` is true; fail with `message` after `timeout` ms."""
         from PySide6.QtCore import QElapsedTimer

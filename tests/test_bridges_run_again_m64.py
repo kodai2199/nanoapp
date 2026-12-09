@@ -183,8 +183,8 @@ def test_use_values_gives_the_picks_of_the_record_in_the_forms_shape(rig) -> Non
     folder = _with_roles(project, "r", ROWS)
     project.reload()
     new = []
-    project.runs.valuesWanted.connect(lambda *a: new.append(a))
-    project.runs.useValues(str(folder))
+    project.runs.parametersWanted.connect(lambda *a: new.append(a))
+    project.runs.useParameters(str(folder))
     until(lambda: new, what="the values")
     assert len(new) == 1
     assert new[0][3] == {
@@ -209,8 +209,8 @@ def test_a_record_without_roles_says_empty_roles(rig) -> None:
     folder = _with_roles(project, "r", None)
     project.reload()
     new = []
-    project.runs.valuesWanted.connect(lambda *a: new.append(a))
-    project.runs.useValues(str(folder))
+    project.runs.parametersWanted.connect(lambda *a: new.append(a))
+    project.runs.useParameters(str(folder))
     until(lambda: new, what="the values")
     assert len(new) == 1
     assert new[0][3] == {}
@@ -218,7 +218,7 @@ def test_a_record_without_roles_says_empty_roles(rig) -> None:
 
 def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
     open_lockin(run_set)
-    run_set.runs.valuesWanted.emit(
+    run_set.runs.parametersWanted.emit(
         _run_fake.LOCKIN,
         {"frequency": 200},
         "S1",
@@ -262,7 +262,7 @@ def test_a_channel_the_bench_no_longer_has_is_dropped_and_shown(
     run_set: RunSet,
 ) -> None:
     open_lockin(run_set)
-    run_set.runs.valuesWanted.emit(
+    run_set.runs.parametersWanted.emit(
         _run_fake.LOCKIN,
         {},
         "S2",
@@ -285,7 +285,7 @@ def test_a_channel_the_bench_no_longer_has_is_dropped_and_shown(
 def test_empty_roles_leave_the_picks_alone(run_set: RunSet) -> None:
     open_lockin(run_set)
     before = run_set.run.picks
-    run_set.runs.valuesWanted.emit(_run_fake.LOCKIN, {"frequency": 300}, "S3", {})
+    run_set.runs.parametersWanted.emit(_run_fake.LOCKIN, {"frequency": 300}, "S3", {})
     until(lambda: run_set.run.sample == "S3", what="the values")
     assert run_set.run.values["frequency"] == "300" and run_set.run.picks == before
 

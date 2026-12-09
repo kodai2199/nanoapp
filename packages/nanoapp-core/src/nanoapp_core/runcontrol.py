@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from nanoapp_sdk.manifest import ExperimentSpec
+from nanoapp_sdk.tooling.manifest import ExperimentSpec
 
 from nanoapp_core import (
     awake,
@@ -72,7 +72,7 @@ _FORCE_WAIT = 2.0  # longest a forced `abandon` waits for the start, and for the
 
 @dataclass(frozen=True)
 class Request:
-    """What to run: an `Offer.ref`, the form's values (as typed or converted), and the
+    """What to run: an `Offer.ref`, the form's parameters (as typed or converted), and the
     words that name the run.
 
     `roles` are the form's picks: a role's `Pick` (a list role: a tuple of them in run order;

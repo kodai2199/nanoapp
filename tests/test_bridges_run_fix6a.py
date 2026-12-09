@@ -1,6 +1,6 @@
 """Review fixes of the Run bridge's form (M6.4 step 6, batch A): files in flight, optional-role
 picks, a manifest-only reload, picks off the bench, the core's own ending, refused files,
-fill_form's typing, choices as text, a waiting `useValues` and a stale confirmation. Fake
+fill_form's typing, choices as text, a waiting `useParameters` and a stale confirmation. Fake
 control and bench roles; files under tmp_path only."""
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from nanoapp import _run_fake
 from nanoapp_core.experiments import check_parameter_specs
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
-from nanoapp_sdk.manifest import spec_from_data
+from nanoapp_sdk.tooling.manifest import spec_from_data
 
 from nanoapp.bridges import run as runmod
 from tests.bridges_support import until
@@ -245,7 +245,7 @@ def test_a_none_ending_stays_none_when_a_request_is_put_back(run_set: RunSet) ->
     assert run.fill_form(asked) == ""
     assert [p["atEnd"] for p in run.picks["sources"]] == [None, "keep"]
     assert run.picks["lockin"][0]["atEnd"] is None
-    run.useValuesWithRoles(
+    run.useParametersWithRoles(
         _run_fake.LOCKIN,
         {},
         "S",
@@ -386,7 +386,7 @@ def test_a_waiting_use_values_is_dropped_by_a_load_that_lacks_it(
     run = run_set.run
     control = open_project(run_set)
     assert run_set.experiments.offers == []
-    run.useValuesWithRoles("plug:mod:exp", {}, "S9", None)
+    run.useParametersWithRoles("plug:mod:exp", {}, "S9", None)
     assert run._wanted is not None  # nothing offered, no read under way
     reads = len(control.called("offers"))
     run_set.experiments.reload()

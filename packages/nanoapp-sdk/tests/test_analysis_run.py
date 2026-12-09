@@ -16,15 +16,15 @@ from nanoapp_sdk import (
     Param,
     ParameterError,
     Runs,
-    _protocol,
     analysis,
     experiment,
     kinds,
     testing,
 )
-from nanoapp_sdk._protocol import Channel, RemoteError
-from nanoapp_sdk.analysis import InputRun, Segment
-from nanoapp_sdk.cli import main
+from nanoapp_sdk.transport import protocol as _protocol
+from nanoapp_sdk.transport.protocol import Channel, RemoteError
+from nanoapp_sdk.declare.analysis import InputRun, Segment
+from nanoapp_sdk.tooling.cli import main
 
 WAIT = 5
 

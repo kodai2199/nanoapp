@@ -12,16 +12,18 @@ import time
 
 import pytest
 
-from nanoapp_sdk._protocol import Channel, ChannelClosed, RemoteError
+from nanoapp_sdk.transport.protocol import Channel, ChannelClosed, RemoteError
 
 WAIT = 5
 
 PLUGIN = """
 import threading
 
-from nanoapp_sdk import File, Layout, Param, Role, experiment, kinds, _worker
+from nanoapp_sdk import File, Layout, Param, Role, experiment, kinds
 
-_worker.CHECK_LIMIT = {limit}
+from nanoapp_sdk.transport import run_dispatch
+
+run_dispatch.CHECK_LIMIT = {limit}
 NEVER = threading.Event()
 
 
@@ -247,12 +249,13 @@ def test_a_hanging_confirm_is_the_plugins_error_at_the_limit(plugin, tmp_path):
 
 
 def test_while_a_check_hangs_a_new_form_or_confirm_is_refused_at_once(plugin):
-    core = plugin("hanging")
+    core = plugin("hanging", limit=2)
     assert "error" in core.request("form", params={}, roles=GOOD)
     for name in ("form", "confirm"):
         began = time.monotonic()
         reply = core.request(name, params={}, roles=GOOD)
-        assert time.monotonic() - began < 0.25
+        # a refusal that waited for the check would take the whole limit (2 s)
+        assert time.monotonic() - began < 1.5
         assert reply["error"]["message"] == "the previous check is still running"
 
 

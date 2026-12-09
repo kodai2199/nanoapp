@@ -37,7 +37,7 @@ from typing import Any
 
 from nanoapp_sdk.errors import LimitError
 from nanoapp_sdk.kinds import MAX_STEPS, usable_level
-from nanoapp_sdk.manifest import DriverSpec, KindSpec
+from nanoapp_sdk.tooling.manifest import DriverSpec, KindSpec
 
 from nanoapp_core import bench, numtext, plugins, search
 from nanoapp_core.bench import BenchError, Instrument, ProjectRole

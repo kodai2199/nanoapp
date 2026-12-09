@@ -17,9 +17,9 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nanoapp_sdk._form import _check_each
-from nanoapp_sdk._protocol import RemoteError
-from nanoapp_sdk.manifest import RoleSpec
+from nanoapp_sdk.declare.form import _check_each
+from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.tooling.manifest import RoleSpec
 
 from nanoapp_core import environments, experiments, plugins
 from nanoapp_core.worker import (

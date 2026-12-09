@@ -552,7 +552,7 @@ def choose(screen: RunsScreen, menu: str, item_id: str) -> None:
 def test_use_these_values_asks_for_the_values_of_the_run(runs_screen: Make) -> None:
     screen = opened(runs_screen)
     wanted: list[tuple] = []
-    screen.runs.valuesWanted.connect(lambda *a: wanted.append(a))
+    screen.runs.parametersWanted.connect(lambda *a: wanted.append(a))
     screen.shown.click(screen.one("useButton"))
     screen.wait(lambda: wanted, "the values asked for")
     experiment, values, sample, _picks = wanted[0]

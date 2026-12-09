@@ -11,8 +11,8 @@ from nanoapp_sdk import (
     Settings,
     experiment,
     kinds,
-    manifest,
 )
+from nanoapp_sdk.tooling import manifest
 
 
 class DC(kinds.Kind):

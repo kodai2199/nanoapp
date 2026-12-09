@@ -31,7 +31,7 @@ While it runs, its form is locked (**Locked while measuring**{.ui}; only the not
 the way to zero the outputs.
 
 The form of any other experiment stays free, so the next measurement can be set up meanwhile. Its **Start**{.ui} waits
-for the run to end; **Add to queue**{.ui} (or <kbd>Ctrl ↵</kbd>) lines it up to follow, with the values shown.
+for the run to end; **Add to queue**{.ui} (or <kbd>Ctrl ↵</kbd>) lines it up to follow, with the parameters shown.
 
 ```mermaid
 flowchart LR

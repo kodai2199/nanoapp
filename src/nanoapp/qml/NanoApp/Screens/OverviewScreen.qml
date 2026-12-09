@@ -394,7 +394,7 @@ FocusScope {
                         Layout.fillWidth: true
                         Repeater {
                             model: {
-                                const last = Experiments.lastValues
+                                const last = Experiments.lastParameters
                                 const parts = RunWords.parameterParts(last.values, Experiments.offers, root.offer?.name ?? "")
                                 if ((last.sample ?? "") !== "")
                                     parts.push(qsTr("sample %1").arg(last.sample))
@@ -437,7 +437,7 @@ FocusScope {
                             KeyNavigation.backtab: root.neighbour(runAgain, -1)
                             objectName: "runAgain"
                             visible: root.hasRuns && root.canRun
-                            text: qsTr("Use these values")
+                            text: qsTr("Use these parameters")
                             small: true
                             variant: "accent"
                             keys: root.step === "run" ? [KeyLabels.enter] : []

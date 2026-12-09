@@ -13,7 +13,7 @@ from nanoapp_sdk import (
     experiment,
     testing,
 )
-from nanoapp_sdk.params import check_value, check_values
+from nanoapp_sdk.declare.params import check_value, check_values
 
 SPEC = {
     "name": "voltages",

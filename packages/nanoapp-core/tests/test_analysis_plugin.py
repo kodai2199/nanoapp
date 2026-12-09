@@ -4,7 +4,7 @@ import sys
 import threading
 
 from nanoapp_core import experiments, plugins, search
-from nanoapp_sdk import manifest
+from nanoapp_sdk.tooling import manifest
 
 BLOCK = {
     "entry": "ana:fit",

@@ -3,7 +3,7 @@
 One class per thing a block declares, frozen, standard library only. ``from_data``
 reads a block (what ``tomllib`` gives) and refuses a damaged one with
 ``ManifestError`` naming the entry and the field; ``to_data`` writes it back, key for
-key, so ``from_data(spec.to_data()) == spec``. ``nanoapp_sdk.manifest`` writes
+key, so ``from_data(spec.to_data()) == spec``. ``nanoapp_sdk.tooling.manifest`` writes
 manifests from these classes and the core reads them with the same ones: a field
 added to a kind or a role is one edit here, plus its use.
 """
@@ -39,7 +39,7 @@ class ManifestError(ValueError):
 
     Example:
 
-        >>> from nanoapp_sdk import manifest
+        >>> from nanoapp_sdk.tooling import manifest
         >>> try:
         ...     manifest.Manifest.read("/no/such/plugin/folder")
         ... except manifest.ManifestError as error:

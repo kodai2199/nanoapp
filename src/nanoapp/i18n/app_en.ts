@@ -1486,7 +1486,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>in this project, named with your values</source>
+        <source>in this project, named with your parameters</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4140,7 +4140,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Use these values</source>
+        <source>Use these parameters</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4171,11 +4171,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A kind of measurement that a plugin offers: a form of values and a plot.</source>
+        <source>A kind of measurement that a plugin offers: a form of parameters and a plot.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>One measurement: an experiment started once, with its values, data, plot and log, saved in its own folder.</source>
+        <source>One measurement: an experiment started once, with its parameters, data, plot and log, saved in its own folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4215,11 +4215,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Choose what to measure: each experiment says what it needs from the bench, and its form starts from the last values.</source>
+        <source>Choose what to measure: each experiment says what it needs from the bench, and its form starts from the last parameters used.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Every run is saved in this project with its values, data, plot and log.</source>
+        <source>Every run is saved in this project with its parameters, data, plot and log.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4584,7 +4584,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Use these values</source>
+        <source>Use these parameters</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4816,7 +4816,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>use the values of the run</source>
+        <source>use the parameters of the run</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5240,7 +5240,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Use these values</source>
+        <source>Use these parameters</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

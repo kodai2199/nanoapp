@@ -28,6 +28,7 @@ from nanoapp_sdk.tooling.manifest import KindSpec
 from nanoapp_sdk.declare.params import File, check_values, file_name_problem
 
 from nanoapp_core import environments, names, plugins, table
+from nanoapp_core.actor import Actor, LaneEffectors
 from nanoapp_core.bench import Bench
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import Refused, StoppedBeforeStart
@@ -46,11 +47,23 @@ from nanoapp_core.record import (
 )
 from nanoapp_core.runstate import (
     FINAL,
+    BodyEnded,
     Change,
-    IllegalTransition,
-    RunMachine,
+    Effect,
+    Gate,
+    Machine,
+    MadeSafe,
+    Notify,
+    PauseRequested,
+    Reached,
+    RecordClosed,
+    ResumeRequested,
     RunResult,
     RunState,
+    StartOver,
+    StartRequested,
+    StopRequested,
+    WorkerUp,
 )
 from nanoapp_core.worker import (
     WorkerDied,
@@ -283,6 +296,19 @@ def _start_roles(entry, run) -> dict:
 _CORE_ERRORS = ("WorkerDied", "ProtocolError", "RecordError")
 
 
+class _RunEffects(LaneEffectors):
+    """The model's effects for a runner: its changes go to the events, in order, on one thread.
+    The rest (signals, the grace timer, the finisher) the runner still does itself (stage G1b)."""
+
+    def __init__(self, runner: "Runner") -> None:
+        self._runner = runner
+        super().__init__("runner-changes")
+
+    def handle(self, effect: Effect) -> None:
+        if isinstance(effect, Notify) and effect.kind == "change":
+            self._runner._changed(effect.payload)  # type: ignore[arg-type]
+
+
 class _Run:
     """Everything the runner knows about one run."""
 
@@ -317,7 +343,7 @@ class _Run:
         self.points_seen = False  # a `run.points` notice came
         self.layout_run = False  # the columns and plots come with the worker's layout
         self.used = list(used)  # instruments, in bench order
-        self.machine: RunMachine
+        self.reached = False  # the run model has this run (`Reached` was sent)
         self.worker: WorkerProcess | None = None
         self.live = False  # the experiment accepted its start
         self.started = threading.Event()  # ... and the machine knows it
@@ -416,6 +442,8 @@ class Runner:
             target=self._dispatch, name="runner-events", daemon=True
         )
         self._dispatcher.start()
+        self._by_id: dict[str, _Run] = {}  # the runs the model's effects name
+        self._actor = Actor(Machine(), _RunEffects(self), "runner")
         self._borrowed = instruments is not None
         self._unlisten: Callable[[], None] | None = None
         if instruments is not None:
@@ -618,26 +646,33 @@ class Runner:
         ctx: dict[str, bool] = {}  # over: start() is settled; again: Ctrl+C came again
         with self._lock:
             if self._closed:
-                raise Refused("The runner is closed.")
+                raise Refused("The runner is closed.", "closed")
             run = self._run
             if run is not None and not run.finished.is_set():
                 if run.ending:
                     raise Refused(
                         "The previous run is still being brought to its safe state; "
-                        "one run at a time."
+                        "one run at a time.",
+                        "ending",
                     )
-                raise Refused("A run is already active; one run at a time.")
+                raise Refused(
+                    "A run is already active; one run at a time.", "run-active"
+                )
             if self._starting:
-                raise Refused("A run is already active; one run at a time.")
+                raise Refused(
+                    "A run is already active; one run at a time.", "run-active"
+                )
             self._starting = True
             self._start_over_event.clear()
             self._stop_early = False
             previous = run
         try:
+            self._actor.ask(StartRequested())
             entry, bound, used, values, chosen = check()
             taken = self._take_over(bound, kept or {})
             pending = _Run(uuid.uuid4().hex[:12], bound, used)
             pending.picks = chosen
+            self._remember(pending)
             pending.confirmation = confirmation
             pending.started_kept = taken
             if analysis is not None:
@@ -655,6 +690,7 @@ class Runner:
             self._record_instruments(pending)
             run = self._begin(pending, entry, values)
             with self._lock:
+                self._actor.send(StartOver())
                 self._starting = False
                 self._start_over_event.set()
                 ctx["over"] = True
@@ -928,7 +964,10 @@ class Runner:
         when the run may have outputs up. Nothing here undoes anything: that is the safe path.
         """
         roles, used = run.roles, run.used
-        run.machine = RunMachine(run.id, lambda change: self._run_changed(run, change))
+        gate = self._actor.ask(Reached(run.id))
+        run.reached = gate is Gate.PROCEED
+        if not run.reached:  # a Stop came to the model first
+            raise StoppedBeforeStart("Stopped before the run started.")
         with self._lock:
             if self._stop_early:  # a Stop came in while the checks and connects ran
                 raise StoppedBeforeStart("Stopped before the run started.")
@@ -1013,11 +1052,11 @@ class Runner:
             raise
         run.live = True
         try:
-            run.machine.started()  # a no-op if a Stop came first
-        except IllegalTransition:
-            pass
+            self._actor.ask(WorkerUp(run.id))  # silent if a Stop came first
+        except Refused:
+            pass  # the run was claimed meanwhile
         run.started.set()
-        if run.machine.stop_requested:
+        if self._stop_asked(run):
             self._signal(run, "run.stop")
             self._arm_grace(run)  # a Stop that came before the experiment existed
         if not worker.alive:  # it ended before we looked: its exit was not counted
@@ -1096,6 +1135,7 @@ class Runner:
             if ctx.get("over"):
                 return
             ctx["over"] = True
+            self._actor.send(StartOver(restore=restore))
             self._starting = False
             self._start_over_event.set()
             if restore and pending is not None and self._run is pending:
@@ -1120,15 +1160,16 @@ class Runner:
         """
         self._release(run)
         run.ending = True
-        if hasattr(run, "machine"):
-            try:
-                run.machine.body_ended(outcome, reason)
-                run.machine.made_safe(())
-            except IllegalTransition:
-                pass
+        if run.reached:
+            for event in (BodyEnded(run.id, outcome, reason), MadeSafe(run.id)):
+                try:
+                    self._actor.ask(event)
+                except Refused:
+                    pass
         elif run.writer is not None:
             self._log_unstarted(run, reason)  # no run events exist yet
         self._close_record(run, outcome, reason, True, ())
+        self._record_closed(run)
         run.finished.set()
 
     # saving
@@ -1570,23 +1611,17 @@ class Runner:
     def _current(self, action: str) -> _Run:
         run = self._run
         if run is None or run.finished.is_set():
-            raise Refused(f"Cannot {action}: no run is active.")
+            raise Refused(f"Cannot {action}: no run is active.", "no-run")
         return run
 
     def pause(self) -> None:
         run = self._current("pause")
-        try:
-            run.machine.pause()
-        except IllegalTransition as exc:
-            raise Refused(str(exc)) from None
+        self._actor.ask(PauseRequested())
         self._signal(run, "run.pause")
 
     def resume(self) -> None:
         run = self._current("resume")
-        try:
-            run.machine.resume()
-        except IllegalTransition as exc:
-            raise Refused(str(exc)) from None
+        self._actor.ask(ResumeRequested())
         self._signal(run, "run.resume")
 
     def set_notes(self, text: str) -> None:
@@ -1646,7 +1681,7 @@ class Runner:
             return False
 
     def _stop_run(self, run: _Run) -> bool:
-        if not run.machine.stop():
+        if not self._actor.ask(StopRequested()):
             return False
         self._signal(run, "run.stop")
         if run.worker is not None:  # else `_begin` arms it when the experiment is there
@@ -1809,7 +1844,11 @@ class Runner:
                 detail = {"type": "RecordError", "message": unsaved}
             run.detail = detail if detail is not None else run.detail
             self._guard(
-                run, notes, "end the run's body", run.machine.body_ended, outcome, error
+                run,
+                notes,
+                "end the run's body",
+                self._actor.ask,
+                BodyEnded(run.id, outcome, error),
             )
             if crashed:  # a call still running must end
                 self._guard(
@@ -1839,8 +1878,8 @@ class Runner:
                 run,
                 notes,
                 "report the instruments safe",
-                run.machine.made_safe,
-                not_safe,
+                self._actor.ask,
+                MadeSafe(run.id, tuple(not_safe)),
             )
             run.final_seen.wait(_FINAL_WAIT)
         except Exception as exc:  # nothing above should get here; if it does, say so
@@ -1918,6 +1957,7 @@ class Runner:
                 self._note(run, notes, f"could not close the record: {exc}")
         finally:
             run.result = result
+            self._record_closed(run)
             run.finished.set()
 
     def _make_safe(self, run: _Run, notes: list[str] | None = None) -> tuple[str, ...]:
@@ -2004,6 +2044,14 @@ class Runner:
                 return [f"{name}: {type(exc).__name__}: {exc}"]
         return self._recover(run, name)
 
+    def _ends_failed(self, run: _Run) -> bool:
+        """Whether `run` ends failed: FAILED until its body ended DONE or ABORTED (a run the
+        user stopped stays ABORTED even if the process then crashed)."""
+        status = self._actor.snapshot().slot.run
+        if status is None or status.id != run.id:
+            return True
+        return status.outcome not in (RunState.DONE, RunState.ABORTED)
+
     def _ask_safe(self, run: _Run, name: str) -> list[str]:
         """One `safe` call; the texts of the roles that did not reach it."""
         reply = self._instruments.request(
@@ -2011,8 +2059,7 @@ class Runner:
             "safe",
             quiet=self._bench.instruments[name].call_timeout,
             run=run.id,
-            failed=run.machine.result
-            is RunState.FAILED,  # a kept channel goes to zero too
+            failed=self._ends_failed(run),  # a kept channel goes to zero too
         )
         results = reply.get("results") if isinstance(reply, dict) else None
         if isinstance(reply, dict):  # channels the driver left as they are (step 3b-2)
@@ -2079,6 +2126,31 @@ class Runner:
         text = f"{name}: could not be brought to its safe state: {problem}"
         self._emit("log", run.id, source="core", text=text)
         return [text]
+
+    def _remember(self, run: _Run) -> None:
+        """The model's effects name a run by id: keep the ones that may still be delivering."""
+        for other in [r for r in self._by_id.values() if r.finished.is_set()]:
+            del self._by_id[other.id]
+        self._by_id[run.id] = run
+
+    def _changed(self, change: Change) -> None:
+        run = self._by_id.get(change.run)
+        if run is not None:
+            self._run_changed(run, change)
+
+    def _stop_asked(self, run: _Run) -> bool:
+        """The run's stop latch, as the model has it."""
+        status = self._actor.snapshot().slot.run
+        return status is not None and status.id == run.id and status.stop_asked
+
+    def _record_closed(self, run: _Run) -> None:
+        """Tell the model the ending is over: the slot may be taken again."""
+        if not run.reached:
+            return
+        try:
+            self._actor.ask(RecordClosed(run.id), _FINAL_WAIT)
+        except Refused, RuntimeError, TimeoutError:
+            pass
 
     def _run_changed(self, run: _Run, change: Change) -> None:
         data: dict[str, object] = {
@@ -2147,6 +2219,7 @@ class Runner:
             self._unlisten()  # borrowed: they stay open and connected
         else:
             self._instruments.close()
+        self._actor.close(5.0)  # its changes reach the events first
         self._events.put(None)
         self._sealed = True
         if threading.current_thread() is not self._dispatcher:

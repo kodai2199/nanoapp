@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core.runstate import RunMachine, RunState
+from nanoapp_core.runstate import RunState
 
 _spec = importlib.util.spec_from_file_location(
     "kept_rig", Path(__file__).with_name("kept_rig.py")
@@ -116,17 +116,3 @@ def test_an_instrument_that_cannot_be_reached_is_reported_not_safe(
     (entry,) = out.result.not_safe
     assert entry.startswith("m: ")
     assert out.result.kept == {}
-
-
-@pytest.mark.parametrize(
-    "stopped, final", [(True, RunState.ABORTED), (False, RunState.FAILED)]
-)
-def test_a_crash_after_stop_ends_the_run_stopped_and_a_crash_alone_failed(
-    stopped, final
-):
-    machine = RunMachine("r", lambda change: None)
-    machine.started()
-    if stopped:
-        assert machine.stop()
-    machine.body_ended("crashed", "the process died")
-    assert machine.result is final

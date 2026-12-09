@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M8.1 Maps, series over several runs and a plugin index</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.5;overflow-x:auto}</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.1</span><span class="badge badge-success">Version 0.3</span><span class="badge badge-outline">Agreed</span><span class="badge badge-outline">Needs M6.3, M7, M8</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8.1 · Maps, run sequences and a plugin index</h1>
+  <p class="text-xl opacity-90 max-w-3xl">Three pieces the roadmap took from "Deliberately later" on 6 December: the old app's gate and drain map, drawn as a map while it fills; runs repeated over a stepped value, such as a transfer curve at each temperature; and a list of known plugins to install from in Settings.</p>
+  <div class="alert alert-info max-w-4xl"><span><b>Version 0.3</b>: agreed on 9 December (C1 to C9, the map capped at 4 000 000 points). The plan follows as <code class="p">m8_1_plan.html</code>, after the consolidation the design review proposes (<a class="link" href="review_2026_12_09.html">review_2026_12_09</a>).</span></div>
+</header>
+
+<section class="space-y-4" id="idea"><h2 class="text-2xl font-bold">The idea in three lines</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table">
+    <thead><tr><th></th><th>What it is</th><th>New code</th><th>Built on</th></tr></thead>
+    <tbody>
+      <tr><th>Map</th><td>An experiment: the gate steps, the drain sweeps at each gate value, the current fills a colour map point by point.</td><td>one plugin</td><td>the SDK's <code class="p">Map</code> plot and the app's live map (M6.4)</td></tr>
+      <tr><th>Series</th><td>The series grows: it can repeat <i>several</i> queued runs per value, and the value can be a temperature, reached by a <i>Set temperature</i> run that waits until stable.</td><td>the series dialog; a kind; two plugins</td><td>the queue's series and holds (M6.3); held channels</td></tr>
+      <tr><th>Index</th><td>A file in the nanoapp repository naming known plugins; Settings shows it and installs one with a click.</td><td>a reader and a dialog</td><td>M7's install from a Git address</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">The rule throughout: <b>no new mechanism where an existing one fits</b>. Driving an instrument is an experiment's job, so waiting for a temperature is an experiment; repeating runs is the series' job, so the series grows instead of a second, similar concept appearing beside it.</p>
+</section>
+
+<section class="space-y-4" id="f1"><h2 class="text-2xl font-bold"><span class="badge badge-primary mr-2">F1</span>The gate and drain map</h2>
+  <p class="max-w-4xl">A new first-party plugin, <code class="p">plugins/gate-drain-map</code>, one experiment per plugin like <code class="p">output-curve</code>, <code class="p">transfer-curve</code> and <code class="p">iv-curve</code>. Two roles, <code class="p">gate</code> and <code class="p">drain</code>, both source meters.</p>
+<pre class="code">@experiment(
+    name={"en": "Gate–drain map", "it": "Mappa gate–drain"},
+    columns={"vg": "V", "vds": "V", "ids": "A", "ig": "A", "line": ""},
+    plots=[Map("vds", "vg", "ids", scale="symmetric"), Map("vds", "vg", "ig", scale="symmetric"),
+           Plot("vds", "ids", by="vg")],
+    in_name=("vg_start", "vg_stop"),
+)
+def gate_drain_map(
+    run, gate: kinds.SourceMeter, drain: kinds.SourceMeter,
+    vg_start: float = Param(-20, unit="V"), vg_stop: float = Param(20, unit="V"),
+    vg_step: float = Param(1, unit="V", min=0.001),
+    vds_start: float = Param(0, unit="V"), vds_stop: float = Param(1, unit="V"),
+    vds_step: float = Param(0.05, unit="V", min=0.0001),
+    lines: str = Param("raster", choices=["raster", "serpentine"]),
+    settle: float = Param(0.02, unit="s", min=0), line_settle: float = Param(0.5, unit="s", min=0),
+): ...   # labels in English and Italian omitted here</pre>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Order.</b> The gate is the outer axis, the drain the inner, as in the old app. Each gate value: set the gate, wait <code class="p">line_settle</code>, sweep the drain, emitting <code class="p">vg, vds, ids, ig, line</code> at each point after <code class="p">settle</code>.</li>
+    <li><b>Raster or serpentine</b> (decision 9 Dec: both, chosen per run). <i>Raster</i> sweeps the drain start → stop on every line and walks it back to the start between lines, under the drain's <code class="p">max_step</code> and <code class="p">step_delay</code>: never the jump the old app made. <i>Serpentine</i> alternates the direction line by line, so nothing walks back. The map draws both the same way (by value, not by order).</li>
+    <li><b>Drawn while it fills.</b> Two maps (drain and gate current) whose cells stay empty until their point arrives, and the lines as a family of curves by gate value. Symmetric scale, since currents change sign across zero drain bias.</li>
+    <li><b>Stop works at every point.</b> Every set is a checkpoint, as in every experiment. The old app could not stop inside its 2D sweep.</li>
+    <li><b>The end.</b> Each channel follows its role's ending (zero or hold), as for every run; the old "return to 0" checkbox is that choice.</li>
+    <li><b>Size.</b> The form refuses more than 4 000 000 points (decision C7, 9 Dec), saying how many it would be; the preview shows the count and an estimate of the time (points × settle + lines × line settle). At the cap the record's points file is about 400 MB, and a 2000 × 2000 map is one pixel per cell, which the live map already draws.</li>
+    <li><b>Large maps stay responsive.</b> While a map runs, the family of lines shows the latest 20 lines; the whole family is there once it ends, and in Compare.</li>
+    <li><b>Units and limits</b> are the bench's: no limits of its own in the plugin.</li>
+  </ul>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th></th><th>Old app (<code class="p">1_FET_ElectronTransportProp.py</code>)</th><th>M8.1</th></tr></thead>
+    <tbody>
+      <tr><th>Axes</th><td>VG outer, VDS inner (QCoDeS <code class="p">do2d</code>)</td><td>the same</td></tr>
+      <tr><th>Points</th><td>start, end, number of points; acquisition time per axis</td><td>start, stop, step; settle per point, settle per line</td></tr>
+      <tr><th>Between lines</th><td>VDS jumps back to its start</td><td>raster walks back under the limits, or serpentine</td></tr>
+      <tr><th>Live view</th><td>progress text; the map only at the end (<code class="p">pcolormesh</code>)</td><td>the map fills as it runs</td></tr>
+      <tr><th>Stop</th><td>only between the pre-ramps and the sweep</td><td>at every point</td></tr>
+      <tr><th>Saved</th><td>QCoDeS database, a CSV per run (VG, VDS, IDS, IG), logbook line</td><td>the run record and its exports (CSV, Feather, PNG)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="f2"><h2 class="text-2xl font-bold"><span class="badge badge-primary mr-2">F2</span>A series of several runs, over a temperature</h2>
+  <p class="max-w-4xl">Today a series repeats <b>one</b> run over values of one of its parameters. Decision 9 Dec asked for both: several experiments per step, and a stepped instrument value with a wait until stable. Both come from growing the series, not from a new "sequence".</p>
+  <h3 class="text-lg font-bold">Several runs per step: repeat what is already queued</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>Select one or more queued runs (Shift/Ctrl+click, as in the Runs list) and choose <b>Repeat as a series…</b> on their ⋯ menu. The forms were filled the usual way when they were queued: no dialog with several forms.</li>
+    <li>The series dialog then asks what it asks today, <b>which value</b> and <b>which values</b>, and offers as values the parameters <i>every</i> selected run has (for example <code class="p">vds</code> for an output and a transfer curve), plus <b>Temperature</b> when the bench has a temperature controller.</li>
+    <li>The selected runs are replaced by one block per value, in their order; <b>Wait for me between runs</b> becomes <b>between steps</b> when the block has several runs. At most 200 runs in all, as today.</li>
+    <li>Add a series… on a single form works as today: it is the case of one run.</li>
+  </ul>
+  <h3 class="text-lg font-bold">Over a temperature: a run that sets it and waits</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>With Temperature as the value, each step starts with a <b>Set temperature</b> run (F3): set the controller, wait until the temperature stays within a tolerance for a time, record it all. Then the step's runs.</li>
+    <li>Set temperature ends by <b>holding</b> the controller (its only ending), so the temperature stays through the step's runs, through a held or stopped queue, and after the series. Nothing new holds it: held channels already outlive runs.</li>
+    <li>A temperature that does not settle in time makes Set temperature <b>fail</b> with a sentence ("79.2 K, not within 0.1 K of 80 K after 30 min"); the queue holds as for any failed run (title, taskbar, notification), and the step's runs wait. Continue retries it; Remove skips it.</li>
+  </ul>
+  <h3 class="text-lg font-bold">In the queue, the records and the Runs screen</h3>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>Rows stay ordinary rows (move, edit, remove, hold points), under a band and a heading per series ("Series 1 · step 3 of 30, 80 K"); removing the heading removes the series' rows still waiting.</li>
+    <li>Each run of a series records where it belongs; the Runs screen can list a series' runs together, and <b>Compare</b> on them draws one curve per step, coloured by the value (M8's families).</li>
+  </ul>
+<pre class="code">"series": {"id": "2026-12-09T15-02-11", "step": 3, "of": 30,
+           "value": {"name": "temperature", "unit": "K", "set": 80.0}}</pre>
+</section>
+
+<section class="space-y-4" id="f3"><h2 class="text-2xl font-bold"><span class="badge badge-primary mr-2">F3</span>Temperature: a kind, an experiment, a simulated cryostat</h2>
+  <p class="max-w-4xl">Decision 9 Dec: defined now with a simulated driver, so a series over temperature works and is tested end to end. Real drivers come with real hardware.</p>
+<pre class="code"># nanoapp_sdk.kinds
+class TemperatureController(Kind):
+    methods = ("set_temperature", "read_temperature")
+    limits = ("max_temperature", "max_rate")             # K, K/min: refused above, walked at the rate
+    limit_units = {"max_temperature": "K", "max_rate": "K/min"}
+    readings = (("temperature", "K", "read_temperature"),)
+    setting = ("temperature", "K", "set_temperature")
+    level = "read_temperature"
+    bound = "max_temperature"
+    label = {"en": "Temperature controller", "it": "Controllore di temperatura"}
+    at_end = ("hold",)
+
+# plugins/temperature: one experiment
+@experiment(name={"en": "Set temperature", "it": "Imposta la temperatura"},
+            columns={"t": "s", "temperature": "K"}, plots=[Plot("t", "temperature")],
+            in_name=("target",))
+def set_temperature(run, controller: kinds.TemperatureController,
+                    target: float = Param(300, unit="K"),
+                    tolerance: float = Param(0.1, unit="K", min=0),
+                    dwell: float = Param(60, unit="s", min=0),
+                    timeout: float = Param(1800, unit="s", min=1)): ...</pre>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Kind and experiment are separate</b>, as source meters and the curves are: any driver of the kind works with the experiment.</li>
+    <li><b>Simulated cryostat</b>: a driver in a new first-party plugin <code class="p">plugins/sim-cryostat</code>, shipped like the simulated source meter. The temperature follows the set point with a first-order lag plus noise, from 300 K; its time constant is set in its address, so tests run in seconds.</li>
+    <li><b><code class="p">testing.SimCryostat</code></b> in the SDK, as <code class="p">testing.SimSourceMeter</code> is.</li>
+    <li>The bench shows it like any kind: its reading, its set point, its two limits.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="f4"><h2 class="text-2xl font-bold"><span class="badge badge-primary mr-2">F4</span>The plugin index</h2>
+  <p class="max-w-4xl">Decision 9 Dec: a file in the nanoapp repository, <code class="p">plugins-index.toml</code> on <code class="p">master</code>. Adding a plugin is a pull request.</p>
+<pre class="code">version = 1
+
+[[plugin]]
+id = "keithley"                                  # the plugin's manifest name
+name = {en = "Keithley source meters", it = "Source meter Keithley"}
+description = {en = "2400, 2420, 2612 and 6430.", it = "2400, 2420, 2612 e 6430."}
+git = "https://github.com/kodai2199/nanoapp-keithley"
+first_party = true
+min_app = "0.2.0"</pre>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Fetching</b> goes through the same code as the update check (<code class="p">nanoapp_core.updates</code>): one place that talks to GitHub. Settings › Plugins gets <b>Browse…</b>; opening it fetches the file at most once a day, else uses the cached copy; offline, the cached copy, else the copy the release carries. The dialog says which ("List from 9 Dec, offline").</li>
+    <li><b>The list.</b> Name, description, first party or community, and a state: <i>Install</i>, <i>Installed</i>, <i>Built in</i>, <i>Needs NanoApp 0.2.0</i>. What a plugin provides is read from its manifest once installed, not written twice in the index. Install is M7's add from Git (newest tag), with its progress and errors.</li>
+    <li><b>Community entries</b> carry a line before Install: "Its code runs on this computer with your rights. Install it only if you trust its author."</li>
+    <li><b>Checked in CI</b> when the file changes: the lint job parses it against its schema (ids unique, URLs https, English and Italian present) and asks each Git address for its tags.</li>
+    <li><b>At first</b> the file lists the first-party plugins, shown as Built in: the reader, cache and dialog are proven before any outside plugin exists.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="answers"><h2 class="text-2xl font-bold">Your answers</h2>
+  <p class="max-w-4xl">Answered on 9 December: every choice agreed; C7 with a cap of 4 000 000 points.</p>
+  <form id="answers-form" data-lavish-question="m8_1-decisions" class="space-y-2 max-w-5xl"
+    onsubmit="event.preventDefault();
+      const rows=[...event.currentTarget.querySelectorAll('[data-item]')].map(r=>({id:r.dataset.item,label:r.dataset.label,agree:r.querySelector('input[type=checkbox]').checked,note:r.querySelector('input[type=text]').value.trim()}));
+      const text=rows.map(r=>r.id+' '+(r.agree?'agree':'CHANGE')+(r.note?': '+r.note:'')).join('; ');
+      window.lavish.queuePrompt('M8.1 decisions: '+text+'. Account for every ID: apply each change asked, keep the agreed ones, then reply item by item.',{tag:'tracked-batch',text:'M8.1 decisions ('+rows.filter(r=>!r.agree).length+' to change)',element:event.currentTarget,data:{items:rows}});
+      document.getElementById('answers-status').textContent='Queued: press Send to Agent.';">
+    <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+      <thead><tr><th>ID</th><th>Agree</th><th>Choice</th><th>Or instead…</th></tr></thead>
+      <tbody>
+        <tr data-item="C1" data-label="The series grows; no sequence"><td>C1</td><td><input type="checkbox" class="checkbox checkbox-sm" checked aria-label="Agree with C1"></td><td>The series grows to several runs per value; no new word "sequence"</td><td><input type="text" class="input input-sm w-full" aria-label="C1 instead"></td></tr>
+        <tr data-item="C2" data-label="Repeat as a series from selected queued runs"><td>C2</td><td><input type="checkbox" class="checkbox checkbox-sm" checked aria-label="Agree with C2"></td><td>Several runs per step: select queued runs, <i>Repeat as a series…</i></td><td><input type="text" class="input input-sm w-full" aria-label="C2 instead"></td></tr>
+        <tr data-item="C3" data-label="Set temperature is an experiment"><td>C3</td><td><input type="checkbox" class="checkbox checkbox-sm" checked aria-label="Agree with C3"></td><td><i>Set temperature</i> is an ordinary experiment that waits until stable; not settling fails the run and holds the queue</td><td><input type="text" class="input input-sm w-full" aria-label="C3 instead"></td></tr>
+        <tr data-item="C4" data-label="Temperature is the only instrument value stepped"><td>C4</td><td><input type="checkbox" class="checkbox checkbox-sm" checked aria-label="Agree with C4"></td><td>Temperature is the only instrument value a series steps for now; voltages stay experiment parameters</td><td><input type="text" class="input input-sm w-full" aria-label="C4 instead"></td></tr>
+        <tr data-item="C5" data-label="Temperature controller limits and defaults"><td>C5</td><td><input type="checkbox" class="checkbox checkbox-sm" checked aria-label="Agree with C5"></td><td>Temperature limits: max temperature and max rate; Set temperature defaults 0.1 K for 60 s, timeout 30 min</td><td><input type="text" class="input input-sm w-full" aria-label="C5 instead"></td></tr>
+        <tr data-item="C6" data-label="Map in its own plugin"><td>C6</td><td><input type="checkbox" class="checkbox checkbox-sm" checked aria-label="Agree with C6"></td><td>The map in its own plugin, <code class="p">gate-drain-map</code></td><td><input type="text" class="input input-sm w-full" aria-label="C6 instead"></td></tr>
+        <tr data-item="C7" data-label="Map size cap 100000 points"><td>C7</td><td><input type="checkbox" class="checkbox checkbox-sm" checked aria-label="Agree with C7"></td><td>A map refuses more than 4 000 000 points (was 100 000)</td><td><input type="text" class="input input-sm w-full" aria-label="C7 instead"></td></tr>
+        <tr data-item="C8" data-label="Index: reuse update code, no provides, CI check on change"><td>C8</td><td><input type="checkbox" class="checkbox checkbox-sm" checked aria-label="Agree with C8"></td><td>Index: fetched through the update code, no <code class="p">provides</code>, checked in CI when it changes</td><td><input type="text" class="input input-sm w-full" aria-label="C8 instead"></td></tr>
+        <tr data-item="C9" data-label="Community plugins warn before install"><td>C9</td><td><input type="checkbox" class="checkbox checkbox-sm" checked aria-label="Agree with C9"></td><td>Community plugins show a warning before Install; first-party ones do not</td><td><input type="text" class="input input-sm w-full" aria-label="C9 instead"></td></tr>
+      </tbody>
+    </table></div>
+    <div class="flex items-center gap-3"><button type="submit" class="btn btn-primary btn-sm">Send answers</button><span id="answers-status" role="status" aria-live="polite" class="text-sm opacity-80"></span></div>
+  </form>
+</section>
+
+<section class="space-y-4" id="req"><h2 class="text-2xl font-bold">Requirements</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>#</th><th>Requirement</th><th>Proven by</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td>The map runs on the simulated bench in both line orders; its record holds every point once; the live map fills cell by cell.</td><td>plugin tests; app map test</td></tr>
+      <tr><td>R2</td><td>Raster walks the drain back within its limits; serpentine never walks back.</td><td>plugin test on the sim meter's history</td></tr>
+      <tr><td>R3</td><td>Stop during a map ends it within one point and leaves the channels per their endings.</td><td>core test</td></tr>
+      <tr><td>R4</td><td>More than 4 000 000 points is refused in the form with the count; a 2000 × 2000 map runs on the simulated bench with the window responsive (live map and the latest 20 lines).</td><td>form test; app test on a fast simulated map</td></tr>
+      <tr><td>R5</td><td>Repeat as a series replaces the selected runs by one block per value, in order, setting the shared parameter in each; it offers only parameters every selected run has; at most 200 runs.</td><td>core queue tests; bridge test</td></tr>
+      <tr><td>R6</td><td>Over a temperature, each step starts with Set temperature; the step's runs start only after it ended done; the controller stays held through the step, a held queue and the end of the series.</td><td>core queue tests with the sim cryostat</td></tr>
+      <tr><td>R7</td><td>Set temperature ends done after the dwell within tolerance, and fails with its sentence at the timeout; the queue then holds as for a failed run.</td><td>plugin tests with <code class="p">testing.SimCryostat</code></td></tr>
+      <tr><td>R8</td><td>The temperature kind: limits refuse and walk at the rate; the bench shows it.</td><td>SDK and bench tests</td></tr>
+      <tr><td>R9</td><td>Runs of a series carry the series block; the Runs screen lists them together; Compare colours them by value.</td><td>record, bridge and QML tests</td></tr>
+      <tr><td>R10</td><td>The index is fetched (through the update code), cached, read offline and from the release's copy; Install goes through add from Git; community entries warn.</td><td>core and bridge tests with a local HTTP server; QML test</td></tr>
+      <tr><td>R11</td><td>The index file passes its schema check and its addresses answer.</td><td>lint job, when the file changes</td></tr>
+      <tr><td>R12</td><td>Every new text in English and Italian; keys and Hints for the new dialogs as for the others; no retired word.</td><td>translation, key and words tests</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="review"><h2 class="text-2xl font-bold">What 0.2 changed (smells found in 0.1)</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Smell in 0.1</th><th>Why it smelled</th><th>0.2</th></tr></thead>
+    <tbody>
+      <tr><td>A "sequence" beside the "series"</td><td>Two words and two dialogs for repeating runs over values; a series is a sequence of one run. The words spec asks for one name per concept.</td><td>The series grows to several runs; no new word.</td></tr>
+      <tr><td>A "set row" in the queue, setting a channel and waiting</td><td>Instrument control in the core, outside experiments and records; a third kind of queue entry; a new "held by the queue" state for a channel; a new hold reason.</td><td>Set temperature is an ordinary experiment: its run records the temperature, its ending holds the controller, its failure holds the queue. No new queue entry, state or reason.</td></tr>
+      <tr><td>A dialog with several experiment forms</td><td>Duplicates the form flow inside a dialog.</td><td>Queue the runs as usual, select them, Repeat as a series….</td></tr>
+      <tr><td><code class="p">stable</code> on every kind</td><td>Settling rules in the kind, used by one caller.</td><td>Tolerance, dwell and timeout are Set temperature's parameters.</td></tr>
+      <tr><td>The map inside <code class="p">transfer-curve</code></td><td>Breaks one experiment per plugin; the plugin's name would lie.</td><td>Its own plugin, <code class="p">gate-drain-map</code>.</td></tr>
+      <tr><td>Stepping "a third source meter"</td><td>Needed a generic set-and-wait for any kind, with nobody asking for it.</td><td>Out: a voltage to step is an experiment parameter, as a series does today.</td></tr>
+      <tr><td><code class="p">provides</code> in the index; a weekly URL job</td><td>Written twice, so it drifts; a scheduled job for a file that rarely changes.</td><td>Read from the manifest; checked when the file changes.</td></tr>
+      <tr><td>Its own fetcher for the index</td><td>A second place that talks to GitHub.</td><td>The update check's code.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl">The three open points of 0.1 are settled by these changes: the map's place (its own plugin), a step that does not settle (the run fails, the queue holds), and the rows (ordinary rows under a band).</p>
+</section>
+
+<section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>Real temperature controllers (with the first one at the bench); two stepped values at once (nested series); stepping any other instrument value.</li>
+    <li>Maps from the lock-in (M9.1 builds its serpentine 2D map on F1's pattern).</li>
+    <li>Plugin ratings, search beyond filtering the list, or a server of our own for the index.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="decisions"><h2 class="text-2xl font-bold">Decisions</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Date</th><th>Question</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td>9 Dec 2026</td><td>Map lines: raster, serpentine or both</td><td>Both, a choice per run; raster by default</td></tr>
+      <tr><td>9 Dec 2026</td><td>What repeating runs adds</td><td>Both: several experiments per step, and a stepped instrument value with a wait until stable</td></tr>
+      <tr><td>9 Dec 2026</td><td>A temperature kind now</td><td>Yes, with a simulated driver</td></tr>
+      <tr><td>9 Dec 2026</td><td>Where the plugin index comes from</td><td>A file in the nanoapp repository, fetched and cached</td></tr>
+      <tr><td>9 Dec 2026</td><td>C1 to C9 of version 0.2</td><td>All agreed; C7: the map's cap is 4 000 000 points, not 100 000</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-2" id="amend"><h2 class="text-2xl font-bold">Versions</h2>
+  <p>0.1 · 9 Dec 2026 · First draft, with the four decisions of the day.</p>
+  <p>0.3 · 9 Dec 2026 · Agreed: C1 to C9; the map's cap is 4 000 000 points, with the latest 20 lines drawn while it runs.</p>
+  <p>0.2 · 9 Dec 2026 · After a review for smells: the series grows instead of a new sequence; Set temperature is an experiment; the map gets its own plugin; the index reuses the update code and drops <code class="p">provides</code>.</p>
+</section>
+
+</main>
+</body>
+</html>

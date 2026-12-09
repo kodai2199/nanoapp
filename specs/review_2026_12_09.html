@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · Design review, 9 December 2026</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+<style>pre.code{background:var(--color-base-300);border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.5;overflow-x:auto}
+.bar{height:10px;border-radius:4px;background:var(--color-primary)}</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / review</span><span class="badge badge-outline">9 Dec 2026</span><span class="badge badge-outline">Whole app, after M8</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">Does it click together?</h1>
+  <p class="text-xl opacity-90 max-w-3xl"><b>The skeleton does; the flesh has grown by accretion.</b> The big decisions hold up: plugins in their own environments, a core with no Qt, an SDK on the standard library only, one record format, one name per concept, all enforced by tests. What has not held is the size and shape of what grew on top: one oversized module per layer, the same idea written three or four times across layers, boilerplate in the bridges, a test suite organised by history, and a CI that is green less than half the time.</p>
+  <div class="alert alert-info max-w-4xl"><span>Five reviewers read the SDK, the core, the app's Python bridges, the QML, and the concepts, tests and CI; I checked the key numbers myself. The cost today is <b>speed and reliability of change</b>, not wrong results. At the end, choose what to do and when.</span></div>
+</header>
+
+<section class="space-y-4" id="good"><h2 class="text-2xl font-bold">What clicks</h2>
+  <div class="grid md:grid-cols-2 gap-4 max-w-5xl">
+    <div class="card bg-base-200"><div class="card-body py-4"><b>Boundaries that cannot rot</b><p>SDK: standard library only. Core: no Qt, no plugin code. Both checked by <code class="p">test_boundaries.py</code>.</p></div></div>
+    <div class="card bg-base-200"><div class="card-body py-4"><b>Plugins are plain functions</b><p>A transfer curve's logic is about 15 lines: <code class="p">run.sweep</code>, <code class="p">run.emit</code>, kind-typed instruments; testable with fakes.</p></div></div>
+    <div class="card bg-base-200"><div class="card-body py-4"><b>Words are policed</b><p>One name per concept, with a test that stops retired words coming back (it caught two this morning).</p></div></div>
+    <div class="card bg-base-200"><div class="card-body py-4"><b>Safety is explicit</b><p>Limits, walks, endings and refusals are stated in docstrings and tested against real worker processes.</p></div></div>
+  </div>
+</section>
+
+<section class="space-y-4" id="size"><h2 class="text-2xl font-bold">Where the weight sits</h2>
+  <p class="max-w-4xl">Each layer has one file that does too much. These are the files a change most often has to go through.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>File</th><th>Lines</th><th></th><th>Mixes</th></tr></thead>
+    <tbody>
+      <tr><td><code class="p">core/live.py</code></td><td>3709</td><td class="w-48"><div class="bar" style="width:100%"></div></td><td>bench model, safety rules, text parsing, 10 view records, 4 locks, 3 thread kinds</td></tr>
+      <tr><td><code class="p">bridges/run.py</code></td><td>3182</td><td><div class="bar" style="width:86%"></div></td><td>form state, file picks, a confirm state machine, jobs, the log, the queue (43 properties, 43 signals)</td></tr>
+      <tr><td><code class="p">core/runner.py</code></td><td>2313</td><td><div class="bar" style="width:62%"></div></td><td>the run, 7 locks, lock order kept by comments</td></tr>
+      <tr><td><code class="p">bridges/bench.py</code></td><td>1851</td><td><div class="bar" style="width:50%"></div></td><td>its own job wrapper, a copy of runs.py's</td></tr>
+      <tr><td><code class="p">bridges/runs.py</code></td><td>1819</td><td><div class="bar" style="width:49%"></div></td><td>the same</td></tr>
+      <tr><td><code class="p">core/runcontrol.py</code></td><td>1550</td><td><div class="bar" style="width:42%"></div></td><td>5 more locks, imports 20 modules</td></tr>
+      <tr><td><code class="p">sdk/_worker.py</code></td><td>1432</td><td><div class="bar" style="width:39%"></div></td><td>transport, heartbeats, the run, driver dispatch</td></tr>
+      <tr><td><code class="p">qml/Screens/Main.qml</code></td><td>1355</td><td><div class="bar" style="width:37%"></div></td><td>shell, overlays, 62 JS functions, nine levels deep</td></tr>
+      <tr><td><code class="p">.github/workflows/ci.yml</code></td><td>1289</td><td><div class="bar" style="width:35%"></div></td><td>23 jobs, uv set up 13 times, inline PowerShell</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="smells"><h2 class="text-2xl font-bold">The smells, by how much they cost</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>#</th><th>Smell</th><th>Evidence</th><th>Cost</th></tr></thead>
+    <tbody>
+      <tr><td>S1</td><td><b>CI is slow and red most of the time</b></td><td>Last 40 runs: 17 green, 13 failed, 9 cancelled. 6 shards × 3 systems on every PR; macOS runners limited to 5; packaging and release checks on every PR.</td><td>Every PR waits, re-runs and gets babysat. Most red is not about the change.</td></tr>
+      <tr><td>S2</td><td><b>One fact, four shapes</b></td><td>A kind is the SDK's <code class="p">Kind</code>, the manifest dict, core's <code class="p">KindDecl</code> (<code class="p">declared.py</code>) and live's <code class="p">_Kind</code>; <code class="p">at_end</code> is parsed again in <code class="p">cli.py</code>. Columns: declared, emitted, and repeated with units in each analysis' <code class="p">Runs(...)</code>.</td><td>A new field means four edits; a missed one drifts silently.</td></tr>
+      <tr><td>S3</td><td><b>"Hold" means four things</b></td><td>A channel's ending <code class="p">at_end="hold"</code>; held channels on the bench; queue hold points; a held queue. Not in the words list.</td><td>An author reads "hold" as a safe end state, a user as "pause". M8.1 would add a fifth (a held temperature).</td></tr>
+      <tr><td>S4</td><td><b>Bridge boilerplate and three dialects</b></td><td>About 125 <code class="p">xChanged</code> signal + property + setter triplets; <code class="p">_one_line</code> defined 6 times; bench and runs keep their own <code class="p">_Job</code> beside <code class="p">_hub.launch</code>; errors come as <code class="p">failed</code> or as <code class="p">refused</code> with two detail types.</td><td>Several hundred mechanical lines; three ways to do one thing.</td></tr>
+      <tr><td>S5</td><td><b>Locks by convention</b></td><td>Runner → RunControl → RunQueue: 12+ locks, a Condition, 7 thread starts; "taken before <code class="p">_lock</code>, never after" in comments.</td><td>The crash on close (fixed today in #44) and the leaked-worker trap are this family.</td></tr>
+      <tr><td>S6</td><td><b>Tests organised by history</b></td><td>221 top-level test files, 12 named <code class="p">_fix</code>/<code class="p">_final</code>/<code class="p">_polish</code>; nine per-screen <code class="p">*_support.py</code> (≈4 100 lines); 778 <code class="p">objectName</code>s as the seam; ≈2 400 lines of fakes inside the app package.</td><td>A UI rename breaks many files; nobody knows where a test for X lives.</td></tr>
+      <tr><td>S7</td><td><b>Logic in the view</b></td><td>100 JS functions in Screens (Main 62); six <code class="p">*Words.qml</code> holding formatting logic; four key mechanisms, with Hints declared apart from the handlers.</td><td>Decisions are testable only through a running UI; hints can lie.</td></tr>
+      <tr><td>S8</td><td><b>Declaration noise for authors</b></td><td>In <code class="p">transfer_curve.py</code> ~50 of 81 lines are <code class="p">Param(label={...}, help={...})</code>; analyses link to experiments by display name.</td><td>Writing a plugin, the roadmap's top requirement (A1), is harder than it needs to be.</td></tr>
+      <tr><td>S9</td><td><b>Name clashes in the core</b></td><td>Two <code class="p">Bench</code>, two <code class="p">Entry</code>, two <code class="p">Settings</code>; three <code class="p">Refused</code> exceptions.</td><td>Import aliases, wrong imports.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="text-sm opacity-80 max-w-4xl">Checked and not counted: the QML review said no <code class="p">Binding</code> writes into Theme; Main.qml does bind the title bar insets and the font into it (deliberately, one place). The committed plugin manifest is kept on purpose: the host must know a plugin without running its code.</p>
+</section>
+
+<section class="space-y-4" id="plan"><h2 class="text-2xl font-bold">What I would do</h2>
+  <p class="max-w-4xl">Not a rewrite. A short consolidation milestone, <b>M8.0.1</b>, before M8.1, taking only what makes every later change cheaper; the rest is done when a milestone already touches that file ("split when you touch it").</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>#</th><th>Change</th><th>Fixes</th><th>Size</th><th>My pick</th></tr></thead>
+    <tbody>
+      <tr><td>P1</td><td>CI diet: PRs run Linux tests + lint + SDK; Windows and macOS full matrix when merging (a merge queue) and nightly; packaging and installers only when their files change; one composite action for uv and Qt; inline PowerShell into <code class="p">scripts/</code>.</td><td>S1</td><td>S</td><td>Before M8.1</td></tr>
+      <tr><td>P2</td><td>Words: a channel's ending becomes <code class="p">at_end="keep"</code> ("stays on"); "hold" is only the queue's. Both in the words list.</td><td>S3</td><td>S</td><td>Before M8.1</td></tr>
+      <tr><td>P3</td><td>Bridge kit: one state-property helper that emits by itself, one <code class="p">launch</code> (bench and runs drop their <code class="p">_Job</code>), one <code class="p">refused</code>/<code class="p">guarded</code>/<code class="p">one_line</code> in <code class="p">base.py</code>.</td><td>S4</td><td>M</td><td>Before M8.1</td></tr>
+      <tr><td>P4</td><td>One manifest model: the SDK ships the read-only parse of its own manifest; core's <code class="p">declared.py</code> and live's <code class="p">_Kind</code> go; <code class="p">cli.py</code> uses it.</td><td>S2</td><td>M</td><td>Before M8.1</td></tr>
+      <tr><td>P5</td><td>Core names: <code class="p">BenchSnapshot</code>, <code class="p">QueueEntry</code>, <code class="p">RunSettings</code>; one <code class="p">errors.py</code> with one <code class="p">Refused</code> family.</td><td>S9</td><td>S</td><td>Before M8.1</td></tr>
+      <tr><td>P6</td><td>Tests: rename and merge by behaviour; one screen harness for the nine <code class="p">*_support.py</code>; fakes out of <code class="p">src/nanoapp</code>.</td><td>S6</td><td>M</td><td>Before M8.1</td></tr>
+      <tr><td>P7</td><td>Split the oversized files along their seams: <code class="p">live/</code> (views, limits, walk, bench), Run bridge (form, confirm, log), Main.qml (shell, overlays, actions), <code class="p">_worker.py</code> (transport, supervision, run, driver).</td><td>S5 S7</td><td>L</td><td>When touched</td></tr>
+      <tr><td>P8</td><td>One run state machine behind one lock (Runner, RunControl, RunQueue send it events).</td><td>S5</td><td>L</td><td>Before M9 (real hardware)</td></tr>
+      <tr><td>P9</td><td>One action registry per screen: key, label, enabled, handler; feeds the handlers and the Hints.</td><td>S7</td><td>M</td><td>With P7</td></tr>
+      <tr><td>P10</td><td>Author ergonomics: labels default from argument names, translations in one strings table per plugin, analyses linked by id, units by reference to the experiment's columns.</td><td>S8</td><td>M</td><td>Before M10, SDK still open</td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl"><b>Effect on M8.1:</b> P2 first, because M8.1 leaves a temperature controller on between runs and would otherwise need "hold" a fifth time; P3 and P5 first, because Repeat as a series touches the Run and Queue bridges and the queue's entries.</p>
+</section>
+
+<section class="space-y-4" id="answers"><h2 class="text-2xl font-bold">Your answers</h2>
+  <p class="max-w-4xl">For each change, pick when (my pick is preselected), add a note if you like, then <b>Send answers</b> and Send to Agent.</p>
+  <form data-lavish-question="design-review-plan" class="space-y-2 max-w-5xl"
+    onsubmit="event.preventDefault();
+      const rows=[...event.currentTarget.querySelectorAll('[data-item]')].map(r=>({id:r.dataset.item,label:r.dataset.label,when:r.querySelector('select').value,note:r.querySelector('input[type=text]').value.trim()}));
+      const text=rows.map(r=>r.id+' '+r.when+(r.note?' ('+r.note+')':'')).join('; ');
+      window.lavish.queuePrompt('Design review choices: '+text+'. Account for every ID: plan the before-M8.1 ones as a consolidation milestone, record the rest, reply item by item.',{tag:'tracked-batch',text:'Design review: '+rows.filter(r=>r.when==='Before M8.1').length+' before M8.1',element:event.currentTarget,data:{items:rows}});
+      document.getElementById('review-status').textContent='Queued: press Send to Agent.';">
+    <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+      <thead><tr><th>ID</th><th>Change</th><th>When</th><th>Note</th></tr></thead>
+      <tbody>
+        <tr data-item="P1" data-label="CI diet"><td>P1</td><td>CI diet</td><td><select class="select select-sm" aria-label="P1 when"><option selected>Before M8.1</option><option>When touched</option><option>Later</option><option>Skip</option></select></td><td><input type="text" class="input input-sm w-full" aria-label="P1 note"></td></tr>
+        <tr data-item="P2" data-label="keep vs hold"><td>P2</td><td><code class="p">keep</code> for a channel's ending; "hold" only the queue</td><td><select class="select select-sm" aria-label="P2 when"><option selected>Before M8.1</option><option>When touched</option><option>Later</option><option>Skip</option></select></td><td><input type="text" class="input input-sm w-full" aria-label="P2 note"></td></tr>
+        <tr data-item="P3" data-label="Bridge kit"><td>P3</td><td>Bridge kit</td><td><select class="select select-sm" aria-label="P3 when"><option selected>Before M8.1</option><option>When touched</option><option>Later</option><option>Skip</option></select></td><td><input type="text" class="input input-sm w-full" aria-label="P3 note"></td></tr>
+        <tr data-item="P4" data-label="One manifest model"><td>P4</td><td>One manifest model</td><td><select class="select select-sm" aria-label="P4 when"><option selected>Before M8.1</option><option>When touched</option><option>Later</option><option>Skip</option></select></td><td><input type="text" class="input input-sm w-full" aria-label="P4 note"></td></tr>
+        <tr data-item="P5" data-label="Core names and errors"><td>P5</td><td>Core names and one errors module</td><td><select class="select select-sm" aria-label="P5 when"><option selected>Before M8.1</option><option>When touched</option><option>Later</option><option>Skip</option></select></td><td><input type="text" class="input input-sm w-full" aria-label="P5 note"></td></tr>
+        <tr data-item="P6" data-label="Tests by behaviour"><td>P6</td><td>Tests by behaviour, one harness, fakes out of the app</td><td><select class="select select-sm" aria-label="P6 when"><option selected>Before M8.1</option><option>When touched</option><option>Later</option><option>Skip</option></select></td><td><input type="text" class="input input-sm w-full" aria-label="P6 note"></td></tr>
+        <tr data-item="P7" data-label="Split oversized files"><td>P7</td><td>Split the oversized files</td><td><select class="select select-sm" aria-label="P7 when"><option>Before M8.1</option><option selected>When touched</option><option>Later</option><option>Skip</option></select></td><td><input type="text" class="input input-sm w-full" aria-label="P7 note"></td></tr>
+        <tr data-item="P8" data-label="One run state machine"><td>P8</td><td>One run state machine, one lock</td><td><select class="select select-sm" aria-label="P8 when"><option>Before M8.1</option><option>When touched</option><option selected>Later</option><option>Skip</option></select></td><td><input type="text" class="input input-sm w-full" aria-label="P8 note" value="before M9"></td></tr>
+        <tr data-item="P9" data-label="Action registry"><td>P9</td><td>One action registry per screen</td><td><select class="select select-sm" aria-label="P9 when"><option>Before M8.1</option><option selected>When touched</option><option>Later</option><option>Skip</option></select></td><td><input type="text" class="input input-sm w-full" aria-label="P9 note"></td></tr>
+        <tr data-item="P10" data-label="Author ergonomics"><td>P10</td><td>Author ergonomics in the SDK</td><td><select class="select select-sm" aria-label="P10 when"><option>Before M8.1</option><option>When touched</option><option selected>Later</option><option>Skip</option></select></td><td><input type="text" class="input input-sm w-full" aria-label="P10 note" value="before M10"></td></tr>
+      </tbody>
+    </table></div>
+    <div class="flex items-center gap-3"><button type="submit" class="btn btn-primary btn-sm">Send answers</button><span id="review-status" role="status" aria-live="polite" class="text-sm opacity-80"></span></div>
+  </form>
+</section>
+
+</main>
+</body>
+</html>

@@ -56,7 +56,7 @@ def desktop_entry(env: Mapping[str, str] = os.environ) -> Path | None:
     """The installed `nanoapp.desktop` the desktop finds, or None (a run from a source checkout)."""
     home = env.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
     shared = env.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
-    for folder in [home, *shared.split(":")]:
+    for folder in [home, *shared.split(os.pathsep)]:
         entry = Path(folder) / "applications" / f"{DESKTOP_ID}.desktop"
         if folder and entry.is_file():
             return entry

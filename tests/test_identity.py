@@ -43,7 +43,7 @@ def test_before_app_names_the_desktop_file_on_linux(
 
 def test_the_desktop_entry_is_found_where_the_desktop_looks(tmp_path: Path) -> None:
     home, shared = tmp_path / "home", tmp_path / "shared"
-    env = {"XDG_DATA_HOME": str(home), "XDG_DATA_DIRS": str(shared)}
+    env = {"XDG_DATA_HOME": str(home), "XDG_DATA_DIRS": str(shared)}  # one folder: no separator
     assert identity.desktop_entry(env) is None
     entry = shared / "applications" / "nanoapp.desktop"
     entry.parent.mkdir(parents=True)

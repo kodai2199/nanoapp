@@ -804,12 +804,18 @@ jobs:
         timeout-minutes: 15
         shell: pwsh
         run: |
-          if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-            # Windows Server images may not carry winget: fetch it the way Microsoft documents.
+          # The manifests use schema 1.28, which a winget older than 1.28 rejects; the image carried 1.11, and
+          # Windows Server images may carry none. Either way, fetch the latest the way Microsoft documents.
+          function Get-WingetVersion {
+            if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { return [version]'0.0' }
+            [version]((winget --version) -replace '^v', '')
+          }
+          if ((Get-WingetVersion) -lt [version]'1.28') {
             Install-PackageProvider -Name NuGet -Force | Out-Null
             Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery | Out-Null
-            Repair-WinGetPackageManager -AllUsers
+            Repair-WinGetPackageManager -AllUsers -Latest -Force
           }
+          if ((Get-WingetVersion) -lt [version]'1.28') { throw "winget $(Get-WingetVersion) cannot read schema 1.28" }
           # winget printed "Successfully installed" and then never returned on the runner. Its output goes to a
           # file (no pipe a lingering child could hold open), the wait is bounded, and the processes still
           # running are listed, so a hang names what stays.

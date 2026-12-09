@@ -52,13 +52,14 @@ flowchart LR
   classDef queue fill:#d9770626,stroke:#c27a0e
 ```
 
-Ogni [esperimento](use/experiments.md) è fornito da un plugin e presenta un modulo di **valori**, cioè i parametri
-dell’esperimento e le impostazioni dei canali che utilizza. Con **Avvia** la misura parte subito con quei valori, mentre
+Ogni [esperimento](use/experiments.md) è fornito da un plugin e presenta un modulo di **parametri**: le impostazioni
+dell’esperimento per una misura (intervallo, passo, attesa…) e i canali che usa. Con **Avvia** la misura parte subito con
+quei parametri, mentre
 **Aggiungi alla coda** li mette da parte per più tardi. La coda esegue le sue voci una dopo l’altra, ma può fermarsi a un
 [punto di attesa](use/run.md#hold-points) e restare lì finché non le si dà il via. Una [serie](use/run.md#series), infine,
-aggiunge alla coda una voce per ciascun valore di un parametro o di un’impostazione di canale.
+aggiunge alla coda una voce per ciascun valore di un parametro numerico.
 
-Ne risulta una [misura](use/run.md): il progetto ne conserva i valori, i dati, il registro e il [banco di misura](use/bench.md)
+Ne risulta una [misura](use/run.md): il progetto ne conserva i parametri, i dati, il registro e il [banco di misura](use/bench.md)
 così com’era in quel momento. Un'[analisi](use/analyse.md#analyse) applica a una o più misure un fit o un calcolo fornito da
 un plugin qualsiasi, e il risultato è a sua volta una nuova misura. [Confronta](use/analyse.md#compare), invece, riporta su
 un’unica figura i grafici di più misure.

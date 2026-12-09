@@ -1,6 +1,6 @@
 # Experiments
 
-An experiment is a kind of measurement, for example a transfer curve. It comes in a plugin and has a form of values and a plot.
+An experiment is a kind of measurement, for example a transfer curve. It comes in a plugin and has a form to fill in and a plot.
 NanoApp ships the transfer curve and the IV curve, and a simulated source meter; to add, update or hide plugins, see
 [Plugins in Settings](plugins.md).
 
@@ -20,7 +20,9 @@ A card shows:
 - the experiment's name, and its plugin with the version;
 - **Needs**: the roles it uses, grouped by kind, for example "Needs a gate and a drain (Source meter)". They are the roles you
   gave channels on the [bench](bench.md#roles);
-- whether it can start: green **Ready**{.ui}, or amber with the reason and a link to fix it;
+- whether it can start: green **Ready**{.ui}, or the first reason it cannot, in amber (in red for **NOT safe**{.ui} and for a plugin
+  that cannot be read, **Not listed as an experiment**{.ui}), with a button to put it right: **Go to the bench**{.ui}, **Go to the run**{.ui} or **Prepare**{.ui}.
+  While the plugin is being prepared the card shows the time passed and **Cancel**{.ui};
 - the tag **Last opened**{.ui} on the experiment you ran last in this project. The list opens with that card selected, or with
   the first one when the project has no run yet.
 
@@ -29,23 +31,32 @@ does: **Open**{.ui} or **Prepare**{.ui}, with the experiment's name. A card that
 **Go to the bench**{.ui} (or <kbd>1</kbd>) takes you to the bench.
 
 ??? note "Details: why a card cannot start"
-    | The card says | What to do |
-    |---|---|
-    | **Needs gate: no channel chosen** | Choose a channel for the role on the bench. |
-    | **smu1 is not connected** | Connect the instrument on the bench. |
-    | **gate has no limits** or **has incomplete limits** | Set the three safety limits, or accept working without limits. |
-    | **gate is at 2.000 V: bring outputs to zero first** | Press **All outputs to 0 V**{.ui}. |
-    | **Sources 1 kept on at 0.500 V: zero it on the bench** | An earlier run left that channel on. Press **Zero**{.ui} on the bench (see [A channel kept on](bench.md#kept)). |
-    | **A run is going: Transfer curve** | Wait, or press **Go to the run**{.ui}. |
-    | **NOT safe: smu1 may still be live** | Look at the instrument and bring it to zero on the bench. |
-    | **Plugin not prepared yet (first time only)** | Press **Prepare**{.ui}; see [below](#prepare). |
-    | **The bench is busy** | Check again in a moment. |
+    The card names the first reason only; the page of the experiment says the same under **Start**{.ui}.
+
+    | Message | What happened | What to do |
+    |---|---|---|
+    | **Needs gate: no channel chosen** | No channel has been given to the role. | **Go to the bench**{.ui} and choose a channel for the role. |
+    | **gate needs this kind of instrument: Source meter (not Lock-in)** | The channel of the role belongs to another kind of instrument than the experiment asks for. If both kinds are the same, the instrument's driver lacks a function the experiment uses. | Choose on the bench a channel of the right kind, or another instrument. |
+    | **smu1 is not connected** | The instrument of the role is not connected. | Connect it on the bench. |
+    | **gate has no limits** or **gate has incomplete limits** | The channel of the role has no safety limits, or not all three. | Set the three limits on the bench, or accept working without limits. |
+    | **gate is at 2.000 V: bring outputs to zero first** | The channel is not at zero, and it is not a kept channel that the run would take over. | **Go to the bench**{.ui} and bring the channel to zero. On the experiment's page, under **Start**{.ui}, **All outputs to 0 V**{.ui} does it for every channel. |
+    | **Sources 1 kept on at 0.500 V: zero it on the bench** | An earlier run left that channel on, and this experiment does not use it. A channel the experiment uses is taken over: the run starts from the value it has. | Press **Zero**{.ui} on the channel's row on the bench (see [A channel kept on](bench.md#kept)), or use that channel in the run. |
+    | **A run is going: Transfer curve** | Another run holds the bench. | Wait, or press **Go to the run**{.ui}. |
+    | **NOT safe: smu1 may still be live** | An output could not be confirmed at zero. The card is red. | Look at the instrument and bring it to zero from the bench (see [When something goes wrong](problems.md#not-at-zero)). |
+    | **Plugin not prepared yet (first time only)** | The plugin's environment has not been built yet. | Press **Prepare**{.ui}; see [below](#prepare). |
+    | **The bench is busy** | The bench is moving outputs: **All outputs to 0 V**{.ui} is running, a channel is being stepped to its value, or a ramp is paused. | Wait until it has finished, or resume the paused one on the bench; **Go to the bench**{.ui} shows it. |
+    | **Cannot start** | The channels given to the roles do not fit what the experiment needs, for example too few or too many for a list. | Check the channels of its roles on the bench. |
+
+    Under **Start**{.ui} three more reasons can appear: **This experiment is not there any more** (its plugin was moved or removed
+    since the list was read: put it back and open the list again), **The project is closing** (nothing to do; the project is being
+    left) and **… is being changed in Settings; try again when it is done** (the experiment's plugin is being changed there: wait).
 
 ### Filter the list {#filter}
 
-With many experiments, type in **Filter experiments**{.ui} or press <kbd>F3</kbd>. It matches the words of the experiment's name
-and plugin (for a damaged plugin, its file name), and the subtitle becomes "1 of 2 experiments". <kbd>Esc</kbd> clears the filter,
-and a second <kbd>Esc</kbd> goes back to the list. When nothing matches, **Clear the filter**{.ui} shows every card again.
+With many experiments, type in **Filter experiments**{.ui} or press <kbd>F3</kbd>. Each word typed must be the start of a word of the experiment's
+name, of its plugin or (for a damaged plugin) of its file name, so "trans" finds "Transfer curve". The subtitle becomes "1 of 2
+experiments". The first <kbd>Esc</kbd> clears the filter and puts the focus on the list; a further <kbd>Esc</kbd> goes to the
+**Overview**{.ui}. When nothing matches, **Clear the filter**{.ui} shows every card again.
 
 ### Prepare a plugin the first time {#prepare}
 
@@ -60,30 +71,43 @@ computer has none).
   shows it in the file manager and **Refresh**{.ui} looks again.
 - **Cannot be opened**{.ui} on a card: its plugin is damaged (the card says **Not listed as an experiment**). **Details**{.ui}
   (or <kbd>D</kbd>) shows what is wrong, to pass on to the plugin's author.
-- **Plugins are looked for in**{.ui}, under the cards, lists the folders NanoApp searches that exist: the `plugins` folder of
-  NanoApp itself first, then the one in your settings folder. Each is a link that shows it in the file manager.
+- **Plugins are looked for in**{.ui}, under the cards, lists the folders NanoApp searches, the ones that exist: the `plugins` folder of
+  NanoApp itself (the one shipped with an installed app), then the one in your settings folder, then each folder added as a
+  plugin source (see [Plugins in Settings](plugins.md)), including those of hidden plugins. Each is a link that shows it in the file manager.
 
 ## Fill the form {#form}
 
-The page of an experiment has a form: one field per parameter in the card **Parameters**{.ui}, with its unit beside the value
-and sometimes a line of help. Most parameters are numbers; a few are a choice from a list, or a switch.
+The page of an experiment has a form: one field per parameter in the card **Parameters**{.ui}. Parameters are the experiment's
+settings for one run (sweep range, step, wait…); each field has its unit beside the value and sometimes a line of help. Most
+parameters are numbers; a few are a choice from a list, or a switch.
 
-The fields start with the values of your last run of this experiment in the project (the sample from the project's newest run),
-or the experiment's own defaults when there is none. **Defaults**{.ui} puts the experiment's own values back.
+The fields start with the parameters of your last run of this experiment in the project (the sample from the project's newest
+run), or the experiment's own defaults when there is none. **Defaults**{.ui} sets every parameter to the experiment's default and
+forgets the files chosen (a file parameter has no default: choose it again with **Choose…**{.ui}). The channels, **Name**{.ui},
+**Sample**{.ui} and **Notes**{.ui} stay as they are.
 
 ![The form of an experiment, before the run](../assets/pictures/run-form.png)
 
 A wrong value is explained under its field, and **Start**{.ui} stays off with a line naming the field.
 
 ??? note "Details: what the form says about a field"
-    | It says | It means |
-    |---|---|
-    | **enter a value** | The field is empty. |
-    | **not a number** | The text is not a number. |
-    | **a whole number** | The parameter must be an integer, like 21. |
-    | **at least 0.001 V** | Below the lowest value the experiment accepts. |
-    | **at most 100 V** | Above the highest it accepts. |
-    | **choose one of the list** | A list parameter has no valid choice. |
+    | Message | What happened | What to do |
+    |---|---|---|
+    | **enter a value** | The field is empty. | Type a value. |
+    | **not a number** | The text is not a number. | Type a number; the unit is not part of the text. |
+    | **a whole number** | The parameter must be an integer, like 21. | Type a whole number. |
+    | **at least 0.001 V** / **at most 100 V** | The value is below the lowest or above the highest the experiment accepts; the message shows the bound with its unit. | Type a value within the bound. |
+    | **choose one of the list** | A list parameter holds no valid choice. | Choose one from the list. |
+    | **not a parameter of this experiment** | The form holds a parameter that this experiment does not have. | Press **Defaults**{.ui}, or open the experiment again. |
+    | **not a valid value** | The experiment's own check refuses this field. Under a parameter the author's reason is not shown. | Change the value and the fields it depends on; see [the experiment's own checks](#own-problems). |
+    | **choose a file** | A file parameter has no file yet. | Press **Choose…**{.ui}. |
+    | **must be a .csv file**, **larger than 64 kB**, **cannot be read: …**, **not a file on this computer**, **the file name cannot be used** | The file has the wrong ending, is too big, could not be opened (the system's reason follows), is not a local file, or its name is reserved or has forbidden characters. | Choose another file, or fix the one named. |
+    | **changed on disk: read it again** | The file changed after it was read. | Press **Read again**{.ui}. |
+    | **choose a channel**, **this channel is already used** | A role has no channel, or the same channel is chosen twice. | Choose a different channel for it. |
+    | **pick at least 2** / **pick at most 4** | A list role holds fewer or more channels than the experiment accepts. | Add or remove blocks. |
+    | **smu1 · ch1 is not on the bench**, **this channel cannot end that way** | A channel chosen earlier is no longer on the bench; or the experiment does not allow the ending chosen. | Choose the channel again, or another ending. |
+
+    The line under **Start**{.ui} names the first wrong field ("Vds is not valid"); the reason is under the field itself.
 
 Below **Parameters**{.ui}, **More than one run?**{.ui} holds **Add to queue**{.ui} and **Add a series…**{.ui}: see
 [the queue](run.md#queue).
@@ -105,16 +129,18 @@ A role has one of three shapes:
   **Add a DC source** adds the next free channel, **×** takes a block off, <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> move it and
   <kbd>Del</kbd> removes it. **No free channel.**{.ui} appears when all channels of that kind are in use.
 
-A block can carry **settings of its own** under its channel. In the picture each source has **Use** (**fixed**, **inner** or
+A block can carry **fields of its own** under its channel. In the picture each source has **Use** (**fixed**, **inner** or
 **outer**) and the fields that go with it: a **Value** for a fixed source, **Start**{.ui}, **Stop**{.ui} and **Points**{.ui} for
-an axis (see [fields that appear when needed](#when)). Each block has its own values. The queue, a series and the run's record
-keep them like any other value.
+an axis (see [fields that appear when needed](#when)). Each block has its own. The queue and the run's record
+keep them like the parameters; a series can vary only a parameter.
 
 When the experiment lets you choose what happens to a channel at the end, the block has **At the end**{.ui}:
 
 - **Zero**{.ui} brings the channel to 0 V when the run ends;
-- **Keep on**{.ui} leaves it at its voltage with the output on. The result line says so ("gate kept on at 1.200 V") and the bench
-  shows the channel as [kept on](bench.md#kept).
+- **Keep on**{.ui} leaves it at its voltage with the output on, after **Done**{.ui}, **Stopped**{.ui} and **Failed**{.ui} alike.
+  The result line says so ("gate kept on at 1.200 V") and the bench shows the channel as [kept on](bench.md#kept).
+
+Every other channel is brought to zero at the end of the run.
 
 Where a channel can only be kept on, such as the reference of a lock-in, there is nothing to choose. A channel kept on now shows "kept on
 at 0.500 V" in its block.
@@ -151,7 +177,8 @@ an optional instrument or turn a source into an axis and the columns change. The
 ### The experiment's own checks {#own-problems}
 
 Besides each field's limits, an experiment can check the form as a whole, for example that the harmonic times the frequency
-stays within what the lock-in can do. A problem appears in red under the field it concerns and keeps **Start**{.ui} off. The
+stays within what the lock-in can do. A problem keeps **Start**{.ui} off. Under a channel it appears in red with the experiment's own reason. Under a parameter the field
+only says "not a valid value": the author's reason is not shown there. The
 check runs in the experiment's own program while you type, so the message may lag a moment.
 
 ### Confirm before the run {#before-run}

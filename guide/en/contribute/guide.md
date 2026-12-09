@@ -98,7 +98,7 @@ classDef queue fill:#d9770626,stroke:#c27a0e
 |---|---|
 | `hw` | instruments and channels |
 | `plugin` | plugins, experiments, analyses, drivers |
-| `project` | bench, roles, values, projects, users |
+| `project` | bench, roles, parameters, projects, users |
 | `made` | a run, the thing produced |
 | `queue` | queue, series, holds |
 

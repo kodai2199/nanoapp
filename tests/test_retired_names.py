@@ -178,9 +178,14 @@ ALLOWED: list[Allowed] = [
         "the one uv workspace that holds the app and its libraries (M0), not the data folder",
     ),
     Allowed(
-        r"^guide/",
-        _FORM_VALUES,
-        "the guide is rewritten by its own session, which applies the parameters rename there after this one",
+        r"^guide/en/use/runs\.md$",
+        r"the parameters of the form with their values and units",
+        "each parameter's number and unit: values in the one-number sense",
+    ),
+    Allowed(
+        r"^guide/it/write/analysis\.md$",
+        r"i suoi valori coincidono",
+        "the numbers of one column, all equal: values in the one-number sense, not the form's parameters",
     ),
     Allowed(
         r"^guide/(en|it)/contribute/index\.md$",

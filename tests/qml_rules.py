@@ -34,6 +34,12 @@ THEME_PART = "Theme"  # files with this folder in their path may name colours
 FREE_FORM = frozenset(
     {
         "objectName",
+        "cancelName",
+        "submitName",
+        "errorName",
+        "headingName",
+        "rowName",
+        "textName",
         "source",
         "url",
         "folder",

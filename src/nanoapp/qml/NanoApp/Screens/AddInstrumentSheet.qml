@@ -143,7 +143,7 @@ AppDialog {
                 id: foundList
                 model: foundModel
 
-                AbstractButton {
+                AppRow {
                     id: row
 
                     required property var model
@@ -154,31 +154,20 @@ AppDialog {
                     enabled: !modelData.known
                     implicitHeight: Theme.navRowHeight
                     padding: Theme.space3
-                    hoverEnabled: true
-                    focusPolicy: Qt.StrongFocus
                     Layout.fillWidth: true
-                    Accessible.name: modelData.address
+                    accessibleTitle: modelData.address
                     Accessible.description: [BenchWords.found(modelData), modelData.known ? qsTr("already here") : ""].filter(s => s !== "").join(", ")
                     onClicked: root.pick(modelData)
-            Keys.onReturnPressed: root.pick(modelData)
-            Keys.onEnterPressed: root.pick(modelData)
+                    onActivated: root.pick(modelData)
 
                     background: Rectangle {
                         radius: Theme.radiusMedium
-                        color: row.chosen ? Theme.accentSoft : row.hovered ? Theme.surfaceHover : Theme.surfaceCard
+                        color: row.chosen ? Theme.accentSoft : row.hot ? Theme.surfaceHover : Theme.surfaceCard
                         border.width: Theme.borderWidth
-                        border.color: row.chosen || row.visualFocus ? Theme.accent : Theme.divider
+                        border.color: row.chosen || row.focusShown ? Theme.accent : Theme.divider
 
-                        Rectangle {
-                            objectName: "selectionRing"
+                        SelectionRing {
                             visible: row.chosen
-                            anchors.fill: parent
-                            anchors.margins: -Theme.selectionRingWidth
-                            radius: parent.radius + Theme.selectionRingWidth
-                            color: Theme.clear
-                            border.width: Theme.selectionRingWidth
-                            border.color: Theme.accentRing
-                            z: -1
                         }
                     }
                     contentItem: RowLayout {

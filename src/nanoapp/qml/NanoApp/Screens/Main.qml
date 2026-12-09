@@ -1184,8 +1184,8 @@ ApplicationWindow {
 
     NewUserDialog {
         id: newUser
-        onSubmitted: name => {
-            const folder = Users.create(name)
+        onSubmitted: {
+            const folder = Users.create(newUser.name)
             if (folder === "")
                 return
             close()
@@ -1205,8 +1205,8 @@ ApplicationWindow {
 
     RenameProjectSheet {
         id: renameProject
-        onSubmitted: (path, name) => {
-            const renamed = Projects.rename(path, name)
+        onSubmitted: {
+            const renamed = Projects.rename(renameProject.path, renameProject.newName)
             if (renamed === "")
                 return
             close()
@@ -1219,8 +1219,8 @@ ApplicationWindow {
 
     NewProjectDialog {
         id: newProject
-        onSubmitted: name => {
-            const path = Projects.create(name)
+        onSubmitted: {
+            const path = Projects.create(newProject.name)
             if (path === "")
                 return
             close()

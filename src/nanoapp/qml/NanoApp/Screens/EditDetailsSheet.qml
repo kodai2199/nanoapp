@@ -7,12 +7,11 @@ import NanoApp.Bridge
 // The details of one ended run: Name, Sample and Notes, as the form's Details card has them. Enter saves (Ctrl+Enter
 // in Notes), Esc cancels; a refusal is told under the fields in words and the sheet stays. A new name renames the run's
 // folder (the bridge does it); the sheet closes when the bridge says it is done.
-AppDialog {
+AppFormDialog {
     id: root
     objectName: "editDetailsSheet"
 
     property string folder
-    property string error
     // What the fields held when the sheet opened: nothing to save while they still do.
     property string firstName
     property string firstSample
@@ -54,7 +53,13 @@ AppDialog {
 
     title: qsTr("Edit details")
     width: parent ? Math.min(Theme.finderWidth, parent.width - Theme.space6 * 2) : Theme.finderWidth
+    errorName: "editError"
+    cancelText: qsTr("Cancel")
+    cancelName: "editCancel"
+    submitText: qsTr("Save")
+    submitName: "editSave"
     initialFocus: nameField.field
+    onSubmitted: root.save()
 
     Connections {
         target: Runs
@@ -75,7 +80,6 @@ AppDialog {
         field.maximumLength: 80
         label: qsTr("Name")
         Layout.fillWidth: true
-        onAccepted: root.save()
         onTextChanged: root.error = ""
     }
     AppTextField {
@@ -85,7 +89,6 @@ AppDialog {
         field.maximumLength: 80
         label: qsTr("Sample")
         Layout.fillWidth: true
-        onAccepted: root.save()
         onTextChanged: root.error = ""
     }
     AppTextArea {
@@ -104,28 +107,4 @@ AppDialog {
         }
         Layout.fillWidth: true
     }
-    AppLabel {
-        objectName: "editError"
-        visible: root.error !== ""
-        text: root.error
-        role: "detail"
-        color: Theme.danger
-        wrap: true
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-    }
-
-    buttons: [
-        AppButton {
-            objectName: "editCancel"
-            text: qsTr("Cancel")
-            onClicked: root.close()
-        },
-        AppButton {
-            objectName: "editSave"
-            text: qsTr("Save")
-            variant: "accent"
-            onClicked: root.save()
-        }
-    ]
 }

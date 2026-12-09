@@ -3,15 +3,18 @@ import QtQuick.Layouts
 import NanoApp.Controls
 
 // Asks for the name of a new user; the window creates it.
-AppDialog {
+AppFormDialog {
     id: root
     objectName: "newUserDialog"
 
-    property string error
     readonly property alias nameField: nameField
-    signal submitted(string name)
+    readonly property string name: nameField.text
 
     title: qsTr("New user")
+    cancelText: qsTr("Cancel")
+    cancelName: "newUserCancel"
+    submitText: qsTr("Create")
+    submitName: "newUserCreate"
     initialFocus: nameField.field
     onAboutToShow: {
         nameField.text = ""
@@ -27,21 +30,6 @@ AppDialog {
         placeholderText: qsTr("For example Anna Rossi")
         errorText: root.error
         Layout.fillWidth: true
-        onAccepted: root.submitted(text)
         onTextChanged: root.error = ""
     }
-
-    buttons: [
-        AppButton {
-            objectName: "newUserCancel"
-            text: qsTr("Cancel")
-            onClicked: root.close()
-        },
-        AppButton {
-            objectName: "newUserCreate"
-            text: qsTr("Create")
-            variant: "accent"
-            onClicked: root.submitted(nameField.text)
-        }
-    ]
 }

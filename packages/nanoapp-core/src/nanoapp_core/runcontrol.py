@@ -132,6 +132,7 @@ class RunView:
     exporting: bool = False
     layout: Mapping | None = None  # {"columns", "plots"}, once the run's layout ran
     kept: tuple[tuple[str, str, float | None, str], ...] = ()
+    kept_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
 
 
 @dataclass(frozen=True)
@@ -384,6 +385,7 @@ class _Go:
     exporting: bool = False  # the exports of the ending are being written
     layout: Mapping | None = None  # the run's layout, once it came
     kept: tuple[tuple[str, str, float | None, str], ...] = ()
+    kept_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
 
 
 _IDLE = RunView(
@@ -759,6 +761,7 @@ class RunControl:
             go.ended = True
             go.result = told
             go.kept = kept
+            go.kept_zeroed = tuple(getattr(told, "kept_zeroed", ()) or ())
         try:
             self._quietly(
                 self._apply,
@@ -1066,7 +1069,7 @@ class RunControl:
                 go.safe, go.not_safe, go.error, go.error_detail, go.no_limits,
                 go.simulated, go.exported, go.export_problems,
                 None if guard is None else guard.awake, go.busy, go.exporting,
-                copy.deepcopy(go.layout), go.kept,
+                copy.deepcopy(go.layout), go.kept, go.kept_zeroed,
             )  # fmt: skip
 
     def wait(self, timeout: float | None = None) -> RunResult | None:

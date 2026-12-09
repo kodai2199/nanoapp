@@ -2632,6 +2632,8 @@ class Run(Bridge):
                 {"role": str(r), "channel": str(c), "value": v, "unit": str(u)}
                 for r, c, v, u in getattr(view, "kept", ())
             ],
+            # roles that end "keep" the channel on, brought to zero by the safe state instead
+            "keptZeroed": [str(r) for r in getattr(view, "kept_zeroed", ())],
             "exporting": bool(view.exporting) if exporting is None else exporting,
         }
 

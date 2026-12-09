@@ -44,6 +44,9 @@ nanoapp-sdk = { workspace = true }
 testpaths = ["tests", "packages"]
 addopts = ["--import-mode=importlib"]
 pythonpath = ["."]
+# A test still going after ten minutes is hung: every thread's stack goes to the log, so a CI job that
+# times out says where (the test goes on; nothing is killed).
+faulthandler_timeout = 600
 
 [tool.ruff.per-file-target-version]
 # Code that runs inside a plugin environment must parse on the oldest plugin Python,
@@ -54,6 +57,7 @@ pythonpath = ["."]
 "conftest.py" = "py311"  # also loaded by the SDK's test run on Python 3.11
 "scripts/ci_plan.py" = "py311"  # run by the runner's own python3, not by uv
 "scripts/ci_issue.py" = "py311"
+"scripts/ci_gate.py" = "py311"
 
 [tool.coverage.run]
 # The app, the core and the SDK as the tests import them. Code that runs inside a worker

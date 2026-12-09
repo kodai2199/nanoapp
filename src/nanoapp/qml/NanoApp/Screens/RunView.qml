@@ -182,7 +182,7 @@ FocusScope {
                     tone: RunWords.endingTone(root.run.ending ?? "")
                 }
                 Repeater {
-                    model: RunWords.tags(root.run.tags ? root.run : { tags: [], ending: "" })
+                    model: RunWords.tags(root.run.tags ? root.run : { tags: [], ending: "" }, Run.state)
 
                     AppTag {
                         required property var modelData

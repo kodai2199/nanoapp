@@ -84,6 +84,27 @@ def test_a_failed_run_brings_the_kept_channel_to_zero(
     assert bench.live.kept() == []
 
 
+def test_a_failed_run_names_the_kept_channel_it_brought_to_zero(
+    make_rig, tmp_path, run
+):
+    bench = rig.two_rig(make_rig, tmp_path)
+    out = run(bench, BOTH, exp("keeps_then_fails"))
+    assert out.result.state is RunState.FAILED and out.result.safe
+    assert out.result.kept_zeroed == ("gate",)
+    assert any(
+        text.startswith("Outputs brought to zero:") and "gate 0.000 V" in text
+        for text in out.logs()
+    ), out.logs()
+
+
+def test_a_run_that_keeps_the_channel_names_no_zeroed_one(make_rig, tmp_path, run):
+    bench = rig.two_rig(make_rig, tmp_path)
+    out = run(bench, BOTH, exp("keeps_gate"), {"level": 0.5})
+    assert out.result.state is RunState.DONE and out.result.kept == HELD
+    assert out.result.kept_zeroed == ()
+    assert not any("gate 0.000 V" in text for text in out.logs())
+
+
 @linux_only
 def test_a_lost_instrument_is_started_again_and_its_kept_channel_zeroed(
     make_rig, tmp_path, run
@@ -98,6 +119,11 @@ def test_a_lost_instrument_is_started_again_and_its_kept_channel_zeroed(
     assert out.result.state is RunState.FAILED and out.result.safe
     assert out.result.kept == {} and gate_at(tmp_path) == 0.0
     assert not any("kept on" in text for text in out.logs())
+    assert out.result.kept_zeroed == ("gate",)
+    assert any(
+        text.startswith("Outputs brought to zero:") and "gate 0.000 V" in text
+        for text in out.logs()
+    ), out.logs()
 
 
 @linux_only
@@ -116,3 +142,82 @@ def test_an_instrument_that_cannot_be_reached_is_reported_not_safe(
     (entry,) = out.result.not_safe
     assert entry.startswith("m: ")
     assert out.result.kept == {}
+
+
+def lose_b_after_a(monkeypatch):
+    """Instrument b found lost only once a was asked `safe`: the run's lost verdict comes
+    after a's `failed=False` answer, as when b's last call reaches the model late."""
+    from nanoapp_core.runner import Runner
+    from nanoapp_core.runstate import InstrumentLost as LostEvent
+
+    ask = Runner._ask_safe
+
+    def after_a(self, run, name):
+        texts = ask(self, run, name)
+        if name == "m":
+            self._actor.send(LostEvent(run.id, "n stopped answering"))
+        return texts
+
+    monkeypatch.setattr(Runner, "_ask_safe", after_a)
+
+
+def kill_b_then_stop(bench, tmp_path):
+    def meanwhile(runner):
+        until(
+            lambda: any(v == 0.1 for _, v in filemeter.voltages(tmp_path / "n")),
+            "the run to set drain",
+        )
+        set_by_the_run(tmp_path)
+        os.kill(bench.live.pids()[1], signal.SIGKILL)
+        assert runner.stop()
+
+    return meanwhile
+
+
+@linux_only
+def test_an_instrument_lost_while_making_safe_leaves_the_other_kept_channel_on(
+    make_rig, tmp_path, run
+):
+    """Found lost during the stop, after the first was asked `safe`: the kept channel of
+    the first is still on, and the result says so, not that it was zeroed. The run is not
+    failed: the model learns of a loss only from a routed call."""
+    bench = rig.two_rig(make_rig, tmp_path)
+    out = run(
+        bench,
+        BOTH,
+        exp("keeps_both_then_holds"),
+        meanwhile=kill_b_then_stop(bench, tmp_path),
+    )
+    assert out.result.state is RunState.ABORTED and out.result.safe
+    assert set(out.result.kept) == {"gate", "drain"} and out.result.kept_zeroed == ()
+    assert gate_at(tmp_path) == 0.5
+    assert any("n stopped answering" in text for text in out.logs())
+
+
+@linux_only
+def test_a_failed_run_still_says_the_channel_it_asked_before_the_loss_is_kept_on(
+    make_rig, tmp_path, run, monkeypatch
+):
+    """The race: gate (a) asked `safe` with failed=False, then drain (b) found lost and
+    the run ends FAILED. The gate is still on, and the result says kept on (true); the
+    drain, started again after the verdict, is zeroed and named so."""
+    lose_b_after_a(monkeypatch)
+    bench = rig.two_rig(make_rig, tmp_path)
+    out = run(
+        bench,
+        BOTH,
+        exp("keeps_both_then_holds"),
+        meanwhile=kill_b_then_stop(bench, tmp_path),
+    )
+    assert out.result.state is RunState.FAILED
+    assert set(out.result.kept) == {"gate"} and gate_at(tmp_path) == 0.5
+    assert out.result.kept_zeroed == ("drain",)
+    assert filemeter.last(tmp_path / "n")["a"] == 0.0
+    logs = out.logs()
+    assert any(t.startswith("gate kept on") for t in logs), logs
+    assert any(
+        t.startswith("Outputs brought to zero:")
+        and "drain 0.000 V" in t
+        and "gate" not in t
+        for t in logs
+    ), logs

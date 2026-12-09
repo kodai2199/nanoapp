@@ -159,6 +159,24 @@ def _ending(run, name: str) -> dict:
     return {} if held is None or held[1] is None else {"at_end": held[1]}
 
 
+def _brought_to_zero(run: _Run) -> list[tuple[str, KindSpec, str]]:
+    """`(argument, kind declaration, ending)` of each setting the safe state brought to zero:
+    the roles that end at zero, and those that end by keeping the channel on when the run did
+    not keep it (a failed run's safe state zeroes it). A lost instrument counts: starting it
+    again (`_recover`) zeroed its outputs."""
+    return [
+        (argument, decl, held[1])
+        for argument, (owner, _channel) in run.roles.items()
+        if (held := run.kind_decls.get(argument)) is not None
+        and (decl := held[0]).setting is not None
+        and (
+            held[1] == "zero"
+            or (held[1] == "keep" and argument not in run.kept_channels)
+        )
+        and owner in run.safe_targets()
+    ]
+
+
 def kept_text(binding: str, value: float | None, unit: str) -> str:
     """The log line for a channel a run left on on (the one place the words live)."""
     if value is None:
@@ -1966,6 +1984,11 @@ class Runner:
                 not_safe=unsafe,
                 folder=run.folder,
                 kept=dict(run.kept_channels),
+                kept_zeroed=tuple(
+                    argument
+                    for argument, _decl, ending in _brought_to_zero(run)
+                    if ending == "keep" and safe
+                ),
                 started_kept=run.started_kept,
                 problems=run.problems,
                 started=not run.unstarted(),
@@ -2039,12 +2062,7 @@ class Runner:
         """Say, in the run's log, which outputs the safe state brought to zero and to what."""
         zeroed = [
             f"{argument} {decl.zero:.3f} {decl.setting[1]}"
-            for argument, (owner, _channel) in run.roles.items()
-            if (held := run.kind_decls.get(argument)) is not None
-            and (decl := held[0]).setting is not None
-            and held[1] == "zero"
-            and owner in run.safe_targets()
-            and owner not in run.lost_names
+            for argument, decl, _ending in _brought_to_zero(run)
         ]
         if zeroed:
             self._core_line(
@@ -2076,9 +2094,12 @@ class Runner:
 
     def _ends_failed(self, run: _Run) -> bool:
         """Whether `run` ends failed: FAILED until its body ended DONE or ABORTED (a run the
-        user stopped stays ABORTED even if the process then crashed)."""
+        user stopped stays ABORTED even if the process then crashed), and always when an
+        instrument was lost."""
         status = self._actor.snapshot().slot.run
         if status is None or status.id != run.id:
+            return True
+        if status.lost:  # the machine ends a run with a lost instrument FAILED
             return True
         return status.outcome not in (RunState.DONE, RunState.ABORTED)
 

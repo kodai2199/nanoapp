@@ -801,7 +801,8 @@ parametersOn: probe.parametersFit
                                 runName: modelData.name
                                 sample: modelData.sample
                                 parameters: RunWords.parameterSummary(modelData.values, Experiments.offers, modelData.experiment)
-                                points: String(modelData.points)
+                                // the file has no count until the run ends: the one going says what the run bar says
+                                points: String(modelData.ending === "running" && Run.busy ? (Run.progress >= 0 ? Run.doneCount : Run.points) : modelData.points)
                                 nameWidth: root.nameColumn
                                 sampleWidth: root.sampleColumn
                                 pointsWidth: root.pointsColumn
@@ -814,7 +815,7 @@ parametersOn: probe.parametersFit
                                 duration: modelData.duration
                                 ending: modelData.ending === "running" ? "" : modelData.ending
                                 endingText: RunWords.ending(modelData.ending === "running" ? "" : modelData.ending)
-                                tags: RunWords.tags(modelData)
+                                tags: RunWords.tags(modelData, Run.state)
                                 focusPolicy: Qt.NoFocus
                                 selected: root.selectedCount > 0 ? Runs.selection.includes(modelData.folder) : list.currentIndex === index
                                 marked: root.selectedCount > 1 && selected
@@ -913,7 +914,7 @@ parametersOn: probe.parametersFit
                     Layout.preferredWidth: need
                     ending: modelData.ending === "running" ? "" : modelData.ending
                     endingText: RunWords.ending(modelData.ending === "running" ? "" : modelData.ending)
-                    tags: RunWords.tags(modelData)
+                    tags: RunWords.tags(modelData, Run.state)
                 }
             }
         }
@@ -930,7 +931,7 @@ parametersOn: probe.parametersFit
                     Layout.preferredWidth: widest
                     ending: modelData.ending === "running" ? "" : modelData.ending
                     endingText: RunWords.ending(modelData.ending === "running" ? "" : modelData.ending)
-                    tags: RunWords.tags(modelData)
+                    tags: RunWords.tags(modelData, Run.state)
                 }
             }
         }

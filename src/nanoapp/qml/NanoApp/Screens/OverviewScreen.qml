@@ -524,7 +524,7 @@ FocusScope {
                         objectName: "runsState"
                         visible: root.hasRuns
                         status: root.going ? "accent" : "idle"
-                        text: OverviewWords.runLine(Run.busy, Run.runName !== "" ? qsTr("%1 · %2").arg(Run.runName).arg(root.runExperiment) : root.runExperiment, Run.remaining, Queue.waiting)
+                        text: OverviewWords.runLine(Run.busy, Run.runName !== "" ? qsTr("%1 · %2").arg(Run.runName).arg(root.runExperiment) : root.runExperiment, Run.remaining, Queue.waiting, Run.state === "paused")
                         Layout.fillWidth: true
                     }
                     AppLabel {

@@ -2,14 +2,16 @@
 
 The form is kept per experiment while the project is open. The run comes from the control's
 `RunView`, read on the window's thread whenever the control says it changed (through a feed:
-never touched from a core thread). Every refusal of the core is `refused(action, code, detail)`;
-a blocker's detail is JSON text (a list), a form field's is its name.
+never touched from a core thread). What reads files or asks the core (the check, a file, the
+start, an export) is a kit launch. Every refusal is `refused(action, code, detail)`; a blocker's
+detail is the JSON text of a list (so is a hold's, and the dict of `abandoned`), a form field's is
+its name.
 """
 
 from __future__ import annotations
 
-import functools
 import hashlib
+import json
 import logging
 import math
 import os
@@ -43,21 +45,24 @@ from PySide6.QtCore import (
     QTimer,
     QUrl,
     Signal,
-    Slot,
 )
 from PySide6.QtGui import QGuiApplication
 
 from nanoapp.bridges._text import column_label, in_language
-from nanoapp.bridges._hub import Feed, Job, launch, release_feed
-from nanoapp.bridges.base import Bridge, reason
+from nanoapp.bridges._hub import Feed
+from nanoapp.bridges.base import (
+    Bridge,
+    action,
+    one_line,
+    refuse,
+    state,
+)
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, _plain, blocker_detail
 from nanoapp.bridges.runs import (
     EXPORT_KINDS,
     Runs,
-    _one_line,
-    _write_code,
     _write_export,
 )
 from nanoapp.bridges.shell import Shell
@@ -701,28 +706,6 @@ def _picks_asked(roles: Mapping[str, Any]) -> dict[str, tuple[Pick, ...]]:
     return found
 
 
-def _safely(action: str) -> Callable:
-    """Wrap a slot so nothing leaves it: a failure is `refused(action, code, detail)`."""
-
-    def wrap(slot: Callable) -> Callable:
-        @functools.wraps(slot)
-        def run(self: Run, *args: Any) -> Any:
-            try:
-                return slot(self, *args)
-            except PermissionError as error:
-                self.refused.emit(action, "not-writable", reason(error))
-            except OSError as error:
-                self.refused.emit(action, "os-error", reason(error))
-            except Exception as error:
-                log.exception("Run.%s failed", action)
-                self.refused.emit(action, "internal", _one_line(error))
-            return None
-
-        return run
-
-    return wrap
-
-
 def _check_form(control: Any, request: Request) -> tuple[FormResult, tuple, str]:
     """The control's check (the blockers) and its form (the problems, the layout, the plugin's
     own answer), and the folder's name: files are read and the plugin asked here, off the
@@ -746,51 +729,53 @@ class Run(Bridge):
     and the usual `not-writable`, `os-error`, `internal`; `done(action, detail)`; `ended(state)`.
     """
 
-    experimentChanged = Signal()
-    valuesChanged = Signal()
-    problemsChanged = Signal()
-    picksChanged = Signal()
-    hiddenChanged = Signal()
-    pluginErrorChanged = Signal()
-    columnsChanged = Signal()
-    nameChanged = Signal()
-    sampleChanged = Signal()
-    notesChanged = Signal()
-    folderNameChanged = Signal()
-    canStartChanged = Signal()
-    blockerChanged = Signal()
-    unavailableChanged = Signal()
-    lockedChanged = Signal()
-    stateChanged = Signal()
-    busyChanged = Signal()
-    runTitleChanged = Signal()
-    runNameChanged = Signal()
-    pointsChanged = Signal()
-    progressChanged = Signal()
-    elapsedChanged = Signal()
-    remainingChanged = Signal()
-    startedChanged = Signal()
-    folderChanged = Signal()
-    resultChanged = Signal()
-    awakeProblemChanged = Signal()
-    noLimitsChanged = Signal()
-    simulatedChanged = Signal()
-    usedRolesChanged = Signal()
-    plotsChanged = Signal()
-    plotChanged = Signal()
-    refused = Signal(
-        str, str, "QVariant"
-    )  # action, code, detail (text, or a list for a blocker)
     done = Signal(str, str)  # action, detail
     ended = Signal(str)  # state
-    leavingChanged = Signal()
-    leaveFactsChanged = Signal()
-    leaveCanForceChanged = Signal()
-    leaveReasonChanged = Signal()
-    confirmingChanged = Signal()
-    confirmationChanged = Signal()
-    confirmReadyChanged = Signal()
-    filesChanged = Signal()
+
+    experiment = state("QVariantMap", {})
+    values = state("QVariantMap", {})
+    problems = state("QVariantMap", {})
+    picks = state("QVariantMap", {})
+    hidden = state("QVariantList", [])
+    pluginError = state("QVariant", None)
+    columns = state("QVariantList", [])
+    name = state(str, "")
+    sample = state(str, "")
+    notes = state(str, "")
+    folderName = state(str, "")
+    canStart = state(bool, False)
+    unavailable = state(str, "")
+    blocker = state("QVariantMap", {})
+    locked = state(bool, False)
+    busy = state(bool, False)
+    runTitle = state(str, "")
+    runName = state(str, "")
+    points = state(int, 0)
+    doneCount = state(int, 0)
+    total = state(int, 0)
+    progress = state(float, -1.0)
+    elapsed = state(float, -1.0)
+    remaining = state(float, -1.0)
+    started = state(float, 0.0)
+    folder = state(str, "")
+    result = state("QVariantMap", {})
+    awakeProblem = state(str, "")
+    noLimits = state("QVariantList", [])
+    simulated = state(bool, False)
+    usedRoles = state("QVariantList", [])
+    plots = state("QVariantList", [])
+    plot = state(int, 0)
+    leaving = state(str, "")
+    leaveFacts = state("QVariantMap", {})
+    leaveCanForce = state(bool, False)
+    leaveReason = state(str, "")
+    confirming = state(bool, False)
+    confirmation = state("QVariantList", [])
+    confirmReady = state(bool, False)
+    files = state("QVariantMap", {})
+    log = Property(QObject, lambda s: s._log, constant=True)
+    # declared last: in this class body it hides the kit's `state`
+    state = state(str, "idle")
 
     def __init__(
         self,
@@ -814,50 +799,6 @@ class Run(Bridge):
         self._forms: dict[str, _Form] = {}
         self._offer: Offer | None = None
         self._wanted: tuple[str, Mapping, str, Mapping | None] | None = None
-        self._d: dict[str, Any] = {
-            "experiment": {},
-            "values": {},
-            "problems": {},
-            "picks": {},
-            "hidden": [],
-            "pluginError": None,
-            "columns": [],
-            "name": "",
-            "sample": "",
-            "notes": "",
-            "folderName": "",
-            "canStart": False,
-            "blocker": {},
-            "unavailable": "",
-            "locked": False,
-            "state": "idle",
-            "busy": False,
-            "runTitle": "",
-            "runName": "",
-            "points": 0,
-            "doneCount": 0,
-            "total": 0,
-            "progress": -1.0,
-            "elapsed": -1.0,
-            "remaining": -1.0,
-            "started": 0.0,
-            "folder": "",
-            "result": {},
-            "awakeProblem": "",
-            "noLimits": [],
-            "simulated": False,
-            "usedRoles": [],
-            "plots": [],
-            "plot": 0,
-            "leaving": "",
-            "leaveFacts": {},
-            "leaveCanForce": False,
-            "leaveReason": "",
-            "confirming": False,
-            "confirmation": [],
-            "confirmReady": False,
-            "files": {},
-        }
         self._form_ok = (
             False  # the form's last check said yes (`canStart` adds the rest)
         )
@@ -874,16 +815,12 @@ class Run(Bridge):
         self._confirmed: Request | None = None
         self._confirm_lines: tuple = ()
         self._confirm_ready = False
-        self._confirm_seq = 0
-        # the reads that read a loaded file again
-        self._file_again: set[tuple[str, str, int]] = set()
-        self._file_seq: dict[tuple[str, str], int] = {}  # newest read of a file field
-        self._watching = False  # a look at the files is out
-        self._checking = False  # a check job is out
-        self._epoch = 0  # grows when a run's end makes the checks in flight stale
-        self._sent_epoch = 0  # the epoch the check job out was sent in
+        self._reads: set[str] = set()  # launches a project move drops
         self._last_bench_key: object = (
             None  # what the last bench change left that matters
+        )
+        self._check_stale = (
+            False  # a run ended while the check was out: its answer is stale
         )
         self._check_again = False  # the form changed while it was
         self._since_run = (
@@ -898,11 +835,9 @@ class Run(Bridge):
         self._plot_ref = ""  # the experiment the plots belong to
         self._plot_points = 0  # points the plots took: the layout cannot change after
         self._pending_lines: list[dict[str, str]] = []
-        self._jobs: set[Job] = set()
-        self._token = 0
         self._shut = False
         self._log = LogModel(self)
-        self._feed = Feed(self._on_job, self)
+        self._feed = Feed(parent=self)
         self._hub.pipe.add(self._feed)
         queued = Qt.ConnectionType.QueuedConnection
         self._feed.changed.connect(self._on_changed, queued)
@@ -960,85 +895,11 @@ class Run(Bridge):
         ):
             signal.connect(self._bench_moved)
 
-    # Properties.
-
-    experiment = Property(
-        "QVariantMap", lambda s: s._d["experiment"], notify=experimentChanged
-    )
-    values = Property("QVariantMap", lambda s: s._d["values"], notify=valuesChanged)
-    problems = Property(
-        "QVariantMap", lambda s: s._d["problems"], notify=problemsChanged
-    )
-    picks = Property("QVariantMap", lambda s: s._d["picks"], notify=picksChanged)
-    hidden = Property("QVariantList", lambda s: s._d["hidden"], notify=hiddenChanged)
-    pluginError = Property(
-        "QVariant", lambda s: s._d["pluginError"], notify=pluginErrorChanged
-    )
-    columns = Property("QVariantList", lambda s: s._d["columns"], notify=columnsChanged)
-    name = Property(str, lambda s: s._d["name"], notify=nameChanged)
-    sample = Property(str, lambda s: s._d["sample"], notify=sampleChanged)
-    notes = Property(str, lambda s: s._d["notes"], notify=notesChanged)
-    folderName = Property(str, lambda s: s._d["folderName"], notify=folderNameChanged)
-    canStart = Property(bool, lambda s: s._d["canStart"], notify=canStartChanged)
-    unavailable = Property(
-        str, lambda s: s._d["unavailable"], notify=unavailableChanged
-    )
-    blocker = Property("QVariantMap", lambda s: s._d["blocker"], notify=blockerChanged)
-    locked = Property(bool, lambda s: s._d["locked"], notify=lockedChanged)
-    state = Property(str, lambda s: s._d["state"], notify=stateChanged)
-    busy = Property(bool, lambda s: s._d["busy"], notify=busyChanged)
-    runTitle = Property(str, lambda s: s._d["runTitle"], notify=runTitleChanged)
-    runName = Property(str, lambda s: s._d["runName"], notify=runNameChanged)
-    points = Property(int, lambda s: s._d["points"], notify=pointsChanged)
-    doneCount = Property(int, lambda s: s._d["doneCount"], notify=progressChanged)
-    total = Property(int, lambda s: s._d["total"], notify=progressChanged)
-    progress = Property(float, lambda s: s._d["progress"], notify=progressChanged)
-    elapsed = Property(float, lambda s: s._d["elapsed"], notify=elapsedChanged)
-    remaining = Property(float, lambda s: s._d["remaining"], notify=remainingChanged)
-    started = Property(float, lambda s: s._d["started"], notify=startedChanged)
-    folder = Property(str, lambda s: s._d["folder"], notify=folderChanged)
-    result = Property("QVariantMap", lambda s: s._d["result"], notify=resultChanged)
-    awakeProblem = Property(
-        str, lambda s: s._d["awakeProblem"], notify=awakeProblemChanged
-    )
-    noLimits = Property(
-        "QVariantList", lambda s: s._d["noLimits"], notify=noLimitsChanged
-    )
-    simulated = Property(bool, lambda s: s._d["simulated"], notify=simulatedChanged)
-    usedRoles = Property(
-        "QVariantList", lambda s: s._d["usedRoles"], notify=usedRolesChanged
-    )
-    plots = Property("QVariantList", lambda s: s._plots(), notify=plotsChanged)
-    plot = Property(int, lambda s: s._d["plot"], notify=plotChanged)
-    leaving = Property(str, lambda s: s._d["leaving"], notify=leavingChanged)
-    leaveFacts = Property(
-        "QVariantMap", lambda s: s._d["leaveFacts"], notify=leaveFactsChanged
-    )
-    leaveCanForce = Property(
-        bool, lambda s: s._d["leaveCanForce"], notify=leaveCanForceChanged
-    )
-    leaveReason = Property(
-        str, lambda s: s._d["leaveReason"], notify=leaveReasonChanged
-    )
-    confirming = Property(bool, lambda s: s._d["confirming"], notify=confirmingChanged)
-    confirmation = Property(
-        "QVariantList", lambda s: s._d["confirmation"], notify=confirmationChanged
-    )
-    confirmReady = Property(
-        bool, lambda s: s._d["confirmReady"], notify=confirmReadyChanged
-    )
-    files = Property("QVariantMap", lambda s: s._d["files"], notify=filesChanged)
-    log = Property(QObject, lambda s: s._log, constant=True)
-
-    def _plots(self) -> list[dict[str, Any]]:
-        return self._d["plots"]
-
     def _set(self, **changes: Any) -> None:
-        """Change what differs, then tell it (a name's `<name>Changed`; progress ones
-        share one): every value is in place before the first signal, so a slot
-        reading several properties never sees a half-changed view."""
+        """Change what differs and tell it (see `assign`): a file field shows what was read, and
+        a file's own problem stays with the form's."""
         form = self._form
-        if form is not None and "values" in changes:  # a file shows as what was read
+        if form is not None and "values" in changes:  # a file shows what was read
             changes["values"] = {
                 key: _file_entry(value, key in form.changed)
                 if _is_file(value)
@@ -1047,30 +908,18 @@ class Run(Bridge):
             }
         if form is not None and form.file_problems and "problems" in changes:
             changes["problems"] = {**changes["problems"], **form.file_problems}
-        told: dict[str, None] = {}
-        for key, value in changes.items():
-            if self._d[key] == value and type(self._d[key]) is type(value):
-                continue
-            self._d[key] = value
-            told[
-                "progressChanged"
-                if key in ("doneCount", "total", "progress")
-                else f"{key}Changed"
-            ] = None
-        for signal in told:
-            getattr(self, signal).emit()
+        self.assign(**changes)
         if "canStart" not in changes:
             self._sync_can_start()
 
     def _sync_can_start(self) -> None:
-        """`canStart` from what the window sees: the form's check says yes, and nothing goes
-        (`busy`, `locked`, a start under way), the queue is off, no way out is under way and the
-        control is there. Computed from the views, so a start the queue made clears it too."""
-        d = self._d
+        """`canStart` as the window sees it: the form's check says yes, and nothing goes
+        (`busy`, `locked`, a start under way), the queue is off, no way out is under way and
+        there is a control. Computed from the views, so a queue start or a leave clears it too."""
         can = (
             self._form_ok
-            and not (d["busy"] or d["locked"] or d["confirming"] or self._starting)
-            and not (d["leaving"] or d["unavailable"] or self.is_leaving())
+            and not (self.busy or self.locked or self.confirming or self._starting)
+            and not (self.leaving or self.unavailable or self.is_leaving())
             and not self.queue_on()
         )
         self._set(canStart=can)
@@ -1105,14 +954,24 @@ class Run(Bridge):
         data_folder = self._context.data_folder
         name = offer.name
         form.read = True
-        self._jobs.add(
-            launch(
-                self._feed,
-                "last",
-                (offer.ref, self._token),
-                lambda: _read_start(data_folder, folder, name),
-            )
+        ref = offer.ref
+        self._read_in_background(
+            f"last:{ref}",
+            lambda: _read_start(data_folder, folder, name),
+            lambda outcome: self._last_read(ref, outcome),
+            _not_read,
         )
+
+    def _read_in_background(
+        self,
+        key: str,
+        work: Callable[[], Any],
+        done: Callable[[Any], None],
+        failed: Callable[[BaseException], None],
+    ) -> None:
+        """A launch of a read that is for this project only: a project move drops it."""
+        self._reads.add(key)
+        self.launch(key, work, done, failed)
 
     def _show_form(self) -> None:
         offer, form = self._offer, self._form
@@ -1277,98 +1136,71 @@ class Run(Bridge):
         )
         self._schedule()
 
-    def _on_role(self, action: str, role: str) -> tuple[_Form, RoleDecl] | None:
-        """The form and the declaration of `role` for a slot, or None after telling why not."""
+    def _on_role(self, role: str) -> tuple[_Form, RoleDecl]:
+        """The form and declaration of `role` for a pick slot; refuses when there are none."""
         form = self._form
         if form is None or self._offer is None:
-            self.refused.emit(action, "no-experiment", role)
-            return None
+            refuse("no-experiment", role)
         decl = next((d for d in self._role_decls() if d.name == role), None)
         if decl is None:
-            self.refused.emit(action, "not-found", role)
-            return None
-        if self._locked(action):
-            return None
+            refuse("not-found", role)
+        self._not_locked()
         if form.picks is None:
             self._fit_picks(form)
         return form, decl
 
-    @Slot(str, str)
-    @_safely("addPick")
+    @action("addPick", str, str)
     def addPick(self, role: str, channel: str) -> None:
         """Pick one more bench channel for `role`: at the end of a list, or the only place of an
         optional role left empty. The check says when it is too many, or one channel twice."""
-        found = self._on_role("addPick", role)
-        if found is None:
-            return
-        form, decl = found
+        form, decl = self._on_role(role)
         offered = {o["channel"]: o for o in self._offered(decl)}
         if channel not in offered:
-            self.refused.emit("addPick", "not-on-bench", channel)
-            return
+            refuse("not-on-bench", channel)
         picks = form.picks[role]  # type: ignore[index]
         if decl.shape != "list" and picks:
-            self.refused.emit("addPick", "full", role)
-            return
+            refuse("full", role)
         picks.append(self._new_pick(decl, offered[channel]))
         self._picks_changed(form, role)
 
-    @Slot(str, int)
-    @_safely("removePick")
+    @action("removePick", str, int)
     def removePick(self, role: str, index: int) -> None:
-        found = self._on_role("removePick", role)
-        if found is None:
-            return
-        form, _ = found
+        form, _ = self._on_role(role)
         picks = form.picks[role]  # type: ignore[index]
         if not 0 <= index < len(picks):
-            self.refused.emit("removePick", "not-found", role)
-            return
+            refuse("not-found", role)
         del picks[index]
         self._picks_changed(form, role)
 
-    @Slot(str, int, int)
-    @_safely("movePick")
+    @action("movePick", str, int, int)
     def movePick(self, role: str, source: int, target: int) -> None:
         """Move a pick of `role` from place `source` to place `target` (the run order)."""
-        found = self._on_role("movePick", role)
-        if found is None:
-            return
-        form, _ = found
+        form, _ = self._on_role(role)
         picks = form.picks[role]  # type: ignore[index]
         if not (0 <= source < len(picks) and 0 <= target < len(picks)):
-            self.refused.emit("movePick", "not-found", role)
-            return
+            refuse("not-found", role)
         picks.insert(target, picks.pop(source))
         self._picks_changed(form, role)
 
-    @Slot(str, int, str)
-    @_safely("setPickChannel")
+    @action("setPickChannel", str, int, str)
     def setPickChannel(self, role: str, index: int, channel: str) -> None:
         """Pick another channel at place `index`; for an optional role "" leaves it out (None).
         A place just past the end adds the pick of a role that has none."""
-        found = self._on_role("setPickChannel", role)
-        if found is None:
-            return
-        form, decl = found
+        form, decl = self._on_role(role)
         picks = form.picks[role]  # type: ignore[index]
         if not 0 <= index <= len(picks):
-            self.refused.emit("setPickChannel", "not-found", role)
-            return
+            refuse("not-found", role)
         if index == len(picks) and decl.shape != "list" and picks:
-            self.refused.emit("setPickChannel", "full", role)
-            return
+            refuse("full", role)
         if not channel:
             if decl.shape != "optional" or index >= len(picks):
-                self.refused.emit("setPickChannel", "not-optional", role)
-                return
+                refuse("not-optional", role)
             del picks[index]
             self._picks_changed(form, role)
             return
         offered = {o["channel"]: o for o in self._offered(decl)}
         if channel not in offered:
-            self.refused.emit("setPickChannel", "not-on-bench", channel)
-            return
+            refuse("not-on-bench", channel)
         if index == len(picks):
             picks.append(self._new_pick(decl, offered[channel]))
         else:
@@ -1377,41 +1209,30 @@ class Run(Bridge):
                 picks[index].at_end = None
         self._picks_changed(form, role)
 
-    @Slot(str, int, str, "QVariant")
-    @_safely("setPickSetting")
+    @action("setPickSetting", str, int, str, "QVariant")
     def setPickSetting(self, role: str, index: int, name: str, value: Any) -> None:
         """Set one setting of the pick at `index` to what was typed (text, or a bool for a switch)."""
-        found = self._on_role("setPickSetting", role)
-        if found is None:
-            return
-        form, decl = found
+        form, decl = self._on_role(role)
         spec = next((s for s in decl.settings if s["name"] == name), None)
         picks = form.picks[role]  # type: ignore[index]
         if spec is None or not 0 <= index < len(picks):
-            self.refused.emit("setPickSetting", "not-found", name)
-            return
+            refuse("not-found", name)
         picks[index].settings[name] = _typed(spec, value)
         self._picks_changed(form, role)
 
-    @Slot(str, int, str)
-    @_safely("setPickEnding")
+    @action("setPickEnding", str, int, str)
     def setPickEnding(self, role: str, index: int, ending: str) -> None:
         """Say how the pick at `index` ends: one of its channel's endings ("zero" or "keep")."""
-        found = self._on_role("setPickEnding", role)
-        if found is None:
-            return
-        form, decl = found
+        form, decl = self._on_role(role)
         picks = form.picks[role]  # type: ignore[index]
         if not 0 <= index < len(picks):
-            self.refused.emit("setPickEnding", "not-found", role)
-            return
+            refuse("not-found", role)
         offered = next(
             (o for o in self._offered(decl) if o["channel"] == picks[index].channel),
             None,
         )
         if offered is None or ending not in offered["endings"]:
-            self.refused.emit("setPickEnding", "bad-ending", ending)
-            return
+            refuse("bad-ending", ending)
         picks[index].at_end = ending
         self._picks_changed(form, role)
 
@@ -1433,31 +1254,25 @@ class Run(Bridge):
             form.touched = True
         self._since_run = False
 
-    def _locked(self, action: str) -> bool:
-        if self._d["locked"]:
-            self.refused.emit(action, "locked", "")
-            return True
-        return False
+    def _not_locked(self) -> None:
+        """Refuse `locked` while a run goes: the form is not ours to change."""
+        if self.locked:
+            refuse("locked")
 
-    @Slot(str, "QVariant")
-    @_safely("setValue")
+    @action("setValue", str, "QVariant")
     def setValue(self, name: str, value: Any) -> None:
         """Set a field of the form to what was typed (text, or a bool for a switch)."""
         form, offer = self._form, self._offer
         if form is None or offer is None:
-            self.refused.emit("setValue", "no-experiment", name)
-            return
+            refuse("no-experiment", name)
         spec = next((s for s in offer.parameters if s["name"] == name), None)
         if spec is None:
-            self.refused.emit("setValue", "not-found", name)
-            return
-        if self._locked("setValue"):
-            return
+            refuse("not-found", name)
+        self._not_locked()
         if _kind(spec) == "file":
             # a file is chosen with `chooseFile`; here it is only cleared
             if value not in (None, ""):
-                self.refused.emit("setValue", "invalid", name)
-                return
+                refuse("invalid", name)
             self._drop_file(form, name)
             self._touch()
             self._files_moved(form)
@@ -1467,30 +1282,29 @@ class Run(Bridge):
         self._set(values=dict(form.values), hidden=self._hidden(offer, form))
         self._schedule()
 
-    @Slot(str)
-    @_safely("setName")
+    @action("setName", str)
     def setName(self, text: str) -> None:
         form = self._form
-        if form is None or self._locked("setName"):
+        if form is None:
             return
+        self._not_locked()
         form.name = text
         self._touch()
         self._set(name=text)
         self._schedule()
 
-    @Slot(str)
-    @_safely("setSample")
+    @action("setSample", str)
     def setSample(self, text: str) -> None:
         form = self._form
-        if form is None or self._locked("setSample"):
+        if form is None:
             return
+        self._not_locked()
         form.sample = text
         self._touch()
         self._set(sample=text)
         self._schedule()
 
-    @Slot(str)
-    @_safely("setNotes")
+    @action("setNotes", str)
     def setNotes(self, text: str) -> None:
         """Set the notes: of the form, and, while a run goes or when the form is as the last run left
         it, of that run's record (through the control)."""
@@ -1501,26 +1315,28 @@ class Run(Bridge):
         self._set(notes=text)
         control = self._hub.control
         if control is None or not (
-            self._d["locked"] or (self._since_run and self._shown.ended)
+            self.locked or (self._since_run and self._shown.ended)
         ):
             return
         try:
             control.set_notes(text)
         except ValueError as error:
-            self.refused.emit("setNotes", "not-saved", _one_line(error))
-        except Exception as error:
-            self.refused.emit("setNotes", "refused", _one_line(error))
+            refuse("not-saved", one_line(error))
+        except Refused as error:
+            refuse("refused", one_line(error))
 
-    @Slot()
-    @_safely("defaults")
+    @action("defaults")
     def defaults(self) -> None:
         """Put the declared defaults in every field."""
         form, offer = self._form, self._offer
-        if form is None or offer is None or self._locked("defaults"):
+        if form is None or offer is None:
             return
+        self._not_locked()
         form.values = _defaults(offer)
         form.forget_files()
-        self._stale_reads(offer.ref)
+        self._stale_reads(
+            offer.ref, *(str(s["name"]) for s in offer.parameters if _kind(s) == "file")
+        )
         self._touch()
         self._set(
             values=dict(form.values),
@@ -1530,14 +1346,12 @@ class Run(Bridge):
         )
         self._schedule()
 
-    @Slot(str, "QVariantMap", str)
-    @_safely("useValues")
+    @action("useValues", str, "QVariantMap", str)
     def useValues(self, ref: str, values: Mapping, sample: str) -> None:
         """Open the experiment `ref` with these values and sample (what a past run used)."""
         self.useValuesWithRoles(ref, values, sample, None)
 
-    @Slot(str, "QVariantMap", str, "QVariantMap")
-    @_safely("useValues")
+    @action("useValues", str, "QVariantMap", str, "QVariantMap")
     def useValuesWithRoles(
         self, ref: str, values: Mapping, sample: str, roles: Mapping | None
     ) -> None:
@@ -1566,8 +1380,7 @@ class Run(Bridge):
         sample: str,
         roles: Mapping | None = None,
     ) -> None:
-        if self._locked("useValues"):
-            return
+        self._not_locked()
         form = self._forms.get(offer.ref) or _Form(_defaults(offer))
         form.read = True
         form.touched = True
@@ -1603,7 +1416,7 @@ class Run(Bridge):
             self._set(plots=self._plot_entries())
         if self._offer is not None:
             self._set(experiment=self._map(self._offer))
-        if self._d["confirming"]:
+        if self.confirming:
             self._set(confirmation=self._confirm_text())
 
     def _offers_changed(self) -> None:
@@ -1627,7 +1440,7 @@ class Run(Bridge):
             return
         self._wanted = None
         if self._experiments.offer(wanted[0]) is None:
-            self.refused.emit("useValues", "not-found", wanted[0])
+            self._refuse("useValues", "not-found", wanted[0])
             return
         self.useValuesWithRoles(*wanted)
 
@@ -1698,11 +1511,11 @@ class Run(Bridge):
             self._slow_timer.start()
 
     def _recheck(self) -> None:
-        """Check the form, in a job (the core reads the plugins' files); changes made while one is
-        out are checked in one more, so typing never waits for a file. The control's check is the rule."""
+        """Check the form, in a launch (the core reads plugins' files); changes made while one
+        is out are checked in one more, so typing never waits for a file. The control's check rule."""
         request = self._request()
         control = self._hub.control
-        if self._d["unavailable"]:
+        if self.unavailable:
             self._form_ok = False
             self._set(problems={}, blocker=self._unavailable_blocker())
             return
@@ -1710,39 +1523,36 @@ class Run(Bridge):
             self._form_ok = False
             self._set(problems={}, blocker={}, folderName="")
             return
-        if self._checking:
+        if self.launching("check"):
             self._check_again = True
             return
-        self._checking = True
-        self._hub.checking = request  # a plugin is not changed meanwhile
-        self._sent_epoch = self._epoch
-        self._jobs.add(
-            launch(
-                self._feed,
-                "check",
-                (self._token, request.experiment),
-                lambda: _check_form(control, request),
-            )
+        self._hub.checking = request  # so a plugin is not changed meanwhile
+        sent = self._form
+        self.launch(
+            "check",
+            lambda: _check_form(control, request),
+            lambda outcome: self._checked(sent, outcome, None),
+            lambda error: self._checked(sent, None, error),
         )
 
-    def _checked(self, job: Job) -> None:
-        self._checking = False
+    def _checked(
+        self, sent: _Form | None, outcome: Any, error: BaseException | None
+    ) -> None:
+        """A check came back: shown when the form is still the one asked about (a project
+        that moved made a form of its own), and asked again when the form went on meanwhile."""
         self._hub.checking = None
         again, self._check_again = self._check_again, False
-        offer = self._offer
-        if self._sent_epoch != self._epoch:
+        stale, self._check_stale = self._check_stale, False
+        if stale:
             again = True  # asked before the run ended: its answer is stale, ask again
-        elif (
-            job.key == (self._token, offer.ref if offer is not None else None)
-            and self._hub.control is not None
-        ):
-            self._show_check(job)
+        elif sent is not None and self._form is sent and self._hub.control is not None:
+            self._show_check(outcome, error)
         if again:
             self._recheck()
-        self._hub.idle()  # a plugin folders change may have waited on this check
+        self._hub.idle()  # a plugin folder change may have waited on the check
 
     def _unavailable_blocker(self) -> dict[str, Any]:
-        return {"code": "unavailable", "detail": [self._d["unavailable"]]}
+        return {"code": "unavailable", "detail": [self.unavailable]}
 
     def _problem_map(
         self, found: Sequence[Mapping[str, Any]], form: _Form
@@ -1770,18 +1580,18 @@ class Run(Bridge):
         mine.update(form.file_problems)
         return mine
 
-    def _show_check(self, job: Job) -> None:
-        if job.error is not None:
-            log.error("The form was not checked: %s", job.error)
+    def _show_check(self, outcome: Any, error: BaseException | None) -> None:
+        if error is not None:
+            log.error("The form was not checked: %s", error)
             self._form_ok = False
             self._set(
                 problems={},
-                blocker={"code": "internal", "detail": [_one_line(job.error)]},
+                blocker={"code": "internal", "detail": [one_line(error)]},
             )
             return
-        if self._d["unavailable"]:
+        if self.unavailable:
             return
-        result, blockers, folder_name = job.outcome
+        result, blockers, folder_name = outcome
         form = self._form
         if form is None:
             return
@@ -1848,50 +1658,36 @@ class Run(Bridge):
 
     # Starting.
 
-    def _preflight(self, action: str) -> tuple[Request, Any] | None:
-        """The form's request and the control, when a run may start now; else the refusal
-        (`action`'s) is told and None answers."""
+    def _preflight(self) -> tuple[Request, Any]:
+        """The request and the control, when a run may start now; else the refusal."""
         request = self._request()
         control = self._hub.control
         if request is None:
-            self.refused.emit(action, "no-experiment", "")
-            return None
+            refuse("no-experiment")
         if control is None:
-            unavailable = self._d["unavailable"]
-            if unavailable:
-                self.refused.emit(action, "unavailable", [unavailable])
-            else:
-                self.refused.emit(action, "no-bench", "")
-            return None
+            if self.unavailable:
+                refuse("unavailable", _listed(self.unavailable))
+            refuse("no-bench")
         if self.is_leaving():
-            self.refused.emit(action, "leaving", "")
-            return None
+            refuse("leaving")
         if self.queue_on():
-            self.refused.emit(action, "queue-on", "")
-            return None
+            refuse("queue-on")
         if self._starting:
-            self.refused.emit(action, "run-active", [""])
-            return None
+            refuse("run-active", _listed(""))
         changing = self._hub.changing_for(request)
         if changing:
-            self.refused.emit(action, "plugin-changing", [changing])
-            return None
+            refuse("plugin-changing", _listed(changing))
         return request, control
 
-    @Slot()
-    @_safely("start")
+    @action("start")
     def start(self) -> None:
         """Start a run from the form. The control's check is the rule: a refusal says why. An
         experiment that declares `confirm` is asked first: `confirming` turns true, then
         `confirmation` holds the lines (`confirmReady` once they are in, even if there are none),
         and `confirmStart()` starts the run."""
-        if self._d["confirming"]:
-            self.refused.emit("start", "confirming", "")
-            return
-        ready = self._preflight("start")
-        if ready is None:
-            return
-        request, control = ready
+        if self.confirming:
+            refuse("confirming")
+        request, control = self._preflight()
         declared = self._declared(self._offer)
         if declared and declared.get("confirm") and getattr(control, "confirm", None):
             self._ask_confirm(control, request)
@@ -1899,26 +1695,18 @@ class Run(Bridge):
         self._begin(control, request)
 
     def _ask_confirm(self, control: Any, request: Request) -> None:
-        self._confirm_seq += 1
-        seq = self._confirm_seq
         self._confirmed, self._confirm_lines, self._confirm_ready = request, (), False
         self._set(confirming=True, confirmation=[], confirmReady=False)
-        self._jobs.add(
-            launch(
-                self._feed,
-                "confirm",
-                (self._token, seq),
-                lambda: control.confirm(request),
-            )
+        self.launch(
+            "confirm",
+            lambda: control.confirm(request),
+            lambda result: self._confirm_answered(result, None),
+            lambda error: self._confirm_answered(None, error),
         )
-
-    @property
-    def _confirm_busy(self) -> bool:
-        return any(job.kind == "confirm" for job in self._jobs)
 
     def _drop_confirm(self) -> None:
         """No dialog: an answer still to come is stale."""
-        self._confirm_seq += 1
+        self.drop_launches("confirm")
         self._confirmed, self._confirm_lines, self._confirm_ready = None, (), False
         self._set(confirming=False, confirmation=[], confirmReady=False)
 
@@ -1926,15 +1714,11 @@ class Run(Bridge):
         language = self._context.language
         return [in_language(line, language) for line in self._confirm_lines]
 
-    def _confirm_answered(self, job: Job) -> None:
-        token, seq = job.key  # type: ignore[misc]
-        if token != self._token or seq != self._confirm_seq:
-            return  # cancelled, or asked again, meanwhile
+    def _confirm_answered(self, result: Any, error: BaseException | None) -> None:
         if self._confirmed is None or self._request() != self._confirmed:
             self._drop_confirm()  # the form went on while the answer came
-            self.refused.emit("start", "stale", "")
+            self._refuse("start", "stale")
             return
-        error, result = job.error, job.outcome
         if error is None and getattr(result, "error", None):
             failure = result.error
             kind, text = failure.get("type") or "", failure.get("message") or ""
@@ -1948,7 +1732,7 @@ class Run(Bridge):
             self._set(confirmation=self._confirm_text(), confirmReady=True)
             return
         self._drop_confirm()
-        self.refused.emit("start", code, detail)
+        self._refuse("start", code, detail)
 
     def _confirm_problems(
         self, problems: Sequence[Mapping[str, Any]]
@@ -1962,28 +1746,21 @@ class Run(Bridge):
             )
         return [{"field": name, "messages": texts} for name, texts in found.items()]
 
-    @Slot()
-    @_safely("confirmStart")
+    @action("confirmStart")
     def confirmStart(self) -> None:
         """Start the run with the lines on show (Ctrl+Enter, or the button). The form must be
         what was confirmed: `stale` otherwise, and the dialog goes."""
-        if not self._d["confirming"] or not self._confirm_ready:
-            self.refused.emit("confirmStart", "no-confirmation", "")
-            return
+        if not self.confirming or not self._confirm_ready:
+            refuse("no-confirmation")
         lines = self._confirm_lines
         if self._request() != self._confirmed:
             self._drop_confirm()
-            self.refused.emit("confirmStart", "stale", "")
-            return
+            refuse("stale")
         self._drop_confirm()
-        ready = self._preflight("confirmStart")
-        if ready is None:
-            return
-        request, control = ready
+        request, control = self._preflight()
         self._begin(control, replace(request, confirmation=lines))
 
-    @Slot()
-    @_safely("cancelConfirm")
+    @action("cancelConfirm")
     def cancelConfirm(self) -> None:
         """Close Before this run: nothing starts."""
         self._drop_confirm()
@@ -2009,11 +1786,11 @@ class Run(Bridge):
         )
         self._schedule()
 
-    def _stale_reads(self, ref: str, name: str | None = None) -> None:
-        """The reads of file fields in flight (of `name`, else all of experiment `ref`) are stale:
-        what they bring is not taken in."""
-        for key in [k for k in self._file_seq if k[0] == ref and name in (None, k[1])]:
-            self._file_seq[key] += 1
+    def _stale_reads(self, ref: str, *names: str) -> None:
+        """Make the reads of the file fields `names` of experiment `ref` that are in flight
+        stale: what they bring is not taken in."""
+        if names:
+            self.drop_launches(*(_file_key(ref, name) for name in names))
 
     def _ref_of(self, form: _Form) -> str | None:
         return next((ref for ref, found in self._forms.items() if found is form), None)
@@ -2030,44 +1807,34 @@ class Run(Bridge):
 
     def _clear_file_problem(self, form: _Form, name: str) -> None:
         """The shown problem of file field `name`, when it is a file's own, goes."""
-        shown = self._d["problems"]
+        shown = self.problems
         if self._form is form and shown.get(name, {}).get("code") in FILE_CODES:
             self._set(problems={k: v for k, v in shown.items() if k != name})
 
-    def _file_spec(self, action: str, name: str) -> tuple[_Form, Offer, Mapping] | None:
+    def _file_spec(self, name: str) -> tuple[_Form, Offer, Mapping]:
         form, offer = self._form, self._offer
         if form is None or offer is None:
-            self.refused.emit(action, "no-experiment", name)
-            return None
+            refuse("no-experiment", name)
         spec = next((s for s in offer.parameters if s["name"] == name), None)
         if spec is None:
-            self.refused.emit(action, "not-found", name)
-            return None
+            refuse("not-found", name)
         if _kind(spec) != "file":
-            self.refused.emit(action, "not-a-file", name)
-            return None
-        if self._locked(action):
-            return None
+            refuse("not-a-file", name)
+        self._not_locked()
         return form, offer, spec
 
     def _read(
         self, offer: Offer, spec: Mapping, path: str, again: bool = False
     ) -> None:
-        key = (offer.ref, str(spec["name"]))
-        self._file_seq[key] = seq = self._file_seq.get(key, 0) + 1
-        if again:  # a failed re-read leaves the file that was loaded
-            self._file_again.add((*key, seq))
-        self._jobs.add(
-            launch(
-                self._feed,
-                "file",
-                (self._token, *key, seq),
-                lambda: _read_file(path, spec),
-            )
+        ref, name = offer.ref, str(spec["name"])
+        self._read_in_background(
+            _file_key(ref, name),
+            lambda: _read_file(path, spec),
+            lambda outcome: self._file_read(ref, name, again, outcome, None),
+            lambda error: self._file_read(ref, name, again, None, error),
         )
 
-    @Slot(str, str)
-    @_safely("chooseFile")
+    @action("chooseFile", str, str)
     def chooseFile(self, name: str, path: str) -> None:
         """Read the file at `path` (a local path or a `file:` URL, what the dialog gives) for the
         file field `name`; `files` and `values` show it, or `problems[name]` says why not
@@ -2075,50 +1842,45 @@ class Run(Bridge):
         An empty path (a dialog cancelled) does nothing."""
         if not path:
             return
-        found = self._file_spec("chooseFile", name)
-        if found is None:
-            return
+        form, offer, spec = self._file_spec(name)
         local = _local_path(path)
         if not local:  # a URL that is no local file: the file loaded stays
-            found[0].file_problems[name] = {"code": "not-local", "detail": [path]}
-            self._file_refused(found[0])
+            form.file_problems[name] = {"code": "not-local", "detail": [path]}
+            self._file_refused(form)
             return
-        self._read(found[1], found[2], local)
+        self._read(offer, spec, local)
 
     def _file_refused(self, form: _Form) -> None:
         """A file problem was set: shown, Start waits, and the form is checked."""
         if self._form is form:
             self._form_ok = False
-            self._set(problems=dict(self._d["problems"]))
+            self._set(problems=dict(self.problems))
             self._schedule()
 
-    @Slot(str)
-    @_safely("readFileAgain")
+    @action("readFileAgain", str)
     def readFileAgain(self, name: str) -> None:
         """Read the file of the field `name` again, from where it was picked (after it changed
         on disk: `files[name].changed`). Nothing else changes before."""
-        found = self._file_spec("readFileAgain", name)
-        if found is None:
-            return
-        form, offer, spec = found
+        form, offer, spec = self._file_spec(name)
         value = form.values.get(name)
         if not _is_file(value) or not value.get("path"):
-            self.refused.emit("readFileAgain", "no-file", name)
-            return
+            refuse("no-file", name)
         self._read(offer, spec, str(value["path"]), again=True)
 
-    def _file_read(self, job: Job) -> None:
-        token, ref, name, seq = job.key  # type: ignore[misc]
+    def _file_read(
+        self,
+        ref: str,
+        name: str,
+        again: bool,
+        outcome: Any,
+        error: BaseException | None,
+    ) -> None:
         form = self._forms.get(ref)
-        stale = self._file_seq.get((ref, name)) != seq
-        again = (ref, name, seq) in self._file_again
-        self._file_again.discard((ref, name, seq))
-        if token != self._token or form is None or stale or self._d["locked"]:
+        if form is None or self.locked:
             return
-        error = job.error
         if error is None:
-            form.values[name] = job.outcome["value"]
-            form.disk[name] = job.outcome["disk"]
+            form.values[name] = outcome["value"]
+            form.disk[name] = outcome["disk"]
             form.changed.discard(name)
             form.file_problems.pop(name, None)
             self._clear_file_problem(form, name)
@@ -2130,21 +1892,21 @@ class Run(Bridge):
                 self._form_ok = False
         else:
             log.error("A file was not read: %s", error, exc_info=error)
-            self.refused.emit("chooseFile", "internal", _one_line(error))
+            self._refuse("chooseFile", "internal", one_line(error))
             return
         form.touched = True
         if self._form is form:
             self._touch()
-            self._set(problems=dict(self._d["problems"]))  # file problems show now
+            self._set(problems=dict(self.problems))  # file problems show now
             self._files_moved(form)
 
     def _watch_files(self) -> None:
         """Look at the files of the form on show: whether the disk still holds what was read
-        (time and size, one `stat` each; a job, a network drive may be slow). A changed one is
-        told in `files[name].changed` and nothing else moves until `readFileAgain`. Run by a
-        timer."""
+        (time and size, one `stat` each; in a launch, a network drive may be slow). A changed one
+        is told in `files[name].changed` and nothing else moves until `readFileAgain`. Run by
+        a timer."""
         form, offer = self._form, self._offer
-        if self._shut or self._watching or form is None or offer is None:
+        if self._shut or self.launching("watch") or form is None or offer is None:
             return
         entries = [
             (name, str(value.get("path") or ""), disk)
@@ -2155,24 +1917,20 @@ class Run(Bridge):
         ]
         if not entries:
             return
-        self._watching = True
-        self._jobs.add(
-            launch(
-                self._feed,
-                "watch",
-                (self._token, offer.ref),
-                lambda: _changed_on_disk(entries),
-            )
+        ref = offer.ref
+        self.launch(
+            "watch",
+            lambda: _changed_on_disk(entries),
+            lambda outcome: self._watched(ref, outcome),
+            _not_read,
         )
 
-    def _watched(self, job: Job) -> None:
-        self._watching = False
-        token, ref = job.key  # type: ignore[misc]
+    def _watched(self, ref: str, changes: list) -> None:
         form = self._forms.get(ref)
-        if job.error is not None or token != self._token or form is None:
+        if form is None:
             return
         moved = False
-        for name, disk in job.outcome:
+        for name, disk in changes:
             if form.disk.get(name) == disk:  # not read again meanwhile
                 form.changed.add(name)
                 moved = True
@@ -2186,7 +1944,7 @@ class Run(Bridge):
     def fill_form(self, request: Request) -> str:
         """Give the form a request taken back from the queue and show its experiment.
         Answers "" when done, else the code that refused (`locked`, `not-found`)."""
-        if self._d["locked"]:
+        if self.locked:
             return (
                 "locked"  # a run of this project goes: its form is not ours to change
             )
@@ -2262,58 +2020,23 @@ class Run(Bridge):
         self._starting = True
         self._since_run = True
         self._set(busy=True, locked=True)
-        self._jobs.add(
-            launch(self._feed, "start", None, lambda: control.start(request))
+        self.launch(
+            "start",
+            lambda: control.start(request),
+            lambda outcome: self._start_ended(None),
+            self._start_ended,
         )
 
-    def _on_job(self, job: Job) -> None:
-        self._jobs.discard(job)
-        if self._shut:
-            return
-        try:
-            self._job_done(job)
-        except (
-            Exception
-        ) as error:  # a slot's exception is only printed: tell the window
-            log.exception("Run job %s failed", job.kind)
-            self.refused.emit(job.kind, "internal", _one_line(error))
-
-    def _job_done(self, job: Job) -> None:
-        if job.kind == "last":
-            self._last_read(job)
-        elif job.kind == "check":
-            self._checked(job)
-        elif job.kind == "export":
-            self._exported(job)
-        elif job.kind == "abandon":
-            self._abandoned(job)
-        elif job.kind == "forced":
-            self._forced(job)
-        elif job.kind == "confirm":
-            self._confirm_answered(job)
-        elif job.kind == "file":
-            self._file_read(job)
-        elif job.kind == "watch":
-            self._watched(job)
-        else:
-            self._start_ended(job)
-
-    def _last_read(self, job: Job) -> None:
-        ref, token = job.key  # type: ignore[misc]
+    def _last_read(self, ref: str, outcome: Any) -> None:
         form = self._forms.get(ref)
-        if (
-            job.error is not None
-            or form is None
-            or token != self._token
-            or form.touched
-        ):
+        if form is None or form.touched:
             return
-        values, sample = job.outcome
+        values, sample = outcome
         offer = self._experiments.offer(ref) or self._offer
         known = {str(s["name"]): s for s in (offer.parameters if offer else ())}
         if values:
             for name, value in (values.get("parameters") or {}).items():
-                # a past run's file comes without its bytes: keep the file the form has
+                # a past run's file comes without its bytes: keep the form's file
                 if (
                     name in known
                     and value is not None
@@ -2326,17 +2049,16 @@ class Run(Bridge):
             self._set(values=dict(form.values), sample=form.sample)
             self._schedule()
 
-    def _start_ended(self, job: Job) -> None:
+    def _start_ended(self, error: BaseException | None) -> None:
         self._starting = False
         self._sync_can_start()
-        error = job.error
         self._on_changed()  # the view is what says busy
         if error is None:
             return
         if isinstance(error, RunRefused):
             blocker = error.blockers[0] if error.blockers else None
             if blocker is not None:
-                self.refused.emit(
+                self._refuse(
                     "start",
                     blocker.code,
                     blocker_detail(
@@ -2346,27 +2068,36 @@ class Run(Bridge):
                     ),
                 )
             elif error.problems:
-                self.refused.emit("start", "field", [next(iter(error.problems))])
+                self._refuse("start", "field", [next(iter(error.problems))])
             else:
-                self.refused.emit("start", "refused", _one_line(error))
+                self._refuse("start", "refused", one_line(error))
         elif isinstance(error, Refused):
-            self.refused.emit("start", "refused", _one_line(error))
+            self._refuse("start", "refused", one_line(error))
         else:
             log.error("The run did not start: %s", error, exc_info=error)
-            self.refused.emit("start", "internal", _one_line(error))
+            self._refuse("start", "internal", one_line(error))
         self._schedule()
+
+    def _refuse(self, action: str, code: str, detail: Any = "") -> None:
+        """Say that `action` was refused, from a launch's end: a list or a dict as `detail` goes
+        as JSON text, a text as it is."""
+        self.refused.emit(
+            action, code, detail if isinstance(detail, str) else json.dumps(detail)
+        )
 
     # Leaving the project (or the app) while a run goes or runs wait.
 
     def is_leaving(self) -> bool:
         """True while the way out is being asked or made, the bench's own included (it
         zeroes, closes or holds a change): no run starts, the queue refuses to feed."""
-        if self._d["leaving"]:
+        if self.leaving:
             return True
         way_out = getattr(self._bench, "way_out", None)
         try:
             return bool(way_out is not None and way_out())
-        except Exception:
+        except (
+            Exception
+        ):  # defensive, a bench that cannot answer is not in the way: logged, go on
             log.exception("The bench was not asked about the way out")
             return False
 
@@ -2379,7 +2110,7 @@ class Run(Bridge):
             return False
         if self._bench is None and not (hold and self._hub.changing_names()):
             return False  # nothing open to leave; a quit still asks about a plugin job
-        if self._d["leaving"]:
+        if self.leaving:
             self._kept = (change, hold)
             return True
         facts = self._leave_facts(hold)
@@ -2399,7 +2130,7 @@ class Run(Bridge):
         changing = self._hub.changing_names() if quitting else []
         if control is None and not changing:
             return None
-        running, title, waiting = bool(self._d["busy"]), self._d["runTitle"], 0
+        running, title, waiting = bool(self.busy), self.runTitle, 0
         queue_on = False
         try:
             if control is not None:
@@ -2409,7 +2140,9 @@ class Run(Bridge):
                 if queue is not None:
                     queue_view = queue.view()
                     waiting, queue_on = len(queue_view.entries), bool(queue_view.on)
-        except Exception:
+        except (
+            Exception
+        ):  # defensive, the question is asked with what could be read: logged, go on
             log.exception("The run was not read for leaving")
         kept = self._kept_channels()
         if not running and not waiting and not queue_on and not kept and not changing:
@@ -2433,44 +2166,43 @@ class Run(Bridge):
         kept_now = getattr(self._bench, "kept_now", None)
         try:
             return list(kept_now()) if kept_now is not None else []
-        except Exception:
+        except Exception:  # defensive, leaving goes on without them: logged
             log.exception("The kept channels were not read for leaving")
             return []
 
-    @Slot()
+    @action("leaveStay")
     def leaveStay(self) -> None:
         """Drop the way out that was asked: the project stays as it is."""
-        if self._d["leaving"] != "asking":
-            self.refused.emit("leaveStay", "not-asking", "")
-            return
+        if self.leaving != "asking":
+            refuse("not-asking")
         self._kept = None
         self._set(leaving="", leaveFacts={})
 
-    @Slot()
-    @_safely("leaveConfirm")
+    @action("leaveConfirm")
     def leaveConfirm(self) -> None:
         """Leave: the queue is switched off and cleared, a going run is asked to end (the window's
         thread never waits for it); the way out goes on through the bench once nothing is busy."""
-        if self._d["leaving"] != "asking":
-            self.refused.emit("leaveConfirm", "not-asking", "")
-            return
+        if self.leaving != "asking":
+            refuse("not-asking")
         core_queue = self._hub.queue  # (named so: not a call on the Queue bridge)
         if core_queue is not None:
             try:
                 core_queue.clear()
-            except Exception:
+            except (
+                Exception
+            ):  # defensive, the way out goes on with the next step: logged
                 log.exception("The queue was not cleared")
         control = self._hub.control
         if control is not None:
             try:  # a stop, never `begin_close`: the project may stay (a cancel at the zero sheet)
                 control.stop()
-            except Exception:
+            except Exception:  # defensive, as above
                 log.exception("The run was not asked to end")
             try:  # not `_on_changed`: the question's numbers stay what was asked about
                 self._apply(control.view())
-            except Exception:
+            except Exception:  # defensive, the way out goes on without the view: logged
                 log.exception("The run view was not read")
-        if control is None or not (self._d["busy"] or self._queue_starting()):
+        if control is None or not (self.busy or self._queue_starting()):
             self._hand_over()
             return
         self._leave_since = self.clock()
@@ -2483,22 +2215,20 @@ class Run(Bridge):
         queue = self._hub.queue
         try:
             return bool(queue is not None and getattr(queue, "starting", False))
-        except Exception:
+        except (
+            Exception
+        ):  # defensive, a queue that cannot answer is not starting: logged
             log.exception("The queue was not read for leaving")
             return False
 
     def _leave_check(self) -> None:
-        if (
-            self._d["leaving"] == "stopping"
-            and not self._d["busy"]
-            and not self._queue_starting()
-        ):
+        if self.leaving == "stopping" and not self.busy and not self._queue_starting():
             self._hand_over()
 
     def _leave_tick(self) -> None:
         """Once a second while stopping: after `LEAVE_FORCE_AFTER` s "Leave anyway" is offered."""
         if (
-            self._d["leaving"] == "stopping"
+            self.leaving == "stopping"
             and self.clock() - self._leave_since >= LEAVE_FORCE_AFTER
         ):
             self._set(leaveCanForce=True)
@@ -2519,22 +2249,19 @@ class Run(Bridge):
         try:
             if self._bench is None or not self._bench.request(change, hold):
                 change()
-        except Exception:
+        except Exception:  # defensive, no caller to tell (a timer, a callback): logged
             log.exception("The way out failed")
 
-    @Slot()
-    @_safely("leaveAnyway")
+    @action("leaveAnyway")
     def leaveAnyway(self) -> None:
         """A run that will not end: stop waiting. First time the control `abandon`s it (off the
         window's thread); if that cannot, `leaving` is "stuck" and a second time closes the project
         regardless through the bench's own "Leave anyway", saying what was left behind."""
-        state = self._d["leaving"]
+        state = self.leaving
         if state not in ("stopping", "stuck"):
-            self.refused.emit("leaveAnyway", "not-leaving", "")
-            return
-        if not self._d["leaveCanForce"]:
-            self.refused.emit("leaveAnyway", "too-early", "")
-            return
+            refuse("not-leaving")
+        if not self.leaveCanForce:
+            refuse("too-early")
         if state == "stuck":
             self._force_abandon()
             return
@@ -2545,10 +2272,11 @@ class Run(Bridge):
             self._hand_over()
             return
         self._abandoning = True
-        self._jobs.add(
-            launch(
-                self._feed, "abandon", control, lambda: control.abandon(ABANDON_REASON)
-            )
+        self.launch(
+            "abandon",
+            lambda: control.abandon(ABANDON_REASON),
+            lambda outcome: self._abandoned(control, outcome, None),
+            lambda error: self._abandoned(control, None, error),
         )
 
     def _force_abandon(self) -> None:
@@ -2558,7 +2286,7 @@ class Run(Bridge):
         its close waits for nothing)."""
         if self._abandoning:
             return
-        control, title = self._hub.control, self._d["runTitle"]
+        control, title = self._hub.control, self.runTitle
         if control is None:
             self._go_through(title, LeftBehind())
             return
@@ -2568,19 +2296,29 @@ class Run(Bridge):
             done = control.abandon(ABANDON_REASON, force=True)
             return done, control.left_behind()
 
-        self._jobs.add(launch(self._feed, "forced", (control, title), work))
+        self.launch(
+            "forced",
+            work,
+            lambda outcome: self._forced(control, title, outcome, None),
+            lambda error: self._forced(control, title, None, error),
+        )
 
-    def _forced(self, job: Job) -> None:
+    def _forced(
+        self,
+        control: Any,
+        title: str,
+        outcome: tuple[bool, LeftBehind] | None,
+        error: BaseException | None,
+    ) -> None:
         self._abandoning = False
-        if self._d["leaving"] != "stuck":
+        if self.leaving != "stuck":
             return
-        control, title = job.key  # type: ignore[misc]
-        if job.error is not None or not job.outcome or not job.outcome[0]:
-            log.error("The run was not abandoned by force: %s", job.error)
+        if error is not None or not outcome or not outcome[0]:
+            log.error("The run was not abandoned by force: %s", error)
             self._set(leaving="stuck", leaveReason="abandon-failed")
             return
         self._hub.abandoned(control)
-        self._go_through(title, job.outcome[1])
+        self._go_through(title, outcome[1])
 
     def _go_through(self, title: str, left: LeftBehind) -> None:
         """Close the project through the bench regardless, and say what was left behind."""
@@ -2591,7 +2329,7 @@ class Run(Bridge):
                 self._bench.leaveAnyway()
             else:
                 change()
-        self.refused.emit(
+        self._refuse(
             "leaveAnyway",
             "abandoned",
             {
@@ -2602,17 +2340,19 @@ class Run(Bridge):
             },
         )
 
-    def _abandoned(self, job: Job) -> None:
+    def _abandoned(
+        self, control: Any, outcome: Any, error: BaseException | None
+    ) -> None:
         self._abandoning = False
-        if self._d["leaving"] != "stopping":
+        if self.leaving != "stopping":
             return
-        if job.error is None and job.outcome is True:
-            self._hub.abandoned(job.key)
+        if error is None and outcome is True:
+            self._hub.abandoned(control)
             self._on_changed()
             self._hand_over()
             return
-        if job.error is not None:
-            log.error("The run was not abandoned: %s", job.error, exc_info=job.error)
+        if error is not None:
+            log.error("The run was not abandoned: %s", error, exc_info=error)
         self._set(leaving="stuck", leaveReason="abandon-failed")
 
     # The run.
@@ -2623,7 +2363,7 @@ class Run(Bridge):
             return
         try:
             view = control.view()
-        except Exception:
+        except Exception:  # defensive, no caller to tell (the feed): logged, the next change reads again
             log.exception("The run view was not read")
             return
         self._apply(view)
@@ -2639,23 +2379,19 @@ class Run(Bridge):
         the core lets the control go next and sends a notice, which is the one to check again
         on. A `run-active` with no run named (the bench lent to someone else) is not waiting
         for this run's ending: no notice of ours ends it."""
-        blocker = self._d["blocker"]
+        blocker = self.blocker
         detail = blocker.get("detail") or [""]
-        return (
-            blocker.get("code") == "run-active"
-            and bool(detail[0])
-            and not self._d["busy"]
-        )
+        return blocker.get("code") == "run-active" and bool(detail[0]) and not self.busy
 
     def _leave_refresh(self) -> None:
         """While the question is open, its numbers follow the run and the queue; when nothing
         goes and nothing waits any more there is nothing to lose and the way out goes on."""
         if self._shut:
             return
-        if self._d["leaving"] == "stopping":  # a start the queue had in hand returned
+        if self.leaving == "stopping":  # a start the queue had in hand returned
             self._leave_check()
             return
-        if self._d["leaving"] != "asking":
+        if self.leaving != "asking":
             return
         facts = self._leave_facts(bool(self._kept and self._kept[1]))
         if facts is None:
@@ -2727,9 +2463,10 @@ class Run(Bridge):
         """A run (or a start) is over: the check from before it is stale, and the core can
         still hold the control for the ending's listeners. Start waits for a fresh check
         rather than coming on for a moment and being refused `run-active`."""
-        if self._d["busy"] and not busy:
+        if self.busy and not busy:
             self._form_ok = False
-            self._epoch += 1  # a check already out was asked before the end
+            if self.launching("check"):
+                self._check_stale = True  # a check already out was asked before the end
             self._schedule()
 
     def _new_run(self, view: Any) -> None:
@@ -2802,7 +2539,7 @@ class Run(Bridge):
         self._grew_timer.stop()
         self._grew_pending = False
         self._set(plots=self._plot_entries())
-        if self._d["plot"] >= len(built):  # the plot shown is one of the new ones
+        if self.plot >= len(built):  # the plot shown is one of the new ones
             self._set(plot=max(len(built) - 1, 0))
 
     def _plot_entries(self) -> list[dict[str, Any]]:
@@ -2896,51 +2633,39 @@ class Run(Bridge):
         lines, self._pending_lines = self._pending_lines, []
         self._log.append(lines)
 
-    @Slot(int)
+    @action("setPlot", int)
     def setPlot(self, index: int) -> None:
         """Show plot number `index` (a wrong one changes nothing)."""
-        if 0 <= index < len(self._d["plots"]):
+        if 0 <= index < len(self.plots):
             self._set(plot=index)
 
     # What a person asks of the run.
 
-    def _ask(self, action: str, call: Callable[[Any], Any]) -> bool:
+    def _ask(self, call: Callable[[Any], Any]) -> None:
         control = self._hub.control
         if control is None:
-            self.refused.emit(action, "no-run", "")
-            return False
+            refuse("no-run")
         try:
             call(control)
-        except Exception as error:
-            code = "refused" if isinstance(error, Refused) else "internal"
-            if code == "internal":
-                log.exception("Run.%s failed", action)
-            self.refused.emit(action, code, _one_line(error))
-            return False
-        return True
+        except Refused as error:
+            refuse("refused", one_line(error))
 
-    @Slot()
+    @action("pause")
     def pause(self) -> None:
-        self._ask("pause", lambda control: control.pause())
+        self._ask(lambda control: control.pause())
 
-    @Slot()
+    @action("resume")
     def resume(self) -> None:
-        self._ask("resume", lambda control: control.resume())
+        self._ask(lambda control: control.resume())
 
-    @Slot()
+    @action("stop")
     def stop(self) -> None:
         """Ask the run to stop (never lost, even while it starts)."""
         control = self._hub.control
         if control is None:
-            self.refused.emit("stop", "no-run", "")
-            return
-        try:
-            asked = control.stop()
-        except Exception as error:
-            self.refused.emit("stop", "internal", _one_line(error))
-            return
-        if not asked and not self._stop_queue():
-            self.refused.emit("stop", "no-run", "")
+            refuse("no-run")
+        if not control.stop() and not self._stop_queue():
+            refuse("no-run")
 
     def _stop_queue(self) -> bool:
         """A Stop with no run to stop: in the gap between two runs of a queue that is on,
@@ -2950,54 +2675,38 @@ class Run(Bridge):
             return False
         try:
             return bool(queue.stop())
-        except Exception:
+        except Exception:  # defensive, Stop then says there is no run: logged
             log.exception("The queue was not stopped")
             return False
 
-    def _folder(self, action: str) -> Path | None:
-        folder = self._d["folder"]
+    def _folder(self) -> Path:
+        folder = self.folder
         if not folder:
-            self.refused.emit(action, "no-run", "")
-            return None
+            refuse("no-run")
         return Path(folder)
 
-    @Slot()
-    @_safely("showFolder")
+    @action("showFolder")
     def showFolder(self) -> None:
         """Show the run's folder in the file manager."""
-        folder = self._folder("showFolder")
-        if folder is None:
-            return
+        folder = self._folder()
         shown = show_folder(folder, self._context.data_folder.path)
         if shown is None:
-            self.refused.emit("showFolder", "not-found", str(folder))
-        elif not shown:
-            self.refused.emit("showFolder", "os-error", str(folder))
-        else:
-            self.done.emit("showFolder", str(folder))
+            refuse("not-found", str(folder))
+        if not shown:
+            refuse("os-error", str(folder))
+        self.done.emit("showFolder", str(folder))
 
-    @Slot(str)
-    @_safely("export")
+    @action("export", str)
     def export(self, kind: str) -> None:
         """Write the finished run as `csv`, `feather` or `png` into its `exports/` folder."""
         if kind not in EXPORT_KINDS:
-            self.refused.emit("export", "invalid", kind)
-            return
-        folder = self._folder("export")
-        if folder is None:
-            return
-        if self._d["busy"]:
-            self.refused.emit("export", "in-run", str(folder))
-            return
-        self._jobs.add(
-            launch(self._feed, "export", None, lambda: _write_export(folder, kind))
-        )
+            refuse("invalid", kind)
+        folder = self._folder()
+        if self.busy:
+            refuse("in-run", str(folder))
+        self.launch("export", lambda: _write_export(folder, kind), self._exported)
 
-    def _exported(self, job: Job) -> None:
-        if job.error is not None:
-            self.refused.emit("export", _write_code(job.error), _one_line(job.error))
-            return
-        paths: list[str] = job.outcome
+    def _exported(self, paths: list[str]) -> None:
         self._shown.extra.extend(Path(p) for p in paths)
         view = self._view()
         if view is not None and view.state in FINAL:
@@ -3007,14 +2716,12 @@ class Run(Bridge):
         )
         self.done.emit("export", shown)
 
-    @Slot()
-    @_safely("copyDetails")
+    @action("copyDetails")
     def copyDetails(self) -> None:
         """Put the failure's details on the clipboard."""
-        result = self._d["result"]
+        result = self.result
         if not result:
-            self.refused.emit("copyDetails", "no-run", "")
-            return
+            refuse("no-run")
         copy_text("\n".join(t for t in (result["error"], result["errorDetail"]) if t))
         self.done.emit("copyDetails", "")
 
@@ -3037,19 +2744,19 @@ class Run(Bridge):
 
         try:
             self._unlisten = now.on_ended(heard)
-        except Exception:
+        except Exception:  # defensive, the view still tells the ends: logged
             log.exception("The run control's endings were not listened to")
 
     def _tell_ends(self) -> None:
-        for run, state in self._ends.take():
+        for run, ended_state in self._ends.take():
             if run not in self._told:
                 self._told.add(run)
-                self.ended.emit(state)
+                self.ended.emit(ended_state)
 
     def _control_moved(self, now: Any, before: Any) -> None:
         self._listen(now)
         self._set(unavailable=self._hub.unavailable)
-        if self._d["unavailable"]:
+        if self.unavailable:
             self._form_ok = False
             self._set(problems={}, blocker=self._unavailable_blocker())
             if now is None:
@@ -3057,7 +2764,7 @@ class Run(Bridge):
             else:
                 self._on_changed()
             return
-        if self._d["blocker"].get("code") == "unavailable":
+        if self.blocker.get("code") == "unavailable":
             self._set(blocker={})
         if now is not None:
             self._on_changed()
@@ -3072,7 +2779,7 @@ class Run(Bridge):
             return
         try:
             view = before.view()
-        except Exception:
+        except Exception:  # defensive, no caller to tell (the hub): logged
             log.exception("The last run view was not read")
             return
         self._apply(view, exporting=False)
@@ -3085,12 +2792,13 @@ class Run(Bridge):
         self._tick_timer.stop()
         self._form_ok = False
         self._set(busy=False, locked=False)
-        if self._d["state"] not in ("idle", "done", "aborted", "failed"):
+        if self.state not in ("idle", "done", "aborted", "failed"):
             self._set(state="idle")
 
     def _project_moved(self) -> None:
         """Another project (or none), or another user: what was typed is dropped."""
-        self._token += 1
+        self.drop_launches("confirm", "watch", *self._reads)
+        self._reads.clear()
         self._kept = None
         self._abandoning = False
         self._leave_timer.stop()
@@ -3138,7 +2846,8 @@ class Run(Bridge):
     # The end.
 
     def shutdown(self) -> None:
-        """Wait for the jobs (the app is quitting; a start ends when the control closed)."""
+        """Wait for the launches (the app is quitting); one that does not end is left, its
+        result unread."""
         self._shut = True
         self._hub.checking = None
         for timer in (
@@ -3150,30 +2859,41 @@ class Run(Bridge):
             self._watch_timer,
         ):
             timer.stop()
-        for job in list(self._jobs):
-            job.thread.join(JOIN_WAIT)
-            if job.thread.is_alive():
-                log.error(
-                    "A run job (%s) did not end in %s seconds", job.kind, JOIN_WAIT
-                )
-        self._jobs.clear()
+        for key in self.join_launches(JOIN_WAIT):
+            log.error("A run job (%s) did not end in %s seconds", key, JOIN_WAIT)
+        self.drop_launches()
 
     def release(self) -> None:
         """Cut what this bridge keeps to itself, after `shutdown()` (see `Running.close`)."""
         self._shut = True
-        release_feed(self._feed)
+        self.release_launches()
         self._bench = None
         self._kept = None
         self._offer = None
         self._forms.clear()
         self._plot_built = []
         self._plot_layout = None
-        self._d["plots"] = []
+        self.plots = []
         self._wanted = None
 
 
 def _never() -> bool:
     return False
+
+
+def _listed(*items: str) -> str:
+    """A blocker's detail: the JSON text of a list."""
+    return json.dumps(list(items))
+
+
+def _file_key(ref: str, name: str) -> str:
+    """The launch key of a read of file field `name` of experiment `ref`."""
+    return f"file:{ref}:{name}"
+
+
+def _not_read(error: BaseException) -> None:
+    """A read that failed leaves what is shown as it is; the next one asks again."""
+    log.warning("A read failed: %s", error)
 
 
 def _number(value: object) -> float:

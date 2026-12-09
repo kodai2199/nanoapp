@@ -7,7 +7,7 @@ the bridges ask it for the present `control` (None when no project is open) and 
 it come and go.
 
 `Feed` is the QObject a bridge keeps to hear what happens on other threads (the control's
-callbacks, the jobs' ends); `Pipe` and `Notice` are what those threads hold: the feeds, weakly,
+callbacks); `Pipe` is what those threads hold: the feeds, weakly,
 never a bridge, so a thread never drops the last reference to a QObject.
 """
 
@@ -24,7 +24,7 @@ from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.settings import plugin_folders
-from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
+from PySide6.QtCore import QObject, QTimer, Signal
 
 from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges.context import AnyFolder, AppContext
@@ -66,34 +66,21 @@ def _through(gate: threading.Event, call: Callable[..., None]) -> Callable[..., 
 
 
 def _nothing(*args: Any) -> None:
-    """What a feed holds once released: no closure, no bridge."""
+    """A step that does nothing."""
 
 
 class Feed(QObject):
     """Carries what happens on other threads to the GUI thread (queued signals).
 
     `changed` (the run view changed), `points(run, [point])`, `lines(run, line)`,
-    `layout(run, layout)`
-    (the control's callbacks) and `job(job)` (a job ended, handed to `on_job`).
+    `layout(run, layout)` (the control's callbacks) and `queue` (the queue changed).
     """
 
     changed = Signal()
     points = Signal(str, object)
     lines = Signal(str, object)
     layout = Signal(str, object)
-    job = Signal(object)
     queue = Signal()
-
-    def __init__(
-        self, on_job: Callable[[Any], None] = _nothing, parent: QObject | None = None
-    ) -> None:
-        super().__init__(parent)
-        self.on_job = on_job
-        self.job.connect(self._job, Qt.ConnectionType.QueuedConnection)
-
-    @Slot(object)
-    def _job(self, job: Any) -> None:
-        self.on_job(job)
 
 
 class Pipe:
@@ -149,62 +136,6 @@ class Pipe:
                 feed.layout.emit(run or "", layout)
             except RuntimeError:
                 pass
-
-
-class Job:
-    """One thing a bridge does off the GUI thread; its result is plain data."""
-
-    def __init__(self, kind: str, key: object, work: Callable[[], Any]) -> None:
-        self.kind = kind
-        self.key = key
-        self.work: Callable[[], Any] = work
-        self.outcome: Any = None
-        self.error: BaseException | None = None
-        self.on_done: Callable[[Job], None] = _nothing
-        self.thread = threading.Thread(
-            target=self.run, name=f"nanoapp-run-{kind}", daemon=True
-        )
-
-    def run(self) -> None:
-        try:
-            self.outcome = self.work()
-        except BaseException as error:  # reported on the GUI thread
-            self.error = error
-        finally:
-            self.work = (
-                _nothing  # the thread must not keep what the work captured alive
-            )
-            on_done, self.on_done = self.on_done, _nothing
-            on_done(self)
-
-
-class Notice:
-    """What a job holds to say it ended: the feed, weakly."""
-
-    def __init__(self, feed: Feed) -> None:
-        self._feed = weakref.ref(feed)
-
-    def finished(self, job: Job) -> None:
-        feed = self._feed()
-        if feed is None:
-            return
-        try:
-            feed.job.emit(job)
-        except RuntimeError:  # the bridge is gone
-            pass
-
-
-def launch(feed: Feed, kind: str, key: object, work: Callable[[], Any]) -> Job:
-    """Start `work` on a thread of its own; the feed's `on_job` gets the job on the GUI thread."""
-    job = Job(kind, key, work)
-    job.on_done = Notice(feed).finished
-    job.thread.start()
-    return job
-
-
-def release_feed(feed: Feed) -> None:
-    """Cut what the feed calls back, so the bridge it served dies by reference counting."""
-    feed.on_job = _nothing
 
 
 def _request_uses(request: Any, name: str, drivers: Mapping[str, str]) -> bool:

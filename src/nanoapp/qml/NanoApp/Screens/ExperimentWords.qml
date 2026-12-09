@@ -393,10 +393,22 @@ QtObject {
         return blocker.code === "output-not-zero" ? "zero" : blockerAction(blocker) // lint-ok: a code, not shown
     }
 
-    // A refusal of the page, as one sentence; `action` the slot refused, `detail` a list or text.
+    // A detail of `Run.refused` as a list: the JSON text of one (a blocker's), else the text alone in a list.
+    function listFrom(text) {
+        try {
+            const found = JSON.parse(text)
+            if (Array.isArray(found))
+                return found
+        } catch (error) {
+            // a sentence or a name, not JSON
+        }
+        return [text]
+    }
+
+    // A refusal of the page, as one sentence; `action` the slot refused, `detail` the text `Run.refused` gave.
     function pageRefusal(action, code, detail, parameters) {
         if (action === "start" || action === "confirmStart") {
-            const list = Array.isArray(detail) ? detail : listOf(detail)
+            const list = listFrom(detail)
             switch (code) {
             case "run-active":
                 return qsTr("Could not start: a run is going")

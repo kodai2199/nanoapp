@@ -1,5 +1,6 @@
 """The Run bridge's form: what is typed, kept and checked (M6 step 8a)."""
 
+import json
 import threading
 
 import pytest
@@ -366,9 +367,9 @@ def test_a_refused_start_is_a_code_with_structured_detail(run_set: RunSet) -> No
     cases = [
         (
             RunRefused("no", (Blocker("missing-role", ("gate", "SourceMeter")),)),
-            ("start", "missing-role", ["gate", "SourceMeter"]),
+            ("start", "missing-role", '["gate", "SourceMeter"]'),
         ),
-        (RunRefused("no", (), {"n": ("not-integer", ())}), ("start", "field", ["n"])),
+        (RunRefused("no", (), {"n": ("not-integer", ())}), ("start", "field", '["n"]')),
         (
             RunRefused("The run control closed."),
             ("start", "refused", "The run control closed."),
@@ -384,7 +385,7 @@ def test_a_refused_start_is_a_code_with_structured_detail(run_set: RunSet) -> No
         )
         assert seen[-1] == expected
         assert not run_set.run.locked and not run_set.run.busy
-    assert isinstance(seen[0][2], list)
+    assert json.loads(seen[0][2]) == ["gate", "SourceMeter"]
 
 
 def test_start_without_a_bench_is_refused(run_set: RunSet) -> None:

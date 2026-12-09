@@ -40,7 +40,7 @@ def opened(rs: RunSet) -> Any:
     rs.experiments.open(REF)
     until(lambda: rs.run.experiment.get("parameters"), what="the form")
     # the last run's values are read in a job that fills the form when it lands: let it land
-    until(lambda: not any(j.kind == "last" for j in rs.run._jobs), what="the last read")
+    until(lambda: not rs.run.launching(), what="the last read")
     return control
 
 
@@ -171,11 +171,14 @@ def test_a_change_on_disk_is_told_and_nothing_else_changes_until_read_again(
     first = chosen(run_set, path)
     until(lambda: control.called("form"), what="a check")
     until(
-        lambda: not run_set.run._checking and not run_set.run._check_timer.isActive(),
+        lambda: (
+            not run_set.run.launching("check")
+            and not run_set.run._check_timer.isActive()
+        ),
         what="the checks to settle",
     )
     run_set.run._watch_files()
-    until(lambda: not run_set.run._watching, what="the watch")
+    until(lambda: not run_set.run.launching("watch"), what="the watch")
     assert run_set.run.files["table"]["changed"] is False  # untouched
     write(path, "1\n2\n3\n4\n")
     os.utime(path, ns=(1, 1))  # a time of its own, whatever the file system's grain

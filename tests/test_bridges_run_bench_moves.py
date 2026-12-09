@@ -55,7 +55,7 @@ def _is(rs: RunSet, roles: tuple[RoleView, ...]) -> bool:
 def quiet(rs: RunSet) -> None:
     until(
         lambda: (
-            not rs.run._checking
+            not rs.run.launching("check")
             and not rs.run._check_timer.isActive()
             and not rs.run._slow_timer.isActive()
         ),

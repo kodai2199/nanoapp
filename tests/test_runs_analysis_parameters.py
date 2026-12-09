@@ -257,3 +257,30 @@ def test_an_analysis_whose_runs_are_gone_says_so_from_the_list(
     screen.runs.useParameters(str(screen.project / "ana"))
     screen.wait(lambda: screen.items("runsMessage"), "the refusal")
     assert "a run it read is gone" in screen.prop("runsMessage", "text")
+
+
+# --- the list ------------------------------------------------------------------------------------
+
+
+def test_the_list_row_of_an_analysis_uses_the_declared_labels(rig: Any) -> None:
+    project: Rig = rig()
+    analysis_run(project.project / "ana")
+    project.reload()
+    (row,) = project.runs.rows
+    assert row["parameters"] == "Fit window (points) = 5, Regime = auto"
+    assert [v["label"] for v in row["values"]][:2] == ["Fit window (points)", "Regime"]
+    project.runs._context.language = "it"
+    project.runs.relabel()
+    project.reload()
+    (row,) = project.runs.rows
+    assert row["parameters"] == "Finestra del fit (punti) = 5, Regime = auto"
+
+
+def test_the_filter_finds_an_analysis_by_a_declared_label(rig: Any) -> None:
+    project: Rig = rig()
+    analysis_run(project.project / "ana")
+    project.real("run")
+    project.reload()
+    project.runs.filter = "Fit window"
+    until(lambda: len(project.runs.rows) == 1, what="the filter")
+    assert project.runs.rows[0]["kind"] == "analysis"

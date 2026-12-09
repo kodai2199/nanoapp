@@ -214,7 +214,7 @@ def _declared_labels(
     """The declared parameter labels of each experiment (`Experiments.offers`): its name in the
     app's language -> {parameter name: label in that language}."""
     return {
-        str(offer.get("name")): {
+        _label_key("experiment", str(offer.get("name"))): {
             str(item["name"]): str(item["label"])
             for item in offer.get("parameters") or ()
             if item.get("name") and item.get("label")
@@ -223,10 +223,47 @@ def _declared_labels(
     }
 
 
+def _label_key(kind: str, name: str) -> str:
+    """Where `declared` holds the labels of an experiment or of an analysis (both are told by
+    their names, which may agree)."""
+    return f"{kind}:{name}"
+
+
+def _analysis_specs(
+    folders: Sequence[Path],
+) -> list[tuple[Any, list[Mapping[str, Any]]]]:
+    """The analyses the plugins offer, as (name as declared, declared parameters): what the
+    list words the parameters of an analysis result with."""
+    return [
+        (spec.name, list(spec.parameters))
+        for plugin in core_plugins.find(folders)
+        for spec in plugin.analyses
+    ]
+
+
+def _analysis_labels(
+    specs: Collection[tuple[Any, Sequence[Mapping[str, Any]]]], language: str
+) -> dict[str, dict[str, str]]:
+    """`_declared_labels` of the analyses (`_analysis_specs`), in `language`."""
+    return {
+        _label_key("analysis", in_language(name, language)): {
+            str(item["name"]): in_language(item.get("label"), language)
+            for item in parameters
+            if item.get("name") and item.get("label")
+        }
+        for name, parameters in specs
+    }
+
+
 def _entry_ref(record: Mapping[str, Any]) -> str | None:
     """The experiment entry a run's record names, or None."""
     ref = read_record(record).made_by.get("entry")
     return ref if isinstance(ref, str) and ref else None
+
+
+def _labels_of(summary: RunSummary, language: str) -> str:
+    """The key of `summary`'s labels in `declared`."""
+    return _label_key(summary.kind, in_language(summary.experiment, language))
 
 
 def _row(
@@ -242,7 +279,7 @@ def _row(
         ending = "interrupted"  # left running by an app that ended: the core completes it on opening
     else:
         ending = ENDINGS.get(state, "failed")
-    labels = declared.get(in_language(summary.experiment, language)) or {}
+    labels = declared.get(_labels_of(summary, language)) or {}
     listed = {name: (name, value, unit) for name, value, unit in summary.parameters}
     chosen = [listed[name] for name in summary.in_name if name in listed]
     chosen = chosen or list(summary.parameters[:2])
@@ -297,7 +334,7 @@ def _haystack(
 ) -> tuple[str, ...]:
     """The words the filter looks in: name, sample, experiment, notes, time (stored and
     local), project and each parameter (declared label, name, value, value with unit)."""
-    labels = declared.get(in_language(summary.experiment, language)) or {}
+    labels = declared.get(_labels_of(summary, language)) or {}
     texts = [
         summary.name,
         summary.sample,
@@ -324,14 +361,19 @@ def _read_list(
     language: str,
     declared: Mapping[str, Mapping[str, str]],
     user: User | None = None,
+    plugins: Sequence[Path] = (),
 ) -> tuple[
     list[RunSummary],
     list[dict[str, Any]],
     list[tuple[str, ...]],
     dict[str, str],
+    list[tuple[Any, list[Mapping[str, Any]]]],
 ]:
     """The runs directly in `folder`, newest first (with `user`: every run of every project
-    of that user): summaries, rows and filter words."""
+    of that user): summaries, rows and filter words, and the analyses the `plugins` offer
+    (their parameters' labels word the rows of analysis results)."""
+    specs = _analysis_specs(plugins) if plugins else []
+    declared = {**declared, **_analysis_labels(specs, language)}
     if user is None:
         summaries = data_folder.runs(folder, below=False)
     else:
@@ -341,6 +383,7 @@ def _read_list(
         [_row(summary, active, language, declared) for summary in summaries],
         [_haystack(summary, language, declared) for summary in summaries],
         _refs_of(summaries, folder),
+        specs,
     )
 
 
@@ -837,6 +880,7 @@ class Runs(Bridge):
         self._anchor: str | None = None
         self._opened_title: object = ""  # the experiment's name as the record has it
         self._opened_parameters: list[dict[str, Any]] = []  # as read: label = name
+        self._analysis_specs: list[tuple[Any, list[Mapping[str, Any]]]] = []
         self._opened_declared: list[Mapping[str, Any]] = []  # of an analysis result
         self._opened_analyses: list[
             dict[str, Any]
@@ -977,7 +1021,15 @@ class Runs(Bridge):
         declared = self._declared()
         self._launch(
             "list",
-            lambda: _read_list(data_folder, folder, active, language, declared, user),
+            lambda: _read_list(
+                data_folder,
+                folder,
+                active,
+                language,
+                declared,
+                user,
+                self._plugin_folders(),
+            ),
             self._listed,
             self._list_failed,
         )
@@ -1115,8 +1167,9 @@ class Runs(Bridge):
 
     def _listed(self, outcome: Any) -> None:
         self.loading = False
-        summaries, rows, haystacks, self._refs = outcome
+        summaries, rows, haystacks, self._refs, self._analysis_specs = outcome
         self._set_list(summaries, rows, haystacks)
+        self._set_latest(self._latest_summaries)  # with the analyses' labels, now known
 
     def _list_failed(self, error: BaseException) -> None:
         self.loading = False
@@ -1264,7 +1317,10 @@ class Runs(Bridge):
 
     def _declared(self) -> dict[str, dict[str, str]]:
         offers = self._experiments.offers if self._experiments is not None else []
-        return _declared_labels(offers)
+        return {
+            **_declared_labels(offers),
+            **_analysis_labels(self._analysis_specs, self._context.language),
+        }
 
     def _rebuild_rows(self) -> None:
         """The rows again, in the app's language and with the declared labels known now."""

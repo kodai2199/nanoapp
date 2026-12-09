@@ -299,13 +299,20 @@ Module {
         Property { name: "zeroRemaining"; type: "int"; notify: "zeroRemainingChanged"; index: 21; isReadonly: true }
         Property { name: "notSafe"; type: "QVariantList"; notify: "notSafeChanged"; index: 22; isReadonly: true }
         Property { name: "pluginFolders"; type: "QVariantList"; index: 23; isReadonly: true; isConstant: true }
+        Signal {
+            name: "done"
+            Parameter { name: "arg1"; type: "QString" }
+        }
+        Signal { name: "left" }
+        Signal { name: "leaveStuck" }
         Signal { name: "activeChanged" }
         Signal { name: "openingChanged" }
         Signal { name: "closingChanged" }
+        Signal { name: "stuckChanged" }
         Signal { name: "readyChanged" }
-        Signal { name: "waitingChanged" }
         Signal { name: "todoChanged" }
         Signal { name: "stepsChanged" }
+        Signal { name: "waitingChanged" }
         Signal { name: "problemsChanged" }
         Signal { name: "instrumentsChanged" }
         Signal { name: "rolesChanged" }
@@ -315,25 +322,12 @@ Module {
         Signal { name: "searchedChanged" }
         Signal { name: "driversChanged" }
         Signal { name: "zeroingChanged" }
-        Signal { name: "notSafeChanged" }
         Signal { name: "canZeroChanged" }
         Signal { name: "lentChanged" }
         Signal { name: "listsChanged" }
         Signal { name: "keptChanged" }
         Signal { name: "zeroRemainingChanged" }
-        Signal {
-            name: "done"
-            Parameter { name: "arg1"; type: "QString" }
-        }
-        Signal {
-            name: "refused"
-            Parameter { name: "arg1"; type: "QString" }
-            Parameter { name: "arg2"; type: "QString" }
-            Parameter { name: "arg3"; type: "QVariant" }
-        }
-        Signal { name: "left" }
-        Signal { name: "leaveStuck" }
-        Signal { name: "stuckChanged" }
+        Signal { name: "notSafeChanged" }
         Method { name: "leave" }
         Method { name: "leaveAnyway" }
         Method { name: "cancelLeave" }

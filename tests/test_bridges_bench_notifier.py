@@ -4,7 +4,6 @@ on the thread that drops its last reference, and a QObject must go on the GUI th
 import gc
 import threading
 import weakref
-from collections.abc import Callable
 
 from PySide6.QtCore import QObject
 
@@ -76,29 +75,6 @@ def test_a_notifier_whose_bridge_is_gone_does_nothing(qapp: object) -> None:
     notifier = bench_module._Notifier(QObject())  # type: ignore[arg-type]
     gc.collect()  # the stand-in for the relay is gone now
     notifier.core_changed(1)
-    notifier.job_finished(object())
-
-
-class Capture:
-    """Stands for the bridge a job's work would capture."""
-
-
-def test_a_job_that_has_ended_holds_neither_its_work_nor_its_callback() -> None:
-    def work_of(capture: Capture) -> Callable[[object], Capture]:
-        return lambda job: capture
-
-    ended = threading.Event()
-    capture = Capture()
-    ref = weakref.ref(capture)
-    job = bench_module._Job("open", None, work_of(capture))
-    job.on_done = lambda job: ended.set()
-    del capture
-    job.thread.start()
-    assert ended.wait(10)
-    job.thread.join(10)
-    job.outcome = None  # the result is the GUI thread's to take
-    assert ref() is None, "the ended job still holds what its work captured"
-    assert not getattr(job.on_done, "__closure__", None)
 
 
 def test_a_flood_of_core_changes_waits_as_one_delivery(qapp: object) -> None:
@@ -109,7 +85,7 @@ def test_a_flood_of_core_changes_waits_as_one_delivery(qapp: object) -> None:
 
     seen: list[int] = []
     parent = QObject()
-    relay = bench_module._Relay(seen.append, lambda job: None, parent)
+    relay = bench_module._Relay(seen.append, parent)
     notifier = bench_module._Notifier(relay)
 
     def flood() -> None:

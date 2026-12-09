@@ -57,8 +57,8 @@ QtObject {
                 return qsTr("The bench did not close cleanly: check the instruments.")
             return detail !== "" ? qsTr("NanoApp could not confirm these channels at zero: %1. Check the instruments.").arg(detail) : qsTr("NanoApp could not confirm that the channels are at zero. Check the instruments.")
         case "kept": {
-            // detail: [role, channel, value, unit] (value null when the instrument would not tell)
-            const parts = typeof detail === "string" ? [detail] : detail
+            // detail: JSON of [role, channel, value, unit] (value null when the instrument would not tell)
+            const parts = JSON.parse(detail)
             const name = BenchWords.roleNameOf(Bench.roles, String(parts[0]))
             return typeof parts[2] === "number"
                 ? qsTr("%1 is kept on at %2: zero it on the bench first.").arg(name).arg(Format.reading(parts[2], parts[3] ?? ""))

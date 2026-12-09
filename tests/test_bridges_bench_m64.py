@@ -302,7 +302,7 @@ def test_the_list_slots_call_the_core(
         (
             "kept",
             ("sources[0]", "lockin1:aux1", 0.5, "V"),
-            ["sources[0]", "lockin1:aux1", 0.5, "V"],
+            '["sources[0]", "lockin1:aux1", 0.5, "V"]',  # JSON text
         ),
         ("output-not-zero", ("sources[0]", 0.5), "sources[0] 0.5"),
         ("not-saved", "disk full", "disk full"),

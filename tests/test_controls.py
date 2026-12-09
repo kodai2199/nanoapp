@@ -39,6 +39,7 @@ COMPONENTS: dict[str, str] = {
         'AppChoiceList { width: 300; items: [{ text: "One", icon: "folder" }, { text: "Two" }] }'
     ),
     "AppCard": 'AppCard { width: 300; title: "Details"; AppLabel { text: "Body" } }',
+    "AppActions": 'AppActions { actions: [{ id: "a", key: "F3", label: "find", run: () => {} }]; sets: ({ "x": ["a"] }); set: "x" }',
     "SelectionRing": (
         "Rectangle { x: 20; y: 20; width: 100; height: 40; radius: 8; SelectionRing { } }"
     ),

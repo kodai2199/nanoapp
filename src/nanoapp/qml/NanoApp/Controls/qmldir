@@ -13,6 +13,7 @@ AppComboBox 1.0 AppComboBox.qml
 AppDialog 1.0 AppDialog.qml
 AppConfirmDialog 1.0 AppConfirmDialog.qml
 AppFormDialog 1.0 AppFormDialog.qml
+AppActions 1.0 AppActions.qml
 AppChoiceList 1.0 AppChoiceList.qml
 AppCard 1.0 AppCard.qml
 AppMessage 1.0 AppMessage.qml

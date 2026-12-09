@@ -23,6 +23,7 @@ from nanoapp.bridges.doctor import Doctor
 from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.finder import Finder
 from nanoapp.bridges.language import Language
+from nanoapp.bridges.navigator import Navigator
 from nanoapp.bridges.notifier import Notifier
 from nanoapp.bridges.plugins import Plugins
 from nanoapp.bridges.projects import Projects
@@ -90,6 +91,7 @@ class Bridges:
     updates: Updates | None = None
     analyses: Analyses | None = None
     compare: Compare | None = None
+    navigator: Navigator | None = None
 
     def close(self, run_wait: float | None = None) -> None:
         """Wait for the runs' jobs, end a going run (for about `run_wait` seconds at most), close the
@@ -168,6 +170,7 @@ _NAMES = (
     "Updates",
     "Analyses",
     "Compare",
+    "Navigator",
 )
 
 
@@ -221,6 +224,9 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     updates = Updates(context, bench)
     analyses = Analyses(context, shell)
     compare = Compare(context, shell)
+    navigator = Navigator(
+        context, shell, users, settings, bench, run, experiments, runs
+    )
     updates.gate = (
         run.gate
     )  # the update leaves through the same question as any way out
@@ -249,6 +255,7 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         updates,
         analyses,
         compare,
+        navigator,
     )
     if engine is not None:
         _register_types()
@@ -273,7 +280,9 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
                     updates,
                     analyses,
                     compare,
+                    navigator,
                 ),
+                strict=True,
             )
         )
         for bridge in bridges.values():

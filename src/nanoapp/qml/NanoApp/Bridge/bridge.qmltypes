@@ -1093,6 +1093,85 @@ Module {
         }
     }
     Component {
+        name: "Navigator"
+        accessSemantics: "reference"
+        prototype: "Bridge"
+        exports: ["NanoApp.Bridge/Navigator 1.0"]
+        isCreatable: false
+        isSingleton: true
+        exportMetaObjectRevisions: [256]
+        Property { name: "screen"; type: "QString"; notify: "screenChanged"; index: 0; isReadonly: true }
+        Property { name: "inProject"; type: "bool"; notify: "inProjectChanged"; index: 1; isReadonly: true }
+        Property { name: "selecting"; type: "bool"; notify: "selectingChanged"; index: 2; isReadonly: true }
+        Property { name: "showsExperimentPage"; type: "bool"; notify: "showsExperimentPageChanged"; index: 3; isReadonly: true }
+        Property { name: "sheets"; type: "QVariantList"; notify: "sheetsChanged"; index: 4; isReadonly: true }
+        Property { name: "overlayOpen"; type: "bool"; notify: "overlayOpenChanged"; index: 5; isReadonly: true }
+        Property { name: "toUsers"; type: "bool"; notify: "toUsersChanged"; index: 6; isReadonly: true }
+        Property { name: "blocked"; type: "bool"; notify: "blockedChanged"; index: 7; isReadonly: true }
+        Property { name: "guidePage"; type: "QString"; notify: "guidePageChanged"; index: 8; isReadonly: true }
+        Signal {
+            name: "opening"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QVariantMap" }
+        }
+        Signal { name: "screenChanged" }
+        Signal { name: "inProjectChanged" }
+        Signal { name: "selectingChanged" }
+        Signal { name: "showsExperimentPageChanged" }
+        Signal { name: "sheetsChanged" }
+        Signal { name: "overlayOpenChanged" }
+        Signal { name: "toUsersChanged" }
+        Signal { name: "blockedChanged" }
+        Signal { name: "guidePageChanged" }
+        Method {
+            name: "open"
+            type: "bool"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QVariantMap" }
+        }
+        Method {
+            name: "shown"
+            Parameter { name: "name"; type: "QString" }
+            Parameter { name: "opened"; type: "bool" }
+        }
+        Method {
+            name: "chooseSection"
+            type: "bool"
+            Parameter { name: "name"; type: "QString" }
+        }
+        Method { name: "showRun" }
+        Method { name: "showPage" }
+        Method { name: "backStep"; type: "QString" }
+        Method { name: "sidebarStep"; type: "QString" }
+        Method { name: "closePage" }
+        Method {
+            name: "leaveProject"
+            Parameter { name: "toUsers"; type: "bool" }
+        }
+        Method { name: "clearToUsers" }
+        Method {
+            name: "switchUser"
+            type: "bool"
+            Parameter { name: "entering"; type: "bool" }
+        }
+        Method {
+            name: "chooseUser"
+            type: "bool"
+            Parameter { name: "folder"; type: "QString" }
+            Parameter { name: "toProjects"; type: "bool" }
+        }
+        Method {
+            name: "openRun"
+            Parameter { name: "project"; type: "QString" }
+            Parameter { name: "folder"; type: "QString" }
+        }
+        Method {
+            name: "showRunsOf"
+            type: "bool"
+            Parameter { name: "project"; type: "QString" }
+        }
+    }
+    Component {
         name: "Notifier"
         accessSemantics: "reference"
         prototype: "QObject"

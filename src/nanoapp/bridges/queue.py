@@ -278,7 +278,7 @@ class Queue(Bridge):
 
     def _apply(self, view: Any) -> None:
         if view is None:
-            self.update(
+            self.assign(
                 entries=[],
                 waiting=0,
                 on=False,
@@ -290,7 +290,7 @@ class Queue(Bridge):
             return
         first = next((e.id for e in view.entries if e.kind == "run"), None)
         entries = [self._entry(entry, entry.id == first) for entry in view.entries]
-        self.update(
+        self.assign(
             entries=entries,
             waiting=view.waiting,
             on=bool(view.on),

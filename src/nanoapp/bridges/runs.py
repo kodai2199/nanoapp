@@ -872,7 +872,7 @@ class Runs(Bridge):
         if folder is None:
             self._set_list([], [], [])
             self._set_latest([])
-            self.update(runCount=0, loading=False)
+            self.assign(runCount=0, loading=False)
         else:
             self._load()
             self._load_latest()
@@ -1221,7 +1221,7 @@ class Runs(Bridge):
         self._opened_title = found["opened"]["title"]
         self._opened_analyses = found["analyses"]
         self._opened_folder = Path(found["opened"]["folder"])
-        self.update(
+        self.assign(
             opened={
                 **found["opened"],
                 "title": self._shown_title(),
@@ -1262,7 +1262,7 @@ class Runs(Bridge):
             return
         self._opened_folder, self._opened_analyses = None, []
         self._drop_plots()
-        self.update(opened={}, plots=[], log=[])
+        self.assign(opened={}, plots=[], log=[])
 
     @Slot()
     def close(self) -> None:

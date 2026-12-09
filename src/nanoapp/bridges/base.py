@@ -224,11 +224,11 @@ class Bridge(QObject, metaclass=_Kit):
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name in self._states:
-            self.update(**{name: value})
+            self.assign(**{name: value})
         else:
             super().__setattr__(name, value)
 
-    def update(self, **changes: Any) -> None:
+    def assign(self, **changes: Any) -> None:
         """Assign several states, each notifying once if it changed, after all are in place:
         a slot that reads several never sees half of a change."""
         changed = [key for key, value in changes.items() if self._values[key] != value]

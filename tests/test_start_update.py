@@ -168,7 +168,7 @@ def test_update_is_off_while_a_run_goes_with_the_reason_and_does_nothing(
 
 def test_update_is_off_while_the_queue_is_on(app: ShownApp) -> None:
     offer(app)
-    app.bridges.queue._set(on=True)
+    app.bridges.queue.assign(on=True)
     app.wait_until(lambda: not app.find("updateButton").property("enabled"), "off")
 
 

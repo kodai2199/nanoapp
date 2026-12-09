@@ -190,10 +190,10 @@ def test_a_done_that_raises_is_refused_not_lost(probe: Probe) -> None:
     assert told == [("k", "internal", "in done")]
 
 
-def test_update_notifies_after_every_value_is_in_place(probe: Probe) -> None:
+def test_assign_notifies_after_every_value_is_in_place(probe: Probe) -> None:
     seen: list[tuple[str, bool]] = []
     probe.titleChanged.connect(lambda: seen.append((probe.title, probe.busy)))
-    probe.update(title="a", busy=True, rows=[])
+    probe.assign(title="a", busy=True, rows=[])
     assert seen == [("a", True)]
 
 

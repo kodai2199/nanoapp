@@ -403,7 +403,7 @@ FocusScope {
         }
         function onRefused(action, code, detail) {
             // the detail is JSON text, but under `internal`, where it is the sentence
-            root.message = ExperimentWords.queueRefusal(action, code, code === "internal" ? detail : JSON.parse(detail), root.parameters) // lint-ok: a code, not shown
+            root.message = ExperimentWords.queueRefusal(action, code, code === "internal" ? detail : JSON.parse(detail), root.parameters)
         }
     }
     Connections {

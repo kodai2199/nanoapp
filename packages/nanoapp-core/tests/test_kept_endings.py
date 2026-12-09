@@ -84,6 +84,27 @@ def test_a_failed_run_brings_the_kept_channel_to_zero(
     assert bench.live.kept() == []
 
 
+def test_a_failed_run_names_the_kept_channel_it_brought_to_zero(
+    make_rig, tmp_path, run
+):
+    bench = rig.two_rig(make_rig, tmp_path)
+    out = run(bench, BOTH, exp("keeps_then_fails"))
+    assert out.result.state is RunState.FAILED and out.result.safe
+    assert out.result.kept_zeroed == ("gate",)
+    assert any(
+        text.startswith("Outputs brought to zero:") and "gate 0.000 V" in text
+        for text in out.logs()
+    ), out.logs()
+
+
+def test_a_run_that_keeps_the_channel_names_no_zeroed_one(make_rig, tmp_path, run):
+    bench = rig.two_rig(make_rig, tmp_path)
+    out = run(bench, BOTH, exp("keeps_gate"), {"level": 0.5})
+    assert out.result.state is RunState.DONE and out.result.kept == HELD
+    assert out.result.kept_zeroed == ()
+    assert not any("gate 0.000 V" in text for text in out.logs())
+
+
 @linux_only
 def test_a_lost_instrument_is_started_again_and_its_kept_channel_zeroed(
     make_rig, tmp_path, run

@@ -387,9 +387,6 @@ public static class NanoAppLink
     static extern int SHGetPropertyStoreFromParsingName(
         string path, IntPtr context, int flags, ref Guid iid, out IPropertyStore store);
 
-    [DllImport("propsys.dll", CharSet = CharSet.Unicode)]
-    static extern int InitPropVariantFromString(string text, out PropVariant value);
-
     [DllImport("ole32.dll")]
     static extern int PropVariantClear(ref PropVariant value);
 
@@ -404,8 +401,11 @@ public static class NanoAppLink
             PropertyKey key = new PropertyKey();
             key.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"); // System.AppUserModel.ID
             key.pid = 5;
-            PropVariant value;
-            Marshal.ThrowExceptionForHR(InitPropVariantFromString(id, out value));
+            // InitPropVariantFromString is inline in the headers, not exported: the string is
+            // copied by hand, in COM memory, which PropVariantClear frees.
+            PropVariant value = new PropVariant();
+            value.vt = 31; // VT_LPWSTR
+            value.pointer = Marshal.StringToCoTaskMemUni(id);
             try { store.SetValue(ref key, ref value); }
             finally { PropVariantClear(ref value); }
             store.Commit();
@@ -439,6 +439,8 @@ def powershell_script(
     target = _windowless(Path(command[0]))
     lines = [
         "$ErrorActionPreference = 'Stop'",
+        # an error goes out as one line of text: uncaught, PowerShell writes it as CLIXML
+        "trap { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }",
         "$shell = New-Object -ComObject WScript.Shell",
         f"Add-Type -TypeDefinition @'\n{_AUMID_HELPER}'@",
     ]

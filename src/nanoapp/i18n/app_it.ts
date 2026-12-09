@@ -1651,10 +1651,6 @@
         <translation>Non si può avviare</translation>
     </message>
     <message>
-        <source>Last opened</source>
-        <translation>Ultimo aperto</translation>
-    </message>
-    <message>
         <source>Go to the bench</source>
         <translation>Vai al banco di misura</translation>
     </message>
@@ -2084,6 +2080,10 @@
     <message>
         <source>This experiment cannot be opened: its plugin is damaged</source>
         <translation>Questo esperimento non si può aprire: il suo plugin è danneggiato</translation>
+    </message>
+    <message>
+        <source>Last run</source>
+        <translation>Ultima misura</translation>
     </message>
     <message>
         <source>All outputs to 0 V</source>

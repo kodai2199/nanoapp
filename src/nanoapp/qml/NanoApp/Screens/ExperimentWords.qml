@@ -132,9 +132,9 @@ QtObject {
         }
     }
 
-    // The tag of the experiment opened last: the name the projects of the start screen give theirs.
-    function lastOpened() {
-        return qsTr("Last opened")
+    // The tag of the experiment run last (the start screen's projects have their own "Last opened").
+    function lastRun() {
+        return qsTr("Last run")
     }
 
     // The name of a way out, on its button or link.

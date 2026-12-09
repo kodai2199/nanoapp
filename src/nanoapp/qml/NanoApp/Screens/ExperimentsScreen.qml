@@ -391,7 +391,7 @@ FocusScope {
                 faultShown: card.damaged && root.faultsOpen[card.modelData.ref] === true
                 file: card.modelData.file
                 tag: card.damaged ? qsTr("Cannot be opened")
-                    : card.modelData.ref === Experiments.lastUsed ? ExperimentWords.lastOpened() : ""
+                    : card.modelData.ref === Experiments.lastUsed ? ExperimentWords.lastRun() : ""
                 tagTone: card.modelData.problem !== "" ? "danger" : "accent"
                 status: card.line.tone
                 statusText: card.line.text

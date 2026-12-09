@@ -366,7 +366,7 @@ FocusScope {
                     }
                     AppLabel {
                         visible: root.hasRuns && root.offer !== undefined
-                        text: ExperimentWords.lastOpened()
+                        text: ExperimentWords.lastRun()
                         role: "caps"
                         color: Theme.textMuted
                     }

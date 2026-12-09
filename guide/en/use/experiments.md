@@ -23,7 +23,7 @@ A card shows:
 - whether it can start: green **Ready**{.ui}, or the first reason it cannot, in amber (in red for **NOT safe**{.ui} and for a plugin
   that cannot be read, **Not listed as an experiment**{.ui}), with a button to put it right: **Go to the bench**{.ui}, **Go to the run**{.ui} or **Prepare**{.ui}.
   While the plugin is being prepared the card shows the time passed and **Cancel**{.ui};
-- the tag **Last opened**{.ui} on the experiment you ran last in this project. The list opens with that card selected, or with
+- the tag **Last run**{.ui} on the experiment you ran last in this project. The list opens with that card selected, or with
   the first one when the project has no run yet.
 
 Click a card, or move with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>↵</kbd>. The big button at the top says what <kbd>↵</kbd>

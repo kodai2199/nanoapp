@@ -1651,10 +1651,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Last opened</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Go to the bench</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2083,6 +2079,10 @@
     </message>
     <message>
         <source>This experiment cannot be opened: its plugin is damaged</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last run</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

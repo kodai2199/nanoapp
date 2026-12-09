@@ -44,6 +44,9 @@ nanoapp-sdk = { workspace = true }
 testpaths = ["tests", "packages"]
 addopts = ["--import-mode=importlib"]
 pythonpath = ["."]
+# A test still going after ten minutes is hung: every thread's stack goes to the log, so a CI job that
+# times out says where (the test goes on; nothing is killed).
+faulthandler_timeout = 600
 
 [tool.ruff.per-file-target-version]
 # Code that runs inside a plugin environment must parse on the oldest plugin Python,

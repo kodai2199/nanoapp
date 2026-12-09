@@ -19,29 +19,30 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-from nanoapp_core import awake, environments, experiments, export, names, plugins
-from nanoapp_core import datafolder
-from nanoapp_core.experiments import Blocker, Offer
-from nanoapp_core.live import BenchRefused
-from nanoapp_core.record import now_iso, read_json
-from nanoapp_core.runstate import RunState
-from nanoapp_core.declared import driver_decl, role_decls
-from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
-from nanoapp_core.runner import (
-    Event,
-    Pick,
+from nanoapp_core import (
+    awake,
+    environments,
+    experiments,
+    export,
+    names,
+    plugins,
+    datafolder,
+)
+from nanoapp_core.experiments import Offer
+from nanoapp_core.errors import (
+    Blocker,
+    BenchRefused,
+    RunRefused,
     Refused,
-    RunResult,
-    SaveTo,
-    Runner,
-    Settings,
     StoppedBeforeStart,
 )
-
-if TYPE_CHECKING:
-    from nanoapp_core.live import Loan
+from nanoapp_core.live import Loan
+from nanoapp_core.record import now_iso, read_json
+from nanoapp_core.runstate import RunState, RunResult
+from nanoapp_core.declared import driver_decl, role_decls
+from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
+from nanoapp_core.runner import Event, Pick, SaveTo, Runner, RunSettings
 
 _logger = logging.getLogger("nanoapp.core.runcontrol")
 
@@ -51,7 +52,6 @@ __all__ = [
     "Pick",
     "Request",
     "RunControl",
-    "RunRefused",
     "RunView",
 ]
 
@@ -141,22 +141,6 @@ class LeftBehind:
     workers: tuple[int, ...] = ()
     instruments: tuple[str, ...] = ()
     not_safe: tuple[str, ...] = ()
-
-
-class RunRefused(Exception):
-    """A start that did not begin: `blockers` (what is in the way) and `problems` (parameter
-    name -> (code, detail)), the same the form's `check` reports. Nothing was lent or held,
-    or it was and has been given back."""
-
-    def __init__(
-        self,
-        message: str,
-        blockers: Iterable[Blocker] = (),
-        problems: Mapping[str, tuple] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.blockers = tuple(blockers)
-        self.problems = dict(problems or {})
 
 
 # the guard: keep awake, notice a sleep
@@ -447,7 +431,7 @@ class RunControl:
         wall: Callable[[], float] = time.time,
         keep_awake=awake.keep_awake,
         sleep_watch=None,
-        settings: Settings | None = None,
+        settings: RunSettings | None = None,
     ) -> None:
         self._live = live
         self._folders = list(plugin_folders)
@@ -461,7 +445,7 @@ class RunControl:
         self._wall = wall
         self._keep_awake = keep_awake
         self._sleep_watch = sleep_watch
-        self._settings = settings or Settings()
+        self._settings = settings or RunSettings()
         self._forms = FormCheck(
             self._folders,
             offered=self._offered_channels,

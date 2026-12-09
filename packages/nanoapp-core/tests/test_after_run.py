@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from matplotlib.figure import Figure
 from nanoapp_core.export import after_run, export
-from nanoapp_core.record import Bench, RecordWriter
+from nanoapp_core.record import BenchSnapshot, RecordWriter
 from nanoapp_core.table import open_run, seal
 
 STARTED = "2026-11-28T13:02:13.512+00:00"
@@ -32,7 +32,7 @@ def make(folder: Path, *, plots, instruments=None) -> Path:
         "columns": COLUMNS,
         "plots": plots,
         "started": STARTED,
-        "source": {"bench": Bench(safe=True).to_json()},
+        "source": {"bench": BenchSnapshot(safe=True).to_json()},
     }
     if instruments is not None:
         record["source"]["bench"]["instruments"] = instruments
@@ -172,7 +172,7 @@ def test_the_cli_says_the_folder_then_the_files_then_the_warnings_in_order(
             "second too",
         ]
 
-    monkeypatch.setattr(cli.export_module, "after_run", fake_after_run)
+    monkeypatch.setattr(cli, "after_run", fake_after_run)
     user = SimpleNamespace(settings=SimpleNamespace(export_after_run=("csv", "png")))
     cli._after_save(tmp_path, user)
     out, err = capsys.readouterr()

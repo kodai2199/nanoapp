@@ -9,11 +9,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from nanoapp_core import bench, experiments, plugins
+from nanoapp_core import bench, errors, experiments, plugins
 from nanoapp_core import live as live_module
-from nanoapp_core.live import BenchRefused
-from nanoapp_core.runner import RunResult
-from nanoapp_core.runstate import RunState
+from nanoapp_core.errors import BenchRefused
+from nanoapp_core.runstate import RunResult, RunState
 
 HERE = Path(__file__).resolve().parent
 
@@ -199,7 +198,7 @@ def test_renaming_the_instrument_keeps_the_channel_kept(make_rig, tmp_path, run)
         [rig.support.PLUGINS], bench_.view(), prepared=lambda _: True
     )
     (offer,) = [o for o in found if o.ref == exp("uses_drain")]
-    assert experiments.Blocker("kept", ("gate", "mm:a", 0.5, "V")) in offer.blockers
+    assert errors.Blocker("kept", ("gate", "mm:a", 0.5, "V")) in offer.blockers
 
 
 # 4: stopping a channel that is kept at zero

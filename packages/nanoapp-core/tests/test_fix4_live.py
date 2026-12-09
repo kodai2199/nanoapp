@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 from nanoapp_core import experiments
 from nanoapp_core import live as live_module
-from nanoapp_core.live import BenchRefused
-from nanoapp_core.runcontrol import Pick, Request, RunRefused
+from nanoapp_core.errors import BenchRefused, RunRefused
+from nanoapp_core.runcontrol import Pick, Request
 from nanoapp_core.runstate import RunState
 
 HERE = Path(__file__).resolve().parent

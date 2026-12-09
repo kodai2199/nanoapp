@@ -8,7 +8,8 @@ from dataclasses import replace
 from typing import Any
 
 from nanoapp import _run_fake as run_fake
-from nanoapp_core.experiments import Blocker, Offer
+from nanoapp_core.experiments import Offer
+from nanoapp_core.errors import Blocker
 from tests.bridges_support import until
 from tests.experiments_screen_support import ExperimentsScreen, Make, offer
 from tests.item_walk import Handle, items_named

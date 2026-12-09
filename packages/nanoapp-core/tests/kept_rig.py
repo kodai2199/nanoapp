@@ -7,7 +7,8 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-from nanoapp_core.runner import Refused, Runner, SaveTo, Settings
+from nanoapp_core.runner import Runner, SaveTo, RunSettings
+from nanoapp_core.errors import Refused
 
 HERE = Path(__file__).resolve().parent
 
@@ -65,7 +66,7 @@ def run(tmp_path):
             loan.bench,
             on_event=lambda e: (e.run and loan.expect(e.run), out.events.append(e)),
             instruments=loan.instruments,
-            settings=Settings(env=support.ENV),
+            settings=RunSettings(env=support.ENV),
         )
         try:
             try:

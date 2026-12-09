@@ -14,7 +14,8 @@ from typing import Any
 from nanoapp_core import environments
 from nanoapp_core.datafolder import last_values
 from nanoapp_core.declared import sdk_kind_label
-from nanoapp_core.experiments import Blocker, Offer
+from nanoapp_core.experiments import Offer
+from nanoapp_core.errors import Blocker
 from nanoapp_core.names import plain_text
 from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot

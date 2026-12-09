@@ -30,8 +30,8 @@ from nanoapp_core.experiments import (
     check_parameters,
 )
 from nanoapp_core.formcheck import FormResult, Pick
-from nanoapp_core.runcontrol import LeftBehind, Request, RunRefused
-from nanoapp_core.runner import Refused
+from nanoapp_core.runcontrol import LeftBehind, Request
+from nanoapp_core.errors import RunRefused, Refused
 from nanoapp_core.datafolder import last_values
 from PySide6.QtCore import (
     Property,

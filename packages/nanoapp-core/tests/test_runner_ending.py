@@ -16,10 +16,11 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core import runner as runner_module, table
+from nanoapp_core import errors, runner as runner_module, table
 from nanoapp_core.instruments import InstrumentLost
 from nanoapp_core.runstate import RunMachine, RunState
-from nanoapp_core.runner import Refused, SaveTo
+from nanoapp_core.runner import SaveTo
+from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk._protocol import RemoteError
 
@@ -371,7 +372,7 @@ def test_close_during_a_start_ends_it_before_anything_begins(
 
     helper = threading.Thread(target=close_when_inside)
     helper.start()
-    with pytest.raises(runner_module.StoppedBeforeStart):
+    with pytest.raises(errors.StoppedBeforeStart):
         runner.start(exp("sweep"), save=save_to(tmp_path))
     helper.join(WAIT)
     closer.join(WAIT)

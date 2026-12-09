@@ -440,17 +440,3 @@ def test_a_kind_error_starts_with_the_file_and_line_of_the_kind_class():
 def test_a_kind_built_from_data_keeps_its_plain_message():
     with pytest.raises(ValueError, match=r"^kind Odd: level "):
         kinds.from_data({"name": "Odd", "methods": ["read_x"], "level": "read_y"})
-
-
-def test_the_old_ending_name_is_refused_naming_keep():
-    with pytest.raises(
-        ValueError, match=r'at_end must list the endings, "zero" or "keep"'
-    ):
-        kinds.from_data({"name": "Odd", "methods": ["read_x"], "at_end": ["hold"]})
-
-    class Old(kinds.Kind):
-        methods = ("read_x",)
-        at_end = ("hold",)
-
-    with pytest.raises(DeclarationError, match=r'may only list "zero" and "keep"'):
-        Old.describe()

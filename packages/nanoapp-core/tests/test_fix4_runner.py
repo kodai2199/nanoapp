@@ -8,12 +8,12 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-from nanoapp_core import bench
-from nanoapp_core import experiments
+from nanoapp_core import bench, experiments
 from nanoapp_core import runner as runner_module
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.record import RecordError
-from nanoapp_core.runner import Refused, SaveTo
+from nanoapp_core.runner import SaveTo
+from nanoapp_core.errors import Refused
 from nanoapp_sdk._protocol import RemoteError
 from nanoapp_sdk.params import file_name_problem
 

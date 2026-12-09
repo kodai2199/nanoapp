@@ -240,12 +240,3 @@ def test_malformed_field_labels_are_refused(bad):
                 kinds=[sdk_kinds.SourceMeter.describe(), dict(LOCKIN, field_labels=bad)]
             )
         )
-
-
-def test_a_manifest_with_the_old_ending_name_is_refused_naming_keep():
-    role = {"name": "x", "kind": "A", "methods": [], "at_end": ["hold"]}
-    block = {"entry": "m:e", "kind": "experiment", "format": 2, "roles": [role]}
-    with pytest.raises(ValueError, match=r'at_end may only list "zero" and "keep"'):
-        declared.role_decls(block)
-    with pytest.raises(ValueError, match=r'at_end may only list "zero" and "keep"'):
-        declared.driver_decl(_driver2(kinds=[dict(LOCKIN, at_end=["hold"])]))

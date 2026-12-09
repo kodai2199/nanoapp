@@ -7,9 +7,10 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import plugins
-from nanoapp_core.experiments import Blocker, Offer
+from nanoapp_core.experiments import Offer
+from nanoapp_core.errors import Blocker, RunRefused
 from nanoapp_core.formcheck import Pick
-from nanoapp_core.runcontrol import Request, RunControl, RunRefused
+from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runqueue import _hidden
 
 HERE = Path(__file__).resolve().parent
@@ -276,13 +277,13 @@ def test_the_series_over_a_parameter_still_works_as_before(fake, made):
 
 
 def test_a_kept_channel_holds_the_queue_with_its_blocker(control, queue):
-    held = Blocker("held", ("gate", "m:a", 0.5, "V"))
-    control.blockers = (held,)
+    kept = Blocker("kept", ("gate", "m:a", 0.5, "V"))
+    control.blockers = (kept,)
     queue.add(request("fixed"))
     queue.run()
     assert control.started == []
     reason, (blockers, problems) = queue.view().held
-    assert reason == "refused" and blockers == (held,) and problems == {}
+    assert reason == "refused" and blockers == (kept,) and problems == {}
     assert len(queue.view().entries) == 1  # nothing dropped
     control.blockers = ()
     queue.proceed()

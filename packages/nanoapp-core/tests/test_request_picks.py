@@ -10,7 +10,8 @@ import pytest
 from nanoapp_core import bench, plugins, table
 from nanoapp_core.declared import RoleDecl, role_decls
 from nanoapp_core.formcheck import Pick, check_roles, roles_payload
-from nanoapp_core.runner import Refused, SaveTo
+from nanoapp_core.runner import SaveTo
+from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
 
 HERE = Path(__file__).resolve().parent

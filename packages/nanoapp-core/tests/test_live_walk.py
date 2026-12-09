@@ -5,7 +5,8 @@ import sys
 from pathlib import Path
 
 import pytest
-from nanoapp_core.live import BenchRefused, NotSafe
+from nanoapp_core.live import NotSafe
+from nanoapp_core.errors import BenchRefused
 
 HERE = Path(__file__).resolve().parent
 

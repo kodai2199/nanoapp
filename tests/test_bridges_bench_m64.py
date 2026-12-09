@@ -11,7 +11,6 @@ import pytest
 from nanoapp import _bench_fake as fake
 from nanoapp.bridges.bench import DASH, convert
 from nanoapp_core.live import (
-    BenchRefused,
     KeptChannel,
     ListView,
     NotSafe,
@@ -20,6 +19,7 @@ from nanoapp_core.live import (
     SettingView,
     ZeroView,
 )
+from nanoapp_core.errors import BenchRefused
 from tests.bridges_support import (
     FakeFactory,
     FakeLive,

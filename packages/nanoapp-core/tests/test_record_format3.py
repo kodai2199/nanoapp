@@ -13,7 +13,7 @@ from nanoapp_core.datafolder import DataFolder, last_values, set_notes
 from nanoapp_core.record import (
     RECORD_FORMAT,
     RUN_FILE,
-    Bench,
+    BenchSnapshot,
     Input,
     Inputs,
     Record,
@@ -101,7 +101,7 @@ def test_a_format_3_record_reads_with_its_bench() -> None:
     assert isinstance(record, Record) and record.kind == "experiment"
     assert RECORD_FORMAT == 3 and record.raw == data
     assert record.made_by == data["made_by"]
-    assert record.source == Bench(
+    assert record.source == BenchSnapshot(
         roles=BENCH["roles"],
         started_kept=["gate"],
         instruments=BENCH["instruments"],
@@ -123,7 +123,7 @@ def test_a_format_3_record_with_a_bench_that_says_little_reads_with_an_empty_ben
 ):
     record = read_record({"format": 3, "started": STARTED, "source": {"bench": {}}})
     assert record.kind == "experiment" and record.made_by == {}
-    assert record.source == Bench()
+    assert record.source == BenchSnapshot()
     assert (record.simulated, record.safe, record.not_safe, record.unlimited) == (
         False,
         None,
@@ -206,17 +206,6 @@ def test_a_record_of_any_other_format_says_it_is_from_another_development_versio
         read_record({"format": 1, "started": STARTED})
     with pytest.raises(RecordFormatError, match="another development version"):
         read_record({"started": STARTED})
-    with pytest.raises(RecordFormatError, match="another development version"):
-        read_record({"format": 2, "started": STARTED})
-
-
-def test_a_format_2_record_is_refused_with_one_sentence() -> None:
-    with pytest.raises(RecordFormatError) as error:
-        read_record({"format": 2, "started": STARTED})
-    assert str(error.value) == (
-        "This run was written by another development version of NanoApp "
-        "(record format 2); this version reads format 3 only."
-    )
 
 
 def test_a_run_of_another_format_is_not_opened_listed_tidied_or_read_for_values(

@@ -18,9 +18,10 @@ import pytest
 from nanoapp.bridges.experiments import Experiments
 from nanoapp.bridges.run import Run
 from nanoapp.bridges.runs import Runs
-from nanoapp_core.experiments import Blocker, Offer
+from nanoapp_core.experiments import Offer
+from nanoapp_core.errors import Blocker, RunRefused
 from nanoapp_core.formcheck import ConfirmResult, FormResult
-from nanoapp_core.runcontrol import LeftBehind, Request, RunRefused, RunView
+from nanoapp_core.runcontrol import LeftBehind, Request, RunView
 
 from tests.bridges_support import FakeFactory, Set
 

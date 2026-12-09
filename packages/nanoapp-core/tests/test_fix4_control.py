@@ -11,8 +11,9 @@ from types import SimpleNamespace
 import pytest
 from nanoapp_core import cli, environments, formcheck, plugins
 from nanoapp_core.bench import Bench
-from nanoapp_core.plugins import Entry, Plugin
-from nanoapp_core.runcontrol import Request, RunRefused
+from nanoapp_core.plugins import PluginEntry, Plugin
+from nanoapp_core.runcontrol import Request
+from nanoapp_core.errors import RunRefused
 
 HERE = Path(__file__).resolve().parent
 WAIT = 10.0
@@ -27,7 +28,7 @@ _spec.loader.exec_module(m64)
 def fake_plugin(folder, name="p", refs=("m:a", "m:b")):
     folder.mkdir(parents=True, exist_ok=True)
     decl = {"name": "X", "parameters": [], "columns": [], "plots": []}
-    entries = tuple(Entry(name, ref, "experiment", ref, decl) for ref in refs)
+    entries = tuple(PluginEntry(name, ref, "experiment", ref, decl) for ref in refs)
     return Plugin(name, "1", folder, entries, (), (), None, ())
 
 

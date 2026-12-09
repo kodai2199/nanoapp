@@ -1,6 +1,6 @@
 """The bench bridge: what goes with the code of a refused limit or value (for the screen's words)."""
 
-from nanoapp_core.live import BenchRefused
+from nanoapp_core.errors import BenchRefused
 
 from tests.bridges_support import FakeFactory, Set
 from tests.test_bridges_bench_actions import with_view

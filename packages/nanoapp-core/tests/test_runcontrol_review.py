@@ -13,9 +13,10 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import runcontrol
-from nanoapp_core.runcontrol import Guard, Request, RunControl, RunRefused
+from nanoapp_core.runcontrol import Guard, Request, RunControl
+from nanoapp_core.errors import RunRefused, Refused, StoppedBeforeStart
 from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import Refused, Runner, StoppedBeforeStart
+from nanoapp_core.runner import Runner
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location(

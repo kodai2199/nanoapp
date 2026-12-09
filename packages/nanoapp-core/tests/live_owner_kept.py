@@ -12,7 +12,7 @@ from pathlib import Path
 
 from nanoapp_core import plugins
 from nanoapp_core.live import LiveBench
-from nanoapp_core.runner import Runner, Settings
+from nanoapp_core.runner import Runner, RunSettings
 
 instruments_path, bench_path, plugin_folder = (Path(a) for a in sys.argv[1:4])
 changed = threading.Event()
@@ -54,7 +54,7 @@ runner = Runner(
     loan.bench,
     on_event=lambda e: e.run and loan.expect(e.run),
     instruments=loan.instruments,
-    settings=Settings(env=env),
+    settings=RunSettings(env=env),
 )
 runner.start("keeps:keeps:keeps_gate", {"level": 0.5}, kept=loan.kept)
 result = runner.wait(60)

@@ -18,10 +18,10 @@ import pytest
 
 from nanoapp_core import record, runcontrol
 from nanoapp_core import runner as runner_module
-from nanoapp_core.live import BenchRefused
-from nanoapp_core.runcontrol import Request, RunControl, RunRefused
+from nanoapp_core.errors import BenchRefused, RunRefused, Refused, StoppedBeforeStart
+from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import Refused, SaveTo, Runner, Settings, StoppedBeforeStart
+from nanoapp_core.runner import SaveTo, Runner, RunSettings
 
 HERE = Path(__file__).resolve().parent
 
@@ -182,7 +182,7 @@ class Bundle:
             clock=self.clock,
             keep_awake=self.awake,
             sleep_watch=watch or Watch(),
-            settings=Settings(env=support.ENV),
+            settings=RunSettings(env=support.ENV),
         )
 
     def save(self, request):
@@ -873,7 +873,7 @@ def test_abandon_kills_the_experiment_then_reclaims_while_the_runner_hangs(
     grace is long); `close` neither ends it nor reclaims; `abandon` kills the experiment
     process first and only then reclaims."""
     b = control()
-    b.rc._settings = Settings(env=support.ENV, stop_grace=60.0)
+    b.rc._settings = RunSettings(env=support.ENV, stop_grace=60.0)
     hang, real_safe = threading.Event(), Runner._ask_safe
 
     def ask_safe(self, run, name):
@@ -914,7 +914,7 @@ def test_abandon_kills_the_experiment_then_reclaims_while_the_runner_hangs(
 
 def test_abandon_that_cannot_confirm_the_kill_reclaims_nothing(control, monkeypatch):
     b = control()
-    b.rc._settings = Settings(env=support.ENV, stop_grace=60.0)
+    b.rc._settings = RunSettings(env=support.ENV, stop_grace=60.0)
     b.rc.start(Request(ref("ignores_stop"), {}))
     b.wait_view(lambda v: v.points >= 1, "the first point")
     real = Runner.kill_experiment
@@ -928,7 +928,7 @@ def test_abandon_that_cannot_confirm_the_kill_reclaims_nothing(control, monkeypa
 def _hanging_run(control, monkeypatch):
     """A run whose experiment ignores Stop and whose ending cannot get the loan back."""
     b = control()
-    b.rc._settings = Settings(env=support.ENV, stop_grace=60.0)
+    b.rc._settings = RunSettings(env=support.ENV, stop_grace=60.0)
     hang, real_safe = threading.Event(), Runner._ask_safe
 
     def ask_safe(self, run, name):
@@ -1006,7 +1006,9 @@ def test_a_start_after_the_close_is_refused_with_the_code_closed(control):
 def test_a_runner_without_a_run_refuses_notes_and_log_lines_and_a_bad_level():
     from nanoapp_core.bench import Bench
 
-    with Runner(FOLDERS, Bench({}, {}), settings=Settings(env=support.ENV)) as runner:
+    with Runner(
+        FOLDERS, Bench({}, {}), settings=RunSettings(env=support.ENV)
+    ) as runner:
         with pytest.raises(Refused):
             runner.set_notes("nothing going")
         with pytest.raises(Refused):

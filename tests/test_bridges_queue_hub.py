@@ -4,7 +4,7 @@
 import threading
 from types import SimpleNamespace
 
-from nanoapp_core.experiments import Blocker
+from nanoapp_core.errors import Blocker
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
 

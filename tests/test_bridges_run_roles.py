@@ -11,7 +11,7 @@ from nanoapp import _run_fake
 from nanoapp_core.declared import role_decls
 from nanoapp_core.formcheck import FormResult, Pick, check_roles
 from nanoapp_core.runcontrol import Request, RunControl
-from nanoapp_core.runner import Settings
+from nanoapp_core.runner import RunSettings
 
 from tests.bridges_support import core_support, enter_project, until
 from tests.run_support import (
@@ -448,7 +448,7 @@ def test_the_layouts_columns_are_what_the_run_writes(run_set: RunSet) -> None:
 
 
 def test_a_kept_blocker_keeps_its_detail(run_set: RunSet) -> None:
-    from nanoapp_core.experiments import Blocker
+    from nanoapp_core.errors import Blocker
 
     control = open_lockin(run_set)
     control.blockers = (Blocker("kept", ("sources[0]", "smu1:a", 0.5, "V")),)
@@ -602,7 +602,7 @@ def test_the_form_on_the_real_core_and_the_lockin_sweep_plugin(
     run_set.base.context.control_factory = lambda live, folders, **kwargs: RunControl(
         live,
         [support.PLUGINS],
-        settings=Settings(env=support.ENV),
+        settings=RunSettings(env=support.ENV),
         **kwargs,
     )
     enter_project(run_set.base)

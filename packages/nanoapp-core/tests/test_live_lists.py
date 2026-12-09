@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 from nanoapp_core import bench
 from nanoapp_core import live as live_module
-from nanoapp_core.live import BenchRefused, NotSafe, Reason
+from nanoapp_core.live import NotSafe, Reason
+from nanoapp_core.errors import BenchRefused
 
 HERE = Path(__file__).resolve().parent
 

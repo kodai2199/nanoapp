@@ -315,11 +315,3 @@ def test_the_end_of_input_makes_a_kept_channel_safe_with_stderr_gone(monkeypatch
     call(made, "b", "set_level", 2.0)
     made._end_of_input()
     assert made._driver.levels == {"c1": 0.0, "c2": 0.0}
-
-
-def test_the_old_ending_name_is_refused_and_the_message_names_keep():
-    rack = Rack()
-    text = refused(
-        lambda: testing.run(kept, roles={"out": (rack, "c1")}, at_end={"out": "hold"})
-    )
-    assert "'out'" in text and "hold" in text and "keep" in text

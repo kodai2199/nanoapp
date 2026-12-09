@@ -11,7 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core.live import BenchRefused, LiveBench
+from nanoapp_core.live import LiveBench
+from nanoapp_core.errors import BenchRefused
 
 HERE = Path(__file__).resolve().parent
 

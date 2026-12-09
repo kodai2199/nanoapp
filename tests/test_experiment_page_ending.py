@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from nanoapp import _run_fake as run_fake
-from nanoapp_core.experiments import Blocker
+from nanoapp_core.errors import Blocker
 from tests.experiment_page_support import PageScreen, open_run
 from tests.experiments_screen_support import Make
 

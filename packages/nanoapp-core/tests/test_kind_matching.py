@@ -3,7 +3,7 @@
 import pytest
 from nanoapp_sdk import kinds as sdk_kinds, manifest
 
-from nanoapp_core import bench, experiments, plugins
+from nanoapp_core import bench, errors, experiments, plugins
 from nanoapp_core.live import (
     BenchView,
     Choice,
@@ -12,7 +12,8 @@ from nanoapp_core.live import (
     SearchView,
     ZeroView,
 )
-from nanoapp_core.runner import Refused, Runner, Settings
+from nanoapp_core.runner import Runner, RunSettings
+from nanoapp_core.errors import Refused
 
 LEVEL = {
     "name": "DCSource",
@@ -77,7 +78,7 @@ def start(tmp_path):
         runner = Runner(
             [tmp_path],
             bench.parse(data),
-            settings=Settings(env={"offline": True}),
+            settings=RunSettings(env={"offline": True}),
         )
         runners.append(runner)
         return runner.start("exp:exp:run", accept_no_limits=True)
@@ -121,13 +122,13 @@ def test_a_channel_the_driver_does_not_have_is_refused(start):
 
 
 def test_blockers_name_the_missing_methods():
-    entry = plugins.Entry(
+    entry = plugins.PluginEntry(
         "exp", "exp:run", "experiment", "Exp", experiment_block(["set_level", "level"])
     )
     bound = role(name="src", kind="DCSource", kind_methods=("set_level",))
     found = experiments.blockers(entry, view(roles=[bound]), prepared=lambda _: True)
     assert found == (
-        experiments.Blocker("wrong-kind", ("src", "DCSource", "DCSource", ("level",))),
+        errors.Blocker("wrong-kind", ("src", "DCSource", "DCSource", ("level",))),
     )
     bound = role(name="src", kind="DCSource", kind_methods=("set_level", "level"))
     assert (

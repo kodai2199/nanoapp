@@ -221,7 +221,7 @@ ogni canale. Entrambi sono grigi durante una misura.
 
 Un canale lasciato acceso appartiene alla prima misura che lo sceglie: quella misura parte dal valore lasciato, e la sua registrazione lo
 dice. Ogni altra misura viene rifiutata finché non azzeri il canale; la scheda dell'esperimento dice, per esempio, "Sources 1
-lasciato acceso a 0.500 V: azzeralo dal banco". Una coda aspetta per lo stesso motivo. Finché non lo azzeri non puoi dare al ruolo un altro
+lasciato acceso a 0.500 V: azzerarlo dal banco". Una coda aspetta per lo stesso motivo. Finché non lo azzeri non puoi dare al ruolo un altro
 canale.
 
 ## Tutte le uscite a 0 V {#zero}

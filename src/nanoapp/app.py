@@ -12,7 +12,7 @@ import threading
 import time
 import weakref
 from collections.abc import MutableMapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -203,6 +203,7 @@ class Running:
         bridges, self.bridges = self.bridges, None
         if bridges is not None:
             _release_bridges(bridges)
+            _delete_bridges(bridges)
         del bridges
         _flush_deletes()
 
@@ -230,6 +231,25 @@ def _release_bridges(bridges: Any) -> None:
     bridges.shell.gate = None
     bridges.settings.report = None
     bridges.language.engine = None
+
+
+def _delete_bridges(bridges: Any) -> None:
+    """Delete every bridge's Qt object now, here on the GUI thread, its timers and plot feeds with it.
+
+    Reference counting frees them right after `_release_bridges` only while nothing else names them,
+    and something can: a log record that holds an error (pytest keeps records until the test ends)
+    holds its traceback, and so the frames that built the bridges. A bridge freed later, whenever that
+    last name goes, takes its children down against a shiboken table that has moved on: the process
+    aborted (CI: in pytest's teardown, and in the deferred deletes of the next app's close). The
+    wrappers that outlive this are empty and safe to free anywhere.
+    """
+    import shiboken6
+    from PySide6.QtCore import QObject
+
+    for each in fields(bridges):
+        bridge = getattr(bridges, each.name)
+        if isinstance(bridge, QObject) and shiboken6.isValid(bridge):
+            shiboken6.delete(bridge)
 
 
 # Deleting an object deletes its children, which can post deletes of their own: a few rounds reach the end.

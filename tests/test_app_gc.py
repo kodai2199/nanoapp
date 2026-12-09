@@ -344,3 +344,50 @@ def test_a_queue_job_in_a_closing_app_leaves_no_thread(tmp_path: Path) -> None:
     assert {
         t.name for t in threading.enumerate() if t.name.startswith("nanoapp-run-")
     } <= before
+
+
+def _bridges_alive(bridges: object) -> list[str]:
+    """The names of the bridges whose Qt object still exists."""
+    import dataclasses
+
+    import shiboken6
+
+    return [
+        f.name
+        for f in dataclasses.fields(bridges)  # type: ignore[arg-type]
+        if (b := getattr(bridges, f.name)) is not None and shiboken6.isValid(b)
+    ]
+
+
+def test_close_deletes_every_bridge_even_when_something_still_refers_to_it(
+    tmp_path: Path,
+) -> None:
+    """A name that outlives close() must not keep a bridge's Qt object, its timers and plot feeds alive
+    past the engine: freed later, whenever the last name went, they aborted the process."""
+    running = make(tmp_path)
+    kept = running.bridges
+    running.close()
+    assert _bridges_alive(kept) == []
+    del kept
+    gc.collect()  # what is left of the wrappers goes without a crash
+
+
+def test_a_logged_unreadable_run_does_not_keep_the_bridges_past_close(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The way CI met it: a run whose record is unusable is logged with its error, the error's traceback
+    holds the frames that built the bridges, and a handler that keeps records (pytest's, until the test
+    ends) kept every bridge alive; pytest's teardown then freed them and the worker crashed."""
+    run = tmp_path / "a" / "data" / "Anna" / "p" / "run-1"
+    run.mkdir(parents=True)
+    (run / "run.json").write_text('{"format": 999}', encoding="utf-8")
+    running = make(tmp_path)
+    kept = weakref.ref(running.bridges)
+    assert any(
+        "skipped" in r.getMessage() and isinstance(r.args[-1], BaseException)  # type: ignore[index]
+        for r in caplog.records
+    ), "the record was not logged with its error: the test sets nothing up"
+    running.close()
+    bridges = kept()
+    assert bridges is not None, "nothing kept the bridges: the test sets nothing up"
+    assert _bridges_alive(bridges) == []

@@ -370,6 +370,7 @@ class MadeSafe(Event):
     run: str
     not_safe: tuple[str, ...] = ()
     ticket: object = None
+    failed: str | None = None  # the ending's own verdict: the run failed, this is why
 
 
 @dataclass(frozen=True)
@@ -967,13 +968,16 @@ def _grace_over(machine: Machine, event: GraceOver) -> Out:
     RUNNING=ROW,
     PAUSED=ROW,
     STOPPING=ROW,
+    MAKING_SAFE=ROW,
 )
 def _instrument_lost(machine: Machine, event: InstrumentLost) -> Out:
     run = _current(machine, event)
-    if run is None or machine.slot.phase not in _LIVE_PHASES:
+    phase = machine.slot.phase
+    if run is None or phase not in (*_LIVE_PHASES, Phase.MAKING_SAFE):
         return machine, ()
     run = replace(run, lost=run.lost or event.why)
-    if machine.slot.phase is Phase.STOPPING:
+    if phase in (Phase.STOPPING, Phase.MAKING_SAFE):  # already stopping or over:
+        # only the verdict is kept, for the ending to read
         return _put(machine, run=run), ()
     return _stop_run(machine, run)
 
@@ -1043,9 +1047,14 @@ def _made_safe(machine: Machine, event: MadeSafe) -> Out:
         facts = dict(state=RunState.FAILED, safe=False, not_safe=tuple(event.not_safe))
     else:
         facts = dict(state=run.outcome, safe=True)
+    failed = (
+        event.failed or run.lost
+    )  # an instrument was lost, or the data was not kept
+    if failed:
+        facts.update(state=RunState.FAILED, error=failed)
     moved = replace(run, **facts)
     change = _change(
-        run, moved.state, error=run.error, safe=moved.safe, not_safe=moved.not_safe
+        run, moved.state, error=moved.error, safe=moved.safe, not_safe=moved.not_safe
     )
     return _put(machine, run=moved), (change,) + _answer(event, True)
 

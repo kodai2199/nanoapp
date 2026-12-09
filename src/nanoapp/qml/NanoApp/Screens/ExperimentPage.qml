@@ -27,6 +27,8 @@ FocusScope {
     readonly property var result: root.mine ? Run.result : ({})
     readonly property var runPlots: root.mine ? Run.plots : []
     readonly property bool going: Run.busy && root.mine
+    // The form is the running one's: locked. Another experiment's form stays free, to set up the next measurement.
+    readonly property bool formLocked: Run.locked && root.mine
     // A run has ended (`Run.result` is {} until then) and nothing goes now: the result line, its actions.
     readonly property bool ended: root.result.state !== undefined
     readonly property bool afterRun: root.ended && !root.going
@@ -117,6 +119,10 @@ FocusScope {
                     { keys: [KeyLabels.ctrlPeriod], label: qsTr("stop") },
                     ...(root.holdAfterShown ? [{ keys: [KeyLabels.ctrlH], label: qsTr("hold after") }] : []),
                     ...(root.holdsAfterShown ? [{ keys: [KeyLabels.ctrlH], label: qsTr("undo hold") }] : []),
+                    { keys: ["1", "2", "3"], label: qsTr("sections") }]
+        if (root.elsewhere)
+            return [{ keys: [KeyLabels.ctrlEnter], label: qsTr("add to queue") },
+                    { keys: [KeyLabels.esc], label: qsTr("all experiments") },
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
         if (root.afterRun)
             return [{ keys: [KeyLabels.ctrlEnter], label: qsTr("start") },
@@ -240,7 +246,10 @@ FocusScope {
     function start() {
         root.message = ""
         detailsCard.commit()
-        if (!root.going)
+        // one bench: while another experiment runs, Start waits and the form goes to the queue
+        if (root.elsewhere)
+            Queue.add()
+        else if (!root.going)
             Run.start()
     }
 
@@ -530,16 +539,41 @@ FocusScope {
                 AppButton {
                     id: startButton
                     objectName: "startButton"
-                    visible: !root.going && !root.showGoing && !Queue.on
+                    visible: !root.going && !root.showGoing && (!Queue.on || root.elsewhere)
                     text: qsTr("Start")
-                    variant: "accent"
+                    variant: root.elsewhere ? "plain" : "accent"
                     large: true
                     enabled: Run.canStart
-                    keys: [KeyLabels.ctrlEnter]
+                    keys: root.elsewhere ? [] : [KeyLabels.ctrlEnter]
                     Layout.alignment: Qt.AlignRight
                     Layout.minimumWidth: implicitWidth
                     onEnabledChanged: root.startReady()
                     onVisibleChanged: root.startReady()
+                    onClicked: root.start()
+                }
+                // Another experiment runs: Start waits for its end, and this is the way on.
+                AppLabel {
+                    objectName: "startWaitLine"
+                    visible: root.elsewhere
+                    text: qsTr("Starts when %1 ends: add it to the queue").arg(Run.runExperiment)
+                    role: "detail"
+                    color: Theme.textSecondary
+                    horizontalAlignment: Text.AlignRight
+                    wrap: true
+                    Layout.alignment: Qt.AlignRight
+                    Layout.maximumWidth: Theme.cardMinWidth
+                    Layout.minimumWidth: 0
+                }
+                AppButton {
+                    id: queueNextButton
+                    objectName: "queueNextButton"
+                    visible: root.elsewhere
+                    text: qsTr("Add to queue")
+                    variant: "accent"
+                    large: true
+                    keys: [KeyLabels.ctrlEnter]
+                    Layout.alignment: Qt.AlignRight
+                    Layout.minimumWidth: implicitWidth
                     onClicked: root.start()
                 }
                 ColumnLayout {
@@ -716,7 +750,7 @@ FocusScope {
                         hidden: Run.hidden
                         problems: Run.problems
                         benchRoles: Bench.roles
-                        locked: Run.locked
+                        locked: root.formLocked
                         onAddRequested: (role, channel) => Run.addPick(role, channel)
                         onRemoveRequested: (role, index) => Run.removePick(role, index)
                         onMoveRequested: (role, from, to) => Run.movePick(role, from, to)
@@ -727,7 +761,7 @@ FocusScope {
                     RunParametersCard {
                         id: paramsCard
                         editable: true
-                        locked: Run.locked
+                        locked: root.formLocked
                         cornerText: qsTr("Locked while measuring")
                         parameters: root.parameters
                         values: Run.values
@@ -817,8 +851,8 @@ FocusScope {
                         editable: true
                         title: qsTr("Details (optional)")
                         folderNote: qsTr("in this project, named with your values")
-                        locked: Run.locked
-                        cornerText: Run.locked ? qsTr("Notes stay editable") : ""
+                        locked: root.formLocked
+                        cornerText: root.formLocked ? qsTr("Notes stay editable") : ""
                         name: Run.name
                         sample: Run.sample
                         notes: Run.notes

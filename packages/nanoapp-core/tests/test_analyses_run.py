@@ -13,7 +13,8 @@ from nanoapp_core import runner as runner_module
 from nanoapp_core.bench import Bench
 from nanoapp_core.datafolder import DataFolder
 from nanoapp_core.record import Inputs, read_record
-from nanoapp_core.runner import Refused, Runner, Settings
+from nanoapp_core.runner import Runner, RunSettings
+from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
 from nanoapp_core.worker import WorkerProcess
 
@@ -46,7 +47,7 @@ class Rig:
             [support.TEST_PLUGINS],
             Bench({}, {}),
             on_event=self.on_event,
-            settings=Settings(env=support.ENV, stop_grace=2.0),
+            settings=RunSettings(env=support.ENV, stop_grace=2.0),
         )
 
     def on_event(self, event):
@@ -514,7 +515,7 @@ def test_start_has_a_timeout_of_its_own(rig, monkeypatch, runs):
 
     monkeypatch.setattr(WorkerProcess, "request", recording)
     r = rig()
-    r.runner._settings = Settings(
+    r.runner._settings = RunSettings(
         env=support.ENV, stop_grace=2.0, hello_timeout=20.0, start_timeout=77.0
     )
     run_to_the_end(r, MEAN, list(runs))

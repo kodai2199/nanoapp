@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import plugins
-from nanoapp_core.experiments import Blocker, blockers, check_parameters, offers
+from nanoapp_core.experiments import blockers, check_parameters, offers
+from nanoapp_core.errors import Blocker
 from nanoapp_core.live import (
     BenchView,
     Choice,
@@ -110,7 +111,7 @@ def view(
 
 
 @pytest.fixture
-def entry(tmp_path) -> plugins.Entry:
+def entry(tmp_path) -> plugins.PluginEntry:
     make(
         tmp_path,
         "demo",

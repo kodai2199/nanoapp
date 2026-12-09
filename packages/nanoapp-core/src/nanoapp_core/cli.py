@@ -23,31 +23,27 @@ from nanoapp_sdk.cli import (
 )
 
 from nanoapp_core import analyses
-from nanoapp_core import bench as bench_module
-from nanoapp_core import export as export_module
-from nanoapp_core import plugins as plugins_module
 from nanoapp_core.names import folder_name, plain_text, system_folders
-from nanoapp_core.bench import Bench, BenchError
+from nanoapp_core.bench import (
+    Bench,
+    BenchError,
+    Composed,
+    ProjectBench,
+    compose,
+    load,
+    load_instruments,
+    load_project,
+)
+from nanoapp_core.export import after_run, export, export_run_list
 from nanoapp_core.instruments import State
-from nanoapp_core.plugins import PluginNotFound
-from nanoapp_core.record import Bench as RecordBench
-from nanoapp_core.record import Inputs
-from nanoapp_core.record import RecordFormatError, read_record
+from nanoapp_core.plugins import PluginNotFound, find, resolve
+from nanoapp_core.record import BenchSnapshot, Inputs, RecordFormatError, read_record
 from nanoapp_core.runcontrol import Guard
-from nanoapp_core.runstate import RunState
+from nanoapp_core.runstate import RunState, RunResult
 from nanoapp_core.settings import instruments_path
 from nanoapp_core.declared import role_decls
-from nanoapp_core.runner import (
-    Event,
-    Pick,
-    Refused,
-    RunResult,
-    SaveTo,
-    Runner,
-    StoppedBeforeStart,
-    _channel_text,
-    _offered,
-)
+from nanoapp_core.runner import Event, Pick, SaveTo, Runner, _channel_text, _offered
+from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.table import StoredRun, open_run
 from nanoapp_core.datafolder import User, DataFolder
 
@@ -305,7 +301,7 @@ def _parser() -> _Parser:
 
 
 def _plugins(folders) -> int:
-    found = plugins_module.find(folders)
+    found = find(folders)
     if not found:
         print(f"no plugins found in {', '.join(str(f) for f in folders)}")
         return 0
@@ -349,24 +345,24 @@ def _entry_lines(plugin) -> list[str]:
 
 
 def _load_bench(path) -> Bench:
-    return bench_module.load(Path(path))
+    return load(Path(path))
 
 
-def _compose(datafolder, found, project, settings) -> bench_module.Composed:
+def _compose(datafolder, found, project, settings) -> Composed:
     """The bench of this PC's instruments and the channels and limits of ``project``.
 
     ``found`` is the user, None when there is none yet (then the project has no bench).
     """
     folder = Path(settings) if settings else system_folders().settings
-    instruments = bench_module.load_instruments(instruments_path(folder))
-    bench_project = bench_module.ProjectBench({})
+    instruments = load_instruments(instruments_path(folder))
+    bench_project = ProjectBench({})
     if found is not None:
         try:
             path = datafolder.bench_path(found, project)
         except ValueError as error:
             raise _CliError(str(error)) from None
-        bench_project = bench_module.load_project(path)
-    return bench_module.compose(instruments, bench_project)
+        bench_project = load_project(path)
+    return compose(instruments, bench_project)
 
 
 def _bench_command(folders, path, data, user, project, settings) -> int:
@@ -672,9 +668,7 @@ def _run(
         composed = _compose(datafolder, found, project, settings)
         bench = composed.bench
     try:
-        entry = plugins_module.resolve(
-            plugins_module.find(folders), experiment, "experiment"
-        )
+        entry = resolve(find(folders), experiment, "experiment")
     except PluginNotFound as error:
         raise Refused(str(error)) from None
     if composed is not None:
@@ -868,7 +862,7 @@ def _after_save(folder: Path, user: User) -> None:
     An export that fails is printed and logged; it never changes the exit code.
     """
     print(f"run folder: {folder}", flush=True)
-    written, problems = export_module.after_run(folder, user.settings.export_after_run)
+    written, problems = after_run(folder, user.settings.export_after_run)
     for path in written:
         print(f"exported: {path}", flush=True)
     for text in problems:
@@ -912,9 +906,7 @@ def _report(result: RunResult, rows: int) -> int:
 
 def _analyse(folders, analysis, run_folders, assignments, maps, name) -> int:
     try:
-        entry = plugins_module.resolve(
-            plugins_module.find(folders), analysis, "analysis"
-        )
+        entry = resolve(find(folders), analysis, "analysis")
     except PluginNotFound as error:
         raise Refused(str(error)) from None
     spec = SimpleNamespace(parameters=entry.declared["parameters"])
@@ -1017,7 +1009,7 @@ def _runs(data, user, project, to, out) -> int:
         print("  ".join([*head, row[5]]).rstrip())
     if to is not None:
         rows = [run.row(relative_to=data) for run in found]
-        print(export_module.export_run_list(rows, Path(out), to))
+        print(export_run_list(rows, Path(out), to))
     return 0
 
 
@@ -1033,7 +1025,7 @@ def _show(folder) -> int:
     record = run.record
     found = read_record(record)
     experiment = found.made_by
-    bench = found.source if isinstance(found.source, RecordBench) else RecordBench()
+    bench = found.source if isinstance(found.source, BenchSnapshot) else BenchSnapshot()
     user = record.get("user") or {}
     out = []
 
@@ -1109,7 +1101,7 @@ def _show(folder) -> int:
 def _export(folder, kinds, out) -> int:
     run = _open(folder)
     try:
-        written = export_module.export(run, kinds, Path(out) if out else None)
+        written = export(run, kinds, Path(out) if out else None)
     except ValueError as error:
         raise _CliError(str(error)) from None
     for path in written:

@@ -1,6 +1,6 @@
 """One shape for a plugin's generated block, plain data.
 
-The block is what the SDK writes into a plugin's manifest (`Entry.declared`). It
+The block is what the SDK writes into a plugin's manifest (`PluginEntry.declared`). It
 describes a driver's kinds (with their data) and the kinds each channel plays, an
 experiment's roles, and an analysis's input runs, columns, plots and parameters.
 The functions here read it into frozen records, and refuse a malformed block with a
@@ -13,14 +13,18 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import Any, Protocol
 
-from nanoapp_sdk import kinds as sdk_kinds
-
-if TYPE_CHECKING:
-    from nanoapp_core.plugins import Plugin
+from nanoapp_sdk.kinds import by_name
 
 _SHAPES = ("one", "optional", "list")
+
+
+class _HasEntries(Protocol):
+    """What the label functions read of a `plugins.Plugin` (declared sits below plugins)."""
+
+    @property
+    def entries(self) -> Iterable[Any]: ...
 
 
 @dataclass(frozen=True)
@@ -206,12 +210,12 @@ def sdk_kind_label(name: str) -> str | dict | None:
     """The label of a kind the SDK ships (as written: text or one text per language),
     else None."""
     try:
-        return _kind_decl({}, sdk_kinds.by_name(name).describe()).label
+        return _kind_decl({}, by_name(name).describe()).label
     except LookupError, ValueError:
         return None
 
 
-def driver_kind_labels(plugins: Iterable[Plugin]) -> dict[str, str | dict]:
+def driver_kind_labels(plugins: Iterable[_HasEntries]) -> dict[str, str | dict]:
     """The label each kind a found driver declares has, by kind name (the first
     driver, in the order of `plugins`, that gives one wins); damaged blocks add none."""
     labels: dict[str, str | dict] = {}
@@ -229,7 +233,7 @@ def driver_kind_labels(plugins: Iterable[Plugin]) -> dict[str, str | dict]:
     return labels
 
 
-def kind_label(name: str, plugins: Iterable[Plugin]) -> str | dict | None:
+def kind_label(name: str, plugins: Iterable[_HasEntries]) -> str | dict | None:
     """The label of kind `name`: the SDK's for a kind it ships, else the one a driver
     in `plugins` declares for it, else None (the caller shows the name)."""
     return sdk_kind_label(name) or driver_kind_labels(plugins).get(name)

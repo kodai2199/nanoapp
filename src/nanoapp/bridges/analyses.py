@@ -23,7 +23,8 @@ from nanoapp_core.datafolder import is_run
 from nanoapp_core.experiments import check_parameters
 from nanoapp_core.plugins import Plugin
 from nanoapp_core.record import read_record
-from nanoapp_core.runner import Refused, Runner, StoppedBeforeStart
+from nanoapp_core.runner import Runner
+from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 

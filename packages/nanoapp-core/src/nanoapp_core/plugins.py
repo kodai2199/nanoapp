@@ -17,7 +17,14 @@ from nanoapp_sdk import manifest
 
 from nanoapp_core.declared import AnalysisDecl, analysis_decl, driver_decl, role_decls
 
-__all__ = ["Entry", "Plugin", "PluginNotFound", "current_system", "find", "resolve"]
+__all__ = [
+    "PluginEntry",
+    "Plugin",
+    "PluginNotFound",
+    "current_system",
+    "find",
+    "resolve",
+]
 
 _SYSTEMS = {
     "linux": "linux",
@@ -34,7 +41,7 @@ _SYNC = 'Run "python -m nanoapp_sdk sync" in {folder} to write the generated par
 
 
 @dataclass(frozen=True)
-class Entry:
+class PluginEntry:
     """One experiment, driver or analysis a plugin offers, as its manifest declares it."""
 
     plugin: str
@@ -61,7 +68,7 @@ class Plugin:
     name: str
     version: str
     folder: Path
-    entries: tuple[Entry, ...]
+    entries: tuple[PluginEntry, ...]
     systems: tuple[str, ...]
     requires: tuple[Mapping[str, object], ...]
     problem: str | None
@@ -128,7 +135,7 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
     return sorted(found, key=lambda plugin: plugin.name)
 
 
-def resolve(plugins: Sequence[Plugin], ref: str, kind: str) -> Entry:
+def resolve(plugins: Sequence[Plugin], ref: str, kind: str) -> PluginEntry:
     """Return the entry ``ref`` names, or raise ``PluginNotFound`` saying why not.
 
     ``ref`` is a plugin name (it must have exactly one entry of ``kind``) or
@@ -242,7 +249,7 @@ def _read(folder: Path, system: str) -> Plugin:
                 f"{folder / 'pyproject.toml'}: the generated part of {ref} is damaged "
                 f"({error}). " + _SYNC.format(folder=folder)
             )
-        entries.append(Entry(name, ref, kind, title, block))
+        entries.append(PluginEntry(name, ref, kind, title, block))
     return Plugin(
         name, version, folder, tuple(entries), systems, requires, None, warnings
     )

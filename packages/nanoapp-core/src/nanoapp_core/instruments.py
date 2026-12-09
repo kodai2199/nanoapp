@@ -19,7 +19,7 @@ from nanoapp_sdk._protocol import RemoteError
 from nanoapp_core import environments, plugins
 from nanoapp_core.bench import Bench, Instrument
 from nanoapp_core.environments import EnvironmentProblem
-from nanoapp_core.plugins import Entry, Plugin, PluginNotFound
+from nanoapp_core.plugins import PluginEntry, Plugin, PluginNotFound
 from nanoapp_core.worker import (
     WorkerDied,
     WorkerProcess,
@@ -242,7 +242,7 @@ class Instruments:
         hello = worker.hello if worker is not None else None
         return hello.sdk if hello is not None else None
 
-    def entry(self, name: str) -> Entry:
+    def entry(self, name: str) -> PluginEntry:
         """The manifest entry of the driver; raises PluginNotFound with a plain message."""
         return plugins.resolve(
             self._plugins, self._slot(name).instrument.driver, "driver"
@@ -559,7 +559,7 @@ class Instruments:
         self._start_checker()
         return self._peek(slot)
 
-    def _driver_of(self, instrument: Instrument) -> tuple[Entry, Plugin]:
+    def _driver_of(self, instrument: Instrument) -> tuple[PluginEntry, Plugin]:
         entry = plugins.resolve(self._plugins, instrument.driver, "driver")
         return entry, next(p for p in self._plugins if p.name == entry.plugin)
 

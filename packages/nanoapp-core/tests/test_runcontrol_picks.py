@@ -6,7 +6,8 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-from nanoapp_core.runcontrol import Pick, Request, RunRefused
+from nanoapp_core.runcontrol import Pick, Request
+from nanoapp_core.errors import RunRefused
 from nanoapp_core.runstate import RunState
 
 HERE = Path(__file__).resolve().parent

@@ -14,9 +14,10 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core import bench, runner as runner_module
-from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import Refused, SaveTo, Runner, Settings
+from nanoapp_core import bench, errors, runner as runner_module
+from nanoapp_core.runstate import RunResult, RunState
+from nanoapp_core.runner import SaveTo, Runner, RunSettings
+from nanoapp_core.errors import Refused
 from nanoapp_sdk._protocol import RemoteError
 
 HERE = Path(__file__).resolve().parent
@@ -95,7 +96,7 @@ def borrow(make_rig, lend):
             loan.bench,
             on_event=lambda event: event.run and loan.expect(event.run),
             instruments=loan.instruments,
-            settings=Settings(env=support.ENV, **settings),
+            settings=RunSettings(env=support.ENV, **settings),
         )
         runners.append(runner)
         return loan, runner
@@ -286,7 +287,7 @@ def test_a_stop_during_the_start_of_a_borrowed_run_leaves_the_instruments_alone(
         return real(self, used)
 
     monkeypatch.setattr(Runner, "_connect_used", connect_used)
-    with pytest.raises(runner_module.StoppedBeforeStart) as caught:
+    with pytest.raises(errors.StoppedBeforeStart) as caught:
         runner.start(exp("sweep"))
     monkeypatch.undo()
     result = getattr(caught.value, "run_result", None)
@@ -344,7 +345,7 @@ def test_a_result_that_is_safe_or_missing_changes_nothing_in_the_bench(
     loan.give_back(None)  # the run never began
     assert rig.view().zero.not_safe == ()
     loan = lend(rig, BOTH)
-    ok = runner_module.RunResult("r", RunState.DONE, None, None, True, ())
+    ok = RunResult("r", RunState.DONE, None, None, True, ())
     loan.give_back(ok)
     assert rig.view().zero.not_safe == () and not rig.view().lent
 
@@ -459,7 +460,7 @@ def test_a_borrowing_runner_never_connects_and_names_an_instrument_not_connected
         [support.REPO / "plugins", support.PLUGINS],
         bench.parse(data),
         instruments=rig.live.instruments,
-        settings=Settings(env=support.ENV),
+        settings=RunSettings(env=support.ENV),
     )
     try:
         with pytest.raises(Refused, match="m"):
@@ -481,7 +482,7 @@ def test_a_runner_without_instruments_still_records_simulated(tmp_path, token):
     runner = Runner(
         [support.PLUGINS],
         bench.parse(runner_tests.bench_data(tmp_path)),
-        settings=Settings(env=support.ENV),
+        settings=RunSettings(env=support.ENV),
     )
     try:
         runner.start(

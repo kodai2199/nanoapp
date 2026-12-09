@@ -14,7 +14,7 @@ import pytest
 from nanoapp_core import analyses
 from nanoapp_core.bench import Bench
 from nanoapp_core.record import Input
-from nanoapp_core.runner import Runner, Settings
+from nanoapp_core.runner import Runner, RunSettings
 
 from tests.bridges_support import until
 from tests.runs_screen_support import Make, RunsScreen
@@ -227,7 +227,7 @@ def really_run(project: Path) -> None:
         [support.TEST_PLUGINS],
         Bench({}, {}),
         on_event=lambda event: None,
-        settings=Settings(env=support.ENV, stop_grace=2.0),
+        settings=RunSettings(env=support.ENV, stop_grace=2.0),
     )
     try:
         analyses.run_analysis(

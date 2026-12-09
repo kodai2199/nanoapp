@@ -16,7 +16,7 @@ from nanoapp_core import environments
 from nanoapp_core.declared import driver_decl
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.names import plain_text
-from nanoapp_core.plugins import Entry, Plugin, current_system
+from nanoapp_core.plugins import PluginEntry, Plugin, current_system
 from nanoapp_core.worker import (
     WorkerDied,
     WorkerProcess,
@@ -77,7 +77,7 @@ class DriverInfo:
     needs: tuple[str, ...] = ()
 
 
-def _driver_key(plugin: Plugin, entry: Entry) -> str:
+def _driver_key(plugin: Plugin, entry: PluginEntry) -> str:
     """The shortest reference `plugins.resolve` accepts for this driver."""
     count = sum(1 for e in plugin.entries if e.kind == "driver")
     return plugin.name if count == 1 else f"{plugin.name}:{entry.ref}"
@@ -104,9 +104,9 @@ def _needs(plugin: Plugin) -> tuple[str, ...]:
 
 def _entries(
     plugins: Sequence[Plugin], simulated: bool
-) -> list[tuple[Plugin, Entry | None]]:
+) -> list[tuple[Plugin, PluginEntry | None]]:
     """The driver entries, with `None` for a plugin that is broken and has none to show."""
-    found: list[tuple[Plugin, Entry | None]] = []
+    found: list[tuple[Plugin, PluginEntry | None]] = []
     for plugin in plugins:
         if plugin.problem is not None:
             found.append((plugin, None))
@@ -269,7 +269,7 @@ class Search:
 
     # one driver
 
-    def _search(self, plugin: Plugin, entry: Entry | None) -> None:
+    def _search(self, plugin: Plugin, entry: PluginEntry | None) -> None:
         try:
             if entry is None:
                 key = name = plugin.name
@@ -288,7 +288,7 @@ class Search:
         if last:
             self._finish()
 
-    def _ask(self, plugin: Plugin, entry: Entry, key: str) -> tuple[str, str]:
+    def _ask(self, plugin: Plugin, entry: PluginEntry, key: str) -> tuple[str, str]:
         """Search with `entry`; returns the outcome and its detail."""
         problem = _system_problem(plugin, self._system)
         if problem is not None:
@@ -340,7 +340,7 @@ class Search:
                 raise
 
     def _discover(
-        self, worker: WorkerProcess, plugin: Plugin, entry: Entry, key: str
+        self, worker: WorkerProcess, plugin: Plugin, entry: PluginEntry, key: str
     ) -> tuple[str, str]:
         try:
             try:

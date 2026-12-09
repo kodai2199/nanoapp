@@ -6,7 +6,8 @@ from typing import Any
 
 import pytest
 from nanoapp.bridges import bench as bench_module
-from nanoapp_core.live import BenchRefused, LimitView, Reason
+from nanoapp_core.live import LimitView, Reason
+from nanoapp_core.errors import BenchRefused
 from nanoapp_core.search import DriverInfo
 
 from tests.bridges_support import (

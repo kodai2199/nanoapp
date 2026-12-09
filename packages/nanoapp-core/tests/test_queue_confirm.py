@@ -6,8 +6,7 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-from nanoapp_core.experiments import Blocker
-from nanoapp_core.runcontrol import RunRefused
+from nanoapp_core.errors import Blocker, RunRefused
 
 HERE = Path(__file__).resolve().parent
 _spec = importlib.util.spec_from_file_location(

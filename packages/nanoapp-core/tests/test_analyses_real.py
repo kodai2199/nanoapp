@@ -10,7 +10,7 @@ import pytest
 
 from nanoapp_core import analyses, bench, table
 from nanoapp_core.record import Inputs, read_record
-from nanoapp_core.runner import Runner, SaveTo, Settings
+from nanoapp_core.runner import Runner, SaveTo, RunSettings
 from nanoapp_core.runstate import RunState
 
 pytestmark = pytest.mark.xdist_group("real-plugins")
@@ -54,7 +54,7 @@ def real_runner():
         runner = Runner(
             [REAL],
             bench.parse(data),
-            settings=Settings(env={"offline": False}, hello_timeout=120.0),
+            settings=RunSettings(env={"offline": False}, hello_timeout=120.0),
         )
         made.append(runner)
         return runner

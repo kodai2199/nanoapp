@@ -28,7 +28,7 @@ from nanoapp_core.export import (
     free_path,
 )
 from nanoapp_core.names import folder_name, plain_text
-from nanoapp_core.runner import Refused
+from nanoapp_core.errors import Refused
 from nanoapp_core.table import StoredRun
 
 log = logging.getLogger("nanoapp.core.compare")

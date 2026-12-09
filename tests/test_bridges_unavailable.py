@@ -5,8 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from nanoapp_core.experiments import Blocker
-from nanoapp_core.runcontrol import RunRefused
+from nanoapp_core.errors import Blocker, RunRefused
 from tests.bridges_support import enter_project, until
 from tests.queue_support import QueueSet, ready
 from tests.run_support import RunSet, collect_pairs

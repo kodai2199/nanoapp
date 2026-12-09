@@ -3,7 +3,7 @@ can still be told run-active; it then sends a change notice, and the form is che
 
 from types import SimpleNamespace
 
-from nanoapp_core.experiments import Blocker
+from nanoapp_core.errors import Blocker
 from tests.bridges_support import settle, until
 from tests.run_support import RunSet
 from tests.test_bridges_run_run import going, ready

@@ -23,8 +23,14 @@ from nanoapp_core import analyses as core_analyses
 from nanoapp_core import export as core_export
 from nanoapp_core import tidy
 from nanoapp_core.names import folder_name
-from nanoapp_core.record import RUN_FILE, Bench, Inputs, read_json, read_record
-from nanoapp_core.record import RecordFormatError
+from nanoapp_core.record import (
+    RUN_FILE,
+    BenchSnapshot,
+    Inputs,
+    read_json,
+    read_record,
+    RecordFormatError,
+)
 from nanoapp_core.table import StoredRun, open_run
 from nanoapp_core.datafolder import RunSummary, DataFolder, is_run, set_notes, User
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
@@ -346,10 +352,10 @@ def _read_record(path: Path) -> dict[str, Any] | None:
     return read_record(read_json(path / RUN_FILE)).raw if is_run(path) else None
 
 
-def _bench_of(record: Mapping[str, Any]) -> Bench:
+def _bench_of(record: Mapping[str, Any]) -> BenchSnapshot:
     """The bench a run's record says it ran on (empty for a record that has none)."""
     source = read_record(record).source
-    return source if isinstance(source, Bench) else Bench()
+    return source if isinstance(source, BenchSnapshot) else BenchSnapshot()
 
 
 def _inputs_of(

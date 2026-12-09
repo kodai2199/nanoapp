@@ -21,7 +21,7 @@ from nanoapp.bridges import AppContext
 from nanoapp_core import environments
 from nanoapp_core.names import plain_text
 from nanoapp_core.runcontrol import RunControl
-from nanoapp_core.runner import Settings
+from nanoapp_core.runner import RunSettings
 from tests.bridges_support import core_support, gone, until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
 from tests.test_bench_screen_flow import SLOW, Start, fresh_context
@@ -53,7 +53,9 @@ def author_context(root: Path) -> tuple[AppContext, Path]:
     support = core_support()
 
     def control(live: Any, folders: Any, **kwargs: Any) -> RunControl:
-        return RunControl(live, folders, settings=Settings(env=support.ENV), **kwargs)
+        return RunControl(
+            live, folders, settings=RunSettings(env=support.ENV), **kwargs
+        )
 
     context.control_factory = control
     return context, copy

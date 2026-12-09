@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core import bench
 from nanoapp_core import live as live_module
-from nanoapp_core.live import BenchRefused
+from nanoapp_core.errors import BenchRefused
 
 HERE = Path(__file__).resolve().parent
 
@@ -537,14 +537,14 @@ def test_close_during_open_waits_for_it_and_open_after_close_is_refused(
     make_rig, tmp_path, monkeypatch
 ):
     gate, entered = threading.Event(), threading.Event()
-    real = live_module.search_module.drivers
+    real = live_module.search.drivers
 
     def slow(*args, **kwargs):
         entered.set()
         assert gate.wait(support.WAIT)
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(live_module.search_module, "drivers", slow)
+    monkeypatch.setattr(live_module.search, "drivers", slow)
     rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=project())
     opener = threading.Thread(target=rig.live.open)
     opener.start()

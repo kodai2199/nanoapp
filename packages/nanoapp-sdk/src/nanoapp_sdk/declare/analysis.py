@@ -2,25 +2,27 @@
 
 from __future__ import annotations
 
-import inspect
 import json
 import math
 from dataclasses import dataclass, field
 
-from ._text import check_text
-from .errors import DeclarationError, ParameterError
-from .experiment import (
+from nanoapp_sdk.errors import DeclarationError, ParameterError
+from nanoapp_sdk.declare._signature import (
+    arguments_after_run,
+    checked_name,
+    refuser,
+    takes_form,
+    where_of,
+)
+from nanoapp_sdk.declare.experiment import (
     _check_columns,
     _check_in_name,
     _check_plots,
     _check_when_values,
     _role,
-    _takes_form,
-    _unreadable,
-    _where,
     log_columns_of,
 )
-from .params import Param, _check_folding, _check_when
+from nanoapp_sdk.declare.params import Param, _check_folding, _check_when
 
 __all__ = ["AnalysisSpec", "InputRun", "Runs", "Segment", "analysis"]
 
@@ -98,9 +100,7 @@ class AnalysisSpec:
     runs: Runs
     columns: dict  # column name -> unit, in declared order (empty with a layout)
     plots: tuple  # (x, y) pairs; Plot or Map where a plot asks for one
-    parameters: (
-        tuple  # plain-data parameters (see nanoapp_sdk.params), in argument order
-    )
+    parameters: tuple  # plain-data parameters (see nanoapp_sdk.declare.params), in argument order
     in_name: tuple = ()  # parameter names that go into the result folder's name
     kind: str = "analysis"
     column_labels: dict = field(default_factory=dict)  # column name -> label, if given
@@ -171,7 +171,7 @@ class InputRun:
     ``value``), ``r.segments("vg")`` cuts it at the turns of a swept column.
 
     Example:
-        >>> from nanoapp_sdk.analysis import InputRun
+        >>> from nanoapp_sdk.declare.analysis import InputRun
         >>> r = InputRun("1", "Sweep", None, {"vds": 0.1}, {"vg": "V"},
         ...              {"vg": [0.0, 1.0, 2.0, 1.0, 0.0]})
         >>> [(s.direction, s.cycle, s["vg"]) for s in r.segments("vg")]
@@ -425,19 +425,12 @@ def analysis(
     """
 
     def decorate(func):
-        where = _where(func)
+        where = where_of(func)
+        refuse = refuser(where)
 
-        def refuse(message):
-            raise DeclarationError(f"{where} {message}")
-
-        try:
-            text = check_text(
-                name, "the analysis's name", '"Threshold voltage"', blank_ok=False
-            )
-        except DeclarationError as error:
-            refuse(str(error))
+        text = checked_name(refuse, name, "the analysis's name", '"Threshold voltage"')
         for option, given in (("check", check), ("layout", layout)):
-            if given is not None and not _takes_form(given):
+            if given is not None and not takes_form(given):
                 refuse(
                     f"{option} must be a function of one argument, the form: "
                     f"write 'def {option}(form): ...'; got {given!r}"
@@ -460,28 +453,9 @@ def analysis(
             units, labels = _check_columns(columns, refuse)
             plot_list = _check_plots(plots, units, refuse)
 
-        try:
-            arguments = list(inspect.signature(func, eval_str=True).parameters.values())
-        except (
-            Exception
-        ) as error:  # NameError, SyntaxError...: an annotation is not readable
-            refuse(_unreadable(func, error))
-        if not arguments or arguments[0].name != "run":
-            refuse("the first argument must be called 'run': write def f(run, ...)")
         runs_argument, runs, parameters = None, None, []
-        for arg in arguments[1:]:
+        for arg in arguments_after_run(func, refuse, "parameter"):
             arg_name, annotation, default = arg.name, arg.annotation, arg.default
-            if arg.kind in (arg.VAR_POSITIONAL, arg.VAR_KEYWORD):
-                refuse(
-                    f"'{arg_name}': *args and **kwargs are not allowed; name each argument"
-                )
-            if arg.kind is not arg.POSITIONAL_OR_KEYWORD:
-                refuse(f"'{arg_name}': write it as an ordinary argument")
-            if arg_name == "field":
-                refuse(
-                    "'field': a name taken by Form.field(name); "
-                    "call the parameter something else"
-                )
             if isinstance(default, Runs):
                 if runs is not None:
                     refuse(

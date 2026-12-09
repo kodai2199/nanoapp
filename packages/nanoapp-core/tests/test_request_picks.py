@@ -12,7 +12,7 @@ from nanoapp_core.formcheck import Pick, check_roles, roles_payload
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
-from nanoapp_sdk.manifest import RoleSpec
+from nanoapp_sdk.tooling.manifest import RoleSpec
 
 HERE = Path(__file__).resolve().parent
 _spec = importlib.util.spec_from_file_location("roles_rig", HERE / "roles_rig.py")

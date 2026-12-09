@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from nanoapp_sdk._protocol import RemoteError
+from nanoapp_sdk.transport.protocol import RemoteError
 
 from nanoapp_core import environments, plugins
 from nanoapp_core.bench import Bench, Instrument

@@ -5,7 +5,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from nanoapp_core.plugins import PluginEntry
-from nanoapp_sdk.manifest import ExperimentSpec, RoleSpec, Spec
+from nanoapp_sdk.tooling.manifest import ExperimentSpec, RoleSpec, Spec
 
 
 def entry_of(spec: Spec, plugin: str = "p") -> PluginEntry:

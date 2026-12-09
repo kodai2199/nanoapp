@@ -2,8 +2,8 @@
 
 import pytest
 
-from nanoapp_sdk import manifest
-from nanoapp_sdk.manifest import ManifestError
+from nanoapp_sdk.tooling import manifest
+from nanoapp_sdk.tooling.manifest import ManifestError
 
 PROJECT = """\
 [project]

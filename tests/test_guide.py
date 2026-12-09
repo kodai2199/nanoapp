@@ -632,7 +632,7 @@ def test_the_api_reference_documents_the_sdks_public_names(built: Path) -> None:
         for name in names:
             assert f'id="nanoapp_sdk.{name}"' in page, (lang, name)
         for decorator in ("experiment", "driver", "analysis"):
-            assert f'id="nanoapp_sdk.{decorator}.{decorator}"' in page, (
+            assert f'id="nanoapp_sdk.declare.{decorator}.{decorator}"' in page, (
                 lang,
                 decorator,
             )

@@ -20,7 +20,7 @@ from nanoapp.bridges.run import Run
 from nanoapp.bridges.runs import Runs
 from nanoapp_core.experiments import Offer
 from nanoapp_core.errors import Blocker, RunRefused
-from nanoapp_sdk.manifest import ExperimentSpec
+from nanoapp_sdk.tooling.manifest import ExperimentSpec
 from nanoapp_core.formcheck import ConfirmResult, FormResult
 from nanoapp_core.runcontrol import LeftBehind, Request, RunView
 

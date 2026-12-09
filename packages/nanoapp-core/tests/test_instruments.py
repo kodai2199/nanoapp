@@ -21,7 +21,7 @@ from nanoapp_core.instruments import (
     State,
 )
 from nanoapp_core.worker import WorkerProcess
-from nanoapp_sdk._protocol import RemoteError
+from nanoapp_sdk.transport.protocol import RemoteError
 
 HERE = Path(__file__).resolve().parent
 PLUGINS = HERE / "plugins"

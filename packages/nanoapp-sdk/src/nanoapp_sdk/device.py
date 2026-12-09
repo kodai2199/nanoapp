@@ -25,7 +25,7 @@ Example:
 
 from __future__ import annotations
 
-from .params import Group, Param
+from nanoapp_sdk.declare.params import Group, Param
 
 __all__ = ["channel_length", "channel_width", "oxide_capacitance"]
 

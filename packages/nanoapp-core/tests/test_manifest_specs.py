@@ -5,8 +5,8 @@ import pytest
 
 from nanoapp_core import experiments, plugins
 from nanoapp_sdk import kinds as sdk_kinds
-from nanoapp_sdk import manifest
-from nanoapp_sdk.manifest import KindSpec, ManifestError, spec_from_data
+from nanoapp_sdk.tooling import manifest
+from nanoapp_sdk.tooling.manifest import KindSpec, ManifestError, spec_from_data
 
 LOCKIN = {
     "name": "LockIn",

@@ -39,8 +39,8 @@ sheet says under each field what is missing or not allowed.
 
 ### A channel or a limit is refused {#bench-limits}
 
-A number that cannot be used is refused under its field and not saved: **Largest jump**{.ui} must be above zero,
-**Wait between steps**{.ui} at most 60 s, a limit not below zero. Two rules explain most other refusals: a channel serves one role, and while a
+A number that cannot be used is not saved, and a message under its field says why: **Largest jump**{.ui} must be above
+zero, **Wait between steps**{.ui} at most 60 s, a limit not below zero. Two rules explain most other refusals: a channel serves one role, and while a
 channel is away from zero NanoApp will not change its channel, clear its limits, or disconnect or remove its instrument. See
 [Set the safety limits](bench.md#limits).
 

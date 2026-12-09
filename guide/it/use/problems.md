@@ -43,8 +43,8 @@ cosa manca o non è ammesso.
 
 ### NanoApp rifiuta un canale o un limite {#bench-limits}
 
-Un numero che non si può usare viene rifiutato sotto il suo campo e non viene salvato: il **Salto massimo**{.ui} deve essere
-maggiore di zero, l’**Attesa tra i passi**{.ui} al massimo 60 s, un limite non negativo. Quasi tutti gli altri rifiuti
+Se un numero non si può usare, non viene salvato e un messaggio sotto il campo spiega perché: il **Salto massimo**{.ui} deve
+essere maggiore di zero, l’**Attesa tra i passi**{.ui} non può superare 60 s, un limite non può essere negativo. Quasi tutti gli altri rifiuti
 dipendono da due regole: un canale serve un solo ruolo, e finché un canale non è a zero NanoApp non ne cambia l’assegnazione,
 non ne toglie i limiti e non scollega né rimuove il suo strumento. Si veda [Impostare i limiti di sicurezza](bench.md#limits).
 

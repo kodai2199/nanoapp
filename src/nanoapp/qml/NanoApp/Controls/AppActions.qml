@@ -27,7 +27,7 @@ QtObject {
 
     readonly property var _names: ({ "Esc": Qt.Key_Escape, "Del": Qt.Key_Delete, "Left": Qt.Key_Left, "Right": Qt.Key_Right, "Up": Qt.Key_Up, "Down": Qt.Key_Down, "Return": Qt.Key_Return, "Tab": Qt.Key_Tab, "Space": Qt.Key_Space, ",": Qt.Key_Comma, ".": Qt.Key_Period }) // lint-ok: key names of a sequence, not shown
     readonly property var _modifiers: ({ "Ctrl": Qt.ControlModifier, "Alt": Qt.AltModifier, "Meta": Qt.MetaModifier, "Shift": Qt.ShiftModifier }) // lint-ok: key names of a sequence, not shown
-    // Shift is compared only when a sequence names it ("1" is the same key with Shift on a French layout).
+    // Shift is compared when a sequence names it or its key is a letter ("1" is the same key with Shift on a French layout).
     readonly property int _compared: Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier
 
     // The `{key, modifiers}` of a `sequence`.
@@ -125,7 +125,9 @@ QtObject {
                 const want = root.parse(entry.key)
                 if (!!(want.modifiers & Qt.ShiftModifier) !== shifted)
                     continue
-                const compared = root._compared | (want.modifiers & Qt.ShiftModifier)
+                // A letter with Shift on is another key ("D" is not "Shift+D"); a digit or a sign is not.
+                const letter = want.key >= Qt.Key_A && want.key <= Qt.Key_Z
+                const compared = root._compared | (shifted || letter ? Qt.ShiftModifier : 0)
                 if (pressed !== want.key || (event.modifiers & compared) !== want.modifiers)
                     continue
                 if (event.isAutoRepeat && !entry.repeat)

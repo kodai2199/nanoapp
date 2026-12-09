@@ -754,7 +754,7 @@ class Runs(Bridge):
     ``invalid``, ``internal``; from tidying a run or moving runs:
     ``same-project`` (the run is already there), ``not-a-project``, ``exists`` (a project of that
     name, ignoring case), ``empty-name``, ``separator`` (a slash or backslash in a project name)
-    and ``not-here`` (``useValues`` of a run of another project whose experiment this project
+    and ``not-here`` (``useParameters`` of a run of another project whose experiment this project
     does not offer). The core's own codes map: ``not-a-run`` to ``not-found``, ``invalid-name`` to
     ``invalid``, ``os`` to ``os-error``.
     """
@@ -762,9 +762,9 @@ class Runs(Bridge):
     filterChanged = Signal()
     scopeChanged = Signal()
     done = Signal(str, str)  # action, detail
-    # experiment, parameter values, sample, and the record's picks: role -> [{channel, settings,
+    # experiment, parameters, sample, and the record's picks: role -> [{channel, settings,
     # atEnd}] ({} for a record without any)
-    valuesWanted = Signal(str, "QVariantMap", str, "QVariantMap")
+    parametersWanted = Signal(str, "QVariantMap", str, "QVariantMap")
 
     rows = state("QVariantList", [])
     latest = state("QVariantList", [])
@@ -862,7 +862,7 @@ class Runs(Bridge):
             "list",
             "latest",
             "open",
-            "useValues",
+            "useParameters",
             *(key for key in self._writing if key.startswith(("setNotes:", "trash:"))),
         )
         if self._scope == "project":
@@ -1420,32 +1420,32 @@ class Runs(Bridge):
         self.reload()
         self.done.emit("trash", folder)
 
-    @action("useValues", str)
-    def useValues(self, folder: str) -> None:
-        """Ask the form for the run's experiment to start from its values and sample; for a
+    @action("useParameters", str)
+    def useParameters(self, folder: str) -> None:
+        """Ask the form for the run's experiment to start from its parameters and sample; for a
         run of another project the open project must offer its experiment (else `not-here`)."""
         path = self._run_place(folder)
         if path is None:
-            self.refused.emit("useValues", "not-found", folder)
+            self.refused.emit("useParameters", "not-found", folder)
             return
         self._launch(
-            "useValues",
+            "useParameters",
             lambda: (path, folder, _read_record(path)),
             self._values_read,
-            self._told("useValues", _code_of),
+            self._told("useParameters", _code_of),
         )
 
     def _values_read(self, outcome: tuple[Path, str, Any]) -> None:
         path, folder, record = outcome
         if record is None:  # not a run any more
-            self.refused.emit("useValues", "not-found", folder)
+            self.refused.emit("useParameters", "not-found", folder)
             return
         ref = _entry_ref(record)
         if ref is None:
-            self.refused.emit("useValues", "unreadable", folder)
+            self.refused.emit("useParameters", "unreadable", folder)
             return
         if path.parent != self._project_folder and not self._offered(ref):
-            self.refused.emit("useValues", "not-here", ref)
+            self.refused.emit("useParameters", "not-here", ref)
             return
         values = {
             str(item["name"]): item.get("value")
@@ -1453,11 +1453,11 @@ class Runs(Bridge):
             if isinstance(item, Mapping) and "name" in item
         }
         sample = str(record.get("sample") or "")
-        self.valuesWanted.emit(ref, values, sample, _picks_of(record))
+        self.parametersWanted.emit(ref, values, sample, _picks_of(record))
 
     @Slot(str, result=bool)
     def useBlocked(self, folder: str) -> bool:
-        """Whether `useValues` would say `not-here` for the run in `folder`: a run of
+        """Whether `useParameters` would say `not-here` for the run in `folder`: a run of
         another project whose experiment this project does not offer. Answered from what
         the list read, not from the disk."""
         ref = self._refs.get(folder)

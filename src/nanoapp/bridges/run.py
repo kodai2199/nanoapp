@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core.datafolder import last_values
+from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.experiments import (
     _FILE_CEILING_KB,
@@ -324,11 +324,11 @@ def _defaults(offer: Offer) -> dict[str, object]:
 def _read_start(
     data_folder: Any, folder: Path | None, name: str
 ) -> tuple[Mapping | None, str]:
-    """What a new form starts from: the last values of the experiment in the project, and the
+    """What a new form starts from: the last parameters of the experiment in the project, and the
     sample of the project's newest run."""
     if folder is None:
         return None, ""
-    values = last_values(folder, name)
+    values = last_parameters(folder, name)
     runs = data_folder.runs(folder, below=False)
     sample = ""
     if runs:
@@ -392,9 +392,9 @@ class _Form:
     sample: str = ""
     notes: str = ""
     touched: bool = (
-        False  # a person changed something: the last values no longer replace it
+        False  # a person changed something: the last parameters no longer replace it
     )
-    read: bool = False  # the last values were asked for
+    read: bool = False  # the last parameters were asked for
     # the picks of the instrument roles (None: not made yet), whether a person made one, the
     # channels a request put back named that the bench no longer has, and what the last check said
     # of the layout and of the plugin
@@ -880,7 +880,7 @@ class Run(Bridge):
         experiments.on_listed = self._resolve_wanted
         experiments.offersChanged.connect(self._offers_changed)
         experiments.loadingChanged.connect(self._loading_moved)
-        runs.valuesWanted.connect(self.useValuesWithRoles)
+        runs.parametersWanted.connect(self.useParametersWithRoles)
         self._hub.subscribe(self._control_moved)
         self._hub.on_changing = self._leave_refresh
         closing = getattr(bench, "closingChanged", None)
@@ -953,7 +953,7 @@ class Run(Bridge):
 
     def _open(self, offer: Offer) -> None:
         """Show the form of `offer`: the one kept for it, or a new one (declared defaults first,
-        then the last values of the project, read in a launch)."""
+        then the last parameters of the project, read in a launch)."""
         self._offer = offer
         self._sync_shown()
         form = self._forms.get(offer.ref)
@@ -1378,16 +1378,16 @@ class Run(Bridge):
         )
         self._schedule()
 
-    @action("useValues", str, "QVariantMap", str)
-    def useValues(self, ref: str, values: Mapping, sample: str) -> None:
-        """Open the experiment `ref` with these values and sample (what a past run used)."""
-        self.useValuesWithRoles(ref, values, sample, None)
+    @action("useParameters", str, "QVariantMap", str)
+    def useParameters(self, ref: str, values: Mapping, sample: str) -> None:
+        """Open the experiment `ref` with these parameters and sample (what a past run used)."""
+        self.useParametersWithRoles(ref, values, sample, None)
 
-    @action("useValues", str, "QVariantMap", str, "QVariantMap")
-    def useValuesWithRoles(
+    @action("useParameters", str, "QVariantMap", str, "QVariantMap")
+    def useParametersWithRoles(
         self, ref: str, values: Mapping, sample: str, roles: Mapping | None
     ) -> None:
-        """`useValues`, and the picks of that run too: role -> [{channel, settings, atEnd}]
+        """`useParameters`, and the picks of that run too: role -> [{channel, settings, atEnd}]
         (the form's `picks` shape). A channel the bench no longer has is dropped and the form
         says `not-on-bench`. None or empty leaves the picks as they are."""
         offer = self._experiments.offer(ref)
@@ -1400,7 +1400,7 @@ class Run(Bridge):
                     dict(roles) if roles else None,
                 )  # the offers are not read yet
             else:
-                self.refused.emit("useValues", "not-found", ref)
+                self.refused.emit("useParameters", "not-found", ref)
             return
         self._wanted = None
         self._use(offer, values, sample, roles)
@@ -1467,16 +1467,16 @@ class Run(Bridge):
         self._resolve_wanted()
 
     def _resolve_wanted(self) -> None:
-        """The first finished load of the offers settles a `useValues` that waited for it: the
-        experiment is there and the values go in, or it is not and the wish is dropped."""
+        """The first finished load of the offers settles a `useParameters` that waited for it: the
+        experiment is there and the parameters go in, or it is not and the wish is dropped."""
         wanted = self._wanted
         if wanted is None or self._experiments.loading:
             return
         self._wanted = None
         if self._experiments.offer(wanted[0]) is None:
-            self._refuse("useValues", "not-found", wanted[0])
+            self._refuse("useParameters", "not-found", wanted[0])
             return
-        self.useValuesWithRoles(*wanted)
+        self.useParametersWithRoles(*wanted)
 
     # The check.
 

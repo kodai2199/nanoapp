@@ -39,7 +39,7 @@ def opened(rs: RunSet) -> Any:
     control = open_project(rs)
     rs.experiments.open(REF)
     until(lambda: rs.run.experiment.get("parameters"), what="the form")
-    # the last run's values are read in a job that fills the form when it lands: let it land
+    # the last run's parameters are read in a job that fills the form when it lands: let it land
     until(lambda: not rs.run.launching(), what="the last read")
     return control
 
@@ -261,11 +261,11 @@ def test_set_value_clears_a_file_and_refuses_text_for_it(
 
 
 def test_run_again_keeps_the_file_the_form_has(run_set: RunSet, tmp_path: Path) -> None:
-    # a past run's values carry a file without its bytes: the chosen file stays
+    # a past run's parameters carry a file without its bytes: the chosen file stays
     opened(run_set)
     entry = chosen(run_set, write(tmp_path / "rows.csv", "1\n2\n"))
     old = {"table": {"name": "old.csv", "sha256": "0" * 64, "path": "inputs/old.csv"}}
-    run_set.run.useValues(REF, {**old, "vds": 0.2}, "S2")
+    run_set.run.useParameters(REF, {**old, "vds": 0.2}, "S2")
     until(lambda: run_set.run.values.get("vds") == "0.2", what="the values")
     assert run_set.run.files.get("table") == entry
     assert run_set.run.values["table"] == entry

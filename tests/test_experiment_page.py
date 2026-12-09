@@ -310,7 +310,9 @@ def test_name_sample_and_notes_reach_the_bridge_and_the_folder_name_follows(
     assert screen.texts("fieldsCorner") == []
     card = screen.one("runDetailsCard")
     assert card.property("title") == "Details (optional)"
-    assert screen.texts("runFolderNote") == ["in this project, named with your values"]
+    assert screen.texts("runFolderNote") == [
+        "in this project, named with your parameters"
+    ]
     assert screen.texts("runFolder") == ["2026-05-21_140213_transfer-curve_vds=0.1V"]
     focus = None
     for char_count, char in enumerate("S12", start=1):

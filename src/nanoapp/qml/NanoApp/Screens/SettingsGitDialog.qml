@@ -3,24 +3,27 @@ import QtQuick.Layouts
 import NanoApp.Controls
 
 // Asks for a Git address and, if wanted, a tag or branch; says an empty address under its field.
-AppDialog {
+AppFormDialog {
     id: root
 
-    property string error
     readonly property alias addressField: address
 
-    signal submitted(string url, string ref)
+    // The address (and the tag or branch) was typed.
+    signal added(string url, string ref)
 
-    function submit(): void {
-        if (address.text.trim() === "") {
+    onSubmitted: {
+        if (address.text.trim() === "")
             root.error = qsTr("Type an address first.")
-            return
-        }
-        root.submitted(address.text.trim(), ref.text.trim())
+        else
+            root.added(address.text.trim(), ref.text.trim())
     }
 
     objectName: "gitDialog"
     title: qsTr("Add a plugin from Git")
+    cancelText: qsTr("Cancel")
+    cancelName: "gitCancel"
+    submitText: qsTr("Add")
+    submitName: "gitAdd"
     initialFocus: address.field
     onAboutToShow: {
         address.text = ""
@@ -43,7 +46,6 @@ AppDialog {
         placeholderText: "https://github.com/lab/plugin" // lint-ok: an example address, not words
         errorText: root.error
         Layout.fillWidth: true
-        onAccepted: root.submit()
         onTextChanged: root.error = ""
     }
 
@@ -53,20 +55,5 @@ AppDialog {
         field.objectName: "gitRefInput"
         label: qsTr("Tag or branch (optional)")
         Layout.fillWidth: true
-        onAccepted: root.submit()
     }
-
-    buttons: [
-        AppButton {
-            objectName: "gitCancel"
-            text: qsTr("Cancel")
-            onClicked: root.close()
-        },
-        AppButton {
-            objectName: "gitAdd"
-            text: qsTr("Add")
-            variant: "accent"
-            onClicked: root.submit()
-        }
-    ]
 }

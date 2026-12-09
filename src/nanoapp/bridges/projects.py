@@ -7,10 +7,10 @@ from pathlib import Path
 from nanoapp_core import tidy
 from nanoapp_core.datafolder import RunStats, User, is_run
 from nanoapp_core.names import folder_name
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import QObject, Signal
 
 from nanoapp.bridges import trash
-from nanoapp.bridges.base import Bridge, guarded
+from nanoapp.bridges.base import Bridge, action, refuse, state
 from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
@@ -46,7 +46,7 @@ class Projects(Bridge):
     selects with `Shell.lastProject` and `Shell.startState`.
     """
 
-    projectsChanged = Signal()
+    projects = state("QVariantList", [])
     renamed = Signal(str, str)  # old path, new path
     done = Signal(str, str)  # action ("rename"), detail ("old\tnew")
 
@@ -55,18 +55,11 @@ class Projects(Bridge):
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
-        self._projects: list[dict] = []
         self.refresh()
         shell.userChanged.connect(self.refresh)
         shell.lastProjectChanged.connect(self._mark_last)
 
-    def _get_projects(self) -> list:
-        return self._projects
-
-    projects = Property("QVariantList", _get_projects, notify=projectsChanged)
-
-    @Slot()
-    @guarded()
+    @action("refresh")
     def refresh(self) -> None:
         """Read the chosen user's folder again."""
         user = self._shell.current_user()
@@ -91,8 +84,7 @@ class Projects(Bridge):
         rows.sort(key=lambda row: row["path"].casefold())
         rows.sort(key=lambda row: row["lastRun"], reverse=True)
         rows.sort(key=lambda row: not row["last"])
-        self._projects = rows
-        self.projectsChanged.emit()
+        self.projects = rows
 
     def _folder(self, path: str) -> Path | None:
         """The folder of an existing project of the chosen user, else None."""
@@ -108,28 +100,23 @@ class Projects(Bridge):
         and this fires on every choice of a project. The flag is live in `projects` all the same.
         """
         last = self._shell.lastProject
-        for row in self._projects:
+        for row in self.projects:
             row["last"] = row["path"] == last
 
-    @Slot(str, result=bool)
-    @guarded(False)
+    @action("openFolder", str, result=bool, nothing=False)
     def openFolder(self, path: str) -> bool:
         """Show the folder of project ``path`` of the user in the file manager."""
         folder = self._folder(path)
         if folder is None:
-            self._fail("not-found", path)
-            return False
+            refuse("not-found", path)
         shown = show_folder(folder, self._context.data_folder.path)
         if shown is None:
-            self._fail("not-found", path)
-            return False
+            refuse("not-found", path)
         if not shown:
-            self._fail("os-error", str(folder))
-            return False
+            refuse("os-error", str(folder))
         return True
 
-    @Slot(str, result=str)
-    @guarded("")
+    @action("create", str, result=str, nothing="")
     def create(self, name: str) -> str:
         """Make the project ``name`` in the chosen user's folder; returns its path.
 
@@ -138,18 +125,14 @@ class Projects(Bridge):
         """
         user = self._shell.current_user()
         if user is None or not user.folder.is_dir():
-            self._fail("not-found", "" if user is None else user.folder.name)
-            return ""
+            refuse("not-found", "" if user is None else user.folder.name)
         name = name.strip()
         if not name:
-            self._fail("empty-name")
-            return ""
+            refuse("empty-name")
         if "/" in name or "\\" in name:  # one folder name, never renamed
-            self._fail("separator", name)
-            return ""
+            refuse("separator", name)
         if not any(char.isalnum() for char in name):
-            self._fail("invalid", name)
-            return ""
+            refuse("invalid", name)
         return self._make(user, name, [folder_name(name)])
 
     def _make(self, user: User, shown: str, parts: list[str]) -> str:
@@ -162,21 +145,15 @@ class Projects(Bridge):
             resolved.append(part if found is None else found)
             folder = None if found is None or folder is None else folder / found
         if folder is not None:
-            self._fail("exists", shown)
-            return ""
+            refuse("exists", shown)
         try:
             made = self._context.data_folder.project_folder(user, "/".join(resolved))
         except ValueError:
-            self._fail("invalid", shown)
-            return ""
-        except OSError as error:
-            self._os_failed(error)
-            return ""
+            refuse("invalid", shown)
         self.refresh()
         return made.relative_to(user.folder).as_posix()
 
-    @Slot(str, str, result=str)
-    @guarded("")
+    @action("rename", str, str, result=str, nothing="")
     def rename(self, path: str, newName: str) -> str:
         """Rename project ``path`` of the chosen user to ``newName``; returns the new path.
 
@@ -188,26 +165,20 @@ class Projects(Bridge):
         user = self._shell.current_user()
         folder = self._folder(path)
         if user is None or folder is None:
-            self._fail("not-found", path)
-            return ""
+            refuse("not-found", path)
         name = newName.strip()
         if not name:
-            self._fail("empty-name")
-            return ""
+            refuse("empty-name")
         if "/" in name or "\\" in name:
-            self._fail("separator", name)
-            return ""
+            refuse("separator", name)
         if not any(char.isalnum() for char in name):
-            self._fail("invalid", name)
-            return ""
+            refuse("invalid", name)
         chosen = self._shell.project
         if chosen == path or chosen.startswith(f"{path}/"):
-            self._fail("project-open", path)
-            return ""
+            refuse("project-open", path)
         active = self._context.active_runs()
         if isinstance(active, AnyFolder):
-            self._fail("in-run", path)
-            return ""
+            refuse("in-run", path)
         try:
             adopted, target = tidy.rename_project(
                 self._context.data_folder,
@@ -219,8 +190,7 @@ class Projects(Bridge):
             )
         except tidy.Refused as refused:
             code = _REFUSED.get(refused.code, "invalid")
-            self._fail(code, str(refused) if code == "os-error" else name)
-            return ""
+            refuse(code, str(refused) if code == "os-error" else name)
         new = target.relative_to(user.folder).as_posix()
         if new == path:  # names, not Paths: those are blind to case on Windows
             return path
@@ -230,41 +200,31 @@ class Projects(Bridge):
         self.done.emit("rename", f"{path}\t{new}")
         return new
 
-    @Slot(str, result=int)
-    @guarded(0)
+    @action("runCount", str, result=int, nothing=0)
     def runCount(self, path: str) -> int:
         """The runs in a project and below it; 0 and ``not-found`` when there is no such project."""
         folder = self._folder(path)
         if folder is None:
-            self._fail("not-found", path)
-            return 0
+            refuse("not-found", path)
         return self._context.data_folder.stats(folder).count
 
-    @Slot(str, int, result=bool)
-    @guarded(False)
+    @action("remove", str, int, result=bool, nothing=False)
     def remove(self, path: str, expectedRuns: int) -> bool:
         """Move a project and the projects below it to the trash, if it holds ``expectedRuns`` runs."""
         folder = self._folder(path)
         if folder is None:
-            self._fail("not-found", path)
-            return False
+            refuse("not-found", path)
         present = self._context.data_folder.stats(folder).count
         if present != expectedRuns:
-            self._fail("count-changed", str(present))
-            return False
+            refuse("count-changed", str(present))
         chosen = self._shell.project
         if (chosen == path or chosen.startswith(f"{path}/")) and self._shell.gated(
             lambda: self.remove(path, expectedRuns)
         ):
             return True  # the open bench closes first
-        try:
-            moved, why = trash.move_to_trash(folder)
-        except OSError as error:
-            self._os_failed(error)
-            return False
+        moved, why = trash.move_to_trash(folder)
         if not moved:
-            self._fail("no-trash", why)
-            return False
+            refuse("no-trash", why)
         if chosen == path or chosen.startswith(f"{path}/"):
             self._shell.leaveProject()
         self.refresh()

@@ -6,7 +6,7 @@ import NanoApp.Theme
 // (`tagText`, "next" for the first). While it has the keyboard it shows its keys line: Alt Up/Down move, Del
 // remove, Edit. The row only says what was asked (`moveRequested(by)`, `removeRequested`, `editRequested`);
 // the queue is the caller's.
-RowControl {
+AppRow {
     id: root
 
     property int position: 1

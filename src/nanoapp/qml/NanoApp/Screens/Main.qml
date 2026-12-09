@@ -676,12 +676,12 @@ ApplicationWindow {
                 win.changed()
             }
         }
-        function onFailed(code, detail) { win.fail(code, detail, "shell") }  // lint-ok: a code or a format, not shown
+        function onRefused(action, code, detail) { win.fail(code, detail, "shell") }  // lint-ok: a code or a format, not shown
     }
     Connections {
         target: Users
         function onUsersChanged() { Qt.callLater(win.settle) }
-        function onFailed(code, detail) { win.fail(code, detail, "users") }  // lint-ok: a code or a format, not shown
+        function onRefused(action, code, detail) { win.fail(code, detail, "users") }  // lint-ok: a code or a format, not shown
     }
     Connections {
         target: Projects
@@ -692,7 +692,7 @@ ApplicationWindow {
                 win.say(qsTr("Renamed %1 to %2").arg(win.leaf(names[0])).arg(win.leaf(names[1])))
             }
         }
-        function onFailed(code, detail) { win.fail(code, detail, "projects") }  // lint-ok: a code or a format, not shown
+        function onRefused(action, code, detail) { win.fail(code, detail, "projects") }  // lint-ok: a code or a format, not shown
     }
     Connections {
         target: Experiments
@@ -737,15 +737,15 @@ ApplicationWindow {
     }
     Connections {
         target: Settings
-        function onFailed(code, detail) { win.fail(code, detail, "settings") }  // lint-ok: a code or a format, not shown
+        function onRefused(action, code, detail) { win.fail(code, detail, "settings") }  // lint-ok: a code or a format, not shown
     }
     Connections {
         target: Finder
-        function onFailed(code, detail) { win.fail(code, detail, "finder") }  // lint-ok: a code or a format, not shown
+        function onRefused(action, code, detail) { win.fail(code, detail, "finder") }  // lint-ok: a code or a format, not shown
     }
     Connections {
         target: Language
-        function onFailed(code, detail) { win.fail(code, detail, "language") }  // lint-ok: a code or a format, not shown
+        function onRefused(action, code, detail) { win.fail(code, detail, "language") }  // lint-ok: a code or a format, not shown
         function onLanguageChanged() { win.registerCommands() }
         function onLanguagesChanged() { win.registerCommands() }
     }
@@ -1184,8 +1184,8 @@ ApplicationWindow {
 
     NewUserDialog {
         id: newUser
-        onSubmitted: name => {
-            const folder = Users.create(name)
+        onSubmitted: {
+            const folder = Users.create(newUser.name)
             if (folder === "")
                 return
             close()
@@ -1205,8 +1205,8 @@ ApplicationWindow {
 
     RenameProjectSheet {
         id: renameProject
-        onSubmitted: (path, name) => {
-            const renamed = Projects.rename(path, name)
+        onSubmitted: {
+            const renamed = Projects.rename(renameProject.path, renameProject.newName)
             if (renamed === "")
                 return
             close()
@@ -1219,8 +1219,8 @@ ApplicationWindow {
 
     NewProjectDialog {
         id: newProject
-        onSubmitted: name => {
-            const path = Projects.create(name)
+        onSubmitted: {
+            const path = Projects.create(newProject.name)
             if (path === "")
                 return
             close()

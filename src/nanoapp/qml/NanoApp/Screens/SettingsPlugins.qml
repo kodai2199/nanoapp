@@ -201,7 +201,7 @@ ColumnLayout {
     SettingsGitDialog {
         id: gitDialog
         // Closed only once the add is accepted (its job runs); a refusal keeps what was typed and says why.
-        onSubmitted: (url, ref) => {
+        onAdded: (url, ref) => {
             root.run(() => Plugins.addGit(url, ref))
             if (Plugins.busy)
                 gitDialog.close()

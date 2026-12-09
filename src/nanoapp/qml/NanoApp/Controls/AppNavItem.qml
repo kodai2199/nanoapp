@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import NanoApp.Theme
 
 // A row of the side bar: an icon or a user's badge, a title, a line under it, a trailing text and key caps.
-RowControl {
+AppRow {
     id: root
 
     property string title
@@ -33,16 +33,8 @@ RowControl {
         border.width: root.selected || root.focusShown ? Theme.borderWidth : 0
         border.color: Theme.accent
 
-        Rectangle {
-            objectName: "selectionRing"
+        SelectionRing {
             visible: root.focusShown
-            anchors.fill: parent
-            anchors.margins: -Theme.selectionRingWidth
-            radius: parent.radius + Theme.selectionRingWidth
-            color: Theme.clear
-            border.width: Theme.selectionRingWidth
-            border.color: Theme.accentRing
-            z: -1
         }
     }
 

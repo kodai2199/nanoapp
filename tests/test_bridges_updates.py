@@ -80,7 +80,9 @@ class Kit:
         self.seen: list[tuple[str, str]] = []
         self.quit = kit_quits
         self.leave: list[int] = []
-        bridge.failed.connect(lambda code, detail: self.seen.append((code, detail)))
+        bridge.refused.connect(
+            lambda _action, code, detail: self.seen.append((code, detail))
+        )
         bridge.readyToLeave.connect(lambda: self.leave.append(1))
 
     @property

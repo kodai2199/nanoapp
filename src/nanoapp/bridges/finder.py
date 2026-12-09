@@ -12,10 +12,10 @@ from typing import Any
 
 from nanoapp_core import tidy
 from nanoapp_core.datafolder import User
-from PySide6.QtCore import QDate, QLocale, QObject, Slot
+from PySide6.QtCore import QDate, QLocale, QObject
 
 from nanoapp.bridges._text import in_language
-from nanoapp.bridges.base import Bridge, guarded
+from nanoapp.bridges.base import Bridge, action, refuse
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.shell import Shell
@@ -226,14 +226,12 @@ class Finder(Bridge):
             self._built = time.monotonic()
         return self._index
 
-    @Slot()
-    @guarded()
+    @action("refresh")
     def refresh(self) -> None:
         """Read the data folder again at the next search."""
         self._index = None
 
-    @Slot("QVariantList")
-    @guarded()
+    @action("setCommands", "QVariantList")
     def setCommands(self, commands: list) -> None:
         """The commands the QML runs, as ``{id, title}`` with the title in the current language.
 
@@ -247,13 +245,11 @@ class Finder(Bridge):
                 or not isinstance(item.get("title"), str)
                 or not item["id"]
             ):
-                self._fail("invalid", str(item)[:80])
-                return
+                refuse("invalid", str(item)[:80])
             found.append(_entry("command", item["title"], command=item["id"]))
         self._commands = found
 
-    @Slot(str, result="QVariantList")
-    @guarded([])
+    @action("find", str, result="QVariantList", nothing=[])
     def find(self, text: str) -> list:
         """At most 8 results: ``{kind, title, subtitle, user, project, command, folder}``, best first.
 
@@ -296,8 +292,7 @@ class Finder(Bridge):
         others = [e for e in entries if e.kind == "user" and e.of_user != current]
         return [e.result() for e in (*mine, *others)[:LIMIT]]
 
-    @Slot("QVariantMap", result=bool)
-    @guarded(False)
+    @action("go", "QVariantMap", result=bool, nothing=False)
     def go(self, result: dict) -> bool:
         """Go to a user or project result; ``False`` for a command or a run (the QML runs those)."""
         kind = result.get("kind")
@@ -305,22 +300,18 @@ class Finder(Bridge):
         if kind in ("command", "run"):
             return False
         if kind not in ("user", "project") or not isinstance(folder, str):
-            self._fail("invalid", str(kind))
-            return False
+            refuse("invalid", str(kind))
         if kind == "project" and not isinstance(path, str):
-            self._fail("invalid", str(path))
-            return False
+            refuse("invalid", str(path))
         data_folder = self._context.data_folder
         try:
             user = data_folder.user(folder)
         except LookupError:
-            self._fail("not-found", folder)
-            return False
+            refuse("not-found", folder)
         if kind == "user":
             return self._shell.chooseUser(folder)
         if path not in data_folder.projects(user):
-            self._fail("not-found", path)
-            return False
+            refuse("not-found", path)
         if (self._shell.user != folder or self._shell.project != path) and (
             self._shell.project and self._shell.gated(lambda: self.go(result))
         ):

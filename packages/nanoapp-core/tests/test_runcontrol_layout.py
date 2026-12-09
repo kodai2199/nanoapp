@@ -74,3 +74,17 @@ def test_a_run_that_leaves_nothing_kept_says_so(control):
     b.rc.start(keeps("uses_drain"))
     assert b.rc.wait(WAIT).state is RunState.DONE
     assert b.rc.view().kept == ()
+
+
+def test_the_view_of_a_failed_run_claims_no_kept_channel(control):
+    b = control()
+    request = Request(
+        "keeps:keeps:keeps_then_fails",
+        {"level": 0.5},
+        roles={"gate": Pick("m:a", at_end="keep"), "drain": Pick("n:a")},
+    )
+    b.rc.start(request)
+    result = b.rc.wait(WAIT)
+    assert result.state is RunState.FAILED and result.safe
+    assert b.rc.view().kept == ()  # the failed run brought it to zero
+    base.until(lambda: not b.rig.view().lent, "the loan to end")

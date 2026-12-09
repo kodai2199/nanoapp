@@ -123,6 +123,9 @@ Dal punto di vista dell’utente le cose vanno così:
 - Con **Lascia acceso** il canale resta dov’è. Il risultato della misura lo segnala (ad esempio "gate lasciato acceso a
   1.20 V"), la registrazione della misura lo conserva e il banco di misura mostra il canale come lasciato acceso, con un
   pulsante **Azzera**{.ui}.
+- Un canale resta acceso solo se la misura si conclude o l’utente la ferma. Se la misura fallisce (un errore, un programma
+  che si chiude, uno strumento che smette di rispondere), NanoApp prova a portare a zero tutti i canali, anche quelli
+  lasciati accesi, e segnala come non in sicurezza lo strumento che non riesce a raggiungere.
 - Un canale lasciato acceso spetta alla prima misura successiva che lo sceglie: questa parte dal valore a cui il canale
   era rimasto, e la sua registrazione lo riporta. Qualsiasi altra misura che voglia usare quel canale viene invece
   rifiutata ("aux1 lasciato acceso a 0.50 V: azzerarlo dal banco"), e la coda si mette in attesa indicandone il motivo.

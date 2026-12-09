@@ -240,7 +240,8 @@ Un canale si può anche impostare a mano, scrivendo una tensione in **Valore**{.
 
 Alla fine di un esperimento una sorgente può essere trattata in due modi: con **Azzera**{.ui} torna a 0 V, con
 **Lascia acceso**{.ui} resta al valore a cui si trova, con l’uscita accesa, così da poter osservare il campione sotto il campo
-applicato (si veda [il modulo](experiments.md#roles-card)).
+applicato (si veda [il modulo](experiments.md#roles-card)). Vale quando la misura si conclude o viene fermata; una misura
+che fallisce prova a portare a zero tutti i canali, anche quelli lasciati accesi.
 
 In questo caso la riga del canale riporta in ambra **lasciato acceso a 0.500 V**. Le righe dei canali di strumenti con tipi
 dichiarati e quelle dei ruoli con elenco hanno anche un pulsante **Azzera**{.ui}, che riporta il canale a 0 V a passi non

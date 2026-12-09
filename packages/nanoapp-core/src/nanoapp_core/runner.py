@@ -2092,6 +2092,14 @@ class Runner:
                 return [f"{name}: {type(exc).__name__}: {exc}"]
         return self._recover(run, name)
 
+    def _ends_failed(self, run: _Run) -> bool:
+        """Whether `run` ends failed: FAILED until its body ended DONE or ABORTED (a run the
+        user stopped stays ABORTED even if the process then crashed)."""
+        status = self._actor.snapshot().slot.run
+        if status is None or status.id != run.id:
+            return True
+        return status.outcome not in (RunState.DONE, RunState.ABORTED)
+
     def _ask_safe(self, run: _Run, name: str) -> list[str]:
         """One `safe` call; the texts of the roles that did not reach it."""
         reply = self._instruments.request(
@@ -2099,6 +2107,7 @@ class Runner:
             "safe",
             quiet=self._bench.instruments[name].call_timeout,
             run=run.id,
+            failed=self._ends_failed(run),  # a kept channel goes to zero too
         )
         results = reply.get("results") if isinstance(reply, dict) else None
         if isinstance(reply, dict):  # channels the driver left as they are (step 3b-2)

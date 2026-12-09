@@ -1,42 +1,44 @@
 # Etichette in più lingue
 
-Ogni testo mostrato dall'app può essere un testo semplice o una tabella con un testo per codice di lingua.
-L'app sceglie la lingua dell'utente.
+Qualsiasi testo mostrato dall’app si può scrivere come testo semplice oppure come tabella con un testo per ogni codice di
+lingua; tra questi l’app sceglie quello nella lingua dell’utente.
 
-- Un testo semplice, `"Voltage"`, si mostra in ogni lingua.
-- Una tabella, `{"en": "Voltage", "it": "Tensione"}`, usa i codici brevi dell'app: `en`, `it`.
+- Un testo semplice, come `"Voltage"`, compare uguale in tutte le lingue.
+- Una tabella, come `{"en": "Voltage", "it": "Tensione"}`, usa i codici brevi dell’app: `en` e `it`.
 
-La curva IV del [primo esperimento](first-experiment.md) è scritta così dall'inizio alla fine.
+La curva IV del [primo esperimento](first-experiment.md) usa le tabelle dall’inizio alla fine.
 
-## Dove si accetta una tabella {#labels}
+## Dove si può usare una tabella {#labels}
 
 - `name` di `@experiment`, `@analysis` e `@driver`.
 - `label` di una `Column(...)` e di una `Map(...)`.
 - `label`, `help` e `choice_labels` di un `Param(...)`.
-- Il testo di un'intestazione `Group(...)` ([Il modulo](form.md#groups)).
+- Il testo del titolo di un `Group(...)`, descritto in [Il modulo](form.md#groups).
 - `label` e `help` di `Role(...)` e `Roles(...)`.
-- `label` e `field_labels` di un tipo proprio.
-- I messaggi restituiti dal `check` e le righe del `confirm` ([Il modulo](form.md)).
+- `label` e `field_labels` di un tipo dichiarato nel plugin.
+- I messaggi restituiti da `check` e le righe di `confirm` ([Il modulo](form.md)).
 
-Un'unità non si traduce: `"V"` è `"V"` ovunque. Un testo uguale in ogni lingua non richiede una tabella. Un'etichetta
-omessa non è un errore: un parametro mostra il nome del suo argomento, una colonna il nome che le è stato dato.
+Le unità di misura non si traducono: `"V"` resta `"V"` in ogni lingua. Un testo uguale in tutte le lingue non ha bisogno
+di una tabella. Omettere un’etichetta non è un errore: in quel caso un parametro mostra il nome del suo argomento e una
+colonna il nome che le è stato dato.
 
-`label` e `help` di uno stesso parametro vanno date nelle stesse lingue, altrimenti chi legge in italiano vede
-un'etichetta italiana sopra un aiuto in inglese. Un plugin con il solo `"en"` funziona in ogni lingua, in inglese.
+`label` e `help` di uno stesso parametro vanno scritti nelle stesse lingue, altrimenti chi usa l’app in italiano si
+trova un’etichetta in italiano sopra un testo di aiuto in inglese. Un plugin che ha solo `"en"` funziona in tutte le
+lingue, ma in inglese.
 
 ## Il testo "en" è obbligatorio {#en-required}
 
-`"en"` si mostra quando la lingua dell'utente non è nella tabella. Una tabella che ne è priva viene rifiutata al
-caricamento del file, quindi `sync` termina con una riga `error:`:
+Il testo `"en"` è quello che compare quando la lingua dell’utente manca dalla tabella. Per questo una tabella senza
+`"en"` viene rifiutata quando si carica il file, e `sync` termina con una riga `error:`:
 
 ```text
 error: /tmp/transfer-curve/pyproject.toml: entry 'transfer:transfer' cannot be imported (DeclarationError: transfer.py:8: the experiment's name: the "en" text is required (the one shown when a language is missing), for example {"en": "Transfer curve"}; got languages it)
 ```
 
-La riga riporta il `pyproject.toml` del plugin, la voce, il file e la riga nel codice, e cosa scrivere. `check`
-stampa la stessa riga senza `error:` ed esce con 1; `testing.check_plugin()` fallisce e la elenca. Vengono
-rifiutati anche un nome vuoto, un testo che non è una stringa e un codice di lingua vuoto, ciascuno con il campo
-interessato.
+La riga indica il `pyproject.toml` del plugin, la voce, il file e la riga del codice in cui si trova il problema, e che
+cosa scrivere. `check` stampa la stessa riga, senza `error:`, ed esce con codice 1, mentre `testing.check_plugin()`
+fallisce e la include nel suo elenco. Vengono rifiutati anche un nome vuoto, un testo che non è una stringa e un codice
+di lingua vuoto, e in ciascun caso il messaggio indica il campo.
 
-Dopo aver cambiato una tabella si esegue `sync`: le tabelle fanno parte del manifest, e l'app legge il manifest.
-`check` fallisce finché non lo si fa.
+Dopo aver modificato una tabella bisogna eseguire `sync`, perché le tabelle fanno parte del manifest ed è il manifest che
+l’app legge; finché non lo si fa, `check` fallisce.

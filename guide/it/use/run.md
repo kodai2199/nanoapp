@@ -1,34 +1,40 @@
-# Una misura
+# Eseguire una misura
 
-Una misura è un esperimento avviato una volta, con i suoi valori, i dati, il grafico e il registro, salvati in una cartella sua. Si
-fa dalla pagina di un esperimento; per il modulo vedi prima [Esperimenti](experiments.md).
+Ogni volta che si avvia un esperimento nasce una misura: NanoApp ne conserva in una cartella dedicata i valori impostati, i dati
+raccolti, il grafico e il registro. Le misure si avviano dalla pagina dell’esperimento; il modulo da compilare è descritto in
+[Esperimenti](experiments.md), che conviene leggere prima.
 
 !!! abstract "In breve"
-    **Avvia**{.ui} fa una misura; **Pausa**{.ui} e **Ferma**{.ui} agiscono al punto di controllo successivo. **Aggiungi alla coda**{.ui}
-    mette le misure in fila e **Aggiungi una serie…**{.ui} aggiunge una voce per ogni valore di un parametro. La coda prosegue dopo
-    ogni misura **Completata** e aspetta ai punti di attesa, dopo un problema e quando ciò che una voce eseguirebbe è cambiato.
+    Con **Avvia**{.ui} parte la misura; **Pausa**{.ui} e **Ferma**{.ui} hanno effetto al successivo punto di controllo
+    dell’esperimento. Per eseguire più misure di seguito si usa **Aggiungi alla coda**{.ui}, mentre **Aggiungi una serie…**{.ui}
+    crea una voce per ciascun valore di un parametro. Dopo ogni misura **Completata** la coda passa da sola alla voce
+    successiva; si ferma invece ad aspettare in tre casi: a un punto di attesa, dopo un problema e quando, nel frattempo, è
+    cambiato quello che la voce dovrebbe eseguire.
 
 ## Dare un nome alla misura {#details}
 
-**Dettagli (facoltativi)**{.ui} ha tre campi, tutti facoltativi e utili per cercare dopo: **Nome**{.ui} (un nome breve, per
-esempio `S12`), **Campione**{.ui} (`chip 4`) e **Note**{.ui} (si salvano uscendo dal campo).
+In **Dettagli (facoltativi)**{.ui} ci sono tre campi, nessuno obbligatorio, il cui contenuto si potrà poi cercare.
+**Nome**{.ui} è un nome breve come `S12`, **Campione**{.ui} indica il campione (`chip 4`) e le **Note**{.ui} vengono salvate
+appena si esce dal campo.
 
-**Salvata come**{.ui} mostra la cartella della misura: data e ora, esperimento, **Nome**{.ui} e i parametri che l’esperimento mette
-nel nome, per esempio `2026-05-21_140213_transfer-curve_S12_vds=0.1V`. L’ora è quella della pressione di **Avvia**{.ui}.
+**Salvata come**{.ui} indica la cartella della misura, il cui nome è formato da data e ora, nome dell’esperimento, **Nome**{.ui}
+e parametri che l’esperimento sceglie di riportarvi: ad esempio `2026-05-21_140213_transfer-curve_S12_vds=0.1V`. L’ora è quella
+in cui si preme **Avvia**{.ui}.
 
 ## Avviare, mettere in pausa e fermare {#start-pause-stop}
 
-1. Compilare il modulo. Se la misura non può partire, una riga rossa sotto **Avvia**{.ui} ne dice il motivo e può offrire
-   **Vai al banco di misura**{.ui}, **Tutte le uscite a 0 V**{.ui}, **Vai alla misura**{.ui} o **Prepara**{.ui}. Anche un canale
-   [lasciato acceso](bench.md#kept) da una misura precedente la rifiuta.
-2. Premere **Avvia**{.ui} o <kbd>Ctrl ↵</kbd> (anche in **Note**{.ui}). Un esperimento con un riepilogo apre prima
-   **Prima di questa misura**{.ui} (vedi [Confermare prima della misura](experiments.md#before-run)).
+1. Compilare il modulo. Se la misura non può partire, una riga rossa sotto **Avvia**{.ui} ne spiega il motivo e, a seconda del
+   caso, propone **Vai al banco di misura**{.ui}, **Tutte le uscite a 0 V**{.ui}, **Vai alla misura**{.ui} o **Prepara**{.ui}.
+   La misura non parte neanche se un canale è stato [lasciato acceso](bench.md#kept) da una misura precedente.
+2. Premere **Avvia**{.ui} o <kbd>Ctrl ↵</kbd>, che funziona anche mentre si scrive nelle **Note**{.ui}. Se l’esperimento
+   prevede un riepilogo, compare per prima cosa la finestra **Prima di questa misura**{.ui}, descritta in
+   [Confermare prima della misura](experiments.md#before-run).
 
 ![Una misura in corso](../assets/pictures/run-running.png)
 
-Durante la misura il modulo è bloccato (**Bloccato durante la misura**{.ui}; restano modificabili solo le note) e lo è anche il banco
-(**In una misura**{.ui}); la riga di stato mostra stato e tempo in ogni sezione ("In corso: 00:38"). Per portare le uscite a zero
-c’è **Ferma**{.ui}.
+Finché la misura è in corso, il modulo resta bloccato (**Bloccato durante la misura**{.ui}) e si possono modificare solo le
+note. È bloccato anche il banco, che mostra **In una misura**{.ui}, e in ogni sezione la riga di stato riporta lo stato della
+misura e il tempo ("In corso: 00:38"). Per portare le uscite a zero si usa **Ferma**{.ui}.
 
 ```mermaid
 flowchart LR
@@ -36,124 +42,135 @@ flowchart LR
   B <--> C["In pausa"]
   B --> D["Completata"]
   B --> E["Arresto"]
-  E --> F["Messa in sicurezza"]
+  E --> F["Messa in sicurezza degli strumenti"]
   F --> G["Fermata"]
   B --> H["Fallita"]
 ```
 
-- **Pausa**{.ui} (o <kbd>Spazio</kbd>) ferma la misura al punto di controllo successivo, un punto che l’esperimento ha scelto come
-  sicuro per aspettare. Gli strumenti restano dove sono. **Riprendi**{.ui} prosegue.
-- **Ferma**{.ui} (o <kbd>Ctrl .</kbd>) termina la misura al punto di controllo successivo, poi porta ogni uscita a zero. La misura
-  finisce **Fermata**{.ui}, con i punti misurati fin lì.
-- **Fallita**{.ui}: vedi [Una misura che fallisce](#failed). **Completata**{.ui}: l’esperimento è arrivato alla fine.
+- **Pausa**{.ui} (o <kbd>Spazio</kbd>) sospende la misura al successivo punto di controllo, cioè in un punto in cui
+  l’esperimento ha stabilito che si può aspettare senza rischi. Gli strumenti restano nello stato in cui si trovano, e con
+  **Riprendi**{.ui} la misura prosegue.
+- **Ferma**{.ui} (o <kbd>Ctrl .</kbd>) conclude la misura al successivo punto di controllo e poi porta a zero tutte le uscite.
+  La misura risulta **Fermata**{.ui} e conserva i punti raccolti fino a quel momento.
+- Una misura **Completata**{.ui} è arrivata alla fine dell’esperimento; il caso di una misura **Fallita**{.ui} è descritto in
+  [Se una misura non va a buon fine](#failed).
 
-La misura prosegue lasciando la sua pagina. Una barra in alto in ogni schermata la mostra ("In corso: S12 · Curva di trasferimento",
-"47 punti su 81 · 00:38"), con **Mostra**{.ui} per tornare e **Ferma**{.ui}; <kbd>Ctrl .</kbd> ferma da qualsiasi sezione. Il campo
-di ricerca (<kbd>Ctrl F</kbd>) elenca anche i comandi di pausa, arresto, coda ed esportazione.
+La misura continua anche se si lascia la sua pagina. In cima a ogni schermata compare infatti una barra che ne mostra
+l’andamento ("In corso: S12 · Curva di trasferimento", "47 di 81 punti · 00:38"), con **Mostra**{.ui} per tornarci e
+**Ferma**{.ui} per fermarla; <kbd>Ctrl .</kbd> la ferma da qualsiasi sezione. Anche il campo di ricerca (<kbd>Ctrl F</kbd>)
+elenca i comandi per mettere in pausa, fermare, gestire la coda ed esportare.
 
-Lasciare il progetto durante una misura chiede **Ferma ed esci**{.ui} oppure **Resta**{.ui}. Se la misura non si ferma,
-**Esci comunque**{.ui} chiude il progetto senza aspettare, e il programma e gli strumenti possono restare come sono.
+Se si esce dal progetto mentre una misura è in corso, NanoApp chiede di scegliere tra **Ferma ed esci**{.ui} e **Resta**{.ui}.
+Quando la misura non riesce a terminare, **Esci comunque**{.ui} chiude lo stesso il progetto, ma gli strumenti potrebbero
+restare come sono.
 
 ## Leggere il grafico {#plot}
 
-Il grafico disegna la misura punto per punto, con avanzamento, tempo trascorso e più o meno quello che manca. Alla fine una riga
-dice **Completata**{.ui}, **Fermata**{.ui} o **Fermata da un errore**{.ui}, con i punti, il tempo e se le uscite sono a zero.
+Il grafico mostra la misura punto per punto, accompagnato dall’avanzamento, dal tempo trascorso e da una stima del tempo che
+manca. A misura finita, una riga riporta l’esito (**Completata**{.ui}, **Fermata**{.ui} o **Fermata da un errore**{.ui}),
+il numero di punti, la durata e se le uscite sono a zero.
 
-Puntare la curva, oppure fare clic sul grafico e usare <kbd>←</kbd> <kbd>→</kbd>, mostra i due valori del punto più vicino.
-**Scala logaritmica**{.ui} (<kbd>L</kbd>) mette l’asse verticale in logaritmi, per le correnti che coprono decadi. Il grafico non
-ha zoom.
+Un punto si legge passando con il mouse sulla curva, oppure facendo clic sul grafico e spostandosi con <kbd>←</kbd>
+<kbd>→</kbd>. Con **Scala logaritmica**{.ui} (<kbd>L</kbd>) l’asse verticale diventa logaritmico, cosa utile per correnti che
+coprono più decadi. Il grafico non si può ingrandire.
 
-??? note "Dettagli: tasti del grafico"
-    <kbd>Home</kbd> e <kbd>End</kbd> vanno al primo e all’ultimo punto; <kbd>Esc</kbd> chiude una lettura iniziata con i tasti. Un
-    grafico che offre anche l’asse orizzontale logaritmico dice **Asse y logaritmico**{.ui} e **Asse x logaritmico**{.ui}
-    (<kbd>Shift L</kbd>).
+??? note "Dettagli: i tasti del grafico"
+    <kbd>Home</kbd> e <kbd>End</kbd> portano al primo e all’ultimo punto, mentre <kbd>Esc</kbd> chiude una lettura iniziata con
+    i tasti. Se il grafico permette di rendere logaritmico anche l’asse orizzontale, i comandi diventano
+    **Asse y logaritmico**{.ui} e **Asse x logaritmico**{.ui} (<kbd>Shift L</kbd>).
 
 ### Più curve su un grafico {#curves}
 
-Un esperimento può disegnare più curve sugli stessi assi, per esempio la corrente di drain e di gate in funzione della tensione di
-gate, ciascuna con il nome nella **legenda** a destra.
+Un esperimento può tracciare più curve sugli stessi assi, come la corrente di drain e quella di gate in funzione della tensione
+di gate. Il nome di ciascuna curva compare nella **legenda** a destra.
 
 ![Due curve su un asse logaritmico, con la legenda a destra](../assets/pictures/run-curves.png)
 
-Un clic su un nome (o <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>Spazio</kbd>) nasconde la sua curva; di nuovo, la mostra. Ogni curva viene
-misurata e salvata comunque. <kbd>↑</kbd> <kbd>↓</kbd> sul grafico spostano la lettura da una curva all’altra.
+Un clic su un nome (oppure <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>Spazio</kbd>) nasconde la curva corrispondente, e un secondo clic
+la fa ricomparire. Le curve nascoste vengono comunque misurate e salvate. Sul grafico, invece, <kbd>↑</kbd> <kbd>↓</kbd>
+spostano la lettura da una curva all’altra.
 
 ### Una famiglia di curve {#families}
 
-Una famiglia è una curva per ogni valore di un’altra colonna: la caratteristica di uscita di un transistor è la corrente di drain in
-funzione della tensione di drain, una curva per ogni tensione di gate. NanoApp disegna una curva per ogni valore che incontra e la
-legenda le nomina ("Vg -10 V", "Vg -5 V", …).
+Si parla di famiglia quando si traccia una curva per ogni valore di un’altra colonna. Un esempio è la caratteristica di uscita
+di un transistor: la corrente di drain in funzione della tensione di drain, con una curva per ciascuna tensione di gate. NanoApp
+aggiunge una curva per ogni nuovo valore che incontra, e la legenda le distingue per valore ("Vg -10 V", "Vg -5 V", …).
 
 ![Una caratteristica di uscita: una curva per ogni tensione di gate, disegnata mentre la misura va](../assets/pictures/run-family.png)
 
-Una famiglia mostra al massimo 24 curve; le altre sono raccolte in un’unica curva grigia, **Altri**.
+Una famiglia mostra al massimo 24 curve: quelle in più vengono raccolte in un’unica curva grigia, **Altri**.
 
 ### Una mappa {#maps}
 
-Un esperimento che misura un valore su una griglia, come il segnale di un lock-in mentre variano gate e bias, ha una **mappa**: una
-cella per ogni coppia di valori, colorata con il valore (barra dei colori a destra), che si riempie nell’ordine della misura.
+Quando un esperimento misura una grandezza su una griglia, come il segnale di un lock-in mentre si variano gate e bias, il
+risultato è una **mappa**. Ogni cella corrisponde a una coppia di valori e prende il colore della grandezza misurata, secondo la
+barra dei colori a destra; le celle si riempiono nell’ordine in cui vengono misurate.
 
 ![Una mappa che si riempie: la barra dei colori a destra, la scala dei colori sopra](../assets/pictures/run-map.png)
 
-**Scala dei colori**: **Lineare**{.ui} divide l’intervallo in parti uguali; **Log**{.ui} serve per valori su più decadi (le celle a
-zero o negative sono grigie e contate); **Simmetrica**{.ui} mette lo zero a metà barra, per valori con segno come X, Y o una fase.
-Puntare una cella, oppure fare clic sulla mappa e usare i tasti freccia, la legge. Una griglia oltre 400 per 400 celle non viene
-disegnata, ma i dati vengono salvati. Una mappa va in **Esporta come PNG**{.ui} come un grafico a linee (vedi
-[Esportare](runs.md#export)).
+Per la **Scala dei colori** ci sono tre possibilità. **Lineare**{.ui} divide l’intervallo in parti uguali; **Log**{.ui} è
+adatta a valori che coprono più decadi, e in questo caso le celle a zero o negative diventano grigie e vengono contate;
+**Simmetrica**{.ui} mette lo zero al centro della barra, per grandezze con segno come X, Y o una fase.
 
-### Più grafici, come schede {#tabs}
+Una cella si legge puntandola con il mouse, oppure facendo clic sulla mappa e muovendosi con i tasti freccia. Una griglia di
+oltre 400 × 400 celle non viene disegnata, ma i dati vengono salvati lo stesso. Anche una mappa si esporta con
+**Esporta come PNG**{.ui}, esattamente come un grafico a linee (si veda [Esportare](runs.md#export)).
 
-Un esperimento può disegnare più grafici, per esempio X, Y, R e la fase come quattro mappe, nominati da schede sopra il grafico;
-da <kbd>Alt 1</kbd> a <kbd>Alt 9</kbd> se ne sceglie uno.
+### Più grafici in schede {#tabs}
+
+Un esperimento può produrre più grafici, ad esempio X, Y, R e la fase come quattro mappe distinte. In questo caso sopra il
+grafico compare una scheda per ciascuno, e con i tasti da <kbd>Alt 1</kbd> a <kbd>Alt 9</kbd> si sceglie quale mostrare.
 
 ## Leggere il registro {#log}
 
-La scheda **Registro**{.ui} compare all’avvio della misura ed è salvata con essa, quindi [Misure](runs.md#open) mostra il registro
-di una misura vecchia. Ogni riga ha l’ora, chi ha parlato (`core` è NanoApp, `experiment` il codice della misura) e le parole: ogni
-cambio di stato, avvisi ed errori. **Solo avvisi ed errori**{.ui} nasconde le altre righe. <kbd>End</kbd> salta alla fine,
-<kbd>Ctrl C</kbd> copia le righe selezionate.
+Il **Registro**{.ui} compare quando la misura parte e viene salvato insieme alla misura, per cui anche il registro di una misura
+vecchia si può rileggere dalla sezione [Misure](runs.md#open). Ogni riga riporta l’ora, chi l’ha scritta (`core` è NanoApp,
+`experiment` il codice dell’esperimento) e il messaggio. Nel registro finiscono tutti i cambi di stato, gli avvisi e gli errori;
+con **Solo avvisi ed errori**{.ui} si nascondono le altre righe. <kbd>End</kbd> porta in fondo e <kbd>Ctrl C</kbd> copia le
+righe selezionate.
 
 ??? note "Dettagli: le righe di stato nel registro"
-    Le righe di stato di NanoApp sono in inglese: "State: starting", "State: running", "State: paused", "State: stopping", "State:
-    making safe", poi "State: done", "State: aborted" o "State: failed". Una misura fermata registra "State: aborted" mentre la sua
-    etichetta dice **Fermata**{.ui}.
+    Le righe di stato di NanoApp restano in inglese: "State: starting", "State: running", "State: paused", "State: stopping",
+    "State: making safe" e infine "State: done", "State: aborted" o "State: failed". Una misura fermata compare nel registro
+    come "State: aborted", anche se la sua etichetta dice **Fermata**{.ui}.
 
-## Una misura che fallisce {#failed}
+## Se una misura non va a buon fine {#failed}
 
-Una misura fallisce quando l’esperimento si ferma con un errore o uno strumento smette di rispondere. NanoApp porta le uscite a zero
-e conserva ogni punto misurato. L’etichetta dice **Fallita**{.ui}.
+Una misura fallisce quando l’esperimento si interrompe per un errore o quando uno strumento smette di rispondere. In questi casi
+NanoApp porta le uscite a zero e conserva tutti i punti già misurati, e l’etichetta della misura diventa **Fallita**{.ui}.
 
 ![Una misura fallita](../assets/pictures/run-failed.png)
 
-**Dettagli**{.ui} mostra l’errore, il file e la riga; **Copia i dettagli**{.ui} li mette negli appunti, per chi ha scritto
-l’esperimento.
+**Dettagli**{.ui} mostra l’errore insieme al file e alla riga in cui si è verificato, mentre **Copia i dettagli**{.ui} li copia
+negli appunti, così da poterli passare a chi ha scritto l’esperimento.
 
-Se un’uscita non si è potuta portare a zero, **NON in sicurezza**{.ui} compare in rosso nella riga del risultato, in un avviso e sul
-banco. Controllare prima lo strumento, poi premere **Tutte le uscite a 0 V**{.ui}; vedi [Quando qualcosa va storto](problems.md#run-problems).
-Dopo un fallimento o uno stop si può cambiare il modulo e premere di nuovo **Avvia**{.ui}.
+Se un’uscita non è stata portata a zero, **NON in sicurezza**{.ui} compare in rosso nella riga del risultato, in un avviso e
+sul banco. In questo caso occorre controllare prima lo strumento e solo dopo premere **Tutte le uscite a 0 V**{.ui}, come
+spiegato in [Quando qualcosa va storto](problems.md#run-problems). Dopo un fallimento o un arresto si può modificare il modulo
+e premere di nuovo **Avvia**{.ui}.
 
-## Dopo una misura {#after}
+## A misura conclusa {#after}
 
-I dati vengono salvati mentre la misura va. Poi:
+I dati vengono salvati man mano che la misura procede. Alla fine sono disponibili tre comandi:
 
-- **Esporta come…**{.ui} (<kbd>Ctrl E</kbd>) scrive **Esporta come CSV**{.ui}, **Esporta come Feather**{.ui} o **Esporta come PNG**{.ui}
-  (il grafico); vedi [Esportare](runs.md#export);
+- **Esporta come…**{.ui} (<kbd>Ctrl E</kbd>) offre **Esporta come CSV**{.ui}, **Esporta come Feather**{.ui} ed
+  **Esporta come PNG**{.ui}, che salva il grafico; i dettagli sono in [Esportare](runs.md#export);
 - **Mostra nel gestore file**{.ui} apre la cartella della misura;
-- **Apri in Misure**{.ui} la apre nella [lista delle misure](runs.md).
+- **Apri in Misure**{.ui} apre la misura nell’[elenco delle misure](runs.md).
 
 ??? note "Dettagli: la cartella della misura e le esportazioni automatiche"
-    La cartella contiene `run.json` (la registrazione), `points.jsonl`, `log.jsonl`, `inputs/` (una copia di ogni
-    [parametro file](experiments.md#file)) e `exports/`.
+    La cartella contiene `run.json` (la registrazione della misura), `points.jsonl`, `log.jsonl`, `inputs/` (una copia di ogni
+    [parametro file](experiments.md#file)) ed `exports/`.
 
-    Per un utente nuovo **Dopo ogni misura si scrive anche**{.ui} nelle [Impostazioni](settings.md#settings) ha **CSV**{.ui} e **PNG**{.ui}
-    accesi: la riga del risultato dice "salvata come CSV e PNG" e `exports` contiene già `points.csv` e il grafico.
-    **Esporta come…**{.ui} di nuovo scrive `points (2).csv`, perché NanoApp non sovrascrive mai un file. Con gli interruttori
-    spenti non viene scritto nulla finché non si esporta.
+    Per un utente nuovo, l’opzione **Dopo ogni misura si scrive anche**{.ui} nelle [Impostazioni](settings.md#settings) ha già
+    attivi **CSV**{.ui} e **PNG**{.ui}: la riga del risultato riporta quindi "salvata come CSV e PNG", e in `exports` ci sono
+    già `points.csv` e il grafico. Se poi si usa di nuovo **Esporta come…**{.ui}, il file scritto è `points (2).csv`, perché
+    NanoApp non sovrascrive mai un file. Con gli interruttori spenti, invece, lì non viene scritto nulla finché non si esporta.
 
 ## Mettere le misure in coda {#queue}
 
-La coda esegue più misure una dopo l’altra. Ogni voce è una copia del modulo nel momento in cui è stata aggiunta; un punto di
-attesa è una riga tra due voci in cui la coda aspetta.
+La coda serve a eseguire più misure una dopo l’altra. Ogni voce è una copia del modulo così com’era quando è stata aggiunta.
+Tra due voci può esserci un punto di attesa, cioè una riga in cui la coda si ferma ad aspettare.
 
 ```mermaid
 flowchart LR
@@ -164,26 +181,29 @@ flowchart LR
   classDef queue fill:#d9770626,stroke:#c27a0e
 ```
 
-1. Compilare il modulo e premere **Aggiungi alla coda**{.ui} (<kbd>Ctrl Shift ↵</kbd>), sotto **Più di una misura?**{.ui}.
-2. Cambiare il modulo e aggiungere di nuovo. La scheda **Coda**{.ui} elenca le voci in ordine, con ciò che cambia rispetto alla
-   precedente ("vds = 0.2 V") e un conteggio (**3 in attesa**).
-3. Premere **Esegui la coda**{.ui}, che compare quando nessuna misura è in corso.
+1. Compilare il modulo e premere **Aggiungi alla coda**{.ui} (<kbd>Ctrl Shift ↵</kbd>), che si trova sotto
+   **Più di una misura?**{.ui}.
+2. Modificare il modulo e aggiungere un’altra voce. La **Coda**{.ui} elenca le voci in ordine, indica per ciascuna che cosa
+   cambia rispetto alla precedente ("vds = 0.2 V") e riporta quante sono in attesa (**3 in attesa**).
+3. Premere **Esegui la coda**{.ui}, che compare quando non ci sono misure in corso.
 
 ![Una coda di misure](../assets/pictures/queue.png)
 
-Dopo ogni misura che finisce **Completata** parte la voce successiva ("Misura 2 di 5"). A coda attiva si possono ancora aggiungere
-voci. <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> spostano una voce, <kbd>Canc</kbd> la toglie, <kbd>↵</kbd> (o **Modifica**{.ui}) la rimette
-nel modulo, da cambiare e aggiungere di nuovo.
+Ogni volta che una misura si conclude con esito **Completata**, parte la voce successiva ("Misura 2 di 5"), e anche con la coda
+in esecuzione si possono aggiungere altre voci. <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> spostano una voce e <kbd>Canc</kbd> la toglie
+dalla coda; con <kbd>↵</kbd> (o **Modifica**{.ui}) la voce torna invece nel modulo, dove si può cambiare e poi aggiungere di
+nuovo.
 
-Un esperimento con un [riepilogo](experiments.md#before-run) lo prepara quando la voce viene aggiunta, quindi la coda non si ferma a
-chiederlo; il riepilogo compare sotto la voce e va nella registrazione della misura. Prima che la voce parta, la coda interroga di
-nuovo l’esperimento: vedi [Quando la coda aspetta](#hold).
+Se l’esperimento prevede un [riepilogo](experiments.md#before-run), questo viene preparato nel momento in cui la voce entra in
+coda, così la coda non deve fermarsi a chiederlo. Il riepilogo compare sotto la voce e finisce nella registrazione della
+misura. Prima che la voce parta, però, la coda lo richiede all’esperimento, come spiegato in [Quando la coda aspetta](#hold).
 
 ![Una coda le cui voci conservano i loro riepiloghi](../assets/pictures/queue-confirm.png)
 
 ### Una voce per ogni valore {#series}
 
-**Aggiungi una serie…**{.ui} misura la stessa cosa a molti valori di un parametro, o di una impostazione di un blocco di canale.
+Con **Aggiungi una serie…**{.ui} si misura la stessa cosa per molti valori di un parametro, oppure di un’impostazione di un
+blocco di canale.
 
 ```mermaid
 flowchart LR
@@ -193,67 +213,74 @@ flowchart LR
   classDef queue fill:#d9770626,stroke:#c27a0e
 ```
 
-1. Scegliere il **Parametro**{.ui}: un parametro numerico, o una impostazione numerica di un blocco di canale, come l’**Inizio** o la
-   **Fine** di una sorgente.
-2. Scrivere i **Valori**{.ui}: un elenco, `0.1, 0.2, 0.5` (separato da `;` dove si usa la virgola decimale), oppure un intervallo
-   `0.1:0.5:0.1` (da, a, passo, ultimo valore incluso). La riga sotto il campo dice quante misure ne risultano (al massimo 200),
-   oppure che cosa non va.
-3. Premere **Aggiungi**{.ui}. Se l’esperimento rifiuta anche un solo valore non viene aggiunto nulla, e la finestra dice quale.
+1. Scegliere il **Parametro**{.ui}: può essere un parametro numerico oppure un’impostazione numerica di un blocco di canale,
+   come l’**Inizio** o la **Fine** di una sorgente.
+2. Scrivere i **Valori**{.ui}, come elenco (`0.1, 0.2, 0.5`, separati da `;` dove si usa la virgola decimale) oppure come
+   intervallo `0.1:0.5:0.1` (primo valore, ultimo valore e passo, con l’ultimo compreso). La riga sotto il campo indica quante
+   misure se ne ottengono (al massimo 200), oppure che cosa non va.
+3. Premere **Aggiungi**{.ui}. Se l’esperimento rifiuta anche un solo valore non viene aggiunto niente, e la finestra indica
+   quale valore è stato rifiutato.
 
-**Attesa tra una misura e l’altra**{.ui} (all’inizio spento) mette un punto di attesa tra ogni due misure: misura, attesa,
-misura, attesa, misura.
+**Attesa tra una misura e l’altra**{.ui}, inizialmente spento, inserisce un punto di attesa fra ogni coppia di misure
+consecutive: misura, attesa, misura, attesa, misura.
 
 ![Una serie che aspetta](../assets/pictures/series-wait.png)
 
 ### Quando la coda aspetta {#hold}
 
-La coda prosegue solo dopo una misura finita **Completata**. Al turno di ogni voce controlla che il banco sia pronto, che il modulo
-sia ancora valido e che il riepilogo sia quello conservato quando la voce è stata aggiunta.
+La coda va avanti solo se la misura precedente si è conclusa con esito **Completata**. Quando arriva il turno di una voce,
+controlla che il banco sia pronto, che il modulo sia ancora valido e che il riepilogo coincida con quello conservato al momento
+dell’aggiunta.
 
 ```mermaid
 flowchart LR
   T["Turno della voce"] --> B{"Banco pronto, modulo valido?"}
-  B -- sì --> S{"Riepilogo uguale?"}
+  B -- sì --> S{"Riepilogo invariato?"}
   S -- sì --> G["La misura parte"]
   B -- no --> W["La coda aspetta"]:::queue
   S -- no --> W
   classDef queue fill:#d9770626,stroke:#c27a0e
 ```
 
-La coda aspetta, e ne dice il motivo in ambra o in rosso, dopo una misura fermata (**Fermata a mano**), fallita (**Fallita: …**) o
-finita **NON in sicurezza**; quando la voce successiva non può partire (**Non si può avviare: …**); a un punto di attesa
-(**In attesa qui, come richiesto**); e quando il riepilogo differisce da quello conservato (**Quello che eseguirebbe è cambiato da
-quando è in coda**, con righe "Prima: …" e "Ora: …").
+La coda si ferma, e ne spiega il motivo in ambra o in rosso, nei casi seguenti:
 
-Non viene scartato niente. **Continua**{.ui} guarda di nuovo il banco e avvia la voce successiva; se il riepilogo differisce ancora, la
-coda aspetta di nuovo, quindi per avere quello nuovo si riprende la voce con **Modifica**{.ui} e la si aggiunge di nuovo.
-**Svuota la coda**{.ui} scarta ciò che aspetta e i punti di attesa (**Tienila**{.ui} annulla). Lasciando il progetto la coda viene
-spenta e le sue voci scartate.
+- dopo una misura fermata (**Fermata a mano**), fallita (**Fallita: …**) o conclusa **NON in sicurezza**;
+- quando la voce successiva non può partire (**Non si può avviare: …**);
+- a un punto di attesa (**In attesa qui, come richiesto**);
+- quando il riepilogo non coincide con quello conservato (**Quello che eseguirebbe è cambiato da quando è in coda**, seguito
+  dalle righe "Prima: …" e "Ora: …").
+
+In nessuno di questi casi si perde una voce. **Continua**{.ui} ricontrolla il banco e avvia la voce successiva; se però il
+riepilogo è ancora diverso, la voce va ripresa con **Modifica**{.ui} e aggiunta di nuovo. **Svuota la coda**{.ui} scarta
+tutto ciò che è in attesa, punti di attesa compresi (**Tienila**{.ui} annulla l’operazione). Uscendo dal progetto, infine, la
+coda si spegne e le sue voci vengono scartate.
 
 ### Punti di attesa {#hold-points}
 
-Un punto di attesa è una riga **Attendi qui**{.ui} tra due voci. La coda vi si ferma e riparte con **Continua**{.ui}, che toglie
-anche il punto di attesa.
+Un punto di attesa è una riga **Attendi qui**{.ui} inserita tra due voci. Arrivata lì, la coda si ferma e riparte con
+**Continua**{.ui}, che rimuove anche il punto di attesa.
 
 ![Una coda con due punti di attesa](../assets/pictures/queue-holds.png)
 
-- <kbd>H</kbd> su una voce, o **Attendi prima di questa misura**{.ui} nel suo menu **⋯**, mette un punto di attesa prima di essa;
-  di nuovo <kbd>H</kbd> o **Togli l’attesa prima di questa misura**{.ui} lo toglie.
-- Mentre una coda va, **Attendi dopo questa misura**{.ui} (<kbd>Ctrl H</kbd>) ne mette uno prima della misura successiva;
-  **Annulla**{.ui} lo toglie.
+- Per inserire un punto di attesa prima di una voce si preme <kbd>H</kbd> sulla voce, oppure si sceglie
+  **Attendi prima di questa misura**{.ui} dal suo menu **⋯**. Per toglierlo si preme di nuovo <kbd>H</kbd> o si sceglie
+  **Togli l’attesa prima di questa misura**{.ui}.
+- Mentre la coda è in esecuzione, **Attendi dopo questa misura**{.ui} (<kbd>Ctrl H</kbd>) ne inserisce uno prima della misura
+  successiva, e **Annulla**{.ui} lo toglie.
 
-??? note "Dettagli: punti di attesa"
-    Un punto di attesa si sposta e si toglie come una voce (<kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd>, <kbd>Canc</kbd> o la sua **×**). Non è
-    una misura, quindi **3 in attesa** non lo conta. Due non stanno mai accanto, e spariscono quando non aspetta più nessuna misura.
+??? note "Dettagli: come si comportano i punti di attesa"
+    Un punto di attesa si sposta e si elimina come una voce (<kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd>, <kbd>Canc</kbd> o la sua
+    **×**). Dato che non è una misura, però, non rientra nel conteggio **3 in attesa**. Due punti di attesa non stanno mai
+    uno accanto all’altro, e spariscono quando non resta nessuna misura in attesa.
 
-### Sapere quando la coda aspetta, lontano dalla finestra {#queue-tells}
+### Accorgersi che la coda si è fermata {#queue-tells}
 
-Ogni volta che la coda aspetta, il titolo della finestra comincia con "In attesa · ", la voce nella barra delle applicazioni chiede
-attenzione e, se NanoApp non è la finestra davanti, una notifica dice che cosa è successo ("Coda in attesa": "La misura 3 di 5
-attende. In attesa qui, come richiesto."). Lo stesso succede quando la coda finisce ("Coda finita"). Una misura singola non viene
-annunciata.
+Ogni volta che la coda si ferma ad aspettare, il titolo della finestra comincia con "In attesa · " e l’icona nella barra delle
+applicazioni chiede attenzione. Se NanoApp non è in primo piano compare anche una notifica che spiega che cosa è successo
+("Coda in attesa", con il testo "La misura 3 di 5 attende. In attesa qui, come richiesto."). Lo stesso avviene quando la coda
+finisce ("Coda finita"), mentre una misura singola non viene segnalata.
 
-**Avviso quando la coda si mette in attesa o finisce**{.ui} nelle [Impostazioni](settings.md#settings) spegne la notifica; il
-titolo e la barra delle applicazioni cambiano comunque.
+La notifica si disattiva spegnendo **Avviso quando la coda si mette in attesa o finisce**{.ui} nelle
+[Impostazioni](settings.md#settings); il titolo della finestra e la barra delle applicazioni, invece, cambiano comunque.
 
-Avanti: [guardare le misure](runs.md).
+Prossima pagina: [rivedere le misure fatte](runs.md).

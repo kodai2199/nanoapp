@@ -852,6 +852,7 @@ jobs:
             }
             winget settings --enable LocalArchiveMalwareScanOverride
             Invoke-Winget @('install', '--manifest', 'winget-files', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity', '--ignore-local-archive-malware-scan')
+            $installed = Get-Date
           } finally {
             Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
           }
@@ -879,9 +880,26 @@ jobs:
           $out = & (Join-Path $package.FullName 'python\python.exe') -m nanoapp --version
           $out
           if ($out -notmatch '^NanoApp ') { throw 'the installed package does not answer --version' }
+          # What the runs above wrote into the package's folder (it is meant to stay as unpacked), and its
+          # read-only files: winget's uninstall stopped on "remove_all: The directory is not empty" in python\.
+          $files = @(Get-ChildItem $package.FullName -Recurse -File -Force)
+          $written = @($files | Where-Object { $_.CreationTime -gt $installed -or $_.LastWriteTime -gt $installed })
+          "written into the package folder since the install: $($written.Count)"
+          $written | Select-Object -First 30 | ForEach-Object { "  $($_.FullName.Substring($package.FullName.Length)) $($_.Length) $($_.Attributes)" }
+          "read-only files in it: $(@($files | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReadOnly }).Count)"
           # uninstall looks the package up in every source, and the msstore source cancels it until its
           # agreements are accepted.
-          Invoke-Winget @('uninstall', '--manifest', 'winget-files', '--accept-source-agreements', '--disable-interactivity')
+          $uninstall = @('uninstall', '--manifest', 'winget-files', '--accept-source-agreements', '--disable-interactivity')
+          try {
+            Invoke-Winget $uninstall
+          } catch {
+            "left in the package folder after a failed uninstall:"
+            Get-ChildItem $package.FullName -Recurse -Force -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { "  $($_.FullName)" }
+            # A file written moments ago can still be held (a scan): one more try tells that from a lasting lock.
+            "uninstall again in 15 s"
+            Start-Sleep -Seconds 15
+            Invoke-Winget $uninstall
+          }
 
   # A release is a tag vX.Y.Z on master: its notes, the locked versions the scripts install with, the
   # scripts, and each system's zip. The installers and the package managers' zips ride along; their files go

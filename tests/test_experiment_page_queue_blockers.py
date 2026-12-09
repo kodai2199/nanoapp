@@ -105,3 +105,108 @@ def test_the_line_says_the_form_is_queued_once_it_is(experiments_screen: Make) -
         what="the line to say it is queued",
     )
     assert "add it to the queue" not in " ".join(screen.texts("startWaitLine"))
+
+
+def waiting_with(other: PageScreen, **values: str) -> None:
+    """The core's queue holds one run of the other experiment, from the form as it is."""
+    entry = run_fake.entries(0.1)[0]
+    mine = replace(
+        entry,
+        request=replace(
+            entry.request,
+            experiment=run_fake.RESISTANCE,
+            values={**dict(other.run.values), **values},
+        ),
+    )
+    core_says(other, entries=(mine,), on=True, position=0, total=1)
+
+
+def test_the_line_stops_saying_queued_once_the_form_differs_from_the_entry(
+    experiments_screen: Make,
+) -> None:
+    other = other_while_running(experiments_screen, ready=True)
+    screen = other.screen
+    waiting_with(other)
+    until(
+        lambda: (
+            screen.texts("startWaitLine") == ["Queued: starts when Transfer curve ends"]
+        ),
+        what="the line say it is queued",
+    )
+    other.run.setValue("duration", "30")
+    until(
+        lambda: (
+            screen.texts("startWaitLine")
+            == ["Starts when Transfer curve ends: add it to the queue"]
+        ),
+        what="the line ask to add the edited form",
+    )
+    waiting_with(other)
+    until(
+        lambda: (
+            screen.texts("startWaitLine") == ["Queued: starts when Transfer curve ends"]
+        ),
+        what="the line say the edited form is queued",
+    )
+
+
+def key_labels(page: PageScreen) -> list[str]:
+    found = page.screen.one("experimentPage").property("hints").toVariant()
+    return [str(h["label"]) for h in found]
+
+
+def test_the_key_bar_does_not_offer_add_to_queue_while_the_form_cannot_be_queued(
+    experiments_screen: Make,
+) -> None:
+    other = other_while_running(experiments_screen, ready=True)
+    assert key_labels(other)[0] == "add to queue"
+    other.run.setValue("duration", "abc")
+    until(lambda: other.run.ownBlocker.get("code") == "field", what="the field wrong")
+    other.screen.shown.settle()
+    assert "add to queue" not in key_labels(other)
+    other.run.setValue("duration", "30")
+    until(lambda: other.run.ownBlocker == {}, what="the field right")
+    other.screen.shown.settle()
+    assert key_labels(other)[0] == "add to queue"
+
+
+def test_the_refusal_to_queue_goes_once_the_form_is_fixed(
+    experiments_screen: Make,
+) -> None:
+    other = other_while_running(experiments_screen, ready=True)
+    screen = other.screen
+    other.run.setValue("duration", "abc")
+    until(lambda: other.run.ownBlocker.get("code") == "field", what="the field wrong")
+    screen.shown.key(Qt.Key.Key_Return, CTRL)
+    until(lambda: screen.items("experimentMessage"), what="the refusal shown")
+    assert "Could not add to the queue" in str(
+        screen.one("experimentMessage").property("text")
+    )
+    other.run.setValue("duration", "30")
+    until(lambda: other.run.ownBlocker == {}, what="the field right")
+    until(
+        lambda: (
+            not any(h.property("visible") for h in screen.items("experimentMessage"))
+        ),
+        what="the refusal gone",
+    )
+
+
+def test_an_emptied_queue_leaves_no_card_while_another_experiment_runs(
+    experiments_screen: Make,
+) -> None:
+    other = other_while_running(experiments_screen, ready=True)
+    screen = other.screen
+    waiting_with(other)
+    until(lambda: screen.items("queueCard"), what="the queue card")
+    core_says(other, entries=(), on=True, position=0, total=0)
+    until(lambda: screen.items("queueCard") == [], what="the queue card gone")
+
+
+def test_a_stop_that_finds_no_run_says_nothing(experiments_screen: Make) -> None:
+    """The run ended as Ctrl+. was pressed: there was nothing to stop, which is no fault."""
+    other = other_while_running(experiments_screen, ready=True)
+    screen = other.screen
+    other.run.refused.emit("stop", "no-run", "")
+    screen.shown.settle()
+    assert not any(h.property("visible") for h in screen.items("experimentMessage"))

@@ -71,9 +71,11 @@ FocusScope {
     readonly property var lineBlocker: root.elsewhere && !root.queueable ? Run.ownBlocker : root.blocker
     readonly property bool blocked: root.lineBlocker.code !== undefined
     readonly property var line: root.blocked ? ({ text: ExperimentWords.startLine(root.lineBlocker, root.parameters, ExperimentWords.finished(Run.busy, Run.state)),
-        action: ExperimentWords.startAction(root.lineBlocker) }) : ({ text: "", action: "" })
-    // This experiment already waits in the queue (a form just added, or an earlier one).
-    readonly property bool queuedHere: Queue.entries.some(entry => entry.kind === "run" && entry.experiment === root.ref)
+        action: ExperimentWords.startAction(root.lineBlocker, ExperimentWords.finished(Run.busy, Run.state)) }) : ({ text: "", action: "" })
+    // This form already waits in the queue (just added, or an earlier one with the same parameters),
+    // ... and as it stands now: an edit after it was added is another run, not yet in the queue.
+    readonly property bool queuedHere: Queue.entries.some(entry => entry.kind === "run" && entry.experiment === root.ref
+        && Object.keys(entry.values).every(name => Run.values[name] === undefined || String(Run.values[name]) === String(entry.values[name])))
     readonly property var problemTexts: {
         const found = {}
         for (const name of Object.keys(Run.problems))
@@ -127,7 +129,7 @@ FocusScope {
                     ...(root.holdsAfterShown ? [{ keys: [KeyLabels.ctrlH], label: qsTr("undo hold") }] : []),
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
         if (root.elsewhere)
-            return [{ keys: [KeyLabels.ctrlEnter], label: qsTr("add to queue") },
+            return [...(root.queueable ? [{ keys: [KeyLabels.ctrlEnter], label: qsTr("add to queue") }] : []),
                     { keys: [KeyLabels.esc], label: qsTr("all experiments") },
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
         if (root.afterRun)
@@ -407,9 +409,13 @@ FocusScope {
     Connections {
         target: Run
         function onRefused(action, code, detail) {
-            root.message = ExperimentWords.pageRefusal(action, code, detail, root.parameters)
+            const text = ExperimentWords.pageRefusal(action, code, detail, root.parameters)
+            if (text !== "")
+                root.message = text
         }
         function onUsedRolesChanged() { root.syncRoles() }
+        // a refusal is about the form it was said of: an edit takes it back
+        function onValuesChanged() { root.message = "" }
         function onRunShownChanged() { root.syncRoles() }
         function onPicksChanged() { root.syncRoles() }
         function onDone(action, detail) {

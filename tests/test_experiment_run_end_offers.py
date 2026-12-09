@@ -88,3 +88,20 @@ def test_the_other_page_and_the_list_card_clear_at_once_after_the_release(
     screen.shown.click(screen.one("backButton"))
     until(lambda: screen.cards() > 0, what="the list")
     until(lambda: card_status(screen) == "Ready", timeout=10, what="the card")
+
+
+def test_the_line_of_a_run_being_finished_has_no_link_to_that_run(
+    experiments_screen: Make,
+) -> None:
+    other = other_while_ending(experiments_screen)
+    screen = other.screen
+    until(
+        lambda: screen.texts("startLine") == ["Finishing the last run: Transfer curve"],
+        what="the page say last run finishing",
+    )
+    assert not any(h.property("visible") for h in screen.items("startAction"))
+    screen.shown.click(screen.one("backButton"))
+    until(lambda: screen.cards() > 0, what="the list")
+    names = [str(h.property("text")) for h in screen.items("experimentName")]
+    assert screen.action(names.index("Resistance over time")) == ""
+

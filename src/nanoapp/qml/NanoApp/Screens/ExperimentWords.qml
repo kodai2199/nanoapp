@@ -111,7 +111,7 @@ QtObject {
 
     // The way out of a blocker: "bench" (the Bench section), "run" (the page of the run that goes),
     // "prepare" (build the plugin's environment) or "" (none).
-    function blockerAction(blocker) {
+    function blockerAction(blocker, ended) {
         switch (blocker.code) {
         case "not-safe":
         case "missing-role":
@@ -124,7 +124,7 @@ QtObject {
         case "bench-busy":
             return "bench" // lint-ok: a code, not shown
         case "run-active":
-            return "run" // lint-ok: a code, not shown
+            return ended ? "" : "run" // lint-ok: a code, not shown (a run that is over has nowhere to go to)
         case "preparing":
             return "prepare" // lint-ok: a code, not shown
         default:
@@ -168,7 +168,7 @@ QtObject {
         const first = offer.blocker ?? {}
         if (first.code === undefined)
             return { tone: "ok", text: qsTr("Ready"), action: "" }
-        return { tone: first.code === "not-safe" ? "bad" : "warn", text: blocker(first, ended), action: blockerAction(first) }
+        return { tone: first.code === "not-safe" ? "bad" : "warn", text: blocker(first, ended), action: blockerAction(first, ended) }
     }
 
     // A refused action of the list, as one sentence.
@@ -395,8 +395,8 @@ QtObject {
     }
 
     // The way out of the line under Start: as the list's, and "zero" for outputs that are not at zero.
-    function startAction(blocker) {
-        return blocker.code === "output-not-zero" ? "zero" : blockerAction(blocker) // lint-ok: a code, not shown
+    function startAction(blocker, ended) {
+        return blocker.code === "output-not-zero" ? "zero" : blockerAction(blocker, ended) // lint-ok: a code, not shown
     }
 
     // A detail of `Run.refused` as a list: the JSON text of one (a blocker's), else the text alone in a list.
@@ -413,6 +413,9 @@ QtObject {
 
     // A refusal of the page, as one sentence; `action` the slot refused, `detail` the text `Run.refused` gave.
     function pageRefusal(action, code, detail, parameters) {
+        // a Stop, Pause or Resume that finds the run over (it ended as the key was pressed): nothing to say
+        if (["stop", "pause", "resume"].includes(action) && code === "no-run") // lint-ok: codes, not shown
+            return ""
         if (action === "start" || action === "confirmStart") {
             const list = listFrom(detail)
             switch (code) {

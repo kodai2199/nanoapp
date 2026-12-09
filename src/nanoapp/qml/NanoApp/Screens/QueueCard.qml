@@ -138,7 +138,8 @@ AppCard {
             : root.entries.length > 0 ? root.entries[Math.min(Math.max(root.focusedIndex, 0), root.entries.length - 1)].id : -1
     }
 
-    visible: Queue.waiting > 0 || Queue.on
+    // an empty queue shows only for the runs it starts itself (not while it waits for a run begun with Start)
+    visible: Queue.waiting > 0 || (Queue.on && (Queue.position > 0 || root.held || root.entries.length > 0))
 
 
     // Why the queue waits, in amber, and the two ways on.

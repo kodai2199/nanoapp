@@ -183,7 +183,7 @@ def _row(
 
 
 class Queue(Bridge):
-    """Several runs in a row. Properties: `entries` (`{id, kind, title, experiment, differs:
+    """Several runs in a row. Properties: `entries` (`{id, kind, title, experiment, values (the form's parameters, text and numbers), differs:
     [{name, label, value, unit, text, kind, ...}], confirmation, next}`: `kind` "run" or "hold",
     a hold point has no title, experiment, differs or confirmation, and `next` marks the first
     run; `confirmation` is the lines the user confirmed, in the app's language (a series is
@@ -348,6 +348,11 @@ class Queue(Bridge):
             "kind": "run",
             "title": in_language(entry.title, language),
             "experiment": entry.request.experiment,
+            "values": {
+                str(name): value
+                for name, value in entry.request.values.items()
+                if isinstance(value, str | int | float | bool)
+            },
             "differs": differs,
             "confirmation": [
                 keep_units(in_language(line, language))

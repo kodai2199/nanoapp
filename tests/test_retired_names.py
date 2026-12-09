@@ -349,7 +349,7 @@ def test_the_help_of_the_core_command_line_holds_no_retired_word() -> None:
 
 
 def test_the_help_of_the_sdk_command_line_holds_no_retired_word() -> None:
-    from nanoapp_sdk import cli
+    from nanoapp_sdk.tooling import cli
 
     for argv in (
         ["--help"],

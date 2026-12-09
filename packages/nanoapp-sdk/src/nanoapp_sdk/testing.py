@@ -7,22 +7,22 @@ import random
 import threading
 
 from nanoapp_sdk import kinds as _kinds
-from nanoapp_sdk._control import Control
-from nanoapp_sdk._engine import Result, _roles_data, _run_error, bind, execute
-from nanoapp_sdk._simfet import FetModel, drain_current, gate_current
-from nanoapp_sdk._form import (
+from nanoapp_sdk.runtime.control import Control
+from nanoapp_sdk.runtime.engine import Result, _roles_data, _run_error, bind, execute
+from nanoapp_sdk.tooling.simfet import FetModel, drain_current, gate_current
+from nanoapp_sdk.declare.form import (
     PluginError,
     build_form,
     run_check,
     run_confirm,
     run_layout,
 )
-from nanoapp_sdk.driver import driver
+from nanoapp_sdk.declare.driver import driver
 from nanoapp_sdk.errors import ParameterError
-from nanoapp_sdk.analysis import AnalysisSpec, input_sets
-from nanoapp_sdk.experiment import ExperimentSpec
-from nanoapp_sdk.manifest import check_plugin
-from nanoapp_sdk.params import check_values
+from nanoapp_sdk.declare.analysis import AnalysisSpec, input_sets
+from nanoapp_sdk.declare.experiment import ExperimentSpec
+from nanoapp_sdk.tooling.manifest import check_plugin
+from nanoapp_sdk.declare.params import check_values
 
 __all__ = [
     "FormError",

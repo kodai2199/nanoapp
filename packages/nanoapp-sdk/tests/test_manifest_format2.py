@@ -15,9 +15,9 @@ from nanoapp_sdk import (
     driver,
     experiment,
     kinds,
-    manifest,
 )
-from nanoapp_sdk.manifest import BEGIN, END
+from nanoapp_sdk.tooling import manifest
+from nanoapp_sdk.tooling.manifest import BEGIN, END
 
 
 class DC(kinds.Kind):

@@ -14,7 +14,7 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
-from nanoapp_sdk._form import PluginError, build_form, collect_form, run_check
+from nanoapp_sdk.declare.form import PluginError, build_form, collect_form, run_check
 
 
 class DC(kinds.Kind):

@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 import time
 
-from .errors import Aborted
+from nanoapp_sdk.errors import Aborted
 
 monotonic = time.monotonic  # looked up at each use, so a test can replace it
 POLL = 0.05  # longest real wait before the clock and the flags are read again

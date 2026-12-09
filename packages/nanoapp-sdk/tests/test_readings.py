@@ -16,8 +16,13 @@ from types import SimpleNamespace
 import pytest
 
 from nanoapp_sdk import driver, kinds
-from nanoapp_sdk._engine import Link
-from nanoapp_sdk._worker import READINGS_EVERY, _DriverWorker, _NotingLink, _Readings
+from nanoapp_sdk.runtime.engine import Link
+from nanoapp_sdk.transport.driver_dispatch import (
+    READINGS_EVERY,
+    _DriverWorker,
+    _NotingLink,
+    _Readings,
+)
 
 WAIT = 5
 

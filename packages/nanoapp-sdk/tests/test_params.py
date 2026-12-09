@@ -5,7 +5,7 @@ import math
 import pytest
 
 from nanoapp_sdk import DeclarationError, Param, ParameterError
-from nanoapp_sdk.params import check_value, check_values
+from nanoapp_sdk.declare.params import check_value, check_values
 
 
 def test_a_param_becomes_plain_data_with_only_the_keys_given():

@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from nanoapp_sdk.manifest import ExperimentSpec
+from nanoapp_sdk.tooling.manifest import ExperimentSpec
 
 from nanoapp_core import (
     awake,

@@ -18,7 +18,7 @@ from nanoapp_core import bench, errors, runner as runner_module
 from nanoapp_core.runstate import RunResult, RunState
 from nanoapp_core.runner import SaveTo, Runner, RunSettings
 from nanoapp_core.errors import Refused
-from nanoapp_sdk._protocol import RemoteError
+from nanoapp_sdk.transport.protocol import RemoteError
 
 HERE = Path(__file__).resolve().parent
 

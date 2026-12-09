@@ -7,8 +7,10 @@ import sys
 
 import pytest
 
-from nanoapp_sdk import cli, manifest
-from nanoapp_sdk.cli import main
+from nanoapp_sdk.tooling import cli
+
+from nanoapp_sdk.tooling import manifest
+from nanoapp_sdk.tooling.cli import main
 
 PROJECT = """\
 [project]

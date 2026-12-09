@@ -677,7 +677,7 @@ def test_versions_json_lists_releases_newest_first_then_master(tmp_path: Path) -
         {"version": "0.10.0", "title": "0.10.0", "aliases": ["latest"]},
         {"version": "0.9.0", "title": "0.9.0", "aliases": []},
         {"version": "0.2.1", "title": "0.2.1", "aliases": []},
-        {"version": "master", "title": "master (development)", "aliases": []},
+        {"version": "master", "title": "master", "aliases": []},
     ]
     assert listing(out, "en") == expected
     assert listing(out, "it") == expected
@@ -696,7 +696,7 @@ def test_latest_is_a_copy_of_the_newest_release(tmp_path: Path) -> None:
 def test_latest_is_master_while_no_release_exists(tmp_path: Path) -> None:
     out = published(tmp_path, ["master"])
     assert listing(out) == [
-        {"version": "master", "title": "master (development)", "aliases": ["latest"]}
+        {"version": "master", "title": "master", "aliases": ["latest"]}
     ]
     page = out / "it" / "latest" / "index.html"
     assert "master it index.html" in page.read_text(encoding="utf-8")

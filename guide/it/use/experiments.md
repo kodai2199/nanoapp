@@ -1,174 +1,187 @@
 # Esperimenti
 
-Un esperimento è un tipo di misura, per esempio una curva di trasferimento. Arriva in un plugin e ha un modulo di valori e un
-grafico. NanoApp include la curva di trasferimento, la curva IV e un source meter simulato; per aggiungere, aggiornare o nascondere
-plugin vedi [I plugin nelle Impostazioni](plugins.md).
+Un esperimento è un tipo di misura, come la curva di trasferimento: arriva con un plugin e mette a disposizione un modulo da
+compilare e un grafico. Insieme a NanoApp arrivano la curva di trasferimento, la curva IV e un source meter simulato; come si
+aggiungono, si aggiornano o si nascondono i plugin è spiegato in [I plugin nelle Impostazioni](plugins.md).
 
 !!! abstract "In breve"
-    La schermata Esperimenti ha una scheda per esperimento, e ogni scheda dice se l’esperimento può partire. Si apre una scheda per
-    compilarne il modulo, che parte dai valori dell’ultima misura di quell’esperimento. **Avvia**{.ui} resta spento finché un campo è
-    sbagliato.
+    Nella schermata Esperimenti ogni esperimento ha una scheda, che indica anche se può partire. Aprendo la scheda si arriva al
+    modulo, già compilato con i valori dell’ultima misura fatta con quell’esperimento. Finché un campo contiene un valore
+    sbagliato, **Avvia**{.ui} resta disattivato.
 
 ## Scegliere un esperimento {#choose}
 
-Premere **Esperimenti**{.ui} nella barra laterale, oppure <kbd>2</kbd>. Il sottotitolo conta le schede ("1 esperimento trovato") e,
-se un plugin è danneggiato, dice quanti non si possono leggere.
+Premere **Esperimenti**{.ui} nella barra laterale, oppure <kbd>2</kbd>. Il sottotitolo riporta quante schede ci sono ("1
+esperimento trovato") e, se qualche plugin è danneggiato, quante non si riescono a leggere.
 
-![La lista degli esperimenti](../assets/pictures/experiments.png)
+![L’elenco degli esperimenti](../assets/pictures/experiments.png)
 
-Una scheda mostra:
+Su ogni scheda compaiono:
 
-- il nome dell’esperimento e il suo plugin, con la versione;
-- **Serve**: i ruoli che usa, raggruppati per tipo, per esempio "Serve gate e drain (source meter)". Sono i ruoli a cui sono stati
-  dati dei canali sul [banco di misura](bench.md#roles);
-- se può partire: **Pronto**{.ui} in verde, oppure in ambra con il motivo e un link per sistemarlo;
-- l’etichetta **Ultimo aperto**{.ui} sull’esperimento eseguito per ultimo in questo progetto. La lista si apre con quella scheda
-  selezionata, o con la prima se il progetto non ha ancora misure.
+- il nome dell’esperimento e il plugin da cui proviene, con la versione;
+- **Serve**, cioè i ruoli che l’esperimento usa, raggruppati per tipo ("Serve gate e drain (source meter)"): sono gli stessi
+  ruoli a cui si assegnano i canali sul [banco di misura](bench.md#roles);
+- se l’esperimento può partire: **Pronto**{.ui} in verde, altrimenti il motivo in ambra con un link per risolvere il problema;
+- l’etichetta **Ultimo aperto**{.ui}, sull’esperimento usato per ultimo in questo progetto. L’elenco si apre con questa scheda
+  già selezionata, oppure con la prima se nel progetto non c’è ancora nessuna misura.
 
-Si apre una scheda con un clic, oppure con <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>↵</kbd>. Il grande pulsante in alto dice che cosa fa
-<kbd>↵</kbd>: **Apri**{.ui} o **Prepara**{.ui}, con il nome dell’esperimento. Anche una scheda che non può partire si apre; la sua
-pagina dice perché. **Vai al banco di misura**{.ui} (o <kbd>1</kbd>) porta al banco.
+Per aprire una scheda basta un clic, oppure ci si sposta con <kbd>↑</kbd> <kbd>↓</kbd> e si preme <kbd>↵</kbd>. Il pulsante
+grande in alto indica che cosa farà <kbd>↵</kbd>: **Apri**{.ui} o **Prepara**{.ui}, seguito dal nome dell’esperimento. Anche una
+scheda che non può partire si apre, e la sua pagina spiega il perché. Per tornare al banco c’è **Vai al banco di misura**{.ui}
+(o <kbd>1</kbd>).
 
-??? note "Dettagli: perché una scheda non può partire"
+??? note "Dettagli: perché un esperimento non può partire"
     | La scheda dice | Che cosa fare |
     |---|---|
     | **Serve gate: nessun canale scelto** | Scegliere sul banco un canale per il ruolo. |
-    | **smu1 non è connesso** | Connettere lo strumento sul banco. |
+    | **smu1 non è connesso** | Connettere lo strumento dal banco. |
     | **gate non ha limiti** oppure **ha limiti incompleti** | Impostare i tre limiti di sicurezza, oppure accettare di lavorare senza limiti. |
     | **gate è a 2.000 V: portare prima le uscite a zero** | Premere **Tutte le uscite a 0 V**{.ui}. |
-    | **Sources 1 lasciato acceso a 0.500 V: azzerarlo dal banco** | Una misura precedente ha lasciato acceso quel canale. Premere **Azzera**{.ui} sul banco (vedi [Un canale lasciato acceso](bench.md#kept)). |
-    | **Una misura è in corso: Curva di trasferimento** | Attendere, oppure premere **Vai alla misura**{.ui}. |
-    | **NON in sicurezza: smu1 potrebbe essere ancora sotto tensione** | Controllare lo strumento e portarlo a zero sul banco. |
-    | **Plugin non ancora preparato (solo la prima volta)** | Premere **Prepara**{.ui}; vedi [più sotto](#prepare). |
-    | **Il banco di misura è occupato** | Ricontrollare fra un momento. |
+    | **Sources 1 lasciato acceso a 0.500 V: azzerarlo dal banco** | Una misura precedente ha lasciato acceso quel canale: premere **Azzera**{.ui} sul banco (si veda [Un canale lasciato acceso](bench.md#kept)). |
+    | **Una misura è in corso: Curva di trasferimento** | Aspettare che finisca, oppure premere **Vai alla misura**{.ui}. |
+    | **NON in sicurezza: smu1 potrebbe essere ancora sotto tensione** | Controllare lo strumento e portarlo a zero dal banco. |
+    | **Plugin non ancora preparato (solo la prima volta)** | Premere **Prepara**{.ui}, come spiegato [più avanti](#prepare). |
+    | **Il banco di misura è occupato** | Riprovare tra un momento. |
 
-### Filtrare la lista {#filter}
+### Filtrare l’elenco {#filter}
 
-Con molti esperimenti si scrive in **Filtra gli esperimenti**{.ui}, oppure si preme <kbd>F3</kbd>. Il filtro cerca le parole del
-nome dell’esperimento e del plugin (per un plugin danneggiato, il nome del file), e il sottotitolo diventa "1 su 2 esperimenti".
-<kbd>Esc</kbd> svuota il filtro, un secondo <kbd>Esc</kbd> torna alla lista. Se nulla corrisponde, **Svuota il filtro**{.ui} mostra di
-nuovo tutte le schede.
+Quando gli esperimenti sono molti conviene scrivere in **Filtra gli esperimenti**{.ui}, a cui si arriva anche con <kbd>F3</kbd>.
+Il filtro confronta le parole con il nome dell’esperimento e con quello del plugin (o con il nome del file, se il plugin è
+danneggiato), e il sottotitolo diventa "1 su 2 esperimenti". Il primo <kbd>Esc</kbd> cancella il filtro, il secondo riporta
+all’elenco. Se nessuna scheda corrisponde, **Svuota il filtro**{.ui} le fa ricomparire tutte.
 
 ### Preparare un plugin la prima volta {#prepare}
 
-Ogni plugin gira in un ambiente suo, costruito una volta sola. La scheda dice **Plugin non ancora preparato (solo la prima volta)**;
-premere **Prepara**{.ui}. La scheda mostra **Preparazione del plugin (solo la prima volta)** con il tempo trascorso e un link
-**Annulla**{.ui}, poi **Pronto**{.ui}. La costruzione richiede il programma `uv` ([installarlo](https://docs.astral.sh/uv/getting-started/installation/)
-se manca).
+Ogni plugin gira in un ambiente tutto suo, che viene costruito una volta sola. Finché non è pronto, la scheda dice
+**Plugin non ancora preparato (solo la prima volta)**: basta premere **Prepara**{.ui}. Durante la costruzione la scheda mostra
+**Preparazione del plugin (solo la prima volta)** con il tempo trascorso e un link **Annulla**{.ui}, e alla fine diventa
+**Pronto**{.ui}. Per costruire l’ambiente serve il programma `uv`, da
+[installare](https://docs.astral.sh/uv/getting-started/installation/) se sul computer non c’è.
 
-### Quando non c’è niente, o qualcosa è rotto {#empty}
+### Se non c’è nessun esperimento o un plugin è danneggiato {#empty}
 
-- **Nessun esperimento installato**{.ui}: NanoApp non ha trovato nessun plugin. La schermata indica la cartella in cui metterli;
-  **Apri la cartella**{.ui} la mostra nel gestore file e **Aggiorna**{.ui} cerca di nuovo.
-- **Non si può aprire**{.ui} su una scheda: il plugin è danneggiato (la scheda dice **Non elencato come esperimento**). **Dettagli**{.ui}
-  (o <kbd>D</kbd>) mostra che cosa non va, da riferire a chi ha scritto il plugin.
-- **I plugin si cercano in**{.ui}, sotto le schede, elenca le cartelle esistenti in cui NanoApp cerca: prima la cartella `plugins`
-  di NanoApp stesso, poi quella nella cartella delle impostazioni. Ognuna è un link che la mostra nel gestore file.
+- **Nessun esperimento installato**{.ui} vuol dire che NanoApp non ha trovato nessun plugin. La schermata indica la cartella in
+  cui metterli: **Apri la cartella**{.ui} la mostra nel gestore dei file e **Aggiorna**{.ui} ripete la ricerca.
+- **Non si può aprire**{.ui} su una scheda indica un plugin danneggiato (la scheda dice anche **Non elencato come esperimento**).
+  **Dettagli**{.ui} (o <kbd>D</kbd>) mostra che cosa non va, così da poterlo riferire a chi ha scritto il plugin.
+- **I plugin si cercano in**{.ui}, sotto le schede, elenca le cartelle in cui NanoApp cerca, purché esistano: per prima la
+  cartella `plugins` di NanoApp stesso, poi quella che si trova nella cartella delle impostazioni. Facendo clic su una cartella
+  la si apre nel gestore dei file.
 
 ## Compilare il modulo {#form}
 
-La pagina di un esperimento ha un modulo: un campo per ogni parametro nella scheda **Parametri**{.ui}, con l’unità accanto al valore
-e a volte una riga di aiuto. La maggior parte dei parametri sono numeri; alcuni sono una scelta da una lista, o un interruttore.
+La pagina di un esperimento contiene un modulo. Nella scheda **Parametri**{.ui} c’è un campo per ogni parametro, con l’unità di
+misura accanto al valore e, a volte, una riga di spiegazione. Quasi tutti i parametri sono numeri; alcuni si scelgono da un
+elenco, altri sono interruttori.
 
-I campi partono dai valori dell’ultima misura di questo esperimento nel progetto (il campione, dalla misura più recente del
-progetto), oppure dai valori predefiniti dell’esperimento se non ce n’è. **Predefiniti**{.ui} rimette i valori dell’esperimento.
+All’apertura i campi riportano i valori dell’ultima misura fatta con questo esperimento nel progetto (il campione, invece, viene
+dalla misura più recente del progetto); se non ce ne sono, si parte dai valori predefiniti dell’esperimento, che si possono
+comunque ripristinare in qualsiasi momento con **Predefiniti**{.ui}.
 
-![Il modulo di un esperimento, prima della misura](../assets/pictures/run-form.png)
+![Il modulo di un esperimento prima di avviare la misura](../assets/pictures/run-form.png)
 
-Un valore sbagliato è spiegato sotto il suo campo, e **Avvia**{.ui} resta spento con una riga che nomina il campo.
+Se un valore è sbagliato, il motivo compare sotto il campo; **Avvia**{.ui} resta disattivato e una riga indica quale campo
+correggere.
 
-??? note "Dettagli: che cosa dice il modulo di un campo"
-    | Dice | Significa |
+??? note "Dettagli: i messaggi sotto i campi"
+    | Il campo dice | Significato |
     |---|---|
     | **inserire un valore** | Il campo è vuoto. |
-    | **non è un numero** | Il testo non è un numero. |
-    | **un numero intero** | Il parametro deve essere un intero, come 21. |
-    | **almeno 0.001 V** | Sotto il valore più basso che l’esperimento accetta. |
-    | **al massimo 100 V** | Sopra il più alto che accetta. |
-    | **scegliere uno della lista** | Un parametro a lista non ha una scelta valida. |
+    | **non è un numero** | Il testo scritto non è un numero. |
+    | **un numero intero** | Il parametro vuole un intero, come 21. |
+    | **almeno 0.001 V** | Il valore è sotto il minimo accettato dall’esperimento. |
+    | **al massimo 100 V** | Il valore è sopra il massimo accettato. |
+    | **scegliere uno della lista** | In un parametro a scelta non è selezionata un’opzione valida. |
 
-Sotto **Parametri**{.ui}, **Più di una misura?**{.ui} contiene **Aggiungi alla coda**{.ui} e **Aggiungi una serie…**{.ui}: vedi
-[la coda](run.md#queue).
+Sotto **Parametri**{.ui}, nel riquadro **Più di una misura?**{.ui}, ci sono **Aggiungi alla coda**{.ui} e
+**Aggiungi una serie…**{.ui}, descritti in [la coda](run.md#queue).
 
 ### Scegliere i canali {#roles-card}
 
-Un esperimento che lavora con strumenti di più tipi, come lo sweep lock-in, ha una scheda **Canali**{.ui} sopra **Parametri**{.ui},
-con un blocco per ruolo. Un ruolo offre i canali che gli sono stati dati sul [banco](bench.md#roles), con i loro limiti; qui si
-sceglie quali usa questa misura. Un canale non serve mai due ruoli, quindi uno preso da un altro ruolo non viene offerto.
+Gli esperimenti che usano strumenti di tipi diversi, come lo sweep lock-in, hanno sopra **Parametri**{.ui} una scheda
+**Canali**{.ui}, con un blocco per ogni ruolo. Ogni ruolo propone, con i rispettivi limiti, i canali che gli sono stati
+assegnati sul [banco](bench.md#roles), e qui si sceglie quali usare in questa misura. Siccome un canale non può mai servire due
+ruoli, quelli già presi da un altro ruolo non vengono proposti.
 
-![Il modulo dello sweep lock-in: la scheda Canali sopra i parametri](../assets/pictures/run-lockin-form.png)
+![Il modulo dello sweep lock-in, con la scheda Canali sopra i parametri](../assets/pictures/run-lockin-form.png)
 
-Un ruolo ha una di tre forme:
+Un ruolo può presentarsi in tre modi:
 
-- **Un canale**: una casella con il canale, per esempio `lockin1 · ref`.
-- **Un canale, oppure nessuno**: la stessa casella con **Nessuno**{.ui} per primo. Sceglierlo fa partire la misura senza quello
-  strumento, e l’esperimento lascia fuori le sue colonne.
-- **Una lista**: un titolo con quanti canali prende, per esempio **Sorgenti (da 0 a 6)**, e un blocco per canale. Il pulsante
-  tratteggiato **Aggiungi Sorgente DC** aggiunge il prossimo canale libero, **×** toglie un blocco, <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd>
-  lo spostano e <kbd>Canc</kbd> lo rimuove. **Nessun canale libero.**{.ui} compare quando tutti i canali di quel tipo sono in uso.
+- **Un canale**: una casella con il canale scelto, ad esempio `lockin1 · ref`.
+- **Un canale, oppure nessuno**: la stessa casella, ma con **Nessuno**{.ui} come prima voce. Scegliendo **Nessuno**{.ui} la
+  misura parte senza quello strumento e l’esperimento non scrive le colonne che lo riguardano.
+- **Un elenco**: un titolo con il numero di canali ammessi, ad esempio **Sorgenti (da 0 a 6)**, e un blocco per ogni canale. Il
+  pulsante tratteggiato **Aggiungi: Sorgente DC** aggiunge il primo canale libero, **×** toglie un blocco, <kbd>Alt ↑</kbd>
+  <kbd>Alt ↓</kbd> lo spostano e <kbd>Canc</kbd> lo elimina. Quando tutti i canali di quel tipo sono occupati compare
+  **Nessun canale libero.**{.ui}.
 
-Un blocco può avere **impostazioni sue** sotto il canale. Nell’immagine ogni sorgente ha **Uso** (**fixed**, **inner** o **outer**) e i
-campi che ci vanno insieme: un **Valore** per una sorgente fissa, **Inizio**, **Fine** e **Punti** per un asse (vedi [campi che compaiono
-quando servono](#when)). Ogni blocco ha i suoi valori. La coda, una serie e la registrazione della misura li conservano come ogni
-altro valore.
+Sotto il canale, un blocco può avere anche delle **impostazioni proprie**. Nell’immagine ogni sorgente ha un campo **Uso**
+(**Fisso**, **Interno** o **Esterno**) e i campi che ne dipendono: un **Valore** se la sorgente è fissa, **Inizio**, **Fine** e
+**Punti** se fa da asse (si veda [Campi che compaiono quando servono](#when)). I valori sono distinti per ogni blocco, e la coda,
+le serie e la registrazione della misura li conservano come tutti gli altri.
 
-Quando l’esperimento permette di scegliere che cosa succede a un canale alla fine, il blocco ha **Alla fine**{.ui}:
+Se l’esperimento lascia decidere che cosa fare di un canale alla fine della misura, il blocco ha anche **Alla fine**{.ui}:
 
-- **Azzera**{.ui} riporta il canale a 0 V quando la misura finisce;
-- **Lascia acceso**{.ui} lo lascia alla sua tensione con l’uscita accesa. La riga del risultato lo dice ("gate lasciato acceso a 1.200 V") e
-  il banco mostra il canale come [lasciato acceso](bench.md#kept).
+- con **Azzera**{.ui} il canale torna a 0 V quando la misura termina;
+- con **Lascia acceso**{.ui} resta alla tensione a cui si trova, con l’uscita accesa. La riga con l’esito lo segnala ("gate
+  lasciato acceso a 1.200 V"), e sul banco il canale risulta [lasciato acceso](bench.md#kept).
 
-Dove un canale può solo restare acceso, come il riferimento di un lock-in, non c’è niente da scegliere. Un canale lasciato acceso
-adesso mostra "lasciato acceso a 0.500 V" nel suo blocco.
+Per i canali che possono soltanto restare accesi, come il riferimento di un lock-in, non c’è niente da scegliere. Se un canale è
+già stato lasciato acceso, il suo blocco lo indica con "lasciato acceso a 0.500 V".
 
-![Una misura finita che ha lasciato acceso il suo gate](../assets/pictures/run-done-kept.png)
+![Una misura conclusa che ha lasciato acceso il gate](../assets/pictures/run-done-kept.png)
 
-### Chiudere i campi usati di rado {#groups}
+### Chiudere i campi che servono di rado {#groups}
 
-Un modulo lungo è diviso in gruppi con un titolo (nell’immagine **Reference** e **Tempi**). Un gruppo che parte chiuso mostra il
-titolo e **Mostra altro**{.ui}; **Mostra meno**{.ui} lo richiude. NanoApp ricorda ogni gruppo finché il programma resta aperto. Un
-gruppo chiuso si apre da solo quando uno dei suoi campi è sbagliato.
+Un modulo lungo è diviso in gruppi, ciascuno con un titolo (nell’immagine, **Reference** e **Tempi**). Un gruppo chiuso mostra
+soltanto il titolo e **Mostra altro**{.ui}, mentre **Mostra meno**{.ui} lo richiude. NanoApp si ricorda quali gruppi sono aperti
+finché il programma non viene chiuso, e un gruppo chiuso si apre da solo se uno dei suoi campi contiene un valore sbagliato.
 
 ### Campi che compaiono quando servono {#when}
 
-Alcuni campi servono solo per certi valori di un altro: un **Valore** per una sorgente fissa, **Inizio**, **Fine** e **Punti** per una
-che fa uno sweep. Cambiando **Uso** i campi cambiano. Un campo nascosto non viene controllato, non viene salvato con la misura e non
-viene offerto a una [serie](run.md#series).
+Alcuni campi hanno senso solo per certi valori di un altro campo: un **Valore** per una sorgente fissa, **Inizio**, **Fine** e
+**Punti** per una sorgente che fa uno sweep. Quando si cambia **Uso**, quindi, cambiano anche i campi. Un campo nascosto non viene
+controllato, non viene salvato con la misura e non si può usare in una [serie](run.md#series).
 
 ### Usare un file come parametro {#file}
 
-Un parametro può essere un file, per esempio un elenco di valori di gate. **Scegli…**{.ui} lo legge subito, così l’esperimento può
-controllarne il contenuto; il campo mostra poi nome e dimensione. Il modulo dice se il file non si può leggere, è troppo grande o è
-di un tipo sbagliato.
+Un parametro può anche essere un file, ad esempio un elenco di valori di gate. **Scegli…**{.ui} legge il file subito, in modo
+che l’esperimento ne possa controllare il contenuto, e il campo mostra poi nome e dimensione del file. Se il file non si può
+leggere, è troppo grande o non è del tipo giusto, il modulo lo segnala.
 
-Se il file cambia sul disco dopo la scelta, il campo dice "cambiato sul disco" e offre **Rileggi**{.ui}. Finché non viene premuto non
-cambia niente: la misura usa esattamente ciò che il modulo ha controllato. All’avvio NanoApp copia il file nella cartella della misura.
+Quando il file viene modificato sul disco dopo essere stato letto, il campo lo segnala con "cambiato sul disco" e propone
+**Rileggi**{.ui}. Finché non lo si preme non cambia nulla, perché la misura usa esattamente il contenuto che il modulo ha
+controllato. Quando la misura parte, NanoApp copia il file nella sua cartella.
 
-![Un modulo con un file, e il riepilogo che chiede di confermare](../assets/pictures/run-confirm-form.png)
+![Un modulo con un file e il riepilogo da confermare](../assets/pictures/run-confirm-form.png)
 
-### Vedere che cosa scriverà la misura {#writes}
+### Vedere quali colonne scriverà la misura {#writes}
 
-Sotto il modulo, "Scrive:" elenca le colonne della tabella della misura, per esempio "Scrive: gate, X, Y". Segue il modulo: lasciando
-fuori uno strumento facoltativo, o trasformando una sorgente in un asse, le colonne cambiano. Sono le colonne del CSV e dei grafici.
+Sotto il modulo, la riga "Scrive:" elenca le colonne della tabella che la misura produrrà, ad esempio "Scrive: gate, X, Y".
+L’elenco segue il modulo: se si esclude uno strumento facoltativo o si trasforma una sorgente in un asse, le colonne cambiano.
+Sono le stesse colonne che finiscono nel CSV e nei grafici.
 
-### I controlli dell’esperimento {#own-problems}
+### I controlli propri dell’esperimento {#own-problems}
 
-Oltre ai limiti di ogni campo, un esperimento può controllare il modulo nel suo insieme, per esempio che l’armonica per la frequenza
-resti entro ciò che il lock-in sa fare. Un problema compare in rosso sotto il campo che riguarda e tiene spento **Avvia**{.ui}. Il
-controllo gira nel programma dell’esperimento mentre si scrive, quindi il messaggio può arrivare con un attimo di ritardo.
+Oltre ai limiti dei singoli campi, un esperimento può controllare il modulo nel suo complesso, per esempio verificare che
+l’armonica moltiplicata per la frequenza resti entro quello che il lock-in è in grado di fare. Se qualcosa non va, il problema
+compare in rosso sotto il campo interessato e **Avvia**{.ui} resta disattivato. Poiché il controllo viene eseguito dal programma
+dell’esperimento mentre si scrive, il messaggio può arrivare con un attimo di ritardo.
 
 ### Confermare prima della misura {#before-run}
 
-Alcuni esperimenti mostrano prima un riepilogo. **Avvia**{.ui} (o <kbd>Ctrl ↵</kbd>) apre allora **Prima di questa misura**{.ui}, che
-elenca che cosa sta per succedere: il campione, il numero di punti, la durata, che le uscite saranno accese. Il riepilogo lo prepara
-l’esperimento mentre si aspetta.
+Alcuni esperimenti, prima di partire, mostrano un riepilogo. In questo caso **Avvia**{.ui} (o <kbd>Ctrl ↵</kbd>) apre la finestra
+**Prima di questa misura**{.ui}, che elenca che cosa sta per succedere: il campione, il numero di punti, la durata, il fatto che
+le uscite verranno accese. Il riepilogo lo prepara l’esperimento sul momento, mentre si aspetta.
 
-- <kbd>Ctrl ↵</kbd> o **Avvia**{.ui} fa partire la misura. <kbd>↵</kbd> da solo no: il cursore parte su **Annulla**{.ui}.
-- **Annulla**{.ui} o <kbd>Esc</kbd> chiude la finestra e non avvia niente.
+- <kbd>Ctrl ↵</kbd> o **Avvia**{.ui} fanno partire la misura. <kbd>↵</kbd> da solo no, perché all’apertura il pulsante
+  selezionato è **Annulla**{.ui}.
+- **Annulla**{.ui} o <kbd>Esc</kbd> chiudono la finestra senza avviare niente.
 
-Un esperimento senza riepilogo parte subito. La coda conserva il riepilogo con ogni voce e lo richiede prima che la voce parta; vedi
-[quando la coda aspetta](run.md#hold).
+Un esperimento senza riepilogo parte subito. Nella coda, ogni voce conserva il proprio riepilogo e lo ripropone prima di
+partire, come spiegato in [quando la coda aspetta](run.md#hold).
 
-**Dettagli (facoltativi)**{.ui} sotto il modulo dà un nome alla misura; vedi [Una misura](run.md#details).
+Per dare un nome alla misura c’è **Dettagli (facoltativi)**{.ui}, sotto il modulo, descritto in
+[Dare un nome alla misura](run.md#details).
 
-Avanti: [fare una misura](run.md).
+Prossima pagina: [eseguire una misura](run.md).

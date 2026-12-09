@@ -159,6 +159,7 @@ Item {
                         }
                         BenchScreen {
                             id: bench
+                            windowActions: root.win.actions
                             anchors.fill: parent
                             visible: root.win.inProject && Shell.section === "bench"
                             prevItem: nav.lastTop

@@ -11,8 +11,8 @@ extra_css = ["assets/guide.css"]
 # its own copy from unpkg, so the diagrams draw from disk.
 extra_javascript = ["assets/vendor/mermaid/mermaid.min.js"]
 nav = [
-  { "Contents" = "index.md" },
-  { "Using nanoapp" = [
+  { "Introduction" = "index.md" },
+  { "Using NanoApp" = [
       { "Install and update" = "use/install.md" },
       { "First run" = "use/start.md" },
       { "The bench" = "use/bench.md" },

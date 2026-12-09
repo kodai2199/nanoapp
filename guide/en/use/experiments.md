@@ -1,172 +1,171 @@
 # Experiments
 
-An experiment is a kind of measurement, for example a transfer curve. Experiments come in plugins; NanoApp lists the ones it
-finds. Each one has a form of values and a plot.
+An experiment is a kind of measurement, for example a transfer curve. It comes in a plugin and has a form of values and a plot.
+NanoApp ships the transfer curve and the IV curve, and a simulated source meter; to add, update or hide plugins, see
+[Plugins in Settings](plugins.md).
 
-NanoApp comes with two experiments, the transfer curve and the IV curve, and with an instrument model, the simulated source
-meter. They are plugins in the `plugins` folder of NanoApp itself, the first entry under **Plugins are looked for in**{.ui} at the
-bottom of the Experiments screen. Plugins you add go in the `plugins` folder of your settings folder, the second entry. NanoApp
-lists only the folders that exist. To add, update or hide plugins without handling a folder yourself, use **Settings**{.ui}, **Plugins**{.ui}
-(see [Plugins in Settings](plugins.md)).
+!!! abstract "At a glance"
+    The Experiments screen has one card per experiment, and each card says whether it can start. Open one to fill in its form.
+    The form starts from your last run of that experiment. **Start**{.ui} stays off while a field is wrong.
 
 ## Choose an experiment {#choose}
 
-Press **Experiments**{.ui} in the side bar, or press <kbd>2</kbd>. The screen lists one card for each experiment. The
-subtitle counts them, for example "1 experiment found".
+Press **Experiments**{.ui} in the side bar, or <kbd>2</kbd>. The subtitle counts the cards ("1 experiment found") and, when a
+plugin is damaged, how many cannot be read.
 
 ![The list of experiments](../assets/pictures/experiments.png)
 
 A card shows:
 
-- the experiment's name, and the plugin it comes from, with its version;
-- **Needs**: the roles it uses and their kind, for example "Needs gate and drain (source meters)". These are the roles you
+- the experiment's name, and its plugin with the version;
+- **Needs**: the roles it uses, grouped by kind, for example "Needs a gate and a drain (Source meter)". They are the roles you
   gave channels on the [bench](bench.md#roles);
-- one line that says if it can start, with a dot: green **Ready**{.ui}, or amber with the reason it cannot, and a link that
-  takes you to fix it;
-- tag **Last opened**{.ui} on the experiment you ran last in this project. The list opens with that card selected, or with the first
-  card when the project has no run yet (cards follow the order of the plugins' names). It may not be the one you want: click the
-  card, or move with <kbd>↑</kbd> <kbd>↓</kbd>.
+- whether it can start: green **Ready**{.ui}, or amber with the reason and a link to fix it;
+- the tag **Last opened**{.ui} on the experiment you ran last in this project. The list opens with that card selected, or with
+  the first one when the project has no run yet.
 
-The reasons you can meet, and what to do:
+Click a card, or move with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>↵</kbd>. The big button at the top says what <kbd>↵</kbd>
+does: **Open**{.ui} or **Prepare**{.ui}, with the experiment's name. A card that cannot start still opens; its page says why.
+**Go to the bench**{.ui} (or <kbd>1</kbd>) takes you to the bench.
 
-| The card says | What to do |
-|---|---|
-| **Needs gate: no channel chosen** | Choose a channel for the role on the bench. |
-| **smu1 is not connected** | Connect the instrument on the bench. |
-| **gate has no limits** or **has incomplete limits** | Set the three safety limits, or accept working without limits. |
-| **gate is at 2.000 V: bring outputs to zero first** | Press **All outputs to 0 V**{.ui}. |
-| **Sources 1 held at 0.500 V: zero it on the bench** | An earlier run left that channel on. Press **Zero**{.ui} on the bench (see [A channel that is held](bench.md#held)). |
-| **A run is going: Transfer curve** | Wait for it, or go to it with **Go to the run**{.ui}. |
-| **NOT safe: smu1 may still be live** | Look at the instrument and bring it to zero on the bench. |
-| **Plugin not prepared yet (first time only)** | Press **Prepare**{.ui}; see below. |
-| **The bench is busy** | Wait a moment and look again. |
+??? note "Details: why a card cannot start"
+    | The card says | What to do |
+    |---|---|
+    | **Needs gate: no channel chosen** | Choose a channel for the role on the bench. |
+    | **smu1 is not connected** | Connect the instrument on the bench. |
+    | **gate has no limits** or **has incomplete limits** | Set the three safety limits, or accept working without limits. |
+    | **gate is at 2.000 V: bring outputs to zero first** | Press **All outputs to 0 V**{.ui}. |
+    | **Sources 1 held at 0.500 V: zero it on the bench** | An earlier run left that channel on. Press **Zero**{.ui} on the bench (see [A channel that is held](bench.md#held)). |
+    | **A run is going: Transfer curve** | Wait, or press **Go to the run**{.ui}. |
+    | **NOT safe: smu1 may still be live** | Look at the instrument and bring it to zero on the bench. |
+    | **Plugin not prepared yet (first time only)** | Press **Prepare**{.ui}; see [below](#prepare). |
+    | **The bench is busy** | Check again in a moment. |
 
-The link on the card, **Go to the bench**{.ui}, takes you to the bench (you can also press <kbd>1</kbd>). A card that cannot
-start can still be opened; its page says why.
+### Filter the list {#filter}
 
-Open an experiment by clicking its card, or by moving to it with <kbd>↑</kbd> <kbd>↓</kbd> and pressing <kbd>↵</kbd>. The big
-button at the top says what <kbd>↵</kbd> does: it reads **Open**{.ui} and the experiment's name, or **Prepare**{.ui} and its name.
+With many experiments, type in **Filter experiments**{.ui} or press <kbd>F3</kbd>. It matches the words of the experiment's name
+and plugin (for a damaged plugin, its file name), and the subtitle becomes "1 of 2 experiments". <kbd>Esc</kbd> clears the filter,
+and a second <kbd>Esc</kbd> goes back to the list. When nothing matches, **Clear the filter**{.ui} shows every card again.
 
-### The first time: prepare a plugin {#prepare}
+### Prepare a plugin the first time {#prepare}
 
-Each plugin runs in an environment of its own. The first time you open an experiment, NanoApp must build it. The card says
-**Plugin not prepared yet (first time only)**, and the button says **Prepare**{.ui}. Press it. While it works, the card says
-**Preparing plugin (first time only)** with the time passed, and a **Cancel**{.ui} link. This needs the program `uv`
-installed on the computer; if you do not have it, [install uv](https://docs.astral.sh/uv/getting-started/installation/) first. When it is done the card says **Ready**{.ui}. You will not have to wait again.
+Each plugin runs in an environment of its own, built once. The card says **Plugin not prepared yet (first time only)**; press
+**Prepare**{.ui}. The card shows **Preparing plugin (first time only)** with the time passed and a **Cancel**{.ui} link, then
+**Ready**{.ui}. The build needs the program `uv` ([install it](https://docs.astral.sh/uv/getting-started/installation/) if the
+computer has none).
 
 ### When there is nothing, or something is broken {#empty}
 
-- **No experiments installed yet**{.ui}: NanoApp found no plugin. The screen says in which folder to put them. **Open folder**{.ui}
+- **No experiments installed yet**{.ui}: NanoApp found no plugin. The screen names the folder to put them in; **Open folder**{.ui}
   shows it in the file manager and **Refresh**{.ui} looks again.
-- A card tagged **Cannot be opened**{.ui}: its plugin is damaged. The card says **Not listed as an experiment**. Press
-  **Details**{.ui} (or <kbd>D</kbd>) to read what is wrong, and show it to whoever wrote the plugin.
-- The line **Plugins are looked for in**{.ui} under the cards lists the folders NanoApp searches. Each is a link that shows the
-  folder in the file manager.
+- **Cannot be opened**{.ui} on a card: its plugin is damaged (the card says **Not listed as an experiment**). **Details**{.ui}
+  (or <kbd>D</kbd>) shows what is wrong, to pass on to the plugin's author.
+- **Plugins are looked for in**{.ui}, under the cards, lists the folders NanoApp searches that exist: the `plugins` folder of
+  NanoApp itself first, then the one in your settings folder. Each is a link that shows it in the file manager.
 
 ## Fill the form {#form}
 
-An experiment's page has a form: one field for each parameter, in a card called **Parameters**{.ui}. Each field shows its
-unit beside the value, and may have a line of help under it. The fields start with the experiment's own default values.
-**Defaults**{.ui} puts them back.
+The page of an experiment has a form: one field per parameter in the card **Parameters**{.ui}, with its unit beside the value
+and sometimes a line of help. Most parameters are numbers; a few are a choice from a list, or a switch.
+
+The fields start with the values of your last run of this experiment in the project (the sample from the project's newest run),
+or the experiment's own defaults when there is none. **Defaults**{.ui} puts the experiment's own values back.
 
 ![The form of an experiment, before the run](../assets/pictures/run-form.png)
 
-Most parameters are numbers. A few are a choice from a list, or a switch. If a value is wrong, the form says why under the field:
+A wrong value is explained under its field, and **Start**{.ui} stays off with a line naming the field.
 
-| It says | It means |
-|---|---|
-| **enter a value** | The field is empty. |
-| **not a number** | You typed something that is not a number. |
-| **a whole number** | The parameter must be a whole number, like 21. |
-| **at least 0.001 V** | The value is below the lowest the experiment accepts. |
-| **at most 100 V** | The value is above the highest it accepts. |
+??? note "Details: what the form says about a field"
+    | It says | It means |
+    |---|---|
+    | **enter a value** | The field is empty. |
+    | **not a number** | The text is not a number. |
+    | **a whole number** | The parameter must be an integer, like 21. |
+    | **at least 0.001 V** | Below the lowest value the experiment accepts. |
+    | **at most 100 V** | Above the highest it accepts. |
+    | **choose one of the list** | A list parameter has no valid choice. |
 
-While any field is wrong, **Start**{.ui} is off and a line under it says which field is not valid.
+Below **Parameters**{.ui}, **More than one run?**{.ui} holds **Add to queue**{.ui} and **Add a series…**{.ui}: see
+[the queue](run.md#queue).
 
-### The Channels card {#roles-card}
+### Choose the channels {#roles-card}
 
-An experiment that works with instruments of several kinds, such as the lock-in sweep, has a second card above
-**Parameters**{.ui}: **Channels**{.ui}. It holds one block for each role of the experiment. The channels it offers are the ones you
-gave the role on the [bench](bench.md#roles), with their limits; here you choose which of them this run uses.
+An experiment that works with instruments of several kinds, such as the lock-in sweep, has a card **Channels**{.ui} above
+**Parameters**{.ui}, with one block per role. A role offers the channels you gave it on the [bench](bench.md#roles), with their
+limits; here you pick which ones this run uses. A channel never serves two roles, so one taken by another role is not offered.
 
 ![The form of the lock-in sweep: the Channels card above the parameters](../assets/pictures/run-lockin-form.png)
 
-A role comes in three shapes:
+A role has one of three shapes:
 
-- **One channel.** A box with the channel, for example `lockin1 · ref`. It is always there.
-- **One channel, or none.** The same box, with **None**{.ui} first in its list. Choose **None**{.ui} to run without that
-  instrument; the experiment then leaves its columns out.
-- **A list.** A heading with the count it takes, for example **Sources (0 to 6)**, and one block for each channel you
-  picked. Press the dashed **Add a DC source** to add the next free channel, and the **×** on a block to take it off. Press
-  <kbd>Alt ↑</kbd> or <kbd>Alt ↓</kbd> on a block to move it, <kbd>Del</kbd> to remove it. When every channel of that kind is
-  used, a line under it says **No free channel.**{.ui}. One channel never serves two roles, so a channel taken by another role is not offered.
+- **One channel**: a box with the channel, for example `lockin1 · ref`.
+- **One channel, or none**: the same box with **None**{.ui} first. Choosing it runs without that instrument, and the experiment
+  leaves its columns out.
+- **A list**: a heading with the count it takes, for example **Sources (0 to 6)**, and a block per channel. The dashed
+  **Add a DC source** adds the next free channel, **×** takes a block off, <kbd>Alt ↑</kbd> <kbd>Alt ↓</kbd> move it and
+  <kbd>Del</kbd> removes it. **No free channel.**{.ui} appears when all channels of that kind are in use.
 
-A block can carry **settings of its own**, in a row under its channel. In the picture, each source has **Use**
-(**fixed**, **inner** or **outer**), and then the fields that go with it: a **Value** for a fixed source, **Start**{.ui},
-**Stop**{.ui} and **Points**{.ui} for an axis (see [Fields that appear when needed](#when)). Each block has its own values, so
-two sources can do different things. The queue, a series and the run's record keep them like any other value.
+A block can carry **settings of its own** under its channel. In the picture each source has **Use** (**fixed**, **inner** or
+**outer**) and the fields that go with it: a **Value** for a fixed source, **Start**{.ui}, **Stop**{.ui} and **Points**{.ui} for
+an axis (see [fields that appear when needed](#when)). Each block has its own values. The queue, a series and the run's record
+keep them like any other value.
 
-When the experiment lets you choose what happens to a channel at the end, the block has **At the end**{.ui} with
-**Zero**{.ui} and **Hold**{.ui}. **Zero**{.ui} brings the channel back to 0 V when the run ends, as always. **Hold**{.ui} leaves it at
-its voltage with the output on; the result line says so ("gate held at 1.200 V") and the bench shows the channel as
-[held](bench.md#held). When a channel can only be held, such as the reference of a lock-in, there is no choice to make.
-Under a channel that is held now, the block says "held at 0.500 V".
+When the experiment lets you choose what happens to a channel at the end, the block has **At the end**{.ui}:
+
+- **Zero**{.ui} brings the channel to 0 V when the run ends;
+- **Hold**{.ui} leaves it at its voltage with the output on. The result line says so ("gate held at 1.200 V") and the bench
+  shows the channel as [held](bench.md#held).
+
+Where a channel can only be held, such as the reference of a lock-in, there is nothing to choose. A channel held now shows "held
+at 0.500 V" in its block.
 
 ![A finished run that held its gate](../assets/pictures/run-done-held.png)
 
-### Groups {#groups}
+### Fold the rarely used fields {#groups}
 
-A long form is split into groups, each with a heading: in the picture, **Reference** and **Timing**. A group that
-starts folded shows only its heading and **Show more**{.ui}; press it to open the fields, and
-**Show less**{.ui} folds them again. Use it for settings you rarely touch. NanoApp remembers how you left each group while the
-program runs. A folded group opens by itself when one of its fields is wrong, so you never miss the reason **Start**{.ui} is off.
+A long form is split into groups with a heading (in the picture, **Reference** and **Timing**). A group that starts folded shows
+its heading and **Show more**{.ui}; **Show less**{.ui} folds it again. NanoApp remembers each group until the program closes.
+A folded group opens by itself when one of its fields is wrong.
 
 ### Fields that appear when needed {#when}
 
-Some fields matter only for some values of another field. They appear when they matter and are gone when they do not: a
-**Value** for a source that is fixed, **Start**{.ui}, **Stop**{.ui} and **Points**{.ui} for one that sweeps. Change **Use** and the
-fields change. A field you cannot see is not checked, is not saved with the run and is not offered to a [series](run.md#series).
+Some fields matter only for certain values of another: a **Value** for a fixed source, **Start**{.ui}, **Stop**{.ui} and
+**Points**{.ui} for one that sweeps. Change **Use** and the fields change. A hidden field is not checked, not saved with the run
+and not offered to a [series](run.md#series).
 
-### A file {#file}
+### Use a file as a parameter {#file}
 
-A parameter can be a file, for example a list of gate values. The field has **Choose…**{.ui}, and after you choose, the file's name
-and its size. NanoApp reads the file at that moment, so the experiment can check what is in it; the form says if it cannot read it or
-if it is too big, or of the wrong kind.
+A parameter can be a file, for example a list of gate values. **Choose…**{.ui} reads it at once, so the experiment can check its
+content; the field then shows the name and size. The form says if the file cannot be read, is too big, or is of the wrong kind.
 
-If the file changes on disk after you chose it, the field says "changed on disk" and offers **Read again**{.ui}. Nothing changes until you
-press it: the run uses exactly what the form checked. When the run starts, NanoApp keeps a copy of the file in the run's folder, so
-you can always see what the run used.
+If the file changes on disk afterwards, the field says "changed on disk" and offers **Read again**{.ui}. Nothing changes until
+it is pressed: the run uses exactly what the form checked. At start NanoApp copies the file into the run's folder.
 
 ![A form with a file, and the summary that asks you to confirm](../assets/pictures/run-confirm-form.png)
 
-### What the run will write {#writes}
+### See what the run will write {#writes}
 
-Under the form a line starting "Writes:" lists the columns of the run's table, for example "Writes: gate, X, Y". It follows
-the form: leave an optional instrument out, or turn a source into an axis, and the columns change. It is what you will find in
-the CSV and in the plots.
+Under the form, "Writes:" lists the columns of the run's table, for example "Writes: gate, X, Y". It follows the form: leave out
+an optional instrument or turn a source into an axis and the columns change. They are the columns of the CSV and the plots.
 
-### The experiment's own problems {#own-problems}
+### The experiment's own checks {#own-problems}
 
-Besides the limits of each field, an experiment can check the form as a whole: for example that the harmonic times the
-frequency stays below what the lock-in can do. A problem it finds appears under the field it concerns, in red, like the others
-(see the table above), and **Start**{.ui} stays off until it is gone. The check runs in the experiment's own program while you
-type, so the message may come a moment after you stop.
+Besides each field's limits, an experiment can check the form as a whole, for example that the harmonic times the frequency
+stays within what the lock-in can do. A problem appears in red under the field it concerns and keeps **Start**{.ui} off. The
+check runs in the experiment's own program while you type, so the message may lag a moment.
 
-### Before this run {#before-run}
+### Confirm before the run {#before-run}
 
-Some experiments ask you to look once more before they start. Press **Start**{.ui} (or <kbd>Ctrl ↵</kbd>) and a dialog, **Before this run**{.ui},
-lists what is about to happen: the sample, how many points, how long it will take, that the outputs will be on.
+Some experiments show a summary first. **Start**{.ui} (or <kbd>Ctrl ↵</kbd>) then opens **Before this run**{.ui}, listing what
+is about to happen: the sample, the number of points, the duration, that outputs will be on. The experiment makes the summary
+while you wait.
 
-- <kbd>Ctrl ↵</kbd> or **Start**{.ui} starts the run. <kbd>↵</kbd> alone does not: the focus begins on **Cancel**{.ui}, so a quick
-  tap on <kbd>↵</kbd> cannot start a measurement.
+- <kbd>Ctrl ↵</kbd> or **Start**{.ui} starts the run. <kbd>↵</kbd> alone does not: the focus begins on **Cancel**{.ui}.
 - **Cancel**{.ui} or <kbd>Esc</kbd> closes the dialog and starts nothing.
-- The summary is made by the experiment while you wait; if it takes a moment, the dialog says so.
 
-When you add the run to the queue instead, or [a series](run.md#series), the summary is kept with each entry and the queue does not stop
-to ask. See [The queue](run.md#queue).
+An experiment without a summary starts at once. The queue keeps the summary with each entry and asks for it again before the
+entry starts; see [when the queue waits](run.md#hold).
 
-If the experiment has no summary, **Start**{.ui} starts at once, as it always did.
-
-Under the form, **Details (optional)**{.ui} lets you name the run; see [A run](run.md#details).
+**Details (optional)**{.ui} under the form names the run; see [A run](run.md#details).
 
 Next: [make a run](run.md).

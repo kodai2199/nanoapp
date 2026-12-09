@@ -1,124 +1,130 @@
-# Roles and their settings
+# Roles and settings
 
-A role is an instrument argument of your experiment. Until now each role was one channel and always
-there. This page shows the other shapes: a role that may be left empty, a role that takes a list of
-channels, settings that each picked channel carries, and what happens to a channel when the run ends.
+So far every role was one channel, always required. A role can also be optional or take a list of
+channels, carry settings for each picked channel, and say what happens to the channel when the run
+ends.
+
+!!! abstract "At a glance"
+    - `X | None = None`: optional role. `list[X] = Roles(...)`: any number of channels.
+    - `each=` a `Settings` class gives every picked channel its own parameters.
+    - `at_end` says whether a channel returns to zero or may stay where it is.
 
 The examples come from the lock-in sweep, a test experiment that sweeps up to six DC sources and
-reads a lock-in, with a voltmeter if you want one.
+reads a lock-in and, if wanted, a voltmeter.
 
 ## The declaration {#declaration}
 
-Read the arguments after `run`. Each one that has a kind as its annotation is a role.
+The arguments after `run`; each one is an annotation that is a kind.
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:declaration"
 ```
 
-- `lockin: LockIn` is the shape you know: one channel, always required.
-- `sources: list[DCSource] = Roles(...)` is a list: the user picks from zero to six DC sources.
-- `meter: Voltmeter | None = None` is optional: the user may leave it empty.
+- `lockin: LockIn`: the familiar shape, one channel, required.
+- `sources: list[DCSource] = Roles(...)`: a list; the user picks zero to six DC sources.
+- `meter: Voltmeter | None = None`: optional; the user may leave it empty.
 
-The `LockIn`, `DCSource` and `Voltmeter` here are kinds. Where they come from is in
-[A driver](driver.md#own-kind) and [Using a kind from another plugin](driver.md#other-plugin).
+`LockIn`, `DCSource` and `Voltmeter` are kinds, declared as in [A kind of your own](driver.md#own-kind)
+and [Using a kind from another plugin](driver.md#other-plugin).
 
 ## One channel, or none {#optional}
 
-Write `X | None = None` and the role is optional. On the form the role shows **None**{.ui} until the
-user picks a channel. In your code the argument is the channel, or `None` when nothing was picked:
+`X | None = None` makes the role optional. The form shows **None**{.ui} until the user picks a channel.
+The argument is the channel, or `None` when nothing is picked:
 
-- Test it with `if meter is not None:` before you call it, and add its column only then (see
+- Test `if meter is not None:` before calling it, and add its column only then (see
   [Columns and plots from the parameters](layout.md)).
-- The default is always `None`: an optional role has no other.
+- The default is always `None`; no other default is allowed.
 
-Why: a run can then do without an instrument, and the form says so instead of asking for a channel
+The run can then do without the instrument, and the form says so instead of asking for a channel
 that is not needed.
 
 ## A list of channels {#lists}
 
-A list role is written `list[X] = Roles(min=0, max=None, each=..., at_end=...)`.
+A list role is `list[X] = Roles(min=0, max=None, each=..., at_end=...)`, all keyword arguments.
 
-- `min` and `max` bound how many channels the run picks. `max=None` means no upper bound. The
-  default `min` is 0.
-- `each` is a `Settings` class: the settings every picked channel carries. See below.
-- `at_end` says which endings the role allows. See [At the end](#endings).
-- `label` and `help` are texts for the form, as for a `Param`.
+- `min` and `max` bound how many channels the run takes; `max=None` means no upper bound.
+- `each`: a `Settings` class, the settings every picked channel carries ([below](#settings)).
+- `at_end`: the endings the role allows ([At end](#endings)).
+- `label` and `help`: texts of the form, as for `Param`.
 
-Your function gets a list, in the order the user picked the channels. The list is empty when the
-user picked none and `min` is 0. On the form the role shows one row for each channel, an add button
-that names the kind ("Add a DC source") and a button to take a row off.
+The function receives a list in the order the user picked, empty when none was picked and `min` is 0.
+The form shows one row per channel, a button **Add a DC source** named after the kind, and a button
+to take a row off. One channel never fills two roles: the form offers only free channels. The count is
+checked before the run starts, so the code never sees fewer than `min` or more than `max`.
 
-One channel never fills two roles: the form offers only the channels that are free. The count is checked before the run starts, so your code never sees fewer
-than `min` or more than `max`.
+### Run it without the app {#try}
+
+`python -m nanoapp_sdk run` wires roles on the SDK's simulated source meter, with `--role sources=a,b`
+or one `--role` per channel for a list role. That reaches source-meter roles (and `kinds.Raw`) only. A lock-in or any other kind goes through
+`testing.run(experiment, roles={...})` with a driver object, such as the simulated lock-in of
+`plugins/sim-lock-in`; a list role takes a list of `(driver, channel)` pairs, a third item adding the
+settings ([Testing](testing.md)). Without `roles`, `testing.run` binds only source-meter and `Raw`
+roles, and refuses any other kind.
 
 ## Settings for each channel {#settings}
 
-Some facts belong to the channel and not to the whole experiment: whether a source stays fixed or
-sweeps, from where to where, in how many points. Put them in a `Settings` class. It looks like the
-arguments of an experiment: each attribute is a `Param` with its type.
+Some facts belong to a channel, not to the experiment: whether a source is fixed or swept, from where
+to where, in how many points. A `Settings` class holds them. It looks like the arguments of an experiment:
+each attribute is a `Param` of its type.
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:settings"
 ```
 
-Pass it as `each=Source` and every row of the list gets these fields, typed, with their limits and
-their labels in both languages. The `when` of the fields (see [The form](form.md#when)) shows
-"Value" only for a fixed source, and the sweep fields only for an axis.
+Passed as `each=Source`, it gives every row of the list the fields, with types, limits and labels in both
+languages. With `when` ([The form](form.md#when)) the form shows "Value" only for a fixed source and the
+sweep fields only for a swept one.
 
-Your experiment reads them from the channel itself:
+The experiment reads them from the channel:
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:settings-read"
 ```
 
-`source.settings.use` and `source.settings.value` are what the user wrote in that source's row. A
-field that is hidden by its `when` is not there: read it only under the same condition.
+`source.settings.use` and `source.settings.value` are what the user wrote in that source's row. A field
+hidden by its `when` is not there: read it only under the same condition. A `File` parameter cannot be a
+setting. The queue, series and run record keep settings like any parameter, and a series can run one
+entry per value of a source's setting.
 
-A `File` parameter cannot be a setting.
+Settings sit on the role, not in a long list of parameters, so that adding a source brings its settings
+and removing it takes them away. The experiment's `check` reads `source.settings.use` with no matching of
+"source 3" to "start source 3".
 
-The queue, a series and the run record keep the settings like any parameter. A series can run one
-entry for each value of a source's setting, too.
+## At end: zero or hold {#endings}
 
-Why settings sit on the role and not in a long list of parameters: you add a source, its settings
-come with it, and you take it off, they go. The experiment's check reads `source.settings.use` and
-needs no matching up of "source 3" with "start of source 3".
+When a run ends, every channel it used goes to its safe state: a DC source walks back to 0 V. A kind
+can allow another ending, **hold**, which leaves the channel at its value with the output on. A lock-in's
+own reference, for example, is never switched off: it can only be held.
 
-## At the end: zero or hold {#endings}
-
-When a run ends, every channel it used goes to its safe state. For a DC source that is a walk back to
-0 V. A kind can also allow another ending: **hold**, which leaves the channel at its value with its
-output on. A lock-in's own reference, for example, is never switched off: it only holds.
-
-The driver's kind says which endings it allows, and the first is the default. The role can narrow
-that, and the form offers the endings both allow:
+The driver's kind lists the endings it allows, the first being the default. A role can narrow that, and
+the form offers the endings both allow:
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/holds/holds.py:ending"
 ```
 
 - `at_end=("hold", "zero")` on a role says the run may do either, and holds by default.
-- When a role allows both, the form shows **At the end**{.ui} with **Zero**{.ui} and **Hold**{.ui}, for
-  each channel. When it allows only one, there is no choice to show.
-- `Role(...)` holds the options of a single role, and `Roles(...)` of a list. They take the
-  same `each`, `at_end`, `label` and `help`.
+- When a role allows both, the form shows **At the end**{.ui} with **Zero**{.ui} and **Hold**{.ui} for each
+  channel; when it allows one, no choice is shown.
+- `Role(...)` holds the options of a single role and `Roles(...)` of a list; both take `each`, `at_end`,
+  `label` and `help`.
 
 What the user sees:
 
-- **Zero** walks the channel to its safe value, as it always did.
-- **Hold** leaves the channel where it is. The result of the run says so (for example "gate held
+- **Zero** walks the channel to its safe value, as always.
+- **Hold** leaves the channel where it is. The result of the run says so (for example "gate held at
   1.20 V"), the run's record keeps it, and the bench shows the channel as held, with a **Zero**{.ui}
   button.
-- A held channel belongs to the next run that picks it. That run starts from the held value, and
-  its record says so. Any other run that wants the channel is refused ("aux1 held at 0.50 V: zero it
-  on the bench"), and the queue holds there with that reason.
+- A held channel belongs to the next run that picks it: the run starts from the held value and its
+  record says so. Any other run that wants the channel is refused ("aux1 held at 0.50 V: zero it on
+  the bench"), and the queue holds, with the reason.
 
-Why: a lock-in measurement often needs a gate that stays on between two runs, and a quiet refusal
-is safer than a surprise voltage.
+A lock-in measurement often needs the gate to stay on between two runs, and a refusal is safer than a
+surprise voltage. Nothing of this is written in the experiment: the SDK applies the ending when the
+function returns, fails or is stopped, and the code never sets the held state itself.
 
-You write nothing for any of this. The SDK does the ending when your function returns, fails or is
-stopped, and your code never sets the held state itself.
-
-In tests, `testing.run` returns `result.held`, the channels that ended held; see
-[Testing](testing.md).
+`testing.run(..., at_end={...})` chooses the ending in a test and `result.held` lists the channels left
+held ([Testing](testing.md)).
 
 Next: [the form](form.md).

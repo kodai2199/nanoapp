@@ -1,248 +1,246 @@
 # Il banco di misura
 
-Il **Banco di misura**{.ui} è il posto dove dici a NanoApp che cosa hai sul tavolo. Ha due parti:
+!!! abstract "In breve"
+    Gli **strumenti** sono del computer e valgono per tutti i progetti; i **ruoli** sono del progetto. A ogni ruolo
+    richiesto da un esperimento (per esempio `gate` e `drain`) si assegnano un canale di uno strumento e i relativi
+    limiti di sicurezza. L'esperimento parte quando tutti i suoi ruoli hanno un canale connesso e dei limiti.
 
-- **Strumenti · questo PC**: gli strumenti collegati a questo computer. Tutti i progetti di questo computer vedono la stessa lista.
-- **Ruoli · questo progetto**: quale canale di quale strumento fa quale parte in questo progetto, ciascuno con i suoi limiti di
-  sicurezza. Un ruolo è un nome che un esperimento usa per qualcosa che gli serve, per esempio `gate` e `drain` per una curva di
-  trasferimento.
+```mermaid
+flowchart LR
+  subgraph PC["Questo PC · smu1"]
+    a["canale a"]:::hw
+    b["canale b"]:::hw
+    c["canale c"]:::hw
+  end
+  subgraph PR["Questo progetto"]
+    g["gate · max 25 V"]:::project
+    d["drain · max 1 V"]:::project
+  end
+  a --> g
+  b --> d
+  classDef hw fill:#12926a26,stroke:#12926a
+  classDef project fill:#2563eb1f,stroke:#2563eb
+```
 
-Un esperimento parte solo quando ogni ruolo che gli serve ha un canale, lo strumento è connesso e i limiti sono impostati.
-Sotto il titolo, il banco dice sempre che cosa fare dopo, per esempio **Prossimo passo: aggiungi uno strumento.**; il grande
-pulsante in alto a destra fa quel passo. Su un banco vuoto i tre passi sono schede numerate: **Aggiungi uno strumento**{.ui},
-**Scegli i canali**{.ui} e **Imposta limiti**{.ui}.
+Il **Banco di misura**{.ui} ha due parti:
 
-Quando il primo strumento è sul banco, le schede spariscono. Tre pulsanti sotto il titolo, 1 **Strumenti**{.ui},
-2 **Ruoli**{.ui} e 3 **Limiti di sicurezza**{.ui}, saltano a ciascuna parte e mostrano una spunta quando quella parte è a posto;
-quando tutte e tre sono a posto spariscono. Il grande pulsante cambia con il passo: **Scegli il canale**{.ui}, poi
-**Imposta limiti**{.ui}, poi **Scegli un esperimento**{.ui}.
+- **Strumenti · questo PC**: gli strumenti collegati al computer.
+- **Ruoli · questo progetto**: quale canale svolge quale parte nel progetto, ciascuno con i suoi limiti. Un ruolo è il
+  nome con cui un esperimento indica ciò che gli serve.
+
+Sotto il titolo il banco indica il passo successivo, per esempio **Prossimo passo: aggiungi uno strumento.**; il grande
+pulsante in alto a destra lo esegue. Su un banco vuoto i passi sono tre schede numerate (**Aggiungi uno strumento**{.ui},
+**Scegli i canali**{.ui}, **Imposta limiti**{.ui}); in seguito tre pulsanti, **Strumenti**{.ui}, **Ruoli**{.ui} e
+**Limiti di sicurezza**{.ui}, portano a ciascuna parte e mostrano una spunta quando è a posto.
 
 ![Un banco di misura pronto](../assets/pictures/bench.png)
 
-## Attivare gli strumenti simulati {#simulated}
+## Provare con gli strumenti simulati {#simulated}
 
-Puoi imparare tutto quello che c'è in questa pagina senza hardware. NanoApp include un **source meter simulato**: uno strumento
-finto che risponde come uno vero, con tre canali: `a` e `b` sono il gate e il drain di un transistor inventato, e `c` è un diodo. Tutto quello che produce porta l'etichetta **Simulato**{.ui}.
+NanoApp include un **source meter simulato**, che risponde come uno strumento reale. I suoi canali: `a` e `b` sono gate e
+drain di un transistor fittizio, `c` è un diodo. Tutto ciò che produce porta l'etichetta **Simulato**{.ui}.
 
-All'inizio è spento. Finché è spento e non è installato nessun altro modello di strumento, un banco vuoto dice
-**Nessun modello di strumento tra cui scegliere**{.ui}. Accendilo in uno di questi due modi:
+All'inizio è spento. Si attiva con **Mostra gli strumenti simulati**{.ui} sul banco vuoto, oppure dalle
+**Impostazioni**{.ui} (<kbd>Ctrl ,</kbd>), voce **Strumenti simulati**{.ui}, **Attivo**{.ui}. L'impostazione vale per tutto il
+computer, non per un progetto, e riapre il banco: conviene farlo prima di ogni altra cosa. Vedi
+[Impostazioni](settings.md#settings).
 
-- premi **Mostra gli strumenti simulati**{.ui} su quel banco vuoto; oppure
-- premi <kbd>Ctrl ,</kbd> per aprire le **Impostazioni**{.ui}, trova **Strumenti simulati**{.ui} e scegli **Attivo**{.ui}.
-
-Accendere o spegnere l'interruttore riapre il banco, quindi fallo prima di impostare qualsiasi cosa. L'impostazione appartiene al
-computer, non a un progetto. Vedi [Impostazioni](settings.md#settings).
-
-Se il banco dice ancora che non ci sono modelli di strumento, mancano dei plugin. I modelli di strumento arrivano nei plugin; il
-banco dice in quali cartelle NanoApp cerca, e **Aggiorna**{.ui} cerca di nuovo. Vedi
-[Un plugin non compare](problems.md#plugin-problems).
+Se il banco non elenca ancora modelli, mancano dei plugin: il banco indica le cartelle in cui NanoApp cerca e
+**Aggiorna**{.ui} ripete la ricerca. Vedi [Un plugin non compare](problems.md#plugin-problems).
 
 ## Aggiungere uno strumento {#add-instrument}
 
-1. Premi **Aggiungi strumento**{.ui} (<kbd>Ctrl I</kbd>).
-2. Il pannello inizia subito la ricerca (**Ricerca in corso…**{.ui}). Ogni strumento trovato compare sotto **Trovati**{.ui} con il
-   suo indirizzo. I source meter simulati sono `SIM::1` e `SIM::2`.
-3. Scegline uno. Il pannello compila **Modello**{.ui}, **Indirizzo**{.ui} e un **Nome**{.ui}, `smu1` per il primo source meter.
-4. Cambia il nome, se vuoi. Premi **Aggiungi**{.ui} (<kbd>↵</kbd>).
-
-Un nuovo strumento dice **Non connesso**{.ui} finché non scegli uno dei suoi canali per un ruolo: sceglierlo connette lo
-strumento (vedi [Dare un canale ai ruoli](#roles)).
+1. Premere **Aggiungi strumento**{.ui} (<kbd>Ctrl I</kbd>). Il pannello avvia subito la ricerca ed elenca ciò che trova sotto
+   **Trovati**{.ui}. I source meter simulati vanno da `SIM::1` a `SIM::4`.
+2. Selezionare uno strumento. Il pannello compila **Modello**{.ui}, **Indirizzo**{.ui} e un **Nome**{.ui} (`smu1` per il
+   primo source meter).
+3. Se serve, modificare il nome e premere **Aggiungi**{.ui} (<kbd>↵</kbd>).
 
 ![Il pannello Aggiungi strumento, qui alla seconda aggiunta: SIM::1 è già sul banco e il nome suggerito è smu2](../assets/pictures/bench-add.png)
 
-Uno strumento già presente sul banco è segnato **già presente**{.ui} e non si può scegliere di nuovo. **Cerca di nuovo**{.ui}
-ripete la ricerca.
+Un nuovo strumento risulta **Non connesso**{.ui} finché non viene connesso: dal suo menu (**Connetti**{.ui}) oppure
+scegliendo uno dei suoi canali per un ruolo (vedi [Assegnare i canali ai ruoli](#roles)). Il menu della scheda
+(<kbd>↵</kbd> sulla scheda, o i tre puntini) ha anche **Disconnetti**{.ui}, **Rinomina…**{.ui}, **Cambia indirizzo…**{.ui} e
+**Rimuovi da questo PC**{.ui}; rimuovere non cancella dati, e i progetti che usavano lo strumento chiederanno di nuovo un
+canale. Finché una misura usa gli strumenti non si può cambiare nulla.
 
-Non tutti gli strumenti si possono trovare. Per un modello che non può cercare, come gli strumenti GPIB e USB, il pannello lo
-dice. Usa invece **Per indirizzo**{.ui}: scegli il **Modello**{.ui}, scrivi l'**Indirizzo**{.ui} come lo scrive lo standard dello
-strumento (per esempio `GPIB0::24::INSTR`), scrivi un **Nome**{.ui} e premi **Aggiungi**{.ui}. Un nome può usare lettere, cifre,
-- e _, al massimo 40, e due strumenti non possono avere lo stesso nome né lo stesso indirizzo. Il source meter simulato risponde
-solo da `SIM::1` a `SIM::4`.
+??? note "Dettagli: per indirizzo, e che cosa dice la scheda di uno strumento"
+    Un modello che non sa cercare (strumenti GPIB e USB) lo segnala; si usa **Per indirizzo**{.ui}: scegliere il
+    **Modello**{.ui}, scrivere l'**Indirizzo** come lo scrive lo standard dello strumento (per esempio `GPIB0::24::INSTR`),
+    scrivere un **Nome**{.ui} e premere **Aggiungi**{.ui}. Il nome ammette lettere, cifre, - e _, al massimo 40; due
+    strumenti non possono avere lo stesso nome né lo stesso indirizzo.
 
-La scheda di uno strumento mostra il suo nome, il modello, l'indirizzo, i canali e che cosa sta facendo:
+    | Dice | Significa |
+    |---|---|
+    | "Preparazione (solo la prima volta) · 0:12" | Si sta costruendo l'ambiente del plugin. |
+    | **Connessione in corso**{.ui} | NanoApp lo sta aprendo. |
+    | **Connesso**{.ui} | Risponde (punto verde). |
+    | **Non connesso**{.ui} | In elenco, non aperto. |
+    | **Non raggiungibile**{.ui} | Nessuna risposta all'indirizzo; segue il motivo. |
+    | **Non risponde**{.ui} | C'era e ha smesso di rispondere. |
 
-| Dice | Significa |
-|---|---|
-| **Connessione in corso**{.ui} | NanoApp lo sta aprendo. |
-| **Connesso**{.ui} | Risponde. Un punto verde. |
-| **Non connesso**{.ui} | È nella lista ma non è aperto. |
-| **Non raggiungibile**{.ui} | Nessuno risponde al suo indirizzo. Segue il motivo. |
-| **Non risponde**{.ui} | C'era e ha smesso di rispondere. |
-
-Per gli ultimi due, la scheda ha un pulsante **Riprova**{.ui}. Premi <kbd>↵</kbd> su una scheda, oppure i tre puntini, per il suo
-menu: **Connetti**{.ui} o **Disconnetti**{.ui}, **Rinomina…**{.ui}, **Cambia indirizzo…**{.ui} e **Rimuovi da questo PC**{.ui}.
-Rimuovere non cancella dati; le misure e i file restano dove sono, ma i progetti che usavano lo strumento ti chiederanno di
-nuovo un canale. Non puoi cambiare gli strumenti mentre una misura li usa.
+    Gli ultimi due aggiungono il pulsante **Riprova**{.ui}. Uno strumento già sul banco è segnato **già presente**{.ui} nel
+    pannello; **Cerca di nuovo**{.ui} ripete la ricerca. Se un driver richiede software sul computer (per esempio NI-VISA), la
+    scheda aggiunge una riga "Richiede NI-VISA: …" con il motivo e un link.
 
 ## Che cosa sono i canali di uno strumento {#channels}
 
-Un source meter ha canali che fanno tutti la stessa cosa. Gli altri strumenti no. Un amplificatore lock-in ha un'uscita che
-genera il segnale di riferimento, uscite ausiliarie che danno una tensione e ingressi che ne leggono una. NanoApp chiama **tipo**
-quello che un canale sa fare, e la scheda dello strumento lo scrive su ogni riga.
+I canali di un source meter fanno tutti la stessa cosa; quelli di un amplificatore lock-in no (uscita di riferimento, uscite
+ausiliarie, ingressi). Ciò che un canale sa fare è il suo **tipo**: determina quali ruoli accettano il canale e di quali limiti
+ha bisogno.
 
 ![Uno strumento con canali di tipi diversi, e i ruoli che li usano](../assets/pictures/bench-lockin-form.png)
 
-Ogni canale è una riga della scheda:
+Se il driver dichiara i tipi, ogni canale è una riga della scheda: nome, tipo (**Voltmetro**, **Sorgente DC**), ruolo che lo usa e
+ciò che fa adesso. Senza tipi, come nel source meter simulato, i canali sono piccole etichette (`a`, `b`). Per scrivere i tipi vedi
+[Un driver](../write/driver.md#channel-kinds).
 
-- il suo nome, per esempio `ref`, `aux1` o `in1`;
-- il suo tipo, per esempio **Voltmetro** o **Sorgente DC**. Un canale può averne più di uno, e allora la riga li elenca, per
-  esempio "Lock-in · Sorgente di frequenza";
-- un'etichetta con il ruolo che usa il canale. Un canale che nessuno usa non ha etichetta;
-- a destra, che cosa fa adesso: le letture di un lock-in, la "voltage 31.0 mV" di un voltmetro, il "level 0 V" di un'uscita.
+## Assegnare i canali ai ruoli {#roles}
 
-I tipi, e quello che le righe mostrano, vengono dal driver dello strumento: un nuovo modello di strumento porta i suoi. Per
-scriverne uno, vedi [Un driver](../write/driver.md#channel-kinds).
+Ogni scheda sotto **Ruoli · questo progetto**{.ui} è un ruolo, con il suo tipo (per esempio SourceMeter) e chi lo richiede
+("Usato da Curva di trasferimento"). La scheda esiste finché un esperimento ha bisogno del ruolo.
 
-## Dare un canale ai ruoli {#roles}
+Si sceglie nell'elenco **Canale**{.ui} di ogni ruolo, che propone i canali del banco adatti al tipo del ruolo
+(`smu1 · canale a · Simulato`). **Nessuno**{.ui} svuota il ruolo, e un esperimento che lo considera facoltativo parte senza.
 
-Ogni scheda sotto **Ruoli · questo progetto**{.ui} è un ruolo. Il suo sottotitolo dice chi ne ha bisogno, per esempio **Usato da
-Curva di trasferimento**. Una riga sopra le schede dice che cosa fare, per esempio "Curva di trasferimento richiede gate e
-drain: scegli il canale per ciascuno."
+Per la curva di trasferimento: `gate` su `smu1 · canale a`, `drain` su `smu1 · canale b`. Per la curva IV: `smu` sul
+canale `c`, il diodo. Un canale serve un solo ruolo: se è preso da un altro ruolo, ne mostra il nome e i tasti freccia lo saltano.
 
-Per ogni ruolo:
-
-1. Apri la lista **Canale**{.ui}: la casella sotto l'etichetta **Canale**{.ui} sulla scheda del ruolo. Mostra **Nessuno**{.ui} finché il ruolo
-   è vuoto. Elenca ogni canale di ogni strumento sul banco, per esempio `smu1 · canale a · Simulato`.
-2. Scegline uno. NanoApp salva subito la tua scelta. Scegli **Nessuno**{.ui} per lasciare di nuovo vuoto il ruolo.
-
-Per l'esempio, imposta `gate` su `smu1 · canale a` e `drain` su `smu1 · canale b`. Due ruoli non possono condividere un canale.
-Un canale che è tenuto da un altro ruolo mostra il nome di quel ruolo tra parentesi, e i tasti freccia lo saltano. Per la curva IV, dai a `smu` il canale `c` del source meter simulato, il diodo.
-
-Non puoi cambiare il canale di un ruolo mentre la sua uscita è lontana da zero volt, o mentre si sta muovendo. Porta prima
-l'uscita a zero; vedi [Tutte le uscite a 0 V](#zero).
-
-Se lo strumento di un ruolo non è più su questo computer, oppure è simulato e hai spento gli strumenti simulati, la scheda lo
-dice in ambra.
+Il canale di un ruolo non si cambia mentre l'uscita è lontana da zero o in movimento: prima la si porta a zero (vedi
+[Tutte le uscite a 0 V](#zero)).
 
 ### Un ruolo che prende più canali {#list-roles}
 
-Alcuni ruoli prendono più di un canale, o nessuno. Lo sweep lock-in ha un ruolo di sorgenti, una lista di sorgenti DC. La sua
-scheda dice che cosa contiene ("Sorgente DC · da 1 a 6": almeno una, al massimo sei) e chi lo usa.
+Alcuni ruoli prendono un elenco di canali, o nessuno. Lo sweep lock-in ha un ruolo di sorgenti DC, "Sorgente DC · da 1
+a 6" (almeno una, al massimo sei). Ogni canale dell'elenco ha i suoi limiti.
+
+```mermaid
+flowchart LR
+  subgraph PC["Questo PC · lockin1"]
+    x1["aux1"]:::hw
+    x2["aux2"]:::hw
+    x3["aux3"]:::hw
+  end
+  subgraph S["Ruolo · Sorgenti (da 1 a 6)"]
+    m1["1 · aux1 · 5 V"]:::project
+    m2["2 · aux2 · 2 V"]:::project
+  end
+  x1 --> m1
+  x2 --> m2
+  classDef hw fill:#12926a26,stroke:#12926a
+  classDef project fill:#2563eb1f,stroke:#2563eb
+```
 
 ![Un ruolo con una lista di canali: due sorgenti, ciascuna con i suoi limiti](../assets/pictures/bench-lists.png)
 
-Sotto il titolo, ogni canale della lista è una riga: il suo posto nella lista, il canale (`lockin1 · aux1`), i suoi limiti su
-una riga (per esempio "5 V · 0.1 V · 0.05 s"), che cosa fa adesso, **Modifica limiti**{.ui} e una **×**.
+- **Aggiungere** dalla casella sotto le righe (**Aggiungi Sorgente DC**), che propone i canali liberi di quel tipo; **×** toglie un canale.
+- **Spostare** con <kbd>Alt ↑</kbd> e <kbd>Alt ↓</kbd>. L'ordine è quello che vede l'esperimento.
+- **Modifica limiti**{.ui} apre nella riga i [limiti](#limits) di quel canale, quindi una seconda sorgente può averli più bassi
+  della prima.
 
-- **Aggiungere.** La casella sotto le righe dice **Aggiungi Sorgente DC**. Aprila e scegli uno dei canali liberi di quel tipo.
-  Quando la lista è piena lo dice ("Pieno: al massimo 6."); quando non c'è nessun canale libero dice **Nessun canale libero.**{.ui}.
-  Se il ruolo ne vuole almeno uno, la scheda dice "Servono almeno 1." finché non c'è.
-- **Togliere.** La **×** in fondo alla riga toglie il canale dalla lista. Il canale torna libero e le righe sotto salgono.
-- **Spostare.** L'ordine è quello che vede l'esperimento. Premi <kbd>Alt ↑</kbd> o <kbd>Alt ↓</kbd> su una riga per spostarla.
-- **Limiti per ogni canale.** **Modifica limiti**{.ui} apre nella riga i tre limiti di sicurezza [di quel canale](#limits). Ogni canale ha i
-  suoi limiti, quindi una seconda sorgente può averne di più bassi della prima. Mentre i campi sono aperti il pulsante dice
-  **Fatto**{.ui}. Un canale appena aggiunto non ha ancora limiti, quindi la sua riga si apre subito.
-
-Come per un ruolo singolo, niente di questo si può cambiare mentre una misura usa gli strumenti.
-
-Un ruolo può anche essere facoltativo: **Nessuno**{.ui} nella sua casella **Canale**{.ui} lo lascia vuoto, e l'esperimento parte senza.
+??? note "Dettagli: messaggi dell'elenco"
+    Un elenco pieno dice "Pieno: al massimo 6."; senza canali liberi la casella dice **Nessun canale libero.**{.ui}; se il ruolo
+    ne richiede almeno uno, finché manca compare "Servono almeno 1." Ogni riga mostra i limiti su una riga ("5 V · 0.1 V ·
+    0.05 s"). Niente di questo cambia mentre una misura usa gli strumenti.
 
 ## Impostare i limiti di sicurezza {#limits}
 
-Un source meter può dare qualsiasi tensione tu gli chieda. I limiti di sicurezza sono il massimo che NanoApp chiederà a un canale,
-qualunque cosa dica un esperimento. NanoApp rifiuta un esperimento che chiede di più. Ogni ruolo ne ha tre, conservati per questo
-progetto:
+I limiti sono il massimo che NanoApp invia a un canale, qualunque cosa chieda l'esperimento; un esperimento che chiede di più
+viene rifiutato. Sono conservati per progetto e **dipendono dal tipo del canale**. Una sorgente di tensione ne ha tre:
 
 | Campo | Significato |
 |---|---|
-| **Tensione massima**{.ui} | La tensione più grande, positiva o negativa. Niente oltre questo valore viene mai inviato. |
-| **Salto massimo**{.ui} | La variazione singola più grande. Una variazione più grande viene fatta a passi non più grandi di questo valore. Non può essere zero. |
-| **Attesa tra i passi**{.ui} | La pausa tra due passi, in secondi, al massimo 60. |
+| **Tensione massima**{.ui} | Tensione più grande, positiva o negativa. |
+| **Salto massimo**{.ui} | Variazione singola più ampia, maggiore di zero. Le variazioni maggiori si fanno a passi di questa ampiezza al massimo. |
+| **Attesa tra i passi**{.ui} | Pausa tra due passi, in secondi, al massimo 60. |
 
-Scrivi un numero in ogni campo e premi <kbd>↵</kbd>, oppure esci dal campo. Il numero viene salvato. Finché non sono impostati
-tutti e tre, la scheda ha l'etichetta **Senza limiti**{.ui} o **Limiti incompleti**{.ui}, e ogni esperimento che richiede il ruolo
-dice che non ha limiti, o che ha limiti incompleti, e non parte. Con tutti e tre impostati l'etichetta è **Limiti impostati**{.ui}.
+Un ruolo che si limita a leggere (un voltmetro, un ingresso lock-in) non ne ha bisogno e non blocca mai un esperimento.
 
-L'immagine all'inizio di questa pagina mostra un esempio che funziona con il source meter simulato e la curva di trasferimento:
+Scrivere i valori e premere **Conferma i limiti**{.ui}, che li invia tutti insieme; <kbd>↵</kbd> o l'uscita dal campo invia quel
+campo da solo, <kbd>Esc</kbd> ripristina l'ultimo valore accettato. Un campo vuoto (trattino ambra) è un limite mancante: finché
+ne manca uno la scheda ha l'etichetta **Senza limiti**{.ui} o **Limiti incompleti**{.ui} e gli esperimenti che richiedono il ruolo
+non partono. A limiti completi l'etichetta è **Limiti impostati**{.ui}.
 
-| Ruolo | Tensione massima | Salto massimo | Attesa tra i passi |
-|---|---|---|---|
-| `gate` | 25 | 1 | 0.01 |
-| `drain` | 1 | 0.1 | 0.01 |
+Valori adatti al source meter simulato e alla curva di trasferimento: `gate` 25 V, 1 V, 0.01 s; `drain` 1 V, 0.1 V, 0.01 s
+(massimo, salto, attesa).
 
-Un esperimento che chiede più di un limite finisce **Fallita**{.ui}, e il suo errore nomina il limite. La curva di trasferimento
-fa variare il gate da -20 V a 20 V per impostazione predefinita, quindi una **Tensione massima**{.ui} del gate sotto 20 la fa
-fallire. Vedi [Una misura è fallita](problems.md#stopped).
+Un esperimento che chiede più di un limite termina **Fallita**{.ui} e l'errore indica il limite. La curva di trasferimento porta
+il gate da -20 V a 20 V per impostazione predefinita: con una **Tensione massima**{.ui} del gate sotto 20 fallisce. Vedi
+[Una misura è fallita](problems.md#stopped).
 
-Non puoi impostare la **Tensione massima**{.ui} sotto il valore a cui il canale si trova adesso, e non puoi togliere un limite
-mentre il canale è lontano da zero.
+??? note "Dettagli: quando un limite viene rifiutato"
+    La **Tensione massima**{.ui} non può scendere sotto il valore attuale del canale, e un limite non si può togliere finché il
+    canale è lontano da zero. Durante una misura i limiti sono bloccati. La frase sotto il campo dice perché un valore è stato
+    rifiutato:
+
+    | Messaggio | Causa |
+    |---|---|
+    | Serve un numero. | Non è un numero. |
+    | Maggiore di zero. | **Salto massimo**{.ui} uguale a zero. |
+    | Al massimo 60 s. | **Attesa tra i passi**{.ui} troppo lunga. |
+    | Sotto il valore attuale del canale (x). | **Tensione massima**{.ui} sotto l'uscita presente. |
+    | Porta prima le uscite a zero. | Limite tolto con il canale lontano da zero. |
+    | Aspetta che il canale raggiunga il valore. | Il canale è in movimento. |
 
 ### Lavorare senza limiti {#no-limits}
 
-Se vuoi davvero un ruolo senza limiti, premi **Lavora senza limiti…**{.ui} sulla sua scheda. NanoApp ti avverte:
-
-> NanoApp invierà a gate qualsiasi tensione richieda un esperimento, senza rampa, in un solo passo.
-
-La finestra ha **Annulla**{.ui}, **Imposta limiti**{.ui} (ti porta al primo campo dei limiti) e un pulsante grigio che conta alla
-rovescia per 10 secondi. Quando il conto finisce il pulsante diventa **Lavora senza limiti**{.ui}; premilo per accettare.
-L'attesa serve perché tu non lo faccia per sbaglio.
+**Lavora senza limiti…**{.ui} sulla scheda di un ruolo apre un avviso: NanoApp invierà al canale qualsiasi tensione richieda un
+esperimento, in un solo passo. **Annulla**{.ui} e **Imposta limiti**{.ui} tornano indietro; un pulsante grigio conta alla
+rovescia ("Disponibile tra 7 s") e poi diventa **Lavora senza limiti**{.ui}.
 
 ![L'avviso sul lavorare senza limiti](../assets/pictures/bench-warning.png)
 
-Dopo questo la scheda ha l'etichetta **Senza limiti (accettato)**{.ui}, la riga di stato in basso lo dice in ambra, e ogni
-misura che fai in questo stato ha l'etichetta **Senza limiti**{.ui} nella lista delle misure. L'eccezione finisce quando imposti
-tutti e tre i limiti, quando scegli un altro canale per il ruolo e quando lasci il progetto; la volta dopo devi accettarla di
-nuovo.
+La scheda risulta allora **Senza limiti (accettato)**{.ui}, la riga di stato lo mostra in ambra e ogni misura eseguita così è
+contrassegnata **Senza limiti**{.ui} nell'elenco delle misure.
+
+??? note "Dettagli: fin quando vale l'eccezione"
+    Decade quando si impostano tutti i limiti, quando il ruolo cambia canale e quando si chiude il progetto; poi va accettata di
+    nuovo.
 
 ## Leggere il monitor {#monitor}
 
-La parte bassa di ogni scheda di ruolo è un monitor in tempo reale del suo canale.
+La parte bassa di ogni scheda di ruolo monitora il canale: **imposta** è l'ultima tensione che NanoApp ha messo sul canale,
+**misurato** ciò che legge lo strumento. L'intestazione dice se il banco è pronto ("Pronto · limiti impostati"); altrimenti
+**Non pronto** e il primo motivo ("gate non ha limiti", "smu1 non connesso", "nessun canale scelto"). La riga di stato elenca gli
+strumenti in uso: verde se connesso, ambra se c'è qualcosa da guardare, rosso se c'è un problema.
 
-- **imposta** è la tensione che NanoApp ha messo per ultima sul canale. **misurato** è quello che legge lo strumento. Ognuno
-  mostra la sua unità. Un trattino vuol dire che non c'è ancora una lettura.
-- La riga sotto dice dove si trova il canale: **in diretta** e l'ora dell'ultima lettura, **non connesso**, **va a** un valore
-  mentre il canale si sta muovendo (con una stima del tempo), oppure **impostato a** un valore quando il canale è lontano da
-  zero.
-- L'intestazione dice in una riga se il banco è pronto, per esempio "Pronto · gate smu1·a, drain smu1·b · limiti impostati". Se
-  no, dice **Non pronto** e perché: "gate non ha limiti", "smu1 non connesso", "nessun canale scelto" e così via.
-- A destra della riga di stato in basso c'è l'elenco di ogni strumento in uso, con un punto: verde se connesso, ambra se c'è
-  qualcosa da guardare, rosso se c'è un problema. Un ruolo lontano da zero compare lì, per esempio "gate a 2.000 V".
+??? note "Dettagli: l'intestazione e altri motivi di Non pronto"
+    Un canale lontano da zero viene per primo ("Pronto · gate a 2.000 V · limiti impostati"), un canale mantenuto è contato
+    ("Pronto · 1 canale tenuto · limiti impostati") e i ruoli accettati senza limiti compaiono come "senza limiti, accettato" o
+    "gate senza limiti". La riga sotto **imposta** e **misurato** dice **in diretta**, **non connesso**, **va a** un valore o
+    **impostato a** un valore. Altri motivi: "in pausa per una misura", "una misura è in corso", "uscite a zero in corso", "gate non è a zero", "2 strumenti non raggiungibili", "Sources richiede almeno 1".
 
-Puoi anche impostare un canale a mano. Scrivi una tensione in **Valore**{.ui} e premi <kbd>↵</kbd> o **Imposta**{.ui}. NanoApp
-rispetta i limiti: un valore oltre la tensione massima viene rifiutato con **Oltre il limite di sicurezza**, e una variazione grande
-viene fatta a passi. Mentre il canale si muove, **Imposta**{.ui} diventa **Ferma**{.ui} (oppure premi <kbd>Esc</kbd>); il canale
-torna a zero. Il campo è grigio quando il canale non si può impostare (nessun canale scelto, strumento non connesso, nessun
-limite); mettici sopra il puntatore per leggere il motivo.
+Un canale si può anche impostare a mano: scrivere una tensione in **Valore**{.ui} e premere <kbd>↵</kbd> o **Imposta**{.ui}. I
+limiti valgono: un valore oltre il massimo è rifiutato (**Oltre il limite di sicurezza**) e una variazione grande si fa a passi.
+Mentre il canale si muove, **Ferma**{.ui} (o <kbd>Esc</kbd>) lo riporta a zero.
 
 ## Un canale mantenuto {#held}
 
-Un esperimento può finire una sorgente in due modi: **Azzera**{.ui}, che la riporta a 0 V, oppure **Mantieni**{.ui}, che la lascia
-dov'è (vedi [il modulo](experiments.md#roles-card)). Un canale mantenuto tiene la sua tensione e l'uscita accesa, così puoi guardare
-il campione con il campo ancora applicato.
+Un esperimento termina una sorgente in due modi: **Azzera**{.ui}, che la riporta a 0 V, oppure **Mantieni**{.ui}, che la
+lascia dov'è con l'uscita accesa (vedi [il modulo](experiments.md#roles-card)), per osservare il campione con il campo
+applicato.
 
-Il banco lo dice ovunque compaia il canale:
+La riga del canale dice **mantenuto a 0.500 V** in ambra, con un pulsante **Azzera**{.ui} che lo riporta a 0 V a passi non più
+ampi del **Salto massimo**{.ui} (grigio durante una misura).
 
-- sulla scheda dello strumento la riga dice **mantenuto a 0.500 V**, in ambra, con un pulsante **Azzera**{.ui};
-- sulla scheda del ruolo lo stesso, nella riga del canale;
-- la riga sotto il titolo e la riga di stato in basso nominano il canale, per esempio "Sources 1 a 0.500 V".
-
-**Azzera**{.ui} riporta quel solo canale a 0 V, a passi non più grandi del **Salto massimo**{.ui}. **Tutte le uscite a 0 V**{.ui} lo fa per
-ogni canale. Entrambi sono grigi durante una misura.
-
-Un canale mantenuto appartiene alla prima misura che lo sceglie: quella misura parte dal valore mantenuto, e la sua registrazione lo
-dice. Ogni altra misura viene rifiutata finché non azzeri il canale; la scheda dell'esperimento dice, per esempio, "Sources 1
-mantenuto a 0.500 V: azzeralo dal banco". Una coda aspetta per lo stesso motivo. Finché non lo azzeri non puoi dare al ruolo un altro
-canale.
+Un canale mantenuto appartiene alla prima misura che lo sceglie, che parte dal valore mantenuto (la registrazione lo
+riporta). Ogni altra misura viene rifiutata ("Sources 1 mantenuto a 0.500 V: azzeralo dal banco"), e così una coda,
+finché il canale non è azzerato. Nel frattempo il ruolo non può cambiare canale.
 
 ## Tutte le uscite a 0 V {#zero}
 
-**Tutte le uscite a 0 V**{.ui} (in alto a destra nel banco) riporta ogni canale a zero, a passi non più grandi del
-**Salto massimo**{.ui}. Il pulsante mostra una stima del tempo mentre lavora. È grigio quando non c'è niente di connesso o mentre
-una misura ha gli strumenti.
+**Tutte le uscite a 0 V**{.ui} (in alto a destra) riporta a zero ogni canale che si può azzerare, a passi non più ampi del
+**Salto massimo**{.ui}, con una stima del tempo. Un canale che può solo essere mantenuto, come il riferimento di un lock-in,
+viene saltato.
 
-NanoApp lo fa anche da solo quando lasci un progetto. Se un canale è lontano da zero, il banco lo porta a zero prima di lasciare
-gli strumenti, e un pannello lo dice (**Uscite a zero in corso…**{.ui}). Se un canale non si riesce a mettere in sicurezza, il
-pannello lo dice e puoi scegliere **Resta**{.ui} per restare sul banco, **Riprova**{.ui} per riprovare oppure
-**Esci comunque**{.ui}. Esci comunque lascia gli strumenti come sono, ciascuno con un ultimo tentativo di andare a zero. Fallo
-solo dopo aver guardato gli strumenti.
-
-Un canale mantenuto non è un problema per il banco, ma lo è per l'uscita. Se lasci il progetto mentre una misura mantiene un
-canale, NanoApp chiede prima (**Uscire adesso?**{.ui}): dice quanti canali sono mantenuti e che uscendo vanno a zero. **Resta**{.ui} lascia
-il progetto aperto e il canale mantenuto. **Esci**{.ui} lo porta a zero, come sopra, ed esce.
+Lasciare un progetto fa lo stesso (**Uscite a zero in corso…**{.ui}). Se un canale non si riesce a mettere in sicurezza, il
+pannello "Alcune uscite non sono a zero" offre **Resta**{.ui}, **Riprova**{.ui} ed **Esci comunque**{.ui}, che rilascia gli
+strumenti come sono dopo un ultimo tentativo di andare a zero. Prima conviene controllare gli strumenti. Uscire mentre una
+misura mantiene un canale richiede prima conferma (**Uscire adesso?**{.ui}): **Esci**{.ui} azzera i canali mantenuti ed esce.
 
 ![Uscire da un progetto mentre un canale è mantenuto](../assets/pictures/leaving-held.png)
 
-Un avviso **NON in sicurezza** compare in ogni sezione del progetto finché un canale può essere ancora sotto tensione. Vedi
-[Quando qualcosa va storto](problems.md#bench-problems).
+Finché un canale può essere ancora sotto tensione, in ogni sezione del progetto compare l'avviso **NON in sicurezza**.
+Vedi [Quando qualcosa va storto](problems.md#bench-problems).
 
-Avanti: [scegli un esperimento](experiments.md).
+Avanti: [scegliere un esperimento](experiments.md).

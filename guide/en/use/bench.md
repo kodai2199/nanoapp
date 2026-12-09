@@ -1,239 +1,245 @@
 # The bench
 
-The **Bench**{.ui} is where you tell NanoApp what is on your table. It has two parts:
+!!! abstract "At a glance"
+    **Instruments** belong to the computer and serve every project; **roles** belong to the project. Each role an
+    experiment needs (for example `gate` and `drain`) gets a channel of an instrument and the safety limits for it.
+    An experiment starts when all its roles have a connected channel and limits.
 
-- **Instruments · this PC**: the instruments connected to this computer. Every project on this computer sees the same list.
-- **Roles · this project**: which channel of which instrument plays which part in this project, each with its safety limits.
-  A role is a name an experiment uses for something it needs, for example `gate` and `drain` for a transfer curve.
+```mermaid
+flowchart LR
+  subgraph PC["This PC · smu1"]
+    a["channel a"]:::hw
+    b["channel b"]:::hw
+    c["channel c"]:::hw
+  end
+  subgraph PR["This project"]
+    g["gate · max 25 V"]:::project
+    d["drain · max 1 V"]:::project
+  end
+  a --> g
+  b --> d
+  classDef hw fill:#12926a26,stroke:#12926a
+  classDef project fill:#2563eb1f,stroke:#2563eb
+```
 
-An experiment starts only when every role it needs has a channel, the instrument is connected, and the limits are set.
-Under the title, the bench always says what to do next, for example **Next: add an instrument.**; the big button at the
-top right does that step. On an empty bench the three steps are numbered cards: **Add an instrument**{.ui},
-**Choose channels**{.ui} and **Set limits**{.ui}.
+The **Bench**{.ui} has two parts:
 
-Once the first instrument is on the bench, the cards go away. Three buttons under the title, 1 **Instruments**{.ui},
-2 **Roles**{.ui} and 3 **Safety limits**{.ui}, jump to each part, and show a tick when that part is done; when all three are done they go away. The big
-button changes with the step: **Choose channel**{.ui}, then **Set limits**{.ui}, then **Choose experiment**{.ui}.
+- **Instruments · this PC**: the instruments connected to this computer.
+- **Roles · this project**: which channel plays which part in this project, each with its limits. A role is a name an
+  experiment uses for something it needs.
+
+Under the title the bench says what to do next, for example **Next: add an instrument.**; the big button at the top
+right does it. On an empty bench the steps are three numbered cards (**Add an instrument**{.ui},
+**Choose channels**{.ui}, **Set limits**{.ui}); afterwards three buttons, **Instruments**{.ui}, **Roles**{.ui} and
+**Safety limits**{.ui}, jump to each part and show a tick when it is done.
 
 ![A bench that is ready](../assets/pictures/bench.png)
 
-## Turn on the simulated instruments {#simulated}
+## Try it with simulated instruments {#simulated}
 
-You can learn everything on this page without hardware. NanoApp ships a **simulated source meter**: a pretend instrument
-that answers like a real one, with three channels: `a` and `b` are the gate and the drain of a made-up transistor, and `c` is a diode. Everything it makes is tagged **Simulated**{.ui}.
+NanoApp ships a **simulated source meter** that answers like a real one. Its channels: `a` and `b` are the gate and
+the drain of a made-up transistor, `c` is a diode. Everything it produces is tagged **Simulated**{.ui}.
 
-It is off at first. While it is off and no other instrument model is installed, an empty bench says
-**No instrument models to choose from**{.ui}. Turn it on in one of two ways:
+It is off at first. Press **Show simulated instruments**{.ui} on the empty bench, or press <kbd>Ctrl ,</kbd> to open
+**Settings**{.ui} and set **Simulated instruments**{.ui} to **On**{.ui}. The switch belongs to the computer, not to a
+project, and reopens the bench: set it before anything else. See [Settings](settings.md#settings).
 
-- press **Show simulated instruments**{.ui} on that empty bench; or
-- press <kbd>Ctrl ,</kbd> to open **Settings**{.ui}, find **Simulated instruments**{.ui} and choose **On**{.ui}.
-
-Turning the switch on or off reopens the bench, so do it before you set anything up. The setting belongs to the
-computer, not to a project. See [Settings](settings.md#settings).
-
-If the bench still says there are no instrument models, plugins are missing. Instrument models come in plugins; the
-bench says in which folders NanoApp looks, and **Refresh**{.ui} looks again. See
-[A plugin does not appear](problems.md#plugin-problems).
+If the bench still lists no models, plugins are missing: it names the folders NanoApp searches, and
+**Refresh**{.ui} searches again. See [A plugin does not appear](problems.md#plugin-problems).
 
 ## Add an instrument {#add-instrument}
 
-1. Press **Add instrument**{.ui} (<kbd>Ctrl I</kbd>).
-2. The sheet starts searching at once (**Searching…**{.ui}). Each instrument it finds appears under **Found**{.ui} with its
-   address. The simulated meters are `SIM::1` and `SIM::2`.
-3. Choose one. The sheet fills in **Model**{.ui}, **Address**{.ui} and a **Name**{.ui}, `smu1` for the first source meter.
-4. Change the name if you like. Press **Add**{.ui} (<kbd>↵</kbd>).
-
-A new instrument says **Not connected**{.ui} until you choose one of its channels for a role: choosing it connects the
-instrument (see [Give roles channels](#roles)).
+1. Press **Add instrument**{.ui} (<kbd>Ctrl I</kbd>). The sheet searches at once and lists what it finds under
+   **Found**{.ui}. The simulated meters are `SIM::1` to `SIM::4`.
+2. Choose one. The sheet fills in **Model**{.ui}, **Address**{.ui} and a **Name**{.ui} (`smu1` for the first source
+   meter).
+3. Edit the name if needed and press **Add**{.ui} (<kbd>↵</kbd>).
 
 ![The Add instrument sheet, here a second add: SIM::1 is already on the bench and the suggested name is smu2](../assets/pictures/bench-add.png)
 
-An instrument already on the bench is marked **already here**{.ui} and cannot be chosen again. **Search again**{.ui} asks
-again.
+A new instrument says **Not connected**{.ui} until it is connected: from its menu (**Connect**{.ui}), or by choosing
+one of its channels for a role (see [Give roles their channels](#roles)). The card menu (<kbd>↵</kbd> on the card, or
+the three dots) also has **Disconnect**{.ui}, **Rename…**{.ui}, **Change address…**{.ui} and
+**Remove from this PC**{.ui}; removing deletes no data, and projects that used the instrument ask for a channel
+again. Nothing can be changed while a run uses the instruments.
 
-Not every instrument can be found. For a model that cannot search, such as GPIB and USB instruments, the sheet says so. Use
-**By address**{.ui} instead: pick the **Model**{.ui}, type the **Address**{.ui} the way the instrument's own standard writes it (for example
-`GPIB0::24::INSTR`), type a **Name**{.ui} and press **Add**{.ui}. A name can use letters, digits, - and _, at most 40, and
-two instruments cannot share a name or an address. The simulated source meter answers at `SIM::1` to `SIM::4` only.
+??? note "Details: by address, and what an instrument card says"
+    A model that cannot search (GPIB and USB instruments) says so; use **By address**{.ui}: pick the **Model**{.ui}, type
+    the **Address**{.ui} as the instrument's standard writes it (for example `GPIB0::24::INSTR`), type a **Name**{.ui}
+    and press **Add**{.ui}. A name takes letters, digits, - and _, at most 40; two instruments cannot share a name or an
+    address.
 
-An instrument card shows its name, its model, its address, its channels and what it is doing:
+    | It says | It means |
+    |---|---|
+    | "Preparing (first time only) · 0:12" | The plugin's environment is being built. |
+    | **Connecting**{.ui} | NanoApp is opening it. |
+    | **Connected**{.ui} | It answers (green dot). |
+    | **Not connected**{.ui} | Listed, not open. |
+    | **Not reachable**{.ui} | Nothing answers at its address; the reason follows. |
+    | **Not responding**{.ui} | It was there and stopped answering. |
 
-| It says | It means |
-|---|---|
-| **Connecting**{.ui} | NanoApp is opening it. |
-| **Connected**{.ui} | It answers. A green dot. |
-| **Not connected**{.ui} | It is on the list but not open. |
-| **Not reachable**{.ui} | Nothing answers at its address. The reason follows. |
-| **Not responding**{.ui} | It was there and stopped answering. |
-
-For the last two, the card has a **Try again**{.ui} button. Press <kbd>↵</kbd> on a card, or the three dots, for its menu:
-**Connect**{.ui} or **Disconnect**{.ui}, **Rename…**{.ui}, **Change address…**{.ui} and **Remove from this PC**{.ui}. Removing
-deletes no data; runs and files stay where they are, but projects that used the instrument will ask for a channel again. You
-cannot change instruments while a run uses them.
+    The last two add a **Try again**{.ui} button. An instrument already on the bench is marked
+    **already here**{.ui} in the sheet; **Search again**{.ui} repeats the search. When a driver needs software on the
+    computer (for example NI-VISA), the card adds a line "Needs NI-VISA: …" with the reason and a link.
 
 ## What the channels of an instrument are {#channels}
 
-A source meter has channels that all do the same thing. Other instruments do not. A lock-in amplifier has an output that
-makes the reference signal, auxiliary outputs that put out a voltage, and inputs that read one. NanoApp calls what a channel
-can do its **kind**, and the instrument's card says it on each row.
+The channels of a source meter all do the same thing; those of a lock-in amplifier do not (reference output, auxiliary
+outputs, inputs). What a channel can do is its **kind**; the kind decides which roles accept it and which limits it
+needs.
 
 ![An instrument with channels of several kinds, and the roles that use them](../assets/pictures/bench-lockin-form.png)
 
-Each channel is one row of the card:
-
-- its name, for example `ref`, `aux1` or `in1`;
-- its kind, for example **Voltmeter** or **DC source**. A channel can have more than one, and then the row lists
-  them, for example "Lock-in · Frequency source";
-- a tag with the role that uses the channel, for example **Lock-in** or **Meter**. A channel nobody uses has no tag;
-- on the right, what it does now: the readings of a lock-in, a "voltage 31.0 mV" of a meter, the "level 0 V" of an output.
-
-The kinds, and what the rows show, come from the instrument's driver, so a new instrument model brings its own. To write one,
-see [A driver](../write/driver.md#channel-kinds).
+If the driver declares kinds, each channel is a row of the card: name, kind (**Voltmeter**, **DC source**), the role that
+uses it and what it does now. Without kinds, as in the simulated source meter, channels are small chips (`a`, `b`).
+To write kinds see [A driver](../write/driver.md#channel-kinds).
 
 ## Give roles their channels {#roles}
 
-Each card under **Roles · this project**{.ui} is a role. Its subtitle says who needs it, for example **Used by Transfer
-curve**. A line above the cards says what to do, for example "Transfer curve needs gate and drain: choose the channel for
-each."
+Each card under **Roles · this project**{.ui} is a role, with its kind (for example SourceMeter) and who needs it
+("Used by Transfer curve"). A card exists while some experiment needs the role.
 
-For each role:
+Choose in the **Channel**{.ui} list of each role; it offers the channels on the bench that fit the role's kind
+(`smu1 · channel a · Simulated`). **None**{.ui} empties the role, and an experiment that treats the role as optional runs
+without it.
 
-1. Open the **Channel**{.ui} list: the box under the label **Channel**{.ui} on the role's card. It shows **None**{.ui} while the role
-   is empty. It lists every channel of every instrument on the bench, for example `smu1 · channel a · Simulated`.
-2. Choose one. NanoApp saves your choice at once. Choose **None**{.ui} to leave the role empty again.
+For the transfer curve: `gate` on `smu1 · channel a`, `drain` on `smu1 · channel b`. For the IV curve: `smu` on
+channel `c`, the diode. A channel serves one role: one taken by another role shows that role's name and the arrow keys
+skip it.
 
-For the example, set `gate` to `smu1 · channel a` and `drain` to `smu1 · channel b`. Two roles cannot share a channel. A channel that another role holds shows that role's name in brackets, and the arrow keys
-skip it. For the IV curve, give `smu` the simulated meter's channel `c`, the diode.
-
-You cannot change a role's channel while its output is away from zero volts, or while it is moving. Bring the output to zero
-first; see [All outputs to 0 V](#zero).
-
-If a role's instrument is not on this computer any more, or is simulated and you turned simulated instruments off, the card
-says so in amber.
+The channel of a role cannot change while its output is away from zero or moving; bring it to zero first (see
+[All outputs to 0 V](#zero)).
 
 ### A role that takes several channels {#list-roles}
 
-Some roles take more than one channel, or none. The lock-in sweep has a role **Sources**, a list of DC sources. Its card
-says what it holds ("DC source · 1 to 6": at least one, at most six) and who uses it.
+Some roles take a list of channels, or none. The lock-in sweep has a role of DC sources, "DC source · 1 to 6" (at
+least one, at most six). Each channel in the list has its own limits.
+
+```mermaid
+flowchart LR
+  subgraph PC["This PC · lockin1"]
+    x1["aux1"]:::hw
+    x2["aux2"]:::hw
+    x3["aux3"]:::hw
+  end
+  subgraph S["Role · Sources (1 to 6)"]
+    m1["1 · aux1 · 5 V"]:::project
+    m2["2 · aux2 · 2 V"]:::project
+  end
+  x1 --> m1
+  x2 --> m2
+  classDef hw fill:#12926a26,stroke:#12926a
+  classDef project fill:#2563eb1f,stroke:#2563eb
+```
 
 ![A role with a list of channels: two sources, each with its own limits](../assets/pictures/bench-lists.png)
 
-Under the title, each channel of the list is a row: its place in the list, the channel (`lockin1 · aux1`), its limits in one
-line (for example "5 V · 0.1 V · 0.05 s"), what it does now, **Edit limits**{.ui} and a **×**.
+- **Add** from the box under the rows (**Add a DC source**), which offers the free channels of that kind; **×** takes one off.
+- **Move** with <kbd>Alt ↑</kbd> and <kbd>Alt ↓</kbd>. The order is the order the experiment sees.
+- **Edit limits**{.ui} opens that channel's [limits](#limits) in the row, so a second source can have lower ones than
+  the first.
 
-- **Add.** The box under the rows says **Add a DC source**. Open it and choose one of the free channels of that kind. When
-  the list is full it says so ("Full: at most 6."); when no channel is free it says **No free channel.**{.ui}. If the role needs at
-  least one, the card says "At least 1 needed." until it has it.
-- **Take off.** The **×** at the end of a row takes the channel out of
-  the list. The channel is free again, and the rows below move up.
-- **Move.** The order is the order the experiment sees. Press <kbd>Alt ↑</kbd> or <kbd>Alt ↓</kbd> on a row to move it.
-- **Limits for each channel.** **Edit limits**{.ui} opens the three safety limits of [that channel](#limits) in the row. A
-  channel has its own limits, so a second source can have lower ones than the first. The button reads **Done**{.ui}
-  while the fields are open. A channel that is added has no limits yet, so its row opens at once.
+??? note "Details: list messages"
+    A full list says "Full: at most 6."; with no free channel the box says **No free channel.**{.ui}; a role that needs
+    some says "At least 1 needed." Each row shows its limits on one line ("5 V · 0.1 V · 0.05 s"). Nothing here changes
+    while a run uses the instruments.
 
-As with a single role, none of this can be changed while a run uses the instruments.
+## Set the safety limits {#limits}
 
-A role may also be optional: **None**{.ui} in its **Channel**{.ui} box leaves it empty, and the experiment runs without it.
-
-## Set safety limits {#limits}
-
-A source meter can put out any voltage you ask. Safety limits are the most NanoApp will ask of a channel, whatever an
-experiment says. NanoApp refuses an experiment that asks for more. Each role has three, kept for this project:
+Limits are the most NanoApp sends to a channel whatever the experiment asks; it refuses an experiment that asks for
+more. They are kept per project and **depend on the channel's kind**. A voltage source has three:
 
 | Field | Meaning |
 |---|---|
-| **Maximum voltage**{.ui} | The largest voltage, positive or negative. Nothing beyond it is ever sent. |
-| **Largest jump**{.ui} | The largest single change. A bigger change is made in steps of at most this size. It cannot be zero. |
-| **Wait between steps**{.ui} | The pause between two steps, in seconds, at most 60. |
+| **Maximum voltage**{.ui} | Largest voltage, positive or negative. |
+| **Largest jump**{.ui} | Largest single change, above zero. A bigger change is made in steps of at most this size. |
+| **Wait between steps**{.ui} | Pause between two steps, in seconds, at most 60. |
 
-Type a number in each field and press <kbd>↵</kbd>, or leave the field. The number is saved. Until all three are set, the card
-is tagged **No limits**{.ui} or **Limits incomplete**{.ui}, and every experiment that needs the role says that it has no
-limits, or incomplete limits, and does not start. With all three set the tag is **Limits set**{.ui}.
+A role that only reads (a meter, a lock-in input) needs none and never blocks an experiment.
 
-The picture at the top of this page shows an example that works with the simulated source meter and the transfer curve:
+Type the values and press **Confirm limits**{.ui}, which sends all fields at once; <kbd>↵</kbd> or leaving a field sends
+that field alone, <kbd>Esc</kbd> restores the last accepted value. An empty field (amber dash) is a missing limit: until
+all are set the card is tagged **No limits**{.ui} or **Limits incomplete**{.ui} and an experiment that needs the role
+does not start. Complete, the tag is **Limits set**{.ui}.
 
-| Role | Maximum voltage | Largest jump | Wait between steps |
-|---|---|---|---|
-| `gate` | 25 | 1 | 0.01 |
-| `drain` | 1 | 0.1 | 0.01 |
+Values that work with the simulated source meter and the transfer curve: `gate` 25 V, 1 V, 0.01 s; `drain` 1 V,
+0.1 V, 0.01 s (maximum, jump, wait).
 
-An experiment that asks for more than a limit ends **Failed**{.ui}, and its error names the limit. The transfer curve
-sweeps the gate from -20 V to 20 V by default, so a gate **Maximum voltage**{.ui} below 20 fails it. See
+An experiment that asks for more than a limit ends **Failed**{.ui} and the error names the limit. The transfer curve
+sweeps the gate from -20 V to 20 V by default, so a gate **Maximum voltage**{.ui} under 20 fails it. See
 [A run failed](problems.md#stopped).
 
-You cannot set **Maximum voltage**{.ui} below what the channel is at now, and you cannot clear a limit while the channel is
-away from zero.
+??? note "Details: when a limit is refused"
+    **Maximum voltage**{.ui} cannot go below what the channel is at now, and a limit cannot be cleared while the
+    channel is away from zero. Limits are locked during a run. The sentence under a field says why a value was
+    refused:
+
+    | Message | Cause |
+    |---|---|
+    | A number, please. | Not a number. |
+    | Above zero. | **Largest jump**{.ui} of zero. |
+    | At most 60 s. | **Wait between steps**{.ui} too long. |
+    | Below what the channel is at now (x). | **Maximum voltage**{.ui} under the present output. |
+    | Bring outputs to zero first. | A limit cleared while the channel is away from zero. |
+    | Wait for the channel to arrive. | The channel is moving. |
 
 ### Work without limits {#no-limits}
 
-If you really want a role with no limits, press **Work without limits…**{.ui} on its card. NanoApp warns you:
-
-> NanoApp will send gate whatever voltage an experiment asks, in one jump.
-
-The dialog has **Cancel**{.ui}, **Set limits**{.ui} (it takes you to the first limit field), and a grey button that counts down
-for 10 seconds. When the countdown ends the button turns into **Work without limits**{.ui}; press it to accept. The wait is
-there so that you cannot do this by accident.
+**Work without limits…**{.ui} on a role's card opens a warning: NanoApp will send the channel whatever voltage an
+experiment asks, in one jump. **Cancel**{.ui} and **Set limits**{.ui} go back; a grey button counts down ("Available in
+7 s") and then becomes **Work without limits**{.ui}.
 
 ![The warning about working without limits](../assets/pictures/bench-warning.png)
 
-After that the card is tagged **No limits, accepted**{.ui}, the status line at the bottom says so in amber, and every run you
-make in that state is tagged **No limits**{.ui} in the list of runs. The exception ends when you set all three limits, when you
-choose another channel for the role, and when you leave the project; next time you must accept it again.
+The card is then tagged **No limits, accepted**{.ui}, the status line shows it in amber, and every run made this way is
+tagged **No limits**{.ui} in the list of runs.
+
+??? note "Details: when the exception ends"
+    When all the limits are set, when the role gets another channel, and when the project closes. It must then be
+    accepted again.
 
 ## Read the monitor {#monitor}
 
-The lower part of each role card is a live monitor of its channel.
+The lower part of a role card monitors its channel: **set** is the last voltage NanoApp put on it, **measured** what
+the instrument reads. The header says if the bench is ready ("Ready · limits set"); if not, **Not ready** and the first
+reason ("gate has no limits", "smu1 not connected", "no channel chosen"). The status line lists the instruments in use:
+green connected, amber to look at, red a problem.
 
-- **set** is the voltage NanoApp last put on the channel. **measured** is what the instrument reads. Each shows its unit.
-  A dash means there is no reading yet.
-- The line under them says where the channel is: **live** and the time of the last reading, **not connected**, **going to**
-  a target while the channel is moving (with a time estimate), or **set to** a value when the channel is away from zero.
-- The header says in one line if the bench is ready, for example "Ready · gate smu1·a, drain smu1·b · limits set". If not, it
-  says **Not ready** and why: "gate has no limits", "smu1 not connected", "no channel chosen", and so on.
-- The right of the status line at the bottom lists every instrument in use, with a dot: green for connected, amber for
-  something to look at, red for a problem. A role away from zero shows there, for example "gate at 2.000 V".
+??? note "Details: the header and other reasons for Not ready"
+    A channel away from zero comes first ("Ready · gate at 2.000 V · limits set"), a channel kept on is counted
+    ("Ready · 1 channel held · limits set"), and accepted roles read "no limits, accepted" or "gate without limits".
+    The line under **set** and **measured** says **live**, **not connected**, **going to** a target or **set to** a
+    value. Other reasons: "paused for a run", "a run goes", "bringing outputs to zero", "gate is not at zero", "2 instruments not reachable", "Sources needs at least 1".
 
-You can also set a channel by hand. Type a voltage in **Set to**{.ui} and press <kbd>↵</kbd> or **Set**{.ui}. NanoApp keeps to the
-limits: a value beyond the maximum voltage is refused with **Beyond the safety limit**, and a big change is made in steps. While
-the channel moves, **Set**{.ui} becomes **Stop**{.ui} (or press <kbd>Esc</kbd>); the channel goes back to zero. The field
-is greyed when the channel cannot be set (no channel chosen, instrument not connected, no limits); point at it to read why.
+A channel can also be set by hand: type a voltage in **Set to**{.ui} and press <kbd>↵</kbd> or **Set**{.ui}. The limits
+hold: a value above the maximum is refused (**Beyond the safety limit**), and a big change is made in steps. While the
+channel moves, **Stop**{.ui} (or <kbd>Esc</kbd>) sends it back to zero.
 
 ## A channel that is held {#held}
 
-An experiment can end a source in two ways: **Zero**{.ui}, which brings it back to 0 V, or **Hold**{.ui}, which leaves it where it
-is (see [the form](experiments.md#roles-card)). A held channel keeps its voltage and its output on, so you can look at the
-sample with the field still applied.
+An experiment ends a source in one of two ways: **Zero**{.ui}, back to 0 V, or **Hold**{.ui}, which leaves it where it
+is with its output on (see [the form](experiments.md#roles-card)), to look at the sample under the applied field.
 
-The bench says so wherever the channel appears:
+The channel's row reads **held at 0.500 V** in amber, with a **Zero**{.ui} button that brings it to 0 V in steps of at
+most **Largest jump**{.ui} (greyed during a run).
 
-- on the instrument's card the row reads **held at 0.500 V** in amber, with a **Zero**{.ui} button;
-- on the role's card the same, in the row of the channel;
-- the line under the title and the status line at the bottom name the channel, for example "Sources 1 at 0.500 V".
-
-**Zero**{.ui} brings that one channel back to 0 V, in steps no bigger than **Largest jump**{.ui}.
-**All outputs to 0 V**{.ui} does the same for every channel. Both are greyed during a run.
-
-A held channel belongs to the next run that picks it: that run starts from the held value, and its record says so. Any other
-run is refused until you zero the channel; the experiment's card says, for example, "Sources 1 held at 0.500 V: zero it on
-the bench". A queue waits for the same reason. Until then you cannot give the role another channel.
+A held channel belongs to the next run that picks it, which starts from the held value (the record says so). Any other
+run is refused ("Sources 1 held at 0.500 V: zero it on the bench"), and so is a queue, until the channel is zeroed. The
+role cannot change channel meanwhile.
 
 ## All outputs to 0 V {#zero}
 
-**All outputs to 0 V**{.ui} (top right of the bench) brings every channel back to zero, in steps no bigger than **Largest jump**{.ui}. The button shows a time estimate while it works. It is greyed when nothing is connected or while a run has the
-instruments.
+**All outputs to 0 V**{.ui} (top right) brings every channel that can be zeroed back to zero, in steps of at most
+**Largest jump**{.ui}, with a time estimate. A channel that can only be held, like a lock-in reference, is skipped.
 
-NanoApp also does this for you when you leave a project. If a channel is away from zero, the bench brings it to zero before it
-lets go of the instruments, and a sheet says so (**Bringing outputs to zero…**{.ui}). If a channel cannot be made safe, the sheet
-says so, and you can **Stay**{.ui} on the bench, **Try again**{.ui}, or **Leave anyway**{.ui}. Leave anyway lets the instruments go
-as they are, each with one last try at zero. Do that only after you have looked at the instruments.
-
-A held channel is not a problem for the bench, but it is for leaving. If you leave the project while a run holds a channel,
-NanoApp asks first (**Leave now?**{.ui}): it says how many channels are held and that leaving brings them to zero. **Stay**{.ui}
-keeps the project open and the channel held. **Leave**{.ui} brings it to zero, as above, and goes.
+Leaving a project does the same (**Bringing outputs to zero…**{.ui}). If a channel cannot be made safe, the sheet "Some
+outputs are not at zero" offers **Stay**{.ui}, **Try again**{.ui} and **Leave anyway**{.ui}, which releases the
+instruments as they are after one last try at zero. Look at the instruments first. Leaving while a run holds a channel
+asks first (**Leave now?**{.ui}): **Leave**{.ui} zeroes the held channels and goes.
 
 ![Leaving a project while a channel is held](../assets/pictures/leaving-held.png)
 
-A banner **NOT safe** appears on every section of the project while any channel may still be live. See
+While a channel may still be live, a **NOT safe** banner appears on every section of the project. See
 [When something goes wrong](problems.md#bench-problems).
 
 Next: [choose an experiment](experiments.md).

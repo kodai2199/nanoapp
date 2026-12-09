@@ -1,118 +1,121 @@
-# Le tue misure
+# Le misure
 
-Ogni misura che fai viene conservata come una cartella nel suo progetto. La sezione **Misure**{.ui} (premi <kbd>3</kbd>) le
-elenca, dalla più recente.
+!!! abstract "In breve"
+    Ogni misura è conservata come cartella nel suo progetto; la sezione **Misure**{.ui} (<kbd>3</kbd>) le elenca, dalla più
+    recente. Aprendone una si può leggere, esportare, riusarne i valori, analizzarla o confrontarla con altre. Niente viene
+    cancellato in modo definitivo: il cestino è quello del sistema.
 
 ![La lista delle misure](../assets/pictures/runs.png)
 
-La lista ha una riga per ogni misura, con queste colonne: **Quando**{.ui}, **Esperimento**{.ui}, **Nome**{.ui}, **Campione**{.ui},
-**Parametri**{.ui}, **Punti**{.ui}, **Durata**{.ui} ed **Esito**{.ui}. L'esito è **Completata**{.ui}, **Fermata**{.ui},
-**Fallita**{.ui} o **Interrotta**{.ui} (il programma è stato chiuso mentre la misura andava). Alcune righe hanno un'etichetta dopo
-l'esito: **NON in sicurezza**{.ui} (un'uscita può essere rimasta sotto tensione), **Simulato**{.ui} (fatta con strumenti simulati)
-e **Senza limiti**{.ui} (fatta mentre un ruolo lavorava senza limiti di sicurezza). Sotto il titolo, una riga conta le misure e
-dice quando è stata fatta l'ultima.
+Una riga per misura, con le colonne **Quando**{.ui}, **Esperimento**{.ui}, **Nome**{.ui}, **Campione**{.ui}, **Parametri**{.ui},
+**Punti**{.ui}, **Durata**{.ui} ed **Esito**{.ui}. L'esito è **Completata**{.ui}, **Fermata**{.ui}, **Fallita**{.ui} o
+**Interrotta**{.ui} (il programma è stato chiuso mentre la misura andava). Può seguire un'etichetta: **NON in sicurezza**{.ui}
+(un'uscita può essere rimasta attiva), **Simulato**{.ui} (strumenti simulati) o **Senza limiti**{.ui} (un ruolo ha lavorato senza
+limiti di sicurezza). Una riga sotto il titolo conta le misure e dice quando è stata fatta l'ultima.
+
+Nella lista compaiono anche i risultati delle [analisi](analyse.md), contrassegnati da un'icona.
 
 ## Aprire una misura {#open}
 
-Spostati su una riga con <kbd>↑</kbd> <kbd>↓</kbd> e premi <kbd>↵</kbd>, oppure fai doppio clic, oppure selezionala e premi
-**Apri**{.ui}.
+Selezionare una riga e premere <kbd>↵</kbd>, oppure doppio clic, oppure **Apri**{.ui}. <kbd>Esc</kbd> o **Tutte le misure**{.ui}
+riporta alla lista.
 
-La pagina di una misura finita mostra che cosa hai chiesto e che cosa hai ottenuto:
+La pagina mostra che cosa era stato richiesto e che cosa è risultato:
 
-- **Parametri**{.ui}, segnati **come nella misura**{.ui}: i valori del modulo, con le loro unità.
-- **Dettagli**{.ui}: il nome, il campione e le note, e la cartella in cui la misura è **Salvata come**{.ui}.
-  Puoi ancora modificare le note; vengono salvate quando esci dal campo, e la scheda dice **Salvato**{.ui}.
-- **Strumenti**{.ui}: quale strumento e quale canale hanno fatto ogni ruolo, con i limiti che valevano.
-- Il grafico, con la riga del risultato, e il **Registro**{.ui} della misura.
-  Il grafico è quello che la misura ha disegnato: più curve con una legenda, una famiglia, una mappa e una scheda per ogni grafico, come
-  nella [pagina della misura](run.md#plot). Se un canale è stato mantenuto alla fine, la riga del risultato lo dice.
+- **Parametri**{.ui}, segnati **come nella misura**{.ui}: i valori del modulo, con le unità.
+- **Dettagli**{.ui}: nome, campione, note e la cartella in cui la misura è **Salvata come**{.ui}. Le note restano modificabili e
+  si salvano quando il campo perde il cursore (**Salvato**{.ui}).
+- **Strumenti**{.ui}: quale strumento e quale canale hanno fatto ogni ruolo, con i limiti in vigore.
+- Il grafico con la riga del risultato, e il **Registro**{.ui}. Il grafico è quello disegnato dalla misura (curve con legenda,
+  famiglia, mappa, una scheda per grafico; vedi [la pagina della misura](run.md#plot)). Un canale mantenuto alla fine è
+  nominato nella riga del risultato.
 
-Premi **Tutte le misure**{.ui} (oppure <kbd>Esc</kbd>) per tornare alla lista. Una misura finita **NON in sicurezza** ha un avviso
-in alto.
+Una misura finita **NON in sicurezza** ha un avviso in alto. Una misura ancora in corso si apre ma non si cambia: **Modifica dettagli…**{.ui}, **Sposta in un progetto…**{.ui} e **Sposta nel cestino**{.ui} sono spenti.
 
-Una misura che sta ancora andando si può aprire, ma non cambiare: **Modifica dettagli…**{.ui}, **Sposta in un progetto…**{.ui} e
-**Sposta nel cestino**{.ui} sono grigi.
+Una misura scritta da una versione di sviluppo più vecchia di NanoApp, o con la registrazione danneggiata, non si apre; vedi
+[Salvare, esportare e spostare le misure](problems.md#saving).
+
+### Analisi e ingressi {#analysis-rows}
+
+Il risultato di un'analisi è una misura come le altre, con due differenze. La pagina ha **Misure in ingresso**{.ui} al posto di
+**Strumenti**{.ui}: un collegamento a ogni misura letta. Una misura letta da analisi mostra **Analisi di questa misura**{.ui}: le
+cinque più recenti, poi `e altre 3`. Il collegamento a una misura nel cestino o mancante è attenuato, con **Nel cestino**{.ui} o
+**Non trovata**{.ui}.
 
 ## Riusare i valori {#reuse}
 
-Per fare una misura nuova uguale a una vecchia, apri la vecchia (oppure selezionala) e premi **Usa questi valori**{.ui}. NanoApp
-apre l'esperimento di quella misura con gli stessi valori dei parametri e lo stesso campione nel modulo. Cambia quello che ti
-serve e premi lì **Avvia**{.ui}.
+**Usa questi valori**{.ui}, su una misura aperta o su una riga selezionata, apre l'esperimento della misura con i suoi valori dei
+parametri e il suo campione nel modulo. Ripristina anche il canale usato da ogni ruolo, con le sue impostazioni e la sua fine,
+se il banco di misura li ha ancora. Si cambia ciò che serve e si preme lì **Avvia**{.ui}.
 
-Per una misura di un altro progetto (vedi [cerca](#search)), il pulsante funziona solo se il progetto aperto ha quell'esperimento.
-Se non ce l'ha, il pulsante è spento e la misura dice **Non è in questo progetto**{.ui}.
+Una misura di un altro progetto (vedi [ricerca](#search)) si può riusare solo se il progetto aperto ha quell'esperimento; altrimenti
+il pulsante è spento e la misura dice **Non è in questo progetto**{.ui}.
+
+## Analizzare e confrontare {#analyse-compare}
+
+Entrambe partono dalla schermata Misure. Selezionare una o più misure (o aprirne una) e premere <kbd>Shift A</kbd>, oppure
+scegliere **Analizza…**{.ui} nel menu della misura o sulla misura aperta. Selezionarne due o più e premere <kbd>C</kbd> o
+**Confronta**{.ui}; con meno di due il pulsante dice **Scegli due o più misure**{.ui}. Nessuna delle due accetta una misura ancora
+in corso. Il resto è in [Confrontare e analizzare le misure](analyse.md).
 
 ## Esportare {#export}
 
-Apri la misura e premi **Esporta…**{.ui} (<kbd>Ctrl E</kbd>). Scegli una di queste:
+Aprire la misura, premere **Esporta…**{.ui} (<kbd>Ctrl E</kbd>) e scegliere:
 
-- **Esporta come CSV**{.ui}: un file di testo, `points.csv`, con un'intestazione di nomi di colonna e unità, poi una riga per ogni
-  punto. Excel e altri programmi lo leggono, con i simboli µ e Ω giusti.
-- **Esporta come Feather**{.ui}: `points.feather`, la stessa tabella in un formato binario che Python e altri strumenti leggono
-  in fretta.
-- **Esporta come PNG**{.ui}: un'immagine per ogni grafico, a 300 punti per pollice, con il nome preso dai suoi assi, per esempio
-  `vg-ids.png`.
-  Anche una mappa viene esportata, con la sua barra dei colori; le curve multiple hanno una legenda.
+- **Esporta come CSV**{.ui}: `points.csv`, un'intestazione con nomi di colonna e unità, poi una riga per punto. Excel mantiene µ e Ω.
+- **Esporta come Feather**{.ui}: `points.feather`, la stessa tabella in un formato binario che Python legge in fretta.
+- **Esporta come PNG**{.ui}: un'immagine per grafico a 300 punti per pollice, col nome preso dagli assi (`vg-ids.png`). Una mappa
+  conserva la barra dei colori, le curve multiple la legenda.
 
-I file vanno nella cartella `exports` dentro la cartella della misura. Un messaggio dice **Esportato:** e il nome, con un pulsante
-**Mostra**{.ui} che apre la cartella. NanoApp non sovrascrive mai un file: una seconda esportazione fa `points (2).csv`.
+I file vanno in `exports` dentro la cartella della misura; il messaggio **Esportato:** nomina il file e **Mostra**{.ui} apre la
+cartella. Un file esistente non viene mai sovrascritto: una seconda esportazione fa `points (2).csv`. Per esportare senza aprire
+la misura, clic destro sulla riga e scelta del formato.
 
-Su disco la struttura è `<cartella dei dati>/<utente>/<progetto>/<cartella della misura>/exports/`. La cartella dei dati si vede
-in **Impostazioni**{.ui}, nella sezione **Cartella dei dati**{.ui} (vedi [La cartella dei dati](settings.md#data-folder)).
+??? note "Dettagli: che cosa contiene la cartella di una misura"
+    `run.json` (la registrazione), `points.jsonl`, `log.jsonl`, `inputs/` (una copia di ogni file usato come parametro) ed
+    `exports/`. La cartella sta in `<cartella dei dati>/<utente>/<progetto>/<cartella della misura>/`; la cartella dei dati si
+    imposta in [Impostazioni](settings.md#data-folder). **Dopo ogni misura scrivi anche**{.ui} nelle
+    [Impostazioni](settings.md#settings) parte con **CSV**{.ui} e **PNG**{.ui} accesi, quindi `exports` contiene già entrambi
+    prima di ogni esportazione manuale.
 
-Puoi anche esportare dalla lista senza aprire la misura: fai clic destro e scegli il formato. NanoApp apre la misura, scrive il
-file e la richiude.
-
-Per un utente nuovo **Dopo ogni misura scrivi anche**{.ui} nelle [Impostazioni](settings.md#settings) parte con **CSV**{.ui} e
-**PNG**{.ui} accesi, quindi ogni misura ha già `points.csv` e il suo grafico in PNG in `exports` prima che tu esporti qualcosa.
-Esportare di nuovo lo stesso formato fa `points (2).csv`. Spegni gli interruttori lì se vuoi i file solo quando li chiedi.
-
-Anche la lista si può esportare: **Esporta l'elenco**{.ui} offre **Esporta come CSV**{.ui} ed **Esporta come Feather**{.ui}. Scrive
-`runs.csv` o `runs.feather` nella cartella del progetto, con una riga per ogni misura elencata adesso, quindi un filtro lo rende
-più corto. Con **Tutti i progetti**{.ui} scelto, il file viene scritto comunque nella cartella del progetto che hai aperto, e
-contiene ogni misura elencata.
+**Esporta l'elenco**{.ui} offre **Esporta come CSV**{.ui} ed **Esporta come Feather**{.ui}: `runs.csv` o `runs.feather` nella
+cartella del progetto aperto, una riga per ogni misura elencata, quindi un filtro lo accorcia. Con **Tutti i progetti**{.ui} il
+file va comunque nel progetto aperto e contiene tutte le misure elencate.
 
 ## Modificare i dettagli e spostare {#details}
 
-**Modifica dettagli…**{.ui} (<kbd>F2</kbd>) apre un pannello con **Nome**{.ui}, **Campione**{.ui} e **Note**{.ui}. Nome e campione
-sono una sola riga di al massimo 80 caratteri. Premi **Salva**{.ui}, oppure premi <kbd>Ctrl ↵</kbd> nelle note. <kbd>Esc</kbd>
-annulla. Un nome nuovo rinomina la cartella della misura, perché il nome della cartella lo contiene. La riga di stato dice
-**Dettagli salvati**.
+**Modifica dettagli…**{.ui} (<kbd>F2</kbd>) apre **Nome**{.ui}, **Campione**{.ui} (una riga, al massimo 80 caratteri) e
+**Note**{.ui}. Si salva con **Salva**{.ui} o con <kbd>Ctrl ↵</kbd> nelle note; <kbd>Esc</kbd> annulla. Un nome nuovo rinomina la
+cartella della misura.
 
-**Sposta in un progetto…**{.ui} sposta la misura in un altro progetto dello stesso utente. Il pannello elenca i progetti; scegline
-uno, oppure scegli **Nuovo progetto…**{.ui} e scrivi un nome. Puoi spostare più misure insieme. Poi la riga di stato dice
-"Spostate 2 misure in Hall bars", con **Mostra**{.ui} per andarci. NanoApp rifiuta se la misura è già in quel progetto o se il
-progetto non offre l'esperimento della misura.
+**Sposta in un progetto…**{.ui} sposta una o più misure in un altro progetto dello stesso utente: si sceglie un progetto o
+**Nuovo progetto…**{.ui}. La riga di stato lo conferma ("Spostate 2 misure in Hall bars") con **Mostra**{.ui}. Viene rifiutato se
+la misura è già lì o se il progetto non offre il suo esperimento.
 
-Entrambi sono nel menu della misura: fai clic destro su una riga, premi i tre puntini, oppure premi il tasto menu.
+Entrambi sono nel menu della misura: clic destro su una riga, i tre puntini, oppure il tasto menu (<kbd>Shift F10</kbd>).
 
-## Cercare tra i progetti {#search}
+## Cercare le misure {#search}
 
-**Filtra le misure**{.ui} (premi <kbd>F3</kbd>) tiene le righe che corrispondono a quello che scrivi. Ogni parola che scrivi deve
-essere l'inizio di una parola nel nome della misura, nel campione, nell'esperimento, nelle note, nella data e nell'ora, nel
-progetto o nei parametri (i loro nomi, valori e unità). Quindi `S12`, `chip 4`, `vds 0.1` e `2026-05-21` trovano tutti delle
-misure. **Svuota il filtro**{.ui} mostra di nuovo tutto. Se niente corrisponde, la lista dice **Nessuna misura corrisponde**{.ui}.
+**Filtra le misure**{.ui} (<kbd>F3</kbd>) tiene le righe che corrispondono. Ogni parola scritta deve iniziare una parola nel nome,
+nel campione, nell'esperimento, nelle note, nella data e ora, nel progetto o nei parametri (nomi, valori, unità): `S12`, `chip 4`,
+`vds 0.1` e `2026-05-21` funzionano tutti. **Svuota il filtro**{.ui} ripristina la lista; senza risultati compare **Nessuna misura corrisponde**{.ui}.
 
-Accanto al filtro ci sono due pulsanti, **Questo progetto**{.ui} e **Tutti i progetti**{.ui}. Premi <kbd>A</kbd> per passare
-dall'uno all'altro (quando nessun campo di testo ha il cursore). Con **Tutti i progetti**{.ui} la lista ha una colonna
-**Progetto**{.ui} e contiene le misure di ogni progetto dell'utente, e il filtro le cerca tutte. Apri una misura di un altro
-progetto e la sua pagina dice in quale progetto si trova.
+**Questo progetto**{.ui} e **Tutti i progetti**{.ui} cambiano l'ambito (<kbd>A</kbd>, quando nessun campo di testo ha il cursore).
+Con **Tutti i progetti**{.ui} la lista ha una colonna **Progetto**{.ui} e il filtro cerca in ogni progetto dell'utente.
 
-<kbd>Ctrl F</kbd> apre un cercatore che elenca utenti, progetti, misure e comandi mentre scrivi. Scegli una misura e si apre in
-**Tutti i progetti**{.ui}.
+<kbd>Ctrl F</kbd> apre il cercatore di utenti, progetti, misure e comandi. Elenca le cinque misure più recenti che corrispondono, e
+una misura scelta lì si apre in **Tutti i progetti**{.ui}.
 
 ## Il cestino {#trash}
 
-Seleziona la misura e premi <kbd>Canc</kbd>, oppure scegli **Sposta nel cestino**{.ui} nel suo menu. NanoApp chiede prima conferma:
-**Spostare S12 nel cestino?** La cartella della misura va nel cestino del sistema, niente viene cancellato in modo definitivo. Se il
-tuo computer non ha un cestino, NanoApp rifiuta e non rimuove niente.
+Selezionare la misura e premere <kbd>Canc</kbd>, oppure **Sposta nel cestino**{.ui} nel suo menu. Dopo la conferma (**Spostare S12
+nel cestino?**) la cartella della misura va nel cestino del sistema. Senza cestino, NanoApp rifiuta e non rimuove niente. Una
+misura ancora in corso non si può mandare nel cestino.
 
 ![Il menu di una misura](../assets/pictures/runs-menu.png)
 
-Per mandare nel cestino più misure insieme, selezionale: <kbd>Ctrl</kbd>-clic ne aggiunge o ne toglie una,
-<kbd>Shift</kbd>-clic oppure <kbd>Shift ↑</kbd> <kbd>↓</kbd> estende da dove eri, <kbd>Ctrl A</kbd> le seleziona tutte. Una riga
-dice quante sono selezionate. Solo **Sposta in un progetto…**{.ui} e **Sposta nel cestino**{.ui} agiscono su più misure; le altre
-voci sono grigie con **Scegli una sola misura**{.ui}.
+Per selezionarne più d'una: <kbd>Ctrl</kbd>-clic ne aggiunge o ne toglie una, <kbd>Shift</kbd>-clic o <kbd>Shift ↑</kbd>
+<kbd>↓</kbd> estende, <kbd>Ctrl A</kbd> le prende tutte. Una riga le conta. Solo **Sposta in un progetto…**{.ui} e **Sposta nel cestino**{.ui} agiscono su più misure; le altre voci dicono **Scegli una sola misura**{.ui}.
 
-NanoApp non ha un pulsante per ripristinare una misura o per svuotare il cestino. Per riavere una misura, tira fuori la sua
-cartella dal cestino con il tuo gestore file. Non puoi mandare nel cestino una misura che sta ancora andando.
+NanoApp non ha un pulsante per ripristinare né per svuotare il cestino: per riavere una misura si estrae la sua cartella dal
+cestino del sistema con il gestore file.

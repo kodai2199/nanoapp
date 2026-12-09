@@ -1,60 +1,96 @@
 # Un plugin è una cartella
 
-Tutto ciò con cui l'app può misurare viene da plugin. Il modello di uno strumento è un plugin.
-Un esperimento è un plugin. Questa parte della guida ti mostra come scriverne uno.
+Tutto ciò con cui l'app misura, e tutto ciò che esegue, viene da plugin. Questa metà della guida
+spiega come scriverne uno. Basta un po' di Python: funzioni, argomenti, un ciclo `for`. Thread,
+protocolli e dialogo con l'app sono compito dell'SDK, la piccola libreria che il plugin importa.
 
-Devi conoscere un po' di Python: funzioni, argomenti, un ciclo `for`. Non devi sapere nulla di
-thread, di Qt o di come si costruiscono i pacchetti. Ci pensa l'SDK, la piccola libreria che
-importi.
+!!! abstract "In breve"
+    - Un plugin è una cartella con un `pyproject.toml`, un `uv.lock` e un ambiente proprio.
+    - Dichiara **esperimenti**, **driver** e **analisi**; l'app legge l'elenco da un manifest generato.
+    - L'app esegue il codice del plugin in un processo worker separato e non lo importa mai.
+    - L'app cerca i plugin nella cartella `plugins` delle impostazioni; **Aggiungi da una cartella…**{.ui} ne aggiunge uno da qualsiasi posizione.
+
+## Come l'app esegue un plugin {#running}
+
+Un plugin è un piccolo progetto Python a sé. L'app ne costruisce l'ambiente da `pyproject.toml` e
+`uv.lock`, poi avvia un **worker**: un processo Python, dentro quell'ambiente, che carica il codice
+del plugin. App e worker si scambiano brevi messaggi sulle pipe del worker (un oggetto JSON per riga);
+il protocollo riguarda l'SDK, non chi scrive il plugin.
+
+```mermaid
+flowchart LR
+  F["Cartella del plugin"]:::plugin --> E["Ambiente (.venv)"]:::plugin --> W["Processo worker"]:::plugin
+  W <--> A["App"]
+  classDef plugin fill:#8b3fd926,stroke:#8b3fd9
+```
+
+Ne segue che il plugin non dipende da ciò che l'app ha installato, e ciò che installa non raggiunge
+l'app né altri plugin. Un arresto anomalo o una chiamata allo strumento che non risponde restano nel
+worker. L'SDK è l'unico pacchetto che il plugin deve portare con sé, e gira su Python 3.11 e successivi.
+
+## Che cosa offre un plugin {#offers}
+
+`entries` in `pyproject.toml` elenca ciò che il plugin offre, e ogni voce è di uno di tre tipi:
+
+- Un **esperimento**: una funzione che imposta, attende, legge ed emette punti
+  ([il primo esperimento](first-experiment.md)).
+- Un **driver**: una classe che insegna all'app a parlare con un modello di strumento ([un driver](driver.md)).
+- Un'**analisi**: una funzione che legge misure concluse e restituisce una figura o un fit ([analisi](analysis.md)).
+
+Un esperimento non nomina mai uno strumento. Dichiara dei **ruoli**, ciascuno di un **tipo** come
+`SourceMeter`. Un driver dice quali tipi fa ogni canale del suo strumento. Nel **Banco di misura**{.ui}
+l'utente assegna a ogni ruolo un canale che fa quel tipo: così lo stesso esperimento gira su qualunque
+strumento con i canali adatti ([ruoli](roles.md)).
+
+```mermaid
+flowchart LR
+  EX["Esperimento"]:::plugin --> R["Ruolo · SourceMeter"]:::project
+  DR["Driver"]:::plugin --> CH["Canale · fa SourceMeter"]:::hw
+  CH -- "banco" --> R
+  classDef hw fill:#12926a26,stroke:#12926a
+  classDef plugin fill:#8b3fd926,stroke:#8b3fd9
+  classDef project fill:#2563eb1f,stroke:#2563eb
+```
 
 ## Cosa c'è nella cartella {#folder}
 
-Un plugin è una cartella. La cartella è un piccolo progetto Python con un suo ambiente. Quello che
-installi per lui non tocca né l'app né un altro plugin.
+La curva IV di questa guida ha quattro file:
 
-La cartella dell'esempio di questa guida, la curva IV, contiene quattro cose:
-
-| File | Cos'è |
+| File | Che cos'è |
 |---|---|
-| `pyproject.toml` | Il file del progetto: il nome, il Python che serve, l'SDK che usa e l'elenco di ciò che offre. |
-| `iv_curve.py` | Il tuo codice: l'esperimento. |
-| `test_iv_curve.py` | I tuoi test. Girano sul tuo portatile, senza app e senza strumenti. |
-| `uv.lock` | Scritto da `uv`: le versioni esatte di tutto ciò che il plugin usa. |
+| `pyproject.toml` | Nome, Python e SDK richiesti, e ciò che il plugin offre. |
+| `iv_curve.py` | L'esperimento. |
+| `test_iv_curve.py` | I test; non servono né l'app né uno strumento ([test](testing.md)). |
+| `uv.lock` | Scritto da `uv`: la versione esatta di ogni pacchetto. |
 
-Due cose in `pyproject.toml` sono speciali.
+`pyproject.toml` ha due parti speciali.
 
-- La tabella `[tool.nanoapp]` ha una riga `entries`. Dice cosa offre il plugin, come
-  `modulo:oggetto`: il nome del file senza `.py`, i due punti e il nome della funzione o della
-  classe. Questa riga la scrivi tu.
-- Sotto, tra una riga che comincia con `# >>> nanoapp` e una riga che comincia con `# <<< nanoapp`,
-  c'è il **manifest**. Elenca ogni parametro, colonna e ruolo di strumento del tuo esperimento,
-  così l'app può mostrare il modulo senza far girare il tuo codice. Non lo scrivi mai. Lo scrive
-  il comando `python -m nanoapp_sdk sync`, a partire dal tuo codice. Dopo aver cambiato nel codice
-  un nome, un'unità, un limite o un'etichetta, esegui di nuovo `sync`.
+- La tabella `[tool.nanoapp]` ha una riga `entries`, scritta a mano. Ogni voce è `modulo:oggetto`: il
+  nome del file senza `.py`, i due punti, il nome della funzione o della classe.
+- Sotto, tra `# >>> nanoapp` e `# <<< nanoapp`, c'è il **manifest**: ogni parametro, colonna e ruolo
+  del plugin, così l'app mostra il modulo senza eseguire il codice. È generato: lo scrive
+  `python -m nanoapp_sdk sync`, da rilanciare dopo aver cambiato un nome, un'unità, un limite o
+  un'etichetta.
 
-Altre due chiavi di `[tool.nanoapp]` sono facoltative. `systems` elenca i sistemi su cui il plugin
-funziona, scelti tra `"windows"`, `"linux"` e `"macos"`; se la lasci fuori, valgono tutti e tre.
-`requires` elenca il software che serve al plugin fuori da Python, per esempio un driver dello
-strumento. Ogni voce ha un `name` e, se vuoi, un `why` e un `url`; l'app li mostra a chi prepara lo
-strumento. Una chiave scritta male viene rifiutata.
+`[tool.nanoapp]` ha due chiavi facoltative. `systems` elenca dove il plugin funziona, tra `"windows"`,
+`"linux"` e `"macos"` (tutti e tre se manca). `requires` elenca il software necessario fuori da
+Python, come un driver del costruttore: ogni voce ha un `name` e, se si vuole, un `why` e un `url`, che
+l'app mostra a chi prepara lo strumento. Una chiave scritta male viene rifiutata.
 
-Non devi mettere il plugin in una cartella `plugins`: **Impostazioni**{.ui}, **Plugin**{.ui}, **Aggiungi da una cartella…**{.ui} lo
-aggiunge dov'è, e **Aggiungi da Git…**{.ui} ne aggiunge uno da un repository (vedi [I plugin nelle Impostazioni](../use/plugins.md)).
-Per condividere un plugin, tienilo in un repository Git con `pyproject.toml` e `uv.lock` in cima, e dai un tag a ogni release (`v0.2.1`).
-Gli altri lo aggiungono dal suo indirizzo, e **Aggiorna**{.ui} prende il tag più recente.
+La prima volta che l'app usa un plugin costruisce una sola volta `.venv` nella cartella del plugin, a
+partire da `uv.lock`, e segnala che sta preparando il plugin. Senza `uv.lock` segnala che il plugin non
+può essere preparato; il file lo scrive `uv sync`.
 
-La prima volta che l'app usa un plugin, ne costruisce l'ambiente: una cartella `.venv` dentro la
-cartella del plugin, fatta da `pyproject.toml` e `uv.lock`. Ci vuole un momento, una volta sola.
-Mentre lavora, l'app mostra che sta preparando il plugin. Per farlo le serve `uv.lock`: senza
-quel file dice che il plugin non può essere preparato. Lo scrive `uv sync` nella cartella del
-plugin, e la pagina seguente mostra quando eseguirlo.
+Per condividere un plugin basta tenerlo in un repository Git, con `pyproject.toml` e `uv.lock` in cima, e
+marcare ogni versione con un tag (`v0.2.1`). Gli altri lo aggiungono con **Aggiungi da Git…**{.ui} e
+**Aggiorna**{.ui} prende il tag più recente (vedi [I plugin nelle Impostazioni](../use/plugins.md)).
 
 ### Installare uv {#uv}
 
-`uv` è lo strumento che crea l'ambiente. Lo usa anche l'app, quindi deve essere installato sul
-computer dove gira l'app. L'installazione di NanoApp con una riga lo installa per te (vedi [Installare e aggiornare](../use/install.md)); questo
-vale per il computer dove scrivi i plugin. Installalo una volta, dalla [pagina di installazione di uv](https://docs.astral.sh/uv/getting-started/installation/),
-poi apri un nuovo terminale e controlla:
+`uv` costruisce gli ambienti, quindi serve all'app. L'installazione con una riga di NanoApp lo
+include (vedi [Installare e aggiornare](../use/install.md)); su un computer dove si scrivono plugin va
+installato una volta, dalla [pagina di installazione di uv](https://docs.astral.sh/uv/getting-started/installation/).
+Per verificare, in un nuovo terminale:
 
 ```sh
 uv --version
@@ -62,36 +98,29 @@ uv --version
 
 ### Le versioni di Python {#python}
 
-L'SDK funziona con Python 3.11 e successivi. Il `pyproject.toml` del tuo plugin dice quale Python
-gli serve in `requires-python`, per esempio `">=3.11"`. `uv` trova un Python adatto, o lo scarica,
-quindi non devi installarlo tu. Scegli la versione più vecchia che puoi: così il plugin funziona
-anche su un computer di laboratorio con un Python più vecchio.
+`requires-python` in `pyproject.toml` indica il Python più vecchio supportato, per esempio `">=3.11"`.
+`uv` trova un Python adatto o lo scarica. Con la versione più bassa possibile il plugin funziona anche sui
+computer di laboratorio meno aggiornati.
 
 ## Dove guarda l'app {#where}
 
-L'app cerca i plugin nelle cartelle chiamate `plugins`. Ogni plugin è una sottocartella di una di
-queste: l'app apre ogni sottocartella che ha un `pyproject.toml` con una tabella `[tool.nanoapp]`,
-e salta i nomi che cominciano con un punto. Due plugin non possono avere lo stesso nome di
-progetto: il secondo viene ignorato, e l'app ne dice il motivo.
+L'app guarda nelle cartelle chiamate `plugins`. Ogni sottocartella con un `pyproject.toml` che contiene una
+tabella `[tool.nanoapp]` è un plugin; i nomi che iniziano con un punto sono ignorati. Un secondo plugin con
+lo stesso nome di progetto viene ignorato, e l'app ne dice il motivo.
 
-Le cartelle sono:
+- `plugins` nella cartella delle impostazioni: `~/.config/nanoapp` su Linux (o `nanoapp` dentro
+  `XDG_CONFIG_HOME`, se è un percorso assoluto), `~/Library/Application Support/NanoApp` su macOS,
+  `%APPDATA%\NanoApp` su Windows. Qui vanno i plugin propri. Una cartella che non esiste viene saltata: va
+  creata.
+- `plugins` accanto alla cartella `src` dell'app, quando l'app gira da una copia del suo repository.
+  La usano solo i plugin ufficiali.
 
-- `plugins` dentro la cartella delle impostazioni dell'app. Qui metti i tuoi plugin.
-  La cartella delle impostazioni è `~/.config/nanoapp` su Linux,
-  `~/Library/Application Support/NanoApp` su macOS e `%APPDATA%\NanoApp` su Windows. Su Linux, se
-  la variabile d'ambiente `XDG_CONFIG_HOME` è un percorso assoluto, la cartella è invece `nanoapp`
-  dentro quel percorso.
-- `plugins` accanto alla cartella `src` dell'app, quando fai partire l'app da una copia del suo
-  repository. La usano solo i plugin di prima parte.
+Un plugin può anche restare dov'è: **Impostazioni**{.ui}, **Plugin**{.ui}, **Aggiungi da una cartella…**{.ui}.
+Per copiarlo invece nella cartella `plugins`, si lascia fuori `.venv` e si tiene `uv.lock` (vedi
+[Sincronizzare, eseguire, vederlo nell'app](first-experiment.md#sync-run)).
 
-Una cartella che non esiste ancora viene saltata. La crei tu.
+La schermata **Esperimenti**{.ui} mostra le cartelle sotto **I plugin si cercano in**{.ui}, come
+collegamenti; **Apri la cartella**{.ui} ne apre una nel gestore di file. Dopo aver aggiunto o modificato
+un plugin si preme **Aggiorna**{.ui}.
 
-Per mettere lì un plugin, copia la sua cartella senza `.venv` e con `uv.lock`: vedi
-[Sincronizzare, eseguire, vederlo nell'app](first-experiment.md#sync-run).
-
-L'app ti dice dove cerca. Nella schermata **Esperimenti**{.ui}, quando non trova nessun plugin, dice
-dove si mettono gli esperimenti, e sotto l'elenco mostra **I plugin si cercano in**{.ui} con le
-cartelle come collegamenti. **Apri la cartella**{.ui} ne apre una nel tuo gestore di file. Dopo aver
-aggiunto o cambiato un plugin, premi **Aggiorna**{.ui}: l'app rilegge le cartelle.
-
-Avanti: [il tuo primo esperimento](first-experiment.md).
+Avanti: [il primo esperimento](first-experiment.md).

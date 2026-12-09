@@ -1,91 +1,106 @@
 # Testing
 
-An experiment can be tested without the app, without Qt and without an instrument. You call it from
-a test, on a simulated source meter, and look at the points it gave. A test takes a second and
-runs on your laptop, at home, on the train.
+!!! abstract "At a glance"
+    An experiment runs in a test with no app, no Qt and no instrument: `testing.run` binds simulated
+    instruments and returns the points. `testing.check`, `testing.layout` and `testing.confirm` test the
+    form functions. `python -m nanoapp_sdk sync | check | run` keeps the manifest honest and tries an
+    experiment from a terminal.
 
-## pytest on your laptop {#pytest}
+## Run an experiment in a test {#pytest}
 
-`pytest` is already in your environment: it is the `dev` group of the `pyproject.toml` from
-[your first experiment](first-experiment.md#folder). Put a file named `test_iv_curve.py` in the
-plugin folder. `pytest` collects files whose name starts with `test_` and runs every function in
-them whose name starts with `test_`.
+`pytest` is in the `dev` group of the `pyproject.toml` from [your first experiment](first-experiment.md#folder).
+Put `test_iv_curve.py` in the plugin folder; `pytest` runs every `test_` function in every `test_` file.
 
 ```python
 --8<-- "plugins/iv-curve/test_iv_curve.py"
 ```
 
-The helper `sweep` wires the role `smu` to the channel `c` of the simulated source meter, a diode, so
-the tests see the curve of a diode; channel `a`, the default, would give only noise. The one new thing is `testing.run`. It runs your experiment from start to end, on the calling
-thread, and returns a result:
+The helper `sweep` wires the role `smu` to channel `c` of the simulated source meter, a diode, so the
+tests see a diode curve; the default channel `a` gives only noise. `testing.run` runs the experiment from
+start to end on the calling thread and returns a `testing.Result`:
 
-- `state` is `"done"`, `"aborted"` (someone pressed Stop) or `"failed"` (your code raised).
-- `points` is a list with one dictionary per point, keyed by column.
-- `log` is the list of lines written with `run.log`, `progress` the last `(done, total)`, `times`
-  the seconds of each point since the run began.
-- `error` is `None` unless the state is `"failed"`. After a failure it has five fields: `type`, the
-  name of the exception's class; `message`; `file` and `line`, the innermost line of the traceback
-  that is not part of the SDK, so usually your own; and `traceback`, the full text. The result is
-  the object `testing.run` returns; its class is `testing.Result`.
+| Field | Holds |
+|---|---|
+| `state` | `"done"`, `"aborted"` (Stop was pressed) or `"failed"` (the code raised). |
+| `points` | One dictionary per point, keyed by column. |
+| `log`, `progress`, `times` | The `run.log` lines, the last `(done, total)`, the seconds of each point since the start. |
+| `error` | `None`, or after a failure `type`, `message`, `file`, `line` (the innermost line outside the SDK, usually yours) and `traceback`. |
 
-What you give it:
+??? note "Details: the other Result fields"
+    `held` lists the channels that ended held (see [Roles](roles.md)); `layout` is what the layout function
+    returned; `problems` is what `check` found; `started` is `False` when `check` refused the run before
+    any instrument was touched.
 
-- `params={"points": 9}` changes parameters by name. A value the form would refuse raises
-  `ParameterError` before the run starts: the test `test_a_parameter_out_of_limits_is_refused`
-  shows how to expect it.
-- `roles={"smu": (meter, "c")}` binds an instrument to a role: a pair of an object and a channel
-  name. Left out, a source-meter role gets a new `testing.SimSourceMeter()`, channel by channel in
-  the order of the arguments.
-- `limits={...}` sets safety limits for this run only: `max_voltage`, `max_step` and `step_delay`.
-- `stop_after=5` presses Stop right after the fifth `run.emit` has recorded its point. That point is kept. The
-  experiment ends at its next checkpoint, the next call to `run` or to an instrument, and the state
-  is `"aborted"`. It is `"aborted"` even when that fifth `emit` was the last thing the experiment
-  did. If the experiment records fewer than five points, Stop is never pressed and the state is
-  `"done"`. `test_stop_leaves_the_output_at_zero` uses it to
-  check that a stopped experiment leaves the channel at 0 V.
+What `testing.run` takes:
 
-Tests run in real time. Under `testing.run`, `run.sleep` really waits, and so does `step_delay` if
-you put it in `limits`. The SDK has no way to speed the clock up. So keep waits small in tests: pass
-short values through `params`, for example `params={"settle": 0, "points": 5}` or a `duration` of a
-few tenths of a second, and leave `step_delay` out unless the test is about it. The IV curve's
-`settle` is 0.02 s, so its test helper passes `settle=0`: the whole file takes a fraction of a second.
+- `params={"points": 9}` changes parameters by name. A value the form would refuse raises `ParameterError`
+  before the run starts; `test_a_parameter_out_of_limits_is_refused` shows how to expect it.
+- `roles={"smu": (meter, "c")}` binds a role to a pair of object and channel name.
+- `limits={...}` sets `max_voltage`, `max_step` and `step_delay` for this run only.
+- `stop_after=5` presses Stop right after the fifth `run.emit`; that point is kept. The run ends at its next
+  checkpoint with state `"aborted"`, even if the fifth `emit` was the last thing it did. With fewer than five
+  points Stop is never pressed and the state is `"done"`. `test_stop_leaves_the_output_at_zero` uses it.
+- `at_end={"smu": "zero"}` sets how the run leaves a role, `"zero"` or `"hold"`; for one item of a list,
+  `"sources[1]"`.
 
-In `test_a_reading_over_the_limit_ends_the_sweep` the test makes its own fake: a class built on
-`testing.SimSourceMeter` whose `measure_current` always answers 1 A, so the first reading is over
-the limit of the experiment. See [A driver](driver.md#fake).
+`testing.start` takes the same arguments, runs on another thread and returns a handle: `pause()`,
+`resume()`, `stop()`, `wait()` and `points`.
 
-The last test of the file, `test_the_manifest_matches_the_code`, calls `testing.check_plugin()`.
-Every plugin carries this one test. It fails when `pyproject.toml` no longer matches your code, for
-example after you changed a limit and did not run `sync`. See below.
+## Fakes: bind simulated instruments {#fakes}
 
-Run the tests, in the plugin folder:
+A role left out of `roles` is bound for you, and only some kinds can be:
 
-```sh
-uv run pytest
-```
+- Source meters share one new `testing.SimSourceMeter()`: the first gets channel `a` (a transistor's gate),
+  the next `b` (its drain). Channel `c`, a diode, only on request. A third source meter is refused.
+- A `Raw` argument gets that same simulated instrument; `query("*IDN?")` answers
+  `NanoApp,SimSourceMeter`, any other command raises `ValueError`.
+- Any other kind is refused with a `ParameterError`: bind it yourself with `roles=`.
 
-```text
-.........                                                                [100%]
-9 passed in 0.15s
-```
+A list role takes a list of pairs: `roles={"sources": [(meter, "a"), (meter, "b")]}`. A driver you wrote is
+used as given; `connect` is not called, so call it before the run (`meter.connect("ADDR")`).
 
-To stop and pause an experiment from a test, `testing.start` runs it on another thread and gives
-you a handle: `handle.pause()`, `handle.resume()`, `handle.stop()`, `handle.wait()` and
-`handle.points`. See [the reference](reference.md#testing-module).
+To test a failure, build a fake on `SimSourceMeter`. In `test_a_reading_over_the_limit_ends_the_sweep` its
+`measure_current` always answers 1 A, so the first reading is over the limit. `meter.history` lists every
+`(channel, volts)` the experiment asked for. See [A driver](driver.md#fake).
 
-## check in CI {#check}
+??? note "Details: SimSourceMeter"
+    `SimSourceMeter(seed=0, noise=1e-9)`: the same seed gives the same noise, `noise=0` switches it off.
+    `meter.voltages` holds the present voltage of each channel. The transistor is `meter.FET`, replaceable
+    for one meter.
 
-The manifest is generated from your code, and the app reads the manifest. If they differ, the app
-shows a form that does not match what the code does. Two things catch this:
+## Time in tests {#time}
 
-- The test `testing.check_plugin()`, as above. Before `sync` it fails, says that the generated part
-  is missing and tells you to run `python -m nanoapp_sdk sync`.
+Tests run in real time: `run.sleep` and `step_delay` really wait, and the SDK cannot speed the clock up.
+Pass short values through `params`, as `params={"settle": 0, "points": 5}`, and leave `step_delay` out unless
+the test is about it. The IV curve's `settle` is 0.02 s, so its helper passes `settle=0`.
 
-- The command `uv run python -m nanoapp_sdk check`. It changes nothing. It prints
-  `the manifest matches the code` and exits 0, or lists what differs and exits 1.
+`elapsed`, the column NanoApp adds in the app, is not in `result.points`; do not assert on it.
 
-CI is a machine that runs your tests on every change, for example GitHub Actions. Make it run
-these three commands in the plugin folder, and fail if any of them fails:
+## Test the form functions {#form}
+
+Three helpers call the functions of [the form](form.md) and [the layout](layout.md) with no run:
+
+| Call | Returns |
+|---|---|
+| `testing.check(experiment, params=..., roles=...)` | The problems your `check` finds, as `[{"field", "message"}]`; empty when the form is acceptable. |
+| `testing.layout(experiment, params=..., roles=...)` | The `Layout` your `layout` gives for these values, or `None`. |
+| `testing.confirm(experiment, params=..., roles=...)` | The lines of your `confirm`; empty without one. |
+
+Roles bind as for `run`, with the settings of a channel as a third item: `(driver, "a", {"use": "inner"})`.
+When one of your functions returns something unusable, `testing.FormError` names the function, its file and line.
+
+## Check the manifest in CI {#check}
+
+The app reads the manifest, which `sync` generates from your code. When they differ, the form shows what the
+code no longer does. Two checks catch it:
+
+- The test `testing.check_plugin()`, which every plugin carries. It fails when the generated part is missing
+  or stale and says to run `python -m nanoapp_sdk sync`.
+- `uv run python -m nanoapp_sdk check`: changes nothing, prints `the manifest matches the code` and exits 0, or
+  lists the differences and exits 1.
+
+In CI, run these in the plugin folder, on every Python in your `requires-python` (the SDK runs on 3.11 and
+newer):
 
 ```sh
 uv sync --locked
@@ -93,7 +108,27 @@ uv run python -m nanoapp_sdk check
 uv run pytest
 ```
 
-`--locked` makes `uv sync` fail when `uv.lock` is out of date, which is the same thing the app would
-complain of when it prepares the plugin. Run the commands on every Python you promise in
-`requires-python`: the SDK runs on 3.11 and newer, and a plugin that says `>=3.11` should be
-tested on 3.11.
+`--locked` fails when `uv.lock` is out of date, as the app would when it prepares the plugin.
+
+## The SDK command {#command}
+
+`python -m nanoapp_sdk <verb>`, in the plugin folder (`uv run` in front when the SDK is in the plugin's
+environment). A problem it cannot get past prints one line starting `error:`, no traceback, and exits 1.
+
+| Verb | Does |
+|---|---|
+| `sync` | Rewrites the generated part of `pyproject.toml`; prints `pyproject.toml updated` or `pyproject.toml is already up to date`. |
+| `check` | Changes nothing; exits 0 when the manifest matches, 1 with the differences. |
+| `run [entry]` | Runs an experiment on the simulated source meter and prints the table of points. |
+
+`entry` is `module:object` or the object's name; leave it out when the plugin has one experiment. Options of `run`:
+
+- `--set NAME=VALUE` changes a parameter; repeat it.
+- `--role NAME=CHANNEL` wires a source-meter role to channel `a`, `b` or `c`. A list role takes one `--role`
+  per channel or a comma list: `--role sources=a,b`. Only source-meter roles can be wired this way; roles left
+  out follow the rules of [the fakes](#fakes). A wrong role or channel is one `error:` line.
+- `--runs FOLDER ...` runs an analysis on stored runs (a folder holds `run.json` and `points.csv`).
+  `--field FOLDER NAME=VALUE` gives the sample field (`remember="sample"`) of one of those folders; repeat it.
+
+Ctrl+C is Stop. Exit code 0 when done, 1 on failure, 130 when stopped. `run` never uses your own driver: to
+try one, call `testing.run` from a test or script. Analyses: [Writing an analysis](analysis.md#test).

@@ -258,7 +258,7 @@ def _groups(
 def _experiment_map(
     offer: Offer,
     language: str,
-    spec: ExperimentSpec | None = None,
+    found: ExperimentSpec | None = None,
     bench: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     plots: list[dict[str, Any]] = []
@@ -295,14 +295,14 @@ def _experiment_map(
         names.update(
             dict.fromkeys([spec.x, *ys, *([by] if by else []), *([z] if z else [])])
         )
-    decls = _decls(offer, spec)
+    decls = _decls(offer, found)
     return {
         "ref": offer.ref,
         "name": in_language(offer.name, language),
         "plugin": offer.plugin,
         "parameters": [_parameter(spec, language) for spec in offer.parameters],
         "roles": [_role_map(decl, bench, language) for decl in decls],
-        "confirms": bool(spec and spec.confirm),
+        "confirms": bool(found and found.confirm),
         "groups": _groups(offer.parameters, decls, language),
         "plots": plots,
         # the plots' columns by id, named in the language (the plugin gives no label)

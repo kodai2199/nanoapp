@@ -239,7 +239,7 @@ def _offered(item, bench) -> list[tuple[str, str | None]]:
 def _picks(entry, roles: Mapping[str, object]) -> list[tuple[object, list[str]]]:
     """`(declared role, its binding names)` for the roles an experiment is run with."""
     found = []
-    for item in entry.spec.roles:
+    for item in entry.spec.roles if entry.kind == "experiment" else ():
         if item.shape == "list":
             bound = []
             while f"{item.name}[{len(bound)}]" in roles:

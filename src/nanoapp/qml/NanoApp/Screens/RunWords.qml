@@ -245,6 +245,8 @@ QtObject {
                 : qsTr("that format is not known")
         case "not-here":
             return qsTr("this project does not offer its experiment")
+        case "no-inputs":
+            return qsTr("a run it read is gone")
         case "nothing-shared":
             return qsTr("these runs have no plot in common")
         case "refused":

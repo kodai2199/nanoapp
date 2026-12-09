@@ -10,9 +10,13 @@ checkout's own plugin."""
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
+from nanoapp_core.record import Input
+
+from tests.bridges_support import until
 from tests.runs_screen_support import Make, RunsScreen
 from tests.runs_support import Rig, make_record_run, stamp
 
@@ -49,8 +53,9 @@ LABELS = {
 }
 
 
-def analysis_run(folder: Path) -> Path:
-    """A finished analysis result: a sealed run whose record names the analysis."""
+def analysis_run(folder: Path, inputs: tuple[Path, ...] = ()) -> Path:
+    """A finished analysis result: a sealed run whose record names the analysis and the runs
+    (`inputs`, folders beside it) it read."""
     make_record_run(folder, started=stamp(5), name="Threshold voltage", sample="")
     path = folder / "run.json"
     record = json.loads(path.read_text(encoding="utf-8"))
@@ -63,12 +68,30 @@ def analysis_run(folder: Path) -> Path:
         "sdk": "0.7.0",
     }
     record["parameters"] = RECORDED
+    if inputs:
+        record["source"] = {
+            "inputs": [
+                Input(_id_of(one), one.name, one.name, {"vg": "vg"}).to_json()
+                for one in inputs
+            ]
+        }
     path.write_text(json.dumps(record), encoding="utf-8")
     return folder
 
 
+def _id_of(folder: Path) -> str:
+    return str(json.loads((folder / "run.json").read_text(encoding="utf-8"))["run"])
+
+
 def written(project: Path) -> None:
     analysis_run(project / "ana")
+
+
+def read_two(project: Path) -> None:
+    """An analysis result and the two runs it read."""
+    first = make_record_run(project / "in1", started=stamp(1), name="S1", sample="S1")
+    second = make_record_run(project / "in2", started=stamp(2), name="S2", sample="S2")
+    analysis_run(project / "ana", (first, second))
 
 
 def by_name(parameters: Any) -> dict[str, dict[str, Any]]:
@@ -149,3 +172,88 @@ def test_the_card_reads_the_labels_in_italian(runs_screen: Make) -> None:
     assert texts(screen, "parameterLabel") == LABELS["it"]
     assert texts(screen, "parameterValue")[2] == "–"
     assert "undefined" not in " ".join(texts(screen, "parameterValue"))
+
+
+# --- Use these parameters on an analysis result ---------------------------------------------------
+
+
+def test_using_an_analysis_result_asks_for_the_form_of_its_analysis(rig: Any) -> None:
+    project: Rig = rig()
+    read_two(project.project)
+    project.reload()
+    asked: list[tuple] = []
+    refused: list[tuple] = []
+    wanted: list[tuple] = []
+    project.runs.analysisWanted.connect(lambda *a: asked.append(a))
+    project.runs.refused.connect(lambda *a: refused.append(a))
+    project.runs.parametersWanted.connect(lambda *a: wanted.append(a))
+    project.runs.useParameters(str(project.project / "ana"))
+    until(lambda: asked or refused, what="the form")
+    assert refused == [] and wanted == []
+    ((ref, folders, values),) = asked
+    assert ref == REF
+    assert folders == [str(project.project / "in1"), str(project.project / "in2")]
+    assert values["window"] == 5 and values["regime"] == "auto"
+    assert values["channel_length"] is None
+
+
+def test_using_an_analysis_result_whose_input_is_gone_says_so(rig: Any) -> None:
+    project: Rig = rig()
+    read_two(project.project)
+    shutil.rmtree(project.project / "in2")
+    project.reload()
+    asked: list[tuple] = []
+    refused: list[tuple] = []
+    project.runs.analysisWanted.connect(lambda *a: asked.append(a))
+    project.runs.refused.connect(lambda *a: refused.append(a))
+    project.runs.useParameters(str(project.project / "ana"))
+    until(lambda: refused, what="the refusal")
+    assert asked == [] and refused[0][:2] == ("useParameters", "no-inputs")
+
+
+def test_the_button_opens_the_analyse_form_with_the_parameters(
+    runs_screen: Make,
+) -> None:
+    screen = card(
+        runs_screen(read_two),
+    )
+    button = screen.one("useButton")
+    assert button.property("enabled") is True
+    screen.shown.click(button)
+    form = screen.find("analyseForm")
+    screen.wait(lambda: form.property("opened"), "the form")
+    assert form.property("runIds") == [
+        str(screen.project / "in1"),
+        str(screen.project / "in2"),
+    ]
+    values = form.property("values").toVariant()
+    assert values["window"] == "5" and values["regime"] == "auto"
+
+
+def test_the_button_is_off_with_a_reason_when_an_input_is_gone(
+    runs_screen: Make,
+) -> None:
+    def gone(project: Path) -> None:
+        read_two(project)
+        shutil.rmtree(project / "in2")
+
+    screen = card(runs_screen(gone))
+    assert screen.one("useButton").property("enabled") is False
+    assert texts(screen, "useReason") == ["A run it read is gone"]
+
+
+def test_a_refused_use_of_parameters_is_never_silent(runs_screen: Make) -> None:
+    screen = runs_screen(written)
+    screen.shown.bridges.run.refused.emit("useParameters", "not-found", "x:y")
+    screen.wait(lambda: screen.items("runsMessage"), "the refusal")
+    assert "use the parameters" in screen.prop("runsMessage", "text")
+    assert screen.prop("runsMessage", "tone") == "error"
+
+
+def test_an_analysis_whose_runs_are_gone_says_so_from_the_list(
+    runs_screen: Make,
+) -> None:
+    screen = runs_screen(written)
+    screen.runs.useParameters(str(screen.project / "ana"))
+    screen.wait(lambda: screen.items("runsMessage"), "the refusal")
+    assert "a run it read is gone" in screen.prop("runsMessage", "text")

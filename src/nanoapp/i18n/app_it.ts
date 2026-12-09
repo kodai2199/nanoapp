@@ -4524,6 +4524,10 @@
         <translation>Non è in questo progetto</translation>
     </message>
     <message>
+        <source>A run it read is gone</source>
+        <translation>Una misura letta non c’è più</translation>
+    </message>
+    <message>
         <source>A run is going</source>
         <translation>Una misura è in corso</translation>
     </message>
@@ -4838,6 +4842,10 @@
     <message>
         <source>this project does not offer its experiment</source>
         <translation>questo progetto non offre il suo esperimento</translation>
+    </message>
+    <message>
+        <source>a run it read is gone</source>
+        <translation>una misura letta non c’è più</translation>
     </message>
     <message>
         <source>these runs have no plot in common</source>

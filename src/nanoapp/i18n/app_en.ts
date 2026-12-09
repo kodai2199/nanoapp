@@ -4524,6 +4524,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A run it read is gone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>A run is going</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4837,6 +4841,10 @@
     </message>
     <message>
         <source>this project does not offer its experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>a run it read is gone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -563,6 +563,20 @@ def _error_details(error: str, lines: list[dict]) -> str:
     return "\n".join(parts)
 
 
+def _read_to_use(
+    path: Path, folder: str, within: Path | None, trash: Collection[Path] | None
+) -> tuple[Path, str, Any, list[Path] | None]:
+    """What `useParameters` reads of the run in `path`: its record and, for an analysis result,
+    the folders of the runs it read (None for an experiment's run; an empty list when one of
+    them is gone)."""
+    record = _read_record(path)
+    if record is None or read_record(record).made_by.get("kind") != "analysis":
+        return path, folder, record, None
+    found = core_analyses.resolve_inputs(path, within=within, trash=trash)
+    here = [item.folder for item in found if item.state == "found" and item.folder]
+    return path, folder, record, here if len(here) == len(found) else []
+
+
 def _declared_of(found: Any, folders: Sequence[Path]) -> list[Mapping[str, Any]]:
     """The parameters the analysis that made a result declares (its manifest's; none for an
     experiment's run, or when the plugin is gone): their labels and groups word the card."""
@@ -781,7 +795,7 @@ class Runs(Bridge):
     ``same-project`` (the run is already there), ``not-a-project``, ``exists`` (a project of that
     name, ignoring case), ``empty-name``, ``separator`` (a slash or backslash in a project name)
     and ``not-here`` (``useParameters`` of a run of another project whose experiment this project
-    does not offer). The core's own codes map: ``not-a-run`` to ``not-found``, ``invalid-name`` to
+    does not offer). ``no-inputs`` (``useParameters`` of an analysis result whose input run is gone). The core's own codes map: ``not-a-run`` to ``not-found``, ``invalid-name`` to
     ``invalid``, ``os`` to ``os-error``.
     """
 
@@ -791,6 +805,9 @@ class Runs(Bridge):
     # experiment, parameters, sample, and the record's picks: role -> [{channel, settings,
     # atEnd}] ({} for a record without any)
     parametersWanted = Signal(str, "QVariantMap", str, "QVariantMap")
+    # an analysis result's analysis (ref), the folders of the runs it read and its parameters:
+    # the Analyse form asks for them
+    analysisWanted = Signal(str, "QVariantList", "QVariantMap")
 
     rows = state("QVariantList", [])
     latest = state("QVariantList", [])
@@ -1504,17 +1521,23 @@ class Runs(Bridge):
         if path is None:
             self.refused.emit("useParameters", "not-found", folder)
             return
+        user = self._shell.current_user()
+        within = user.folder if user is not None else None
+        trash = core_analyses.system_trash()
         self._launch(
             "useParameters",
-            lambda: (path, folder, _read_record(path)),
+            lambda: _read_to_use(path, folder, within, trash),
             self._values_read,
             self._told("useParameters", _code_of),
         )
 
-    def _values_read(self, outcome: tuple[Path, str, Any]) -> None:
-        path, folder, record = outcome
+    def _values_read(self, outcome: tuple[Path, str, Any, list[Path] | None]) -> None:
+        path, folder, record, inputs = outcome
         if record is None:  # not a run any more
             self.refused.emit("useParameters", "not-found", folder)
+            return
+        if inputs is not None:  # an analysis result: its form, on the runs it read
+            self._analysis_wanted(record, inputs)
             return
         ref = _entry_ref(record)
         if ref is None:
@@ -1530,6 +1553,22 @@ class Runs(Bridge):
         }
         sample = str(record.get("sample") or "")
         self.parametersWanted.emit(ref, values, sample, _picks_of(record))
+
+    def _analysis_wanted(self, record: Mapping[str, Any], inputs: list[Path]) -> None:
+        """`useParameters` of an analysis result: its analysis, the runs it read (each found
+        now) and its parameters; `no-inputs` when one of them is gone or none was recorded."""
+        made = read_record(record).made_by
+        if not inputs or not (made.get("plugin") and made.get("entry")):
+            self.refused.emit("useParameters", "no-inputs", "")
+            return
+        values = {
+            str(item["name"]): item.get("value")
+            for item in record.get("parameters") or ()
+            if isinstance(item, Mapping) and "name" in item
+        }
+        self.analysisWanted.emit(
+            f"{made['plugin']}:{made['entry']}", [str(path) for path in inputs], values
+        )
 
     @Slot(str, result=bool)
     def useBlocked(self, folder: str) -> bool:

@@ -25,7 +25,10 @@ FocusScope {
     // go into this project's form only when this project offers its experiment.
     readonly property string crumbName: (root.run.name ?? "") !== "" ? root.run.name : (root.run.title ?? "")
     readonly property bool elsewhere: root.run.here === false
-    readonly property bool useOff: root.elsewhere && root.offer === null
+    // an analysis result is used on the runs it read: off when one is gone
+    readonly property bool analysis: root.run.kind === "analysis"
+    readonly property bool inputsGone: root.analysis && ((root.run.inputs ?? []).length === 0 || (root.run.inputs ?? []).some(item => item.state !== "found"))
+    readonly property bool useOff: root.analysis ? root.inputsGone : root.elsewhere && root.offer === null
     // A run that is going is not changed (the bridge says so as well).
     readonly property bool going: root.run.ending === "running"
     readonly property bool overlayOpen: exportMenu.opened
@@ -195,7 +198,7 @@ FocusScope {
                         AppLabel {
                             objectName: "useReason"
                             visible: root.useOff
-                            text: qsTr("Not in this project")
+                            text: root.analysis ? qsTr("A run it read is gone") : qsTr("Not in this project")
                             role: "detail"
                         }
                         AppLabel {

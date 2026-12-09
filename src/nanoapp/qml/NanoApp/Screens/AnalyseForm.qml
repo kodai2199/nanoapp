@@ -39,9 +39,10 @@ AppDialog {
     readonly property alias startButton: startButton
     readonly property alias card: settingsCard
 
-    // The form of `ref` on `folders`; false when it was refused (`error` says why). `back` is the
-    // item that had focus before the sheet that chose this analysis.
-    function show(ref: string, folders: var, back: var, keyboard: bool): bool {
+    // The form of `ref` on `folders`, its settings filled from `given` ({name: value}, an earlier
+    // result's; the sample fields stay as remembered); false when it was refused (`error` says why).
+    // `back` is the item that had focus before the sheet that chose this analysis.
+    function show(ref: string, folders: var, back: var, keyboard: bool, given: var): bool {
         root.error = ""
         const found = Analyses.formFor(ref, folders)
         if (found.ref === undefined)
@@ -49,7 +50,12 @@ AppDialog {
         root.runIds = folders
         root.ref = found.ref
         root.form = found
-        root.values = found.values
+        const filled = Object.assign({}, found.values)
+        for (const field of found.parameters ?? []) {
+            if (!field.sample && given && given[field.name] !== undefined && given[field.name] !== null)
+                filled[field.name] = field.kind === "switch" ? given[field.name] === true : String(given[field.name])
+        }
+        root.values = filled
         const picked = {}
         for (const column of found.columns)
             picked[column.name] = column.pick ?? ""

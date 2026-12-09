@@ -102,6 +102,72 @@ def test_a_disabled_kit_runs_nothing(show_window: Callable[..., Any]) -> None:
     assert item.property("finds") == 0
 
 
+PAGE = """
+    Item {
+        id: page
+        objectName: "page"
+        anchors.fill: parent
+        focus: true
+        property var log: []
+        property bool picked: false
+        readonly property var hintsNow: kit.hints
+        readonly property var problemsNow: kit.problems
+        Keys.onPressed: event => { event.accepted = kit.handle(event) }
+        AppActions {
+            id: outer
+            actions: [
+                { id: "back", key: "Esc", silent: true, run: () => {} },
+                { id: "s1", key: "1", silent: true, run: () => {} },
+                { id: "s2", key: "2", silent: true, run: () => {} }
+            ]
+        }
+        AppActions {
+            id: kit
+            inherit: outer
+            set: "x"
+            actions: [
+                { id: "start", key: "Ctrl+Return", silent: true, run: () => page.log.push("start") },
+                { id: "queue", key: "Ctrl+Shift+Return", silent: true, run: () => page.log.push("queue") },
+                { id: "all", key: "A", label: "all", run: () => page.log.push("all") },
+                { id: "analyse", key: "Shift+A", label: "analyse", run: () => page.log.push("analyse") },
+                { id: "compare", key: "C", label: "compare", enabled: page.picked, shown: true, run: () => page.log.push("compare") }
+            ]
+            sets: ({ "x": [{ ids: ["back"], label: "up" }, "all", "analyse", "compare", { ids: ["s1", "s2"], label: "sections" }] })
+        }
+    }
+"""
+
+
+def test_a_set_names_the_actions_of_the_window_around_under_its_own_label(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(PAGE)
+    item = shown.find("page")
+    assert item.property("problemsNow").toVariant() == []
+    hints = item.property("hintsNow").toVariant()
+    assert [h["label"] for h in hints] == ["up", "all", "analyse", "compare", "sections"]
+    assert hints[0]["keys"] == [hints[0]["keys"][0]]
+    assert hints[4]["keys"] == ["1", "2"]
+
+
+def test_shift_counts_only_when_the_key_names_it_and_enter_is_return(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(PAGE)
+    item = shown.find("page")
+    ctrl_mod = Qt.KeyboardModifier.ControlModifier
+    shift = Qt.KeyboardModifier.ShiftModifier
+    shown.key(Qt.Key.Key_A)
+    shown.key(Qt.Key.Key_A, shift)
+    shown.key(Qt.Key.Key_Return, ctrl_mod)
+    shown.key(Qt.Key.Key_Enter, ctrl_mod)
+    shown.key(Qt.Key.Key_Return, ctrl_mod | shift)
+    # "C" is told even when it does not work: a key that is off passes.
+    shown.key(Qt.Key.Key_C)
+    assert list(item.property("log").toVariant()) == ["all", "analyse", "start", "start", "queue"]
+    assert "compare" in [h["label"] for h in item.property("hintsNow").toVariant()]
+
+
 def test_the_declaration_has_one_problem_per_orphan(
     show_window: Callable[..., Any],
 ) -> None:

@@ -4,7 +4,7 @@ NanoApp tiene il tuo lavoro su quattro livelli: un **utente**, un **progetto**, 
 primi due li crei ora. Il [banco di misura](bench.md) viene dopo.
 
 La prima volta che avvii NanoApp la schermata si chiama **Benvenuto in NanoApp**{.ui}. Dice **Tre passi verso la tua prima misura.**
-e li elenca: **Aggiungiti**{.ui}, **Crea un progetto**{.ui} e **Prepara il banco di misura**{.ui}.
+e li elenca: **Aggiungi un utente**{.ui}, **Crea un progetto**{.ui} e **Prepara il banco di misura**{.ui}.
 
 ![La schermata di benvenuto](../assets/pictures/start-empty.png)
 
@@ -95,7 +95,7 @@ torna alla Panoramica. Se quando lasci il progetto uno strumento non è a zero v
 vedere che lo sta facendo; vedi [Tutte le uscite a 0 V](bench.md#zero).
 
 Un progetto non deve per forza aprirsi sulla Panoramica. Fai clic destro su **Banco di misura**{.ui}, **Esperimenti**{.ui} o
-**Misure**{.ui} nella barra laterale e scegli **Apri questa sezione all'apertura di un progetto**{.ui}, oppure scegli
+**Misure**{.ui} nella barra laterale e scegli **Aprire questa sezione all'apertura di un progetto**{.ui}, oppure scegli
 **Quando si apre un progetto**{.ui} in [Impostazioni](settings.md#general). Le scelte sono **Panoramica**{.ui},
 **Banco di misura**{.ui}, **Esperimenti**{.ui}, **Misure**{.ui} e **La sezione lasciata**{.ui}. Ogni utente ha la sua scelta.
 

@@ -27,14 +27,14 @@ def parse_gate_voltages(text):
         if not piece:
             raise GateListError(
                 f"empty entry: write numbers separated by commas, {EXAMPLE}",
-                f"voce vuota: scrivi dei numeri separati da virgole, {ESEMPIO}",
+                f"voce vuota: servono numeri separati da virgole, {ESEMPIO}",
             )
         try:
             value = float(piece)
         except ValueError:
             raise GateListError(
                 f"'{piece}' is not a number: write numbers separated by commas, {EXAMPLE}",
-                f"'{piece}' non è un numero: scrivi dei numeri separati da virgole, {ESEMPIO}",
+                f"'{piece}' non è un numero: servono numeri separati da virgole, {ESEMPIO}",
             ) from None
         if not math.isfinite(value):
             raise GateListError(
@@ -45,7 +45,7 @@ def parse_gate_voltages(text):
     if len(values) > MAX_GATES:
         raise GateListError(
             f"at most {MAX_GATES} gate voltages; got {len(values)}",
-            f"al massimo {MAX_GATES} tensioni di gate; ne hai scritte {len(values)}",
+            f"al massimo {MAX_GATES} tensioni di gate; ne sono state scritte {len(values)}",
         )
     return values
 

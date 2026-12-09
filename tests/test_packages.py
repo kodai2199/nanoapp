@@ -355,7 +355,7 @@ def test_winget_manifests_render() -> None:
     for text in files.values():
         assert f"PackageIdentifier: {pid}" in text
         assert "PackageVersion: 1.2.3" in text
-        assert "ManifestVersion: 1.9.0" in text
+        assert "ManifestVersion: 1.28.0" in text
         assert "@" not in text
     assert "Publisher: " + manifests.PUBLISHER in files[f"{pid}.locale.en-US.yaml"]
     assert "ManifestType: version" in files[f"{pid}.yaml"]

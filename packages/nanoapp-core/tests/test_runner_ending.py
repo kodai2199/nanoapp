@@ -248,9 +248,7 @@ def test_an_error_in_any_step_of_the_ending_does_not_skip_safe_or_the_close(
     rig = make(bench_data(tmp_path, limits=SLOW))
     calls = watch(rig.runner)
     if step == "cancel_timer":  # a run that was stopped has a timer to cancel
-        early.patch_send(
-            monkeypatch, WorkerUp, after=early_stop_on_started(rig)
-        )
+        early.patch_send(monkeypatch, WorkerUp, after=early_stop_on_started(rig))
     fired = raises_once_off_main(monkeypatch, cls, name)
     rig.runner.start(exp("sweep"), {"stop": 1, "step": 0.5}, save=save_to(tmp_path))
     # a state machine broken on purpose says no final state: do not wait for it

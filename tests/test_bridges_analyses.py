@@ -4,7 +4,6 @@ run through a worker process (no bench), and the links between a record and the 
 from __future__ import annotations
 
 import threading
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -356,7 +355,14 @@ def test_one_analysis_runs_at_a_time_and_stop_ends_it_as_stopped(lab: Lab) -> No
     assert lab.bridge.running
     lab.bridge.start(MEAN, [one], {}, MAPPING)
     assert lab.refused[-1] == ("start", "busy", "")
-    time.sleep(0.5)
+    # stopped before its run is going, the job would end unstarted: wait for the run's record
+    until(
+        lambda: (
+            lab.bridge._runner_now is not None
+            and lab.bridge._runner_now.run_folder() is not None
+        ),
+        what="the analysis going",
+    )
     lab.bridge.stop()
     folder, state, _ = lab.wait_finished()
     assert state == "aborted" and read_record(Path(folder)).raw["state"] == "aborted"

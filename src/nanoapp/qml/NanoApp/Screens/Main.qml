@@ -676,12 +676,12 @@ ApplicationWindow {
                 win.changed()
             }
         }
-        function onFailed(code, detail) { win.fail(code, detail, "shell") }  // lint-ok: a code or a format, not shown
+        function onRefused(action, code, detail) { win.fail(code, detail, "shell") }  // lint-ok: a code or a format, not shown
     }
     Connections {
         target: Users
         function onUsersChanged() { Qt.callLater(win.settle) }
-        function onFailed(code, detail) { win.fail(code, detail, "users") }  // lint-ok: a code or a format, not shown
+        function onRefused(action, code, detail) { win.fail(code, detail, "users") }  // lint-ok: a code or a format, not shown
     }
     Connections {
         target: Projects
@@ -692,7 +692,7 @@ ApplicationWindow {
                 win.say(qsTr("Renamed %1 to %2").arg(win.leaf(names[0])).arg(win.leaf(names[1])))
             }
         }
-        function onFailed(code, detail) { win.fail(code, detail, "projects") }  // lint-ok: a code or a format, not shown
+        function onRefused(action, code, detail) { win.fail(code, detail, "projects") }  // lint-ok: a code or a format, not shown
     }
     Connections {
         target: Experiments
@@ -737,15 +737,15 @@ ApplicationWindow {
     }
     Connections {
         target: Settings
-        function onFailed(code, detail) { win.fail(code, detail, "settings") }  // lint-ok: a code or a format, not shown
+        function onRefused(action, code, detail) { win.fail(code, detail, "settings") }  // lint-ok: a code or a format, not shown
     }
     Connections {
         target: Finder
-        function onFailed(code, detail) { win.fail(code, detail, "finder") }  // lint-ok: a code or a format, not shown
+        function onRefused(action, code, detail) { win.fail(code, detail, "finder") }  // lint-ok: a code or a format, not shown
     }
     Connections {
         target: Language
-        function onFailed(code, detail) { win.fail(code, detail, "language") }  // lint-ok: a code or a format, not shown
+        function onRefused(action, code, detail) { win.fail(code, detail, "language") }  // lint-ok: a code or a format, not shown
         function onLanguageChanged() { win.registerCommands() }
         function onLanguagesChanged() { win.registerCommands() }
     }

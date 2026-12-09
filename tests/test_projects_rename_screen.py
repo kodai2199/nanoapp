@@ -151,7 +151,7 @@ def test_the_refusals_only_a_bridge_can_give_show_in_words(
         ("not-found", "Curves", "not there any more"),
     ]:
         app.find(SHEET).setProperty("error", "")
-        projects.failed.emit(code, detail)
+        projects.refused.emit("rename", code, detail)
         app.wait_until(lambda: error(app) != "", f"the {code} message")
         assert words in error(app)
         assert "Something went wrong" not in error(app)

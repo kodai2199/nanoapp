@@ -13,7 +13,7 @@ import logging
 import threading
 import weakref
 from collections.abc import Callable
-from typing import Any
+from typing import Any, NoReturn
 
 from nanoapp_core.datafolder import SettingsDamaged
 from nanoapp_core.errors import Refused
@@ -86,7 +86,8 @@ def refusal(
     first text argument as detail) have theirs; anything else is ``internal`` and logged.
     """
     if isinstance(error, Refused) and error.code:
-        return error.code, one_line(error.detail)
+        detail = error.detail
+        return error.code, detail if isinstance(detail, str) else one_line(detail)
     if isinstance(error, SettingsDamaged):
         return "damaged-user-settings", str(error.path)
     if isinstance(error, OSError):
@@ -96,6 +97,11 @@ def refusal(
         return "invalid", args[0] if args and isinstance(args[0], str) else ""
     log.error("Bridge %s failed: %s", action, error, exc_info=error)
     return "internal", one_line(error)
+
+
+def refuse(code: str, detail: str = "") -> NoReturn:
+    """Say, from inside an action, that it did not work: ``refused(action, code, detail)``."""
+    raise Refused(code, code, detail)
 
 
 def action(

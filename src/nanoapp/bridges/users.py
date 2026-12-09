@@ -8,10 +8,10 @@ from dataclasses import replace
 from pathlib import Path
 
 from nanoapp_core.datafolder import RunStats
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import QObject
 
 from nanoapp.bridges import trash
-from nanoapp.bridges.base import Bridge, guarded
+from nanoapp.bridges.base import Bridge, action, refuse, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.shell import Shell
 
@@ -60,24 +60,17 @@ class Users(Bridge):
     """One dict per user: ``folder``, ``name``, ``initials``, ``runs``, ``lastRun``,
     ``language``, ``last``."""
 
-    usersChanged = Signal()
+    users = state("QVariantList", [])
 
     def __init__(
         self, context: AppContext, shell: Shell, parent: QObject | None = None
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
-        self._users: list[dict] = []
         self.refresh()
         shell.userChanged.connect(self.refresh)
 
-    def _get_users(self) -> list:
-        return self._users
-
-    users = Property("QVariantList", _get_users, notify=usersChanged)
-
-    @Slot()
-    @guarded()
+    @action("refresh")
     def refresh(self) -> None:
         """Read the data folder again."""
         data_folder = self._context.data_folder
@@ -98,27 +91,22 @@ class Users(Bridge):
                 }
             )
         rows.sort(key=lambda row: (not row["last"], row["name"].casefold()))
-        self._users = rows
-        self.usersChanged.emit()
+        self.users = rows
 
-    @Slot(str, result=str)
-    @guarded("")
+    @action("create", str, result=str, nothing="")
     def create(self, name: str) -> str:
         """Make a user named ``name``; returns the new folder's name, ``""`` when it fails."""
         name = name.strip()
         if not name:
-            self._fail("empty-name")
-            return ""
+            refuse("empty-name")
         if not any(char.isalnum() for char in name):
-            self._fail("invalid", name)
-            return ""
+            refuse("invalid", name)
         data_folder = self._context.data_folder
         there = data_folder.users()
         taken = {user.folder.name.casefold() for user in there}
         taken |= {user.settings.name.casefold() for user in there}
         if name.casefold() in taken:
-            self._fail("exists", name)
-            return ""
+            refuse("exists", name)
         # A folder made and left without a settings if the write fails is a valid user (M3):
         # a folder without a settings is one with the folder's name, and it can be trashed.
         language = self._context.settings.language or "en"
@@ -128,69 +116,52 @@ class Users(Bridge):
                 data_folder.save_settings(
                     user, replace(user.settings, language=language)
                 )
-        except OSError as error:
-            self._os_failed(error)
+        finally:
             self.refresh()
-            return ""
-        self.refresh()
         return user.folder.name
 
-    @Slot(str, result=bool)
-    @guarded(False)
+    @action("openFolder", str, result=bool, nothing=False)
     def openFolder(self, folder: str) -> bool:
         """Show the folder of user ``folder`` in the file manager; ``not-found`` when absent."""
         try:
             user = self._context.data_folder.user(folder)
         except LookupError:
-            self._fail("not-found", folder)
-            return False
+            refuse("not-found", folder)
         shown = show_folder(user.folder, self._context.data_folder.path)
         if shown is None:
-            self._fail("not-found", folder)
-            return False
+            refuse("not-found", folder)
         if not shown:
-            self._fail("os-error", str(user.folder))
-            return False
+            refuse("os-error", str(user.folder))
         return True
 
-    @Slot(str, result=int)
-    @guarded(0)
+    @action("runCount", str, result=int, nothing=0)
     def runCount(self, folder: str) -> int:
         """The runs a user holds; 0 and ``not-found`` when there is no such user."""
         data_folder = self._context.data_folder
         try:
             user = data_folder.user(folder)
         except LookupError:
-            self._fail("not-found", folder)
-            return 0
+            refuse("not-found", folder)
         return data_folder.stats(user.folder).count
 
-    @Slot(str, int, result=bool)
-    @guarded(False)
+    @action("remove", str, int, result=bool, nothing=False)
     def remove(self, folder: str, expectedRuns: int) -> bool:
         """Move a user's folder to the trash, if it still holds ``expectedRuns`` runs."""
         data_folder = self._context.data_folder
         try:
             user = data_folder.user(folder)
         except LookupError:
-            self._fail("not-found", folder)
-            return False
+            refuse("not-found", folder)
         present = data_folder.stats(user.folder).count
         if present != expectedRuns:
-            self._fail("count-changed", str(present))
-            return False
+            refuse("count-changed", str(present))
         if self._shell.user == folder and self._shell.gated(
             lambda: self.remove(folder, expectedRuns)
         ):
             return True  # the open bench closes first
-        try:
-            moved, why = trash.move_to_trash(user.folder)
-        except OSError as error:
-            self._os_failed(error)
-            return False
+        moved, why = trash.move_to_trash(user.folder)
         if not moved:
-            self._fail("no-trash", why)
-            return False
+            refuse("no-trash", why)
         if self._shell.user == folder:
             self._shell.leaveUser()
         if self._context.settings.last_user == folder:

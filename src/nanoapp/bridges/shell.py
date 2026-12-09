@@ -8,10 +8,10 @@ from pathlib import Path
 
 from nanoapp_core.settings import FONTS
 from nanoapp_core.datafolder import LANDINGS, THEMES, SettingsDamaged, User
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal
 
 from nanoapp import __version__, fonts
-from nanoapp.bridges.base import Bridge, guarded
+from nanoapp.bridges.base import Bridge, action, refuse
 from nanoapp.bridges.context import AppContext
 
 DEFAULT_SIZE = (1120, 720)
@@ -243,15 +243,13 @@ class Shell(Bridge):
 
     # Slots.
 
-    @Slot(result=bool)
-    @guarded(False)
+    @action("restore", result=bool, nothing=False)
     def restore(self) -> bool:
         """Choose the user `_start` names (not its project); whether one was chosen."""
         user, _ = self._start()
         return bool(user) and self._choose(user, remember=False)
 
-    @Slot(str, result=bool)
-    @guarded(False)
+    @action("chooseUser", str, result=bool, nothing=False)
     def chooseUser(self, folder: str) -> bool:
         """Work as the user in ``folder``: first use writes the settings, the project is cleared.
 
@@ -267,11 +265,7 @@ class Shell(Bridge):
         try:
             user = data_folder.use(data_folder.user(folder))
         except LookupError:
-            self._fail("not-found", folder)
-            return False
-        except OSError as error:
-            self._os_failed(error)
-            return False
+            refuse("not-found", folder)
         if remember and self._context.settings.last_user != folder:
             self._context.settings.last_user = folder
             self._context.save()
@@ -285,8 +279,7 @@ class Shell(Bridge):
         self.userChosen.emit(folder)
         return True
 
-    @Slot()
-    @guarded()
+    @action("leaveUser")
     def leaveUser(self) -> None:
         """Work as nobody: no user, no project, the scheme chosen for the session."""
         if self._project and self.gated(self.leaveUser):
@@ -300,14 +293,12 @@ class Shell(Bridge):
         self._set_project("")
         self._set_scheme(self._session_scheme)
 
-    @Slot(str, result=bool)
-    @guarded(False)
+    @action("chooseProject", str, result=bool, nothing=False)
     def chooseProject(self, path: str) -> bool:
         """Work in ``path``, one of the user's projects; remembered in the settings."""
         user = self._user
         if user is None or path not in self._context.data_folder.projects(user):
-            self._fail("not-found", path)
-            return False
+            refuse("not-found", path)
         if (
             path != self._project
             and self._project
@@ -317,17 +308,15 @@ class Shell(Bridge):
         try:
             self.update_settings(last_project=path)
         except SettingsDamaged as error:  # the project still holds for the session
-            self._fail("damaged-user-settings", str(error.path))
+            self.refused.emit("chooseProject", "damaged-user-settings", str(error.path))
         self._set_project(path)
         return True
 
-    @Slot(str, result=bool)
-    @guarded(False)
+    @action("setSection", str, result=bool, nothing=False)
     def setSection(self, name: str) -> bool:
         """Show ``"overview"``, ``"bench"``, ``"experiments"`` or ``"runs"`` of the open project; the live bench is untouched."""
         if name not in SECTIONS:
-            self._fail("invalid", name)
-            return False
+            refuse("invalid", name)
         if self._project and self._user is not None:
             self._left[self._user.folder.name] = name
         if name != self._section:
@@ -335,51 +324,43 @@ class Shell(Bridge):
             self.sectionChanged.emit()
         return True
 
-    @Slot(str, result=bool)
-    @guarded(False)
+    @action("setLanding", str, result=bool, nothing=False)
     def setLanding(self, value: str) -> bool:
         """Open projects on ``value``, one of `LANDINGS`; kept in the user's settings."""
         if value not in LANDINGS:
-            self._fail("invalid", value)
-            return False
+            refuse("invalid", value)
         try:
             self.update_settings(landing=value)
         except SettingsDamaged as error:
-            self._fail("damaged-user-settings", str(error.path))
-            return False
+            self.refused.emit("setLanding", "damaged-user-settings", str(error.path))
         return self._user is not None
 
-    @Slot()
-    @guarded()
+    @action("leaveProject")
     def leaveProject(self) -> None:
         """Work in no project (an open bench closes first, see `gated`)."""
         if self._project and self.gated(self.leaveProject):
             return
         self._set_project("")
 
-    @Slot(str, result=bool)
-    @guarded(False)
+    @action("setScheme", str, result=bool, nothing=False)
     def setScheme(self, value: str) -> bool:
         """Use ``"system"``, ``"light"`` or ``"dark"``; kept in the settings when there is a user."""
         if value not in THEMES:
-            self._fail("invalid", value)
-            return False
+            refuse("invalid", value)
         try:
             self.update_settings(theme=value)
         except SettingsDamaged as error:  # the scheme still holds for the session
-            self._fail("damaged-user-settings", str(error.path))
+            self.refused.emit("setScheme", "damaged-user-settings", str(error.path))
         if self._user is None:
             self._session_scheme = value
         self._set_scheme(value)
         return True
 
-    @Slot(str, result=bool)
-    @guarded(False)
+    @action("setFont", str, result=bool, nothing=False)
     def setFont(self, value: str) -> bool:
         """Use ``"inter"`` or ``"system"`` as the typeface; saved in the app settings."""
         if value not in FONTS:
-            self._fail("invalid", value)
-            return False
+            refuse("invalid", value)
         if value != self._context.settings.font:
             self._context.settings.font = value
             self._context.save()
@@ -408,8 +389,7 @@ class Shell(Bridge):
                 return found
         return GUIDE_FILE
 
-    @Slot(str)
-    @guarded()
+    @action("openGuide", str)
     def openGuide(self, page: str) -> None:
         """Open the guide page of the screen in hand in the system's browser (through `Settings`'s `open_folder`).
 
@@ -418,14 +398,12 @@ class Shell(Bridge):
         from nanoapp.bridges import settings
 
         if not self._get_guide_file():
-            self._fail("not-found", str(GUIDE_FILE))
-            return
+            refuse("not-found", str(GUIDE_FILE))
         target = self._guide_page(page)
         if not settings.open_folder(target):
-            self._fail("os-error", str(target))
+            refuse("os-error", str(target))
 
-    @Slot(int, int)
-    @guarded()
+    @action("saveWindowSize", int, int)
     def saveWindowSize(self, width: int, height: int) -> None:
         """Remember the window's size; a size outside 200 to 20000 is ignored."""
         if not (MIN_SIZE <= width <= MAX_SIZE and MIN_SIZE <= height <= MAX_SIZE):

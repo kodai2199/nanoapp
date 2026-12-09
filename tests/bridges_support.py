@@ -75,9 +75,10 @@ def make_project(bridges: Set, path: str) -> str:
 
 
 def collect(bridge: Any) -> list[tuple[str, str]]:
-    """The ``(code, detail)`` pairs the bridge's ``failed`` signal emits from now on."""
+    """The ``(code, detail)`` pairs the bridge refuses with from now on."""
     seen: list[tuple[str, str]] = []
     bridge.failed.connect(lambda code, detail: seen.append((code, detail)))
+    bridge.refused.connect(lambda _action, code, detail: seen.append((code, detail)))
     return seen
 
 

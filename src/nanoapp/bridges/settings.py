@@ -9,11 +9,11 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QObject, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 
 from nanoapp_core.settings import save_settings
-from nanoapp.bridges.base import Bridge, guarded, reason
+from nanoapp.bridges.base import Bridge, action, reason, refusal, refuse
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import Users
@@ -125,7 +125,7 @@ class Settings(Bridge):
     def _get_export(self, kind: str) -> bool:
         return kind in self._exports()
 
-    @guarded()
+    @action("setExport", str, bool)
     def _set_export(self, kind: str, value: bool) -> None:
         """Write (or stop writing) `kind` after a run; saved in the user's settings, which is where
         `RunControl`'s `exports` read it from. Nothing happens without a user."""
@@ -154,8 +154,7 @@ class Settings(Bridge):
         notify=exportPngChanged,
     )
 
-    @Slot(bool)
-    @guarded()
+    @action("setShowSimulated", bool)
     def setShowSimulated(self, value: bool) -> None:
         """Offer simulated instruments (or not); saved in the app settings first.
 
@@ -178,12 +177,10 @@ class Settings(Bridge):
             if self.report is not None:
                 self.report("setShowSimulated", "os-error", reason(error))
             else:
-                self._os_failed(error)
-            return
+                self.refused.emit("setShowSimulated", *refusal(error))
         self.showSimulatedChanged.emit()
 
-    @Slot(bool)
-    @guarded()
+    @action("setQueueNotifications", bool)
     def setQueueNotifications(self, value: bool) -> None:
         """Tell (or not) when the queue holds or ends; saved in app settings first. A save
         that fails changes nothing and says ``failed``."""
@@ -193,14 +190,12 @@ class Settings(Bridge):
         before, settings.queue_notifications = settings.queue_notifications, value
         try:
             save_settings(self._context.folders.settings, settings)
-        except OSError as error:
+        except OSError:
             settings.queue_notifications = before
-            self._os_failed(error)
-            return
+            raise
         self.queueNotificationsChanged.emit()
 
-    @Slot()
-    @guarded()
+    @action("markIntroSeen")
     def markIntroSeen(self) -> None:
         """Remember the opening animation was shown; saved in app settings first. A save
         that fails changes nothing and says ``failed``."""
@@ -210,14 +205,12 @@ class Settings(Bridge):
         settings.intro_seen = True
         try:
             save_settings(self._context.folders.settings, settings)
-        except OSError as error:
+        except OSError:
             settings.intro_seen = False
-            self._os_failed(error)
-            return
+            raise
         self.introSeenChanged.emit()
 
-    @Slot()
-    @guarded()
+    @action("refreshProblem")
     def refreshProblem(self) -> None:
         """Look at the data folder again (the Users screen calls it when it refreshes)."""
         problem = folder_problem(self._context.data_folder.path)
@@ -231,8 +224,7 @@ class Settings(Bridge):
         try:
             _prove_writable(folder)
         except OSError as error:
-            self._fail("not-writable", reason(error))
-            return False
+            refuse("not-writable", reason(error))
         if not same and self._shell.gated(lambda: self._switch(folder, chosen)):
             return True  # the open bench closes first
         self._context.settings.data_folder = chosen
@@ -248,24 +240,20 @@ class Settings(Bridge):
         self.dataFolderChanged.emit()
         return True
 
-    @Slot(str, result=bool)
-    @guarded(False)
+    @action("setDataFolder", str, result=bool, nothing=False)
     def setDataFolder(self, path: str) -> bool:
         """Keep the data in ``path`` (absolute; made if missing; it must be writable)."""
         folder = Path(path)
         if not path or not folder.is_absolute():
-            self._fail("invalid", path)
-            return False
+            refuse("invalid", path)
         return self._switch(folder, folder)
 
-    @Slot(result=bool)
-    @guarded(False)
+    @action("resetDataFolder", result=bool, nothing=False)
     def resetDataFolder(self) -> bool:
         """Go back to the default data folder."""
         return self._switch(self._context.folders.data, None)
 
-    @Slot(str, result=str)
-    @guarded("")
+    @action("pathFromUrl", str, result=str, nothing="")
     def pathFromUrl(self, url: str) -> str:
         """The local path of a ``file:`` URL from a folder dialog; ``""`` for any other."""
         parsed = QUrl(url)
@@ -275,19 +263,13 @@ class Settings(Bridge):
                 len("//localhost") :
             ]  # Qt keeps the host as if it were a server
         if not local:
-            self._fail("invalid", url)
-            return ""
+            refuse("invalid", url)
         return str(Path(local))
 
-    @Slot()
-    @guarded()
+    @action("openDataFolder")
     def openDataFolder(self) -> None:
         """Open the data folder in the system's file manager."""
         folder = self._context.data_folder.path
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-        except OSError as error:
-            self._os_failed(error)
-            return
+        folder.mkdir(parents=True, exist_ok=True)
         if not open_folder(folder):
-            self._fail("os-error", str(folder))
+            refuse("os-error", str(folder))

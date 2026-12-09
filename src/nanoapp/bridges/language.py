@@ -13,10 +13,9 @@ from PySide6.QtCore import (
     QObject,
     QTranslator,
     Signal,
-    Slot,
 )
 
-from nanoapp.bridges.base import Bridge, guarded
+from nanoapp.bridges.base import Bridge, action, refuse
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.shell import Shell
 
@@ -160,13 +159,11 @@ class Language(Bridge):
         user = self._shell.current_user()
         self._apply(user.settings.language if user is not None else "en")
 
-    @Slot(str, result=bool)
-    @guarded(False)
+    @action("setLanguage", str, result=bool, nothing=False)
     def setLanguage(self, code: str) -> bool:
         """Use ``code``; kept in the settings and in the chosen user's settings."""
         if not self._available(code):
-            self._fail("invalid", code)
-            return False
+            refuse("invalid", code)
         # The switch keeps the last language other than English: the one chosen, or the one left for English.
         remember = code if code != "en" else self._language
         changes: dict[str, str] = {"language": code}
@@ -175,7 +172,7 @@ class Language(Bridge):
         try:
             self._shell.update_settings(**changes)
         except SettingsDamaged as error:  # the language still holds for the session
-            self._fail("damaged-user-settings", str(error.path))
+            self.refused.emit("setLanguage", "damaged-user-settings", str(error.path))
         self._apply(code)
         self._context.settings.language = code
         if remember != "en":

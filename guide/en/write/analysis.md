@@ -83,7 +83,7 @@ The function receives SI units, whatever the run's prefix, as lists of floats. A
 
 ## Read one run {#input-run}
 
-Each `r` in `runs` is an `InputRun` (in `nanoapp_sdk.declare.analysis`):
+Each `r` in `runs` is an `InputRun` (`from nanoapp_sdk import InputRun`):
 
 | Name | What it is |
 |---|---|

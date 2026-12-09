@@ -3637,7 +3637,7 @@
     </message>
     <message>
         <source>%1 is not connected.</source>
-        <translation>Nessuna connessione con %1</translation>
+        <translation>Nessuna connessione con %1.</translation>
     </message>
     <message>
         <source>Set the limits of %1 first.</source>

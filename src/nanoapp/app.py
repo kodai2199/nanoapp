@@ -391,6 +391,27 @@ def _on_signals(running: Running) -> Any:
     return restore
 
 
+def _name_window(window: Any) -> None:
+    """Windows taskbar: name the window and tell how to relaunch it (nothing elsewhere).
+
+    The command is the one `--shortcuts` writes into its links, minus the console window: it
+    starts this install whatever its kind (a gui script, the zip's launcher or the interpreter).
+    """
+    if sys.platform != "win32":
+        return
+    from nanoapp import identity, shortcuts
+
+    try:
+        command = shortcuts.relaunch_command()
+        icon = shortcuts._windows_icon(shortcuts.default_folders("windows"))
+    except Exception:  # a name that does not show is no reason not to start
+        logging.getLogger("nanoapp.identity").warning(
+            "no relaunch command", exc_info=True
+        )
+        return
+    identity.name_window(window, command, icon if icon.is_file() else None)
+
+
 def _create(
     context: AppContext | None = None,
     *,
@@ -408,7 +429,7 @@ def _create(
     from PySide6.QtQuickControls2 import QQuickStyle
     from PySide6.QtWidgets import QApplication
 
-    from nanoapp import fonts, logo
+    from nanoapp import fonts, identity, logo
     from nanoapp.bridges import AppContext, register
     from nanoapp.icons import IconProvider
 
@@ -427,7 +448,9 @@ def _create(
         QQuickStyle.setStyle("Basic")
         # a QApplication, not a QGuiApplication: the tray icon that shows the notifications
         # (`bridges/notifier.py`) is a widgets class.
+        identity.before_app()  # the process name: read by the system when the app starts
         app = QApplication([sys.argv[0] if sys.argv else "nanoapp"])
+        identity.name_app()
     app.setWindowIcon(QIcon(str(logo.BRAND_DIR / "mark.svg")))
     engine = QQmlApplicationEngine()
     warnings: list[str] = []
@@ -445,6 +468,8 @@ def _create(
     running = Running(
         app, engine, bridges, roots[0] if roots else None, warnings, log_handler
     )
+    if real_start and running.window is not None:
+        _name_window(running.window)
     if real_start and bridges.updates is not None:
         bridges.updates.start()  # a job: the window is not held, an offline machine is silent
     if running.window is not None:

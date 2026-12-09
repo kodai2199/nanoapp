@@ -17,7 +17,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from nanoapp import __version__, logo
+from nanoapp import __version__, identity, logo
 
 __all__ = [
     "BUNDLE_ID",
@@ -27,6 +27,7 @@ __all__ = [
     "make",
     "powershell_script",
     "refusal",
+    "relaunch_command",
     "remove",
     "system_name",
 ]
@@ -249,7 +250,7 @@ def _need(folder: Path | None, what: str) -> Path:
 
 
 def _desktop_file(folders: Folders) -> Path:
-    return folders.menu / "nanoapp.desktop"
+    return folders.menu / f"{identity.DESKTOP_ID}.desktop"
 
 
 def _linux_icon(folders: Folders) -> Path:
@@ -270,7 +271,8 @@ def _make_linux(launcher: Path, folders: Folders) -> list[Path]:
     icon.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(logo.BRAND_DIR / "mark.svg", icon)
     entry = _desktop_file(folders)
-    # the app sets no window class of its own, so there is no StartupWMClass to match
+    # the app names itself `nanoapp` (`identity.name_app`: the Wayland app_id, KDE's desktop file
+    # name), which is what matches this entry's name and icon; no StartupWMClass is needed
     _text(
         entry,
         "\n".join(
@@ -352,19 +354,93 @@ def _quoted(text: object) -> str:
     return "'" + "".join(c * 2 if c in _SINGLE_QUOTES else c for c in str(text)) + "'"
 
 
+# C# for Add-Type (Windows PowerShell 5.1: C# 5): writes System.AppUserModel.ID into a .lnk
+_AUMID_HELPER = """\
+using System;
+using System.Runtime.InteropServices;
+
+public static class NanoAppLink
+{
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    struct PropertyKey { public Guid fmtid; public uint pid; }
+
+    // PROPVARIANT: 24 bytes on 64-bit Windows; only the type and the string pointer are used
+    [StructLayout(LayoutKind.Explicit, Size = 24)]
+    struct PropVariant
+    {
+        [FieldOffset(0)] public ushort vt;
+        [FieldOffset(8)] public IntPtr pointer;
+    }
+
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPropertyStore
+    {
+        void GetCount(out uint count);
+        void GetAt(uint index, out PropertyKey key);
+        void GetValue(ref PropertyKey key, out PropVariant value);
+        void SetValue(ref PropertyKey key, ref PropVariant value);
+        void Commit();
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    static extern int SHGetPropertyStoreFromParsingName(
+        string path, IntPtr context, int flags, ref Guid iid, out IPropertyStore store);
+
+    [DllImport("propsys.dll", CharSet = CharSet.Unicode)]
+    static extern int InitPropVariantFromString(string text, out PropVariant value);
+
+    [DllImport("ole32.dll")]
+    static extern int PropVariantClear(ref PropVariant value);
+
+    public static void Stamp(string path, string id)
+    {
+        Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+        IPropertyStore store;
+        int result = SHGetPropertyStoreFromParsingName(path, IntPtr.Zero, 2, ref iid, out store); // GPS_READWRITE
+        Marshal.ThrowExceptionForHR(result);
+        try
+        {
+            PropertyKey key = new PropertyKey();
+            key.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"); // System.AppUserModel.ID
+            key.pid = 5;
+            PropVariant value;
+            Marshal.ThrowExceptionForHR(InitPropVariantFromString(id, out value));
+            try { store.SetValue(ref key, ref value); }
+            finally { PropVariantClear(ref value); }
+            store.Commit();
+        }
+        finally { Marshal.ReleaseComObject(store); }
+    }
+}
+"""
+
+
+def _windowless(target: Path) -> Path:
+    """`target`, or the `pythonw` beside it when it is the interpreter: no console window opens."""
+    if target.stem.lower() == "python":
+        pythonw = target.with_name("pythonw" + target.suffix)
+        if pythonw.is_file():
+            return pythonw
+    return target
+
+
+def relaunch_command() -> list[str]:
+    """The command that starts this install without a console window (Windows taskbar pinning)."""
+    command = _command(launcher())
+    return [str(_windowless(Path(command[0]))), *command[1:]]
+
+
 def powershell_script(
     links: list[Path], launcher: Path, icon: Path, version: str = __version__
 ) -> str:
     """The PowerShell text that makes each ``.lnk`` in ``links`` start ``launcher`` with ``icon``."""
     command = _command(launcher)
-    target = Path(command[0])
-    if target.stem.lower() == "python":  # a shortcut must not open a console window
-        pythonw = target.with_name("pythonw" + target.suffix)
-        if pythonw.is_file():
-            target = pythonw
+    target = _windowless(Path(command[0]))
     lines = [
         "$ErrorActionPreference = 'Stop'",
         "$shell = New-Object -ComObject WScript.Shell",
+        f"Add-Type -TypeDefinition @'\n{_AUMID_HELPER}'@",
     ]
     for link in links:
         lines += [
@@ -375,6 +451,8 @@ def powershell_script(
             f"$link.IconLocation = {_quoted(f'{icon},0')}",
             f"$link.Description = {_quoted(f'{_NAME} {version}')}",
             "$link.Save()",
+            # WScript.Shell cannot set the ID: the taskbar matches the process's ID to this link
+            f"[NanoAppLink]::Stamp({_quoted(link)}, {_quoted(identity.WINDOWS_ID)})",
         ]
     return "\n".join(lines) + "\n"
 

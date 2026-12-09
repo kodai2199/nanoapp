@@ -24,7 +24,7 @@ from pathlib import Path
 from nanoapp_sdk._form import _check_each
 from nanoapp_sdk._protocol import RemoteError
 from nanoapp_sdk.errors import ParameterError
-from nanoapp_sdk.manifest import KindSpec
+from nanoapp_sdk.manifest import ExperimentSpec, KindSpec
 from nanoapp_sdk.params import File, check_values, file_name_problem
 
 from nanoapp_core import environments, names, plugins, table
@@ -239,7 +239,8 @@ def _offered(item, bench) -> list[tuple[str, str | None]]:
 def _picks(entry, roles: Mapping[str, object]) -> list[tuple[object, list[str]]]:
     """`(declared role, its binding names)` for the roles an experiment is run with."""
     found = []
-    for item in entry.spec.roles:
+    # an analysis binds no instrument: it has no roles
+    for item in entry.spec.roles if isinstance(entry.spec, ExperimentSpec) else ():
         if item.shape == "list":
             bound = []
             while f"{item.name}[{len(bound)}]" in roles:

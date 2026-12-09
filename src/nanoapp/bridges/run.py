@@ -31,7 +31,7 @@ from nanoapp_core.experiments import (
 )
 from nanoapp_core.formcheck import FormResult, Pick
 from nanoapp_core.runcontrol import LeftBehind, Request
-from nanoapp_sdk.manifest import ExperimentSpec, RoleSpec
+from nanoapp_core.specs import ExperimentSpec, RoleSpec
 from PySide6.QtCore import (
     Property,
     QAbstractListModel,
@@ -264,18 +264,18 @@ def _experiment_map(
     plots: list[dict[str, Any]] = []
     names: dict[str, None] = {}
     for plot in offer.plots:
-        spec = plot_spec(plot)
-        if spec is None:
+        drawn = plot_spec(plot)
+        if drawn is None:
             continue
-        ids = title_ids(spec)
-        if isinstance(spec, MapSpec):
-            ys, by, z, log_x, log_y = [spec.y], None, spec.z, False, False
+        ids = title_ids(drawn)
+        if isinstance(drawn, MapSpec):
+            ys, by, z, log_x, log_y = [drawn.y], None, drawn.z, False, False
         else:
-            ys, by, z, log_x, log_y = spec.ys, spec.by, None, spec.log_x, spec.log_y
+            ys, by, z, log_x, log_y = drawn.ys, drawn.by, None, drawn.log_x, drawn.log_y
         plots.append(
             {
-                "kind": "map" if isinstance(spec, MapSpec) else "lines",
-                "x": spec.x,
+                "kind": "map" if isinstance(drawn, MapSpec) else "lines",
+                "x": drawn.x,
                 "y": ys[0],  # the first y: what the idle placeholder reads
                 "ys": list(ys),
                 "by": by,
@@ -293,7 +293,7 @@ def _experiment_map(
             }
         )
         names.update(
-            dict.fromkeys([spec.x, *ys, *([by] if by else []), *([z] if z else [])])
+            dict.fromkeys([drawn.x, *ys, *([by] if by else []), *([z] if z else [])])
         )
     decls = _decls(offer, spec)
     return {

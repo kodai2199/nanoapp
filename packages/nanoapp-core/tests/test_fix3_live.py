@@ -257,9 +257,21 @@ def test_a_single_kept_role_the_request_leaves_out_still_blocks(
 
 
 def test_zero_walks_to_the_kinds_own_zero(make_rig, tmp_path, monkeypatch):
-    real = live_module._kind
+    real_declares = live_module.LiveBench._declares
+
+    def declares(self, entry):
+        found = real_declares(self, entry)
+        if found is None:
+            return None
+        kinds = tuple(dataclasses.replace(k, zero=0.25) for k in found.kinds)
+        return dataclasses.replace(found, kinds=kinds)
+
+    monkeypatch.setattr(live_module.LiveBench, "_declares", declares)
+    real_kind = live_module.LiveBench._kind_declared
     monkeypatch.setattr(
-        live_module, "_kind", lambda decl: dataclasses.replace(real(decl), zero=0.25)
+        live_module.LiveBench,
+        "_kind_declared",
+        lambda self, name: dataclasses.replace(real_kind(self, name), zero=0.25),
     )
     bench_ = rig.two_rig(make_rig, tmp_path)
     assert bench_.role("gate").zero == 0.25

@@ -154,7 +154,8 @@ the steps land on it. A series makes 200 runs at most, and each value must be on
 Open the run with **Details**{.ui} and read its message first (see [A run that fails](run.md#failed)). The points taken until then
 are kept in both cases.
 
-- **Failed**{.ui}: the experiment ended with an error. NanoApp then made each instrument safe; the tag **NOT safe**{.ui} next to
+- **Failed**{.ui}: the experiment ended with an error. NanoApp then brought each output to zero, except a channel set to
+  **Keep on**{.ui}; the tag **NOT safe**{.ui} next to
   **Failed**{.ui} means it could not confirm one, and the bench shows it (see [An output is not at zero](#not-at-zero)). The message says the cause:
     - a safety limit, as "gate: 30.0 V is beyond the limit of 25.0 V (max_voltage)": the experiment asked more than the limit, and
       the instrument was not moved to it. Lower the parameter, or raise the limit on the [bench](bench.md#limits) if the device

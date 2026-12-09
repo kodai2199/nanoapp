@@ -13,6 +13,7 @@ Checks (G2, G3, G1, G5 of the M6.2 spec) are functions returning a list of probl
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -39,6 +40,11 @@ UI_NAME = re.compile(r"\*\*([^*\n]+)\*\*\{:?\s*\.ui\s*\}")
 UI_ANY = re.compile(r"\{[^}\n]*\.ui\b[^}\n]*\}")
 CODE = re.compile(r"^(```|~~~).*?^\1[^\n]*$|`[^`\n]*`", re.S | re.M)
 # a network address in CSS (`url(...)`, `@import`) or in a script's text
+# the language switch in a built page's header, and the head links the theme's script reads
+LANGUAGE_LINK = re.compile(r'(<a href=")[^"]*(" hreflang="(\w+)")')
+HEAD_ALTERNATE = re.compile(
+    r'[ \t]*<link rel="alternate" href="[^"]*" hreflang="\w+">\n?'
+)
 CSS_REMOTE = re.compile(
     r"""(?:url\(\s*|@import\s+(?:url\(\s*)?)["']?\s*((?:https?:)?//[^\s"')]+)""", re.I
 )
@@ -161,11 +167,38 @@ def build_language(
         shutil.copytree(staged / "site", target)
 
 
+def link_languages(out: Path) -> None:
+    """Point each page's language switch at the same page in the other language, or at its front page.
+
+    The config's `extra.alternate` links are one address for every page. Here each becomes a relative link,
+    which works from disk and on the web alike. The head's `<link rel="alternate">` lines go: the theme's
+    script would read them and, finding an empty sitemap, send every switch to the front page.
+    """
+    for lang in LANGUAGES:
+        for page in sorted((out / lang).rglob("*.html")):
+            inside = page.relative_to(out / lang)
+
+            def target(match: re.Match[str]) -> str:
+                to = out / match.group(3)
+                there = to / inside if (to / inside).is_file() else to / "index.html"
+                return (
+                    match.group(1)
+                    + Path(os.path.relpath(there, page.parent)).as_posix()
+                    + match.group(2)
+                )
+
+            text = page.read_text(encoding="utf-8")
+            linked = HEAD_ALTERNATE.sub("", LANGUAGE_LINK.sub(target, text))
+            if linked != text:
+                page.write_text(linked, encoding="utf-8", newline="\n")
+
+
 def build(out: Path = DEFAULT_OUT, guide_dir: Path = GUIDE, repo: Path = REPO) -> None:
     """Build every language into `out`, with the `index.html` that sends to the English one."""
     out.mkdir(parents=True, exist_ok=True)
     for lang in LANGUAGES:
         build_language(lang, out, guide_dir, repo)
+    link_languages(out)
     (out / "index.html").write_text(INDEX_PAGE, encoding="utf-8", newline="\n")
 
 

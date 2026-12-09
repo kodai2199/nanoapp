@@ -59,3 +59,14 @@ pymdownx.superfences = {}
 pymdownx.snippets.base_path = ['@REPO@']
 pymdownx.snippets.check_paths = true
 pymdownx.snippets.dedent_subsections = true
+
+# The language switch. `scripts/guide.py` rewrites each link to the same page in that language.
+[[project.extra.alternate]]
+name = "English"
+link = "../en/index.html"
+lang = "en"
+
+[[project.extra.alternate]]
+name = "Italiano"
+link = "../it/index.html"
+lang = "it"

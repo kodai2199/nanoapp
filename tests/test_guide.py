@@ -210,6 +210,56 @@ def test_the_real_guide_builds_and_passes_every_check(built: Path) -> None:
     assert guide.check_offline(built) == []
 
 
+LANGUAGE_LINK = re.compile(r'<a href="([^"]*)" hreflang="(\w+)"')
+
+
+@needs_zensical
+@pytest.mark.xdist_group("guide")
+def test_every_page_switches_to_the_same_page_in_the_other_language(
+    built: Path,
+) -> None:
+    for lang, other in (("en", "it"), ("it", "en")):
+        for page in sorted((built / lang).rglob("*.html")):
+            if page.name == "404.html":
+                continue
+            links = dict(
+                (to, href)
+                for href, to in LANGUAGE_LINK.findall(page.read_text(encoding="utf-8"))
+            )
+            assert set(links) == {"en", "it"}, page
+            same = built / other / page.relative_to(built / lang)
+            assert (page.parent / links[other]).resolve() == same.resolve(), page
+            assert (page.parent / links[lang]).resolve() == page.resolve(), page
+
+
+@needs_zensical
+@pytest.mark.xdist_group("guide")
+def test_pages_carry_no_head_alternate_for_the_theme_script_to_redirect(
+    built: Path,
+) -> None:
+    # The theme's script would send a click to the other language's front page (its sitemap is empty).
+    for page in built.rglob("*.html"):
+        assert 'rel="alternate"' not in page.read_text(encoding="utf-8"), page
+
+
+def test_language_links_fall_back_to_the_front_page(tmp_path: Path) -> None:
+    switch = (
+        '<a href="/en/" hreflang="en" class="md-select__link">English</a>'
+        '<a href="/it/" hreflang="it" class="md-select__link">Italiano</a>'
+    )
+    head = '<link rel="alternate" href="/en/" hreflang="en">\n'
+    for lang in ("en", "it"):
+        write(tmp_path / lang / "index.html", head + switch)
+    write(tmp_path / "en" / "use" / "only.html", head + switch)
+    guide.link_languages(tmp_path)
+    page = (tmp_path / "en" / "use" / "only.html").read_text(encoding="utf-8")
+    assert dict((to, href) for href, to in LANGUAGE_LINK.findall(page)) == {
+        "en": "only.html",
+        "it": "../../it/index.html",
+    }
+    assert "rel=" not in page
+
+
 @needs_zensical
 @pytest.mark.xdist_group("guide")
 def test_built_pages_use_the_local_shim_and_not_unpkg(built: Path) -> None:

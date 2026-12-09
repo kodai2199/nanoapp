@@ -6,3 +6,18 @@
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* The language switch: the theme shows only an icon; the page's language beside it says what it is. */
+.md-select > .md-header__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  width: auto;
+}
+.md-select > .md-header__button::after {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+html[lang="en"] .md-select > .md-header__button::after { content: "EN"; }
+html[lang="it"] .md-select > .md-header__button::after { content: "IT"; }

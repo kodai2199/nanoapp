@@ -178,6 +178,123 @@ def test_the_ring_shows_for_the_keyboard_only(show_window: Callable[..., Any]) -
     assert shown.warnings == []
 
 
+MIXED = """
+AppChoiceList {
+    id: list
+    objectName: "mixed"
+    width: 300
+    rowName: "mixedRow"
+    current: 1
+    items: [{ kind: "heading", text: "Head" }, { kind: "item", text: "One" },
+            { kind: "item", text: "Two" }, { kind: "heading", text: "Tail" },
+            { kind: "item", text: "Three" }]
+    selectable: entry => entry.kind === "item"
+    nameOf: entry => entry.text
+    property int entered: -1
+    onActivated: index => entered = index
+    rowContent: Component {
+        Item {
+            id: line
+            property var entry
+            property int index
+            property bool picked
+            objectName: "line_" + entry.kind
+            implicitHeight: entry.kind === "heading" ? 20 : 40
+            Text { objectName: "lineText"; text: line.entry.text }
+        }
+    }
+}
+AppButton { objectName: "after"; x: 400; text: "After" }
+"""
+
+
+def _call(item: Any, name: str) -> None:
+    from PySide6.QtCore import QMetaObject
+
+    assert QMetaObject.invokeMethod(item, name)
+
+
+def test_a_row_content_slot_draws_each_row_and_sets_its_height(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(MIXED)
+    heads = _walk_named(shown, "line_heading")
+    items = _walk_named(shown, "line_item")
+    assert len(heads) == 2 and len(items) == 3
+    assert [round(i.height()) for i in heads] == [20, 20]
+    assert [round(i.height()) for i in items] == [40, 40, 40]
+    assert [i.property("picked") for i in items] == [True, False, False]
+    assert shown.warnings == []
+
+
+def test_unselectable_rows_are_skipped_by_the_keys_and_ignore_clicks(
+    show_window: Callable[..., Any],
+) -> None:
+    from PySide6.QtCore import Qt
+
+    shown = show_window(MIXED)
+    shown.tab()
+    mixed = shown.find("mixed")
+    for key, expected in [
+        (Qt.Key.Key_Down, 2),
+        (Qt.Key.Key_Down, 4),
+        (Qt.Key.Key_Down, 4),
+        (Qt.Key.Key_Up, 2),
+        (Qt.Key.Key_Home, 1),
+        (Qt.Key.Key_Up, 1),
+        (Qt.Key.Key_End, 4),
+    ]:
+        shown.key(key)
+        assert mixed.property("current") == expected
+    shown.click(_walk_named(shown, "line_heading")[1])
+    assert mixed.property("current") == 4
+    shown.click(_walk_named(shown, "line_item")[0])
+    assert mixed.property("current") == 1
+
+
+def test_the_list_is_driven_from_outside_by_its_functions(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(MIXED)
+    mixed = shown.find("mixed")
+    for name, expected in [
+        ("next", 2),
+        ("next", 4),
+        ("previous", 2),
+        ("last", 4),
+        ("first", 1),
+    ]:
+        _call(mixed, name)
+        assert mixed.property("current") == expected
+    _call(mixed, "activate")
+    assert mixed.property("entered") == 1
+    assert shown.focus_name() != "mixed"
+
+
+def test_no_selectable_row_leaves_nothing_chosen(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(MIXED)
+    mixed = shown.find("mixed")
+    mixed.setProperty("items", [{"kind": "heading", "text": "Only"}])
+    shown.settle()
+    _call(mixed, "first")
+    assert mixed.property("current") == -1
+    _call(mixed, "activate")
+    assert mixed.property("entered") == -1
+
+
+def _walk_named(shown: Any, name: str) -> list[Any]:
+    from tests.item_walk import walk
+
+    found = [
+        i for i in walk(shown.window.contentItem(), "rows") if i.objectName() == name
+    ]
+    return sorted(
+        found, key=lambda row: row.mapToScene(row.boundingRect().topLeft()).y()
+    )
+
+
 def _rows(shown: Any) -> list[Any]:
     from tests.item_walk import walk
 

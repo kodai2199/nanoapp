@@ -188,7 +188,7 @@ I dati vengono salvati mentre la misura va; non c'è niente da salvare a mano. Q
 - **Mostra nel gestore file**{.ui}: apre la cartella della misura.
 - **Apri in Misure**{.ui}: apre la misura nella [lista delle misure](runs.md).
 
-Per un utente nuovo **Dopo ogni misura scrivi anche**{.ui} nelle [Impostazioni](settings.md#settings) ha **CSV**{.ui} e **PNG**{.ui}
+Per un utente nuovo **Dopo ogni misura si scrive anche**{.ui} nelle [Impostazioni](settings.md#settings) ha **CSV**{.ui} e **PNG**{.ui}
 accesi. Allora la riga del risultato dice "salvata come CSV e PNG", e la cartella `exports` della misura contiene già
 `points.csv` e il grafico in PNG prima che tu esporti qualcosa. **Esporta come…**{.ui} di nuovo scrive `points (2).csv`, perché
 NanoApp non sovrascrive mai un file. Se hai spento gli interruttori, lì non viene scritto niente finché non esporti.
@@ -233,7 +233,7 @@ Per misurare la stessa cosa a molti valori di un parametro, premi **Aggiungi una
 
 La coda riceve una voce per ogni valore, con gli altri valori e le note come stanno nel modulo.
 
-Accendi **Aspettami tra una misura e l’altra**{.ui} (all’inizio è spento) per far aspettare la coda tra ogni due misure: la riga
+Accendi **Attesa tra una misura e l’altra**{.ui} (all’inizio è spento) per far aspettare la coda tra ogni due misure: la riga
 sotto il campo dice allora "3 misure, con un’attesa tra l’una e l’altra", e la serie entra come misura, attesa, misura, attesa,
 misura. Vedi [Punti di attesa](#hold-points).
 
@@ -286,7 +286,7 @@ Quando la coda finisce, succede lo stesso, con "Coda finita" e il numero di misu
 una misura o la coda va, il titolo dice anche lo stato: "Misura in corso · ", "In pausa · ", "Misura 2 di 5 · ", e poi di nuovo il
 titolo semplice.
 
-**Avvisami quando la coda si mette in attesa o finisce**{.ui} in [Impostazioni](settings.md#settings) all’inizio è acceso. Spento,
+**Avviso quando la coda si mette in attesa o finisce**{.ui} in [Impostazioni](settings.md#settings) all’inizio è acceso. Spento,
 la notifica non arriva; il titolo e la barra delle applicazioni cambiano lo stesso.
 
 Avanti: [guarda le tue misure](runs.md).

@@ -63,7 +63,7 @@ in **Impostazioni**{.ui}, nella sezione **Cartella dei dati**{.ui} (vedi [La car
 Puoi anche esportare dalla lista senza aprire la misura: fai clic destro e scegli il formato. NanoApp apre la misura, scrive il
 file e la richiude.
 
-Per un utente nuovo **Dopo ogni misura scrivi anche**{.ui} nelle [Impostazioni](settings.md#settings) parte con **CSV**{.ui} e
+Per un utente nuovo **Dopo ogni misura si scrive anche**{.ui} nelle [Impostazioni](settings.md#settings) parte con **CSV**{.ui} e
 **PNG**{.ui} accesi, quindi ogni misura ha già `points.csv` e il suo grafico in PNG in `exports` prima che tu esporti qualcosa.
 Esportare di nuovo lo stesso formato fa `points (2).csv`. Spegni gli interruttori lì se vuoi i file solo quando li chiedi.
 
@@ -112,7 +112,7 @@ tuo computer non ha un cestino, NanoApp rifiuta e non rimuove niente.
 Per mandare nel cestino più misure insieme, selezionale: <kbd>Ctrl</kbd>-clic ne aggiunge o ne toglie una,
 <kbd>Shift</kbd>-clic oppure <kbd>Shift ↑</kbd> <kbd>↓</kbd> estende da dove eri, <kbd>Ctrl A</kbd> le seleziona tutte. Una riga
 dice quante sono selezionate. Solo **Sposta in un progetto…**{.ui} e **Sposta nel cestino**{.ui} agiscono su più misure; le altre
-voci sono grigie con **Scegli una sola misura**{.ui}.
+voci sono grigie con **Scegliere una sola misura**{.ui}.
 
 NanoApp non ha un pulsante per ripristinare una misura o per svuotare il cestino. Per riavere una misura, tira fuori la sua
 cartella dal cestino con il tuo gestore file. Non puoi mandare nel cestino una misura che sta ancora andando.

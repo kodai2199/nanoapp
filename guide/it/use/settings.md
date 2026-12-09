@@ -17,11 +17,11 @@ Il pannello ha cinque sezioni, che scegli con i pulsanti in alto: **Generale**{.
 |---|---|
 | **Lingua**{.ui} | La lingua dell'app. Vedi [Lingue](#languages). |
 | **Aspetto**{.ui} | **Sistema**{.ui} segue il tuo computer; **Chiaro**{.ui} e **Scuro**{.ui} restano come li scegli. Conservato per ogni utente. |
-| **Quando si apre un progetto**{.ui} | Dove si apre un progetto: **Panoramica**{.ui}, **Banco di misura**{.ui}, **Esperimenti**{.ui}, **Misure**{.ui} oppure **La sezione lasciata**{.ui}, quella in cui eri l'ultima volta che hai lasciato un progetto, finché NanoApp resta aperto (dopo un riavvio si apre sulla Panoramica). La stessa scelta è nella barra laterale: fai clic destro su **Banco di misura**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui} e scegli **Apri questa sezione all'apertura di un progetto**{.ui}. Conservato per ogni utente. |
+| **Quando si apre un progetto**{.ui} | Dove si apre un progetto: **Panoramica**{.ui}, **Banco di misura**{.ui}, **Esperimenti**{.ui}, **Misure**{.ui} oppure **La sezione lasciata**{.ui}, quella in cui eri l'ultima volta che hai lasciato un progetto, finché NanoApp resta aperto (dopo un riavvio si apre sulla Panoramica). La stessa scelta è nella barra laterale: fai clic destro su **Banco di misura**{.ui}, **Esperimenti**{.ui} o **Misure**{.ui} e scegli **Aprire questa sezione all'apertura di un progetto**{.ui}. Conservato per ogni utente. |
 | **Carattere**{.ui} | **Inter**{.ui} è il carattere che arriva con NanoApp e ha lo stesso aspetto su ogni computer. **Sistema**{.ui} usa quello del tuo computer. |
 | **Strumenti simulati**{.ui} | **Attivo**{.ui} ti lascia aggiungere il source meter simulato, per allenarti e per provare un esperimento prima di toccare un campione. Tutto quello che fai con lui porta l'etichetta **Simulato**{.ui}. **Disattivo**{.ui} lo nasconde. |
-| **Dopo ogni misura scrivi anche**{.ui} | Due interruttori, **CSV**{.ui} e **PNG**{.ui}, entrambi accesi per un utente nuovo. Quando sono accesi, NanoApp scrive quel file da solo ogni volta che una misura finisce, nella cartella `exports` della misura. Conservato per ogni utente. |
-| **Coda**{.ui} | **Avvisami quando la coda si mette in attesa o finisce**{.ui}, acceso all’inizio. Manda una notifica quando la coda aspetta o finisce (vedi [Quando non sei davanti alla finestra](run.md#queue-tells)). Spento, il titolo della finestra e la barra delle applicazioni cambiano lo stesso. |
+| **Dopo ogni misura si scrive anche**{.ui} | Due interruttori, **CSV**{.ui} e **PNG**{.ui}, entrambi accesi per un utente nuovo. Quando sono accesi, NanoApp scrive quel file da solo ogni volta che una misura finisce, nella cartella `exports` della misura. Conservato per ogni utente. |
+| **Coda**{.ui} | **Avviso quando la coda si mette in attesa o finisce**{.ui}, acceso all’inizio. Manda una notifica quando la coda aspetta o finisce (vedi [Quando non sei davanti alla finestra](run.md#queue-tells)). Spento, il titolo della finestra e la barra delle applicazioni cambiano lo stesso. |
 
 L'interruttore con il sole e la luna in fondo alla barra laterale è una scorciatoia per **Chiaro**{.ui} e **Scuro**{.ui}. Anche
 il cercatore (<kbd>Ctrl F</kbd>) ha i comandi per tutti e tre gli aspetti.
@@ -40,7 +40,7 @@ Dentro c'è questa struttura: `<cartella dei dati>/<utente>/<progetto>/<cartella
 cartella `exports` per i file che esporti.
 
 - **Mostra cartella**{.ui} la apre nel gestore file.
-- **Cambia…**{.ui} apre una finestra per scegliere un'altra cartella, **Scegli la cartella dei dati**{.ui}. NanoApp deve avere il
+- **Cambia…**{.ui} apre una finestra per scegliere un'altra cartella, **Scegliere la cartella dei dati**{.ui}. NanoApp deve avere il
   permesso di scrivere lì.
 - **Predefinita**{.ui} torna alla cartella solita. È spento quando la stai già usando.
 
@@ -71,7 +71,7 @@ Ogni riga ha un segno, una parola e una frase:
 | ✓ | **Va bene**{.ui} | Controllato, e tutto è a posto. |
 | ! | **Attenzione**{.ui} | Funziona, ma guarda: per esempio un plugin che non dice di essere fatto per questo sistema. |
 | ✗ | **Problema**{.ui} | Manca qualcosa e un plugin o l'app non funzionerà senza. |
-| ? | **Verifica tu**{.ui} | NanoApp non può controllarlo. La riga dice che cosa guardare e ha **Apri la pagina**{.ui} quando c'è una pagina da leggere. |
+| ? | **Da verificare a mano**{.ui} | NanoApp non può controllarlo. La riga dice che cosa guardare e ha **Apri la pagina**{.ui} quando c'è una pagina da leggere. |
 
 La parola è sempre scritta, quindi i segni non dipendono dal colore. Le righe controllano:
 
@@ -96,7 +96,7 @@ pagina lo dice.
 ## Aggiornamenti {#updates}
 
 **Aggiornamenti**{.ui} mostra la versione che hai, per esempio **NanoApp 0.7.0**, e un interruttore,
-**Cerca una nuova versione una volta al giorno**{.ui}. Acceso all'inizio. Quando è acceso, NanoApp chiede a GitHub una volta al giorno e non dice nulla se non
+**Cercare una nuova versione una volta al giorno**{.ui}. Acceso all'inizio. Quando è acceso, NanoApp chiede a GitHub una volta al giorno e non dice nulla se non
 riesce; non installa mai niente senza un tuo clic. Sotto, una riga dice che cosa si sa: **Cerco una nuova versione…**{.ui},
 **NanoApp è aggiornato.**{.ui}, **Non cerco nuove versioni.**{.ui}, oppure **È uscito NanoApp 0.8.0. Hai la versione 0.7.0.**
 
@@ -105,7 +105,7 @@ Quando ne è uscita una più nuova, la pagina offre quello che va bene per come 
 - **Aggiorna alla 0.8.0**: NanoApp si chiude, la installa e riparte. Spento finché una misura è in corso o ci sono voci in attesa
   nella coda.
 - **Apri la pagina della versione**{.ui}: per uno zip, che sostituisci con il nuovo.
-- Un comando da copiare, **Aggiorna NanoApp con questo comando:**{.ui}, per winget, Homebrew e AUR.
+- Un comando da copiare, **Aggiornare NanoApp con questo comando:**{.ui}, per winget, Homebrew e AUR.
 
 Vedi [Installare e aggiornare](install.md#updating). Anche **Aiuto**{.ui} (il pulsante **?** nella barra laterale) mostra la
 versione.

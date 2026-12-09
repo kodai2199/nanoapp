@@ -8,7 +8,6 @@ from nanoapp_sdk import (
     Column,
     DeclarationError,
     Layout,
-    LayoutError,
     Map,
     Plot,
     Role,
@@ -16,7 +15,7 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
-from nanoapp_sdk.declare.experiment import RoleSpec
+from nanoapp_sdk.declare.experiment import LayoutError, RoleSpec
 
 
 def refused(build):

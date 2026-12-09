@@ -71,7 +71,7 @@ QtObject {
         case "starting":
             return qsTr("Starting…")
         case "running":
-            return qsTr("Running %1").arg(duration(elapsed))
+            return qsTr("Running %1").arg(Format.duration(elapsed))
         case "paused":
             return qsTr("Paused")
         case "stopping":
@@ -152,14 +152,6 @@ QtObject {
         if (item.ending === "running")
             found.push({ text: ending("running"), tone: "accent" })  // lint-ok: a name or a tone code, not shown
         return found
-    }
-
-    // Seconds as "00:38" (minutes and seconds; "1:05:00" from an hour on).
-    function duration(seconds) {
-        const whole = Math.max(0, Math.floor(seconds))
-        const two = value => (value < 10 ? "0" : "") + value
-        return whole >= 3600 ? Math.floor(whole / 3600) + ":" + two(Math.floor(whole / 60) % 60) + ":" + two(whole % 60)
-            : two(Math.floor(whole / 60)) + ":" + two(whole % 60)
     }
 
     // "Ids against Vg", "Ids, Ig against Vg": a plot named by the columns it draws (one name, or a list)
@@ -327,32 +319,7 @@ QtObject {
     }
     // A time is shown as the log card shows times, not as ISO text.
     function factValue(code, value) {
-        return code === "time" && !isNaN(new Date(value).getTime()) ? clock(value) : value
-    }
-    function fileName(path) {
-        return path.split("/").pop().split("\\").pop()
-    }
-
-    // A reading as the bench writes it ("0.500 V", "48.3 nA"): volts fixed, three decimals; else three
-    // significant digits with an SI prefix on the unit (a unit that has one already is not scaled).
-    // A missing or not finite value is a dash.
-    function reading(value, unit) {
-        const end = unit !== "" ? " " + unit : ""
-        if (value === null || value === undefined || typeof value !== "number" || !isFinite(value))
-            return "–" + end
-        if (unit === "V") {
-            const text = value.toFixed(3)
-            return (Number(text) === 0 ? "0.000" : text) + end
-        }
-        if (value === 0)
-            return "0" + end
-        const rounded = Number(value.toPrecision(3))
-        const exponent = Math.floor(Math.log10(Math.abs(rounded)))
-        const prefixed = /^[fpnµumkMG](V|A|Ohm|Ω|W|S|Hz|s|F|H|C|J)$/.test(unit)
-        const step = prefixed || unit === "" ? 0 : Math.max(-15, Math.min(9, Math.floor(exponent / 3) * 3))
-        const prefix = { "-15": "f", "-12": "p", "-9": "n", "-6": "µ", "-3": "m", "0": "", "3": "k", "6": "M", "9": "G" }[String(step)]  // lint-ok: SI prefixes, not words
-        const text = (rounded / Math.pow(10, step)).toFixed(Math.max(0, 2 - (exponent - step)))
-        return text + " " + prefix + unit
+        return code === "time" ? (Format.clock(value, Language.language) || value) : value
     }
 
     // What a kept channel is called: its role as the bench names it ("Gate", "Sources 1"), never the binding name.
@@ -364,7 +331,7 @@ QtObject {
     function keptText(role, value, unit) {
         const name = keptName(role)
         return typeof value === "number" && isFinite(value)
-            ? qsTr("%1 kept on at %2").arg(name).arg(reading(value, unit ?? ""))
+            ? qsTr("%1 kept on at %2").arg(name).arg(Format.reading(value, unit ?? ""))
             : qsTr("%1 kept on").arg(name)
     }
 
@@ -376,31 +343,7 @@ QtObject {
     // What a finished action says (nothing for the ones that show themselves).
     function done(action, detail) {
         return action === "export" || action === "exportList" || action === "exportPng" || action === "exportCsv"
-            ? qsTr("Exported: %1").arg(fileName(detail)) : ""
-    }
-
-    // "2026-11-29 14:02": a stamp as the lists show it, in local time.
-    function when(stamp) {
-        return new Date(stamp).toLocaleString(Qt.locale(Language.language), "yyyy-MM-dd HH:mm")
-    }
-
-    // "21 May" or, with the year, "21 May 2026": the day a stamp falls on, in local time.
-    function day(stamp, withYear) {
-        return new Date(stamp).toLocaleDateString(Qt.locale(Language.language), withYear ? "d MMM yyyy" : "d MMM")
-    }
-
-    function longWhen(stamp) {
-        return new Date(stamp).toLocaleString(Qt.locale(Language.language), "d MMM yyyy HH:mm")
-    }
-
-    // "14:03:17": a log line's time, in local time.
-    function clock(stamp) {
-        return new Date(stamp).toLocaleTimeString(Qt.locale(Language.language), "HH:mm:ss")
-    }
-
-    // A number as it reads: a true minus sign.
-    function number(text) {
-        return text.startsWith("-") ? "−" + text.slice(1) : text
+            ? qsTr("Exported: %1").arg(Format.fileName(detail)) : ""
     }
 
     // The Runs list's Parameters column: every value of a run, compact: "Vds 0.1 V · Vg −20…20 V, step 0.5".
@@ -447,10 +390,10 @@ QtObject {
                 used[sweep.stop.name] = true
                 used[sweep.step.name] = true
                 const stem = sweep.stem === "" ? qsTr("Sweep") : sweep.stem.charAt(0).toUpperCase() + sweep.stem.slice(1)
-                parts.push(qsTr("%1 %2…%3%4, step %5").arg(stem).arg(number(item.value)).arg(number(sweep.stop.value))
-                    .arg(unit(item)).arg(number(sweep.step.value)))
+                parts.push(qsTr("%1 %2…%3%4, step %5").arg(stem).arg(Format.minus(item.value)).arg(Format.minus(sweep.stop.value))
+                    .arg(unit(item)).arg(Format.minus(sweep.step.value)))
             } else {
-                parts.push((item.label || labels[item.name] || item.name) + " " + number(item.value) + unit(item))
+                parts.push((item.label || labels[item.name] || item.name) + " " + Format.minus(item.value) + unit(item))
             }
         }
         return parts

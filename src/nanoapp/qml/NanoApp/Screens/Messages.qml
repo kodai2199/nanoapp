@@ -61,7 +61,7 @@ QtObject {
             const parts = typeof detail === "string" ? [detail] : detail
             const name = BenchWords.roleNameOf(Bench.roles, String(parts[0]))
             return typeof parts[2] === "number"
-                ? qsTr("%1 is kept on at %2: zero it on the bench first.").arg(name).arg(RunWords.reading(parts[2], parts[3] ?? ""))
+                ? qsTr("%1 is kept on at %2: zero it on the bench first.").arg(name).arg(Format.reading(parts[2], parts[3] ?? ""))
                 : qsTr("%1 is kept on: zero it on the bench first.").arg(name)
         }
         case "output-not-zero":

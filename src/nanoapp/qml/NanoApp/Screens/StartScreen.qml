@@ -45,10 +45,6 @@ FocusScope {
     // What the screen shows changed (welcome, no projects, nothing found, the grid, the main button).
     signal viewChanged
 
-    function dateOf(text, format) {
-        return new Date(text).toLocaleDateString(Qt.locale(Language.language), format)
-    }
-
     function runsText(runs) {
         return runs === 0 ? qsTr("No runs yet") : qsTr("%n run(s)", "", runs)
     }
@@ -63,7 +59,7 @@ FocusScope {
         if (!last)
             return qsTr("%n project(s)", "", count)
         return last.lastRun !== ""
-            ? qsTr("%n project(s) · last opened %1, %2", "", count).arg(last.name).arg(root.dateOf(last.lastRun, "d MMMM yyyy"))  // lint-ok: d MMMM yyyy are codes or formats, not shown
+            ? qsTr("%n project(s) · last opened %1, %2", "", count).arg(last.name).arg(Format.longDay(last.lastRun, Language.language))
             : qsTr("%n project(s) · last opened %1", "", count).arg(last.name)
     }
 
@@ -391,7 +387,7 @@ FocusScope {
                 title: modelData.name
                 tag: modelData.last ? qsTr("Last opened") : ""
                 leftText: root.runsText(modelData.runs)
-                rightText: modelData.lastRun !== "" ? root.dateOf(modelData.lastRun, "d MMM yyyy") : ""  // lint-ok: a code or a format, not shown
+                rightText: modelData.lastRun !== "" ? Format.day(modelData.lastRun, true, Language.language) : ""
                 hasMenu: true
                 menuLabel: qsTr("Project menu")
             }

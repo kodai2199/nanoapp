@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import NanoApp.Bridge
 import NanoApp.Theme
 import NanoApp.Controls
 
@@ -38,7 +39,7 @@ AppCard {
             }
             AppLabel {
                 objectName: "analysisWhen"
-                text: RunWords.when(row.modelData.when)
+                text: Format.when(row.modelData.when, Language.language)
                 role: "muted"
             }
             Item {

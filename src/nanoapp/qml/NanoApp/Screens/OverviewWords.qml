@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import NanoApp.Bridge
 
 // The words of the overview, and the sentences the Help sheet says of the same three things: said once here, so
 // the translation is one.
@@ -64,7 +65,7 @@ QtObject {
     function runLine(going, title, left, waiting) {
         const parts = []
         if (going)
-            parts.push(left >= 0 ? qsTr("Running: %1 · %2 left").arg(title).arg(ExperimentWords.clock(left)) : qsTr("Running: %1").arg(title))
+            parts.push(left >= 0 ? qsTr("Running: %1 · %2 left").arg(title).arg(Format.elapsed(left)) : qsTr("Running: %1").arg(title))
         if (waiting > 0)
             parts.push(qsTr("%n more in the queue", "", waiting))
         return parts.length > 0 ? parts.join(" · ") : qsTr("Nothing running · queue empty")

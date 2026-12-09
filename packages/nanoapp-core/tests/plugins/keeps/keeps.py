@@ -83,6 +83,19 @@ def keeps_then_calls(
         run.sleep(0.05)
 
 
+@experiment(name="Keeps both channels, waits", columns={"vg": "V"})
+def keeps_both_then_holds(
+    run,
+    gate: kinds.SourceMeter = Role(at_end=("keep", "zero")),
+    drain: kinds.SourceMeter = Role(at_end=("keep", "zero")),
+    level: float = Param(0.5, unit="V"),
+):
+    drain.set_voltage(0.1)
+    gate.set_voltage(level)
+    run.emit(vg=level)
+    run.sleep(120)  # until it stops
+
+
 @experiment(name="Uses the drain only", columns={"vd": "V"})
 def uses_drain(run, drain: kinds.SourceMeter):
     drain.set_voltage(0.1)

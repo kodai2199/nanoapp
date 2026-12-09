@@ -81,7 +81,7 @@ def test_an_instrument_shows_once_with_its_channels_their_kinds_and_roles(
     assert texts(screen, "keptLine") == [
         "kept on at 0.500 V"
     ]  # aux1 is kept on: it says so where a reading would be
-    assert "Level 0 V" in texts(screen, "channelReading")[1]
+    assert "Level 0.000 V" in texts(screen, "channelReading")[1]
 
 
 def test_a_card_says_its_kind_in_the_drivers_words_and_the_kind_name_when_none(

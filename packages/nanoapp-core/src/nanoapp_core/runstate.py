@@ -70,6 +70,8 @@ class RunResult:
     # binding -> {"value", "unit"}: channels the run left on (its `safe` reply's `kept`)
     kept: Mapping[str, Mapping] = field(default_factory=dict)
     started_kept: tuple[str, ...] = ()  # bindings the run took over already kept
+    # bindings that end "keep" the channel on, which the safe state brought to zero instead
+    kept_zeroed: tuple[str, ...] = ()
     problems: tuple[
         Mapping, ...
     ] = ()  # {"field", "message"}: why the worker refused to start

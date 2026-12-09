@@ -144,13 +144,13 @@ QtObject {
     }
 
     // The tags of a row or of an opened run, as AppRunRow takes them: NOT safe first, a run that is going
-    // as a tag of its own (its ending has no word yet).
-    function tags(item) {
+    // as a tag of its own (its ending has no word yet); `state` is `Run.state`: a paused run says "Paused".
+    function tags(item, state) {
         const found = []
         for (const code of item.tags)
             found.push({ text: tag(code), tone: tagTone(code) })
         if (item.ending === "running")
-            found.push({ text: ending("running"), tone: "accent" })  // lint-ok: a name or a tone code, not shown
+            found.push({ text: state === "paused" ? going("paused") : ending("running"), tone: "accent" })  // lint-ok: a name or a tone code, not shown
         return found
     }
 
@@ -338,6 +338,11 @@ QtObject {
     // The channels a run left on (`Run.result.kept`), for the result line.
     function keptList(kept) {
         return (kept ?? []).map(item => keptText(item.role, item.value, item.unit)).join(", ")
+    }
+
+    // Channels meant to stay on (`Run.result.keptZeroed`) that the ending brought to zero instead, for the result line.
+    function keptZeroed(roles) {
+        return qsTr("%1 not kept on, brought to zero").arg(roles.join(", "))
     }
 
     // What a finished action says (nothing for the ones that show themselves).

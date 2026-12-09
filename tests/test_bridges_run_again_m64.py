@@ -124,6 +124,23 @@ def test_the_result_lists_what_the_run_left_kept(run_set: RunSet) -> None:
     ]
 
 
+def test_the_result_lists_the_kept_channels_the_ending_brought_to_zero(
+    run_set: RunSet,
+) -> None:
+    control = ready(run_set)
+    begin(control, run_set)
+    control.show(
+        state="failed",
+        run="r1",
+        experiment=REF,
+        started=100.0,
+        safe=True,
+        kept_zeroed=("gate",),
+    )
+    until(lambda: run_set.run.result.get("state") == "failed", what="the result")
+    assert run_set.run.result["keptZeroed"] == ["gate"]
+
+
 def test_a_run_that_left_nothing_kept_has_an_empty_list(run_set: RunSet) -> None:
     control = ready(run_set)
     begin(control, run_set)

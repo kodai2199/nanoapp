@@ -83,7 +83,7 @@ Three helpers call the functions of [the form](form.md) and [the layout](layout.
 | Call | Returns |
 |---|---|
 | `testing.check(experiment, params=..., roles=...)` | The problems your `check` finds, as `[{"field", "message"}]`; empty when the form is acceptable. |
-| `testing.layout(experiment, params=..., roles=...)` | The `Layout` your `layout` gives for these values, or `None`. |
+| `testing.layout(experiment, params=..., roles=...)` | The `Layout` your `layout` gives for these parameters, or `None`. |
 | `testing.confirm(experiment, params=..., roles=...)` | The lines of your `confirm`; empty without one. |
 
 Roles bind as for `run`, with the settings of a channel as a third item: `(driver, "a", {"use": "inner"})`.

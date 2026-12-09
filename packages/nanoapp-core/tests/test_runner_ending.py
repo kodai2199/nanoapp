@@ -18,7 +18,8 @@ import pytest
 
 from nanoapp_core import errors, runner as runner_module, table
 from nanoapp_core.instruments import InstrumentLost
-from nanoapp_core.runstate import RunMachine, RunState
+from nanoapp_core.actor import Actor
+from nanoapp_core.runstate import BodyEnded, MadeSafe, RunState, WorkerUp
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
@@ -100,11 +101,11 @@ def test_a_ctrl_c_inside_the_claim_cannot_leave_a_run_without_a_finisher(
     directory = tmp_path / "m"
     calls = watch(runner)
 
-    def started(machine):  # the first Ctrl+C: the experiment is running
+    def started(actor, event):  # the first Ctrl+C: the experiment is running
         wait_for_voltage(directory)
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(RunMachine, "started", started)
+    early.patch_send(monkeypatch, WorkerUp, before=started)
     set_on_main(monkeypatch, attr)  # the second lands inside the claim
     runner.start(exp("sweep"), LONG, save=save_to(tmp_path))
     result = rig.finish()
@@ -205,8 +206,18 @@ def test_a_start_that_fails_after_begin_carries_how_the_instruments_ended(
 
 
 def raises_once_off_main(monkeypatch, cls, name, error=RuntimeError("injected")):
-    real = getattr(cls, name)
+    """`name` is a method of `cls`, or (a class) an event the actor is sent."""
     fired = []
+    if isinstance(name, type):
+
+        def before(actor, event):
+            if not fired and threading.current_thread() is not threading.main_thread():
+                fired.append(1)
+                raise error
+
+        early.patch_send(monkeypatch, name, before=before)
+        return fired
+    real = getattr(cls, name)
 
     def wrapper(*args, **kwargs):
         if not fired and threading.current_thread() is not threading.main_thread():
@@ -220,8 +231,8 @@ def raises_once_off_main(monkeypatch, cls, name, error=RuntimeError("injected"))
 
 STEPS = {
     "save_problem": (runner_module.Runner, "_save_problem", RunState.DONE),
-    "body_ended": (RunMachine, "body_ended", RunState.FAILED),
-    "made_safe": (RunMachine, "made_safe", RunState.FAILED),
+    "body_ended": (Actor, BodyEnded, RunState.FAILED),
+    "made_safe": (Actor, MadeSafe, RunState.FAILED),
     "release": (runner_module.Runner, "_release", RunState.DONE),
     "close_record": (runner_module.Runner, "_close_record", RunState.DONE),
     "worker_stop": (WorkerProcess, "stop", RunState.DONE),
@@ -237,7 +248,7 @@ def test_an_error_in_any_step_of_the_ending_does_not_skip_safe_or_the_close(
     rig = make(bench_data(tmp_path, limits=SLOW))
     calls = watch(rig.runner)
     if step == "cancel_timer":  # a run that was stopped has a timer to cancel
-        monkeypatch.setattr(RunMachine, "started", early_stop_on_started(rig))
+        early.patch_send(monkeypatch, WorkerUp, after=early_stop_on_started(rig))
     fired = raises_once_off_main(monkeypatch, cls, name)
     rig.runner.start(exp("sweep"), {"stop": 1, "step": 0.5}, save=save_to(tmp_path))
     # a state machine broken on purpose says no final state: do not wait for it
@@ -255,10 +266,8 @@ def test_an_error_in_any_step_of_the_ending_does_not_skip_safe_or_the_close(
 
 
 def early_stop_on_started(rig):
-    real = RunMachine.started
 
-    def started(machine):
-        real(machine)
+    def started(actor, event):  # after the run is told the worker is up
         threading.Thread(target=rig.runner.stop).start()
 
     return started

@@ -86,5 +86,75 @@ def test_the_slots_are_the_functions() -> None:
     assert api.duration(65) == "01:05"
     assert api.elapsed(65) == "1:05"
     assert api.fixed(1.25, 1) == "1.3"
+    assert api.quantity(1e9, "Hz") == "1 GHz"
     assert api.when("2026-05-21T14:03:17+00:00", "en") != ""
     assert api.day("junk", True, "en") == ""
+
+
+def test_an_amount_without_a_value_is_a_dash_alone_not_a_dash_and_a_unit() -> None:
+    assert formatting.amount("–", "A") == "–"
+    assert formatting.amount(None, "A") == "–"
+    assert formatting.amount("", "V") == "–"
+    assert formatting.amount(0, "A") == "0 A"
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "text"),
+    [
+        (1e9, "Hz", "1 GHz"),
+        ("1000000000", "Hz", "1 GHz"),
+        (102000, "Hz", "102 kHz"),
+        (0.001, "V", "0.001 V"),
+        (1.0, "V", "1 V"),
+        (0.0, "s", "0 s"),
+        (3, "", "3"),
+        (2.5e-3, "mV", "0.0025 mV"),
+        ("abc", "V", "abc V"),
+    ],
+)
+def test_a_limit_is_written_with_the_si_prefix_readings_use(
+    value: object, unit: str, text: str
+) -> None:
+    assert formatting.quantity(value, unit) == text
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        (9.995, "10"),
+        (-9.995, "-10"),
+        (6.605, "6.61"),
+        (0.4, "0.4"),
+        (0.0, "0"),
+        (-0.0, "0"),
+        (1234.5, "1230"),
+        (999.5, "1000"),
+        (-1e-12, "-1e-12"),
+        (2.5e-7, "2.5e-7"),
+        (0.00001, "0.00001"),
+    ],
+)
+def test_three_significant_digits_round_half_up_like_a_reading(
+    value: float, text: str
+) -> None:
+    assert formatting.significant(value) == text
+
+
+def test_a_map_and_a_reading_round_one_number_the_same_way() -> None:
+    from nanoapp import mapitem
+
+    assert formatting.reading(9.995, "A").startswith("10.0")
+    assert mapitem._sig(9.995) == "10"
+    assert mapitem._places(9.995) == 0
+    assert mapitem._text(0.125, 2) == "0.13"
+
+
+def test_a_log_stamp_shows_as_local_clock_time() -> None:
+    from datetime import datetime
+
+    stamp = "2026-12-09T19:36:41.825+00:00"
+    local = datetime.fromisoformat(stamp).astimezone().strftime("%H:%M:%S")
+    assert formatting.clock(stamp) == local
+    assert formatting.clock("14:02:13") == "14:02:13"  # already a clock time
+    assert formatting.clock("") == ""
+    assert formatting.clock("garbage") == "garbage"

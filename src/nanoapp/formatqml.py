@@ -54,6 +54,10 @@ class Format(QObject):
     def amount(self, value: Any, unit: str) -> str:
         return formatting.amount(value, unit)
 
+    @Slot("QVariant", str, result=str)
+    def quantity(self, value: Any, unit: str) -> str:
+        return formatting.quantity(value, unit)
+
     @Slot(float, int, result=str)
     def fixed(self, value: float, places: int) -> str:
         return formatting.fixed(value, places)

@@ -18,7 +18,6 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable, Sequence
-from decimal import Decimal
 from typing import Any
 
 import shiboken6
@@ -28,7 +27,7 @@ from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 
-from nanoapp.formatting import prefixed, reading_parts
+from nanoapp.formatting import fixed, prefixed, reading_parts, significant
 from nanoapp.mapfeed import SCALES
 from nanoapp.plotmath import axis_prefix, log_ticks
 
@@ -114,8 +113,7 @@ def _decimals(values: Sequence[float]) -> int:
 
 
 def _text(value: float, decimals: int) -> str:
-    text = f"{value:.{decimals}f}"
-    return f"{0:.{decimals}f}" if float(text) == 0 else text
+    return fixed(value, decimals)
 
 
 def _plain_title(name: str, unit: str) -> str:
@@ -155,12 +153,13 @@ def _picks(n: int) -> list[int]:
 
 def _sig(value: float) -> str:
     """Three significant digits, never an exponent: "6.61", "0.4", "0"."""
-    return "0" if value == 0 else format(Decimal(f"{value:.3g}"), "f")
+    return significant(value)
 
 
 def _places(value: float) -> int:
     """The decimals `_sig` writes `value` with."""
-    return 0 if value == 0 else max(0, -Decimal(f"{value:.3g}").as_tuple().exponent)  # type: ignore[operator]
+    text = significant(value)
+    return len(text.partition(".")[2]) if "e" not in text else 0
 
 
 def axis_ticks(values: Sequence[float], unit: str) -> list[dict[str, Any]]:

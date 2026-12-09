@@ -17,7 +17,7 @@ import shiboken6
 from PySide6.QtCore import Property, QObject, QPointF, QTimer, Signal, Slot
 from PySide6.QtQml import qmlRegisterType
 
-from nanoapp.formatting import PREFIXES, prefixed, reading_parts
+from nanoapp.formatting import PREFIXES, prefixed, reading_parts, significant
 from nanoapp.mapfeed import MapFeed
 from nanoapp.mapitem import register as register_map_types
 from nanoapp.plotmath import (
@@ -357,7 +357,7 @@ class PlotFeed(QObject):
                 else 0
             )
             scaled = value / 10.0**group
-            shown = f"{scaled:.3g}" if "e" not in f"{scaled:.3g}" else f"{scaled:g}"
+            shown = significant(scaled)
             label = shown + (PREFIXES[group] if plain else "")
             out.append(
                 {"at": (math.log10(value) - lo) / ((hi - lo) or 1.0), "label": label}

@@ -546,3 +546,18 @@ def test_a_failure_detail_is_given_as_ordered_facts() -> None:
     ]
     assert run_module._detail_facts(None) == []
     assert run_module._detail_facts("plain text") == []
+
+
+def test_a_log_line_shows_its_local_clock_time_not_the_raw_stamp(
+    run_set: RunSet,
+) -> None:
+    from datetime import datetime
+
+    stamp = "2026-12-09T19:36:41.825+00:00"
+    control = ready(run_set)
+    going(control, run_set, points=3)
+    control.kwargs["on_log"]("r1", {"time": stamp, "text": "x"})
+    log = run_set.run.log
+    until(lambda: log.rowCount() == 1, what="the line")
+    shown = log.data(log.index(0, 0), log.TIME)
+    assert shown == datetime.fromisoformat(stamp).astimezone().strftime("%H:%M:%S")

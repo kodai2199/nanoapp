@@ -7,6 +7,7 @@ the screens show through here reads the same in every language, so none of it is
 from __future__ import annotations
 
 import math
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 DASH = "–"
@@ -65,7 +66,10 @@ def text_of(value: object) -> str:
 
 def amount(value: object, unit: str) -> str:
     """A number and its unit: "0.001 V" (no unit: the number alone)."""
-    return f"{text_of(value)} {unit}" if unit != "" else text_of(value)
+    text = text_of(value)
+    if text in ("", DASH):
+        return DASH  # no value: a dash alone, not "– A" (which reads like a minus)
+    return f"{text} {unit}" if unit != "" else text
 
 
 def minus(text: str) -> str:
@@ -133,3 +137,54 @@ def reading(value: object, unit: str) -> str:
     if number == DASH:
         return DASH + (f" {shown}" if shown else "")
     return f"{number} {shown}"
+
+
+def significant(value: float, digits: int = 3) -> str:
+    """`value` to `digits` significant digits, half up like a reading, trailing zeros dropped.
+
+    ``significant(9.995)`` is "10", ``significant(0.4)`` "0.4"; plain digits, and an
+    exponent ("-1e-12") only below six decimals or far above the digits.
+    """
+    if not finite(value):
+        return DASH
+    if value == 0:
+        return "0"
+    number = _decimal(value)
+    rounded = number.quantize(
+        Decimal(1).scaleb(number.adjusted() - digits + 1), rounding=ROUND_HALF_UP
+    )
+    exponent = rounded.adjusted()
+    if exponent < -5 or exponent >= digits + 12:
+        return format(rounded.normalize(), "e").replace("e+", "e")
+    text = format(rounded, "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text
+
+
+def quantity(value: object, unit: str) -> str:
+    """A limit or a typed value with the prefix readings use: ``quantity(1e9, "Hz")`` is "1 GHz".
+
+    Three significant digits, trailing zeros dropped; a text that is no number stays
+    as written, and no unit gives the number alone.
+    """
+    if isinstance(value, str):
+        try:
+            value = float(value)
+        except ValueError:
+            return amount(value, unit)
+    if not finite(value):
+        return amount(value, unit)
+    number, shown = reading_parts(value, unit)
+    if "." in number:
+        number = number.rstrip("0").rstrip(".")
+    return f"{number} {shown}" if shown else number
+
+
+def clock(stamp: object) -> str:
+    """A log line's time as local ``HH:MM:SS``; a text that is no ISO stamp stays as it is."""
+    text = str(stamp or "")
+    try:
+        return datetime.fromisoformat(text).astimezone().strftime("%H:%M:%S")
+    except ValueError:
+        return text

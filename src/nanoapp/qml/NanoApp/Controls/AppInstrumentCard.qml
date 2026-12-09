@@ -8,7 +8,7 @@ import NanoApp.Theme
 // line, the description and the address, and at the bottom the state (colour and words) with the
 // channels as chips, or, when `actionText` is set, a small button instead of the chips.
 // `status` is one of the AppStateDot states.
-RowControl {
+AppRow {
     id: root
 
     property string name
@@ -48,16 +48,8 @@ RowControl {
         border.color: root.selected || root.focusShown ? Theme.accent
             : root.hot ? Theme.dividerStrong : Theme.divider
 
-        Rectangle {
-            objectName: "selectionRing"
+        SelectionRing {
             visible: root.focusShown
-            anchors.fill: parent
-            anchors.margins: -Theme.selectionRingWidth
-            radius: parent.radius + Theme.selectionRingWidth
-            color: Theme.clear
-            border.width: Theme.selectionRingWidth
-            border.color: Theme.accentRing
-            z: -1
         }
     }
 

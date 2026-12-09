@@ -6,7 +6,7 @@ import NanoApp.Theme
 // that removes it. Focusable like AppQueueRow (same ring, same arrows); while the keyboard is on it, it
 // shows its keys line: Alt Up/Down move, Del remove. It only says what was asked (`moveRequested(by)`,
 // `removeRequested`); the queue is the caller's.
-RowControl {
+AppRow {
     id: root
     signal moveRequested(int by)
     signal removeRequested

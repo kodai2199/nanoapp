@@ -76,9 +76,9 @@ Item {
         title: qsTr("Rename %1").arg(root.target.name ?? "")
         label: qsTr("New name")
         value: root.target.name ?? ""
-        confirmText: qsTr("Rename")
-        onSubmitted: text => {
-            const name = text.trim()
+        submitText: qsTr("Rename")
+        onSubmitted: {
+            const name = rename.text.trim()
             Bench.renameInstrument(root.target.name, name)
             if (rename.error === "") {
                 rename.close()
@@ -93,9 +93,9 @@ Item {
         title: qsTr("Change the address of %1").arg(root.target.name ?? "")
         label: qsTr("New address")
         value: root.target.address ?? ""
-        confirmText: qsTr("Change")
-        onSubmitted: text => {
-            Bench.setAddress(root.target.name, text.trim())
+        submitText: qsTr("Change")
+        onSubmitted: {
+            Bench.setAddress(root.target.name, address.text.trim())
             if (address.error === "") {
                 address.close()
                 root.changed(root.target.name)

@@ -9,8 +9,17 @@ import NanoApp.Bridge
 // owns the entries); it is there only while something waits or the queue is on. The list
 // scrolls inside the card (the page never grows with it) and keeps the focus on a sensible
 // entry when the entries change.
-Rectangle {
+AppCard {
     id: root
+    title: qsTr("Queue")
+    spacing: Theme.space3
+    actions: [
+        AppTag {
+            objectName: "queueCount"
+                text: qsTr("%n waiting", "", Queue.waiting)
+                tone: "neutral"
+        }
+    ]
     objectName: "queueCard"
 
     property var entries: Queue.entries
@@ -130,178 +139,143 @@ Rectangle {
     }
 
     visible: Queue.waiting > 0 || Queue.on
-    implicitHeight: column.implicitHeight + Theme.space4 * 2
-    implicitWidth: Theme.cardMinWidth
-    radius: Theme.radiusLarge
-    color: Theme.surfaceCard
-    border.width: Theme.borderWidth
-    border.color: Theme.divider
-    Layout.fillWidth: true
-    Layout.minimumWidth: 0
-    Layout.alignment: Qt.AlignTop
-    Accessible.role: Accessible.Grouping
-    Accessible.name: qsTr("Queue")
 
+
+    // Why the queue waits, in amber, and the two ways on.
     ColumnLayout {
-        id: column
-        x: Theme.space4
-        y: Theme.space4
-        width: parent.width - Theme.space4 * 2
-        spacing: Theme.space3
+        objectName: "queueHeld"
+        visible: root.held
+        spacing: Theme.space2
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
 
-        RowLayout {
-            spacing: Theme.space2
-            Layout.fillWidth: true
-
-            AppLabel {
-                text: qsTr("Queue")
-                role: "name"
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-            }
-            AppTag {
-                objectName: "queueCount"
-                text: qsTr("%n waiting", "", Queue.waiting)
-                tone: "neutral"
-            }
-        }
-
-        // Why the queue waits, in amber, and the two ways on.
-        ColumnLayout {
-            objectName: "queueHeld"
-            visible: root.held
-            spacing: Theme.space2
+        AppLabel {
+            objectName: "queueHeldText"
+            text: root.held ? ExperimentWords.heldText(Queue.held, root.parameters) : ""
+            color: root.held && ExperimentWords.heldTone(Queue.held.code) === "danger" ? Theme.danger : Theme.warning
+            wrap: true
             Layout.fillWidth: true
             Layout.minimumWidth: 0
+        }
+        // What a changed summary differs by, line by line (only for `confirm-changed`).
+        Repeater {
+            model: root.held ? ExperimentWords.changedLines(Queue.held) : []
 
             AppLabel {
-                objectName: "queueHeldText"
-                text: root.held ? ExperimentWords.heldText(Queue.held, root.parameters) : ""
-                color: root.held && ExperimentWords.heldTone(Queue.held.code) === "danger" ? Theme.danger : Theme.warning
+                required property string modelData
+                objectName: "queueHeldLine"
+                text: modelData
+                textFormat: Text.PlainText // plugin's words, not markup
+                role: "detail"
+                color: Theme.textSecondary
                 wrap: true
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }
-            // What a changed summary differs by, line by line (only for `confirm-changed`).
-            Repeater {
-                model: root.held ? ExperimentWords.changedLines(Queue.held) : []
-
-                AppLabel {
-                    required property string modelData
-                    objectName: "queueHeldLine"
-                    text: modelData
-                    textFormat: Text.PlainText // plugin's words, not markup
-                    role: "detail"
-                    color: Theme.textSecondary
-                    wrap: true
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                }
-            }
-            Flow {
-                spacing: Theme.space2
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-
-                AppButton {
-                    objectName: "continueButton"
-                    text: qsTr("Continue")
-                    variant: root.held ? ExperimentWords.heldContinueVariant(Queue.held.code) : "plain"
-                    onClicked: Queue.proceed()
-                }
-                AppButton {
-                    id: clearButton
-                    objectName: "clearQueueButton"
-                    text: qsTr("Clear the queue")
-                    onClicked: root.askClear()
-                }
-            }
         }
-
-        AppScroller {
-            id: scroller
-            objectName: "queueList"
-            visible: root.entries.length > 0
-            contentHeight: rows.implicitHeight
+        Flow {
+            spacing: Theme.space2
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            Layout.preferredHeight: Math.min(rows.implicitHeight, Theme.cardHeight * 2)
 
-            ColumnLayout {
-                id: rows
-                width: scroller.width
-                spacing: Theme.space1
+            AppButton {
+                objectName: "continueButton"
+                text: qsTr("Continue")
+                variant: root.held ? ExperimentWords.heldContinueVariant(Queue.held.code) : "plain"
+                onClicked: Queue.proceed()
+            }
+            AppButton {
+                id: clearButton
+                objectName: "clearQueueButton"
+                text: qsTr("Clear the queue")
+                onClicked: root.askClear()
+            }
+        }
+    }
 
-                // A row's arrows (without Alt) go to its neighbours.
-                Keys.onUpPressed: event => event.accepted = root.step(-1)
-                Keys.onDownPressed: event => event.accepted = root.step(1)
+    AppScroller {
+        id: scroller
+        objectName: "queueList"
+        visible: root.entries.length > 0
+        contentHeight: rows.implicitHeight
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.preferredHeight: Math.min(rows.implicitHeight, Theme.cardHeight * 2)
 
-                Repeater {
-                    id: repeater
-                    model: root.entries
-                    // A run is a row, a hold point a divider; the focus things are the same for both.
-                    delegate: Loader {
-                        id: slot
-                        required property var modelData
-                        required property int index
-                        readonly property bool hold: slot.modelData.kind === "hold"
-                        sourceComponent: slot.hold ? holdPoint : runRow
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                
-                        Component {
-                            id: runRow
-                            AppQueueRow {
-                                id: row
-                                objectName: "queueRow"
-                                onMoveRequested: by => Queue.move(slot.modelData.id, by)
-                                onRemoveRequested: Queue.remove(slot.modelData.id)
-                                onEditRequested: Queue.edit(slot.modelData.id)
-                                onHoldRequested: row.holdAbove ? Queue.removeHold(slot.modelData.id) : Queue.addHold(slot.modelData.id)
-                                position: root.placeOf(slot.index)
-                                holdAbove: slot.index > 0 && root.entries[slot.index - 1]?.kind === "hold"
-                                experiment: slot.modelData.title
-                                parameters: ExperimentWords.differs(slot.modelData.differs)
-                                tagText: slot.modelData.next ? qsTr("next") : ""
-                                confirmation: root.summaryOf(slot.index)
-                                // one Tab stop for the whole list: the row it
-                                activeFocusOnTab: slot.index === root.tabIndex
-                                onActiveFocusChanged: root.rowFocus(row, slot.modelData.id, slot.index)
-                                Component.onCompleted: root.rowMade(row, slot.modelData.id)
-                            }
+        ColumnLayout {
+            id: rows
+            width: scroller.width
+            spacing: Theme.space1
+
+            // A row's arrows (without Alt) go to its neighbours.
+            Keys.onUpPressed: event => event.accepted = root.step(-1)
+            Keys.onDownPressed: event => event.accepted = root.step(1)
+
+            Repeater {
+                id: repeater
+                model: root.entries
+                // A run is a row, a hold point a divider; the focus things are the same for both.
+                delegate: Loader {
+                    id: slot
+                    required property var modelData
+                    required property int index
+                    readonly property bool hold: slot.modelData.kind === "hold"
+                    sourceComponent: slot.hold ? holdPoint : runRow
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+            
+                    Component {
+                        id: runRow
+                        AppQueueRow {
+                            id: row
+                            objectName: "queueRow"
+                            onMoveRequested: by => Queue.move(slot.modelData.id, by)
+                            onRemoveRequested: Queue.remove(slot.modelData.id)
+                            onEditRequested: Queue.edit(slot.modelData.id)
+                            onHoldRequested: row.holdAbove ? Queue.removeHold(slot.modelData.id) : Queue.addHold(slot.modelData.id)
+                            position: root.placeOf(slot.index)
+                            holdAbove: slot.index > 0 && root.entries[slot.index - 1]?.kind === "hold"
+                            experiment: slot.modelData.title
+                            parameters: ExperimentWords.differs(slot.modelData.differs)
+                            tagText: slot.modelData.next ? qsTr("next") : ""
+                            confirmation: root.summaryOf(slot.index)
+                            // one Tab stop for the whole list: the row it
+                            activeFocusOnTab: slot.index === root.tabIndex
+                            onActiveFocusChanged: root.rowFocus(row, slot.modelData.id, slot.index)
+                            Component.onCompleted: root.rowMade(row, slot.modelData.id)
                         }
-                        Component {
-                            id: holdPoint
-                            AppQueueHold {
-                                id: point
-                                objectName: "queueHold"
-                                onMoveRequested: by => Queue.move(slot.modelData.id, by)
-                                onRemoveRequested: Queue.remove(slot.modelData.id)
-                                activeFocusOnTab: slot.index === root.tabIndex
-                                onActiveFocusChanged: root.rowFocus(point, slot.modelData.id, slot.index)
-                                Component.onCompleted: root.rowMade(point, slot.modelData.id)
-                            }
+                    }
+                    Component {
+                        id: holdPoint
+                        AppQueueHold {
+                            id: point
+                            objectName: "queueHold"
+                            onMoveRequested: by => Queue.move(slot.modelData.id, by)
+                            onRemoveRequested: Queue.remove(slot.modelData.id)
+                            activeFocusOnTab: slot.index === root.tabIndex
+                            onActiveFocusChanged: root.rowFocus(point, slot.modelData.id, slot.index)
+                            Component.onCompleted: root.rowMade(point, slot.modelData.id)
                         }
                     }
                 }
             }
         }
-        AppButton {
-            objectName: "runQueueButton"
-            visible: !Queue.on && !Run.busy && Queue.waiting > 0
-            text: qsTr("Run the queue")
-            variant: "accent"
-            keys: [KeyLabels.enter]
-            Layout.alignment: Qt.AlignLeft
-            onClicked: Queue.run()
-        }
+    }
+    AppButton {
+        objectName: "runQueueButton"
+        visible: !Queue.on && !Run.busy && Queue.waiting > 0
+        text: qsTr("Run the queue")
+        variant: "accent"
+        keys: [KeyLabels.enter]
+        Layout.alignment: Qt.AlignLeft
+        onClicked: Queue.run()
     }
 
     AppConfirmDialog {
         id: clearDialog
         objectName: "clearQueueDialog"
-        title: qsTr("Clear the queue?")
+        spacing: Theme.space3
+    title: qsTr("Clear the queue?")
         message: qsTr("%n run(s) waiting will be dropped.", "", Queue.waiting)
         confirmText: qsTr("Clear the queue")
         cancelText: qsTr("Keep it")

@@ -8,7 +8,7 @@ import NanoApp.Theme
 // fixed columns keep their width, so rows line up with a header; the experiment and the parameters share the
 // rest and elide, the tags never do: the ending column is as wide as its tags need (up to a share of the row)
 // and a tag that does not fit beside the others wraps under them, the row growing.
-RowControl {
+AppRow {
     id: root
 
     property string when

@@ -4,7 +4,7 @@ import NanoApp.Theme
 
 // The card naming the user: whose it is (badge and name). The project is named by the header's crumb.
 // It is a way into a small menu: a click, Enter and Space send `clicked` / `activated` (the screen opens it).
-RowControl {
+AppRow {
     id: root
 
     property string initials
@@ -24,16 +24,8 @@ RowControl {
         border.width: Theme.borderWidth
         border.color: root.focusShown ? Theme.accent : root.hot ? Theme.dividerStrong : Theme.divider
 
-        Rectangle {
-            objectName: "selectionRing"
+        SelectionRing {
             visible: root.focusShown
-            anchors.fill: parent
-            anchors.margins: -Theme.selectionRingWidth
-            radius: parent.radius + Theme.selectionRingWidth
-            color: Theme.clear
-            border.width: Theme.selectionRingWidth
-            border.color: Theme.accentRing
-            z: -1
         }
     }
 

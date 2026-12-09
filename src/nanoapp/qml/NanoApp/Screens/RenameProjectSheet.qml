@@ -2,16 +2,19 @@ import QtQuick
 import QtQuick.Layouts
 import NanoApp.Controls
 // Asks the new name of a project and goes; a refusal is said under the field, in words.
-AppDialog {
+AppFormDialog {
     id: root
     objectName: "renameProjectDialog"
     // The project's path (its name, projects do not nest) and the name it shows now.
     property string path
     property string name
-    property string error
     readonly property alias nameField: nameField
-    signal submitted(string path, string name)
+    readonly property string newName: nameField.text
     title: qsTr("Rename project")
+    cancelText: qsTr("Cancel")
+    cancelName: "renameProjectCancel"
+    submitText: qsTr("Rename")
+    submitName: "renameProjectSave"
     initialFocus: nameField.field
     onAboutToShow: {
         nameField.text = root.name
@@ -26,20 +29,6 @@ AppDialog {
         label: qsTr("Name")
         errorText: root.error
         Layout.fillWidth: true
-        onAccepted: root.submitted(root.path, text)
         onTextChanged: root.error = ""
     }
-    buttons: [
-        AppButton {
-            objectName: "renameProjectCancel"
-            text: qsTr("Cancel")
-            onClicked: root.close()
-        },
-        AppButton {
-            objectName: "renameProjectSave"
-            text: qsTr("Rename")
-            variant: "accent"
-            onClicked: root.submitted(root.path, nameField.text)
-        }
-    ]
 }

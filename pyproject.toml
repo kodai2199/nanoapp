@@ -54,6 +54,7 @@ pythonpath = ["."]
 "conftest.py" = "py311"  # also loaded by the SDK's test run on Python 3.11
 "scripts/ci_plan.py" = "py311"  # run by the runner's own python3, not by uv
 "scripts/ci_issue.py" = "py311"
+"scripts/ci_gate.py" = "py311"
 
 [tool.coverage.run]
 # The app, the core and the SDK as the tests import them. Code that runs inside a worker

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import enum
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
 
@@ -162,6 +162,25 @@ class RunStatus:
 
 
 @dataclass(frozen=True)
+class Shown:
+    """What the control shows of its run besides the run's own facts (`RunControl.view`)."""
+
+    title: str = ""
+    started: float | None = None  # wall clock
+    t0: float = 0.0  # monotonic clock
+    t_end: float | None = None
+    no_limits: tuple[str, ...] = ()
+    simulated: bool = False
+    exported: tuple[Path, ...] = ()
+    export_problems: tuple[str, ...] = ()
+    exporting: bool = False  # the exports of the ending are being written
+    busy: bool = False  # the loan is out, or the PC held, or the runner open
+    kept: tuple[tuple[str, str, float | None, str], ...] = ()
+    kept_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
+    notes: str = ""
+
+
+@dataclass(frozen=True)
 class Slot:
     """The one run slot: what may exist, and what is owed before another may."""
 
@@ -176,6 +195,7 @@ class Slot:
     holds: bool = False  # the control keeps the slot for the ending listeners
     contended: bool = False  # someone asked for the slot while it was held
     abandoned: bool = False
+    shown: Shown | None = None  # the control's facts for the run it shows
     releasing: tuple[str, ...] = ()  # steps still owed in RELEASING
 
 
@@ -318,6 +338,25 @@ class GaveUp(Event):
 @dataclass(frozen=True)
 class Reclaimed(Event):
     told: tuple[str, ...] = ()  # one text per instrument that could not be made safe
+
+
+@dataclass(frozen=True)
+class ControlBegan(Event):
+    """The control began to show a run (its loan is out): `shown` replaces the facts."""
+
+    shown: Shown
+
+
+@dataclass(frozen=True)
+class Annotated(Event):
+    """The control's facts changed: `fields` (names of `Shown`) are set. Nothing is shown: ignored."""
+
+    fields: Mapping
+
+
+@dataclass(frozen=True)
+class Unshown(Event):
+    """Nothing began after all: the control shows nothing."""
 
 
 class Gate(enum.Enum):
@@ -1217,6 +1256,27 @@ def _reclaimed(machine: Machine, event: Reclaimed) -> Out:
         releasing=RELEASE_STEPS,
     )
     return new, (change,)
+
+
+@_handles(ControlBegan, ROW)
+def _control_began(machine: Machine, event: ControlBegan) -> Out:
+    return _put(machine, shown=event.shown), ()
+
+
+@_handles(Annotated, ROW)
+def _annotated(machine: Machine, event: Annotated) -> Out:
+    shown = machine.slot.shown
+    unknown = set(event.fields) - {f.name for f in fields(Shown)}
+    if unknown:
+        raise ValueError(f"unknown facts: {sorted(unknown)}")
+    if shown is None:
+        return machine, ()
+    return _put(machine, shown=replace(shown, **event.fields)), ()
+
+
+@_handles(Unshown, ROW)
+def _unshown(machine: Machine, event: Unshown) -> Out:
+    return _put(machine, shown=None), ()
 
 
 @_handles(Wait, ROW)

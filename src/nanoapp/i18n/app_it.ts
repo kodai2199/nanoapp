@@ -4133,7 +4133,7 @@
     </message>
     <message>
         <source>Use these parameters</source>
-        <translation>Usa questi parametri</translation>
+        <translation>Riusa i parametri</translation>
     </message>
     <message>
         <source>Choose experiment</source>
@@ -4577,7 +4577,7 @@
     </message>
     <message>
         <source>Use these parameters</source>
-        <translation>Usa questi parametri</translation>
+        <translation>Riusa i parametri</translation>
     </message>
     <message>
         <source>as they ran</source>
@@ -5233,7 +5233,7 @@
     </message>
     <message>
         <source>Use these parameters</source>
-        <translation>Usa questi parametri</translation>
+        <translation>Riusa i parametri</translation>
     </message>
     <message>
         <source>Export as PNG</source>

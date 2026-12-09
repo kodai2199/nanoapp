@@ -22,8 +22,8 @@ on:
 concurrency:
   group: ci-${{ github.ref }}
   # A pull request's older run is cancelled; master's, a nightly's and a release's run to the end. GitHub keeps one
-  # PENDING run per group and cancels an older pending one (a run with no jobs) when a newer arrives: only the newest
-  # master commit waits for the hour-long run in front, on purpose. A group per commit would start every run at once,
+  # PENDING run per key and cancels an older pending one (a run with no jobs) when a newer arrives: only the newest
+  # master commit waits for the hour-long run in front, on purpose. A key per commit would start every run at once,
   # eight macOS jobs each, against five macOS runners.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

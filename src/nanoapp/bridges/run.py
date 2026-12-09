@@ -899,7 +899,8 @@ class Run(Bridge):
     def _own_run(self, ref: str) -> None:
         """The run (going, or last) belongs to experiment `ref`."""
         offer = self._experiments.offer(ref) if ref else None
-        self._set(runRef=ref, runExperiment=offer.name if offer is not None else ref)
+        name = in_language(offer.name, self._context.language) if offer else ref
+        self._set(runRef=ref, runExperiment=name)
         self._sync_shown()
 
     def _sync_shown(self) -> None:
@@ -1429,6 +1430,8 @@ class Run(Bridge):
             self._set(plots=self._plot_entries())
         if self._offer is not None:
             self._set(experiment=self._map(self._offer))
+        if self.runRef:
+            self._own_run(self.runRef)
         if self.confirming:
             self._set(confirmation=self._confirm_text())
 

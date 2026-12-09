@@ -71,6 +71,9 @@ from nanoapp.plot import BuiltPlot, MapSpec, plot_spec, title_ids
 
 log = logging.getLogger("nanoapp.run")
 
+# blockers that pass with the bench's moment, not with the form: another run going, the bench moving
+_PASSING = ("run-active", "bench-busy")
+
 JOIN_WAIT = 5.0
 GREW_MS = 100  # new curves are told to QML at most ten times a second
 LOG_CAP = 50_000  # lines the log model keeps (the file keeps all)
@@ -716,7 +719,8 @@ class Run(Bridge):
 
     Form: `experiment`, `values`, `problems` (name -> {code, detail}), `name`, `sample`, `notes`,
     `folderName`, `canStart`, `blocker` ({code, detail}: a wrong field is code "field", detail [name],
-    before a bench blocker), `locked`. Run: `state`, `busy`, `runTitle`, `runName`, `points`,
+    before a bench blocker), `ownBlocker` (the same without a run going or the bench moving: what is
+    wrong with the form itself, which the queue will not take), `locked`. Run: `state`, `busy`, `runTitle`, `runName`, `points`,
     `doneCount`, `total`, `progress`, `elapsed`, `remaining`, `started`, `folder`, `result`,
     `awakeProblem`, `noLimits`, `simulated`, `usedRoles`, `plots`, `plot`, `log`. The run is one,
     whatever experiment is shown: `runRef` (the experiment it started from, kept after its end until
@@ -745,6 +749,7 @@ class Run(Bridge):
     canStart = state(bool, False)
     unavailable = state(str, "")
     blocker = state("QVariantMap", {})
+    ownBlocker = state("QVariantMap", {})
     locked = state(bool, False)
     busy = state(bool, False)
     runTitle = state(str, "")
@@ -955,6 +960,9 @@ class Run(Bridge):
     def _open(self, offer: Offer) -> None:
         """Show the form of `offer`: the one kept for it, or a new one (declared defaults first,
         then the last parameters of the project, read in a launch)."""
+        if self._offer is None or self._offer.ref != offer.ref:
+            # the last experiment's name goes until this form's check answers
+            self._set(folderName="")
         self._offer = offer
         self._sync_shown()
         form = self._forms.get(offer.ref)
@@ -1552,11 +1560,12 @@ class Run(Bridge):
         control = self._hub.control
         if self.unavailable:
             self._form_ok = False
-            self._set(problems={}, blocker=self._unavailable_blocker())
+            blocker = self._unavailable_blocker()
+            self._set(problems={}, blocker=blocker, ownBlocker=blocker)
             return
         if request is None or control is None:
             self._form_ok = False
-            self._set(problems={}, blocker={}, folderName="")
+            self._set(problems={}, blocker={}, ownBlocker={}, folderName="")
             return
         if self.launching("check"):
             self._check_again = True
@@ -1622,6 +1631,7 @@ class Run(Bridge):
             self._set(
                 problems={},
                 blocker={"code": "internal", "detail": [one_line(error)]},
+                ownBlocker={"code": "internal", "detail": [one_line(error)]},
             )
             return
         if self.unavailable:
@@ -1650,6 +1660,33 @@ class Run(Bridge):
             }
         else:
             blocker = {}
+        if not self.busy and not any(b.code == "run-active" for b in blockers):
+            # the core let the control go: the offers read while it held it say so no more
+            self._experiments.control_free()
+        # what is wrong with the form itself: a run going (or the bench moving) passes with the run
+        own = blocker
+        # a run going moves the outputs itself: they are zero again when the form's turn comes
+        passing = (
+            (*_PASSING, "output-not-zero")
+            if any(b.code == "run-active" for b in blockers)
+            else _PASSING
+        )
+        if blocker.get("code") in _PASSING:
+            own = next(
+                (
+                    {
+                        "code": b.code,
+                        "detail": blocker_detail(
+                            b,
+                            self._context.language,
+                            self._offer.kind_labels if self._offer else None,
+                        ),
+                    }
+                    for b in blockers
+                    if b.code not in passing
+                ),
+                {},
+            )
         error = result.error
         form.error = (
             None
@@ -1666,6 +1703,7 @@ class Run(Bridge):
         self._set(
             problems=mine,
             blocker=blocker,
+            ownBlocker=own,
             folderName=folder_name,
             pluginError=form.error,
             columns=form.columns,
@@ -2414,6 +2452,9 @@ class Run(Bridge):
         self._tell_ends()
         self._leave_check()
         self._leave_refresh()
+        if not self.busy and self._experiments.says_run_active():
+            # the core lets control go after the ending's listeners: the other offers read it again
+            self._experiments.refresh()
         self._hub.idle()
 
     def _release_awaited(self) -> bool:

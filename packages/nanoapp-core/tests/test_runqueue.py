@@ -630,7 +630,10 @@ def test_a_run_going_is_never_a_hold_and_a_second_start_is_never_made(fake, made
     queue.run()
     view = queue.view()
     assert view.on and view.held is None and fake.started == []
-    assert len(view.entries) == 1 and (view.position, view.total) == (1, 1)
+    assert len(view.entries) == 1 and (view.position, view.total) == (
+        0,
+        1,
+    )  # the run going is not the queue's
     fake.blockers = ()
     fake.end()
     assert len(fake.started) == 1

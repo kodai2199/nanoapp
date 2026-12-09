@@ -9,7 +9,7 @@ from typing import Any
 from PySide6.QtCore import Qt
 
 from nanoapp import _run_fake as run_fake
-from tests.experiment_page_support import PageScreen, open_run
+from tests.experiment_page_support import PageScreen, open_run, ready_other
 from tests.experiments_screen_support import Make
 from tests.test_experiment_page_belongs import other_page
 
@@ -34,6 +34,7 @@ def test_the_page_of_another_experiment_is_free_while_a_run_goes(
     # the running experiment's own page: locked
     assert page.inputs() and not any(h.property("enabled") for h in page.inputs())
     assert screen.texts("parametersCorner") == ["Locked while measuring"]
+    ready_other(page)
     other = other_page(page)
     assert screen.items("otherRunLine") == []
     assert other.inputs() and all(h.property("enabled") for h in other.inputs())
@@ -66,6 +67,7 @@ def test_ctrl_enter_on_the_other_page_adds_to_the_queue_instead_of_starting(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
+    ready_other(page)
     other = other_page(page)
     screen = other.screen
     hints = screen.one("experimentPage").property("hints").toVariant()

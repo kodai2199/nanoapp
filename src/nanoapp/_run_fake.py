@@ -500,8 +500,11 @@ class Scene:
     wont_end: bool = False  # the run's program does not end unless `abandon` is forced
 
 
-def _listed(transfer: Offer) -> tuple[Offer, ...]:
-    return (transfer, resistance_offer(), unreadable_offer())
+def _listed(transfer: Offer, running: tuple[Blocker, ...] = ()) -> tuple[Offer, ...]:
+    """The offers; `running` (a run going) goes first among the others' blockers, as the core says it."""
+    other = resistance_offer()
+    other = replace(other, blockers=(*running, *other.blockers))
+    return (transfer, other, unreadable_offer())
 
 
 def _form(blockers: tuple[Blocker, ...] = (), vds: float = 0.1, **more: Any) -> Scene:
@@ -514,7 +517,7 @@ def _going(state: str = "running", count: int = 47, **more: Any) -> Scene:
     blockers = (Blocker("run-active", ("Transfer curve",)),)
     view = run_view(state, points=count, **changes)
     return Scene(
-        _listed(transfer_offer(blockers)),
+        _listed(transfer_offer(blockers), blockers),
         view=view,
         points=curve(count),
         log=more.pop("log", log_of(count)),

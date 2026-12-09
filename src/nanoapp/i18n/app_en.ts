@@ -1462,6 +1462,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Queued: starts when %1 ends</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Holds after this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Run several, one after the other</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1583,6 +1591,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Finishing the last run: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>NOT safe: %1 may still be live</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1636,10 +1648,6 @@
     </message>
     <message>
         <source>Cannot start</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Last opened</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2071,6 +2079,10 @@
     </message>
     <message>
         <source>This experiment cannot be opened: its plugin is damaged</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last run</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

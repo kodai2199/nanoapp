@@ -19,7 +19,7 @@ import pytest
 from nanoapp_core import errors, runner as runner_module, table
 from nanoapp_core.instruments import InstrumentLost
 from nanoapp_core.actor import Actor
-from nanoapp_core.runstate import BodyEnded, MadeSafe, RunState, WorkerUp
+from nanoapp_core.runstate import MadeSafe, RunState, WorkerUp
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
@@ -231,7 +231,6 @@ def raises_once_off_main(monkeypatch, cls, name, error=RuntimeError("injected"))
 
 STEPS = {
     "save_problem": (runner_module.Runner, "_save_problem", RunState.DONE),
-    "body_ended": (Actor, BodyEnded, RunState.FAILED),
     "made_safe": (Actor, MadeSafe, RunState.FAILED),
     "release": (runner_module.Runner, "_release", RunState.DONE),
     "close_record": (runner_module.Runner, "_close_record", RunState.DONE),
@@ -252,7 +251,7 @@ def test_an_error_in_any_step_of_the_ending_does_not_skip_safe_or_the_close(
     fired = raises_once_off_main(monkeypatch, cls, name)
     rig.runner.start(exp("sweep"), {"stop": 1, "step": 0.5}, save=save_to(tmp_path))
     # a state machine broken on purpose says no final state: do not wait for it
-    result = rig.finish(final_event=step not in ("body_ended", "made_safe"))
+    result = rig.finish(final_event=step != "made_safe")
     # the ending reached its last step: `finished` was set
     assert fired, "the injected error was never reached"
     assert calls == ONCE

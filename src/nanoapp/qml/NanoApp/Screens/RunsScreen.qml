@@ -815,7 +815,7 @@ parametersOn: probe.parametersFit
                                 duration: modelData.duration
                                 ending: modelData.ending === "running" ? "" : modelData.ending
                                 endingText: RunWords.ending(modelData.ending === "running" ? "" : modelData.ending)
-                                tags: RunWords.tags(modelData)
+                                tags: RunWords.tags(modelData, Run.state)
                                 focusPolicy: Qt.NoFocus
                                 selected: root.selectedCount > 0 ? Runs.selection.includes(modelData.folder) : list.currentIndex === index
                                 marked: root.selectedCount > 1 && selected
@@ -914,7 +914,7 @@ parametersOn: probe.parametersFit
                     Layout.preferredWidth: need
                     ending: modelData.ending === "running" ? "" : modelData.ending
                     endingText: RunWords.ending(modelData.ending === "running" ? "" : modelData.ending)
-                    tags: RunWords.tags(modelData)
+                    tags: RunWords.tags(modelData, Run.state)
                 }
             }
         }
@@ -931,7 +931,7 @@ parametersOn: probe.parametersFit
                     Layout.preferredWidth: widest
                     ending: modelData.ending === "running" ? "" : modelData.ending
                     endingText: RunWords.ending(modelData.ending === "running" ? "" : modelData.ending)
-                    tags: RunWords.tags(modelData)
+                    tags: RunWords.tags(modelData, Run.state)
                 }
             }
         }

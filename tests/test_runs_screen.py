@@ -7,6 +7,7 @@ from pathlib import Path
 
 from typing import Any
 
+import pytest
 from PySide6.QtCore import QObject, QPointF, Qt
 
 from tests.bridges_support import until
@@ -631,6 +632,35 @@ def test_the_ending_takes_what_its_tags_need_and_no_tag_is_ever_cut(
                         where,
                         label.property("text"),
                     )
+
+
+@pytest.mark.parametrize(
+    ("code", "going", "paused"),
+    [("en", "Running", "Paused"), ("it", "In corso", "In pausa")],
+)
+def test_the_running_runs_chip_says_paused_while_the_run_is_paused(
+    runs_screen: Make, code: str, going: str, paused: str
+) -> None:
+    screen = runs_screen(mixed)
+    bridges = screen.shown.bridges
+    folder = next(f for f in screen.rows() if f["folder"].endswith("d-running"))[
+        "folder"
+    ]
+    bridges.runs._context.active_runs = lambda: {Path(folder)}
+    screen.find("languageSwitch").activated.emit(code)
+    until(lambda: bridges.language.language == code, what=code)
+    bridges.runs.reload()
+    screen.settle_list()
+
+    def chip() -> list[str]:
+        row = next(r for r in row_texts(screen) if r["ending"] == "")
+        return row["tags"]
+
+    screen.wait(lambda: chip() == [going], f"the {going!r} chip")
+    bridges.run.state = "paused"
+    screen.wait(lambda: chip() == [paused], f"the {paused!r} chip")
+    bridges.run.state = "running"
+    screen.wait(lambda: chip() == [going], f"the {going!r} chip again")
 
 
 def test_the_status_line_hint_for_trash_is_the_name_of_the_action(

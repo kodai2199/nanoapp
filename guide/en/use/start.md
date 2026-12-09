@@ -52,8 +52,8 @@ Click the card, or move to it with the arrow keys and press <kbd>↵</kbd>. The 
 
 The Overview is the project itself, not a fourth section. A line under the name gives the number of runs and when the last one
 was. Three cards follow, **Bench**{.ui}, **Experiments**{.ui} and **Runs**{.ui}, in the order of work, each with its state
-and its main action: **Open bench**{.ui}, **Use these values**{.ui} or **Choose experiment**{.ui}, **Open runs**{.ui}. The button at top right does the next
-step, and so does <kbd>↵</kbd>: **Open Transfer curve**, for instance, opens that experiment with the values of its last run and
+and its main action: **Open bench**{.ui}, **Use these parameters**{.ui} or **Choose experiment**{.ui}, **Open runs**{.ui}. The button at top right does the next
+step, and so does <kbd>↵</kbd>: **Open Transfer curve**, for instance, opens that experiment with the parameters of its last run and
 the focus on **Start**{.ui}. <kbd>←</kbd> <kbd>→</kbd> move between the cards.
 
 ![The Overview of a project](../assets/pictures/overview.png)

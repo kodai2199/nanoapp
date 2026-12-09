@@ -126,7 +126,7 @@ disattivato finché non vengono risolti. Anche quando la funzione solleva un’e
 e il modulo mostra l’errore.
 
 Il controllo gira nel worker del plugin, in background mentre l’utente scrive, e quindi deve essere rapido. Quando la
-misura parte viene eseguito di nuovo con gli stessi valori, perciò una misura che il controllo rifiuta non può partire.
+misura parte viene eseguito di nuovo con gli stessi parametri, perciò una misura che il controllo rifiuta non può partire.
 Per provarlo senza l’app c’è `testing.check`, descritto nella pagina sui [test](testing.md).
 
 ## Riassumere prima della misura {#confirm}

@@ -101,7 +101,7 @@ ApplicationWindow {
     // Whether the Experiments section shows an experiment's page instead of the list: an experiment is open
     // (`Run.experiment.ref`) and the user did not go back to the list since it was opened. `Run` has no
     // slot that closes the experiment, so Esc sets `pageClosed`; opening one (`Experiments.done("open")`, or
-    // `Runs.valuesWanted`: use a past run's values) resets it.
+    // `Runs.parametersWanted`: use a past run's parameters) resets it.
     property bool pageClosed: false
     readonly property bool showsExperimentPage: Run.experiment.ref !== undefined && !win.pageClosed
 
@@ -703,7 +703,7 @@ ApplicationWindow {
     }
     Connections {
         target: Runs
-        function onValuesWanted() { win.pageClosed = false }
+        function onParametersWanted() { win.pageClosed = false }
         // A refusal of these shows on the Runs screen, where they were asked.
         function onDone(action, detail) {
             if (action === "edit") {
@@ -929,7 +929,7 @@ ApplicationWindow {
                             nextItem: nav.firstFoot
                             onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
                             onGoTo: name => win.chooseSection(name)
-                            // The experiment's page, its last values in the form, Start in focus.
+                            // The experiment's page, its last parameters in the form, Start in focus.
                             onRunAgainAsked: ref => {
                                 experimentPage.startOnOpen(ref)
                                 Experiments.open(ref)

@@ -1,5 +1,5 @@
 """What can run on a bench: the experiments found in plugin folders, each with the first
-thing in its way, and the check of a form's values. Manifests and the bench's view only:
+thing in its way, and the check of a form's parameters. Manifests and the bench's view only:
 nothing is imported, connected or started.
 """
 
@@ -320,7 +320,7 @@ def _state_of(view: BenchView, name: str) -> str | None:
     return None
 
 
-# the form's values
+# the form's parameters
 
 _FILE_KB = 512  # the largest a file parameter takes unless it says otherwise
 _FILE_CEILING_KB = 1024  # the hard ceiling for any file

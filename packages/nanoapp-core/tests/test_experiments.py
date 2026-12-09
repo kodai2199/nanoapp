@@ -1,4 +1,4 @@
-"""What can run on a bench: offers, the first thing in the way, and the form's values."""
+"""What can run on a bench: offers, the first thing in the way, and the form's parameters."""
 
 from __future__ import annotations
 
@@ -353,7 +353,7 @@ def test_a_driver_plugin_gives_no_offer(tmp_path) -> None:
     assert offers([tmp_path], None, prepared=lambda _: True) == []
 
 
-# the form's values
+# the form's parameters
 
 
 def sdk_accepts(entry, values) -> bool:

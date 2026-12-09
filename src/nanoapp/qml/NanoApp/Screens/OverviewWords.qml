@@ -11,9 +11,9 @@ QtObject {
         case "bench":
             return qsTr("The instruments connected to this PC, and which channel does what in this project, each with its safety limits.")
         case "experiment":
-            return qsTr("A kind of measurement that a plugin offers: a form of values and a plot.")
+            return qsTr("A kind of measurement that a plugin offers: a form of parameters and a plot.")
         case "run":
-            return qsTr("One measurement: an experiment started once, with its values, data, plot and log, saved in its own folder.")
+            return qsTr("One measurement: an experiment started once, with its parameters, data, plot and log, saved in its own folder.")
         default:
             return ""
         }
@@ -49,9 +49,9 @@ QtObject {
         case 1:
             return qsTr("Add the instruments connected to this PC, then choose which channel plays each role and its safety limits.")
         case 2:
-            return qsTr("Choose what to measure: each experiment says what it needs from the bench, and its form starts from the last values.")
+            return qsTr("Choose what to measure: each experiment says what it needs from the bench, and its form starts from the last parameters used.")
         default:
-            return qsTr("Every run is saved in this project with its values, data, plot and log.")
+            return qsTr("Every run is saved in this project with its parameters, data, plot and log.")
         }
     }
 

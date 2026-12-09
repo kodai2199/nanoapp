@@ -21,7 +21,7 @@ MODULES = [
     CORE / "table.py",
     CORE / "export.py",
     CORE / "tidy.py",
-    CORE / "datafolder.py",  # the run list and last_values
+    CORE / "datafolder.py",  # the run list and last_parameters
     APP / "bridges" / "runs.py",  # the run list and its search, and the run view
 ]
 
@@ -40,7 +40,7 @@ SOURCE_KEYS = {
 # fills the source) and the CLI `show` are not in MODULES at all.
 ALLOWED = {
     # the one place that asks a record for its source, for the run view's instruments card
-    # (`_roles`) and the "use these values" picks (`_picks_of`); it hands back a Bench
+    # (`_roles`) and the "use these parameters" picks (`_picks_of`); it hands back a Bench
     "runs.py:_bench_of",
     # and one place asks it for an analysis, the view's input card (`_inputs_of`): whether the
     # record has inputs to look up; the lookup itself is the core's `resolve_inputs`

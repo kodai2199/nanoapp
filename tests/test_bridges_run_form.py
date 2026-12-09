@@ -136,7 +136,7 @@ def test_it_starts_from_the_projects_last_values_and_sample(run_set: RunSet) -> 
         "newest sample",
     )
     run_set.experiments.open(REF)
-    until(lambda: run_set.run.sample == "newest sample", what="the last values")
+    until(lambda: run_set.run.sample == "newest sample", what="the last parameters")
     assert run_set.run.values["vds"] == "0.5" and run_set.run.values["n"] == "7"
     assert (
         run_set.run.values["mode"] == "a"
@@ -290,7 +290,7 @@ def test_a_value_for_no_parameter_is_refused(run_set: RunSet) -> None:
 def test_use_values_opens_that_experiment_with_them(run_set: RunSet) -> None:
     form(run_set)
     run_set.base.shell.setSection("runs")
-    run_set.runs.valuesWanted.emit(
+    run_set.runs.parametersWanted.emit(
         REF, {"vds": 0.3, "n": 4, "junk": 1, "tag": None}, "S9", {}
     )
     assert run_set.base.shell.section == "experiments"
@@ -298,8 +298,8 @@ def test_use_values_opens_that_experiment_with_them(run_set: RunSet) -> None:
     assert run_set.run.values["tag"] == "" and "junk" not in run_set.run.values
     assert run_set.run.sample == "S9"
     seen = collect_pairs(run_set.run.refused, 3)
-    run_set.run.useValues("nope:x", {}, "")
-    assert seen == [("useValues", "not-found", "nope:x")]
+    run_set.run.useParameters("nope:x", {}, "")
+    assert seen == [("useParameters", "not-found", "nope:x")]
 
 
 def test_use_values_asked_before_the_offers_are_read_waits_for_them(
@@ -321,7 +321,7 @@ def test_use_values_asked_before_the_offers_are_read_waits_for_them(
 
     enter_project(run_set.base)
     until(lambda: run_set.controls.made, what="the control")
-    run_set.run.useValues(REF, {"vds": 0.6}, "late")
+    run_set.run.useParameters(REF, {"vds": 0.6}, "late")
     assert run_set.run.experiment == {}
     gate.set()
     until(lambda: run_set.run.sample == "late", what="the wanted values")

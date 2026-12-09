@@ -960,7 +960,8 @@ class Run(Bridge):
         """Show the form of `offer`: the one kept for it, or a new one (declared defaults first,
         then the last parameters of the project, read in a launch)."""
         if self._offer is None or self._offer.ref != offer.ref:
-            self._set(folderName="")  # the last experiment's, until this form's check answers
+            # the last experiment's name goes until this form's check answers
+            self._set(folderName="")
         self._offer = offer
         self._sync_shown()
         form = self._forms.get(offer.ref)

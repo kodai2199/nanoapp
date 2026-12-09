@@ -230,6 +230,20 @@ def test_a_refusal_is_worded_under_the_line(app: ShownApp) -> None:
     assert "Press Update again" in app.find("updateMessage").property("text")
 
 
+def test_a_cross_that_cannot_save_says_why_under_the_line(
+    app: ShownApp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse_to_write(path: Path, version: str) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(core_updates, "dismiss", refuse_to_write)
+    offer(app)
+    app.click(app.find("updateDismiss"))
+    app.wait_until(lambda: shown(app, "updateMessage"), "the refusal")
+    assert "Permission denied" in app.find("updateMessage").property("text")
+    assert shown(app, "updateBanner")
+
+
 # --- the note of the last update ---------------------------------------------------------------
 
 

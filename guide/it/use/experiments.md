@@ -25,7 +25,7 @@ Su ogni scheda compaiono:
   **NON in sicurezza**{.ui} e per un plugin che non si riesce a leggere, **Non elencato come esperimento**{.ui}), con un
   pulsante per rimediare: **Vai al banco di misura**{.ui}, **Vai alla misura**{.ui} o **Prepara**{.ui}. Mentre il plugin si
   prepara la scheda mostra il tempo trascorso e **Annulla**{.ui};
-- l’etichetta **Ultimo aperto**{.ui}, sull’esperimento usato per ultimo in questo progetto. L’elenco si apre con questa scheda
+- l’etichetta **Ultima misura**{.ui}, sull’esperimento usato per ultimo in questo progetto. L’elenco si apre con questa scheda
   già selezionata, oppure con la prima se nel progetto non c’è ancora nessuna misura.
 
 Per aprire una scheda basta un clic, oppure ci si sposta con <kbd>↑</kbd> <kbd>↓</kbd> e si preme <kbd>↵</kbd>. Il pulsante

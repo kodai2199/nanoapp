@@ -1,6 +1,6 @@
 """The run's states through the pure transition function: every (state, action) pair, three stories.
 
-The same stories, in the same `Change` lists, that the old `RunMachine` was held to; no thread is
+The same stories, in the same `Change` lists, that the earlier, threaded state class was held to; no thread is
 involved. The pairs of (phase, event) of the whole model are in `test_runstate_table.py`.
 """
 

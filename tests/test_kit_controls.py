@@ -424,6 +424,34 @@ def test_a_click_gives_a_row_focus_without_the_ring_and_hover_shows_it_hot(
     assert shown.warnings == []
 
 
+PADDED = """
+    Item {
+        width: 400; height: 300
+        AppCard {
+            objectName: "padded"; width: 400; height: 300; padding: 6; stretched: true
+            AppLabel { objectName: "paddedBody"; text: "Body"; Layout.fillHeight: true }
+        }
+        AppCard {
+            objectName: "loose"; y: 300; width: 400; height: 300; padding: 0
+            AppLabel { objectName: "looseBody"; text: "Body" }
+        }
+    }
+"""
+
+
+def test_the_card_padding_sets_the_room_and_a_stretched_card_fills_its_height(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(PADDED)
+    padded, loose = shown.find("padded"), shown.find("loose")
+    body, plain = shown.find("paddedBody"), shown.find("looseBody")
+    assert body.mapToItem(padded, 0, 0).x() == 6
+    assert body.property("height") == 300 - 12
+    assert plain.mapToItem(loose, 0, 0).x() == 0
+    assert plain.property("height") < 40
+    assert shown.warnings == []
+
+
 @pytest.mark.parametrize(
     "name", ["AppCard", "AppRow", "AppFormDialog", "AppChoiceList"]
 )

@@ -1,130 +1,132 @@
 # Ruoli e relative impostazioni
 
-Un ruolo è un argomento strumento del tuo esperimento. Finora ogni ruolo era un canale, sempre
-presente. Questa pagina mostra le altre forme: un ruolo che può restare vuoto, un ruolo che prende
-un elenco di canali, le impostazioni che ogni canale scelto porta con sé e che cosa succede a un
-canale quando la misura finisce.
+Finora ogni ruolo era un canale, sempre obbligatorio. Un ruolo può anche essere facoltativo o prendere un
+elenco di canali, portare impostazioni per ogni canale scelto, e dire che cosa succede al canale quando la
+misura finisce.
 
-Gli esempi vengono dallo sweep lock-in, un esperimento di prova che fa variare fino a sei sorgenti
-DC e legge un lock-in, con un voltmetro se lo vuoi.
+!!! abstract "In breve"
+    - `X | None = None`: ruolo facoltativo. `list[X] = Roles(...)`: un numero qualsiasi di canali.
+    - `each=` con una classe `Settings` dà a ogni canale scelto parametri propri.
+    - `at_end` dice se un canale torna a zero o può restare dov'è.
+
+Gli esempi vengono dal lock-in sweep, un esperimento di prova che scorre fino a sei sorgenti DC e legge un
+lock-in e, volendo, un voltmetro.
 
 ## La dichiarazione {#declaration}
 
-Guarda gli argomenti dopo `run`. Ognuno che ha un tipo come annotazione è un ruolo.
+Gli argomenti dopo `run`; ognuno è un'annotazione che è un tipo.
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:declaration"
 ```
 
-- `lockin: LockIn` è la forma che conosci: un canale, sempre obbligatorio.
-- `sources: list[DCSource] = Roles(...)` è un elenco: l'utente sceglie da zero a sei sorgenti DC.
-- `meter: Voltmeter | None = None` è facoltativo: l'utente può lasciarlo vuoto.
+- `lockin: LockIn`: la forma già vista, un canale, obbligatorio.
+- `sources: list[DCSource] = Roles(...)`: un elenco; l'utente sceglie da zero a sei sorgenti DC.
+- `meter: Voltmeter | None = None`: facoltativo; l'utente può lasciarlo vuoto.
 
-`LockIn`, `DCSource` e `Voltmeter` sono tipi. Da dove vengono lo trovi in
-[Un driver](driver.md#own-kind) e in [Usare il tipo di un altro plugin](driver.md#other-plugin).
+`LockIn`, `DCSource` e `Voltmeter` sono tipi, dichiarati come in [Un tipo tutto proprio](driver.md#own-kind)
+e [Usare il tipo di un altro plugin](driver.md#other-plugin).
 
 ## Un canale, o nessuno {#optional}
 
-Scrivi `X | None = None` e il ruolo è facoltativo. Nel modulo il ruolo mostra **Nessuno**{.ui} finché
-l'utente non sceglie un canale. Nel tuo codice l'argomento è il canale, oppure `None` se non ne è
-stato scelto nessuno:
+`X | None = None` rende il ruolo facoltativo. Il modulo mostra **Nessuno**{.ui} finché l'utente non sceglie
+un canale. L'argomento è il canale, oppure `None` se non è stato scelto nulla:
 
-- Controlla `if meter is not None:` prima di chiamarlo, e aggiungi la sua colonna solo allora (vedi
+- Si controlla `if meter is not None:` prima di chiamarlo, e si aggiunge la sua colonna solo allora (vedi
   [Colonne e grafici dai parametri](layout.md)).
-- Il valore predefinito è sempre `None`: un ruolo facoltativo non ne ha un altro.
+- Il valore predefinito è sempre `None`; nessun altro è ammesso.
 
-Perché: una misura può così fare a meno di uno strumento, e il modulo lo dice invece di chiedere un
-canale che non serve.
+La misura può così fare a meno dello strumento, e il modulo lo dice invece di chiedere un canale che non
+serve.
 
 ## Un elenco di canali {#lists}
 
-Un ruolo a elenco si scrive `list[X] = Roles(min=0, max=None, each=..., at_end=...)`.
+Un ruolo a elenco si scrive `list[X] = Roles(min=0, max=None, each=..., at_end=...)`, tutti argomenti con
+nome.
 
-- `min` e `max` limitano quanti canali sceglie la misura. `max=None` vuol dire nessun limite
-  superiore. `min` vale 0 se non lo scrivi.
-- `each` è una classe `Settings`: le impostazioni che ogni canale scelto porta con sé. Vedi sotto.
-- `at_end` dice quali finali il ruolo permette. Vedi [Alla fine](#endings).
-- `label` e `help` sono i testi del modulo, come per un `Param`.
+- `min` e `max` limitano quanti canali prende la misura; `max=None` significa nessun massimo.
+- `each`: una classe `Settings`, le impostazioni che ogni canale scelto porta con sé ([sotto](#settings)).
+- `at_end`: i finali che il ruolo ammette ([Alla fine](#endings)).
+- `label` e `help`: testi del modulo, come per `Param`.
 
-La tua funzione riceve un elenco, nell'ordine in cui l'utente ha scelto i canali. L'elenco è vuoto
-se l'utente non ne ha scelti e `min` è 0. Nel modulo il ruolo mostra una riga per ogni canale, un
-pulsante per aggiungerne uno con il nome del tipo ("Aggiungi Sorgente DC") e uno per toglierlo.
+La funzione riceve un elenco nell'ordine di scelta dell'utente, vuoto se non è stato scelto nulla e `min` è 0.
+Il modulo mostra una riga per canale, un pulsante **Aggiungi: Sorgente DC**, col nome del tipo, e un
+pulsante per togliere una riga. Un canale non riempie mai due ruoli: il modulo offre solo i canali liberi. Il
+conteggio è verificato prima che la misura parta, quindi il codice non vede mai meno di `min` né più di
+`max`.
 
-Un canale non riempie mai due ruoli: il modulo offre solo i canali liberi. Il numero è controllato
-prima che la misura parta, quindi il tuo codice non vede mai meno di `min` né più di `max` canali.
+### Eseguire senza l'app {#try}
+
+`python -m nanoapp_sdk run` assegna i ruoli al source meter simulato dell'SDK, con `--role sources=a,b`
+oppure un `--role` per canale in un ruolo a elenco. Così si raggiungono solo i ruoli source meter (e
+`kinds.Raw`). Un lock-in o qualsiasi altro tipo passa da `testing.run(experiment, roles={...})` con un
+oggetto driver, come il lock-in simulato di `plugins/sim-lock-in`; un ruolo a elenco prende un elenco di
+coppie `(driver, canale)`, con un terzo elemento per le impostazioni ([Test](testing.md)). Senza `roles`,
+`testing.run` assegna solo i ruoli source meter e `Raw`, e rifiuta ogni altro tipo.
 
 ## Impostazioni per ogni canale {#settings}
 
-Alcuni dati appartengono al canale e non a tutto l'esperimento: se una sorgente resta fissa o
-varia, da dove a dove, in quanti punti. Mettili in una classe `Settings`. Somiglia agli argomenti di
-un esperimento: ogni attributo è un `Param` con il suo tipo.
+Alcuni dati appartengono al canale, non all'esperimento: se una sorgente è fissa o scorre, da dove a dove, in
+quanti punti. Li contiene una classe `Settings`, che somiglia agli argomenti di un esperimento: ogni
+attributo è un `Param` del suo tipo.
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:settings"
 ```
 
-Passala come `each=Source` e ogni riga dell'elenco riceve questi campi, con tipo, limiti ed
-etichette nelle due lingue. Il `when` dei campi (vedi [Il modulo](form.md#when)) mostra "Valore"
-solo per una sorgente fissa e i campi della variazione solo per un asse.
+Passata come `each=Source`, dà a ogni riga dell'elenco i campi, con tipi, limiti ed etichette nelle due
+lingue. Con `when` ([Il modulo](form.md#when)) il modulo mostra "Valore" solo per una sorgente fissa e i campi
+di scansione solo per una che scorre.
 
-Il tuo esperimento le legge dal canale stesso:
+L'esperimento le legge dal canale:
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:settings-read"
 ```
 
-`source.settings.use` e `source.settings.value` sono ciò che l'utente ha scritto nella riga di
-quella sorgente. Un campo nascosto dal suo `when` non c'è: leggilo solo con la stessa condizione.
+`source.settings.use` e `source.settings.value` sono ciò che l'utente ha scritto nella riga di quella
+sorgente. Un campo nascosto dal suo `when` non c'è: va letto solo nella stessa condizione. Un parametro
+`File` non può essere un'impostazione. Coda, serie e registro della misura conservano le impostazioni come
+ogni parametro, e una serie può eseguire una voce per ogni valore dell'impostazione di una sorgente.
 
-Un parametro `File` non può essere un'impostazione.
-
-La coda, una serie e la registrazione della misura conservano le impostazioni come un parametro
-qualsiasi. Una serie può anche fare una voce per ogni valore di un'impostazione di una sorgente.
-
-Perché le impostazioni stanno sul ruolo e non in un lungo elenco di parametri: aggiungi una
-sorgente e le sue impostazioni arrivano con lei, la togli e se ne vanno. Il controllo
-dell'esperimento legge `source.settings.use` e non deve abbinare "la sorgente 3" a "l'inizio della
-sorgente 3".
+Le impostazioni stanno sul ruolo, non in un lungo elenco di parametri, perché aggiungendo una sorgente
+arrivano le sue impostazioni e togliendola se ne vanno. Il `check` dell'esperimento legge
+`source.settings.use` senza dover associare "sorgente 3" a "start sorgente 3".
 
 ## Alla fine: azzerare o lasciare acceso {#endings}
 
-Quando una misura finisce, ogni canale usato torna al suo stato sicuro. Per una sorgente DC è una
-discesa a 0 V. Un tipo può permettere anche un altro finale: **lasciare acceso**, che lascia il canale al
-suo valore con l'uscita accesa. Il riferimento di un lock-in, per esempio, non viene mai spento:
-può solo restare com'è.
+Quando una misura finisce, ogni canale usato va nel suo stato sicuro: una sorgente DC torna a 0 V. Un tipo
+può ammettere un altro finale, **keep**, che lascia il canale al suo valore con l'uscita accesa. Il
+riferimento di un lock-in, per esempio, non viene mai spento: può solo restare acceso.
 
-Il tipo del driver dice quali finali permette, e il primo è quello predefinito. Il ruolo può
-restringerli, e il modulo offre i finali che permettono entrambi:
+Il tipo del driver elenca i finali che ammette, il primo è quello predefinito. Un ruolo può restringerli, e
+il modulo offre i finali ammessi da entrambi:
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/keeps/keeps.py:ending"
 ```
 
-- `at_end=("keep", "zero")` su un ruolo dice che la misura può fare l'uno o l'altro, e lascia acceso per
-  impostazione predefinita.
-- Quando un ruolo li permette entrambi, il modulo mostra **Alla fine**{.ui} con **Azzera**{.ui} e
-  **Lascia acceso**{.ui}, per ogni canale. Quando ne permette uno solo, non c'è nessuna scelta da
-  mostrare.
-- `Role(...)` contiene le opzioni di un ruolo singolo e `Roles(...)` quelle di un elenco. Prendono
-  gli stessi `each`, `at_end`, `label` e `help`.
+- `at_end=("keep", "zero")` su un ruolo dice che la misura può fare l'uno o l'altro, e di default lascia acceso.
+- Quando un ruolo ammette entrambi, il modulo mostra **Alla fine**{.ui} con **Azzera**{.ui} e
+  **Lascia acceso**{.ui} per ogni canale; quando ne ammette uno, nessuna scelta compare.
+- `Role(...)` contiene le opzioni di un singolo ruolo e `Roles(...)` di un elenco; entrambi prendono `each`,
+  `at_end`, `label` e `help`.
 
 Che cosa vede l'utente:
 
 - **Azzera** porta il canale al suo valore sicuro, come sempre.
-- **Lascia acceso** lascia il canale dov'è. Il risultato della misura lo dice (per esempio "gate
-  lasciato acceso a 1.20 V"), la registrazione lo conserva e il banco mostra il canale come lasciato acceso,
-  con un pulsante **Azzera**{.ui}.
-- Un canale lasciato acceso appartiene alla prossima misura che lo sceglie. Quella misura parte dal valore
-  lasciato acceso e la sua registrazione lo dice. Ogni altra misura che vuole il canale viene rifiutata
-  ("aux1 lasciato acceso a 0.50 V: azzerarlo dal banco") e la coda si ferma lì con quel motivo.
+- **Lascia acceso** lascia il canale dov'è. L'esito della misura lo dice (per esempio "gate lasciato acceso a 1.20 V"),
+  il registro della misura lo conserva, e il banco mostra il canale come lasciato acceso, con un pulsante
+  **Azzera**{.ui}.
+- Un canale lasciato acceso appartiene alla misura successiva che lo sceglie: parte dal valore a cui era rimasto e il
+  registro lo riporta. Ogni altra misura che voglia quel canale viene rifiutata ("aux1 lasciato acceso a 0.50 V:
+  azzerarlo dal banco"), e la coda si ferma, con il motivo.
 
-Perché: una misura con il lock-in ha spesso bisogno di un gate che resti acceso tra due misure, e
-un rifiuto chiaro è più sicuro di una tensione a sorpresa.
+Una misura con lock-in richiede spesso che il gate resti acceso tra due misure, e un rifiuto è più sicuro di
+una tensione a sorpresa. Nell'esperimento non si scrive nulla di tutto ciò: l'SDK applica il finale quando
+la funzione ritorna, fallisce o viene fermata, e un canale resta acceso solo se lo decide chi avvia la misura, mai il codice.
 
-Non scrivi nulla di tutto questo. L'SDK fa il finale quando la tua funzione ritorna, fallisce o
-viene fermata, e il tuo codice non imposta mai da sé lo stato di acceso.
-
-Nei test, `testing.run` restituisce `result.kept`, i canali lasciati accesi; vedi
-[Collaudo](testing.md).
+`testing.run(..., at_end={...})` sceglie il finale in un test e `result.kept` elenca i canali lasciati
+ccesi ([Test](testing.md)).
 
 Avanti: [il modulo](form.md).

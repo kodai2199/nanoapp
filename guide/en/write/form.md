@@ -1,61 +1,52 @@
 # The form
 
-The form is what the user fills in before a run. It is drawn from your declarations, so you write no
-window code. This page shows how to shape it: group the fields, show some only when they matter,
-take a file as a parameter, add your own check and ask for a confirmation before the run starts.
+!!! abstract "At a glance"
+    The form is drawn from the `Param` declarations; no window code. `group` sorts fields under headings,
+    `when` shows a field only when it matters, `choice_labels` names the choices, a `File` parameter takes a
+    file. Two optional functions, `check` and `confirm`, validate fields against each other and summarise the
+    run before it starts. Signatures: [API reference](api.md).
 
-## Groups {#groups}
+## Group the fields {#groups}
 
-A long list of fields is hard to read. Give each `Param` a `group`, and the form puts the fields
-under a heading, in the order you wrote them. The lock-in sweep has a **Reference** group and a
-**Timing** group:
+Give each `Param` a `group` and the form puts the fields under a heading, in the order written. The lock-in
+sweep has a **Reference** group and a **Timing** group:
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:declaration"
 ```
 
-`group="Reference"` is a plain heading, text or one text per language. A group written as text
-starts open. To start a group folded, write `Group(text, folded=True)`:
+`group="Reference"` is a plain heading: text, or one text per language. A group written as text starts
+open. `Group(text, folded=True)` starts it folded, as a heading with **Show more**{.ui} (**Show less**{.ui}
+once open). Use it for settings most users leave alone.
 
 ```python
 --8<-- "packages/nanoapp-sdk/tests/test_group_folded.py:folded"
 ```
 
-The form shows a folded group as its heading with **Show more**{.ui}; the user opens it and sees
-**Show less**{.ui}. Use it for settings that most people leave alone.
+Every field naming the same group must agree on `folded`; otherwise the file is refused at load. `Group`
+works on a role's settings and on a `File` too.
 
-- Every field that names the same group must agree on `folded`. A different answer is refused when
-  the file loads, with a message that says so.
-- `Group` works on a role's settings too, and on a `File`.
+## Show a field only when it matters {#when}
 
-## Fields shown when they matter {#when}
-
-`when=(other, value)` shows a field only when another field has that value. `when=(other, [a, b])`
-shows it for any of them. The settings of a source use it:
+`when=(other, value)` shows a field only while another field has that value; `when=(other, [a, b])` shows it
+for any of them. The settings of a source use it:
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:settings"
 ```
 
-"Value" shows for a fixed source, and "Start", "Stop" and "Points" for an axis.
+"Value" shows for a fixed source; "Start", "Stop" and "Points" for an axis. `other` is a field of the same
+form or of the same `Settings` class.
 
-- `other` is the name of another field of the same form, or of the same `Settings` class.
-- A hidden field is not checked, not recorded in the run and not offered to a series. Your
-  function gets `None` for a hidden parameter, and a hidden setting has no attribute at all, so read
-  it only under the same condition.
+A hidden field is not checked, not recorded in the run and not offered to a series, so a wrong value in it
+cannot stop the run. The function gets `None` for a hidden parameter; a hidden setting has no attribute at
+all, so read it only under the same condition.
 
-Why: a field the user cannot see must not stop the run because of a wrong value in it.
+## Name the choices {#choice-labels}
 
-## Names for the choices {#choice-labels}
-
-A `str`, `int` or `float` parameter with `choices` shows its choices as a list. By default each
-choice is shown as its value. `choice_labels` gives some of them a name people read, a text or one
-text per language ("en" required). The keys are the choices themselves; a choice left out is shown as
-its value. The lock-in sweep names the use of each source this way:
-
-- `choice_labels` is only for a field that has `choices`, and every key must be one of them.
-- The label is only what is shown. The value your function gets, and what is recorded in the run, is
-  still the choice.
+A `str`, `int` or `float` parameter with `choices` shows them as a list, each as its value. `choice_labels`
+gives some of them a readable name: text, or one text per language (`"en"` required). Keys are the choices;
+a choice left out shows as its value.
 
 ```python
 Param(
@@ -68,95 +59,87 @@ Param(
 )
 ```
 
-It works on a role's settings too. To name a reading, a limit or the setting of a kind, see
-[A kind of your own](driver.md#own-kind).
+The label is only what is shown: the function gets, and the run records, the choice itself. `choice_labels`
+needs `choices`, and every key must be one of them. It works on a role's settings too; to name a reading, a
+limit or a setting of a kind, see [A kind of your own](driver.md#own-kind).
 
-## A file as a parameter {#files}
+## Take a file as a parameter {#files}
 
-A parameter can be a file. Annotate it `File` and give the suffixes it accepts and its largest
-size in kilobytes. A `File` has no default.
+Annotate the parameter `File` and give the suffixes it accepts and its largest size in kilobytes. A `File`
+has no default.
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:declaration"
 ```
 
-- `suffixes` are lower case and start with a dot.
-- `max_kb` is 512 unless you say otherwise, and at most 1024. A bigger file is refused.
+`suffixes` are lower case and start with a dot. `max_kb` is 512 unless given, and at most 1024; a bigger
+file is refused.
 
-The form shows **Choose…**{.ui} and the name of the file. The file is read when it is picked. If
-it changes on disk afterwards, the form says "changed on disk" and offers **Read again**{.ui}.
-Nothing changes until the user presses it: the run uses exactly what the check saw.
+The form shows **Choose…**{.ui} and the file's name. The file is read when picked. If it changes on disk
+afterwards, the form says "changed on disk" and offers **Read again**{.ui}; nothing changes until that is
+pressed, so the run uses exactly the bytes the check saw. The run keeps a copy in the `inputs/` folder of its
+own folder, and the record keeps the hash. The function opens nothing on disk.
 
-Your code gets a `File` object:
+The function gets a `File`:
 
-- `file.name` is the plain file name.
-- `file.text` is the content as UTF-8 text. A byte-order mark at the start is dropped. Anything that
-  is not UTF-8 raises `ParameterError`.
-- `file.data` is the bytes, `file.size` their number and `file.sha256` their hash.
+| Attribute | Content |
+|---|---|
+| `file.name` | The plain file name. |
+| `file.text` | The content as UTF-8 text, byte-order mark dropped. Anything not UTF-8 raises `ParameterError`. |
+| `file.data`, `file.size`, `file.sha256` | The bytes, their number and their hash. |
 
-The run keeps a copy of the file in the `inputs/` folder of its own folder, and the record keeps
-the hash. You open nothing on disk: the file is the one that was picked, with the same bytes in the
-check, the confirmation and the run.
+The SDK does not parse CSV or anything else: reading the rows is plain code of the plugin. The pulses
+experiment has a short function for it and uses it in its check.
 
-Reading the file, and what its rows mean, is plain code of your own: the SDK does not know CSV.
-The pulses experiment has a short function for it, and uses it in its check below.
+## Check fields against each other {#check}
 
-## Your own check {#check}
-
-The `min`, `max` and `choices` of a `Param` check one field at a time. To check fields against each
-other, or the content of a file, give the experiment a `check` function. It gets the form, with
-every parameter, the roles that were picked and their settings, and returns the problems, each
-attached to one field.
+`min`, `max` and `choices` check one field at a time. For several fields together, or the content of a file,
+give the experiment a `check` function. It gets the form (every parameter, the roles picked and their
+settings) and returns the problems, each attached to a field:
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:check"
 ```
 
-- Return a dict whose keys are fields and whose values are the message, or `None` (or an empty
-  dict) when all is well.
-- `form.field("voltages")` names a parameter. `pick.field()` names the role's channel, and
-  `pick.field("use")` one setting of it.
-- A message is text, or one text per language.
+- Return a dict of field to message, or `None` (or an empty dict) when all is well. A message is text, or
+  one text per language.
+- `form.field("voltages")` names a parameter, `pick.field()` the channel of a role, `pick.field("use")` one
+  of its settings.
 
-The lock-in sweep checks across the sources. This is the start of its function:
+The lock-in sweep checks across its sources. The start of its function:
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/lockin-sweep/lockin_sweep.py:check-axes"
 ```
 
-The rest of the function does the same for the outer axis, then checks the harmonic against the
-frequency, and ends with `return problems`.
+The rest does the same for the outer axis, checks the harmonic against the frequency and ends with
+`return problems`.
 
-The form shows the problems the way it shows a number out of range, on the field, and **Start**{.ui}
-stays off until they are gone. If your function raises an error, the form shows the error and
-**Start**{.ui} stays off as well.
+Problems show on the field, as for a number out of range, and **Start**{.ui} stays off until they are gone.
+If the function raises, the form shows the error and **Start**{.ui} stays off too.
 
-The check runs in the plugin's worker, so it is your code and never the app's. It runs in the
-background while the user types, so keep it quick. It runs again, with the same values, when the
-run starts: the user cannot start a run that your check refuses.
+The check runs in the plugin's worker, in the background while the user types, so keep it quick. It runs
+again with the same values when the run starts: a run that the check refuses cannot start. To test it
+without the app, see `testing.check` in [Testing](testing.md).
 
-## Before this run {#confirm}
+## Summarise before the run {#confirm}
 
-Some runs deserve a last look: which levels will be applied, how many points, how long, which
-outputs go on. Give the experiment a `confirm` function that returns a short summary, a list of
-lines:
+Give the experiment a `confirm` function that returns a list of lines (levels applied, points, duration,
+outputs that go on):
 
 ```python
 --8<-- "packages/nanoapp-core/tests/plugins/pulses/pulses.py:summary"
 ```
 
-Then the form's **Start**{.ui} opens **Before this run**{.ui} with the summary, **Start**{.ui} and
-**Cancel**{.ui}. <kbd>Enter</kbd> alone does not confirm: <kbd>Ctrl ↵</kbd> does.
+**Start**{.ui} then opens **Before this run**{.ui} with the summary, **Start**{.ui} and **Cancel**{.ui};
+<kbd>Ctrl ↵</kbd> confirms, <kbd>Enter</kbd> alone does not. A line is text, or one text per language. The
+function gets the same form as `check`, already passed, and the record of the run keeps the summary. An
+experiment without `confirm` starts at once.
 
-- A line is text, or one text per language.
-- Your function gets the same form as `check`, which has already passed.
-- A run added to the queue shows its summary when it is added. A series shows one summary for all
-  its runs, and the queue never stops for it later.
-- The record of the run keeps the summary.
+??? note "Details: queue and series"
+    A run added to the queue shows its summary when it is added. A series shows one summary for all its runs,
+    and the queue never stops for it later.
 
-An experiment without `confirm` starts at once, as before.
-
-You wire both in the decorator, as the pulses declaration above does with `check=check` and
-`confirm=summary`.
+Wire both in the decorator, as the pulses declaration above does with `check=check` and `confirm=summary`.
 
 Next: [columns and plots from the parameters](layout.md).

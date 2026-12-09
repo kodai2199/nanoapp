@@ -2,6 +2,7 @@
 
     uv run python scripts/guide.py build [--out DIR]       # both languages into DIR (default src/nanoapp/guide/)
     uv run python scripts/guide.py check                   # build to a temp folder, run every check; exit 1 on a problem
+    uv run python scripts/guide.py pages --out DIR         # the site for GitHub Pages: master and every release tag
     uv run python scripts/guide.py pictures [--only NAME ...]  # remake pictures from guide/pictures.toml
     uv run python scripts/guide.py serve [--lang en]       # preview one language while writing
 
@@ -13,10 +14,13 @@ Checks (G2, G3, G1, G5 of the M6.2 spec) are functions returning a list of probl
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import tomllib
@@ -29,8 +33,44 @@ REPO = Path(__file__).resolve().parent.parent
 GUIDE = REPO / "guide"
 I18N = REPO / "src" / "nanoapp" / "i18n"
 DEFAULT_OUT = REPO / "src" / "nanoapp" / "guide"
+# The app's own mark and typefaces, staged into every language's assets so the guide looks like the app.
+BRAND_FILES = {
+    "assets/brand/mark.svg": REPO / "src" / "nanoapp" / "brand" / "mark.svg",
+    **{
+        f"assets/fonts/{name}": REPO / "src" / "nanoapp" / "fonts" / name
+        for name in (
+            "Inter-Regular.ttf",
+            "Inter-Medium.ttf",
+            "Inter-SemiBold.ttf",
+            "LICENSE.txt",
+            "SpaceGrotesk-Variable.ttf",
+            "SpaceGrotesk-OFL.txt",
+        )
+    },
+}
 LANGUAGES = ("en", "it")
 SOURCE_LANGUAGE = "en"
+# Pages: the working tree is "master"; each tag `vX.Y.Z` is the version `X.Y.Z`; `latest` is the newest release.
+DEVELOPMENT = "master"
+LATEST = "latest"
+RELEASE_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+# what a staged config needs for the header's language switch and version selector (the mike protocol)
+ALTERNATE_TABLES = """
+[[project.extra.alternate]]
+name = "English"
+link = "../en/index.html"
+lang = "en"
+
+[[project.extra.alternate]]
+name = "Italiano"
+link = "../it/index.html"
+lang = "it"
+"""
+VERSION_TABLE = """
+[project.extra.version]
+provider = "mike"
+default = "latest"
+"""
 
 HEADING = re.compile(r"^(#{2,3})[ \t]+(.*?)[ \t]*$")
 HEADING_ID = re.compile(r"\{#([A-Za-z0-9_-]+)\}$")
@@ -39,6 +79,11 @@ UI_NAME = re.compile(r"\*\*([^*\n]+)\*\*\{:?\s*\.ui\s*\}")
 UI_ANY = re.compile(r"\{[^}\n]*\.ui\b[^}\n]*\}")
 CODE = re.compile(r"^(```|~~~).*?^\1[^\n]*$|`[^`\n]*`", re.S | re.M)
 # a network address in CSS (`url(...)`, `@import`) or in a script's text
+# the language switch in a built page's header, and the head links the theme's script reads
+LANGUAGE_LINK = re.compile(r'(<a href=")[^"]*(" hreflang="(\w+)")')
+HEAD_ALTERNATE = re.compile(
+    r'[ \t]*<link rel="alternate" href="[^"]*" hreflang="\w+">\n?'
+)
 CSS_REMOTE = re.compile(
     r"""(?:url\(\s*|@import\s+(?:url\(\s*)?)["']?\s*((?:https?:)?//[^\s"')]+)""", re.I
 )
@@ -48,13 +93,17 @@ INDEX_PAGE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta http-equiv="refresh" content="0; url=en/index.html">
-<title>nanoapp guide</title>
+<title>NanoApp guide</title>
 </head>
 <body>
 <p><a href="en/index.html">English</a> | <a href="it/index.html">Italiano</a></p>
 </body>
 </html>
 """
+# on Pages the front page goes to the newest release
+PAGES_INDEX_PAGE = INDEX_PAGE.replace("en/index.html", "en/latest/index.html").replace(
+    "it/index.html", "it/latest/index.html"
+)
 
 
 class GuideError(Exception):
@@ -91,7 +140,7 @@ def run_tool(
 
 
 def doc_files(lang: str, guide_dir: Path = GUIDE) -> dict[str, Path]:
-    """What a staged `docs/` holds: path inside it -> source file. The language's pages, the shared assets, its pictures."""
+    """What a staged `docs/` holds: path inside it -> source file. The language's pages, the shared assets, its pictures, the app's mark and fonts."""
     if not (guide_dir / lang).is_dir():
         raise GuideError(f"no sources for {lang}: {guide_dir / lang} is missing")
     files = {
@@ -106,6 +155,7 @@ def doc_files(lang: str, guide_dir: Path = GUIDE) -> dict[str, Path]:
                 files["assets/pictures/" + "/".join(parts[2:])] = path
         else:
             files["assets/" + "/".join(parts)] = path
+    files.update(BRAND_FILES)
     return {name: path for name, path in files.items() if path.is_file()}
 
 
@@ -124,10 +174,37 @@ def sync_docs(lang: str, docs: Path, guide_dir: Path = GUIDE) -> None:
             path.rmdir()
 
 
-def stage(lang: str, dest: Path, guide_dir: Path = GUIDE, repo: Path = REPO) -> Path:
+def with_selectors(config: str) -> str:
+    """`config` with the language switch and the version selector tables it lacks appended.
+
+    A config from an old tag may predate them; a string append is enough, as both are tables of their own.
+    """
+    try:
+        extra = tomllib.loads(config).get("project", {}).get("extra", {})
+        if "alternate" not in extra:
+            config += "\n" + ALTERNATE_TABLES
+        if "version" not in extra:
+            config += "\n" + VERSION_TABLE
+        tomllib.loads(config)
+    except tomllib.TOMLDecodeError as error:
+        raise GuideError(
+            f"the guide's config cannot take the selectors: {error}"
+        ) from error
+    return config
+
+
+def stage(
+    lang: str,
+    dest: Path,
+    guide_dir: Path = GUIDE,
+    repo: Path = REPO,
+    selectors: bool = False,
+) -> Path:
     """Copy `lang`'s sources, the shared assets and its pictures into `dest/docs`; the config goes beside it."""
     sync_docs(lang, dest / "docs", guide_dir)
     config = (guide_dir / f"zensical-{lang}.toml").read_text(encoding="utf-8")
+    if selectors:
+        config = with_selectors(config)
     (dest / "zensical.toml").write_text(
         config.replace("@REPO@", repo.as_posix()), encoding="utf-8", newline="\n"
     )
@@ -148,11 +225,15 @@ def zensical(stage_dir: Path, command: str, *args: str) -> list[str]:
 
 
 def build_language(
-    lang: str, out: Path, guide_dir: Path = GUIDE, repo: Path = REPO
+    lang: str,
+    out: Path,
+    guide_dir: Path = GUIDE,
+    repo: Path = REPO,
+    selectors: bool = False,
 ) -> None:
-    """Build one language into `out/<lang>/`."""
+    """Build one language into `out/<lang>/`; `selectors` makes sure the config has the language and version tables."""
     with tempfile.TemporaryDirectory(prefix=f"nanoapp-guide-{lang}-") as temp:
-        staged = stage(lang, Path(temp) / "stage", guide_dir, repo)
+        staged = stage(lang, Path(temp) / "stage", guide_dir, repo, selectors)
         run_tool(
             zensical(staged, "build"), cwd=staged, what=f"zensical on the {lang} guide"
         )
@@ -161,12 +242,155 @@ def build_language(
         shutil.copytree(staged / "site", target)
 
 
+def link_languages(out: Path, version: str | None = None) -> None:
+    """Point each page's language switch at the same page in the other language, or at its front page.
+
+    With a `version`, the pages are those of `out/<lang>/<version>/` and the links stay inside that version.
+
+    The config's `extra.alternate` links are one address for every page. Here each becomes a relative link,
+    which works from disk and on the web alike. The head's `<link rel="alternate">` lines go: the theme's
+    script would read them and, finding an empty sitemap, send every switch to the front page.
+    """
+
+    def root(lang: str) -> Path:
+        return out / lang / version if version else out / lang
+
+    for lang in LANGUAGES:
+        for page in sorted(root(lang).rglob("*.html")):
+            inside = page.relative_to(root(lang))
+
+            def target(match: re.Match[str]) -> str:
+                to = root(match.group(3))
+                there = to / inside if (to / inside).is_file() else to / "index.html"
+                return (
+                    match.group(1)
+                    + Path(os.path.relpath(there, page.parent)).as_posix()
+                    + match.group(2)
+                )
+
+            text = page.read_text(encoding="utf-8")
+            linked = HEAD_ALTERNATE.sub("", LANGUAGE_LINK.sub(target, text))
+            if linked != text:
+                page.write_text(linked, encoding="utf-8", newline="\n")
+
+
 def build(out: Path = DEFAULT_OUT, guide_dir: Path = GUIDE, repo: Path = REPO) -> None:
     """Build every language into `out`, with the `index.html` that sends to the English one."""
     out.mkdir(parents=True, exist_ok=True)
     for lang in LANGUAGES:
         build_language(lang, out, guide_dir, repo)
+    link_languages(out)
     (out / "index.html").write_text(INDEX_PAGE, encoding="utf-8", newline="\n")
+
+
+# Pages: master and every release, one folder each
+
+# `<lang>/<version>/` holds a version's pages and `<lang>/versions.json` lists them, which is what the theme's
+# selector (the mike protocol) reads: it fetches `../versions.json` from the version's folder and links `../<version>/`.
+
+
+def version_key(version: str) -> tuple[int, ...]:
+    """`1.2.3` as `(1, 2, 3)`, so versions sort as numbers; `ValueError` for anything else."""
+    parts = version.split(".")
+    if len(parts) != 3 or not all(p.isascii() and p.isdigit() for p in parts):
+        raise ValueError(f"not a release version: {version!r}")
+    return tuple(int(p) for p in parts)
+
+
+def release_tags(repo: Path = REPO) -> dict[str, str]:
+    """Version -> tag for every tag `vX.Y.Z` of `repo`, the newest first."""
+    listed = run_tool(
+        ["git", "tag", "--list", "v*"], cwd=repo, what="git tag"
+    ).splitlines()
+    found = {
+        tag[1:]: tag
+        for tag in (line.strip() for line in listed)
+        if RELEASE_TAG.match(tag)
+    }
+    return {v: found[v] for v in sorted(found, key=version_key, reverse=True)}
+
+
+def export_tag(tag: str, dest: Path, repo: Path = REPO) -> Path:
+    """Extract the files of `tag` into the new folder `dest`: the sources that tag's guide was written against."""
+    dest.mkdir(parents=True)
+    with tempfile.TemporaryDirectory(prefix="nanoapp-guide-tar-") as temp:
+        archive = Path(temp) / "tag.tar"
+        run_tool(
+            ["git", "archive", "--format=tar", "-o", str(archive), tag],
+            cwd=repo,
+            what=f"git archive {tag}",
+        )
+        with tarfile.open(archive) as tar:
+            tar.extractall(dest, filter="data")
+    return dest
+
+
+def versions_listing(versions: list[str], development: bool) -> list[dict[str, object]]:
+    """The `versions.json` entries: releases newest first, then master; `latest` goes to the newest release, or master."""
+    entries: list[dict[str, object]] = [
+        {"version": v, "title": v, "aliases": [LATEST] if i == 0 else []}
+        for i, v in enumerate(versions)
+    ]
+    if development:
+        entries.append(
+            {
+                "version": DEVELOPMENT,
+                "title": f"{DEVELOPMENT} (development)",
+                "aliases": [] if versions else [LATEST],
+            }
+        )
+    return entries
+
+
+def publish(built: dict[str, Path], out: Path) -> None:
+    """Lay built trees (version -> a folder holding `en/` and `it/`) out as `out/<lang>/<version>/` for Pages.
+
+    Adds each language's `versions.json`, a `latest` copy of the newest release (master while there is none),
+    language switches that stay inside a version, and the `index.html` that sends to `en/latest/`.
+    """
+    releases = sorted(
+        (v for v in built if v != DEVELOPMENT), key=version_key, reverse=True
+    )
+    if not releases and DEVELOPMENT not in built:
+        raise GuideError("no version to publish")
+    latest = releases[0] if releases else DEVELOPMENT
+    listing = json.dumps(
+        versions_listing(releases, DEVELOPMENT in built), indent=2, ensure_ascii=False
+    )
+    shown = [*releases, *([DEVELOPMENT] if DEVELOPMENT in built else [])]
+    out.mkdir(parents=True, exist_ok=True)
+    for lang in LANGUAGES:
+        shutil.rmtree(out / lang, ignore_errors=True)
+        for version in shown:
+            shutil.copytree(built[version] / lang, out / lang / version)
+        shutil.copytree(built[latest] / lang, out / lang / LATEST)
+        (out / lang / "versions.json").write_text(
+            listing + "\n", encoding="utf-8", newline="\n"
+        )
+    for version in [*shown, LATEST]:
+        link_languages(out, version)
+    (out / "index.html").write_text(PAGES_INDEX_PAGE, encoding="utf-8", newline="\n")
+
+
+def pages(out: Path, guide_dir: Path = GUIDE, repo: Path = REPO) -> None:
+    """Build the site for Pages into `out`: the working tree as master, each release tag from its own sources."""
+    with tempfile.TemporaryDirectory(prefix="nanoapp-guide-pages-") as temp:
+        work = Path(temp)
+        built: dict[str, Path] = {}
+        for version, tag in release_tags(repo).items():
+            export = export_tag(tag, work / "src" / version, repo)
+            if not (export / "guide" / SOURCE_LANGUAGE).is_dir():
+                print(f"{tag} has no guide: left out", file=sys.stderr)
+                continue
+            built[version] = work / "built" / version
+            for lang in LANGUAGES:
+                build_language(
+                    lang, built[version], export / "guide", export, selectors=True
+                )
+        built[DEVELOPMENT] = work / "built" / DEVELOPMENT
+        for lang in LANGUAGES:
+            build_language(lang, built[DEVELOPMENT], guide_dir, repo, selectors=True)
+        publish(built, out)
 
 
 # the checks
@@ -504,6 +728,10 @@ def main(argv: list[str] | None = None) -> int:
     build_parser.add_argument(
         "--out", type=Path, default=DEFAULT_OUT, help="default: src/nanoapp/guide"
     )
+    pages_parser = commands.add_parser(
+        "pages", help="build master and every release for GitHub Pages"
+    )
+    pages_parser.add_argument("--out", type=Path, required=True)
     commands.add_parser("check", help="build to a temp folder and run every check")
     pictures_parser = commands.add_parser(
         "pictures", help="remake pictures from guide/pictures.toml"
@@ -516,6 +744,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "build":
             build(args.out.resolve())
             print(f"guide built into {args.out}")
+        elif args.command == "pages":
+            pages(args.out.resolve())
+            print(f"guide for Pages built into {args.out}")
         elif args.command == "check":
             problems = check()
             for problem in problems:

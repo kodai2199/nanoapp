@@ -1,22 +1,18 @@
 # Your first experiment
 
-You will write an IV curve: set a voltage, wait a moment, read the current, and do it again for a
-list of voltages. The app draws current against voltage as the points arrive. The whole experiment
-is one function with about ten lines of logic.
-
-You need `uv` first: see [A plugin is a folder](index.md#uv). Every command below runs in a terminal
-inside the plugin folder.
+An IV curve: set a voltage, wait, read the current, repeat over a list of voltages. The app draws
+current against voltage as the points arrive. The experiment is one function with about ten lines of
+logic. Commands run in a terminal inside the plugin folder; `uv` must be installed
+([A plugin is a folder](index.md#uv)).
 
 ## Make the folder {#folder}
-
-Make an empty folder named `iv-curve` and go into it.
 
 ```sh
 mkdir iv-curve
 cd iv-curve
 ```
 
-Put a file named `pyproject.toml` in it:
+Create `pyproject.toml`:
 
 ```toml
 [project]
@@ -38,41 +34,36 @@ pythonpath = ["."]
 entries = ["iv_curve:iv_curve"]
 ```
 
-What each part says:
+- `name` is how the app lists the plugin.
+- `dependencies` holds what the plugin imports: the SDK, any release of its 0.6 line.
+- `dev` holds what only the author needs: `pytest`.
+- `package = false` marks a folder of scripts, not a package to install. `pythonpath` lets `pytest`
+  find the file.
+- `entries` names what the plugin offers: the function `iv_curve` in `iv_curve.py`.
 
-- `name` is the name of the plugin. The app lists plugins by it.
-- `requires-python` is the oldest Python the plugin runs on.
-- `dependencies` is what the plugin imports. Your code needs only the SDK, `nanoapp-sdk`. `>=0.6,<0.7` takes it from PyPI, any release of the 0.6 line.
-- `dev` holds what only you need while you work: `pytest`.
-- `package = false` says this is a folder of scripts, not a package to install.
-- `pythonpath` lets `pytest` find your file.
-- `entries` names what the plugin offers: the function `iv_curve` in the file `iv_curve.py`.
-
-Now make the environment. This writes `uv.lock` and a `.venv` folder, and installs the SDK and
-`pytest` into it.
+`uv sync` writes `uv.lock` and `.venv` and installs the SDK and `pytest`. Keep `uv.lock` with the
+plugin: it rebuilds the same environment on every computer.
 
 ```sh
 uv sync
 ```
 
-`uv.lock` records the exact versions, so the same environment is built again on every computer: keep it with the plugin.
-
 ### The SDK from a checkout {#sdk-checkout}
 
-To try the plugin against the SDK in a copy of the NanoApp repository (a newer one than the one published, say), do not change
-the `pyproject.toml`. Add the folder to a single command:
+To try the plugin against the SDK of a repository copy (a newer one, say), leave `pyproject.toml`
+alone and add the folder to one command. Nothing is written to `uv.lock`; the same works for `pytest`
+and `run`.
 
 ```sh
 uv run --with-editable /home/ada/nanoapp/packages/nanoapp-sdk python -m nanoapp_sdk check
 ```
 
-The same works for `pytest` and for `run`. Nothing is written to `uv.lock`. The first-party plugins in the repository
-(`plugins/`) still take the SDK from a path in their `pyproject.toml`, until the SDK is published; do not copy that line
-into your own plugin.
+The first-party plugins in the repository take the SDK from a path in their `pyproject.toml`, because
+they live beside it. Do not copy that line.
 
 ## The experiment file {#code}
 
-Put a file named `iv_curve.py` in the folder, with this inside. The next sections go through it.
+`iv_curve.py`:
 
 ```python
 --8<-- "plugins/iv-curve/iv_curve.py:imports"
@@ -81,113 +72,88 @@ Put a file named `iv_curve.py` in the folder, with this inside. The next section
 --8<-- "plugins/iv-curve/iv_curve.py:experiment"
 ```
 
-The line that starts with `@experiment` marks the function below it as an experiment. Its first
-argument is always called `run`. It is the object you talk to while the experiment goes: you tell it
-about a point, a log line or progress. Every other argument is either an instrument or a
-parameter.
+`@experiment` marks the function. Its first argument is always `run`, the object that talks to the
+app while the experiment goes: points, log lines, progress. Every other argument is a parameter or
+an instrument.
 
 ## Parameters {#params}
 
-A parameter is a number, a whole number, a text or a switch that the user fills in on the form
-before pressing **Start**{.ui}. You write one as an argument with a `Param` for a default value:
+A parameter is a number, a whole number, a text, a switch or a file that the user fills in on the form
+before **Start**{.ui}. Write it as an argument whose default is a `Param`:
 
-- The type comes from the annotation: `float`, `int`, `bool` or `str`.
-- The first value of `Param` is what the form shows at the start.
-- `unit` is shown beside the field. `min` and `max` are the smallest and the largest value the form
-  accepts, both included. A value outside them is refused before anything runs.
-- `label` is the name of the field and `help` is the sentence under it. Both can be given in several
-  languages: see [Labels in several languages](languages.md).
+- The type comes from the annotation: `float`, `int`, `bool`, `str` or `File`.
+- The first value of `Param` is what the form shows.
+- `unit` appears beside the field. `min` and `max` bound the value, both included; a value outside
+  is refused before anything runs.
+- `label` names the field and `help` is the sentence under it. Both can be given per language
+  ([Labels in several languages](languages.md)).
 
-The IV curve has five: `start`, `stop`, `points`, `limit` and `settle`. Inside the function they are
-ordinary values: `points` is the number you gave, not a field.
+Inside the function a parameter is an ordinary value. Every signature is in the [API reference](api.md).
 
-Look at `limit`. The source meter measures what flows, but it does not stop the current by itself.
-So the experiment checks every reading against `limit` and stops the sweep when one is above it.
-Its `help` text says so. Say plainly in `help` what a parameter does and what it does not.
+`limit` shows what `help` is for. The source meter reads the current but does not stop it, so the
+experiment compares every reading with `limit` and ends the sweep above it. Say in `help` what a
+parameter does and what it does not.
 
 ## Roles {#roles}
 
-An experiment does not name an instrument. It says what it needs. Here that is
-`smu: kinds.SourceMeter`: one channel that sets a voltage and reads voltage and current. The name
-`smu` is a **role**. The experiment uses the role; the user decides, on the **Bench**{.ui} screen,
-which channel of which instrument plays it. The same experiment then works on any source meter.
-See [The bench](../use/bench.md).
+An experiment names what it needs, not an instrument. `smu: kinds.SourceMeter` is a **role**: one
+channel that sets a voltage and reads voltage and current. On the **Bench**{.ui} screen the user
+decides which channel plays `smu` ([The bench](../use/bench.md)), so the experiment works on any
+source meter.
 
-A role argument has no default. A source meter has three methods: `set_voltage(volts)`,
-`measure_voltage()` and `measure_current()`. You call them with no channel: the role already
-stands for one. You write them with positional values only: `smu.set_voltage(volts)` works,
-`smu.set_voltage(volts=volts)` does not.
+A role argument has no default. The three methods of a source meter, `set_voltage(volts)`,
+`measure_voltage()` and `measure_current()`, take no channel, because the role already stands for
+one, and take positional values only: `smu.set_voltage(volts=volts)` fails.
 
-Two things happen for you:
+The SDK does two things around every call:
 
-- The safety limits of the bench apply to every call. A voltage above `max_voltage` raises a
-  `LimitError` before anything reaches the instrument, and a large step is walked in smaller ones.
-- When the experiment ends, however it ends, the SDK sets the channel back to 0 V, under the same
-  limits. This is why the end of the function has only a comment. You do not need to do it.
+- The bench's safety limits apply. A voltage above `max_voltage` raises `LimitError` before it reaches
+  the instrument, and a large step is walked in smaller ones.
+- When the experiment ends, however it ends, the channel returns to 0 V under the same limits. That
+  is why the function ends with a comment.
 
-The list of kinds is in [the reference](reference.md#kinds).
+Other kinds, optional roles and lists of channels: [Roles and their settings](roles.md) and the
+[reference](reference.md#kinds).
 
 ## Columns and plots {#columns}
 
-The columns are what the experiment records. In `@experiment`, `columns` maps a name to a unit.
-`Column("V", label=...)` gives a unit and also a label, which the app uses in tables and on the
-plot axes. Without a label the app shows the name.
+`columns` maps each recorded name to a unit; `Column("V", label=...)` adds a label for tables and
+axes (the name is shown without one). `run.emit(v=volts, i=amps)` records a point: the names must be
+exactly the declared columns, and a missing or unknown one is an error that names it. A value is a
+number, a text or a boolean.
 
-You record a point with `run.emit(v=volts, i=amps)`. The names must be exactly the declared columns:
-a missing or an unknown one is an error that names it. A value is a number, a text or `True` or
-`False`. NanoApp adds one column of its own to every point, `elapsed`: the seconds since the run began,
-pauses included. It comes after your columns, with the unit `s`.
+NanoApp appends one column to every point, `elapsed`: seconds since the run began, pauses included.
+It is the only reserved name, and a plot cannot use it. For current against time, declare and emit a
+time column of your own ([reference](reference.md#names)).
 
-`elapsed` is the only name the SDK reserves. A column called `elapsed` in `columns` is refused with
-a `DeclarationError`, and `run.emit(elapsed=...)` is an error too, because it is not one of your
-columns. (Names are case-sensitive: `Elapsed` is accepted, but it only confuses people.) A plot
-cannot use it either: the names in `plots` must be columns you declared, so `("elapsed", "i")` is
-refused. If you want current against time, declare a time column of your own and emit it. See
-[Readings paced in time](#time).
-
-`plots` lists the plots drawn while the run goes. `("v", "i")` is current against voltage: the first
-name is the horizontal axis, the second the vertical one. For a logarithmic axis write
-`Plot("v", "i", log_y=True)`: the plot then draws the absolute value, which is how a transfer curve
-is read.
+`plots` lists the plots drawn during the run: `("v", "i")` puts `v` on the horizontal axis and `i` on
+the vertical. `Plot("v", "i", log_y=True)` draws the absolute value on a logarithmic axis, as a transfer
+curve is read. More layouts: [Columns and plots from the parameters](layout.md).
 
 ## Stop and Pause checkpoints {#checkpoints}
 
-The user can press **Stop**{.ui} or **Pause**{.ui} at any moment. Your code is not interrupted in
-the middle of a line. It is stopped at a **checkpoint**: a place where the SDK looks whether Stop
-or Pause was asked.
+**Stop**{.ui} and **Pause**{.ui} act at a **checkpoint**, not in the middle of a line. Every call to
+`run` (`emit`, `log`, `progress`, `sweep`, `sleep`) is a checkpoint, and so is every instrument
+call. A long wait is one all the way through: `run.sleep(settle)` ends early on Stop, and paused time
+does not count. Use `run.sleep`, never `time.sleep`.
 
-Every call to `run` is a checkpoint: `run.emit`, `run.log`, `run.progress`, `run.sweep` and
-`run.sleep`. So is every call to an instrument. A long wait is a checkpoint all the way through:
-`run.sleep(settle)` ends early on Stop, and the time spent paused does not count. Use `run.sleep`,
-never `time.sleep`.
+- **Pause** holds the experiment at the next checkpoint until **Resume**{.ui}.
+- **Stop** raises `Aborted` at the next checkpoint and the channel returns to 0 V. `Aborted` is not an
+  ordinary error: `except Exception` does not catch it, and it should not be caught. Clean up in
+  `finally`.
 
-- On **Pause** the experiment holds at the next checkpoint, and goes on after **Resume**{.ui}.
-- On **Stop** the SDK raises `Aborted` at the next checkpoint, the experiment ends, and the
-  channel goes back to 0 V. `Aborted` is not an ordinary error: `except Exception` does not catch it.
-  Do not catch it. If you need to clean up, use `finally`.
+A loop with no `run` call and no instrument call needs `run.check()` inside, or Stop waits for the
+loop to end.
 
-If part of your code has a loop with no call to `run` or to an instrument, add `run.check()`
-inside it. It is a checkpoint and does nothing else. Without one, Stop has to wait for the loop to
-end.
+### Readings paced in time {#time}
 
-## Readings paced in time {#time}
-
-Some experiments do not sweep a value. They read the current every few seconds for a while. Three
-calls do the work:
-
-- `run.sleep(seconds)` is the wait. It is a checkpoint all the way through: **Stop**{.ui} ends it
-  at once, and **Pause**{.ui} stops its clock, so the time spent paused does not count and the rest
-  is waited after **Resume**{.ui}. A negative number is refused. The IV curve above waits with
-  `run.sleep(settle)`.
-- To count the points, divide the duration by the interval and add one, because there is a reading
-  at 0 s and another at the end. Use `round`, not `int`: in floating point `0.3 / 0.1` is
-  `2.9999999999999996`, and `int` would drop a point. Give the interval a `min` in its `Param`, so
-  the form cannot hand you zero.
-- `run.progress(done, total)` tells the app how far you are. `run.sweep` does it for you; in a loop
-  of your own you call it. The IV curve above calls `run.progress(n + 1, points)` after each point.
-
-A fragment, not a whole file. It assumes `duration` and `interval` are `Param` arguments in seconds,
-`smu` is a source-meter role, and the only column is `i`:
+An experiment that reads every few seconds for a while, instead of sweeping a value, needs the point
+count and a wait. The count is the duration over the interval plus one, because there is a reading at
+0 s and another at the end. Use `round`, not `int` (`0.3 / 0.1` is `2.9999999999999996`), and give the
+interval a `min` in its `Param` so it cannot be zero. `run.progress(done, total)` tells the app how far
+the run is; `run.sweep` does it for you, a loop of your own calls it, as the IV curve does. A fragment,
+assuming `duration` and `interval` are parameters in seconds, `smu` a source-meter role and `i` the
+only column:
 
 ```python
 points = round(duration / interval) + 1
@@ -198,12 +164,12 @@ for n in range(points):
         run.sleep(interval)
 ```
 
-Each reading takes a little time itself, so the real spacing is a bit more than `interval`. The
-`elapsed` column says when each point was really taken.
+Each reading takes time of its own, so the real spacing exceeds `interval`; `elapsed` records when
+each point was taken.
 
 ## Sync, run, see it in the app {#sync-run}
 
-Write the manifest from your code:
+`sync` writes the manifest from the code, and `check` confirms it is current:
 
 ```sh
 uv run python -m nanoapp_sdk sync
@@ -213,12 +179,6 @@ uv run python -m nanoapp_sdk sync
 pyproject.toml updated
 ```
 
-Open `pyproject.toml`: below your lines there is now a block between `# >>> nanoapp` and
-`# <<< nanoapp`. It holds the name, the role, the columns, the plot and the five parameters with
-their units and limits. Do not edit it.
-
-Check that it is up to date:
-
 ```sh
 uv run python -m nanoapp_sdk check
 ```
@@ -227,9 +187,12 @@ uv run python -m nanoapp_sdk check
 the manifest matches the code
 ```
 
-Now run the experiment, with no app, on the SDK's simulated source meter. Nothing real is touched.
-`--role smu=c` gives the role `smu` the channel `c` of that meter, and `--set` changes a parameter;
-here 20 points keep the answer short:
+`pyproject.toml` now has a block between `# >>> nanoapp` and `# <<< nanoapp` with the name, role,
+columns, plot and the five parameters. It is generated: do not edit it.
+
+`run` executes the experiment with no app, on the SDK's simulated source meter, and touches nothing
+real. `--role smu=c` gives the role channel `c` of that meter, a diode; `--set` changes a parameter,
+and 20 points keep the output short:
 
 ```sh
 uv run python -m nanoapp_sdk run --role smu=c --set points=20
@@ -260,21 +223,16 @@ uv run python -m nanoapp_sdk run --role smu=c --set points=20
 done: 20 points
 ```
 
-The table goes to the terminal, one row per point. The last line says how it ended.
+One row per point, and a last line saying how it ended. Below about 0.3 V the current is the
+simulator's noise, around 1 nA; then it turns on steeply and above 0.7 V bends toward a straight line,
+the 50 ohm series resistance of the made-up diode.
 
-This is the curve of a diode. Below about 0.3 V the current is only the simulator's noise, about
-1 nA on every reading: the diode's own reverse current, 0.01 pA, is far below it. Then the current
-turns on steeply, about thirty times for every 0.1 V, reaches a milliampere near 0.7 V, and above
-that it bends toward a straight line, because the made-up diode has a series resistance of 50 ohms.
+The simulated meter has three independent channels: `a` and `b` are the gate and drain of a made-up
+transistor, `c` a diode to ground. Without `--role`, `smu` gets `a`, the gate, which only leaks about
+1 pA per volt, so the table shows noise. The simulator and its limits are described in
+[Testing](testing.md); a real curve needs a real source meter on the bench.
 
-The simulated source meter has three channels, independent of each other. Channel `a` is the gate
-of a made-up transistor, `b` its drain, and `c` a diode between `c` and ground. Without `--role`,
-`run` gives the role `smu` the first channel, `a`, the gate: it leaks about 1 pA per volt, so the
-table would show only noise. For the IV curve, give `smu` the channel `c`. A real curve of your
-own sample needs a real source meter on the **Bench**{.ui} screen.
-
-To see Stop work, make the run slow and press Ctrl+C while it goes. With `settle=1` there is one
-second between points:
+Ctrl+C is Stop. With `settle=1` there is a second between points, enough to try it:
 
 ```sh
 uv run python -m nanoapp_sdk run --set settle=1
@@ -287,10 +245,7 @@ uv run python -m nanoapp_sdk run --set settle=1
 stopped: 2 points; the instruments are at their safe state
 ```
 
-The last line starts `stopped`, and the channel goes back to 0 V. How many rows you get depends on
-when you press the keys.
-
-A value the form would refuse is refused here too, and nothing runs:
+A value the form would refuse is refused here, and nothing runs:
 
 ```sh
 uv run python -m nanoapp_sdk run --set points=1
@@ -300,18 +255,15 @@ uv run python -m nanoapp_sdk run --set points=1
 error: parameter 'points' must be between 2 and 10000; got 1
 ```
 
-To see it in the app, open **Settings**{.ui}, **Plugins**{.ui}, press **Add from a folder…**{.ui} and choose the folder: the app uses
-it where it is, so you go on editing it in place (see [Plugins in Settings](../use/plugins.md#add-folder)). Or copy the whole folder,
-without `.venv`, into the `plugins` folder inside the settings folder (see [Where the app looks](index.md#where)), with its
-`uv.lock`. Open the **Experiments**{.ui} screen and press **Refresh**{.ui}. `IV curve` is in the list. The
-first time you open it, the app prepares the plugin's environment, which takes a moment. Then give
-the role `smu` a channel on the **Bench**{.ui} screen and run it like any other experiment: see
-[A run](../use/run.md).
+To see it in the app, open **Settings**{.ui}, **Plugins**{.ui}, press **Add from a folder…**{.ui} and
+choose the folder: it is used where it is, so edits take effect after **Refresh**{.ui} (see
+[Plugins in Settings](../use/plugins.md#add-folder)). Alternatively copy the folder, without `.venv`
+and with `uv.lock`, into the `plugins` folder ([Where the app looks](index.md#where)). `IV curve`
+appears on the **Experiments**{.ui} screen. The first opening prepares the environment, which takes a
+moment. Then give `smu` a channel on the **Bench**{.ui} screen and run it like any experiment
+([A run](../use/run.md)).
 
-If the screen says a plugin cannot be read, run `check` in its folder: it tells you what is
-missing. After a fix, press **Refresh**{.ui} again.
-
-The app's own command line, which can run a plugin without a window, needs a checkout of the app's
-repository. So you try your plugin in the app: **Experiments**{.ui}, then **Refresh**{.ui}.
+If the screen says a plugin cannot be read, `check` in its folder says what is missing; press
+**Refresh**{.ui} after fixing it.
 
 Next: [test it](testing.md) without the app.

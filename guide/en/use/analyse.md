@@ -1,76 +1,92 @@
 # Comparing and analysing runs
 
-Two things you can do with runs you already have. **Compare** draws their plots on top of each other.
-**Analyse** runs an analysis on them: a fit, a number for each run. The result is a new run, kept like any other.
+!!! abstract "At a glance"
+    **Analyse** applies an analysis to runs you already have; the result is a new run, linked to its inputs.
+    **Compare** overlays their plots. Both start on the **Runs**{.ui} screen, and neither takes a run that is still measuring.
 
-## Compare {#compare}
+## What an analysis is {#what}
 
-On the **Runs**{.ui} screen select two or more runs (see [Trash](runs.md#trash) for how to select several) and press
-<kbd>C</kbd>, or the **Compare**{.ui} button beside **Analyse…**{.ui}. NanoApp reads the runs and draws each plot they all
-declare on one figure, one card per plot, one colour per run.
+An analysis is whatever a plugin offers to compute from finished runs: a fit, a figure of merit, a table of one number per run.
+NanoApp lists only the analyses that fit the runs selected, you choose one, fill in its form, and the result is kept as a
+new run, linked back to the runs it read.
 
-- Only plots with the same columns on both axes are shared. A plot of several curves or a map is left out, and a
-  line says so. If no plot is shared the page says **These runs have no plot in common.**
-- A run still measuring cannot be compared. Wait for it to end.
-- The legend names what makes the runs differ: the parameters whose values are not the same in every run (`Vds = 5 V`), else
-  the columns that hold one value in each run, else the names of the runs.
-- Each card has **Linear**{.ui} and **Log**{.ui} for the y axis. A log axis draws the absolute value, as a transfer curve is read.
+```mermaid
+flowchart LR
+  R["Selected runs"]:::made --> A["Analysis"]:::plugin --> N["New run"]:::made
+  N -. "Input runs" .-> R
+  classDef plugin fill:#8b3fd926,stroke:#8b3fd9
+  classDef made fill:#2563eb,stroke:#2563eb,color:#ffffff,font-weight:600
+```
 
-**Export PNG**{.ui} writes one image for each plot, named `compare-<x>-<y>.png`, and **Export CSV**{.ui} writes
-`compare.csv`, with a series for each run. They go into the `exports` folder of the first run, and the message says
-where. **Show folder**{.ui} opens it. NanoApp never overwrites a file, as with
-[a single run](runs.md#export). Press <kbd>Esc</kbd> or **All runs**{.ui} to go back to the list.
+The first-party plugin `fet-analyses` offers four for field-effect transistors: **Threshold voltage**, **Transconductance and
+mobility**, **Output resistance** and **Gate leakage**. They are examples: any plugin can add its own (see
+[Writing an analysis](../write/analysis.md)), and a transfer curve suggests three of these. A p-type device is mirrored, and
+mobility needs the channel length, the width and the oxide capacitance.
 
-### Sweeps there and back {#directions}
+## Choose an analysis {#analyse}
 
-A plot can ask to draw the two directions of a sweep apart: the forward sweep solid, the backward one dashed, and each
-cycle in a shade of the curve's colour. The transfer curve does it, so a hysteresis shows at once. It is the same
-while the run goes, in a stored run, in Compare and in a PNG.
+Select one or more runs, or open one, and press <kbd>Shift A</kbd>; or choose **Analyse…**{.ui} in the run's menu or on the
+open run. (<kbd>A</kbd> alone switches **This project**{.ui} and **All projects**{.ui}.) A run that is still measuring is
+refused.
 
-## Analyse {#analyse}
+A list opens with **Search the analyses**{.ui} ready:
 
-Select one or more runs, or open one, and press <kbd>Shift A</kbd>. You can also use **Analyse…**{.ui} in the run's menu and
-the button of the same name on an open run. (<kbd>A</kbd> alone still switches **This project**{.ui} and **All projects**{.ui}.)
-
-A list opens with the search field ready, **Search the analyses**{.ui}:
-
-- It holds only the analyses that fit: those whose columns exist, with the right unit, in every selected run, and
-  that take this many runs. NanoApp decides it from the plugins' declarations, without starting anything.
-- **Suggested**{.ui} comes first: what the experiment that made the run recommends. Then the others, under the name of
-  their plugin; a plugin with many analyses folds the rest under `and 3 more`.
-- A muted line says how many more need columns these runs lack. Click it to see them, dimmed, each with the reason:
+- It holds the analyses that fit: those whose columns exist, with the right unit, in every selected run, and that take this many
+  runs. NanoApp decides from the plugins' declarations, without starting anything.
+- **Suggested**{.ui} comes first: what the experiment that made the run recommends. The others follow under their plugin's
+  name; a plugin with many folds the rest under `and 3 more`.
+- A muted line counts those that need columns the runs lack. Click it to see them dimmed, each with its reason:
   `needs a column in V for “vg”`, `does not fit these runs`.
-- Type to filter. <kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>↵</kbd> (or a click) chooses, <kbd>Esc</kbd> closes.
+- Type to filter. <kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>Page ↑</kbd> <kbd>Page ↓</kbd> move six, <kbd>↵</kbd> (or a click) chooses,
+  <kbd>Esc</kbd> closes.
 
 ### The form {#form}
 
-The form is the one of an experiment: settings with their units and limits, and **Start**{.ui}. Two parts are
-specific to analyses:
+The form is an experiment's: settings with units and limits, then **Start**{.ui}. Two parts are specific:
 
-- **Columns**{.ui}: one list for each column the analysis reads. NanoApp picks one for you, by name (`vg` finds `vg`, `VG`
-  or `v_g`), then the one you chose last time for this analysis, then the first column with the right unit. If a
-  list says **choose a column** or **not a column of these runs**, pick another. A column marked optional may stay empty.
-- Sample fields, such as the channel length and width. They are filled with what you typed last for that sample and saved
-  when you press **Start**{.ui}, so you type each once. With runs of several samples there is one card
-  `Sample S12` for each, and one value for each sample. The analysis then runs once for each set of runs whose
-  sample fields hold the same values, and all its rows go into one result; with one sample, the usual case, it runs once.
-  If one of those sets has too few or too many runs for the analysis, it does not start, and the message names the sample.
+- **Columns**{.ui}: one list for each column the analysis reads. NanoApp preselects by name (`vg` finds `vg`, `VG` or `v_g`),
+  then the column chosen last time for this analysis, then the first with the right unit. A list reading **choose a column**
+  or **not a column of these runs** needs another pick; an optional column may stay empty.
+- Sample fields, such as channel length and width. They start from what was typed last for that sample and are saved on
+  **Start**{.ui}, so each is typed once. With several samples there is a card `Sample S12` for each, and the analysis runs once
+  per set of runs whose sample fields agree, all rows going into one result. A set with too few or too many runs for the
+  analysis does not start, and the message names the sample.
 
-**Start**{.ui} stays off until every column and every field that is needed has a value. While the analysis works the form
-stays open with **Stop**{.ui}; when it ends, the result opens by itself. **Cancel**{.ui} closes the form.
+**Start**{.ui} stays off until every needed column and field has a value. While it works the form stays open with
+**Stop**{.ui}; at the end the result opens by itself. **Cancel**{.ui} closes the form.
 
 ### The result {#result}
 
-The result is a new run, in the project of the first run it read. Its name is the analysis and the number of runs,
-`Threshold voltage · 4 runs`, or the run's name when there is one. When the runs share a sample, so does it. In
-the **Runs**{.ui} list it has its own icon, and it can be searched by the name of the analysis.
+The result is a new run in the project of the first run read, named after the analysis and the number of runs
+(`Threshold voltage · 4 runs`), or by the run's name when it has one. It takes the sample the inputs share. In the
+**Runs**{.ui} list it has its own icon and can be found by the analysis name.
 
-Its page is that of any run (see [Open a run](runs.md#open)): plots, table, **Log**{.ui}, details, export, rename, move.
-One card differs. Instead of **Instruments**{.ui} it has **Input runs**{.ui}, a link to each run it read, with the day
-it was made. A run that was moved to the trash, or is not found, is shown muted with a tag **In the trash**{.ui} or
-**Not found**{.ui}. The runs it read have a card **Analyses of this run**{.ui} with the newest five, each a link, then a line such as `and 3 more`.
+Its page is any run's (see [Open a run](runs.md#open)): plots, table, **Log**{.ui}, details, export, rename, move. Instead of
+**Instruments**{.ui} it has **Input runs**{.ui}, a link to each run read with the day it was made; one in the trash or missing is
+muted, tagged **In the trash**{.ui} or **Not found**{.ui}. The runs it read show **Analyses of this run**{.ui}: the newest five
+as links, then `and 3 more`.
 
-If the analysis fails or you press **Stop**{.ui}, the result is kept with that ending, **Failed**{.ui} or **Stopped**{.ui}, and
-the log says why.
+If the analysis fails or is stopped, the result is kept with that ending (**Failed**{.ui} or **Stopped**{.ui}) and the log
+says why.
 
-To write an analysis of your own, see [Writing an analysis](../write/analysis.md).
+## Compare runs {#compare}
+
+Select two or more runs and press <kbd>C</kbd>, or **Compare**{.ui} beside **Analyse…**{.ui} (it reads
+**Choose two or more runs**{.ui} until then). NanoApp reads the runs and draws every plot they all declare on one figure: a card
+per plot, a colour per run.
+
+- Only plots with the same columns on both axes are shared. A plot with several curves, or a map, is left out and a line says
+  so; with nothing in common the page reads **These runs have no plot in common.**
+- The legend names what makes the runs differ: the parameters with different values (`Vds = 5 V`), else the columns holding one
+  value per run, else the run names.
+- Each card has **Linear**{.ui} and **Log**{.ui} for the y axis; a log axis draws the absolute value, as a transfer curve is read.
+
+**Export PNG**{.ui} writes one image per plot (`compare-<x>-<y>.png`) and **Export CSV**{.ui} writes `compare.csv`, a series per
+run, both into the `exports` folder of the first run. **Show folder**{.ui} opens it; nothing is overwritten, as with
+[a single run](runs.md#export). <kbd>Esc</kbd> or **All runs**{.ui} goes back to the list.
+
+### Sweeps there and back {#directions}
+
+A plot can ask to draw the two directions of a sweep apart: forward solid, backward dashed, each cycle in a shade of the
+curve's colour. The transfer curve does, so a hysteresis shows at once. It is the same while the run goes, in a stored run,
+in Compare and in a PNG.

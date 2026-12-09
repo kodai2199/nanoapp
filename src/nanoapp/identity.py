@@ -1,24 +1,33 @@
 """What the desktop calls the running app: the Dock, the taskbar and the window switcher.
 
 The process is the Python interpreter, so left alone each system shows "python". `before_app` runs
-before the QApplication exists, `name_app` once it does and `name_window` once the window has a
-native handle. None of them raises: a name that does not show is no reason not to start.
+before the QApplication exists and `name_window` once the window has a native handle. Neither
+raises: a name that does not show is no reason not to start.
 """
 
 from __future__ import annotations
 
 import ctypes
 import logging
+import os
 import subprocess
 import sys
 import uuid
 from pathlib import Path
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from PySide6.QtGui import QWindow
 
-__all__ = ["DESKTOP_ID", "NAME", "WINDOWS_ID", "before_app", "name_app", "name_window"]
+__all__ = [
+    "DESKTOP_ID",
+    "NAME",
+    "WINDOWS_ID",
+    "before_app",
+    "desktop_entry",
+    "name_window",
+]
 
 log = logging.getLogger("nanoapp.identity")
 
@@ -31,25 +40,49 @@ _FOUNDATION = "/System/Library/Frameworks/Foundation.framework/Foundation"
 
 
 def before_app(platform: str = sys.platform) -> None:
-    """Name the process where the system reads it at start; call before the QApplication."""
+    """Name the app where the system reads it as the QApplication starts; call before it exists."""
     try:
         if platform == "darwin":
             _name_bundle()
         elif platform == "win32":
             _name_process()
+        else:
+            _name_desktop_file()
     except Exception:
         log.warning("could not name the process for %s", platform, exc_info=True)
 
 
-def name_app() -> None:
-    """Tell the shell which desktop file this is (Wayland app_id, KDE), so it takes its name and icon.
+def desktop_entry(env: Mapping[str, str] = os.environ) -> Path | None:
+    """The installed `nanoapp.desktop` the desktop finds, or None (a run from a source checkout)."""
+    home = env.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    shared = env.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    for folder in [home, *shared.split(":")]:
+        entry = Path(folder) / "applications" / f"{DESKTOP_ID}.desktop"
+        if folder and entry.is_file():
+            return entry
+    return None
 
-    Not `setApplicationName`: that moves the QStandardPaths and QSettings folders.
+
+# --- Linux ----------------------------------------------------------------------------------
+
+
+def _name_desktop_file() -> None:
+    """Tell the desktop which desktop file this is (Wayland app_id, KDE), so it takes its name and icon.
+
+    Before the QApplication: the portal theme (`app._system_dialogs`) registers the app with the
+    desktop as it starts, so a name set later finds it filed under the interpreter's ("python") and
+    is refused ("Connection already associated with an application ID"). Not `setApplicationName`:
+    that moves the QStandardPaths and QSettings folders.
     """
     # lazy: `shortcuts` imports this module without Qt
+    from PySide6.QtCore import QLoggingCategory
     from PySide6.QtGui import QGuiApplication
 
     QGuiApplication.setDesktopFileName(DESKTOP_ID)
+    if desktop_entry() is None:
+        # The portal knows no app without an installed entry and says so on every start; the
+        # window still carries the name.
+        QLoggingCategory.setFilterRules("qt.qpa.services.warning=false")
 
 
 def name_window(window: QWindow, command: list[str], icon: Path | None) -> None:

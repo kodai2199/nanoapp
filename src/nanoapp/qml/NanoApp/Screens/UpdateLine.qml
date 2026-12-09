@@ -19,7 +19,7 @@ ColumnLayout {
     readonly property bool hasOutcome: Updates.outcome.version !== undefined
     readonly property var refusal: Updates.message
     readonly property bool refused: root.refusal.code !== undefined
-        && ["update", "askToLeave", "leave", "openPage", "showLog"].includes(root.refusal.action) // lint-ok: actions, not shown
+        && ["update", "askToLeave", "leave", "openPage", "showLog", "dismiss"].includes(root.refusal.action) // lint-ok: actions, not shown
     // For the tab order: where Tab goes from the ✕ (null: the next item on the screen), and the ends of the line.
     property Item after
     // ... and where Shift+Tab goes from the first item of the line (null: the previous item on the screen).
@@ -61,6 +61,9 @@ ColumnLayout {
             return qsTr("This version is not a release, so an update could not be undone. Nothing was changed.")
         case "no-constraints":
             return qsTr("The list of parts of the release could not be fetched. Nothing was changed; check the connection and try again.")
+        case "not-writable":
+        case "os-error":
+            return qsTr("The choice could not be saved: %1. The line stays.").arg(detail)
         case "internal":
             return qsTr("Something went wrong: %1. Nothing was changed.").arg(detail)
         default:

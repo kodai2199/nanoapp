@@ -138,7 +138,7 @@ Ogni attributo è facoltativo tranne `methods`:
 - `setting` è ciò che si può impostare a mano: `(nome, unità, metodo)`. Il banco mostra un campo
   per impostarlo.
 - `at_end` elenca i finali che una misura può dare al canale, il primo è quello predefinito:
-  `"zero"`, `"hold"`, o tutti e due. Il valore predefinito è `("zero",)`. Vedi
+  `"zero"`, `"keep"`, o tutti e due. Il valore predefinito è `("zero",)`. Vedi
   [Ruoli e relative impostazioni](roles.md#endings).
 
 Un tipo con un `setting` dice anche, come dati, come funziona il suo stato sicuro:
@@ -156,7 +156,7 @@ Perché dati e non codice: la sicurezza sta con il driver e con il suo tipo. Un 
 indebolirla, perché non può cambiare quello che il tipo dice.
 
 Un tipo che si limita a leggere può essere molto più corto. Quello del lock-in elenca le sue
-letture e dice che può solo mantenere:
+letture e dice che può solo restare acceso:
 
 ```python
 --8<-- "plugins/sim-lock-in/sim_lock_in.py:kind-lockin"

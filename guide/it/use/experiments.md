@@ -35,7 +35,7 @@ I motivi che puoi incontrare, e che cosa fare:
 | **smu1 non è connesso** | Connetti lo strumento sul banco. |
 | **gate non ha limiti** oppure **ha limiti incompleti** | Imposta i tre limiti di sicurezza, oppure accetta di lavorare senza limiti. |
 | **gate è a 2.000 V: porta prima le uscite a zero** | Premi **Tutte le uscite a 0 V**{.ui}. |
-| **Sources 1 mantenuto a 0.500 V: azzeralo dal banco** | Una misura precedente ha lasciato acceso quel canale. Premi **Azzera**{.ui} sul banco (vedi [Un canale mantenuto](bench.md#held)). |
+| **Sources 1 lasciato acceso a 0.500 V: azzeralo dal banco** | Una misura precedente ha lasciato acceso quel canale. Premi **Azzera**{.ui} sul banco (vedi [Un canale lasciato acceso](bench.md#kept)). |
 | **Una misura è in corso: Curva di trasferimento** | Aspetta che finisca, oppure vai alla misura con **Vai alla misura**{.ui}. |
 | **NON in sicurezza: smu1 potrebbe essere ancora sotto tensione** | Guarda lo strumento e portalo a zero sul banco. |
 | **Plugin non ancora preparato (solo la prima volta)** | Premi **Prepara**{.ui}; vedi sotto. |
@@ -112,12 +112,12 @@ Un blocco può avere **impostazioni sue**, in una riga sotto il canale. Nell'imm
 cose diverse. La coda, una serie e la registrazione della misura li conservano come ogni altro valore.
 
 Quando l'esperimento ti lascia scegliere che cosa succede a un canale alla fine, il blocco ha **Alla fine**{.ui} con
-**Azzera**{.ui} e **Mantieni**{.ui}. **Azzera**{.ui} riporta il canale a 0 V quando la misura finisce, come sempre. **Mantieni**{.ui} lo
-lascia alla sua tensione con l'uscita accesa; la riga del risultato lo dice ("gate mantenuto a 1.200 V") e il banco mostra il canale come
-[mantenuto](bench.md#held). Quando un canale può solo essere mantenuto, come il riferimento di un lock-in, non c'è niente da scegliere.
-Sotto un canale mantenuto adesso, il blocco dice "mantenuto a 0.500 V".
+**Azzera**{.ui} e **Lascia acceso**{.ui}. **Azzera**{.ui} riporta il canale a 0 V quando la misura finisce, come sempre. **Lascia acceso**{.ui} lo
+lascia alla sua tensione con l'uscita accesa; la riga del risultato lo dice ("gate lasciato acceso a 1.200 V") e il banco mostra il canale come
+[lasciato acceso](bench.md#kept). Quando un canale può solo essere lasciato acceso, come il riferimento di un lock-in, non c'è niente da scegliere.
+Sotto un canale lasciato acceso adesso, il blocco dice "lasciato acceso a 0.500 V".
 
-![Una misura finita che ha mantenuto il suo gate](../assets/pictures/run-done-held.png)
+![Una misura finita che ha lasciato acceso il suo gate](../assets/pictures/run-done-kept.png)
 
 ### Gruppi {#groups}
 

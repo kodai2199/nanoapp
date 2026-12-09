@@ -86,10 +86,10 @@ sorgente e le sue impostazioni arrivano con lei, la togli e se ne vanno. Il cont
 dell'esperimento legge `source.settings.use` e non deve abbinare "la sorgente 3" a "l'inizio della
 sorgente 3".
 
-## Alla fine: azzerare o mantenere {#endings}
+## Alla fine: azzerare o lasciare acceso {#endings}
 
 Quando una misura finisce, ogni canale usato torna al suo stato sicuro. Per una sorgente DC è una
-discesa a 0 V. Un tipo può permettere anche un altro finale: **mantenere**, che lascia il canale al
+discesa a 0 V. Un tipo può permettere anche un altro finale: **lasciare acceso**, che lascia il canale al
 suo valore con l'uscita accesa. Il riferimento di un lock-in, per esempio, non viene mai spento:
 può solo restare com'è.
 
@@ -97,13 +97,13 @@ Il tipo del driver dice quali finali permette, e il primo è quello predefinito.
 restringerli, e il modulo offre i finali che permettono entrambi:
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/holds/holds.py:ending"
+--8<-- "packages/nanoapp-core/tests/plugins/keeps/keeps.py:ending"
 ```
 
-- `at_end=("hold", "zero")` su un ruolo dice che la misura può fare l'uno o l'altro, e mantiene per
+- `at_end=("keep", "zero")` su un ruolo dice che la misura può fare l'uno o l'altro, e lascia acceso per
   impostazione predefinita.
 - Quando un ruolo li permette entrambi, il modulo mostra **Alla fine**{.ui} con **Azzera**{.ui} e
-  **Mantieni**{.ui}, per ogni canale. Quando ne permette uno solo, non c'è nessuna scelta da
+  **Lascia acceso**{.ui}, per ogni canale. Quando ne permette uno solo, non c'è nessuna scelta da
   mostrare.
 - `Role(...)` contiene le opzioni di un ruolo singolo e `Roles(...)` quelle di un elenco. Prendono
   gli stessi `each`, `at_end`, `label` e `help`.
@@ -111,20 +111,20 @@ restringerli, e il modulo offre i finali che permettono entrambi:
 Che cosa vede l'utente:
 
 - **Azzera** porta il canale al suo valore sicuro, come sempre.
-- **Mantieni** lascia il canale dov'è. Il risultato della misura lo dice (per esempio "gate
-  mantenuto a 1.20 V"), la registrazione lo conserva e il banco mostra il canale come mantenuto,
+- **Lascia acceso** lascia il canale dov'è. Il risultato della misura lo dice (per esempio "gate
+  lasciato acceso a 1.20 V"), la registrazione lo conserva e il banco mostra il canale come lasciato acceso,
   con un pulsante **Azzera**{.ui}.
-- Un canale mantenuto appartiene alla prossima misura che lo sceglie. Quella misura parte dal valore
-  mantenuto e la sua registrazione lo dice. Ogni altra misura che vuole il canale viene rifiutata
-  ("aux1 mantenuto a 0.50 V: azzeralo dal banco") e la coda si ferma lì con quel motivo.
+- Un canale lasciato acceso appartiene alla prossima misura che lo sceglie. Quella misura parte dal valore
+  lasciato acceso e la sua registrazione lo dice. Ogni altra misura che vuole il canale viene rifiutata
+  ("aux1 lasciato acceso a 0.50 V: azzeralo dal banco") e la coda si ferma lì con quel motivo.
 
 Perché: una misura con il lock-in ha spesso bisogno di un gate che resti acceso tra due misure, e
 un rifiuto chiaro è più sicuro di una tensione a sorpresa.
 
 Non scrivi nulla di tutto questo. L'SDK fa il finale quando la tua funzione ritorna, fallisce o
-viene fermata, e il tuo codice non imposta mai da sé lo stato mantenuto.
+viene fermata, e il tuo codice non imposta mai da sé lo stato di acceso.
 
-Nei test, `testing.run` restituisce `result.held`, i canali che sono finiti mantenuti; vedi
+Nei test, `testing.run` restituisce `result.kept`, i canali lasciati accesi; vedi
 [Collaudo](testing.md).
 
 Avanti: [il modulo](form.md).

@@ -64,6 +64,8 @@
     <tr><th>One measurement made</th><td>run (Misura)</td><td>measurement, session (in the core)</td><td>The core’s <code>Session</code>, which carries out one run, becomes <code>Runner</code>.</td></tr>
     <tr><th>The side bar card naming user and project</th><td>see Q7</td><td>“Session”</td><td>“Session” today means three things.</td></tr>
     <tr><th>Runs waiting; several added at once</th><td>queue; series</td><td></td><td></td></tr>
+    <tr><th>How a run ends a channel, and a channel left on</th><td>keep (a channel’s ending: <code>at_end</code> is “zero” or “keep”; the screens say “Zero” / “Keep on”, Italian “Azzera” / “Lascia acceso”); a channel a run left on is a <em>kept channel</em> (<code>KeptChannel</code>, <code>started_kept</code>, <code>keepOnly</code>)</td><td><code>at_end="hold"</code>, “Hold” as an ending, held channel, <code>HeldChannel</code>, <code>started_held</code>, <code>holdOnly</code>; Italian “Mantieni”, “mantenuto”</td><td>SDK 0.7.0, record format 3. A kind that can only be kept (a lock-in’s reference) is <em>keep-only</em>.</td></tr>
+    <tr><th>The queue waiting on purpose</th><td>hold (the queue’s alone): a hold point, a held queue, “Hold after this run”, <code>hold_after</code>; Italian “attesa”, “attendi”</td><td></td><td>Never a channel’s ending: that is keep, above.</td></tr>
     </tbody>
   </table></div>
 </section>

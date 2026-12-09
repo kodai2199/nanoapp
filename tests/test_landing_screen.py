@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEventLoop, Qt
 
 from tests.conftest import ShownApp
 from tests.test_moving_around import alice
@@ -33,16 +33,43 @@ def menu_items(app: ShownApp) -> list[dict[str, Any]]:
     return list(app.find("menu").property("items").toVariant())
 
 
+def focus_row(app: ShownApp, row: str) -> None:
+    """Focus ``row`` and wait until the app has no focus move left to take it away.
+
+    After an opening the app moves focus in deferred steps (``Main.changed``, ``settle``). Shift+F10
+    reaches the window as Shift, then F10, and the event loop runs between the two: a move still
+    queued then lands on the Shift and the F10 goes to the card (the macOS runner's failure). So
+    focus the row until the event loop ran dry (a pass that handled nothing) with focus moved nowhere."""
+    moves: list[int] = []
+
+    def moved() -> None:
+        moves.append(1)
+
+    app.window.activeFocusItemChanged.connect(moved)
+
+    def steady() -> bool:
+        app.find(row).forceActiveFocus(
+            Qt.FocusReason.TabFocusReason
+        )  # found again each pass
+        moves.clear()
+        loop = QEventLoop()
+        for _ in range(100):  # a chain of deferred calls, one posting the next
+            if not loop.processEvents():
+                break
+        return not moves and app.focus_name() == row
+
+    try:
+        app.wait_until(steady, f"focus staying on {row}")
+    finally:
+        app.window.activeFocusItemChanged.disconnect(moved)
+
+
 def open_row_menu(app: ShownApp, row: str, how: str) -> list[dict[str, Any]]:
     """Open ``row``'s menu by right click or the Menu key or Shift+F10; its items."""
-    item = app.find(row)
     if how == "click":
-        app.click_at(item, Qt.MouseButton.RightButton)
+        app.click_at(app.find(row), Qt.MouseButton.RightButton)
     else:
-        item.forceActiveFocus(Qt.FocusReason.TabFocusReason)
-        app.settle()  # what the app moves focus to after an opening comes first
-        item.forceActiveFocus(Qt.FocusReason.TabFocusReason)
-        app.wait_until(lambda: app.focus_name() == row, f"focus on {row}")
+        focus_row(app, row)
         if how == "menu":
             app.key(Qt.Key.Key_Menu)
         else:

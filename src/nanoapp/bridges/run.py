@@ -720,7 +720,8 @@ class Run(Bridge):
     `awakeProblem`, `noLimits`, `simulated`, `usedRoles`, `plots`, `plot`, `log`. The run is one,
     whatever experiment is shown: `runRef` (the experiment it started from, kept after its end until
     another run starts or the project moves), `runExperiment` (its name) and `runShown` (the form
-    shown is the run's, or there is no run yet); another experiment's page shows its own form.
+    shown is the run's, or there is no run yet); another experiment's page shows its own form, and
+    that form is free (`locked` refuses only the running experiment's form: editing touches no instrument).
     `refused(action, code, detail)`: `locked`, `not-found`, `no-experiment`, `no-bench`, `field`,
     `no-run`, `not-saved`, `invalid`, `refused` (the runner's), a blocker's code (detail: JSON list)
     and the usual `not-writable`, `os-error`, `internal`; `done(action, detail)`; `ended(state)`.
@@ -905,8 +906,9 @@ class Run(Bridge):
 
     def _sync_shown(self) -> None:
         """`runShown`: the form shown is the run's experiment's (or there is no run yet)."""
-        ref, offer = self.runRef, self._offer
-        self._set(runShown=not ref or offer is None or offer.ref == ref)
+        offer = self._offer
+        # a run of an experiment not known here is shown on every form (nothing tells them apart)
+        self._set(runShown=offer is None or self._is_run_of(offer.ref))
 
     def _set(self, **changes: Any) -> None:
         """Change what differs and tell it (see `assign`): a file field shows what was read, and
@@ -1268,9 +1270,25 @@ class Run(Bridge):
             form.touched = True
         self._since_run = False
 
-    def _not_locked(self) -> None:
-        """Refuse `locked` while a run goes: the form is not ours to change."""
-        if self.locked:
+    def _locked_for(self, ref: str) -> bool:
+        """A run goes and the form of `ref` is its own. Another experiment's form stays free, to
+        set up the next measurement: editing a form touches no instrument."""
+        if not self.locked:
+            return False
+        return self._is_run_of(ref)
+
+    def _is_run_of(self, ref: str) -> bool:
+        """The run (going, or last) is `ref`'s; a run of an experiment not known here cannot be
+        told from any form, so it is every form's."""
+        run = self.runRef
+        return not run or ref == run or self._experiments.offer(run) is None
+
+    def _not_locked(self, ref: str | None = None) -> None:
+        """Refuse `locked` while a run goes: the form (of `ref`, else the shown one) is not ours
+        to change."""
+        if ref is None and self._offer is not None:
+            ref = self._offer.ref
+        if self._locked_for(ref or ""):
             refuse("locked")
 
     @action("setValue", str, "QVariant")
@@ -1329,7 +1347,7 @@ class Run(Bridge):
         self._set(notes=text)
         control = self._hub.control
         if control is None or not (
-            self.locked or (self._since_run and self._shown.ended)
+            self.runShown and (self.locked or (self._since_run and self._shown.ended))
         ):
             return
         try:
@@ -1394,7 +1412,7 @@ class Run(Bridge):
         sample: str,
         roles: Mapping | None = None,
     ) -> None:
-        self._not_locked()
+        self._not_locked(offer.ref)
         form = self._forms.get(offer.ref) or _Form(_defaults(offer))
         form.read = True
         form.touched = True
@@ -1892,7 +1910,7 @@ class Run(Bridge):
         error: BaseException | None,
     ) -> None:
         form = self._forms.get(ref)
-        if form is None or self.locked:
+        if form is None or self._locked_for(ref):
             return
         if error is None:
             form.values[name] = outcome["value"]
@@ -1960,7 +1978,7 @@ class Run(Bridge):
     def fill_form(self, request: Request) -> str:
         """Give the form a request taken back from the queue and show its experiment.
         Answers "" when done, else the code that refused (`locked`, `not-found`)."""
-        if self.locked:
+        if self._locked_for(request.experiment):
             return (
                 "locked"  # a run of this project goes: its form is not ours to change
             )
@@ -2073,8 +2091,11 @@ class Run(Bridge):
         self._on_changed()  # the view is what says busy
         if error is None:
             return
-        if not self.busy:  # no run began: the last one stays the page's it was
-            self._own_run(self._ran_before)
+        # no run of ours began: the last one, or the one that goes (it refused us), stays the
+        # page's it was
+        view = self._view()
+        going = view.experiment if view is not None and view.busy else ""
+        self._own_run(going or self._ran_before)
         if isinstance(error, RunRefused):
             blocker = error.blockers[0] if error.blockers else None
             if blocker is not None:

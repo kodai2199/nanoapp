@@ -261,6 +261,11 @@ class Actor:
             raise interrupted
         return value
 
+    @property
+    def effectors(self) -> Effectors:
+        """What carries out the effects: whoever shares the actor hands it its own runs."""
+        return self._effectors
+
     def snapshot(self) -> Machine:
         """The state now: a value that is never changed afterwards."""
         return self._state

@@ -380,6 +380,7 @@ class RecordClosed(Event):
     ok: bool = True
     note: str | None = None
     steps: tuple[str, ...] = ()
+    ticket: object = None
 
 
 @dataclass(frozen=True)
@@ -1049,20 +1050,29 @@ def _made_safe(machine: Machine, event: MadeSafe) -> Out:
     return _put(machine, run=moved), (change,) + _answer(event, True)
 
 
-@_handles(RecordClosed, IGNORE, MAKING_SAFE=ROW)
+@_handles(
+    RecordClosed,
+    IGNORE,
+    STARTING=ROW,
+    RUNNING=ROW,
+    PAUSED=ROW,
+    STOPPING=ROW,
+    MAKING_SAFE=ROW,
+)
 def _record_closed(machine: Machine, event: RecordClosed) -> Out:
+    """The ending is over, whatever it got to say: a run never reported safe is not safe."""
     run = _current(machine, event)
-    if machine.slot.phase is not Phase.MAKING_SAFE or run is None:
-        return machine, ()
-    if (
-        run.safe is None
-    ):  # the ending closed the record without saying `MadeSafe`: it is not known safe
+    if run is None or machine.slot.phase not in (*_LIVE_PHASES, Phase.MAKING_SAFE):
+        return _quiet(machine, event)
+    if run.safe is None:
         run = replace(run, state=RunState.FAILED, safe=False)
     if event.steps:
-        return _put(
+        new = _put(
             machine, phase=Phase.RELEASING, run=run, holds=True, releasing=event.steps
-        ), ()
-    return _idle(machine, run=run)
+        )
+        return new, _answer(event, True)
+    new, effects = _idle(machine, run=run)
+    return new, effects + _answer(event, True)
 
 
 @_handles(Ended, ROW)

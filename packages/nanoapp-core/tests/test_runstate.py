@@ -1,11 +1,30 @@
-"""The state machine of one run: every (state, action) pair, three stories, threads."""
+"""The run's states through the pure transition function: every (state, action) pair, three stories.
+
+The same stories, in the same `Change` lists, that the old `RunMachine` was held to; no thread is
+involved. The pairs of (phase, event) of the whole model are in `test_runstate_table.py`.
+"""
 
 from __future__ import annotations
 
-import threading
-
 import pytest
-from nanoapp_core.runstate import FINAL, Change, IllegalTransition, RunMachine, RunState
+from nanoapp_core.runstate import (
+    FINAL,
+    BodyEnded,
+    Change,
+    Denied,
+    Machine,
+    MadeSafe,
+    Notify,
+    PauseRequested,
+    Reached,
+    Reply,
+    ResumeRequested,
+    RunState,
+    StartRequested,
+    StopRequested,
+    WorkerUp,
+    transition,
+)
 
 S = RunState
 RAISES = "raises"
@@ -13,7 +32,7 @@ NOOP = "noop"
 
 ACTIONS = ("started", "pause", "resume", "stop", "body_ended", "made_safe")
 
-# (state, action) -> new state, RAISES (IllegalTransition) or NOOP (nothing changes)
+# (state, action) -> new state, RAISES (the event is denied) or NOOP (nothing changes)
 TABLE = {
     S.STARTING: {
         "started": S.RUNNING,
@@ -61,15 +80,63 @@ TABLE = {
 }
 
 FINAL_OF = {"done": S.DONE, "aborted": S.ABORTED, "failed": S.FAILED}
+TICKET = object()
 
 
-def make() -> tuple[RunMachine, list[Change]]:
-    changes: list[Change] = []
-    return RunMachine("r1", changes.append), changes
+class Drive:
+    """The pure function with the verbs of a run; collects its `Change`s. `run` starts in STARTING."""
+
+    def __init__(self) -> None:
+        self.machine = Machine()
+        self.changes: list[Change] = []
+        self.send(StartRequested())
+        self.send(Reached("r1"))
+
+    def send(self, event):
+        """Apply an event; the value of the answer (a `Denied` for a refusal), None without one."""
+        self.machine, effects = transition(self.machine, event)
+        value = None
+        for effect in effects:
+            if isinstance(effect, Notify) and effect.kind == "change":
+                self.changes.append(effect.payload)
+            elif isinstance(effect, Reply):
+                value = effect.value
+        return value
+
+    @property
+    def state(self) -> RunState:
+        return self.machine.slot.run.state
+
+    @property
+    def stop_requested(self) -> bool:
+        return self.machine.slot.run.stop_asked
+
+    def started(self):
+        return self.send(WorkerUp("r1", TICKET))
+
+    def pause(self):
+        return self.send(PauseRequested(TICKET))
+
+    def resume(self):
+        return self.send(ResumeRequested(TICKET))
+
+    def stop(self) -> bool:
+        return self.send(StopRequested(TICKET))
+
+    def body_ended(self, outcome: str, error: str | None = None):
+        return self.send(BodyEnded("r1", outcome, error, TICKET))
+
+    def made_safe(self, not_safe=()):
+        return self.send(MadeSafe("r1", tuple(not_safe), TICKET))
 
 
-def drive(m: RunMachine, target: RunState) -> None:
-    """Bring a fresh machine to ``target``; MAKING_SAFE and DONE come from a "done" body."""
+def make() -> tuple[Drive, list[Change]]:
+    m = Drive()
+    return m, m.changes
+
+
+def drive(m: Drive, target: RunState) -> None:
+    """Bring a fresh run to ``target``; MAKING_SAFE and DONE come from a "done" body."""
     if target is S.STOPPING:
         m.stop()
     elif target is not S.STARTING:
@@ -82,7 +149,7 @@ def drive(m: RunMachine, target: RunState) -> None:
             m.made_safe()
 
 
-def machine_in(state: RunState) -> tuple[RunMachine, list[Change]]:
+def machine_in(state: RunState) -> tuple[Drive, list[Change]]:
     m, changes = make()
     if state is S.ABORTED:
         m.started()
@@ -98,7 +165,7 @@ def machine_in(state: RunState) -> tuple[RunMachine, list[Change]]:
     return m, changes
 
 
-def call(m: RunMachine, action: str):
+def call(m: Drive, action: str):
     if action == "body_ended":
         return m.body_ended("done")
     return getattr(m, action)()
@@ -111,20 +178,21 @@ def test_transition_table(state, action):
     before = len(changes)
     expected = TABLE[state][action]
     if expected == RAISES:
-        with pytest.raises(
-            IllegalTransition, match=f"r1: cannot .* while {state.value}"
-        ):
-            call(m, action)
+        denied = call(m, action)
+        assert isinstance(denied, Denied)
+        assert denied.code == "wrong-state"
+        assert denied.text.startswith("r1: cannot ")
+        assert denied.text.endswith(f" while {state.value}")
         assert m.state is state
         assert len(changes) == before
     elif expected == NOOP:
         result = call(m, action)
-        assert result is (False if action == "stop" else None)
+        assert result is (False if action == "stop" else True)
         assert m.state is state
         assert len(changes) == before
     else:
         result = call(m, action)
-        assert result is (True if action == "stop" else None)
+        assert result is True
         assert m.state is expected
         assert len(changes) == before + 1
         assert (changes[-1].old, changes[-1].new) == (state, expected)
@@ -139,9 +207,7 @@ def test_first_change_is_starting_at_once():
 
 def test_illegal_transition_message():
     m, _ = make()
-    with pytest.raises(IllegalTransition) as info:
-        m.pause()
-    assert str(info.value) == "r1: cannot pause while starting"
+    assert m.pause() == Denied("wrong-state", "r1: cannot pause while starting")
 
 
 def test_stop_sets_stop_requested():
@@ -263,52 +329,12 @@ def test_stop_while_starting_then_started_is_silent():
     assert [c.new for c in changes] == [S.STARTING, S.STOPPING]
 
 
-def test_callback_may_call_stop_and_read_state():
-    seen: list[tuple[RunState, bool]] = []
-    changes: list[Change] = []
-
-    def on_change(change: Change) -> None:
-        changes.append(change)
-        if change.new is S.STARTING:
-            return  # delivered inside the constructor, before ``machine`` is bound
-        seen.append((machine.state, machine.stop_requested))
-        if change.new is S.RUNNING:
-            assert machine.stop() is True
-
-    machine = RunMachine("r1", on_change)
-    done = threading.Thread(target=machine.started)
-    done.start()
-    done.join(timeout=5)
-    assert not done.is_alive(), "deadlock"
-    assert [(c.old, c.new) for c in changes] == [
-        (None, S.STARTING),
-        (S.STARTING, S.RUNNING),
-        (S.RUNNING, S.STOPPING),
-    ]
-    assert [stopped for _, stopped in seen] == [
-        False,
-        True,
-    ]  # the second read follows the stop made inside the first
-    assert machine.state is S.STOPPING
-
-
-def test_concurrent_stops_emit_one_change():
+def test_the_same_event_twice_changes_once():
+    """What a thread pool of stops comes to: the second Stop is told False and changes nothing."""
     m, changes = make()
     m.started()
-    n = 32
-    barrier = threading.Barrier(n)
-    results: list[bool] = []
-
-    def worker() -> None:
-        barrier.wait()
-        results.append(m.stop())
-
-    threads = [threading.Thread(target=worker) for _ in range(n)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join(timeout=5)
+    results = [m.stop() for _ in range(32)]
     assert results.count(True) == 1
-    assert results.count(False) == n - 1
+    assert results.count(False) == 31
     assert [c.new for c in changes].count(S.STOPPING) == 1
     assert m.state is S.STOPPING

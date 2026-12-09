@@ -156,7 +156,7 @@ class Actor:
         if self._closed:
             raise Refused("The runner is closed.", "closed")
         ticket = Ticket()
-        self._inbox.put(replace(event, ticket=ticket))  # type: ignore[type-var]
+        self.send(replace(event, ticket=ticket))  # type: ignore[type-var]
         interrupted: KeyboardInterrupt | None = None
         while True:
             try:

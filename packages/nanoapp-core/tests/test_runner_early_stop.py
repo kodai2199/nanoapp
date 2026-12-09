@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import bench as bench_module, errors, runner as runner_module, table
-from nanoapp_core.runstate import RunMachine, RunState
+from nanoapp_core.actor import Actor
+from nanoapp_core.runstate import RunState, StopRequested, WorkerUp
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
@@ -95,10 +96,34 @@ def raise_ctrl_c():
     raise KeyboardInterrupt
 
 
+def patch_send(monkeypatch, kind, before=None, after=None):
+    """Run `before` / `after` around the sending of an event of class `kind` to a runner's actor
+    (the seam where the run's state machine was once patched)."""
+    real = Actor.send
+
+    def send(self, event):
+        mine = isinstance(event, kind)
+        if mine and before is not None:
+            before(self, event)
+        real(self, event)
+        if mine and after is not None:
+            after(self, event)
+
+    monkeypatch.setattr(Actor, "send", send)
+
+
+def site_id(site):
+    return getattr(site[1], "__name__", site[1])
+
+
 def interrupt_in(monkeypatch, cls, name):
-    """A second Ctrl+C that lands inside `cls.name` the first time main calls it."""
-    real = getattr(cls, name, None)
+    """A second Ctrl+C that lands inside `cls.name` the first time main calls it; a class as
+    `name` is an event the actor is sent."""
     fire = once(raise_ctrl_c)
+    if isinstance(name, type):
+        patch_send(monkeypatch, name, before=lambda actor, event: fire())
+        return
+    real = getattr(cls, name, None)
 
     def wrapper(*args, **kwargs):
         fire()
@@ -141,14 +166,12 @@ def test_a_stop_while_start_runs_ends_aborted_at_zero_volts(
 
         monkeypatch.setattr(runner_module.environments, "ensure", ensure)
     else:
-        real_started = RunMachine.started
 
-        def started(machine):
+        def started(actor, event):
             wait_for_voltage(directory)
             interrupt(runner, how)
-            return real_started(machine)
 
-        monkeypatch.setattr(RunMachine, "started", started)
+        patch_send(monkeypatch, WorkerUp, before=started)
 
     save = SaveTo(
         tmp_path / "data" / "Project", user=USER, project_name="Project", name="early"
@@ -202,19 +225,17 @@ def test_ctrl_c_before_anything_began_touches_nothing(make, tmp_path, monkeypatc
 
 
 def first_ctrl_c_when_running(monkeypatch, directory, runner):
-    real_started = RunMachine.started
 
-    def started(machine):
+    def started(actor, event):
         wait_for_voltage(directory)
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(RunMachine, "started", started)
-    return real_started
+    patch_send(monkeypatch, WorkerUp, before=started)
 
 
 SECOND = [
     (WorkerProcess, "kill"),
-    (RunMachine, "stop"),
+    (Actor, StopRequested),
     (runner_module.Runner, "_claim"),
     (runner_module.Runner, "_launch"),
     (runner_module.Runner, "_start_over"),
@@ -222,7 +243,7 @@ SECOND = [
 ]
 
 
-@pytest.mark.parametrize("site", SECOND, ids=lambda site: site[1])
+@pytest.mark.parametrize("site", SECOND, ids=site_id)
 def test_a_second_ctrl_c_inside_the_safe_path_still_ends_safe(
     make, tmp_path, monkeypatch, site
 ):
@@ -248,8 +269,8 @@ def test_a_second_ctrl_c_inside_the_safe_path_still_ends_safe(
 
 @pytest.mark.parametrize(
     "site",
-    [(RunMachine, "stop"), (runner_module.Runner, "_start_over")],
-    ids=lambda s: s[1],
+    [(Actor, StopRequested), (runner_module.Runner, "_start_over")],
+    ids=site_id,
 )
 def test_a_ctrl_c_just_after_begin_returns_ends_safe_and_a_second_is_held(
     make, tmp_path, monkeypatch, site
@@ -407,11 +428,11 @@ def test_an_error_in_the_runner_after_the_experiment_started_ends_safe(
     directory = tmp_path / "m"
     calls = watch(runner)
 
-    def started(machine):
+    def started(actor, event):
         wait_for_voltage(directory)  # the experiment is setting voltages
         raise RuntimeError("the runner broke")
 
-    monkeypatch.setattr(RunMachine, "started", started)
+    patch_send(monkeypatch, WorkerUp, before=started)
     save = SaveTo(
         tmp_path / "data" / "Project", user=USER, project_name="Project", name="err"
     )

@@ -19,7 +19,7 @@ La riga dice da dove viene il plugin, poi la sua versione e i suoi sistemi quand
 | **Incluso in NanoApp**{.ui} | Un plugin che arriva con l'app: la curva di trasferimento, la curva I-V, il source meter simulato e il lock-in simulato. È di sola lettura e si aggiorna quando si aggiorna l'app. Lo puoi nascondere, non rimuovere. |
 | **Git**{.ui} | Un plugin che hai aggiunto da un indirizzo Git. NanoApp ne tiene una copia nella tua cartella dei plugin e mostra il tag o il ramo. |
 | **Cartella**{.ui} | Un plugin che hai aggiunto da una cartella. NanoApp usa la cartella dov'è, quindi il suo autore può modificarla sul posto. La riga mostra il percorso. |
-| **La tua cartella dei plugin**{.ui} | Un plugin che hai messo tu nella cartella `plugins` della cartella delle impostazioni di NanoApp. |
+| **Cartella dei plugin dell’utente**{.ui} | Un plugin che hai messo tu nella cartella `plugins` della cartella delle impostazioni di NanoApp. |
 | **Nella copia del progetto**{.ui} | Solo quando avvii NanoApp da una copia del suo repository: i plugin di quella copia. |
 
 Lo stato è uno di questi:
@@ -37,7 +37,7 @@ Un plugin con un aggiornamento disponibile mostra **aggiornamento: v0.3.0** (il 
 
 ## Aggiungere da una cartella {#add-folder}
 
-Premi **Aggiungi da una cartella…**{.ui}, scegli la cartella del plugin nella finestra **Scegli la cartella del plugin**{.ui} e
+Premi **Aggiungi da una cartella…**{.ui}, scegli la cartella del plugin nella finestra **Scegliere la cartella del plugin**{.ui} e
 il plugin entra nell'elenco. La cartella deve contenere un plugin: un `pyproject.toml` con una tabella `[tool.nanoapp]`. Se non
 è così, NanoApp lo dice e non aggiunge nulla.
 

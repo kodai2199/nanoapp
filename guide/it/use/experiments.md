@@ -35,7 +35,7 @@ I motivi che puoi incontrare, e che cosa fare:
 | **smu1 non è connesso** | Connetti lo strumento sul banco. |
 | **gate non ha limiti** oppure **ha limiti incompleti** | Imposta i tre limiti di sicurezza, oppure accetta di lavorare senza limiti. |
 | **gate è a 2.000 V: porta prima le uscite a zero** | Premi **Tutte le uscite a 0 V**{.ui}. |
-| **Sources 1 lasciato acceso a 0.500 V: azzeralo dal banco** | Una misura precedente ha lasciato acceso quel canale. Premi **Azzera**{.ui} sul banco (vedi [Un canale lasciato acceso](bench.md#kept)). |
+| **Sources 1 lasciato acceso a 0.500 V: azzerarlo dal banco** | Una misura precedente ha lasciato acceso quel canale. Premi **Azzera**{.ui} sul banco (vedi [Un canale lasciato acceso](bench.md#kept)). |
 | **Una misura è in corso: Curva di trasferimento** | Aspetta che finisca, oppure vai alla misura con **Vai alla misura**{.ui}. |
 | **NON in sicurezza: smu1 potrebbe essere ancora sotto tensione** | Guarda lo strumento e portalo a zero sul banco. |
 | **Plugin non ancora preparato (solo la prima volta)** | Premi **Prepara**{.ui}; vedi sotto. |

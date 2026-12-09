@@ -171,3 +171,12 @@ def test_a_done_that_raises_is_refused_not_lost(probe: Probe) -> None:
     probe.launch("k", lambda: 1, done=done)
     wait_for(lambda: bool(told))
     assert told == [("k", "internal", "in done")]
+
+
+def test_join_launches_waits_for_the_threads_in_flight(probe: Probe) -> None:
+    gate = threading.Event()
+    probe.launch("k", lambda: gate.wait(20), done=lambda outcome: None)
+    assert probe.join_launches(0.05) is False
+    gate.set()
+    assert probe.join_launches(5.0) is True
+    wait_for(lambda: not probe.launching())

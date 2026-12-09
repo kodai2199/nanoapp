@@ -175,6 +175,7 @@ class _Launch:
         self.failed: Callable[[BaseException], None] | None = None
         self.outcome: Any = None
         self.error: BaseException | None = None
+        self.thread: threading.Thread | None = None
 
 
 def _nothing() -> None:
@@ -242,17 +243,27 @@ class Bridge(QObject, metaclass=_Kit):
         job = _Launch(key, stamp, work)
         job.done, job.failed = done, failed
         self._flying.add(job)
-        threading.Thread(
+        job.thread = threading.Thread(
             target=_run_launch,
             args=(weakref.ref(self), job),
             name=f"nanoapp-{key}",
             daemon=True,
-        ).start()
+        )
+        job.thread.start()
 
     def drop_launches(self) -> None:
         """Forget what is in flight: no result lands, of any key."""
         for key in self._stamps:
             self._stamps[key] += 1
+
+    def join_launches(self, timeout: float) -> bool:
+        """Wait up to ``timeout`` seconds for the threads of what is in flight; True if all ended."""
+        for job in list(self._flying):
+            if job.thread is not None:
+                job.thread.join(timeout)
+        return not any(
+            j.thread is not None and j.thread.is_alive() for j in self._flying
+        )
 
     def launching(self, key: str | None = None) -> bool:
         """Whether a launch (of ``key``, or any) has not landed yet."""

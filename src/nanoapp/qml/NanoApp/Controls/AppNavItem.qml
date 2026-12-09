@@ -33,16 +33,8 @@ AppRow {
         border.width: root.selected || root.focusShown ? Theme.borderWidth : 0
         border.color: Theme.accent
 
-        Rectangle {
-            objectName: "selectionRing"
+        SelectionRing {
             visible: root.focusShown
-            anchors.fill: parent
-            anchors.margins: -Theme.selectionRingWidth
-            radius: parent.radius + Theme.selectionRingWidth
-            color: Theme.clear
-            border.width: Theme.selectionRingWidth
-            border.color: Theme.accentRing
-            z: -1
         }
     }
 

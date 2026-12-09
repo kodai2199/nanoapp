@@ -51,16 +51,8 @@ AppRow {
         border.color: root.selected || root.focusShown ? Theme.accent
             : root.unreadable ? Theme.danger : root.hot ? Theme.dividerStrong : Theme.divider
 
-        Rectangle {
-            objectName: "selectionRing"
+        SelectionRing {
             visible: root.focusShown
-            anchors.fill: parent
-            anchors.margins: -Theme.selectionRingWidth
-            radius: parent.radius + Theme.selectionRingWidth
-            color: Theme.clear
-            border.width: Theme.selectionRingWidth
-            border.color: Theme.accentRing
-            z: -1
         }
     }
 

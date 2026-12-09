@@ -39,6 +39,9 @@ COMPONENTS: dict[str, str] = {
         'AppChoiceList { width: 300; items: [{ text: "One", icon: "folder" }, { text: "Two" }] }'
     ),
     "AppCard": 'AppCard { width: 300; title: "Details"; AppLabel { text: "Body" } }',
+    "SelectionRing": (
+        "Rectangle { x: 20; y: 20; width: 100; height: 40; radius: 8; SelectionRing { } }"
+    ),
     "AppRow": 'AppRow { width: 300; height: 40; hasMenu: true; accessibleTitle: "Row" }',
     "AppMessage": 'AppMessage { tone: "warning"; text: "Careful"; closeLabel: "Close"; width: 300 }',
     "AppEmptyState": (

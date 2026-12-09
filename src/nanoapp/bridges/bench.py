@@ -4,7 +4,7 @@ One `LiveBench` lives while a project is open. Everything that can wait (finding
 opening, closing) runs on a thread of this bridge; the core calls `on_change` from its own
 threads, and that is forwarded to the GUI thread by a queued signal, where the view is read,
 converted, compared with what QML holds and only what changed is announced. Numbers are
-formatted here, by `format_reading` and `short_number`. A refusal of the core is the signal
+formatted here, by `formatting.reading_parts` and `short_number`. A refusal of the core is the signal
 `refused(action, code, detail)`, except those a field shows in place (`setLimit`, `setValue`);
 the detail is text, JSON for `kept`: `[role, channel, value or null, unit]`.
 """
@@ -21,7 +21,7 @@ import time
 import weakref
 from collections.abc import Callable, Sequence
 from dataclasses import replace
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Any
 
 from nanoapp_core import bench as bench_module
@@ -39,25 +39,14 @@ from nanoapp.bridges.base import Bridge, action, reason, refuse, state
 from nanoapp.bridges.context import AppContext, _no_runs, log
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
+from nanoapp.formatting import finite, reading_parts
 
-DASH = "–"
 COUNTDOWN_MS = 250  # how often `warningRemaining` is read again while a warning is open
 ZERO_POLL = 0.02  # how often the wait for a zero looks at the view
 RUN_WAIT = 10.0  # longest quitting the app waits for a run still going (then it is abandoned by force)
 REST_FROM = 0.02  # a refresh for a change of the core that takes longer (seconds) is followed by a rest
 CLOSE_WAIT = 90.0  # how long a close, or quitting, waits for a job of this bridge (the core's own bound is 60)
 
-_PREFIXES = {
-    -15: "f",
-    -12: "p",
-    -9: "n",
-    -6: "µ",
-    -3: "m",
-    0: "",
-    3: "k",
-    6: "M",
-    9: "G",
-}
 _LOOK = {
     "connected": "ok",
     "preparing": "busy",
@@ -65,7 +54,6 @@ _LOOK = {
     "not reachable": "bad",
     "not responding": "bad",
 }
-_BASE_UNITS = {"V", "A", "Ohm", "Ω", "W", "S", "Hz", "s", "F", "H", "C", "J"}
 _WALL_CLOCK = (
     time.time
 )  # the context's default clock; `_seconds` swaps it for the monotonic one
@@ -80,57 +68,12 @@ _ROLE_WAITS = ("no-limits", "limits-incomplete", "missing", "not-safe", "short")
 _INSTRUMENT_WAITS = ("not-connected", "connecting")
 
 
-def _finite(value: object) -> bool:
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(value)
-    )
-
-
-def _prefixed(unit: str) -> bool:
-    """A unit that carries its SI prefix already ("mV", "nA"): it is not scaled again."""
-    return len(unit) > 1 and unit[0] in "fpnµumkMG" and unit[1:] in _BASE_UNITS
-
-
-def format_reading(
-    value: float | None, unit: str, fixed_volts: bool = True
-) -> tuple[str, str]:
-    """``(number, unit)`` as a person reads a reading; the decimal mark is always a point.
-
-    Volts are fixed, three decimals ("0.100"), unless `fixed_volts` is off (then they scale
-    like anything else: "1.20 mV"); anything else is engineering notation with
-    three significant digits and an SI prefix from f to G on the unit ("48.3", "nA"); an
-    exact zero is "0". A missing or not finite value is a dash with the plain unit. A unit
-    that has a prefix already ("mV") keeps it and the number is not scaled.
-    """
-    if not _finite(value):
-        return DASH, unit
-    assert value is not None
-    if unit == "V" and fixed_volts:
-        text = f"{value:.3f}"
-        return ("0.000" if float(text) == 0 else text), unit
-    if value == 0:
-        return "0", unit
-    number = Decimal(repr(float(value)))
-    # round to three significant digits first, so 999.5e-9 becomes 1.00e-6, not "1000" n
-    rounded = number.quantize(
-        Decimal(1).scaleb(number.adjusted() - 2), rounding=ROUND_HALF_UP
-    )
-    if _prefixed(unit):
-        return format(rounded, "f"), unit
-    project = max(-15, min(9, rounded.adjusted() // 3 * 3)) if unit else 0
-    scaled = rounded.scaleb(-project)
-    text = format(scaled.quantize(Decimal(1).scaleb(scaled.adjusted() - 2)), "f")
-    return text, _PREFIXES[project] + unit
-
-
 def short_number(value: float | None) -> str:
     """The shortest text that reads back to the same number ("25", "0.01"); "" for none.
 
     No exponent between 1e-9 and 1e9 ("0.00001", not "1e-05").
     """
-    if not _finite(value):
+    if not finite(value):
         return ""
     text = repr(float(value))  # type: ignore[arg-type]
     if "e" in text and 1e-9 <= abs(value) < 1e9:  # type: ignore[operator]
@@ -151,7 +94,7 @@ def _detail(detail: object) -> str:
 def _kept_parts(detail: object) -> list[Any]:
     """The detail of the refusal `kept` as `[role, channel, value, unit]`: the screen words it."""
     role, channel, value, unit = (list(detail) + [None] * 4)[:4]  # type: ignore[call-overload]
-    number = float(value) if _finite(value) else None
+    number = float(value) if finite(value) else None
     return [str(role or ""), str(channel or ""), number, str(unit or "")]
 
 
@@ -198,7 +141,7 @@ def _empty() -> dict[str, Any]:
 def _output(role: RoleView, unit: str) -> dict[str, str]:
     """What the bench last set by hand on the channel, shown like a reading; the unit is
     the declaration's (none shown for a kind that declares none)."""
-    value, shown = format_reading(role.output, unit)
+    value, shown = reading_parts(role.output, unit)
     return {"value": value, "unit": shown}
 
 
@@ -217,7 +160,7 @@ def _kept(found: tuple[float | None, str] | None) -> dict[str, str] | None:
     """What a run left a channel at, shown like a reading; None when it is not kept."""
     if found is None:
         return None
-    value, unit = format_reading(found[0], found[1])
+    value, unit = reading_parts(found[0], found[1])
     return {"value": value, "unit": unit}
 
 
@@ -236,14 +179,14 @@ def _role(
     unit = role.setting.unit if role.setting is not None else ""
     readings = []
     for item in role.readings:
-        value, shown = format_reading(item.value, item.unit)
+        value, shown = reading_parts(item.value, item.unit)
         is_set = role.setting is not None and item.name == role.setting.name
         readings.append(
             {"name": item.name, "value": value, "unit": shown, "set": is_set}
         )
     scaled = []
     for item in role.readings:
-        value, shown = format_reading(item.value, item.unit, fixed_volts=False)
+        value, shown = reading_parts(item.value, item.unit, fixed_volts=False)
         scaled.append(
             {
                 "name": item.name,
@@ -487,7 +430,7 @@ def _list(item: Any, view: BenchView, language: str) -> dict[str, Any]:
 
 def _kept_channel(item: KeptChannel) -> dict[str, str]:
     """One channel a run left on, for the question asked when leaving."""
-    value, unit = format_reading(item.value, item.unit)
+    value, unit = reading_parts(item.value, item.unit)
     return {
         "instrument": item.instrument,
         "channel": item.channel or "",
@@ -613,7 +556,7 @@ def _not_safe(items: Any, view: BenchView | None = None) -> list[dict[str, Any]]
     """
     found = []
     for n in items:
-        value, unit = ("", "") if n.value is None else format_reading(n.value, n.unit)
+        value, unit = ("", "") if n.value is None else reading_parts(n.value, n.unit)
         found.append(
             {
                 "role": n.role,

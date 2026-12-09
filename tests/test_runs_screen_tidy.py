@@ -867,3 +867,40 @@ def test_the_trash_button_of_the_page_asks_first(
     screen.key(Qt.Key.Key_Escape)
     sheet_gone(screen, "trashRunDialog")
     assert trashed == [] and screen.is_opened()
+
+
+def test_the_row_of_the_run_that_is_going_counts_its_points_live(
+    runs_screen: Make,
+) -> None:
+    """The file has no points until the run ends: the row says what the run bar says."""
+
+    def prepare(project: Path) -> None:
+        quick_run(
+            project / "now", started=stamp(0), state="running", ended=None, name="S0"
+        )
+        quick_run(project / "old", started=stamp(5), name="S1")
+
+    screen = runs_screen(prepare)
+    going = (screen.project / "now").resolve()
+    screen.runs._context.active_runs = lambda: {going}
+    screen.runs.reload()
+    screen.settle_list()
+    screen.wait(
+        lambda: any(row["ending"] == "running" for row in screen.rows()), "going"
+    )
+    index = [row["ending"] for row in screen.rows()].index("running")
+
+    def points() -> str:
+        row = screen.items("runRow")[index].item()
+        return str(cell(row, "points").property("text"))
+
+    assert points() == "0", "nothing counted yet"
+    run = screen.shown.bridges.run
+    run._set(busy=True, state="running", points=2700, doneCount=2700, total=20001)
+    run._set(progress=2700 / 20001)
+    screen.wait(lambda: points() == "2700", "the live count")
+    run._set(doneCount=2800, points=2800)
+    screen.wait(lambda: points() == "2800", "the count follows")
+    other = [i for i, row in enumerate(screen.rows()) if row["ending"] != "running"][0]
+    old = screen.items("runRow")[other].item()
+    assert cell(old, "points").property("text") == str(screen.rows()[other]["points"])

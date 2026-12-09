@@ -186,3 +186,23 @@ def test_join_launches_waits_for_the_work_and_names_what_stays(probe: Probe) -> 
     assert probe.join_launches(0.05) == ["slow"]
     gate.set()
     assert probe.join_launches(5.0) == []
+
+
+def test_drop_launches_of_some_keys_leaves_the_others(probe: Probe) -> None:
+    landed: list[str] = []
+    probe.launch("a", lambda: "a", landed.append)
+    probe.launch("b", lambda: "b", landed.append)
+    probe.drop_launches("a")
+    wait_for(lambda: not probe.launching())
+    wait_for(lambda: landed == ["b"])
+
+
+def test_a_flying_launch_holds_no_qobject_for_its_thread_to_drop(probe: Probe) -> None:
+    from tests.test_bridges_bench_notifier import reaches_qobject
+
+    gate = threading.Event()
+    probe.launch("slow", gate.wait, lambda _: probe.rows)
+    jobs = list(probe._flying)
+    assert jobs and not any(reaches_qobject(job.work) for job in jobs)
+    gate.set()
+    wait_for(lambda: not probe.launching())

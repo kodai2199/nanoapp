@@ -260,7 +260,7 @@ def install(kind: str) -> Callable[[], None]:
 
 def _install_view(bridge: Any, kind: str) -> Callable[[], None]:
     """Make the `Runs` bridge start in scope `all`, or select three rows once listed."""
-    load, done = bridge._load, bridge._done_list  # noqa: SLF001
+    load, done = bridge._load, bridge._listed  # noqa: SLF001
     if kind in ("all", "all-selected"):
 
         def scoped(self: Any) -> None:
@@ -272,16 +272,16 @@ def _install_view(bridge: Any, kind: str) -> Callable[[], None]:
         bridge._load = scoped  # noqa: SLF001
     if kind in ("selected", "all-selected"):
 
-        def listed(self: Any, job: Any) -> None:
-            done(self, job)
+        def listed(self: Any, outcome: Any) -> None:
+            done(self, outcome)
             rows = self.rows
             if len(rows) >= 3 and not self.selection:
                 self.select(rows[0]["folder"])
                 self.extendTo(rows[2]["folder"])
 
-        bridge._done_list = listed  # noqa: SLF001
+        bridge._listed = listed  # noqa: SLF001
 
     def undo() -> None:
-        bridge._load, bridge._done_list = load, done  # noqa: SLF001
+        bridge._load, bridge._listed = load, done  # noqa: SLF001
 
     return undo

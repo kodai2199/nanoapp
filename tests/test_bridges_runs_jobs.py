@@ -52,7 +52,7 @@ def test_a_run_being_opened_when_the_project_is_left_is_dropped(rig, held) -> No
     until(gate.started.is_set, what="the slow job")
     assert project.bridges.shell.chooseProject(make_other(project))
     gate.let_go()
-    until(lambda: not project.runs._jobs, what="the job's end delivered")
+    until(lambda: not project.runs.launching(), what="the job's end delivered")
     assert (
         project.runs.opened == {}
         and project.runs.plots == []
@@ -76,7 +76,7 @@ def test_closing_the_run_while_it_is_being_read_drops_the_result(rig, held) -> N
     until(gate.started.is_set, what="the slow job")
     project.runs.close()
     gate.let_go()
-    until(lambda: not project.runs._jobs, what="the job's end delivered")
+    until(lambda: not project.runs.launching(), what="the job's end delivered")
     assert project.runs.opened == {}
 
 
@@ -88,7 +88,7 @@ def test_a_newer_open_wins_over_an_older_one(rig, held) -> None:
     project.runs.open(str(first))
     until(gate.started.is_set, what="the first job")
     gate.let_go()
-    until(lambda: not project.runs._jobs, what="the first")
+    until(lambda: not project.runs.launching(), what="the first")
     project.runs.close()
     project.runs.open(str(second))
     until(lambda: project.runs.opened.get("name") == "B", what="the second")
@@ -109,7 +109,7 @@ def test_shutdown_waits_for_a_job_and_never_delivers_its_result(rig, held) -> No
         project.runs.shutdown()  # waits until the timer lets the job go
     finally:
         timer.join()
-    assert not project.runs._jobs
+    assert not project.runs.launching()
     assert project.runs.rows == []  # the result is left unread
     project.runs.release()
 
@@ -128,7 +128,7 @@ def test_shutdown_does_not_wait_for_ever_for_a_job_that_does_not_end(
     project.runs.release()
     gate.let_go()  # the stray job ends into a released bridge
     until(
-        lambda: not any(t.name == "nanoapp-runs-list" for t in threading.enumerate()),
+        lambda: not any(t.name == "nanoapp-list" for t in threading.enumerate()),
         what="the thread",
     )
     assert project.runs.rows == []
@@ -139,7 +139,7 @@ def test_a_bridge_shut_down_starts_no_more_jobs(rig) -> None:
     project.settle()
     project.runs.shutdown()
     project.runs.reload()
-    assert not project.runs._jobs and not project.runs.loading
+    assert not project.runs.launching() and not project.runs.loading
     project.runs.release()
 
 
@@ -154,50 +154,18 @@ def test_a_job_holds_no_qobject_and_its_end_is_told_on_the_window_thread(
     project.settle()
     gate = held("_read_list")
     told: list[int] = []
-    real = project.runs._relay._on_job
-
-    def on_job(job) -> None:
-        told.append(threading.get_ident())
-        real(job)
-
-    project.runs._relay._on_job = on_job
+    project.runs.rowsChanged.connect(lambda: told.append(threading.get_ident()))
     project.runs.reload()
     until(gate.started.is_set, what="the job")
     # A reload is two jobs: the list and the latest runs (the Overview's card).
-    jobs = list(project.runs._jobs)
+    jobs = list(project.runs._flying)
     assert jobs
     for job in jobs:
-        assert not reaches_qobject(job.on_done) and not reaches_qobject(job.work)
+        assert not reaches_qobject(job.work)
     gate.let_go()
-    until(lambda: not project.runs._jobs, what="the jobs' end")
+    until(lambda: not project.runs.launching(), what="the jobs' end")
     assert told and set(told) == {threading.get_ident()}
     assert paths(project.runs.rows) == ["a"]
-
-
-def test_the_last_reference_to_a_notifier_dropped_on_a_thread_destroys_no_qobject(
-    rig,
-) -> None:
-    import shiboken6
-
-    project = rig()
-    relay = weakref.ref(project.runs._relay)
-    holder = [project.runs._notifier]
-    project.runs._notifier = runs_module._Notifier(project.runs._relay)
-    dropped: list[int] = []
-
-    def release() -> None:
-        holder.clear()
-        dropped.append(threading.get_ident())
-
-    worker = threading.Thread(target=release)
-    worker.start()
-    worker.join()
-    assert dropped and dropped[0] != threading.get_ident()
-    assert (
-        relay() is not None
-        and shiboken6.isValid(relay())
-        and shiboken6.isValid(project.runs)
-    )
 
 
 def test_a_notifier_whose_bridge_is_gone_does_nothing(qapp: object) -> None:

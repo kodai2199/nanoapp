@@ -457,25 +457,16 @@ Module {
         Property { name: "rows"; type: "QVariantList"; notify: "rowsChanged"; index: 0; isReadonly: true }
         Property { name: "latest"; type: "QVariantList"; notify: "latestChanged"; index: 1; isReadonly: true }
         Property { name: "runCount"; type: "int"; notify: "runCountChanged"; index: 2; isReadonly: true }
-        Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 3 }
-        Property { name: "scope"; type: "QString"; notify: "scopeChanged"; index: 4 }
-        Property { name: "selection"; type: "QVariantList"; notify: "selectionChanged"; index: 5; isReadonly: true }
-        Property { name: "total"; type: "int"; notify: "totalChanged"; index: 6; isReadonly: true }
-        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 7; isReadonly: true }
-        Property { name: "opened"; type: "QVariantMap"; notify: "openedChanged"; index: 8; isReadonly: true }
-        Property { name: "plots"; type: "QVariantList"; notify: "plotsChanged"; index: 9; isReadonly: true }
-        Property { name: "log"; type: "QVariantList"; notify: "logChanged"; index: 10; isReadonly: true }
-        Signal { name: "rowsChanged" }
-        Signal { name: "latestChanged" }
-        Signal { name: "runCountChanged" }
+        Property { name: "selection"; type: "QVariantList"; notify: "selectionChanged"; index: 3; isReadonly: true }
+        Property { name: "total"; type: "int"; notify: "totalChanged"; index: 4; isReadonly: true }
+        Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 5; isReadonly: true }
+        Property { name: "opened"; type: "QVariantMap"; notify: "openedChanged"; index: 6; isReadonly: true }
+        Property { name: "plots"; type: "QVariantList"; notify: "plotsChanged"; index: 7; isReadonly: true }
+        Property { name: "log"; type: "QVariantList"; notify: "logChanged"; index: 8; isReadonly: true }
+        Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 9 }
+        Property { name: "scope"; type: "QString"; notify: "scopeChanged"; index: 10 }
         Signal { name: "filterChanged" }
         Signal { name: "scopeChanged" }
-        Signal { name: "selectionChanged" }
-        Signal { name: "totalChanged" }
-        Signal { name: "loadingChanged" }
-        Signal { name: "openedChanged" }
-        Signal { name: "plotsChanged" }
-        Signal { name: "logChanged" }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
@@ -488,6 +479,15 @@ Module {
             Parameter { name: "arg3"; type: "QString" }
             Parameter { name: "arg4"; type: "QVariantMap" }
         }
+        Signal { name: "rowsChanged" }
+        Signal { name: "latestChanged" }
+        Signal { name: "runCountChanged" }
+        Signal { name: "selectionChanged" }
+        Signal { name: "totalChanged" }
+        Signal { name: "loadingChanged" }
+        Signal { name: "openedChanged" }
+        Signal { name: "plotsChanged" }
+        Signal { name: "logChanged" }
         Method { name: "reload" }
         Method {
             name: "select"

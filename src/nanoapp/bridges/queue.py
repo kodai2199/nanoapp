@@ -721,7 +721,7 @@ class Queue(Bridge):
     def release(self) -> None:
         """Cut what the bridge keeps itself (see `Running.close`)."""
         self._shut = True
-        self.drop_launches()
+        self.release_launches()
         self._run.queue_on = _no
         self.leaving = _no
         self._later.clear()

@@ -172,8 +172,6 @@ class _Launch:
         self.key = key
         self.stamp = stamp
         self.work: Callable[[], Any] = work
-        self.done: Callable[[Any], None] | None = None
-        self.failed: Callable[[BaseException], None] | None = None
         self.outcome: Any = None
         self.error: BaseException | None = None
         self.thread: threading.Thread | None = None
@@ -217,7 +215,8 @@ class Bridge(QObject, metaclass=_Kit):
             key: copy.copy(one.default) for key, one in self._states.items()
         }
         self._stamps: dict[str, int] = {}
-        self._flying: set[_Launch] = set()
+        # a launch -> what lands it; held here, never by the thread, which must not keep the bridge
+        self._flying: dict[_Launch, tuple[Any, Any]] = {}
         self._landed.connect(self._land, Qt.ConnectionType.QueuedConnection)
 
     def __setattr__(self, name: str, value: Any) -> None:
@@ -249,8 +248,7 @@ class Bridge(QObject, metaclass=_Kit):
         """
         stamp = self._stamps[key] = self._stamps.get(key, 0) + 1
         job = _Launch(key, stamp, work)
-        job.done, job.failed = done, failed
-        self._flying.add(job)
+        self._flying[job] = (done, failed)
         job.thread = threading.Thread(
             target=_run_launch,
             args=(weakref.ref(self), job),
@@ -259,10 +257,16 @@ class Bridge(QObject, metaclass=_Kit):
         )
         job.thread.start()
 
-    def drop_launches(self) -> None:
-        """Forget what is in flight: no result lands, of any key."""
-        for key in self._stamps:
-            self._stamps[key] += 1
+    def drop_launches(self, *keys: str) -> None:
+        """Forget what is in flight under ``keys`` (any key if none): no result lands."""
+        for key in keys or list(self._stamps):
+            self._stamps[key] = self._stamps.get(key, 0) + 1
+
+    def release_launches(self) -> None:
+        """For a closing bridge: nothing in flight lands, and nothing it would call is held
+        (the bridge then dies by reference counting, on the GUI thread)."""
+        self.drop_launches()
+        self._flying.clear()
 
     def launching(self, key: str | None = None) -> bool:
         """Whether a launch (of ``key``, or any) has not landed yet."""
@@ -275,21 +279,25 @@ class Bridge(QObject, metaclass=_Kit):
         for job in list(self._flying):
             if job.thread is not None:
                 job.thread.join(max(0.0, end - time.monotonic()))
+                if not job.thread.is_alive():
+                    self._flying.pop(
+                        job, None
+                    )  # over: its landing is no longer waited for
         return sorted(
             {job.key for job in self._flying if job.thread and job.thread.is_alive()}
         )
 
     @Slot(object)
     def _land(self, job: _Launch) -> None:
-        self._flying.discard(job)
+        done, failed = self._flying.pop(job, (None, None))
         if job.stamp != self._stamps.get(job.key):
             return
         try:
             if job.error is None:
-                assert job.done is not None
-                job.done(job.outcome)
-            elif job.failed is not None:
-                job.failed(job.error)
+                assert done is not None
+                done(job.outcome)
+            elif failed is not None:
+                failed(job.error)
             else:
                 raise job.error
         except (

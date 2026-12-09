@@ -1055,7 +1055,7 @@ def test_the_newest_use_values_request_wins_over_an_older_slower_one(
     project.runs.useValues(str(new))
     until(lambda: wanted, what="the newer request")
     gate.set()
-    until(lambda: not project.runs._jobs, what="both jobs ended")
+    until(lambda: not project.runs.launching(), what="both jobs ended")
     assert wanted == ["NEW"]
 
 

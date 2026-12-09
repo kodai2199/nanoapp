@@ -451,6 +451,19 @@ class Queue(Bridge):
             self._refuse(action, "plugin-changing", [name])
         return bool(name)
 
+    def _follows(self) -> bool:
+        """The form is another experiment's than the run that goes: Start waits for the run's
+        end, so what is lined up from here goes on after it."""
+        return self._run.busy and not self._run.runShown
+
+    @staticmethod
+    def _then_run(queue: Any, follow: bool, added: Any) -> Any:
+        """`added` (what the core gave), and the queue on when `follow` and it is not yet."""
+        view = queue.view()
+        if follow and not view.on and view.held is None:
+            queue.run()
+        return added
+
     @action("add")
     def add(self) -> None:
         """Line up the form as it is now: the check is Start's."""
@@ -458,7 +471,10 @@ class Queue(Bridge):
         request = self._request("add") if queue is not None else None
         if request is None:
             return
-        self._submit("add", None, lambda: queue.add(request))
+        follow = self._follows()
+        self._submit(
+            "add", None, lambda: self._then_run(queue, follow, queue.add(request))
+        )
 
     @action("addSeries", str, str, bool)
     def addSeries(self, target: str, text: str, waitBetween: bool = False) -> None:
@@ -468,11 +484,14 @@ class Queue(Bridge):
         request = self._request("addSeries") if queue is not None else None
         if request is None:
             return
+        follow = self._follows()
         self._submit(
             "addSeries",
             target,
-            lambda: queue.add_series(
-                request, target, text, wait_between=bool(waitBetween)
+            lambda: self._then_run(
+                queue,
+                follow,
+                queue.add_series(request, target, text, wait_between=bool(waitBetween)),
             ),
         )
 

@@ -7,7 +7,8 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from nanoapp.bridges.bench import DASH, convert, format_reading, short_number
+from nanoapp.bridges.bench import convert, short_number
+from nanoapp.formatting import DASH, reading_parts
 from nanoapp_core.live import (
     Choice,
     InstrumentView,
@@ -70,12 +71,12 @@ READINGS = [
 
 @pytest.mark.parametrize(("value", "unit", "text", "shown"), READINGS)
 def test_the_number_formatter(value: Any, unit: str, text: str, shown: str) -> None:
-    assert format_reading(value, unit) == (text, shown)
+    assert reading_parts(value, unit) == (text, shown)
 
 
 def test_the_formatter_never_uses_a_comma() -> None:
     assert "," not in "".join(
-        sum((list(format_reading(v, "A")) for v in (1.5e-3, 2.5)), [])
+        sum((list(reading_parts(v, "A")) for v in (1.5e-3, 2.5)), [])
     )
 
 

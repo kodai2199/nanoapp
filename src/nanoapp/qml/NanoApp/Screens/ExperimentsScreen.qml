@@ -107,7 +107,7 @@ FocusScope {
             root.goTo("bench") // lint-ok: a code, not shown
         } else if (action === "run") {
             const name = offer.blocker.detail[0]
-            const going = root.offers.find(item => item.name === name)?.ref ?? Run.experiment.ref ?? offer.ref
+            const going = root.offers.find(item => item.name === name)?.ref ?? (Run.runRef !== "" ? Run.runRef : offer.ref)
             Experiments.open(going)
         } else if (action === "prepare") {
             Experiments.prepare(offer.ref)

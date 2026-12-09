@@ -19,17 +19,26 @@ FocusScope {
     readonly property var experiment: Run.experiment
     readonly property var parameters: root.experiment.parameters ?? []
     readonly property var blocker: Run.blocker
-    readonly property bool going: Run.busy
+    // The run is one, whatever experiment is shown: this page shows it only when it is this
+    // experiment's (`Run.runShown`); another one shows its own form and, while the run goes, a note.
+    readonly property bool mine: Run.runShown
+    readonly property bool elsewhere: Run.busy && !root.mine
+    readonly property string runState: root.mine ? Run.state : "idle" // lint-ok: the bridge's state name, not shown
+    readonly property var result: root.mine ? Run.result : ({})
+    readonly property var runPlots: root.mine ? Run.plots : []
+    readonly property bool going: Run.busy && root.mine
+    // The form is the running one's: locked. Another experiment's form stays free, to set up the next measurement.
+    readonly property bool formLocked: Run.locked && root.mine
     // A run has ended (`Run.result` is {} until then) and nothing goes now: the result line, its actions.
-    readonly property bool ended: Run.result.state !== undefined
+    readonly property bool ended: root.result.state !== undefined
     readonly property bool afterRun: root.ended && !root.going
-    readonly property string outcome: root.ended ? RunWords.outcome(Run.result.state) : ""
+    readonly property string outcome: root.ended ? RunWords.outcome(root.result.state) : ""
     readonly property bool failed: root.outcome === "failed"
-    readonly property bool notSafe: root.ended && (Run.result.safe === false || (Run.result.notSafe ?? []).length > 0)
+    readonly property bool notSafe: root.ended && (root.result.safe === false || (root.result.notSafe ?? []).length > 0)
     readonly property string resultText: root.failed ? qsTr("Stopped by an error") : RunWords.ending(root.outcome)
     // points, time (a finished run only), safe or not, then what was exported (or why not)
     readonly property string resultDetail: {
-        const result = Run.result
+        const result = root.result
         if (result.state === undefined)
             return ""
         const parts = []
@@ -55,7 +64,7 @@ FocusScope {
         return parts.join(" · ")
     }
     // Pause holds a run at its next checkpoint: only one that runs, or one that is held (Resume).
-    readonly property bool canPause: Run.state === "running" || Run.state === "paused"
+    readonly property bool canPause: root.runState === "running" || root.runState === "paused"
     readonly property bool blocked: root.blocker.code !== undefined
     readonly property var line: root.blocked ? ({ text: ExperimentWords.startLine(root.blocker, root.parameters),
         action: ExperimentWords.startAction(root.blocker) }) : ({ text: "", action: "" })
@@ -94,7 +103,7 @@ FocusScope {
     // One tag: the state of the run, and which run of the queue it is while the queue goes.
     readonly property string stateText: {
         const state = root.going ? RunWords.going(Run.state) : root.ended ? (root.notSafe ? RunWords.endingNotSafe(root.outcome) : RunWords.ending(root.outcome)) : qsTr("Ready to configure")
-        return Queue.on && Queue.total > 0 ? qsTr("%1 · %2").arg(state).arg(ExperimentWords.queuePosition(Queue.position, Queue.total)) : state
+        return root.mine && Queue.on && Queue.total > 0 ? qsTr("%1 · %2").arg(state).arg(ExperimentWords.queuePosition(Queue.position, Queue.total)) : state
     }
     readonly property bool overlayOpen: exportMenu.opened || seriesDialog.opened || beforeRunDialog.opened
     readonly property alias body: body
@@ -110,6 +119,10 @@ FocusScope {
                     { keys: [KeyLabels.ctrlPeriod], label: qsTr("stop") },
                     ...(root.holdAfterShown ? [{ keys: [KeyLabels.ctrlH], label: qsTr("hold after") }] : []),
                     ...(root.holdsAfterShown ? [{ keys: [KeyLabels.ctrlH], label: qsTr("undo hold") }] : []),
+                    { keys: ["1", "2", "3"], label: qsTr("sections") }]
+        if (root.elsewhere)
+            return [{ keys: [KeyLabels.ctrlEnter], label: qsTr("add to queue") },
+                    { keys: [KeyLabels.esc], label: qsTr("all experiments") },
                     { keys: ["1", "2", "3"], label: qsTr("sections") }]
         if (root.afterRun)
             return [{ keys: [KeyLabels.ctrlEnter], label: qsTr("start") },
@@ -233,7 +246,10 @@ FocusScope {
     function start() {
         root.message = ""
         detailsCard.commit()
-        if (!root.going)
+        // one bench: while another experiment runs, Start waits and the form goes to the queue
+        if (root.elsewhere)
+            Queue.add()
+        else if (!root.going)
             Run.start()
     }
 
@@ -262,7 +278,7 @@ FocusScope {
             Experiments.prepare(root.experiment.ref)
         } else if (action === "run") {
             const name = root.blocker.detail[0]
-            Experiments.open(Experiments.offers.find(item => item.name === name)?.ref ?? root.experiment.ref)
+            Experiments.open(Experiments.offers.find(item => item.name === name)?.ref ?? (Run.runRef !== "" ? Run.runRef : root.experiment.ref))
         }
     }
 
@@ -279,7 +295,9 @@ FocusScope {
 
     // The bench entries of every role the experiment uses, in order.
     function usedEntries() {
-        return Run.usedRoles.map(name => root.entriesOf(name)).reduce((all, names) => all.concat(names), [])
+        // another experiment's page shows its own roles, not the run's
+        const names = root.mine ? Run.usedRoles : (root.experiment.roles ?? []).map(item => item.name)
+        return names.map(name => root.entriesOf(name)).reduce((all, entries) => all.concat(entries), [])
     }
 
     // A role's readings on one line: a channel that only reads, and whose kind names its readings,
@@ -330,6 +348,7 @@ FocusScope {
 
     onFocusedChanged: root.reveal(root.focused)
     onRefChanged: {
+        root.syncRoles()
         root.focusPending = root.startFor !== "" && root.startFor === root.ref
         root.startFor = ""
         root.parkedOn = null
@@ -375,7 +394,7 @@ FocusScope {
         delegate: Shortcut {
             required property int index
             sequence: "Alt+" + (index + 1)
-            enabled: root.visible && Run.plots.length > 1
+            enabled: root.visible && root.runPlots.length > 1
             onActivated: plotCard.choose(index)
         }
     }
@@ -385,12 +404,13 @@ FocusScope {
             root.message = ExperimentWords.pageRefusal(action, code, detail, root.parameters)
         }
         function onUsedRolesChanged() { root.syncRoles() }
+        function onRunShownChanged() { root.syncRoles() }
         function onPicksChanged() { root.syncRoles() }
         function onDone(action, detail) {
             if (action === "export")
                 root.exportNote = RunWords.done(action, detail)
         }
-        function onPlotChanged() { plotCard.choose(Run.plot) }
+        function onPlotChanged() { if (root.mine) plotCard.choose(Run.plot) }
     }
     Connections {
         target: Queue
@@ -474,7 +494,7 @@ FocusScope {
             linkName: "backButton" // lint-ok: an item's name, not shown
             onCrumbClicked: root.back()
             title: root.experiment.name ?? ""
-            subtitle: Run.runName !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.runName).arg(Shell.userName).arg(root.projectName)
+            subtitle: root.mine && Run.runName !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.runName).arg(Shell.userName).arg(root.projectName)
                 : qsTr("%1 · %2").arg(Shell.userName).arg(root.projectName)
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
@@ -489,19 +509,71 @@ FocusScope {
                 Layout.alignment: Qt.AlignTop
                 Layout.maximumWidth: Math.round(root.width / 2)
 
+                RowLayout {
+                    objectName: "otherRunRow"
+                    visible: root.elsewhere
+                    spacing: Theme.space2
+                    Layout.alignment: Qt.AlignRight
+                    Layout.maximumWidth: Theme.cardMinWidth
+
+                    AppLabel {
+                        objectName: "otherRunLine"
+                        text: qsTr("%1 is running").arg(Run.runExperiment)
+                        role: "detail"
+                        color: Theme.textSecondary
+                        horizontalAlignment: Text.AlignRight
+                        wrap: true
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                    }
+                    AppButton {
+                        objectName: "otherRunShow"
+                        text: qsTr("Show")
+                        variant: "quiet"
+                        small: true
+                        Layout.alignment: Qt.AlignTop
+                        Layout.minimumWidth: implicitWidth
+                        onClicked: Experiments.open(Run.runRef)
+                    }
+                }
                 AppButton {
                     id: startButton
                     objectName: "startButton"
-                    visible: !root.going && !root.showGoing && !Queue.on
+                    visible: !root.going && !root.showGoing && (!Queue.on || root.elsewhere)
                     text: qsTr("Start")
-                    variant: "accent"
+                    variant: root.elsewhere ? "plain" : "accent"
                     large: true
                     enabled: Run.canStart
-                    keys: [KeyLabels.ctrlEnter]
+                    keys: root.elsewhere ? [] : [KeyLabels.ctrlEnter]
                     Layout.alignment: Qt.AlignRight
                     Layout.minimumWidth: implicitWidth
                     onEnabledChanged: root.startReady()
                     onVisibleChanged: root.startReady()
+                    onClicked: root.start()
+                }
+                // Another experiment runs: Start waits for its end, and this is the way on.
+                AppLabel {
+                    objectName: "startWaitLine"
+                    visible: root.elsewhere
+                    text: qsTr("Starts when %1 ends: add it to the queue").arg(Run.runExperiment)
+                    role: "detail"
+                    color: Theme.textSecondary
+                    horizontalAlignment: Text.AlignRight
+                    wrap: true
+                    Layout.alignment: Qt.AlignRight
+                    Layout.maximumWidth: Theme.cardMinWidth
+                    Layout.minimumWidth: 0
+                }
+                AppButton {
+                    id: queueNextButton
+                    objectName: "queueNextButton"
+                    visible: root.elsewhere
+                    text: qsTr("Add to queue")
+                    variant: "accent"
+                    large: true
+                    keys: [KeyLabels.ctrlEnter]
+                    Layout.alignment: Qt.AlignRight
+                    Layout.minimumWidth: implicitWidth
                     onClicked: root.start()
                 }
                 ColumnLayout {
@@ -586,7 +658,7 @@ FocusScope {
                 }
                 AppLabel {
                     objectName: "pausedLine"
-                    visible: Run.state === "paused" && root.heldRoles.length > 0
+                    visible: root.runState === "paused" && root.heldRoles.length > 0
                     text: RunWords.pausedText(root.heldRoles)
                     color: Theme.warning
                     font.features: Theme.tabularDigits
@@ -597,7 +669,7 @@ FocusScope {
                 }
                 RowLayout {
                     objectName: "startLineRow"
-                    visible: root.blocked && !root.going
+                    visible: root.blocked && !root.going && !(root.elsewhere && root.blocker.code === "run-active")
                     spacing: Theme.space2
                     Layout.alignment: Qt.AlignRight
                     Layout.maximumWidth: Theme.cardMinWidth
@@ -637,7 +709,7 @@ FocusScope {
         }
         AppLabel {
             objectName: "awakeLine"
-            visible: Run.awakeProblem !== ""
+            visible: root.mine && Run.awakeProblem !== ""
             text: Run.awakeProblem
             role: "detail"
             color: Theme.textSecondary
@@ -678,7 +750,7 @@ FocusScope {
                         hidden: Run.hidden
                         problems: Run.problems
                         benchRoles: Bench.roles
-                        locked: Run.locked
+                        locked: root.formLocked
                         onAddRequested: (role, channel) => Run.addPick(role, channel)
                         onRemoveRequested: (role, index) => Run.removePick(role, index)
                         onMoveRequested: (role, from, to) => Run.movePick(role, from, to)
@@ -689,7 +761,7 @@ FocusScope {
                     RunParametersCard {
                         id: paramsCard
                         editable: true
-                        locked: Run.locked
+                        locked: root.formLocked
                         cornerText: qsTr("Locked while measuring")
                         parameters: root.parameters
                         values: Run.values
@@ -779,8 +851,8 @@ FocusScope {
                         editable: true
                         title: qsTr("Details (optional)")
                         folderNote: qsTr("in this project, named with your values")
-                        locked: Run.locked
-                        cornerText: Run.locked ? qsTr("Notes stay editable") : ""
+                        locked: root.formLocked
+                        cornerText: root.formLocked ? qsTr("Notes stay editable") : ""
                         name: Run.name
                         sample: Run.sample
                         notes: Run.notes
@@ -807,8 +879,8 @@ FocusScope {
                     RunPlotCard {
                         id: plotCard
                         Layout.fillHeight: true
-                        onCurrentPlotChanged: if (Run.plot !== plotCard.currentPlot) Run.setPlot(plotCard.currentPlot)
-                        idle: Run.plots.length === 0 && !root.ended
+                        onCurrentPlotChanged: if (root.mine && Run.plot !== plotCard.currentPlot) Run.setPlot(plotCard.currentPlot)
+                        idle: root.runPlots.length === 0 && !root.ended
                         going: root.showGoing
                         progressLeft: Run.progress >= 0 ? qsTr("%1 of %2 points").arg(Run.doneCount).arg(Run.total) : RunWords.pointsText(Run.points)
                         progressMiddle: qsTr("%1 elapsed").arg(Format.duration(Run.elapsed))
@@ -819,13 +891,13 @@ FocusScope {
                         resultTone: root.notSafe ? "notsafe" : RunWords.resultTone(root.outcome) // lint-ok: code, not shown
                         resultText: root.resultText
                         resultDetail: root.resultDetail
-                        details: root.failed ? [Run.result.error ?? "", Run.result.errorDetail ?? ""].filter(part => part !== "").join("\n") : ""
-                        detailFacts: root.failed ? (Run.result.errorFacts ?? []) : []
+                        details: root.failed ? [root.result.error ?? "", root.result.errorDetail ?? ""].filter(part => part !== "").join("\n") : ""
+                        detailFacts: root.failed ? (root.result.errorFacts ?? []) : []
                         noteText: root.exportNote
                         noteAction: qsTr("Show")
                         onNoteActivated: Run.showFolder()
                         onCopyDetails: Run.copyDetails()
-                        plots: Run.plots.length > 0 ? Run.plots
+                        plots: root.runPlots.length > 0 ? root.runPlots
                             : (root.experiment.plots ?? []).map(item => ({ title: item.kind === "map" ? RunWords.mapTitle(item.titleLabels?.ys[0] ?? item.z, item.titleLabels?.x ?? item.x, item.y) : RunWords.plotTitle(item.titleLabels?.ys ?? item.y, item.titleLabels?.x ?? item.x), feed: null, logY: false }))
                         AppButton {
                             id: exportButton
@@ -862,7 +934,7 @@ FocusScope {
                     RunLogCard {
                         id: logCard
                         source: Run.log
-                        visible: Run.state !== "idle"
+                        visible: root.runState !== "idle"
                         onCopied: text => root.copyText(text)
                     }
                 }

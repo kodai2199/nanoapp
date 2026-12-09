@@ -28,8 +28,9 @@ from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 
+from nanoapp.formatting import prefixed, reading_parts
 from nanoapp.mapfeed import SCALES
-from nanoapp.plotmath import axis_prefix, log_ticks, si
+from nanoapp.plotmath import axis_prefix, log_ticks
 
 URI = "NanoApp.Bridge"
 REPAINT_MS = 100  # at most ten images a second
@@ -88,19 +89,11 @@ def off_colour(dark: bool) -> tuple[int, int, int]:
 # --- numbers as people read them -------------------------------------------------------------
 
 
-def _prefixed(unit: str) -> bool:
-    from nanoapp.plot import _prefixed as already
-
-    return already(unit)
-
-
 def _nice(value: float, unit: str) -> tuple[str, str]:
     """A reading's parts for a map. Volts are fixed to three decimals ("0.000 V") everywhere else,
     which says nothing of a lock-in's 3 µV, so below a volt they take a prefix like other units."""
-    if unit == "V" and value != 0 and math.isfinite(value) and abs(value) < 1:
-        number, scaled = si(value, "\0")  # a unit the fixed rule does not know
-        return number, scaled.rstrip("\0") + unit
-    return si(value, unit)
+    below_a_volt = math.isfinite(value) and 0 < abs(value) < 1
+    return reading_parts(value, unit, fixed_volts=not below_a_volt)
 
 
 def _say(name: str, parts: tuple[str, str]) -> str:
@@ -133,7 +126,7 @@ def axis_title(name: str, unit: str, lo: float, hi: float) -> str:
     """ "Vg (mV)": the name and the unit, with the prefix the whole axis shares."""
     if not unit:
         return name
-    if _prefixed(unit):
+    if prefixed(unit):
         return f"{name} ({unit})"
     return f"{name} ({axis_prefix(lo, hi)[0]}{unit})"
 
@@ -141,7 +134,7 @@ def axis_title(name: str, unit: str, lo: float, hi: float) -> str:
 def _factor(lo: float, hi: float, unit: str) -> float:
     """What an axis or the colour bar divides by: the prefix its labels share (a unit that has one
     already, or none, keeps its numbers)."""
-    return 1.0 if not unit or _prefixed(unit) else axis_prefix(lo, hi)[1]
+    return 1.0 if not unit or prefixed(unit) else axis_prefix(lo, hi)[1]
 
 
 def _picks(n: int) -> list[int]:

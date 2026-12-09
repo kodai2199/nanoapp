@@ -1398,6 +1398,10 @@
         <translation>Avvia</translation>
     </message>
     <message>
+        <source>Starts when %1 ends: add it to the queue</source>
+        <translation>Parte al termine di %1: aggiungerla alla coda</translation>
+    </message>
+    <message>
         <source>Resume</source>
         <translation>Riprendi</translation>
     </message>
@@ -1440,6 +1444,10 @@
     <message>
         <source>undo hold</source>
         <translation>annulla l’attesa</translation>
+    </message>
+    <message>
+        <source>%1 is running</source>
+        <translation>%1 in corso</translation>
     </message>
     <message>
         <source>Holds after run %1 of %2</source>

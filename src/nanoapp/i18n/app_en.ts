@@ -1398,6 +1398,10 @@
         <translation type="unfinished">Start</translation>
     </message>
     <message>
+        <source>Starts when %1 ends: add it to the queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Resume</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1439,6 +1443,10 @@
     </message>
     <message>
         <source>undo hold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is running</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

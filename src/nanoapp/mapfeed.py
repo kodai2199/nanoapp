@@ -18,7 +18,7 @@ from typing import Any
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from nanoapp.plotmath import si
+from nanoapp.formatting import reading_parts
 
 UPDATE_MS = 100  # at most ten `changed` a second
 MAX_CELLS = (
@@ -329,9 +329,9 @@ class MapFeed(QObject):
             "x": x,
             "y": y,
             "z": z,
-            "xText": _say(n["x"], si(x, n["xu"])),
-            "yText": _say(n["y"], si(y, n["yu"])),
-            "zText": "" if z is None else _say(n["z"], si(z, n["zu"])),
+            "xText": _say(n["x"], reading_parts(x, n["xu"])),
+            "yText": _say(n["y"], reading_parts(y, n["yu"])),
+            "zText": "" if z is None else _say(n["z"], reading_parts(z, n["zu"])),
         }
 
     @Slot(float, float, result="QVariantMap")

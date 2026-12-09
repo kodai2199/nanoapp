@@ -319,13 +319,11 @@ def test_render_writes_one_inline_table_per_line_as_on_the_spec_page():
     ) in lines
     assert (
         '  { name = "vds", type = "float", unit = "V", default = 0.1, min = -1.0, max = 1.0, '
-        'label = "Vds" },'
-        in lines
+        'label = "Vds" },' in lines
     )
     assert (
         '  { name = "vg_start", type = "float", unit = "V", default = -20.0, '
-        'label = "Vg start" },'
-        in lines
+        'label = "Vg start" },' in lines
     )
     assert 'plots = [["vg", "ids"]]' in lines
 

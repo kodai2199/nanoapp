@@ -39,14 +39,14 @@ columns = [
   { name = "regime", unit = "", label = "Regime" },
   { name = "vth", unit = "V", label = "Vth" },
   { name = "vext", unit = "V", label = "Vext" },
-  { name = "ss", unit = "mV/dec", label = "Ss" },
-  { name = "on_off", unit = "", label = "On off" },
-  { name = "i_on", unit = "A", label = "I on" },
-  { name = "i_off", unit = "A", label = "I off" },
-  { name = "gm_max", unit = "S", label = "Gm max" },
-  { name = "mu_lin", unit = "cm2/Vs", label = "Mu lin" },
-  { name = "mu_sat", unit = "cm2/Vs", label = "Mu sat" },
-  { name = "dvth", unit = "V", label = "Dvth" },
+  { name = "ss", unit = "mV/dec", label = "SS" },
+  { name = "on_off", unit = "", label = "Ion/Ioff" },
+  { name = "i_on", unit = "A", label = "Ion" },
+  { name = "i_off", unit = "A", label = "Ioff" },
+  { name = "gm_max", unit = "S", label = "gm max" },
+  { name = "mu_lin", unit = "cm2/Vs", label = "μlin" },
+  { name = "mu_sat", unit = "cm2/Vs", label = "μsat" },
+  { name = "dvth", unit = "V", label = "ΔVth" },
 ]
 plots = [{ x = "vds", y = "vth", by = "direction" }, ["vds", "ss"]]
 parameters = [
@@ -69,8 +69,8 @@ columns = [
   { name = "direction", unit = "", label = "Direction" },
   { name = "cycle", unit = "", label = "Cycle" },
   { name = "vg", unit = "V", label = "Vg" },
-  { name = "gm", unit = "S", label = "Gm" },
-  { name = "mu", unit = "cm2/Vs", label = "Mu" },
+  { name = "gm", unit = "S", label = "gm" },
+  { name = "mu", unit = "cm2/Vs", label = "μ" },
 ]
 plots = [
   { x = "vg", y = "gm", by = "run", directions = true },

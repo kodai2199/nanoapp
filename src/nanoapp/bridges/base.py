@@ -200,12 +200,10 @@ def _run_launch(relay: weakref.ref, job: _Launch) -> None:
 class Bridge(QObject, metaclass=_Kit):
     """A QObject the QML talks to.
 
-    ``refused(action, code, detail)`` is how an action says it did not work. ``failed(code,
-    detail)`` is the older form, until the last bridge has moved to ``action``.
+    ``refused(action, code, detail)`` is how an action says it did not work.
     """
 
     refused = Signal(str, str, str)
-    failed = Signal(str, str)
     _landed = Signal(object)
 
     def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
@@ -277,7 +275,7 @@ class Bridge(QObject, metaclass=_Kit):
             self.refused.emit(job.key, *refusal(error, (), job.key))
 
     def _fail(self, code: str, detail: str = "") -> None:
-        self.failed.emit(code, detail)
+        self.refused.emit("", code, detail)
 
     def _os_failed(self, error: OSError) -> None:
         """Report an OSError: ``not-writable`` for a refusal of the system, else ``os-error``."""

@@ -1,0 +1,159 @@
+"""`AppActions`: the keys of a place and the hints that tell them, declared once (M8.0.1, stage I).
+A hint exists only as an action's, and an action's key has a hint or says where else it is told."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from PySide6.QtCore import Qt
+
+PLACE = """
+    Item {
+        id: place
+        objectName: "place"
+        anchors.fill: parent
+        focus: true
+        property int newOnes: 0
+        property int finds: 0
+        property int stops: 0
+        property bool fresh: true
+        property string how: "list"
+        property alias kitEnabled: kit.enabled
+        readonly property var hintsNow: kit.hints
+        readonly property var problemsNow: kit.problems
+        Keys.onPressed: event => { event.accepted = kit.handle(event) }
+        AppActions {
+            id: kit
+            set: place.how
+            actions: [
+                { id: "new", key: "Ctrl+N", label: "new thing", enabled: place.fresh, run: () => place.newOnes++ },
+                { id: "find", key: "F3", label: "find", run: () => place.finds++ },
+                { id: "stop", key: "Ctrl+.", label: "stop", global: true, run: () => place.stops++ },
+                { id: "back", key: "Esc", label: "back", run: () => {} },
+                { id: "quiet", key: "Ctrl+Q", silent: true, run: () => {} }
+            ]
+            sets: ({
+                "list": [{ keys: ["Up", "Down"], label: "move", by: "the list" }, "new", "find", "back", "stop"],
+                "bare": ["back"]
+            })
+        }
+    }
+"""
+
+
+def place(show_window: Callable[..., Any]) -> tuple[Any, Any]:
+    shown = show_window(PLACE)
+    return shown, shown.find("place")
+
+
+def test_a_hint_is_made_from_its_action(show_window: Callable[..., Any]) -> None:
+    _shown, item = place(show_window)
+    hints = item.property("hintsNow").toVariant()
+    assert [h["label"] for h in hints] == ["move", "new thing", "find", "back", "stop"]
+    assert hints[1]["keys"] == ["Ctrl N"]
+    assert hints[2]["keys"] == ["F3"]
+    assert hints[4]["keys"] == ["Ctrl ."]
+
+
+def test_an_action_that_is_off_has_no_hint_and_no_key(
+    show_window: Callable[..., Any],
+) -> None:
+    shown, item = place(show_window)
+    item.setProperty("fresh", False)
+    shown.settle()
+    hints = item.property("hintsNow").toVariant()
+    assert "new thing" not in [h["label"] for h in hints]
+    shown.key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    assert item.property("newOnes") == 0
+    item.setProperty("fresh", True)
+    shown.settle()
+    shown.key(Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    assert item.property("newOnes") == 1
+
+
+def test_the_hinted_key_runs_the_action(show_window: Callable[..., Any]) -> None:
+    shown, item = place(show_window)
+    shown.key(Qt.Key.Key_F3)
+    assert item.property("finds") == 1
+    # A modifier the key was not declared with is another key.
+    shown.key(Qt.Key.Key_F3, Qt.KeyboardModifier.ControlModifier)
+    assert item.property("finds") == 1
+
+
+def test_a_global_action_works_without_the_host_key_handler(
+    show_window: Callable[..., Any],
+) -> None:
+    shown, item = place(show_window)
+    shown.key(Qt.Key.Key_Period, Qt.KeyboardModifier.ControlModifier)
+    shown.wait_until(lambda: item.property("stops") == 1, "the global key did not run")
+
+
+def test_a_disabled_kit_runs_nothing(show_window: Callable[..., Any]) -> None:
+    shown, item = place(show_window)
+    item.setProperty("kitEnabled", False)
+    shown.key(Qt.Key.Key_F3)
+    assert item.property("finds") == 0
+
+
+def test_the_declaration_has_one_problem_per_orphan(
+    show_window: Callable[..., Any],
+) -> None:
+    _shown, item = place(show_window)
+    # "quiet" is silent; "bare" shows only "back": the others are in "list".
+    assert item.property("problemsNow").toVariant() == []
+
+
+BROKEN = """
+    AppActions {
+        id: kit
+        objectName: "kit"
+        actions: [
+            { id: "a", key: "F3", label: "a", run: () => {} },
+            { id: "b", key: "F4", label: "b", run: () => {} },
+            { id: "c", label: "c", run: () => {} }
+        ]
+        sets: ({ "x": ["a", "ghost", { keys: ["Up"], label: "move" }] })
+    }
+"""
+
+
+def test_a_hint_without_an_action_and_a_key_without_a_hint_are_problems(
+    load_qml: Callable[..., Any],
+) -> None:
+    kit = load_qml("import QtQuick\nimport NanoApp.Controls\n" + BROKEN)
+    found = kit.property("problems").toVariant()
+    assert "x: no action ghost" in found
+    assert "x: 'move' says no list handles it" in found
+    assert "b: its key F4 is in no hint" in found
+    assert "c: no key or nothing to run" in found
+    assert len(found) == 4
+
+
+# The app's own declaration is the one that counts: every set the window can be in.
+MAIN = Path(__file__).resolve().parent.parent / "src" / "nanoapp" / "qml" / "NanoApp"
+
+
+def test_no_screen_declares_a_hint_outside_the_kit() -> None:
+    """A hint literal (`keys:` with `label:`) lives in `AppActions` sets and nowhere else: the screens
+    named here still build their own and leave when their keys move onto actions."""
+    waived = {
+        "Screens/BenchScreen.qml",
+        "Screens/ExperimentPage.qml",
+        "Screens/ExperimentsScreen.qml",
+        "Screens/OverviewScreen.qml",
+        "Screens/RunsScreen.qml",
+        "Dev/Gallery.qml",
+    }
+    pattern = re.compile(r"\{\s*keys:\s*[^}]*\blabel:")
+    found = {
+        path.relative_to(MAIN).as_posix()
+        for path in MAIN.rglob("*.qml")
+        if pattern.search(path.read_text(encoding="utf-8"))
+        and path.name not in ("AppActions.qml", "Main.qml", "Shell.qml", "Overlays.qml")
+    }
+    assert found <= waived, (
+        f"hint literals outside AppActions: {sorted(found - waived)}"
+    )

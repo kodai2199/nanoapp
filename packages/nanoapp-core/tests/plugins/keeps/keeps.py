@@ -1,5 +1,6 @@
 """Test-only experiments for kept channels (M6.4): each a few lines."""
 
+import os
 import time
 
 from nanoapp_sdk import Layout, Param, Plot, Role, experiment, kinds
@@ -19,6 +20,67 @@ def keeps_gate(
 
 
 # --8<-- [end:ending]
+
+
+@experiment(name="Keeps the gate, then waits", columns={"vg": "V"})
+def keeps_then_holds(
+    run,
+    gate: kinds.SourceMeter = Role(at_end=("keep", "zero")),
+    drain: kinds.SourceMeter = Role(),
+    level: float = Param(0.5, unit="V"),
+):
+    gate.set_voltage(level)
+    run.emit(vg=level)
+    run.sleep(120)  # until the user stops it
+
+
+@experiment(name="Keeps the gate, then fails", columns={"vg": "V"})
+def keeps_then_fails(
+    run,
+    gate: kinds.SourceMeter = Role(at_end=("keep", "zero")),
+    drain: kinds.SourceMeter = Role(),
+    level: float = Param(0.5, unit="V"),
+):
+    gate.set_voltage(level)
+    run.emit(vg=level)
+    raise RuntimeError("the author's code broke")
+
+
+@experiment(name="Keeps the gate, then the instrument refuses", columns={"vg": "V"})
+def keeps_then_instrument_error(
+    run,
+    gate: kinds.SourceMeter = Role(at_end=("keep", "zero")),
+    drain: kinds.SourceMeter = Role(),
+    level: float = Param(0.5, unit="V"),
+):
+    gate.set_voltage(level)
+    run.emit(vg=level)
+    gate.set_voltage(1000)  # beyond the instrument's limit
+
+
+@experiment(name="Keeps the gate, then the process dies", columns={"vg": "V"})
+def keeps_then_dies(
+    run,
+    gate: kinds.SourceMeter = Role(at_end=("keep", "zero")),
+    drain: kinds.SourceMeter = Role(),
+    level: float = Param(0.5, unit="V"),
+):
+    gate.set_voltage(level)
+    run.emit(vg=level)
+    os._exit(3)
+
+
+@experiment(name="Keeps the gate, then keeps calling", columns={"vg": "V"})
+def keeps_then_calls(
+    run,
+    gate: kinds.SourceMeter = Role(at_end=("keep", "zero")),
+    drain: kinds.SourceMeter = Role(),
+    level: float = Param(0.5, unit="V"),
+):
+    for _ in range(2000):  # a lost driver is found by a call
+        gate.set_voltage(level)
+        run.emit(vg=level)
+        run.sleep(0.05)
 
 
 @experiment(name="Uses the drain only", columns={"vd": "V"})

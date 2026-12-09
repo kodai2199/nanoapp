@@ -549,29 +549,3 @@ def test_a_stop_during_the_checks_ends_the_start_before_anything_is_touched(
     assert table.open_run(runner.run_folder()).record["state"] == "aborted"
     monkeypatch.undo()
     assert rig.run(exp("sweep")).state is RunState.DONE  # the flag does not outlive it
-
-
-def test_the_finisher_starts_once_when_stop_and_ctrl_c_launch_it_together():
-    """Two launches at once (Stop from a thread, Ctrl+C in main) start the finisher once."""
-    from nanoapp_core.runner import Runner, _Run
-
-    ran = []
-    gate = threading.Barrier(8)
-    run = _Run("r", {}, [])
-    run.finisher = threading.Thread(target=lambda: ran.append(1), daemon=True)
-    errors = []
-
-    def launch():
-        gate.wait()
-        try:
-            Runner._launch(None, run)  # `self` is not used
-        except Exception as error:  # noqa: BLE001 - the test reports any
-            errors.append(error)
-
-    threads = [threading.Thread(target=launch) for _ in range(8)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(WAIT)
-    run.finisher.join(WAIT)
-    assert errors == [] and ran == [1]

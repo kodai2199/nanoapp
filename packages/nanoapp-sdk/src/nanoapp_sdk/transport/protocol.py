@@ -20,7 +20,8 @@ changed since the previous notice; at most four notices a second per worker (the
 win), and one last notice after ``safe`` and before ``run.end`` is answered. The worker makes
 no call to the driver for it. In a driver worker ``bind`` items may carry ``"at_end"``, and
 the reply to ``safe`` may carry ``"kept": {binding: {"value", "unit"}}`` beside ``"results"``:
-the channels left as they are (only when something is kept on).
+the channels left as they are (only when something is kept on). ``safe`` may carry
+``"failed": true`` (the run ended failed): then nothing is kept, every channel is brought to zero.
 
 An experiment worker answers, any number of times and with or without a run (before
 ``start``, during it or after it, on the request thread): ``form`` with ``{"params": {...},

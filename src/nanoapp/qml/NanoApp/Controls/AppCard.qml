@@ -10,6 +10,8 @@ Rectangle {
     property string title
     // Space between the heading and the content, and between content items.
     property int spacing: Theme.space2
+    // False: the card draws its own heading, `title` only names it.
+    property bool headed: title !== "" || actionRow.children.length > 0
     property alias headingName: heading.objectName
     // What stands at the end of the heading.
     property alias actions: actionRow.data
@@ -35,7 +37,7 @@ Rectangle {
         spacing: root.spacing
 
         RowLayout {
-            visible: root.title !== "" || actionRow.children.length > 0
+            visible: root.headed
             spacing: Theme.space2
             Layout.fillWidth: true
             Layout.minimumWidth: 0

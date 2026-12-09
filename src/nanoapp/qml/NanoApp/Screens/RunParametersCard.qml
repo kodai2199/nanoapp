@@ -6,11 +6,13 @@ import NanoApp.Controls
 
 // The parameters of a run, each as it ran (or, with `editable`, as a form lets them be changed: step 9).
 // `parameters`: a list of `{name, label, value, unit, text}`. `locked` shows them read-only while a run goes.
-Rectangle {
+AppCard {
     id: root
+    spacing: Theme.space3
+    headed: false
+    title: qsTr("Parameters")
     objectName: "runParametersCard"
 
-    property string title: qsTr("Parameters")
     property string cornerText
     property var parameters: []
     property bool editable: false
@@ -40,7 +42,7 @@ property string ref
     // A group's fold is view state, kept per experiment while the app runs: `"<ref>\n<group>"` -> open.
     // A group not in it is as declared.
     property var folds: ({})
-    readonly property int columns: column.width >= Theme.space7 * 5 ? 2 : 1
+    readonly property int columns: width - Theme.space4 * 2 >= Theme.space7 * 5 ? 2 : 1
     // The names a `when` hides: their fields stay made (focus and caret are not lost when another
     // field swaps them) but are not visible, so the layout leaves no gap.
     readonly property var hiddenNames: Array.from(root.hidden ?? [])
@@ -85,105 +87,87 @@ property string ref
     onGroupsChanged: root.openWrong(true)
     onRefChanged: root.openWrong(true)
 
-    implicitHeight: column.implicitHeight + Theme.space4 * 2
-    implicitWidth: Theme.cardMinWidth
-    radius: Theme.radiusLarge
-    color: Theme.surfaceCard
-    border.width: Theme.borderWidth
-    border.color: Theme.divider
-    Layout.fillWidth: true
-    Layout.minimumWidth: 0
-    Layout.alignment: Qt.AlignTop
-    Accessible.role: Accessible.Grouping
-    Accessible.name: title
 
-    ColumnLayout {
-        id: column
-        x: Theme.space4
-        y: Theme.space4
-        width: parent.width - Theme.space4 * 2
-        spacing: Theme.space3
 
-        RowLayout {
-            spacing: Theme.space2
-            Layout.fillWidth: true
+    RowLayout {
+        spacing: Theme.space2
+        Layout.fillWidth: true
 
-            AppLabel {
-                text: root.title
-                role: "name"
-                elide: Text.ElideRight
-                Layout.fillWidth: !corner.visible
-                Layout.minimumWidth: 0
-            }
-            AppButton {
-                objectName: "defaultsButton"
-                visible: root.editable && !root.locked
-                text: qsTr("Defaults")
-                variant: "quiet"
-                small: true
-                onClicked: root.defaultsClicked()
-            }
-            // takes the room the title leaves, text to the right edge
-            AppLabel {
-                id: corner
-                objectName: "parametersCorner"
-                visible: root.cornerText !== "" && (!root.editable || root.locked)
-                text: root.cornerText
-                role: "muted"
-                elide: Text.ElideLeft
-                horizontalAlignment: Text.AlignRight
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-            }
+        AppLabel {
+            text: root.title
+            role: "name"
+            elide: Text.ElideRight
+            Layout.fillWidth: !corner.visible
+            Layout.minimumWidth: 0
         }
-        // parameters without a group, as they were declared; then each group under its heading
-        GridLayout {
-            columns: root.columns
-            columnSpacing: Theme.space3
-            rowSpacing: Theme.space3
-            uniformCellWidths: true
-            Layout.fillWidth: true
-            visible: root.loose.some(p => !root.hiddenNames.includes(p.name))
-
-            Repeater {
-                model: root.loose
-                delegate: paramDelegate
-            }
+        AppButton {
+            objectName: "defaultsButton"
+            visible: root.editable && !root.locked
+            text: qsTr("Defaults")
+            variant: "quiet"
+            small: true
+            onClicked: root.defaultsClicked()
         }
+        // takes the room the title leaves, text to the right edge
+        AppLabel {
+            id: corner
+            objectName: "parametersCorner"
+            visible: root.cornerText !== "" && (!root.editable || root.locked)
+            text: root.cornerText
+            role: "muted"
+            elide: Text.ElideLeft
+            horizontalAlignment: Text.AlignRight
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+        }
+    }
+    // parameters without a group, as they were declared; then each group under its heading
+    GridLayout {
+        columns: root.columns
+        columnSpacing: Theme.space3
+        rowSpacing: Theme.space3
+        uniformCellWidths: true
+        Layout.fillWidth: true
+        visible: root.loose.some(p => !root.hiddenNames.includes(p.name))
+
         Repeater {
-            model: root.sections
+            model: root.loose
+            delegate: paramDelegate
+        }
+    }
+    Repeater {
+        model: root.sections
 
-            ColumnLayout {
-                id: section
+        ColumnLayout {
+            id: section
 
-                required property var modelData
-                readonly property bool open: root.isOpen(section.modelData.group)
+            required property var modelData
+            readonly property bool open: root.isOpen(section.modelData.group)
 
-                // a group whose fields a `when` all hides is not drawn
-                visible: section.modelData.members.some(p => !root.hiddenNames.includes(p.name))
+            // a group whose fields a `when` all hides is not drawn
+            visible: section.modelData.members.some(p => !root.hiddenNames.includes(p.name))
 
-                objectName: "runGroup"
-                spacing: Theme.space3
+            objectName: "runGroup"
+            spacing: Theme.space3
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+
+            RunGroupHeading {
+                label: section.modelData.group.label
+                open: section.open
+                onFoldAsked: root.fold(section.modelData.group)
+            }
+            GridLayout {
+                columns: root.columns
+                columnSpacing: Theme.space3
+                rowSpacing: Theme.space3
+                uniformCellWidths: true
+                visible: section.open
                 Layout.fillWidth: true
-                Layout.minimumWidth: 0
 
-                RunGroupHeading {
-                    label: section.modelData.group.label
-                    open: section.open
-                    onFoldAsked: root.fold(section.modelData.group)
-                }
-                GridLayout {
-                    columns: root.columns
-                    columnSpacing: Theme.space3
-                    rowSpacing: Theme.space3
-                    uniformCellWidths: true
-                    visible: section.open
-                    Layout.fillWidth: true
-
-                    Repeater {
-                        model: section.modelData.members
-                        delegate: paramDelegate
-                    }
+                Repeater {
+                    model: section.modelData.members
+                    delegate: paramDelegate
                 }
             }
         }

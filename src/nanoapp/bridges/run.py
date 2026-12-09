@@ -2439,6 +2439,9 @@ class Run(Bridge):
         self._tell_ends()
         self._leave_check()
         self._leave_refresh()
+        if not self.busy and self._experiments.says_run_active():
+            # the core lets control go after the ending's listeners: the other offers read it again
+            self._experiments.refresh()
         self._hub.idle()
 
     def _release_awaited(self) -> bool:

@@ -73,7 +73,7 @@ QtObject {
         switch (blocker.code) {
         case "run-active":
             // `ended`: the run is over for the window (stopped, done) and the core still finishes it (safe, exports)
-            return ended ? qsTr("Finishing the last run: %1").arg(detail[0]) : qsTr("A run is going: %1").arg(detail[0])
+            return ended && detail[0] ? qsTr("Finishing the last run: %1").arg(detail[0]) : qsTr("A run is going: %1").arg(detail[0])
         case "not-safe":
             return qsTr("NOT safe: %1 may still be live").arg(detail[0])
         case "preparing":

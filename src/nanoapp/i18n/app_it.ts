@@ -1463,7 +1463,7 @@
     </message>
     <message>
         <source>Queued: starts when %1 ends</source>
-        <translation>In coda: parte al termine di %1</translation>
+        <translation>In coda: parte quando finisce “%1”</translation>
     </message>
     <message>
         <source>Holds after this run</source>
@@ -1589,6 +1589,10 @@
     <message>
         <source>A run is going: %1</source>
         <translation>Una misura è in corso: %1</translation>
+    </message>
+    <message>
+        <source>Finishing the last run: %1</source>
+        <translation>Si sta concludendo l’ultima misura: %1</translation>
     </message>
     <message>
         <source>NOT safe: %1 may still be live</source>

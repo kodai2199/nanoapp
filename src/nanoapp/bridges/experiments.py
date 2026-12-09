@@ -306,6 +306,14 @@ class Experiments(Bridge):
         ):
             self._timer.start()
 
+    def says_run_active(self) -> bool:
+        """Some offer (as last read) still has "a run is going" among its blockers."""
+        return any(
+            blocker.code == "run-active"
+            for offer in self._found.values()
+            for blocker in offer.blockers
+        )
+
     @action("reload")
     def reload(self) -> None:
         """Read the plugin folders again, in a job."""

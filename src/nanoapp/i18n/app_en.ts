@@ -1591,6 +1591,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Finishing the last run: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>NOT safe: %1 may still be live</source>
         <translation type="unfinished"></translation>
     </message>

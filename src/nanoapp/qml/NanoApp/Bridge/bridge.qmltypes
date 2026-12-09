@@ -578,17 +578,17 @@ Module {
         Property { name: "loading"; type: "bool"; notify: "loadingChanged"; index: 4; isReadonly: true }
         Property { name: "pluginFolders"; type: "QVariantList"; index: 5; isReadonly: true; isConstant: true }
         Property { name: "filter"; type: "QString"; notify: "filterChanged"; index: 6 }
-        Signal { name: "offersChanged" }
         Signal { name: "filterChanged" }
-        Signal { name: "shownChanged" }
-        Signal { name: "lastUsedChanged" }
-        Signal { name: "lastValuesChanged" }
-        Signal { name: "loadingChanged" }
         Signal {
             name: "done"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QString" }
         }
+        Signal { name: "offersChanged" }
+        Signal { name: "shownChanged" }
+        Signal { name: "lastUsedChanged" }
+        Signal { name: "lastValuesChanged" }
+        Signal { name: "loadingChanged" }
         Method { name: "refresh" }
         Method { name: "reload" }
         Method {

@@ -116,7 +116,7 @@ Che cosa vede l'utente:
   con un pulsante **Azzera**{.ui}.
 - Un canale lasciato acceso appartiene alla prossima misura che lo sceglie. Quella misura parte dal valore
   lasciato acceso e la sua registrazione lo dice. Ogni altra misura che vuole il canale viene rifiutata
-  ("aux1 lasciato acceso a 0.50 V: azzeralo dal banco") e la coda si ferma lì con quel motivo.
+  ("aux1 lasciato acceso a 0.50 V: azzerarlo dal banco") e la coda si ferma lì con quel motivo.
 
 Perché: una misura con il lock-in ha spesso bisogno di un gate che resti acceso tra due misure, e
 un rifiuto chiaro è più sicuro di una tensione a sorpresa.

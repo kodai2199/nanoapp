@@ -205,6 +205,8 @@ def _value_and_unit(value: object, unit: object, by_sample: object = None) -> di
     """The value's text and its unit, apart (a sample's values carry theirs: unit empty)."""
     if value is None and by_sample:
         return {"value": _by_sample_text(by_sample, unit), "unit": ""}
+    if value is None:  # no value: a dash alone, the unit is not shown after it
+        return {"value": DASH, "unit": ""}
     if isinstance(value, bool):  # the screen says it as yes or no, in its language
         return {"value": _value_text(value), "unit": "", "boolean": True}
     if _typed(value):

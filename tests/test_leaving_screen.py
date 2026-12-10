@@ -369,7 +369,7 @@ def stopping(
 def late(screen: ExperimentsScreen, clock: list[float]) -> None:
     """Ten seconds went by: the bridge offers "Leave anyway"."""
     clock[0] += 11.0
-    run_of(screen)._leave_tick()
+    run_of(screen)._leave.tick()
     until(lambda: run_of(screen).leaveCanForce, what="leaveCanForce")
     screen.shown.wait_until(lambda: present(screen, "leavingForce"), "Leave anyway")
 

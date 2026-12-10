@@ -1250,7 +1250,7 @@ class Seams:
             return
         run.leaveConfirm()
         now[0] += 11.0
-        run._leave_tick()
+        run._leave.tick()
         if want == "stuck":
             run.leaveAnyway()
 

@@ -26,10 +26,10 @@ from nanoapp.bridges.run.fields import (
     _typed,
 )
 from nanoapp.bridges.run.filereads import RunFiles
-from nanoapp.bridges.run.files import _is_file, _not_read
+from nanoapp.bridges.run.files import _file_entry, _is_file, _not_read
 from nanoapp.bridges.run.picks import RunPicks
 from nanoapp.bridges.shell import Shell
-from nanoapp.bridges.run.parts import drop_callbacks
+from nanoapp.bridges.run.parts import Face, drop_callbacks
 
 
 def _read_start(
@@ -61,7 +61,7 @@ class RunForm:
         shell: Shell,
         context: AppContext,
         experiments: Experiments,
-        publish: Callable[..., None],
+        face: Face,
         schedule: Callable[[], None],
         fail: Callable[[], None],
         sync_shown: Callable[[], None],
@@ -77,12 +77,11 @@ class RunForm:
         launching: Callable[[str], bool],
         drop_launches: Callable[..., None],
         drop_confirm: Callable[[], None],
-        is_shut: Callable[[], bool],
     ) -> None:
         self._shell = shell
         self._context = context
         self._experiments = experiments
-        self._set = publish
+        self._set = face.publish
         self._schedule = schedule
         self._sync_shown = sync_shown
         self._used_roles = used_roles
@@ -115,7 +114,7 @@ class RunForm:
             form=lambda: self.form,
             offer=lambda: self.offer,
             forms=lambda: self.forms,
-            publish=publish,
+            publish=face.publish,
             schedule=schedule,
             fail=fail,
             hidden=self.picks.hidden,
@@ -128,7 +127,7 @@ class RunForm:
             launch=launch,
             launching=launching,
             drop_launches=drop_launches,
-            is_shut=is_shut,
+            is_shut=face.is_shut,
         )
 
     @property
@@ -159,6 +158,21 @@ class RunForm:
         self.files.release()
         self.picks.release()
         drop_callbacks(self)
+
+    def shaped(self, changes: dict[str, Any]) -> dict[str, Any]:
+        """`changes` as the bridge shows them: a file field shows what was read, and the file's
+        own problem stays the form's."""
+        form = self.form
+        if form is not None and "values" in changes:
+            changes["values"] = {
+                key: _file_entry(value, key in form.changed)
+                if _is_file(value)
+                else value
+                for key, value in changes["values"].items()
+            }
+        if form is not None and form.file_problems and "problems" in changes:
+            changes["problems"] = {**changes["problems"], **form.file_problems}
+        return changes
 
     def open(self, offer: Offer) -> None:
         """Show the form of `offer`: the one kept for it, or a new one (declared defaults first,

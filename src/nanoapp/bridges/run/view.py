@@ -15,7 +15,7 @@ from PySide6.QtCore import QObject, QTimer
 from nanoapp.bridges.run.check import RunCheck
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
-from nanoapp.bridges.run.parts import drop_callbacks
+from nanoapp.bridges.run.parts import Face, drop_callbacks
 from nanoapp.bridges.run.plots import RunPlots
 
 log = logging.getLogger("nanoapp.run")
@@ -103,15 +103,12 @@ class RunView:
         leave: RunLeave,
         run_log: RunLog,
         plots: RunPlots,
-        publish: Callable[..., None],
-        get: Callable[[str], Any],
+        face: Face,
         own_run: Callable[[str], None],
         used_roles: Callable[[], list[str]],
         starting: Callable[[], bool],
         ran: Callable[[], None],
-        clock: Callable[[], float],
         ended: Callable[[str], None],
-        is_shut: Callable[[], bool],
     ) -> None:
         self._hub = hub
         self._experiments = experiments
@@ -120,15 +117,15 @@ class RunView:
         self._leave = leave
         self._log = run_log
         self._plots = plots
-        self._publish = publish
-        self._get = get
+        self._publish = face.publish
+        self._get = face.get
         self._own_run = own_run
         self._used_roles = used_roles
         self._starting = starting
         self._ran = ran
-        self._clock = clock
+        self._clock = face.clock
         self._ended = ended
-        self._is_shut = is_shut
+        self._is_shut = face.is_shut
         self.shown = _Shown()
         self._told: set[str] = set()  # runs whose ending `ended` said
         self._ends = _Ends()

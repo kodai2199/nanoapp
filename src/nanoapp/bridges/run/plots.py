@@ -10,7 +10,7 @@ from nanoapp_core.experiments import Offer
 from PySide6.QtCore import QObject, QTimer
 
 from nanoapp.bridges.labels import column_labels
-from nanoapp.bridges.run.parts import drop_callbacks
+from nanoapp.bridges.run.parts import Face, drop_callbacks
 from nanoapp.plot import BuiltPlot, plot_spec
 
 GREW_MS = 100  # new curves are told to QML at most ten times a second
@@ -28,16 +28,14 @@ class RunPlots:
         parent: QObject,
         *,
         experiments: Any,
-        publish: Callable[..., None],
-        get: Callable[[str], Any],
-        language: Callable[[], str],
+        face: Face,
         started: Callable[[], float | None],
     ) -> None:
         self._parent = parent
         self._experiments = experiments
-        self._publish = publish
-        self._get = get
-        self._language = language
+        self._publish = face.publish
+        self._get = face.get
+        self._language = face.language
         self._started = started
         self._built: list[BuiltPlot] = []
         self.layout: tuple[str, Mapping[str, Any]] | None = None  # (ref, layout)

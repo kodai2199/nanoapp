@@ -3,8 +3,23 @@
 from __future__ import annotations
 
 import functools
+from collections.abc import Callable
+from dataclasses import dataclass
 from types import FunctionType, MethodType
 from typing import Any
+
+
+@dataclass(frozen=True)
+class Face:
+    """What the parts read of the bridge's own state, in one place: `publish(**changes)` sets
+    state properties, `get(name)` reads one, `language()` is the app's, `clock()` the elapsed
+    time's, `is_shut()` says the bridge was shut down. A part takes the ones it needs."""
+
+    publish: Callable[..., None]
+    get: Callable[[str], Any]
+    language: Callable[[], str]
+    clock: Callable[[], float]
+    is_shut: Callable[[], bool]
 
 
 def nothing(*args: Any, **kwargs: Any) -> None:

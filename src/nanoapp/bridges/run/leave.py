@@ -11,7 +11,7 @@ from nanoapp_core.runcontrol import LeftBehind
 from PySide6.QtCore import QObject, QTimer
 
 from nanoapp.bridges.base import refuse
-from nanoapp.bridges.run.parts import drop_callbacks
+from nanoapp.bridges.run.parts import Face, drop_callbacks
 
 log = logging.getLogger("nanoapp.run")
 
@@ -32,25 +32,22 @@ class RunLeave:
         *,
         hub: Any,
         bench: Callable[[], Any],
-        publish: Callable[..., None],
-        get: Callable[[str], Any],
+        face: Face,
         launch: Callable[..., None],
         refused: Callable[[str, str, Any], None],
-        clock: Callable[[], float],
         apply: Callable[[Any], None],
         on_changed: Callable[[], None],
-        is_shut: Callable[[], bool],
     ) -> None:
         self._hub = hub
         self._bench = bench
-        self._publish = publish
-        self._get = get
+        self._publish = face.publish
+        self._get = face.get
         self._launch = launch
         self._refused = refused
-        self._clock = clock
+        self._clock = face.clock
         self._apply = apply
         self._on_changed = on_changed
-        self._is_shut = is_shut
+        self._is_shut = face.is_shut
         self._kept: tuple[Callable[[], None], bool] | None = None  # the way out asked
         self._leave_since = 0.0
         self._abandoning = False
@@ -76,6 +73,18 @@ class RunLeave:
         except RuntimeError, TypeError:  # already cut
             pass
         drop_callbacks(self)
+
+    def is_leaving(self) -> bool:
+        """True while a way out is asked or made, the bench's own included (it zeroes, closes or
+        holds a change): no run starts, the queue refuses a feed."""
+        if self._get("leaving"):
+            return True
+        way_out = getattr(self._bench(), "way_out", None)
+        try:
+            return bool(way_out is not None and way_out())
+        except Exception:  # defensive: a bench that cannot answer is not in the way
+            log.exception("The bench was not asked about a way out")
+            return False
 
     def gate(self, change: Callable[[], None], hold: bool = False) -> bool:
         """The gate of every way out (the shell's, the window's close). Nothing going and nothing

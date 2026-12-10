@@ -47,14 +47,10 @@ from nanoapp.bridges.run.confirm import RunConfirm
 from nanoapp.bridges.run.fields import (
     _Form,
 )
-from nanoapp.bridges.run.files import (
-    _file_entry,
-    _is_file,
-)
 from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
-from nanoapp.bridges.run.parts import cut
+from nanoapp.bridges.run.parts import Face, cut
 from nanoapp.bridges.run.plots import RunPlots
 from nanoapp.bridges.run.start import RunStart
 from nanoapp.bridges.run.view import RunView
@@ -167,12 +163,19 @@ class Run(Bridge):
         # what a start in hand replaced, to put back if it is refused: the run shown, its state,
         # result and log
         self._shut = False
+        face = Face(
+            publish=lambda **changes: self._set(**changes),
+            get=lambda name: getattr(self, name),
+            language=lambda: self._context.language,
+            clock=lambda: self.clock(),
+            is_shut=lambda: self._shut,
+        )
         self._edit = RunForm(
             self,
             shell=shell,
             context=context,
             experiments=experiments,
-            publish=lambda **changes: self._set(**changes),
+            face=face,
             schedule=lambda: self._check.schedule(),
             fail=lambda: self._check.fail(),
             sync_shown=self._sync_shown,
@@ -188,12 +191,12 @@ class Run(Bridge):
             launching=self.launching,
             drop_launches=self.drop_launches,
             drop_confirm=lambda: self._confirm.drop(),
-            is_shut=lambda: self._shut,
         )
         self._check = RunCheck(
             self,
             hub=self._hub,
             experiments=experiments,
+            face=face,
             bench=lambda: self._bench,
             bench_roles=lambda: self._bench_roles(),
             form=lambda: self._form,
@@ -201,13 +204,10 @@ class Run(Bridge):
             request=self._edit.request,
             off_bench=self._edit.picks.off_bench,
             refresh_roles=self._edit.refresh_roles,
-            publish=lambda **changes: self._set(**changes),
             launch=self.launch,
             launching=self.launching,
-            language=lambda: self._context.language,
             unavailable=lambda: self.unavailable,
             busy=lambda: self.busy,
-            is_shut=lambda: self._shut,
             use_layout=lambda ref, layout: self.use_layout(ref, layout),
         )
         self._log = RunLog(self)
@@ -222,23 +222,18 @@ class Run(Bridge):
         self._plots = RunPlots(
             self,
             experiments=experiments,
-            publish=lambda **changes: self._set(**changes),
-            get=lambda name: getattr(self, name),
-            language=lambda: self._context.language,
+            face=face,
             started=lambda: self._watch.shown.started,
         )
         self._leave = RunLeave(
             self,
             hub=self._hub,
             bench=lambda: self._bench,
-            publish=lambda **changes: self._set(**changes),
-            get=lambda name: getattr(self, name),
+            face=face,
             launch=self.launch,
             refused=self._refuse,
-            clock=lambda: self.clock(),
             apply=lambda view: self._watch.apply(view),
             on_changed=lambda: self._watch.on_changed(),
-            is_shut=lambda: self._shut,
         )
         self._watch = RunView(
             self,
@@ -249,30 +244,25 @@ class Run(Bridge):
             leave=self._leave,
             run_log=self._log,
             plots=self._plots,
-            publish=lambda **changes: self._set(**changes),
-            get=lambda name: getattr(self, name),
+            face=face,
             own_run=self._own_run,
             used_roles=self._used_roles,
             starting=lambda: self._start.going,
             ran=self._edit.ran,
-            clock=lambda: self.clock(),
             ended=lambda state: self.ended.emit(state),
-            is_shut=lambda: self._shut,
         )
         self._start = RunStart(
             hub=self._hub,
             confirm=self._confirm,
             run_log=self._log,
             check=self._check,
-            publish=lambda **changes: self._set(**changes),
-            get=lambda name: getattr(self, name),
+            face=face,
             request=self._edit.request,
             spec=lambda: self._spec(self._offer),
             offer=lambda: self._offer,
             view=self._view,
             launch=self.launch,
             refused=self._refuse,
-            language=lambda: self._context.language,
             is_leaving=lambda: self.is_leaving(),
             queue_on=lambda: self.queue_on(),
             sync_can_start=self._sync_can_start,
@@ -340,19 +330,8 @@ class Run(Bridge):
         self._set(runShown=offer is None or self._is_run_of(offer.ref))
 
     def _set(self, **changes: Any) -> None:
-        """Change what differs and tell it (see `assign`): a file field shows what was read, and
-        a file's own problem stays with the form's."""
-        form = self._form
-        if form is not None and "values" in changes:  # a file shows what was read
-            changes["values"] = {
-                key: _file_entry(value, key in form.changed)
-                if _is_file(value)
-                else value
-                for key, value in changes["values"].items()
-            }
-        if form is not None and form.file_problems and "problems" in changes:
-            changes["problems"] = {**changes["problems"], **form.file_problems}
-        self.assign(**changes)
+        """Change what differs and tell it (see `assign`; the form shapes its own fields)."""
+        self.assign(**self._edit.shaped(changes))
         if "canStart" not in changes:
             self._sync_can_start()
 
@@ -576,18 +555,8 @@ class Run(Bridge):
     # Leaving the project (or the app) while a run goes or runs wait.
 
     def is_leaving(self) -> bool:
-        """True while the way out is being asked or made, the bench's own included (it
-        zeroes, closes or holds a change): no run starts, the queue refuses to feed."""
-        if self.leaving:
-            return True
-        way_out = getattr(self._bench, "way_out", None)
-        try:
-            return bool(way_out is not None and way_out())
-        except (
-            Exception
-        ):  # defensive, a bench that cannot answer is not in the way: logged, go on
-            log.exception("The bench was not asked about the way out")
-            return False
+        """True while a way out is asked or made (see `RunLeave.is_leaving`)."""
+        return self._leave.is_leaving()
 
     def gate(self, change: Callable[[], None], hold: bool = False) -> bool:
         """The gate of every way out (the shell's, the window's close): see `RunLeave.gate`."""

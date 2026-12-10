@@ -14,7 +14,7 @@ from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import one_line
 from nanoapp.bridges.experiments import _plain, blocker_detail
 from nanoapp.bridges.run.fields import _flaws, _Form
-from nanoapp.bridges.run.parts import cut, drop_callbacks
+from nanoapp.bridges.run.parts import Face, cut, drop_callbacks
 
 log = logging.getLogger("nanoapp.run")
 
@@ -64,13 +64,11 @@ class RunCheck:
         request: Callable[[], Request | None],
         off_bench: Callable[[_Form], dict[str, list[str]]],
         refresh_roles: Callable[[], None],
-        publish: Callable[..., None],
+        face: Face,
         launch: Callable[..., None],
         launching: Callable[[str], bool],
-        language: Callable[[], str],
         unavailable: Callable[[], str],
         busy: Callable[[], bool],
-        is_shut: Callable[[], bool],
         use_layout: Callable[[str, Mapping | None], None],
     ) -> None:
         self._hub = hub
@@ -82,13 +80,13 @@ class RunCheck:
         self._request = request
         self._off_bench = off_bench
         self._refresh_roles = refresh_roles
-        self._set = publish
+        self._set = face.publish
         self._launch = launch
         self._launching = launching
-        self._language = language
+        self._language = face.language
         self._unavailable = unavailable
         self._busy = busy
-        self._is_shut = is_shut
+        self._is_shut = face.is_shut
         self._use_layout = use_layout
         self.form_ok = False  # the form's last check said yes
         self._last_key: object = None  # what the last bench change left that matters

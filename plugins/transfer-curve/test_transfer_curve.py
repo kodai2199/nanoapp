@@ -127,9 +127,9 @@ def test_the_plots_and_the_analyses_are_declared():
         ("vg", "ig", False, True),
     ]
     assert spec.analyses == (
-        "fet-analyses:fet_analyses:threshold_voltage",
-        "fet-analyses:fet_analyses:transconductance",
-        "fet-analyses:fet_analyses:gate_leakage",
+        "fet-analyses:threshold_voltage",
+        "fet-analyses:transconductance",
+        "fet-analyses:gate_leakage",
     )
 
 

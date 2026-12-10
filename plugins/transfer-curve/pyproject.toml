@@ -46,7 +46,7 @@ plots = [
   { x = "vg", y = "ig", directions = true },
 ]
 in_name = ["vds"]
-analyses = ["fet-analyses:fet_analyses:threshold_voltage", "fet-analyses:fet_analyses:transconductance", "fet-analyses:fet_analyses:gate_leakage"]
+analyses = ["fet-analyses:threshold_voltage", "fet-analyses:transconductance", "fet-analyses:gate_leakage"]
 parameters = [
   { name = "vds", type = "float", unit = "V", default = 0.1, min = -40.0, max = 40.0, label = { en = "Drain voltage Vds", it = "Tensione di drain Vds" } },
   { name = "vg_start", type = "float", unit = "V", default = -20.0, label = { en = "Gate from", it = "Gate da" } },

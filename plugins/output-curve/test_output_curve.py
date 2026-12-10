@@ -101,7 +101,7 @@ def test_the_form_and_the_columns_are_labelled_in_english_and_italian():
     assert labels["gate_voltages"] == {"en": "Gate voltages", "it": "Tensioni di gate"}
     assert all(label["it"] for label in labels.values())
     spec = output_curve.__nanoapp__
-    assert spec.analyses == ("fet-analyses:fet_analyses:output_resistance",)
+    assert spec.analyses == ("fet-analyses:output_resistance",)
     assert set(spec.column_labels) == {"vds", "vg", "ids", "ig"}
     assert [(p.x, p.y, p.by) for p in spec.plots] == [
         ("vds", "ids", "vg"),

@@ -2,12 +2,6 @@
 
 from nanoapp_sdk import Param, Plot, experiment, kinds
 
-# the analyses of another plugin, by id: "<plugin>:<module>:<object>"
-SUGGESTED = tuple(
-    f"fet-analyses:fet_analyses:{name}"
-    for name in ("threshold_voltage", "transconductance", "gate_leakage")
-)
-
 
 @experiment(
     name="Transfer curve",
@@ -18,7 +12,11 @@ SUGGESTED = tuple(
         Plot("vg", "ig", directions=True),
     ],
     in_name=("vds",),
-    analyses=SUGGESTED,
+    analyses=(
+        "fet-analyses:threshold_voltage",
+        "fet-analyses:transconductance",
+        "fet-analyses:gate_leakage",
+    ),
 )
 def transfer_curve(
     run,

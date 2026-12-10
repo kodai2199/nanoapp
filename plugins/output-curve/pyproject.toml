@@ -47,7 +47,7 @@ plots = [
 ]
 check = true
 in_name = ["gate_voltages"]
-analyses = ["fet-analyses:fet_analyses:output_resistance"]
+analyses = ["fet-analyses:output_resistance"]
 parameters = [
   { name = "vds_start", type = "float", unit = "V", default = 0.0, min = -40.0, max = 40.0, label = { en = "Drain from", it = "Drain da" } },
   { name = "vds_stop", type = "float", unit = "V", default = 20.0, min = -40.0, max = 40.0, label = { en = "Drain to", it = "Drain a" } },

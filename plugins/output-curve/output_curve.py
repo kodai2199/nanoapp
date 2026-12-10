@@ -67,7 +67,7 @@ def check_gate_voltages(form):
     },
     plots=[Plot("vds", "ids", by="vg"), Plot("vds", "ig", by="vg")],
     in_name=("gate_voltages",),
-    analyses=("fet-analyses:fet_analyses:output_resistance",),
+    analyses=("fet-analyses:output_resistance",),
     check=check_gate_voltages,
 )
 def output_curve(

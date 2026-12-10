@@ -663,6 +663,15 @@ class LogModel(QAbstractListModel):
             self._rows, self._dropped = [], False
             self.endResetModel()
 
+    def keep(self) -> tuple[list[dict[str, Any]], bool]:
+        """What `restore` puts back: the lines, and whether the oldest were dropped."""
+        return list(self._rows), self._dropped
+
+    def restore(self, kept: tuple[list[dict[str, Any]], bool]) -> None:
+        self.beginResetModel()
+        self._rows, self._dropped = list(kept[0]), kept[1]
+        self.endResetModel()
+
     def append(self, lines: list[dict[str, Any]]) -> None:
         if not lines:
             return
@@ -818,6 +827,12 @@ class Run(Bridge):
             False  # the form's last check said yes (`canStart` adds the rest)
         )
         self._kept: tuple[Callable[[], None], bool] | None = None  # the way out asked
+        # what a start in hand replaced, to put back if it is refused: the run shown, its state,
+        # result and log
+        self._before_start: (
+            tuple[float | None, str, dict[str, Any], tuple[list[dict[str, Any]], bool]]
+            | None
+        ) = None
         self._leave_since = 0.0
         self._abandoning = False
         self._shown = _Shown()
@@ -2100,9 +2115,19 @@ class Run(Bridge):
     def _begin(self, control: Any, request: Request) -> None:
         self._starting = True
         self._ran_before = self.runRef
+        # the last run's end, result and log are not the new run's: gone from now, and back if
+        # this start is refused (`_start_ended`)
+        self._before_start = (
+            self._shown.started,
+            self.state,
+            self.result,
+            self._log.keep(),
+        )
+        self._pending_lines.clear()
+        self._log.clear()
         self._own_run(request.experiment)
         self._since_run = True
-        self._set(busy=True, locked=True)
+        self._set(busy=True, locked=True, state="starting", result={})
         self.launch(
             "start",
             lambda: control.start(request),
@@ -2134,10 +2159,15 @@ class Run(Bridge):
 
     def _start_ended(self, error: BaseException | None) -> None:
         self._starting = False
+        before, self._before_start = self._before_start, None
         self._sync_can_start()
         self._on_changed()  # the view is what says busy
         if error is None:
             return
+        if before is not None and self._shown.started == before[0]:  # no run began
+            self._log.restore(before[3])
+            if not self.busy:
+                self._set(state=before[1], result=before[2])
         # no run of ours began: the last one, or the one that goes (it refused us), stays the
         # page's it was
         view = self._view()
@@ -2917,6 +2947,7 @@ class Run(Bridge):
         self._shown = _Shown()
         self._told.clear()
         self._starting = False
+        self._before_start = None
         self._set(runRef="", runExperiment="")
         self._sync_shown()
         self._check_again = False

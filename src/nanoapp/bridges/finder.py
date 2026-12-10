@@ -14,7 +14,7 @@ from nanoapp_core import tidy
 from nanoapp_core.datafolder import User
 from PySide6.QtCore import QDate, QLocale, QObject
 
-from nanoapp.bridges._text import analysis_name, in_language
+from nanoapp.bridges._text import analysis_name, every_text, in_language
 from nanoapp.bridges.base import Bridge, action, refuse
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.projects import Projects
@@ -200,7 +200,14 @@ class Finder(Bridge):
         for project, run in tidy.user_runs(data_folder, user):
             experiment = in_language(run.experiment, language)
             name = analysis_name(run.name, run.name_parts, language)
-            title = " · ".join(part for part in (name, experiment, run.sample) if part)
+            # a part the name already says (an analysis's experiment and sample) is not said twice
+            said = {fold(part) for part in (name, *name.split(" · "))}
+            parts = [name]
+            for part in (experiment, run.sample):
+                if part and fold(part) not in said:
+                    parts.append(part)
+                    said.add(fold(part))
+            title = " · ".join(part for part in parts if part)
             if not title:  # nothing to find it by but its place
                 continue
             day = _day(run.started, language)
@@ -212,7 +219,15 @@ class Finder(Bridge):
                     user=user.folder.name,
                     project=project,
                     path=fold(project),
-                    extra_words=(run.name, name, run.sample, experiment, project),
+                    # the words the Runs filter searches: both languages of the declared names
+                    extra_words=(
+                        run.name,
+                        name,
+                        *every_text(run.name_parts.get("name", "")),
+                        run.sample,
+                        *every_text(run.experiment),
+                        project,
+                    ),
                     last_run=run.started,
                     folder=str(run.folder),
                 )

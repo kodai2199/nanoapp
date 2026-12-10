@@ -43,7 +43,7 @@ from nanoapp_core.table import StoredRun, open_run
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges import trash as system_trash
-from nanoapp.bridges._text import analysis_name, group_name, in_language
+from nanoapp.bridges._text import analysis_name, every_text, group_name, in_language
 from nanoapp.bridges.base import Bridge, action, one_line, refusal, state
 from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.finder import fold
@@ -339,11 +339,11 @@ def _choice_label(given: object, value: object, language: str) -> str:
     return in_language(given.get(_value_text(value)), language)
 
 
-def _choice_texts(given: object, value: object) -> list[str]:
+def _choiceevery_text(given: object, value: object) -> list[str]:
     """The labels of `value` in each language (what the filter looks in)."""
     if not isinstance(given, Mapping) or value is None:
         return []
-    return _texts(given.get(_value_text(value), ""))
+    return every_text(given.get(_value_text(value), ""))
 
 
 def _labelled(label: str) -> dict[str, str]:
@@ -414,13 +414,6 @@ def _row(
     }
 
 
-def _texts(value: object) -> list[str]:
-    """Every text of an author's text, in each language."""
-    return (
-        [str(t) for t in value.values()] if isinstance(value, Mapping) else [str(value)]
-    )
-
-
 def _words(text: str) -> list[str]:
     """The words of `text`, folded (case and accents ignored, as the finder does): split
     on white space and on ``= , ; : ( ) [ ]``."""
@@ -440,9 +433,11 @@ def _haystack(
     texts = [
         summary.name,
         analysis_name(summary.name, summary.name_parts, language),
-        *_texts(summary.name_parts.get("name", "")),  # the analysis, in each language
+        *every_text(
+            summary.name_parts.get("name", "")
+        ),  # the analysis, in each language
         summary.sample,
-        *_texts(summary.experiment),
+        *every_text(summary.experiment),
         summary.notes,
         summary.started,
         _local(summary.started),
@@ -454,7 +449,7 @@ def _haystack(
             name,
             _value_text(value),
             _shown(value, unit, summary.by_sample.get(name)),
-            *_choice_texts(words.get(name), value),
+            *_choiceevery_text(words.get(name), value),
         ]
     return tuple(dict.fromkeys(_words("\n".join(texts))))
 

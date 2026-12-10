@@ -19,6 +19,13 @@ def in_language(value: object, language: str) -> str:
     return "" if value is None else str(value)
 
 
+def every_text(value: object) -> list[str]:
+    """Every text of an author's text, in each language (what a filter looks in)."""
+    if isinstance(value, Mapping):
+        return [str(text) for text in value.values()]
+    return [str(value)]
+
+
 def group_name(group: object) -> str:
     """A group's name: its text, or (one text per language) the English one."""
     if isinstance(group, Mapping):

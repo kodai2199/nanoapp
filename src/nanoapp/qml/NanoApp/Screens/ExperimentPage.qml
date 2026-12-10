@@ -21,7 +21,12 @@ FocusScope {
     readonly property var parameters: pageInfo.parameters
     readonly property string ref: pageInfo.ref
     readonly property bool going: pageInfo.going
-    property string message
+    // What was refused last, as `{queue, action, code, detail}`; null when nothing is. Kept as facts, not as
+    // words, so the message is said again in the app's language when it is switched.
+    property var refused: null
+    readonly property string message: root.refused === null ? "" : root.refused.queue
+        ? ExperimentWords.queueRefusal(root.refused.action, root.refused.code, root.refused.detail, root.parameters)
+        : ExperimentWords.pageRefusal(root.refused.action, root.refused.code, root.refused.detail, root.parameters)
     // What the last export wrote, said quietly under the result line until a run begins.
     property string exportNote
     // What the run's buttons show: set once, in `onGoingChanged`, after the focus is read there.
@@ -157,7 +162,7 @@ FocusScope {
 
     // The notes are kept first, then the run starts (a refusal comes back through `Run.refused`).
     function start() {
-        root.message = ""
+        root.refused = null
         form.detailsCard.commit()
         // one bench: while another experiment runs, Start waits and the form goes to the queue
         if (pageInfo.elsewhere)
@@ -170,13 +175,13 @@ FocusScope {
     // back through `Queue.refused`.
     // One entry for each value of one parameter; the notes first, as for one entry.
     function addSeries(parameter, text, waitBetween) {
-        root.message = ""
+        root.refused = null
         form.detailsCard.commit()
         Queue.addSeries(parameter, text, waitBetween)
     }
 
     function addToQueue() {
-        root.message = ""
+        root.refused = null
         form.detailsCard.commit()
         Queue.add()
     }
@@ -235,7 +240,7 @@ FocusScope {
             }
         }
     }
-    onVisibleChanged: if (visible) root.message = ""
+    onVisibleChanged: if (visible) root.refused = null
     Component.onCompleted: {
         root.showGoing = root.going
         roles.sync()
@@ -244,12 +249,11 @@ FocusScope {
     Connections {
         target: Run
         function onRefused(action, code, detail) {
-            const text = ExperimentWords.pageRefusal(action, code, detail, root.parameters)
-            if (text !== "")
-                root.message = text
+            if (ExperimentWords.pageRefusal(action, code, detail, root.parameters) !== "")
+                root.refused = { queue: false, action: action, code: code, detail: detail }
         }
         // a refusal is about the form it was said of: an edit takes it back
-        function onValuesChanged() { root.message = "" }
+        function onValuesChanged() { root.refused = null }
         function onDone(action, detail) {
             if (action === "export")
                 root.exportNote = RunWords.done(action, detail)
@@ -267,7 +271,7 @@ FocusScope {
         }
         function onRefused(action, code, detail) {
             // the detail is JSON text, but under `internal`, where it is the sentence
-            root.message = ExperimentWords.queueRefusal(action, code, code === "internal" ? detail : JSON.parse(detail), root.parameters)
+            root.refused = { queue: true, action: action, code: code, detail: code === "internal" ? detail : JSON.parse(detail) }
         }
     }
 
@@ -352,7 +356,7 @@ FocusScope {
             tone: "error"
             text: root.message
             closeLabel: qsTr("Close")
-            onClosed: root.message = ""
+            onClosed: root.refused = null
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space3
         }

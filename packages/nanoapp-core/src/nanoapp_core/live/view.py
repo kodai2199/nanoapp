@@ -62,10 +62,10 @@ class _Viewing:
             with a.plock:
                 walks = dict(a.walks)
             for role, binding in list(a.bindings.items()):
-                if not self._kind_for(role, binding["kind"]).zeroable:
+                if not self._channels.kind_for(role, binding["kind"]).zeroable:
                     continue
                 walk = walks.get(role) or _Walk(
-                    self._zero_of(role, binding["kind"]),
+                    self._channels.zero_of(role, binding["kind"]),
                     "stopping",
                     binding["limits"],
                     True,
@@ -84,7 +84,7 @@ class _Viewing:
             value = self._levels.lost_value(role)
             if role in seen:
                 continue
-            target = self._target(role)
+            target = self._channels.target(role)
             text = target.text if target is not None else role
             found.append(
                 NotSafe(
@@ -98,7 +98,7 @@ class _Viewing:
         return found
 
     def _build(self) -> BenchView:
-        bound = self._bound()
+        bound = self._channels.bound()
         used = {target.instrument for target in bound.values()}
         owners: dict[tuple[str, str | None], str] = {}
         for role, target in bound.items():
@@ -109,7 +109,9 @@ class _Viewing:
             if not self._registry.hidden(item)
         ]
         instruments = tuple(self._instrument_view(i, i.name in used) for i in shown)
-        roles = tuple(self._role_view(info, owners, shown) for info in self._roles)
+        roles = tuple(
+            self._role_view(info, owners, shown) for info in self._channels.roles
+        )
         waiting: list[Reason] = []
         if not shown:
             waiting.append(Reason("no-instrument"))
@@ -180,14 +182,16 @@ class _Viewing:
     def _kind_label(self, role: str, kind: str) -> str | dict | None:
         """The label the driver of the role's first channel gives its kind, else the first
         installed declaration's."""
-        names = self._list_names(role)
-        return self._kind_for(names[0] if names else role, kind).label
+        names = self._channels.list_names(role)
+        return self._channels.kind_for(names[0] if names else role, kind).label
 
     def _whole_players(self, role: str, kind: str) -> tuple[str, ...]:
         """The instruments that play `kind` as a whole, when the kind is one a whole
         instrument takes; none for a kind that channels play."""
-        names = self._list_names(role)
-        if not self._kind_for(names[0] if names else role, kind).whole_instrument:
+        names = self._channels.list_names(role)
+        if not self._channels.kind_for(
+            names[0] if names else role, kind
+        ).whole_instrument:
             return ()
         found = []
         for item in self._registry.file.values():
@@ -203,12 +207,12 @@ class _Viewing:
     def _list_views(self) -> tuple[ListView, ...]:
         """The list roles: those the experiments declare as lists, and any with channels."""
         found = []
-        for name, (kind, needed) in self._declared.items():
-            held = self._project.get(name)
+        for name, (kind, needed) in self._channels.declared.items():
+            held = self._channels.project.get(name)
             count = len(held.channels) if held is not None else 0
-            if name not in self._shapes and not count:
+            if name not in self._channels.shapes and not count:
                 continue
-            low, high = self._shapes.get(name, (0, None))
+            low, high = self._channels.shapes.get(name, (0, None))
             found.append(
                 ListView(
                     name,
@@ -219,7 +223,7 @@ class _Viewing:
                     count,
                     self._kind_label(name, kind),
                     self._whole_players(name, kind),
-                    self._labels.get(name),
+                    self._channels.labels.get(name),
                 )
             )
         return tuple(found)
@@ -289,7 +293,7 @@ class _Viewing:
         owners: Mapping[tuple[str, str | None], str],
         shown: Sequence[Instrument],
     ) -> tuple[Choice, ...]:
-        kind = self._kind_for(info.name)
+        kind = self._channels.kind_for(info.name)
         found = []
         for item in shown:
             entry, _, _ = self._registry.lookup(item.driver)
@@ -315,8 +319,8 @@ class _Viewing:
         return tuple(found)
 
     def _limits_state(self, info: _RoleInfo) -> tuple[tuple[LimitView, ...], str]:
-        kind = self._kind_for(info.name)
-        saved = self._entry(info.name)
+        kind = self._channels.kind_for(info.name)
+        saved = self._channels.entry(info.name)
         values = saved.limits if saved is not None else {}
         limits = tuple(
             LimitView(
@@ -335,10 +339,10 @@ class _Viewing:
 
     def _why_not_set(self, info: _RoleInfo) -> tuple[str, str] | None:
         """Why the role cannot be set to a voltage now: a code and a detail, or None."""
-        kind = self._kind_for(info.name)
+        kind = self._channels.kind_for(info.name)
         if kind.setting is None:
             return "no-setting", info.name
-        target = self._target(info.name)
+        target = self._channels.target(info.name)
         if target is None or not target.usable:
             return "not-bound", info.name
         if self._zero_state == "running" or self._paused:
@@ -358,8 +362,8 @@ class _Viewing:
         owners: Mapping[tuple[str, str | None], str],
         shown: Sequence[Instrument],
     ) -> RoleView:
-        kind = self._kind_for(info.name)
-        target = self._target(info.name)
+        kind = self._channels.kind_for(info.name)
+        target = self._channels.target(info.name)
         channel = None
         missing = None
         if target is not None:
@@ -416,16 +420,18 @@ class _Viewing:
             cannot_set_why=why[0] if why else None,
             walk=walk,
             output=self._levels.out_of(info.name) if channel is not None else None,
-            kind_methods=self._bound_methods(info, target) if channel else None,
+            kind_methods=self._channels.bound_methods(info, target)
+            if channel
+            else None,
             role=info.role or info.name,
             index=info.index,
             kept=None if kept is None else (kept.value, kept.unit),
-            keep_only=self._keep_only(info.name),
+            keep_only=self._channels.keep_only(info.name),
             zero=kind.zero,
             kind_label=kind.label,
             endings=tuple(kind.at_end or ()),
             field_labels=dict(kind.field_labels),
-            label=self._labels.get(info.role or info.name),
+            label=self._channels.labels.get(info.role or info.name),
         )
 
     def _on_status(self, status: Status) -> None:
@@ -440,7 +446,7 @@ class _Viewing:
 
     def _note_lost(self, name: str) -> None:
         """An instrument was lost: say so for every channel it left away from zero."""
-        for role in self._roles_on(name):
+        for role in self._channels.roles_on(name):
             value = self._levels.out_of(role)
             if self._levels.off(role, value):
                 self._levels.lose(role)

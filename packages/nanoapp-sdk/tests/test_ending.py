@@ -3,7 +3,6 @@
 import io
 
 import pytest
-
 from nanoapp_sdk import ParameterError, Role, Roles, driver, experiment, kinds, testing
 from nanoapp_sdk.transport import driver_dispatch
 from nanoapp_sdk.transport.driver_dispatch import _DriverWorker

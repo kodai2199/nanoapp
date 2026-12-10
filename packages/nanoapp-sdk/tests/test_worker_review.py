@@ -11,7 +11,6 @@ import threading
 import time
 
 import pytest
-
 from nanoapp_sdk.transport.protocol import Channel, ChannelClosed, RemoteError
 
 WAIT = 5

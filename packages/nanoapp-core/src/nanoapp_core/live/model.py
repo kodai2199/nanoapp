@@ -1,35 +1,26 @@
 """The bench's model: the state one `LiveBench` keeps under its lock, its two files, and the lookups
 that read it."""
 
-import dataclasses
 import itertools
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
-from nanoapp_sdk.tooling.manifest import KindSpec
-
 from nanoapp_core import bench, search
-from nanoapp_core.bench import BenchError, ProjectRole
 from nanoapp_core.errors import BenchRefused
 from nanoapp_core.instruments import Instruments, Status
+from nanoapp_core.live.channels import Channels
 from nanoapp_core.live.levels import Levels
 from nanoapp_core.live.life import Lifecycle
-from nanoapp_core.live.limits import (
-    _limit_error,
-)
 from nanoapp_core.live.loans import _Lent
 from nanoapp_core.live.notify import Notifier
-from nanoapp_core.live.records import _RoleInfo, _Target
 from nanoapp_core.live.registry import Registry
 from nanoapp_core.live.views import (
     BenchView,
     NotSafe,
-    Problem,
 )
 from nanoapp_core.live.walk import _Agent
-from nanoapp_core.names import plain_text
 from nanoapp_core.plugins import Plugin
 
 
@@ -55,24 +46,12 @@ class _Model:
         two readings, the delay between two steps of a walk): it returns True when the
         event was set. `clock` times the steps and the 10-second rule. Tests inject
         their own; real time is the default."""
-        self._bench_path = Path(bench_path)
-        self._seed = list(seed)
         self._read_every = read_every
         self._clock = clock
         self._env = dict(env or {})
         self._wait = wait or (lambda event, seconds: event.wait(seconds))
 
         self._lock = threading.RLock()  # the model; never held across a call out
-        self._project: dict[str, ProjectRole] = {}
-        self._roles: list[_RoleInfo] = []
-        self._declared: dict[
-            str, tuple[str, tuple[str, ...]]
-        ] = {}  # role -> kind, needed_by
-        self._labels: dict[
-            str, str | dict
-        ] = {}  # role -> the label an experiment gives it
-        self._shapes: dict[str, tuple[int, int | None]] = {}  # list role -> (min, max)
-        self._kinds: dict[str, KindSpec] = {}
         self._status: dict[str, Status] = {}
         self._agents: dict[str, _Agent] = {}
         self._search: search.Search | None = None
@@ -105,6 +84,7 @@ class _Model:
             simulated=simulated,
         )
         self._levels = Levels(self._lock, warning_seconds=warning_seconds)
+        self._channels = Channels(self._lock, bench_path=bench_path, seed=seed)
         self._wire_parts()
 
     def open(self) -> None:
@@ -118,17 +98,8 @@ class _Model:
 
     def _open(self) -> None:
         self._registry.load()
-        try:
-            bench.seed_project(self._bench_path, self._seed)
-        except OSError:
-            pass
-        try:
-            project = bench.load_project(self._bench_path)
-            self._project = dict(project.roles)
-        except BenchError:
-            self._project = {}
-            self._registry.set_aside("damaged-bench", self._bench_path)
-        self._read_roles()
+        self._channels.load()
+        self._channels.read_roles()
         self._drivers = tuple(
             search.drivers(self._registry.plugins, simulated=self._registry.simulated)
         )
@@ -147,238 +118,16 @@ class _Model:
         self._notify.start()
         for name in shown:
             self._start_agent(name)
-        for name in self._used_instruments():
+        for name in self._channels.used_instruments():
             self._want_connected(self._agents[name])
         self._notify.mark("instruments", "roles", "ready", "problems")
-
-    def _read_roles(self) -> None:
-        """The roles every installed experiment asks for, in order of first appearance."""
-        found: dict[str, str] = {}
-        needed: dict[str, list[str]] = {}
-        conflicts: dict[str, list[str]] = {}
-        shapes: dict[str, tuple[int, int | None]] = {}  # list roles: (min, max)
-        labels: dict[str, str | dict] = {}
-        single: set[str] = set()  # roles an experiment asks as one channel
-        for plugin in self._registry.plugins:
-            for entry in plugin.entries:
-                if entry.kind != "experiment":
-                    continue
-                for item in entry.spec.roles:
-                    name, kind = item.name, item.kind
-                    if item.label and name not in labels:
-                        labels[name] = item.label
-                    if name not in found:
-                        found[name] = kind
-                    elif found[name] != kind:
-                        conflicts.setdefault(name, [found[name]])
-                        if kind not in conflicts[name]:
-                            conflicts[name].append(kind)
-                    if item.shape == "list":  # the tightest of what experiments ask
-                        low, high = shapes.get(name, (0, None))
-                        ceiling = (
-                            high
-                            if item.max is None
-                            else item.max
-                            if high is None
-                            else min(high, item.max)
-                        )
-                        shapes[name] = (max(low, item.min), ceiling)
-                    else:
-                        single.add(name)
-                    users = needed.setdefault(name, [])
-                    if plain_text(entry.name) not in users:
-                        users.append(plain_text(entry.name))
-        self._declared = {
-            name: (kind, tuple(needed[name])) for name, kind in found.items()
-        }
-        self._shapes = shapes
-        self._labels = labels
-        # a role's single channel in the file is the list's first, unless one experiment asks it alone
-        for name in shapes.keys() - single:
-            held = self._project.get(name)
-            if held is not None and held.channel is not None and not held.channels:
-                self._project[name] = ProjectRole(
-                    channels=(bench.ProjectChannel(held.channel, held.limits),),
-                    is_list=True,
-                )
-        self._expand_roles()
-        for name, kinds in conflicts.items():
-            self._registry.add_problem(Problem("role-kind-conflict", (name, *kinds)))
-        for name, (low, high) in shapes.items():
-            if high is not None and low > high:
-                self._registry.add_problem(
-                    Problem("list-shape-conflict", (name, str(low), str(high)))
-                )
-            if name in single:
-                self._registry.add_problem(Problem("role-shape-conflict", (name,)))
-
-    def _expand_roles(self) -> None:
-        """The shown roles, from the declared ones and the project's: a list role with
-        channels is one entry per channel, `role[i]`."""
-        self._roles = []
-        for name, (kind, needed) in self._declared.items():
-            held = self._project.get(name)
-            if held is not None and held.channels:  # a list role: one entry per channel
-                self._roles.extend(
-                    _RoleInfo(f"{name}[{i}]", kind, needed, name, i)
-                    for i in range(len(held.channels))
-                )
-            else:
-                self._roles.append(_RoleInfo(name, kind, needed))
-        self._kinds = {
-            info.kind: self._kind_declared(info.kind) for info in self._roles
-        }
-
-    def _kind_declared(self, name: str) -> KindSpec:
-        """The kind as the first installed driver that declares it describes it.
-
-        A role is read before any driver is bound, so the declaration of the driver that ends
-        up bound is not known yet; a kind nobody declares is a bare name (nothing can bind it).
-        """
-        for plugin in self._registry.plugins:
-            for entry in plugin.entries:
-                if entry.kind != "driver":
-                    continue
-                found = entry.spec.kind_named(name)
-                if found is not None:
-                    return found
-        return KindSpec(name)
-
-    def _bound_methods(
-        self, info: _RoleInfo, target: _Target
-    ) -> tuple[str, ...] | None:
-        """The methods the bound instrument's driver declares for the role's kind."""
-        item = self._registry.file.get(target.instrument) if target.instrument else None
-        offer = (
-            self._registry.declares(self._registry.lookup(item.driver)[0])
-            if item
-            else None
-        )
-        found = offer.kind_named(info.kind) if offer else None
-        return found.methods if found is not None else None
-
-    @staticmethod
-    def _moved_channel(item, known: set[str], text: str):
-        """A list channel, written with the instrument's new name when it was on it."""
-        written, colon, channel = item.channel.partition(":")
-        if written.casefold() not in known:
-            return item
-        return dataclasses.replace(item, channel=text + colon + channel)
-
-    def _entry(self, role: str) -> ProjectRole | None:
-        """What the project file says of a role, or of one channel of a list role
-        (named ``"role[i]"``)."""
-        found = self._project.get(role)
-        if found is not None or not role.endswith("]"):
-            return found
-        name, _, number = role[:-1].rpartition("[")
-        entry = self._project.get(name)
-        if entry is None or not number.isdigit() or int(number) >= len(entry.channels):
-            return None
-        item = entry.channels[int(number)]
-        return ProjectRole(item.channel, item.limits)
-
-    def _kind_for(self, role: str, name: str | None = None) -> KindSpec:
-        """The kind as the driver the role is bound to declares it (two drivers may
-        declare one name differently); the first installed declaration when unbound.
-        `name` is the kind's name when the role may be gone (a binding still holds it)."""
-        with self._lock:
-            info = next((i for i in self._roles if i.name == role), None)
-            kind = info.kind if info is not None else name
-            if info is None and name is None:
-                raise BenchRefused("not-found", role)
-            target = self._target(role) if info is not None else None
-            if target is not None and target.instrument in self._registry.file:
-                item = self._registry.file[target.instrument]
-                found = self._registry.declares(self._registry.lookup(item.driver)[0])
-                found = found.kind_named(kind) if found is not None else None
-                if found is not None:
-                    return found
-            return self._kinds[kind]
-
-    def _zero_of(self, role: str, name: str | None = None) -> float:
-        """The value that is zero for the role's kind, as its driver declares it (0.0 for
-        a kind that declares none). An unknown role or binding raises: it is a bug."""
-        return self._kind_for(role, name).zero
-
-    def _target(self, role: str) -> _Target | None:
-        entry = self._entry(role)
-        if entry is None or entry.channel is None:
-            return None
-        written, colon, channel = entry.channel.partition(":")
-        name = self._registry.names().get(written.casefold())
-        if name is None:
-            return _Target(None, channel if colon else None, written)
-        return _Target(
-            name,
-            channel if colon else None,
-            written,
-            hidden=self._registry.hidden(self._registry.file[name]),
-        )
-
-    def _role_info(self, role: str) -> _RoleInfo:
-        for info in self._roles:
-            if info.name == role:
-                return info
-        raise BenchRefused("not-found", role)
-
-    def _bound(self) -> dict[str, _Target]:
-        """Role to target, for every shown role bound to an instrument of this PC."""
-        found = {}
-        for info in self._roles:
-            target = self._target(info.name)
-            if target is not None and target.usable:
-                found[info.name] = target
-        return found
-
-    def _roles_on(self, name: str) -> list[str]:
-        """The roles bound to the instrument `name`."""
-        return [r for r, t in self._bound().items() if t.instrument == name]
-
-    def _used_instruments(self) -> list[str]:
-        with self._lock:
-            used = {target.instrument for target in self._bound().values()}
-            return [name for name in self._registry.file if name in used]
-
-    def _bindings(self, name: str) -> dict[str, dict]:
-        """The bench run's bindings for one instrument, from the model as it is now."""
-        with self._lock:
-            found = {}
-            for role, target in self._bound().items():
-                if target.instrument != name:
-                    continue
-                kind = self._kind_for(role)
-                limits = {}
-                if target.channel is not None:
-                    limits = dict(self._entry(role).limits)
-                if any(_limit_error(key, value) for key, value in limits.items()):
-                    continue  # a limit the bench refuses: never sent to a driver
-                found[role] = {
-                    "name": role,
-                    "channel": target.channel,
-                    "kind": kind.name,
-                    "limits": limits,
-                }
-            return found
-
-    @staticmethod
-    def _signature(bindings: Mapping[str, dict]) -> tuple:
-        return tuple(
-            (
-                role,
-                item["channel"],
-                item["kind"],
-                tuple(sorted(item["limits"].items())),
-            )
-            for role, item in sorted(bindings.items())
-        )
 
     def _check_lent_role(self, role: str) -> None:
         """Refuse "in-run" what touches a role on loan, or any role on a lent instrument."""
         loan = self._loan
         if loan is None:
             return
-        target = self._target(role)
+        target = self._channels.target(role)
         if role in loan.roles or (
             target is not None and target.instrument in loan.instruments
         ):
@@ -390,13 +139,6 @@ class _Model:
         if loan is not None and (name is None or name in loan.instruments):
             raise BenchRefused("in-run", name)
 
-    def _save_project(self, before: dict[str, ProjectRole]) -> None:
-        try:
-            bench.save_project(self._bench_path, bench.ProjectBench(self._project))
-        except (BenchError, OSError) as error:
-            self._project = before
-            raise BenchRefused("not-saved", str(error)) from None
-
     def _check_idle(self) -> None:
         if self._zero_state == "running":
             raise BenchRefused("busy", "zeroing")
@@ -407,24 +149,3 @@ class _Model:
             raise BenchRefused("busy", "zeroing")
         if self._walking(role):
             raise BenchRefused("busy", role)
-
-    def _check_detach(self, names: Sequence[str]) -> None:
-        """Nothing is taken from the channels of these instruments while one is not
-        at zero: "busy" while it walks, "output-not-zero" while it is away from zero."""
-        roles = [role for name in names for role in self._roles_on(name)]
-        for role in roles:
-            if self._walking(role):
-                raise BenchRefused("busy", role)
-        for role in roles:
-            if self._levels.away(role):
-                raise BenchRefused(
-                    "output-not-zero", (role, self._levels.away_value(role))
-                )
-
-    def _keep_only(self, role: str) -> bool:
-        """The role's kind ends only by "keep": it is always in that state, as Raw is."""
-        try:
-            ends = self._kind_for(role).at_end
-        except BenchRefused:
-            return False
-        return bool(ends) and "zero" not in ends

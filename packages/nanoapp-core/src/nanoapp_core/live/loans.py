@@ -73,10 +73,10 @@ class _Lending:
         """Refuse what `pause_live` refuses; caller holds the lock."""
         if self._zero_state == "running":
             raise BenchRefused("busy", "zeroing")
-        for role in self._bound():
+        for role in self._channels.bound():
             if self._walking(role):
                 raise BenchRefused("busy", role)
-        for role in self._bound():
+        for role in self._channels.bound():
             if self._levels.away(role) and (
                 role not in taking or self._levels.is_lost(role)
             ):
@@ -159,7 +159,7 @@ class _Lending:
                 raise BenchRefused("lent")
             if self._paused:
                 raise BenchRefused("busy", "paused")
-            bound = self._bound()
+            bound = self._channels.bound()
             if not asked:
                 raise BenchRefused("not-bound", "")
             for role in asked:
@@ -265,8 +265,8 @@ class _Lending:
         }
         project: dict[str, ProjectRole] = {}
         for role in loan.roles:
-            saved = self._entry(role) or ProjectRole()
-            info = self._role_info(role)
+            saved = self._channels.entry(role) or ProjectRole()
+            info = self._channels.role_info(role)
             state = self._limits_state(info)[1]
             limits = dict(saved.limits)
             if state == "incomplete":
@@ -384,7 +384,7 @@ class _Lending:
                         only = {
                             role
                             for role in loan.roles
-                            if (target := self._target(role)) is not None
+                            if (target := self._channels.target(role)) is not None
                             and target.instrument in safed
                         }
                     if only is None or only:
@@ -399,7 +399,7 @@ class _Lending:
                     else set(not_safe_unknown)
                 )
                 for role in loan.roles:
-                    target = self._target(role)
+                    target = self._channels.target(role)
                     if target is not None and target.instrument in named:
                         self._lose_lent(role, None)
         except Exception:
@@ -423,7 +423,7 @@ class _Lending:
             role = loan.names.get(binding)  # the run's name: not the bench's
             if role is None:
                 unmatched.append(binding)
-            target = self._target(role) if role is not None else None
+            target = self._channels.target(role) if role is not None else None
             if role is None or target is None or not isinstance(item, Mapping):
                 continue
             if only is not None and role not in only:
@@ -432,7 +432,7 @@ class _Lending:
                 continue
             matched.add(role)
             value = _number(item.get("value"))
-            kind = self._kind_for(role)
+            kind = self._channels.kind_for(role)
             unit = str(item.get("unit") or (kind.setting[1] if kind.setting else ""))
             self._levels.hold(
                 _Kept(
@@ -442,7 +442,7 @@ class _Lending:
                     None if value is None else float(value),
                     unit,
                     result.run,
-                    blocking=not self._keep_only(role),
+                    blocking=not self._channels.keep_only(role),
                 )
             )
             if value is None:
@@ -466,9 +466,9 @@ class _Lending:
         value of the last notice after the run asked `safe` if there was one, else zero.
         Caller holds the lock."""
         for role in loan.roles if only is None else only:
-            if self._target(role) is not None:
+            if self._channels.target(role) is not None:
                 self._levels.set_out(
-                    role, loan.after_safe.get(role, self._zero_of(role))
+                    role, loan.after_safe.get(role, self._channels.zero_of(role))
                 )
 
     def _finish_loan(self, loan: _Lent) -> None:
@@ -512,7 +512,7 @@ class _Lending:
         those roles. Caller holds the lock."""
         names = self._unsafe_names(loan, texts)
         for role in loan.roles if only is None else only:
-            target = self._target(role)
+            target = self._channels.target(role)
             if target is not None and target.instrument in names:
                 self._levels.lose(role)
 
@@ -551,7 +551,7 @@ class _Lending:
                 return
             loan.asked_safe.add(name)
             for role in loan.roles:
-                target = self._target(role)
+                target = self._channels.target(role)
                 if target is not None and target.instrument == name:
                     loan.after_safe.pop(role, None)
 
@@ -567,20 +567,20 @@ class _Lending:
             return False
         changed = False
         for role in loan.roles:
-            target = self._target(role)
+            target = self._channels.target(role)
             if (
                 target is None
                 or not target.usable
                 or target.instrument != name
                 or channel != target.channel
-                or self._role_info(role).kind != cls
+                or self._channels.role_info(role).kind != cls
             ):
                 continue
             changed = self._show_reading(role, item, loan) or changed
         return changed
 
     def _show_reading(self, role: str, item: dict, loan: _Lent) -> bool:
-        kind = self._kind_for(role)
+        kind = self._channels.kind_for(role)
         age = item.get("age")
         age = float(age) if _number(age) is not None and age >= 0 else 0.0
         at = time.time() - age
@@ -599,7 +599,7 @@ class _Lending:
             value = _number(sent.get(kind.setting[0]))
             if value is not None:
                 self._levels.set_out(role, float(value))
-                if self._target(role).instrument in loan.asked_safe:
+                if self._channels.target(role).instrument in loan.asked_safe:
                     loan.after_safe[role] = float(value)
                 changed = True
         return changed

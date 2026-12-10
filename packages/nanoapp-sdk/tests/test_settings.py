@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from nanoapp_sdk import DeclarationError, File, Param, ParameterError
 from nanoapp_sdk.declare.params import Settings
 

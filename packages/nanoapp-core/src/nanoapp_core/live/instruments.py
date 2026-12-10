@@ -79,26 +79,10 @@ class _Instrumenting:
             if not same:
                 aliases += (name,)
             item = dataclasses.replace(old, name=text, aliases=aliases)
-            before_project = dict(self._project)
             known = {name.casefold(), *(a.casefold() for a in old.aliases)}
             before_file = self._registry.put(item, replacing=name)
-            moved = {}
-            for role, entry in self._project.items():
-                written, colon, channel = (entry.channel or "").partition(":")
-                if entry.channel is not None and written.casefold() in known:
-                    entry = dataclasses.replace(entry, channel=text + colon + channel)
-                if entry.channels:
-                    entry = dataclasses.replace(
-                        entry,
-                        channels=tuple(
-                            self._moved_channel(item, known, text)
-                            for item in entry.channels
-                        ),
-                    )
-                moved[role] = entry
-            self._project = moved
             try:
-                self._save_project(before_project)
+                self._channels.rename_instrument(known, text)
             except BenchRefused:
                 self._registry.restore(before_file)
                 raise
@@ -127,11 +111,11 @@ class _Instrumenting:
             if place == old.address:
                 return
             self._check_address(name, old.driver, place)
-            self._check_detach([name])
+            self._channels.check_detach([name])
             item = dataclasses.replace(old, address=place)
             self._registry.put(item)
             self._levels.forget(
-                self._roles_on(name)
+                self._channels.roles_on(name)
             )  # another address, another instrument
             agent = self._agents[name]
             agent.ops += 1
@@ -159,8 +143,8 @@ class _Instrumenting:
             self._registry.instrument(name)
             self._check_lent(name)
             self._check_idle()
-            self._check_detach([name])
-            roles = self._roles_on(name)
+            self._channels.check_detach([name])
+            roles = self._channels.roles_on(name)
             self._registry.remove(name)
             self._levels.forget(roles)
             agent = self._agents.pop(name)
@@ -222,7 +206,7 @@ class _Instrumenting:
                 self._registry.instrument(name)
             self._check_lent(name)
             self._check_idle()
-            names = [name] if name is not None else self._used_instruments()
+            names = [name] if name is not None else self._channels.used_instruments()
             agents = [self._agents[n] for n in names]
         for agent in agents:
             if agent.broken is not None:
@@ -246,7 +230,7 @@ class _Instrumenting:
             self._check_lent(name)
             self._check_idle()
             names = [name] if name is not None else list(self._agents)
-            self._check_detach(names)
+            self._channels.check_detach(names)
             agents = [self._agents[n] for n in names]
             for (
                 agent

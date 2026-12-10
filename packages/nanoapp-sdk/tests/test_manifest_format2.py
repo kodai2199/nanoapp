@@ -3,7 +3,6 @@
 import tomllib
 
 import pytest
-
 from nanoapp_sdk import (
     Layout,
     Map,

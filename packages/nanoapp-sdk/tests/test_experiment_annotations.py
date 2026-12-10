@@ -8,7 +8,6 @@ import typing
 from typing import Optional, Union
 
 import pytest
-
 from nanoapp_sdk import DeclarationError, Roles, experiment, kinds
 from nanoapp_sdk.kinds import SourceMeter
 

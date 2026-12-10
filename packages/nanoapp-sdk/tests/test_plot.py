@@ -4,7 +4,6 @@ import dataclasses
 import tomllib
 
 import pytest
-
 from nanoapp_sdk import DeclarationError, Layout, Map, Plot, experiment, testing
 from nanoapp_sdk.tooling import manifest
 

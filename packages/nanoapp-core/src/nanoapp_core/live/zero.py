@@ -50,9 +50,11 @@ class _Zeroing:
         a.beyond = set()
         walks = {}
         for role, binding in list(a.bindings.items()):  # the model lock, then plock
-            if self._kind_for(role, binding["kind"]).zeroable:  # a keep-only one stays
+            if self._channels.kind_for(
+                role, binding["kind"]
+            ).zeroable:  # a keep-only one stays
                 walks[role] = _Walk(
-                    self._zero_of(role, binding["kind"]),
+                    self._channels.zero_of(role, binding["kind"]),
                     "stopping",
                     binding["limits"],
                     True,
@@ -82,9 +84,9 @@ class _Zeroing:
                     if message:
                         failed.setdefault(role, str(message))
                     elif binding is not None:
-                        if self._kind_for(role, binding["kind"]).zeroable:
+                        if self._channels.kind_for(role, binding["kind"]).zeroable:
                             if role not in failed:  # a failed walk stays flagged
-                                zero = self._zero_of(role, binding["kind"])
+                                zero = self._channels.zero_of(role, binding["kind"])
                                 a.last_set[role] = zero
                                 self._levels.set_out(role, zero)
                             self._levels.clear_kept(
@@ -104,7 +106,7 @@ class _Zeroing:
                 for role in a.bindings:
                     failed.setdefault(role, text)
         else:
-            for role in self._bindings(a.name):
+            for role in self._channels.bindings(a.name):
                 failed.setdefault(role, "no run could be begun on the instrument")
         report = [
             NotSafe(
@@ -122,12 +124,12 @@ class _Zeroing:
         """After `safe` on a channel the zero found past its bound: at its zero now, it is
         done (True); any other level, or none, leaves it flagged (False)."""
         binding = a.bindings[role]
-        kind = self._kind_for(role, binding["kind"])
+        kind = self._channels.kind_for(role, binding["kind"])
         try:
             level = usable_level(self._call(a, role, kind.level))
         except Exception:
             return False
-        zero = self._zero_of(role, binding["kind"])
+        zero = self._channels.zero_of(role, binding["kind"])
         if level != zero:
             return False
         a.last_set[role] = zero
@@ -144,14 +146,14 @@ class _Zeroing:
         """The unit of the role's kind setting; "" when it has none or the role is gone."""
         with self._lock:
             try:
-                kind = self._kind_for(role)
+                kind = self._channels.kind_for(role)
             except BenchRefused:
                 return ""
         return kind.setting[1] if kind.setting else ""
 
     def _channel_text(self, role: str, a: _Agent) -> str:
         with self._lock:
-            target = self._target(role)
+            target = self._channels.target(role)
         return target.text if target is not None and target.usable else a.name
 
     def _finish_zero_early(self, a: _Agent) -> None:
@@ -167,7 +169,7 @@ class _Zeroing:
             return
         a.zero_active = False
         with self._lock:
-            roles = self._roles_on(a.name)
+            roles = self._channels.roles_on(a.name)
             values = {role: self._levels.out_of(role) for role in roles}
         report = []
         for role in roles:

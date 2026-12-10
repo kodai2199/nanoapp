@@ -12,9 +12,7 @@ import threading
 import time
 
 import pytest
-
 from nanoapp_sdk import kinds
-
 from nanoapp_sdk.transport import driver_dispatch
 from nanoapp_sdk.transport.protocol import Channel, RemoteError, decode
 

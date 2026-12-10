@@ -1,7 +1,6 @@
 """M6.4 F5, F6, F9: the form an experiment's check, layout and confirm see."""
 
 import pytest
-
 from nanoapp_sdk import (
     File,
     Layout,

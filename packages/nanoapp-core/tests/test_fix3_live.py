@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 from nanoapp_core import bench, errors, experiments, plugins
 from nanoapp_core.errors import BenchRefused
-from nanoapp_core.live import LiveBench
+from nanoapp_core.live.channels import Channels
 from nanoapp_core.runstate import RunResult, RunState
 
 HERE = Path(__file__).resolve().parent
@@ -257,13 +257,13 @@ def test_a_single_kept_role_the_request_leaves_out_still_blocks(
 
 
 def test_zero_walks_to_the_kinds_own_zero(make_rig, tmp_path, monkeypatch):
-    for name in ("_kind_declared", "_kind_for"):
-        real = getattr(LiveBench, name)
+    for name in ("_kind_declared", "kind_for"):
+        real = getattr(Channels, name)
 
         def own_zero(self, *args, _real=real):
             return dataclasses.replace(_real(self, *args), zero=0.25)
 
-        monkeypatch.setattr(LiveBench, name, own_zero)
+        monkeypatch.setattr(Channels, name, own_zero)
     bench_ = rig.two_rig(make_rig, tmp_path)
     assert bench_.role("gate").zero == 0.25
     bench_.live.set("gate", "1.0")
@@ -281,15 +281,15 @@ def test_an_unknown_role_or_binding_has_no_zero(make_rig):
     bench_ = lock_rig(make_rig)
     assert bench_.role("lockin").zero == 0.0
     with pytest.raises(BenchRefused):
-        bench_.live._zero_of("nothing")
+        bench_.live._channels.zero_of("nothing")
     with pytest.raises(KeyError):
-        bench_.live._zero_of("nothing", "NoSuchKind")
+        bench_.live._channels.zero_of("nothing", "NoSuchKind")
 
 
 # 7: the model is read under its lock
 
 
-@pytest.mark.parametrize("read", ["_levels.kept_for", "_kind_for"])
+@pytest.mark.parametrize("read", ["_levels.kept_for", "_channels.kind_for"])
 def test_reading_the_model_waits_for_its_lock(make_rig, read):
     bench_ = lock_rig(make_rig)
     live = bench_.live

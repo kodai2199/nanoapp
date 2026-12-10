@@ -5,7 +5,6 @@ import tomllib
 from pathlib import Path
 
 import pytest
-
 from nanoapp_sdk.tooling import manifest, strings
 from nanoapp_sdk.tooling.manifest import ManifestError
 

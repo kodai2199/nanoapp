@@ -10,12 +10,12 @@ import threading
 from pathlib import Path
 
 from nanoapp_sdk import kinds
-from nanoapp_sdk.runtime.control import Control
-from nanoapp_sdk.runtime.engine import Result, _run_error, bind, execute
 from nanoapp_sdk.declare.analysis import input_sets
 from nanoapp_sdk.declare.form import layout_parts
 from nanoapp_sdk.declare.params import check_values
 from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.runtime.control import Control
+from nanoapp_sdk.runtime.engine import Result, _run_error, bind, execute
 from nanoapp_sdk.testing import SimSourceMeter, _with_defaults
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.tooling.manifest import ManifestError

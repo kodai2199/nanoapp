@@ -3,7 +3,6 @@
 import doctest
 
 import pytest
-
 from nanoapp_sdk import DeclarationError, Param, experiment, kinds
 from nanoapp_sdk.declare.experiment import ExperimentSpec
 

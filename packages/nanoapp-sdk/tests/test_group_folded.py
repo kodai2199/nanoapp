@@ -1,7 +1,6 @@
 """M6.4 F10: a group the author says starts folded; the manifest key `folded`."""
 
 import pytest
-
 from nanoapp_sdk import (
     DeclarationError,
     File,

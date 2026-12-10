@@ -1,7 +1,6 @@
 """M6.4 fix 3: a File name must be one every system can save."""
 
 import pytest
-
 from nanoapp_sdk import File, ParameterError
 
 

@@ -6,16 +6,8 @@ import builtins
 import dataclasses
 import threading
 
-from nanoapp_sdk.runtime.control import Control
-from nanoapp_sdk.runtime.engine import (
-    Port,
-    Result,
-    _run_error,
-    _Sink,
-    arrange,
-    play,
-    play_sets,
-)
+from nanoapp_sdk._text import plain
+from nanoapp_sdk.declare.analysis import input_sets
 from nanoapp_sdk.declare.form import (
     PluginError,
     _misuse,
@@ -26,15 +18,23 @@ from nanoapp_sdk.declare.form import (
     run_confirm,
     run_layout,
 )
-from nanoapp_sdk._text import plain
-from nanoapp_sdk.declare.analysis import input_sets
+from nanoapp_sdk.declare.params import check_values
+from nanoapp_sdk.errors import Aborted, LimitError, ParameterError
+from nanoapp_sdk.runtime.control import Control
+from nanoapp_sdk.runtime.engine import (
+    Port,
+    Result,
+    _run_error,
+    _Sink,
+    arrange,
+    play,
+    play_sets,
+)
+from nanoapp_sdk.tooling.manifest import _plot
 from nanoapp_sdk.transport.protocol import (
     Deferred,
     RemoteError,
 )
-from nanoapp_sdk.errors import Aborted, LimitError, ParameterError
-from nanoapp_sdk.tooling.manifest import _plot
-from nanoapp_sdk.declare.params import check_values
 from nanoapp_sdk.transport.supervision import Busy, _need, _remote, _Watcher, _Worker
 
 _POINTS_EVERY = 0.05  # how often waiting points are sent

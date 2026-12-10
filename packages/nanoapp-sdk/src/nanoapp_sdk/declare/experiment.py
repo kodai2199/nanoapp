@@ -10,7 +10,6 @@ from dataclasses import dataclass, field
 
 from nanoapp_sdk import kinds as _kinds
 from nanoapp_sdk._text import check_text, readable
-from nanoapp_sdk.errors import DeclarationError
 from nanoapp_sdk.declare._signature import (
     arguments_after_run,
     checked_name,
@@ -19,6 +18,7 @@ from nanoapp_sdk.declare._signature import (
     where_of,
 )
 from nanoapp_sdk.declare.params import Param, Settings, _check_folding, _check_when
+from nanoapp_sdk.errors import DeclarationError
 
 __all__ = [
     "Column",

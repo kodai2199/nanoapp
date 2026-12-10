@@ -1,7 +1,6 @@
 """F8, F15: the simulated source meter, and the dev mode's default bindings."""
 
 import pytest
-
 from nanoapp_sdk import Param, ParameterError, experiment, kinds, testing
 
 

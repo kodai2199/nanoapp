@@ -3,7 +3,6 @@
 import dataclasses
 
 import pytest
-
 from nanoapp_sdk import (
     Column,
     DeclarationError,

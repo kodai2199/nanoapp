@@ -24,7 +24,6 @@ import threading
 import time
 
 from nanoapp_core.instruments import Instruments
-from nanoapp_core.live.channels import _Binding
 from nanoapp_core.live.instruments import _Instrumenting
 from nanoapp_core.live.loans import _Lending
 from nanoapp_core.live.model import _Model
@@ -36,9 +35,7 @@ from nanoapp_core.live.zero import _Zeroing
 _AGENT_JOIN = 3.0  # `close` waits this long for the instrument threads before it cuts
 
 
-class LiveBench(
-    _Viewing, _Walking, _Zeroing, _Lending, _Instrumenting, _Binding, _Model
-):
+class LiveBench(_Viewing, _Walking, _Zeroing, _Lending, _Instrumenting, _Model):
     """The bench of one open project: this PC's instruments, the project's roles, and everything live.
 
     Open it, call its actions from any thread, read `view()`, then `close()`; see the module
@@ -72,9 +69,59 @@ class LiveBench(
         """Drop the 10-second warning of a role that was asked to work without limits."""
         return self._levels.cancel_warning(role)
 
+    def bind(self, role: str, channel: str | None) -> None:
+        """Choose the channel a role plays, saved at once; None leaves the role unbound.
+
+        Refused "busy" while the role walks, and "output-not-zero" while its channel is
+        away from zero. A list role's channels are changed with `add_channel`,
+        `remove_channel` and `move_channel`: refused "not-found" here.
+        """
+        return self._channels.bind(role, channel)
+
+    def add_channel(self, role: str, channel: str) -> None:
+        """Append `channel` ("instrument:channel") to a list role, saved at once.
+
+        Refused "not-found" for a role that is no list, "unknown-channel" and
+        "wrong-kind" as `bind`, "taken" when another role has the channel, "in-run" on
+        loan, "busy" while the list walks or zeroing goes on."""
+        return self._channels.add_channel(role, channel)
+
+    def remove_channel(self, role: str, index: int) -> None:
+        """Remove channel number `index` of a list role, saved at once; the later ones
+        move up and keep their limits, outputs and holds.
+
+        Refused "not-found" for a role that is no list or a number it has no channel at,
+        "output-not-zero" while that channel is away from zero, "kept" while a run left
+        it kept, "in-run" and "busy" as `add_channel`."""
+        return self._channels.remove_channel(role, index)
+
+    def move_channel(self, role: str, source: int, target: int) -> None:
+        """Move channel number `source` of a list role to place `target`, saved at once;
+        its limits, output and hold go with it.
+
+        Refused "not-found" for a role that is no list or a number it has no channel at,
+        "in-run" and "busy" as `add_channel`."""
+        return self._channels.move_channel(role, source, target)
+
+    def set_limit(self, role: str, limit: str, text: str | None) -> None:
+        """Set one limit of a role from what a user typed; None or "" clears it.
+
+        Refused "busy" while the role walks or a zero goes on; "output-not-zero" to
+        clear a limit while the channel is away from zero; "below-output" for a
+        maximum voltage under the voltage the channel is at.
+        """
+        return self._channels.set_limit(role, limit, text)
+
     def _wire_parts(self) -> None:
         """Tell each part which others it calls."""
-        self._levels.wire(bench=self)
+        self._levels.wire(bench=self, channels=self._channels)
+        self._channels.wire(
+            bench=self,
+            levels=self._levels,
+            life=self._life,
+            notify=self._notify,
+            registry=self._registry,
+        )
 
     @property
     def instruments(self) -> Instruments:
@@ -157,9 +204,9 @@ class LiveBench(
             report = self._not_safe()
             seen = {entry.role for entry in report}
             for name in sorted(self._zero_open):
-                for role in self._roles_on(name):
+                for role in self._channels.roles_on(name):
                     if role not in seen:
-                        text = self._target(role).text
+                        text = self._channels.target(role).text
                         report.append(
                             NotSafe(
                                 role,

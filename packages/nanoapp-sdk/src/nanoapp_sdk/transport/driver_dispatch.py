@@ -11,6 +11,8 @@ import traceback
 import types
 
 from nanoapp_sdk import kinds
+from nanoapp_sdk._text import plain
+from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.runtime.control import Control
 from nanoapp_sdk.runtime.engine import (
     Link,
@@ -18,8 +20,6 @@ from nanoapp_sdk.runtime.engine import (
     bind,
     kept_state,
 )
-from nanoapp_sdk._text import plain
-from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.transport.supervision import (
     Busy,
     Closing,

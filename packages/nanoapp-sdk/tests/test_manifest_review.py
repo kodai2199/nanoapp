@@ -1,7 +1,6 @@
 """A block of any format but the current one is refused, and named."""
 
 import pytest
-
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.tooling.manifest import ManifestError
 

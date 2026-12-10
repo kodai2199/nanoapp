@@ -1,7 +1,6 @@
 """M6.4 D4: ``testing.check``, ``testing.layout`` and ``testing.confirm``, and the role shapes."""
 
 import pytest
-
 from nanoapp_sdk import (
     Layout,
     Param,

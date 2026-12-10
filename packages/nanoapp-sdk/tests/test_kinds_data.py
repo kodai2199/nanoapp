@@ -4,7 +4,6 @@ import inspect
 import re
 
 import pytest
-
 from nanoapp_sdk import DeclarationError, LimitError, kinds
 
 

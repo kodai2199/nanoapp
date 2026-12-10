@@ -198,8 +198,8 @@ class _Walking:
                     self._clear_readings(a)
                 self._check_paused()
                 return None
-            wanted = self._bindings(a.name)
-            signature = self._signature(wanted)
+            wanted = self._channels.bindings(a.name)
+            signature = self._channels.signature(wanted)
             if signature != (a.signature or ()) and signature != a.failed:
                 self._rebind(a, wanted, signature)
                 return 0.0
@@ -238,7 +238,7 @@ class _Walking:
             self._notify.mark("readings")
 
     def _on(self, role: str, a: _Agent) -> bool:
-        target = self._target(role)
+        target = self._channels.target(role)
         return target is not None and target.instrument == a.name
 
     def _call(self, a: _Agent, role: str, method: str, *args: object) -> object:
@@ -344,7 +344,7 @@ class _Walking:
 
     def _read_role(self, a: _Agent, role: str) -> None:
         binding = a.bindings[role]
-        kind = self._kind_for(role, binding["kind"])
+        kind = self._channels.kind_for(role, binding["kind"])
         values: dict[str, tuple[float | None, float]] = {}
         for name, _, method in kind.readings:
             try:
@@ -356,7 +356,7 @@ class _Walking:
                 number = None
             values[name] = (number, time.time())
         with self._lock:
-            target = self._target(role)
+            target = self._channels.target(role)
             if (
                 target is None
                 or not target.usable
@@ -370,7 +370,7 @@ class _Walking:
 
     def _walking(self, role: str) -> bool:
         """The role has a walk (by hand, stopping or zeroing) in progress."""
-        target = self._target(role)
+        target = self._channels.target(role)
         agent = self._agents.get(target.instrument) if target else None
         if agent is None:
             return False
@@ -448,7 +448,7 @@ class _Walking:
         binding = a.bindings.get(role)
         if binding is None:
             return False
-        kind = self._kind_for(role, binding["kind"])
+        kind = self._channels.kind_for(role, binding["kind"])
         try:
             return self._step(a, role, walk, kind)
         except Exception as error:
@@ -511,7 +511,7 @@ class _Walking:
         if delta == 0 and done == 0:  # already there: nothing to send
             a.last_set[role] = walk.target
             self._levels.set_out(role, walk.target)
-            if walk.takes_over or walk.target == self._zero_of(role):
+            if walk.takes_over or walk.target == self._channels.zero_of(role):
                 self._levels.clear_kept(role)
             return False
         done += 1
@@ -527,7 +527,9 @@ class _Walking:
         a.due[role] = self._clock() + float(limits.get("step_delay") or 0.0)
         walk.plan[3] = done
         self._levels.set_out(role, value)
-        if walk.takes_over or (done == steps and walk.target == self._zero_of(role)):
+        if walk.takes_over or (
+            done == steps and walk.target == self._channels.zero_of(role)
+        ):
             walk.takes_over = False
             self._levels.clear_kept(
                 role
@@ -548,7 +550,7 @@ class _Walking:
         """Walk the role's channel to a voltage, under its limits; returns at once."""
         with self._lock:
             self._life.check_open()
-            info = self._role_info(role)
+            info = self._channels.role_info(role)
             self._check_lent_role(role)
             why = self._why_not_set(info)
             if why is not None:
@@ -557,11 +559,11 @@ class _Walking:
                 value = _typed(text)
             except _Invalid as error:
                 raise BenchRefused("invalid", error.args[0]) from None
-            limits = (self._entry(role) or ProjectRole()).limits
-            largest = _beyond(self._kind_for(info.name), limits, value)
+            limits = (self._channels.entry(role) or ProjectRole()).limits
+            largest = _beyond(self._channels.kind_for(info.name), limits, value)
             if largest is not None:
                 raise BenchRefused("beyond-limit", largest)
-            agent = self._agents[self._target(role).instrument]
+            agent = self._agents[self._channels.target(role).instrument]
             with (
                 agent.plock
             ):  # under the model's lock: a zero or a rebind cannot slip in
@@ -575,11 +577,11 @@ class _Walking:
         bench left away from zero is walked there; otherwise nothing is done."""
         with self._lock:
             self._life.check_open()
-            self._role_info(role)
+            self._channels.role_info(role)
             self._check_lent_role(role)
             if self._zero_state == "running" or self._paused:
                 raise BenchRefused("busy", role)
-            target = self._target(role)
+            target = self._channels.target(role)
             if target is None or not target.usable:
                 return
             agent = self._agents.get(target.instrument)
@@ -589,7 +591,7 @@ class _Walking:
                 current = agent.walks.get(role)
                 if current is not None:
                     agent.walks[role] = _Walk(
-                        self._zero_of(role), "stopping", current.limits
+                        self._channels.zero_of(role), "stopping", current.limits
                     )
                     acted = True
                 else:
@@ -605,8 +607,10 @@ class _Walking:
                     return
                 if self._state_of(target.instrument) is not State.CONNECTED:
                     raise BenchRefused("not-connected", target.instrument)
-                limits = (self._entry(role) or ProjectRole()).limits
+                limits = (self._channels.entry(role) or ProjectRole()).limits
                 with agent.plock:
-                    agent.walks[role] = _Walk(self._zero_of(role), "stopping", limits)
+                    agent.walks[role] = _Walk(
+                        self._channels.zero_of(role), "stopping", limits
+                    )
         agent.wake.set()
         self._notify.mark("roles")

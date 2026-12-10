@@ -14,7 +14,7 @@ from nanoapp_core import bench, environments, plugins
 from nanoapp_core import runner as runner_module
 from nanoapp_core.errors import Refused
 from nanoapp_core.formcheck import Pick
-from nanoapp_core.live.bench import _Kept
+from nanoapp_core.live.records import _Kept
 from nanoapp_core.runner import Runner, RunSettings, SaveTo
 from nanoapp_core.runstate import RunState
 from nanoapp_core.worker import WorkerDied, WorkerProcess, WorkerRefused, WorkerTimeout

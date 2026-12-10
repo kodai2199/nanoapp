@@ -158,3 +158,43 @@ def test_a_gave_up_start_lets_a_listeners_own_start_through():
         machine, rs.StartRequested(by_listener=True, ticket=TICKET)
     )
     assert answers(effects) == [True] and machine.slot.phase is Phase.CHECKING
+
+
+_BEGUN = (rs.StartRequested(), rs.Reached("r1"), rs.WorkerUp("r1"))
+_HELD = {
+    Phase.CHECKING: (rs.StartRequested(),),
+    Phase.STARTING: (rs.StartRequested(), rs.Reached("r1")),
+    Phase.RUNNING: _BEGUN,
+    Phase.STOPPING: (*_BEGUN, rs.StopRequested()),
+    Phase.MAKING_SAFE: (*_BEGUN, rs.BodyEnded("r1", "done")),
+    Phase.RELEASING: (
+        *_BEGUN,
+        rs.BodyEnded("r1", "done"),
+        rs.MadeSafe("r1"),
+        rs.RecordClosed("r1", steps=rs.RELEASE_STEPS),
+    ),
+}
+
+
+@pytest.mark.parametrize("phase", list(_HELD), ids=lambda phase: phase.name)
+def test_a_refused_start_is_owed_a_free_whatever_the_phase_held(phase):
+    machine, _ = apply(Machine(), *_HELD[phase])
+    assert machine.slot.phase is phase and not machine.slot.contended
+    machine, effects = apply(machine, rs.StartRequested(ticket=TICKET))
+    (denied,) = answers(effects)
+    assert isinstance(denied, Denied) and denied.code in ("run-active", "ending")
+    assert machine.slot.contended and machine.slot.phase is phase
+
+
+def test_a_runner_entering_start_sets_aside_a_stop_that_came_before():
+    machine, effects = apply(
+        Machine(),
+        rs.StartRequested(),
+        rs.StopRequested(),
+        rs.StartEntered(ticket=TICKET),
+    )
+    assert answers(effects)[-1] is True and not machine.slot.stop_early
+    machine, effects = apply(machine, rs.StartEntered(ticket=TICKET))
+    assert answers(effects) == [False]  # nothing to set aside the second time
+    _, effects = apply(machine, rs.StopRequested(), rs.Reached("r1", ticket=TICKET))
+    assert rs.Gate.STOP_EARLY in answers(effects)  # a Stop after it is held

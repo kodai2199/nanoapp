@@ -49,6 +49,7 @@ SAMPLES = {
     rs.Reached: lambda: rs.Reached("r2"),
     rs.StartFailed: lambda: rs.StartFailed(None, "failed", "boom", False),
     rs.StartOver: lambda: rs.StartOver(),
+    rs.StartEntered: lambda: rs.StartEntered(),
     rs.WorkerSpawned: lambda: rs.WorkerSpawned("r1"),
     rs.WorkerUp: lambda: rs.WorkerUp("r1"),
     rs.StopRequested: lambda: rs.StopRequested(),

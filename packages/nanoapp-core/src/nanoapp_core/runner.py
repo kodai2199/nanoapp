@@ -71,6 +71,7 @@ from nanoapp_core.runstate import (
     RunStatus,
     Signal,
     StartFailed,
+    StartEntered,
     StartOver,
     StartRequested,
     StopRequested,
@@ -574,6 +575,7 @@ class Runner:
         # With an actor (the run control's) the slot is the control's: it takes the start and
         # frees the slot by `steps`; this runner only adopts the effects of its runs.
         self._shared = actor is not None
+        self.stop_forgotten = False  # shared: a Stop before `start` was set aside
         self._steps = (
             tuple(RELEASE_STEPS if steps is None else steps)
             if actor is not None
@@ -1282,8 +1284,11 @@ class Runner:
         return error
 
     def _take_slot(self) -> None:
-        """The one decision on a start: closed, ending, active, or ours. Shared: made."""
-        if not self._shared:
+        """The one decision on a start: closed, ending, active, or ours. Shared: made, and
+        a Stop that came before this `start` is set aside (`stop_forgotten`)."""
+        if self._shared:
+            self.stop_forgotten = bool(self._actor.ask(StartEntered()))
+        else:
             self._actor.ask(StartRequested())
 
     def _start_over(self, restore: bool, ctx: dict[str, bool]) -> None:
@@ -2315,8 +2320,17 @@ class Runner:
     def close(self) -> None:
         """Stop an active run (or a start still checking), wait for it to end safely, then
         close everything. With a shared actor the control owns the slot,
-        its start and its ending: only what the runner holds is let go."""
+        its start and its ending: this runner's run is stopped, and only what the runner
+        holds is let go."""
         if self._shared:
+            run = (
+                self._run
+            )  # a run of this runner still going: stopped, waited for, killed
+            if run is not None and run.reached and not run.finished.is_set():
+                self.stop()
+                if not run.finished.wait(_CLOSE_WAIT + self._settings.stop_grace):
+                    if run.worker is not None:
+                        run.worker.kill()
             self._close_resources()
             self._resources_closed.wait(_CLOSE_WAIT)
             self._io.close(5.0)

@@ -269,6 +269,14 @@ class StartRequested(Event):
 
 
 @dataclass(frozen=True)
+class StartEntered(Event):
+    """A runner sharing the slot enters its `start`: a Stop that came before is not held
+    against it (the control that made the slot asks it again). Answered True when one was."""
+
+    ticket: object = None
+
+
+@dataclass(frozen=True)
 class Reached(Event):
     """The start got to the point where the run exists; the answer is `Gate.PROCEED` or `STOP_EARLY`."""
 
@@ -777,7 +785,7 @@ def _start_requested(machine: Machine, event: StartRequested) -> Out:
         return _deny(machine, event, "closed", "The runner is closed.")
     if slot.phase is Phase.MAKING_SAFE:
         return _deny(
-            machine,
+            _put(machine, contended=True),
             event,
             "ending",
             "The previous run is still being brought to its safe state; one run at a time.",
@@ -795,10 +803,16 @@ def _start_requested(machine: Machine, event: StartRequested) -> Out:
             releasing=(),
         )
         return new, _answer(event, True)
-    busy = _put(machine, contended=True) if slot.phase is Phase.RELEASING else machine
+    busy = _put(machine, contended=True)  # owed a `Freed` whatever the phase
     return _deny(
         busy, event, "run-active", "A run is already active; one run at a time."
     )
+
+
+@_handles(StartEntered, IGNORE, CHECKING=ROW)
+def _start_entered(machine: Machine, event: StartEntered) -> Out:
+    asked = machine.slot.stop_early
+    return _put(machine, stop_early=False), _answer(event, asked)
 
 
 @_handles(Reached, IGNORE, CHECKING=ROW)

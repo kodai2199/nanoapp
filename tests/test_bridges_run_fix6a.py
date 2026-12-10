@@ -16,7 +16,7 @@ from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
 from nanoapp_sdk.tooling.manifest import spec_from_data
 
-from nanoapp.bridges import run as runmod
+from nanoapp.bridges.run import filereads as runmod
 from tests.bridges_support import until
 from tests.run_support import (
     LOCKIN_BENCH,
@@ -287,7 +287,7 @@ def test_a_refused_file_blocks_start_and_a_failed_read_again_keeps_the_file(
         lambda: run.blocker == {"code": "field", "detail": ["table"]},
         what="the blocker",
     )
-    assert run._form_ok is False and not run.canStart
+    assert run._check.form_ok is False and not run.canStart
     path = write(tmp_path / "rows.csv", "1\n")
     run.chooseFile("table", str(path))
     until(lambda: run.files.get("table") and run.canStart, what="the file")
@@ -387,12 +387,12 @@ def test_a_waiting_use_values_is_dropped_by_a_load_that_lacks_it(
     control = open_project(run_set)
     assert run_set.experiments.offers == []
     run.useParametersWithRoles("plug:mod:exp", {}, "S9", None)
-    assert run._wanted is not None  # nothing offered, no read under way
+    assert run._edit.wanted is not None  # nothing offered, no read under way
     reads = len(control.called("offers"))
     run_set.experiments.reload()
     until(lambda: len(control.called("offers")) > reads, what="the read")
     until(lambda: not run_set.experiments.loading, what="the load done")
-    until(lambda: run._wanted is None, what="the wish dropped")
+    until(lambda: run._edit.wanted is None, what="the wish dropped")
     control.offer_list = [make_offer()]
     run_set.experiments.reload()
     until(lambda: run_set.experiments.offers, what="the offers")

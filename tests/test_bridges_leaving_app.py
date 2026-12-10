@@ -10,7 +10,7 @@ from typing import Any
 
 from nanoapp.bridges import AppContext
 from nanoapp.bridges._hub import ABANDON_REASON
-from nanoapp.bridges.bench import RUN_WAIT
+from nanoapp.bridges.bench.bridge import RUN_WAIT
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 from tests.bridges_support import FakeFactory, until

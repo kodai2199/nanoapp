@@ -3,7 +3,7 @@
 from typing import Any
 
 from nanoapp import _bench_fake as bench_fake
-from nanoapp.bridges.bench import convert
+from nanoapp.bridges.bench.convert import convert
 
 
 def two_experiments(channel: str | None = None, **smu: Any) -> Any:

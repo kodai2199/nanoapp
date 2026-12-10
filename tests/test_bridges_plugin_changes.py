@@ -201,7 +201,7 @@ def test_the_run_bridge_flags_a_check_in_flight(plugins_set: PluginsSet) -> None
             return real(request)
 
         control.form = held
-        ps.rs.run._recheck()
+        ps.rs.run._check.recheck()
         until(lambda: hub.checking is not None, what="the check flag")
         ps.plugins.hide(ps.item("plug")["path"], True)
         assert ps.seen[-1] == ("in-use", "plug")
@@ -251,7 +251,7 @@ def test_a_folder_added_during_a_check_is_read_when_the_check_ends(
             return real(request)
 
         first.form = held
-        ps.rs.run._recheck()
+        ps.rs.run._check.recheck()
         until(lambda: hub.checking is not None, what="the check flag")
         make_plugin(tmp_path / "extra", "extra")
         ps.plugins.addFolder(str(tmp_path / "extra"))

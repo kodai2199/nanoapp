@@ -78,6 +78,7 @@ SAMPLES = {
     rs.Annotated: lambda: rs.Annotated({"busy": True}),
     rs.Unshown: lambda: rs.Unshown(),
     rs.QAdd: lambda: rs.QAdd("exp"),
+    rs.QAddMany: lambda: rs.QAddMany((("exp", None), ("exp", None)), True),
     rs.QAddHold: lambda: rs.QAddHold(99),
     rs.QRemove: lambda: rs.QRemove(99),
     rs.QMove: lambda: rs.QMove(99, 1),
@@ -88,6 +89,8 @@ SAMPLES = {
     rs.QProceed: lambda: rs.QProceed(),
     rs.QStop: lambda: rs.QStop(),
     rs.QClose: lambda: rs.QClose(),
+    rs.QFreed: lambda: rs.QFreed(),
+    rs.QSettle: lambda: rs.QSettle(),
     rs.EntryOutcome: lambda: rs.EntryOutcome(99, "started"),
 }
 
@@ -258,6 +261,9 @@ def pool(rng: random.Random, machine: Machine, serial: int) -> rs.Event:
         lambda: rs.Exported(run),
         lambda: rs.ListenersDone(run),
         lambda: rs.QAdd("exp", TICKET),
+        lambda: rs.QAddMany((("exp", None), ("exp", None)), rng.random() < 0.5, TICKET),
+        lambda: rs.QFreed(TICKET),
+        lambda: rs.QSettle(TICKET),
         lambda: rs.QAddHold(rng.choice(ids), TICKET),
         lambda: rs.QRemove(rng.choice(ids), TICKET),
         lambda: rs.QMove(rng.choice(ids), rng.choice([-1, 0, 1]), TICKET),

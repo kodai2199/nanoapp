@@ -113,6 +113,7 @@ class Cond(enum.Enum):
     OVER = "over"  # nothing of the run is left: slot idle and no start in hand
     FREED = "freed"  # the slot is idle
     NOT_STARTING = "not starting"  # no start is in its checks
+    UNFED = "unfed"  # no queue entry is in hand: every start the queue made has been answered
 
 
 @dataclass(frozen=True)
@@ -226,6 +227,19 @@ class Item:
     id: int
     ref: str = ""
     kind: str = "run"  # "run" or "hold" (a hold point)
+    request: object = field(
+        default=None, compare=False, repr=False
+    )  # the caller's, as given
+
+
+@dataclass(frozen=True)
+class Next:
+    """What a caller owes after a queue event: `item`, the entry to check and start now (the
+    one `feeding`), and whether to stop the run it started (a Stop came after its last look).
+    The caller starts it and answers with an `EntryOutcome`."""
+
+    item: Item | None = None
+    stop: bool = False
 
 
 @dataclass(frozen=True)
@@ -238,7 +252,9 @@ class QueueState:
     feeding: Item | None = None  # popped, its start not answered
     stop_asked: bool = False  # a Stop came while `feeding`
     dropped: bool = False  # a clear came while `feeding`
-    late_end: RunResult | None = None  # a run ended while `feeding`
+    late_end: tuple[RunResult | None] | None = (
+        None  # `(result,)`: a run ended while `feeding`
+    )
     busy: bool = False  # a start came back busy and no ending is owed to it
     freed: bool = False  # the slot was freed while `feeding`
     closed: bool = False
@@ -482,7 +498,8 @@ class Ended(Event):
     """The runner has the run's result. For the queue too: a run ended."""
 
     run: str
-    result: RunResult
+    result: RunResult | None  # None: nothing began (a start that raised after the lend)
+    ticket: object = None  # answered with a `Next`
 
 
 @dataclass(frozen=True)
@@ -509,7 +526,18 @@ class ListenersDone(Event):
 @dataclass(frozen=True)
 class QAdd(Event):
     ref: str = ""
+    request: object = None
     ticket: object = None  # answered with the new `Item`
+
+
+@dataclass(frozen=True)
+class QAddMany(Event):
+    """Several entries in a row, none between them (a series): `entries` are `(ref, request)`;
+    with `wait_between` a hold point sits between two runs. Answered with every new `Item`."""
+
+    entries: tuple[tuple[str, object], ...] = ()
+    wait_between: bool = False
+    ticket: object = None
 
 
 @dataclass(frozen=True)
@@ -539,22 +567,34 @@ class QTake(Event):
 
 @dataclass(frozen=True)
 class QClear(Event):
-    pass
+    ticket: object = None
 
 
 @dataclass(frozen=True)
 class QHoldAfter(Event):
     on: bool
+    ticket: object = None
 
 
 @dataclass(frozen=True)
 class QRun(Event):
-    pass
+    settle: bool = (
+        True  # False: only switch on (the caller tells the window, then `QSettle`)
+    )
+    ticket: object = None  # answered with a `Next`
 
 
 @dataclass(frozen=True)
 class QProceed(Event):
-    pass
+    settle: bool = True  # False: only clear the hold (then `QSettle`)
+    ticket: object = None  # answered with a `Next`
+
+
+@dataclass(frozen=True)
+class QSettle(Event):
+    """Take the next step now (an entry to start, or nothing)."""
+
+    ticket: object = None  # answered with a `Next`
 
 
 @dataclass(frozen=True)
@@ -564,7 +604,14 @@ class QStop(Event):
 
 @dataclass(frozen=True)
 class QClose(Event):
-    pass
+    ticket: object = None
+
+
+@dataclass(frozen=True)
+class QFreed(Event):
+    """The control let a run go (a queue on its own machine hears it as a call, not as `_idle`)."""
+
+    ticket: object = None  # answered with a `Next`
 
 
 @dataclass(frozen=True)
@@ -575,6 +622,7 @@ class EntryOutcome(Event):
     id: int
     kind: str
     detail: object = ()
+    ticket: object = None  # answered with a `Next`
 
 
 # --- effects -----------------------------------------------------------------------------------
@@ -699,6 +747,8 @@ def holds(cond: Cond, machine: Machine) -> bool:
     run = slot.run
     if cond is Cond.NOT_STARTING:
         return not slot.starting
+    if cond is Cond.UNFED:
+        return machine.queue.feeding is None
     if cond is Cond.FREED:
         return slot.phase is Phase.IDLE
     if cond is Cond.OVER:
@@ -1199,7 +1249,7 @@ def _ended(machine: Machine, event: Ended) -> Out:
     ):
         new = _put(machine, run=replace(run, result=event.result))
     queue, effects = _q_ended(new.queue, event.result)
-    return replace(new, queue=queue), effects
+    return _q_answer(replace(new, queue=queue), effects, event)
 
 
 def _step(event: type[Event], name: str):
@@ -1376,7 +1426,7 @@ def _q_sync(queue: QueueState) -> tuple[QueueState, tuple[Effect, ...]]:
 
 
 def _q_settle(
-    queue: QueueState, ended: RunResult | None
+    queue: QueueState, ended: tuple[RunResult | None] | None
 ) -> tuple[QueueState, tuple[Effect, ...]]:
     """The next step: `ended` is the result of a run that just ended, or None. At most one entry
     is taken; its `EntryOutcome` comes back as an event and goes on."""
@@ -1385,7 +1435,9 @@ def _q_settle(
     if queue.feeding is not None:
         return (queue if ended is None else replace(queue, late_end=ended)), ()
     if ended is not None:
-        held = _hold_for(ended)
+        held = _hold_for(ended[0])
+        if held is not None and held[0] == "stopped" and not queue.items:
+            held = None  # the last run was stopped: nothing waits, nothing is held
         if held is None and queue.items and queue.items[0].kind == "hold":
             held = ("point", ())  # the hold stays first, shown
         if held is not None:
@@ -1404,7 +1456,7 @@ def _q_settle(
 def _q_ended(
     queue: QueueState, result: RunResult
 ) -> tuple[QueueState, tuple[Effect, ...]]:
-    return _q_settle(replace(queue, busy=False), result)
+    return _q_settle(replace(queue, busy=False), (result,))
 
 
 def _q_freed(queue: QueueState) -> tuple[QueueState, tuple[Effect, ...]]:
@@ -1424,6 +1476,18 @@ def _unknown(machine: Machine, event: Event, entry_id: int) -> Out:
     return _deny(machine, event, "unknown-entry", str(entry_id))
 
 
+def _q_answer(machine: Machine, effects, event: Event, *, stop: bool = False) -> Out:
+    """The effects, and the `Next` the caller is owed: the entry `feeding` that they took."""
+    item = next((e.item for e in effects if isinstance(e, StartEntry)), None)
+    return machine, tuple(effects) + _answer(event, Next(item, stop))
+
+
+@_handles(QFreed, ROW)
+def _q_free(machine: Machine, event: QFreed) -> Out:
+    queue, effects = _q_freed(machine.queue)
+    return _q_answer(replace(machine, queue=queue), effects, event)
+
+
 def _q_done(
     machine: Machine, queue: QueueState, effects=(), *, event=None, value=None
 ) -> Out:
@@ -1436,11 +1500,26 @@ def _q_done(
 @_handles(QAdd, ROW)
 def _q_add(machine: Machine, event: QAdd) -> Out:
     queue = machine.queue
-    item = Item(queue.ids_next, event.ref)
+    item = Item(queue.ids_next, event.ref, "run", event.request)
     queue = replace(
         queue, items=_tidy(queue.items + (item,)), ids_next=queue.ids_next + 1
     )
     return _q_done(machine, queue, event=event, value=item)
+
+
+@_handles(QAddMany, ROW)
+def _q_add_many(machine: Machine, event: QAddMany) -> Out:
+    queue = machine.queue
+    found: list[Item] = []
+    ids = queue.ids_next
+    for ref, request in event.entries:
+        if event.wait_between and found:
+            found.append(Item(ids, "", "hold"))
+            ids += 1
+        found.append(Item(ids, ref, "run", request))
+        ids += 1
+    queue = replace(queue, items=_tidy(queue.items + tuple(found)), ids_next=ids)
+    return _q_done(machine, queue, event=event, value=tuple(found))
 
 
 @_handles(QAddHold, ROW)
@@ -1500,7 +1579,7 @@ def _q_clear(machine: Machine, event: QClear) -> Out:
         queue = replace(queue, dropped=True)
     if queue.held is not None:
         queue = replace(queue, held=None, started=0)
-    return _q_done(machine, queue)
+    return _q_done(machine, queue, event=event)
 
 
 @_handles(QHoldAfter, ROW)
@@ -1509,16 +1588,16 @@ def _q_hold_after(machine: Machine, event: QHoldAfter) -> Out:
     top = bool(queue.items) and queue.items[0].kind == "hold"
     if event.on:
         if top or not queue.items:
-            return machine, ()
+            return _quiet(machine, event)
         hold = Item(queue.ids_next, "", "hold")
         queue = replace(
             queue, items=_tidy((hold,) + queue.items), ids_next=queue.ids_next + 1
         )
     else:
         if not top:
-            return machine, ()
+            return _quiet(machine, event)
         queue = replace(queue, items=_tidy(queue.items[1:]))
-    return _q_done(machine, queue)
+    return _q_done(machine, queue, event=event)
 
 
 def _drop_top_hold(queue: QueueState) -> QueueState:
@@ -1527,34 +1606,43 @@ def _drop_top_hold(queue: QueueState) -> QueueState:
     return queue
 
 
-def _q_go(machine: Machine, queue: QueueState) -> Out:
+def _q_go(machine: Machine, queue: QueueState, event: Event) -> Out:
     """Switched on: awake, then take the first step."""
     queue, effects = _q_sync(queue)
-    queue, more = _q_settle(queue, None)
-    queue, last = _q_sync(queue)
-    return replace(machine, queue=queue), effects + more + last
+    more = last = ()
+    if getattr(event, "settle", True):
+        queue, more = _q_settle(queue, None)
+        queue, last = _q_sync(queue)
+    return _q_answer(replace(machine, queue=queue), effects + more + last, event)
+
+
+@_handles(QSettle, ROW)
+def _q_settle_now(machine: Machine, event: QSettle) -> Out:
+    queue, effects = _q_settle(machine.queue, None)
+    queue, more = _q_sync(queue)
+    return _q_answer(replace(machine, queue=queue), effects + more, event)
 
 
 @_handles(QRun, ROW)
 def _q_run(machine: Machine, event: QRun) -> Out:
     queue = machine.queue
     if queue.closed or (not queue.items and not queue.on):
-        return machine, ()
+        return _quiet(machine, event, Next())
     if not queue.on:
         queue = _drop_top_hold(queue)
         if queue.held is None:
             queue = replace(queue, started=0)
         queue = replace(queue, on=True, held=None)
-    return _q_go(machine, queue)
+    return _q_go(machine, queue, event)
 
 
 @_handles(QProceed, ROW)
 def _q_proceed(machine: Machine, event: QProceed) -> Out:
     queue = machine.queue
     if queue.closed or queue.held is None:
-        return machine, ()
+        return _quiet(machine, event, Next())
     queue = replace(_drop_top_hold(queue), held=None, on=True)
-    return _q_go(machine, queue)
+    return _q_go(machine, queue, event)
 
 
 @_handles(QStop, ROW)
@@ -1565,6 +1653,8 @@ def _q_stop(machine: Machine, event: QStop) -> Out:
         return _quiet(machine, event, False)
     if queue.feeding is not None:
         queue = replace(queue, stop_asked=True)  # the entry in hand returns "stopped"
+    elif not queue.items:  # the last run just ended: nothing waits, so nothing is held
+        return _quiet(machine, event, True)
     else:
         queue = replace(queue, held=("stopped", ()), on=False)
     return _q_done(machine, queue, event=event, value=True)
@@ -1575,7 +1665,7 @@ def _q_close(machine: Machine, event: QClose) -> Out:
     queue = replace(
         machine.queue, closed=True, on=False, held=None, items=(), started=0
     )
-    return _q_done(machine, queue)
+    return _q_done(machine, queue, event=event)
 
 
 _HELD_KINDS = {"stopped": ("stopped", ()), "dropped": ("stopped", ())}
@@ -1586,7 +1676,7 @@ def _entry_outcome(machine: Machine, event: EntryOutcome) -> Out:
     queue = machine.queue
     item = queue.feeding
     if item is None or item.id != event.id:
-        return machine, ()
+        return _quiet(machine, event, Next())
     late, stopped, dropped = queue.late_end, queue.stop_asked, queue.dropped
     closed, freed = queue.closed, queue.freed
     queue = replace(
@@ -1619,18 +1709,15 @@ def _entry_outcome(machine: Machine, event: EntryOutcome) -> Out:
             queue = replace(queue, held=held, on=False)
     elif kind == "started":
         ended = None if closed else late
-    new = replace(machine, queue=queue)
     effects: tuple[Effect, ...] = ()
-    if (stopped or dropped) and kind == "started" and not closed:
-        # the Stop came after the last look: the run just started is stopped
-        new, effects = _HANDLERS[StopRequested](new, StopRequested())
+    # a Stop that came after its last look: the run has just started, stopped
+    stop = (stopped or dropped) and kind == "started" and not closed
     again = not closed and (
         (kind == "busy" and (ended is not None or freed))
         or (kind == "started" and ended is not None)
     )
-    queue = new.queue
     if again:
         queue, more = _q_settle(queue, ended)
         effects += more
     queue, more = _q_sync(queue)
-    return replace(new, queue=queue), effects + more
+    return _q_answer(replace(machine, queue=queue), effects + more, event, stop=stop)

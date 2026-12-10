@@ -16,13 +16,13 @@ pytest_plugins = ("tests.bridges_support", "tests.runs_support", "tests.run_supp
 
 def _spy(run_set: RunSet) -> list[Any]:
     calls: list[Any] = []
-    real = run_set.run._use
+    real = run_set.run._edit.use
 
     def use(*args: Any, **kwargs: Any) -> None:
         calls.append(args)
         real(*args, **kwargs)
 
-    run_set.run._use = use  # type: ignore[method-assign]
+    run_set.run._edit.use = use  # type: ignore[method-assign]
     return calls
 
 

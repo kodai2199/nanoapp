@@ -9,7 +9,7 @@ from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.views import LimitView, Reason
 from nanoapp_core.search import DriverInfo
 
-from nanoapp.bridges import bench as bench_module
+from nanoapp.bridges.bench import feed as bench_module
 from tests.bridges_support import (
     FakeFactory,
     FakeLive,

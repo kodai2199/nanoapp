@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from PySide6.QtCore import QMetaObject
 
-from nanoapp.bridges import run as run_module
+from nanoapp.bridges.run import check as check_module
 from tests.bridges_support import until
 from tests.experiment_page_support import PageScreen, go, open_run
 from tests.experiments_screen_support import Make
@@ -31,13 +31,13 @@ def gate(monkeypatch: pytest.MonkeyPatch) -> Iterator[threading.Event]:
     shut, `canStart` stays false after an ending."""
     opened = threading.Event()
     opened.set()
-    real = run_module._check_form
+    real = check_module._check_form
 
     def check(*args: Any) -> Any:
         opened.wait(20)
         return real(*args)
 
-    monkeypatch.setattr(run_module, "_check_form", check)
+    monkeypatch.setattr(check_module, "_check_form", check)
     yield opened
     opened.set()
 
@@ -50,7 +50,7 @@ def end_without_start(
     page: PageScreen, gate: threading.Event, state: str = "done"
 ) -> None:
     """The run ends while Start is still off (the check is out)."""
-    page.run._form_ok = False
+    page.run._check.form_ok = False
     gate.clear()
     go(page, state)
     assert not page.run.canStart

@@ -789,6 +789,7 @@ class RunControl:
                 self._go = go.previous
             freed = mine and self._give_back(go, ListenersDone, restored=True)
             self._released(freed, changed=False)
+            self._wind_up_if_last()
             return
         self._end(go, getattr(error, "run_result", None), error if unknown else None)
 
@@ -949,7 +950,18 @@ class RunControl:
                     self._delivering[me] = before
             released = self._give_back(go, ListenersDone)
         self._released(released)
-        if self._late_close and threading.get_ident() not in self._delivering:
+        self._wind_up_if_last()
+
+    def _wind_up_if_last(self) -> None:
+        """After a step that may have been the last one: end the threads when a listener
+        closed the control meanwhile (`_late_close`)."""
+        if (
+            self._late_close
+            and threading.get_ident() not in self._delivering
+            # a listener's start took the slot over: that run's ending has the last
+            # step, and needs the actor
+            and holds(Cond.OVER, self._actor.snapshot())
+        ):
             self._wind_up(
                 _SILENCE_WAIT
             )  # a listener closed the control: the last step is in

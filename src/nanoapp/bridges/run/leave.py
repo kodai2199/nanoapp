@@ -1,0 +1,358 @@
+"""The way out of a project (or the app) while a run goes or runs wait: the question, the stop and
+the "Leave anyway"."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from typing import Any
+
+from nanoapp_core.runcontrol import LeftBehind
+from PySide6.QtCore import QObject, QTimer
+
+from nanoapp.bridges.base import refuse
+from nanoapp.bridges.run.parts import Face, drop_callbacks
+
+log = logging.getLogger("nanoapp.run")
+
+LEAVE_FORCE_AFTER = 10.0  # seconds in "stopping" before "Leave anyway" is offered
+ABANDON_REASON = "The project was left while the run was still going: it was abandoned."
+
+
+class RunLeave:
+    """Owns the way out asked (`_kept`: what to do once nothing is busy, and whether it quits),
+    the abandon under way and when the stop began, and the timer that offers "Leave anyway". It
+    publishes `leaving`, `leaveFacts`, `leaveCanForce` and `leaveReason` through `publish`, reads
+    the bridge's own values through `get(name)`, and knows the control, the queue and the bench
+    only as the hub and `bench()` give them."""
+
+    def __init__(
+        self,
+        parent: QObject,
+        *,
+        hub: Any,
+        bench: Callable[[], Any],
+        face: Face,
+        launch: Callable[..., None],
+        refused: Callable[[str, str, Any], None],
+        apply: Callable[[Any], None],
+        on_changed: Callable[[], None],
+    ) -> None:
+        self._hub = hub
+        self._bench = bench
+        self._publish = face.publish
+        self._get = face.get
+        self._launch = launch
+        self._refused = refused
+        self._clock = face.clock
+        self._apply = apply
+        self._on_changed = on_changed
+        self._is_shut = face.is_shut
+        self._kept: tuple[Callable[[], None], bool] | None = None  # the way out asked
+        self._leave_since = 0.0
+        self._abandoning = False
+        self.timer = QTimer(parent)
+        self.timer.setInterval(1000)
+        self.timer.timeout.connect(self.tick)
+
+    def reset(self) -> None:
+        """Another project (or none), or another user: no way out is asked."""
+        self._kept = None
+        self._abandoning = False
+        self.timer.stop()
+        self._publish(leaving="", leaveFacts={}, leaveCanForce=False, leaveReason="")
+
+    def stop(self) -> None:
+        self.timer.stop()
+
+    def release(self) -> None:
+        self._kept = None
+        self.timer.stop()
+        try:
+            self.timer.timeout.disconnect(self.tick)
+        except RuntimeError, TypeError:  # already cut
+            pass
+        drop_callbacks(self)
+
+    def is_leaving(self) -> bool:
+        """True while a way out is asked or made, the bench's own included (it zeroes, closes or
+        holds a change): no run starts, the queue refuses a feed."""
+        if self._get("leaving"):
+            return True
+        way_out = getattr(self._bench(), "way_out", None)
+        try:
+            return bool(way_out is not None and way_out())
+        except Exception:  # defensive: a bench that cannot answer is not in the way
+            log.exception("The bench was not asked about a way out")
+            return False
+
+    def gate(self, change: Callable[[], None], hold: bool = False) -> bool:
+        """The gate of every way out (the shell's, the window's close). Nothing going and nothing
+        waiting: the bench's own (`Bench.request`: zero, close, then `change`). Else `change` is
+        kept and `leaving` becomes "asking" (a second way out replaces it). True: `change` will be
+        made later; False: nothing open, the caller makes it."""
+        if self._is_shut():
+            return False
+        if self._bench() is None and not (hold and self._hub.changing_names()):
+            return False  # nothing open to leave; a quit still asks about a plugin job
+        if self._get("leaving"):
+            self._kept = (change, hold)
+            return True
+        facts = self.facts(hold)
+        if facts is None:
+            return bool(self._bench().request(change, hold))
+        self._kept = (change, hold)
+        self._publish(
+            leaveFacts=facts, leaving="asking", leaveCanForce=False, leaveReason=""
+        )
+        return True
+
+    def facts(self, quitting: bool = False) -> dict[str, Any] | None:
+        """`{running, title, waiting, queueOn}` (and `kept`, the bench's kept channels, only
+        while some are), or None when nothing goes, nothing waits, nothing is kept and the
+        queue is off (on between two runs it still feeds: it is asked about)."""
+        control = self._hub.control
+        changing = self._hub.changing_names() if quitting else []
+        if control is None and not changing:
+            return None
+        running, title, waiting = bool(self._get("busy")), self._get("runTitle"), 0
+        queue_on = False
+        try:
+            if control is not None:
+                view = control.view()
+                running, title = running or bool(view.busy), title or view.title or ""
+                queue = self._hub.queue
+                if queue is not None:
+                    queue_view = queue.view()
+                    waiting, queue_on = len(queue_view.entries), bool(queue_view.on)
+        except (
+            Exception
+        ):  # defensive, the question is asked with what could be read: logged, go on
+            log.exception("The run was not read for leaving")
+        kept = self._kept_channels()
+        if not running and not waiting and not queue_on and not kept and not changing:
+            return None
+        facts: dict[str, Any] = {
+            "running": running,
+            "title": title if running else "",
+            "waiting": waiting,
+            "queueOn": queue_on,
+        }
+        if kept:
+            facts["kept"] = kept
+        if changing:
+            facts["changing"] = changing[
+                0
+            ]  # a plugin a Git job is changing: quitting asks
+        return facts
+
+    def _kept_channels(self) -> list[dict[str, str]]:
+        """The channels a run left on (the bench's `kept_now`): leaving brings them to zero."""
+        kept_now = getattr(self._bench(), "kept_now", None)
+        try:
+            return list(kept_now()) if kept_now is not None else []
+        except Exception:  # defensive, leaving goes on without them: logged
+            log.exception("The kept channels were not read for leaving")
+            return []
+
+    def stay(self) -> None:
+        """Drop the way out that was asked: the project stays as it is."""
+        if self._get("leaving") != "asking":
+            refuse("not-asking")
+        self._kept = None
+        self._publish(leaving="", leaveFacts={})
+
+    def confirm(self) -> None:
+        """Leave: the queue is switched off and cleared, a going run is asked to end (the window's
+        thread never waits for it); the way out goes on through the bench once nothing is busy."""
+        if self._get("leaving") != "asking":
+            refuse("not-asking")
+        core_queue = self._hub.queue  # (named so: not a call on the Queue bridge)
+        if core_queue is not None:
+            try:
+                core_queue.clear()
+            except (
+                Exception
+            ):  # defensive, the way out goes on with the next step: logged
+                log.exception("The queue was not cleared")
+        control = self._hub.control
+        if control is not None:
+            try:  # a stop, never `begin_close`: the project may stay (a cancel at the zero sheet)
+                control.stop()
+            except Exception:  # defensive, as above
+                log.exception("The run was not asked to end")
+            try:  # not `_on_changed`: the question's numbers stay what was asked about
+                self._apply(control.view())
+            except Exception:  # defensive, the way out goes on without the view: logged
+                log.exception("The run view was not read")
+        if control is None or not (self._get("busy") or self._queue_starting()):
+            self._hand_over()
+            return
+        self._leave_since = self._clock()
+        self._publish(leaving="stopping")
+        self.timer.start()
+
+    def _queue_starting(self) -> bool:
+        """The queue is checking or starting an entry (popped, `busy` not yet true): the
+        bench is not asked to zero before that has returned (it is dropped, or stopped)."""
+        queue = self._hub.queue
+        try:
+            return bool(queue is not None and getattr(queue, "starting", False))
+        except (
+            Exception
+        ):  # defensive, a queue that cannot answer is not starting: logged
+            log.exception("The queue was not read for leaving")
+            return False
+
+    def check(self) -> None:
+        if (
+            self._get("leaving") == "stopping"
+            and not self._get("busy")
+            and not self._queue_starting()
+        ):
+            self._hand_over()
+
+    def tick(self) -> None:
+        """Once a second while stopping: after `LEAVE_FORCE_AFTER` s "Leave anyway" is offered."""
+        if (
+            self._get("leaving") == "stopping"
+            and self._clock() - self._leave_since >= LEAVE_FORCE_AFTER
+        ):
+            self._publish(leaveCanForce=True)
+            self.timer.stop()
+
+    def _leave_ended(self) -> tuple[Callable[[], None], bool] | None:
+        kept, self._kept = self._kept, None
+        self.timer.stop()
+        self._publish(leaving="", leaveFacts={}, leaveCanForce=False, leaveReason="")
+        return kept
+
+    def _hand_over(self) -> None:
+        """Nothing is busy any more: the way out goes through the bench (M5's zero and close)."""
+        kept = self._leave_ended()
+        if kept is None:
+            return
+        change, hold = kept
+        try:
+            if self._bench() is None or not self._bench().request(change, hold):
+                change()
+        except Exception:  # defensive, no caller to tell (a timer, a callback): logged
+            log.exception("The way out failed")
+
+    def anyway(self) -> None:
+        """A run that will not end: stop waiting. First time the control `abandon`s it (off the
+        window's thread); if that cannot, `leaving` is "stuck" and a second time closes the project
+        regardless through the bench's own "Leave anyway", saying what was left behind."""
+        state = self._get("leaving")
+        if state not in ("stopping", "stuck"):
+            refuse("not-leaving")
+        if not self._get("leaveCanForce"):
+            refuse("too-early")
+        if state == "stuck":
+            self._force_abandon()
+            return
+        if self._abandoning:
+            return
+        control = self._hub.control
+        if control is None:
+            self._hand_over()
+            return
+        self._abandoning = True
+        self._launch(
+            "abandon",
+            lambda: control.abandon(ABANDON_REASON),
+            lambda outcome: self._abandoned(control, outcome, None),
+            lambda error: self._abandoned(control, None, error),
+        )
+
+    def _force_abandon(self) -> None:
+        """The second "Leave anyway", after an `abandon` that could not finish: the control is
+        told to reclaim regardless (off the window's thread, bounded by the core), then the way
+        out goes on through the bench's own "Leave anyway" (the hub knows the control is gone:
+        its close waits for nothing)."""
+        if self._abandoning:
+            return
+        control, title = self._hub.control, self._get("runTitle")
+        if control is None:
+            self._go_through(title, LeftBehind())
+            return
+        self._abandoning = True
+
+        def work() -> tuple[bool, LeftBehind]:
+            done = control.abandon(ABANDON_REASON, force=True)
+            return done, control.left_behind()
+
+        self._launch(
+            "forced",
+            work,
+            lambda outcome: self._forced(control, title, outcome, None),
+            lambda error: self._forced(control, title, None, error),
+        )
+
+    def _forced(
+        self,
+        control: Any,
+        title: str,
+        outcome: tuple[bool, LeftBehind] | None,
+        error: BaseException | None,
+    ) -> None:
+        self._abandoning = False
+        if self._get("leaving") != "stuck":
+            return
+        if error is not None or not outcome or not outcome[0]:
+            log.error("The run was not abandoned by force: %s", error)
+            self._publish(leaving="stuck", leaveReason="abandon-failed")
+            return
+        self._hub.abandoned(control)
+        self._go_through(title, outcome[1])
+
+    def _go_through(self, title: str, left: LeftBehind) -> None:
+        """Close the project through the bench regardless, and say what was left behind."""
+        kept = self._leave_ended()
+        if kept is not None:
+            change, hold = kept
+            if self._bench().request(change, hold):
+                self._bench().leaveAnyway()
+            else:
+                change()
+        self._refused(
+            "leaveAnyway",
+            "abandoned",
+            {
+                "title": title,
+                "workers": list(left.workers),
+                "instruments": list(left.instruments),
+                "notSafe": list(left.not_safe),
+            },
+        )
+
+    def _abandoned(
+        self, control: Any, outcome: Any, error: BaseException | None
+    ) -> None:
+        self._abandoning = False
+        if self._get("leaving") != "stopping":
+            return
+        if error is None and outcome is True:
+            self._hub.abandoned(control)
+            self._on_changed()
+            self._hand_over()
+            return
+        if error is not None:
+            log.error("The run was not abandoned: %s", error, exc_info=error)
+        self._publish(leaving="stuck", leaveReason="abandon-failed")
+
+    def refresh(self) -> None:
+        """While the question is open, its numbers follow the run and the queue; when nothing
+        goes and nothing waits any more there is nothing to lose and the way out goes on."""
+        if self._is_shut():
+            return
+        if self._get("leaving") == "stopping":  # a start the queue had in hand returned
+            self.check()
+            return
+        if self._get("leaving") != "asking":
+            return
+        facts = self.facts(bool(self._kept and self._kept[1]))
+        if facts is None:
+            self._hand_over()
+        else:
+            self._publish(leaveFacts=facts)

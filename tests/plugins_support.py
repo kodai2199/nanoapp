@@ -20,7 +20,8 @@ import pytest
 from nanoapp_core import environments
 from nanoapp_core.runcontrol import Request
 
-from nanoapp.bridges import _hub, bench, experiments
+from nanoapp.bridges import _hub, experiments
+from nanoapp.bridges.bench import jobs as bench
 from nanoapp.bridges import plugins as plugins_module
 from nanoapp.bridges.plugins import Plugins
 from tests.queue_support import FakeQueue, FakeQueues, make_entry, make_queue_view

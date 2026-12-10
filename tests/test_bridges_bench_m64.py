@@ -19,7 +19,7 @@ from nanoapp_core.live.views import (
 )
 
 from nanoapp import _bench_fake as fake
-from nanoapp.bridges.bench import convert
+from nanoapp.bridges.bench.convert import convert
 from nanoapp.formatting import DASH
 from tests.bridges_support import (
     FakeFactory,
@@ -227,7 +227,7 @@ def test_an_instrument_lists_its_channels_with_their_kinds() -> None:
 
 
 def test_an_empty_list_does_not_hold_the_set_up_back() -> None:
-    from nanoapp.bridges import bench as bench_module
+    from nanoapp.bridges.bench import readiness as bench_module
 
     wants = fake.lists_empty_view()  # the picture's list asks for one channel at least
     assert "sources" in [r.name for r in bench_module._needed(wants)]

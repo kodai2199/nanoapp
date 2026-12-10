@@ -146,7 +146,7 @@ def test_a_larger_delay_is_never_sent_to_a_driver(make_rig, tmp_path):
         lambda v: rig.role("drain").readings[0].value is not None,
         what="the drain channel is followed",
     )
-    bindings = rig.live._bindings("m1")  # what the driver is told
+    bindings = rig.live._channels.bindings("m1")  # what the driver is told
     assert set(bindings) == {"drain"}
     assert rig.role("gate").readings[0].value is None  # no run for it, no readings
 

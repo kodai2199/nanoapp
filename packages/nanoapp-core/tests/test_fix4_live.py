@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core import experiments
 from nanoapp_core.errors import BenchRefused, RunRefused
-from nanoapp_core.live import LiveBench
+from nanoapp_core.live.channels import Channels
 from nanoapp_core.runcontrol import Pick, Request
 from nanoapp_core.runstate import RunState
 
@@ -117,14 +117,14 @@ def test_the_lent_roles_follow_the_picks_and_single_and_optional_roles_are_uncha
 def test_a_zero_beginning_does_not_deadlock_a_view_that_rebuilds(make_rig):
     rig = fix3.lock_rig(make_rig)
     live = rig.live
-    original = LiveBench._kind_for
+    original = Channels.kind_for
     in_begin, go = threading.Event(), threading.Event()
 
     def patched(self, role, name=None):
         if not in_begin.is_set() and any(
-            f.name == "_begin_zero" for f in traceback.extract_stack()
+            f.name == "begin" for f in traceback.extract_stack()
         ):
-            in_begin.set()  # the agent is inside `_begin_zero`
+            in_begin.set()  # the agent is inside `Zeroing.begin`
             go.wait(5)  # the view thread takes the model's lock meanwhile
         return original(self, role, name)
 
@@ -133,22 +133,22 @@ def test_a_zero_beginning_does_not_deadlock_a_view_that_rebuilds(make_rig):
     def view():
         with live._lock:
             go.set()
-            live._version += 1  # force a rebuild: `_role_view` takes the plock
-            live._cache = None
+            live._notify.bump()  # force a rebuild: `_role_view` takes the plock
+            live._viewing.cache = None
             live.view()
         done.set()
 
-    LiveBench._kind_for = patched
+    Channels.kind_for = patched
     try:
         live.zero()
         assert in_begin.wait(WAIT)
         thread = threading.Thread(target=view, daemon=True)
         thread.start()
         assert done.wait(10), "view and zero deadlocked"
-        assert live._zero_event.wait(WAIT)
+        assert live._zeroing.wait(WAIT)
     finally:
         go.set()
-        LiveBench._kind_for = original
+        Channels.kind_for = original
 
 
 def test_zero_against_view_from_another_thread_ends_in_bounded_time(make_rig):
@@ -161,7 +161,7 @@ def test_zero_against_view_from_another_thread_ends_in_bounded_time(make_rig):
         try:
             while not stop.is_set():
                 with live._lock:
-                    live._version += 1  # a rebuild each time
+                    live._notify.bump()  # a rebuild each time
                 live.view()
         except BaseException as error:  # noqa: BLE001
             errors.append(error)
@@ -173,7 +173,7 @@ def test_zero_against_view_from_another_thread_ends_in_bounded_time(make_rig):
     try:
         while rounds < 25 and time.monotonic() < deadline:
             live.zero()
-            assert live._zero_event.wait(10), "a zero never ended: deadlock"
+            assert live._zeroing.wait(10), "a zero never ended: deadlock"
             rounds += 1
     finally:
         stop.set()
@@ -210,14 +210,14 @@ def _hold_third(rig, value=0.7):
 
 def _fail_sets(monkeypatch, live):
     broken = threading.Event()
-    original = live._call
+    original = live._walks.call
 
     def call(a, role, method, *args):
         if method == "set_level" and not broken.is_set():
             raise RuntimeError("the instrument refused the set")
         return original(a, role, method, *args)
 
-    monkeypatch.setattr(live, "_call", call)
+    monkeypatch.setattr(live._walks, "call", call)
     return broken
 
 
@@ -225,7 +225,7 @@ def test_a_set_whose_first_step_fails_keeps_the_hold(make_rig, monkeypatch):
     rig = fix3.lock_rig(make_rig)
     _hold_third(rig)
     broken = _fail_sets(monkeypatch, rig.live)
-    agent = rig.live._agents["lockin1"]
+    agent = rig.live._walks.agents["lockin1"]
     rig.live.set("sources[2]", "0.1")
     assert rig.role("sources[2]").kept == (0.7, "V")  # not before the walk begins
     until(lambda: "sources[2]" in agent.walk_errors, "the first step to fail")
@@ -246,9 +246,11 @@ def test_a_zero_walk_that_failed_but_whose_safe_succeeded_clears_the_hold(
     rig = fix3.lock_rig(make_rig)
     _hold_third(rig)
     _fail_sets(monkeypatch, rig.live)
-    rig.live._agents["lockin1"].last_set["sources[2]"] = 0.7  # the run left it there
+    rig.live._walks.agents["lockin1"].last_set["sources[2]"] = (
+        0.7  # the run left it there
+    )
     rig.live.zero()
-    assert rig.live._zero_event.wait(WAIT)
+    assert rig.live._zeroing.wait(WAIT)
     assert rig.live.kept() == []
     assert rig.role("sources[2]").kept is None
     # the failed walk stays flagged, with its real output (see test_live_mutations)

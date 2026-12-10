@@ -323,7 +323,7 @@ FACTS: dict[str, Callable[[], Found]] = {
     ),
     "warning-seconds": lambda: _fact(
         _default(LiveBench.__init__, "warning_seconds"),
-        "nanoapp_core/live/model.py LiveBench(warning_seconds)",
+        "nanoapp_core/live/bench.py LiveBench(warning_seconds)",
     ),
     "leave-after": lambda: _fact(
         run_bridge.LEAVE_FORCE_AFTER, "nanoapp/bridges/run.py LEAVE_FORCE_AFTER"

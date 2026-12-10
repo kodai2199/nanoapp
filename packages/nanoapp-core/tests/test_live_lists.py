@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 from nanoapp_core import bench
 from nanoapp_core.errors import BenchRefused
-from nanoapp_core.live import LiveBench
+from nanoapp_core.live.channels import Channels
+from nanoapp_core.live.registry import Registry
 from nanoapp_core.live.views import NotSafe, Reason, RoleView
 
 HERE = Path(__file__).resolve().parent
@@ -108,7 +109,7 @@ def test_a_channel_cannot_be_added_to_a_list_that_is_on_loan(make_rig):
 
 def test_a_channel_is_not_added_while_a_list_role_walks(make_rig, monkeypatch):
     rig = fix3.lock_rig(make_rig)
-    monkeypatch.setattr(rig.live, "_walking", lambda role: role == "sources[1]")
+    monkeypatch.setattr(rig.live._walks, "walking", lambda role: role == "sources[1]")
     refused("busy", rig.live.add_channel, "sources", "lockin1:aux4")
     refused("busy", rig.live.remove_channel, "sources", 2)
     refused("busy", rig.live.move_channel, "sources", 0, 2)
@@ -427,7 +428,7 @@ def test_b1_a_single_channel_stays_single_while_an_experiment_asks_it_so(make_ri
     ).open()
     (found,) = problems(rig, "role-shape-conflict")
     assert found.detail == ("sources",)
-    kept = rig.live._project["sources"]
+    kept = rig.live._channels.project["sources"]
     assert kept.channel == "lockin1:aux1" and not kept.is_list
 
 
@@ -448,7 +449,7 @@ class Counting:
 def test_b4_every_instrument_on_a_list_is_woken_after_an_edit(make_rig):
     rig = fix3.lock_rig(make_rig)
     live = rig.live
-    agent = live._agents["lockin1"]
+    agent = live._walks.agents["lockin1"]
     rig.waits.wait_for_rounds(1)  # the agent idles in its reading pause
     woke = Counting(agent.wake)
     for edit in (
@@ -525,8 +526,8 @@ def test_b5_a_not_safe_channel_carries_the_unit_of_its_kind(make_rig):
     until(lambda: rig.role("sources[1]").output == 0.3, "the set")
     until(lambda: rig.role("sources[1]").walk is None, "the walk to end")
     with rig.live._lock:
-        rig.live._lost["sources[1]"] = 0.3
-        shown = rig.live._not_safe()
+        rig.live._levels.lose("sources[1]")  # its value 0.3 stands
+        shown = rig.live._zeroing.not_safe()
     (one,) = shown
     assert (one.role, one.value, one.unit) == ("sources[1]", 0.3, "V")
     assert one == NotSafe("sources[1]", one.channel, "lost", 0.3)  # the unit is no key
@@ -544,7 +545,7 @@ def test_c8_a_list_below_its_minimum_is_a_reason_the_bench_is_not_ready(
     make_rig, monkeypatch
 ):
     rig = fix3.lock_rig(make_rig)
-    monkeypatch.setitem(rig.live._shapes, "sources", (2, 6))
+    monkeypatch.setitem(rig.live._channels.shapes, "sources", (2, 6))
     assert rig.view().ready and not [w for w in rig.view().waiting if w.code == "short"]
     rig.live.remove_channel("sources", 2)
     rig.live.remove_channel("sources", 1)
@@ -557,15 +558,15 @@ def test_c8_a_list_below_its_minimum_is_a_reason_the_bench_is_not_ready(
 
 def test_c8_a_list_at_its_minimum_is_no_reason(make_rig, monkeypatch):
     rig = fix3.lock_rig(make_rig)
-    monkeypatch.setitem(rig.live._shapes, "sources", (2, 6))
+    monkeypatch.setitem(rig.live._channels.shapes, "sources", (2, 6))
     rig.live.remove_channel("sources", 2)
     assert rig.view().ready
 
 
 def test_a_role_view_carries_the_field_labels_its_kind_declares(make_rig, monkeypatch):
     labels = {"x": {"en": "In phase"}}
-    real_declares = LiveBench._declares
-    real_kind = LiveBench._kind_declared
+    real_declares = Registry.declares
+    real_kind = Channels._kind_declared
 
     def labelled(spec):
         kinds = tuple(dataclasses.replace(k, field_labels=labels) for k in spec.kinds)
@@ -579,8 +580,8 @@ def test_a_role_view_carries_the_field_labels_its_kind_declares(make_rig, monkey
     def kind_declared(self, name):
         return dataclasses.replace(real_kind(self, name), field_labels=labels)
 
-    monkeypatch.setattr(LiveBench, "_declares", declares)
-    monkeypatch.setattr(LiveBench, "_kind_declared", kind_declared)
+    monkeypatch.setattr(Registry, "declares", declares)
+    monkeypatch.setattr(Channels, "_kind_declared", kind_declared)
     rig = fix3.lock_rig(make_rig)
     assert rig.role("lockin").field_labels == {"x": {"en": "In phase"}}
     assert RoleView.__dataclass_fields__["field_labels"].default_factory is dict

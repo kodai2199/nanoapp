@@ -152,20 +152,21 @@ FocusScope {
                 enabled: root.exported
                 onClicked: Compare.show("")
             }
-            AppLabel {
-                objectName: "compareNote"
-                text: root.note
-                visible: root.note !== ""
-                role: "detail"
-                color: root.noteIsDone ? Theme.textSecondary : Theme.danger
-                elide: Text.ElideMiddle
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-            }
             Item {
-                visible: root.note === ""
                 Layout.fillWidth: true
             }
+        }
+        // on a line of its own and wrapped, so a long sentence is read whole and the buttons keep their room
+        AppLabel {
+            objectName: "compareNote"
+            text: root.note
+            visible: root.note !== ""
+            role: "detail"
+            color: root.noteIsDone ? Theme.textSecondary : Theme.danger
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.bottomMargin: Theme.space3
         }
         AppScroller {
             id: body

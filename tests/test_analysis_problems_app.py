@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from nanoapp.bridges.analyses import NOT_FIT
+from tests.item_walk import items_named
 from tests.runs_screen_support import Make
 from tests.test_analyse_form_language import open_use_form
 from tests.test_runs_analysis_parameters import card, read_two
@@ -114,4 +115,28 @@ def test_what_the_plugin_said_is_quoted_apart_in_the_language_of_the_day(
             == "L’analisi è fallita. Il plugin riporta: “ValueError: the fit did not converge”"
         ),
         "the Italian words",
+    )
+
+
+def test_an_error_below_the_fold_of_the_form_is_scrolled_into_view(
+    runs_screen: Make,
+) -> None:
+    screen = card(runs_screen(read_two))
+    screen.shown.window.resize(960, 600)
+    screen.wait(lambda: screen.shown.window.width() == 960, "the size")
+    form = open_use_form(screen)
+    body = next(i for i in items_named(screen.root(), "dialogBody"))
+    label = screen.find("analyseFormError")
+    assert body.property("contentHeight") > body.height()  # it does scroll
+    say(form, told("unreadable", reason="bad magic"))
+
+    def place() -> tuple[float, float]:
+        top = label.mapToItem(body.property("contentItem"), 0, 0).y()
+        return top - body.property("contentY"), top + label.height()
+
+    # the line is laid out below the fold, then the form scrolls to it
+    screen.wait(lambda: place()[1] > body.height(), "the error laid out")
+    screen.wait(
+        lambda: place()[1] - body.property("contentY") <= body.height() + 1,
+        "the error in view",
     )

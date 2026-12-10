@@ -262,8 +262,14 @@ AppDialog {
         }
     }
 
+    // what was said is brought into view when the form scrolls
+    onSaidChanged: if (root.said !== null) Qt.callLater(() => root.reveal(errorLine))
+
     AppLabel {
+        id: errorLine
         objectName: "analyseFormError"
+        // the layout puts it in place after it appears: look again where it lands
+        onYChanged: if (visible) Qt.callLater(() => root.reveal(errorLine))
         visible: root.error !== ""
         text: root.error
         role: "detail"

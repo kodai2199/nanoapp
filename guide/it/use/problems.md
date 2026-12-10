@@ -20,8 +20,9 @@
 ### Uno strumento non si trova o non risponde {#bench-instruments}
 
 La scheda di uno strumento indica **Non raggiungibile**{.ui} quando la connessione non è riuscita, e **Non risponde**{.ui}
-quando uno strumento già connesso ha smesso di rispondere; il motivo segue l’etichetta. NanoApp non ritenta da solo: eliminata
-la causa, si preme **Riprova**{.ui} sulla scheda.
+quando uno strumento già connesso ha smesso di rispondere; il motivo segue l’etichetta, in poche parole perché stia nella scheda. La frase intera è a un passo: basta fermare il
+puntatore sulla riga, oppure aprire il menu della scheda (i tre puntini, o il tasto <kbd>Menu</kbd>) e leggerne la fine.
+NanoApp non ritenta da solo: eliminata la causa, si preme **Riprova**{.ui} sulla scheda.
 
 Una ricerca che finisce con "%1: nessun risultato" è stata eseguita, ma nessuno strumento di quel modello ha risposto. Si
 controllano il cavo, l’alimentazione e che l’interfaccia dello strumento sia attiva, poi si ripete con **Cerca di nuovo**{.ui}

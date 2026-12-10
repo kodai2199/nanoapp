@@ -77,7 +77,7 @@ again. Nothing can be changed while a run uses the instruments.
     | **Connecting**{.ui} | NanoApp is opening it. |
     | **Connected**{.ui} | It answers (green dot). |
     | **Not connected**{.ui} | Listed, not open. |
-    | **Not reachable**{.ui} | NanoApp could not connect it (no answer, or the plugin or driver failed); the reason follows. It does not retry by itself. |
+    | **Not reachable**{.ui} | NanoApp could not connect it (no answer, or the plugin or driver failed); the reason follows, in a few words (the whole sentence is in the tooltip and at the end of the card's menu). It does not retry by itself. |
     | **Not responding**{.ui} | It was there and stopped answering. |
 
     The last two add a **Try again**{.ui} button. An instrument already on the bench is marked

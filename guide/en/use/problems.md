@@ -17,8 +17,9 @@
 ### An instrument is missing or does not answer {#bench-instruments}
 
 An instrument card says **Not reachable**{.ui} when connecting to it failed, and **Not responding**{.ui} when an instrument that
-was connected stopped answering; the reason follows the label. NanoApp does not try again by itself: fix the cause, then press
-**Try again**{.ui} on the card.
+was connected stopped answering; the reason follows the label, in a few words so that it fits the card. The whole sentence is one step away: rest the
+pointer on the line, or open the card's menu (the three dots, or the <kbd>Menu</kbd> key) and read the end of it. NanoApp
+does not try again by itself: fix the cause, then press **Try again**{.ui} on the card.
 
 A search that ends in "%1: nothing found" ran, and no instrument of that model answered. Check the cable, the power and that the
 instrument's interface is switched on, then **Search again**{.ui}, or add it **By address**{.ui}. The **Add instrument**{.ui}

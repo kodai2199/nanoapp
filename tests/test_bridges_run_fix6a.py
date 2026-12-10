@@ -16,7 +16,7 @@ from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
 from nanoapp_sdk.tooling.manifest import spec_from_data
 
-from nanoapp.bridges import run as runmod
+from nanoapp.bridges.run import filereads as runmod
 from tests.bridges_support import until
 from tests.run_support import (
     LOCKIN_BENCH,

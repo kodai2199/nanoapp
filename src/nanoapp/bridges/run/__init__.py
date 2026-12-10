@@ -59,16 +59,11 @@ from nanoapp.bridges.run.fields import (
     _typed,
 )
 from nanoapp.bridges.run.files import (
-    FILE_CODES,
-    WATCH_EVERY,
-    _changed_on_disk,
     _file_entry,
-    _file_key,
-    _FileRefused,
     _is_file,
-    _local_path,
-    _read_file,
+    _not_read,
 )
+from nanoapp.bridges.run.filereads import RunFiles
 from nanoapp.bridges.run.lines import RunLog
 from nanoapp.bridges.run.picks import RunPicks
 from nanoapp.bridges.runs import (
@@ -320,6 +315,26 @@ class Run(Bridge):
             is_shut=lambda: self._shut,
             use_layout=lambda ref, layout: self.use_layout(ref, layout),
         )
+        self._files = RunFiles(
+            self,
+            form=lambda: self._form,
+            offer=lambda: self._offer,
+            forms=lambda: self._forms,
+            publish=lambda **changes: self._set(**changes),
+            schedule=lambda: self._check.schedule(),
+            fail=lambda: self._check.fail(),
+            hidden=self._picks.hidden,
+            problems=lambda: self.problems,
+            not_locked=self._not_locked,
+            locked_for=self._locked_for,
+            touch=self._touch,
+            refused=self._refuse,
+            read_in_background=self._read_in_background,
+            launch=self.launch,
+            launching=self.launching,
+            drop_launches=self.drop_launches,
+            is_shut=lambda: self._shut,
+        )
         self._log = RunLog(self)
         self._confirm = RunConfirm(
             launch=self.launch,
@@ -347,10 +362,6 @@ class Run(Bridge):
         self._leave_timer = QTimer(self)
         self._leave_timer.setInterval(1000)
         self._leave_timer.timeout.connect(self._leave_tick)
-        self._watch_timer = QTimer(self)
-        self._watch_timer.setInterval(WATCH_EVERY)
-        self._watch_timer.timeout.connect(self._watch_files)
-        self._watch_timer.start()
         shell.gate = (
             self.gate
         )  # every way out of a project asks here first, then the bench
@@ -491,7 +502,7 @@ class Run(Bridge):
         self._set(
             experiment=self._map(offer),
             values=dict(form.values),
-            files=self._files_of(form),
+            files=self._files.entries(form),
             name=form.name,
             sample=form.sample,
             notes=form.notes,
@@ -613,9 +624,9 @@ class Run(Bridge):
             # a file is chosen with `chooseFile`; here it is only cleared
             if value not in (None, ""):
                 refuse("invalid", name)
-            self._drop_file(form, name)
+            self._files.drop(form, name)
             self._touch()
-            self._files_moved(form)
+            self._files.moved(form)
             return
         form.values[name] = _typed(spec, value)
         self._touch()
@@ -674,7 +685,7 @@ class Run(Bridge):
         self._not_locked()
         form.values = _defaults(offer)
         form.forget_files()
-        self._stale_reads(
+        self._files.stale(
             offer.ref, *(str(s["name"]) for s in offer.parameters if _kind(s) == "file")
         )
         self._touch()
@@ -874,174 +885,19 @@ class Run(Bridge):
 
     # File parameters (F7).
 
-    def _files_of(self, form: _Form) -> dict[str, dict[str, Any]]:
-        return {
-            name: _file_entry(value, name in form.changed)
-            for name, value in form.values.items()
-            if _is_file(value)
-        }
-
-    def _files_moved(self, form: _Form) -> None:
-        """A file field changed: values, files and problems shown again, and checked."""
-        if self._form is not form or self._offer is None:
-            return
-        self._set(
-            values=dict(form.values),
-            files=self._files_of(form),
-            hidden=self._picks.hidden(self._offer, form),
-        )
-        self._check.schedule()
-
-    def _stale_reads(self, ref: str, *names: str) -> None:
-        """Make the reads of the file fields `names` of experiment `ref` that are in flight
-        stale: what they bring is not taken in."""
-        if names:
-            self.drop_launches(*(_file_key(ref, name) for name in names))
-
-    def _ref_of(self, form: _Form) -> str | None:
-        return next((ref for ref, found in self._forms.items() if found is form), None)
-
-    def _drop_file(self, form: _Form, name: str) -> None:
-        ref = self._ref_of(form)
-        if ref is not None:
-            self._stale_reads(ref, name)
-        form.values[name] = None
-        form.disk.pop(name, None)
-        form.changed.discard(name)
-        form.file_problems.pop(name, None)
-        self._clear_file_problem(form, name)
-
-    def _clear_file_problem(self, form: _Form, name: str) -> None:
-        """The shown problem of file field `name`, when it is a file's own, goes."""
-        shown = self.problems
-        if self._form is form and shown.get(name, {}).get("code") in FILE_CODES:
-            self._set(problems={k: v for k, v in shown.items() if k != name})
-
-    def _file_spec(self, name: str) -> tuple[_Form, Offer, Mapping]:
-        form, offer = self._form, self._offer
-        if form is None or offer is None:
-            refuse("no-experiment", name)
-        spec = next((s for s in offer.parameters if s["name"] == name), None)
-        if spec is None:
-            refuse("not-found", name)
-        if _kind(spec) != "file":
-            refuse("not-a-file", name)
-        self._not_locked()
-        return form, offer, spec
-
-    def _read(
-        self, offer: Offer, spec: Mapping, path: str, again: bool = False
-    ) -> None:
-        ref, name = offer.ref, str(spec["name"])
-        self._read_in_background(
-            _file_key(ref, name),
-            lambda: _read_file(path, spec),
-            lambda outcome: self._file_read(ref, name, again, outcome, None),
-            lambda error: self._file_read(ref, name, again, None, error),
-        )
-
     @action("chooseFile", str, str)
     def chooseFile(self, name: str, path: str) -> None:
         """Read the file at `path` (a local path or a `file:` URL, what the dialog gives) for the
         file field `name`; `files` and `values` show it, or `problems[name]` says why not
         (`bad-suffix` [suffixes], `too-big` [kB], `unreadable` [why], `not-local` [the text]).
         An empty path (a dialog cancelled) does nothing."""
-        if not path:
-            return
-        form, offer, spec = self._file_spec(name)
-        local = _local_path(path)
-        if not local:  # a URL that is no local file: the file loaded stays
-            form.file_problems[name] = {"code": "not-local", "detail": [path]}
-            self._file_refused(form)
-            return
-        self._read(offer, spec, local)
-
-    def _file_refused(self, form: _Form) -> None:
-        """A file problem was set: shown, Start waits, and the form is checked."""
-        if self._form is form:
-            self._check.fail()
-            self._set(problems=dict(self.problems))
-            self._check.schedule()
+        self._files.choose(name, path)
 
     @action("readFileAgain", str)
     def readFileAgain(self, name: str) -> None:
         """Read the file of the field `name` again, from where it was picked (after it changed
         on disk: `files[name].changed`). Nothing else changes before."""
-        form, offer, spec = self._file_spec(name)
-        value = form.values.get(name)
-        if not _is_file(value) or not value.get("path"):
-            refuse("no-file", name)
-        self._read(offer, spec, str(value["path"]), again=True)
-
-    def _file_read(
-        self,
-        ref: str,
-        name: str,
-        again: bool,
-        outcome: Any,
-        error: BaseException | None,
-    ) -> None:
-        form = self._forms.get(ref)
-        if form is None or self._locked_for(ref):
-            return
-        if error is None:
-            form.values[name] = outcome["value"]
-            form.disk[name] = outcome["disk"]
-            form.changed.discard(name)
-            form.file_problems.pop(name, None)
-            self._clear_file_problem(form, name)
-        elif isinstance(error, _FileRefused):
-            if not again:  # a file read again that fails stays as it was
-                self._drop_file(form, name)
-            form.file_problems[name] = {"code": error.code, "detail": error.detail}
-            if self._form is form:
-                self._check.fail()
-        else:
-            log.error("A file was not read: %s", error, exc_info=error)
-            self._refuse("chooseFile", "internal", one_line(error))
-            return
-        form.touched = True
-        if self._form is form:
-            self._touch()
-            self._set(problems=dict(self.problems))  # file problems show now
-            self._files_moved(form)
-
-    def _watch_files(self) -> None:
-        """Look at the files of the form on show: whether the disk still holds what was read
-        (time and size, one `stat` each; in a launch, a network drive may be slow). A changed one
-        is told in `files[name].changed` and nothing else moves until `readFileAgain`. Run by
-        a timer."""
-        form, offer = self._form, self._offer
-        if self._shut or self.launching("watch") or form is None or offer is None:
-            return
-        entries = [
-            (name, str(value.get("path") or ""), disk)
-            for name, disk in form.disk.items()
-            if name not in form.changed
-            and _is_file(value := form.values.get(name))
-            and value.get("path")
-        ]
-        if not entries:
-            return
-        ref = offer.ref
-        self.launch(
-            "watch",
-            lambda: _changed_on_disk(entries),
-            lambda outcome: self._watched(ref, outcome),
-            _not_read,
-        )
-
-    def _watched(self, ref: str, changes: list) -> None:
-        form = self._forms.get(ref)
-        if form is None:
-            return
-        moved = False
-        for name, disk in changes:
-            if form.disk.get(name) == disk:  # not read again meanwhile
-                form.changed.add(name)
-                moved = True
-        if moved and self._form is form and self._offer is not None:
-            self._set(values=dict(form.values), files=self._files_of(form))
+        self._files.again(name)
 
     def present_request(self) -> Request | None:
         """The form as a request (what the queue adds), or None with no experiment open."""
@@ -1068,7 +924,7 @@ class Run(Bridge):
         }
         for name, value in request.values.items():
             if known.get(name, {}).get("type") == "file":
-                self._stale_reads(offer.ref, name)  # a read in flight is not this value
+                self._files.stale(offer.ref, name)  # a read in flight is not this value
             if _is_file(value):  # taken back: read before, so not watched
                 form.disk.pop(name, None)
                 form.changed.discard(name)
@@ -1942,10 +1798,10 @@ class Run(Bridge):
         self._shut = True
         self._hub.checking = None
         self._check.stop()
+        self._files.stop()
         for timer in (
             self._tick_timer,
             self._leave_timer,
-            self._watch_timer,
         ):
             timer.stop()
         self._log.stop()
@@ -1974,11 +1830,6 @@ def _never() -> bool:
 def _listed(*items: str) -> str:
     """A blocker's detail: the JSON text of a list."""
     return json.dumps(list(items))
-
-
-def _not_read(error: BaseException) -> None:
-    """A read that failed leaves what is shown as it is; the next one asks again."""
-    log.warning("A read failed: %s", error)
 
 
 def _number(value: object) -> float:

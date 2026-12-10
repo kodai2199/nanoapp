@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import re
 from collections.abc import Mapping, Sequence
@@ -16,6 +17,8 @@ from nanoapp_core.experiments import (
 from PySide6.QtCore import (
     QUrl,
 )
+
+log = logging.getLogger("nanoapp.run")
 
 FILE_CODES = ("bad-suffix", "too-big", "unreadable", "not-local")
 _URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+://")  # a scheme, not a drive letter
@@ -106,3 +109,8 @@ def _changed_on_disk(
 def _file_key(ref: str, name: str) -> str:
     """The launch key of a read of file field `name` of experiment `ref`."""
     return f"file:{ref}:{name}"
+
+
+def _not_read(error: BaseException) -> None:
+    """A read that failed leaves what is shown as it is; the next one asks again."""
+    log.warning("A read failed: %s", error)

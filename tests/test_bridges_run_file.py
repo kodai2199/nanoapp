@@ -177,13 +177,13 @@ def test_a_change_on_disk_is_told_and_nothing_else_changes_until_read_again(
         ),
         what="the checks to settle",
     )
-    run_set.run._watch_files()
+    run_set.run._files.watch()
     until(lambda: not run_set.run.launching("watch"), what="the watch")
     assert run_set.run.files["table"]["changed"] is False  # untouched
     write(path, "1\n2\n3\n4\n")
     os.utime(path, ns=(1, 1))  # a time of its own, whatever the file system's grain
     checks = len(control.called("form"))
-    run_set.run._watch_files()
+    run_set.run._files.watch()
     until(lambda: run_set.run.files["table"]["changed"], what="the change")
     entry = run_set.run.files["table"]
     assert {k: v for k, v in entry.items() if k != "changed"} == {
@@ -210,7 +210,7 @@ def test_a_file_gone_from_the_disk_reads_as_changed(
     path = write(tmp_path / "rows.csv", "1\n")
     chosen(run_set, path)
     path.unlink()
-    run_set.run._watch_files()
+    run_set.run._files.watch()
     until(lambda: run_set.run.files["table"]["changed"], what="the change")
 
 

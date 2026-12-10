@@ -53,7 +53,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>Add</source>
@@ -151,7 +151,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
 </context>
 <context>
@@ -432,7 +432,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>Start</source>
@@ -440,10 +440,69 @@
     </message>
 </context>
 <context>
+    <name>BenchBanners</name>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opening the bench…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No instrument models to choose from</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instrument models come in plugins. NanoApp looks for plugins in %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show simulated instruments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add an instrument</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find one, or give its address.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose channels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Say which channel each role of the project uses.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The most each channel may be asked for.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>BenchChannelCard</name>
     <message>
         <source>None</source>
-        <translation type="unfinished">None</translation>
+        <translation>None</translation>
     </message>
     <message>
         <source>Take %1 off</source>
@@ -491,7 +550,7 @@
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Stop</translation>
+        <translation>Stop</translation>
     </message>
     <message>
         <source>Set</source>
@@ -510,6 +569,67 @@
     </message>
     <message>
         <source>Zero %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BenchChecklist</name>
+    <message>
+        <source>%1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BenchHeader</name>
+    <message>
+        <source>Bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opening the bench…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not ready · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BenchInstruments</name>
+    <message>
+        <source>Instruments · this PC</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instruments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instrument menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add instrument</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -576,6 +696,13 @@
     </message>
 </context>
 <context>
+    <name>BenchRoles</name>
+    <message>
+        <source>Roles · this project</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>BenchScreen</name>
     <message>
         <source>find</source>
@@ -630,18 +757,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Bench</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Opening the bench…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>open</source>
         <translation type="unfinished"></translation>
     </message>
@@ -658,95 +773,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Not ready · %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not ready</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Refresh</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add instrument</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose channels</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Try again</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Show simulated instruments</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add an instrument</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Find one, or give its address.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Say which channel each role of the project uses.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Roles · this project</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Set limits</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>overview</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>All outputs to 0 V · %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>All outputs to 0 V</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No instrument models to choose from</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Instrument models come in plugins. NanoApp looks for plugins in %1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The most each channel may be asked for.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Instruments · this PC</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Instruments</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Simulated</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Instrument menu</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1164,7 +1191,7 @@
     </message>
     <message numerus="yes">
         <source>%n channel(s) kept on</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n channel kept on</numerusform>
             <numerusform>%n channels kept on</numerusform>
         </translation>
@@ -1254,11 +1281,11 @@
     </message>
     <message>
         <source>Linear</source>
-        <translation type="unfinished">Linear</translation>
+        <translation>Linear</translation>
     </message>
     <message>
         <source>Log</source>
-        <translation type="unfinished">Log</translation>
+        <translation>Log</translation>
     </message>
     <message>
         <source>No points were saved</source>
@@ -1324,10 +1351,131 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentDialogs</name>
+    <message>
+        <source>Export as CSV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export as Feather</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentForm</name>
+    <message>
+        <source>Locked while measuring</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>More than one run?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds to the running queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run several, one after the other</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a series…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One run for each value of a parameter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Details (optional)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>in this project, named with your parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notes stay editable</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentHeader</name>
+    <message>
+        <source>Experiments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run %1 · %2 · %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Start</translation>
+    </message>
+    <message>
+        <source>Queued: starts when %1 ends</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Starts when %1 ends: add it to the queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Holds after run %1 of %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Holds after this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hold after this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Stop</translation>
+    </message>
+    <message>
+        <source>Stop: outputs go to zero</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1366,75 +1514,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>no channel chosen</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Experiments</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stopped by an error</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Exporting…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ready to configure</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Run %1 · %2 · %3</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Start</source>
-        <translation type="unfinished">Start</translation>
-    </message>
-    <message>
-        <source>Starts when %1 ends: add it to the queue</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Resume</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation type="unfinished">Stop</translation>
-    </message>
-    <message>
-        <source>Stop: outputs go to zero</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Close</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Locked while measuring</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>More than one run?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Export as…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Notes stay editable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1445,52 +1525,22 @@
         <source>undo hold</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>ExperimentRoles</name>
     <message>
-        <source>Holds after run %1 of %2</source>
+        <source>no channel chosen</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentSide</name>
+    <message>
+        <source>Stopped by an error</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Hold after this run</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add to queue</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Queued: starts when %1 ends</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Holds after this run</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Run several, one after the other</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Adds to the running queue</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add a series…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>One run for each value of a parameter</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Details (optional)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>in this project, named with your parameters</source>
+        <source>Exporting…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1522,6 +1572,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Export as…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Show in the file manager</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1529,16 +1583,15 @@
         <source>Open in Runs</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>ExperimentState</name>
     <message>
-        <source>Export as CSV</source>
+        <source>Ready to configure</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Export as Feather</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Export as PNG</source>
+        <source>%1 · %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1664,7 +1717,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>Open</source>
@@ -1820,7 +1873,7 @@
     </message>
     <message>
         <source>None</source>
-        <translation type="unfinished">None</translation>
+        <translation>None</translation>
     </message>
     <message>
         <source>At the end</source>
@@ -2369,7 +2422,7 @@
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished">Settings</translation>
+        <translation>Settings</translation>
     </message>
     <message>
         <source>Appearance: Light</source>
@@ -3196,7 +3249,7 @@
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished">Settings</translation>
+        <translation>Settings</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -3324,7 +3377,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>Create</source>
@@ -3458,14 +3511,14 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
 </context>
 <context>
     <name>InstrumentFieldDialog</name>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
 </context>
 <context>
@@ -3775,7 +3828,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>Move</source>
@@ -3848,7 +3901,7 @@
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished">Settings</translation>
+        <translation>Settings</translation>
     </message>
     <message>
         <source>Help</source>
@@ -3887,7 +3940,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>Create</source>
@@ -3910,7 +3963,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>Create</source>
@@ -3933,7 +3986,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>Set limits</source>
@@ -3999,7 +4052,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
     <message numerus="yes">
         <source>The project and its %n run(s) move to the trash. Nothing is deleted outright.</source>
@@ -4046,23 +4099,7 @@
     </message>
 </context>
 <context>
-    <name>OverviewScreen</name>
-    <message>
-        <source>Open runs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>projects</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>cards</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>sections</source>
-        <translation type="unfinished"></translation>
-    </message>
+    <name>OverviewBenchCard</name>
     <message>
         <source>Bench</source>
         <translation type="unfinished"></translation>
@@ -4075,6 +4112,9 @@
         <source>Open bench</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>OverviewExperimentsCard</name>
     <message>
         <source>Experiments</source>
         <translation type="unfinished"></translation>
@@ -4091,8 +4131,19 @@
         <source>Choose experiment</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>OverviewRunsCard</name>
+    <message>
+        <source>Open runs</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4105,6 +4156,21 @@
     </message>
     <message>
         <source>Show the run</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>OverviewScreen</name>
+    <message>
+        <source>projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>cards</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>sections</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4273,7 +4339,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>Rename</source>
@@ -4319,7 +4385,7 @@
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Stop</translation>
+        <translation>Stop</translation>
     </message>
 </context>
 <context>
@@ -5063,6 +5129,135 @@
     </message>
 </context>
 <context>
+    <name>RunsColumns</name>
+    <message>
+        <source>When</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sample</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ending</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>RunsDialogs</name>
+    <message>
+        <source>A run is going</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose one run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use these parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not in this project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyse…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose two or more runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit details…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to project…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export as CSV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export as Feather</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show in the file manager</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to the trash</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Goes to the system trash. Nothing is deleted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Move %n runs to the trash?</source>
+        <translation>
+            <numerusform>Move %n run to the trash?</numerusform>
+            <numerusform>Move %n runs to the trash?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Move %1 to the trash?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The folders of the runs go to the system trash. Nothing is deleted outright.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The run&apos;s folder goes to the system trash. Nothing is deleted outright.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+</context>
+<context>
     <name>RunsScreen</name>
     <message>
         <source>back</source>
@@ -5119,18 +5314,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Runs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Export the list</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>all projects</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5142,43 +5325,7 @@
         </translation>
     </message>
     <message>
-        <source>Choose one run</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A run is going</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Edit details…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Move to project…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Filter runs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Clear the filter</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Runs of</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This project</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>All projects</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Del moves the focused run to the trash</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5187,26 +5334,6 @@
     </message>
     <message>
         <source>compare</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not in this project</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Analyse…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Compare</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose two or more runs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Del moves the selected runs to the trash</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5225,96 +5352,63 @@
         <source>No run matches “%1”.</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>RunsTable</name>
     <message>
-        <source>When</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Experiment</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Project</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Sample</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Parameters</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Points</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Time</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ending</source>
+        <source>Runs</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Run menu</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>RunsToolbar</name>
     <message>
-        <source>Export as CSV</source>
+        <source>Runs</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Export as Feather</source>
+        <source>Export the list</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Use these parameters</source>
+        <source>Compare</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Export as PNG</source>
+        <source>Open</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Show in the file manager</source>
+        <source>Filter runs</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to the trash</source>
+        <source>Clear the filter</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Goes to the system trash. Nothing is deleted.</source>
+        <source>Runs of</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move %1 to the trash?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>Move %n runs to the trash?</source>
-        <translation>
-            <numerusform>Move %n run to the trash?</numerusform>
-            <numerusform>Move %n runs to the trash?</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>The folders of the runs go to the system trash. Nothing is deleted outright.</source>
+        <source>Del moves the selected runs to the trash</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The run&apos;s folder goes to the system trash. Nothing is deleted outright.</source>
+        <source>Del moves the focused run to the trash</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <source>This project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All projects</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -5348,7 +5442,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>Add</source>
@@ -5536,7 +5630,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>Add</source>
@@ -5601,7 +5695,7 @@
     <name>SettingsSheet</name>
     <message>
         <source>Settings</source>
-        <translation type="unfinished">Settings</translation>
+        <translation>Settings</translation>
     </message>
     <message>
         <source>Close</source>
@@ -6265,7 +6359,7 @@
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished">Settings</translation>
+        <translation>Settings</translation>
     </message>
     <message>
         <source>Clear the filter</source>
@@ -6402,14 +6496,14 @@
     </message>
     <message numerus="yes">
         <source>%n run(s) · %1</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n run · %1</numerusform>
             <numerusform>%n runs · %1</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n run(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n run</numerusform>
             <numerusform>%n runs</numerusform>
         </translation>
@@ -6427,7 +6521,7 @@
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished">Settings</translation>
+        <translation>Settings</translation>
     </message>
     <message>
         <source>Close</source>

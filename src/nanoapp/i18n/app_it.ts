@@ -440,6 +440,65 @@
     </message>
 </context>
 <context>
+    <name>BenchBanners</name>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <source>Opening the bench…</source>
+        <translation>Apertura del banco di misura…</translation>
+    </message>
+    <message>
+        <source>No instrument models to choose from</source>
+        <translation>Nessun modello di strumento tra cui scegliere</translation>
+    </message>
+    <message>
+        <source>Instrument models come in plugins. NanoApp looks for plugins in %1.</source>
+        <translation>I modelli di strumento arrivano con i plugin. NanoApp cerca i plugin in %1.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Show simulated instruments</source>
+        <translation>Mostra gli strumenti simulati</translation>
+    </message>
+    <message>
+        <source>Add an instrument</source>
+        <translation>Aggiungi uno strumento</translation>
+    </message>
+    <message>
+        <source>Find one, or give its address.</source>
+        <translation>Cercarlo, oppure indicare il suo indirizzo.</translation>
+    </message>
+    <message>
+        <source>Choose channels</source>
+        <translation>Scegli i canali</translation>
+    </message>
+    <message>
+        <source>Say which channel each role of the project uses.</source>
+        <translation>Indicare quale canale usa ogni ruolo del progetto.</translation>
+    </message>
+    <message>
+        <source>Set limits</source>
+        <translation>Imposta limiti</translation>
+    </message>
+    <message>
+        <source>The most each channel may be asked for.</source>
+        <translation>Il massimo che si può chiedere a ogni canale.</translation>
+    </message>
+</context>
+<context>
     <name>BenchChannelCard</name>
     <message>
         <source>None</source>
@@ -514,6 +573,67 @@
     </message>
 </context>
 <context>
+    <name>BenchChecklist</name>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+</context>
+<context>
+    <name>BenchHeader</name>
+    <message>
+        <source>Bench</source>
+        <translation>Banco di misura</translation>
+    </message>
+    <message>
+        <source>Opening the bench…</source>
+        <translation>Apertura del banco di misura…</translation>
+    </message>
+    <message>
+        <source>Not ready · %1</source>
+        <translation>Non pronto · %1</translation>
+    </message>
+    <message>
+        <source>Not ready</source>
+        <translation>Non pronto</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V · %1</source>
+        <translation>Tutte le uscite a 0 V · %1</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
+    </message>
+</context>
+<context>
+    <name>BenchInstruments</name>
+    <message>
+        <source>Instruments · this PC</source>
+        <translation>Strumenti · questo PC</translation>
+    </message>
+    <message>
+        <source>Instruments</source>
+        <translation>Strumenti</translation>
+    </message>
+    <message>
+        <source>Simulated</source>
+        <translation>Simulato</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <source>Instrument menu</source>
+        <translation>Menu dello strumento</translation>
+    </message>
+    <message>
+        <source>Add instrument</source>
+        <translation>Aggiungi strumento</translation>
+    </message>
+</context>
+<context>
     <name>BenchListMember</name>
     <message>
         <source>Zero</source>
@@ -576,6 +696,13 @@
     </message>
 </context>
 <context>
+    <name>BenchRoles</name>
+    <message>
+        <source>Roles · this project</source>
+        <translation>Ruoli · questo progetto</translation>
+    </message>
+</context>
+<context>
     <name>BenchScreen</name>
     <message>
         <source>find</source>
@@ -630,18 +757,6 @@
         <translation>applica</translation>
     </message>
     <message>
-        <source>Bench</source>
-        <translation>Banco di misura</translation>
-    </message>
-    <message>
-        <source>Opening the bench…</source>
-        <translation>Apertura del banco di misura…</translation>
-    </message>
-    <message>
-        <source>%1 %2</source>
-        <translation>%1 %2</translation>
-    </message>
-    <message>
         <source>open</source>
         <translation>apri</translation>
     </message>
@@ -658,96 +773,8 @@
         <translation>cerca</translation>
     </message>
     <message>
-        <source>Not ready · %1</source>
-        <translation>Non pronto · %1</translation>
-    </message>
-    <message>
-        <source>Not ready</source>
-        <translation>Non pronto</translation>
-    </message>
-    <message>
-        <source>Refresh</source>
-        <translation>Aggiorna</translation>
-    </message>
-    <message>
-        <source>Add instrument</source>
-        <translation>Aggiungi strumento</translation>
-    </message>
-    <message>
-        <source>Choose channels</source>
-        <translation>Scegli i canali</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Chiudi</translation>
-    </message>
-    <message>
-        <source>Try again</source>
-        <translation>Riprova</translation>
-    </message>
-    <message>
-        <source>Show simulated instruments</source>
-        <translation>Mostra gli strumenti simulati</translation>
-    </message>
-    <message>
-        <source>Add an instrument</source>
-        <translation>Aggiungi uno strumento</translation>
-    </message>
-    <message>
-        <source>Find one, or give its address.</source>
-        <translation>Cercarlo, oppure indicare il suo indirizzo.</translation>
-    </message>
-    <message>
-        <source>Say which channel each role of the project uses.</source>
-        <translation>Indicare quale canale usa ogni ruolo del progetto.</translation>
-    </message>
-    <message>
-        <source>Roles · this project</source>
-        <translation>Ruoli · questo progetto</translation>
-    </message>
-    <message>
-        <source>Set limits</source>
-        <translation>Imposta limiti</translation>
-    </message>
-    <message>
         <source>overview</source>
         <translation>panoramica</translation>
-    </message>
-    <message>
-        <source>All outputs to 0 V · %1</source>
-        <translation>Tutte le uscite a 0 V · %1</translation>
-    </message>
-    <message>
-        <source>All outputs to 0 V</source>
-        <translation>Tutte le uscite a 0 V</translation>
-    </message>
-    <message>
-        <source>No instrument models to choose from</source>
-        <translation>Nessun modello di strumento tra cui scegliere</translation>
-    </message>
-    <message>
-        <source>Instrument models come in plugins. NanoApp looks for plugins in %1.</source>
-        <translation>I modelli di strumento arrivano con i plugin. NanoApp cerca i plugin in %1.</translation>
-    </message>
-    <message>
-        <source>The most each channel may be asked for.</source>
-        <translation>Il massimo che si può chiedere a ogni canale.</translation>
-    </message>
-    <message>
-        <source>Instruments · this PC</source>
-        <translation>Strumenti · questo PC</translation>
-    </message>
-    <message>
-        <source>Instruments</source>
-        <translation>Strumenti</translation>
-    </message>
-    <message>
-        <source>Simulated</source>
-        <translation>Simulato</translation>
-    </message>
-    <message>
-        <source>Instrument menu</source>
-        <translation>Menu dello strumento</translation>
     </message>
 </context>
 <context>
@@ -1332,6 +1359,127 @@
     </message>
 </context>
 <context>
+    <name>ExperimentDialogs</name>
+    <message>
+        <source>Export as CSV</source>
+        <translation>Esporta come CSV</translation>
+    </message>
+    <message>
+        <source>Export as Feather</source>
+        <translation>Esporta come Feather</translation>
+    </message>
+    <message>
+        <source>Export as PNG</source>
+        <translation>Esporta come PNG</translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentForm</name>
+    <message>
+        <source>Locked while measuring</source>
+        <translation>Bloccato durante la misura</translation>
+    </message>
+    <message>
+        <source>More than one run?</source>
+        <translation>Più di una misura?</translation>
+    </message>
+    <message>
+        <source>Add to queue</source>
+        <translation>Aggiungi alla coda</translation>
+    </message>
+    <message>
+        <source>Adds to the running queue</source>
+        <translation>Va in fondo alla coda già avviata</translation>
+    </message>
+    <message>
+        <source>Run several, one after the other</source>
+        <translation>Più misure, una dopo l’altra</translation>
+    </message>
+    <message>
+        <source>Add a series…</source>
+        <translation>Aggiungi una serie…</translation>
+    </message>
+    <message>
+        <source>One run for each value of a parameter</source>
+        <translation>Una misura per ogni valore di un parametro</translation>
+    </message>
+    <message>
+        <source>Details (optional)</source>
+        <translation>Dettagli (facoltativi)</translation>
+    </message>
+    <message>
+        <source>in this project, named with your parameters</source>
+        <translation>in questo progetto, con un nome ricavato dai parametri</translation>
+    </message>
+    <message>
+        <source>Notes stay editable</source>
+        <translation>Le note restano modificabili</translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentHeader</name>
+    <message>
+        <source>Experiments</source>
+        <translation>Esperimenti</translation>
+    </message>
+    <message>
+        <source>Run %1 · %2 · %3</source>
+        <translation>Misura %1 · %2 · %3</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Avvia</translation>
+    </message>
+    <message>
+        <source>Queued: starts when %1 ends</source>
+        <translation>In coda: parte quando finisce “%1”</translation>
+    </message>
+    <message>
+        <source>Starts when %1 ends: add it to the queue</source>
+        <translation>Parte quando finisce “%1”: si può mettere in coda</translation>
+    </message>
+    <message>
+        <source>Add to queue</source>
+        <translation>Aggiungi alla coda</translation>
+    </message>
+    <message>
+        <source>Holds after run %1 of %2</source>
+        <translation>Attesa dopo la misura %1 di %2</translation>
+    </message>
+    <message>
+        <source>Holds after this run</source>
+        <translation>Attenderà dopo questa misura</translation>
+    </message>
+    <message>
+        <source>Hold after this run</source>
+        <translation>Attendi dopo questa misura</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Riprendi</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pausa</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Ferma</translation>
+    </message>
+    <message>
+        <source>Stop: outputs go to zero</source>
+        <translation>Ferma: le uscite vanno a zero</translation>
+    </message>
+</context>
+<context>
     <name>ExperimentPage</name>
     <message>
         <source>resume</source>
@@ -1366,76 +1514,8 @@
         <translation>aggiungi alla coda</translation>
     </message>
     <message>
-        <source>no channel chosen</source>
-        <translation>nessun canale scelto</translation>
-    </message>
-    <message>
-        <source>Experiments</source>
-        <translation>Esperimenti</translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
-        <translation>%1 · %2</translation>
-    </message>
-    <message>
-        <source>Stopped by an error</source>
-        <translation>Fermata da un errore</translation>
-    </message>
-    <message>
-        <source>Exporting…</source>
-        <translation>Esportazione…</translation>
-    </message>
-    <message>
-        <source>Ready to configure</source>
-        <translation>Pronto da configurare</translation>
-    </message>
-    <message>
-        <source>Run %1 · %2 · %3</source>
-        <translation>Misura %1 · %2 · %3</translation>
-    </message>
-    <message>
-        <source>Start</source>
-        <translation>Avvia</translation>
-    </message>
-    <message>
-        <source>Starts when %1 ends: add it to the queue</source>
-        <translation>Parte quando finisce “%1”: si può mettere in coda</translation>
-    </message>
-    <message>
-        <source>Resume</source>
-        <translation>Riprendi</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>Pausa</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation>Ferma</translation>
-    </message>
-    <message>
-        <source>Stop: outputs go to zero</source>
-        <translation>Ferma: le uscite vanno a zero</translation>
-    </message>
-    <message>
         <source>Close</source>
         <translation>Chiudi</translation>
-    </message>
-    <message>
-        <source>Locked while measuring</source>
-        <translation>Bloccato durante la misura</translation>
-    </message>
-    <message>
-        <source>More than one run?</source>
-        <translation>Più di una misura?</translation>
-    </message>
-    <message>
-        <source>Export as…</source>
-        <translation>Esporta come…</translation>
-    </message>
-    <message>
-        <source>Notes stay editable</source>
-        <translation>Le note restano modificabili</translation>
     </message>
     <message>
         <source>hold after</source>
@@ -1445,53 +1525,23 @@
         <source>undo hold</source>
         <translation>annulla l’attesa</translation>
     </message>
+</context>
+<context>
+    <name>ExperimentRoles</name>
     <message>
-        <source>Holds after run %1 of %2</source>
-        <translation>Attesa dopo la misura %1 di %2</translation>
+        <source>no channel chosen</source>
+        <translation>nessun canale scelto</translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentSide</name>
+    <message>
+        <source>Stopped by an error</source>
+        <translation>Fermata da un errore</translation>
     </message>
     <message>
-        <source>Hold after this run</source>
-        <translation>Attendi dopo questa misura</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation>Annulla</translation>
-    </message>
-    <message>
-        <source>Add to queue</source>
-        <translation>Aggiungi alla coda</translation>
-    </message>
-    <message>
-        <source>Queued: starts when %1 ends</source>
-        <translation>In coda: parte quando finisce “%1”</translation>
-    </message>
-    <message>
-        <source>Holds after this run</source>
-        <translation>Attenderà dopo questa misura</translation>
-    </message>
-    <message>
-        <source>Run several, one after the other</source>
-        <translation>Più misure, una dopo l’altra</translation>
-    </message>
-    <message>
-        <source>Adds to the running queue</source>
-        <translation>Va in fondo alla coda già avviata</translation>
-    </message>
-    <message>
-        <source>Add a series…</source>
-        <translation>Aggiungi una serie…</translation>
-    </message>
-    <message>
-        <source>One run for each value of a parameter</source>
-        <translation>Una misura per ogni valore di un parametro</translation>
-    </message>
-    <message>
-        <source>Details (optional)</source>
-        <translation>Dettagli (facoltativi)</translation>
-    </message>
-    <message>
-        <source>in this project, named with your parameters</source>
-        <translation>in questo progetto, con un nome ricavato dai parametri</translation>
+        <source>Exporting…</source>
+        <translation>Esportazione…</translation>
     </message>
     <message>
         <source>%1 of %2 points</source>
@@ -1522,6 +1572,10 @@
         <translation>Mostra</translation>
     </message>
     <message>
+        <source>Export as…</source>
+        <translation>Esporta come…</translation>
+    </message>
+    <message>
         <source>Show in the file manager</source>
         <translation>Mostra nel gestore file</translation>
     </message>
@@ -1529,17 +1583,16 @@
         <source>Open in Runs</source>
         <translation>Apri in Misure</translation>
     </message>
+</context>
+<context>
+    <name>ExperimentState</name>
     <message>
-        <source>Export as CSV</source>
-        <translation>Esporta come CSV</translation>
+        <source>Ready to configure</source>
+        <translation>Pronto da configurare</translation>
     </message>
     <message>
-        <source>Export as Feather</source>
-        <translation>Esporta come Feather</translation>
-    </message>
-    <message>
-        <source>Export as PNG</source>
-        <translation>Esporta come PNG</translation>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
     </message>
 </context>
 <context>
@@ -4046,23 +4099,7 @@
     </message>
 </context>
 <context>
-    <name>OverviewScreen</name>
-    <message>
-        <source>Open runs</source>
-        <translation>Apri le misure</translation>
-    </message>
-    <message>
-        <source>projects</source>
-        <translation>progetti</translation>
-    </message>
-    <message>
-        <source>cards</source>
-        <translation>schede</translation>
-    </message>
-    <message>
-        <source>sections</source>
-        <translation>sezioni</translation>
-    </message>
+    <name>OverviewBenchCard</name>
     <message>
         <source>Bench</source>
         <translation>Banco di misura</translation>
@@ -4075,6 +4112,9 @@
         <source>Open bench</source>
         <translation>Apri il banco</translation>
     </message>
+</context>
+<context>
+    <name>OverviewExperimentsCard</name>
     <message>
         <source>Experiments</source>
         <translation>Esperimenti</translation>
@@ -4091,9 +4131,20 @@
         <source>Choose experiment</source>
         <translation>Scegli un esperimento</translation>
     </message>
+</context>
+<context>
+    <name>OverviewRunsCard</name>
+    <message>
+        <source>Open runs</source>
+        <translation>Apri le misure</translation>
+    </message>
     <message>
         <source>Runs</source>
         <translation>Misure</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
     </message>
     <message>
         <source>Latest runs</source>
@@ -4106,6 +4157,21 @@
     <message>
         <source>Show the run</source>
         <translation>Mostra la misura</translation>
+    </message>
+</context>
+<context>
+    <name>OverviewScreen</name>
+    <message>
+        <source>projects</source>
+        <translation>progetti</translation>
+    </message>
+    <message>
+        <source>cards</source>
+        <translation>schede</translation>
+    </message>
+    <message>
+        <source>sections</source>
+        <translation>sezioni</translation>
     </message>
 </context>
 <context>
@@ -5063,6 +5129,135 @@
     </message>
 </context>
 <context>
+    <name>RunsColumns</name>
+    <message>
+        <source>When</source>
+        <translation>Quando</translation>
+    </message>
+    <message>
+        <source>Experiment</source>
+        <translation>Esperimento</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Progetto</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Sample</source>
+        <translation>Campione</translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation>Parametri</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>Punti</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Durata</translation>
+    </message>
+    <message>
+        <source>Ending</source>
+        <translation>Esito</translation>
+    </message>
+</context>
+<context>
+    <name>RunsDialogs</name>
+    <message>
+        <source>A run is going</source>
+        <translation>Una misura è in corso</translation>
+    </message>
+    <message>
+        <source>Choose one run</source>
+        <translation>Scegliere una sola misura</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Use these parameters</source>
+        <translation>Riusa i parametri</translation>
+    </message>
+    <message>
+        <source>Not in this project</source>
+        <translation>Non è in questo progetto</translation>
+    </message>
+    <message>
+        <source>Analyse…</source>
+        <translation>Analizza…</translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation>Confronta</translation>
+    </message>
+    <message>
+        <source>Choose two or more runs</source>
+        <translation>Scegliere due o più misure</translation>
+    </message>
+    <message>
+        <source>Edit details…</source>
+        <translation>Modifica dettagli…</translation>
+    </message>
+    <message>
+        <source>Move to project…</source>
+        <translation>Sposta in un progetto…</translation>
+    </message>
+    <message>
+        <source>Export as CSV</source>
+        <translation>Esporta come CSV</translation>
+    </message>
+    <message>
+        <source>Export as Feather</source>
+        <translation>Esporta come Feather</translation>
+    </message>
+    <message>
+        <source>Export as PNG</source>
+        <translation>Esporta come PNG</translation>
+    </message>
+    <message>
+        <source>Show in the file manager</source>
+        <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>Move to the trash</source>
+        <translation>Sposta nel cestino</translation>
+    </message>
+    <message>
+        <source>Goes to the system trash. Nothing is deleted.</source>
+        <translation>Va nel cestino del sistema. Niente viene eliminato.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Move %n runs to the trash?</source>
+        <translation>
+            <numerusform>Spostare %n&#xa0;misura nel cestino?</numerusform>
+            <numerusform>Spostare %n&#xa0;misure nel cestino?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Move %1 to the trash?</source>
+        <translation>Spostare %1 nel cestino?</translation>
+    </message>
+    <message>
+        <source>The folders of the runs go to the system trash. Nothing is deleted outright.</source>
+        <translation>Le cartelle delle misure vanno nel cestino del sistema. Niente viene eliminato in modo definitivo.</translation>
+    </message>
+    <message>
+        <source>The run&apos;s folder goes to the system trash. Nothing is deleted outright.</source>
+        <translation>La cartella della misura va nel cestino del sistema. Niente viene eliminato in modo definitivo.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+</context>
+<context>
     <name>RunsScreen</name>
     <message>
         <source>back</source>
@@ -5119,18 +5314,6 @@
         <translation>Mostra</translation>
     </message>
     <message>
-        <source>Runs</source>
-        <translation>Misure</translation>
-    </message>
-    <message>
-        <source>Export the list</source>
-        <translation>Esporta l&apos;elenco</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Apri</translation>
-    </message>
-    <message>
         <source>all projects</source>
         <translation>tutti i progetti</translation>
     </message>
@@ -5142,44 +5325,8 @@
         </translation>
     </message>
     <message>
-        <source>Choose one run</source>
-        <translation>Scegliere una sola misura</translation>
-    </message>
-    <message>
-        <source>A run is going</source>
-        <translation>Una misura è in corso</translation>
-    </message>
-    <message>
-        <source>Edit details…</source>
-        <translation>Modifica dettagli…</translation>
-    </message>
-    <message>
-        <source>Move to project…</source>
-        <translation>Sposta in un progetto…</translation>
-    </message>
-    <message>
-        <source>Filter runs</source>
-        <translation>Filtra le misure</translation>
-    </message>
-    <message>
         <source>Clear the filter</source>
         <translation>Svuota il filtro</translation>
-    </message>
-    <message>
-        <source>Runs of</source>
-        <translation>Misure di</translation>
-    </message>
-    <message>
-        <source>This project</source>
-        <translation>Questo progetto</translation>
-    </message>
-    <message>
-        <source>All projects</source>
-        <translation>Tutti i progetti</translation>
-    </message>
-    <message>
-        <source>Del moves the focused run to the trash</source>
-        <translation>Canc sposta nel cestino la misura selezionata</translation>
     </message>
     <message>
         <source>analyse</source>
@@ -5188,26 +5335,6 @@
     <message>
         <source>compare</source>
         <translation>confronta</translation>
-    </message>
-    <message>
-        <source>Not in this project</source>
-        <translation>Non è in questo progetto</translation>
-    </message>
-    <message>
-        <source>Analyse…</source>
-        <translation>Analizza…</translation>
-    </message>
-    <message>
-        <source>Compare</source>
-        <translation>Confronta</translation>
-    </message>
-    <message>
-        <source>Choose two or more runs</source>
-        <translation>Scegliere due o più misure</translation>
-    </message>
-    <message>
-        <source>Del moves the selected runs to the trash</source>
-        <translation>Canc sposta nel cestino le misure selezionate</translation>
     </message>
     <message>
         <source>The runs made in this project will be listed here.</source>
@@ -5225,96 +5352,63 @@
         <source>No run matches “%1”.</source>
         <translation>Nessuna misura corrisponde a “%1”.</translation>
     </message>
+</context>
+<context>
+    <name>RunsTable</name>
     <message>
-        <source>When</source>
-        <translation>Quando</translation>
-    </message>
-    <message>
-        <source>Experiment</source>
-        <translation>Esperimento</translation>
-    </message>
-    <message>
-        <source>Project</source>
-        <translation>Progetto</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation>Nome</translation>
-    </message>
-    <message>
-        <source>Sample</source>
-        <translation>Campione</translation>
-    </message>
-    <message>
-        <source>Parameters</source>
-        <translation>Parametri</translation>
-    </message>
-    <message>
-        <source>Points</source>
-        <translation>Punti</translation>
-    </message>
-    <message>
-        <source>Time</source>
-        <translation>Durata</translation>
-    </message>
-    <message>
-        <source>Ending</source>
-        <translation>Esito</translation>
+        <source>Runs</source>
+        <translation>Misure</translation>
     </message>
     <message>
         <source>Run menu</source>
         <translation>Menu della misura</translation>
     </message>
+</context>
+<context>
+    <name>RunsToolbar</name>
     <message>
-        <source>Export as CSV</source>
-        <translation>Esporta come CSV</translation>
+        <source>Runs</source>
+        <translation>Misure</translation>
     </message>
     <message>
-        <source>Export as Feather</source>
-        <translation>Esporta come Feather</translation>
+        <source>Export the list</source>
+        <translation>Esporta l&apos;elenco</translation>
     </message>
     <message>
-        <source>Use these parameters</source>
-        <translation>Riusa i parametri</translation>
+        <source>Compare</source>
+        <translation>Confronta</translation>
     </message>
     <message>
-        <source>Export as PNG</source>
-        <translation>Esporta come PNG</translation>
+        <source>Open</source>
+        <translation>Apri</translation>
     </message>
     <message>
-        <source>Show in the file manager</source>
-        <translation>Mostra nel gestore file</translation>
+        <source>Filter runs</source>
+        <translation>Filtra le misure</translation>
     </message>
     <message>
-        <source>Move to the trash</source>
-        <translation>Sposta nel cestino</translation>
+        <source>Clear the filter</source>
+        <translation>Svuota il filtro</translation>
     </message>
     <message>
-        <source>Goes to the system trash. Nothing is deleted.</source>
-        <translation>Va nel cestino del sistema. Niente viene eliminato.</translation>
+        <source>Runs of</source>
+        <translation>Misure di</translation>
     </message>
     <message>
-        <source>Move %1 to the trash?</source>
-        <translation>Spostare %1 nel cestino?</translation>
-    </message>
-    <message numerus="yes">
-        <source>Move %n runs to the trash?</source>
-        <translation>
-            <numerusform>Spostare %n&#xa0;misura nel cestino?</numerusform>
-            <numerusform>Spostare %n&#xa0;misure nel cestino?</numerusform>
-        </translation>
+        <source>Del moves the selected runs to the trash</source>
+        <translation>Canc sposta nel cestino le misure selezionate</translation>
     </message>
     <message>
-        <source>The folders of the runs go to the system trash. Nothing is deleted outright.</source>
-        <translation>Le cartelle delle misure vanno nel cestino del sistema. Niente viene eliminato in modo definitivo.</translation>
+        <source>Del moves the focused run to the trash</source>
+        <translation>Canc sposta nel cestino la misura selezionata</translation>
     </message>
     <message>
-        <source>The run&apos;s folder goes to the system trash. Nothing is deleted outright.</source>
-        <translation>La cartella della misura va nel cestino del sistema. Niente viene eliminato in modo definitivo.</translation>
+        <source>This project</source>
+        <translation>Questo progetto</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>Annulla</translation>
+        <source>All projects</source>
+        <translation>Tutti i progetti</translation>
     </message>
 </context>
 <context>

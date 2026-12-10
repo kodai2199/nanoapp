@@ -1,0 +1,214 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+import NanoApp.Bridge
+import NanoApp.Screens
+
+// The head of the experiment's page: crumbs, title, the state tag, and at its end Start (or Add to the
+// queue), Pause and Stop, the hold line and the line that says why Start is off. Reads `Run` and `Queue`;
+// what the person did goes out as signals, the page decides.
+AppContentHeader {
+    id: root
+    // what the page knows: whose run is shown, whether it goes, what keeps Start off
+    required property ExperimentState info
+    required property var experiment
+    required property bool showGoing
+    required property var heldRoles
+    required property string projectName
+    // the page's width: the action column takes at most half of it
+    required property real pageWidth
+    // crumb "Experiments": way back, first in Tab order.
+    readonly property Item backButton: root.linkItem
+    readonly property alias startButton: startButton
+    readonly property alias stopButton: stopButton
+    readonly property alias goingRow: goingRow
+    signal backRequested
+    signal startRequested
+    signal startReadyRequested
+    signal pauseRequested
+    signal actionRequested(string action)
+
+    objectName: "experimentHeader"
+    crumbs: [qsTr("Experiments"), root.experiment.name ?? ""]
+    linkedCrumb: 0
+    linkName: "backButton" // lint-ok: an item's name, not shown
+    onCrumbClicked: root.backRequested()
+    title: root.experiment.name ?? ""
+    subtitle: root.info.mine && Run.runName !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.runName).arg(Shell.userName).arg(root.projectName)
+        : qsTr("%1 · %2").arg(Shell.userName).arg(root.projectName)
+    beside: AppTag {
+        objectName: "stateTag"
+        text: root.info.stateText
+        tone: root.info.going ? RunWords.goingTone(Run.state) : root.info.ended ? (root.info.notSafe ? "danger" : RunWords.endingTone(root.info.outcome)) : "accent"
+    }
+
+    ColumnLayout {
+        spacing: Theme.space2
+        Layout.alignment: Qt.AlignTop
+        Layout.maximumWidth: Math.round(root.pageWidth / 2)
+
+        AppButton {
+            id: startButton
+            objectName: "startButton"
+            visible: !root.info.going && !root.showGoing && (!Queue.on || root.info.elsewhere)
+            text: qsTr("Start")
+            variant: root.info.elsewhere ? "plain" : "accent"
+            large: true
+            enabled: Run.canStart
+            keys: root.info.elsewhere ? [] : [KeyLabels.ctrlEnter]
+            Layout.alignment: Qt.AlignRight
+            Layout.minimumWidth: implicitWidth
+            onEnabledChanged: root.startReadyRequested()
+            onVisibleChanged: root.startReadyRequested()
+            onClicked: root.startRequested()
+        }
+        // Another experiment runs: Start waits for its end, and this is the way on.
+        AppLabel {
+            objectName: "startWaitLine"
+            visible: root.info.elsewhere && root.info.queueable
+            text: root.info.queuedHere ? qsTr("Queued: starts when %1 ends").arg(Run.runExperiment)
+                : qsTr("Starts when %1 ends: add it to the queue").arg(Run.runExperiment)
+            role: "detail"
+            color: Theme.textSecondary
+            horizontalAlignment: Text.AlignRight
+            wrap: true
+            Layout.alignment: Qt.AlignRight
+            Layout.maximumWidth: Theme.cardMinWidth
+            Layout.minimumWidth: 0
+        }
+        AppButton {
+            id: queueNextButton
+            objectName: "queueNextButton"
+            visible: root.info.elsewhere
+            enabled: root.info.queueable
+            text: qsTr("Add to queue")
+            variant: "accent"
+            large: true
+            keys: [KeyLabels.ctrlEnter]
+            Layout.alignment: Qt.AlignRight
+            Layout.minimumWidth: implicitWidth
+            onClicked: root.startRequested()
+        }
+        ColumnLayout {
+            spacing: Theme.space2
+            id: goingRow
+            visible: root.showGoing
+            Layout.alignment: Qt.AlignRight
+            Layout.minimumWidth: implicitWidth // the buttons stay whole
+
+            RowLayout {
+                objectName: "holdRow"
+                visible: root.info.holdAfterShown || root.info.holdsAfterShown
+                spacing: Theme.space2
+                Layout.alignment: Qt.AlignRight
+                Layout.minimumWidth: implicitWidth
+                
+                AppLabel {
+                    objectName: "holdsAfterLine"
+                    visible: root.info.holdsAfterShown
+                    text: Queue.position > 0 ? qsTr("Holds after run %1 of %2").arg(Queue.position).arg(Queue.total) : qsTr("Holds after this run")
+                    color: Theme.warning
+                    font.features: Theme.tabularDigits
+                    Layout.alignment: Qt.AlignVCenter
+                }
+                AppButton {
+                    id: holdAfterButton
+                    objectName: "holdAfterButton"
+                    visible: root.info.holdAfterShown
+                    text: qsTr("Hold after this run")
+                    keys: [KeyLabels.ctrlH]
+                    Layout.minimumWidth: implicitWidth
+                    onClicked: Queue.setHoldAfter(true)
+                }
+                AppButton {
+                    id: undoHoldButton
+                    objectName: "undoHoldButton"
+                    visible: root.info.holdsAfterShown
+                    text: qsTr("Undo")
+                    keys: [KeyLabels.ctrlH]
+                    Layout.minimumWidth: implicitWidth
+                    onClicked: Queue.setHoldAfter(false)
+                }
+            }
+            RowLayout {
+                spacing: Theme.space2
+                Layout.alignment: Qt.AlignRight
+                Layout.minimumWidth: implicitWidth // two buttons stay whole
+
+                AppButton {
+                    id: pauseButton
+                    objectName: "pauseButton"
+                    text: Run.state === "paused" ? qsTr("Resume") : qsTr("Pause")
+                    // stays on until Run says it is over (`going`), or the focus on it would fall
+                    // before the page has read it
+                    enabled: root.info.canPause || (root.showGoing && RunWords.outcome(Run.state) !== "")
+                    keys: [KeyLabels.space]
+                    Layout.minimumWidth: implicitWidth
+                    onClicked: root.pauseRequested()
+                }
+                AppButton {
+                    id: stopButton
+                    objectName: "stopButton"
+                    text: qsTr("Stop")
+                    variant: "danger"
+                    large: true
+                    keys: [KeyLabels.ctrlPeriod]
+                    Layout.minimumWidth: implicitWidth
+                    onClicked: Run.stop()
+                }
+            }
+        }
+        AppLabel {
+            objectName: "stopHint"
+            visible: root.showGoing
+            text: qsTr("Stop: outputs go to zero")
+            role: "detail"
+            horizontalAlignment: Text.AlignRight
+            wrap: true
+            Layout.alignment: Qt.AlignRight
+            Layout.maximumWidth: Theme.cardMinWidth
+            Layout.minimumWidth: 0
+        }
+        AppLabel {
+            objectName: "pausedLine"
+            visible: root.info.runState === "paused" && root.heldRoles.length > 0
+            text: RunWords.pausedText(root.heldRoles)
+            color: Theme.warning
+            font.features: Theme.tabularDigits
+            wrap: true
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0 // wraps at the buttons' width, never widens the header
+            Layout.minimumWidth: 0
+        }
+        RowLayout {
+            objectName: "startLineRow"
+            visible: root.info.blocked && !root.info.going && !(root.info.elsewhere && root.info.lineBlocker.code === "run-active")
+            spacing: Theme.space2
+            Layout.alignment: Qt.AlignRight
+            Layout.maximumWidth: Theme.cardMinWidth
+
+            AppLabel {
+                objectName: "startLine"
+                text: root.info.line.text
+                color: Theme.danger
+                horizontalAlignment: Text.AlignRight
+                wrap: true
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+            }
+            AppButton {
+                id: lineAction
+                objectName: "startAction"
+                visible: root.info.line.action !== ""
+                text: ExperimentWords.actionText(root.info.line.action)
+                variant: "quiet"
+                small: true
+                Layout.alignment: Qt.AlignTop
+                Layout.minimumWidth: implicitWidth
+                onClicked: root.actionRequested(root.info.line.action)
+            }
+        }
+    }
+}

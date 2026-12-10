@@ -290,6 +290,26 @@ def test_every_state_of_the_bench_screen_has_a_picture() -> None:
         assert shots.VIEWS[name].bench == state, name
 
 
+def test_a_click_on_an_item_below_a_small_window_scrolls_to_it(
+    qapp: object, tmp_path: Path
+) -> None:
+    """`bench-warning` clicks a button the 960x600 window shows only once the page has scrolled."""
+    from PySide6.QtGui import QImage
+
+    out = tmp_path / "pictures"
+    done = run(
+        str(out), "--only", "bench-warning", "--size", "960x600", tmp_path=tmp_path
+    )
+    assert done.returncode == 0, done.stderr
+    assert sorted(p.name for p in out.iterdir()) == sorted(
+        f"bench-warning-{scheme}-{language}.png"
+        for scheme in ("light", "dark")
+        for language in ("en", "it")
+    )
+    image = QImage(str(out / "bench-warning-light-en.png"))
+    assert (image.width(), image.height()) == (960, 600)
+
+
 def test_every_bench_view_is_drawn_in_each_scheme_and_language(
     qapp: object, tmp_path: Path
 ) -> None:
@@ -574,3 +594,32 @@ def test_a_steady_sample_folder_has_the_same_path_every_time(
         assert second == first
     with shots._sample_folder(False) as loose:
         assert loose != first and loose.name.startswith("nanoapp-sample-")
+
+
+def test_the_picture_tool_has_every_curve_draw_its_points_before_the_grab(
+    qapp: object,
+) -> None:
+    """A feed draws on a timer: with the points in, a family may still hold its earlier lines and marks."""
+    from types import SimpleNamespace
+
+    from nanoapp import shots
+    from nanoapp.plot import CurvesFeed
+
+    family = CurvesFeed("vds", ["ids"], by="vg")
+    family.append_rows(
+        [
+            {"vds": 0.1 * n, "vg": gate, "ids": gate * n * 1e-6}
+            for gate in (1.0, 2.0, 3.0)
+            for n in range(1, 21)
+        ]
+    )
+    feeds = [s["feed"] for s in family.series()]
+    assert len(feeds) == 3
+    assert all(feed._timer.isActive() for feed in feeds)
+    shots._draw_plots(
+        SimpleNamespace(plots=[{"feed": family.feed, "series": family.series()}])
+    )
+    assert not any(feed._timer.isActive() for feed in feeds)
+    assert [(feed.count, feed.drawn, feed.pending) for feed in feeds] == [
+        (20, 20, 0)
+    ] * 3

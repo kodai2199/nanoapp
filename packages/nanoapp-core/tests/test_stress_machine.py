@@ -1158,6 +1158,50 @@ def test_a_listener_start_that_took_the_slot_keeps_the_control_open_for_its_endi
     settled(one)
 
 
+def test_an_aborted_start_that_is_the_last_step_winds_up_after_a_late_close(
+    tmp_path, monkeypatch
+):
+    """Review of the queue: a start refused after it took the slot (nothing lent) frees the
+    slot itself. A close from the notify lane that came before that last step set
+    `_late_close`; that step must wind the control up, or its threads stay alive."""
+    from nanoapp_core.errors import RunRefused
+
+    one = one_control(tmp_path, monkeypatch)
+    control = one.control
+    told, freed = listened(one)
+    at_mine, go_on = threading.Event(), threading.Event()
+    real_mine = control._mine
+
+    def mine(go):
+        # the second `_mine` of `_abort`: the slot's `freed` is set by then
+        if go.freed.is_set() and threading.current_thread().name == "starter":
+            at_mine.set()
+            assert go_on.wait(10)
+        return real_mine(go)
+
+    monkeypatch.setattr(control, "_mine", mine)
+    refused: list[BaseException] = []
+
+    def starter():
+        try:  # an unknown experiment: `_start` raises after the slot is taken
+            control.start(Request("scenarios:scenarios:nope", {}, "r", "", ""))
+        except RunRefused as error:
+            refused.append(error)
+
+    thread = threading.Thread(target=starter, name="starter")
+    thread.start()
+    assert at_mine.wait(10)
+    assert control._notifier.call(lambda: control.close(5))  # a close from the lane
+    go_on.set()
+    thread.join(10)
+    assert refused, "the start was not refused"
+    control._actor._thread.join(10)
+    control._notifier._thread.join(10)
+    assert not control._actor._thread.is_alive()
+    assert not control._notifier._thread.is_alive()
+    assert len(freed) == 1
+
+
 def test_two_abandons_of_one_run_tell_its_ending_once(tmp_path, monkeypatch):
     """The first to claim the ending tells it; the other, though it took the loan back,
     tells nothing."""

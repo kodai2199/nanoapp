@@ -22,7 +22,24 @@ MODULES = [
     CORE / "export.py",
     CORE / "tidy.py",
     CORE / "datafolder.py",  # the run list and last_parameters
-    APP / "bridges" / "runs.py",  # the run list and its search, and the run view
+    # the run list and its search, and the run view
+    *(
+        APP / "bridges" / "runs" / f"{name}.py"
+        for name in (
+            "bridge",
+            "common",
+            "labels",
+            "listing",
+            "opened",
+            "reading",
+            "rowlist",
+            "selection",
+            "tidying",
+            "wording",
+            "writes",
+            "writing",
+        )
+    ),
 ]
 
 SOURCE_KEYS = {
@@ -41,14 +58,14 @@ SOURCE_KEYS = {
 ALLOWED = {
     # the one place that asks a record for its source, for the run view's instruments card
     # (`_roles`) and the "use these parameters" picks (`_picks_of`); it hands back a Bench
-    "runs.py:_bench_of",
+    "reading.py:_bench_of",
     # and one place asks it for an analysis, the view's input card (`_inputs_of`): whether the
     # record has inputs to look up; the lookup itself is the core's `resolve_inputs`
-    "runs.py:_inputs_of",
+    "reading.py:_inputs_of",
     # not the record's source: a log line has its own "source" field ("core", "experiment")
-    "runs.py:_read_opened",
+    "reading.py:_read_opened",
     "table.py:append_log",
-    "runs.py:_error_details",
+    "reading.py:_error_details",
     # not the record's source: the list's column names, `not_safe` and `no_limits` among them
     "datafolder.py:RunSummary",
     # not the record's source: the sections a project may open on, the bench among them

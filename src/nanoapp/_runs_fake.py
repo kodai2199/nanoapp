@@ -227,7 +227,7 @@ def install(kind: str) -> Callable[[], None]:
 
     `loading`: reading the list waits until put back. `refused`: the trash refuses. `all`: the
     list opens in scope `all`. `selected`: the first three runs listed are selected. `all-selected`: both."""
-    from nanoapp.bridges import runs as runs_module
+    from nanoapp.bridges.runs import bridge as runs_module
     from nanoapp.bridges import trash
 
     if kind == "loading":

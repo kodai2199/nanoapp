@@ -7,6 +7,7 @@ the log, then `table.seal` for the points table. `quick_run` writes only `run.js
 
 from __future__ import annotations
 
+import importlib
 import json
 import threading
 from collections.abc import Callable, Collection, Iterator
@@ -17,10 +18,61 @@ from typing import Any
 import pytest
 from nanoapp_core import table
 from nanoapp_core.record import RECORD_FORMAT, RecordWriter, write_json
-from nanoapp.bridges import runs as runs_module
 from nanoapp.bridges.runs import Runs
 
 from tests.bridges_support import Set, make_project, until
+
+
+class _RunsModules:
+    """The modules of `nanoapp.bridges.runs` as one, for a test that reads or swaps one of
+    their names: a name is read from the first module that has it and set in every one that
+    does (a name imported by several is looked up in each of them)."""
+
+    _MODULES = (
+        "bridge",
+        "common",
+        "labels",
+        "listing",
+        "opened",
+        "reading",
+        "rowlist",
+        "selection",
+        "tidying",
+        "wording",
+        "writes",
+        "writing",
+    )
+
+    def _having(self, name: str) -> list[Any]:
+        found = [
+            importlib.import_module(f"nanoapp.bridges.runs.{one}")
+            for one in self._MODULES
+        ]
+        return [module for module in found if hasattr(module, name)]
+
+    def __getattr__(self, name: str) -> Any:
+        having = self._having(name)
+        if not having:
+            raise AttributeError(name)
+        return getattr(having[0], name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        having = self._having(name)
+        if not having:
+            raise AttributeError(name)
+        # what monkeypatch undoes with `delattr`: each set is put back, last first
+        self.__dict__.setdefault("_saved", {}).setdefault(name, []).append(
+            [(module, getattr(module, name)) for module in having]
+        )
+        for module in having:
+            setattr(module, name, value)
+
+    def __delattr__(self, name: str) -> None:
+        for module, value in self.__dict__["_saved"][name].pop():
+            setattr(module, name, value)
+
+
+runs_module = _RunsModules()
 
 PROJECT = "g"
 COLUMNS = [

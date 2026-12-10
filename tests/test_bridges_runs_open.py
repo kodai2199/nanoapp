@@ -593,7 +593,7 @@ def _record_of_roles(limit_units: dict | None) -> dict:
 
 
 def test_a_limit_takes_its_unit_from_the_record() -> None:
-    from nanoapp.bridges.runs import _roles
+    from nanoapp.bridges.runs.reading import _roles
 
     [role] = _roles(_record_of_roles({"max_level": "V", "max_frequency": "Hz"}), set())
     assert [(i["name"], i["unit"]) for i in role["limitItems"]] == [
@@ -604,7 +604,7 @@ def test_a_limit_takes_its_unit_from_the_record() -> None:
 
 
 def test_an_old_record_without_limit_units_falls_back_to_the_table() -> None:
-    from nanoapp.bridges.runs import _roles
+    from nanoapp.bridges.runs.reading import _roles
 
     [role] = _roles(_record_of_roles(None), set())
     assert [i["unit"] for i in role["limitItems"]] == ["", "V", ""]

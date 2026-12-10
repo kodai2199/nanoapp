@@ -59,7 +59,7 @@ class Flow:
         return self.shown.bridges.bench
 
     def track(self) -> None:
-        live = self.bench._live
+        live = self.bench._life.live
         if live is not None:
             self.seen.update(live.pids())
 

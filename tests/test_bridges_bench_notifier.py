@@ -7,7 +7,7 @@ import weakref
 
 from PySide6.QtCore import QObject
 
-from nanoapp.bridges import bench as bench_module
+from nanoapp.bridges.bench import relay as bench_module
 from tests.bridges_support import FakeFactory, Set, enter_project, until
 
 pytest_plugins = ("tests.bridges_support",)

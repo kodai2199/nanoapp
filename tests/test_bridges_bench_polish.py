@@ -7,7 +7,7 @@ import time
 from typing import Any
 
 import pytest
-from nanoapp.bridges import bench as bench_bridge
+from nanoapp.bridges.bench import instruments as bench_bridge
 from tests.bridges_support import FakeFactory, Set, blank_view, settle, until
 from tests.test_bridges_bench_final import instrument, role, show, shown
 

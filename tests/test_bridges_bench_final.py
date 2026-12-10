@@ -21,7 +21,7 @@ from nanoapp_core.live.views import (
 from nanoapp_core.search import DriverInfo
 from PySide6.QtCore import QTimer
 
-from nanoapp.bridges.bench import convert
+from nanoapp.bridges.bench.convert import convert
 from tests.bridges_support import (
     FakeFactory,
     Set,

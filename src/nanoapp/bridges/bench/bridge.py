@@ -1,0 +1,440 @@
+"""The bench bridge: the live bench of the open project, shown to QML as plain lists and maps.
+
+One `LiveBench` lives while a project is open. Everything that can wait (finding plugins,
+opening, closing) runs on a thread of the bridge; the core calls `on_change` on its own
+threads, and that is forwarded to the GUI thread by a queued signal, where the view is read,
+converted, compared with what QML holds and only what changed is announced. Numbers are
+formatted here, by `formatting.reading_parts` and `short_number`. A refusal of the core is the
+signal `refused(action, code, detail)`, except where a field shows it in place (`setLimit`,
+`setValue`); the detail is text, or JSON for `kept`: `[role, channel, value or null, unit]`.
+
+The parts, each a plain object that owns its state: `Life` (the live bench and the ways in and
+out of it), `Feed` (the view read and shown), `Typed` (refused texts), `Instruments` (since when,
+names taken), `Problems` (what the bridge itself says went wrong), `Calls` (the slots' calls
+to the core). This class is what QML sees, and wires them.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from PySide6.QtCore import Property, QObject, Signal
+
+from nanoapp.bridges._hub import RunHub
+from nanoapp.bridges.base import Bridge, action, state
+from nanoapp.bridges.bench.calls import Calls
+from nanoapp.bridges.bench.feed import Feed
+from nanoapp.bridges.bench.instruments import Instruments
+from nanoapp.bridges.bench.life import Life, Ports
+from nanoapp.bridges.bench.problems import Problems
+from nanoapp.bridges.bench.relay import _Notifier, _Relay
+from nanoapp.bridges.bench.typed import Typed
+from nanoapp.bridges.context import AppContext, _no_runs
+from nanoapp.bridges.settings import Settings
+from nanoapp.bridges.shell import Shell
+
+RUN_WAIT = 10.0  # longest quitting the app waits for a run still going (then it is abandoned by force)
+
+
+class Bench(Bridge):
+    """The live bench of the project that is open.
+
+    It is also the gate of the project: every way out of it (the Shell's, the Finder's, removing
+    the user or project, moving the data, switching the simulated instruments) asks `request`
+    first. While a bench is there, the way out is kept as the pending change and the bench is
+    left in two phases (`closing` is true during both): the outputs are brought to zero (the
+    live bench's `zero()`, waited for through its view), and only when nothing is left unsafe
+    the bench is closed and the change made. If the zero failed or something is not safe, the
+    way out is STUCK with the bench still open and connected: `notSafe` says why, `stuck` is
+    true and `leaveStuck` is emitted, the change stays pending. `leave()` (or asking the same
+    way again) tries the zero once more; `cancelLeave()` drops the change and goes back to the
+    open bench; `leaveAnyway()` closes it (each driver makes its own last attempt at zero) and
+    makes the change. A close that then reports channels, or raises, is said once, after the
+    change, as `refused("leave", "close-failed", detail)`.
+    """
+
+    # An action the core did; `refused` is one it did not. The screen drops a refusal's banner on it.
+    done = Signal(str)
+    left = Signal()
+    leaveStuck = Signal()
+
+    active = state(bool, False)
+    opening = state(bool, False)
+    closing = state(bool, False)
+    stuck = state(bool, False)
+    ready = state(bool, False)
+    todo = state("QVariantMap", {"code": "", "name": ""})
+    steps = state("QVariantList", [])
+    waiting = state("QVariantList", [])
+    problems = state("QVariantList", [])
+    instruments = state("QVariantList", [])
+    roles = state("QVariantList", [])
+    statusItems = state("QVariantList", [])
+    searching = state(bool, False)
+    found = state("QVariantList", [])
+    searched = state("QVariantList", [])
+    drivers = state("QVariantList", [])
+    zeroing = state(bool, False)
+    canZero = state(bool, False)
+    # instruments on loan to a run (the core view's `lent`): the screen shows what the
+    # core would refuse as "in-run" as disabled.
+    lent = state(bool, False)
+    # list roles, by role name: {kind, kindLabel, min, max (-1: no limit), neededBy, count, order
+    # (from 0: the place the experiments' declaration gives it), choices: the channels the list may still take};
+    # its channels are in `roles` as entries with `role` and an `index` from 0.
+    lists = state("QVariantMap", {})
+    # channels a run left on and the bench has not taken back, the question asked when
+    # leaving: [{instrument, channel, role, value, unit, run}].
+    kept = state("QVariantList", [])
+    # About how many seconds a zero in progress still takes, at most; -1 when none runs.
+    zeroRemaining = state(int, -1)
+    notSafe = state("QVariantList", [])
+
+    def __init__(
+        self,
+        context: AppContext,
+        shell: Shell,
+        settings: Settings,
+        parent: QObject | None = None,
+    ) -> None:
+        super().__init__(context, parent)
+        self._shell = shell
+        self._released = False
+        # run control of the open project lives as long as the live bench: made right after it
+        # opens, closed before it closes.
+        self.hub = RunHub(context, shell)
+        if context.active_runs is _no_runs:
+            context.active_runs = self.hub.active_runs
+        self._typed = Typed()
+        self._problems = Problems(lambda shown: self.assign(problems=shown))
+        self._instruments = Instruments(context, lambda: self.instruments)
+        self._relay = _Relay(self._core_changed, self)
+        self._notifier = _Notifier(self._relay)
+        self._life = Life(
+            context,
+            shell,
+            self.hub,
+            self._problems,
+            Ports(
+                launch=self.launch,
+                drop_launches=self.drop_launches,
+                join_launches=self.join_launches,
+                release_launches=self.release_launches,
+                show=self.assign,
+                refused=self.refused.emit,
+                left=self.left.emit,
+                leave_stuck=self.leaveStuck.emit,
+                stuck_shown=self._stuck_shown,
+                refresh=self._refresh,
+                reset=self._reset,
+                view=lambda: self._feed.view,
+                learn=self._instruments.learn,
+                notify=self._notifier.core_changed,
+            ),
+            self,
+        )
+        self._feed = Feed(
+            context,
+            self,
+            self._life,
+            self._typed,
+            self._instruments,
+            self._problems,
+            self.assign,
+        )
+        self._calls = Calls(
+            lambda: self._life.live,
+            lambda: self._life.closing,
+            self._problems.internal,
+            self.refused.emit,
+            self.done.emit,
+            self._refresh,
+        )
+        shell.gate = self.request
+        settings.report = self.refused.emit
+        shell.projectChanged.connect(self._life.project_moved)
+        shell.userChanged.connect(self._life.sync)
+        settings.showSimulatedChanged.connect(self._life.sync)
+        self._settings = settings
+
+    # Where plugins are looked for (also folders that are not there yet), for the empty state.
+    pluginFolders = Property(
+        "QVariantList", lambda self: self._plugin_places(), constant=True
+    )
+
+    def _plugin_places(self) -> list[str]:
+        places = [self._context.folders.settings / "plugins"]
+        if self._context.app_root is not None:
+            places.insert(0, self._context.app_root / "plugins")
+        return [str(place) for place in places]
+
+    def request(self, change: Callable[[], None], hold: bool = False) -> bool:
+        """The gate of the project. True: a bench is there, `change` is kept (it replaces any
+        other) and made when the bench has been left (zeroed, then closed); False: nothing is
+        open and the caller makes the change itself. Asked while stuck, it tries the zero
+        again. `hold`: no bench opens after it (a closing window) until the project moves."""
+        return self._life.request(change, hold)
+
+    @action("leave")
+    def leave(self) -> None:
+        """Leave the project: the outputs are zeroed, then the bench is closed. Asked again
+        while stuck (after `leaveStuck`), it tries the zero once more."""
+        if not self._life.retry():
+            self._shell.leaveProject()
+
+    @action("leaveAnyway")
+    def leaveAnyway(self) -> None:
+        """While stuck, or while the outputs are on their way to zero: stop waiting, close the
+        bench (the core lets the instruments go; each driver makes its own last attempt at zero)
+        and make the pending change. Without a way out on its way it does nothing, so a late
+        second call cannot leave the project."""
+        self._life.leave_anyway()
+
+    @action("cancelLeave")
+    def cancelLeave(self) -> None:
+        """While stuck, or while the outputs are on their way to zero: drop the pending change
+        and go back to the open bench, as it was (a zero in progress goes on there). Once the
+        bench is closing it is too late: nothing happens."""
+        self._life.cancel_leave()
+
+    def kept_now(self) -> list[dict[str, str]]:
+        """The channels a run left on, as `kept` shows them ([] with no bench open)."""
+        return list(self.kept)
+
+    def leaving_asks(self) -> bool:
+        """Whether leaving the project must ask first because of the bench: a channel a run
+        left on would be brought to zero (the window's leaving question reads this next
+        to a run going or a queue on)."""
+        return bool(self.kept)
+
+    def way_out(self) -> bool:
+        """A way out is under way: the bench zeroes or closes, or a change waits for that.
+        Nothing may start a run from here on (the run bridge and the queue ask)."""
+        return bool(self.closing or self._life.pending is not None)
+
+    @action("reload")
+    def reload(self) -> None:
+        """Read the plugin folders again: the bench is reopened through the usual gate
+        (outputs zeroed first). Nothing happens while a way out is waiting, the bench closes or a job
+        (an open, say) is running: pressed twice, it reloads once.
+        A run going or the queue on: refused `in-run`."""
+        self._life.reload()
+
+    @action("now", result=float, nothing=0.0)
+    def now(self) -> float:
+        """The bridge's own clock, in monotonic seconds: what `instruments[i].since` is measured on."""
+        return self._instruments.seconds()
+
+    def shutdown(self, run_wait: float = RUN_WAIT) -> None:
+        """Close the bench and wait for it (the app is quitting); safe twice. A run that is going is
+        ended first, for about `run_wait` seconds at most."""
+        self._life.begin_shutdown()
+        self.hub.shutdown(run_wait)
+        self._feed.stop()
+        self._life.shutdown()
+
+    def release(self) -> None:
+        """Cut the references this bridge keeps to itself, after `shutdown()`: the relay's callbacks, the
+        task and the live bench (the shell's `gate` and the settings' `report`, which point at this bridge,
+        are cut by the app: see `Running.close()`). The bridge then dies when the last name of it goes, by
+        reference counting, on the thread that calls this, instead of waiting for a cyclic collection on
+        whichever thread runs it (a QObject with children must be deleted on the GUI thread)."""
+        if self._released:
+            return
+        self._released = True
+        self._relay.detach()
+        self._life.release()
+        self._feed.release()
+        self._calls.release()
+        self._instruments.release()
+        self._problems.release()
+        self.hub.release()
+        if self._context.active_runs == self.hub.active_runs:
+            self._context.active_runs = _no_runs
+        # what is connected to this bridge's own slots goes too, and the parts keep no callback
+        # into it: it dies by reference counting, and a slot called afterwards finds the parts
+        # empty and does nothing
+        for signal, slot in (
+            (self._shell.projectChanged, self._life.project_moved),
+            (self._shell.userChanged, self._life.sync),
+            (self._settings.showSimulatedChanged, self._life.sync),
+        ):
+            try:
+                signal.disconnect(slot)
+            except RuntimeError, TypeError:
+                pass
+
+    def _core_changed(self, gen: int) -> None:
+        self._feed.core_changed(gen)
+
+    def _refresh(self) -> None:
+        self._feed.refresh()
+
+    def _reset(self) -> None:
+        """Nothing shown any more: what QML holds goes back to empty."""
+        self._typed.clear()
+        self._instruments.clear()
+        self._problems.clear()
+        self._feed.reset()
+
+    def _stuck_shown(self, entries: list[dict[str, Any]]) -> None:
+        self.assign(notSafe=self._feed.not_safe(), stuck=bool(entries))
+
+    def relabel(self) -> None:
+        """The app's language changed: the view again, its texts in it."""
+        self._refresh()
+
+    @action("addInstrument", str, str, str)
+    def addInstrument(self, name: str, driver: str, address: str) -> None:
+        self._calls.act("addInstrument", "add_instrument", name, driver, address)
+
+    @action("renameInstrument", str, str)
+    def renameInstrument(self, name: str, newName: str) -> None:
+        if self._calls.act("renameInstrument", "rename_instrument", name, newName):
+            self._instruments.renamed(name)  # it stays an alias
+
+    @action("setAddress", str, str)
+    def setAddress(self, name: str, address: str) -> None:
+        self._calls.act("setAddress", "set_address", name, address)
+
+    @action("removeInstrument", str)
+    def removeInstrument(self, name: str) -> None:
+        self._calls.act("removeInstrument", "remove_instrument", name)
+
+    @action("connectInstrument", str)
+    def connectInstrument(self, name: str) -> None:
+        self._calls.act("connectInstrument", "connect", name)
+
+    @action("disconnectInstrument", str)
+    def disconnectInstrument(self, name: str) -> None:
+        self._calls.act("disconnectInstrument", "disconnect", name)
+
+    @action("connectAll")
+    def connectAll(self) -> None:
+        self._calls.act("connectAll", "connect", None)
+
+    @action("disconnectAll")
+    def disconnectAll(self) -> None:
+        self._calls.act("disconnectAll", "disconnect", None)
+
+    @action("suggestName", str, result=str, nothing="")
+    def suggestName(self, driver: str) -> str:
+        """The first free name for an instrument of `driver`: smu1, smu2, ... or instrument1.
+
+        Free means no instrument of this PC has it or has had it as an alias, those hidden
+        because they are simulated included (read when the bench opened).
+        """
+        return self._instruments.suggest(driver, self._feed.view)
+
+    @action("search")
+    def search(self) -> None:
+        self._calls.act("search", "search")
+
+    @action("cancelSearch")
+    def cancelSearch(self) -> None:
+        self._calls.act("cancelSearch", "cancel_search")
+
+    @action("bind", str, str)
+    def bind(self, role: str, channel: str) -> None:
+        self._calls.act(
+            "bind",
+            "bind",
+            role,
+            channel or None,
+            done=lambda: self._typed.clear_set(role),
+        )
+
+    @action("addChannel", str, str)
+    def addChannel(self, role: str, channel: str) -> None:
+        """Add a channel ("instrument:channel") to the end of a list role."""
+        self._calls.act(
+            "addChannel",
+            "add_channel",
+            role,
+            channel,
+            done=lambda: self._typed.clear_list(role),
+        )
+
+    @action("removeChannel", str, int)
+    def removeChannel(self, role: str, index: int) -> None:
+        """Remove the channel at `index` of a list role; the later ones move up."""
+        self._calls.act(
+            "removeChannel",
+            "remove_channel",
+            role,
+            index,
+            done=lambda: self._typed.clear_list(role),
+        )
+
+    @action("moveChannel", str, int, int)
+    def moveChannel(self, role: str, source: int, target: int) -> None:
+        """Move the channel at `source` of a list role to place `target`."""
+        self._calls.act(
+            "moveChannel",
+            "move_channel",
+            role,
+            source,
+            target,
+            done=lambda: self._typed.clear_list(role),
+        )
+
+    @action("setLimit", str, str, str)
+    def setLimit(self, role: str, limit: str, text: str) -> None:
+        failure = self._calls.attempt("set_limit", role, limit, text)
+        if failure is None:
+            self._typed.discard_limit(role, limit)
+            self.done.emit("setLimit")
+        else:
+            self._typed.limit_refused(role, limit, text, failure[0], failure[1])
+        self._refresh()
+
+    @action("warn", str)
+    def warn(self, role: str) -> None:
+        self._calls.act("warn", "warn", role)
+
+    @action("acceptNoLimits", str)
+    def acceptNoLimits(self, role: str) -> None:
+        self._calls.act("acceptNoLimits", "accept", role)
+
+    @action("cancelWarning", str)
+    def cancelWarning(self, role: str) -> None:
+        self._calls.act("cancelWarning", "cancel_warning", role)
+
+    @action("setValue", str, str)
+    def setValue(self, role: str, text: str) -> None:
+        failure = self._calls.attempt("set", role, text)
+        if failure is None:
+            self._typed.clear_set(role)
+            self.done.emit("setValue")
+        else:
+            self._typed.set_refused(role, text, failure[0], failure[1])
+        self._refresh()
+
+    @action("errorDetail", str, str, result=str, nothing="")
+    def errorDetail(self, role: str, limit: str) -> str:
+        """What goes with the code of a refused limit (or, with `limit` empty, a refused
+        "Set to"): the reason of "invalid", the value of "below-output"; "" if none. For a value
+        the FILE holds and the core refuses (the limit's `fromFile`) it is the reason and the
+        bound as text: "too-large 60", for "At most 60 s." """
+        return self._typed.detail(role, limit, self._feed.view)
+
+    @action("discardLimit", str, str)
+    def discardLimit(self, role: str, limit: str) -> None:
+        """Forget the text (and the refusal) a refused `setLimit` left; asks the bench nothing."""
+        self._typed.discard_limit(role, limit)
+        self._refresh()
+
+    @action("discardSet", str)
+    def discardSet(self, role: str) -> None:
+        """Forget the text (and the refusal) a refused `setValue` left; asks the bench nothing."""
+        self._typed.clear_set(role)
+        self._refresh()
+
+    @action("stop", str)
+    def stop(self, role: str) -> None:
+        self._calls.act("stop", "stop", role, done=lambda: self._typed.clear_set(role))
+
+    @action("zero")
+    def zero(self) -> None:
+        self._calls.act("zero", "zero", done=self._typed.clear_set)

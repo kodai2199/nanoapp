@@ -890,7 +890,12 @@ def _draw_steps(
             # bridge stamps an instrument with the time it first saw it (`_since`); the clock moves on
             # once it has, whatever order the bridge fills its other properties in.
             context.clock = lambda: (
-                1000.0 + (42.0 if running_bench and running_bench[0]._since else 0.0)
+                1000.0
+                + (
+                    42.0
+                    if running_bench and running_bench[0]._instruments.since
+                    else 0.0
+                )
             )
     # NANOAPP_QML_DIR points the picture at another QML folder. Only tests use it.
     qml_dir = (

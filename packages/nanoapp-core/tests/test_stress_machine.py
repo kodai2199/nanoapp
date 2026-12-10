@@ -1096,6 +1096,65 @@ def settled(one: ControlIteration) -> None:
     assert not found, found
 
 
+def test_a_listener_start_that_took_the_slot_keeps_the_control_open_for_its_ending(
+    tmp_path, monkeypatch
+):
+    """Found by the queue stress: a run's ending listener starts the next run (it takes
+    the slot over) and a close from the notify lane comes meanwhile. The first run's
+    finisher, whose last step is no longer its own, must not wind the control up: the
+    second run's ending has the last step, and it needs the actor."""
+    one = one_control(tmp_path, monkeypatch, finish_after=1)
+    control = one.control
+    told, freed = listened(one)
+    taken, go_on = threading.Event(), threading.Event()
+    first_over, second_may_end = threading.Event(), threading.Event()
+    real_end, real_notify = control._end, control._notify_ended
+
+    def start(number: int) -> str:
+        one.local.script = Script(finish_after=1)
+        return control.start(
+            Request(EXPERIMENT, {"stop": 1, "step": 0.5}, f"r{number}", "", "")
+        )
+
+    def relaunch(result):
+        if result is None or relaunched:
+            return
+        relaunched.append(result.run)
+        start(2)  # accepted while the first ending's listeners run: takes the slot over
+        taken.set()
+        assert go_on.wait(10)
+
+    def end(go, result, unknown):
+        if go.key == 2:
+            assert second_may_end.wait(10)
+        return real_end(go, result, unknown)
+
+    def notify_ended(go, *args, **kwargs):
+        try:
+            return real_notify(go, *args, **kwargs)
+        finally:
+            if go.key == 1:
+                first_over.set()
+
+    relaunched: list[str] = []  # the first ending only starts the second run
+    control.on_ended(relaunch)
+    monkeypatch.setattr(control, "_end", end)
+    monkeypatch.setattr(control, "_notify_ended", notify_ended)
+    start(1)
+    assert taken.wait(10), "the listener never started the second run"
+    control.begin_close()
+    # a close from a lane listener: the last step is not in, so the last step winds up
+    control._notifier.call(lambda: control._close_when_over(None))
+    go_on.set()
+    assert first_over.wait(10)
+    second_may_end.set()
+    control.wait(10)
+    control._notifier.call(lambda: None)
+    assert len(freed) == 1, "the second run's ending did not free the slot"
+    assert not control._actor.snapshot().slot.phase.name == "RELEASING"
+    settled(one)
+
+
 def test_two_abandons_of_one_run_tell_its_ending_once(tmp_path, monkeypatch):
     """The first to claim the ending tells it; the other, though it took the loan back,
     tells nothing."""

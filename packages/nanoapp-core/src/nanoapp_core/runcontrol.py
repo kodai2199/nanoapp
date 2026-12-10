@@ -949,7 +949,13 @@ class RunControl:
                     self._delivering[me] = before
             released = self._give_back(go, ListenersDone)
         self._released(released)
-        if self._late_close and threading.get_ident() not in self._delivering:
+        if (
+            self._late_close
+            and threading.get_ident() not in self._delivering
+            # a listener's start took the slot over: that run's ending has the last
+            # step, and needs the actor
+            and holds(Cond.OVER, self._actor.snapshot())
+        ):
             self._wind_up(
                 _SILENCE_WAIT
             )  # a listener closed the control: the last step is in

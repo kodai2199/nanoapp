@@ -23,6 +23,7 @@ from nanoapp_core.live.limits import (
     _typed,
 )
 from nanoapp_core.live.records import _RoleInfo
+from nanoapp_core.service import Service
 
 if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
@@ -79,7 +80,7 @@ class _Agent:
         self.ops = 0  # connect, disconnect and replace operations queued or running (the bench's lock)
         self.stop = False
         self.dead = False
-        self.thread: threading.Thread | None = None
+        self.thread: Service | None = None
         self.run_id: str | None = None
         self.signature: tuple | None = None
         self.failed: tuple | None = None  # a signature the driver refused
@@ -113,7 +114,7 @@ class Walks:
         self.agents: dict[str, _Agent] = {}
         self.seam: Callable[[str, str], None] | None = None  # tests: hold an agent
         self.run_numbers = itertools.count(1)
-        self.threads: list[threading.Thread] = []
+        self.threads: list[Service] = []
 
     def wire(
         self,
@@ -172,7 +173,7 @@ class Walks:
             if agent.thread is not None:
                 agent.thread.join(max(0.0, until - time.monotonic()))
 
-    def all_threads(self, agents: list[_Agent]) -> list[threading.Thread]:
+    def all_threads(self, agents: list[_Agent]) -> list[Service]:
         """The threads started by hand besides the agents' own, and the agents' own."""
         with self._lock:
             threads = list(self.threads)
@@ -184,11 +185,9 @@ class Walks:
         return self.agents.pop(name)
 
     def spawn(self, name: str, target: Callable, *args: object) -> None:
-        thread = threading.Thread(
-            target=target, args=args, name=f"livebench-{name}", daemon=True
-        )
+        thread = Service(target, *args, name=f"livebench-{name}")
         with self._lock:
-            self.threads = [t for t in self.threads if t.is_alive()]
+            self.threads = [t for t in self.threads if t.alive]
             self.threads.append(thread)
         thread.start()
 
@@ -217,12 +216,7 @@ class Walks:
 
     def start_agent(self, name: str) -> _Agent:
         agent = _Agent(name)
-        thread = threading.Thread(
-            target=self._agent_main,
-            args=(agent,),
-            name=f"livebench-agent-{name}",
-            daemon=True,
-        )
+        thread = Service(self._agent_main, agent, name=f"livebench-agent-{name}")
         agent.thread = thread
         with self._lock:
             self.agents[name] = agent

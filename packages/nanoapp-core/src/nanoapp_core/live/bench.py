@@ -467,9 +467,10 @@ class LiveBench:
                         )
         self._walks.end_agents(agents, min(_AGENT_JOIN, self._left(deadline, 0.5)))
         self._connections.instruments.close()  # also cuts a call that never answers
-        threads = self._walks.all_threads(agents) + searching
         until = time.monotonic() + self._left(deadline, 1.0)
-        for thread in threads:
+        for service in self._walks.all_threads(agents):
+            service.join(max(0.0, until - time.monotonic()))
+        for thread in searching:
             if thread is not threading.current_thread():
                 thread.join(max(0.0, until - time.monotonic()))
         self._notify.stop()

@@ -385,7 +385,7 @@ def test_an_unexpected_error_in_an_instrument_thread_is_shown_and_can_be_tried_a
     assert not view.ready and view.next == "connect"
     assert "TypeError: boom" in capfd.readouterr().err  # logged
     (agent,) = rig.live._walks.agents.values()
-    assert agent.thread.is_alive()
+    assert agent.thread.alive
     rig.live.zero()  # does not hang on the broken instrument
     rig.wait_until(lambda v: v.zero.state != "running", what="the zero to end")
     rig.live.connect("m1")

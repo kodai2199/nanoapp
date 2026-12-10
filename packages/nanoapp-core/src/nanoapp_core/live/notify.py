@@ -3,6 +3,8 @@
 import threading
 import time
 
+from nanoapp_core.service import Service
+
 _GAP = 0.05  # least time between two `on_change` calls: at most 20 a second
 
 
@@ -17,7 +19,8 @@ class Notifier:
         self._wake = threading.Event()
         self._call_lock = threading.RLock()
         self._silent = False
-        self._thread: threading.Thread | None = None
+        self._thread: Service | None = None
+        self._ident: int | None = None  # the notifying thread, once it runs
 
     @property
     def version(self) -> int:
@@ -31,14 +34,12 @@ class Notifier:
 
     def start(self) -> None:
         """Start the notifying thread."""
-        self._thread = threading.Thread(
-            target=self._loop, name="livebench-notify", daemon=True
-        )
+        self._thread = Service(self._loop, name="livebench-notify")
         self._thread.start()
 
     def on_thread(self) -> bool:
         """The caller is the notifying thread (that is, inside `on_change`)."""
-        return threading.current_thread() is self._thread
+        return threading.get_ident() == self._ident
 
     def stop(self) -> None:
         """No `on_change` call starts any more; wait for the one in progress, and the thread."""
@@ -46,8 +47,8 @@ class Notifier:
         self._wake.set()
         if self._call_lock.acquire(timeout=1.0):  # a call in progress ends first
             self._call_lock.release()
-        if self._thread is not None and not self.on_thread():
-            self._thread.join(1.0)
+        if self._thread is not None:
+            self._thread.join(1.0)  # from the notifying thread itself: no wait
 
     def mark(self, *parts: str) -> None:
         with self._lock:
@@ -56,6 +57,7 @@ class Notifier:
         self._wake.set()
 
     def _loop(self) -> None:
+        self._ident = threading.get_ident()
         last = 0.0
         while True:
             self._wake.wait()

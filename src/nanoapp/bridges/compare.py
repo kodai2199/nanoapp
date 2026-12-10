@@ -53,13 +53,23 @@ def _stored(folder: Path) -> StoredRun:
     return StoredRun(folder, read_record(read_json(folder / RUN_FILE)).raw, False)
 
 
-def _load(folders: list[Path], context: AppContext) -> _Loaded:
-    runs = [_stored(folder) for folder in folders]
+def _words(runs: list[StoredRun], context: AppContext) -> list[dict[str, str]]:
     plugins = plugin_folders_of(context)
-    words = [
+    return [
         parameter_labels(read_record(run.record).made_by, plugins, context.language)
         for run in runs
     ]
+
+
+def _legend(folders: list[Path], context: AppContext) -> list[str]:
+    """The legend again, in the app's language now."""
+    runs = [_stored(folder) for folder in folders]
+    return core_compare.legend(runs, _words(runs, context), _shown)
+
+
+def _load(folders: list[Path], context: AppContext) -> _Loaded:
+    runs = [_stored(folder) for folder in folders]
+    words = _words(runs, context)
     comparison = core_compare.compare(runs, words, _shown)
     record = runs[0].record
     labels = column_labels(
@@ -265,6 +275,7 @@ class Compare(Bridge):
 
     def _clear(self) -> None:
         self.drop_launches("compare")  # a job in flight reads what is dropped
+        self.drop_launches("legend")
         had = bool(self._plots or self._folders or self._comparison)
         self._drop()
         self._comparison, self._folders = None, []
@@ -284,6 +295,22 @@ class Compare(Bridge):
             built.relabel(self._context.language)
         if self._plots:
             self.plotsChanged.emit()
+            folders = list(self._folders)
+            self.launch(
+                "legend",
+                lambda: _legend(folders, self._context),
+                lambda texts: self._worded(folders, texts),
+                lambda error: log.warning("legend not worded again: %s", error),
+            )
+
+    def _worded(self, folders: list[Path], texts: list[str]) -> None:
+        """The legend in the new language, unless another comparison is open by now."""
+        if self._shut or folders != self._folders:
+            return
+        for built in self._plots:
+            if built.curves is not None:
+                built.curves.retext(texts)
+        self.plotsChanged.emit()
 
     # The scale.
 

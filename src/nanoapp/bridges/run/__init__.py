@@ -45,7 +45,6 @@ from nanoapp.bridges.base import (
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, blocker_detail
-from nanoapp.bridges.labels import column_labels
 from nanoapp.bridges.run.check import RunCheck
 from nanoapp.bridges.run.confirm import RunConfirm
 from nanoapp.bridges.run.fields import (
@@ -58,6 +57,7 @@ from nanoapp.bridges.run.files import (
 from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
+from nanoapp.bridges.run.plots import RunPlots
 from nanoapp.bridges.runs import (
     EXPORT_KINDS,
     Runs,
@@ -65,12 +65,10 @@ from nanoapp.bridges.runs import (
 )
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
-from nanoapp.plot import BuiltPlot, plot_spec
 
 log = logging.getLogger("nanoapp.run")
 
 JOIN_WAIT = 5.0
-GREW_MS = 100  # new curves are told to QML at most ten times a second
 FINAL = ("done", "aborted", "failed")
 
 
@@ -242,14 +240,6 @@ class Run(Bridge):
         self._unlisten: Callable[[], None] | None = None
         self._starting = False
         self._ran_before = ""  # the run's experiment before a start under way
-        self._plot_built: list[BuiltPlot] = []
-        self._plot_layout: tuple[str, Mapping[str, Any]] | None = None  # (ref, layout)
-        self._run_layout: tuple[str, Mapping[str, Any]] | None = (
-            None  # the run's own, kept apart from the form's
-        )
-        self._grew_pending = False  # a curve came while the last plots signal was young
-        self._plot_ref = ""  # the experiment the plots belong to
-        self._plot_points = 0  # points the plots took: the layout cannot change after
         self._shut = False
         self._edit = RunForm(
             self,
@@ -303,6 +293,14 @@ class Run(Bridge):
             language=lambda: self._context.language,
             refused=self._refuse,
         )
+        self._plots = RunPlots(
+            self,
+            experiments=experiments,
+            publish=lambda **changes: self._set(**changes),
+            get=lambda name: getattr(self, name),
+            language=lambda: self._context.language,
+            started=lambda: self._shown.started,
+        )
         self._leave = RunLeave(
             self,
             hub=self._hub,
@@ -324,10 +322,6 @@ class Run(Bridge):
         self._feed.lines.connect(self._log.receive, queued)
         self._feed.layout.connect(self._on_layout, queued)
         self._feed.queue.connect(self._leave.refresh, queued)
-        self._grew_timer = QTimer(self)
-        self._grew_timer.setSingleShot(True)
-        self._grew_timer.setInterval(GREW_MS)
-        self._grew_timer.timeout.connect(self._grew_due)
         self._tick_timer = QTimer(self)
         self._tick_timer.setInterval(1000)
         self._tick_timer.timeout.connect(self._tick)
@@ -539,10 +533,7 @@ class Run(Bridge):
 
     def relabel(self) -> None:
         """The app's language changed: the shown experiment again, its texts in it."""
-        if self._plot_built:
-            for built in self._plot_built:
-                built.relabel(self._context.language)
-            self._set(plots=self._plot_entries())
+        self._plots.relabel()
         if self._offer is not None:
             self._set(experiment=self._edit.experiment_map(self._offer))
         if self.runRef:
@@ -847,98 +838,18 @@ class Run(Bridge):
         shown.started, shown.run, shown.ended, shown.extra = view.started, "", False, []
         self._set(result={}, plot=0)
         self._own_run(view.experiment or self.runRef)
-        self._clear_plots()
+        self._plots.clear()
         self._log.clear()
-        offer = self._experiments.offer(view.experiment) if view.experiment else None
-        self._plot_ref = view.experiment or ""
-        layout = getattr(view, "layout", None)
-        self._run_layout = (  # the run's own, if already announced; an earlier run's is gone
-            (view.experiment, layout)
-            if layout is not None and view.experiment
-            else None
-        )
-        self._build_plots(offer)
+        self._plots.begin(view.experiment or "", getattr(view, "layout", None))
 
     def use_layout(self, ref: str, layout: Mapping[str, Any] | None) -> None:
-        """The layout (`{"columns", "plots"}`) the form's last check gave experiment `ref`: a
-        run of that experiment draws its plots and names its columns from it, not from the
-        manifest's, until the run announces its own. None forgets it."""
-        self._plot_layout = None if layout is None else (ref, layout)
+        """The layout (`{"columns", "plots"}`) the form's last check gave experiment `ref`: see
+        `RunPlots.use_layout`."""
+        self._plots.use_layout(ref, layout)
 
     def apply_layout(self) -> None:
-        """A run is shown and no point has come: build its plots again from the layout."""
-        if self._shown.started is None or self._plot_points:
-            return
-        offer = self._experiments.offer(self._plot_ref) if self._plot_ref else None
-        self._clear_plots()
-        self._build_plots(offer)
-
-    def _build_plots(self, offer: Offer | None) -> None:
-        """The run's plots: the layout's when it has one for this experiment, else the offer's."""
-        layout = None
-        for kept in (self._run_layout, self._plot_layout):  # the run's own comes first
-            if kept is not None and kept[0] == self._plot_ref:
-                layout = kept[1]
-                break
-        labels: Mapping[str, object] = {}
-        units: dict[str, str] = {}
-        declared: Any = ()
-        if layout is not None:
-            declared = layout.get("plots") or ()
-            columns = [
-                c
-                for c in layout.get("columns") or ()
-                if isinstance(c, Mapping) and "name" in c
-            ]
-            units = {str(c["name"]): str(c.get("unit") or "") for c in columns}
-            labels = column_labels(
-                columns, lambda: offer.column_labels if offer is not None else {}
-            )
-        elif offer is not None:
-            declared, units, labels = (
-                offer.plots,
-                dict(offer.columns),
-                offer.column_labels,
-            )
-        language = self._context.language
-        built = []
-        for plot in declared:
-            spec = plot_spec(plot)
-            if spec is not None:
-                built.append(
-                    BuiltPlot(spec, labels, units, language, self, self._plots_grew)
-                )
-        self._plot_built = built
-        self._plot_points = 0
-        self._grew_timer.stop()
-        self._grew_pending = False
-        self._set(plots=self._plot_entries())
-        if self.plot >= len(built):  # the plot shown is one of the new ones
-            self._set(plot=max(len(built) - 1, 0))
-
-    def _plot_entries(self) -> list[dict[str, Any]]:
-        return [built.entry() for built in self._plot_built]
-
-    def _plots_grew(self) -> None:
-        """A family got a curve: the plots' series are told again, the first time at once, then
-        at most ten times a second, and the last state always goes out."""
-        if self._grew_timer.isActive():
-            self._grew_pending = True
-            return
-        self._set(plots=self._plot_entries())
-        self._grew_timer.start()
-
-    def _grew_due(self) -> None:
-        if self._grew_pending:
-            self._grew_pending = False
-            self._set(plots=self._plot_entries())
-            self._grew_timer.start()
-
-    def _clear_plots(self) -> None:
-        for built in self._plot_built:
-            built.delete()
-        self._plot_built = []
-        self._set(plots=[])
+        """A run shown and no point has come: its plots again from the layout."""
+        self._plots.apply_layout()
 
     def _result(self, view: Any, exporting: bool | None = None) -> dict[str, Any]:
         paths = [Path(p) for p in view.exported]
@@ -982,9 +893,7 @@ class Run(Bridge):
             return  # a late batch of an earlier run
         if run and not shown.run:
             shown.run = run
-        self._plot_points += len(points)
-        for built in self._plot_built:
-            built.append_rows(points)
+        self._plots.append(points)
 
     def _on_layout(self, run: str, layout: Mapping[str, Any]) -> None:
         """The running experiment's own layout came: its plots follow it, until the first
@@ -993,10 +902,7 @@ class Run(Bridge):
         shown = self._shown
         if shown.started is None or (run and shown.run and run != shown.run):
             return
-        if not self._plot_ref:
-            return
-        self._run_layout = (self._plot_ref, layout)
-        self.apply_layout()
+        self._plots.use_run_layout(layout)
 
     @action("setPlot", int)
     def setPlot(self, index: int) -> None:
@@ -1173,7 +1079,7 @@ class Run(Bridge):
         self._set(runRef="", runExperiment="")
         self._sync_shown()
         self._log.clear()
-        self._clear_plots()
+        self._plots.clear()
         self._tick_timer.stop()
         self._edit.show()
         self._check.reset()
@@ -1227,8 +1133,7 @@ class Run(Bridge):
         self._bench = None
         self._leave.release()
         self._edit.release()
-        self._plot_built = []
-        self._plot_layout = None
+        self._plots.release()
         self.plots = []
 
 

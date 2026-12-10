@@ -127,7 +127,7 @@ def test_the_form_layout_still_shapes_the_plots_before_any_run(run_set: RunSet) 
     control = ready(run_set)
     control.layout = FORM_LAYOUT
     run_set.run.setName("again")
-    until(lambda: run_set.run._plot_layout is not None, what="the form's layout")
+    until(lambda: run_set.run._plots.layout is not None, what="the form's layout")
     begin(control, run_set)
     assert titles(run_set) == ["ids / vg"]
 
@@ -167,7 +167,7 @@ def test_the_plot_shown_is_kept_within_the_rebuilt_plots(run_set: RunSet) -> Non
     run_set.run.setPlot(1)
     assert run_set.run.plot == 1
     run_set.run.use_layout(REF, FORM_LAYOUT)  # one plot: nothing at 1 any more
-    run_set.run._run_layout = None
+    run_set.run._plots.run_layout = None
     run_set.run.apply_layout()
     assert len(run_set.run.plots) == 1 and run_set.run.plot == 0
 

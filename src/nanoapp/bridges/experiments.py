@@ -22,7 +22,15 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges._text import in_language
-from nanoapp.bridges.base import Bridge, action, one_line, refusal, refuse, state
+from nanoapp.bridges.base import (
+    Bridge,
+    action,
+    coded,
+    environment_refusal,
+    refusal,
+    refuse,
+    state,
+)
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.finder import fold
@@ -109,7 +117,7 @@ def _offer_map(
         "canStart": not blockers and not offer.problem and not building,
         "blocker": blockers[0] if blockers else {},
         "blockers": blockers,
-        "problem": offer.problem or "",
+        **coded(offer.problem),
         "file": str(Path(offer.folder) / "pyproject.toml") if offer.problem else "",
         "preparing": building,
         "since": preparing.get(offer.plugin, 0.0) if building else 0.0,
@@ -523,7 +531,7 @@ class Experiments(Bridge):
         elif cause == "cancelled" or (cancelled is not None and cancelled.is_set()):
             self.done.emit("cancelPrepare", ref)
         elif isinstance(error, environments.EnvironmentProblem):
-            self.refused.emit("prepare", cause, one_line(error))
+            self.refused.emit("prepare", *environment_refusal(error))
         else:
             self.refused.emit("prepare", *refusal(error, (), "prepare"))
         self._set_offers(

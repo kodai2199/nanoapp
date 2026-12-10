@@ -886,5 +886,5 @@ def test_the_plugins_page_shows_the_notes_as_notes_in_both_languages(
     app.wait_until(
         lambda: "non è installato" in str(row(app, "Alpha").property("note")), "Italian"
     )
-    assert "«gone:x»" in str(row(app, "Alpha").property("note"))
+    assert "“gone:x”" in str(row(app, "Alpha").property("note"))
     app.bridges.language.setLanguage("en")

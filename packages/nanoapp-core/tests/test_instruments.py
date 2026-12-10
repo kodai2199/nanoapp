@@ -817,6 +817,34 @@ def test_a_failed_build_is_not_reachable_with_the_reason(
     assert rig.pids == []
 
 
+@pytest.mark.parametrize(
+    "cause, timeout, said",
+    [
+        ("uv-missing", None, "uv-missing"),
+        ("lock-outdated", None, "lock-outdated"),
+        ("lock-missing", None, "lock-missing"),
+        ("build-failed", None, "build-failed"),
+        ("build-failed", 30.0, "build-timeout"),
+    ],
+)
+def test_a_failed_build_reason_carries_its_cause_and_uvs_words(
+    make, monkeypatch, cause, timeout, said
+):
+    def broken(plugin, folder, **kwargs):
+        raise EnvironmentProblem(plugin, cause, "English.", "error: uv said", timeout)
+
+    monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: False)
+    monkeypatch.setattr(environments, "ensure", broken)
+    status = make().instruments.connect("m")
+    assert status.reason == "English."
+    assert status.reason.code == "environment"
+    assert dict(status.reason.facts) == {
+        "plugin": "file-source-meter",
+        "cause": said,
+        "detail": "error: uv said",
+    }
+
+
 # changes that race, and holds that follow a rename
 
 

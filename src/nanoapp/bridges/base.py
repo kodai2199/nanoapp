@@ -46,6 +46,28 @@ def one_line(text: object) -> str:
     return " ".join(str(text).split())
 
 
+def coded(text: object, key: str = "problem") -> dict[str, Any]:
+    """`{key, keyCode, keyFacts}` for a core sentence that may carry a stable code and its facts
+    (`plugins.Coded`): the sentence stays for what reads text, the QML words the code in its own
+    language and falls back to the sentence for a text without one."""
+    facts = getattr(text, "facts", None)
+    return {
+        key: str(text or ""),
+        f"{key}Code": getattr(text, "code", "") or "",
+        f"{key}Facts": dict(facts) if isinstance(facts, dict) else {},
+    }
+
+
+def environment_refusal(error: BaseException) -> tuple[str, str]:
+    """The `(code, detail)` a failed environment build is told as: the cause (`build-timeout`
+    when the build ran out of time) and what the tool said, nothing of the core's English. The
+    tool's lines stay apart (stripped, one per line); the screen joins them in its one line."""
+    timed_out = getattr(error, "timeout", None) is not None
+    code = "build-timeout" if timed_out else str(getattr(error, "cause", ""))
+    lines = str(getattr(error, "detail", "")).splitlines()
+    return code, "\n".join(line.strip() for line in lines if line.strip())
+
+
 def reason(error: OSError) -> str:
     """The system's reason for ``error``."""
     return error.strerror or str(error)

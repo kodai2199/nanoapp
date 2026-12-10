@@ -245,17 +245,18 @@ def test_an_update_whose_environment_fails_says_so_and_is_not_done(
     path = ps.item("remote-plugin")["path"]
     problem = environments.EnvironmentProblem(
         "remote-plugin", "lock-outdated", "The lock file is out of date."
-    )
+    )  # the core's English stays out of what the app is told
     fake_ensure(monkeypatch, error=problem)
     remote.release("v1.1", "1.1.0")
     ps.plugins.update(path)
     ps.settle()
     assert ("update", path) not in ps.done  # no "Updated." banner over the failure
     assert ps.item("remote-plugin")["version"] == "1.1.0"
-    assert ps.seen == [("lock-outdated", "The lock file is out of date.")]
+    assert ps.seen == [("lock-outdated", "")]
     assert ps.plugins.message["action"] == "prepare"
     assert ps.item("remote-plugin")["env"] == "failed"
-    assert ps.item("remote-plugin")["envDetail"] == "The lock file is out of date."
+    assert ps.item("remote-plugin")["envCause"] == "lock-outdated"
+    assert ps.item("remote-plugin")["envDetail"] == ""
 
 
 def test_update_is_for_git_plugins_and_never_for_the_apps_own(
@@ -407,14 +408,18 @@ def test_a_build_that_fails_says_why_and_can_be_tried_again(
     ps.plugins.refresh()
     path = ps.item("alpha")["path"]
     problem = environments.EnvironmentProblem(
-        "alpha", "lock-missing", "Plugin alpha has no uv.lock."
+        "alpha",
+        "build-failed",
+        "Building the environment of plugin alpha failed.\nerror: x",
+        "error: x",
     )
     fake_ensure(monkeypatch, error=problem)
     ps.plugins.prepare(path)
     ps.settle()
-    assert ps.seen == [("lock-missing", "Plugin alpha has no uv.lock.")]
+    assert ps.seen == [("build-failed", "error: x")]  # uv's words, not ours
     assert ps.item("alpha")["env"] == "failed"
-    assert ps.item("alpha")["envDetail"] == "Plugin alpha has no uv.lock."
+    assert ps.item("alpha")["envCause"] == "build-failed"
+    assert ps.item("alpha")["envDetail"] == "error: x"
     fake_ensure(monkeypatch)  # the lock was written
     ps.plugins.prepare(path)
     assert ps.item("alpha")["envDetail"] == ""  # the old reason goes at once

@@ -20,8 +20,9 @@
 ### Uno strumento non si trova o non risponde {#bench-instruments}
 
 La scheda di uno strumento indica **Non raggiungibile**{.ui} quando la connessione non è riuscita, e **Non risponde**{.ui}
-quando uno strumento già connesso ha smesso di rispondere; il motivo segue l’etichetta. NanoApp non ritenta da solo: eliminata
-la causa, si preme **Riprova**{.ui} sulla scheda.
+quando uno strumento già connesso ha smesso di rispondere; il motivo segue l’etichetta, in poche parole perché stia nella scheda. La frase intera è a un passo: basta fermare il
+puntatore sulla riga, oppure aprire il menu della scheda (i tre puntini, o il tasto <kbd>Menu</kbd>) e leggerne la fine.
+NanoApp non ritenta da solo: eliminata la causa, si preme **Riprova**{.ui} sulla scheda.
 
 Una ricerca che finisce con "%1: nessun risultato" è stata eseguita, ma nessuno strumento di quel modello ha risposto. Si
 controllano il cavo, l’alimentazione e che l’interfaccia dello strumento sia attiva, poi si ripete con **Cerca di nuovo**{.ui}
@@ -31,7 +32,7 @@ cosa manca o non è ammesso.
 ??? note "Dettagli: i messaggi"
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
-    | **Non raggiungibile**{.ui}: … | La connessione non è riuscita. Il motivo dice dove: nessuna risposta entro il tempo previsto (cavo, alimentazione, indirizzo), un errore del driver, oppure un ambiente del plugin che non si è potuto preparare. | Risolvere quanto indicato dal motivo, poi premere **Riprova**{.ui}. Per l’ambiente si veda [Un plugin non si può preparare](#not-prepared). |
+    | **Non raggiungibile**{.ui}: … | La connessione non è riuscita. Il motivo dice dove: nessuna risposta entro il tempo previsto (cavo, alimentazione, indirizzo), un errore del driver, oppure un ambiente del plugin che non si è potuto preparare (detto come nella sezione Plugin: file di blocco, uv assente, costruzione non riuscita, durata eccessiva). | Risolvere quanto indicato dal motivo, poi premere **Riprova**{.ui}. Per l’ambiente si veda [Un plugin non si può preparare](#not-prepared). |
     | **Non risponde**{.ui}: … | Lo strumento era connesso e ha smesso di rispondere: un comando è andato in timeout, oppure il programma del plugin si è chiuso. Se aveva un canale fuori dallo zero, quel canale ora è **NON in sicurezza**{.ui}. | Controllare strumento e cavo, premere **Riprova**{.ui} e poi portare le uscite a zero (si veda [Un’uscita non è a zero](#not-at-zero)). |
     | "Gli strumenti GPIB e USB non si possono cercare: scrivere l’indirizzo" | Questo modello non è in grado di cercare gli strumenti da solo, come di solito accade con GPIB e USB. | Aggiungerlo **Per indirizzo**{.ui}. |
     | "%1 ha già questo indirizzo." | Sul PC c’è già %1, uno strumento dello stesso modello con questo indirizzo. | Usare %1, oppure correggere l’indirizzo. |
@@ -240,7 +241,7 @@ Poi si preme **Aggiorna**{.ui}. Si veda [Scrivere un plugin](../write/index.md).
 
 ### Un plugin non si può preparare {#not-prepared}
 
-Prima del primo uso ogni plugin riceve un ambiente Python tutto suo, che `uv` costruisce a partire dal lock file del plugin,
+Prima del primo uso ogni plugin riceve un ambiente Python tutto suo, che `uv` costruisce a partire dal file di blocco del plugin,
 `uv.lock` (si veda [Perché un plugin va preparato](plugins.md#environments)). La prima costruzione scarica dei pacchetti, quindi
 serve la connessione a internet. Se non riesce, la scheda e la pagina Plugin delle Impostazioni ne dicono il motivo.
 
@@ -248,9 +249,10 @@ serve la connessione a internet. Se non riesce, la scheda e la pagina Plugin del
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
     | "Il plugin non si può preparare: uv non è installato" / "uv non è installato e NanoApp ne ha bisogno per preparare un plugin. La pagina Diagnostica spiega come installarlo." | NanoApp non ha trovato `uv`, né accanto a sé né nel sistema. Un plugin già preparato funziona anche senza. | Installare `uv` (la pagina **Diagnostica**{.ui} spiega come), poi premere di nuovo **Prepara**{.ui}. |
-    | "Il plugin non si può preparare: il suo lock file non è aggiornato" | L’`uv.lock` del plugin non corrisponde ai pacchetti richiesti dal suo `pyproject.toml`, e NanoApp costruisce solo da un lock esatto. | Chi gestisce il plugin esegue `uv lock` nella sua cartella; poi si preme di nuovo **Prepara**{.ui}. |
-    | "Il plugin non si può preparare: non ha un lock file" | Nella cartella del plugin manca `uv.lock`. | Come sopra: `uv lock` nella sua cartella. Per un plugin da Git è l’autore ad aggiungere il file al repository. |
-    | "Non è stato possibile preparare il plugin: %1" / "Non si è potuto costruire l’ambiente del plugin: %1" | `uv` non è riuscito, oppure ha impiegato più di 10 minuti. %1 è la parte finale del suo output: di solito manca la connessione, un pacchetto non si trova o non è disponibile la versione di Python richiesta. | Risolvere quanto indicato da %1 (di solito, collegarsi a internet), poi preparare di nuovo. |
+    | "Il plugin non si può preparare: il file di blocco non è aggiornato" | L’`uv.lock` del plugin non corrisponde ai pacchetti richiesti dal suo `pyproject.toml`, e NanoApp costruisce solo da un lock esatto. | Chi gestisce il plugin esegue `uv lock` nella sua cartella; poi si preme di nuovo **Prepara**{.ui}. |
+    | "Il plugin non si può preparare: non ha un file di blocco" | Nella cartella del plugin manca `uv.lock`. | Come sopra: `uv lock` nella sua cartella. Per un plugin da Git è l’autore ad aggiungere il file al repository. |
+    | "Non è stato possibile preparare il plugin. uv riporta: “%1”" / "Non si è potuto costruire l’ambiente del plugin. uv riporta: “%1”" | `uv` non è riuscito. %1 è la parte finale del suo output, citata così come l’ha scritta (le righe su una riga sola, unite da “ / ”, dal primo “error” in poi): di solito manca la connessione, un pacchetto non si trova o non è disponibile la versione di Python richiesta. | Risolvere quanto indicato da %1 (di solito, collegarsi a internet), poi preparare di nuovo. |
+    | "Non è stato possibile preparare il plugin: l’operazione è durata troppo." / "La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta." | `uv` ha impiegato più di 10 minuti; segue, citato, quanto aveva scritto fino a quel momento. | Controllare la connessione a internet, poi preparare di nuovo. |
     | "Git non è installato. Installarlo (la pagina Diagnostica spiega come), poi riprovare." | Per aggiungere, aggiornare o controllare un plugin da Git serve il programma `git`. | Installare Git, poi ripetere. |
     | "Git non ci è riuscito: %1" | Git è partito ma non è riuscito; %1 è il suo messaggio, per esempio un indirizzo sbagliato o la rete assente. | Correggere l’indirizzo o la connessione, poi ripetere. |
     | "Si sta ancora facendo altro. Riprovare quando finisce." | La pagina Plugin svolge un lavoro alla volta, e uno è già in corso (un download, una costruzione, un controllo degli aggiornamenti). | Attendere che finisca, poi ripetere. |

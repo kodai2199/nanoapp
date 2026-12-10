@@ -46,6 +46,8 @@ def test_an_offer_is_a_map_the_screen_can_read(run_set: RunSet) -> None:
         "blocker": {},
         "blockers": [],
         "problem": "",
+        "problemCode": "",
+        "problemFacts": {},
         "file": "",
         "preparing": False,
         "since": 0.0,
@@ -202,7 +204,10 @@ def test_a_failed_build_is_a_refusal_with_the_cores_code_and_sentence(
 ) -> None:
     def ensure(plugin: str, folder: Path, **more: object) -> None:
         raise environments.EnvironmentProblem(
-            plugin, "lock-outdated", "The lock file\nis old."
+            plugin,
+            "build-failed",
+            "Building the environment of plugin plug failed.\nerror: no\nsuch thing",
+            "error: no\nsuch thing",
         )
 
     monkeypatch.setattr(environments, "ensure", ensure)
@@ -210,7 +215,9 @@ def test_a_failed_build_is_a_refusal_with_the_cores_code_and_sentence(
     seen = collect_pairs(run_set.experiments.refused, 3)
     run_set.experiments.prepare("plug:mod:exp")
     until(lambda: seen, what="the refusal")
-    assert seen == [("prepare", "lock-outdated", "The lock file is old.")]
+    assert seen == [
+        ("prepare", "build-failed", "error: no\nsuch thing")
+    ]  # the tool's words only
     assert not run_set.experiments.offers[0]["preparing"]
 
 
@@ -329,3 +336,19 @@ def test_a_plugin_kind_is_labelled_in_italian_and_a_stranger_shows_its_name() ->
         "Sorgente DC",
     ]
     assert blocker_detail(blocker, "it") == ["sources", "Odd", "DCSource"]
+
+
+def test_a_build_that_ran_out_of_time_is_told_as_a_timeout(
+    run_set: RunSet, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def ensure(plugin: str, folder: Path, **more: object) -> None:
+        raise environments.EnvironmentProblem(
+            plugin, "build-failed", "timed out after 600 seconds.", "downloading", 600
+        )
+
+    monkeypatch.setattr(environments, "ensure", ensure)
+    open_project(run_set)
+    seen = collect_pairs(run_set.experiments.refused, 3)
+    run_set.experiments.prepare("plug:mod:exp")
+    until(lambda: seen, what="the refusal")
+    assert seen == [("prepare", "build-timeout", "downloading")]

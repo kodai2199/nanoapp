@@ -46,8 +46,11 @@ class PluginInfo:
     systems: tuple[str, ...]
     requires: tuple[tuple[str, str, str], ...]  # (name, why, url) from the manifest
     env_state: str  # "ready" | "to-prepare" | "failed"
-    env_detail: str
+    env_detail: str  # what the build tool said ("" when nothing): never our own words
     source_kind: str  # "shipped" | "folder" | "git" | "checkout"
+    # why a failed build failed: "build-failed" or "" (the tool's `env_detail` says), "build-timeout",
+    # "lock-outdated", "lock-missing" or "uv-missing"
+    env_cause: str = ""
 
 
 def _run(command: list[str]) -> str:
@@ -115,6 +118,8 @@ def _check_folder(key: str, folder: Path) -> Check:
 
 def _check_plugin(plugin: PluginInfo, system: str) -> list[Check]:
     state, code = _ENV_STATES.get(plugin.env_state, ("unknown", "env-unknown"))
+    if code == "env-failed" and plugin.env_cause not in ("", "build-failed"):
+        code = f"env-{plugin.env_cause}"  # the app words each cause
     details = (plugin.env_detail,) if plugin.env_detail else ()
     checks = [Check(f"env:{plugin.name}", state, code, details)]
     if system in plugin.systems:

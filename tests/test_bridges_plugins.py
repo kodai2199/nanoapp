@@ -69,8 +69,11 @@ def test_every_kind_of_source_is_listed_with_its_fields(
         "hidden": False,
         "systems": delta["systems"],
         "problem": "",
+        "problemCode": "",
+        "problemFacts": {},
         "notes": [],
         "env": "to-prepare",
+        "envCause": "",
         "envDetail": "",
         "updateTo": "",
     }
@@ -109,6 +112,9 @@ def test_a_plugin_that_cannot_be_used_is_listed_with_its_problem(
     # a folder without [tool.nanoapp] is no plugin at all
     (found,) = ps.plugins.items
     assert found["name"] == "broken" and found["problem"]
+    # the sentence stays; the code and the facts let the screen word it in its own language
+    assert found["problemCode"] == "manifest"
+    assert found["problemFacts"] == {"detail": found["problem"]}
 
 
 def test_the_environment_state_is_ready_to_prepare_or_failed(
@@ -125,10 +131,16 @@ def test_the_environment_state_is_ready_to_prepare_or_failed(
     monkeypatch.setattr(environments, "is_ready", lambda name, folder: name == "alpha")
     ps.plugins.refresh()
     assert ps.item("alpha")["env"] == "ready" and ps.item("beta")["env"] == "to-prepare"
-    ps.plugins._failed[ps.item("beta")["path"]] = "Plugin beta has no uv.lock."
+    ps.plugins._failed[ps.item("beta")["path"]] = (
+        "build-failed",
+        "error: no such thing",
+    )
     ps.plugins.refresh()
     assert ps.item("beta")["env"] == "failed"
-    assert ps.item("beta")["envDetail"] == "Plugin beta has no uv.lock."
+    assert ps.item("beta")["envCause"] == "build-failed"
+    assert (
+        ps.item("beta")["envDetail"] == "error: no such thing"
+    )  # the tool's words only
 
 
 def test_refresh_tells_only_when_the_list_changed(plugins_set: PluginsSet) -> None:

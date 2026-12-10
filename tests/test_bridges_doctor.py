@@ -142,13 +142,14 @@ def test_a_failed_environment_and_a_broken_plugin(
     folder = make_plugin(ps.shipped / "broken", "broken")
     (folder / "pyproject.toml").write_text("not toml [", encoding="utf-8")
     ps.plugins.refresh()
-    ps.plugins._failed[ps.item("alpha")["path"]] = "uv said no"
+    ps.plugins._failed[ps.item("alpha")["path"]] = ("build-timeout", "uv said no")
     ps.plugins.refresh()
     doctor.checkAgain()
     until(lambda: doctor.checks, what="the checks")
     (alpha,) = doctor.checker.calls[0]["plugins"]  # type: ignore[attr-defined]
-    assert (alpha.env_state, alpha.env_detail) == (
+    assert (alpha.env_state, alpha.env_cause, alpha.env_detail) == (
         "failed",
+        "build-timeout",
         "uv said no",
     )  # no row for the broken one
 

@@ -38,8 +38,9 @@ FocusScope {
     readonly property var hints: keys.hints
     // The window's keys, to name them in `keys`.
     property var windowActions
-    // The last refusal, as a sentence.
-    property string message
+    // The last refusal as `{action, code, detail}` (null: none); the message words it in the language of the day.
+    property var refusal: null
+    readonly property string message: root.refusal === null ? "" : ExperimentWords.refusal(root.refusal.action, root.refusal.code, root.refusal.detail)
     // The clock, in seconds, that a preparing plugin's time is counted on (`since` is on it too).
     property real now: Date.now() / 1000
     // True once the user moved the selection: the first one is the last used experiment.
@@ -74,9 +75,9 @@ FocusScope {
     function enter(offer) {
         if (!offer)
             return
-        root.message = ""
+        root.refusal = null
         if (offer.problem !== "")
-            root.message = ExperimentWords.refusal("open", "unreadable", "") // lint-ok: codes, not shown
+            root.refusal = { action: "open", code: "unreadable", detail: "" } // lint-ok: codes, not shown
         else if (root.notPrepared(offer))
             Experiments.prepare(offer.ref)
         else if (!offer.preparing)
@@ -94,7 +95,7 @@ FocusScope {
     }
 
     function act(offer, action) {
-        root.message = ""
+        root.refusal = null
         if (action === "details") {
             root.toggleFault(offer)
         } else if (action === "bench") {
@@ -214,7 +215,7 @@ FocusScope {
         function onFilterChanged() { if (find.text !== Experiments.filter) find.text = Experiments.filter }
         function onLastUsedChanged() { Qt.callLater(root.pickLast) }
         function onRefused(action, code, detail) {
-            root.message = ExperimentWords.refusal(action, code, detail)
+            root.refusal = { action: action, code: code, detail: detail }
         }
     }
 
@@ -295,7 +296,7 @@ FocusScope {
             tone: "error"
             text: root.message
             closeLabel: qsTr("Close")
-            onClosed: root.message = ""
+            onClosed: root.refusal = null
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space3
         }
@@ -395,7 +396,7 @@ FocusScope {
                 details: card.modelData.version !== "" ? qsTr("%1 %2").arg(card.modelData.plugin).arg(card.modelData.version) : card.modelData.plugin
                 rolesText: ExperimentWords.needs(card.modelData.roles)
                 problem: card.damaged ? ExperimentWords.damaged() : ""
-                fault: card.modelData.problem
+                fault: SettingsWords.problemText(card.modelData)
                 faultShown: card.damaged && root.faultsOpen[card.modelData.ref] === true
                 file: card.modelData.file
                 tag: card.damaged ? qsTr("Cannot be opened")

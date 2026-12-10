@@ -296,10 +296,34 @@ QtObject {
         return "check" + step.charAt(0).toUpperCase() + step.slice(1) // lint-ok: an item's name, not shown
     }
 
+    // Why an instrument is not reachable or not responding, in the app's language: the core's `reason` with
+    // its `reasonCode` and `reasonFacts` (a plugin that cannot be found or built), worded as Settings words them.
+    function reasonText(item) {
+        return SettingsWords.problemText({ problem: item.reason, problemCode: item.reasonCode, problemFacts: item.reasonFacts })
+    }
+
     // `now` is the bridge's clock (`Bench.now()`), the same one `item.since` was read from.
+    // The card's line: the reason in a few words, so that it fits the card's two lines.
     function instrumentStatus(item, now) {
+        return statusOf(item, now, true)
+    }
+
+    // The whole sentence of the same line (the card's tooltip and the instrument's menu).
+    function instrumentStatusFull(item, now) {
+        return statusOf(item, now, false)
+    }
+
+    // The whole line when there is a reason or a problem behind it, else "" (nothing more to say).
+    function instrumentWhy(item) {
+        return item.problem !== "" || item.reason !== "" ? statusOf(item, 0, false) : ""
+    }
+
+    function statusOf(item, now, short) {
         if (item.problem !== "")
-            return item.problem
+            return short ? SettingsWords.problemShort(item) : SettingsWords.problemText(item)
+        const said = short
+            ? SettingsWords.problemShort({ problem: item.reason, problemCode: item.reasonCode, problemFacts: item.reasonFacts })
+            : reasonText(item)
         switch (item.state) {
         case "preparing":
             return qsTr("Preparing (first time only) · %1").arg(Format.elapsed(now - item.since))
@@ -308,9 +332,9 @@ QtObject {
         case "connected":
             return qsTr("Connected")
         case "not reachable":
-            return item.reason !== "" ? qsTr("Not reachable: %1").arg(item.reason) : qsTr("Not reachable")
+            return item.reason !== "" ? qsTr("Not reachable: %1").arg(said) : qsTr("Not reachable")
         case "not responding":
-            return item.reason !== "" ? qsTr("Not responding: %1").arg(item.reason) : qsTr("Not responding")
+            return item.reason !== "" ? qsTr("Not responding: %1").arg(said) : qsTr("Not responding")
         default:
             return qsTr("Not connected")
         }
@@ -597,8 +621,15 @@ QtObject {
             return qsTr("%1: nothing found").arg(item.driverName)
         case "cannot-search":
             return qsTr("GPIB and USB instruments cannot be searched: type the address")
+        case "unsupported-system":
+            return qsTr("%1: not searched").arg(item.driverName)
         default:
-            return item.detail !== "" ? qsTr("%1: %2").arg(item.driverName).arg(item.detail) : qsTr("%1: could not search").arg(item.driverName)
+            // a problem of the plugin itself is said once, in the Model list above
+            if (["manifest", "not-generated", "duplicate", "wrong-system"].includes(item.detailCode)) // lint-ok: problem codes, not shown
+                return qsTr("%1: not searched").arg(item.driverName)
+            return item.detail !== ""
+                ? qsTr("%1: %2").arg(item.driverName).arg(SettingsWords.problemText({ problem: item.detail, problemCode: item.detailCode, problemFacts: item.detailFacts }))
+                : qsTr("%1: could not search").arg(item.driverName)
         }
     }
 }

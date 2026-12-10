@@ -24,7 +24,7 @@ from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.experiments import Offer
 from nanoapp_core.formcheck import FormResult
-from nanoapp_core.plugins import ExperimentSpec, RoleSpec
+from nanoapp_core.plugins import ExperimentSpec
 from nanoapp_core.runcontrol import LeftBehind, Request
 from PySide6.QtCore import (
     Property,
@@ -52,17 +52,10 @@ from nanoapp.bridges.run.confirm import RunConfirm
 from nanoapp.bridges.run.fields import (
     _decls,
     _defaults,
-    _defaults_of,
-    _ending_default,
     _experiment_map,
-    _field,
     _flaws,
     _Form,
-    _hidden_in,
     _kind,
-    _native,
-    _offered,
-    _Pick,
     _picks_asked,
     _typed,
 )
@@ -78,6 +71,7 @@ from nanoapp.bridges.run.files import (
     _read_file,
 )
 from nanoapp.bridges.run.lines import RunLog
+from nanoapp.bridges.run.picks import RunPicks
 from nanoapp.bridges.runs import (
     EXPORT_KINDS,
     Runs,
@@ -345,6 +339,14 @@ class Run(Bridge):
         self._plot_ref = ""  # the experiment the plots belong to
         self._plot_points = 0  # points the plots took: the layout cannot change after
         self._shut = False
+        self._picks = RunPicks(
+            form=lambda: self._form,
+            offer=lambda: self._offer,
+            spec=self._spec,
+            bench_roles=lambda: self._bench_roles(),
+            not_locked=self._not_locked,
+            changed=self._picks_changed,
+        )
         self._log = RunLog(self)
         self._confirm = RunConfirm(
             launch=self.launch,
@@ -520,7 +522,7 @@ class Run(Bridge):
                 columns=[],
             )
             return
-        self._fit_picks(form)
+        self._picks.fit(form)
         self._set(
             experiment=self._map(offer),
             values=dict(form.values),
@@ -529,8 +531,8 @@ class Run(Bridge):
             sample=form.sample,
             notes=form.notes,
             usedRoles=self._used_roles(),
-            picks=self._picks_map(form),
-            hidden=self._hidden(offer, form),
+            picks=self._picks.shown(form),
+            hidden=self._picks.hidden(offer, form),
             pluginError=form.error,
             columns=form.columns,
         )
@@ -545,114 +547,10 @@ class Run(Bridge):
     def _spec(self, offer: Offer | None) -> ExperimentSpec | None:
         return self._experiments.spec(offer.ref) if offer is not None else None
 
-    def _role_specs(self) -> tuple[RoleSpec, ...]:
-        offer = self._offer
-        return _decls(offer, self._spec(offer)) if offer is not None else ()
-
     def _map(self, offer: Offer) -> dict[str, Any]:
         return _experiment_map(
             offer, self._context.language, self._spec(offer), self._bench_roles()
         )
-
-    def _offered(self, decl: RoleSpec) -> list[dict[str, Any]]:
-        return _offered(decl, self._bench_roles())
-
-    def _new_pick(self, decl: RoleSpec, channel: dict[str, Any]) -> _Pick:
-        return _Pick(channel["channel"], _defaults_of(decl.settings), None)
-
-    def _initial(self, decl: RoleSpec) -> list[_Pick]:
-        """The picks a form starts with: the bench's channel of a role of one (or an optional
-        one), every bench channel of a list up to its largest."""
-        offered = self._offered(decl)
-        if decl.shape == "list":
-            offered = offered[: decl.max] if decl.max is not None else offered
-        else:
-            offered = offered[:1]
-        return [self._new_pick(decl, channel) for channel in offered]
-
-    def _fit_picks(self, form: _Form) -> None:
-        """Make the form's picks fit the bench: made anew while nobody chose, else a pick whose
-        channel the bench no longer has stays (the check says `not-on-bench`) and a role never seen
-        starts."""
-        decls = self._role_specs()
-        old = form.picks
-        if old is None or not form.picked:
-            form.picks = {decl.name: self._initial(decl) for decl in decls}
-            return
-        fitted: dict[str, list[_Pick]] = {}
-        for decl in decls:
-            offered = {o["channel"]: o for o in self._offered(decl)}
-            if decl.name not in old:
-                fitted[decl.name] = self._initial(decl)
-                continue
-            fitted[decl.name] = list(old[decl.name])
-            for pick in fitted[decl.name]:
-                found = offered.get(pick.channel)
-                if (
-                    found is not None
-                    and pick.at_end is not None
-                    and pick.at_end not in found["endings"]
-                ):
-                    # the channel does not allow it: the core chooses
-                    pick.at_end = None
-        form.picks = fitted
-
-    def _off_bench(self, form: _Form) -> dict[str, list[str]]:
-        """The channels picked that the bench does not offer now, by role."""
-        found: dict[str, list[str]] = {}
-        for decl in self._role_specs():
-            offered = {o["channel"] for o in self._offered(decl)}
-            gone = [
-                p.channel
-                for p in (form.picks or {}).get(decl.name, ())
-                if p.channel not in offered
-            ]
-            if gone:
-                found[decl.name] = gone
-        return found
-
-    def _picks_map(self, form: _Form) -> dict[str, list[dict[str, Any]]]:
-        decls = {decl.name: decl for decl in self._role_specs()}
-        found: dict[str, list[dict[str, Any]]] = {}
-        for name, picks in (form.picks or {}).items():
-            decl = decls.get(name)
-            offered = {o["channel"]: o for o in self._offered(decl)} if decl else {}
-            found[name] = [
-                pick.shown(_ending_default(decl, offered.get(pick.channel)))
-                for pick in picks
-            ]
-        return found
-
-    def _hidden(self, offer: Offer, form: _Form) -> list[str]:
-        """The fields `when` hides now: parameters, and settings of picks (`sources[1].start`)."""
-        _, _, hidden = _hidden_in(offer.parameters, form.values)
-        for decl in self._role_specs():
-            for index, pick in enumerate((form.picks or {}).get(decl.name, ())):
-                _, _, names = _hidden_in(decl.settings, pick.settings)
-                hidden += [f"{_field(decl, index)}.{name}" for name in names]
-        return hidden
-
-    def _roles_of(self, form: _Form) -> dict[str, Any] | None:
-        """The request's picks: a role of one or an optional one gives its pick (an optional one the
-        person left out, None); a list its picks in run order, as many as chosen. None when no role
-        asks for an instrument."""
-        decls = self._role_specs()
-        roles: dict[str, Any] = {}
-        for decl in decls:
-            offered = {o["channel"] for o in self._offered(decl)}
-            # a pick off the bench stays in the form, unsent: Start is blocked
-            picks = [
-                _native(decl, p)
-                for p in (form.picks or {}).get(decl.name, ())
-                if p.channel in offered
-            ]
-            if decl.shape == "list":
-                roles[decl.name] = tuple(picks)
-            elif picks:
-                roles[decl.name] = picks[0]
-            elif decl.shape == "optional" and self._offered(decl):
-                roles[decl.name] = None
-        return roles or None
 
     def _picks_changed(self, form: _Form, role: str | None = None) -> None:
         form.picked = True
@@ -661,110 +559,41 @@ class Run(Bridge):
         self._touch()
         offer = self._offer
         self._set(
-            picks=self._picks_map(form),
-            hidden=self._hidden(offer, form) if offer is not None else [],
+            picks=self._picks.shown(form),
+            hidden=self._picks.hidden(offer, form) if offer is not None else [],
         )
         self._schedule()
 
-    def _on_role(self, role: str) -> tuple[_Form, RoleSpec]:
-        """The form and declaration of `role` for a pick slot; refuses when there are none."""
-        form = self._form
-        if form is None or self._offer is None:
-            refuse("no-experiment", role)
-        decl = next((d for d in self._role_specs() if d.name == role), None)
-        if decl is None:
-            refuse("not-found", role)
-        self._not_locked()
-        if form.picks is None:
-            self._fit_picks(form)
-        return form, decl
-
     @action("addPick", str, str)
     def addPick(self, role: str, channel: str) -> None:
-        """Pick one more bench channel for `role`: at the end of a list, or the only place of an
+        """Pick one more bench channel for `role`: at the end of a list, or in the only place of an
         optional role left empty. The check says when it is too many, or one channel twice."""
-        form, decl = self._on_role(role)
-        offered = {o["channel"]: o for o in self._offered(decl)}
-        if channel not in offered:
-            refuse("not-on-bench", channel)
-        picks = form.picks[role]  # type: ignore[index]
-        if decl.shape != "list" and picks:
-            refuse("full", role)
-        picks.append(self._new_pick(decl, offered[channel]))
-        self._picks_changed(form, role)
+        self._picks.add(role, channel)
 
     @action("removePick", str, int)
     def removePick(self, role: str, index: int) -> None:
-        form, _ = self._on_role(role)
-        picks = form.picks[role]  # type: ignore[index]
-        if not 0 <= index < len(picks):
-            refuse("not-found", role)
-        del picks[index]
-        self._picks_changed(form, role)
+        self._picks.remove(role, index)
 
     @action("movePick", str, int, int)
     def movePick(self, role: str, source: int, target: int) -> None:
-        """Move a pick of `role` from place `source` to place `target` (the run order)."""
-        form, _ = self._on_role(role)
-        picks = form.picks[role]  # type: ignore[index]
-        if not (0 <= source < len(picks) and 0 <= target < len(picks)):
-            refuse("not-found", role)
-        picks.insert(target, picks.pop(source))
-        self._picks_changed(form, role)
+        """Move the pick of `role` from place `source` to place `target` (the run order)."""
+        self._picks.move(role, source, target)
 
     @action("setPickChannel", str, int, str)
     def setPickChannel(self, role: str, index: int, channel: str) -> None:
         """Pick another channel at place `index`; for an optional role "" leaves it out (None).
-        A place just past the end adds the pick of a role that has none."""
-        form, decl = self._on_role(role)
-        picks = form.picks[role]  # type: ignore[index]
-        if not 0 <= index <= len(picks):
-            refuse("not-found", role)
-        if index == len(picks) and decl.shape != "list" and picks:
-            refuse("full", role)
-        if not channel:
-            if decl.shape != "optional" or index >= len(picks):
-                refuse("not-optional", role)
-            del picks[index]
-            self._picks_changed(form, role)
-            return
-        offered = {o["channel"]: o for o in self._offered(decl)}
-        if channel not in offered:
-            refuse("not-on-bench", channel)
-        if index == len(picks):
-            picks.append(self._new_pick(decl, offered[channel]))
-        else:
-            picks[index].channel = channel
-            if picks[index].at_end not in (None, *offered[channel]["endings"]):
-                picks[index].at_end = None
-        self._picks_changed(form, role)
+        A place just past the end adds a pick to a role with none."""
+        self._picks.set_channel(role, index, channel)
 
     @action("setPickSetting", str, int, str, "QVariant")
     def setPickSetting(self, role: str, index: int, name: str, value: Any) -> None:
-        """Set one setting of the pick at `index` to what was typed (text, or a bool for a switch)."""
-        form, decl = self._on_role(role)
-        spec = next((s for s in decl.settings if s["name"] == name), None)
-        picks = form.picks[role]  # type: ignore[index]
-        if spec is None or not 0 <= index < len(picks):
-            refuse("not-found", name)
-        picks[index].settings[name] = _typed(spec, value)
-        self._picks_changed(form, role)
+        """Set one setting of the pick at `index` to what was typed (text, or a bool switch)."""
+        self._picks.set_setting(role, index, name, value)
 
     @action("setPickEnding", str, int, str)
     def setPickEnding(self, role: str, index: int, ending: str) -> None:
         """Say how the pick at `index` ends: one of its channel's endings ("zero" or "keep")."""
-        form, decl = self._on_role(role)
-        picks = form.picks[role]  # type: ignore[index]
-        if not 0 <= index < len(picks):
-            refuse("not-found", role)
-        offered = next(
-            (o for o in self._offered(decl) if o["channel"] == picks[index].channel),
-            None,
-        )
-        if offered is None or ending not in offered["endings"]:
-            refuse("bad-ending", ending)
-        picks[index].at_end = ending
-        self._picks_changed(form, role)
+        self._picks.set_ending(role, index, ending)
 
     def _used_roles(self) -> list[str]:
         view = self._view()
@@ -825,7 +654,7 @@ class Run(Bridge):
             return
         form.values[name] = _typed(spec, value)
         self._touch()
-        self._set(values=dict(form.values), hidden=self._hidden(offer, form))
+        self._set(values=dict(form.values), hidden=self._picks.hidden(offer, form))
         self._schedule()
 
     @action("setName", str)
@@ -886,7 +715,7 @@ class Run(Bridge):
         self._touch()
         self._set(
             values=dict(form.values),
-            hidden=self._hidden(offer, form),
+            hidden=self._picks.hidden(offer, form),
             files={},
             problems={},
         )
@@ -949,7 +778,7 @@ class Run(Bridge):
                     decl.shape == "optional"
                 ):  # the old run left it out: so does this one
                     asked.setdefault(decl.name, ())
-            self._put_back(offer, form, asked)
+            self._picks.put_back(offer, form, asked)
         self._since_run = False
         self._show_form()
         self._shell.setSection("experiments")
@@ -1000,7 +829,7 @@ class Run(Bridge):
         form, offer = self._form, self._offer
         if form is None or offer is None:
             return None
-        hidden = set(self._hidden(offer, form))
+        hidden = set(self._picks.hidden(offer, form))
         values = {k: v for k, v in form.values.items() if k not in hidden}
         return Request(
             offer.ref,
@@ -1008,7 +837,7 @@ class Run(Bridge):
             form.name,
             form.sample,
             form.notes,
-            roles=self._roles_of(form),
+            roles=self._picks.roles_of(form),
             confirmation=tuple(confirmation),
         )
 
@@ -1037,11 +866,11 @@ class Run(Bridge):
         offer, form = self._offer, self._form
         if offer is None or form is None:
             return
-        self._fit_picks(form)
+        self._picks.fit(form)
         self._set(
             experiment=self._map(offer),
-            picks=self._picks_map(form),
-            hidden=self._hidden(offer, form),
+            picks=self._picks.shown(form),
+            hidden=self._picks.hidden(offer, form),
         )
 
     def _bench_moved(self) -> None:
@@ -1121,7 +950,7 @@ class Run(Bridge):
                 detail = _plain(item.get("detail", []))
             mine.setdefault(name, {"code": code, "detail": detail})
         # picked, and gone from the bench
-        for role, channels in self._off_bench(form).items():
+        for role, channels in self._picks.off_bench(form).items():
             mine[role] = {"code": "not-on-bench", "detail": list(channels)}
         for role, channels in form.dropped.items():
             mine.setdefault(role, {"code": "not-on-bench", "detail": list(channels)})
@@ -1304,7 +1133,7 @@ class Run(Bridge):
         self._set(
             values=dict(form.values),
             files=self._files_of(form),
-            hidden=self._hidden(self._offer, form),
+            hidden=self._picks.hidden(self._offer, form),
         )
         self._schedule()
 
@@ -1493,50 +1322,11 @@ class Run(Bridge):
         form.touched = form.read = True
         self._forms[offer.ref] = form
         self._offer = offer
-        self._put_back(offer, form, request.roles)
+        self._picks.put_back(offer, form, request.roles)
         self._since_run = False
         self._show_form()
         self._shell.setSection("experiments")
         return ""
-
-    def _put_back(
-        self, offer: Offer, form: _Form, roles: Mapping[str, Any] | None
-    ) -> None:
-        """The picks of a request in the form: their settings and endings as given. A channel the
-        bench no longer has is dropped, and the form says so (`problems`) until the person picks."""
-        form.dropped = {}
-        form.error, form.columns = None, []
-        if roles is None:  # no picks asked: the bench's
-            form.picks, form.picked = None, False
-            return
-        picks: dict[str, list[_Pick]] = {}
-        for decl in _decls(offer, self._spec(offer)):
-            offered = {o["channel"]: o for o in _offered(decl, self._bench_roles())}
-            if decl.name not in roles:
-                picks[decl.name] = self._initial(decl)
-                continue
-            given = roles[decl.name]
-            given = [] if given is None else given
-            items = list(given) if isinstance(given, (tuple, list)) else [given]
-            kept: list[_Pick] = []
-            for item in items:
-                if item.channel not in offered:
-                    form.dropped.setdefault(decl.name, []).append(item.channel)
-                    continue
-                settings = _defaults_of(decl.settings)
-                known = {str(s["name"]): s for s in decl.settings}
-                for name, value in (item.settings or {}).items():
-                    if name in known and value is not None:
-                        settings[name] = _typed(known[name], value)
-                kept.append(
-                    _Pick(
-                        item.channel,
-                        settings,
-                        item.at_end or None,
-                    )
-                )
-            picks[decl.name] = kept
-        form.picks, form.picked = picks, True
 
     def _begin(self, control: Any, request: Request) -> None:
         self._starting = True

@@ -221,6 +221,30 @@ def test_one_run_names_the_result_after_the_run_and_a_name_can_be_given(rig, run
     assert read_record(named.folder).raw["name"] == "My fit"
 
 
+def test_the_result_records_the_parts_of_its_name_beside_the_english_one(rig, runs):
+    a, b = runs
+    both = read_record(run_to_the_end(rig(), MEAN, [a, b]).folder).raw
+    assert both["name"] == "Mean current · 2 runs"
+    assert both["name_parts"] == {
+        "analysis": "means:mean",
+        "name": {"en": "Mean current", "it": "Corrente media"},
+        "runs": 2,
+    }
+    one = read_record(run_to_the_end(rig(), MEAN, [a]).folder).raw
+    assert one["name"] == "Mean current · Sweep A"
+    assert one["name_parts"] == {
+        "analysis": "means:mean",
+        "name": {"en": "Mean current", "it": "Corrente media"},
+        "runs": 1,
+        "label": "Sweep A",
+    }
+
+
+def test_a_name_given_has_no_parts(rig, runs):
+    named = run_to_the_end(rig(), MEAN, [runs[0]], name="My fit")
+    assert "name_parts" not in read_record(named.folder).raw
+
+
 def test_runs_of_two_samples_leave_the_sample_empty(rig, project):
     a = make_run(project, "run-a", sweep(), FET, run="a", sample="one")
     b = make_run(project, "run-b", sweep(), FET, run="b", sample="two")

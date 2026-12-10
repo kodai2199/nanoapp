@@ -113,9 +113,27 @@ def test_legend_names_each_sample_s_value_in_sample_order(tmp_path: Path) -> Non
     )
     b = make(tmp_path / "b", parameters=[param("l", 5, "m")])
     assert legend([a, b]) == ["l = S1: 1 m \u00b7 S2: 2 m \u00b7 S10: 3 m", "l = 5 m"]
-    words = lambda value, unit, by_sample: f"{value}|{unit}|{by_sample}"  # noqa: E731
+    words = lambda value, unit, by_sample, name: f"{value}|{unit}|{by_sample}"  # noqa: E731
     assert legend([a, b], shown=words)[1] == "l = 5|m|None"
     assert legend([a, b], shown=words)[0].startswith("l = None|m|{'S1': 1.0")
+
+
+def test_legend_tells_the_callback_which_parameter_a_value_is_of(
+    tmp_path: Path,
+) -> None:
+    a = make(tmp_path / "a", parameters=[param("regime", "linear"), param("n", 3)])
+    b = make(tmp_path / "b", parameters=[param("regime", "saturation"), param("n", 4)])
+    asked: list[tuple[object, str]] = []
+
+    def words(value: object, unit: str, by_sample: object, name: str) -> str:
+        asked.append((value, name))
+        return f"<{value}>"
+
+    assert legend([a, b], shown=words) == [
+        "regime = <linear>, n = <3>",
+        "regime = <saturation>, n = <4>",
+    ]
+    assert asked == [("linear", "regime"), (3, "n"), ("saturation", "regime"), (4, "n")]
 
 
 def test_legend_a_differing_constant_column(tmp_path: Path) -> None:

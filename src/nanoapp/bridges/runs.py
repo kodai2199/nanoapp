@@ -22,7 +22,14 @@ from nanoapp_core import analyses as core_analyses
 from nanoapp_core import export as core_export
 from nanoapp_core import plugins as core_plugins
 from nanoapp_core import tidy
-from nanoapp_core.datafolder import DataFolder, RunSummary, User, is_run, set_notes
+from nanoapp_core.datafolder import (
+    DataFolder,
+    RunSummary,
+    User,
+    is_run,
+    name_parts_of,
+    set_notes,
+)
 from nanoapp_core.names import folder_name, natural_key
 from nanoapp_core.record import (
     RUN_FILE,
@@ -36,7 +43,7 @@ from nanoapp_core.table import StoredRun, open_run
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges import trash as system_trash
-from nanoapp.bridges._text import group_name, in_language
+from nanoapp.bridges._text import analysis_name, every_text, group_name, in_language
 from nanoapp.bridges.base import Bridge, action, one_line, refusal, state
 from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.finder import fold
@@ -277,30 +284,71 @@ def _label_key(kind: str, name: str) -> str:
     return f"{kind}:{name}"
 
 
-def _analysis_specs(
+def _entry_specs(
     folders: Sequence[Path],
-) -> list[tuple[Any, list[Mapping[str, Any]]]]:
-    """The analyses the plugins offer, as (name as declared, declared parameters): what the
-    list words the parameters of an analysis result with."""
+) -> list[tuple[str, Any, list[Mapping[str, Any]]]]:
+    """The experiments and analyses plugins offer, each (kind, name as declared, declared
+    parameters): what words the parameters of a run or an analysis result."""
     return [
-        (spec.name, list(spec.parameters))
+        (entry.kind, entry.spec.name, list(entry.spec.parameters))
         for plugin in core_plugins.find(folders)
-        for spec in plugin.analyses
+        for entry in plugin.entries
+        if entry.kind in ("experiment", "analysis")
     ]
 
 
 def _analysis_labels(
-    specs: Collection[tuple[Any, Sequence[Mapping[str, Any]]]], language: str
+    specs: Collection[tuple[str, Any, Sequence[Mapping[str, Any]]]], language: str
 ) -> dict[str, dict[str, str]]:
-    """`_declared_labels` of the analyses (`_analysis_specs`), in `language`."""
+    """`_declared_labels` for the analyses of `specs` (`_entry_specs`), in `language`."""
     return {
         _label_key("analysis", in_language(name, language)): {
             str(item["name"]): in_language(item.get("label"), language)
             for item in parameters
             if item.get("name") and item.get("label")
         }
-        for name, parameters in specs
+        for kind, name, parameters in specs
+        if kind == "analysis"
     }
+
+
+# the choice labels of each experiment or analysis: its key in `declared` -> parameter name ->
+# the labels of its values as declared (one per language)
+Choices = Mapping[str, Mapping[str, Mapping[str, object]]]
+
+
+def _choice_words(
+    specs: Collection[tuple[str, Any, Sequence[Mapping[str, Any]]]], language: str
+) -> dict[str, dict[str, Mapping[str, object]]]:
+    """The declared labels of the values of choice parameters, of each entry of `specs`."""
+    return {
+        _label_key(kind, in_language(name, language)): {
+            str(item["name"]): item["choice_labels"]
+            for item in parameters
+            if item.get("name") and isinstance(item.get("choice_labels"), Mapping)
+        }
+        for kind, name, parameters in specs
+    }
+
+
+def _choice_label(given: object, value: object, language: str) -> str:
+    """The label in `language` that `given` (a parameter's `choice_labels`) has for `value`;
+    empty when it has none (the value then shows as recorded)."""
+    if not isinstance(given, Mapping) or value is None:
+        return ""
+    return in_language(given.get(_value_text(value)), language)
+
+
+def _choice_texts(given: object, value: object) -> list[str]:
+    """The labels of `value` in each language (what the filter looks in)."""
+    if not isinstance(given, Mapping) or value is None:
+        return []
+    return every_text(given.get(_value_text(value), ""))
+
+
+def _labelled(label: str) -> dict[str, str]:
+    """The value and unit of a choice that has a label: the label alone."""
+    return {"value": label, "unit": ""} if label else {}
 
 
 def _entry_ref(record: Mapping[str, Any]) -> str | None:
@@ -326,6 +374,7 @@ def _row(
     active: Collection[Path],
     language: str,
     declared: Mapping[str, Mapping[str, str]] = {},
+    choices: Choices = {},
 ) -> dict[str, Any]:
     """The list row of one run; its parameters carry the experiment's declared labels
     (`declared`, see `_declared_labels`) when the experiment is found, else their names."""
@@ -335,6 +384,7 @@ def _row(
     else:
         ending = ENDINGS.get(state, "failed")
     labels = declared.get(_labels_of(summary, language)) or {}
+    words = choices.get(_labels_of(summary, language)) or {}
     listed = {name: (name, value, unit) for name, value, unit in summary.parameters}
     chosen = [listed[name] for name in summary.in_name if name in listed]
     chosen = chosen or list(summary.parameters[:2])
@@ -344,10 +394,10 @@ def _row(
         "when": summary.started,
         "experiment": in_language(summary.experiment, language),
         "kind": summary.kind,  # "experiment", or "analysis" (the list marks it)
-        "name": summary.name,
+        "name": analysis_name(summary.name, summary.name_parts, language),
         "sample": summary.sample,
         "parameters": ", ".join(
-            f"{labels.get(name, name)} = {_shown(value, unit, summary.by_sample.get(name))}"
+            f"{labels.get(name, name)} = {_choice_label(words.get(name), value, language) or _shown(value, unit, summary.by_sample.get(name))}"
             for name, value, unit in chosen
         ),
         # every value, as texts, for the list's compact summary (the screen puts the labels to them)
@@ -356,6 +406,7 @@ def _row(
                 "name": name,
                 **({"label": labels[name]} if name in labels else {}),
                 **_value_and_unit(value, unit, summary.by_sample.get(name)),
+                **_labelled(_choice_label(words.get(name), value, language)),
             }
             for name, value, unit in summary.parameters
         ],
@@ -370,13 +421,6 @@ def _row(
     }
 
 
-def _texts(value: object) -> list[str]:
-    """Every text of an author's text, in each language."""
-    return (
-        [str(t) for t in value.values()] if isinstance(value, Mapping) else [str(value)]
-    )
-
-
 def _words(text: str) -> list[str]:
     """The words of `text`, folded (case and accents ignored, as the finder does): split
     on white space and on ``= , ; : ( ) [ ]``."""
@@ -384,15 +428,22 @@ def _words(text: str) -> list[str]:
 
 
 def _haystack(
-    summary: RunSummary, language: str, declared: Mapping[str, Mapping[str, str]]
+    summary: RunSummary,
+    language: str,
+    declared: Mapping[str, Mapping[str, str]],
+    choices: Choices = {},
 ) -> tuple[str, ...]:
     """The words the filter looks in: name, sample, experiment, notes, time (stored and
     local), project and each parameter (declared label, name, value, value with unit)."""
     labels = declared.get(_labels_of(summary, language)) or {}
+    words = choices.get(_labels_of(summary, language)) or {}
     texts = [
         summary.name,
+        analysis_name(summary.name, summary.name_parts, language),
+        # the analysis, in each language
+        *every_text(summary.name_parts.get("name", "")),
         summary.sample,
-        *_texts(summary.experiment),
+        *every_text(summary.experiment),
         summary.notes,
         summary.started,
         _local(summary.started),
@@ -404,6 +455,7 @@ def _haystack(
             name,
             _value_text(value),
             _shown(value, unit, summary.by_sample.get(name)),
+            *_choice_texts(words.get(name), value),
         ]
     return tuple(dict.fromkeys(_words("\n".join(texts))))
 
@@ -426,7 +478,8 @@ def _read_list(
     """The runs directly in `folder`, newest first (with `user`: every run of every project
     of that user): summaries, rows and filter words, and the analyses the `plugins` offer
     (their parameters' labels word the rows of analysis results)."""
-    specs = _analysis_specs(plugins) if plugins else []
+    specs = _entry_specs(plugins) if plugins else []
+    choices = _choice_words(specs, language)
     declared = {**declared, **_analysis_labels(specs, language)}
     if user is None:
         summaries = data_folder.runs(folder, below=False)
@@ -434,8 +487,8 @@ def _read_list(
         summaries = [summary for _, summary in tidy.user_runs(data_folder, user)]
     return (
         summaries,
-        [_row(summary, active, language, declared) for summary in summaries],
-        [_haystack(summary, language, declared) for summary in summaries],
+        [_row(summary, active, language, declared, choices) for summary in summaries],
+        [_haystack(summary, language, declared, choices) for summary in summaries],
         _refs_of(summaries, folder),
         specs,
     )
@@ -506,6 +559,7 @@ def _analyses_of(folder: Path, within: Path | None) -> list[dict[str, Any]]:
             "folder": str(summary.folder),
             "experiment": summary.experiment,
             "name": summary.name,
+            "nameParts": dict(summary.name_parts),  # `_shown_analyses` words it
             "when": summary.started,
             "ending": ENDINGS.get(summary.state, "failed"),
         }
@@ -677,12 +731,27 @@ def _read_to_use(
     return path, folder, record, here if len(here) == len(found) else []
 
 
-def _declared_of(found: Any, folders: Sequence[Path]) -> list[Mapping[str, Any]]:
-    """The parameters the analysis that made a result declares (its manifest's; none for an
-    experiment's run, or when the plugin is gone): their labels and groups word the card."""
-    return (
-        declared_parameters(found.made_by, folders) if found.kind == "analysis" else []
-    )
+def _choice_labels_of(
+    parameters: Sequence[Mapping[str, Any]],
+) -> dict[str, Mapping[str, object]]:
+    """The declared labels of the values of the choice parameters of a run's entry (`name` ->
+    `choice_labels`, one text per language): what words a recorded choice on the card."""
+    return {
+        str(item["name"]): item["choice_labels"]
+        for item in parameters
+        if item.get("name") and isinstance(item.get("choice_labels"), Mapping)
+    }
+
+
+def _worded_choice(
+    item: dict[str, Any], given: object, language: str
+) -> dict[str, Any]:
+    """The card's `item` with a recorded choice worded as its declared label in `language`
+    (`given`: the parameter's `choice_labels`); as it is without one."""
+    label = _choice_label(given, item.get("value"), language)
+    if not label:
+        return item
+    return {**item, "text": label, "shown": label, "shownUnit": ""}
 
 
 def _read_opened(
@@ -797,6 +866,7 @@ def _read_opened(
         if experiment.get("plugin") and experiment.get("entry")
         else "",
         "name": str(record.get("name") or ""),
+        "nameParts": name_parts_of(record),  # `Runs` words it in the app's language
         "sample": str(record.get("sample") or ""),
         "notes": str(record.get("notes") or ""),
         "when": started,
@@ -817,9 +887,11 @@ def _read_opened(
         "exports": _exports_of(folder),
         "interrupted": stored.interrupted_now or state == "interrupted",
     }
+    parameters = declared_parameters(found.made_by, plugins)
     return {
         "opened": opened,
-        "declared": _declared_of(found, plugins),
+        "declared": parameters if found.kind == "analysis" else [],
+        "choices": _choice_labels_of(parameters),
         "plots": plots,
         "log": shown,
         "analyses": _analyses_of(folder, within),
@@ -941,9 +1013,14 @@ class Runs(Bridge):
         self._filter = ""
         self._scope = "project"
         self._anchor: str | None = None
+        self._opened_name = ""  # the opened run's name as recorded, and its parts
+        self._opened_name_parts: Mapping[str, object] = {}
         self._opened_title: object = ""  # the experiment's name as the record has it
         self._opened_parameters: list[dict[str, Any]] = []  # as read: label = name
-        self._analysis_specs: list[tuple[Any, list[Mapping[str, Any]]]] = []
+        self._offered_specs: list[tuple[Any, list[Mapping[str, Any]]]] = []
+        self._opened_choices: dict[str, Mapping[str, object]] = {}
+        # the language switches so far: a read begun before one is stale
+        self._relabels = 0
         self._opened_declared: list[Mapping[str, Any]] = []  # of an analysis result
         self._opened_analyses: list[
             dict[str, Any]
@@ -1101,7 +1178,7 @@ class Runs(Bridge):
                 user,
                 plugins,
             ),
-            self._listed,
+            lambda outcome, epoch=self._relabels: self._listed(outcome, epoch),
             self._list_failed,
         )
 
@@ -1140,7 +1217,13 @@ class Runs(Bridge):
         self._latest_summaries = summaries
         active = self._active_read(set() if read else self._going_latest)
         rows = [
-            _row(summary, active, self._context.language, self._declared())
+            _row(
+                summary,
+                active,
+                self._context.language,
+                self._declared(),
+                self._choices(),
+            )
             for summary in summaries
         ]
         if read:
@@ -1241,11 +1324,16 @@ class Runs(Bridge):
         self.runCount = count
         self._set_latest(summaries, read=True)
 
-    def _listed(self, outcome: Any) -> None:
+    def _listed(self, outcome: Any, epoch: int) -> None:
+        """The list read ended. A language switch since it began (`epoch`) leaves its rows worded
+        for the language it began in, and its plurals from whichever translator the worker met:
+        they are worded again here, on the window thread, in the language of now."""
         self.loading = False
-        summaries, rows, haystacks, self._refs, self._analysis_specs = outcome
+        summaries, rows, haystacks, self._refs, self._offered_specs = outcome
         self._set_list(summaries, rows, haystacks)
         self._set_latest(self._latest_summaries)  # with the analyses' labels, now known
+        if epoch != self._relabels:
+            self._rebuild_rows()
 
     def _list_failed(self, error: BaseException) -> None:
         self.loading = False
@@ -1336,6 +1424,16 @@ class Runs(Bridge):
         return plugin_folders_of(self._context)
 
     def _shown_parameters(self) -> list[dict[str, Any]]:
+        """The opened run's parameters for the card: their labels and groups
+        (`_labelled_parameters`), a recorded choice worded as its declared label in the app's
+        language."""
+        language = self._context.language
+        return [
+            _worded_choice(item, self._opened_choices.get(item["name"]), language)
+            for item in self._labelled_parameters()
+        ]
+
+    def _labelled_parameters(self) -> list[dict[str, Any]]:
         """The opened run's parameters; an analysis result's carry the labels and groups the
         analysis declares, in the app's language (an experiment's are labelled by the screen)."""
         language = self._context.language
@@ -1369,15 +1467,27 @@ class Runs(Bridge):
                 found[name]["folded"] = True
         return {"groups": list(found.values())} if found else {}
 
+    def _shown_name(self) -> str:
+        """The opened run's name: an analysis result's in the app's language."""
+        return analysis_name(
+            self._opened_name, self._opened_name_parts, self._context.language
+        )
+
     def _shown_title(self) -> str:
         return in_language(self._opened_title, self._context.language)
 
     def _shown_analyses(self) -> list[dict[str, Any]]:
         """The analyses that read the opened run, their experiment's name in the app's language."""
+        language = self._context.language
         return [
             {
-                **{key: value for key, value in item.items() if key != "experiment"},
-                "title": in_language(item["experiment"], self._context.language),
+                **{
+                    key: value
+                    for key, value in item.items()
+                    if key not in ("experiment", "nameParts")
+                },
+                "title": in_language(item["experiment"], language),
+                "name": analysis_name(item["name"], item["nameParts"], language),
             }
             for item in self._opened_analyses
         ]
@@ -1392,18 +1502,24 @@ class Runs(Bridge):
         offers = self._experiments.offers if self._experiments is not None else []
         return {
             **_declared_labels(offers),
-            **_analysis_labels(self._analysis_specs, self._context.language),
+            **_analysis_labels(self._offered_specs, self._context.language),
         }
+
+    def _choices(self) -> dict[str, dict[str, Mapping[str, object]]]:
+        """The declared labels of the values of choice parameters, for the app's language."""
+        return _choice_words(self._offered_specs, self._context.language)
 
     def _rebuild_rows(self) -> None:
         """The rows again, in the app's language and with the declared labels known now."""
         active, language = self._active_read(self._going_listed), self._context.language
-        declared = self._declared()
+        declared, choices = self._declared(), self._choices()
         rows = [
-            _row(summary, active, language, declared) for summary in self._summaries
+            _row(summary, active, language, declared, choices)
+            for summary in self._summaries
         ]
         haystacks = [
-            _haystack(summary, language, declared) for summary in self._summaries
+            _haystack(summary, language, declared, choices)
+            for summary in self._summaries
         ]
         self._set_latest(self._latest_summaries)
         if rows != self._all or haystacks != self._haystacks:
@@ -1413,6 +1529,7 @@ class Runs(Bridge):
     def relabel(self) -> None:
         """The app's language changed: the list's and the open run's experiment names and the
         plots' column names in it."""
+        self._relabels += 1
         if self._plots:
             for built in self._plots:
                 built.relabel(self._context.language)
@@ -1420,12 +1537,14 @@ class Runs(Bridge):
             self.renew("plots", self._entries())
         self._rebuild_rows()
         if self.opened and (
-            self.opened.get("title") != self._shown_title()
+            self.opened.get("name") != self._shown_name()
+            or self.opened.get("title") != self._shown_title()
             or self.opened.get("analyses") != self._shown_analyses()
             or self.opened.get("parameters") != self._shown_parameters()
         ):
             self.opened = {
                 **self.opened,
+                "name": self._shown_name(),
                 "title": self._shown_title(),
                 "analyses": self._shown_analyses(),
                 "parameters": self._shown_parameters(),
@@ -1437,13 +1556,17 @@ class Runs(Bridge):
         self._drop_plots()
         self._plots = [self._feed(spec) for spec in found["plots"]]
         self._opened_title = found["opened"]["title"]
+        self._opened_name = found["opened"]["name"]
+        self._opened_name_parts = found["opened"]["nameParts"]
         self._opened_parameters = found["opened"]["parameters"]
         self._opened_declared = found["declared"]
+        self._opened_choices = found["choices"]
         self._opened_analyses = found["analyses"]
         self._opened_folder = Path(found["opened"]["folder"])
         self.assign(
             opened={
-                **found["opened"],
+                **{k: v for k, v in found["opened"].items() if k != "nameParts"},
+                "name": self._shown_name(),
                 "title": self._shown_title(),
                 "analyses": self._shown_analyses(),
                 "parameters": self._shown_parameters(),
@@ -1528,10 +1651,14 @@ class Runs(Bridge):
                 changed = replace(summary, notes=text)
                 self._summaries[index] = changed
                 self._all[index] = _row(
-                    changed, active, self._context.language, self._declared()
+                    changed,
+                    active,
+                    self._context.language,
+                    self._declared(),
+                    self._choices(),
                 )
                 self._haystacks[index] = _haystack(
-                    changed, self._context.language, self._declared()
+                    changed, self._context.language, self._declared(), self._choices()
                 )
                 self._apply_filter(force=True)
                 break
@@ -1728,7 +1855,7 @@ class Runs(Bridge):
         pending = self._opening
         self.drop_launches("open")
         active, language = self._active(), self._context.language
-        declared = self._declared()
+        declared, choices = self._declared(), self._choices()
         for index, summary in enumerate(self._summaries):
             new = moves.get(summary.folder)
             if new is not None:
@@ -1736,8 +1863,8 @@ class Runs(Bridge):
                 if str(summary.folder) in self._refs:
                     self._refs[str(new)] = self._refs.pop(str(summary.folder))
                 self._summaries[index] = changed
-                self._all[index] = _row(changed, active, language, declared)
-                self._haystacks[index] = _haystack(changed, language, declared)
+                self._all[index] = _row(changed, active, language, declared, choices)
+                self._haystacks[index] = _haystack(changed, language, declared, choices)
         texts = {str(old): str(new) for old, new in moves.items()}
         self.selection = [texts.get(one, one) for one in self.selection]
         if self._anchor in texts:
@@ -1746,13 +1873,19 @@ class Runs(Bridge):
         if opened is not None and opened in moves:
             new = moves[opened]
             self._opened_folder = new
+            if "name" in fields:
+                self._opened_name = fields["name"]
+                self._opened_name_parts = fields.get(
+                    "name_parts", self._opened_name_parts
+                )
             self.opened = {
                 **self.opened,
                 "folder": str(new),
                 "folderName": new.name,
                 "exports": _exports_of(new),
                 **self._place(new),
-                **fields,
+                **{k: v for k, v in fields.items() if k not in ("name_parts",)},
+                "name": self._shown_name(),
             }
         self._apply_filter(force=True)
         if pending is not None:
@@ -1796,6 +1929,18 @@ class Runs(Bridge):
             return
         if self._refuse_busy("edit", [path]):
             return
+        # the name the app showed for an analysis result is not a new name: the record keeps its own
+        shown = next((s for s in self._summaries if s.folder == path), None)
+        fields: dict[str, Any] = {"name": name.strip()}
+        if (
+            shown is not None
+            and shown.name_parts
+            and name.strip()
+            == analysis_name(shown.name, shown.name_parts, self._context.language)
+        ):
+            name = fields["name"] = shown.name
+        elif shown is not None and name.strip() != shown.name:
+            fields["name_parts"] = {}  # a name typed: the core drops the parts
         try:
             new = tidy.edit_run(
                 path, name=name, sample=sample, notes=notes, active=self._active()
@@ -1804,7 +1949,7 @@ class Runs(Bridge):
             self._refuse("edit", error)
             return
         # a run left running is completed by the core: the list is read again anyway
-        self._follow({path: new}, name=name.strip(), sample=sample.strip(), notes=notes)
+        self._follow({path: new}, sample=sample.strip(), notes=notes, **fields)
         self.done.emit("edit", str(new))
 
     @action("move", "QVariantList", str)

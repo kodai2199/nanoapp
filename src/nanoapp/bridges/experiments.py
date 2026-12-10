@@ -26,7 +26,7 @@ from nanoapp.bridges.base import Bridge, action, one_line, refusal, refuse, stat
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.finder import fold
-from nanoapp.bridges.runs import _value_and_unit
+from nanoapp.bridges.runs import _choice_label, _labelled, _value_and_unit
 from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.experiments")
@@ -116,7 +116,9 @@ def _offer_map(
     }
 
 
-def _last_map(offer: Offer | None, last: Mapping | None) -> dict[str, Any]:
+def _last_map(
+    offer: Offer | None, last: Mapping | None, language: str = "en"
+) -> dict[str, Any]:
     """The parameters of the last used experiment's last run in the project, as the Runs list's
     `values` say them (`name`, `value`, `unit`) and the sample; {} for none. Files are left out."""
     if offer is None or last is None:
@@ -131,6 +133,7 @@ def _last_map(offer: Offer | None, last: Mapping | None) -> dict[str, Any]:
             {
                 "name": name,
                 **_value_and_unit(value, spec.get("unit")),
+                **_labelled(_choice_label(spec.get("choice_labels"), value, language)),
             }
         )
     return {"values": shown, "sample": str(last["sample"])}
@@ -417,7 +420,7 @@ class Experiments(Bridge):
             (o.ref for o in found if plain_text(o.name) == newest and not o.problem), ""
         )
         self.lastUsed = last
-        values = _last_map(fresh.get(last), self._last_read)
+        values = _last_map(fresh.get(last), self._last_read, self._context.language)
         self.lastParameters = values
 
     def _read_done(self, outcome: Any, number: int = 0) -> None:

@@ -38,14 +38,8 @@ from nanoapp_core.datafolder import (
     _resolved,
     is_run,
 )
-from nanoapp_core.record import (
-    RUN_FILE,
-    RecordFormatError,
-    check_format,
-    read_json,
-    read_record,
-    write_json,
-)
+from nanoapp_core.record import RUN_FILE, RecordFormatError, check_format, read_record
+from nanoapp_core.jsonio import read_json, write_json
 
 __all__ = [
     "NAME_LIMIT",

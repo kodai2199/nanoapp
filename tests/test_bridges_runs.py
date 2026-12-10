@@ -8,7 +8,8 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Signal
 
 from tests.runs_support import runs_module
-from nanoapp_core.record import RECORD_FORMAT, write_json
+from nanoapp_core.record import RECORD_FORMAT
+from nanoapp_core.jsonio import write_json
 
 from tests.bridges_support import until
 from tests.runs_support import paths, quick_run, stamp

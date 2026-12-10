@@ -22,10 +22,9 @@ from nanoapp_core.record import (
     SETTINGS_FORMAT,
     RecordFormatError,
     check_format,
-    read_json,
     read_record,
-    write_json,
 )
+from nanoapp_core.jsonio import read_json, write_json
 
 __all__ = [
     "SETTINGS",

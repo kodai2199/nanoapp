@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from nanoapp_core.record import read_json
+from nanoapp_core.jsonio import read_json
 
 from tests.bridges_support import until
 from tests.runs_support import PROJECT, paths, signals

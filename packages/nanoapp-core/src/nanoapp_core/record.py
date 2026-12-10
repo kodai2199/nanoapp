@@ -13,6 +13,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO
 
+from nanoapp_core.jsonio import read_json, write_json
+
 RECORD_FORMAT = 3
 SETTINGS_FORMAT = 1  # settings.json files, which are not records
 RUN_FILE = "run.json"
@@ -41,9 +43,6 @@ COMMON_KEYS = (
 )
 ENDING_KEYS = ("state", "ended", "error", "ran", "problems", "points")
 
-_REPLACE_TRIES = 6  # the first try and five more, 50 ms apart
-_REPLACE_PAUSE = 0.05
-
 _LEVELS = frozenset({"debug", "info", "warning", "error"})
 
 
@@ -65,36 +64,6 @@ def local_offset() -> str:
     """The machine's current UTC offset as ``+01:00``."""
     stamp = datetime.now().astimezone().isoformat(timespec="seconds")
     return stamp[-6:]
-
-
-def write_json(path: Path, data: Mapping) -> None:
-    """Write ``data`` to ``path`` whole or not at all: a temp file beside it, fsync, then replace."""
-    temp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    try:
-        with open(temp, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-            f.write("\n")
-            f.flush()
-            os.fsync(f.fileno())
-        for attempt in range(_REPLACE_TRIES):
-            try:
-                os.replace(temp, path)
-                break
-            except (
-                PermissionError
-            ):  # Windows: another reader or a scanner holds the file for a moment
-                if attempt == _REPLACE_TRIES - 1:
-                    raise
-                time.sleep(_REPLACE_PAUSE)
-    except BaseException:
-        temp.unlink(missing_ok=True)
-        raise
-
-
-def read_json(path: Path) -> dict:
-    """Read a JSON file written by ``write_json``."""
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
 
 
 # The record as the rest of the program reads it: the common part, and one source block.

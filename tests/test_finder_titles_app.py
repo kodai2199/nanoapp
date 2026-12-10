@@ -9,7 +9,8 @@ from typing import Any
 
 import pytest
 
-from nanoapp_core.record import RUN_FILE, write_json
+from nanoapp_core.record import RUN_FILE
+from nanoapp_core.jsonio import write_json
 from tests.bridges_support import Set, until
 
 pytest_plugins = ("tests.bridges_support",)

@@ -1745,7 +1745,7 @@
     </message>
     <message>
         <source>%1 is bound to %2, which this PC does not have</source>
-        <translation>%1 è legato a %2, che questo computer non ha</translation>
+        <translation>%1 indica %2, che questo computer non ha</translation>
     </message>
     <message>
         <source>%1 refused the run.</source>

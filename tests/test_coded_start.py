@@ -67,7 +67,7 @@ WORDED = [
         "instrument-absent",
         ("gate", "smu9"),
         "gate is bound to smu9, which this PC does not have",
-        "gate è legato a smu9, che questo computer non ha",
+        "gate indica smu9, che questo computer non ha",
     ),
     (
         "instrument-not-connected",

@@ -18,6 +18,7 @@ import pytest
 
 from nanoapp_core import record, runcontrol
 from nanoapp_core import runner as runner_module
+from nanoapp_core.jsonio import read_json
 from nanoapp_core.errors import BenchRefused, RunRefused, Refused, StoppedBeforeStart
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runstate import RunState
@@ -716,19 +717,19 @@ def test_notes_are_changed_during_a_run_and_after_it(control):
     b.voltage()
     folder = b.rc.view().folder
     b.rc.set_notes("while it ran")
-    assert record.read_json(folder / "run.json")["notes"] == "while it ran"
+    assert read_json(folder / "run.json")["notes"] == "while it ran"
     assert b.rc.view().request.notes == "while it ran"
     assert b.rc.stop()
     b.rc.wait(WAIT)
     b.settled()
-    assert record.read_json(folder / "run.json")["notes"] == "while it ran"
+    assert read_json(folder / "run.json")["notes"] == "while it ran"
     b.rc.set_notes("after")  # a small thread writes it: the call does not wait
     assert b.rc.view().request.notes == "after"
     until(
-        lambda: record.read_json(folder / "run.json")["notes"] == "after",
+        lambda: read_json(folder / "run.json")["notes"] == "after",
         "the notes on disk",
     )
-    assert record.read_json(folder / "run.json")["state"] == "aborted"
+    assert read_json(folder / "run.json")["state"] == "aborted"
 
 
 def test_notes_with_no_run_are_refused(control):
@@ -834,7 +835,7 @@ def test_a_role_without_limits_refuses_the_start_until_it_is_accepted(
     result = run_to_the_end(b, tagged())
     assert result.state is RunState.DONE
     assert b.rc.view().no_limits == ("drain",)
-    assert record.read_json(result.folder / "run.json")["source"]["bench"]["no_limits"][
+    assert read_json(result.folder / "run.json")["source"]["bench"]["no_limits"][
         "instruments"
     ]
 

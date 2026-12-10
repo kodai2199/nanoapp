@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core.export import export_run_list
-from nanoapp_core.record import LOG, RECORD_FORMAT, RUN_FILE, read_json, write_json
+from nanoapp_core.record import LOG, RECORD_FORMAT, RUN_FILE
+from nanoapp_core.jsonio import read_json, write_json
 from nanoapp_core.datafolder import DataFolder, last_parameters, set_notes
 
 

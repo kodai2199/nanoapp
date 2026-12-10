@@ -17,7 +17,8 @@ from typing import Any
 
 import pytest
 from nanoapp_core import table
-from nanoapp_core.record import RECORD_FORMAT, RecordWriter, write_json
+from nanoapp_core.record import RECORD_FORMAT, RecordWriter
+from nanoapp_core.jsonio import write_json
 from nanoapp.bridges.runs import Runs
 
 from tests.bridges_support import Set, make_project, until

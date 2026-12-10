@@ -42,6 +42,7 @@ from nanoapp_core.record import BenchSnapshot, Inputs, RecordFormatError, read_r
 from nanoapp_core.runcontrol import Guard
 from nanoapp_core.runner import Event, Pick, Runner, SaveTo, _channel_text, _offered
 from nanoapp_core.runstate import RunResult, RunState
+from nanoapp_core.service import Service
 from nanoapp_core.settings import instruments_path
 from nanoapp_core.table import StoredRun, open_run
 
@@ -774,7 +775,7 @@ class _CtrlC:
         self._presses: list[int] = []
         self._done = threading.Event()
         self._old = None
-        self._thread: threading.Thread | None = None
+        self._thread: Service | None = None
         self.gave_up = False
 
     def __enter__(self) -> "_CtrlC":
@@ -785,9 +786,7 @@ class _CtrlC:
             return self
         self._old = old if old is not None else signal.default_int_handler
         signal.signal(signal.SIGINT, self._handler)
-        self._thread = threading.Thread(
-            target=self._watch, name="cli-ctrl-c", daemon=True
-        )
+        self._thread = Service(self._watch, name="cli-ctrl-c")
         self._thread.start()
         return self
 

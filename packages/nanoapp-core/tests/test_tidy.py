@@ -10,7 +10,8 @@ import pytest
 
 from nanoapp_core import tidy
 from nanoapp_core.datafolder import DataFolder, Settings
-from nanoapp_core.record import RECORD_FORMAT, RUN_FILE, read_json, write_json
+from nanoapp_core.record import RECORD_FORMAT, RUN_FILE
+from nanoapp_core.jsonio import read_json, write_json
 from nanoapp_core.tidy import Refused, edit_run, move_runs, rename_project, trail
 
 

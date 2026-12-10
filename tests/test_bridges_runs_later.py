@@ -7,7 +7,7 @@ import threading
 from pathlib import Path
 
 import pytest
-from nanoapp_core.record import read_json
+from nanoapp_core.jsonio import read_json
 from tests.bridges_support import settle, until
 from tests.runs_support import make_record_run, signals
 

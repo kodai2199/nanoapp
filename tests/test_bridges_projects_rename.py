@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core.datafolder import DataFolder
-from nanoapp_core.record import RUN_FILE, read_json
+from nanoapp_core.record import RUN_FILE
+from nanoapp_core.jsonio import read_json
 from nanoapp_core import tidy
 from nanoapp_core.tidy import trail
 

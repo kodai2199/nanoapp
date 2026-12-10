@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 from nanoapp.bridges import settings as settings_module
-from nanoapp_core.record import RecordWriter, write_json
+from nanoapp_core.record import RecordWriter
+from nanoapp_core.jsonio import write_json
 from nanoapp_core.datafolder import SETTINGS, DataFolder
 
 from tests.bridges_support import Set, collect, make_run

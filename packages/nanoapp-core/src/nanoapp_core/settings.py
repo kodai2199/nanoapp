@@ -11,7 +11,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from nanoapp_core.record import SETTINGS_FORMAT, read_json, write_json
+from nanoapp_core.record import SETTINGS_FORMAT
+from nanoapp_core.jsonio import read_json, write_json
 
 SETTINGS_FILE = "settings.json"
 LOG_FILE = "nanoapp.log.jsonl"

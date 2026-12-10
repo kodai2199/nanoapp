@@ -18,10 +18,9 @@ from nanoapp_core.record import (
     Inputs,
     Record,
     RecordFormatError,
-    read_json,
     read_record,
-    write_json,
 )
+from nanoapp_core.jsonio import read_json, write_json
 from nanoapp_core.table import open_run
 from nanoapp_core.tidy import Refused, edit_run
 

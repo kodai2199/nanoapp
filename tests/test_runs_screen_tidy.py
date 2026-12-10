@@ -13,7 +13,7 @@ import pytest
 from PySide6.QtCore import Q_ARG, QMetaObject, QPointF, Qt
 from PySide6.QtTest import QTest
 
-from nanoapp_core.record import read_json
+from nanoapp_core.jsonio import read_json
 from tests.bridges_support import until
 from tests.item_walk import checked
 from tests.runs_screen_support import Make, RunsScreen

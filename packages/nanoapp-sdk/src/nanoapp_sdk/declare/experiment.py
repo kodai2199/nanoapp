@@ -446,10 +446,11 @@ def experiment(
     none may be listed twice. A ``when`` of a parameter must name another parameter, and
     its values must fit that parameter.
 
-    ``analyses`` lists the ids of the analyses this experiment suggests: ``"<module>:<object>"``
-    for one in this plugin, ``"<plugin>:<module>:<object>"`` for one in another
-    (``analyses=("fet-analyses:fet_analyses:threshold_voltage",)``); the app offers them
-    first for its runs.
+    ``analyses`` lists the ids of the analyses this experiment suggests: ``"<name>"`` for one
+    in this plugin, ``"<plugin>:<name>"`` for one in another, where ``<name>`` is the
+    analysis's function name (``analyses=("fet-analyses:threshold_voltage",)``); the app
+    offers them first for its runs. A suggestion of a plugin that is not installed is
+    skipped; ``sync`` and ``check`` refuse an unknown name in this plugin.
 
     Every mistake raises ``DeclarationError`` when the file is loaded. The message starts
     with the file name and the function's line (``transfer.py:12``), names the argument
@@ -605,12 +606,12 @@ def _check_in_name(in_name, parameters, refuse) -> list:
     return listed
 
 
-_ANALYSIS_ID = re.compile(r"[^:\s]+(:[^:\s]+){1,2}")
+_ANALYSIS_ID = re.compile(r"([^:\s]+:)?[^\W\d]\w*")
 
 
 def _check_analyses(analyses, refuse) -> list:
     """The analysis ids ``analyses`` lists, right, or ``refuse(message)``."""
-    example = '("fet_analyses:threshold_voltage",)'
+    example = '("fet-analyses:threshold_voltage",)'
     if isinstance(analyses, str) or not isinstance(analyses, (list, tuple)):
         refuse(
             f"analyses must be a tuple of analysis ids such as {example}; got {analyses!r}"
@@ -619,8 +620,8 @@ def _check_analyses(analyses, refuse) -> list:
     for item in analyses:
         if not isinstance(item, str) or not _ANALYSIS_ID.fullmatch(item):
             refuse(
-                "analyses must list analysis ids, '<module>:<object>' (in this plugin) "
-                f"or '<plugin>:<module>:<object>', such as {example}; got {item!r}"
+                "analyses must list analysis ids, '<name>' (in this plugin) "
+                f"or '<plugin>:<name>', such as {example}; got {item!r}"
             )
         if item in listed:
             refuse(f"analyses lists '{item}' twice")

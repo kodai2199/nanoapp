@@ -7,6 +7,7 @@ Only ``declared_from_code``, ``sync``, ``check`` and ``check_plugin`` load its c
 from __future__ import annotations
 
 import copy
+import difflib
 import importlib
 import re
 import sys
@@ -456,8 +457,44 @@ def declared_from_code(folder) -> list:
         >>> [(block["entry"], block["kind"]) for block in blocks]
         [('demo_plugin:demo', 'experiment')]
     """
-    blocks = [describe(entry, obj) for entry, obj in load(folder).items()]
+    objects = load(folder)
+    _check_analysis_ids(objects, _read(folder)["name"], _pyproject(folder))
+    blocks = [describe(entry, obj) for entry, obj in objects.items()]
     return strings.merge(blocks, strings.read(folder), folder)
+
+
+def _check_analysis_ids(objects: dict, plugin: str, path: Path) -> None:
+    """``ManifestError`` when two analyses of the plugin are called alike (an analysis is
+    named by its function name), or an experiment suggests an analysis of this plugin
+    that is not there or writes this plugin's name in front of it."""
+    names: dict[str, str] = {}
+    for entry, obj in objects.items():
+        if obj.__nanoapp__.kind == "analysis":
+            name = entry.partition(":")[2]
+            if name in names:
+                raise ManifestError(
+                    f"{path}: the analyses '{names[name]}' and '{entry}' are both called "
+                    f"'{name}'; an experiment names an analysis by its function name, so "
+                    "rename one"
+                )
+            names[name] = entry
+    for entry, obj in objects.items():
+        for wanted in getattr(obj.__nanoapp__, "analyses", ()):
+            owner, colon, name = wanted.rpartition(":")
+            if colon and owner != plugin:
+                continue  # another plugin: the core finds it, or skips it
+            if colon:
+                raise ManifestError(
+                    f"{path}: entry '{entry}': analyses lists '{wanted}'; an analysis of "
+                    f"this plugin is written '{name}' alone"
+                )
+            if name not in names:
+                near = difflib.get_close_matches(name, names, n=1)
+                hint = f"; did you mean '{near[0]}'?" if near else ""
+                raise ManifestError(
+                    f"{path}: entry '{entry}': analyses lists '{wanted}', but this plugin "
+                    f"declares no analysis of that name{hint}"
+                )
 
 
 def load(folder) -> dict:

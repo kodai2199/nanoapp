@@ -1432,9 +1432,8 @@ class Runner:
                 "python": platform.python_version(),
             },
         }
-        if (
-            save.name_parts
-        ):  # the English `name` stays for the command line and older readers
+        # the English `name` stays for the command line and older readers
+        if save.name_parts:
             record["name_parts"] = dict(save.name_parts)
         bench = {
             "roles": self._record_roles(entry, run, kinds),

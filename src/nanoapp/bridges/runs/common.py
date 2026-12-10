@@ -6,10 +6,15 @@ import logging
 import re
 from collections.abc import Collection
 from pathlib import Path
+from typing import Any
 
 from nanoapp.bridges.context import AnyFolder, AppContext
 
 log = logging.getLogger("nanoapp.runs")
+
+
+def _nothing(*args: Any, **fields: Any) -> None:
+    """What a released part calls in place of the bridge."""
 
 
 # How a record's state shows in the list; a state not named here counts as failed.

@@ -9,7 +9,7 @@ destroyed there).
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -105,6 +105,7 @@ class Runs(Bridge):
         self._relabels = 0
         self._shut = False
         self._released = False
+        self._heard: list[tuple[Any, Callable[..., None]]] = []
         # The parts, each owning its state; they meet only through what is passed here.
         self._labels = Labels(context)
         self._list = RunList(
@@ -145,10 +146,15 @@ class Runs(Bridge):
             self._writes,
             self._active,
         )
-        shell.projectChanged.connect(self._sync)
-        shell.userChanged.connect(self._sync)
-        shell.sectionChanged.connect(self._section_changed)
+        self.listen(shell.projectChanged, self._sync)
+        self.listen(shell.userChanged, self._sync)
+        self.listen(shell.sectionChanged, self._section_changed)
         self._sync()
+
+    def listen(self, signal: Any, slot: Callable[..., None]) -> None:
+        """Connect `signal` to `slot` (of the bridge or of a part); `release()` disconnects it."""
+        signal.connect(slot)
+        self._heard.append((signal, slot))
 
     # What the parts publish.
 
@@ -392,7 +398,7 @@ class Runs(Bridge):
         user = self._shell.current_user()
         within = user.folder if user is not None else None
         trash = core_analyses.system_trash()
-        self._opened.opening = path
+        self._opened.start_opening(path)
         plugins = plugin_folders_of(self._context)  # read here: a job holds no QObject
         self._writes.launch(
             "open",
@@ -408,7 +414,7 @@ class Runs(Bridge):
             self.reload()
 
     def _open_failed(self, error: BaseException) -> None:
-        self._opened.opening = None
+        self._opened.stop_opening()
         self.refused.emit("open", _code_of(error), one_line(error))
 
     def _clear_opened(self) -> None:
@@ -704,19 +710,18 @@ class Runs(Bridge):
         if self._released:
             return
         self._released = True
-        self._opened.release()
-        self._list.release()
-        self._selection.release()
-        # The parts hold callbacks into this bridge: let them go, or only a cyclic collection
-        # (on whichever thread) would free it.
-        for signal, slot in (
-            (self._shell.projectChanged, self._sync),
-            (self._shell.userChanged, self._sync),
-            (self._shell.sectionChanged, self._section_changed),
-        ):
+        for signal, slot in self._heard:
             try:
                 signal.disconnect(slot)
             except RuntimeError, TypeError:
                 pass
-        del self._tidy, self._writes, self._opened, self._list, self._selection
-        del self._labels
+        self._heard = []
+        # The parts stay, emptied (a slot called late finds nothing); their callbacks go into
+        # this bridge: let them go, or only a cyclic collection (on whichever thread) would
+        # free it.
+        self._opened.release()
+        self._list.release()
+        self._selection.release()
+        self._labels.release()
+        self._writes.release()
+        self._tidy.release()

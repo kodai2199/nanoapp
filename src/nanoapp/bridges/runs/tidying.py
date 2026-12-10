@@ -13,7 +13,7 @@ from nanoapp_core.names import folder_name
 from nanoapp.bridges._text import analysis_name
 from nanoapp.bridges.base import one_line
 from nanoapp.bridges.context import AnyFolder, AppContext
-from nanoapp.bridges.runs.common import _CODES, _is_active
+from nanoapp.bridges.runs.common import _CODES, _is_active, _nothing
 from nanoapp.bridges.runs.opened import OpenedRun
 from nanoapp.bridges.runs.rowlist import RunList
 from nanoapp.bridges.runs.writes import Writes
@@ -59,6 +59,20 @@ class Tidy:
         self._opened = opened
         self._writes = writes
         self._active = active
+
+    def release(self) -> None:
+        """The callbacks go into the bridge: let them go, or only a cyclic collection frees it."""
+        self._desk = Desk(
+            run_folder=lambda text: None,
+            refuse=_nothing,
+            done=_nothing,
+            follow_rows=_nothing,
+            drop_rows=_nothing,
+            reload=_nothing,
+            clear_opened=_nothing,
+            in_project_scope=lambda: False,
+        )
+        self._active = lambda: ()
 
     def _refuse(self, action: str, error: tidy.Refused) -> None:
         self._desk.refuse(action, _CODES.get(error.code, error.code), one_line(error))

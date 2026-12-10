@@ -10,8 +10,13 @@ from PySide6.QtCore import QObject
 
 from nanoapp.bridges._text import analysis_name, group_name, in_language
 from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.runs.common import _nothing
 from nanoapp.bridges.runs.reading import _exports_of, _worded_choice
 from nanoapp.plot import BuiltPlot
+
+
+def _no_project() -> None:
+    return None
 
 
 class OpenedRun:
@@ -28,14 +33,14 @@ class OpenedRun:
         renew_plots: Callable[[list[dict[str, Any]]], None],
     ) -> None:
         self._context = context
-        self._parent = parent  # the plots' parent
+        self._parent: QObject | None = parent  # the plots' parent
         self._project = project
         self._publish = publish
         self._renew_plots = renew_plots
         self.view: dict[str, Any] = {}  # what is published as `opened`
         self.log: list[Any] = []
         self.folder: Path | None = None
-        self.opening: Path | None = None  # the run an open job in flight reads
+        self._opening: Path | None = None  # the run an open job in flight reads
         self._name = ""  # the opened run's name as recorded, and its parts
         self._name_parts: Mapping[str, object] = {}
         self._title: object = ""  # the experiment's name in the record
@@ -49,6 +54,19 @@ class OpenedRun:
     def is_open(self) -> bool:
         return bool(self.view)
 
+    @property
+    def opening(self) -> Path | None:
+        """The run an open job in flight reads, or None."""
+        return self._opening
+
+    def start_opening(self, path: Path) -> None:
+        """An open job for `path` is launched."""
+        self._opening = path
+
+    def stop_opening(self) -> None:
+        """The open job in flight failed: no run is being opened."""
+        self._opening = None
+
     # Opening.
 
     def place(self, folder: Path) -> dict[str, Any]:
@@ -57,7 +75,7 @@ class OpenedRun:
 
     def read(self, found: Any) -> None:
         """An open job ended: show what it read."""
-        self.opening = None
+        self._opening = None
         self._drop_plots()
         self._plots = [self._feed(spec) for spec in found["plots"]]
         self._title = found["opened"]["title"]
@@ -78,7 +96,7 @@ class OpenedRun:
 
     def clear(self) -> None:
         """Leave the opened run (the caller has dropped the open job)."""
-        self.opening = None
+        self._opening = None
         if not (self.view or self._plots or self.log):
             return
         self.folder, self._analyses = None, []
@@ -87,7 +105,14 @@ class OpenedRun:
         self._publish(opened={}, plots=[], log=[])
 
     def release(self) -> None:
+        """Forget the run, its plots and the bridge it called, without publishing."""
         self._plots = []
+        self._opening = self.folder = None
+        self._analyses, self._declared, self.log = [], [], []
+        self.view = {}
+        self._parent = None
+        self._project = _no_project
+        self._publish = self._renew_plots = _nothing
 
     # What changes the card.
 
@@ -102,10 +127,11 @@ class OpenedRun:
     def relabel(self, rebuild_rows: Callable[[], None]) -> None:
         """The app's language changed: the plots' column names, and (after `rebuild_rows`)
         the card's words, in it."""
-        for built in self._plots:
-            built.relabel(self._context.language)
-        # series' labels and title words follow, in feeds too
-        self._renew_plots(self._entries())
+        if self._plots:
+            for built in self._plots:
+                built.relabel(self._context.language)
+            # series' labels and title words follow, in feeds too
+            self._renew_plots(self._entries())
         rebuild_rows()
         if self.view and any(
             self.view.get(key) != value for key, value in self._worded().items()

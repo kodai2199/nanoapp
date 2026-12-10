@@ -10,7 +10,7 @@ from typing import Any
 from nanoapp_core.datafolder import RunSummary
 
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.runs.common import active_read, active_runs
+from nanoapp.bridges.runs.common import _nothing, active_read, active_runs
 from nanoapp.bridges.runs.labels import Labels
 from nanoapp.bridges.runs.listing import _going, _haystack, _row, _words
 
@@ -189,6 +189,10 @@ class RunList:
     def release(self) -> None:
         self._summaries, self._all, self._haystacks = [], [], []
         self._show_rows([])
+        self._latest_summaries, self._refs, self._shown = [], {}, []
+        self._going_listed, self._going_latest = set(), set()
+        # the callbacks go into the bridge: let them go, or only a cyclic collection frees it
+        self._show_rows = self._show_total = self._show_latest = _nothing
 
     # Private.
 

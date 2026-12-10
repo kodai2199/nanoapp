@@ -31,7 +31,6 @@ class _RunsModules:
     _MODULES = (
         "bridge",
         "common",
-        "jobs",
         "labels",
         "listing",
         "opened",

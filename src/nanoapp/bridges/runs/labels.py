@@ -19,6 +19,7 @@ class Labels:
 
     def __init__(self, context: AppContext) -> None:
         self._context = context
+        self._changed: Callable[[], None] | None = None
         self._experiments: Any = None  # declared labels, once wired
         self._offered_specs: list[tuple[Any, list[Mapping[str, Any]]]] = []
 
@@ -30,7 +31,18 @@ class Labels:
         """Label the parameters with the labels `experiments` offers; `changed()` whenever
         its offers do."""
         self._experiments = experiments
+        self._changed = changed
         experiments.offersChanged.connect(changed)
+
+    def release(self) -> None:
+        """Stop hearing the offers; forget them and the specs."""
+        if self._experiments is not None and self._changed is not None:
+            try:
+                self._experiments.offersChanged.disconnect(self._changed)
+            except RuntimeError, TypeError:
+                pass
+        self._experiments = self._changed = None
+        self._offered_specs = []
 
     def offered_specs(self, specs: list[tuple[Any, list[Mapping[str, Any]]]]) -> None:
         """The analyses a list read found offered."""

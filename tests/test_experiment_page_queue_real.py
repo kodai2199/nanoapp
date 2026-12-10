@@ -109,7 +109,7 @@ def test_a_series_of_three_runs_from_the_queue_on_the_simulated_meter(
     shown = start_app(context=ctx)
     keys = Keys(shown)
     bench = ready_bench(shown, ctx)
-    pids = set(bench._live.pids())
+    pids = set(bench._life.live.pids())
     try:
         run = keys.run
         queue = shown.bridges.queue
@@ -159,7 +159,7 @@ def test_a_series_of_three_runs_from_the_queue_on_the_simulated_meter(
         keys.wait(lambda: len(keys.shown_items("runRow")) == 3, "three records in Runs")
     finally:
         # also when the body failed: no worker is left behind
-        pids |= set(bench._live.pids())
+        pids |= set(bench._life.live.pids())
         shown.bridges.shell.leaveProject()
         until(lambda: not bench.active, what="left")
     assert gone(sorted(pids)), f"workers left: {sorted(pids)}"
@@ -175,7 +175,7 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
     shown = start_app(context=ctx)
     keys = Keys(shown)
     bench = ready_bench(shown, ctx)
-    pids = set(bench._live.pids())
+    pids = set(bench._life.live.pids())
     try:
         run = keys.run
         queue = shown.bridges.queue
@@ -211,7 +211,7 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
         assert queue.waiting == 0 and not queue.held
         keys.wait(lambda: keys.shown_items("queueHold") == [], "no hold left")
     finally:
-        pids |= set(bench._live.pids())
+        pids |= set(bench._life.live.pids())
         shown.bridges.shell.leaveProject()
         until(lambda: not bench.active, what="left")
         assert gone(sorted(pids)), f"workers left: {sorted(pids)}"

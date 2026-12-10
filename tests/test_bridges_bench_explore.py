@@ -11,7 +11,7 @@ import pytest
 from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.views import LimitView, NotSafe, WalkView, ZeroView
 
-from nanoapp.bridges.bench import convert
+from nanoapp.bridges.bench.convert import convert
 from tests.bridges_support import (
     FakeFactory,
     FakeLive,
@@ -78,7 +78,7 @@ def zero_job_ended(bench_set: Set) -> None:
     """Wait, without delivering anything, until the bridge's zero task has ended: its result is
     then on its way and the bridge has not heard of it (the race of a zero ending at the
     moment a person decides)."""
-    task = bench_set.bench._task
+    task = bench_set.bench._life.task
     assert task is not None and task.kind == "zero"
     deadline = time.monotonic() + 20
     while not task.ended:
@@ -172,16 +172,16 @@ def test_the_estimate_is_read_again_by_a_timer_that_runs_only_while_zeroing(
     gate = threading.Event()
     live = started(bench_set, fake_live, zero_gate=gate, zero_seconds=30.0)
     bench = bench_set.bench
-    assert not bench._timer.isActive()
+    assert not bench._feed.timer.isActive()
     bench.zero()
-    assert bench._timer.isActive()
+    assert bench._feed.timer.isActive()
     live.zero_seconds = (
         3.0  # the core recomputes; no change is fired: the timer reads it
     )
     until(lambda: bench.zeroRemaining == 3, what="the timer to read the view")
     gate.set()
     until(lambda: not bench.zeroing, what="the timer to see the end")
-    assert bench.zeroRemaining == -1 and not bench._timer.isActive()
+    assert bench.zeroRemaining == -1 and not bench._feed.timer.isActive()
 
 
 def test_the_estimate_is_read_again_by_a_timer_that_runs_only_while_walking(
@@ -191,13 +191,13 @@ def test_the_estimate_is_read_again_by_a_timer_that_runs_only_while_walking(
         bench_set, fake_live, roles=(role(walk=WalkView(2.0, "walking", 9.0)),)
     )
     bench = bench_set.bench
-    assert bench._timer.isActive()
+    assert bench._feed.timer.isActive()
     live.current = replace(
         live.current, roles=(role(walk=WalkView(2.0, "walking", 2.0)),)
     )
     until(lambda: gate_role(bench_set)["walkRemaining"] == 2, what="the timer")
     live.current = replace(live.current, roles=(role(walk=None),))
-    until(lambda: not bench._timer.isActive(), what="the timer to stop")
+    until(lambda: not bench._feed.timer.isActive(), what="the timer to stop")
     assert gate_role(bench_set)["walkRemaining"] == -1
 
 
@@ -327,10 +327,10 @@ def test_cancel_leave_goes_back_to_the_bench_and_the_zero_goes_on(
     leaving(bench_set, live)
     live.fire()  # the core says the zero started
     until(lambda: bench.zeroRemaining == 8, what="the estimate")
-    assert bench._timer.isActive()
+    assert bench._feed.timer.isActive()
     bench.cancelLeave()
     assert not bench.closing and bench.active and not bench.stuck
-    assert not bench._close_timer.isActive()
+    assert not bench._life._close_timer.isActive()
     assert bench.zeroing and bench.zeroRemaining == 8  # the zero goes on in the core
     assert len(closing) == 2 and left == [] and bench_set.shell.project == "g"
     gate.set()
@@ -361,7 +361,7 @@ def test_leave_anyway_stops_waiting_closes_and_makes_the_change(
     assert live.called("close") == [()] and bench_set.shell.project == ""
     assert not bench.closing and not bench.active and not bench.stuck
     assert bench.notSafe == [] and len(fake_live.made) == 1
-    assert not bench._close_timer.isActive()
+    assert not bench._life._close_timer.isActive()
 
 
 def test_leave_anyway_while_the_close_is_slow_goes_on_when_it_ends(

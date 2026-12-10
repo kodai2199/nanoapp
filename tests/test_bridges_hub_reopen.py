@@ -47,7 +47,7 @@ def test_a_project_reopened_while_the_old_control_closes_gets_a_new_one(
     old.close_gate = gate
     run_set.base.shell.leaveProject()
     until(lambda: old.called("close"), what="the old control closing")
-    run_set.base.bench._close_timed_out()  # declared closed, the job goes on
+    run_set.base.bench._life._close_timed_out()  # declared closed, the job goes on
     until(lambda: not run_set.base.bench.closing, what="the bench closed")
     assert not old.closed_with[1:] and old.called("abandon") == []
     assert run_set.base.bench.hub.control is None

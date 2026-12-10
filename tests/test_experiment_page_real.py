@@ -149,7 +149,7 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     shown = start_app(context=ctx)
     keys = Keys(shown)
     bench = ready_bench(shown, ctx)
-    pids = set(bench._live.pids())
+    pids = set(bench._life.live.pids())
     run = keys.run
     until(
         lambda: any(
@@ -232,7 +232,7 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     )
     assert keys.points() > 0
 
-    pids |= set(bench._live.pids())
+    pids |= set(bench._life.live.pids())
     shown.bridges.shell.leaveProject()
     until(lambda: not bench.active, what="left")
     assert gone(sorted(pids)), f"workers left: {sorted(pids)}"

@@ -11,6 +11,13 @@ StartScreen 1.0 StartScreen.qml
 UserSelectScreen 1.0 UserSelectScreen.qml
 UpdateLine 1.0 UpdateLine.qml
 BenchScreen 1.0 BenchScreen.qml
+BenchHeader 1.0 Bench/BenchHeader.qml
+BenchChecklist 1.0 Bench/BenchChecklist.qml
+BenchBanners 1.0 Bench/BenchBanners.qml
+BenchInstruments 1.0 Bench/BenchInstruments.qml
+BenchRoles 1.0 Bench/BenchRoles.qml
+BenchDialogs 1.0 Bench/BenchDialogs.qml
+BenchRefusal 1.0 Bench/BenchRefusal.qml
 ExperimentsScreen 1.0 ExperimentsScreen.qml
 OverviewScreen 1.0 OverviewScreen.qml
 ExperimentPage 1.0 ExperimentPage.qml

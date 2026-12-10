@@ -440,6 +440,65 @@
     </message>
 </context>
 <context>
+    <name>BenchBanners</name>
+    <message>
+        <source>Close</source>
+        <translation>Chiudi</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <source>Opening the bench…</source>
+        <translation>Apertura del banco di misura…</translation>
+    </message>
+    <message>
+        <source>No instrument models to choose from</source>
+        <translation>Nessun modello di strumento tra cui scegliere</translation>
+    </message>
+    <message>
+        <source>Instrument models come in plugins. NanoApp looks for plugins in %1.</source>
+        <translation>I modelli di strumento arrivano con i plugin. NanoApp cerca i plugin in %1.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Aggiorna</translation>
+    </message>
+    <message>
+        <source>Show simulated instruments</source>
+        <translation>Mostra gli strumenti simulati</translation>
+    </message>
+    <message>
+        <source>Add an instrument</source>
+        <translation>Aggiungi uno strumento</translation>
+    </message>
+    <message>
+        <source>Find one, or give its address.</source>
+        <translation>Cercarlo, oppure indicare il suo indirizzo.</translation>
+    </message>
+    <message>
+        <source>Choose channels</source>
+        <translation>Scegli i canali</translation>
+    </message>
+    <message>
+        <source>Say which channel each role of the project uses.</source>
+        <translation>Indicare quale canale usa ogni ruolo del progetto.</translation>
+    </message>
+    <message>
+        <source>Set limits</source>
+        <translation>Imposta limiti</translation>
+    </message>
+    <message>
+        <source>The most each channel may be asked for.</source>
+        <translation>Il massimo che si può chiedere a ogni canale.</translation>
+    </message>
+</context>
+<context>
     <name>BenchChannelCard</name>
     <message>
         <source>None</source>
@@ -514,6 +573,67 @@
     </message>
 </context>
 <context>
+    <name>BenchChecklist</name>
+    <message>
+        <source>%1 %2</source>
+        <translation>%1 %2</translation>
+    </message>
+</context>
+<context>
+    <name>BenchHeader</name>
+    <message>
+        <source>Bench</source>
+        <translation>Banco di misura</translation>
+    </message>
+    <message>
+        <source>Opening the bench…</source>
+        <translation>Apertura del banco di misura…</translation>
+    </message>
+    <message>
+        <source>Not ready · %1</source>
+        <translation>Non pronto · %1</translation>
+    </message>
+    <message>
+        <source>Not ready</source>
+        <translation>Non pronto</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V · %1</source>
+        <translation>Tutte le uscite a 0 V · %1</translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation>Tutte le uscite a 0 V</translation>
+    </message>
+</context>
+<context>
+    <name>BenchInstruments</name>
+    <message>
+        <source>Instruments · this PC</source>
+        <translation>Strumenti · questo PC</translation>
+    </message>
+    <message>
+        <source>Instruments</source>
+        <translation>Strumenti</translation>
+    </message>
+    <message>
+        <source>Simulated</source>
+        <translation>Simulato</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+    <message>
+        <source>Instrument menu</source>
+        <translation>Menu dello strumento</translation>
+    </message>
+    <message>
+        <source>Add instrument</source>
+        <translation>Aggiungi strumento</translation>
+    </message>
+</context>
+<context>
     <name>BenchListMember</name>
     <message>
         <source>Zero</source>
@@ -576,6 +696,13 @@
     </message>
 </context>
 <context>
+    <name>BenchRoles</name>
+    <message>
+        <source>Roles · this project</source>
+        <translation>Ruoli · questo progetto</translation>
+    </message>
+</context>
+<context>
     <name>BenchScreen</name>
     <message>
         <source>find</source>
@@ -630,18 +757,6 @@
         <translation>applica</translation>
     </message>
     <message>
-        <source>Bench</source>
-        <translation>Banco di misura</translation>
-    </message>
-    <message>
-        <source>Opening the bench…</source>
-        <translation>Apertura del banco di misura…</translation>
-    </message>
-    <message>
-        <source>%1 %2</source>
-        <translation>%1 %2</translation>
-    </message>
-    <message>
         <source>open</source>
         <translation>apri</translation>
     </message>
@@ -658,96 +773,8 @@
         <translation>cerca</translation>
     </message>
     <message>
-        <source>Not ready · %1</source>
-        <translation>Non pronto · %1</translation>
-    </message>
-    <message>
-        <source>Not ready</source>
-        <translation>Non pronto</translation>
-    </message>
-    <message>
-        <source>Refresh</source>
-        <translation>Aggiorna</translation>
-    </message>
-    <message>
-        <source>Add instrument</source>
-        <translation>Aggiungi strumento</translation>
-    </message>
-    <message>
-        <source>Choose channels</source>
-        <translation>Scegli i canali</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Chiudi</translation>
-    </message>
-    <message>
-        <source>Try again</source>
-        <translation>Riprova</translation>
-    </message>
-    <message>
-        <source>Show simulated instruments</source>
-        <translation>Mostra gli strumenti simulati</translation>
-    </message>
-    <message>
-        <source>Add an instrument</source>
-        <translation>Aggiungi uno strumento</translation>
-    </message>
-    <message>
-        <source>Find one, or give its address.</source>
-        <translation>Cercarlo, oppure indicare il suo indirizzo.</translation>
-    </message>
-    <message>
-        <source>Say which channel each role of the project uses.</source>
-        <translation>Indicare quale canale usa ogni ruolo del progetto.</translation>
-    </message>
-    <message>
-        <source>Roles · this project</source>
-        <translation>Ruoli · questo progetto</translation>
-    </message>
-    <message>
-        <source>Set limits</source>
-        <translation>Imposta limiti</translation>
-    </message>
-    <message>
         <source>overview</source>
         <translation>panoramica</translation>
-    </message>
-    <message>
-        <source>All outputs to 0 V · %1</source>
-        <translation>Tutte le uscite a 0 V · %1</translation>
-    </message>
-    <message>
-        <source>All outputs to 0 V</source>
-        <translation>Tutte le uscite a 0 V</translation>
-    </message>
-    <message>
-        <source>No instrument models to choose from</source>
-        <translation>Nessun modello di strumento tra cui scegliere</translation>
-    </message>
-    <message>
-        <source>Instrument models come in plugins. NanoApp looks for plugins in %1.</source>
-        <translation>I modelli di strumento arrivano con i plugin. NanoApp cerca i plugin in %1.</translation>
-    </message>
-    <message>
-        <source>The most each channel may be asked for.</source>
-        <translation>Il massimo che si può chiedere a ogni canale.</translation>
-    </message>
-    <message>
-        <source>Instruments · this PC</source>
-        <translation>Strumenti · questo PC</translation>
-    </message>
-    <message>
-        <source>Instruments</source>
-        <translation>Strumenti</translation>
-    </message>
-    <message>
-        <source>Simulated</source>
-        <translation>Simulato</translation>
-    </message>
-    <message>
-        <source>Instrument menu</source>
-        <translation>Menu dello strumento</translation>
     </message>
 </context>
 <context>

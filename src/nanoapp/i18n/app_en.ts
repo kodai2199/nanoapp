@@ -440,6 +440,65 @@
     </message>
 </context>
 <context>
+    <name>BenchBanners</name>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opening the bench…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No instrument models to choose from</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instrument models come in plugins. NanoApp looks for plugins in %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show simulated instruments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add an instrument</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Find one, or give its address.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose channels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Say which channel each role of the project uses.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set limits</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The most each channel may be asked for.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>BenchChannelCard</name>
     <message>
         <source>None</source>
@@ -514,6 +573,67 @@
     </message>
 </context>
 <context>
+    <name>BenchChecklist</name>
+    <message>
+        <source>%1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BenchHeader</name>
+    <message>
+        <source>Bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opening the bench…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not ready · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All outputs to 0 V</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BenchInstruments</name>
+    <message>
+        <source>Instruments · this PC</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instruments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simulated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instrument menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add instrument</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>BenchListMember</name>
     <message>
         <source>Zero</source>
@@ -576,6 +696,13 @@
     </message>
 </context>
 <context>
+    <name>BenchRoles</name>
+    <message>
+        <source>Roles · this project</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>BenchScreen</name>
     <message>
         <source>find</source>
@@ -630,18 +757,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Bench</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Opening the bench…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>open</source>
         <translation type="unfinished"></translation>
     </message>
@@ -658,95 +773,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Not ready · %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not ready</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Refresh</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add instrument</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose channels</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Try again</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Show simulated instruments</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add an instrument</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Find one, or give its address.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Say which channel each role of the project uses.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Roles · this project</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Set limits</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>overview</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>All outputs to 0 V · %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>All outputs to 0 V</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No instrument models to choose from</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Instrument models come in plugins. NanoApp looks for plugins in %1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The most each channel may be asked for.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Instruments · this PC</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Instruments</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Simulated</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Instrument menu</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1405,7 +1432,7 @@
     </message>
     <message>
         <source>Start</source>
-        <translation type="unfinished">Start</translation>
+        <translation>Start</translation>
     </message>
     <message>
         <source>Queued: starts when %1 ends</source>
@@ -1445,7 +1472,7 @@
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished">Stop</translation>
+        <translation>Stop</translation>
     </message>
     <message>
         <source>Stop: outputs go to zero</source>

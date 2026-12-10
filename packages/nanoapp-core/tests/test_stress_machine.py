@@ -366,6 +366,20 @@ class FakeInstruments:
         return 0.0
 
 
+def lingering(before: set) -> list[str]:
+    """The `nanoapp-*` threads a scenario made and left (other tests' are not its own)."""
+    deadline = time.monotonic() + 2.0
+    while True:
+        left = [
+            t.name
+            for t in threading.enumerate()
+            if t.name.startswith("nanoapp-") and t not in before
+        ]
+        if not left or time.monotonic() > deadline:
+            return left
+        time.sleep(0.01)
+
+
 # --- one iteration -----------------------------------------------------------------------------
 
 
@@ -383,6 +397,7 @@ class Iteration:
     )
 
     def __init__(self, seed: int, folder: Path):
+        self.before = set(threading.enumerate())
         self.seed = seed
         self.folder = folder
         self.rng = random.Random(seed)
@@ -482,7 +497,7 @@ class Iteration:
                 found.append(f"a fake worker is still alive ({worker.name})")
             if not worker.finished():
                 found.append(f"a fake worker's thread is still running ({worker.name})")
-        left = self.lingering()
+        left = lingering(self.before)
         if left:
             found.append(f"threads left behind: {left}")
         began = {
@@ -509,17 +524,6 @@ class Iteration:
             if "ended" not in json.loads(path.read_text()):
                 found.append(f"a record was never closed: {path.parent.name}")
         return found
-
-    @staticmethod
-    def lingering() -> list[str]:
-        deadline = time.monotonic() + 2.0
-        while True:
-            left = [
-                t.name for t in threading.enumerate() if t.name.startswith("nanoapp-")
-            ]
-            if not left or time.monotonic() > deadline:
-                return left
-            time.sleep(0.01)
 
     def dump(self, path: Path) -> None:
         """Where every thread is, and what the machine thinks, for a hang."""
@@ -665,6 +669,7 @@ class ControlIteration:
     SHRUGGED = EXPECTED + (ValueError, TimeoutError)
 
     def __init__(self, seed: int, folder: Path, monkeypatch):
+        self.before = set(threading.enumerate())
         self.seed = seed
         self.folder = folder
         self.rng = random.Random(seed)
@@ -917,7 +922,7 @@ class ControlIteration:
                 found.append(f"a fake worker still alive ({worker.name})")
             if not worker.finished():
                 found.append(f"a fake worker's thread still running ({worker.name})")
-        left = Iteration.lingering()
+        left = lingering(self.before)
         if left:
             found.append(f"threads left behind: {left}")
         if not self.live.reclaims:

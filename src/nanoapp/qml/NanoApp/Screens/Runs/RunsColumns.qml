@@ -22,10 +22,14 @@ Item {
     readonly property real columnGap: probe.columnGap
     // Room kept at the right end of every row, for its menu button.
     readonly property int rightInset: probe.rightPadding
-    readonly property int nameColumn: Math.max(probe.nameBase, nameHead.wanted)
+    readonly property int nameMinWidth: Math.max(probe.nameBase, nameHead.wanted)
+    readonly property real nameNeed: nameProbe.implicitWidth
+    readonly property real nameColumn: probe.nameColumn
+    readonly property bool pointsFit: probe.pointsFit
     readonly property int sampleColumn: Math.max(probe.sampleBase, sampleHead.wanted)
     readonly property int pointsColumn: Math.max(probe.pointsBase, pointsHead.wanted)
-    readonly property int durationColumn: Math.max(probe.durationBase, durationHead.wanted)
+    // A duration is never cut: the column holds the longest (the digits are tabular, so the length says the width).
+    readonly property int durationColumn: Math.max(probe.durationBase, durationHead.wanted, Math.ceil(durationProbe.implicitWidth))
     readonly property int experimentMinWidth: Math.ceil(experimentHead.wanted)
     readonly property int projectMinWidth: Math.ceil(projectWord.implicitWidth)
     readonly property int projectWant: Math.min(Math.max(Math.ceil(projectProbe.implicitWidth), root.projectMinWidth), Theme.space7 * 4)
@@ -37,6 +41,11 @@ Item {
     readonly property var endingKinds: distinct(Runs.rows, row => row.ending + "|" + row.tags.join(","))
     readonly property var experimentKinds: distinct(Runs.rows, row => row.kind + "|" + row.experiment)
     readonly property int parametersMinWidth: Math.ceil(parametersHead.wanted)
+
+    // The few longest names: they stand for all of them in measuring the name column.
+    function longest(rows, count) {
+        return rows.slice().sort((a, b) => b.name.length - a.name.length).slice(0, count)
+    }
 
     function distinct(rows, key) {
         const seen = {}
@@ -123,6 +132,7 @@ Item {
         }
         Column {
             id: pointsHead
+            visible: probe.pointsOn
             text: qsTr("Points")
             horizontalAlignment: Text.AlignRight
             Layout.preferredWidth: root.pointsColumn
@@ -182,6 +192,34 @@ Item {
                 }
             }
         }
+        ColumnLayout {
+            id: nameProbe
+
+            Repeater {
+                model: root.longest(Runs.rows, 8)
+
+                AppLabel {
+                    required property var modelData
+
+                    text: modelData.name
+                    font.weight: Theme.weightBold
+                }
+            }
+        }
+        ColumnLayout {
+            id: durationProbe
+
+            Repeater {
+                model: root.distinct(Runs.rows, row => row.duration.length)
+
+                AppLabel {
+                    required property var modelData
+
+                    text: modelData.duration
+                    font.features: Theme.tabularDigits
+                }
+            }
+        }
         AppLabel {
             id: projectWord
 
@@ -227,7 +265,9 @@ Item {
         projectWidth: root.projectWant
         projectMinWidth: root.projectMinWidth
         parametersOn: probe.parametersFit
-        nameWidth: root.nameColumn
+        nameNeed: root.nameNeed
+        nameMinWidth: root.nameMinWidth
+        pointsOn: probe.pointsFit
         sampleWidth: root.sampleColumn
         pointsWidth: root.pointsColumn
         durationWidth: root.durationColumn

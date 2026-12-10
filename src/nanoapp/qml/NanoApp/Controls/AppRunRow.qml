@@ -7,7 +7,10 @@ import NanoApp.Theme
 // (`endingText` its word); `tags` are `{text, tone}` more tags after it ("Simulated", "No limits"). The
 // fixed columns keep their width, so rows line up with a header; the experiment and the parameters share the
 // rest and elide, the tags never do: the ending column is as wide as its tags need (up to a share of the row)
-// and a tag that does not fit beside the others wraps under them, the row growing.
+// and a tag that does not fit beside the others wraps under them, the row growing. A number is never cut:
+// the duration column is as wide as its longest. In a narrow row the name keeps a useful part of its width
+// (cut in the middle, so that names with the same beginning stay apart) while the parameters, then the
+// points, then the experiment give way.
 AppRow {
     id: root
 
@@ -36,12 +39,21 @@ AppRow {
     property int projectMinWidth: projectBase
     // In the selection of several runs: marked by a bar as well as by the colour.
     property bool marked: false
+    // The name column: at least the header word (`nameMinWidth`) and, of the widest name (`nameNeed`, up to
+    // `nameCap`), what `nameFloor` allows; it grows to the name before the experiment does.
     readonly property int nameBase: 40
-    property int nameWidth: nameBase
+    readonly property real nameFloor: Theme.space7 * 2
+    readonly property real nameCap: Theme.space7 * 5
+    property int nameMinWidth: nameBase
+    property real nameNeed: nameLabel.implicitWidth
+    readonly property real nameLeast: Math.max(nameMinWidth, Math.min(nameNeed, nameFloor))
     readonly property int sampleBase: 52
     property int sampleWidth: sampleBase
     readonly property int pointsBase: 44
     property int pointsWidth: pointsBase
+    // The Points column goes when the others, at their least, leave it no room (after the parameters): the
+    // screen reads `pointsFit` of its probe row and tells every row.
+    property bool pointsOn: true
     readonly property int durationBase: 48
     property int durationWidth: durationBase
     // Space between columns (the header's too): closes up to a least when the columns need the room, before any
@@ -59,12 +71,15 @@ AppRow {
     // In the list of all projects the Parameters column goes first when the others, at their least, do not fit:
     // the screen reads `parametersFit` of its probe row and tells every row (`parametersOn`).
     property bool parametersOn: true
-    readonly property bool parametersFit: fixedRoom - widthsLeast - parametersMinWidth - Theme.space2 * gapCount >= 0
+    readonly property bool parametersFit: fixedRoom - widthsLeastAll - parametersMinWidth - Theme.space2 * gapCountAll >= 0
+    readonly property bool pointsFit: fixedRoom - widthsLeastAll - Theme.space2 * gapCountAll >= 0
     // What the columns that never give way ask for, the gaps (the Parameters spot counts, filled or not) and
     // what the row has to give.
-    readonly property int gapCount: showProject ? 8 : 7
-    readonly property real widthsLeast: whenWidth + nameWidth + sampleWidth + pointsWidth + durationWidth + endingSingle
+    readonly property int gapCountAll: showProject ? 8 : 7
+    readonly property int gapCount: gapCountAll - (pointsOn ? 0 : 1)
+    readonly property real widthsLeastAll: whenWidth + nameLeast + sampleWidth + pointsWidth + durationWidth + endingSingle
         + experimentMinWidth + projectLeast
+    readonly property real widthsLeast: widthsLeastAll - (pointsOn ? 0 : pointsWidth)
     readonly property real fixedRoom: width - leftPadding - rightPadding
     readonly property real projectLeast: showProject ? projectMinWidth : 0
     // Short of room even with the gaps closed up and without Parameters (the smallest window, a long tag):
@@ -83,15 +98,19 @@ AppRow {
         - columnGap * gapCount)
     readonly property real projectColumn: showProject ? Math.ceil(Math.min(Math.max(projectWidth, projectFloor), projectFloor + projectSlack * 0.4)) : 0
     // What is left for the two once the fixed columns, the gaps and the parameters' least are paid.
-    readonly property real room: Math.max(0, width - leftPadding - rightPadding - whenWidth - nameWidth - sampleWidth
-        - pointsWidth - durationWidth - columnGap * gapCount - parametersFloor
+    readonly property real room: Math.max(0, width - leftPadding - rightPadding - whenWidth - nameLeast - sampleWidth
+        - (pointsOn ? pointsWidth : 0) - durationWidth - columnGap * gapCount - parametersFloor
         - projectColumn)
     // The ending takes what its tags need up to a share of that room (the rest wraps under); the
     // experiment takes its name in full up to what is left, so it is the last to elide, after the
     // parameters (which only get the rest) and the sample (a narrow column of its own).
-    readonly property real endingColumn: Math.ceil(Math.max(endingSingle, Math.min(endingNeed, room * endingShare)))
+    // The name takes its width first (what is left of the room once the ending and the experiment have their
+    // least), then the ending and the experiment share the rest.
+    readonly property real nameExtra: Math.max(0, Math.min(Math.min(nameNeed, nameCap) - nameLeast, room - endingSingle - experimentFloor))
+    readonly property real nameColumn: Math.ceil(nameLeast + nameExtra)
+    readonly property real endingColumn: Math.ceil(Math.max(endingSingle, Math.min(endingNeed, (room - nameExtra) * endingShare)))
     readonly property real endingShare: 0.5
-    readonly property real experimentColumn: Math.ceil(Math.max(experimentFloor, Math.min(experimentNeed, room - endingColumn)))
+    readonly property real experimentColumn: Math.ceil(Math.max(experimentFloor, Math.min(experimentNeed, room - nameExtra - endingColumn)))
     // Least width of the two columns that share the rest: the header sets them to its words.
     property int experimentMinWidth: 0
     property int parametersMinWidth: 0
@@ -180,11 +199,14 @@ AppRow {
             Layout.maximumWidth: root.projectColumn
         }
         AppLabel {
+            id: nameLabel
+
             objectName: "runName"
             text: root.runName
             font.weight: Theme.weightBold
-            Layout.preferredWidth: root.nameWidth
-            Layout.maximumWidth: root.nameWidth
+            elide: Text.ElideMiddle
+            Layout.preferredWidth: root.nameColumn
+            Layout.maximumWidth: root.nameColumn
         }
         AppLabel {
             objectName: "sample"
@@ -224,6 +246,7 @@ AppRow {
         }
         AppLabel {
             objectName: "points"
+            visible: root.pointsOn
             text: root.points
             horizontalAlignment: Text.AlignRight
             font.features: Theme.tabularDigits

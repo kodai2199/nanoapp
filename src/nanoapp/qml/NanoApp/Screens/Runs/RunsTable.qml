@@ -227,7 +227,9 @@ Rectangle {
                     parameters: RunWords.parameterSummary(modelData.values, Experiments.offers, modelData.experiment)
                     // the file has no count until the run ends: the one going says what the run bar says
                     points: String(modelData.ending === "running" && Run.busy ? (Run.progress >= 0 ? Run.doneCount : Run.points) : modelData.points)
-                    nameWidth: columns.nameColumn
+                    nameNeed: columns.nameNeed
+                    nameMinWidth: columns.nameMinWidth
+                    pointsOn: columns.pointsFit
                     sampleWidth: columns.sampleColumn
                     pointsWidth: columns.pointsColumn
                     durationWidth: columns.durationColumn

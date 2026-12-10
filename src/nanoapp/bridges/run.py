@@ -663,6 +663,15 @@ class LogModel(QAbstractListModel):
             self._rows, self._dropped = [], False
             self.endResetModel()
 
+    def keep(self) -> tuple[list[dict[str, Any]], bool]:
+        """What `restore` puts back: the lines, and whether the oldest were dropped."""
+        return list(self._rows), self._dropped
+
+    def restore(self, kept: tuple[list[dict[str, Any]], bool]) -> None:
+        self.beginResetModel()
+        self._rows, self._dropped = list(kept[0]), kept[1]
+        self.endResetModel()
+
     def append(self, lines: list[dict[str, Any]]) -> None:
         if not lines:
             return
@@ -818,6 +827,12 @@ class Run(Bridge):
             False  # the form's last check said yes (`canStart` adds the rest)
         )
         self._kept: tuple[Callable[[], None], bool] | None = None  # the way out asked
+        # what a start in hand replaced, to put back if it is refused: the run shown, its state,
+        # result and log
+        self._before_start: (
+            tuple[float | None, str, dict[str, Any], tuple[list[dict[str, Any]], bool]]
+            | None
+        ) = None
         self._leave_since = 0.0
         self._abandoning = False
         self._shown = _Shown()
@@ -2100,9 +2115,19 @@ class Run(Bridge):
     def _begin(self, control: Any, request: Request) -> None:
         self._starting = True
         self._ran_before = self.runRef
+        # the last run's end, result and log are not the new run's: gone from now, and back if
+        # this start is refused (`_start_ended`)
+        self._before_start = (
+            self._shown.started,
+            self.state,
+            self.result,
+            self._log.keep(),
+        )
+        self._pending_lines.clear()
+        self._log.clear()
         self._own_run(request.experiment)
         self._since_run = True
-        self._set(busy=True, locked=True)
+        self._set(busy=True, locked=True, state="starting", result={})
         self.launch(
             "start",
             lambda: control.start(request),
@@ -2134,10 +2159,15 @@ class Run(Bridge):
 
     def _start_ended(self, error: BaseException | None) -> None:
         self._starting = False
+        before, self._before_start = self._before_start, None
         self._sync_can_start()
         self._on_changed()  # the view is what says busy
         if error is None:
             return
+        if before is not None and self._shown.started == before[0]:  # no run began
+            self._log.restore(before[3])
+            if not self.busy:
+                self._set(state=before[1], result=before[2])
         # no run of ours began: the last one, or the one that goes (it refused us), stays the
         # page's it was
         view = self._view()
@@ -2501,6 +2531,10 @@ class Run(Bridge):
             return
         now = self.clock()
         final = view.state in FINAL
+        # the runner's last event comes while the core still holds the run (the loan is not back,
+        # the exports have not begun): the page has no ending to show yet, it still says what the
+        # run was doing, and no result that is not yet told whether it exports
+        ending = final and bool(view.busy) and exporting is None
         shown.run = view.run or shown.run
         shown.base, shown.at = view.elapsed, now
         shown.remaining = view.remaining
@@ -2508,9 +2542,14 @@ class Run(Bridge):
         done = view.done or 0
         total = view.total or 0
         busy = bool(view.busy) or self._starting
+        if self.busy and not busy and view.exporting and view.started is not None:
+            # the core let the run go and its exports go on: the record is whole (they write in
+            # the run's own `exports` folder and change no row), so the lists read it now, not
+            # when the exports are over: a row is never left on what it was before
+            self._runs.reload()
         self._let_go(busy)
         self._set(
-            state=view.state,
+            state=self.state if ending and self.state not in FINAL else view.state,
             busy=busy,
             locked=busy,
             runTitle=view.title or "",
@@ -2530,7 +2569,7 @@ class Run(Bridge):
             elapsed=float(view.elapsed),
             remaining=-1.0 if view.remaining is None else float(view.remaining),
         )
-        if final:
+        if final and not ending:
             self._set(result=self._result(view, exporting))
         running = busy and not final
         if running != self._tick_timer.isActive():
@@ -2912,6 +2951,7 @@ class Run(Bridge):
         self._shown = _Shown()
         self._told.clear()
         self._starting = False
+        self._before_start = None
         self._set(runRef="", runExperiment="")
         self._sync_shown()
         self._check_again = False

@@ -253,3 +253,101 @@ def test_the_windows_hints_are_made_from_its_actions(start_app: Start) -> None:
     assert [h["keys"] for h in hints] == [["Ctrl U"], ["Ctrl F"]]
     ctrl(app, key.Key_U)  # the hinted key does what it says
     app.wait_until(lambda: open_state(app, "newUserDialog"), "the new user dialog")
+
+
+STRICT = """
+Item {
+    id: page
+    objectName: "page"
+    anchors.fill: parent
+    focus: true
+    property var log: []
+    readonly property var problemsNow: kit.problems
+    Keys.onPressed: event => { event.accepted = kit.handle(event) }
+    AppActions {
+        id: kit
+        set: "x"
+        actions: [
+            { id: "pause", key: "Space", label: "pause", run: () => page.log.push("pause") },
+            { id: "start", key: "Ctrl+Return", label: "start", run: () => page.log.push("start") },
+            { id: "queue", key: "Ctrl+Shift+Return", label: "queue", enabled: false, shown: true, run: () => page.log.push("queue") },
+            { id: "stop", key: "Ctrl+.", label: "stop", run: () => page.log.push("stop") },
+            { id: "go", key: "Enter", label: "go", run: () => page.log.push("go") }
+        ]
+        sets: ({ "x": ["pause", "start", "queue", "stop", "go"] })
+    }
+}
+"""
+
+
+def test_shift_counts_for_space_and_not_for_punctuation(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(STRICT)
+    item = shown.find("page")
+    shift = Qt.KeyboardModifier.ShiftModifier
+    shown.key(Qt.Key.Key_Space, shift)
+    assert list(item.property("log").toVariant()) == []
+    shown.key(Qt.Key.Key_Space)
+    shown.key(Qt.Key.Key_Period, Qt.KeyboardModifier.ControlModifier | shift)
+    assert list(item.property("log").toVariant()) == ["pause", "stop"]
+
+
+def test_a_disabled_shift_action_absorbs_its_key(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(STRICT)
+    item = shown.find("page")
+    ctrl_mod = Qt.KeyboardModifier.ControlModifier
+    shift = Qt.KeyboardModifier.ShiftModifier
+    shown.key(Qt.Key.Key_Return, ctrl_mod | shift)
+    assert list(item.property("log").toVariant()) == []
+    shown.key(Qt.Key.Key_Return, ctrl_mod)
+    assert list(item.property("log").toVariant()) == ["start"]
+
+
+def test_enter_is_a_key_name_and_an_unreadable_name_is_a_problem(
+    show_window: Callable[..., Any], load_qml: Callable[..., Any]
+) -> None:
+    shown = show_window(STRICT)
+    item = shown.find("page")
+    assert item.property("problemsNow").toVariant() == []
+    shown.key(Qt.Key.Key_Return)
+    shown.key(Qt.Key.Key_Enter)
+    assert list(item.property("log").toVariant()) == ["go", "go"]
+    kit = load_qml(
+        "import QtQuick\nimport NanoApp.Controls\n"
+        'AppActions { objectName: "kit"; set: "x"; actions: ['
+        '{ id: "a", key: "Ctrl+Bogus", silent: true, run: () => {} }]; '
+        'sets: ({ "x": [] }) }'
+    )
+    assert kit.property("problems").toVariant() == [
+        "a: its key Ctrl+Bogus is not a key"
+    ]
+
+
+SHARED = """
+Item {
+    id: page
+    objectName: "page"
+    anchors.fill: parent
+    focus: true
+    property var log: []
+    Keys.onPressed: event => { event.accepted = kit.handle(event) }
+    AppActions {
+        id: kit
+        actions: [
+            { id: "off", key: "Shift+A", silent: true, enabled: false, run: () => page.log.push("off") },
+            { id: "on", key: "Shift+A", silent: true, run: () => page.log.push("on") }
+        ]
+    }
+}
+"""
+
+
+def test_a_disabled_shift_action_does_not_shadow_an_enabled_one_on_its_key(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(SHARED)
+    shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ShiftModifier)
+    assert list(shown.find("page").property("log").toVariant()) == ["on"]

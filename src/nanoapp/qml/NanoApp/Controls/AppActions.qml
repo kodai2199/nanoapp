@@ -25,9 +25,9 @@ QtObject {
     // False while something floats above the host: no key runs.
     property bool enabled: true
 
-    readonly property var _names: ({ "Esc": Qt.Key_Escape, "Del": Qt.Key_Delete, "Left": Qt.Key_Left, "Right": Qt.Key_Right, "Up": Qt.Key_Up, "Down": Qt.Key_Down, "Return": Qt.Key_Return, "Tab": Qt.Key_Tab, "Space": Qt.Key_Space, ",": Qt.Key_Comma, ".": Qt.Key_Period }) // lint-ok: key names of a sequence, not shown
+    readonly property var _names: ({ "Esc": Qt.Key_Escape, "Del": Qt.Key_Delete, "Left": Qt.Key_Left, "Right": Qt.Key_Right, "Up": Qt.Key_Up, "Down": Qt.Key_Down, "Return": Qt.Key_Return, "Enter": Qt.Key_Return, "Tab": Qt.Key_Tab, "Space": Qt.Key_Space, ",": Qt.Key_Comma, ".": Qt.Key_Period }) // lint-ok: key names of a sequence, not shown
     readonly property var _modifiers: ({ "Ctrl": Qt.ControlModifier, "Alt": Qt.AltModifier, "Meta": Qt.MetaModifier, "Shift": Qt.ShiftModifier }) // lint-ok: key names of a sequence, not shown
-    // Shift is compared when a sequence names it or its key is a letter ("1" is the same key with Shift on a French layout).
+    // Shift is compared when a sequence names it or its key is a letter or Space ("1" is the same key with Shift on a French layout).
     readonly property int _compared: Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier
 
     // The `{key, modifiers}` of a `sequence`.
@@ -47,7 +47,7 @@ QtObject {
 
     // The caps of a `sequence`, as the status line and the menus write them.
     function caps(sequence: string): string {
-        const words = { "Ctrl": KeyLabels.ctrl, "Alt": KeyLabels.alt, "Esc": KeyLabels.esc, "Del": KeyLabels.del, "Return": KeyLabels.enter, "Space": KeyLabels.space } // lint-ok: key names, not shown
+        const words = { "Ctrl": KeyLabels.ctrl, "Alt": KeyLabels.alt, "Esc": KeyLabels.esc, "Del": KeyLabels.del, "Return": KeyLabels.enter, "Enter": KeyLabels.enter, "Space": KeyLabels.space } // lint-ok: key names, not shown
         return sequence.split("+").map(part => words[part] ?? part).join(" ")
     }
 
@@ -105,6 +105,8 @@ QtObject {
         for (const entry of root.actions) {
             if (!entry.key || typeof entry.run !== "function")
                 found.push((entry.id ?? "?") + ": no key or nothing to run") // lint-ok: message for tests, not shown
+            else if (root.parse(entry.key).key === 0)
+                found.push(entry.id + ": its key " + entry.key + " is not a key") // lint-ok: message for tests, not shown
             else if (!entry.silent && !told.has(entry.id))
                 found.push(entry.id + ": its key " + entry.key + " is in no hint") // lint-ok: message for tests, not shown
         }
@@ -112,6 +114,8 @@ QtObject {
     }
 
     // Run the first action that `event` is the key of (those naming Shift first); false when none is on.
+    // An action naming Shift that is off still takes its key (unless another that is on has it), so it does
+    // not fall to the same key without Shift.
     function handle(event: var): bool {
         if (!root.enabled)
             return false
@@ -119,22 +123,29 @@ QtObject {
         const pressed = event.key === Qt.Key_Enter ? Qt.Key_Return : event.key
         // The keys that name Shift first: "A" is not "Shift+A", and the first would take both.
         for (const shifted of [true, false]) {
+            let absorbed = false
             for (const entry of root.actions) {
-                if (entry.global || !entry.key || !root._on(entry))
+                if (entry.global || !entry.key || (!shifted && !root._on(entry)))
                     continue
                 const want = root.parse(entry.key)
                 if (!!(want.modifiers & Qt.ShiftModifier) !== shifted)
                     continue
-                // A letter with Shift on is another key ("D" is not "Shift+D"); a digit or a sign is not.
-                const letter = want.key >= Qt.Key_A && want.key <= Qt.Key_Z
+                // A letter or Space with Shift on is another key ("D" is not "Shift+D"); a digit or a sign is not.
+                const letter = (want.key >= Qt.Key_A && want.key <= Qt.Key_Z) || want.key === Qt.Key_Space
                 const compared = root._compared | (shifted || letter ? Qt.ShiftModifier : 0)
                 if (pressed !== want.key || (event.modifiers & compared) !== want.modifiers)
                     continue
+                if (!root._on(entry)) {
+                    absorbed = true
+                    continue
+                }
                 if (event.isAutoRepeat && !entry.repeat)
                     return true
                 entry.run()
                 return true
             }
+            if (absorbed)
+                return true
         }
         return false
     }

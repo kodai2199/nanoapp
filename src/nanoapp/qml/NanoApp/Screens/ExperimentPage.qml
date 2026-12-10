@@ -117,7 +117,7 @@ FocusScope {
     // One tag: the state of the run, and which run of the queue it is while the queue goes.
     readonly property string stateText: {
         const state = root.going ? RunWords.going(Run.state) : root.ended ? (root.notSafe ? RunWords.endingNotSafe(root.outcome) : RunWords.ending(root.outcome)) : qsTr("Ready to configure")
-        return root.mine && Queue.on && Queue.position > 0 ? qsTr("%1 · %2").arg(state).arg(ExperimentWords.queuePosition(Queue.position, Queue.total)) : state
+        return root.mine && (Queue.on || Queue.held.code === "point") && Queue.position > 0 ? qsTr("%1 · %2").arg(state).arg(ExperimentWords.queuePosition(Queue.position, Queue.total)) : state
     }
     readonly property bool overlayOpen: exportMenu.opened || seriesDialog.opened || beforeRunDialog.opened
     readonly property alias body: body

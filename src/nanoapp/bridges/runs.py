@@ -362,6 +362,13 @@ def _labels_of(summary: RunSummary, language: str) -> str:
     return _label_key(summary.kind, in_language(summary.experiment, language))
 
 
+def _going(rows: Sequence[Mapping[str, Any]]) -> set[Path]:
+    """The folders of the rows that say a run goes (their record said so, and it was active)."""
+    return {
+        _resolved(Path(row["folder"])) for row in rows if row["ending"] == "running"
+    }
+
+
 def _row(
     summary: RunSummary,
     active: Collection[Path],
@@ -997,6 +1004,12 @@ class Runs(Bridge):
         self._haystacks: list[str] = []
         self._shown: list[int] = []
         self._latest_summaries: list[RunSummary] = []
+        # the folders whose record said "running" while the app knew the run went, in the list
+        # and in the latest runs, as they were read: until they are read again, rows made from
+        # them (a rebuild) go on saying "running" (the run may be over by then, and only the
+        # record says how: it never reads "interrupted")
+        self._going_listed: set[Path] = set()
+        self._going_latest: set[Path] = set()
         self._filter = ""
         self._scope = "project"
         self._anchor: str | None = None
@@ -1113,6 +1126,13 @@ class Runs(Bridge):
             return found
         return {_resolved(Path(one)) for one in found}
 
+    def _active_read(self, going: set[Path]) -> Collection[Path]:
+        """`_active` and the runs read as going (`going`): what to say of a record read before."""
+        active = self._active()
+        if isinstance(active, AnyFolder) or not going:
+            return active
+        return {*active, *going}
+
     def _launch(
         self,
         key: str,
@@ -1191,19 +1211,23 @@ class Runs(Bridge):
 
         self._launch("latest", read, self._latest_read, lambda error: None)
 
-    def _set_latest(self, summaries: list[RunSummary]) -> None:
-        """Keep the newest runs and their rows (in the app's language, declared labels known)."""
+    def _set_latest(self, summaries: list[RunSummary], read: bool = False) -> None:
+        """Keep the newest runs and their rows (in the app's language, declared labels known).
+        `read`: they were just read, not kept from before."""
         self._latest_summaries = summaries
+        active = self._active_read(set() if read else self._going_latest)
         rows = [
             _row(
                 summary,
-                self._active(),
+                active,
                 self._context.language,
                 self._declared(),
                 self._choices(),
             )
             for summary in summaries
         ]
+        if read:
+            self._going_latest = _going(rows)
         self.latest = rows
 
     @Slot()
@@ -1221,6 +1245,7 @@ class Runs(Bridge):
         haystacks: list[tuple[str, ...]],
     ) -> None:
         self._summaries, self._all, self._haystacks = summaries, rows, haystacks
+        self._going_listed = _going(rows)
         self._apply_filter(force=True)
         self.total = len(rows)
 
@@ -1297,7 +1322,7 @@ class Runs(Bridge):
     def _latest_read(self, outcome: tuple[int, list[RunSummary]]) -> None:
         count, summaries = outcome
         self.runCount = count
-        self._set_latest(summaries)
+        self._set_latest(summaries, read=True)
 
     def _listed(self, outcome: Any, epoch: int) -> None:
         """The list read ended. A language switch since it began (`epoch`) leaves its rows worded
@@ -1486,7 +1511,7 @@ class Runs(Bridge):
 
     def _rebuild_rows(self) -> None:
         """The rows again, in the app's language and with the declared labels known now."""
-        active, language = self._active(), self._context.language
+        active, language = self._active_read(self._going_listed), self._context.language
         declared, choices = self._declared(), self._choices()
         rows = [
             _row(summary, active, language, declared, choices)
@@ -1620,7 +1645,7 @@ class Runs(Bridge):
         folder, text = outcome
         if self._opened_folder == folder:
             self.opened = {**self.opened, "notes": text}
-        active = self._active()
+        active = self._active_read(self._going_listed)
         for index, summary in enumerate(self._summaries):
             if summary.folder == folder:
                 changed = replace(summary, notes=text)

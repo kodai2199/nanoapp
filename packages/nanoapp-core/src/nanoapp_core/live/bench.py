@@ -68,8 +68,9 @@ class LiveBench:
     (`Channels.kind_for`, `Channels.zero_of`, `Levels.kept_for`, `Levels.set_out`,
     `Levels.clear_kept`, ...): what it needs is computed before the `plock` is taken, or
     read from the agent, which its own thread owns. (`Walks.stop` reads `zero_of` under a
-    `plock` only inside its caller's `_lock`, which the RLock re-enters.) An agent record
-    is shared: Zeroing and Connections set its fields under its `plock`, as Walks does."""
+    `plock` only inside its caller's `_lock`, which the RLock re-enters.) Only `Walks`
+    writes an agent record: the other parts call its methods (`request_zero`,
+    `wish_connected`, ...), which take the `plock` where the section had it."""
 
     def __init__(
         self,

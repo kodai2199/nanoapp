@@ -104,7 +104,7 @@ class Connections:
                 )
         agent = self._walks.start_agent(text)
         if pending is not None:
-            agent.ready.clear()
+            self._walks.mark_unready(agent)
             self._walks.spawn(text, self._add_op, agent, item, pending)
         self._notify.mark("instruments", "roles", "ready")
 
@@ -127,7 +127,7 @@ class Connections:
             self.instruments.add(item)
         except Exception:
             pass
-        agent.ready.set()
+        self._walks.mark_ready(agent)
         agent.wake.set()
 
     def rename_instrument(self, name: str, new: str) -> None:
@@ -181,7 +181,7 @@ class Connections:
                 self._channels.roles_on(name)
             )  # another address, another instrument
             agent = self._walks.agents[name]
-            agent.ops += 1
+            self._walks.count_op(agent)
         self._walks.spawn_op(agent, self._replace_op, agent, item, True, counted=True)
         self._notify.mark("instruments", "roles", "ready")
 
@@ -193,7 +193,7 @@ class Connections:
                 self._walks.drop_run(agent, polite=True)
             try:
                 self.instruments.replace(agent.iname, item)
-                agent.iname = item.name
+                self._walks.instrument_renamed(agent, item.name)
             except Exception:
                 return
         if reconnect and (was or agent.want):
@@ -213,13 +213,13 @@ class Connections:
             agent = self._walks.take_agent(name)
             self.status.pop(name, None)
             gone = self.removing[name] = threading.Event()
-        agent.want = False
+        self._walks.wish_not_connected(agent)
         self._walks.spawn(name, self._remove_op, agent, gone)
         self._notify.mark("instruments", "roles", "ready")
 
     def _remove_op(self, agent: _Agent, gone: threading.Event) -> None:
         with agent.lock:
-            agent.stop = agent.dead = True
+            self._walks.mark_dead(agent)
             self._walks.drop_run(agent, polite=True)
             try:
                 self.instruments.remove(agent.iname)
@@ -234,7 +234,7 @@ class Connections:
         self._notify.mark("instruments", "roles", "ready")
 
     def want_connected(self, agent: _Agent) -> None:
-        agent.want = True
+        self._walks.wish_connected(agent)
         if self.state_of(agent.name) in (State.CONNECTING, State.PREPARING):
             return  # one is on its way; another would only queue behind it
         with self._lock:
@@ -243,7 +243,7 @@ class Connections:
                 and agent.name in self._loans.loan.instruments
             ):
                 return  # lent, so connected: nothing is queued for it
-            agent.ops += 1
+            self._walks.count_op(agent)
         self._walks.spawn_op(agent, self._connect_op, agent, counted=True)
 
     def _connect_op(self, agent: _Agent) -> None:
@@ -277,7 +277,7 @@ class Connections:
         for agent in agents:
             if agent.broken is not None:
                 with self._lock:
-                    agent.broken = None  # a new try
+                    self._walks.clear_broken(agent)  # a new try
                 agent.wake.set()
                 self._notify.mark("instruments", "problems", "ready")
             if self.state_of(agent.name) is not State.CONNECTED:
@@ -301,8 +301,8 @@ class Connections:
             for (
                 agent
             ) in agents:  # with the check: `lend` sees the wish and the op, or neither
-                agent.want = False
-                agent.ops += 1
+                self._walks.wish_not_connected(agent)
+                self._walks.count_op(agent)
         for agent in agents:
             self._walks.spawn_op(agent, self._disconnect_op, agent, counted=True)
 

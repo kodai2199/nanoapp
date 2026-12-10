@@ -345,6 +345,15 @@ QtObject {
         return (mid ? qsTr("%1 kept on", "in the middle of a line") : qsTr("%1 kept on")).arg(name)
     }
 
+    // Why a run failed or was refused, in the app's language: the words of the record's `code` and `facts`
+    // (`facts.detail` is what a refusal knows), else `sentence`, what the record says (a record from before
+    // the code, or a code nobody worded).
+    function reasonText(code, facts, sentence) {
+        if ((code ?? "") === "" || !Array.isArray(facts?.detail))
+            return sentence ?? ""
+        return ExperimentWords.blocker({ code: code, detail: facts.detail.concat([sentence ?? ""]) }, false)
+    }
+
     // A core log line in the app's language: the words of its `key` and `args` (the line's facts), else `text`, the
     // line as written (a line without a key, a key nobody worded, facts that do not fit).
     function logText(key, args, text) {
@@ -368,6 +377,8 @@ QtObject {
             return facts.name !== undefined && facts.problem !== undefined ? qsTr("%1: could not be brought to its safe state: %2").arg(facts.name).arg(facts.problem) : text
         case "stopped-answering":
             return facts.name !== undefined && facts.reason !== undefined ? qsTr("%1 stopped answering: %2").arg(facts.name).arg(facts.reason) : text
+        case "run-error":
+            return reasonText(facts.code, facts.facts, text)
         case "no-limits":
             return qsTr("The user accepted a run without limits and takes responsibility for any damage.")
         case "layout-again":

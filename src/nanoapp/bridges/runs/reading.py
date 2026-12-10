@@ -227,9 +227,10 @@ def _exports_of(folder: Path) -> list[dict[str, str]]:
     ]
 
 
-def _error_details(error: str, lines: list[dict]) -> str:
-    """Where and what, and the last log lines: the text behind "Details"."""
-    parts = [error]
+def _error_details(error: str, lines: list[dict], worded: bool = False) -> str:
+    """Where and what, and the last log lines: the text behind "Details". A reason the app
+    words itself (`worded`) is not told here, nor again in the lines: the screen puts it first."""
+    parts = [] if worded else [error]
     where = next(
         (
             str(line["where"])
@@ -243,6 +244,7 @@ def _error_details(error: str, lines: list[dict]) -> str:
     parts.extend(
         f"{line.get('time', '')} {line.get('level', '')} {line.get('source', '')}: {line.get('message', '')}"
         for line in lines[-LOG_TAIL:]
+        if not (worded and line.get("key") == "run-error")
     )
     return "\n".join(parts)
 
@@ -373,6 +375,10 @@ def _read_opened(
             }
         )
     error = _first_line(str(record.get("error") or ""))
+    # why it failed in code and facts: the screen words them (a record without them shows `error`)
+    reason = str(record.get("error_code") or "")
+    facts = record.get("error_facts")
+    facts = dict(facts) if isinstance(facts, dict) else {}
     not_safe = list(found.not_safe)
     safe = found.safe
     shown = [
@@ -407,9 +413,12 @@ def _read_opened(
         "safe": safe if isinstance(safe, bool) else None,
         "notSafe": not_safe,
         "error": error,
-        "errorDetail": _error_details(str(record.get("error") or ""), lines)
+        "errorDetail": _error_details(
+            str(record.get("error") or ""), lines, bool(reason)
+        )
         if error
         else "",
+        **({"reasonCode": reason, "reasonFacts": facts} if reason else {}),
         "parameters": parameters,
         "kind": found.kind,
         "roles": _roles(record, without),

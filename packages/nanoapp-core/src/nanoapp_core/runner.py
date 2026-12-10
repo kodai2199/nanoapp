@@ -32,7 +32,7 @@ from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.formcheck import Chosen, Pick, check_roles
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
-from nanoapp_core.plugins import Plugin, PluginNotFound
+from nanoapp_core.plugins import Coded, Plugin, PluginNotFound
 from nanoapp_core.record import (
     INPUTS_DIR,
     Input,
@@ -1316,7 +1316,7 @@ class Runner:
                 self._start_over(False, ctx)
                 self._note_held(pending, ctx)
                 return pending.id
-            reason = known or str(exc) or type(exc).__name__
+            reason = _reason(error, known) or str(exc) or type(exc).__name__
             self._claim(pending, "aborted" if stopped else "failed", reason)
             if pending.finished.wait(_SETTLE_WAIT):
                 self._start_over(True, ctx)
@@ -1329,7 +1329,7 @@ class Runner:
         if interrupted:
             reason = "Interrupted before the run started."
         else:
-            reason = known or str(exc) or type(exc).__name__
+            reason = _reason(error, known) or str(exc) or type(exc).__name__
         if pending is not None:
             self._abandon(
                 pending, "aborted" if interrupted or stopped else "failed", reason
@@ -1730,6 +1730,7 @@ class Runner:
             str(data["error"]),
             source="core" if core else "experiment",
             where=where,
+            **_error_key(data["error"]),
         )
 
     def _core_line(
@@ -1755,7 +1756,7 @@ class Runner:
 
     def _log_unstarted(self, run: _Run, reason: str) -> None:
         """The log of a start that failed before the run had a state machine."""
-        self._core_line(run, "error", reason)
+        self._core_line(run, "error", str(reason), **_error_key(reason))
         self._core_line(
             run, "info", "State: failed", key="state", args={"state": "failed"}
         )
@@ -1804,7 +1805,8 @@ class Runner:
             state=state,
             ended=now_iso(),
             **closing,
-            error=error,
+            error=None if error is None else str(error),
+            **_error_coded(error),
             ran=not run.unstarted(),
             **({"problems": [dict(p) for p in run.problems]} if run.problems else {}),
         )
@@ -2632,6 +2634,51 @@ def _refusal(exc: BaseException) -> str | None:
     ):
         return str(exc)
     return None
+
+
+def _reason(exc: BaseException, known: str | None) -> str | None:
+    """The sentence of a refusal as a `Coded` when it has a code and facts (a refusal's code
+    and `detail`; a worker or instrument error's own), else the sentence."""
+    if known is None:
+        return None
+    if isinstance(exc, Refused) and exc.code:
+        detail = exc.detail
+        items = list(detail) if isinstance(detail, (tuple, list)) else [detail]
+        return Coded(known, exc.code, detail=[i for i in items if i != ""])
+    for item in exc.args[:1]:
+        if isinstance(item, Coded):
+            return item
+    return known
+
+
+def _error_coded(error: object) -> dict[str, object]:
+    """The keys of a record's ending that say why in code and facts, when the reason has them."""
+    code = getattr(error, "code", None)
+    if not isinstance(code, str) or not code:
+        return {}
+    return {"error_code": code, "error_facts": _plain(getattr(error, "facts", {}))}
+
+
+def _error_key(error: object) -> dict[str, object]:
+    """`key` and `args` of the log line that tells a reason the app can word."""
+    found = _error_coded(error)
+    if not found:
+        return {}
+    return {
+        "key": "run-error",
+        "args": {"code": found["error_code"], "facts": found["error_facts"]},
+    }
+
+
+def _plain(value: object) -> object:
+    """`value` as plain data a record can hold: tuples as lists, a mapping's keys as texts."""
+    if isinstance(value, Mapping):
+        return {str(key): _plain(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [_plain(item) for item in value]
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    return str(value)
 
 
 def _describe(error: Mapping) -> str:

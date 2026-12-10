@@ -41,7 +41,16 @@ COMMON_KEYS = (
     "offset",
     "app",
 )
-ENDING_KEYS = ("state", "ended", "error", "ran", "problems", "points")
+ENDING_KEYS = (
+    "state",
+    "ended",
+    "error",
+    "error_code",
+    "error_facts",
+    "ran",
+    "problems",
+    "points",
+)
 
 _LEVELS = frozenset({"debug", "info", "warning", "error"})
 

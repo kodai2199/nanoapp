@@ -95,7 +95,11 @@ FocusScope {
     // The roles with their limits worded as the bench words them (never the record's keys).
     readonly property var roles: (root.run.roles ?? []).map(item => Object.assign({}, item, { role: BenchWords.roleNameOf(Bench.roles, item.role), limits: BenchWords.limitsLine(item.limitItems ?? []) }))
     // What the result line says: how it ended, and the points, the time and whether it was safe.
-    readonly property string resultText: failed ? qsTr("Failed: %1").arg(run.error ?? "") : RunWords.ending(run.ending)
+    // Why it failed, in the app's language (the record's code and facts), else as the record says it.
+    readonly property string reason: RunWords.reasonText(run.reasonCode, run.reasonFacts, run.error ?? "")
+    readonly property string resultText: failed ? qsTr("Failed: %1").arg(root.reason) : RunWords.ending(run.ending)
+    // The text behind "Details": the reason first, then where it came from and the last log lines.
+    readonly property string detailsText: [root.reason, root.run.errorDetail ?? ""].filter(part => part !== "").join("\n")
     readonly property string resultDetail: {
         const parts = [RunWords.pointsText(run.points ?? 0)]
         if ((run.duration ?? "") !== "")
@@ -286,8 +290,8 @@ FocusScope {
                         resultTone: root.notSafe ? "notsafe" : RunWords.resultTone(root.run.ending ?? "")  // lint-ok: a code or a format, not shown
                         resultText: root.resultText
                         resultDetail: root.resultDetail
-                        details: root.failed ? (root.run.errorDetail ?? "") : ""
-                        onCopyDetails: root.copyText(root.run.errorDetail ?? "")
+                        details: root.failed ? root.detailsText : ""
+                        onCopyDetails: root.copyText(root.detailsText)
 
                         AppButton {
                             id: exportButton

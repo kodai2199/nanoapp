@@ -8,7 +8,7 @@ import pytest
 
 from nanoapp_core import runcontrol
 from nanoapp_core.runcontrol import Guard, RunControl
-from nanoapp_core.runstate import RunState, RunResult
+from nanoapp_core.runstate import Cond, ControlBegan, RunResult, RunState, Shown
 from nanoapp_core.runner import Event
 
 WAIT = 10.0
@@ -244,6 +244,19 @@ class Pace:
         return self.now
 
 
+def drain(control):
+    """The notice lane has handed everything it was given to the window."""
+    control._notice.call(lambda: None)
+
+
+def show(control, go, t0=0.0):
+    """Begin showing `go`, as `start` does once the bench lent."""
+    control._go = control._shown = go
+    shown = Shown(title="", t0=t0, request=go.request, busy=True)
+    control._actor.send(ControlBegan(shown))
+    assert control._actor.wait(Cond.FREED, 5)  # applied
+
+
 def paced():
     told = []
     control = RunControl(
@@ -257,18 +270,23 @@ def test_on_change_for_progress_is_at_most_about_ten_a_second_and_the_last_one_c
     control, told = paced()
     for _ in range(500):
         control._changed(soft=True)
+        drain(control)
     assert len(told) == 1  # one at once; the rest wait for one trailing call
     (timer,) = control._make_timer.made
     assert timer.started and timer.daemon and timer.delay == pytest.approx(0.1)
     control._pace.now = 0.1
     timer.call()  # the trailing one comes
+    drain(control)
     assert len(told) == 2
     control._changed(soft=True)  # too soon after the trailing one: waits again
+    drain(control)
     assert len(told) == 2 and len(control._make_timer.made) == 2
     control._changed()  # a state change is never held back, and takes the timer's place
+    drain(control)
     assert len(told) == 3 and control._make_timer.made[1].cancelled
     control._pace.now = 5.0
     control._changed(soft=True)
+    drain(control)
     assert len(told) == 4  # after a long quiet: at once
 
 
@@ -276,14 +294,19 @@ def test_nothing_trails_after_close_says_everything_is_over_or_after_abandon():
     for leave in (lambda c: c.close(), lambda c: c.abandon("x")):
         control, told = paced()
         control._changed(soft=True)
+        drain(control)
         control._changed(soft=True)
+        drain(control)
         (timer,) = control._make_timer.made
         assert len(told) == 1
         assert leave(control) is True  # no run: nothing to wait for
         assert timer.cancelled
         timer.call()  # a timer that was already firing finds the door shut
+        drain(control)
         control._changed()
+        drain(control)
         control._changed(soft=True)
+        drain(control)
         assert len(told) == 1 and len(control._make_timer.made) == 1
 
 
@@ -312,8 +335,7 @@ def test_the_view_has_no_estimate_while_paused_and_elapsed_keeps_counting():
         object(), [], save=None, exports=lambda: [], clock=lambda: now[0]
     )
     go = runcontrol._Go(runcontrol.Request("x", {}))
-    go.t0 = 100.0
-    control._go = control._shown = go
+    show(control, go, 100.0)
 
     def tell(kind, **data):
         control._on_event(go, Event(kind, "r", data))
@@ -342,7 +364,7 @@ def test_events_after_the_final_state_change_nothing_and_points_come_from_the_re
     (tmp_path / "run.json").write_text(json.dumps({"points": 7}), encoding="utf-8")
     control = RunControl(object(), [], save=None, exports=lambda: [])
     go = runcontrol._Go(runcontrol.Request("x", {}))
-    control._go = control._shown = go
+    show(control, go)
     heard = []
     control._on_points = lambda run, points: heard.append(len(points))
     result = RunResult("r", RunState.ABORTED, None, None, True, (), tmp_path)
@@ -371,7 +393,7 @@ def test_events_after_the_final_state_change_nothing_and_points_come_from_the_re
 def test_a_second_ending_of_the_same_run_tells_nothing_and_gives_nothing_back(tmp_path):
     control = RunControl(object(), [], save=None, exports=lambda: [])
     go = runcontrol._Go(runcontrol.Request("x", {}))
-    control._go = control._shown = go
+    show(control, go)
     given, told = [], []
 
     class Loan:

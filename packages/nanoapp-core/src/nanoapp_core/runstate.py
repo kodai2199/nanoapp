@@ -178,6 +178,22 @@ class Shown:
     kept: tuple[tuple[str, str, float | None, str], ...] = ()
     kept_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
     notes: str = ""
+    # what the run reports as it goes (the control's events) and when it is over
+    request: object = None  # what was asked: the control's `Request`
+    state: str = "starting"
+    run: str | None = None
+    points: int = 0
+    done: int | None = None
+    total: int | None = None
+    folder: Path | None = None
+    safe: bool | None = None
+    not_safe: tuple[str, ...] = ()
+    error: str | None = None
+    error_detail: Mapping | None = None
+    layout: Mapping | None = None
+    remaining: float | None = None
+    awake: str | None = None
+    over: bool = False  # the ending took the facts: later reports change nothing
 
 
 @dataclass(frozen=True)
@@ -352,6 +368,8 @@ class Annotated(Event):
     """The control's facts changed: `fields` (names of `Shown`) are set. Nothing is shown: ignored."""
 
     fields: Mapping
+    ticket: object = None  # answered True when applied, False when dropped
+    guard: str = ""  # "live": dropped once over; "ending": the one taking it over
 
 
 @dataclass(frozen=True)
@@ -1269,9 +1287,10 @@ def _annotated(machine: Machine, event: Annotated) -> Out:
     unknown = set(event.fields) - {f.name for f in fields(Shown)}
     if unknown:
         raise ValueError(f"unknown facts: {sorted(unknown)}")
-    if shown is None:
-        return machine, ()
-    return _put(machine, shown=replace(shown, **event.fields)), ()
+    if shown is None or (event.guard and shown.over):
+        return _quiet(machine, event, False)
+    new = _put(machine, shown=replace(shown, **event.fields))
+    return new, _answer(event, True)
 
 
 @_handles(Unshown, ROW)

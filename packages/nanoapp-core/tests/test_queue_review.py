@@ -419,7 +419,7 @@ def test_abandon_during_the_start_stops_it_before_anything_begins(
     abandoner = threading.Thread(target=lambda: answers.append(b.rc.abandon("stuck")))
     abandoner.start()
     if where == "init":
-        until(lambda: b.rc._go.stop_asked, "the Stop to be asked")
+        until(lambda: b.rc._actor.snapshot().slot.stop_early, "the Stop to be asked")
     else:
         until(lambda: b.rc._go.runner._stop_early, "the runner to remember the Stop")
     hang.release.set()

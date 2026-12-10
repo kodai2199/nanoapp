@@ -13,6 +13,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import logging
+import queue
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -22,6 +23,7 @@ from pathlib import Path
 
 from nanoapp_sdk.tooling.manifest import ExperimentSpec
 
+from nanoapp_core.actor import Actor, Lane
 from nanoapp_core import (
     awake,
     datafolder,
@@ -42,8 +44,29 @@ from nanoapp_core.experiments import Offer
 from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
 from nanoapp_core.live import Loan
 from nanoapp_core.record import now_iso, read_json
-from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo
-from nanoapp_core.runstate import RunResult, RunState
+from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo, _RunEffects
+from nanoapp_core.runstate import (
+    RELEASE_STEPS,
+    AbandonRequested,
+    Annotated,
+    CloseRequested,
+    Contended,
+    ControlBegan,
+    Exported,
+    GaveUp,
+    ListenersDone,
+    LoanBack,
+    Machine,
+    Phase,
+    Reclaimed,
+    RunResult,
+    RunState,
+    Shown,
+    StartOver,
+    StartRequested,
+    StopRequested,
+    Unshown,
+)
 
 _logger = logging.getLogger("nanoapp.core.runcontrol")
 
@@ -334,58 +357,28 @@ class _Rate:
 
 @dataclass(eq=False)
 class _Go:
-    """One run's bookkeeping, from `start` to the end of its ending."""
+    """One run's own things: what threads need and what a caller waits on. What the window
+    shows lives in the model (`Shown`), not here."""
 
     request: Request
     previous: "_Go | None" = None
-    lock: threading.Lock = field(default_factory=threading.Lock)
-    over: threading.Event = field(default_factory=threading.Event)  # everything is over
+    over: threading.Event = field(default_factory=threading.Event)  # everything over
     freed: threading.Event = field(default_factory=threading.Event)  # not busy any more
+    settled: threading.Event = field(
+        default_factory=threading.Event
+    )  # `start` returned
     loan: "Loan | None" = None
     runner: Runner | None = None
     guard: Guard | None = None
     finisher: threading.Thread | None = None
-    stop_asked: bool = False  # a Stop was asked for this run, whatever the moment
     live: bool = False  # runner.start returned: the run exists
-    ended: bool = False
-    abandoned: bool = False
-    settled: threading.Event = field(
-        default_factory=threading.Event
-    )  # `start` returned
-    contended: bool = False  # a start was refused "run-active" meanwhile
-    holds: bool = (
-        False  # this run holds the control's `_active` until its listeners return
-    )
     expected: bool = False  # the loan was told the run's id
-    notes_seq: int = 0
-    notes_written: int = 0
-    busy: bool = False  # the loan is out, or the PC held, or the runner open
-    pending: list[str] = field(default_factory=list)  # core lines before the run exists
-    result: RunResult | None = None
-    rate: _Rate = field(default_factory=_Rate)
-    # the view
-    state: str = "starting"
-    run: str | None = None
     title: str = ""
-    folder: Path | None = None
-    points: int = 0
-    done: int | None = None
-    total: int | None = None
-    started: float | None = None
-    t0: float = 0.0
-    t_end: float | None = None
-    safe: bool | None = None
-    not_safe: tuple[str, ...] = ()
-    error: str | None = None
-    error_detail: Mapping | None = None
-    no_limits: tuple[str, ...] = ()
-    simulated: bool = False
-    exported: tuple[Path, ...] = ()
-    export_problems: tuple[str, ...] = ()
-    exporting: bool = False  # the exports of the ending are being written
-    layout: Mapping | None = None  # the run's layout, once it came
-    kept: tuple[tuple[str, str, float | None, str], ...] = ()
-    kept_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
+    run: str | None = None
+    result: RunResult | None = None
+    # core lines held back until the run exists
+    pending: queue.SimpleQueue = field(default_factory=queue.SimpleQueue)
+    rate: _Rate = field(default_factory=_Rate)  # the events' thread alone writes it
 
 
 _IDLE = RunView(
@@ -455,24 +448,25 @@ class RunControl:
             endings=self._endings_of,
             env=self._settings.env,
         )
-        self._lock = threading.Lock()
-        self._go: _Go | None = None  # the run being started, going, or the last one
+        # The slot, the stop latch and the ending's steps are the model's: every runner this
+        # control makes shares the one actor. What is left here is not state to guard.
+        self._actor = Actor(Machine(), _RunEffects(), "control")
+        self._go: _Go | None = None  # run started, going, or last one
         self._shown: _Go | None = None  # the one the view tells (set once lent)
-        self._active = False
-        self._closed = False
-        self._quiet = False  # after close() said everything is over, or abandon()
+        self._quiet = False  # after close() said everything over, or abandon()
         self._left = LeftBehind()
-        self._notify = threading.Condition(threading.Lock())
-        self._flying: list[int] = []  # threads inside `on_change`
+        self._notice = Lane("control-notice")  # `on_change`, paced; owns `_timer`
+        self._io = Lane("control-io")  # the notes' writes, in order
         self._last_notice = float("-inf")
         self._timer = None
-        self._pace: Callable[[], float] = time.monotonic  # seams of the throttle
+        self._pace: Callable[[], float] = time.monotonic  # seams for the throttle
         self._make_timer: Callable = threading.Timer
         self._ended: list[Callable[[RunResult | None], None]] = []
         self._free: list[Callable[[], None]] = []
-        self._reported: set[str] = set()  # once per label and run
-        self._local = threading.local()  # `go` while this thread calls the listeners
-        self._notes_lock = threading.Lock()
+        self._reported: dict[str, object] = {}  # once per label and run
+        # threads now calling ending listeners, each with how deep (its own key alone)
+        self._listening: dict[int, int] = {}
+        self._machinery = [True]  # the actor and the lanes are closed once
 
     # what a window asks before it starts
 
@@ -485,13 +479,11 @@ class RunControl:
     def check(
         self, request: Request
     ) -> tuple[Mapping[str, object], Mapping[str, tuple], tuple[Blocker, ...]]:
-        """`(converted values, parameter problems, blockers)`: the one check, the same
+        """`(converted values, parameter problems, blockers)`: one check, the same
         `start` makes (and the form and, later, the queue)."""
         running = self._running_name()
-        if running is not None:  # told "run-active": an ending's call is owed to it
-            with self._lock:
-                if self._active and self._go is not None:
-                    self._go.contended = True
+        if running is not None:  # told "run-active": the ending's call is owed to it
+            self._actor.send(Contended())
         return self._check(request, running)
 
     def form(self, request: Request) -> FormResult:
@@ -530,81 +522,79 @@ class RunControl:
             [(n, values.get(n), units.get(n, "")) for n in spec.in_name],
         )
 
-    # the run
+    # run
 
     def on_ended(
         self, listener: Callable[[RunResult | None], None]
     ) -> Callable[[], None]:
-        """Call `listener(result)` once each run is over, last of the ending: loan given
+        """Call `listener(result)` once each run is over, last thing in its ending: loan given
         back, PC released, runner closed, exports written, `on_change` told, `busy` false.
-        `result` is None when nothing began (a start that raised after the lend). Runs on
-        the thread that ended the run, which may be a `start` caller's, outside every
-        lock; one that raises is logged once. Returns the call that removes the listener."""
-        with self._lock:
-            self._ended.append(listener)
+        `result` is None when nothing began (a start raised after lend). Runs on the
+        thread that ended the run, which may be a `start` caller's, outside every
+        lock; one that raises is logged once. Returns a call that removes the listener."""
+        self._ended.append(listener)
 
         def remove() -> None:
-            with self._lock:
-                if listener in self._ended:
-                    self._ended.remove(listener)
+            try:
+                self._ended.remove(listener)
+            except ValueError:
+                pass
 
         return remove
 
     def on_free(self, listener: Callable[[], None]) -> Callable[[], None]:
         """Call `listener()` each time the control lets a run go: after the ending
-        listeners have all returned and `start` is allowed again. Not called when a
+        listeners all returned and `start` is allowed again. Not called when a
         listener's own start took the control over. It is the call owed to a caller that
-        was told `run-active` during the ending listeners, when no ending call is left to
-        come for it. Same thread and rules as `on_ended`: outside every lock, one that
-        raises is logged once. Returns the call that removes the listener."""
-        with self._lock:
-            self._free.append(listener)
+        was told `run-active` during the ending listeners, when no ending call is left
+        to come to it. Same thread and rules as `on_ended`: outside every lock, one that
+        raises is logged once. Returns a call that removes the listener."""
+        self._free.append(listener)
 
         def remove() -> None:
-            with self._lock:
-                if listener in self._free:
-                    self._free.remove(listener)
+            try:
+                self._free.remove(listener)
+            except ValueError:
+                pass
 
         return remove
 
     def start(self, request: Request) -> str:
-        """Check, lend, run: the run id once the experiment is going.
+        """Check, lend, run: the run's id once the experiment is going.
 
-        Raises `RunRefused` (the blockers and problems `check` gives, or why the lend the
-        bench refuses; `run-active` while the last run still holds the control) or the
-        runner's `Refused`. Whatever happens after the loan began, it is given back exactly
-        once, the PC released and the runner closed. A Stop asked at any moment of the
+        Raises `RunRefused` with the blockers and problems `check` gives, or why the lend
+        of the bench refuses; `run-active` while the last run still holds the control) or
+        the runner's `Refused`. Whatever happens after the loan began, it is given back exactly
+        once, the PC released and the runner closed. A Stop asked at any moment before
         start is honoured: before `runner.start` nothing begins ("stopped before it
-        began"), after it the run is stopped. Once the run exists only the runner ends it:
+        began"), after it the run stops. Once the run exists only the runner ends it:
         an exception asks the runner to stop and the normal ending follows.
 
-        The invariant: a start refused `run-active` always has a call of the ending
-        listeners still to come. It is refused from the moment it took the control until
-        the listeners of that run's ending have all returned, and `busy` is false before
-        they are called. The thread that is itself calling those listeners may start the
+        The invariant: a start refused `run-active` always has an ending call
+        still to come. It is refused from the moment it took the control until the
+        listeners of the run's ending all returned, and `busy` is false before they are
+        called. The thread itself calling the listeners may start the
         next run (its start takes the control over); no other may. A start refused before
         the loan (nothing lent) tells the listeners `None` when a start was refused
         meanwhile. A caller told `run-active` can therefore always wait for the next ending,
-        or, when it was told during the ending's own listeners (no ending call is left for
+        or, if told during an ending's own listeners (no ending call is left to come to
         it), for the free call of `on_free`, made once the control is released.
         """
-        with self._lock:
-            if self._closed:
-                raise RunRefused("The run control closed.", (Blocker("closed", ()),))
-            if self._active:
-                if not self._own_ending():
-                    if self._go is not None:
-                        self._go.contended = True
-                    name = self._running_name() or ""
-                    raise RunRefused(
-                        "A run is already going.", (Blocker("run-active", (name,)),)
-                    )
-                self._go.holds = False  # the listener's start takes the control over
-            self._active = True
-            self._reported.clear()
-            go = _Go(request, previous=self._go)
-            go.holds = True
-            self._go = go
+        try:
+            self._actor.ask(StartRequested(threading.get_ident() in self._listening))
+        except Refused as error:
+            if error.code == "closed":
+                raise RunRefused(
+                    "The run control closed.", (Blocker("closed", ()),)
+                ) from None
+            self._actor.send(Contended())  # told run-active: its ending call is owed
+            name = self._running_name() or ""
+            raise RunRefused(
+                "A run is already going.", (Blocker("run-active", (name,)),)
+            ) from None
+        self._reported.clear()
+        go = _Go(request, previous=self._go)
+        self._go = go
         try:
             return self._start(go, request)
         except BaseException as error:
@@ -634,16 +624,24 @@ class RunControl:
                 detail = (error.detail,)
             blocker = Blocker(code, detail)
             raise RunRefused(
-                f"The bench cannot lend the instruments: {error}", (blocker,)
+                f"The bench cannot lend instruments: {error}", (blocker,)
             ) from None
         go.loan = loan
-        with go.lock:
-            go.busy = True
-            go.started, go.t0 = self._wall(), self._clock()
-            go.no_limits = tuple(sorted(loan.accepted))
-            go.simulated = bool(loan.simulated)
-        with self._lock:
-            self._shown = go
+        self._shown = go
+        self._actor.send(
+            ControlBegan(
+                Shown(
+                    title=go.title,
+                    started=self._wall(),
+                    t0=self._clock(),
+                    no_limits=tuple(sorted(loan.accepted)),
+                    simulated=bool(loan.simulated),
+                    busy=True,
+                    notes=request.notes,
+                    request=request,
+                )
+            )
+        )
         self._changed()
         runner = Runner(
             self._folders,
@@ -651,21 +649,20 @@ class RunControl:
             on_event=lambda event: self._on_event(go, event),
             instruments=loan.instruments,
             settings=self._settings,
+            actor=self._actor,
+            steps=RELEASE_STEPS,
         )
-        with go.lock:
-            go.runner = runner
+        go.runner = runner
         go.guard = Guard(
-            f"NanoApp is running {go.title}",
+            f"NanoApp running {go.title}",
             lambda text: self._core_log(go, text),
             keep_awake=self._keep_awake,
             sleep_watch=self._sleep_watch,
-            changed=self._changed,
+            changed=lambda: self._guard_changed(go),
         )
         go.guard.open()
         save_to = self._save(request)
-        with go.lock:  # the last look before the run is made
-            asked = go.stop_asked
-        if asked:
+        if self._actor.snapshot().slot.stop_early:  # last look before the run is made
             raise StoppedBeforeStart("Stopped before the run started.")
         run = runner.start(
             request.experiment,
@@ -676,21 +673,24 @@ class RunControl:
             roles=request.roles,
             confirmation=request.confirmation,
         )
-        # From here the run exists: only the runner's own ending ends it.
-        with go.lock:
-            go.live = True
-            go.run = go.run or run
-            pending, go.pending = go.pending, []
-            asked = go.stop_asked
+        # the run exists: only the runner's own ending ends it.
+        self._actor.send(StartOver(restore=False))
+        go.live = True
+        go.run = go.run or run
         self._launch(go)
         self._quietly(self._expect, go, run)
-        if asked:  # a Stop came while `runner.start` was entered: it ignored it
-            self._quietly(runner.stop)
         self._note_folder(go)
-        for text in pending:
-            self._log_now(go, text)
+        self._flush_pending(go)
         self._changed()
         return run
+
+    def _flush_pending(self, go: _Go) -> None:
+        while True:
+            try:
+                text = go.pending.get_nowait()
+            except queue.Empty:
+                return
+            self._log_now(go, text)
 
     def _launch(self, go: _Go) -> None:
         thread = threading.Thread(
@@ -701,7 +701,7 @@ class RunControl:
 
     def _abort(self, go: _Go, error: BaseException) -> None:
         """A start raised. Once the run exists the runner ends it (asked to stop);
-        else a begun start is ended one way, and one that never lent has no ending."""
+        else the begun start ended one way, and one that never lent has no ending."""
         if go.live:
             runner = go.runner
             if runner is not None:
@@ -709,67 +709,66 @@ class RunControl:
             if go.finisher is None:  # no thread will wait for the ending: do it here
                 self._finish(go)
             return
-        if go.loan is None:  # nothing was lent
-            with go.lock:
-                go.ended = True
+        unknown = bool(getattr(error, "not_safe_unknown", False))
+        nothing = go.loan is None  # nothing was lent
+        if self._actor.snapshot().slot.phase is Phase.CHECKING:
+            # the start made no run: the control winds the slot down itself
+            self._tell(GaveUp(steps=("listeners",) if nothing else RELEASE_STEPS))
+        self._actor.send(StartOver(restore=not unknown))
+        if nothing:
+            if self._go is go:
+                self._go = go.previous
             go.freed.set()
             go.over.set()
-            if go.contended:  # a start was told to wait for this ending
-                self._notify_ended(go, None)
-                return
-            with self._lock:
-                if self._go is go:
-                    self._go = go.previous
-                released = self._release(go)
-            if released:
-                self._notify_free()
+            contended = self._actor.snapshot().slot.contended
+            self._notify_ended(go, None, ended=contended)  # a start told to wait
             return
-        unknown = bool(getattr(error, "not_safe_unknown", False))
         self._end(go, getattr(error, "run_result", None), error if unknown else None)
 
     def _finish(self, go: _Go) -> None:
-        """The run's own thread: wait for its end, then end everything. A run that began
-        never ends as "nothing began": no result is not known safe."""
+        """The run's own thread: wait for the end, end everything. A run that began
+        never ends "nothing began": no result is not known safe."""
         unknown = None
         try:
             result = go.runner.wait()  # type: ignore[union-attr]
         except BaseException as error:
             result, unknown = None, error
         if result is None and unknown is None:
-            unknown = RuntimeError("The run ended without a result.")
+            unknown = RuntimeError("The run ended without result.")
         self._end(go, result, unknown)
 
     def _end(
         self, go: _Go, result: RunResult | None, unknown: BaseException | None
     ) -> None:
-        """The ending, once, every step guarded so none skips a later one: result into the
-        view, loan back, PC released, runner closed, exports, final view, `on_change`,
-        listeners. No ending step of its own runs a callback before the loan is back
+        """The ending, once, every step guarded so none skips a later one: result into
+        the view, loan back, PC released, runner closed, exports, final view, `on_change`,
+        listeners. No ending step runs its own callback before the loan is back
         (the runner's last events may still reach `on_change` and the log)."""
+        shown = self._facts()
         told = result
         if result is None and unknown is not None and go.live:
             reason = f"{type(unknown).__name__}: {unknown}"
             told = RunResult(
-                go.run or "", RunState.FAILED, reason, None, False, (reason,), go.folder
+                go.run or "",
+                RunState.FAILED,
+                reason,
+                None,
+                False,
+                (reason,),
+                shown.folder if shown else None,
             )
         folder = None if result is None else result.folder
         kinds = [] if folder is None else self._kinds()
         kept = self._quietly(self._kept_rows, go, told) or ()
-        with go.lock:
-            if go.ended:
-                return
-            go.ended = True
-            go.result = told
-            go.kept = kept
-            go.kept_zeroed = tuple(getattr(told, "kept_zeroed", ()) or ())
+        facts = self._ending_facts(
+            shown, result if result is not None else told, unknown, bool(kinds)
+        )
+        facts["kept"] = kept
+        facts["kept_zeroed"] = tuple(getattr(told, "kept_zeroed", ()) or ())
+        if not self._annotate(facts, "ending"):  # one ending only
+            return
+        go.result = told
         try:
-            self._quietly(
-                self._apply,
-                go,
-                result if result is not None else told,
-                unknown,
-                bool(kinds),
-            )
             loan = go.loan
             if loan is not None:
                 lent = (
@@ -792,21 +791,54 @@ class RunControl:
             self._quietly(self._deliver_held, go)
             self._quietly(self._count_points, go, result)
         finally:
-            with self._lock:
-                if told is None and unknown is None and self._shown is go:
-                    self._shown = None  # nothing began: the view goes back to idle
-            with go.lock:
-                go.busy = False
+            if told is None and unknown is None and self._shown is go:
+                self._shown = None  # nothing began: the view goes back to idle
+                self._tell(Unshown())
+            else:
+                self._annotate({"busy": False})
             go.freed.set()
+            self._give_back(go, LoanBack)
             try:
                 if folder is not None:
                     if kinds:
-                        self._changed()  # the window hears that the exports begin
+                        self._changed()  # the window hears the exports begin
                     self._quietly(self._export, go, folder, kinds)
-                self._changed()
+                    self._changed()
+                self._give_back(go, Exported)
             finally:
                 go.over.set()
-        self._notify_ended(go, told)
+                self._notify_ended(go, told)
+                self._after_over()
+
+    def _ending_facts(
+        self,
+        shown: Shown | None,
+        result: RunResult | None,
+        unknown: BaseException | None,
+        exporting: bool,
+    ) -> dict:
+        """What the ending takes over in the view, at once and for good."""
+        facts: dict = {"over": True, "exporting": exporting, "remaining": None}
+        if shown is None or shown.t_end is None:
+            facts["t_end"] = self._clock()
+        if result is not None:
+            facts |= {
+                "state": result.state.value,
+                "run": result.run,
+                "safe": result.safe,
+                "not_safe": tuple(result.not_safe),
+                "error": result.error,
+                "error_detail": result.error_detail,
+                "folder": result.folder or (shown.folder if shown else None),
+            }
+        elif unknown is not None:
+            facts |= {
+                "state": "failed",
+                "safe": False,
+                "not_safe": (str(unknown),),
+                "error": str(unknown),
+            }
+        return facts
 
     def _guarded(self, label: str, call: Callable, *args, **kwargs):
         """Call `call`; an exception is logged once per `label` and run, and changes
@@ -818,10 +850,8 @@ class RunControl:
             return None
 
     def _log_once(self, label: str, error: Exception) -> None:
-        with self._lock:
-            first = label not in self._reported
-            self._reported.add(label)
-        if first:
+        token = object()
+        if self._reported.setdefault(label, token) is token:
             _logger.warning("%s %s: %s", label, type(error).__name__, error)
 
     def _step(self, go: _Go, sentence: str, call: Callable, *args, **kwargs) -> None:
@@ -830,91 +860,79 @@ class RunControl:
             call(*args, **kwargs)
         except Exception as error:
             self._log_once(sentence, error)
-            with go.lock:
-                go.export_problems += (f"{sentence}: {error}",)
+            shown = self._facts()
+            problems = () if shown is None else shown.export_problems
+            self._annotate({"export_problems": problems + (f"{sentence}: {error}",)})
 
-    def _notify_ended(self, go: _Go, result: RunResult | None) -> None:
-        """Call the ending listeners, with the control still held by this run (a start by
-        another thread is refused `run-active`: the listeners are still to come) and
-        release it once they have all returned."""
-        with self._lock:
-            listeners = list(self._ended)
-        before = getattr(self._local, "go", None)
-        self._local.go = go
-        try:
-            for listener in listeners:
-                self._guarded("the ending listener", listener, result)
-        finally:
-            self._local.go = before
-            with self._lock:
-                released = self._release(go)
-            if released:
-                self._changed()  # a check made while it was held was told run-active
-                self._notify_free()
+    def _notify_ended(
+        self, go: _Go, result: RunResult | None, *, ended: bool = True
+    ) -> None:
+        """The ending listeners, the control still held by the run (a start by
+        another thread is refused `run-active`: the listeners still come), and the
+        release once all returned."""
+        if ended:
+            me = threading.get_ident()
+            self._listening[me] = self._listening.get(me, 0) + 1
+            try:
+                for listener in list(self._ended):
+                    self._guarded("the ending listener", listener, result)
+            finally:
+                depth = self._listening.pop(me) - 1
+                if depth:
+                    self._listening[me] = depth
+        if self._give_back(go, ListenersDone):
+            self._changed()  # a check made while held was told run-active
+            self._notify_free()
 
     def _notify_free(self) -> None:
-        """Outside the lock, after `_release` freed the control: the free listeners."""
-        with self._lock:
-            listeners = list(self._free)
-        for listener in listeners:
+        """`_give_back` freed the control: the free listeners."""
+        for listener in list(self._free):
             self._guarded("the free listener", listener)
 
-    def _release(self, go: _Go) -> bool:
-        """Under the lock: this run lets the control go (unless a later run took it); whether it did."""
-        if go.holds:
-            go.holds = False
-            self._active = False
-            return True
-        return False
+    def _give_back(self, go: _Go, step: type) -> bool:
+        """One step of the release; True when it was the last and freed the slot."""
+        return self._tell(step(go.run or "")) is True
 
-    def _own_ending(self) -> bool:
-        """True on the thread that is calling the ending listeners of the run now held."""
-        mine = getattr(self._local, "go", None)
-        return mine is not None and mine is self._go
+    def _tell(self, event) -> object:
+        """The model's answer to `event`; None when it is closed."""
+        try:
+            return self._actor.tell(event)
+        except Refused, RuntimeError, TimeoutError:
+            return None
+
+    def _annotate(self, fields: Mapping, guard: str = "") -> bool:
+        """Change the facts the view shows; whether they were taken."""
+        return self._tell(Annotated(fields, guard=guard)) is True
+
+    def _facts(self) -> Shown | None:
+        return self._actor.snapshot().slot.shown
+
+    def _own_ending(self, slot) -> bool:
+        """True on a thread calling the ending listeners of the run now held."""
+        return (
+            threading.get_ident() in self._listening and slot.phase is Phase.RELEASING
+        )
 
     def _expect(self, go: _Go, run: str | None) -> None:
         """Tell the loan which run it belongs to (readings of any other are ignored)."""
-        with go.lock:
-            loan = go.loan
-            if loan is None or not run or go.expected or go.ended:
-                return
-            go.expected = True
+        shown = self._facts()
+        loan = go.loan
+        if loan is None or not run or go.expected or (shown and shown.over):
+            return
+        go.expected = True
         loan.expect(run)
 
     def _quietly(self, call: Callable, *args, **kwargs):
         label = getattr(call, "__name__", None) or repr(call)
         return self._guarded(label, call, *args, **kwargs)
 
-    def _apply(
-        self,
-        go: _Go,
-        result: RunResult | None,
-        unknown: BaseException | None,
-        exporting: bool = False,
-    ) -> None:
-        with go.lock:
-            if go.abandoned:
-                return
-            go.exporting = (
-                exporting  # with the final state: no view says one without the other
-            )
-            if go.t_end is None:
-                go.t_end = self._clock()
-            if result is not None:
-                go.state, go.run = result.state.value, result.run
-                go.safe, go.not_safe = result.safe, tuple(result.not_safe)
-                go.error, go.error_detail = result.error, result.error_detail
-                go.folder = result.folder or go.folder
-            elif unknown is not None:
-                go.state, go.safe = "failed", False
-                go.not_safe = (str(unknown),)
-                go.error = str(unknown)
-
     def _deliver_held(self, go: _Go) -> None:
-        """Core lines held back for a run that never began go to `on_log` with no run."""
-        with go.lock:
-            held, go.pending = go.pending, []
-        for text in held:
+        """Core lines held back because the run never began go to `on_log` with no run."""
+        while True:
+            try:
+                text = go.pending.get_nowait()
+            except queue.Empty:
+                return
             line = {
                 "time": now_iso(),
                 "level": "warning",
@@ -925,17 +943,18 @@ class RunControl:
                 self._guarded("on_log", self._on_log, None, line)
 
     def _count_points(self, go: _Go, result: RunResult | None) -> None:
-        """The final `points` is what the record kept, not what the events counted."""
-        with go.lock:
-            folder = go.folder or (None if result is None else result.folder)
+        """The `points` are what the record kept, not the events counted."""
+        shown = self._facts()
+        folder = (shown.folder if shown else None) or (
+            None if result is None else result.folder
+        )
         if folder is None:
             return
         try:
             kept = int(read_json(folder / "run.json")["points"])
         except OSError, ValueError, KeyError, TypeError:
             return
-        with go.lock:
-            go.points = kept
+        self._annotate({"points": kept})
 
     def _kinds(self) -> list[str]:
         try:
@@ -951,12 +970,22 @@ class RunControl:
         except Exception as error:
             problems = [f"The exports could not be written: {error}"]
         finally:
-            with go.lock:
-                go.exported = tuple(written)
-                go.export_problems = go.export_problems + tuple(problems)
-                go.exporting = False
+            shown = self._facts()
+            earlier = () if shown is None else shown.export_problems
+            self._annotate(
+                {
+                    "exported": tuple(written),
+                    "export_problems": earlier + tuple(problems),
+                    "exporting": False,
+                }
+            )
 
-    # control of the going run
+    def _after_over(self) -> None:
+        """A `close` that did not wait for the exports leaves the machinery to this."""
+        if self._quiet:
+            self._shutdown_if_closed()
+
+    # control of a going run
 
     def pause(self) -> None:
         self._runner("pause").pause()
@@ -965,22 +994,12 @@ class RunControl:
         self._runner("resume").resume()
 
     def stop(self) -> bool:
-        """Ask the run being started or going to stop; True when a Stop was started or
-        remembered. Never lost: `start` looks at the record right before and right after
-        `runner.start`."""
-        with self._lock:
-            go = self._go
-        if go is None or go.over.is_set():
+        """Ask the run that is started or going to stop; True when a Stop was started or
+        remembered. Never lost: the model keeps it (`stop_early`) until the run exists."""
+        try:
+            return bool(self._actor.tell(StopRequested()))
+        except Refused, RuntimeError, TimeoutError:
             return False
-        with go.lock:
-            go.stop_asked = True
-            runner = go.runner
-            live = go.live
-        if runner is None:  # the start has not made its runner yet
-            return True
-        if self._quietly(runner.stop):
-            return True
-        return not live  # between "runner made" and "runner.start": `start` sees it
 
     def _runner(self, action: str) -> Runner:
         go = self._go
@@ -990,60 +1009,43 @@ class RunControl:
         return runner
 
     def set_notes(self, notes: str) -> None:
-        """Change the notes of the going run (through its record, at once) or of the last
-        one (in its saved record, on a small thread: this never waits on the run). A
-        failure there comes back as a warning through `on_log`. ValueError when there is
-        no saved run."""
-        with self._lock:
-            go = self._shown
-        if go is None:
+        """Change the notes of the going run (through its record, once) or of the last
+        one (in its saved record, on the io lane: never waits for the run). A
+        failure comes back as a warning through `on_log`. ValueError when
+        there is no saved run."""
+        go = self._shown
+        shown = self._facts()
+        if go is None or shown is None:
             raise ValueError("There is no run to add notes to.")
         runner = go.runner
-        with go.lock:
-            ended, folder = go.ended, go.folder
-            previous = go.request.notes
-        if runner is not None and go.live and not ended:
+        folder, previous = shown.folder, shown.notes
+        if runner is not None and go.live and not shown.over:
             try:
                 runner.set_notes(notes)
             except Refused:
-                pass  # it ended meanwhile, or it is not saved: the record on disk
+                pass  # ended meanwhile, or it is not saved: the record on disk
             else:
-                self._noted(go, notes)
+                self._noted(notes)
                 return
         if folder is None:
-            raise ValueError("The run was not saved: there is no record for notes.")
-        self._noted(go, notes)
-        with go.lock:
-            go.notes_seq += 1
-            seq = go.notes_seq
-        threading.Thread(
-            target=self._write_notes,
-            args=(go, folder, notes, previous, seq),
-            name="runcontrol-notes",
-            daemon=True,
-        ).start()
+            raise ValueError("The run was not saved: no record for the notes.")
+        self._noted(notes)
+        self._io.put(lambda: self._write_notes(go, folder, notes, previous))
 
-    def _noted(self, go: _Go, notes: str) -> None:
-        with go.lock:
-            go.request = dataclasses.replace(go.request, notes=notes)
+    def _noted(self, notes: str) -> None:
+        self._annotate({"notes": notes})
         self._changed()
 
-    def _write_notes(
-        self, go: _Go, folder: Path, notes: str, previous: str, seq: int
-    ) -> None:
+    def _write_notes(self, go: _Go, folder: Path, notes: str, previous: str) -> None:
+        """On the io lane: one write at a time, so an older text is never the last."""
         try:
             if go.runner is not None and go.live:
-                go.runner.wait(_FINAL_WAIT)  # its record is closed before this returns
-            with self._notes_lock:  # one write at a time, and an older text never last
-                with go.lock:
-                    stale = seq < go.notes_written
-                    go.notes_written = max(go.notes_written, seq)
-                if not stale:
-                    datafolder.set_notes(folder, notes)
+                go.runner.wait(_FINAL_WAIT)  # its record is closed before it returns
+            datafolder.set_notes(folder, notes)
         except Exception as error:
-            with go.lock:
-                if go.request.notes == notes:
-                    go.request = dataclasses.replace(go.request, notes=previous)
+            shown = self._facts()
+            if shown is not None and shown.notes == notes:
+                self._annotate({"notes": previous})
             line = {
                 "time": now_iso(),
                 "level": "warning",
@@ -1055,22 +1057,22 @@ class RunControl:
             self._changed()
 
     def view(self) -> RunView:
-        with self._lock:
-            go = self._shown
-        if go is None:
+        shown = self._facts()
+        if shown is None:
             return _IDLE
-        with go.lock:
-            now = go.t_end if go.t_end is not None else self._clock()
-            guard = go.guard
-            return RunView(
-                go.state, go.run, go.request.experiment, go.title, go.request,
-                go.folder, go.points, go.done, go.total, go.started,
-                max(0.0, now - go.t0), go.rate.remaining() if go.t_end is None else None,
-                go.safe, go.not_safe, go.error, go.error_detail, go.no_limits,
-                go.simulated, go.exported, go.export_problems,
-                None if guard is None else guard.awake, go.busy, go.exporting,
-                copy.deepcopy(go.layout), go.kept, go.kept_zeroed,
-            )  # fmt: skip
+        now = shown.t_end if shown.t_end is not None else self._clock()
+        request = shown.request
+        if request.notes != shown.notes:  # type: ignore[union-attr]
+            request = dataclasses.replace(request, notes=shown.notes)  # type: ignore[type-var]
+        return RunView(
+            shown.state, shown.run, request.experiment, shown.title, request,  # type: ignore[union-attr]
+            shown.folder, shown.points, shown.done, shown.total, shown.started,
+            max(0.0, now - shown.t0), shown.remaining if shown.t_end is None else None,
+            shown.safe, shown.not_safe, shown.error, shown.error_detail,
+            shown.no_limits, shown.simulated, shown.exported, shown.export_problems,
+            shown.awake, shown.busy, shown.exporting,
+            copy.deepcopy(shown.layout), shown.kept, shown.kept_zeroed,
+        )  # fmt: skip
 
     def wait(self, timeout: float | None = None) -> RunResult | None:
         """The result of the going or last run, once everything is over (exports too);
@@ -1081,75 +1083,85 @@ class RunControl:
         return go.result
 
     def begin_close(self) -> None:
-        """Ask the going run to stop and refuse any later `start`; returns at once.
-        Idempotent, safe from any thread (the GUI's included)."""
-        with self._lock:
-            self._closed = True
-            go = self._go
-        if go is not None and not go.freed.is_set():
-            self.stop()
+        """Ask the going run to stop and refuse any later `start`; returns once.
+        Idempotent, safe on any thread (the GUI's included)."""
+        self._tell(CloseRequested(begin_only=True))
 
     def close(self, timeout: float | None = None) -> bool:
-        """`begin_close()`, then wait for the ending up to `timeout` seconds (None: as long
-        as it takes). True when everything is over (`busy` is false): the loan is back, the
-        PC released, the runner closed. After a True, `on_change` is never called again.
+        """`begin_close()`, then wait for the ending up to `timeout` seconds (None: as long as
+        it takes). True when everything is over (`busy` false): the loan is back, the
+        PC released, the runner closed. After True, `on_change` is never called again.
         False means the run did not end in time: nothing was reclaimed (`abandon()` is the
-        last resort, and only the window's "Leave anyway"). Idempotent, safe from any
-        thread; do not call it on a GUI thread without a timeout. Close this before the
+        last resort, and only the window's "Leave anyway"). Idempotent, safe on any
+        thread; do not call it on the GUI thread without a timeout. Close before the
         live bench."""
         self.begin_close()
         self._forms.close()  # the form's workers go with the control
-        with self._lock:
-            go = self._go
+        go = self._go
         freed = go is None or go.freed.wait(timeout)
         if freed:
             self._silence()
-            if go is not None:  # the exports and the listeners, which tell no window
-                if not go.over.wait(_OVER_GRACE) and go.exporting:
+            if go is not None:  # exports and listeners, which tell no window
+                shown = self._facts()
+                if not go.over.wait(_OVER_GRACE) and shown and shown.exporting:
                     _logger.warning(
-                        "The exports of %s were still being written after %s s; they go on"
-                        " in the background and are lost if the app quits.",
-                        go.folder,
+                        "The exports of %s were still being written after %s s; they go"
+                        " on in the background and are lost if the app quits.",
+                        shown.folder,
                         _OVER_GRACE,
                     )
+            self._shutdown_if_closed()
         return freed
+
+    def _shutdown_if_closed(self) -> None:
+        """Once everything is over, the actor and the lanes end (once)."""
+        go = self._go
+        if go is not None and not go.over.is_set():
+            return
+        try:
+            self._machinery.pop()
+        except IndexError:
+            return
+        self._tell(CloseRequested())
+        self._actor.close(5.0)
+        self._io.close(5.0)
+        self._notice.close(2.0)
 
     def abandon(self, reason: str = "", *, force: bool = False) -> bool:
         """The last resort for a run that will not end, offered only as "Leave anyway".
 
-        Asks the runner to stop (a start still inside `runner.start` then ends as
+        Asks the runner to stop (a start still inside `runner.start` then ends
         stopped before it began and never spawns the experiment), waits for a start still
         under way to return (up to `_ABANDON_START_WAIT`; if it does not, nothing is
         reclaimed and this returns False: "none alive" cannot be trusted while a start can
         still make one), kills the experiment's worker process and waits until it is gone
         (False, reclaiming nothing, if that cannot be confirmed). Then the live bench's
-        `reclaim(reason)` takes the loan back (every lent role recorded not safe), the PC
-        is released, the ending listeners are called with a failed, not safe result, the
-        view says failed and NOT safe, and `on_change` goes quiet. The view says so only
-        when the reclaim really took the loan back; if the run's own ending had given it
-        back first, that ending's result stands. The drivers are the bench's and not
+        `reclaim(reason)` takes the loan back (every lent role recorded as not safe), the PC is
+        released, the ending listeners are called with a failed, not safe result, the
+        view says failed and NOT safe, and `on_change` goes quiet. The view says so only if
+        reclaim really took the loan back; if the run's own ending had given it
+        back first, the ending's result stands. The drivers of the bench are not
         touched. True when nothing is left lent. Safe from any thread.
 
-        `force=True` is only for an explicit second "Leave anyway", after a plain `abandon`
+        `force=True` is only for the explicit second "Leave anyway", after a plain `abandon`
         returned False: it never waits for what already failed. It asks the runner to stop
         and tries once more to kill the experiment's worker (each wait bounded by
-        `_FORCE_WAIT`), then reclaims the loan even when the start has not returned or the
+        `_FORCE_WAIT`), reclaims the loan even when the start has not returned or the
         worker could not be confirmed dead, marks the run failed and not safe, tells the
         ending listeners, and returns True. A worker left alive is not touched again: the
         bench's close, which the caller goes on to, stops the driver workers."""
-        with self._lock:
-            self._closed = True
-            go = self._go
+        self.begin_close()
+        go = self._go
         if go is None or go.freed.is_set():
             self._silence()
             return True
-        with go.lock:
-            go.stop_asked = True  # a start still going never begins
+        self._tell(
+            AbandonRequested(force=force)
+        )  # the latch, then the kill and reclaim
         if not self._stop_start(go, _FORCE_WAIT if force else _ABANDON_START_WAIT):
             if not force:
                 return False
-        with go.lock:
-            runner = go.runner
+        runner = go.runner
         if runner is not None:
             killed = self._kill(runner, _FORCE_WAIT if force else None)
             if not killed and not force:
@@ -1164,35 +1176,51 @@ class RunControl:
             reclaimed = self._guarded("reclaim", reclaim, reason or sentence) is True
         if go.guard is not None:
             self._quietly(go.guard.close)
+        shown = self._facts()
         told = RunResult(
-            go.run or "", RunState.FAILED, sentence, None, False, (sentence,), go.folder
+            go.run or "",
+            RunState.FAILED,
+            sentence,
+            None,
+            False,
+            (sentence,),
+            shown.folder if shown else None,
         )
-        with go.lock:
-            mark = reclaimed or not go.ended  # else its own ending gave the loan back
-            if mark:
-                go.abandoned = go.ended = True
-                go.result = told
-                go.t_end = go.t_end if go.t_end is not None else self._clock()
-                go.state, go.safe, go.error = "failed", False, sentence
-                go.not_safe = (sentence,)
-                go.busy = False
-                go.exporting = False
+        facts: dict = {
+            "over": True,
+            "state": "failed",
+            "safe": False,
+            "error": sentence,
+            "not_safe": (sentence,),
+            "busy": False,
+            "exporting": False,
+            "remaining": None,
+        }
+        if shown is None or shown.t_end is None:
+            facts["t_end"] = self._clock()
+        # not reclaimed: the run's own ending may have given the loan back first, and its
+        # result stands
+        mark = self._annotate(facts, "" if reclaimed else "ending")
         if mark:
+            go.result = told
             self._left = LeftBehind(
                 workers,
                 () if go.loan is None else tuple(sorted(go.loan.bench.instruments)),
-                go.not_safe,
+                (sentence,),
             )
             go.freed.set()
             self._silence()
             go.over.set()
-            if runner is not None:  # its ending goes on by itself; nobody waits for it
+            if runner is not None:  # the ending goes on by itself; nobody waits
                 threading.Thread(
                     target=self._quietly,
                     args=(runner.close,),
                     name="runcontrol-abandoned",
                     daemon=True,
                 ).start()
+            self._actor.send(Reclaimed(told=(sentence,)))  # the slot: failed, not safe
+            self._give_back(go, LoanBack)
+            self._give_back(go, Exported)
             self._notify_ended(go, told)
         else:
             go.freed.wait(_ABANDON_WAIT)
@@ -1201,11 +1229,11 @@ class RunControl:
 
     def left_behind(self) -> LeftBehind:
         """What the last `abandon` that took the loan back left behind (empty before one).
-        Safe from any thread."""
+        Safe on any thread."""
         return self._left
 
     def _experiment_pids(self, go: _Go, runner: Runner | None) -> tuple[int, ...]:
-        """The pids of the experiment's workers alive (the drivers' are the bench's)."""
+        """The pids of the experiment's workers alive (not the drivers' of the bench)."""
         if runner is None:
             return ()
         pids = self._quietly(runner.worker_pids) or []
@@ -1214,7 +1242,7 @@ class RunControl:
 
     def _kill(self, runner: Runner, wait: float | None) -> bool:
         """Kill the experiment's worker; True when none is alive afterwards. With `wait`,
-        the kill goes on a thread of its own and a False is answered when it has not
+        the kill goes on a thread of its own and False is answered when it has not
         returned in time."""
         if wait is None:
             return self._quietly(runner.kill_experiment) is True
@@ -1229,33 +1257,28 @@ class RunControl:
         return answer == [True]
 
     def _stop_start(self, go: _Go, wait: float = _ABANDON_START_WAIT) -> bool:
-        """Ask the runner to stop until the start under way has returned; False when it
-        has not within `wait`. Asked again each turn: a Stop that came
-        before `runner.start` entered is forgotten by it."""
-        deadline = time.monotonic() + wait
-        while True:
-            with go.lock:
-                runner = go.runner
-            if runner is not None:
-                self._quietly(runner.stop)
-            left = deadline - time.monotonic()
-            if go.settled.wait(max(0.0, min(0.05, left))):
-                return True
-            if left <= 0:
-                return False
+        """Wait until a start under way returned (the model holds the Stop it was
+        asked); False when it did not within `wait`."""
+        return go.settled.wait(wait)
 
     def _silence(self) -> None:
-        """No more `on_change`, the trailing one included."""
-        me = threading.get_ident()
-        with self._notify:
-            self._quiet = True
-            timer, self._timer = self._timer, None
-            # a call already inside the window finishes before we say it is quiet
-            self._notify.wait_for(lambda: all(i == me for i in self._flying), 2.0)
+        """No more `on_change`, a trailing one included."""
+        self._quiet = True
+        if self._notice.on_lane():
+            self._cancel_timer()
+            return
+        if not self._notice.threads():
+            return
+        done = threading.Event()  # what is already inside the window finishes first
+        self._notice.put(lambda: (self._cancel_timer(), done.set()))
+        done.wait(2.0)
+
+    def _cancel_timer(self) -> None:
+        timer, self._timer = self._timer, None
         if timer is not None:
             timer.cancel()
 
-    # what comes from the runner
+    # the runner
 
     def _on_event(self, go: _Go, event: Event) -> None:
         data = event.data
@@ -1263,56 +1286,60 @@ class RunControl:
         points = log = layout = None
         soft = False
         changed = False
-        with go.lock:
-            ended = go.ended
-            if go.run is None and event.run and not ended:
-                go.run = event.run
-            if ended:  # the ending carries the result: later events change no view
-                pass
-            elif kind == "run":
-                state = str(data.get("state"))
-                go.state = state
-                if state == "paused":
-                    go.rate.pause()
-                else:
-                    go.rate.resume()
-                if state in ("done", "aborted", "failed"):
-                    go.t_end = go.t_end if go.t_end is not None else self._clock()
-                    go.safe = data.get("safe")
-                    go.not_safe = tuple(data.get("not_safe") or ())
-                    go.error = data.get("error")
-                    go.error_detail = data.get("error_detail")
-                changed = True
-            elif kind == "points":
-                go.points += len(data.get("points") or [])
-                changed = soft = True
-            elif kind == "layout":
-                layout = {
-                    "columns": list(data.get("columns") or []),
-                    "plots": list(data.get("plots") or []),
-                }
-                go.layout = copy.deepcopy(
-                    layout
-                )  # the view and the listener each own theirs
-                changed = True
-            elif kind == "progress":
-                go.done, go.total = data.get("done"), data.get("total")
-                go.rate.add(self._clock(), go.done, go.total)
-                changed = soft = True
-            if kind == "points":
-                points = list(data.get("points") or [])
-            elif kind in ("log", "warning"):
-                level = (
-                    "warning" if kind == "warning" else str(data.get("level", "info"))
+        shown = self._facts()
+        ended = shown is None or shown.over
+        facts: dict = {}
+        if go.run is None and event.run and not ended:
+            go.run = event.run
+            facts["run"] = event.run
+        if ended:  # the ending carries the result: later events change no view
+            pass
+        elif kind == "run":
+            state = str(data.get("state"))
+            facts["state"] = state
+            if state == "paused":
+                go.rate.pause()
+            else:
+                go.rate.resume()
+            facts["remaining"] = go.rate.remaining()
+            if state in ("done", "aborted", "failed"):
+                facts["t_end"] = (
+                    shown.t_end if shown.t_end is not None else self._clock()
                 )
-                log = {
-                    "time": now_iso(),
-                    "level": level,
-                    "source": str(data.get("source") or "core"),
-                    "text": str(data.get("text")),
-                }
+                facts["safe"] = data.get("safe")
+                facts["not_safe"] = tuple(data.get("not_safe") or ())
+                facts["error"] = data.get("error")
+                facts["error_detail"] = data.get("error_detail")
+            changed = True
+        elif kind == "points":
+            facts["points"] = shown.points + len(data.get("points") or [])
+            changed = soft = True
+        elif kind == "layout":
+            layout = {
+                "columns": list(data.get("columns") or []),
+                "plots": list(data.get("plots") or []),
+            }
+            facts["layout"] = copy.deepcopy(layout)  # view and listener each own theirs
+            changed = True
+        elif kind == "progress":
+            done, total = data.get("done"), data.get("total")
+            go.rate.add(self._clock(), done, total)
+            facts |= {"done": done, "total": total, "remaining": go.rate.remaining()}
+            changed = soft = True
+        if kind == "points":
+            points = list(data.get("points") or [])
+        elif kind in ("log", "warning"):
+            level = "warning" if kind == "warning" else str(data.get("level", "info"))
+            log = {
+                "time": now_iso(),
+                "level": level,
+                "source": str(data.get("source") or "core"),
+                "text": str(data.get("text")),
+            }
         if not ended:
             self._quietly(self._note_folder, go)
+        if facts:
+            self._annotate(facts, "live")
         if points is not None and self._on_points is not None:
             self._guarded("on_points", self._on_points, event.run, points)
         if layout is not None and self._on_layout is not None:
@@ -1328,8 +1355,8 @@ class RunControl:
 
     @staticmethod
     def _kept_rows(go: _Go, result: RunResult) -> tuple:
-        """What the run left on, `(role, channel, value, unit)`: the channel is
-        `instrument:channel` text of what the run bound (`result.bound`; "" when unknown)."""
+        """What the run left on, `(role, channel, value, unit)`: the channel is the
+        `instrument:channel` text the run bound (`result.bound`; "" when unknown)."""
         rows = []
         for binding, item in (result.kept or {}).items():
             if not isinstance(item, Mapping):
@@ -1348,21 +1375,26 @@ class RunControl:
 
     def _note_folder(self, go: _Go) -> None:
         runner = go.runner
-        if runner is None or go.folder is not None:
+        shown = self._facts()
+        if runner is None or shown is None or shown.folder is not None:
             return
         found = runner.run_folder()
         if found is not None:
-            with go.lock:
-                go.folder = found
+            self._annotate({"folder": found}, "live")
 
     def _core_log(self, go: _Go, text: str) -> None:
-        """One warning line of the core into the run's log; held back until the run exists
-        (and given to `on_log` with no run if it never does)."""
-        with go.lock:
-            if not go.live:
-                go.pending.append(text)
-                return
+        """One warning line from the core into the run's log; held back until the run exists
+        (and to `on_log` with no run if it never does)."""
+        if not go.live:
+            go.pending.put(text)
+            return
         self._log_now(go, text)
+
+    def _guard_changed(self, go: _Go) -> None:
+        guard = go.guard
+        if guard is not None:
+            self._annotate({"awake": guard.awake})
+        self._changed()
 
     @staticmethod
     def _log_now(go: _Go, text: str) -> None:
@@ -1376,50 +1408,53 @@ class RunControl:
     def _changed(self, *, soft: bool = False) -> None:
         """Tell the window. `soft` changes (progress, points) wait their turn: one now, one
         trailing. Never after `close()` said everything is over, or `abandon()`."""
-        if self._on_change is None:
+        if self._on_change is None or self._quiet:
             return
-        with self._notify:
-            if self._quiet:
+        self._notice.put(lambda: self._tell_window(soft))
+
+    def _tell_window(self, soft: bool) -> None:
+        """On the notice lane, which owns `_timer` and `_last_notice`."""
+        if self._quiet:
+            return
+        now = self._pace()
+        if soft:
+            wait = self._last_notice + _NOTIFY_EVERY - now
+            if wait > 0:
+                if self._timer is None:
+                    self._timer = self._make_timer(wait, self._trailing)
+                    self._timer.daemon = True
+                    self._timer.start()
                 return
-            now = self._pace()
-            if soft:
-                wait = self._last_notice + _NOTIFY_EVERY - now
-                if wait > 0:
-                    if self._timer is None:
-                        self._timer = self._make_timer(wait, self._trailing)
-                        self._timer.daemon = True
-                        self._timer.start()
-                    return
-            timer, self._timer = self._timer, None
-            self._last_notice = now
-            self._flying.append(threading.get_ident())
-        if timer is not None:
-            timer.cancel()  # this call carries the latest state
+        self._cancel_timer()  # the call carries the latest state
+        self._last_notice = now
         self._call()
 
     def _trailing(self) -> None:
-        with self._notify:
-            if self._timer is None or self._quiet:  # cancelled by a harder change
-                return
-            self._timer = None
-            self._last_notice = self._pace()
-            self._flying.append(threading.get_ident())
+        """The timer's call: hand it to the lane."""
+        self._notice.put(self._trail)
+
+    def _trail(self) -> None:
+        if self._timer is None or self._quiet:  # cancelled by a harder change
+            return
+        self._timer = None
+        self._last_notice = self._pace()
         self._call()
 
     def _call(self) -> None:
-        """Call the window (registered in `_flying` by the caller)."""
-        try:
-            self._guarded("on_change", self._on_change)  # type: ignore[arg-type]
-        finally:
-            with self._notify:
-                self._flying.remove(threading.get_ident())
-                self._notify.notify_all()
+        self._guarded("on_change", self._on_change)  # type: ignore[arg-type]
 
     # helpers
 
+    @property
+    def _active(self) -> bool:
+        """The control is held: a start in hand, a run, or its ending's steps."""
+        slot = self._actor.snapshot().slot
+        return slot.phase is not Phase.IDLE or slot.starting
+
     def _running_name(self) -> str | None:
+        slot = self._actor.snapshot().slot
         go = self._go
-        if not self._active or go is None or self._own_ending():
+        if not self._active or go is None or self._own_ending(slot):
             return None
         return go.title
 

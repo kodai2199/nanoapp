@@ -19,7 +19,7 @@ Item {
     readonly property real endingSingle: probe.endingSingle
     readonly property real experimentNeed: probe.experimentNeed
     readonly property int whenWidth: probe.whenWidth
-    readonly property int columnGap: probe.columnGap
+    readonly property real columnGap: probe.columnGap
     // Room kept at the right end of every row, for its menu button.
     readonly property int rightInset: probe.rightPadding
     readonly property int nameColumn: Math.max(probe.nameBase, nameHead.wanted)
@@ -33,6 +33,7 @@ Item {
     readonly property var projectKinds: distinct(Runs.rows, row => row.project)
     readonly property real endingColumn: probe.endingColumn
     readonly property real experimentColumn: probe.experimentColumn
+    readonly property real experimentFloor: probe.experimentFloor
     readonly property var endingKinds: distinct(Runs.rows, row => row.ending + "|" + row.tags.join(","))
     readonly property var experimentKinds: distinct(Runs.rows, row => row.kind + "|" + row.experiment)
     readonly property int parametersMinWidth: Math.ceil(parametersHead.wanted)

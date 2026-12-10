@@ -221,6 +221,7 @@ Rectangle {
                     projectWidth: columns.projectColumn
                     projectMinWidth: columns.projectColumn
                     parametersOn: columns.parametersFit
+                    columnGap: columns.columnGap
                     runName: modelData.name
                     sample: modelData.sample
                     parameters: RunWords.parameterSummary(modelData.values, Experiments.offers, modelData.experiment)
@@ -230,7 +231,7 @@ Rectangle {
                     sampleWidth: columns.sampleColumn
                     pointsWidth: columns.pointsColumn
                     durationWidth: columns.durationColumn
-                    experimentMinWidth: columns.experimentMinWidth
+                    experimentMinWidth: columns.experimentFloor
                     endingNeed: columns.endingNeed
                     endingSingle: columns.endingSingle
                     experimentNeed: columns.experimentNeed

@@ -14,6 +14,8 @@ Item {
     property bool keepCrumbRow: false
     property string title
     property string subtitle
+    // The end of the subtitle (a date) that stays whole while the rest of the line elides.
+    property string subtitleTail
     // The title and the line under it wrap instead of eliding (the bench, whose line is long).
     property bool wrapTexts: false
     default property alias action: actionSlot.data
@@ -217,16 +219,39 @@ Item {
                     Layout.fillWidth: true
                 }
             }
-            AppLabel {
-                id: subtitleLabel
+            RowLayout {
+                id: subtitleRow
 
+                // The end of the line (a date) that stays whole while the rest elides.
+                readonly property bool tailed: root.subtitleTail !== "" && !root.wrapTexts && root.subtitle.endsWith(root.subtitleTail)
+                readonly property string head: tailed ? root.subtitle.slice(0, root.subtitle.length - root.subtitleTail.length).replace(/[\s·]+$/, "") : root.subtitle
                 visible: root.subtitle !== ""
-                text: root.subtitle
-                wrap: root.wrapTexts
-                font.pixelSize: Theme.textName
-                color: Theme.textMuted
+                spacing: Theme.space1
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.space1
+
+                AppLabel {
+                    id: subtitleLabel
+
+                    visible: subtitleRow.head !== ""
+                    text: subtitleRow.head
+                    wrap: root.wrapTexts
+                    font.pixelSize: Theme.textName
+                    color: Theme.textMuted
+                    Layout.fillWidth: true
+                }
+                AppLabel {
+                    id: tailLabel
+
+                    objectName: "subtitleTail"
+                    visible: subtitleRow.tailed
+                    text: (subtitleRow.head !== "" ? "· " : "") + root.subtitleTail
+                    elide: Text.ElideNone
+                    font.pixelSize: Theme.textName
+                    color: Theme.textMuted
+                    Layout.fillWidth: false
+                    Layout.minimumWidth: Math.ceil(implicitWidth)
+                }
             }
             RowLayout {
                 id: detailSlot

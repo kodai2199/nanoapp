@@ -218,14 +218,15 @@ Rectangle {
                     whenCompact: columns.whenCompact
                     whenFullWidth: columns.whenFullWidth
                     whenShortWidth: columns.whenShortWidth
-                    projectOn: columns.projectOn
                     experimentOn: columns.experimentOn
                     experiment: modelData.experiment
                     analysis: modelData.kind === "analysis"
                     showProject: root.all
                     projectName: modelData.project
-                    projectWidth: columns.projectColumn
-                    projectMinWidth: columns.projectColumn
+                    projectWidth: columns.projectWant
+                    projectMinWidth: columns.projectMinWidth
+                    projectKeep: columns.projectKeeps[modelData.project] ?? 0
+                    nameKeep: columns.nameKeeps[modelData.name] ?? 0
                     parametersOn: columns.parametersFit
                     columnGap: columns.columnGap
                     runName: modelData.name

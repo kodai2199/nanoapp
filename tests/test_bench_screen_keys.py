@@ -231,18 +231,18 @@ def test_every_hinted_key_does_what_its_hint_says(
 def test_the_hints_follow_the_focus(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.attention_view())
     assert hints(screen) == [
-        "move",
         "menu",
         "add instrument",
         "remove",
         "find",
         "overview",
+        "move",
     ]
     assert hint_keys(screen)["add instrument"] == [ctrl_cap("I")]
     grid = screen.find("instrumentGrid")
     grid.setProperty("currentIndex", 1)
     screen.shown.settle()
-    assert hints(screen)[1] == "connect"
+    assert hints(screen)[0] == "connect"
     screen.focus_on(screen.field(screen.items("channelChoice")[0]))
     assert hints(screen) == ["next field", "open", "add instrument", "find", "overview"]
     screen.ctrl(Qt.Key.Key_I)
@@ -251,7 +251,7 @@ def test_the_hints_follow_the_focus(bench_screen: Make) -> None:
     settle_closed(screen)
     screen.show(bench_fake.empty_view())
     screen.focus_on(screen.find("instrumentGrid"))
-    assert hints(screen)[:2] == ["move", "add"]
+    assert hints(screen)[:2] == ["add", "add instrument"]
 
 
 def test_with_an_overlay_open_the_hints_are_only_its_own(bench_screen: Make) -> None:

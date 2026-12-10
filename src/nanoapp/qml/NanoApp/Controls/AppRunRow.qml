@@ -5,15 +5,18 @@ import NanoApp.Theme
 // One row of the Runs list: when, experiment, name, sample, the parameters (tabular digits), points, duration and
 // how it ended. The words are the caller's. `ending` is "done", "stopped", "failed", "interrupted" or "notsafe"
 // (`endingText` its word); `tags` are `{text, tone}` more tags after it ("Simulated", "No limits"). The
-// fixed columns keep their width, so rows line up with a header; the experiment and the parameters share the
-// rest and elide, the tags never do: the ending column is as wide as its tags need (up to a share of the row)
-// and a tag that does not fit beside the others wraps under them, the row growing. A number is never cut:
-// the duration column is as wide as its longest. A header is never cut: a shown column is at least as wide as
-// its header word. In a narrow row the parameters give way first, then the points, then the date goes short
-// ("7 mag 12:05"), then the project and the experiment elide their values (the experiment keeps its name
-// before the name column grows), and last they hide, header and cells together. The name keeps a useful part
-// of its width, cut in the middle so that names with the same beginning stay apart; sample, duration and
-// ending keep theirs.
+// fixed columns keep their width, so rows line up with a header; the name, the project, the experiment and
+// the parameters share the rest and elide, the tags never do: the ending column is as wide as its tags need
+// (up to a share of the row) and a tag that does not fit beside the others wraps under them, the row growing.
+// A number is never cut: the duration and points columns are as wide as their longest value (the points
+// column hides, header and cells, when that does not fit). A header is never cut: a shown column is at least
+// as wide as its header word. The run's name is its identity, so it takes room first: up to its widest
+// (capped), then the project, then the experiment, and the parameters get what is left. In a narrow row the
+// parameters give way first, then the points, then the date goes short ("7 mag 12:05"), then the experiment
+// elides its values and, last, hides with its header; the project of the list of all projects never hides.
+// Names and projects are cut in the middle, or so that the part where they differ from the most alike other
+// stays (`nameKeep`, `projectKeep`); sample, duration and ending keep their width. The gap after the date is
+// never under the standard one.
 AppRow {
     id: root
 
@@ -42,6 +45,9 @@ AppRow {
     property int whenShortWidth: 128
     property bool whenCompact: false
     property string whenLong
+    // The gap after the date is never under the standard one, however close the columns are packed.
+    readonly property int whenPad: Theme.space1
+    readonly property real whenMargin: Theme.space2 - columnGap
     readonly property int projectBase: 52
     // What the project column wants (its widest name) and the least it keeps (the header word).
     property int projectWidth: projectBase
@@ -49,13 +55,19 @@ AppRow {
     // In the selection of several runs: marked by a bar as well as by the colour.
     property bool marked: false
     // The name column: at least the header word (`nameMinWidth`) and, of the widest name (`nameNeed`, up to
-    // `nameCap`), what `nameFloor` allows; it grows to the name before the experiment does.
+    // `nameCap`), what `nameFloor` allows; it grows first, before the project, the experiment and the parameters.
     readonly property int nameBase: 40
     readonly property real nameFloor: Theme.space7 * 2
     readonly property real nameCap: Theme.space7 * 5
     property int nameMinWidth: nameBase
-    property real nameNeed: nameLabel.implicitWidth
+    property real nameNeed: nameFull.advanceWidth
     readonly property real nameLeast: Math.max(nameMinWidth, Math.min(nameNeed, nameFloor))
+    // Where the name, and the project, first differ from the most alike other of the list (the screen
+    // tells; 0 unknown), and what each shows in its column.
+    property int nameKeep: 0
+    property int projectKeep: 0
+    readonly property string nameShown: elided(nameMetrics, runName, nameKeep, nameColumn)
+    readonly property string projectShown: elided(projectMetrics, projectName, projectKeep, projectColumn)
     readonly property int sampleBase: 52
     property int sampleWidth: sampleBase
     readonly property int pointsBase: 44
@@ -77,69 +89,81 @@ AppRow {
     property real experimentNeed: experimentLabel.implicitWidth + (analysis ? markWidth : 0)
     // The parameters keep at least their header word, and a little more so that they never vanish.
     readonly property real parametersFloor: !parametersOn ? 0 : showProject ? parametersMinWidth : Math.max(parametersMinWidth, Theme.space7 * 2)
-    // Columns give way in this order when the row is short, each deciding with the others at their
-    // least: Parameters, then Points (both hidden with their headers), then When goes compact, then
-    // Project and Experiment elide their values (never down past their header word); when even that
-    // does not fit, Project and then Experiment are hidden with their headers. The screen reads
-    // these from its probe row and tells every row.
+    // Columns give way in order when the row is short, each deciding on the others' least: Parameters,
+    // then Points (both hide, header and cells), then the date goes short, then the Experiment elides
+    // its values (never below its header word) and, last, hides with its header. The Project column of
+    // the list of all projects never hides. The screen reads the probe row and tells every row.
     property bool parametersOn: true
-    property bool projectOn: true
     property bool experimentOn: true
-    readonly property bool hasProject: showProject && projectOn
+    readonly property bool hasProject: showProject
     readonly property bool parametersFit: fixedRoom - leastOf(whenFullWidth, true, showProject, experimentMinWidth) - parametersMinWidth
         - Theme.space2 * gapsOf(true, showProject, true) >= 0
     readonly property bool pointsFit: fixedRoom - leastOf(whenFullWidth, true, showProject, experimentMinWidth)
         - Theme.space2 * gapsOf(true, showProject, true) >= 0
-    // The date stays whole only while the Experiment, too, keeps its name whole (up to `experimentCap`).
+    // The date goes short by the width of the window alone, the columns counted as in the list of all
+    // projects: both scopes show it the same way at a size. It stays whole only while the Experiment,
+    // too, keeps its name whole (up to `experimentCap`).
     readonly property real experimentCap: Theme.space7 * 4
     readonly property real experimentWant: Math.max(experimentMinWidth, Math.min(experimentNeed, experimentCap))
-    readonly property bool whenFit: fixedRoom - leastOf(whenFullWidth, pointsOn, showProject, experimentWant)
-        - Theme.space2 * gapsOf(pointsOn, showProject, true) >= 0
-    readonly property bool projectFit: !showProject || fits(true, true)
-    readonly property bool experimentFit: fits(showProject && projectFit, true)
+    readonly property bool pointsFitWide: fixedRoom - leastOf(whenFullWidth, true, true, experimentMinWidth)
+        - Theme.space2 * gapsOf(true, true, true) >= 0
+    readonly property bool whenFit: fixedRoom - leastOf(whenFullWidth, pointsFitWide, true, experimentWant)
+        - Theme.space2 * gapsOf(pointsFitWide, true, true) >= 0
+    readonly property bool experimentFit: fits(showProject, true)
 
-    // What the columns that stay ask for at least (gaps apart).
+    // What the columns that stay ask for at least (gaps apart; the date's own gap counted at its widest).
     function leastOf(whenW, pointsIn, projectIn, experimentW) {
-        return whenW + nameLeast + sampleWidth + (pointsIn ? pointsWidth : 0) + durationWidth + endingSingle
+        return whenW + whenPad + nameLeast + sampleWidth + (pointsIn ? pointsWidth : 0) + durationWidth + endingSingle
             + experimentW + (projectIn ? projectMinWidth : 0)
     }
-    // Gaps between the columns shown (the Parameters spot counts, filled or not).
+    // Gaps between columns shown (the Parameters spot counts, filled or not).
     function gapsOf(pointsIn, projectIn, experimentIn) {
         return 5 + (pointsIn ? 1 : 0) + (projectIn ? 1 : 0) + (experimentIn ? 1 : 0)
     }
-    // The columns fit with their least widths and the gaps closed up.
+    // The columns fit at their least widths and with the gaps closed up.
     function fits(projectIn, experimentIn) {
         return fixedRoom - leastOf(whenWidth, pointsOn, projectIn, experimentIn ? experimentMinWidth : 0) - (parametersOn ? parametersMinWidth : 0)
             - Theme.space1 * gapsOf(pointsOn, projectIn, experimentIn) >= 0
+    }
+    // `text` as it shows in `width`: whole, or cut. Where `keep` (the place it first differs from the
+    // most alike other text of the list, 0 when unknown) lies far in, the part from just before it
+    // stays and the beginning gives way, so that texts told apart late stay apart; else it is cut in the middle.
+    function elided(metrics, text, keep, width) {
+        const room = width - 1
+        if (metrics.font.pixelSize <= 0 || room <= 0 || metrics.advanceWidth(text) <= room)
+            return text
+        const from = Math.max(0, keep - 2)
+        if (from > 0) {
+            const tail = text.slice(from)
+            const left = room - metrics.advanceWidth(tail)
+            if (left >= metrics.advanceWidth("…"))
+                return metrics.elidedText(text.slice(0, from), Qt.ElideRight, left) + tail
+        }
+        return metrics.elidedText(text, Qt.ElideMiddle, room)
     }
     readonly property int gapCount: gapsOf(pointsOn, hasProject, experimentOn)
     readonly property real widthsLeast: leastOf(whenWidth, pointsOn, hasProject, experimentFloor)
     readonly property real fixedRoom: width - leftPadding - rightPadding
     readonly property real projectLeast: hasProject ? projectMinWidth : 0
     readonly property real experimentFloor: experimentOn ? experimentMinWidth : 0
-    readonly property real projectFloor: projectLeast
-    // The project column takes its header word, and what is left beyond the least of every other column,
-    // shared up to what it wants: so it never pushes a column out of the row.
-    readonly property real projectSlack: Math.max(0, fixedRoom - widthsLeast - (parametersOn ? parametersMinWidth : 0)
-        - columnGap * gapCount)
-    readonly property real projectColumn: hasProject ? Math.ceil(Math.min(Math.max(projectWidth, projectFloor), projectFloor + projectSlack * 0.4)) : 0
-    // What is left for the two once the fixed columns, the gaps and the parameters' least are paid.
-    readonly property real room: Math.max(0, width - leftPadding - rightPadding - whenWidth - nameLeast - sampleWidth
-        - (pointsOn ? pointsWidth : 0) - durationWidth - columnGap * gapCount - parametersFloor
-        - projectColumn)
-    // The ending takes what its tags need up to a share of the room (the rest wraps under);
-    // the experiment takes its name in full up to what is left, so it is the last to elide, after
-    // the parameters (which only get the rest) and the sample (a narrow column of its own).
-    // The name takes its width first (what is left of the room once ending and experiment have their
-    // least), then ending and experiment share the rest.
-    readonly property real experimentShown: experimentOn ? Math.max(experimentFloor, Math.min(experimentNeed, experimentCap)) : 0
-    readonly property real nameExtra: Math.max(0, Math.min(Math.min(nameNeed, nameCap) - nameLeast, room - endingSingle - experimentShown))
+    // Left once the fixed columns, the gaps, the parameters' least and every column's least are paid.
+    readonly property real spare: Math.max(0, fixedRoom - whenWidth - whenMargin - nameLeast - sampleWidth
+        - (pointsOn ? pointsWidth : 0) - durationWidth - columnGap * gapCount - parametersFloor - projectLeast
+        - endingSingle - experimentFloor)
+    // The name takes its width first (up to its widest, `nameCap`), then the project (a share of
+    // what is left, up to its widest), then the ending and the experiment share the rest, the
+    // parameters getting what remains.
+    readonly property real nameExtra: Math.max(0, Math.min(Math.min(nameNeed, nameCap) - nameLeast, spare))
     readonly property real nameColumn: Math.ceil(nameLeast + nameExtra)
+    readonly property real projectExtra: hasProject ? Math.max(0, Math.min(projectWidth - projectMinWidth, (spare - nameExtra) * 0.4)) : 0
+    readonly property real projectColumn: hasProject ? Math.ceil(projectMinWidth + projectExtra) : 0
+    // What the ending and the experiment share (their least included).
+    readonly property real room: spare - nameExtra - projectExtra + endingSingle + experimentFloor
     readonly property real endingColumn: Math.ceil(Math.max(endingSingle,
-        Math.min(endingNeed, (room - nameExtra) * endingShare, room - nameExtra - experimentShown)))
+        Math.min(endingNeed, room * endingShare, room - experimentFloor)))
     readonly property real endingShare: 0.5
     readonly property real experimentColumn: !experimentOn ? 0
-        : Math.ceil(Math.max(experimentFloor, Math.min(experimentNeed, room - nameExtra - endingColumn)))
+        : Math.ceil(Math.max(experimentFloor, Math.min(experimentNeed, room - endingColumn)))
     // The least width of the two columns that share the rest: the header sets them to its words.
     property int experimentMinWidth: 0
     property int parametersMinWidth: 0
@@ -180,6 +204,23 @@ AppRow {
         }
     }
 
+    FontMetrics {
+        id: nameMetrics
+
+        font: nameLabel.font
+    }
+    FontMetrics {
+        id: projectMetrics
+
+        font: projectLabel.font
+    }
+    TextMetrics {
+        id: nameFull
+
+        font: nameLabel.font
+        text: root.runName
+    }
+
     contentItem: RowLayout {
         spacing: root.columnGap
 
@@ -190,6 +231,7 @@ AppRow {
             font.features: Theme.tabularDigits
             Layout.preferredWidth: root.whenWidth
             Layout.maximumWidth: root.whenWidth
+            Layout.rightMargin: root.whenMargin
             HoverHandler {
                 id: whenHover
             }
@@ -230,10 +272,13 @@ AppRow {
             }
         }
         AppLabel {
+            id: projectLabel
+
             objectName: "project"
             visible: root.hasProject
-            text: root.projectName
+            text: root.projectShown
             color: Theme.textSecondary
+            elide: Text.ElideMiddle
             Layout.preferredWidth: root.projectColumn
             Layout.maximumWidth: root.projectColumn
         }
@@ -241,7 +286,7 @@ AppRow {
             id: nameLabel
 
             objectName: "runName"
-            text: root.runName
+            text: root.nameShown
             font.weight: Theme.weightBold
             elide: Text.ElideMiddle
             Layout.preferredWidth: root.nameColumn

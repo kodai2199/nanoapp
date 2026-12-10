@@ -146,7 +146,7 @@ modulo delle analisi a compilarlo.
 
 `nanoapp_sdk.device` mette a disposizione tre campi già pronti: `device.channel_length()` (m),
 `device.channel_width()` (m) e `device.oxide_capacitance()` (F/m²). Ciascuno è un `Param` con la sua unità, le
-etichette in inglese e in italiano e `remember="sample"`, raccolto sotto l’intestazione **Device**. L’argomento deve
+etichette in inglese e in italiano e `remember="sample"`, raccolto sotto l’intestazione **Dispositivo**. L’argomento deve
 chiamarsi come il campo (`channel_length`, `channel_width` o `oxide_capacitance`), e qualunque altro nome viene
 rifiutato. L’analisi della tensione di soglia li dichiara così:
 
@@ -241,9 +241,12 @@ Nella cartella `plugins/fet-analyses/` del repository ci sono quattro analisi pe
 - `test_fet_analyses.py` esegue le analisi sul transistor simulato, di cui si conoscono i valori veri, e richiede la
   soglia entro 0,1 V, la pendenza sottosoglia e la mobilità entro il 10 %.
 
-Un esperimento può suggerire delle analisi. Quello della curva di trasferimento, ad esempio, dichiara
-`@experiment(analyses=("Threshold voltage", "Transconductance and mobility", "Gate leakage"))`: i nomi sono quelli
-delle analisi, e l’app le mostra per prime, sotto **Suggerite**{.ui}.
+Un esperimento può suggerire delle analisi tramite il loro identificativo, `"<plugin>:<nome>"`, dove `<nome>` è il nome
+della funzione dell’analisi (basta `"<nome>"` per un’analisi dello stesso plugin). Quello della curva di
+trasferimento, ad esempio, dichiara `@experiment(analyses=("fet-analyses:threshold_voltage", ...))`, e l’app le mostra
+per prime, sotto **Suggerite**{.ui}. `sync` e `check` rifiutano un nome che questo plugin non dichiara e due analisi
+dello stesso plugin con lo stesso nome di funzione. Un suggerimento di un plugin non installato, o che non ha quell’analisi,
+viene saltato: l’esperimento funziona comunque e `python -m nanoapp_core plugins` stampa una nota che lo indica.
 
 ## Provare l’analisi nell’app {#app}
 

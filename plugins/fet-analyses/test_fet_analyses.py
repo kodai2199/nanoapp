@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_sdk import testing
+from nanoapp_sdk.tooling.manifest import Manifest
 from nanoapp_sdk.tooling.simfet import FetModel, drain_current, gate_current
 from nanoapp_sdk.declare.analysis import AnalysisSpec
 
@@ -235,9 +236,8 @@ def test_output_resistance_per_gate_voltage_matches_the_linear_region(pol, noise
 
 
 def test_the_regime_choices_are_captioned_in_both_languages():
-    (field,) = [
-        p for p in threshold_voltage.__nanoapp__.parameters if p["name"] == "regime"
-    ]
+    spec = Manifest.read(Path(__file__).parent).spec("fet_analyses:threshold_voltage")
+    (field,) = [p for p in spec.parameters if p["name"] == "regime"]
     assert field["choices"] == ["auto", "linear", "saturation"]
     assert field["choice_labels"] == {
         "auto": {"en": "Auto", "it": "Automatico"},
@@ -275,8 +275,9 @@ def test_gate_leakage_ratio_is_nan_when_no_gate_current_flows():
 
 
 def test_the_four_analyses_are_declared_as_the_curves_suggest_them():
+    shown = Manifest.read(Path(__file__).parent)  # the Italian names: strings.toml
     names = {
-        fn.__nanoapp__.name["en"]: fn
+        shown.spec(f"fet_analyses:{fn.__name__}").name["en"]: fn
         for fn in (threshold_voltage, transconductance, output_resistance, gate_leakage)
     }
     assert set(names) == {
@@ -286,7 +287,8 @@ def test_the_four_analyses_are_declared_as_the_curves_suggest_them():
         "Gate leakage",
     }
     assert all(isinstance(fn.__nanoapp__, AnalysisSpec) for fn in names.values())
-    assert names["Threshold voltage"].__nanoapp__.name["it"] == "Tensione di soglia"
+    threshold = shown.spec("fet_analyses:threshold_voltage")
+    assert threshold.name["it"] == "Tensione di soglia"
     runs = threshold_voltage.__nanoapp__.runs
     assert (runs.columns, runs.optional, runs.min) == (
         {"vg": "V", "ids": "A", "vds": "V"},

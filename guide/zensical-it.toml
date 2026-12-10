@@ -28,6 +28,7 @@ nav = [
   { "Scrivere plugin" = [
       { "Un plugin è una cartella" = "write/index.md" },
       { "Il primo esperimento" = "write/first-experiment.md" },
+      { "Ferma, Pausa e tempo" = "write/pacing.md" },
       { "Scrivere un driver" = "write/driver.md" },
       { "Ruoli e impostazioni" = "write/roles.md" },
       { "Il modulo" = "write/form.md" },

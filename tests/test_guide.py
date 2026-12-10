@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 from xml.sax.saxutils import escape
 import re
 import shutil
@@ -187,6 +188,50 @@ def test_unknown_ui_name_fails(tmp_path: Path) -> None:
 def test_real_sources_pass_their_checks() -> None:
     assert guide.check_sources(REPO / "guide") == []
     assert guide.check_ui_names(REPO / "guide", REPO / "src" / "nanoapp" / "i18n") == []
+
+
+def test_the_example_asks_for_the_sdk_the_repository_has() -> None:
+    assert guide.check_example_sdk_range() == []
+
+
+@pytest.mark.parametrize(
+    ("asked", "passes"),
+    [
+        ("nanoapp-sdk>=0.8,<0.9", True),
+        ("nanoapp-sdk >= 0.8, < 0.9", True),
+        ("nanoapp-sdk>=0.7,<0.8", False),
+        ("nanoapp-sdk", False),
+    ],
+)
+def test_an_example_range_that_drifted_from_the_sdk_fails(
+    tmp_path: Path, asked: str, passes: bool
+) -> None:
+    sdk = write(tmp_path / "sdk.toml", '[project]\nversion = "0.8.1"\n')
+    write(
+        tmp_path / "ex" / "pyproject.toml",
+        f'[project]\nname = "x"\ndependencies = ["{asked}"]\n',
+    )
+    problems = guide.check_example_sdk_range(tmp_path / "ex", sdk)
+    assert (problems == []) is passes, problems
+    if not passes:
+        assert ">=0.8,<0.9" in problems[0]
+
+
+def test_the_example_plugin_passes_its_own_tests_and_its_manifest_matches() -> None:
+    # The plugin the first-experiment page shows, in the app's environment (the SDK is installed there).
+    example = REPO / "guide" / "code" / "first-experiment"
+    for args in (
+        ["-m", "pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(example)],
+        ["-m", "nanoapp_sdk", "check"],
+    ):
+        done = subprocess.run(
+            [sys.executable, *args],
+            cwd=example,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        )
+        assert done.returncode == 0, done.stdout[-1500:] + done.stderr[-500:]
 
 
 @pytest.fixture(scope="module")

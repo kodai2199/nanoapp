@@ -38,6 +38,8 @@ def author_context(root: Path) -> tuple[AppContext, Path]:
     plugins = root / "app" / "plugins"
     plugins.mkdir(parents=True)
     (plugins / "sim-source-meter").symlink_to(REPO / "plugins" / "sim-source-meter")
+    # the analyses the transfer curve suggests are another plugin's: it must be there
+    (plugins / "fet-analyses").symlink_to(REPO / "plugins" / "fet-analyses")
     (root / "app" / "packages").mkdir()
     (root / "app" / "packages" / "nanoapp-sdk").symlink_to(
         REPO / "packages" / "nanoapp-sdk"
@@ -75,12 +77,15 @@ def author_changes(copy: Path) -> None:
         '        Plot("vg", "ig", directions=True),\n    ],',
         '        Plot("vg", "ig", directions=True),\n        Plot("vg", "ig", log_y=True),\n    ],',
     )
-    edit(source, "        0.1,\n", "        0.2,\n")
-    edit(source, "        max=40,\n", "        max=0.5,\n")
     edit(
         source,
-        '        label={"en": "Settling time", "it": "Tempo di assestamento"},\n    ),\n',
-        '        label={"en": "Settling time", "it": "Tempo di assestamento"},\n    ),\n'
+        'Param(0.1, unit="V", min=-40, max=40,',
+        'Param(0.2, unit="V", min=-40, max=0.5,',
+    )
+    edit(
+        source,
+        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time"),\n',
+        '    settle: float = Param(0.02, unit="s", min=0, label="Settling time"),\n'
         '    offset: float = Param(0.0, unit="V", min=-1, max=1, label="Gate offset"),\n',
     )
 

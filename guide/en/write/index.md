@@ -54,13 +54,14 @@ flowchart LR
 
 ## What is in the folder {#folder}
 
-The IV curve of this guide has four files:
+The IV curve of this guide ends up with five files; the first experiment needs the first two, and `uv.lock`:
 
 | File | What it is |
 |---|---|
 | `pyproject.toml` | Name, Python and SDK it needs, and what it offers. |
 | `iv_curve.py` | The experiment. |
 | `test_iv_curve.py` | The tests; they need no app and no instrument ([testing](testing.md)). |
+| `strings.toml` | The translations, one table per language ([labels in languages](languages.md#strings)). |
 | `uv.lock` | Written by `uv`: the exact version of every package. |
 
 `pyproject.toml` has two special parts.
@@ -95,6 +96,11 @@ terminal:
 ```sh
 uv --version
 ```
+
+The SDK is fetched from its repository on GitHub, as in [Your first experiment](first-experiment.md), and `uv`
+runs `git` for that: install it from [the git download page](https://git-scm.com/downloads) and check
+with `git --version`. Without git, take the SDK from a copy of the repository on your disk
+([The SDK from a checkout](testing.md#sdk-checkout)).
 
 ### Python versions {#python}
 

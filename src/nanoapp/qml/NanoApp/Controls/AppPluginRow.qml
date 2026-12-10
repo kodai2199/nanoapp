@@ -12,6 +12,8 @@ AppRow {
     property string source
     // Why it is not ready, in danger colour under the source ("" none).
     property string why
+    // What the core found out and is not wrong, in the plain colour under `why` ("" for none).
+    property string note
     property string status: "idle"
     property string stateText
     property bool hidden: false
@@ -93,6 +95,17 @@ AppRow {
                 color: Theme.danger
                 wrap: true
                 maximumLineCount: 3
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+            }
+            AppLabel {
+                objectName: "pluginNote"
+                visible: root.note !== ""
+                text: root.note
+                role: "detail"
+                wrap: true
+                maximumLineCount: 4
                 elide: Text.ElideRight
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0

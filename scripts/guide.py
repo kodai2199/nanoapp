@@ -33,6 +33,9 @@ REPO = Path(__file__).resolve().parent.parent
 GUIDE = REPO / "guide"
 I18N = REPO / "src" / "nanoapp" / "i18n"
 DEFAULT_OUT = REPO / "src" / "nanoapp" / "guide"
+# The plugin the first-experiment page is written from; the page includes its files.
+EXAMPLE = GUIDE / "code" / "first-experiment"
+SDK_PROJECT = REPO / "packages" / "nanoapp-sdk" / "pyproject.toml"
 # The app's own mark and typefaces, staged into every language's assets so the guide looks like the app.
 BRAND_FILES = {
     "assets/brand/mark.svg": REPO / "src" / "nanoapp" / "brand" / "mark.svg",
@@ -647,9 +650,32 @@ def check_ui_names(guide_dir: Path = GUIDE, i18n_dir: Path = I18N) -> list[str]:
     return problems
 
 
+def check_example_sdk_range(
+    example: Path = EXAMPLE, sdk_project: Path = SDK_PROJECT
+) -> list[str]:
+    """The example plugin asks for the SDK's own minor line: `>=X.Y,<X.(Y+1)` for the SDK at X.Y.Z."""
+    sdk = tomllib.loads(sdk_project.read_text(encoding="utf-8"))["project"]["version"]
+    major, minor = (int(part) for part in sdk.split(".")[:2])
+    want = f"nanoapp-sdk>={major}.{minor},<{major}.{minor + 1}"
+    project = tomllib.loads((example / "pyproject.toml").read_text(encoding="utf-8"))
+    have = [
+        dep.replace(" ", "")
+        for dep in project["project"].get("dependencies", [])
+        if dep.replace(" ", "").startswith("nanoapp-sdk")
+    ]
+    if have == [want]:
+        return []
+    return [
+        f"{example.name}/pyproject.toml: the SDK is {sdk}, so the range must be "
+        f"{want!r}; it has {have}. Change it there; the page includes the file."
+    ]
+
+
 def check() -> list[str]:
     """Every check, on the sources and on a fresh build."""
-    problems = check_sources() + check_nav() + check_ui_names()
+    problems = (
+        check_sources() + check_nav() + check_ui_names() + check_example_sdk_range()
+    )
     with tempfile.TemporaryDirectory(prefix="nanoapp-guide-check-") as temp:
         build(Path(temp))
         problems += check_links(Path(temp)) + check_offline(Path(temp))

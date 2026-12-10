@@ -413,6 +413,14 @@ def test_describe_is_what_the_manifest_computes(start, folder):
         assert core.request("describe") == expected
 
 
+def test_describe_carries_the_translations_of_strings_toml(start, folder):
+    (folder / "strings.toml").write_text(
+        '[it."exps:sweep"]\nname = "Scansione"\n', encoding="utf-8"
+    )
+    answer = start("exps:sweep").request("describe")
+    assert answer["name"] == {"en": "Sweep", "it": "Scansione"}
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
 def test_a_worker_ignores_the_interrupt_of_the_terminal(start):
     # Ctrl+C in a terminal reaches the whole process group; a worker is controlled

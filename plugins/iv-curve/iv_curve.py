@@ -5,10 +5,10 @@ from nanoapp_sdk import Column, Param, experiment, kinds
 
 # --8<-- [start:experiment]
 @experiment(
-    name={"en": "IV curve", "it": "Curva IV"},
+    name="IV curve",
     columns={
-        "v": Column("V", label={"en": "Voltage", "it": "Tensione"}),
-        "i": Column("A", label={"en": "Current", "it": "Corrente"}),
+        "v": Column("V", label="Voltage"),
+        "i": Column("A", label="Current"),
     },
     plots=[("v", "i")],
 )
@@ -20,52 +20,37 @@ def iv_curve(
         unit="V",
         min=-100,
         max=100,
-        label={"en": "Start voltage", "it": "Tensione iniziale"},
-        help={
-            "en": "Voltage of the first point.",
-            "it": "Tensione del primo punto.",
-        },
+        label="Start voltage",
+        help="Voltage of the first point.",
     ),
     stop: float = Param(
         0.9,
         unit="V",
         min=-100,
         max=100,
-        label={"en": "Stop voltage", "it": "Tensione finale"},
-        help={
-            "en": "Voltage of the last point.",
-            "it": "Tensione dell'ultimo punto.",
-        },
+        label="Stop voltage",
+        help="Voltage of the last point.",
     ),
     points: int = Param(
         39,
         min=2,
         max=10000,
-        label={"en": "Points", "it": "Punti"},
-        help={
-            "en": "How many voltages to measure, the first and the last included.",
-            "it": "Quante tensioni misurare, la prima e l'ultima comprese.",
-        },
+        label="Points",
+        help="How many voltages to measure, the first and the last included.",
     ),
     limit: float = Param(
         1e-2,
         unit="A",
         min=1e-9,
-        label={"en": "Current limit", "it": "Limite di corrente"},
-        help={
-            "en": "The sweep stops at the first reading above it; the source meter itself does not limit the current.",
-            "it": "La misura si ferma alla prima lettura sopra questo valore; lo strumento non limita la corrente.",
-        },
+        label="Current limit",
+        help="The sweep stops at the first reading above it; the source meter itself does not limit the current.",
     ),
     settle: float = Param(
         0.02,
         unit="s",
         min=0,
-        label={"en": "Settling time", "it": "Tempo di assestamento"},
-        help={
-            "en": "Wait after each voltage change before reading the current.",
-            "it": "Attesa dopo ogni cambio di tensione, prima di leggere la corrente.",
-        },
+        label="Settling time",
+        help="Wait after each voltage change before reading the current.",
     ),
 ):
     for n in range(points):

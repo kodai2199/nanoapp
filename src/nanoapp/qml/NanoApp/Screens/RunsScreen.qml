@@ -356,6 +356,26 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     onNoRunsChanged: Qt.callLater(root.keepFocus)
     onNothingFoundChanged: Qt.callLater(root.keepFocus)
     onVisibleChanged: if (!visible) root.pendingExport = ""
+    // Use these parameters on an analysis result: the Analyse form of its analysis, on the runs it read.
+    Connections {
+        target: Runs
+        function onAnalysisWanted(ref, folders, values) {
+            if (!analyseForm.show(ref, folders, null, false, values)) {
+                root.message = analyseForm.error
+                root.messageIsDone = false
+            }
+        }
+    }
+    // The experiment of a run is gone: the page that would show the refusal is not there.
+    Connections {
+        target: Run
+        function onRefused(action, code, detail) {
+            if (action === "useParameters") {
+                root.message = RunWords.refusal(action, code, detail)
+                root.messageIsDone = false
+            }
+        }
+    }
     Connections {
         target: Runs
         function onRowsChanged() { root.reselect() }
@@ -1077,7 +1097,7 @@ parametersOn: probe.parametersFit
         onChosen: item => {
             const back = analyseSheet.previousFocus
             const keyboard = analyseSheet.keyboard
-            if (analyseForm.show(item.ref, analyseSheet.runIds, back, keyboard))
+            if (analyseForm.show(item.ref, analyseSheet.runIds, back, keyboard, {}))
                 analyseSheet.close()
             else
                 analyseSheet.error = analyseForm.error

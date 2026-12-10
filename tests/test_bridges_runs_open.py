@@ -56,15 +56,33 @@ def test_an_opened_run_tells_what_the_record_and_the_table_hold(rig) -> None:
         "error": "",
         "errorDetail": "",
         "parameters": [
-            {"name": "vds", "label": "vds", "value": 0.1, "unit": "V", "text": "0.1 V"},
+            {
+                "name": "vds",
+                "label": "vds",
+                "value": 0.1,
+                "unit": "V",
+                "text": "0.1 V",
+                "shown": "0.1",
+                "shownUnit": "V",
+            },
             {
                 "name": "start",
                 "label": "start",
                 "value": 0.0,
                 "unit": "V",
                 "text": "0 V",
+                "shown": "0",
+                "shownUnit": "V",
             },
-            {"name": "stop", "label": "stop", "value": 2.0, "unit": "V", "text": "2 V"},
+            {
+                "name": "stop",
+                "label": "stop",
+                "value": 2.0,
+                "unit": "V",
+                "text": "2 V",
+                "shown": "2",
+                "shownUnit": "V",
+            },
         ],
         "roles": [
             {

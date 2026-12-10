@@ -468,6 +468,12 @@ Module {
             Parameter { name: "arg3"; type: "QString" }
             Parameter { name: "arg4"; type: "QVariantMap" }
         }
+        Signal {
+            name: "analysisWanted"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QVariantList" }
+            Parameter { name: "arg3"; type: "QVariantMap" }
+        }
         Signal { name: "rowsChanged" }
         Signal { name: "latestChanged" }
         Signal { name: "runCountChanged" }

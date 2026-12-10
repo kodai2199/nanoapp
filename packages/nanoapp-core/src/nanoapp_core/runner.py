@@ -456,6 +456,7 @@ class _Run:
         # an analysis: the `inputs` its `start` carries, and the record's `source.inputs`
         self.inputs: list[dict] | None = None
         self.sources: list[Input] = []
+        self.by_sample: dict[str, dict[str, object]] = {}  # field -> {sample: value}
         self.actor: Actor | None = None  # the runner's: the model's facts of this run
         self.seen: RunStatus | None = None  # the last of them
         self.points_total = 0
@@ -773,13 +774,16 @@ class Runner:
         inputs: Sequence[Mapping],
         sources: Sequence[Input],
         save: SaveTo,
+        by_sample: Mapping[str, Mapping[str, object]] | None = None,
     ) -> str:
         """Begin an analysis of finished runs; returns its id once the worker is going.
 
         The runner path of `start` with no bench: no instrument is asked, held or made safe.
         `inputs` is what `start` carries to the analysis (see `analyses.prepare`), `sources`
         the record's `source.inputs`; the record is saved as `save` says (an analysis is
-        always saved). Stop, a crash, an error and a timeout end it as they end a run.
+        always saved). `by_sample` is `{field: {sample: value}}` for a sample field the samples
+        differ on: the record's entry for it keeps `value` null and gains the per-sample values.
+        Stop, a crash, an error and a timeout end it as they end a run.
         """
         return self._start(
             lambda: self._check_analysis(analysis, params),
@@ -787,7 +791,11 @@ class Runner:
             None,
             save,
             (),
-            (list(inputs), list(sources)),
+            (
+                list(inputs),
+                list(sources),
+                {k: dict(v) for k, v in (by_sample or {}).items()},
+            ),
         )
 
     def _start(self, check, accept_no_limits, kept, save, confirmation, analysis=None):
@@ -811,7 +819,7 @@ class Runner:
             pending.confirmation = confirmation
             pending.started_kept = taken
             if analysis is not None:
-                pending.inputs, pending.sources = analysis
+                pending.inputs, pending.sources, pending.by_sample = analysis
             self._folder = None
             if save is not None:
                 missing = (
@@ -1409,7 +1417,9 @@ class Runner:
             ) from None
         run.folder = folder
         try:
-            record["parameters"] = self._record_parameters(spec, values, shown, folder)
+            record["parameters"] = self._record_parameters(
+                spec, values, shown, folder, run.by_sample
+            )
             run.writer = RecordWriter(folder, record)
         except BaseException as exc:
             # nothing else is in the folder this run made: take it away again
@@ -1430,7 +1440,9 @@ class Runner:
             self._core_line(run, "warning", _NO_LIMITS, key="no-limits", args={})
 
     @staticmethod
-    def _record_parameters(spec, values, shown, folder: Path) -> list[dict]:
+    def _record_parameters(
+        spec, values, shown, folder: Path, by_sample: Mapping | None = None
+    ) -> list[dict]:
         """The parameters the run used; each file is copied to `inputs/` first (F7) and
         recorded with the hash of the bytes written."""
         specs = {p["name"]: p for p in spec.parameters}
@@ -1439,6 +1451,8 @@ class Runner:
         for name in shown:
             value = values[name]
             row = {"name": name, "value": value, "unit": specs[name].get("unit", "")}
+            if value is None and by_sample and by_sample.get(name):
+                row["by_sample"] = dict(by_sample[name])
             if isinstance(value, File):
                 stored = _input_name(value.name, taken)
                 inputs = folder / INPUTS_DIR

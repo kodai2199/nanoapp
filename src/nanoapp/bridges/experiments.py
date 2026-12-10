@@ -26,7 +26,7 @@ from nanoapp.bridges.base import Bridge, action, one_line, refusal, refuse, stat
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.finder import fold
-from nanoapp.bridges.runs import _value_text
+from nanoapp.bridges.runs import _value_and_unit
 from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.experiments")
@@ -130,8 +130,7 @@ def _last_map(offer: Offer | None, last: Mapping | None) -> dict[str, Any]:
         shown.append(
             {
                 "name": name,
-                "value": _value_text(value),
-                "unit": str(spec.get("unit") or ""),
+                **_value_and_unit(value, spec.get("unit")),
             }
         )
     return {"values": shown, "sample": str(last["sample"])}

@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
@@ -202,6 +202,8 @@ class RunSummary:
     duration: float | None = None
     entry: str = ""  # the experiment entry the record names ("" if none)
     kind: str = "experiment"  # what made the record: "experiment" or "analysis"
+    # parameter -> {sample: value}: what each sample had where the samples differed (an analysis)
+    by_sample: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
 
     def row(self, relative_to: Path | None = None) -> dict:
         """One flat row for a table: the folder (posix, relative to ``relative_to`` when
@@ -263,6 +265,11 @@ def _summary(folder: Path, record: object) -> RunSummary:
         (str(p["name"]), p.get("value"), p.get("unit") or None)
         for p in record.get("parameters") or ()
     )
+    by_sample = {
+        str(p["name"]): dict(p["by_sample"])
+        for p in record.get("parameters") or ()
+        if isinstance(p.get("by_sample"), Mapping) and p["by_sample"]
+    }
     try:
         points = int(record.get("points") or 0)
     except (TypeError, ValueError) as error:
@@ -289,6 +296,7 @@ def _summary(folder: Path, record: object) -> RunSummary:
         duration=_seconds(started, ended),
         entry=_entry(found.made_by),
         kind=found.kind,
+        by_sample=by_sample,
     )
 
 

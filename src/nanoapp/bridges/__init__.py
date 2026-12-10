@@ -235,7 +235,8 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
         lambda *_: runs.reload()
     )  # the result is a record in the list
     language.engine = engine
-    for shown in (bench, runs, experiments, run, queue):  # the author texts they show
+    # the author texts they show, the compare view's axes and legend
+    for shown in (bench, runs, experiments, run, queue, compare):
         language.languageChanged.connect(shown.relabel)
     made = Bridges(
         shell,

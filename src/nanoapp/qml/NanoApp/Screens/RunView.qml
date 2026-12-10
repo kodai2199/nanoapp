@@ -25,7 +25,10 @@ FocusScope {
     // go into this project's form only when this project offers its experiment.
     readonly property string crumbName: (root.run.name ?? "") !== "" ? root.run.name : (root.run.title ?? "")
     readonly property bool elsewhere: root.run.here === false
-    readonly property bool useOff: root.elsewhere && root.offer === null
+    // an analysis result is used on the runs it read: off when one is gone
+    readonly property bool analysis: root.run.kind === "analysis"
+    readonly property bool inputsGone: root.analysis && ((root.run.inputs ?? []).length === 0 || (root.run.inputs ?? []).some(item => item.state !== "found"))
+    readonly property bool useOff: root.analysis ? root.inputsGone : root.elsewhere && root.offer === null
     // A run that is going is not changed (the bridge says so as well).
     readonly property bool going: root.run.ending === "running"
     readonly property bool overlayOpen: exportMenu.opened
@@ -79,7 +82,7 @@ FocusScope {
     // The experiment of the run, when it is still found: its declared labels name the parameters.
     readonly property var offer: Experiments.offers.find(item => item.ref === (root.run.ref ?? "")) ?? null
     readonly property var parameters: (root.run.parameters ?? []).map(item => Object.assign({}, item,
-        { label: root.offer?.parameters.find(declared => declared.name === item.name)?.label ?? item.name }))
+        { label: root.offer?.parameters.find(declared => declared.name === item.name)?.label ?? item.label ?? item.name }))
     // The roles with their limits worded as the bench words them (never the record's keys).
     readonly property var roles: (root.run.roles ?? []).map(item => Object.assign({}, item, { role: BenchWords.roleNameOf(Bench.roles, item.role), limits: BenchWords.limitsLine(item.limitItems ?? []) }))
     // What the result line says: how it ended, and the points, the time and whether it was safe.
@@ -180,7 +183,7 @@ FocusScope {
                         AppLabel {
                             objectName: "useReason"
                             visible: root.useOff
-                            text: qsTr("Not in this project")
+                            text: root.analysis ? qsTr("A run it read is gone") : qsTr("Not in this project")
                             role: "detail"
                         }
                         AppLabel {
@@ -235,8 +238,10 @@ FocusScope {
                     Layout.alignment: Qt.AlignTop
 
                     RunParametersCard {
+                        visible: root.parameters.length > 0 // an analysis without parameters has no card
                         cornerText: qsTr("as they ran")
                         parameters: root.parameters
+                        groups: root.run.groups ?? []
                     }
                     RunDetailsCard {
                         id: detailsCard

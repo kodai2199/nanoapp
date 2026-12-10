@@ -15,12 +15,11 @@ import logging
 import math
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.experiments import Offer
 from nanoapp_core.plugins import ExperimentSpec
@@ -49,23 +48,15 @@ from nanoapp.bridges.experiments import Experiments, blocker_detail
 from nanoapp.bridges.labels import column_labels
 from nanoapp.bridges.run.confirm import RunConfirm
 from nanoapp.bridges.run.check import RunCheck
+from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.fields import (
-    _decls,
-    _defaults,
-    _experiment_map,
     _Form,
-    _kind,
-    _picks_asked,
-    _typed,
 )
 from nanoapp.bridges.run.files import (
     _file_entry,
     _is_file,
-    _not_read,
 )
-from nanoapp.bridges.run.filereads import RunFiles
 from nanoapp.bridges.run.lines import RunLog
-from nanoapp.bridges.run.picks import RunPicks
 from nanoapp.bridges.runs import (
     EXPORT_KINDS,
     Runs,
@@ -88,21 +79,6 @@ ABANDON_REASON = "The project was left while the run was still going: it was aba
 def copy_text(text: str) -> None:
     """Put `text` on the clipboard. Tests replace this."""
     QGuiApplication.clipboard().setText(text)
-
-
-def _read_start(
-    data_folder: Any, folder: Path | None, name: str
-) -> tuple[Mapping | None, str]:
-    """What a new form starts from: the last parameters of the experiment in the project, and the
-    sample of the project's newest run."""
-    if folder is None:
-        return None, ""
-    values = last_parameters(folder, name)
-    runs = data_folder.runs(folder, below=False)
-    sample = ""
-    if runs:
-        sample = max(runs, key=lambda run: (run.started, run.folder.name)).sample
-    return values, sample
 
 
 def _detail_text(detail: object) -> str:
@@ -256,9 +232,6 @@ class Run(Bridge):
             _never  # the Queue bridge says when it feeds
         )
         self.clock: Callable[[], float] = time.monotonic  # the elapsed time's own clock
-        self._forms: dict[str, _Form] = {}
-        self._offer: Offer | None = None
-        self._wanted: tuple[str, Mapping, str, Mapping | None] | None = None
         self._kept: tuple[Callable[[], None], bool] | None = None  # the way out asked
         # what a start in hand replaced, to put back if it is refused: the run shown, its state,
         # result and log
@@ -274,10 +247,6 @@ class Run(Bridge):
         self._unlisten: Callable[[], None] | None = None
         self._starting = False
         self._ran_before = ""  # the run's experiment before a start under way
-        self._reads: set[str] = set()  # launches a project move drops
-        self._since_run = (
-            False  # the form is as the last run left it: notes go to its record
-        )
         self._plot_built: list[BuiltPlot] = []
         self._plot_layout: tuple[str, Mapping[str, Any]] | None = None  # (ref, layout)
         self._run_layout: tuple[str, Mapping[str, Any]] | None = (
@@ -287,13 +256,28 @@ class Run(Bridge):
         self._plot_ref = ""  # the experiment the plots belong to
         self._plot_points = 0  # points the plots took: the layout cannot change after
         self._shut = False
-        self._picks = RunPicks(
-            form=lambda: self._form,
-            offer=lambda: self._offer,
-            spec=self._spec,
+        self._edit = RunForm(
+            self,
+            shell=shell,
+            context=context,
+            experiments=experiments,
+            publish=lambda **changes: self._set(**changes),
+            schedule=lambda: self._check.schedule(),
+            fail=lambda: self._check.fail(),
+            sync_shown=self._sync_shown,
+            used_roles=self._used_roles,
             bench_roles=lambda: self._bench_roles(),
+            spec=self._spec,
             not_locked=self._not_locked,
-            changed=self._picks_changed,
+            locked_for=self._locked_for,
+            record_notes=self._record_notes,
+            problems=lambda: self.problems,
+            refused=self._refuse,
+            launch=self.launch,
+            launching=self.launching,
+            drop_launches=self.drop_launches,
+            drop_confirm=lambda: self._confirm.drop(),
+            is_shut=lambda: self._shut,
         )
         self._check = RunCheck(
             self,
@@ -303,9 +287,9 @@ class Run(Bridge):
             bench_roles=lambda: self._bench_roles(),
             form=lambda: self._form,
             offer=lambda: self._offer,
-            request=lambda: self._request(),
-            off_bench=self._picks.off_bench,
-            refresh_roles=lambda: self._refresh_roles(),
+            request=self._edit.request,
+            off_bench=self._edit.picks.off_bench,
+            refresh_roles=self._edit.refresh_roles,
             publish=lambda **changes: self._set(**changes),
             launch=self.launch,
             launching=self.launching,
@@ -315,32 +299,12 @@ class Run(Bridge):
             is_shut=lambda: self._shut,
             use_layout=lambda ref, layout: self.use_layout(ref, layout),
         )
-        self._files = RunFiles(
-            self,
-            form=lambda: self._form,
-            offer=lambda: self._offer,
-            forms=lambda: self._forms,
-            publish=lambda **changes: self._set(**changes),
-            schedule=lambda: self._check.schedule(),
-            fail=lambda: self._check.fail(),
-            hidden=self._picks.hidden,
-            problems=lambda: self.problems,
-            not_locked=self._not_locked,
-            locked_for=self._locked_for,
-            touch=self._touch,
-            refused=self._refuse,
-            read_in_background=self._read_in_background,
-            launch=self.launch,
-            launching=self.launching,
-            drop_launches=self.drop_launches,
-            is_shut=lambda: self._shut,
-        )
         self._log = RunLog(self)
         self._confirm = RunConfirm(
             launch=self.launch,
             drop_launches=self.drop_launches,
             publish=self._set,
-            request=self._request,
+            request=self._edit.request,
             language=lambda: self._context.language,
             refused=self._refuse,
         )
@@ -365,10 +329,10 @@ class Run(Bridge):
         shell.gate = (
             self.gate
         )  # every way out of a project asks here first, then the bench
-        experiments.on_open = self._open
-        experiments.on_listed = self._resolve_wanted
-        experiments.offersChanged.connect(self._offers_changed)
-        experiments.loadingChanged.connect(self._loading_moved)
+        experiments.on_open = self._edit.open
+        experiments.on_listed = self._edit.resolve_wanted
+        experiments.offersChanged.connect(self._edit.offers_changed)
+        experiments.loadingChanged.connect(self._edit.resolve_wanted)
         runs.parametersWanted.connect(self.useParametersWithRoles)
         self._hub.subscribe(self._control_moved)
         self._hub.on_changing = self._leave_refresh
@@ -437,82 +401,11 @@ class Run(Bridge):
 
     @property
     def _form(self) -> _Form | None:
-        offer = self._offer
-        return self._forms.get(offer.ref) if offer is not None else None
+        return self._edit.form
 
-    def _open(self, offer: Offer) -> None:
-        """Show the form of `offer`: the one kept for it, or a new one (declared defaults first,
-        then the last parameters of the project, read in a launch)."""
-        if self._offer is None or self._offer.ref != offer.ref:
-            # the last experiment's name goes until this form's check answers
-            self._set(folderName="")
-        self._offer = offer
-        self._sync_shown()
-        form = self._forms.get(offer.ref)
-        if form is None:
-            form = _Form(_defaults(offer))
-            self._forms[offer.ref] = form
-            self._read_last(offer, form)
-        self._show_form()
-
-    def _read_last(self, offer: Offer, form: _Form) -> None:
-        user = self._shell.current_user()
-        project = self._shell.project
-        folder = user.folder / project if user is not None and project else None
-        data_folder = self._context.data_folder
-        name = offer.name
-        form.read = True
-        ref = offer.ref
-        self._read_in_background(
-            f"last:{ref}",
-            lambda: _read_start(data_folder, folder, name),
-            lambda outcome: self._last_read(ref, outcome),
-            _not_read,
-        )
-
-    def _read_in_background(
-        self,
-        key: str,
-        work: Callable[[], Any],
-        done: Callable[[Any], None],
-        failed: Callable[[BaseException], None],
-    ) -> None:
-        """A launch of a read that is for this project only: a project move drops it."""
-        self._reads.add(key)
-        self.launch(key, work, done, failed)
-
-    def _show_form(self) -> None:
-        offer, form = self._offer, self._form
-        self._confirm.drop()  # a dialog asked about another form
-        if offer is None or form is None:
-            self._set(
-                experiment={},
-                files={},
-                values={},
-                name="",
-                sample="",
-                notes="",
-                picks={},
-                hidden=[],
-                pluginError=None,
-                columns=[],
-            )
-            return
-        self._picks.fit(form)
-        self._set(
-            experiment=self._map(offer),
-            values=dict(form.values),
-            files=self._files.entries(form),
-            name=form.name,
-            sample=form.sample,
-            notes=form.notes,
-            usedRoles=self._used_roles(),
-            picks=self._picks.shown(form),
-            hidden=self._picks.hidden(offer, form),
-            pluginError=form.error,
-            columns=form.columns,
-        )
-        self._check.schedule()
+    @property
+    def _offer(self) -> Offer | None:
+        return self._edit.offer
 
     # The roles and their picks.
 
@@ -523,53 +416,36 @@ class Run(Bridge):
     def _spec(self, offer: Offer | None) -> ExperimentSpec | None:
         return self._experiments.spec(offer.ref) if offer is not None else None
 
-    def _map(self, offer: Offer) -> dict[str, Any]:
-        return _experiment_map(
-            offer, self._context.language, self._spec(offer), self._bench_roles()
-        )
-
-    def _picks_changed(self, form: _Form, role: str | None = None) -> None:
-        form.picked = True
-        if role is not None:
-            form.dropped.pop(role, None)
-        self._touch()
-        offer = self._offer
-        self._set(
-            picks=self._picks.shown(form),
-            hidden=self._picks.hidden(offer, form) if offer is not None else [],
-        )
-        self._check.schedule()
-
     @action("addPick", str, str)
     def addPick(self, role: str, channel: str) -> None:
         """Pick one more bench channel for `role`: at the end of a list, or in the only place of an
         optional role left empty. The check says when it is too many, or one channel twice."""
-        self._picks.add(role, channel)
+        self._edit.picks.add(role, channel)
 
     @action("removePick", str, int)
     def removePick(self, role: str, index: int) -> None:
-        self._picks.remove(role, index)
+        self._edit.picks.remove(role, index)
 
     @action("movePick", str, int, int)
     def movePick(self, role: str, source: int, target: int) -> None:
         """Move the pick of `role` from place `source` to place `target` (the run order)."""
-        self._picks.move(role, source, target)
+        self._edit.picks.move(role, source, target)
 
     @action("setPickChannel", str, int, str)
     def setPickChannel(self, role: str, index: int, channel: str) -> None:
         """Pick another channel at place `index`; for an optional role "" leaves it out (None).
         A place just past the end adds a pick to a role with none."""
-        self._picks.set_channel(role, index, channel)
+        self._edit.picks.set_channel(role, index, channel)
 
     @action("setPickSetting", str, int, str, "QVariant")
     def setPickSetting(self, role: str, index: int, name: str, value: Any) -> None:
         """Set one setting of the pick at `index` to what was typed (text, or a bool switch)."""
-        self._picks.set_setting(role, index, name, value)
+        self._edit.picks.set_setting(role, index, name, value)
 
     @action("setPickEnding", str, int, str)
     def setPickEnding(self, role: str, index: int, ending: str) -> None:
         """Say how the pick at `index` ends: one of its channel's endings ("zero" or "keep")."""
-        self._picks.set_ending(role, index, ending)
+        self._edit.picks.set_ending(role, index, ending)
 
     def _used_roles(self) -> list[str]:
         view = self._view()
@@ -582,12 +458,6 @@ class Run(Bridge):
     def _view(self) -> Any:
         control = self._hub.control
         return control.view() if control is not None else None
-
-    def _touch(self) -> None:
-        form = self._form
-        if form is not None:
-            form.touched = True
-        self._since_run = False
 
     def _locked_for(self, ref: str) -> bool:
         """A run goes and the form of `ref` is its own. Another experiment's form stays free, to
@@ -612,61 +482,28 @@ class Run(Bridge):
 
     @action("setValue", str, "QVariant")
     def setValue(self, name: str, value: Any) -> None:
-        """Set a field of the form to what was typed (text, or a bool for a switch)."""
-        form, offer = self._form, self._offer
-        if form is None or offer is None:
-            refuse("no-experiment", name)
-        spec = next((s for s in offer.parameters if s["name"] == name), None)
-        if spec is None:
-            refuse("not-found", name)
-        self._not_locked()
-        if _kind(spec) == "file":
-            # a file is chosen with `chooseFile`; here it is only cleared
-            if value not in (None, ""):
-                refuse("invalid", name)
-            self._files.drop(form, name)
-            self._touch()
-            self._files.moved(form)
-            return
-        form.values[name] = _typed(spec, value)
-        self._touch()
-        self._set(values=dict(form.values), hidden=self._picks.hidden(offer, form))
-        self._check.schedule()
+        """Set the field `name` of the form to what was typed (text, or a bool switch)."""
+        self._edit.set_value(name, value)
 
     @action("setName", str)
     def setName(self, text: str) -> None:
-        form = self._form
-        if form is None:
-            return
-        self._not_locked()
-        form.name = text
-        self._touch()
-        self._set(name=text)
-        self._check.schedule()
+        self._edit.set_name(text)
 
     @action("setSample", str)
     def setSample(self, text: str) -> None:
-        form = self._form
-        if form is None:
-            return
-        self._not_locked()
-        form.sample = text
-        self._touch()
-        self._set(sample=text)
-        self._check.schedule()
+        self._edit.set_sample(text)
 
     @action("setNotes", str)
     def setNotes(self, text: str) -> None:
-        """Set the notes: of the form, and, while a run goes or when the form is as the last run left
-        it, of that run's record (through the control)."""
-        form = self._form
-        if form is None:
-            return
-        form.notes = text
-        self._set(notes=text)
+        """Set the notes: of the form, and, while a run goes or the form is as the last run left
+        it, of the run's record (through the control)."""
+        self._edit.set_notes(text)
+
+    def _record_notes(self, text: str) -> None:
         control = self._hub.control
         if control is None or not (
-            self.runShown and (self.locked or (self._since_run and self._shown.ended))
+            self.runShown
+            and (self.locked or (self._edit.since_run and self._shown.ended))
         ):
             return
         try:
@@ -678,86 +515,22 @@ class Run(Bridge):
 
     @action("defaults")
     def defaults(self) -> None:
-        """Put the declared defaults in every field."""
-        form, offer = self._form, self._offer
-        if form is None or offer is None:
-            return
-        self._not_locked()
-        form.values = _defaults(offer)
-        form.forget_files()
-        self._files.stale(
-            offer.ref, *(str(s["name"]) for s in offer.parameters if _kind(s) == "file")
-        )
-        self._touch()
-        self._set(
-            values=dict(form.values),
-            hidden=self._picks.hidden(offer, form),
-            files={},
-            problems={},
-        )
-        self._check.schedule()
+        """Put the declared defaults in the fields."""
+        self._edit.defaults()
 
     @action("useParameters", str, "QVariantMap", str)
     def useParameters(self, ref: str, values: Mapping, sample: str) -> None:
         """Open the experiment `ref` with these parameters and sample (what a past run used)."""
-        self.useParametersWithRoles(ref, values, sample, None)
+        self._edit.use_parameters(ref, values, sample, None)
 
     @action("useParameters", str, "QVariantMap", str, "QVariantMap")
     def useParametersWithRoles(
         self, ref: str, values: Mapping, sample: str, roles: Mapping | None
     ) -> None:
-        """`useParameters`, and the picks of that run too: role -> [{channel, settings, atEnd}]
+        """`useParameters`, and the picks of the run too: role -> [{channel, settings, atEnd}]
         (the form's `picks` shape). A channel the bench no longer has is dropped and the form
         says `not-on-bench`. None or empty leaves the picks as they are."""
-        offer = self._experiments.offer(ref)
-        if offer is None:
-            if self._experiments.loading or not self._experiments.offers:
-                self._wanted = (
-                    ref,
-                    dict(values),
-                    sample,
-                    dict(roles) if roles else None,
-                )  # the offers are not read yet
-            else:
-                self.refused.emit("useParameters", "not-found", ref)
-            return
-        self._wanted = None
-        self._use(offer, values, sample, roles)
-
-    def _use(
-        self,
-        offer: Offer,
-        values: Mapping,
-        sample: str,
-        roles: Mapping | None = None,
-    ) -> None:
-        self._not_locked(offer.ref)
-        form = self._forms.get(offer.ref) or _Form(_defaults(offer))
-        form.read = True
-        form.touched = True
-        known = {str(s["name"]): s for s in offer.parameters}
-        for name, value in values.items():
-            # a past run's file comes without its bytes: keep the file the form has
-            if (
-                name in known
-                and value is not None
-                and known[name].get("type") != "file"
-            ):
-                form.values[name] = _typed(known[name], value)
-        form.sample = sample
-        self._forms[offer.ref] = form
-        self._offer = offer
-        if roles:  # the old run's picks, put back as a request's are
-            asked = _picks_asked(roles)
-            for decl in _decls(offer, self._spec(offer)):
-                if (
-                    decl.shape == "optional"
-                ):  # the old run left it out: so does this one
-                    asked.setdefault(decl.name, ())
-            self._picks.put_back(offer, form, asked)
-        self._since_run = False
-        self._show_form()
-        self._shell.setSection("experiments")
+        self._edit.use_parameters(ref, values, sample, roles)
 
     def relabel(self) -> None:
         """The app's language changed: the shown experiment again, its texts in it."""
@@ -766,74 +539,19 @@ class Run(Bridge):
                 built.relabel(self._context.language)
             self._set(plots=self._plot_entries())
         if self._offer is not None:
-            self._set(experiment=self._map(self._offer))
+            self._set(experiment=self._edit.experiment_map(self._offer))
         if self.runRef:
             self._own_run(self.runRef)
         if self.confirming:
             self._confirm.relabel()
 
-    def _offers_changed(self) -> None:
-        offer = self._offer
-        if offer is not None:
-            fresh = self._experiments.offer(offer.ref)
-            if fresh is not None:  # its manifest may have moved with the offer not
-                self._offer = fresh
-                self._refresh_roles()
-        self._resolve_wanted()
-        self._check.schedule()
-
-    def _loading_moved(self) -> None:
-        self._resolve_wanted()
-
-    def _resolve_wanted(self) -> None:
-        """The first finished load of the offers settles a `useParameters` that waited for it: the
-        experiment is there and the parameters go in, or it is not and the wish is dropped."""
-        wanted = self._wanted
-        if wanted is None or self._experiments.loading:
-            return
-        self._wanted = None
-        if self._experiments.offer(wanted[0]) is None:
-            self._refuse("useParameters", "not-found", wanted[0])
-            return
-        self.useParametersWithRoles(*wanted)
-
     # The check.
-
-    def _request(self, confirmation: Sequence[str] = ()) -> Request | None:
-        """The form as a request: what `when` hides is left out; `confirmation` is the lines the
-        person confirmed (the start gives them)."""
-        form, offer = self._form, self._offer
-        if form is None or offer is None:
-            return None
-        hidden = set(self._picks.hidden(offer, form))
-        values = {k: v for k, v in form.values.items() if k not in hidden}
-        return Request(
-            offer.ref,
-            values,
-            form.name,
-            form.sample,
-            form.notes,
-            roles=self._picks.roles_of(form),
-            confirmation=tuple(confirmation),
-        )
-
-    def _refresh_roles(self) -> None:
-        """The offer or the bench changed: the roles' channels and the picks again."""
-        offer, form = self._offer, self._form
-        if offer is None or form is None:
-            return
-        self._picks.fit(form)
-        self._set(
-            experiment=self._map(offer),
-            picks=self._picks.shown(form),
-            hidden=self._picks.hidden(offer, form),
-        )
 
     # Starting.
 
     def _preflight(self) -> tuple[Request, Any]:
         """The request and the control, when a run may start now; else the refusal."""
-        request = self._request()
+        request = self._edit.request()
         control = self._hub.control
         if request is None:
             refuse("no-experiment")
@@ -891,53 +609,22 @@ class Run(Bridge):
         file field `name`; `files` and `values` show it, or `problems[name]` says why not
         (`bad-suffix` [suffixes], `too-big` [kB], `unreadable` [why], `not-local` [the text]).
         An empty path (a dialog cancelled) does nothing."""
-        self._files.choose(name, path)
+        self._edit.files.choose(name, path)
 
     @action("readFileAgain", str)
     def readFileAgain(self, name: str) -> None:
         """Read the file of the field `name` again, from where it was picked (after it changed
         on disk: `files[name].changed`). Nothing else changes before."""
-        self._files.again(name)
+        self._edit.files.again(name)
 
     def present_request(self) -> Request | None:
         """The form as a request (what the queue adds), or None with no experiment open."""
-        return self._request()
+        return self._edit.request()
 
     def fill_form(self, request: Request) -> str:
         """Give the form a request taken back from the queue and show its experiment.
         Answers "" when done, else the code that refused (`locked`, `not-found`)."""
-        if self._locked_for(request.experiment):
-            return (
-                "locked"  # a run of this project goes: its form is not ours to change
-            )
-        offer = self._experiments.offer(request.experiment)
-        if offer is None:
-            return "not-found"
-        form = self._forms.get(offer.ref) or _Form(_defaults(offer))
-        known = {str(s["name"]): s for s in offer.parameters}
-        form.values = {
-            **form.values,
-            **{
-                name: _typed(known[name], value) if name in known else value
-                for name, value in request.values.items()
-            },
-        }
-        for name, value in request.values.items():
-            if known.get(name, {}).get("type") == "file":
-                self._files.stale(offer.ref, name)  # a read in flight is not this value
-            if _is_file(value):  # taken back: read before, so not watched
-                form.disk.pop(name, None)
-                form.changed.discard(name)
-                form.file_problems.pop(name, None)
-        form.name, form.sample, form.notes = request.name, request.sample, request.notes
-        form.touched = form.read = True
-        self._forms[offer.ref] = form
-        self._offer = offer
-        self._picks.put_back(offer, form, request.roles)
-        self._since_run = False
-        self._show_form()
-        self._shell.setSection("experiments")
-        return ""
+        return self._edit.fill(request)
 
     def _begin(self, control: Any, request: Request) -> None:
         self._starting = True
@@ -952,7 +639,7 @@ class Run(Bridge):
         )
         self._log.clear()
         self._own_run(request.experiment)
-        self._since_run = True
+        self._edit.since_run = True
         self._set(busy=True, locked=True, state="starting", result={})
         self.launch(
             "start",
@@ -960,28 +647,6 @@ class Run(Bridge):
             lambda outcome: self._start_ended(None),
             self._start_ended,
         )
-
-    def _last_read(self, ref: str, outcome: Any) -> None:
-        form = self._forms.get(ref)
-        if form is None or form.touched:
-            return
-        values, sample = outcome
-        offer = self._experiments.offer(ref) or self._offer
-        known = {str(s["name"]): s for s in (offer.parameters if offer else ())}
-        if values:
-            for name, value in (values.get("parameters") or {}).items():
-                # a past run's file comes without its bytes: keep the form's file
-                if (
-                    name in known
-                    and value is not None
-                    and known[name].get("type") != "file"
-                ):
-                    form.values[name] = _typed(known[name], value)
-        if sample and not form.sample:
-            form.sample = sample
-        if self._form is form:
-            self._set(values=dict(form.values), sample=form.sample)
-            self._check.schedule()
 
     def _start_ended(self, error: BaseException | None) -> None:
         self._starting = False
@@ -1407,7 +1072,7 @@ class Run(Bridge):
             self._experiments.refresh()
             if not working and view.started is not None:
                 shown.ended = True
-                self._since_run = True
+                self._edit.since_run = True
                 self._runs.reload()
                 self._check.schedule()
                 key = shown.run or str(shown.started)
@@ -1743,26 +1408,23 @@ class Run(Bridge):
 
     def _project_moved(self) -> None:
         """Another project (or none), or another user: what was typed is dropped."""
-        self.drop_launches("confirm", "watch", *self._reads)
-        self._reads.clear()
+        self.drop_launches("confirm")
+        self._edit.drop_reads()
         self._kept = None
         self._abandoning = False
         self._leave_timer.stop()
         self._set(leaving="", leaveFacts={}, leaveCanForce=False, leaveReason="")
-        self._forms.clear()
-        self._offer = None
-        self._wanted = None
+        self._edit.reset()
         self._shown = _Shown()
         self._told.clear()
         self._starting = False
         self._before_start = None
         self._set(runRef="", runExperiment="")
         self._sync_shown()
-        self._since_run = False
         self._log.clear()
         self._clear_plots()
         self._tick_timer.stop()
-        self._show_form()
+        self._edit.show()
         self._check.reset()
         self._set(
             problems={},
@@ -1798,7 +1460,7 @@ class Run(Bridge):
         self._shut = True
         self._hub.checking = None
         self._check.stop()
-        self._files.stop()
+        self._edit.files.stop()
         for timer in (
             self._tick_timer,
             self._leave_timer,
@@ -1815,12 +1477,10 @@ class Run(Bridge):
         self.release_launches()
         self._bench = None
         self._kept = None
-        self._offer = None
-        self._forms.clear()
+        self._edit.release()
         self._plot_built = []
         self._plot_layout = None
         self.plots = []
-        self._wanted = None
 
 
 def _never() -> bool:

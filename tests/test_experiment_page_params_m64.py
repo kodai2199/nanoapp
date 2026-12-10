@@ -422,7 +422,7 @@ def test_a_chosen_file_that_changed_on_disk_says_so_and_can_be_read_again(
     form = page.run._form
     path.write_bytes(b"1\n2\n3\n4\n")
     form.changed.add("table")
-    page.run._files.moved(form)
+    page.run._edit.files.moved(form)
     until(lambda: page.run.files["table"]["changed"] is True, what="changed")
     screen.shown.settle()
     assert page.text("fileChanged") == "gate-pulses.csv changed on disk"
@@ -452,7 +452,7 @@ def test_read_again_by_keys(experiments_screen: Make, tmp_path: Path) -> None:
     page.run.chooseFile("table", str(csv(tmp_path)))
     until(lambda: "table" in page.run.files, what="the file")
     page.run._form.changed.add("table")
-    page.run._files.moved(page.run._form)
+    page.run._edit.files.moved(page.run._form)
     until(lambda: page.run.files["table"]["changed"] is True, what="changed")
     screen.shown.settle()
     screen.focus_on(screen.one("readAgainButton"))

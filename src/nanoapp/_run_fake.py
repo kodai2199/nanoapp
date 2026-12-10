@@ -1267,7 +1267,7 @@ class Seams:
             }
             form.disk["table"] = (0, len(data))
             form.changed.add("table")
-            run._files_moved(form)
+            run._edit.files.moved(form)
         if not form.sample:
             run.setSample("S12")  # the dialog says whose it is
 

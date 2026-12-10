@@ -22,7 +22,7 @@ log = logging.getLogger("nanoapp.run")
 
 FILE_CODES = ("bad-suffix", "too-big", "unreadable", "not-local")
 _URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+://")  # a scheme, not a drive letter
-WATCH_EVERY = 2000  # ms between looks at the files a form holds (see `_watch_files`)
+WATCH_EVERY = 2000  # ms between looks at the files a form holds (see `RunFiles.watch`)
 
 
 class _FileRefused(Exception):

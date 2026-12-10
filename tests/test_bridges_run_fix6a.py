@@ -387,12 +387,12 @@ def test_a_waiting_use_values_is_dropped_by_a_load_that_lacks_it(
     control = open_project(run_set)
     assert run_set.experiments.offers == []
     run.useParametersWithRoles("plug:mod:exp", {}, "S9", None)
-    assert run._wanted is not None  # nothing offered, no read under way
+    assert run._edit.wanted is not None  # nothing offered, no read under way
     reads = len(control.called("offers"))
     run_set.experiments.reload()
     until(lambda: len(control.called("offers")) > reads, what="the read")
     until(lambda: not run_set.experiments.loading, what="the load done")
-    until(lambda: run._wanted is None, what="the wish dropped")
+    until(lambda: run._edit.wanted is None, what="the wish dropped")
     control.offer_list = [make_offer()]
     run_set.experiments.reload()
     until(lambda: run_set.experiments.offers, what="the offers")

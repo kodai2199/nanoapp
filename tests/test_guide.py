@@ -356,6 +356,19 @@ def test_pictures_remakes_one_picture_in_each_language(tmp_path: Path) -> None:
         assert (tmp_path / lang / "start.png").stat().st_size > 1000
 
 
+def test_pictures_made_twice_are_the_same_file(tmp_path: Path) -> None:
+    pytest.importorskip("PySide6")
+    guide.pictures(["settings-plugins"], dest=tmp_path / "first")
+    assert guide.check_pictures(["settings-plugins"], tmp_path / "first") == []
+    (tmp_path / "first" / "en" / "settings-plugins.png").write_bytes(b"old")
+    (tmp_path / "first" / "it" / "settings-plugins.png").unlink()
+    stale = guide.check_pictures(["settings-plugins"], tmp_path / "first")
+    assert [line.split(": ")[1] for line in stale] == [
+        "differs from a fresh picture",
+        "is not tracked",
+    ]
+
+
 def test_pictures_refuses_an_unknown_name(tmp_path: Path) -> None:
     with pytest.raises(guide.GuideError, match="nope"):
         guide.pictures(["nope"], dest=tmp_path)

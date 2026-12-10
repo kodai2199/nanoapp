@@ -555,3 +555,22 @@ def test_every_run_view_is_drawn_in_each_scheme_and_language(
     for scheme in ("light", "dark"):
         shown = [images[view, scheme] for view in RUN_VIEWS]
         assert all(a != b for i, a in enumerate(shown) for b in shown[i + 1 :])
+
+
+def test_a_steady_sample_folder_has_the_same_path_every_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nanoapp import shots
+
+    monkeypatch.setattr(shots.tempfile, "gettempdir", lambda: str(tmp_path))
+    with shots._sample_folder(True) as first:
+        assert first == tmp_path / "nanoapp-sample" and first.is_dir()
+        monkeypatch.setattr(shots, "_STEADY_WAIT", 0.3)
+        with pytest.raises(shots.ShotTimeout, match="held by another"):
+            with shots._sample_folder(True):
+                pass  # the folder is the lock: a second tool waits, then says so
+    assert not first.exists()
+    with shots._sample_folder(True) as second:
+        assert second == first
+    with shots._sample_folder(False) as loose:
+        assert loose != first and loose.name.startswith("nanoapp-sample-")

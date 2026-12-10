@@ -17,7 +17,8 @@ from nanoapp_core import runner as runner_module
 from nanoapp_core.errors import Blocker
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
-from nanoapp_core.runstate import RunState
+from nanoapp_core.actor import Ticket
+from nanoapp_core.runstate import Reply, RunState
 from nanoapp_core.runner import Runner
 
 HERE = Path(__file__).resolve().parent
@@ -93,6 +94,14 @@ class Rig:
                 found.append(item[:3])
         return found
 
+    def effects_done(self):
+        """The queue's effects so far carried out: the hold's release runs on the queue's own
+        lane, after the model that asked for it, so a view that shows the queue off or held
+        may come before it. A reply put on that lane comes back once the lane reaches it."""
+        ticket = Ticket()
+        self.q._actor.effectors.run(Reply(ticket))
+        assert ticket.wait(WAIT), "the queue's effects were not carried out"
+
     def over(self, runs):
         """The queue is off and `runs` runs have ended, every ending whole.
 
@@ -103,6 +112,7 @@ class Rig:
         until(lambda: self.b.order[-1:] == ["runner closed"], "the last ending")
         assert self.b.order == ["loan back", "released", "runner closed"] * runs
         until(lambda: not self.b.rig.view().lent, "the bench not to be lent")
+        self.effects_done()
 
     def proceed(self):
         """Continue, once the control is out of the last run's ending. The queue's own ending
@@ -119,6 +129,7 @@ class Rig:
     def held(self, reason):
         view = self.wait(lambda v: v.held and v.held[0] == reason, f"hold {reason}")
         assert not view.on and view.position is None and view.total is None
+        self.effects_done()
         return view
 
 

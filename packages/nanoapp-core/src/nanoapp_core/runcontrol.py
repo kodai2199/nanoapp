@@ -826,7 +826,7 @@ class RunControl:
             )
         folder = None if result is None else result.folder
         kinds = [] if folder is None else self._kinds()
-        kept = self._quietly(self._kept_rows, go, told) or ()
+        kept = () if told is None else self._quietly(self._kept_rows, go, told) or ()
         claimed = self._annotate(
             go,
             {"ended": False},
@@ -1284,9 +1284,14 @@ class RunControl:
         self._forms.close()  # the form's workers go with the control
         go = self._holder()
         freed = go is None or go.freed.wait(timeout)
+        on_lane = (
+            self._notifier.on_lane()
+        )  # `over` needs this lane: never wait for it here
         if freed:
             self._silence()
-            if go is not None:  # the exports and the listeners, which tell no window
+            if (
+                go is not None and not on_lane
+            ):  # the exports and the listeners, which tell no window
                 if not go.over.wait(_OVER_GRACE) and self._facts(go).exporting:
                     _logger.warning(
                         "The exports of %s were still being written after %s s; they go on"
@@ -1294,7 +1299,7 @@ class RunControl:
                         self._facts(go).folder,
                         _OVER_GRACE,
                     )
-        if freed and (go is None or go.over.is_set()):
+        if freed and (go is None or go.over.is_set() or on_lane):
             self._close_when_over(timeout)
         return freed
 
@@ -1302,6 +1307,20 @@ class RunControl:
         """End the control's threads once the ending listeners (called after `over`) have
         returned and the last step is in. Not waited for inside a listener, nor past
         `timeout`: the thread that ends the run's last step ends them then (`_late_close`)."""
+        if (
+            self._notifier.on_lane()
+        ):  # an `on_change` listener: `over` waits for this lane
+            self._late_close = (
+                True  # the run's last step winds up if it is not over yet
+            )
+            if holds(Cond.OVER, self._actor.snapshot()):
+                threading.Thread(
+                    target=self._quietly,
+                    args=(self._wind_up, timeout),
+                    name="runcontrol-wind-up",
+                    daemon=True,
+                ).start()
+            return
         wait = _OVER_GRACE if timeout is None else timeout
         if threading.get_ident() in self._delivering or not self._actor.wait(
             Cond.OVER, wait
@@ -1378,13 +1397,14 @@ class RunControl:
             (sentence,),
             self._facts(go).folder,
         )
-        # else its own ending gave the loan back
-        mark = reclaimed
+        # the ending is told once: whoever claims it first (this abandon or the run's own
+        # ending) tells it, the other tells nothing
+        claimed = reclaimed  # a run the view never showed has nobody else to claim it
         if self._has(go):
             t_end = self._facts(go).t_end
-            mark = self._annotate(
+            claimed = self._annotate(
                 go,
-                None if reclaimed else {"ended": False},
+                {"ended": False},
                 ended=True,
                 abandoned=True,
                 t_end=t_end if t_end is not None else self._clock(),
@@ -1395,8 +1415,18 @@ class RunControl:
                 busy=False,
                 exporting=False,
             )
-        if mark:
+            if reclaimed and not claimed:
+                # the ending's result stands, but its loan was still out: not safe
+                self._annotate(
+                    go,
+                    abandoned=True,
+                    safe=False,
+                    not_safe=(sentence,),
+                    busy=False,  # the ending may find the control closed by then
+                )
+        if claimed:
             go.result = told
+        if claimed or reclaimed:
             self._left = LeftBehind(
                 workers,
                 () if go.loan is None else tuple(sorted(go.loan.bench.instruments)),
@@ -1417,7 +1447,10 @@ class RunControl:
                     name="runcontrol-abandoned",
                     daemon=True,
                 ).start()
-            self._notify_ended(go, told)
+            if claimed:
+                self._notify_ended(go, told)
+            else:  # the run's own ending tells its listeners; the slot is free now
+                self._released(self._give_back(go, ListenersDone))
         else:
             go.freed.wait(_ABANDON_WAIT)
             self._silence()

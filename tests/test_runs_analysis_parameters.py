@@ -14,7 +14,10 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from nanoapp_core.record import Input
+from PySide6.QtCore import QRectF
 
 from tests.bridges_support import until
 from tests.runs_screen_support import Make, RunsScreen
@@ -444,3 +447,46 @@ def test_an_analysis_result_of_another_project_is_not_blocked_in_the_menu(
     project.runs.scope = "all"
     project.settle()
     assert project.runs.useBlocked(str(there)) is False
+
+
+THREE = [
+    *RECORDED[:2],
+    {
+        "name": "channel_length",
+        "value": None,
+        "unit": "m",
+        "by_sample": {"S1": 1e-05, "S2": 5e-05, "S3": 0.0001},
+    },
+    *RECORDED[3:],
+]
+
+
+@pytest.mark.parametrize("code", ["en", "it"])
+def test_the_card_shows_every_sample_s_value_in_full_at_the_smallest_window(
+    runs_screen: Make, code: str
+) -> None:
+    def made(project: Path) -> None:
+        read_two(project, THREE)
+
+    screen = runs_screen(made)
+    assert screen.shown.bridges.language.setLanguage(code)
+    window = screen.shown.window
+    window.resize(960, 600)
+    screen.shown.wait_until(lambda: window.width() == 960, "the minimum width")
+    screen = card(screen)
+    value = next(
+        v for v in screen.items("parameterValue") if "S3" in str(v.property("text"))
+    )
+    text = str(value.property("text"))
+    assert text.count("\u00b5m") == 3
+    assert value.property("truncated") is not True
+    assert value.property("contentWidth") <= value.property("width") + 1
+    assert value.property("contentHeight") <= value.property("height") + 1
+    frame = screen.find("runParametersCard").item()
+    box = QRectF(
+        value.item().mapRectToScene(
+            QRectF(0, 0, value.property("width"), value.property("height"))
+        )
+    )
+    outer = frame.mapRectToScene(QRectF(0, 0, frame.width(), frame.height()))
+    assert outer.contains(box)

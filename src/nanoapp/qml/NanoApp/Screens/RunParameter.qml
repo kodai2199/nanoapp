@@ -56,7 +56,8 @@ ColumnLayout {
     }
     Rectangle {
         visible: !item.editable
-        implicitHeight: Theme.controlHeight
+        // a long text (each sample's value) wraps and the box grows with it
+        implicitHeight: Math.max(Theme.controlHeight, valueLabel.implicitHeight + Theme.space2 * 2)
         radius: Theme.radiusMedium
         color: Theme.surfaceSide
         border.width: Theme.borderWidth
@@ -71,12 +72,13 @@ ColumnLayout {
             spacing: Theme.space2
 
             AppLabel {
+                id: valueLabel
                 objectName: "parameterValue"
                 // no value: a dash alone, never "undefined" or a unit after it
                 text: item.param.boolean === true ? RunWords.yesNo(item.param.value === true)
                     : item.param.shown ?? (item.param.value === null || item.param.value === undefined ? "\u2013" : String(item.param.value))
                 font.features: Theme.tabularDigits
-                elide: Text.ElideRight
+                wrap: true
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }

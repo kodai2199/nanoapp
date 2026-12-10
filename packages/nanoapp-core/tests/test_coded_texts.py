@@ -75,3 +75,30 @@ def test_a_timeout_says_how_long(tmp_path: Path, monkeypatch) -> None:
     assert caught.value.cause == "build-failed"
     assert caught.value.timeout == 7
     assert caught.value.detail == "downloading"
+
+
+def test_a_plugin_warning_reaches_the_log_with_its_key_and_facts() -> None:
+    from types import SimpleNamespace
+
+    from nanoapp_core.plugins import Coded
+    from nanoapp_core.runner import Runner
+
+    warning = Coded(
+        "demo is not declared for linux", "not-declared", plugin="demo", system="linux"
+    )
+    told: list[tuple] = []
+    stub = SimpleNamespace(
+        plugins=[SimpleNamespace(name="demo", warnings=(warning, "plain"))],
+        _emit=lambda kind, run, **data: told.append((kind, run, data)),
+    )
+    Runner._warn(stub, "demo", set())
+    assert told[0] == (
+        "warning",
+        None,
+        {
+            "text": str(warning),
+            "key": "not-declared",
+            "args": {"plugin": "demo", "system": "linux"},
+        },
+    )
+    assert told[1][2]["key"] is None and told[1][2]["args"] == {}

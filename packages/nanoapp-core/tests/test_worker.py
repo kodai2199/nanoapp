@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core.worker import (
+    said,
     Hello,
     WorkerDied,
     WorkerProcess,
@@ -539,3 +540,100 @@ def test_a_worker_that_exits_by_itself_calls_on_exit(make):
     worker.request("leave", timeout=WAIT)
     assert exits.get(timeout=WAIT) == 5
     assert not worker.alive and worker.exit_code == 5
+
+
+# the codes: the English sentence stays, the app words `code` and `facts` itself
+
+
+def test_an_old_protocol_carries_its_code_and_facts(make):
+    worker = make("run(protocol=1)\npark()\n")
+    with pytest.raises(WorkerRefused) as info:
+        worker.start(hello_timeout=WAIT)
+    told = said(info.value)
+    assert told.code == "protocol"
+    assert dict(told.facts) == {
+        "name": "fake",
+        "found": 1,
+        "sdk": "9.9.9",
+        "expected": _protocol.PROTOCOL,
+    }
+    assert str(told) == str(info.value)
+
+
+def test_an_exit_before_hello_carries_the_code_and_the_stderr(make):
+    worker = make(
+        'sys.stderr.write("it went wrong\\n")\nsys.stderr.flush()\nsys.exit(3)\n'
+    )
+    with pytest.raises(WorkerDied) as info:
+        worker.start(hello_timeout=WAIT)
+    told = said(info.value)
+    assert told.code == "exited-early"
+    assert told.facts["exit_code"] == 3 and told.facts["tail"] == ["it went wrong"]
+
+
+def test_a_silent_worker_carries_the_wait(make):
+    worker = make("time.sleep(60)\n")
+    with pytest.raises(WorkerTimeout) as info:
+        worker.start(hello_timeout=0.3)
+    told = said(info.value)
+    assert (told.code, told.facts["seconds"]) == ("no-hello", 0.3)
+
+
+def test_a_missing_program_carries_what_the_system_said(tmp_path):
+    worker = WorkerProcess("ghost", [str(tmp_path / "no-such-program")], tmp_path)
+    with pytest.raises(WorkerDied) as info:
+        worker.start(hello_timeout=WAIT)
+    told = said(info.value)
+    assert told.code == "cannot-start" and told.facts["name"] == "ghost"
+    assert told.facts["detail"]
+
+
+def test_a_difference_in_the_manifest_carries_the_fields_and_the_folder(make, tmp_path):
+    worker = make(describing(repr(_experiment_data("a", "b"))))
+    worker.start(hello_timeout=WAIT)
+    with pytest.raises(WorkerRefused) as info:
+        worker.check_declared(spec_from_data(_experiment_data("a")), timeout=WAIT)
+    told = said(info.value)
+    assert told.code == "manifest-differs"
+    assert told.facts["fields"] == ["roles"]
+    assert told.facts["folder"] == str(tmp_path) and told.facts["name"] == "fake"
+
+
+def test_a_worker_that_is_gone_carries_its_exit_code(make):
+    worker = make(GOOD)
+    worker.start(hello_timeout=WAIT)
+    worker.kill()
+    with pytest.raises(WorkerDied) as info:
+        worker.request("echo", timeout=WAIT)
+    assert said(info.value).code == "not-running"
+    with pytest.raises(WorkerDied) as info:
+        worker.notify("ping")
+    assert said(info.value).code == "not-running"
+
+
+def test_a_call_that_gets_no_answer_carries_the_method_and_the_wait(make):
+    worker = make(
+        """
+def on_request(method, params):
+    time.sleep(30)
+
+
+run(on_request)
+park()
+"""
+    )
+    worker.start(hello_timeout=WAIT)
+    with pytest.raises(WorkerTimeout) as info:
+        worker.request("slow", timeout=0.3)
+    told = said(info.value)
+    assert told.code == "call-timeout"
+    assert (told.facts["method"], told.facts["seconds"]) == ("slow", 0.3)
+    with pytest.raises(WorkerTimeout) as info:
+        worker.request("slow", timeout=None, quiet=0.3)
+    told = said(info.value)
+    assert told.code == "call-quiet" and told.facts["seconds"] == 0.3
+
+
+def test_an_error_without_a_code_is_said_as_its_sentence():
+    told = said(WorkerDied("the form check is closed"))
+    assert told == "the form check is closed" and not hasattr(told, "code")

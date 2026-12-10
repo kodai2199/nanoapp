@@ -226,6 +226,11 @@ def test_system_defaults_to_the_current_one(
     monkeypatch.setattr(plugins, "current_system", lambda: "linux")
     (found,) = find([tmp_path])
     assert found.warnings == ("demo is not declared for linux; it may not work here",)
+    (warning,) = found.warnings
+    assert (warning.code, dict(warning.facts)) == (
+        "not-declared",
+        {"plugin": "demo", "system": "linux"},
+    )
     assert found.problem is None
     assert len(found.entries) == 1
 

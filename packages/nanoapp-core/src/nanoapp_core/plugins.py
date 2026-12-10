@@ -435,7 +435,14 @@ def _read(folder: Path, system: str) -> Plugin:
     systems = found.systems
     warnings = ()
     if system not in systems:
-        warnings = (f"{name} is not declared for {system}; it may not work here",)
+        warnings = (
+            Coded(
+                f"{name} is not declared for {system}; it may not work here",
+                "not-declared",
+                plugin=name,
+                system=system,
+            ),
+        )
 
     def unusable(problem: Problem) -> Plugin:
         return Plugin(

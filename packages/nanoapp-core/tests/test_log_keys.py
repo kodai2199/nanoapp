@@ -165,6 +165,8 @@ def test_a_lost_instrument_is_logged_with_keys(make, tmp_path):
     (lost,) = keys["stopped-answering"]
     assert lost["args"]["name"] == "m"
     assert lost["message"] == f"m stopped answering: {lost['args']['reason']}"
+    assert lost["args"]["reasonCode"] == "process-ended"  # the window words it
+    assert lost["args"]["reasonFacts"]["exit_code"] == -9
     assert [(x["message"], x["args"]) for x in keys["restarted"]] == [
         ("m was started again and reconnected", {"name": "m"})
     ]

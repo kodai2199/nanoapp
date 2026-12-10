@@ -615,3 +615,24 @@ def test_drivers_says_what_is_wrong_with_a_plugin():
     assert listed["broken"].can_search is False
     assert listed["needy"].problem is None
     assert listed["needy"].needs == ("VISA: talks to GPIB (https://x.example)",)
+
+
+def test_the_ways_a_search_ends_carry_a_code_and_facts(run):
+    got = run(only("Raiser", "Crasher", "Sleeper"), timeout=2.0)
+    got.search.start()
+    assert got.search.wait(WAIT)
+    by = {k.rpartition(":")[2]: s for k, s in got.searched.items()}
+    assert by["Raiser"].detail.code == "driver-said"
+    assert "the bus is on fire" in by["Raiser"].detail.facts["detail"]
+    assert by["Crasher"].detail.code in ("died-waiting", "not-running")
+    assert by["Sleeper"].detail.code == "search-timeout"
+    assert by["Sleeper"].detail.facts == {"seconds": 2.0}
+
+
+def test_a_worker_that_does_not_start_in_time_says_how_long(run):
+    got = run(only("Pair"), hello_timeout=0.001)
+    got.search.start()
+    assert got.search.wait(WAIT)
+    (result,) = got.searched.values()
+    assert result.detail.code == "start-timeout"
+    assert result.detail.facts == {"seconds": 0.001}

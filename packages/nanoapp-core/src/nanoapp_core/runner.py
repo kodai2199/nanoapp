@@ -1119,7 +1119,13 @@ class Runner:
         for plugin in self.plugins:
             if plugin.name == plugin_name:
                 for text in plugin.warnings:
-                    self._emit("warning", None, text=text)
+                    self._emit(
+                        "warning",
+                        None,
+                        text=text,
+                        key=getattr(text, "code", None),  # a line the app words itself
+                        args=dict(getattr(text, "facts", {})),
+                    )
 
     def _connect_used(self, used: Sequence[str]) -> None:
         for name in used:
@@ -2253,7 +2259,7 @@ class Runner:
         """Remember (once) that `name` is lost in this run, and say so."""
         status = self._instruments.status(name)
         reason = status.reason if status.state is State.NOT_RESPONDING else None
-        reason = reason or str(exc)
+        reason = reason or exc.reason or str(exc)
         if run.lost_names.setdefault(name, reason) is not reason:
             return  # said already
         self._emit(
@@ -2262,7 +2268,12 @@ class Runner:
             source="core",
             text=f"{name} stopped answering: {reason}",
             key="stopped-answering",
-            args={"name": name, "reason": reason},
+            args={
+                "name": name,
+                "reason": str(reason),
+                "reasonCode": getattr(reason, "code", ""),
+                "reasonFacts": dict(getattr(reason, "facts", {})),
+            },
         )
 
     def _recover(self, run: _Run, name: str) -> list[str]:

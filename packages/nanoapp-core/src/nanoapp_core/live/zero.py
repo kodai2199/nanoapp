@@ -103,20 +103,13 @@ class Zeroing:
                 self._state = "idle"
                 self._event.set()
             for agent in agents:
-                with agent.plock:
-                    agent.walks.clear()
-                    agent.walk_errors.clear()
-                    agent.zero_requested = True
+                self._walks.request_zero(agent)
         for agent in agents:
             agent.wake.set()
         self._notify.mark("zero", "roles", "ready")
 
     def begin(self, a: _Agent) -> None:
-        with a.plock:
-            a.zero_requested = False
-        a.zero_active = True
-        a.zero_failed = {}
-        a.beyond = set()
+        self._walks.zero_started(a)
         walks = {}
         for role, binding in list(a.bindings.items()):  # the bench's lock, then plock
             if self._channels.kind_for(
@@ -128,17 +121,13 @@ class Zeroing:
                     binding["limits"],
                     True,
                 )
-        with a.plock:
-            a.walks.update(walks)
-            empty = not a.walks
+        empty = self._walks.add_zero_walks(a, walks)
         if empty:
             self.end(a)
 
     def end(self, a: _Agent) -> None:
         """Every walk of the zero is over: the run's `safe` final word, then the report."""
-        failed = dict(a.zero_failed)
-        a.zero_active = False
-        a.zero_failed = {}
+        failed = self._walks.zero_ended(a)
         if a.bindings and a.run_id is not None:
             try:
                 reply = self._connections.instruments.request(
@@ -156,20 +145,21 @@ class Zeroing:
                         if self._channels.kind_for(role, binding["kind"]).zeroable:
                             if role not in failed:  # a failed walk stays flagged
                                 zero = self._channels.zero_of(role, binding["kind"])
-                                a.last_set[role] = zero
+                                self._walks.level_known(a, role, zero)
                                 self._levels.set_out(role, zero)
                             self._levels.clear_kept(
                                 role
                             )  # the run's hold is over either way
-                        a.due[role] = self._walks.clock() + float(
-                            binding["limits"].get("step_delay") or 0.0
+                        self._walks.set_due_in(
+                            a, role, float(binding["limits"].get("step_delay") or 0.0)
                         )
                 said = {r for r, m in (results or {}).items() if m}
                 for role in (a.beyond & failed.keys()) - said:
                     if self._zero_read_back(a, role):
                         del failed[role]
-                        with a.plock:
-                            a.walk_errors.pop(role, None)  # it is at zero: no problem
+                        self._walks.clear_walk_error(
+                            a, role
+                        )  # it is at zero: no problem
             except Exception as error:
                 text = _why(error)
                 for role in a.bindings:
@@ -201,7 +191,7 @@ class Zeroing:
         zero = self._channels.zero_of(role, binding["kind"])
         if level != zero:
             return False
-        a.last_set[role] = zero
+        self._walks.level_known(a, role, zero)
         self._levels.set_out(role, zero)  # clears it from the lost
         self._levels.clear_kept(role)
         return True
@@ -228,15 +218,10 @@ class Zeroing:
     def finish_early(self, a: _Agent) -> None:
         """A zero is asked of an instrument that cannot be reached, or whose thread
         ends: say which of its channels are not known to be at zero, and end it."""
-        with a.plock:
-            asked = a.zero_requested or a.zero_active
-            a.zero_requested = False
-            failed = dict(a.zero_failed)
-            a.zero_failed = {}
-            a.walks.clear()
+        asked, failed = self._walks.zero_cut_short(a)
         if not asked:
             return
-        a.zero_active = False
+        self._walks.zero_inactive(a)
         with self._lock:
             roles = self._channels.roles_on(a.name)
             values = {role: self._levels.out_of(role) for role in roles}

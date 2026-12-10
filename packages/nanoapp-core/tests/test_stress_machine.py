@@ -7,7 +7,8 @@ walked hundreds of times. Real processes stay in the other suites for fidelity.
 
 Each iteration is one seed. The seed fixes what every client does and every script it starts
 (not how the threads interleave): a failure names its seed, and `NANOAPP_STRESS_SEED=<seed>`
-replays it. `NANOAPP_STRESS_N` sets how many iterations (default 300).
+replays it (`NANOAPP_STRESS_SEED=1,2,3` replays several). `NANOAPP_STRESS_N` sets how many iterations
+(default 300) and `NANOAPP_STRESS_BASE` the first seed.
 """
 
 import collections
@@ -23,6 +24,7 @@ import threading
 import time
 import traceback
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -125,6 +127,7 @@ class FakeWorkerProcess:
         self._code = None
         self._run = None
         self._threads: list[threading.Thread] = []
+        self._spawning = threading.Lock()
         self._pid = next(self.pids)
         registry.append(self)
 
@@ -210,7 +213,9 @@ class FakeWorkerProcess:
             self._spawn("watch", self._on_exit, code)
 
     def _settle(self):
-        for thread in list(self._threads):
+        with self._spawning:
+            threads = list(self._threads)
+        for thread in threads:
             if thread is not threading.current_thread():
                 thread.join(5.0)
 
@@ -218,8 +223,9 @@ class FakeWorkerProcess:
         thread = threading.Thread(
             target=target, args=args, name=f"fake-{self.name}-{what}", daemon=True
         )
-        self._threads.append(thread)
-        thread.start()
+        with self._spawning:  # `_settle` never sees a thread that has not started
+            thread.start()
+            self._threads.append(thread)
 
     def finished(self) -> bool:
         return not any(t.is_alive() for t in self._threads)
@@ -544,10 +550,9 @@ class Iteration:
 
 def seeds() -> list[int]:
     if os.environ.get("NANOAPP_STRESS_SEED"):
-        return [int(os.environ["NANOAPP_STRESS_SEED"])]
-    return [
-        BASE_SEED + i for i in range(int(os.environ.get("NANOAPP_STRESS_N", "300")))
-    ]
+        return [int(n) for n in os.environ["NANOAPP_STRESS_SEED"].split(",")]
+    base = int(os.environ.get("NANOAPP_STRESS_BASE", BASE_SEED))
+    return [base + i for i in range(int(os.environ.get("NANOAPP_STRESS_N", "300")))]
 
 
 def test_random_clients_never_deadlock_or_leave_anything_behind(tmp_path):
@@ -592,6 +597,26 @@ def test_a_lost_fake_instrument_takes_no_request_and_holds_no_run():
 # --- the run control -----------------------------------------------------------------------------
 
 
+def _role(name, channel):
+    return SimpleNamespace(
+        name=name,
+        role=name,
+        index=None,
+        channel=channel,
+        missing=None,
+        kind="SourceMeter",
+        kind_methods=None,
+        accepted=True,
+        limits_state="ok",
+        kept=None,
+        keep_only=False,
+        output=None,
+        zero=0,
+        choices=(),
+        walk=None,
+    )
+
+
 class FakeLive:
     """The live bench as `RunControl` sees it: one loan at a time, each taken back once,
     by `give_back` (the run's ending) or `reclaim` (an abandon)."""
@@ -607,7 +632,17 @@ class FakeLive:
         self.problems: list[str] = []
 
     def view(self):
-        return None
+        """The bench as a start reads it: two roles on one fake instrument, so a start
+        lends and the run goes on to a worker."""
+        return SimpleNamespace(
+            roles=[_role("gate", "m:a"), _role("drain", "m:b")],
+            instruments=[
+                SimpleNamespace(name="m", state="connected", driver="file-source-meter")
+            ],
+            zero=SimpleNamespace(state="idle", not_safe=()),
+            paused=False,
+            lent=bool(self.out),
+        )
 
     def lend(self, names, **kwargs):
         with self._lock:
@@ -681,6 +716,7 @@ class ControlIteration:
         self.counter = itertools.count(1)
         self.relaunch = self.rng.randrange(0, 12)  # starts the listeners may still make
         self.kinds: list[str] = []
+        self.born: set[str] = set()  # every run id the runner made, where it makes it
         self.holds: list[
             tuple[int, bool]
         ] = []  # (key, by a listener) per accepted start
@@ -691,6 +727,14 @@ class ControlIteration:
         self.live = FakeLive(bench.parse(data), self.instruments)
         monkeypatch.setattr(runner_module, "WorkerProcess", self.factory)
         monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: True)
+        remember = Runner._remember
+        born = self.born
+
+        def remembering(runner, run):
+            born.add(run.id)
+            return remember(runner, run)
+
+        monkeypatch.setattr(Runner, "_remember", remembering)
         self.control = RunControl(
             self.live,
             [helpers.PLUGINS],
@@ -777,8 +821,9 @@ class ControlIteration:
             if slot.shown is not None and slot.shown.busy:
                 self.unexpected.append("view busy with the slot idle")
         view = self.control.view()
-        if view.run is not None and view.run not in self.runs():
-            self.unexpected.append(f"view shows run {view.run}, which no worker had")
+        # a run has its id from the runner's `_remember`, before any worker hears it
+        if view.run is not None and view.run not in self.born:
+            self.unexpected.append(f"view shows run {view.run}, which no runner made")
 
     def runs(self) -> set[str]:
         return {w._run for w in list(self.workers) if w._run}
@@ -922,6 +967,8 @@ class ControlIteration:
                 found.append(f"a fake worker still alive ({worker.name})")
             if not worker.finished():
                 found.append(f"a fake worker's thread still running ({worker.name})")
+        for run in self.runs() - self.born:
+            found.append(f"a worker has run {run}, which no runner made")
         left = lingering(self.before)
         if left:
             found.append(f"threads left behind: {left}")
@@ -959,7 +1006,9 @@ class ControlIteration:
         path.write_text("\n".join(lines))
 
 
-def walk_control(tmp_path, monkeypatch, seeds_to_walk):
+def walk_control(tmp_path, monkeypatch, seeds_to_walk) -> collections.Counter:
+    """Walk the seeds; the totals say what they exercised."""
+    totals: collections.Counter = collections.Counter()
     for seed in seeds_to_walk:
         folder = tmp_path / f"ct{seed}"
         folder.mkdir()
@@ -978,14 +1027,24 @@ def walk_control(tmp_path, monkeypatch, seeds_to_walk):
                     f" frames in {report}"
                 )
             found = one.problems()
+            totals["loans"] += one.live.lent
+            totals["workers run"] += len(one.runs())
+            totals["endings told"] += len(one.ended_told)
         assert not found, (
             f"seed {seed} (replay: NANOAPP_STRESS_SEED={seed}): " + "; ".join(found)
         )
         shutil.rmtree(folder, ignore_errors=True)
+    return totals
 
 
 def test_random_clients_never_deadlock_a_run_control(tmp_path, monkeypatch):
-    walk_control(tmp_path, monkeypatch, seeds())
+    chosen = seeds()
+    totals = walk_control(tmp_path, monkeypatch, chosen)
+    if len(chosen) >= 20:  # a replay of one seed may refuse every start
+        assert totals["loans"] > 0 and totals["workers run"] > 0, (
+            f"the stress exercised nothing: {dict(totals)} over {len(chosen)} seeds"
+        )
+    print(f"run control stress: {dict(totals)} over {len(chosen)} seeds")
 
 
 def test_a_close_that_comes_while_a_start_gives_up_leaves_the_slot_free(
@@ -994,3 +1053,170 @@ def test_a_close_that_comes_while_a_start_gives_up_leaves_the_slot_free(
     # found by the stress: a `close` between `over` and the ending listeners' last
     # step closed the actor, the step was dropped and the slot stayed RELEASING
     walk_control(tmp_path, monkeypatch, [20261429])
+
+
+# --- a run's ending, told once; a close from a listener ------------------------------------------
+
+
+def one_control(tmp_path, monkeypatch, *, finish_after=None) -> ControlIteration:
+    """A `ControlIteration` with no starts of its own: tests add their listeners."""
+    folder = tmp_path / "one"
+    folder.mkdir()
+    one = ControlIteration(1, folder, monkeypatch)
+    one.relaunch = 0
+    one.local.script = Script(finish_after=finish_after)
+    return one
+
+
+def listened(one: ControlIteration) -> tuple[list, list]:
+    """Add a test's ending and free listeners; return what they hear."""
+    control = one.control
+    told: list = []
+    freed: list = []
+    control.on_ended(lambda result: told.append(result))
+    control.on_free(lambda: freed.append(1))
+    return told, freed
+
+
+def settled(one: ControlIteration) -> None:
+    one.drain()
+    found = [p for p in one.problems() if "told twice" not in p]
+    assert not found, found
+
+
+def test_two_abandons_of_one_run_tell_its_ending_once(tmp_path, monkeypatch):
+    """The first to claim the ending tells it; the other, though it took the loan back,
+    tells nothing."""
+    one = one_control(tmp_path, monkeypatch)
+    control = one.control
+    told, freed = listened(one)
+    first_at_claim = threading.Event()
+    second_claimed = threading.Event()
+    own_may_end = threading.Event()
+    real_annotate = control._annotate
+    real_end = control._end
+
+    def annotate(go, expect=None, **facts):
+        if not (facts.get("ended") and facts.get("abandoned")):
+            return real_annotate(go, expect, **facts)
+        if threading.current_thread().name == "abandon-first":
+            first_at_claim.set()
+            assert second_claimed.wait(10)
+        claimed = real_annotate(go, expect, **facts)
+        if threading.current_thread().name == "abandon-second":
+            second_claimed.set()
+        return claimed
+
+    def end(go, result, unknown):
+        own_may_end.wait(10)
+        return real_end(go, result, unknown)
+
+    monkeypatch.setattr(control, "_annotate", annotate)
+    monkeypatch.setattr(control, "_end", end)
+    one.begin(random.Random(1))
+    answers: dict[str, bool] = {}
+
+    def abandon(name):
+        answers[name] = control.abandon("test", force=True)
+
+    first = threading.Thread(target=abandon, args=("first",), name="abandon-first")
+    first.start()
+    assert first_at_claim.wait(10)
+    second = threading.Thread(target=abandon, args=("second",), name="abandon-second")
+    second.start()
+    second.join(15)
+    first.join(15)
+    own_may_end.set()
+    control.wait(5)
+    control._notifier.call(lambda: None)
+    assert answers == {"first": True, "second": True}
+    assert [r.state.value for r in told] == ["failed"]
+    assert told[0].error and "abandoned" in told[0].error
+    assert len(freed) == 1
+    settled(one)
+
+
+def test_an_abandon_during_an_ending_tells_nothing_the_ending_tells_once(
+    tmp_path, monkeypatch
+):
+    """The run's own ending claimed first (it waits in `give_back`): an abandon takes
+    the loan back and frees the slot, but the ending's result is the one listeners get."""
+    one = one_control(tmp_path, monkeypatch, finish_after=1)
+    control = one.control
+    told, freed = listened(one)
+    entered, gate = threading.Event(), threading.Event()
+    real_lend = one.live.lend
+
+    def lend(names, **kwargs):
+        loan = real_lend(names, **kwargs)
+        give_back = loan.give_back
+
+        def held(*args, **more):
+            entered.set()
+            gate.wait(10)
+            return give_back(*args, **more)
+
+        return dataclasses.replace(loan, give_back=held)
+
+    monkeypatch.setattr(one.live, "lend", lend)
+    one.begin(random.Random(1))
+    assert entered.wait(10), "the ending never reached give_back"
+    abandoned = threading.Thread(
+        target=lambda: control.abandon("test", force=True), daemon=True
+    )
+    abandoned.start()
+    abandoned.join(15)
+    assert not abandoned.is_alive()
+    assert told == []  # the abandon told nothing
+    assert not control.view().busy
+    assert control.close(
+        5
+    )  # the control is over before its own ending is: it ends on its own
+    gate.set()
+    deadline = time.monotonic() + 10
+    while not told and time.monotonic() < deadline:
+        time.sleep(0.01)
+    control._notifier.call(lambda: None)
+    assert [r.state.value for r in told] == ["done"]
+    assert not any(r.error and "abandoned" in r.error for r in told)
+    assert len(freed) == 1
+    assert one.live.lent == one.live.taken == 1
+    assert not control.view().busy
+    settled(one)
+
+
+def test_a_close_from_an_on_change_listener_does_not_wait_for_the_exports(
+    tmp_path, monkeypatch
+):
+    """`on_change` runs on the notifier lane, which the ending's listeners are read
+    from: a `close` there that waited for the ending to be over would wait out its grace."""
+    one = one_control(tmp_path, monkeypatch, finish_after=1)
+    control = one.control
+    listened(one)
+    took: list[float] = []
+
+    def on_change():
+        view = control.view()
+        if view.state == "done" and not view.busy and not took:
+            began = time.monotonic()
+            took.append(0.0)
+            control.close(None)
+            took[0] = time.monotonic() - began
+
+    control._on_change = on_change
+    one.begin(random.Random(1))
+    deadline = time.monotonic() + 10
+    while not took and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert took, "on_change never saw the end"
+    control.wait(5)
+    assert took[0] < 1.0, f"close took {took[0]:.1f} s inside on_change"
+    # nothing left behind once the wind-up has run
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if not control._notifier.threads() and not control._io.threads():
+            break
+        time.sleep(0.01)
+    assert not control._notifier.threads() and not control._io.threads()
+    assert not control._actor._thread.is_alive()
+    settled(one)

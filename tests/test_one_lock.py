@@ -12,7 +12,13 @@ from pathlib import Path
 import pytest
 
 CORE = Path(__file__).resolve().parent.parent / "packages" / "nanoapp-core" / "src"
-MOVED = ["nanoapp_core/runcontrol.py"]
+MOVED = [
+    "nanoapp_core/runstate.py",
+    "nanoapp_core/runner.py",
+    "nanoapp_core/runcontrol.py",
+    "nanoapp_core/runqueue.py",
+]
+LOCK_TALK = ("lock order", "never held")
 MUTEXES = {"Lock", "RLock", "Condition", "Semaphore", "BoundedSemaphore"}
 
 
@@ -44,6 +50,12 @@ def mutexes(source: str) -> list[str]:
 @pytest.mark.parametrize("module", MOVED)
 def test_a_moved_module_has_no_mutex(module):
     assert mutexes((CORE / module).read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize("module", MOVED)
+def test_a_moved_module_does_not_talk_of_lock_order(module):
+    text = (CORE / module).read_text(encoding="utf-8").lower()
+    assert [phrase for phrase in LOCK_TALK if phrase in text] == []
 
 
 def test_the_scan_sees_a_mutex_however_it_is_spelled():

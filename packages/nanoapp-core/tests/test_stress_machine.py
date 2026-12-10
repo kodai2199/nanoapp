@@ -35,9 +35,18 @@ from nanoapp_core.instruments import InstrumentLost, State, Status
 from nanoapp_core.live import Loan
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runner import Runner, RunSettings, SaveTo
+from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import (
+    Cond,
+    Ended,
+    EntryOutcome,
     Finish,
     Phase,
+    QClear,
+    QClose,
+    QRemove,
+    QTake,
+    StartEntry,
     StartRequested,
     StopRequested,
     transition,
@@ -1006,14 +1015,16 @@ class ControlIteration:
         path.write_text("\n".join(lines))
 
 
-def walk_control(tmp_path, monkeypatch, seeds_to_walk) -> collections.Counter:
+def walk_control(
+    tmp_path, monkeypatch, seeds_to_walk, iteration=ControlIteration
+) -> collections.Counter:
     """Walk the seeds; the totals say what they exercised."""
     totals: collections.Counter = collections.Counter()
     for seed in seeds_to_walk:
         folder = tmp_path / f"ct{seed}"
         folder.mkdir()
         with monkeypatch.context() as patch:
-            one = ControlIteration(seed, folder, patch)
+            one = iteration(seed, folder, patch)
             thread = threading.Thread(
                 target=one.run, name="fake-iteration", daemon=True
             )
@@ -1030,6 +1041,7 @@ def walk_control(tmp_path, monkeypatch, seeds_to_walk) -> collections.Counter:
             totals["loans"] += one.live.lent
             totals["workers run"] += len(one.runs())
             totals["endings told"] += len(one.ended_told)
+        totals.update(getattr(one, "counted", lambda: {})())
         assert not found, (
             f"seed {seed} (replay: NANOAPP_STRESS_SEED={seed}): " + "; ".join(found)
         )
@@ -1220,3 +1232,250 @@ def test_a_close_from_an_on_change_listener_does_not_wait_for_the_exports(
     assert not control._notifier.threads() and not control._io.threads()
     assert not control._actor._thread.is_alive()
     settled(one)
+
+
+# --- a queue over the run control ----------------------------------------------------------------
+
+
+class FakeAwake:
+    """The queue's `keep_awake`: counts the holds taken and let go (its own lane's thread)."""
+
+    def __init__(self):
+        self.taken = 0
+        self.released = 0
+
+    def __call__(self, reason, **kwargs):
+        self.taken += 1
+        return SimpleNamespace(release=self.release), None
+
+    def release(self):
+        self.released += 1
+
+
+class QueueIteration(ControlIteration):
+    """`ControlIteration` with a `RunQueue` on its control, the lending on: clients also
+    add, remove, take, move, clear, run, hold-after, proceed and stop the queue, while
+    runs end by every road (abandon, crash, lost instrument, a Stop of the control).
+
+    Audited on the queue actor's own thread: no entry lost (an entry leaves only by a
+    remove, a take, a clear, a close or the answer of its start), none started twice, a
+    held, off or closed queue hands nothing over, a stopped last run holds nothing (PR #90).
+    Looked at from the clients: position and total always agree with the entries; the
+    control starts only what the model handed over."""
+
+    OPS = ControlIteration.OPS + (
+        ("qadd", 6),
+        ("qseries", 1.5),
+        ("qremove", 2),
+        ("qtake", 1),
+        ("qmove", 1.5),
+        ("qhold", 1),
+        ("qclear", 1),
+        ("qrun", 5),
+        ("qhold_after", 1.5),
+        ("qproceed", 3),
+        ("qstop", 2),
+        ("qview", 2),
+        ("qclose", 0.15),
+    )
+
+    def __init__(self, seed: int, folder: Path, monkeypatch):
+        super().__init__(seed, folder, monkeypatch)
+        self.awake = FakeAwake()
+        self.qproblems: list[str] = []
+        self.qstarted: collections.Counter = (
+            collections.Counter()
+        )  # id -> started answers
+        self.qnames = itertools.count(1)
+        self.queue = RunQueue(
+            self.control, on_change=self.look_queue, keep_awake=self.awake
+        )
+        self.queue._actor._step = self.queue_step  # audited on the actor's own thread
+        real_start = self.control.start
+
+        def start(request):
+            if request.name.startswith("q"):
+                feeding = self.queue._actor.snapshot().queue.feeding
+                if feeding is None or feeding.request is not request:
+                    self.qproblems.append(f"{request.name} started, not handed over")
+            return real_start(request)
+
+        self.control.start = start
+
+    # audit
+
+    def queue_step(self, machine, event):
+        new, effects = transition(machine, event)
+        try:
+            self.queue_audit(machine, event, new, effects)
+        except Exception as error:
+            self.qproblems.append(f"audit: {error!r}")
+        return new, effects
+
+    @staticmethod
+    def runs_of(queue) -> set[int]:
+        found = {i.id for i in queue.items if i.kind == "run"}
+        if queue.feeding is not None:
+            found.add(queue.feeding.id)
+        return found
+
+    def queue_audit(self, old, event, new, effects):
+        before, after = old.queue, new.queue
+        for effect in effects:
+            if isinstance(effect, StartEntry) and (
+                after.held is not None or not after.on or after.closed
+            ):
+                self.qproblems.append(
+                    "a held, off or closed queue handed an entry over"
+                )
+            if isinstance(effect, StartEntry) and effect.item != after.feeding:
+                self.qproblems.append("an entry handed over that is not in hand")
+        lost = self.runs_of(before) - self.runs_of(after)
+        allowed: set[int] = set()
+        if isinstance(event, (QRemove, QTake)):
+            allowed = {event.id}
+        elif isinstance(event, (QClear, QClose)):
+            allowed = {i.id for i in before.items}
+        elif isinstance(event, EntryOutcome) and before.feeding is not None:
+            if event.id == before.feeding.id and (
+                event.kind == "started" or before.dropped or before.closed
+            ):
+                allowed = {event.id}
+        if lost - allowed:
+            self.qproblems.append(
+                f"entries lost by {type(event).__name__}: {lost - allowed}"
+            )
+        if (
+            isinstance(event, EntryOutcome)
+            and before.feeding is not None
+            and event.id == before.feeding.id
+            and event.kind == "started"
+        ):
+            self.qstarted[event.id] += 1
+            if self.qstarted[event.id] > 1:
+                self.qproblems.append(f"entry {event.id} started twice")
+        if (
+            after.held == ("stopped", ())
+            and not after.items
+            and before.held != after.held
+            and isinstance(event, (Ended, EntryOutcome))
+        ):
+            self.qproblems.append("a stopped last run holds the queue")
+
+    def look_queue(self):
+        """What a window may see of the queue, one snapshot."""
+        view = self.queue.view()
+        waiting = sum(1 for e in view.entries if e.kind == "run")
+        if view.waiting != waiting:
+            self.qproblems.append(f"waiting {view.waiting} for {waiting} entries")
+        if view.on:
+            if view.position is None or view.total is None:
+                self.qproblems.append("on without a position")
+            elif view.position < 0 or view.total != view.position + waiting:
+                self.qproblems.append(
+                    f"position {view.position} of {view.total} for {waiting} waiting"
+                )
+            if view.held is not None:
+                self.qproblems.append("on and held")
+        elif view.position is not None or view.total is not None:
+            self.qproblems.append("off with a position")
+
+    # clients
+
+    def request(self, rng: random.Random) -> Request:
+        name = f"q{next(self.qnames)}-{rng.randrange(10**6)}"
+        return Request(EXPERIMENT, {"stop": 1, "step": 0.5}, name, "", "")
+
+    def entry_id(self, rng: random.Random):
+        entries = self.queue.view().entries
+        return rng.choice(entries).id if entries and rng.random() < 0.9 else 10**6
+
+    def do(self, op: str, rng: random.Random) -> None:
+        if not op.startswith("q"):
+            return super().do(op, rng)
+        queue = self.queue
+        self.local.script = Script.draw(rng)
+        try:
+            if op == "qadd":
+                queue.add(self.request(rng))
+            elif op == "qseries":
+                queue.add_series(
+                    self.request(rng), "stop", "1,2,3", wait_between=rng.random() < 0.3
+                )
+            elif op == "qremove":
+                queue.remove(self.entry_id(rng))
+            elif op == "qtake":
+                queue.take(self.entry_id(rng))
+            elif op == "qmove":
+                queue.move(self.entry_id(rng), rng.choice([-1, 1]))
+            elif op == "qhold":
+                queue.add_hold(self.entry_id(rng))
+            elif op == "qclear":
+                queue.clear()
+            elif op == "qrun":
+                queue.run()
+            elif op == "qhold_after":
+                queue.hold_after(rng.random() < 0.6)
+            elif op == "qproceed":
+                queue.proceed()
+            elif op == "qstop":
+                queue.stop()
+            elif op == "qview":
+                self.look_queue()
+            elif op == "qclose":
+                queue.close()
+        except KeyError:
+            pass  # an entry another client took first
+
+    # run
+
+    def drain(self) -> None:
+        self.queue.close()
+        super().drain()
+        self.queue._actor.wait(Cond.UNFED, 5.0)  # a feed on a listener's thread
+        self.queue._shut()  # what the last start in hand does itself
+        left = self.queue._actor.threads()
+        if left:
+            self.qproblems.append(f"queue threads left: {[t.name for t in left]}")
+        self.queue._actor.close(2.0)
+
+    def problems(self) -> list[str]:
+        found = super().problems() + self.qproblems
+        state = self.queue._actor.snapshot().queue
+        if state.feeding is not None:
+            found.append(f"an entry still in hand: {state.feeding}")
+        if state.on:
+            found.append("the queue still on after close")
+        if self.awake.taken != self.awake.released:
+            found.append(
+                f"the PC held awake {self.awake.taken} times, let go {self.awake.released}"
+            )
+        return found
+
+    def counted(self) -> dict[str, int]:
+        return {
+            "queue starts": sum(self.qstarted.values()),
+            "queue holds taken": self.awake.taken,
+        }
+
+    def dump(self, path: Path) -> None:
+        super().dump(path)
+        actor = self.queue._actor
+        path.write_text(
+            path.read_text()
+            + f"\n\nqueue snapshot: {actor.snapshot().queue}\n"
+            + f"queue inbox length: {actor._inbox.qsize()}\n"
+        )
+
+
+def test_random_clients_never_deadlock_a_queue_over_a_run_control(
+    tmp_path, monkeypatch
+):
+    chosen = seeds()
+    totals = walk_control(tmp_path, monkeypatch, chosen, QueueIteration)
+    if len(chosen) >= 20:  # replaying one seed may refuse every start
+        assert totals["loans"] > 0 and totals["workers run"] > 0, dict(totals)
+        assert totals["queue starts"] > 0, (
+            f"the queue started nothing: {dict(totals)} over {len(chosen)} seeds"
+        )
+    print(f"queue stress: {dict(totals)} over {len(chosen)} seeds")

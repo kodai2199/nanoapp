@@ -238,6 +238,7 @@ AppDialog {
             editable: true
             ref: root.ref
             parameters: root.sampleFields
+            groups: root.form.groups ?? []
             values: root.several ? root.valuesOf(each.modelData) : root.values
             problems: root.sentences(root.several ? each.modelData : "")
             onValueEdited: (name, text) => root.several ? root.setSampleValue(each.modelData, name, text) : root.setValue(name, text)

@@ -21,8 +21,6 @@ FocusScope {
     property Item nextItem
     readonly property Item firstItem: header.firstLink ?? backButton
     readonly property Item lastItem: logCard.lastItem
-    // A run of another project (opened from the list of all projects): its crumbs name the project, and its parameters
-    // go into this project's form only when this project offers its experiment.
     readonly property string when: Format.longWhen(root.run.when ?? "", Language.language)
     // What the run's name says that its title does not: an analysis result's name starts with its
     // analysis (the title), so only the rest ("2 runs") is new; a name equal to the title says nothing.
@@ -32,6 +30,8 @@ FocusScope {
             return ""
         return title !== "" && name.startsWith(title + " · ") ? name.slice(title.length + 3) : name
     }
+    // A run of another project (opened from the list of all projects): its crumbs name the project, and its parameters
+    // go into this project's form only when this project offers its experiment.
     readonly property string crumbName: (root.run.name ?? "") !== "" ? root.run.name : (root.run.title ?? "")
     readonly property bool elsewhere: root.run.here === false
     // an analysis result is used on the runs it read: off when one is gone

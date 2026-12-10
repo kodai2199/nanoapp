@@ -339,7 +339,7 @@ def _choice_label(given: object, value: object, language: str) -> str:
     return in_language(given.get(_value_text(value)), language)
 
 
-def _choiceevery_text(given: object, value: object) -> list[str]:
+def _choice_texts(given: object, value: object) -> list[str]:
     """The labels of `value` in each language (what the filter looks in)."""
     if not isinstance(given, Mapping) or value is None:
         return []
@@ -433,9 +433,8 @@ def _haystack(
     texts = [
         summary.name,
         analysis_name(summary.name, summary.name_parts, language),
-        *every_text(
-            summary.name_parts.get("name", "")
-        ),  # the analysis, in each language
+        # the analysis, in each language
+        *every_text(summary.name_parts.get("name", "")),
         summary.sample,
         *every_text(summary.experiment),
         summary.notes,
@@ -449,7 +448,7 @@ def _haystack(
             name,
             _value_text(value),
             _shown(value, unit, summary.by_sample.get(name)),
-            *_choiceevery_text(words.get(name), value),
+            *_choice_texts(words.get(name), value),
         ]
     return tuple(dict.fromkeys(_words("\n".join(texts))))
 
@@ -553,9 +552,7 @@ def _analyses_of(folder: Path, within: Path | None) -> list[dict[str, Any]]:
             "folder": str(summary.folder),
             "experiment": summary.experiment,
             "name": summary.name,
-            "nameParts": dict(
-                summary.name_parts
-            ),  # the bridge words it: `_shown_analyses`
+            "nameParts": dict(summary.name_parts),  # `_shown_analyses` words it
             "when": summary.started,
             "ending": ENDINGS.get(summary.state, "failed"),
         }
@@ -1009,9 +1006,8 @@ class Runs(Bridge):
         self._opened_parameters: list[dict[str, Any]] = []  # as read: label = name
         self._offered_specs: list[tuple[Any, list[Mapping[str, Any]]]] = []
         self._opened_choices: dict[str, Mapping[str, object]] = {}
-        self._relabels = (
-            0  # the language switches so far: a read begun before one is stale
-        )
+        # the language switches so far: a read begun before one is stale
+        self._relabels = 0
         self._opened_declared: list[Mapping[str, Any]] = []  # of an analysis result
         self._opened_analyses: list[
             dict[str, Any]

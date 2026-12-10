@@ -214,6 +214,7 @@ class Slot:
     holds: bool = False  # the control keeps the slot for the ending listeners
     contended: bool = False  # someone asked for the slot while it was held
     abandoned: bool = False
+    holder: int = 0  # the `key` of the last start the slot accepted
     shown: Shown | None = None  # the control's facts for the run it shows
     releasing: tuple[str, ...] = ()  # steps still owed in RELEASING
 
@@ -266,6 +267,7 @@ class Event:
 @dataclass(frozen=True)
 class StartRequested(Event):
     by_listener: bool = False  # an ending listener starts the next run
+    key: int = 0  # the caller's own mark of the start (`Slot.holder`)
     ticket: object = None
 
 
@@ -800,6 +802,7 @@ def _start_requested(machine: Machine, event: StartRequested) -> Out:
             starting=True,
             stop_early=False,
             previous=slot.run,
+            holder=event.key,
             holds=False,
             contended=False,
             releasing=(),

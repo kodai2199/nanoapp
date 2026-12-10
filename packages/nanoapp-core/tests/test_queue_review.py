@@ -598,8 +598,5 @@ def test_two_quick_notes_after_a_run_end_with_the_newer_text_on_disk(
     assert entered.wait(WAIT)
     b.rc.set_notes("two")
     gate.set()
-    until(
-        lambda: not [t for t in threading.enumerate() if t.name == "runcontrol-notes"],
-        "the notes threads",
-    )
+    b.rc._io.call(lambda: None)  # the notes lane has written what it was handed
     assert writes[-1] == "two" and b.rc.view().request.notes == "two"

@@ -1,8 +1,10 @@
 """The parts of the run control that need no worker: the guard (keep awake, sleep check),
 the progress rate, the words for a duration, and the pace of `on_change`."""
 
+import gc
 import json
 import threading
+import weakref
 
 import pytest
 
@@ -26,6 +28,7 @@ def _close_the_controls_actors(monkeypatch):
     yield
     for control in made:
         control._actor.close(2.0)
+        control._close_lanes(2.0)
 
 
 WAIT = 10.0
@@ -261,6 +264,11 @@ class Pace:
         return self.now
 
 
+def delivered(control):
+    """The notifier lane has called the window for everything queued so far."""
+    control._notifier.call(lambda: None)
+
+
 def paced():
     told = []
     control = RunControl(
@@ -274,18 +282,23 @@ def test_on_change_for_progress_is_at_most_about_ten_a_second_and_the_last_one_c
     control, told = paced()
     for _ in range(500):
         control._changed(soft=True)
+    delivered(control)
     assert len(told) == 1  # one at once; the rest wait for one trailing call
     (timer,) = control._make_timer.made
     assert timer.started and timer.daemon and timer.delay == pytest.approx(0.1)
     control._pace.now = 0.1
     timer.call()  # the trailing one comes
+    delivered(control)
     assert len(told) == 2
     control._changed(soft=True)  # too soon after the trailing one: waits again
+    delivered(control)
     assert len(told) == 2 and len(control._make_timer.made) == 2
     control._changed()  # a state change is never held back, and takes the timer's place
+    delivered(control)
     assert len(told) == 3 and control._make_timer.made[1].cancelled
     control._pace.now = 5.0
     control._changed(soft=True)
+    delivered(control)
     assert len(told) == 4  # after a long quiet: at once
 
 
@@ -294,6 +307,7 @@ def test_nothing_trails_after_close_says_everything_is_over_or_after_abandon():
         control, told = paced()
         control._changed(soft=True)
         control._changed(soft=True)
+        delivered(control)
         (timer,) = control._make_timer.made
         assert len(told) == 1
         assert leave(control) is True  # no run: nothing to wait for
@@ -408,3 +422,31 @@ def test_a_second_ending_of_the_same_run_tells_nothing_and_gives_nothing_back(tm
     # a second ending of the same run (abandon, an abort)
     control._end(go, result, None)
     assert told == [result] and given == [result]
+
+
+# 5. the chain of runs `_go` keeps
+
+
+def _chain(control):
+    length, go = 0, control._go
+    while go is not None:
+        length, go = length + 1, go.previous
+    return length
+
+
+def test_a_long_sequence_of_runs_does_not_grow_what_the_control_keeps():
+    control = RunControl(object(), [], save=None, exports=lambda: [])
+    first = None
+    for n in range(200):
+        go = runcontrol._Go(runcontrol.Request("x:y", {}), key=n + 1)
+        if n % 3:  # one that lent, others that never did
+            go.loan = object()
+        control._hold_go(go)
+        if first is None:
+            first = weakref.ref(go)
+        if go.loan is not None:
+            go.previous = None  # what `_start` does once the loan is out
+        assert _chain(control) <= 3
+    gc.collect()
+    assert first() is None  # the first run is not kept by a chain
+    assert _chain(control) <= 3

@@ -102,7 +102,11 @@ class _Viewing:
         owners: dict[tuple[str, str | None], str] = {}
         for role, target in bound.items():
             owners[(target.instrument, target.channel)] = role
-        shown = [item for item in self._file.values() if not self._hidden(item)]
+        shown = [
+            item
+            for item in self._registry.file.values()
+            if not self._registry.hidden(item)
+        ]
         instruments = tuple(self._instrument_view(i, i.name in used) for i in shown)
         roles = tuple(self._role_view(info, owners, shown) for info in self._roles)
         waiting: list[Reason] = []
@@ -166,7 +170,7 @@ class _Viewing:
             ),
             drivers=self._drivers,
             zero=ZeroView(zero_state, tuple(not_safe), self._zero_left()),
-            problems=tuple(self._problems) + tuple(self._live_problems()),
+            problems=tuple(self._registry.problems) + tuple(self._live_problems()),
             paused=self._paused and self._loan is None,
             lent=self._loan is not None,
             lists=lists,
@@ -185,10 +189,10 @@ class _Viewing:
         if not self._kind_for(names[0] if names else role, kind).whole_instrument:
             return ()
         found = []
-        for item in self._file.values():
-            offer = self._declares(self._lookup(item.driver)[0])
+        for item in self._registry.file.values():
+            offer = self._registry.declares(self._registry.lookup(item.driver)[0])
             if (
-                not self._hidden(item)
+                not self._registry.hidden(item)
                 and offer is not None
                 and offer.plays(None, kind, ()) is None
             ):
@@ -238,7 +242,7 @@ class _Viewing:
         return status.state if status is not None else State.NOT_CONNECTED
 
     def _instrument_view(self, item: Instrument, in_use: bool) -> InstrumentView:
-        entry, plugin, problem = self._lookup(item.driver)
+        entry, plugin, problem = self._registry.lookup(item.driver)
         status = self._status.get(item.name)
         needs: tuple[str, ...] = ()
         if plugin is not None:
@@ -256,7 +260,7 @@ class _Viewing:
         agent = self._agents.get(item.name)
         if agent is not None and agent.broken is not None:
             reason = agent.broken
-        offer = self._declares(entry)
+        offer = self._registry.declares(entry)
         return InstrumentView(
             name=item.name,
             driver=item.driver,
@@ -287,8 +291,8 @@ class _Viewing:
         kind = self._kind_for(info.name)
         found = []
         for item in shown:
-            entry, _, _ = self._lookup(item.driver)
-            offer = self._declares(entry)
+            entry, _, _ = self._registry.lookup(item.driver)
+            offer = self._registry.declares(entry)
             if offer is None or offer.plays(None, info.kind, ()) is not None:
                 continue
             channels = (

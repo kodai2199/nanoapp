@@ -23,7 +23,6 @@ pause) until it has been brought to zero.
 import threading
 import time
 
-from nanoapp_core.errors import BenchRefused
 from nanoapp_core.instruments import Instruments
 from nanoapp_core.live.channels import _Binding
 from nanoapp_core.live.instruments import _Instrumenting

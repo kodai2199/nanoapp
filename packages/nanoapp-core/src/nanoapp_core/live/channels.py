@@ -77,11 +77,11 @@ class _Binding:
         if not isinstance(channel, str):
             raise BenchRefused("unknown-channel", channel)
         written, colon, rest = channel.strip().partition(":")
-        name = self._names().get(written.casefold())
-        item = self._file.get(name) if name else None
-        if item is None or self._hidden(item):
+        name = self._registry.names().get(written.casefold())
+        item = self._registry.file.get(name) if name else None
+        if item is None or self._registry.hidden(item):
             raise BenchRefused("unknown-channel", channel)
-        entry, _, _ = self._lookup(item.driver)
+        entry, _, _ = self._registry.lookup(item.driver)
         if entry is None:
             raise BenchRefused("unknown-channel", channel)
         if kind.whole_instrument:
@@ -89,10 +89,10 @@ class _Binding:
                 raise BenchRefused("unknown-channel", channel)
             rest = None
         else:
-            offer = self._declares(entry)
+            offer = self._registry.declares(entry)
             if offer is None or not colon or offer.channel_kinds(rest) is None:
                 raise BenchRefused("unknown-channel", channel)
-        offer = self._declares(entry)
+        offer = self._registry.declares(entry)
         if offer is None or (
             offer.plays(None if kind.whole_instrument else rest, kind_name, ())
             is not None

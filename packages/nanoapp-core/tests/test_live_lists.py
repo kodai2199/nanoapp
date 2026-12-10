@@ -10,6 +10,7 @@ import pytest
 from nanoapp_core import bench
 from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live import LiveBench
+from nanoapp_core.live.registry import Registry
 from nanoapp_core.live.views import NotSafe, Reason, RoleView
 
 HERE = Path(__file__).resolve().parent
@@ -564,7 +565,7 @@ def test_c8_a_list_at_its_minimum_is_no_reason(make_rig, monkeypatch):
 
 def test_a_role_view_carries_the_field_labels_its_kind_declares(make_rig, monkeypatch):
     labels = {"x": {"en": "In phase"}}
-    real_declares = LiveBench._declares
+    real_declares = Registry.declares
     real_kind = LiveBench._kind_declared
 
     def labelled(spec):
@@ -579,7 +580,7 @@ def test_a_role_view_carries_the_field_labels_its_kind_declares(make_rig, monkey
     def kind_declared(self, name):
         return dataclasses.replace(real_kind(self, name), field_labels=labels)
 
-    monkeypatch.setattr(LiveBench, "_declares", declares)
+    monkeypatch.setattr(Registry, "declares", declares)
     monkeypatch.setattr(LiveBench, "_kind_declared", kind_declared)
     rig = fix3.lock_rig(make_rig)
     assert rig.role("lockin").field_labels == {"x": {"en": "In phase"}}

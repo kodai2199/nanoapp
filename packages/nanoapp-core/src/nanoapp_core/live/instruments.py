@@ -17,19 +17,17 @@ class _Instrumenting:
         """Add an instrument (name, driver, address) to this PC's file and to the bench."""
         with self._lock:
             self._life.check_open()
-            text = self._check_name(name)
+            text = self._registry.check_name(name)
             ref = driver.strip() if isinstance(driver, str) else ""
-            entry, _, _ = self._lookup(ref) if ref else (None, None, None)
-            if entry is None or (entry.simulated and not self._simulated):
+            entry, _, _ = self._registry.lookup(ref) if ref else (None, None, None)
+            if entry is None or (entry.simulated and not self._registry.simulated):
                 raise BenchRefused("unknown-driver", ref)
             place = address.strip() if isinstance(address, str) else ""
             if not place:
                 raise BenchRefused("empty-address")
             self._check_address(text, ref, place)
             item = Instrument(text, ref, place, {}, {})
-            before = dict(self._file)
-            self._file[text] = item
-            self._save_instruments(before)
+            self._registry.put(item)
             pending = self._removing.get(text)
             if pending is None:
                 self._instruments.add(item)
@@ -47,7 +45,7 @@ class _Instrumenting:
     def _check_address(self, name: str, driver: str, address: str) -> None:
         """Refuse an address another instrument of this PC has under the same driver,
         the hidden simulated ones included."""
-        for other in self._file.values():
+        for other in self._registry.file.values():
             if (
                 other.name != name
                 and other.driver == driver
@@ -70,10 +68,10 @@ class _Instrumenting:
         """Rename an instrument; the roles bound to it follow, and the old name stays an alias."""
         with self._lock:
             self._life.check_open()
-            old = self._instrument(name)
+            old = self._registry.instrument(name)
             self._check_lent(name)
             self._check_idle()
-            text = self._check_name(new, besides=name)
+            text = self._registry.check_name(new, besides=name)
             if text == name:
                 raise BenchRefused("exists", text)
             same = text.casefold() == name.casefold()
@@ -81,13 +79,9 @@ class _Instrumenting:
             if not same:
                 aliases += (name,)
             item = dataclasses.replace(old, name=text, aliases=aliases)
-            before_file, before_project = dict(self._file), dict(self._project)
+            before_project = dict(self._project)
             known = {name.casefold(), *(a.casefold() for a in old.aliases)}
-            self._file = {
-                (text if key == name else key): (item if key == name else value)
-                for key, value in self._file.items()
-            }
-            self._save_instruments(before_file)
+            before_file = self._registry.put(item, replacing=name)
             moved = {}
             for role, entry in self._project.items():
                 written, colon, channel = (entry.channel or "").partition(":")
@@ -106,7 +100,7 @@ class _Instrumenting:
             try:
                 self._save_project(before_project)
             except BenchRefused:
-                self._file = before_file
+                self._registry.restore(before_file)
                 raise
             self._kept = {  # what runs left on follows the instrument
                 (text if key[0] == name else key[0], key[1]): (
@@ -131,7 +125,7 @@ class _Instrumenting:
         """Give an instrument another address, saved at once; refused while a role on it is away from zero."""
         with self._lock:
             self._life.check_open()
-            old = self._instrument(name)
+            old = self._registry.instrument(name)
             self._check_lent(name)
             self._check_idle()
             place = address.strip() if isinstance(address, str) else ""
@@ -142,9 +136,7 @@ class _Instrumenting:
             self._check_address(name, old.driver, place)
             self._check_detach([name])
             item = dataclasses.replace(old, address=place)
-            before = dict(self._file)
-            self._file[name] = item
-            self._save_instruments(before)
+            self._registry.put(item)
             self._forget(self._roles_on(name))  # another address, another instrument
             agent = self._agents[name]
             agent.ops += 1
@@ -169,14 +161,12 @@ class _Instrumenting:
         """Take an instrument off this PC's file; refused while a role on it is away from zero."""
         with self._lock:
             self._life.check_open()
-            self._instrument(name)
+            self._registry.instrument(name)
             self._check_lent(name)
             self._check_idle()
             self._check_detach([name])
-            before = dict(self._file)
             roles = self._roles_on(name)
-            del self._file[name]
-            self._save_instruments(before)
+            self._registry.remove(name)
             self._forget(roles)
             agent = self._agents.pop(name)
             self._status.pop(name, None)
@@ -234,7 +224,7 @@ class _Instrumenting:
         with self._lock:
             self._life.check_open()
             if name is not None:
-                self._instrument(name)
+                self._registry.instrument(name)
             self._check_lent(name)
             self._check_idle()
             names = [name] if name is not None else self._used_instruments()
@@ -257,7 +247,7 @@ class _Instrumenting:
         with self._lock:
             self._life.check_open()
             if name is not None:
-                self._instrument(name)
+                self._registry.instrument(name)
             self._check_lent(name)
             self._check_idle()
             names = [name] if name is not None else list(self._agents)
@@ -289,8 +279,8 @@ class _Instrumenting:
             self._searching = True
             self._found, self._searched = [], []
             current = search.Search(
-                self._plugins,
-                simulated=self._simulated,
+                self._registry.plugins,
+                simulated=self._registry.simulated,
                 on_found=self._on_found,
                 on_searched=self._on_searched,
                 on_done=self._on_done,

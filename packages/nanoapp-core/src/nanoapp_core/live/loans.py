@@ -242,7 +242,7 @@ class _Lending:
         """The instruments of `names` whose driver is a simulated one. Caller holds the lock."""
         found = set()
         for name in names:
-            entry, _, _ = self._lookup(self._file[name].driver)
+            entry, _, _ = self._registry.lookup(self._registry.file[name].driver)
             if entry is not None and entry.simulated:
                 found.add(name)
         return frozenset(found)
@@ -254,7 +254,7 @@ class _Lending:
         user did set. Caller holds the lock."""
         instruments = {
             name: dataclasses.replace(item, limits={}, channel_limits={})
-            for name, item in self._file.items()
+            for name, item in self._registry.file.items()
             if name in loan.instruments
         }
         project: dict[str, ProjectRole] = {}

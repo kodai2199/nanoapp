@@ -3,26 +3,25 @@ that read it."""
 
 import dataclasses
 import itertools
-import os
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
-from nanoapp_sdk.tooling.manifest import DriverSpec, KindSpec
+from nanoapp_sdk.tooling.manifest import KindSpec
 
-from nanoapp_core import bench, plugins, search
-from nanoapp_core.bench import BenchError, Instrument, ProjectRole
+from nanoapp_core import bench, search
+from nanoapp_core.bench import BenchError, ProjectRole
 from nanoapp_core.errors import BenchRefused
 from nanoapp_core.instruments import Instruments, Status
 from nanoapp_core.live.life import Lifecycle
 from nanoapp_core.live.limits import (
-    _NAME,
     _limit_error,
 )
 from nanoapp_core.live.loans import _Lent
 from nanoapp_core.live.notify import Notifier
 from nanoapp_core.live.records import _Kept, _RoleInfo, _Target
+from nanoapp_core.live.registry import Registry
 from nanoapp_core.live.views import (
     BenchView,
     KeptChannel,
@@ -31,7 +30,7 @@ from nanoapp_core.live.views import (
 )
 from nanoapp_core.live.walk import _Agent
 from nanoapp_core.names import plain_text
-from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
+from nanoapp_core.plugins import Plugin
 
 
 class _Model:
@@ -56,10 +55,7 @@ class _Model:
         two readings, the delay between two steps of a walk): it returns True when the
         event was set. `clock` times the steps and the 10-second rule. Tests inject
         their own; real time is the default."""
-        self._instruments_path = Path(instruments_path)
         self._bench_path = Path(bench_path)
-        self._plugins = sorted(plugins, key=lambda p: p.name)
-        self._simulated = simulated
         self._seed = list(seed)
         self._read_every = read_every
         self._warning_seconds = warning_seconds
@@ -68,9 +64,7 @@ class _Model:
         self._wait = wait or (lambda event, seconds: event.wait(seconds))
 
         self._lock = threading.RLock()  # the model; never held across a call out
-        self._file: dict[str, Instrument] = {}
         self._project: dict[str, ProjectRole] = {}
-        self._problems: list[Problem] = []
         self._roles: list[_RoleInfo] = []
         self._declared: dict[
             str, tuple[str, tuple[str, ...]]
@@ -115,6 +109,12 @@ class _Model:
         self._cache_version = -1
         self._notify = Notifier(self._lock, on_change=on_change)
         self._life = Lifecycle(self._lock)
+        self._registry = Registry(
+            self._lock,
+            instruments_path=instruments_path,
+            plugins=plugins,
+            simulated=simulated,
+        )
         self._wire_parts()
 
     def open(self) -> None:
@@ -127,11 +127,7 @@ class _Model:
             self._life.end_open()
 
     def _open(self) -> None:
-        try:
-            self._file = bench.load_instruments(self._instruments_path)
-        except BenchError:
-            self._file = {}
-            self._set_aside("damaged-instruments", self._instruments_path)
+        self._registry.load()
         try:
             bench.seed_project(self._bench_path, self._seed)
         except OSError:
@@ -141,15 +137,19 @@ class _Model:
             self._project = dict(project.roles)
         except BenchError:
             self._project = {}
-            self._set_aside("damaged-bench", self._bench_path)
+            self._registry.set_aside("damaged-bench", self._bench_path)
         self._read_roles()
-        self._drivers = tuple(search.drivers(self._plugins, simulated=self._simulated))
+        self._drivers = tuple(
+            search.drivers(self._registry.plugins, simulated=self._registry.simulated)
+        )
         shown = {
-            name: item for name, item in self._file.items() if not self._hidden(item)
+            name: item
+            for name, item in self._registry.file.items()
+            if not self._registry.hidden(item)
         }
         self._instruments = Instruments(
             bench.Bench(shown, {}),
-            self._plugins,
+            self._registry.plugins,
             on_change=self._on_status,
             env=self._env,
         )
@@ -161,21 +161,6 @@ class _Model:
             self._want_connected(self._agents[name])
         self._notify.mark("instruments", "roles", "ready", "problems")
 
-    def _set_aside(self, code: str, path: Path) -> None:
-        """Keep a file the bench cannot read beside itself; say where it went."""
-        moved = bench.keep_damaged(path)
-        if moved is None and path.exists():
-            number = 0
-            moved = path.with_name(path.name + ".damaged")
-            while moved.exists():
-                number += 1
-                moved = path.with_name(f"{path.name}.damaged.{number}")
-            try:
-                os.replace(path, moved)
-            except OSError:
-                moved = None
-        self._problems.append(Problem(code, (str(moved) if moved else "",)))
-
     def _read_roles(self) -> None:
         """The roles every installed experiment asks for, in order of first appearance."""
         found: dict[str, str] = {}
@@ -184,7 +169,7 @@ class _Model:
         shapes: dict[str, tuple[int, int | None]] = {}  # list roles: (min, max)
         labels: dict[str, str | dict] = {}
         single: set[str] = set()  # roles an experiment asks as one channel
-        for plugin in self._plugins:
+        for plugin in self._registry.plugins:
             for entry in plugin.entries:
                 if entry.kind != "experiment":
                     continue
@@ -228,14 +213,14 @@ class _Model:
                 )
         self._expand_roles()
         for name, kinds in conflicts.items():
-            self._problems.append(Problem("role-kind-conflict", (name, *kinds)))
+            self._registry.add_problem(Problem("role-kind-conflict", (name, *kinds)))
         for name, (low, high) in shapes.items():
             if high is not None and low > high:
-                self._problems.append(
+                self._registry.add_problem(
                     Problem("list-shape-conflict", (name, str(low), str(high)))
                 )
             if name in single:
-                self._problems.append(Problem("role-shape-conflict", (name,)))
+                self._registry.add_problem(Problem("role-shape-conflict", (name,)))
 
     def _expand_roles(self) -> None:
         """The shown roles, from the declared ones and the project's: a list role with
@@ -260,7 +245,7 @@ class _Model:
         A role is read before any driver is bound, so the declaration of the driver that ends
         up bound is not known yet; a kind nobody declares is a bare name (nothing can bind it).
         """
-        for plugin in self._plugins:
+        for plugin in self._registry.plugins:
             for entry in plugin.entries:
                 if entry.kind != "driver":
                     continue
@@ -273,50 +258,14 @@ class _Model:
         self, info: _RoleInfo, target: _Target
     ) -> tuple[str, ...] | None:
         """The methods the bound instrument's driver declares for the role's kind."""
-        item = self._file.get(target.instrument) if target.instrument else None
-        offer = self._declares(self._lookup(item.driver)[0]) if item else None
+        item = self._registry.file.get(target.instrument) if target.instrument else None
+        offer = (
+            self._registry.declares(self._registry.lookup(item.driver)[0])
+            if item
+            else None
+        )
         found = offer.kind_named(info.kind) if offer else None
         return found.methods if found is not None else None
-
-    def _declares(self, entry: PluginEntry | None) -> DriverSpec | None:
-        """What a driver entry declares, or None (no driver)."""
-        return None if entry is None else entry.spec
-
-    def _lookup(
-        self, driver: str
-    ) -> tuple[PluginEntry | None, Plugin | None, str | None]:
-        """The entry and plugin a driver text names, else a plain reason why not."""
-        try:
-            entry = plugins.resolve(self._plugins, driver, "driver")
-        except PluginNotFound as error:
-            return None, None, str(error)
-        plugin = next(p for p in self._plugins if p.name == entry.plugin)
-        system = plugins.current_system()
-        if system not in plugin.systems:
-            works = ", ".join(plugin.systems) or "no system"
-            return (
-                entry,
-                plugin,
-                f"{plugin.name} is not for {system}; it is for {works}.",
-            )
-        return entry, plugin, None
-
-    def _hidden(self, instrument: Instrument) -> bool:
-        """A simulated instrument, while the simulated ones are off."""
-        if self._simulated:
-            return False
-        entry, _, _ = self._lookup(instrument.driver)
-        return entry is not None and entry.simulated
-
-    def _names(self) -> dict[str, str]:
-        """Every name and alias, lower case, to the instrument's current name."""
-        names: dict[str, str] = {}
-        for name in self._file:
-            names[name.casefold()] = name
-        for name, item in self._file.items():
-            for alias in item.aliases:
-                names.setdefault(alias.casefold(), name)
-        return names
 
     @staticmethod
     def _moved_channel(item, known: set[str], text: str):
@@ -349,9 +298,9 @@ class _Model:
             if info is None and name is None:
                 raise BenchRefused("not-found", role)
             target = self._target(role) if info is not None else None
-            if target is not None and target.instrument in self._file:
-                item = self._file[target.instrument]
-                found = self._declares(self._lookup(item.driver)[0])
+            if target is not None and target.instrument in self._registry.file:
+                item = self._registry.file[target.instrument]
+                found = self._registry.declares(self._registry.lookup(item.driver)[0])
                 found = found.kind_named(kind) if found is not None else None
                 if found is not None:
                     return found
@@ -376,14 +325,14 @@ class _Model:
         if entry is None or entry.channel is None:
             return None
         written, colon, channel = entry.channel.partition(":")
-        name = self._names().get(written.casefold())
+        name = self._registry.names().get(written.casefold())
         if name is None:
             return _Target(None, channel if colon else None, written)
         return _Target(
             name,
             channel if colon else None,
             written,
-            hidden=self._hidden(self._file[name]),
+            hidden=self._registry.hidden(self._registry.file[name]),
         )
 
     def _role_info(self, role: str) -> _RoleInfo:
@@ -408,7 +357,7 @@ class _Model:
     def _used_instruments(self) -> list[str]:
         with self._lock:
             used = {target.instrument for target in self._bound().values()}
-            return [name for name in self._file if name in used]
+            return [name for name in self._registry.file if name in used]
 
     def _bindings(self, name: str) -> dict[str, dict]:
         """The bench run's bindings for one instrument, from the model as it is now."""
@@ -460,42 +409,12 @@ class _Model:
         if loan is not None and (name is None or name in loan.instruments):
             raise BenchRefused("in-run", name)
 
-    def _save_instruments(self, before: dict[str, Instrument]) -> None:
-        try:
-            bench.save_instruments(self._instruments_path, self._file)
-        except (BenchError, OSError) as error:
-            self._file = before
-            raise BenchRefused("not-saved", str(error)) from None
-
     def _save_project(self, before: dict[str, ProjectRole]) -> None:
         try:
             bench.save_project(self._bench_path, bench.ProjectBench(self._project))
         except (BenchError, OSError) as error:
             self._project = before
             raise BenchRefused("not-saved", str(error)) from None
-
-    def _instrument(self, name: str) -> Instrument:
-        item = self._file.get(name) if isinstance(name, str) else None
-        if item is None or self._hidden(item):
-            raise BenchRefused("not-found", name)
-        return item
-
-    def _check_name(self, new: str, *, besides: str | None = None) -> str:
-        text = new.strip() if isinstance(new, str) else ""
-        if not text:
-            raise BenchRefused("empty-name")
-        if not _NAME.fullmatch(text):
-            raise BenchRefused("bad-name", text)
-        taken = {}
-        for name, item in self._file.items():
-            if name == besides:
-                continue
-            taken[name.casefold()] = name
-            for alias in item.aliases:
-                taken[alias.casefold()] = name
-        if text.casefold() in taken:
-            raise BenchRefused("exists", text)
-        return text
 
     def _check_idle(self) -> None:
         if self._zero_state == "running":

@@ -135,7 +135,7 @@ class _Zeroing:
 
     def _call_timeout(self, a: _Agent) -> float:
         with self._lock:
-            item = self._file.get(a.name)
+            item = self._registry.file.get(a.name)
         return item.call_timeout if item is not None else 30.0
 
     def _unit_of(self, role: str) -> str:

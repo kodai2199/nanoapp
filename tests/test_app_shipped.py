@@ -8,7 +8,8 @@ import pytest
 from nanoapp_core import environments
 
 from nanoapp import app
-from nanoapp.bridges import _hub, bench, experiments
+from nanoapp.bridges import _hub, experiments
+from nanoapp.bridges.bench import jobs as bench
 
 from tests.bridges_support import enter_project, until
 

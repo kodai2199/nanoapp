@@ -93,7 +93,9 @@ _FINAL_WAIT = (
 _THREAD_JOIN = 2.0
 _ABANDON_START_WAIT = 5.0  # longest `abandon` waits for a start still under way
 _SILENCE_WAIT = 2.0  # longest `close` waits a window call already under way
-_HOLDER_TRIES = 2000  # looks (a millisecond apart) for a start to take `_go`
+_HOLDER_WAIT = (
+    10.0  # longest a reader waits for the start that holds the slot to take `_go`
+)
 _FORCE_WAIT = 2.0  # longest a forced `abandon` waits for the start, and for the kill
 
 
@@ -388,6 +390,7 @@ class _Go:
     guard: Guard | None = None
     finisher: threading.Thread | None = None
     live: bool = False  # runner.start returned: the run exists
+    held: threading.Event = field(default_factory=threading.Event)  # `_go` is this
     settled: threading.Event = field(
         default_factory=threading.Event
     )  # `start` returned
@@ -487,6 +490,9 @@ class RunControl:
         # the model's slot: what the window shows of the run is `slot.shown`
         self._actor = Actor(Machine(), _RunEffects(), "control")
         self._keys = itertools.count(1)
+        # starts between their ask and `_hold_go`: a reader the model names a holder for
+        # waits on that start's `held`. Written by the start's own thread only.
+        self._arriving: dict[int, _Go] = {}
 
     # what a window asks before it starts
 
@@ -606,19 +612,26 @@ class RunControl:
         it), for the free call of `on_free`, made once the control is released.
         """
         key = next(self._keys)
-        try:
-            self._actor.ask(StartRequested(self._own_ending(), key=key))
-        except Refused as error:
-            if error.code == "closed":
-                raise RunRefused(
-                    "The run control closed.", (Blocker("closed", ()),)
-                ) from None
-            name = self._running_name() or ""
-            raise RunRefused(
-                "A run is already going.", (Blocker("run-active", (name,)),)
-            ) from None
         go = _Go(request, key=key)
-        self._hold_go(go)  # answered: this start holds the slot, `_go` is its to move
+        self._arriving[key] = go
+        try:
+            try:
+                self._actor.ask(StartRequested(self._own_ending(), key=key))
+            except Refused as error:
+                if error.code == "closed":
+                    raise RunRefused(
+                        "The run control closed.", (Blocker("closed", ()),)
+                    ) from None
+                name = self._running_name() or ""
+                raise RunRefused(
+                    "A run is already going.", (Blocker("run-active", (name,)),)
+                ) from None
+            self._hold_go(
+                go
+            )  # answered: this start holds the slot, `_go` is its to move
+        finally:
+            go.held.set()  # also when refused or interrupted: no reader waits on it
+            self._arriving.pop(key, None)
         try:
             return self._start(go, request)
         except BaseException as error:
@@ -643,19 +656,20 @@ class RunControl:
         self._notifier.put(self._reported.clear)
 
     def _holder(self) -> "_Go | None":
-        """`_go`, once the start the model says holds the slot has taken it (it does so
-        right after its ask was answered, or, failed, gave it back before the slot's
-        last step)."""
-        for _ in range(_HOLDER_TRIES):
-            go = self._go
-            slot = self._actor.snapshot().slot
-            if (
-                (slot.phase is Phase.IDLE and not slot.starting)
-                or slot.holder == 0
-                or (go is not None and go.key == slot.holder)
-            ):
-                return go
-            time.sleep(0.001)
+        """`_go`, once the start the model says holds the slot has taken it (it has, right
+        after its ask was answered, or, if it failed, it gave the slot back before the
+        slot's last step). Waits on that start's `held`; no polling."""
+        go = self._go
+        slot = self._actor.snapshot().slot
+        if (
+            (slot.phase is Phase.IDLE and not slot.starting)
+            or slot.holder == 0
+            or (go is not None and go.key == slot.holder)
+        ):
+            return go
+        arriving = self._arriving.get(slot.holder)
+        if arriving is not None:
+            arriving.held.wait(_HOLDER_WAIT)
         return self._go
 
     def _start(self, go: _Go, request: Request) -> str:

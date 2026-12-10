@@ -450,3 +450,47 @@ def test_a_long_sequence_of_runs_does_not_grow_what_the_control_keeps():
     gc.collect()
     assert first() is None  # the first run is not kept by a chain
     assert _chain(control) <= 3
+
+
+# 6. the start that holds the slot, and what reads it before it has taken `_go`
+
+
+def test_a_reader_waits_for_the_start_that_holds_the_slot_to_take_go(monkeypatch):
+    control = RunControl(object(), [], save=None, exports=lambda: [])
+    in_ask, take, stay = threading.Event(), threading.Event(), threading.Event()
+    real_hold, entered = RunControl._hold_go, threading.Event()
+
+    def hold(self, go):
+        entered.set()
+        assert take.wait(WAIT)  # answered, `_go` not yet taken
+        real_hold(self, go)
+
+    def check(self, request, running):
+        in_ask.set()
+        assert stay.wait(WAIT)  # holds the slot, still checking
+        raise runcontrol.RunRefused("no", ())
+
+    monkeypatch.setattr(RunControl, "_hold_go", hold)
+    monkeypatch.setattr(RunControl, "_check", check)
+    starter = threading.Thread(
+        target=lambda: pytest.raises(
+            runcontrol.RunRefused, control.start, runcontrol.Request("x:y", {})
+        ),
+        daemon=True,
+    )
+    starter.start()
+    assert entered.wait(WAIT)
+    found: list = []
+    reader = threading.Thread(
+        target=lambda: found.append(control._holder()), daemon=True
+    )
+    reader.start()
+    reader.join(0.2)
+    assert reader.is_alive() and not found  # it waits for the start, it does not guess
+    take.set()
+    assert in_ask.wait(WAIT)
+    reader.join(WAIT)
+    holder = control._actor.snapshot().slot.holder
+    assert len(found) == 1 and found[0] is control._go and found[0].key == holder
+    stay.set()
+    starter.join(WAIT)

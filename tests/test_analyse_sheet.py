@@ -110,7 +110,7 @@ def test_shift_a_opens_the_sheet_on_the_selected_runs_with_the_search_field_focu
     install(
         **{
             SCENARIOS: [
-                support.experiment_block("a:exp", "Scenario", analyses=("a:beta",)),
+                support.experiment_block("a:exp", "Scenario", analyses=("beta",)),
                 analysis("a:alpha", "Alpha"),
                 analysis("a:beta", "Beta"),
             ]

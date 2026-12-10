@@ -89,7 +89,7 @@ def names(items: list[dict]) -> list[str]:
 
 def blocks() -> list[dict]:
     return [
-        support.experiment_block("a:exp", "Transfer", analyses=("a:beta", "a:alpha")),
+        support.experiment_block("a:exp", "Transfer", analyses=("beta", "alpha")),
         support.analysis_block("a:alpha", "Alpha", {"vg": "V", "ids": "A"}),
         support.analysis_block("a:beta", "Beta", {"vg": "V"}),
         support.analysis_block(
@@ -142,7 +142,7 @@ def test_a_suggestion_by_id_is_offered_first_and_named_in_each_language(
     lab.plugin(
         tmp_path,
         [
-            support.experiment_block("a:exp", "Transfer", analyses=("a:gamma",)),
+            support.experiment_block("a:exp", "Transfer", analyses=("gamma",)),
             support.analysis_block("a:alpha", "Alpha", {"vg": "V"}),
             support.analysis_block(
                 "a:gamma", {"en": "Gamma", "it": "Gamma it"}, {"vg": "V"}

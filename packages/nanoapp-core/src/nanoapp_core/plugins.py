@@ -28,10 +28,10 @@ __all__ = [
     "PluginEntry",
     "Plugin",
     "PluginNotFound",
-    "analysis_ref",
     "current_system",
     "find",
     "resolve",
+    "suggested_refs",
 ]
 
 _SYSTEMS = {
@@ -87,6 +87,7 @@ class Plugin:
     requires: tuple[Mapping[str, object], ...]
     problem: str | None
     warnings: tuple[str, ...]
+    notes: tuple[str, ...] = ()  # what `find` found out about the suggested analyses
 
     @property
     def analyses(self) -> tuple[AnalysisSpec, ...]:
@@ -145,45 +146,65 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
     return sorted(_checked(found), key=lambda plugin: plugin.name)
 
 
-def analysis_ref(plugin: str, suggested: str) -> str:
-    """The ref ``plugin:module:object`` of an analysis that an experiment of `plugin` suggests
-    by id: ``module:object`` is one of that plugin, ``plugin:module:object`` is written in full."""
-    return suggested if suggested.count(":") > 1 else f"{plugin}:{suggested}"
+def suggested_refs(
+    plugins: Sequence[Plugin], plugin: Plugin, entry: PluginEntry
+) -> tuple[str, ...]:
+    """The refs (``plugin:module:object``) of the analyses the experiment `entry` of `plugin`
+    suggests that `plugins` offer, in the order it lists them; a suggestion none offers is left out."""
+    offered = _offered(plugins)
+    refs = (
+        _resolved(offered, plugin.name, wanted)[0]
+        for wanted in getattr(entry.spec, "analyses", ())
+    )
+    return tuple(ref for ref in refs if ref is not None)
+
+
+def _offered(plugins: Iterable[Plugin]) -> dict[str, dict[str, str]]:
+    """plugin name -> analysis name (the function's) -> ref ``plugin:module:object``."""
+    return {
+        plugin.name: {
+            entry.ref.partition(":")[2]: f"{plugin.name}:{entry.ref}"
+            for entry in plugin.entries
+            if entry.kind == "analysis"
+        }
+        for plugin in plugins
+        if plugin.problem is None
+    }
+
+
+def _resolved(
+    offered: dict[str, dict[str, str]], own: str, wanted: str
+) -> tuple[str | None, str | None]:
+    """The ref the id `wanted` (``<plugin>:<name>``, or ``<name>`` in plugin `own`) names, or
+    None and the sentence about what is missing."""
+    owner, colon, name = wanted.rpartition(":")
+    owner = owner if colon else own
+    names = offered.get(owner)
+    if names is None:
+        return None, f"the plugin '{owner}' is not installed"
+    if name in names:
+        return names[name], None
+    near = difflib.get_close_matches(name, names, n=1)
+    hint = f"; the nearest is '{owner}:{near[0]}'" if near else ""
+    return None, f"the plugin '{owner}' has no analysis '{name}'{hint}"
 
 
 def _checked(found: list[Plugin]) -> list[Plugin]:
-    """`found`, where a plugin whose experiment suggests an analysis no plugin offers has a
-    problem (and no entries) instead."""
-    offered = {
-        f"{plugin.name}:{entry.ref}"
-        for plugin in found
-        if plugin.problem is None
-        for entry in plugin.entries
-        if entry.kind == "analysis"
-    }
+    """`found`, where a plugin whose experiment suggests an analysis no installed plugin
+    offers has a note about it (the suggestion is skipped, the experiment still works)."""
+    offered = _offered(found)
     checked = []
     for plugin in found:
-        problem = _unknown_suggestion(plugin, offered)
-        if problem is not None:
-            plugin = dataclasses.replace(plugin, entries=(), problem=problem)
-        checked.append(plugin)
+        notes = tuple(
+            f"the experiment {entry.ref} suggests the analysis '{wanted}': {why}; "
+            "the suggestion is skipped"
+            for entry in plugin.entries
+            for wanted in getattr(entry.spec, "analyses", ())
+            for _, why in [_resolved(offered, plugin.name, wanted)]
+            if why is not None
+        )
+        checked.append(dataclasses.replace(plugin, notes=notes) if notes else plugin)
     return checked
-
-
-def _unknown_suggestion(plugin: Plugin, offered: set[str]) -> str | None:
-    """The sentence about the first analysis a plugin's experiment suggests that is not in
-    `offered`, None when all are."""
-    for entry in plugin.entries:
-        for wanted in getattr(entry.spec, "analyses", ()):
-            ref = analysis_ref(plugin.name, wanted)
-            if ref not in offered:
-                near = difflib.get_close_matches(ref, offered, n=1)
-                hint = f"; did you mean '{near[0]}'?" if near else ""
-                return (
-                    f"the experiment {entry.ref} suggests the analysis '{wanted}', "
-                    f"which no plugin offers{hint}"
-                )
-    return None
 
 
 def resolve(plugins: Sequence[Plugin], ref: str, kind: str) -> PluginEntry:

@@ -229,11 +229,7 @@ def test_the_experiments_suggestions_come_first_in_their_order_then_the_rest_by_
     exp = plugin_of(
         tmp_path,
         "exp",
-        [
-            support.experiment_block(
-                "exp:run", "Run", ("ana:ana:gamma", "ana:ana:alpha")
-            )
-        ],
+        [support.experiment_block("exp:run", "Run", ("ana:gamma", "ana:alpha"))],
     )
     found = analyses.offers([exp, ana], [record_of({"vg": "V"})])
     assert [o.name for o in found] == ["Gamma", "Alpha", "Beta", "Delta"]
@@ -250,7 +246,7 @@ def test_a_suggestion_names_the_analysis_whatever_language_its_name_is_in(tmp_pa
         ],
     )
     exp = plugin_of(
-        tmp_path, "exp", [support.experiment_block("exp:run", "Run", ("ana:ana:t",))]
+        tmp_path, "exp", [support.experiment_block("exp:run", "Run", ("ana:t",))]
     )
     found = analyses.offers([exp, ana], [record_of({"vg": "V"})])
     assert [o.ref for o in found] == ["ana:ana:t", "ana:ana:a"]
@@ -261,7 +257,7 @@ def test_the_last_used_follow_the_suggestions_up_to_three_in_all(tmp_path):
         tmp_path, "ana", named_blocks("Alpha", "Bravo", "Charlie", "Delta", "Echo")
     )
     exp = plugin_of(
-        tmp_path, "exp", [support.experiment_block("exp:run", "Run", ("ana:ana:echo",))]
+        tmp_path, "exp", [support.experiment_block("exp:run", "Run", ("ana:echo",))]
     )
     user = tmp_path / "user"
     user.mkdir()
@@ -290,7 +286,7 @@ def test_runs_of_two_experiments_have_no_suggestions(tmp_path):
     exp = plugin_of(
         tmp_path,
         "exp",
-        [support.experiment_block("exp:run", "Run", ("ana:ana:bravo",))],
+        [support.experiment_block("exp:run", "Run", ("ana:bravo",))],
     )
     runs = [
         record_of({"vg": "V"}),

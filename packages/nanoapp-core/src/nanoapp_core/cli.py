@@ -319,6 +319,8 @@ def _plugins(folders) -> int:
             print((prefix + text).rstrip())
         for text in plugin.warnings:
             print(f"warning: {_one_line(text)}", file=sys.stderr)
+        for text in plugin.notes:
+            print(f"note: {_one_line(text)}")
     return 0
 
 

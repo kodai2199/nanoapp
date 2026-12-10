@@ -25,7 +25,7 @@ from nanoapp_sdk.tooling.manifest import AnalysisSpec
 from nanoapp_core import names, samples, table
 from nanoapp_core.datafolder import RunSummary, _subfolders, _summary, is_run
 from nanoapp_core.errors import Refused
-from nanoapp_core.plugins import Plugin, PluginNotFound, analysis_ref, resolve
+from nanoapp_core.plugins import Plugin, PluginNotFound, resolve, suggested_refs
 from nanoapp_core.record import (
     RUN_FILE,
     Input,
@@ -223,10 +223,7 @@ def _fit(
                     plugin.name,
                     entry.ref,
                 ) == experiment and entry.kind == "experiment":
-                    suggested = tuple(
-                        analysis_ref(plugin.name, wanted)
-                        for wanted in entry.spec.analyses
-                    )
+                    suggested = suggested_refs(plugins, plugin, entry)
     used = samples.mappings(user_folder, key) if user_folder and key else {}
     return _Fit(
         len(records),

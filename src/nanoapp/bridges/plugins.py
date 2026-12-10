@@ -81,7 +81,9 @@ class Plugins(Bridge):
 
     `items`: a map per plugin, sorted by `label`: name, label, version, `sourceKind`
     ("shipped", "checkout", "folder", "git" or "user": <settings>/plugins by hand), path, url and
-    ref (Git), hidden, systems, `problem` (the manifest's, "" for none), `env` ("ready",
+    ref (Git), hidden, systems, `problem` (the manifest's, "" for none), `notes` (what the core
+    found out and is not wrong: a list of `{code, text, ...facts}`, the code and facts
+    for the words in the app's language), `env` ("ready",
     "to-prepare", "failed" or "preparing"), `envDetail` (why it failed) and `updateTo` (a newer
     tag of a Git plugin, "" for none; only `checkUpdates` fills it). `busy` is true while a job
     runs (Git, an environment); `message` is the last refusal or failure, `{action, code, detail}`
@@ -174,6 +176,9 @@ class Plugins(Bridge):
             "hidden": bool(record is not None and record.hidden),
             "systems": list(plugin.systems),
             "problem": plugin.problem or "",
+            "notes": [
+                {"code": n.code, "text": str(n), **n.facts} for n in plugin.notes
+            ],
             "env": env,
             "envDetail": detail,
             "updateTo": self._updates.get(path, ""),

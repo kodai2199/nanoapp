@@ -322,3 +322,26 @@ def test_shift_a_opens_the_sheet_with_an_empty_search_field(
     assert screen.focus_name() == "analyseSearchInput"
     assert screen.prop("analyseSearchInput", "text") == ""
     assert sheet(screen).property("query") == ""
+
+
+def test_the_open_sheet_rewords_the_analyses_at_once_when_the_language_changes(
+    runs_screen: Make, install: Callable[..., None]
+) -> None:
+    install(
+        lab=[
+            analysis("a:mu", {"en": "Mobility", "it": "Mobilità"}),
+            analysis("a:vth", {"en": "Threshold", "it": "Soglia"}),
+        ]
+    )
+    screen = runs_screen(world)
+    language = screen.shown.bridges.language
+    assert language.setLanguage("en")
+    ask(screen)
+    assert labels(screen) == ["lab", "Mobility", "Threshold"]
+    for code, names in (
+        ("it", ["Mobilità", "Soglia"]),
+        ("en", ["Mobility", "Threshold"]),
+    ):
+        assert language.setLanguage(code)
+        screen.wait(lambda: labels(screen) == ["lab", *names], f"{names} shown at once")
+        assert sheet(screen).property("opened")

@@ -16,7 +16,7 @@ from PySide6.QtCore import QObject
 import nanoapp.app as app_module
 from nanoapp.app import create
 from nanoapp.bridges import AppContext
-from nanoapp.bridges import runs as runs_module
+from tests.runs_support import runs_module
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 

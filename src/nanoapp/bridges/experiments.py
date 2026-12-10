@@ -26,7 +26,7 @@ from nanoapp.bridges.base import Bridge, action, one_line, refusal, refuse, stat
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.finder import fold
-from nanoapp.bridges.runs import _choice_label, _labelled, _value_and_unit
+from nanoapp.bridges.runs.wording import _choice_label, _labelled, _value_and_unit
 from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.experiments")

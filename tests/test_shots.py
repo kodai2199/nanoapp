@@ -423,7 +423,8 @@ def test_the_runs_fake_writes_runs_of_every_ending_and_puts_the_bridge_back(
     tmp_path: Path,
 ) -> None:
     from nanoapp import _runs_fake
-    from nanoapp.bridges import runs as runs_module, trash
+    from nanoapp.bridges import trash
+    from nanoapp.bridges.runs import bridge as runs_module
 
     project = tmp_path / "g"
     project.mkdir()

@@ -173,7 +173,7 @@ def test_a_change_on_disk_is_told_and_nothing_else_changes_until_read_again(
     until(
         lambda: (
             not run_set.run.launching("check")
-            and not run_set.run._check_timer.isActive()
+            and not run_set.run._check.check_timer.isActive()
         ),
         what="the checks to settle",
     )

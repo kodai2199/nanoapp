@@ -287,7 +287,7 @@ def test_a_refused_file_blocks_start_and_a_failed_read_again_keeps_the_file(
         lambda: run.blocker == {"code": "field", "detail": ["table"]},
         what="the blocker",
     )
-    assert run._form_ok is False and not run.canStart
+    assert run._check.form_ok is False and not run.canStart
     path = write(tmp_path / "rows.csv", "1\n")
     run.chooseFile("table", str(path))
     until(lambda: run.files.get("table") and run.canStart, what="the file")

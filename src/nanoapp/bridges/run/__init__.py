@@ -23,7 +23,6 @@ from typing import Any
 from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.experiments import Offer
-from nanoapp_core.formcheck import FormResult
 from nanoapp_core.plugins import ExperimentSpec
 from nanoapp_core.runcontrol import LeftBehind, Request
 from PySide6.QtCore import (
@@ -46,14 +45,14 @@ from nanoapp.bridges.base import (
 )
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.experiments import Experiments, _plain, blocker_detail
+from nanoapp.bridges.experiments import Experiments, blocker_detail
 from nanoapp.bridges.labels import column_labels
 from nanoapp.bridges.run.confirm import RunConfirm
+from nanoapp.bridges.run.check import RunCheck
 from nanoapp.bridges.run.fields import (
     _decls,
     _defaults,
     _experiment_map,
-    _flaws,
     _Form,
     _kind,
     _picks_asked,
@@ -83,9 +82,6 @@ from nanoapp.bridges.users import show_folder
 from nanoapp.plot import BuiltPlot, plot_spec
 
 log = logging.getLogger("nanoapp.run")
-
-# blockers that pass with the bench's moment, not with the form: another run going, the bench moving
-_PASSING = ("run-active", "bench-busy")
 
 JOIN_WAIT = 5.0
 GREW_MS = 100  # new curves are told to QML at most ten times a second
@@ -123,29 +119,6 @@ def _detail_text(detail: object) -> str:
 # What a failure's detail carries, in the order the page shows it; the traceback only goes
 # into the copied text.
 _FACT_ORDER = ("type", "message", "file", "line", "exit_code")
-# the bench role's fields the core's check reads (channel, limits, output, walk); the rest
-# (readings and their time, countdowns, the typed value to set) moves with every reading
-_CHECKED_ROLE_KEYS = (
-    "name",
-    "role",
-    "index",
-    "kind",
-    "kindLabel",
-    "keepOnly",
-    "endings",
-    "kept",
-    "channel",
-    "choices",
-    "missingCode",
-    "missingInstrument",
-    "limits",
-    "limitsState",
-    "accepted",
-    "output",
-    "zero",
-    "away",
-    "walking",
-)
 
 
 def _detail_facts(detail: object) -> list[dict[str, str]]:
@@ -197,16 +170,6 @@ class _Shown:
     at: float = 0.0
     ended: bool = False
     extra: list[Path] = field(default_factory=list)  # exports asked for after the run
-
-
-def _check_form(control: Any, request: Request) -> tuple[FormResult, tuple, str]:
-    """The control's check (the blockers) and its form (the problems, the layout, the plugin's
-    own answer), and the folder's name: files are read and the plugin asked here, off the
-    window's thread."""
-    _converted, problems, blockers = control.check(request)
-    form = getattr(control, "form", None)
-    result = form(request) if form is not None else _flaws(problems, request)
-    return result, blockers, control.folder_name(request)
 
 
 class Run(Bridge):
@@ -301,9 +264,6 @@ class Run(Bridge):
         self._forms: dict[str, _Form] = {}
         self._offer: Offer | None = None
         self._wanted: tuple[str, Mapping, str, Mapping | None] | None = None
-        self._form_ok = (
-            False  # the form's last check said yes (`canStart` adds the rest)
-        )
         self._kept: tuple[Callable[[], None], bool] | None = None  # the way out asked
         # what a start in hand replaced, to put back if it is refused: the run shown, its state,
         # result and log
@@ -320,13 +280,6 @@ class Run(Bridge):
         self._starting = False
         self._ran_before = ""  # the run's experiment before a start under way
         self._reads: set[str] = set()  # launches a project move drops
-        self._last_bench_key: object = (
-            None  # what the last bench change left that matters
-        )
-        self._check_stale = (
-            False  # a run ended while the check was out: its answer is stale
-        )
-        self._check_again = False  # the form changed while it was
         self._since_run = (
             False  # the form is as the last run left it: notes go to its record
         )
@@ -347,6 +300,26 @@ class Run(Bridge):
             not_locked=self._not_locked,
             changed=self._picks_changed,
         )
+        self._check = RunCheck(
+            self,
+            hub=self._hub,
+            experiments=experiments,
+            bench=lambda: self._bench,
+            bench_roles=lambda: self._bench_roles(),
+            form=lambda: self._form,
+            offer=lambda: self._offer,
+            request=lambda: self._request(),
+            off_bench=self._picks.off_bench,
+            refresh_roles=lambda: self._refresh_roles(),
+            publish=lambda **changes: self._set(**changes),
+            launch=self.launch,
+            launching=self.launching,
+            language=lambda: self._context.language,
+            unavailable=lambda: self.unavailable,
+            busy=lambda: self.busy,
+            is_shut=lambda: self._shut,
+            use_layout=lambda ref, layout: self.use_layout(ref, layout),
+        )
         self._log = RunLog(self)
         self._confirm = RunConfirm(
             launch=self.launch,
@@ -364,14 +337,6 @@ class Run(Bridge):
         self._feed.lines.connect(self._log.receive, queued)
         self._feed.layout.connect(self._on_layout, queued)
         self._feed.queue.connect(self._leave_refresh, queued)
-        self._check_timer = QTimer(self)
-        self._check_timer.setSingleShot(True)
-        self._check_timer.setInterval(0)
-        self._check_timer.timeout.connect(self._recheck)
-        self._slow_timer = QTimer(self)
-        self._slow_timer.setSingleShot(True)
-        self._slow_timer.setInterval(300)
-        self._slow_timer.timeout.connect(self._recheck)
         self._grew_timer = QTimer(self)
         self._grew_timer.setSingleShot(True)
         self._grew_timer.setInterval(GREW_MS)
@@ -408,7 +373,7 @@ class Run(Bridge):
             bench.notSafeChanged,
             bench.readyChanged,
         ):
-            signal.connect(self._bench_moved)
+            signal.connect(self._check.bench_moved)
 
     def _own_run(self, ref: str) -> None:
         """The run (going, or last) belongs to experiment `ref`."""
@@ -445,7 +410,7 @@ class Run(Bridge):
         (`busy`, `locked`, a start under way), the queue is off, no way out is under way and
         there is a control. Computed from the views, so a queue start or a leave clears it too."""
         can = (
-            self._form_ok
+            self._check.form_ok
             and not (self.busy or self.locked or self.confirming or self._starting)
             and not (self.leaving or self.unavailable or self.is_leaving())
             and not self.queue_on()
@@ -536,7 +501,7 @@ class Run(Bridge):
             pluginError=form.error,
             columns=form.columns,
         )
-        self._schedule()
+        self._check.schedule()
 
     # The roles and their picks.
 
@@ -562,7 +527,7 @@ class Run(Bridge):
             picks=self._picks.shown(form),
             hidden=self._picks.hidden(offer, form) if offer is not None else [],
         )
-        self._schedule()
+        self._check.schedule()
 
     @action("addPick", str, str)
     def addPick(self, role: str, channel: str) -> None:
@@ -655,7 +620,7 @@ class Run(Bridge):
         form.values[name] = _typed(spec, value)
         self._touch()
         self._set(values=dict(form.values), hidden=self._picks.hidden(offer, form))
-        self._schedule()
+        self._check.schedule()
 
     @action("setName", str)
     def setName(self, text: str) -> None:
@@ -666,7 +631,7 @@ class Run(Bridge):
         form.name = text
         self._touch()
         self._set(name=text)
-        self._schedule()
+        self._check.schedule()
 
     @action("setSample", str)
     def setSample(self, text: str) -> None:
@@ -677,7 +642,7 @@ class Run(Bridge):
         form.sample = text
         self._touch()
         self._set(sample=text)
-        self._schedule()
+        self._check.schedule()
 
     @action("setNotes", str)
     def setNotes(self, text: str) -> None:
@@ -719,7 +684,7 @@ class Run(Bridge):
             files={},
             problems={},
         )
-        self._schedule()
+        self._check.schedule()
 
     @action("useParameters", str, "QVariantMap", str)
     def useParameters(self, ref: str, values: Mapping, sample: str) -> None:
@@ -804,7 +769,7 @@ class Run(Bridge):
                 self._offer = fresh
                 self._refresh_roles()
         self._resolve_wanted()
-        self._schedule()
+        self._check.schedule()
 
     def _loading_moved(self) -> None:
         self._resolve_wanted()
@@ -841,26 +806,6 @@ class Run(Bridge):
             confirmation=tuple(confirmation),
         )
 
-    def _schedule(self) -> None:
-        if not self._shut and not self._check_timer.isActive():
-            self._check_timer.start()
-
-    def _bench_key(self) -> object:
-        """What of the bench the core's check reads: a reading is not in it, so a bench that
-        only measures leaves the key, and the form's check (and its folder name), alone."""
-        bench = self._bench
-        roles = [
-            {key: role.get(key) for key in _CHECKED_ROLE_KEYS}
-            for role in self._bench_roles()
-        ]
-        return (
-            roles,
-            getattr(bench, "instruments", None),
-            getattr(bench, "zeroing", None),
-            getattr(bench, "notSafe", None),
-            getattr(bench, "ready", None),
-        )
-
     def _refresh_roles(self) -> None:
         """The offer or the bench changed: the roles' channels and the picks again."""
         offer, form = self._offer, self._form
@@ -872,196 +817,6 @@ class Run(Bridge):
             picks=self._picks.shown(form),
             hidden=self._picks.hidden(offer, form),
         )
-
-    def _bench_moved(self) -> None:
-        key = self._bench_key()
-        if key == self._last_bench_key:
-            return
-        self._last_bench_key = key
-        if not self._shut:
-            self._refresh_roles()
-        if (
-            not self._shut
-            and self._offer is not None
-            and not self._slow_timer.isActive()
-        ):
-            self._slow_timer.start()
-
-    def _recheck(self) -> None:
-        """Check the form, in a launch (the core reads plugins' files); changes made while one
-        is out are checked in one more, so typing never waits for a file. The control's check rule."""
-        request = self._request()
-        control = self._hub.control
-        if self.unavailable:
-            self._form_ok = False
-            blocker = self._unavailable_blocker()
-            self._set(problems={}, blocker=blocker, ownBlocker=blocker)
-            return
-        if request is None or control is None:
-            self._form_ok = False
-            self._set(problems={}, blocker={}, ownBlocker={}, folderName="")
-            return
-        if self.launching("check"):
-            self._check_again = True
-            return
-        self._hub.checking = request  # so a plugin is not changed meanwhile
-        sent = self._form
-        self.launch(
-            "check",
-            lambda: _check_form(control, request),
-            lambda outcome: self._checked(sent, outcome, None),
-            lambda error: self._checked(sent, None, error),
-        )
-
-    def _checked(
-        self, sent: _Form | None, outcome: Any, error: BaseException | None
-    ) -> None:
-        """A check came back: shown when the form is still the one asked about (a project
-        that moved made a form of its own), and asked again when the form went on meanwhile."""
-        self._hub.checking = None
-        again, self._check_again = self._check_again, False
-        stale, self._check_stale = self._check_stale, False
-        if stale:
-            again = True  # asked before the run ended: its answer is stale, ask again
-        elif sent is not None and self._form is sent and self._hub.control is not None:
-            self._show_check(outcome, error)
-        if again:
-            self._recheck()
-        self._hub.idle()  # a plugin folder change may have waited on the check
-
-    def _unavailable_blocker(self) -> dict[str, Any]:
-        return {"code": "unavailable", "detail": [self.unavailable]}
-
-    def _problem_map(
-        self, found: Sequence[Mapping[str, Any]], form: _Form
-    ) -> dict[str, dict[str, Any]]:
-        """The check's problems by field: the core's as `{code, detail}` (their detail as the
-        core gives it), the plugin's own as `{code: "plugin", detail: [message in the language]}`;
-        the first on a field says it. Then the channels a request put back named and the bench has
-        not."""
-        language = self._context.language
-        mine: dict[str, dict[str, Any]] = {}
-        for item in found:
-            name = str(item.get("field", ""))
-            code = str(item.get("code") or "plugin")
-            if code == "plugin":
-                detail: Any = [in_language(item.get("message"), language)]
-            else:
-                detail = _plain(item.get("detail", []))
-            mine.setdefault(name, {"code": code, "detail": detail})
-        # picked, and gone from the bench
-        for role, channels in self._picks.off_bench(form).items():
-            mine[role] = {"code": "not-on-bench", "detail": list(channels)}
-        for role, channels in form.dropped.items():
-            mine.setdefault(role, {"code": "not-on-bench", "detail": list(channels)})
-        # a refused file: its own words, and Start waits
-        mine.update(form.file_problems)
-        return mine
-
-    def _show_check(self, outcome: Any, error: BaseException | None) -> None:
-        if error is not None:
-            log.error("The form was not checked: %s", error)
-            self._form_ok = False
-            self._set(
-                problems={},
-                blocker={"code": "internal", "detail": [one_line(error)]},
-                ownBlocker={"code": "internal", "detail": [one_line(error)]},
-            )
-            return
-        if self.unavailable:
-            return
-        result, blockers, folder_name = outcome
-        form = self._form
-        if form is None:
-            return
-        if result.request is not None and result.request != self._request():
-            return  # the form went on while the answer came: the check after it is the one to show
-        mine = self._problem_map(result.problems, form)
-        order = [
-            str(s["name"]) for s in (self._offer.parameters if self._offer else ())
-        ]
-        first = next((n for n in order if n in mine), next(iter(mine), None))
-        if first is not None:
-            blocker: dict[str, Any] = {"code": "field", "detail": [first]}
-        elif blockers:
-            blocker = {
-                "code": blockers[0].code,
-                "detail": blocker_detail(
-                    blockers[0],
-                    self._context.language,
-                    self._offer.kind_labels if self._offer else None,
-                ),
-            }
-        else:
-            blocker = {}
-        if not self.busy and not any(b.code == "run-active" for b in blockers):
-            # the core let the control go: the offers read while it held it say so no more
-            self._experiments.control_free()
-        # what is wrong with the form itself: a run going (or the bench moving) passes with the run
-        own = blocker
-        # a run going moves the outputs itself: they are zero again when the form's turn comes
-        passing = (
-            (*_PASSING, "output-not-zero")
-            if any(b.code == "run-active" for b in blockers)
-            else _PASSING
-        )
-        if blocker.get("code") in _PASSING:
-            own = next(
-                (
-                    {
-                        "code": b.code,
-                        "detail": blocker_detail(
-                            b,
-                            self._context.language,
-                            self._offer.kind_labels if self._offer else None,
-                        ),
-                    }
-                    for b in blockers
-                    if b.code not in passing
-                ),
-                {},
-            )
-        error = result.error
-        form.error = (
-            None
-            if error is None
-            else {
-                "type": str(error.get("type") or ""),
-                "message": str(error.get("message") or ""),
-                "file": str(error.get("file") or ""),
-                "line": int(error.get("line") or 0),
-            }
-        )
-        form.columns = self._columns_of(result.layout)
-        self._form_ok = not blocker and form.error is None and not form.file_problems
-        self._set(
-            problems=mine,
-            blocker=blocker,
-            ownBlocker=own,
-            folderName=folder_name,
-            pluginError=form.error,
-            columns=form.columns,
-        )
-        # the form's layout is kept for the next run; a run that is shown keeps its own plots
-        # (`apply_layout` only rebuilds those of a shown run, so it is not called here)
-        if self._offer is not None:
-            self.use_layout(self._offer.ref, result.layout)
-
-    def _columns_of(self, layout: Mapping | None) -> list[dict[str, str]]:
-        """The columns a run writes, from the layout: name, label in the language, unit."""
-        language = self._context.language
-        found = []
-        for column in (layout or {}).get("columns", ()):
-            item = column if isinstance(column, Mapping) else {"name": column}
-            name = str(item.get("name", ""))
-            found.append(
-                {
-                    "name": name,
-                    "label": in_language(item.get("label"), language) or name,
-                    "unit": str(item.get("unit") or ""),
-                }
-            )
-        return found
 
     # Starting.
 
@@ -1135,7 +890,7 @@ class Run(Bridge):
             files=self._files_of(form),
             hidden=self._picks.hidden(self._offer, form),
         )
-        self._schedule()
+        self._check.schedule()
 
     def _stale_reads(self, ref: str, *names: str) -> None:
         """Make the reads of the file fields `names` of experiment `ref` that are in flight
@@ -1204,9 +959,9 @@ class Run(Bridge):
     def _file_refused(self, form: _Form) -> None:
         """A file problem was set: shown, Start waits, and the form is checked."""
         if self._form is form:
-            self._form_ok = False
+            self._check.fail()
             self._set(problems=dict(self.problems))
-            self._schedule()
+            self._check.schedule()
 
     @action("readFileAgain", str)
     def readFileAgain(self, name: str) -> None:
@@ -1240,7 +995,7 @@ class Run(Bridge):
                 self._drop_file(form, name)
             form.file_problems[name] = {"code": error.code, "detail": error.detail}
             if self._form is form:
-                self._form_ok = False
+                self._check.fail()
         else:
             log.error("A file was not read: %s", error, exc_info=error)
             self._refuse("chooseFile", "internal", one_line(error))
@@ -1370,7 +1125,7 @@ class Run(Bridge):
             form.sample = sample
         if self._form is form:
             self._set(values=dict(form.values), sample=form.sample)
-            self._schedule()
+            self._check.schedule()
 
     def _start_ended(self, error: BaseException | None) -> None:
         self._starting = False
@@ -1409,7 +1164,7 @@ class Run(Bridge):
         else:
             log.error("The run did not start: %s", error, exc_info=error)
             self._refuse("start", "internal", one_line(error))
-        self._schedule()
+        self._check.schedule()
 
     def _refuse(self, action: str, code: str, detail: Any = "") -> None:
         """Say that `action` was refused, from a launch's end: a list or a dict as `detail` goes
@@ -1701,7 +1456,7 @@ class Run(Bridge):
             return
         self._apply(view)
         if self._release_awaited():
-            self._schedule()  # the core says so once it lets the control go: check again
+            self._check.schedule()  # the core says so once it lets the control go: check again
         self._tell_ends()
         self._leave_check()
         self._leave_refresh()
@@ -1798,7 +1553,7 @@ class Run(Bridge):
                 shown.ended = True
                 self._since_run = True
                 self._runs.reload()
-                self._schedule()
+                self._check.schedule()
                 key = shown.run or str(shown.started)
                 if key not in self._told:
                     self._told.add(key)
@@ -1809,10 +1564,7 @@ class Run(Bridge):
         still hold the control for the ending's listeners. Start waits for a fresh check
         rather than coming on for a moment and being refused `run-active`."""
         if self.busy and not busy:
-            self._form_ok = False
-            if self.launching("check"):
-                self._check_stale = True  # a check already out was asked before the end
-            self._schedule()
+            self._check.run_ended()
 
     def _new_run(self, view: Any) -> None:
         """A run began: what the last one left is cleared (plots, log, result)."""
@@ -2095,8 +1847,8 @@ class Run(Bridge):
         self._listen(now)
         self._set(unavailable=self._hub.unavailable)
         if self.unavailable:
-            self._form_ok = False
-            self._set(problems={}, blocker=self._unavailable_blocker())
+            self._check.fail()
+            self._set(problems={}, blocker=self._check.unavailable_blocker())
             if now is None:
                 self._gone(before)
             else:
@@ -2106,7 +1858,7 @@ class Run(Bridge):
             self._set(blocker={})
         if now is not None:
             self._on_changed()
-            self._schedule()
+            self._check.schedule()
         else:
             self._gone(before)
 
@@ -2128,7 +1880,7 @@ class Run(Bridge):
         the last view said; the last result stays until the project moves."""
         self._last_view(before)
         self._tick_timer.stop()
-        self._form_ok = False
+        self._check.fail()
         self._set(busy=False, locked=False)
         if self.state not in ("idle", "done", "aborted", "failed"):
             self._set(state="idle")
@@ -2150,13 +1902,12 @@ class Run(Bridge):
         self._before_start = None
         self._set(runRef="", runExperiment="")
         self._sync_shown()
-        self._check_again = False
         self._since_run = False
         self._log.clear()
         self._clear_plots()
         self._tick_timer.stop()
         self._show_form()
-        self._form_ok = False
+        self._check.reset()
         self._set(
             problems={},
             blocker={},
@@ -2190,9 +1941,8 @@ class Run(Bridge):
         result unread."""
         self._shut = True
         self._hub.checking = None
+        self._check.stop()
         for timer in (
-            self._check_timer,
-            self._slow_timer,
             self._tick_timer,
             self._leave_timer,
             self._watch_timer,

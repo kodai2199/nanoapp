@@ -117,7 +117,7 @@ def test_a_form_check_does_not_touch_the_plots_of_a_run_that_began(
     before = [p["feed"] for p in run_set.run.plots]
     for layout in (FORM_LAYOUT, None):  # what a form check that comes late gives
         late = (FormResult((), layout, None, None), (), "x")
-        run_set.run._show_check(late, None)
+        run_set.run._check.show(late, None)
         QCoreApplication.processEvents()
         assert titles(run_set) == ["X / f", "X / f"]
         assert [p["feed"] for p in run_set.run.plots] == before
@@ -153,7 +153,7 @@ def test_a_form_check_after_a_run_is_kept_for_the_next_run(run_set: RunSet) -> N
         "plots": [{"x": "a", "y": ["b"]}],
     }
     late = (FormResult((), other, None, None), (), "x")
-    run_set.run._show_check(late, None)
+    run_set.run._check.show(late, None)
     assert titles(run_set) == ["X / f", "X / f"]  # the shown run is untouched
     begin(control, run_set, started=200.0)  # run 2 announced no layout
     assert titles(run_set) == ["b / a"]

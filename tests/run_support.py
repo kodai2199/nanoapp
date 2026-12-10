@@ -422,7 +422,7 @@ LOCKIN_BENCH = (
 def set_bench_roles(rs: RunSet, roles: tuple[dict[str, Any], ...]) -> None:
     """Make the form see these bench roles (the Bench bridge's `roles` entries) and tell it."""
     rs.run._bench_roles = lambda: list(roles)  # type: ignore[method-assign]
-    rs.run._bench_moved()
+    rs.run._check.bench_moved()
 
 
 def open_lockin(

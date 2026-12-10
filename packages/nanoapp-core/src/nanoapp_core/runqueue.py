@@ -21,7 +21,7 @@ from dataclasses import dataclass, replace
 from nanoapp_sdk.declare.form import _check_each
 
 from nanoapp_core import awake
-from nanoapp_core.actor import Actor, LaneEffectors
+from nanoapp_core.actor import Actor, Effectors, LaneEffectors
 from nanoapp_core.errors import Blocker, Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.numtext import parse_number
@@ -47,6 +47,7 @@ from nanoapp_core.runstate import (
     QSettle,
     QStop,
     QTake,
+    Reply,
 )
 
 __all__ = ["QueueEntry", "QueueView", "RunQueue"]
@@ -106,6 +107,15 @@ class _Awake(LaneEffectors):
         self._keep_awake = keep_awake
         self._hold = None  # None: not held; False: asked for and refused
         super().__init__("queue-awake")
+
+    def run(self, effect) -> None:
+        """A `Reply` is answered here, not behind the hold's work: a caller of the queue never
+        waits on a spawn or a release (a stuck one would block the GUI thread). The hold's work
+        stays in order on the lane."""
+        if isinstance(effect, Reply):
+            Effectors.run(self, effect)
+        else:
+            super().run(effect)
 
     def handle(self, effect) -> None:
         if not isinstance(effect, KeepAwake):

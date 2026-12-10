@@ -114,3 +114,35 @@ def test_the_facts_outlive_the_slot_going_idle():
     )
     assert machine.slot.phase is Phase.IDLE
     assert machine.slot.shown == SHOWN
+
+
+def _showing(key):
+    machine, _ = apply(
+        Machine(),
+        rs.StartRequested(),
+        rs.ControlBegan(dataclasses.replace(SHOWN, key=key)),
+    )
+    return machine
+
+
+def test_an_annotation_expecting_other_facts_is_dropped_and_says_so():
+    machine = _showing(7)
+    answers = []
+    for event in (
+        rs.Annotated({"ended": True}, expect={"key": 7, "ended": False}),
+        rs.Annotated({"state": "late"}, expect={"ended": False}),  # the claim is made
+        rs.Annotated({"state": "older"}, expect={"key": 6}),  # another run's writer
+    ):
+        machine, effects = transition(machine, dataclasses.replace(event, ticket="t"))
+        answers += [e.value for e in effects if isinstance(e, rs.Reply)]
+    assert answers == [True, False, False]
+    assert machine.slot.shown.ended and machine.slot.shown.state == "starting"
+    with pytest.raises(ValueError):
+        transition(machine, rs.Annotated({"state": "x"}, expect={"colour": 1}))
+
+
+def test_unshown_goes_only_for_the_run_it_names():
+    machine, _ = transition(_showing(7), rs.Unshown(key=6))
+    assert machine.slot.shown is not None
+    machine, _ = transition(machine, rs.Unshown(key=7))
+    assert machine.slot.shown is None

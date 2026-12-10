@@ -178,6 +178,24 @@ class Shown:
     kept: tuple[tuple[str, str, float | None, str], ...] = ()
     kept_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
     notes: str = ""
+    # what the window shows of the run itself (the control's `RunView`)
+    key: int = 0  # whose facts these are: a late writer of an older run is dropped
+    request: object = None  # what was asked (the control's `Request`)
+    state: str = "starting"
+    run: str | None = None
+    folder: Path | None = None
+    points: int = 0
+    done: int | None = None
+    total: int | None = None
+    remaining: float | None = None
+    safe: bool | None = None
+    not_safe: tuple[str, ...] = ()
+    error: str | None = None
+    error_detail: Mapping | None = None
+    layout: Mapping | None = None
+    awake: str | None = None  # None: held awake, else why not
+    ended: bool = False  # the one ending was claimed
+    abandoned: bool = False
 
 
 @dataclass(frozen=True)
@@ -345,6 +363,7 @@ class ControlBegan(Event):
     """The control began to show a run (its loan is out): `shown` replaces the facts."""
 
     shown: Shown
+    ticket: object = None  # answered True
 
 
 @dataclass(frozen=True)
@@ -352,11 +371,18 @@ class Annotated(Event):
     """The control's facts changed: `fields` (names of `Shown`) are set. Nothing is shown: ignored."""
 
     fields: Mapping
+    # the facts must be so for the change to be made (`key` too: an older run's late writer
+    # is dropped); a change made or dropped is answered True or False
+    expect: Mapping | None = None
+    ticket: object = None
 
 
 @dataclass(frozen=True)
 class Unshown(Event):
     """Nothing began after all: the control shows nothing."""
+
+    key: int = 0  # only this run's facts go (0: whatever is shown)
+    ticket: object = None  # answered True when facts went
 
 
 class Gate(enum.Enum):
@@ -1260,23 +1286,29 @@ def _reclaimed(machine: Machine, event: Reclaimed) -> Out:
 
 @_handles(ControlBegan, ROW)
 def _control_began(machine: Machine, event: ControlBegan) -> Out:
-    return _put(machine, shown=event.shown), ()
+    return _put(machine, shown=event.shown), _answer(event, True)
 
 
 @_handles(Annotated, ROW)
 def _annotated(machine: Machine, event: Annotated) -> Out:
     shown = machine.slot.shown
-    unknown = set(event.fields) - {f.name for f in fields(Shown)}
+    known = {f.name for f in fields(Shown)}
+    unknown = (set(event.fields) | set(event.expect or ())) - known
     if unknown:
         raise ValueError(f"unknown facts: {sorted(unknown)}")
-    if shown is None:
-        return machine, ()
-    return _put(machine, shown=replace(shown, **event.fields)), ()
+    if shown is None or any(
+        getattr(shown, name) != value for name, value in (event.expect or {}).items()
+    ):
+        return _quiet(machine, event, False)
+    return _put(machine, shown=replace(shown, **event.fields)), _answer(event, True)
 
 
 @_handles(Unshown, ROW)
 def _unshown(machine: Machine, event: Unshown) -> Out:
-    return _put(machine, shown=None), ()
+    shown = machine.slot.shown
+    if shown is None or event.key not in (0, shown.key):
+        return _quiet(machine, event, False)
+    return _put(machine, shown=None), _answer(event, True)
 
 
 @_handles(Wait, ROW)

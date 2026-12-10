@@ -312,8 +312,8 @@ def test_the_view_has_no_estimate_while_paused_and_elapsed_keeps_counting():
         object(), [], save=None, exports=lambda: [], clock=lambda: now[0]
     )
     go = runcontrol._Go(runcontrol.Request("x", {}))
-    go.t0 = 100.0
-    control._go = control._shown = go
+    control._go = go
+    control._show(go, t0=100.0)
 
     def tell(kind, **data):
         control._on_event(go, Event(kind, "r", data))
@@ -342,7 +342,8 @@ def test_events_after_the_final_state_change_nothing_and_points_come_from_the_re
     (tmp_path / "run.json").write_text(json.dumps({"points": 7}), encoding="utf-8")
     control = RunControl(object(), [], save=None, exports=lambda: [])
     go = runcontrol._Go(runcontrol.Request("x", {}))
-    control._go = control._shown = go
+    control._go = go
+    control._show(go)
     heard = []
     control._on_points = lambda run, points: heard.append(len(points))
     result = RunResult("r", RunState.ABORTED, None, None, True, (), tmp_path)
@@ -371,7 +372,8 @@ def test_events_after_the_final_state_change_nothing_and_points_come_from_the_re
 def test_a_second_ending_of_the_same_run_tells_nothing_and_gives_nothing_back(tmp_path):
     control = RunControl(object(), [], save=None, exports=lambda: [])
     go = runcontrol._Go(runcontrol.Request("x", {}))
-    control._go = control._shown = go
+    control._go = go
+    control._show(go)
     given, told = [], []
 
     class Loan:

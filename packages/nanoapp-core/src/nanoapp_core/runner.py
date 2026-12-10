@@ -145,7 +145,9 @@ def _picks_refused(problems: Sequence[Mapping]) -> Refused:
     """The refusal of a request whose picks do not fit, with its problems."""
     error = Refused(
         "The picks do not fit: "
-        + "; ".join(f"{p['field'] or 'request'}: {p['message']}" for p in problems)
+        + "; ".join(f"{p['field'] or 'request'}: {p['message']}" for p in problems),
+        "picks",
+        (", ".join(str(p["field"] or "") for p in problems),),
     )
     error.problems = tuple(problems)
     return error
@@ -220,24 +222,32 @@ def _bench_targets(item, bench) -> list[tuple[str, tuple[str, str | None]]]:
         if name in bench.roles:
             raise Refused(
                 f"The role '{name}' is a list of channels in this experiment; the "
-                f"bench gives it one channel."
+                f"bench gives it one channel.",
+                "wrong-shape",
+                (name, "list"),
             )
         found = bench.lists.get(name, ())
         if len(found) < item.min:
             raise Refused(
                 f"The role '{name}' needs at least {item.min} channels; the bench "
-                f"gives {len(found)}."
+                f"gives {len(found)}.",
+                "list-too-short",
+                (name, len(found), item.min),
             )
         if item.max is not None and len(found) > item.max:
             raise Refused(
                 f"The role '{name}' takes at most {item.max} channels; the bench "
-                f"gives {len(found)}."
+                f"gives {len(found)}.",
+                "list-too-long",
+                (name, len(found), item.max),
             )
         return [(f"{name}[{i}]", target) for i, target in enumerate(found)]
     if name in bench.lists:
         raise Refused(
             f"The role '{name}' is one channel in this experiment; the bench gives "
-            f"it a list of channels."
+            f"it a list of channels.",
+            "wrong-shape",
+            (name, item.shape),
         )
     if name not in bench.roles:
         if item.shape == "optional":
@@ -245,7 +255,9 @@ def _bench_targets(item, bench) -> list[tuple[str, tuple[str, str | None]]]:
         have = ", ".join([*bench.roles, *bench.lists]) or "none"
         raise Refused(
             f"The experiment needs the role '{name}', which the bench does "
-            f"not have. The bench roles: {have}."
+            f"not have. The bench roles: {have}.",
+            "missing-role",
+            (name, item.kind),
         )
     return [(name, bench.roles[name])]
 
@@ -275,13 +287,17 @@ def _offered(item, bench) -> list[tuple[str, str | None]]:
         if name in bench.roles:
             raise Refused(
                 f"The role '{name}' is a list of channels in the experiment; "
-                f"the bench gives it one channel."
+                f"the bench gives it one channel.",
+                "wrong-shape",
+                (name, "list"),
             )
         return list(bench.lists.get(name, ()))
     if name in bench.lists:
         raise Refused(
             f"The role '{name}' is one channel in the experiment; the bench gives "
-            f"it a list of channels."
+            f"it a list of channels.",
+            "wrong-shape",
+            (name, item.shape),
         )
     return [bench.roles[name]] if name in bench.roles else []
 
@@ -750,15 +766,19 @@ class Runner:
 
     def connect(self, name: str) -> Status:
         if self._borrowed:
-            raise Refused(_BORROWED)
+            raise Refused(_BORROWED, "borrowed")
         return self._instruments.connect(name)
 
     def disconnect(self, name: str) -> None:
         if self._borrowed:
-            raise Refused(_BORROWED)
+            raise Refused(_BORROWED, "borrowed")
         run = self._run
         if run is not None and not run.finished.is_set() and name in run.used:
-            raise Refused(f"Instrument {name} is in use by the active run.")
+            raise Refused(
+                f"Instrument {name} is in use by the active run.",
+                "instrument-in-run",
+                (name,),
+            )
         self._instruments.disconnect(name)
 
     # start
@@ -887,7 +907,8 @@ class Runner:
             if outcome is None:  # interrupted over and over: nothing more can be said
                 error = Refused(
                     "Interrupted again and again while the run was being ended: the "
-                    "instruments may NOT be at their safe state."
+                    "instruments may NOT be at their safe state.",
+                    "interrupted-unsafe",
                 )
                 error.not_safe_unknown = True
                 raise error from None
@@ -906,9 +927,12 @@ class Runner:
                 shown = (
                     "at an unknown value" if value is None else f"at {value:.3f} {unit}"
                 )
+                role = self._bench_role(text)
                 error = Refused(
                     f"{text} is kept on {shown}: zero it on the bench, or run an "
-                    f"experiment that uses it."
+                    f"experiment that uses it.",
+                    "kept",
+                    (role or text, text, value, unit),
                 )
                 error.kept = (self._bench_role(text), text, value, unit)
                 raise error
@@ -919,7 +943,9 @@ class Runner:
         if label in self._bench.absent:
             raise Refused(
                 f"{label} is bound to {self._bench.absent[label]}, "
-                f"which this PC does not have."
+                f"which this PC does not have.",
+                "instrument-absent",
+                (label, self._bench.absent[label]),
             )
 
     def _bench_role(self, text: str) -> str | None:
@@ -944,13 +970,13 @@ class Runner:
         try:
             entry = plugins.resolve(self.plugins, experiment, "experiment")
         except PluginNotFound as exc:
-            raise Refused(str(exc)) from None
+            raise _not_found(exc) from None
         warned: set[str] = set()
         self._warn(entry.plugin, warned)
         try:
             values = check_values(entry.spec.parameters, dict(params or {}))
         except ParameterError as exc:
-            raise Refused(str(exc)) from None
+            raise Refused(str(exc), "parameter", (str(exc),)) from None
         bench = self._bench
         roles: dict[str, tuple[str, str | None]] = {}
         chosen: dict[str, Chosen] = {}
@@ -1025,7 +1051,9 @@ class Runner:
         if missing:
             raise Refused(
                 f"No limits are set for {', '.join(missing)}; the user must "
-                f"accept a run without limits, or the bench must set them."
+                f"accept a run without limits, or the bench must set them.",
+                "no-limits",
+                (", ".join(missing),),
             )
         used = [
             name for name in bench.instruments if name in {i for i, _ in roles.values()}
@@ -1037,12 +1065,12 @@ class Runner:
         try:
             entry = plugins.resolve(self.plugins, analysis, "analysis")
         except PluginNotFound as exc:
-            raise Refused(str(exc)) from None
+            raise _not_found(exc) from None
         self._warn(entry.plugin, set())
         try:
             values = check_values(entry.spec.parameters, dict(params or {}))
         except ParameterError as exc:
-            raise Refused(str(exc)) from None
+            raise Refused(str(exc), "parameter", (str(exc),)) from None
         return entry, {}, [], values, {}
 
     def _allowed_endings(self, item, channel: str) -> tuple[str, ...]:
@@ -1072,7 +1100,9 @@ class Runner:
             driver_entry = plugins.resolve(self.plugins, driver, "driver")
         except PluginNotFound as exc:
             raise Refused(
-                f"The role '{name}' points at instrument {instrument}: {exc}"
+                f"The role '{name}' points at instrument {instrument}: {exc}",
+                "role-driver",
+                (name, instrument, exc.code or "plugin-unusable", dict(exc.facts)),
             ) from None
         self._warn(driver_entry.plugin, warned)
         offer = driver_entry.spec
@@ -1082,18 +1112,24 @@ class Runner:
                 raise Refused(
                     f"The role '{name}' points at channel '{channel}' of "
                     f"instrument {instrument}, which has channels: "
-                    f"{', '.join(miss.detail) or 'none'}."
+                    f"{', '.join(miss.detail) or 'none'}.",
+                    "unknown-channel",
+                    (name, channel, instrument, list(miss.detail)),
                 )
             if miss.code == "missing-methods":
                 raise Refused(
                     f"The role '{name}' needs a {kind} with "
                     f"{', '.join(item.methods)}; instrument {instrument} "
                     f"(driver {driver}) plays {kind} without: "
-                    f"{', '.join(miss.detail)}."
+                    f"{', '.join(miss.detail)}.",
+                    "wrong-kind",
+                    (name, kind, kind, list(miss.detail)),
                 )
             raise Refused(
                 f"The role '{name}' needs a {kind}, but instrument {instrument} "
-                f"(driver {driver}) plays: {', '.join(miss.detail) or 'nothing'}."
+                f"(driver {driver}) plays: {', '.join(miss.detail) or 'nothing'}.",
+                "wrong-kind",
+                (name, kind, ", ".join(miss.detail)),
             )
 
     def _without_limits(
@@ -1127,13 +1163,19 @@ class Runner:
                 try:
                     status = self._instruments.status(name)
                 except KeyError:
-                    raise Refused(f"Instrument {name} is not on this bench.") from None
+                    raise Refused(
+                        f"Instrument {name} is not on this bench.",
+                        "instrument-missing",
+                        (name,),
+                    ) from None
             else:
                 status = self._instruments.connect(name)
             if status.state is not State.CONNECTED:
                 why = f": {status.reason}" if status.reason else ""
                 raise Refused(
-                    f"Instrument {name} is not connected ({status.state.value}){why}"
+                    f"Instrument {name} is not connected ({status.state.value}){why}",
+                    "instrument-not-connected",
+                    (name, status.state.value, str(status.reason or "")),
                 )
 
     def _begin(self, run: _Run, entry, values) -> _Run:
@@ -1184,7 +1226,9 @@ class Runner:
             except RemoteError as exc:
                 run.beginning = None  # it answered: it did not begin
                 raise Refused(
-                    f"Instrument {name} refused the run: {exc.message}"
+                    f"Instrument {name} refused the run: {exc.message}",
+                    "instrument-refused-run",
+                    (name, str(exc.message)),
                 ) from None
             run.begun.append(name)
             run.beginning = None
@@ -1263,7 +1307,7 @@ class Runner:
         known = _refusal(exc)
         error: BaseException = exc
         if known is not None and not isinstance(exc, Refused):
-            error = Refused(known)
+            error = _wrapped(exc, known)
             error.__cause__ = None
             error.__suppress_context__ = True
         if pending is not None and pending.armed():
@@ -1463,7 +1507,9 @@ class Runner:
         except OSError as exc:
             raise Refused(
                 f"The run cannot be saved: could not make a folder in "
-                f"{save.project}: {exc.strerror or exc}."
+                f"{save.project}: {exc.strerror or exc}.",
+                "save-folder",
+                (str(save.project), str(exc.strerror or exc)),
             ) from None
         run.folder = folder
         try:
@@ -1477,11 +1523,15 @@ class Runner:
             run.folder = None
             run.writer = None
             if isinstance(exc, RecordError):
-                raise Refused(f"The run cannot be saved: {exc}.") from None
+                raise Refused(
+                    f"The run cannot be saved: {exc}.", "save-record", (str(exc),)
+                ) from None
             if isinstance(exc, OSError):
                 raise Refused(
                     f"The run cannot be saved: could not write the input files in "
-                    f"{folder}: {exc.strerror or exc}."
+                    f"{folder}: {exc.strerror or exc}.",
+                    "save-inputs",
+                    (str(folder), str(exc.strerror or exc)),
                 ) from None
             raise
         self._folder = folder
@@ -1569,7 +1619,9 @@ class Runner:
                 source=bench_changed(run.writer.record, instruments=run.instrument_rows)
             )
         except RecordError as exc:
-            raise Refused(f"The run cannot be saved: {exc}.") from None
+            raise Refused(
+                f"The run cannot be saved: {exc}.", "save-record", (str(exc),)
+            ) from None
 
     def _simulated(self, name: str) -> bool:
         """Whether the driver of instrument `name` is a simulated one (its manifest says)."""
@@ -1855,14 +1907,20 @@ class Runner:
         """On the io lane."""
         writer = run.writer
         if writer is None or run.record_closed:
-            raise Refused("The run is not saved, or its record is already closed.")
+            raise Refused(
+                "The run is not saved, or its record is already closed.",
+                "record-closed",
+            )
         try:
             writer.update(notes=text)
         except RecordError as exc:
             self._save_failed(run, exc)
         else:
             if writer.failed is not None or writer.record.get("notes") != text:
-                raise Refused("The notes could not be written: the record is closed.")
+                raise Refused(
+                    "The notes could not be written: the record is closed.",
+                    "notes-not-written",
+                )
 
     def log(self, text: str, *, level: str = "info") -> None:
         """Add a line from the core to the log of the run that is going (and its events).
@@ -2483,7 +2541,9 @@ def _carry(error: BaseException, result: RunResult | None) -> None:
 def _still_unsafe(reason: str) -> Refused:
     error = Refused(
         f"{reason} The run is still being brought to its safe state and the instruments "
-        f"may NOT be safe."
+        f"may NOT be safe.",
+        "still-unsafe",
+        (reason,),
     )
     error.not_safe_unknown = True
     return error
@@ -2542,6 +2602,22 @@ def _core_version() -> str:
 
 def _unsaved(exc: RecordError) -> str:
     return f"The data could not be saved: {exc}. The points up to then are kept."
+
+
+def _not_found(exc: PluginNotFound) -> Refused:
+    """The refusal of a plugin lookup: the lookup's own code and facts, which the app words."""
+    return Refused(str(exc), exc.code or "plugin-unusable", (dict(exc.facts),))
+
+
+def _wrapped(exc: BaseException, text: str) -> Refused:
+    """The refusal a start error that is no `Refused` becomes: the experiment's own refusal
+    (`experiment-refused`: its message) or a failed build (the cause, uv's words)."""
+    if isinstance(exc, RemoteError):
+        return Refused(text, "experiment-refused", (str(exc.message),))
+    if isinstance(exc, EnvironmentProblem):
+        cause = "build-timeout" if exc.timeout is not None else str(exc.cause)
+        return Refused(text, cause, (str(exc.detail),))
+    return Refused(text)
 
 
 def _refusal(exc: BaseException) -> str | None:

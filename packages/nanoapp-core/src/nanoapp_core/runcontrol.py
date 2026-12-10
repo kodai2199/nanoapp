@@ -1138,7 +1138,7 @@ class RunControl:
         go = self._go
         runner = None if go is None else go.runner
         if runner is None or go.over.is_set():  # type: ignore[union-attr]
-            raise Refused(f"Cannot {action}: no run active.")
+            raise Refused(f"Cannot {action}: no run active.", "no-run")
         return runner
 
     def set_notes(self, notes: str) -> None:

@@ -141,11 +141,26 @@ AppDialog {
         root.recheck()
     }
 
+    // The form's words again, from the same analysis in the language now chosen: what was typed and
+    // picked stays (`values` and `mapping` are not touched).
+    function relabel(): void {
+        if (!root.opened || root.ref === "")
+            return
+        const found = Analyses.formFor(root.ref, root.runIds)
+        if (found.ref !== undefined)
+            root.form = found
+    }
+
     // Esc must not close the form while the analysis runs: Stop is only here
     closePolicy: Analyses.running ? Popup.NoAutoClose : Popup.CloseOnEscape
     title: root.form.name ?? ""
     width: parent ? Math.min(Theme.finderWidth + Theme.space7 * 4, parent.width - Theme.space6 * 2) : Theme.finderWidth
     bodyShare: 0.7
+
+    Connections {
+        target: Language
+        function onLanguageChanged() { root.relabel() }
+    }
 
     Connections {
         target: Analyses

@@ -172,18 +172,23 @@ class StoredRun:
         }
 
 
-def append_log(folder: Path, messages: Sequence[str]) -> None:
-    """Append warning lines from the core to the log, after cutting off a torn last line."""
+def append_log(
+    folder: Path, messages: Sequence[str | tuple[str, str, Mapping[str, object]]]
+) -> None:
+    """Append warning lines from the core to the log, after cutting off a torn last line.
+
+    An item is the message, or ``(message, key, args)`` for a line the app can word.
+    """
     path = folder / LOG
-    lines = "".join(
-        json.dumps(
-            {"time": now_iso(), "level": "warning", "source": "core", "message": m},
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
-        + "\n"
-        for m in messages
-    )
+    lines = ""
+    for item in messages:
+        message, key, args = (item, None, None) if isinstance(item, str) else item
+        line = {"time": now_iso(), "level": "warning", "source": "core"}
+        line["message"] = message
+        if key is not None:
+            line["key"] = key
+            line["args"] = dict(args or {})
+        lines += json.dumps(line, ensure_ascii=False, separators=(",", ":")) + "\n"
     with open(path, "a+b") as f:
         f.seek(0)
         raw = f.read()
@@ -243,7 +248,7 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
         ended = _ended(folder, record)
         warnings, rows = _seal(folder, record)
         record.update(state="interrupted", ended=ended, points=rows)
-        append_log(folder, [_INTERRUPTED, *warnings])
+        append_log(folder, [(_INTERRUPTED, "interrupted", {}), *warnings])
         write_json(path, record)
         return StoredRun(folder, record, True)
     if (folder / JOURNAL).exists() and not (folder / POINTS).exists():

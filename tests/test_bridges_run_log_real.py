@@ -50,6 +50,10 @@ def test_a_real_run_shows_in_the_log_card_what_the_saved_log_holds(
     assert "State: starting" in texts and "State: done" in texts
     assert "Outputs brought to zero: gate 0.000 V, drain 0.000 V" in texts
     assert shown(run) == saved
+    log = run.log
+    keys = [str(log.data(log.index(row, 0), log.KEY)) for row in range(log.rowCount())]
+    assert keys == [line.get("key") or "" for line in read_log(folder / "log.jsonl")]
+    assert "outputs-zeroed" in keys  # the live card words it as the saved run does
     run_set.base.shell.leaveProject()
     until(lambda: not bench.active, what="left")
     assert gone(pids)

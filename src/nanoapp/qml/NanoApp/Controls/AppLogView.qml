@@ -11,10 +11,13 @@ import NanoApp.Theme
 // many lines came and jumps back. A switch keeps only the warnings and errors. Lines are chosen with the
 // keyboard (Up and Down, with Shift for a range, Ctrl+A for all) and copied with Ctrl+C: the view only says
 // `copy(text)`, the caller owns the clipboard. Only the lines on screen have items, so 10,000 lines are cheap.
+// `wording` (a function of a line's model, giving its text) says the words of a line from the roles beyond those
+// four (`key`, `args`: a model may have them); the line shown and the line copied take it.
 Item {
     id: root
 
     property var model: null
+    property var wording: null
     property bool onlyProblems: false
     // True while the view follows the newest line.
     property bool following: true
@@ -50,9 +53,12 @@ Item {
     Accessible.role: Accessible.List
     Accessible.name: qsTr("Log")
 
+    function words(line): string {
+        return root.wording ? root.wording(line) : line.text
+    }
     function lineText(row: int): string {
         const line = lines.items.get(row).model
-        return line.time + "  " + (line.source !== "" ? line.source + ": " : "") + line.text
+        return line.time + "  " + (line.source !== "" ? line.source + ": " : "") + root.words(line)
     }
 
     function selectionText(): string {
@@ -122,6 +128,7 @@ Item {
         delegate: Rectangle {
             id: line
 
+            required property var model
             required property int index
             required property string time
             required property string level
@@ -153,7 +160,7 @@ Item {
                     objectName: "lineText"
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.max(0, parent.width - when.width - parent.spacing)
-                    text: (line.source !== "" ? line.source + ": " : "") + line.text
+                    text: (line.source !== "" ? line.source + ": " : "") + root.words(line.model)
                     elide: Text.ElideRight
                     color: line.level === "error" ? Theme.danger
                         : line.level === "warning" ? Theme.warning : Theme.text

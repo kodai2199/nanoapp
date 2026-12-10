@@ -7,6 +7,7 @@ the log, then `table.seal` for the points table. `quick_run` writes only `run.js
 
 from __future__ import annotations
 
+import json
 import threading
 from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, field
@@ -141,14 +142,31 @@ def make_record_run(
             for k in range(points)
         ]
     )
-    for level, source, message in log:
+    for level, source, message, *_keyed in log:
         writer.log(level, source, message)
     if state == "running":  # the app ended here: no ending, no table
         writer.close(state="running", ended=None)
+        _key_lines(folder, log)
         return folder
     final = writer.close(state=state, ended=ended)
+    _key_lines(folder, log)
     table.seal(folder, final)
     return folder
+
+
+def _key_lines(folder: Path, log: tuple[tuple, ...]) -> None:
+    """Add `key` and `args` to the written lines whose item has them (by hand: the line is as
+    the core's writer puts it, whatever the writer takes)."""
+    if not any(len(item) > 3 for item in log):
+        return
+    path = folder / "log.jsonl"
+    lines = [json.loads(text) for text in path.read_text("utf-8").splitlines()]
+    for line, item in zip(lines, log, strict=True):
+        if len(item) > 3:
+            line["key"], line["args"] = item[3], item[4]
+    path.write_text(
+        "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines), "utf-8"
+    )
 
 
 @dataclass

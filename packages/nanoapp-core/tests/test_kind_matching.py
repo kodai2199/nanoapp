@@ -200,7 +200,7 @@ class _Say:
     def __init__(self):
         self.lines = []
 
-    def _core_line(self, run, level, text):
+    def _core_line(self, run, level, text, **keyed):
         self.lines.append((level, text))
 
 

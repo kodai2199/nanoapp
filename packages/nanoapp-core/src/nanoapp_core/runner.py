@@ -670,6 +670,8 @@ class Runner:
                     text="The experiment sent a layout again, or after its first "
                     "point: ignored, the columns stay as they were.",
                     level="warning",
+                    key="layout-again",
+                    args={},
                 )
                 return
             run.layout_seen = True
@@ -1266,6 +1268,8 @@ class Runner:
                 source="core",
                 text="Ctrl+C was pressed again while the instruments were being made "
                 "safe; it was held back until they were.",
+                key="ctrl-c-held",
+                args={},
             )
 
     def _abandon(self, run: _Run, outcome: str, reason: str) -> None:
@@ -1423,7 +1427,7 @@ class Runner:
         self._folder = folder
         self._recording = run
         if missing:
-            self._core_line(run, "warning", _NO_LIMITS)
+            self._core_line(run, "warning", _NO_LIMITS, key="no-limits", args={})
 
     @staticmethod
     def _record_parameters(spec, values, shown, folder: Path) -> list[dict]:
@@ -1568,7 +1572,12 @@ class Runner:
                     source = f"driver:{source}"
                 level = "warning" if kind == "warning" else data.get("level", "info")
                 run.writer.log(
-                    level, source, str(data.get("text")), where=data.get("where")
+                    level,
+                    source,
+                    str(data.get("text")),
+                    where=data.get("where"),
+                    key=data.get("key"),
+                    args=data.get("args"),
                 )
             elif kind == "run":
                 self._record_state(run, data)
@@ -1586,7 +1595,9 @@ class Runner:
     def _record_state(self, run: _Run, data: Mapping) -> None:
         assert run.writer is not None
         state = data["state"]
-        self._core_line(run, "info", f"State: {state}")
+        self._core_line(
+            run, "info", f"State: {state}", key="state", args={"state": state}
+        )
         if state not in ("done", "aborted", "failed") or not data.get("error"):
             return
         if data["error"] == run.save_error:
@@ -1613,18 +1624,25 @@ class Runner:
         *,
         source: str = "core",
         where: str | None = None,
+        key: str | None = None,
+        args: Mapping[str, object] | None = None,
     ) -> None:
         """A line of the run's own log: a "log" event, so the file and the window get the same.
-        A run that is not saved has no such log: it says nothing."""
+        A run that is not saved has no such log: it says nothing. `key` and `args` let the
+        app word the line; `text` stays the English."""
         if run.writer is None:
             return
         extra = {} if where is None else {"where": where}
+        if key is not None:
+            extra.update(key=key, args=dict(args or {}))
         self._emit("log", run.id, source=source, text=text, level=level, **extra)
 
     def _log_unstarted(self, run: _Run, reason: str) -> None:
         """The log of a start that failed before the run had a state machine."""
         self._core_line(run, "error", reason)
-        self._core_line(run, "info", "State: failed")
+        self._core_line(
+            run, "info", "State: failed", key="state", args={"state": "failed"}
+        )
 
     def _close_record(
         self,
@@ -1828,6 +1846,8 @@ class Runner:
             source="core",
             text=f"The experiment did not stop within {self._settings.stop_grace:g} s; "
             f"its process is killed.",
+            key="stop-overdue",
+            args={"seconds": self._settings.stop_grace},
         )
         worker.kill()
 
@@ -2082,23 +2102,36 @@ class Runner:
 
     def _log_zero(self, run: _Run) -> None:
         """Say, in the run's log, which outputs the safe state brought to zero and to what."""
+        brought = _brought_to_zero(run)
         zeroed = [
             f"{argument} {decl.zero:.3f} {decl.setting[1]}"
-            for argument, decl, _ending in _brought_to_zero(run)
+            for argument, decl, _ending in brought
         ]
         if zeroed:
+            outputs = [
+                {"name": argument, "value": decl.zero, "unit": decl.setting[1]}
+                for argument, decl, _ending in brought
+            ]
             self._core_line(
-                run, "info", f"Outputs brought to zero: {', '.join(zeroed)}"
+                run,
+                "info",
+                f"Outputs brought to zero: {', '.join(zeroed)}",
+                key="outputs-zeroed",
+                args={"outputs": outputs},
             )
 
     def _log_kept(self, run: _Run) -> None:
         """Say, in the run's log, which outputs the run left on and at what."""
         for binding, item in run.kept_channels.items():
             if isinstance(item, Mapping):
-                text = kept_text(
-                    binding, item.get("value"), str(item.get("unit") or "")
+                value, unit = item.get("value"), str(item.get("unit") or "")
+                self._core_line(
+                    run,
+                    "info",
+                    kept_text(binding, value, unit),
+                    key="kept-on",
+                    args={"name": binding, "value": value, "unit": unit},
                 )
-                self._core_line(run, "info", text)
 
     def _safe_one(self, run: _Run, name: str) -> list[str]:
         if name not in run.lost_names:
@@ -2157,7 +2190,12 @@ class Runner:
         if run.lost_names.setdefault(name, reason) is not reason:
             return  # said already
         self._emit(
-            "log", run.id, source="core", text=f"{name} stopped answering: {reason}"
+            "log",
+            run.id,
+            source="core",
+            text=f"{name} stopped answering: {reason}",
+            key="stopped-answering",
+            args={"name": name, "reason": reason},
         )
 
     def _recover(self, run: _Run, name: str) -> list[str]:
@@ -2177,6 +2215,8 @@ class Runner:
                 run.id,
                 source="core",
                 text=f"{name} was started again and reconnected",
+                key="restarted",
+                args={"name": name},
             )
             try:
                 self._instruments.request(
@@ -2192,13 +2232,25 @@ class Runner:
                 problem = f"{type(exc).__name__}: {exc}"
         if problem is None and not texts:
             self._emit(
-                "log", run.id, source="core", text=f"{name} is at its safe state"
+                "log",
+                run.id,
+                source="core",
+                text=f"{name} is at its safe state",
+                key="safe",
+                args={"name": name},
             )
             return []
         if problem is None:
             return texts
         text = f"{name}: could not be brought to its safe state: {problem}"
-        self._emit("log", run.id, source="core", text=text)
+        self._emit(
+            "log",
+            run.id,
+            source="core",
+            text=text,
+            key="not-safe",
+            args={"name": name, "problem": problem},
+        )
         return [text]
 
     def _remember(self, run: _Run) -> None:

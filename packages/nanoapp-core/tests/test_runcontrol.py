@@ -364,6 +364,19 @@ def test_on_log_gets_every_line_of_the_saved_log_state_changes_too(control):
     assert ("info", "hello from the experiment") in told
 
 
+def test_on_log_carries_the_key_and_args_of_the_saved_lines(control):
+    """The app words a keyed line live as in the saved run: `on_log` passes them on."""
+    b = control()
+    run = b.rc.start(Request(ref("prints"), {}))
+    b.rc.wait(WAIT)
+    b.settled()
+    told = [(line.get("key"), line.get("args")) for r, line in b.logs if r == run]
+    saved = record.read_log(b.rc.view().folder / record.LOG)
+    assert told == [(line.get("key"), line.get("args")) for line in saved]
+    assert ("state", {"state": "done"}) in told
+    assert (None, None) in told  # the experiment's own line has none
+
+
 def test_the_outputs_brought_to_zero_are_in_the_saved_log_and_told_to_on_log(control):
     b = control()
     run = b.rc.start(Request(ref("prints"), {}))

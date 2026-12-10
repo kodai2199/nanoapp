@@ -1009,6 +1009,9 @@ class Runs(Bridge):
         self._opened_parameters: list[dict[str, Any]] = []  # as read: label = name
         self._offered_specs: list[tuple[Any, list[Mapping[str, Any]]]] = []
         self._opened_choices: dict[str, Mapping[str, object]] = {}
+        self._relabels = (
+            0  # the language switches so far: a read begun before one is stale
+        )
         self._opened_declared: list[Mapping[str, Any]] = []  # of an analysis result
         self._opened_analyses: list[
             dict[str, Any]
@@ -1159,7 +1162,7 @@ class Runs(Bridge):
                 user,
                 plugins,
             ),
-            self._listed,
+            lambda outcome, epoch=self._relabels: self._listed(outcome, epoch),
             self._list_failed,
         )
 
@@ -1300,11 +1303,16 @@ class Runs(Bridge):
         self.runCount = count
         self._set_latest(summaries)
 
-    def _listed(self, outcome: Any) -> None:
+    def _listed(self, outcome: Any, epoch: int) -> None:
+        """The list read ended. A language switch since it began (`epoch`) leaves its rows worded
+        for the language it began in, and its plurals from whichever translator the worker met:
+        they are worded again here, on the window thread, in the language of now."""
         self.loading = False
         summaries, rows, haystacks, self._refs, self._offered_specs = outcome
         self._set_list(summaries, rows, haystacks)
         self._set_latest(self._latest_summaries)  # with the analyses' labels, now known
+        if epoch != self._relabels:
+            self._rebuild_rows()
 
     def _list_failed(self, error: BaseException) -> None:
         self.loading = False
@@ -1500,6 +1508,7 @@ class Runs(Bridge):
     def relabel(self) -> None:
         """The app's language changed: the list's and the open run's experiment names and the
         plots' column names in it."""
+        self._relabels += 1
         if self._plots:
             for built in self._plots:
                 built.relabel(self._context.language)

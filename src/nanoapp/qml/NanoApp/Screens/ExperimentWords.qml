@@ -37,9 +37,9 @@ QtObject {
         const line = qsTr("%n experiment(s) found", "", found)
         // by cause: a duplicate or a manifest not synced is not an unreadable one
         const count = code => faulty.filter(offer => (offer.problemCode ?? "") === code).length
-        const unreadable = count("manifest")
-        const unsynced = count("not-generated")
-        const twice = count("duplicate")
+        const unreadable = count("manifest") // lint-ok: a problem code, not shown
+        const unsynced = count("not-generated") // lint-ok: a problem code, not shown
+        const twice = count("duplicate") // lint-ok: a problem code, not shown
         const other = faulty.length - unreadable - unsynced - twice
         const causes = [
             unreadable > 0 ? qsTr("%n plugin(s) cannot be read", "", unreadable) : "",

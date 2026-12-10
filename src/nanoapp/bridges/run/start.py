@@ -1,0 +1,204 @@
+"""The Run bridge's start: the checks before a run may begin, the Before-run sheet, the start itself
+and what a refused one puts back."""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Callable
+from dataclasses import replace
+from typing import Any
+
+from nanoapp_core.errors import Refused, RunRefused
+from nanoapp_core.runcontrol import Request
+
+from nanoapp.bridges.base import one_line, refuse
+from nanoapp.bridges.experiments import blocker_detail
+from nanoapp.bridges.run.parts import drop_callbacks
+
+log = logging.getLogger("nanoapp.run")
+
+
+def _listed(*items: str) -> str:
+    """A blocker's detail: the JSON text of a list."""
+    return json.dumps(list(items))
+
+
+class RunStart:
+    """Owns the start in hand (`going`: a start is under way, from the asking to the answer), the
+    experiment the run was of before it and what it replaced (the run shown, its state, result and
+    log), to put back if the start is refused. It publishes through `publish`, and knows the
+    form as `request()`, the Before-run sheet as `confirm`, the run shown only as the callables it
+    is given: `shown_started()`, `own_run(ref)` and `ran()`."""
+
+    def __init__(
+        self,
+        *,
+        hub: Any,
+        confirm: Any,
+        run_log: Any,
+        check: Any,
+        publish: Callable[..., None],
+        get: Callable[[str], Any],
+        request: Callable[[], Request | None],
+        spec: Callable[[], Any],
+        offer: Callable[[], Any],
+        view: Callable[[], Any],
+        launch: Callable[..., None],
+        refused: Callable[[str, str, Any], None],
+        language: Callable[[], str],
+        is_leaving: Callable[[], bool],
+        queue_on: Callable[[], bool],
+        sync_can_start: Callable[[], None],
+        on_changed: Callable[[], None],
+        own_run: Callable[[str], None],
+        ran: Callable[[], None],
+        shown_started: Callable[[], float | None],
+    ) -> None:
+        self._hub = hub
+        self._confirm = confirm
+        self._log = run_log
+        self._check = check
+        self._publish = publish
+        self._get = get
+        self._request = request
+        self._spec = spec
+        self._offer = offer
+        self._view = view
+        self._launch = launch
+        self._refused = refused
+        self._language = language
+        self._is_leaving = is_leaving
+        self._queue_on = queue_on
+        self._sync_can_start = sync_can_start
+        self._on_changed = on_changed
+        self._own_run = own_run
+        self._ran = ran
+        self._shown_started = shown_started
+        self.going = False
+        self._ran_before = ""  # the run's experiment before a start under way
+        # what a start in hand replaced, to put back if it is refused: the run shown, its state,
+        # result and log
+        self._before: (
+            tuple[float | None, str, dict[str, Any], tuple[list[dict[str, Any]], bool]]
+            | None
+        ) = None
+
+    def reset(self) -> None:
+        """Another project (or none), or another user: no start is in hand."""
+        self.going = False
+        self._before = None
+
+    def release(self) -> None:
+        self.reset()
+        drop_callbacks(self)
+
+    def preflight(self) -> tuple[Request, Any]:
+        """The request and the control, when a run may start now; else the refusal."""
+        request = self._request()
+        control = self._hub.control
+        if request is None:
+            refuse("no-experiment")
+        if control is None:
+            if self._get("unavailable"):
+                refuse("unavailable", _listed(self._get("unavailable")))
+            refuse("no-bench")
+        if self._is_leaving():
+            refuse("leaving")
+        if self._queue_on():
+            refuse("queue-on")
+        if self.going:
+            refuse("run-active", _listed(""))
+        changing = self._hub.changing_for(request)
+        if changing:
+            refuse("plugin-changing", _listed(changing))
+        return request, control
+
+    def start(self) -> None:
+        """Start a run from the form. The control's check is the rule: a refusal says why. An
+        experiment that declares `confirm` is asked first: `confirming` turns true, then
+        `confirmation` holds the lines (`confirmReady` once they are in, even if there are none),
+        and `confirmStart()` starts the run."""
+        if self._get("confirming"):
+            refuse("confirming")
+        request, control = self.preflight()
+        spec = self._spec()
+        if spec and spec.confirm and getattr(control, "confirm", None):
+            self._confirm.ask(control, request)
+            return
+        self.begin(control, request)
+
+    def confirm_start(self) -> None:
+        """Start the run with the lines on show (Ctrl+Enter, or the button). The form must be
+        the confirmed one: `stale` otherwise, and the dialog goes."""
+        if not self._get("confirming") or not self._confirm.ready:
+            refuse("no-confirmation")
+        lines = self._confirm.accept()
+        request, control = self.preflight()
+        self.begin(control, replace(request, confirmation=lines))
+
+    def cancel(self) -> None:
+        """Close Before run: nothing starts."""
+        self._confirm.drop()
+        self._sync_can_start()
+
+    def begin(self, control: Any, request: Request) -> None:
+        self.going = True
+        self._ran_before = self._get("runRef")
+        # the last run's end, result and log are not the new run's: gone from now, and back if
+        # this start is refused (`_start_ended`)
+        self._before = (
+            self._shown_started(),
+            self._get("state"),
+            self._get("result"),
+            self._log.keep(),
+        )
+        self._log.clear()
+        self._own_run(request.experiment)
+        self._ran()
+        self._publish(busy=True, locked=True, state="starting", result={})
+        self._launch(
+            "start",
+            lambda: control.start(request),
+            lambda outcome: self.ended(None),
+            self.ended,
+        )
+
+    def ended(self, error: BaseException | None) -> None:
+        self.going = False
+        before, self._before = self._before, None
+        self._sync_can_start()
+        self._on_changed()  # the view is what says busy
+        if error is None:
+            return
+        if before is not None and self._shown_started() == before[0]:  # no run began
+            self._log.restore(before[3])
+            if not self._get("busy"):
+                self._publish(state=before[1], result=before[2])
+        # no run of ours began: the last one, or the one that goes (it refused us), stays the
+        # page's it was
+        view = self._view()
+        going = view.experiment if view is not None and view.busy else ""
+        self._own_run(going or self._ran_before)
+        if isinstance(error, RunRefused):
+            blocker = error.blockers[0] if error.blockers else None
+            if blocker is not None:
+                self._refused(
+                    "start",
+                    blocker.code,
+                    blocker_detail(
+                        blocker,
+                        self._language(),
+                        self._offer().kind_labels if self._offer() else None,
+                    ),
+                )
+            elif error.problems:
+                self._refused("start", "field", [next(iter(error.problems))])
+            else:
+                self._refused("start", "refused", one_line(error))
+        elif isinstance(error, Refused):
+            self._refused("start", "refused", one_line(error))
+        else:
+            log.error("The run did not start: %s", error, exc_info=error)
+            self._refused("start", "internal", one_line(error))
+        self._check.schedule()

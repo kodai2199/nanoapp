@@ -15,11 +15,9 @@ import logging
 import math
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
-from nanoapp_core.errors import Refused, RunRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer
 from nanoapp_core.plugins import ExperimentSpec
 from nanoapp_core.runcontrol import Request
@@ -42,7 +40,8 @@ from nanoapp.bridges.base import (
 )
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.experiments import Experiments, blocker_detail
+from nanoapp.bridges.experiments import Experiments
+from nanoapp.bridges.run.ask import RunAsk
 from nanoapp.bridges.run.check import RunCheck
 from nanoapp.bridges.run.confirm import RunConfirm
 from nanoapp.bridges.run.fields import (
@@ -56,9 +55,9 @@ from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
 from nanoapp.bridges.run.plots import RunPlots
+from nanoapp.bridges.run.start import RunStart
 from nanoapp.bridges.run.view import RunView
 from nanoapp.bridges.runs import (
-    EXPORT_KINDS,
     Runs,
     _write_export,
 )
@@ -166,12 +165,6 @@ class Run(Bridge):
         self.clock: Callable[[], float] = time.monotonic  # the elapsed time's own clock
         # what a start in hand replaced, to put back if it is refused: the run shown, its state,
         # result and log
-        self._before_start: (
-            tuple[float | None, str, dict[str, Any], tuple[list[dict[str, Any]], bool]]
-            | None
-        ) = None
-        self._starting = False
-        self._ran_before = ""  # the run's experiment before a start under way
         self._shut = False
         self._edit = RunForm(
             self,
@@ -259,11 +252,46 @@ class Run(Bridge):
             get=lambda name: getattr(self, name),
             own_run=self._own_run,
             used_roles=self._used_roles,
-            starting=lambda: self._starting,
+            starting=lambda: self._start.going,
             ran=self._edit.ran,
             clock=lambda: self.clock(),
             ended=lambda state: self.ended.emit(state),
             is_shut=lambda: self._shut,
+        )
+        self._start = RunStart(
+            hub=self._hub,
+            confirm=self._confirm,
+            run_log=self._log,
+            check=self._check,
+            publish=lambda **changes: self._set(**changes),
+            get=lambda name: getattr(self, name),
+            request=self._edit.request,
+            spec=lambda: self._spec(self._offer),
+            offer=lambda: self._offer,
+            view=self._view,
+            launch=self.launch,
+            refused=self._refuse,
+            language=lambda: self._context.language,
+            is_leaving=lambda: self.is_leaving(),
+            queue_on=lambda: self.queue_on(),
+            sync_can_start=self._sync_can_start,
+            on_changed=lambda: self._watch.on_changed(),
+            own_run=self._own_run,
+            ran=self._edit.ran,
+            shown_started=lambda: self._watch.shown.started,
+        )
+        self._asks = RunAsk(
+            hub=self._hub,
+            get=lambda name: getattr(self, name),
+            launch=self.launch,
+            done=lambda action, detail: self.done.emit(action, detail),
+            data_folder=lambda: self._context.data_folder.path,
+            # looked up at call time: tests replace them
+            show_folder=lambda folder, root: show_folder(folder, root),
+            write_export=lambda folder, kind: _write_export(folder, kind),
+            copy=lambda text: copy_text(text),
+            view=self._view,
+            record=lambda paths, view: self._watch.exported(paths, view),
         )
         self._feed = Feed(parent=self)
         self._hub.pipe.add(self._feed)
@@ -333,7 +361,7 @@ class Run(Bridge):
         there is a control. Computed from the views, so a queue start or a leave clears it too."""
         can = (
             self._check.form_ok
-            and not (self.busy or self.locked or self.confirming or self._starting)
+            and not (self.busy or self.locked or self.confirming or self._start.going)
             and not (self.leaving or self.unavailable or self.is_leaving())
             and not self.queue_on()
         )
@@ -493,57 +521,24 @@ class Run(Bridge):
 
     # Starting.
 
-    def _preflight(self) -> tuple[Request, Any]:
-        """The request and the control, when a run may start now; else the refusal."""
-        request = self._edit.request()
-        control = self._hub.control
-        if request is None:
-            refuse("no-experiment")
-        if control is None:
-            if self.unavailable:
-                refuse("unavailable", _listed(self.unavailable))
-            refuse("no-bench")
-        if self.is_leaving():
-            refuse("leaving")
-        if self.queue_on():
-            refuse("queue-on")
-        if self._starting:
-            refuse("run-active", _listed(""))
-        changing = self._hub.changing_for(request)
-        if changing:
-            refuse("plugin-changing", _listed(changing))
-        return request, control
-
     @action("start")
     def start(self) -> None:
         """Start a run from the form. The control's check is the rule: a refusal says why. An
         experiment that declares `confirm` is asked first: `confirming` turns true, then
         `confirmation` holds the lines (`confirmReady` once they are in, even if there are none),
         and `confirmStart()` starts the run."""
-        if self.confirming:
-            refuse("confirming")
-        request, control = self._preflight()
-        spec = self._spec(self._offer)
-        if spec and spec.confirm and getattr(control, "confirm", None):
-            self._confirm.ask(control, request)
-            return
-        self._begin(control, request)
+        self._start.start()
 
     @action("confirmStart")
     def confirmStart(self) -> None:
         """Start the run with the lines on show (Ctrl+Enter, or the button). The form must be
         the confirmed one: `stale` otherwise, and the dialog goes."""
-        if not self.confirming or not self._confirm.ready:
-            refuse("no-confirmation")
-        lines = self._confirm.accept()
-        request, control = self._preflight()
-        self._begin(control, replace(request, confirmation=lines))
+        self._start.confirm_start()
 
     @action("cancelConfirm")
     def cancelConfirm(self) -> None:
         """Close Before run: nothing starts."""
-        self._confirm.drop()
-        self._sync_can_start()
+        self._start.cancel()
 
     # File parameters (F7).
 
@@ -569,69 +564,6 @@ class Run(Bridge):
         """Give the form a request taken back from the queue and show its experiment.
         Answers "" when done, else the code that refused (`locked`, `not-found`)."""
         return self._edit.fill(request)
-
-    def _begin(self, control: Any, request: Request) -> None:
-        self._starting = True
-        self._ran_before = self.runRef
-        # the last run's end, result and log are not the new run's: gone from now, and back if
-        # this start is refused (`_start_ended`)
-        self._before_start = (
-            self._watch.shown.started,
-            self.state,
-            self.result,
-            self._log.keep(),
-        )
-        self._log.clear()
-        self._own_run(request.experiment)
-        self._edit.ran()
-        self._set(busy=True, locked=True, state="starting", result={})
-        self.launch(
-            "start",
-            lambda: control.start(request),
-            lambda outcome: self._start_ended(None),
-            self._start_ended,
-        )
-
-    def _start_ended(self, error: BaseException | None) -> None:
-        self._starting = False
-        before, self._before_start = self._before_start, None
-        self._sync_can_start()
-        self._watch.on_changed()  # the view is what says busy
-        if error is None:
-            return
-        if (
-            before is not None and self._watch.shown.started == before[0]
-        ):  # no run began
-            self._log.restore(before[3])
-            if not self.busy:
-                self._set(state=before[1], result=before[2])
-        # no run of ours began: the last one, or the one that goes (it refused us), stays the
-        # page's it was
-        view = self._view()
-        going = view.experiment if view is not None and view.busy else ""
-        self._own_run(going or self._ran_before)
-        if isinstance(error, RunRefused):
-            blocker = error.blockers[0] if error.blockers else None
-            if blocker is not None:
-                self._refuse(
-                    "start",
-                    blocker.code,
-                    blocker_detail(
-                        blocker,
-                        self._context.language,
-                        self._offer.kind_labels if self._offer else None,
-                    ),
-                )
-            elif error.problems:
-                self._refuse("start", "field", [next(iter(error.problems))])
-            else:
-                self._refuse("start", "refused", one_line(error))
-        elif isinstance(error, Refused):
-            self._refuse("start", "refused", one_line(error))
-        else:
-            log.error("The run did not start: %s", error, exc_info=error)
-            self._refuse("start", "internal", one_line(error))
-        self._check.schedule()
 
     def _refuse(self, action: str, code: str, detail: Any = "") -> None:
         """Say that `action` was refused, from a launch's end: a list or a dict as `detail` goes
@@ -694,86 +626,33 @@ class Run(Bridge):
 
     # What a person asks of the run.
 
-    def _ask(self, call: Callable[[Any], Any]) -> None:
-        control = self._hub.control
-        if control is None:
-            refuse("no-run")
-        try:
-            call(control)
-        except Refused as error:
-            refuse("refused", one_line(error))
-
     @action("pause")
     def pause(self) -> None:
-        self._ask(lambda control: control.pause())
+        self._asks.ask(lambda control: control.pause())
 
     @action("resume")
     def resume(self) -> None:
-        self._ask(lambda control: control.resume())
+        self._asks.ask(lambda control: control.resume())
 
     @action("stop")
     def stop(self) -> None:
         """Ask the run to stop (never lost, even while it starts)."""
-        control = self._hub.control
-        if control is None:
-            refuse("no-run")
-        if not control.stop() and not self._stop_queue():
-            refuse("no-run")
-
-    def _stop_queue(self) -> bool:
-        """A Stop with no run to stop: in the gap between two runs of a queue that is on,
-        the queue holds as "stopped" instead (True)."""
-        queue = self._hub.queue
-        if queue is None:
-            return False
-        try:
-            return bool(queue.stop())
-        except Exception:  # defensive, Stop then says there is no run: logged
-            log.exception("The queue was not stopped")
-            return False
-
-    def _folder(self) -> Path:
-        folder = self.folder
-        if not folder:
-            refuse("no-run")
-        return Path(folder)
+        self._asks.stop()
 
     @action("showFolder")
     def showFolder(self) -> None:
         """Show the run's folder in the file manager."""
-        folder = self._folder()
-        shown = show_folder(folder, self._context.data_folder.path)
-        if shown is None:
-            refuse("not-found", str(folder))
-        if not shown:
-            refuse("os-error", str(folder))
-        self.done.emit("showFolder", str(folder))
+        self._asks.show_folder()
 
     @action("export", str)
     def export(self, kind: str) -> None:
         """Write the finished run as `csv`, `feather` or `png` into its `exports/` folder."""
-        if kind not in EXPORT_KINDS:
-            refuse("invalid", kind)
-        folder = self._folder()
-        if self.busy:
-            refuse("in-run", str(folder))
-        self.launch("export", lambda: _write_export(folder, kind), self._exported)
-
-    def _exported(self, paths: list[str]) -> None:
-        self._watch.exported(paths, self._view())
-        shown = (
-            paths[0] if len(paths) == 1 else str(Path(paths[0]).parent) if paths else ""
-        )
-        self.done.emit("export", shown)
+        self._asks.export(kind)
 
     @action("copyDetails")
     def copyDetails(self) -> None:
         """Put the failure's details on the clipboard."""
-        result = self.result
-        if not result:
-            refuse("no-run")
-        copy_text("\n".join(t for t in (result["error"], result["errorDetail"]) if t))
-        self.done.emit("copyDetails", "")
+        self._asks.copy_details()
 
     # Following the hub and the shell.
 
@@ -784,8 +663,7 @@ class Run(Bridge):
         self._leave.reset()
         self._edit.reset()
         self._watch.reset()
-        self._starting = False
-        self._before_start = None
+        self._start.reset()
         self._set(runRef="", runExperiment="")
         self._sync_shown()
         self._log.clear()
@@ -843,16 +721,13 @@ class Run(Bridge):
         self._edit.release()
         self._plots.release()
         self._watch.release()
+        self._start.release()
+        self._asks.release()
         self.plots = []
 
 
 def _never() -> bool:
     return False
-
-
-def _listed(*items: str) -> str:
-    """A blocker's detail: the JSON text of a list."""
-    return json.dumps(list(items))
 
 
 def _number(value: object) -> float:

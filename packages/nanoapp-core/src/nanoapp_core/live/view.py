@@ -1,6 +1,8 @@
 """The picture the bench gives its owner: `view()` built from the model, and the call to `on_change`."""
 
+import threading
 from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING
 
 from nanoapp_core.bench import Instrument
 from nanoapp_core.instruments import State
@@ -24,22 +26,59 @@ from nanoapp_core.live.views import (
     ZeroView,
 )
 
+if TYPE_CHECKING:
+    from nanoapp_core.live.channels import Channels
+    from nanoapp_core.live.connections import Connections
+    from nanoapp_core.live.levels import Levels
+    from nanoapp_core.live.loans import Loans
+    from nanoapp_core.live.notify import Notifier
+    from nanoapp_core.live.registry import Registry
+    from nanoapp_core.live.walk import Walks
+    from nanoapp_core.live.zero import Zeroing
 
-class _Viewing:
-    """`view()` and the owner's notifications."""
+
+class Viewing:
+    """The picture of the bench. It owns the cached picture and the version it was built at; everything else it reads from the other parts."""
+
+    def __init__(self, lock: threading.RLock):
+        self._lock = lock
+        self.cache: BenchView | None = None
+        self.cache_version = -1
+
+    def wire(
+        self,
+        *,
+        channels: "Channels",
+        connections: "Connections",
+        levels: "Levels",
+        loans: "Loans",
+        notify: "Notifier",
+        registry: "Registry",
+        walks: "Walks",
+        zeroing: "Zeroing",
+    ) -> None:
+        """The parts this one calls: set once, before `open`."""
+        self._channels = channels
+        self._connections = connections
+        self._levels = levels
+        self._loans = loans
+        self._notify = notify
+        self._registry = registry
+        self._walks = walks
+        self._zeroing = zeroing
 
     def view(self) -> BenchView:
         """An immutable picture of the whole bench; cheap, from any thread."""
         with self._lock:
             if (
-                self._cache is None
-                or self._cache_version != self._notify.version
+                self.cache is None
+                or self.cache_version != self._notify.version
                 or self._levels.has_warnings()
                 or self._timed()
             ):
-                self._cache = self._build()
-                self._cache_version = self._notify.version
-            return self._cache
+                self.cache = self._build()
+                self.cache_version = self._notify.version
+            return self.cache
 
     def _timed(self) -> bool:
         """A walk or a zero goes on: the view tells how long it still takes, so it ages."""
@@ -263,7 +302,7 @@ class _Viewing:
                 )
         return tuple(found)
 
-    def _limits_state(self, info: _RoleInfo) -> tuple[tuple[LimitView, ...], str]:
+    def limits_state(self, info: _RoleInfo) -> tuple[tuple[LimitView, ...], str]:
         kind = self._channels.kind_for(info.name)
         saved = self._channels.entry(info.name)
         values = saved.limits if saved is not None else {}
@@ -299,7 +338,7 @@ class _Viewing:
                 missing = ("simulated-off", target.instrument)
             else:
                 channel = target.text
-        limits, state = self._limits_state(info)
+        limits, state = self.limits_state(info)
         warned = self._levels.warned_at(info.name)
         remaining = None
         if warned is not None:

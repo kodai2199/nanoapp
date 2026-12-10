@@ -24,13 +24,13 @@ from nanoapp_core.live.views import (
 from nanoapp_core.runstate import RunResult
 
 if TYPE_CHECKING:
-    from nanoapp_core.live.bench import LiveBench
     from nanoapp_core.live.channels import Channels
     from nanoapp_core.live.connections import Connections
     from nanoapp_core.live.levels import Levels
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.notify import Notifier
     from nanoapp_core.live.registry import Registry
+    from nanoapp_core.live.view import Viewing
     from nanoapp_core.live.walk import Walks
     from nanoapp_core.live.zero import Zeroing
 
@@ -75,24 +75,24 @@ class Loans:
     def wire(
         self,
         *,
-        bench: "LiveBench",
         channels: "Channels",
         connections: "Connections",
         levels: "Levels",
         life: "Lifecycle",
         notify: "Notifier",
         registry: "Registry",
+        viewing: "Viewing",
         walks: "Walks",
         zeroing: "Zeroing",
     ) -> None:
         """The parts this one calls: set once, before `open`."""
-        self._bench = bench
         self._channels = channels
         self._connections = connections
         self._levels = levels
         self._life = life
         self._notify = notify
         self._registry = registry
+        self._viewing = viewing
         self._walks = walks
         self._zeroing = zeroing
 
@@ -316,7 +316,7 @@ class Loans:
         for role in loan.roles:
             saved = self._channels.entry(role) or ProjectRole()
             info = self._channels.role_info(role)
-            state = self._bench._limits_state(info)[1]
+            state = self._viewing.limits_state(info)[1]
             limits = dict(saved.limits)
             if state == "incomplete":
                 if self._levels.is_accepted(role):

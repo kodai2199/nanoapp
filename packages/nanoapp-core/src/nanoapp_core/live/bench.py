@@ -26,13 +26,12 @@ from collections.abc import Iterable
 
 from nanoapp_core.instruments import Instruments
 from nanoapp_core.live.model import _Model
-from nanoapp_core.live.view import _Viewing
-from nanoapp_core.live.views import KeptChannel, Loan, NotSafe
+from nanoapp_core.live.views import BenchView, KeptChannel, Loan, NotSafe
 
 _AGENT_JOIN = 3.0  # `close` waits this long for the instrument threads before it cuts
 
 
-class LiveBench(_Viewing, _Model):
+class LiveBench(_Model):
     """The bench of one open project: this PC's instruments, the project's roles, and everything live.
 
     Open it, call its actions from any thread, read `view()`, then `close()`; see the module
@@ -216,25 +215,29 @@ class LiveBench(_Viewing, _Model):
         bench left away from zero is walked there; otherwise nothing is done."""
         return self._walks.stop(role)
 
+    def view(self) -> BenchView:
+        """An immutable picture of the whole bench; cheap, from any thread."""
+        return self._viewing.view()
+
     def _wire_parts(self) -> None:
         """Tell each part which others it calls."""
         self._levels.wire(
-            bench=self,
             channels=self._channels,
             life=self._life,
             loans=self._loans,
             notify=self._notify,
+            viewing=self._viewing,
             walks=self._walks,
             zeroing=self._zeroing,
         )
         self._channels.wire(
-            bench=self,
             connections=self._connections,
             levels=self._levels,
             life=self._life,
             loans=self._loans,
             notify=self._notify,
             registry=self._registry,
+            viewing=self._viewing,
             walks=self._walks,
             zeroing=self._zeroing,
         )
@@ -249,13 +252,13 @@ class LiveBench(_Viewing, _Model):
             walks=self._walks,
         )
         self._loans.wire(
-            bench=self,
             channels=self._channels,
             connections=self._connections,
             levels=self._levels,
             life=self._life,
             notify=self._notify,
             registry=self._registry,
+            viewing=self._viewing,
             walks=self._walks,
             zeroing=self._zeroing,
         )
@@ -270,13 +273,23 @@ class LiveBench(_Viewing, _Model):
             zeroing=self._zeroing,
         )
         self._walks.wire(
-            bench=self,
             channels=self._channels,
             connections=self._connections,
             levels=self._levels,
             life=self._life,
             loans=self._loans,
             notify=self._notify,
+            viewing=self._viewing,
+            zeroing=self._zeroing,
+        )
+        self._viewing.wire(
+            channels=self._channels,
+            connections=self._connections,
+            levels=self._levels,
+            loans=self._loans,
+            notify=self._notify,
+            registry=self._registry,
+            walks=self._walks,
             zeroing=self._zeroing,
         )
 

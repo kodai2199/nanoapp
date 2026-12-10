@@ -25,13 +25,13 @@ from nanoapp_core.live.limits import (
 from nanoapp_core.live.records import _RoleInfo
 
 if TYPE_CHECKING:
-    from nanoapp_core.live.bench import LiveBench
     from nanoapp_core.live.channels import Channels
     from nanoapp_core.live.connections import Connections
     from nanoapp_core.live.levels import Levels
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
+    from nanoapp_core.live.view import Viewing
     from nanoapp_core.live.zero import Zeroing
 
 
@@ -116,23 +116,23 @@ class Walks:
     def wire(
         self,
         *,
-        bench: "LiveBench",
         channels: "Channels",
         connections: "Connections",
         levels: "Levels",
         life: "Lifecycle",
         loans: "Loans",
         notify: "Notifier",
+        viewing: "Viewing",
         zeroing: "Zeroing",
     ) -> None:
         """The parts this one calls: set once, before `open`."""
-        self._bench = bench
         self._channels = channels
         self._connections = connections
         self._levels = levels
         self._life = life
         self._loans = loans
         self._notify = notify
+        self._viewing = viewing
         self._zeroing = zeroing
 
     def rename_agent(self, name: str, text: str) -> _Agent:
@@ -692,7 +692,7 @@ class Walks:
             return "busy", info.name
         if self._connections.state_of(target.instrument) is not State.CONNECTED:
             return "not-connected", target.instrument
-        limits, state = self._bench._limits_state(info)
+        limits, state = self._viewing.limits_state(info)
         if any(limit.error for limit in limits):
             return "no-limits", info.name
         if state in ("none", "incomplete") and not self._levels.is_accepted(info.name):

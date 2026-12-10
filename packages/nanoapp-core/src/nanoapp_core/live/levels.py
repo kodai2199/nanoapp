@@ -15,11 +15,11 @@ from nanoapp_core.live.views import (
 )
 
 if TYPE_CHECKING:
-    from nanoapp_core.live.bench import LiveBench
     from nanoapp_core.live.channels import Channels
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
+    from nanoapp_core.live.view import Viewing
     from nanoapp_core.live.walk import Walks
     from nanoapp_core.live.zero import Zeroing
 
@@ -44,20 +44,20 @@ class Levels:
     def wire(
         self,
         *,
-        bench: "LiveBench",
         channels: "Channels",
         life: "Lifecycle",
         loans: "Loans",
         notify: "Notifier",
+        viewing: "Viewing",
         walks: "Walks",
         zeroing: "Zeroing",
     ) -> None:
         """The parts this one calls: set once, before `open`."""
-        self._bench = bench
         self._channels = channels
         self._life = life
         self._loans = loans
         self._notify = notify
+        self._viewing = viewing
         self._walks = walks
         self._zeroing = zeroing
 
@@ -279,7 +279,7 @@ class Levels:
             info = self._channels.role_info(role)
             self._loans.check_lent_role(role)
             self._walks.check_still(role)
-            limits, state = self._bench._limits_state(info)
+            limits, state = self._viewing.limits_state(info)
             for limit in limits:
                 if limit.error:  # no way round a value the bench refuses
                     raise BenchRefused("invalid", (limit.error, _MAX_STEP_DELAY))
@@ -300,7 +300,7 @@ class Levels:
             started = self._warned.get(role)
             if started is None:
                 raise BenchRefused("not-warned", role)
-            if self._bench._limits_state(info)[1] in ("set", "not-needed"):
+            if self._viewing.limits_state(info)[1] in ("set", "not-needed"):
                 self._warned.pop(role, None)
                 raise BenchRefused("limits-set", role)
             left = self._warning_seconds - (self._walks.clock() - started)

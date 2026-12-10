@@ -13,9 +13,7 @@ from nanoapp_core.live.life import Lifecycle
 from nanoapp_core.live.loans import Loans
 from nanoapp_core.live.notify import Notifier
 from nanoapp_core.live.registry import Registry
-from nanoapp_core.live.views import (
-    BenchView,
-)
+from nanoapp_core.live.view import Viewing
 from nanoapp_core.live.walk import Walks
 from nanoapp_core.live.zero import Zeroing
 from nanoapp_core.plugins import Plugin
@@ -46,8 +44,6 @@ class _Model:
 
         self._lock = threading.RLock()  # the model; never held across a call out
 
-        self._cache: BenchView | None = None
-        self._cache_version = -1
         self._notify = Notifier(self._lock, on_change=on_change)
         self._life = Lifecycle(self._lock)
         self._registry = Registry(
@@ -62,6 +58,7 @@ class _Model:
         self._loans = Loans(self._lock)
         self._connections = Connections(self._lock, env=env)
         self._walks = Walks(self._lock, read_every=read_every, clock=clock, wait=wait)
+        self._viewing = Viewing(self._lock)
         self._wire_parts()
 
     def open(self) -> None:

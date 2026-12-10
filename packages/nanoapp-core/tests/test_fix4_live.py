@@ -134,7 +134,7 @@ def test_a_zero_beginning_does_not_deadlock_a_view_that_rebuilds(make_rig):
         with live._lock:
             go.set()
             live._notify.bump()  # force a rebuild: `_role_view` takes the plock
-            live._cache = None
+            live._viewing.cache = None
             live.view()
         done.set()
 

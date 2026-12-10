@@ -26,13 +26,13 @@ from nanoapp_core.live.walk import _Agent
 from nanoapp_core.names import plain_text
 
 if TYPE_CHECKING:
-    from nanoapp_core.live.bench import LiveBench
     from nanoapp_core.live.connections import Connections
     from nanoapp_core.live.levels import Levels
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
     from nanoapp_core.live.registry import Registry
+    from nanoapp_core.live.view import Viewing
     from nanoapp_core.live.walk import Walks
     from nanoapp_core.live.zero import Zeroing
 
@@ -58,24 +58,24 @@ class Channels:
     def wire(
         self,
         *,
-        bench: "LiveBench",
         connections: "Connections",
         levels: "Levels",
         life: "Lifecycle",
         loans: "Loans",
         notify: "Notifier",
         registry: "Registry",
+        viewing: "Viewing",
         walks: "Walks",
         zeroing: "Zeroing",
     ) -> None:
         """The parts this one calls: set once, before `open`."""
-        self._bench = bench
         self._connections = connections
         self._levels = levels
         self._life = life
         self._loans = loans
         self._notify = notify
         self._registry = registry
+        self._viewing = viewing
         self._walks = walks
         self._zeroing = zeroing
 
@@ -659,7 +659,7 @@ class Channels:
             before = dict(self.project)
             self._store_limits(info, limits)
             self.save_project(before)
-            if self._bench._limits_state(info)[1] == "set":
+            if self._viewing.limits_state(info)[1] == "set":
                 self._levels.settle(role)
             target = self.target(role)
             agent = self._walks.agents.get(target.instrument) if target else None

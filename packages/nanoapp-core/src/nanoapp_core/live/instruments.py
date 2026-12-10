@@ -69,7 +69,7 @@ class _Instrumenting:
         with self._lock:
             self._life.check_open()
             old = self._registry.instrument(name)
-            self._check_lent(name)
+            self._loans.check_lent(name)
             self._zeroing.check_idle()
             text = self._registry.check_name(new, besides=name)
             if text == name:
@@ -103,7 +103,7 @@ class _Instrumenting:
         with self._lock:
             self._life.check_open()
             old = self._registry.instrument(name)
-            self._check_lent(name)
+            self._loans.check_lent(name)
             self._zeroing.check_idle()
             place = address.strip() if isinstance(address, str) else ""
             if not place:
@@ -141,7 +141,7 @@ class _Instrumenting:
         with self._lock:
             self._life.check_open()
             self._registry.instrument(name)
-            self._check_lent(name)
+            self._loans.check_lent(name)
             self._zeroing.check_idle()
             self._channels.check_detach([name])
             roles = self._channels.roles_on(name)
@@ -175,7 +175,10 @@ class _Instrumenting:
         if self._state_of(agent.name) in (State.CONNECTING, State.PREPARING):
             return  # one is on its way; another would only queue behind it
         with self._lock:
-            if self._loan is not None and agent.name in self._loan.instruments:
+            if (
+                self._loans.loan is not None
+                and agent.name in self._loans.loan.instruments
+            ):
                 return  # lent, so connected: nothing is queued for it
             agent.ops += 1
         self._spawn_op(agent, self._connect_op, agent, counted=True)
@@ -204,7 +207,7 @@ class _Instrumenting:
             self._life.check_open()
             if name is not None:
                 self._registry.instrument(name)
-            self._check_lent(name)
+            self._loans.check_lent(name)
             self._zeroing.check_idle()
             names = [name] if name is not None else self._channels.used_instruments()
             agents = [self._agents[n] for n in names]
@@ -227,7 +230,7 @@ class _Instrumenting:
             self._life.check_open()
             if name is not None:
                 self._registry.instrument(name)
-            self._check_lent(name)
+            self._loans.check_lent(name)
             self._zeroing.check_idle()
             names = [name] if name is not None else list(self._agents)
             self._channels.check_detach(names)
@@ -252,7 +255,7 @@ class _Instrumenting:
         may scan a bus a run is measuring on (`cancel_search` stays allowed)."""
         with self._lock:
             self._life.check_open()
-            self._check_lent(None)
+            self._loans.check_lent(None)
             if self._searching:
                 return
             self._searching = True

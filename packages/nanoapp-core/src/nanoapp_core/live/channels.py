@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from nanoapp_core.live.bench import LiveBench
     from nanoapp_core.live.levels import Levels
     from nanoapp_core.live.life import Lifecycle
+    from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
     from nanoapp_core.live.registry import Registry
     from nanoapp_core.live.zero import Zeroing
@@ -58,6 +59,7 @@ class Channels:
         bench: "LiveBench",
         levels: "Levels",
         life: "Lifecycle",
+        loans: "Loans",
         notify: "Notifier",
         registry: "Registry",
         zeroing: "Zeroing",
@@ -66,6 +68,7 @@ class Channels:
         self._bench = bench
         self._levels = levels
         self._life = life
+        self._loans = loans
         self._notify = notify
         self._registry = registry
         self._zeroing = zeroing
@@ -359,7 +362,7 @@ class Channels:
         with self._lock:
             self._life.check_open()
             info = self.role_info(role)
-            self._bench._check_lent_role(role)
+            self._loans.check_lent_role(role)
             if info.index is not None:
                 raise BenchRefused("not-found", role)
             self._check_not_placeholder(info)
@@ -429,7 +432,7 @@ class Channels:
             is not None
         ):
             raise BenchRefused("wrong-kind", name)
-        self._bench._check_lent(name)
+        self._loans.check_lent(name)
         for other, target in self.bound().items():
             if (
                 other != besides
@@ -467,7 +470,7 @@ class Channels:
     def _check_list_free(self, role: str) -> None:
         """A list's channels shift places: refused "in-run" while any is on loan, "busy"
         while zeroing or while one walks."""
-        loan = self._bench._loan
+        loan = self._loans.loan
         if loan is not None and any(r.startswith(f"{role}[") for r in loan.roles):
             raise BenchRefused("in-run", role)
         if self._zeroing.running:
@@ -609,7 +612,7 @@ class Channels:
         with self._lock:
             self._life.check_open()
             info = self.role_info(role)
-            self._bench._check_lent_role(role)
+            self._loans.check_lent_role(role)
             self._check_not_placeholder(info)
             names = [name for name, _ in self.kind_for(info.name).limit_pairs]
             if limit not in names:

@@ -1,6 +1,6 @@
 """Lending, after the second look: a loan only reads the run it expects, and exactly
 one of `give_back` and `reclaim` records the ending. Races are kept on a seam
-(`LiveBench._record_end`), never won by luck."""
+(`Loans._record_end`), never won by luck."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core.errors import BenchRefused
-from nanoapp_core.live import LiveBench
+from nanoapp_core.live.loans import Loans
 
 HERE = Path(__file__).resolve().parent
 
@@ -39,12 +39,12 @@ NOT_SAFE = review.NOT_SAFE
 
 
 class Seam:
-    """Holds the first call of `LiveBench._record_end` until `release` is set."""
+    """Holds the first call of `Loans._record_end` until `release` is set."""
 
     def __init__(self, monkeypatch):
         self.inside, self.release = threading.Event(), threading.Event()
         self.calls = []
-        real = LiveBench._record_end
+        real = Loans._record_end
         seam = self
 
         def record(bench, loan, result, unknown, reclaimed):
@@ -54,7 +54,7 @@ class Seam:
                 assert seam.release.wait(WAIT)
             return real(bench, loan, result, unknown, reclaimed)
 
-        monkeypatch.setattr(LiveBench, "_record_end", record)
+        monkeypatch.setattr(Loans, "_record_end", record)
 
 
 def test_a_notice_of_a_run_the_loan_does_not_expect_is_ignored(make_rig, tmp_path):

@@ -22,19 +22,19 @@ pause) until it has been brought to zero.
 
 import threading
 import time
+from collections.abc import Iterable
 
 from nanoapp_core.instruments import Instruments
 from nanoapp_core.live.instruments import _Instrumenting
-from nanoapp_core.live.loans import _Lending
 from nanoapp_core.live.model import _Model
 from nanoapp_core.live.view import _Viewing
-from nanoapp_core.live.views import KeptChannel, NotSafe
+from nanoapp_core.live.views import KeptChannel, Loan, NotSafe
 from nanoapp_core.live.walk import _Walking
 
 _AGENT_JOIN = 3.0  # `close` waits this long for the instrument threads before it cuts
 
 
-class LiveBench(_Viewing, _Walking, _Lending, _Instrumenting, _Model):
+class LiveBench(_Viewing, _Walking, _Instrumenting, _Model):
     """The bench of one open project: this PC's instruments, the project's roles, and everything live.
 
     Open it, call its actions from any thread, read `view()`, then `close()`; see the module
@@ -115,12 +115,69 @@ class LiveBench(_Viewing, _Walking, _Lending, _Instrumenting, _Model):
         """Stop every walk and bring every bound, connected channel to zero."""
         return self._zeroing.zero()
 
+    def pause_live(self) -> threading.Event:
+        """End the bench runs and stop the readings, the instruments left connected.
+
+        Refused "busy" while a walk or a zero goes on, "output-not-zero" while a
+        channel the bench set is not at zero, and "in-run" while the instruments are on
+        loan. The event is set once no bench run is open or being begun.
+        """
+        return self._loans.pause_live()
+
+    def resume_live(self) -> None:
+        """Begin the bench runs again and go on with the readings; refused "in-run"
+        while the instruments are on loan (`Loan.give_back` ends that)."""
+        return self._loans.resume_live()
+
+    def lend(self, roles: Iterable[str], *, timeout: float = 10.0) -> Loan:
+        """Hand the connected instruments of `roles` to a run, and stop using them.
+
+        The bench's runs end, its readings stop and nothing of it begins again until
+        `Loan.give_back` (or `reclaim`); the workers stay connected, so the run never
+        connects. The gap a plain pause had (an agent already past its look at the pause
+        beginning a run after it was declared) is closed in `_rebind`. Refused: "closed",
+        "lent" (a loan is out), "not-bound" (a role), "not-connected" (its instrument),
+        "busy" and "output-not-zero" (as `pause_live`; "busy" "paused" while paused),
+        "busy" with the instrument when a connect, disconnect or replace of a lent
+        instrument is wanted or under way (the check and the loan are one step under the
+        lock, so none can be queued between), and "timeout" when the bench's runs did not
+        end within `timeout` seconds (the bench then goes on as if nothing had happened).
+        Anything else that goes wrong after the loan is declared (an interrupt in the
+        wait included) undoes it before it propagates: a loan is never left abandoned.
+
+        From the declare to the end of the loan the bench holds the lent instruments in
+        `Instruments` (no idle check talks to a lent driver) and releases them once.
+        While lent, the actions that touch a lent instrument or role are refused
+        "in-run", `search` too (a scan may disturb a bus a run measures on). The whole
+        bench is quiet: the readings of the instruments not lent stay stopped too. The
+        run's readings (`run.readings` notices of runs that are not the bench's own)
+        fill the same `RoleView` fields.
+
+        `Runner._recover` reconnecting a lost borrowed instrument to bring it safe stays
+        as it is: it is the safe path, the one place a run connects, and the bench's
+        agents stay paused while it does.
+        """
+        return self._loans.lend(roles, timeout=timeout)
+
+    def reclaim(self, reason: str = "") -> bool:
+        """Take the loan back without its borrower; False when nothing is lent or the loan
+        had already ended (a `give_back` won the race and recorded the ending, not this call).
+
+        For a borrower that never returns. The caller must first have ended the
+        borrower's run or killed its experiment worker: the bench starts reading and
+        setting again at once. Every lent role is recorded not safe ("was in a run that
+        did not end", with `reason` and the last value the readings gave, if any), the
+        bench resumes, the loan's later `give_back` does nothing. `close()` then works as
+        it does with any not-safe output."""
+        return self._loans.reclaim(reason)
+
     def _wire_parts(self) -> None:
         """Tell each part which others it calls."""
         self._levels.wire(
             bench=self,
             channels=self._channels,
             life=self._life,
+            loans=self._loans,
             notify=self._notify,
             zeroing=self._zeroing,
         )
@@ -128,6 +185,7 @@ class LiveBench(_Viewing, _Walking, _Lending, _Instrumenting, _Model):
             bench=self,
             levels=self._levels,
             life=self._life,
+            loans=self._loans,
             notify=self._notify,
             registry=self._registry,
             zeroing=self._zeroing,
@@ -137,8 +195,18 @@ class LiveBench(_Viewing, _Walking, _Lending, _Instrumenting, _Model):
             channels=self._channels,
             levels=self._levels,
             life=self._life,
+            loans=self._loans,
             notify=self._notify,
             registry=self._registry,
+        )
+        self._loans.wire(
+            bench=self,
+            channels=self._channels,
+            levels=self._levels,
+            life=self._life,
+            notify=self._notify,
+            registry=self._registry,
+            zeroing=self._zeroing,
         )
 
     @property
@@ -166,7 +234,7 @@ class LiveBench(_Viewing, _Walking, _Lending, _Instrumenting, _Model):
         """
         deadline = time.monotonic() + timeout
         with self._lock:
-            state = self._life.claim_close(in_run=self._loan is not None)
+            state = self._life.claim_close(in_run=self._loans.loan is not None)
         if state == "done":
             return self._life.answer()
         if state == "waiting":
@@ -201,8 +269,7 @@ class LiveBench(_Viewing, _Walking, _Lending, _Instrumenting, _Model):
         if self._instruments is None:
             return []
         with self._lock:
-            self._paused = False
-            self._pause_event = None
+            self._loans.clear_pause()
             self._levels.end_notices()
             current = self._search
         searching: list[threading.Thread] = []

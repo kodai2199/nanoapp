@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
     from nanoapp_core.live.levels import Levels
     from nanoapp_core.live.life import Lifecycle
+    from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
     from nanoapp_core.live.registry import Registry
 
@@ -38,6 +39,7 @@ class Zeroing:
         channels: "Channels",
         levels: "Levels",
         life: "Lifecycle",
+        loans: "Loans",
         notify: "Notifier",
         registry: "Registry",
     ) -> None:
@@ -46,6 +48,7 @@ class Zeroing:
         self._channels = channels
         self._levels = levels
         self._life = life
+        self._loans = loans
         self._notify = notify
         self._registry = registry
 
@@ -53,8 +56,8 @@ class Zeroing:
         """Stop every walk and bring every bound, connected channel to zero."""
         with self._lock:
             self._life.check_open()
-            self._bench._check_lent(None)
-            if self._bench._paused:
+            self._loans.check_lent(None)
+            if self._loans.paused:
                 raise BenchRefused("busy", "paused")
             if self._state == "running":
                 return

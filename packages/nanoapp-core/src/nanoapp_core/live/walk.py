@@ -192,11 +192,11 @@ class _Walking:
             if a.broken is not None or self._status_state(a) is not State.CONNECTED:
                 self._lose(a)
                 return None
-            if self._paused:
+            if self._loans.paused:
                 self._drop_run(a, polite=True)
-                if self._loan is None:  # on loan, the run's readings are shown
+                if self._loans.loan is None:  # on loan, the run's readings are shown
                     self._clear_readings(a)
-                self._check_paused()
+                self._loans.check_paused()
                 return None
             wanted = self._channels.bindings(a.name)
             signature = self._channels.signature(wanted)
@@ -227,7 +227,7 @@ class _Walking:
             a.walks.clear()
         self._clear_readings(a)
         self._zeroing.finish_early(a)
-        self._check_paused()
+        self._loans.check_paused()
 
     def _clear_readings(self, a: _Agent) -> None:
         with self._lock:
@@ -281,12 +281,12 @@ class _Walking:
         with self._lock:
             # `_tend` looked at the pause some time ago: look again, and from here on
             # `beginning` tells `_check_paused` that a run is on its way.
-            held_off = self._paused
+            held_off = self._loans.paused
             a.beginning = not held_off
         if held_off:
             if self._seam is not None:
                 self._seam("held-off", a.name)
-            self._check_paused()
+            self._loans.check_paused()
             return
         try:
             held = False
@@ -315,7 +315,7 @@ class _Walking:
         finally:
             with self._lock:
                 a.beginning = False
-            self._check_paused()
+            self._loans.check_paused()
 
     def _drop_run(self, a: _Agent, *, polite: bool) -> None:
         if a.run_id is None:
@@ -362,7 +362,7 @@ class _Walking:
                 or not target.usable
                 or target.instrument != a.name
                 or target.channel != binding["channel"]
-                or self._paused
+                or self._loans.paused
             ):
                 return  # the role moved, or the bench paused, while it answered
             self._levels.set_readings(role, values)
@@ -551,7 +551,7 @@ class _Walking:
         with self._lock:
             self._life.check_open()
             info = self._channels.role_info(role)
-            self._check_lent_role(role)
+            self._loans.check_lent_role(role)
             why = self._why_not_set(info)
             if why is not None:
                 raise BenchRefused(*why)
@@ -578,8 +578,8 @@ class _Walking:
         with self._lock:
             self._life.check_open()
             self._channels.role_info(role)
-            self._check_lent_role(role)
-            if self._zeroing.running or self._paused:
+            self._loans.check_lent_role(role)
+            if self._zeroing.running or self._loans.paused:
                 raise BenchRefused("busy", role)
             target = self._channels.target(role)
             if target is None or not target.usable:

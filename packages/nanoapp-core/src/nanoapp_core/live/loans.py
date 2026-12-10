@@ -1,5 +1,3 @@
-"""Lending the bench's instruments to a run, and pausing the live part while a run screen is open."""
-
 import dataclasses
 import logging
 import sys
@@ -7,6 +5,7 @@ import threading
 import time
 import traceback
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from typing import TYPE_CHECKING
 
 from nanoapp_core import bench
 from nanoapp_core.bench import ProjectRole
@@ -21,6 +20,18 @@ from nanoapp_core.live.views import (
     Loan,
 )
 from nanoapp_core.runstate import RunResult
+
+"""Lending the bench's instruments to a run, and pausing the live part while a run screen is open."""
+
+
+if TYPE_CHECKING:
+    from nanoapp_core.live.bench import LiveBench
+    from nanoapp_core.live.channels import Channels
+    from nanoapp_core.live.levels import Levels
+    from nanoapp_core.live.life import Lifecycle
+    from nanoapp_core.live.notify import Notifier
+    from nanoapp_core.live.registry import Registry
+    from nanoapp_core.live.zero import Zeroing
 
 log = logging.getLogger("nanoapp.core.live")
 
@@ -50,8 +61,34 @@ class _Lent:
         ] = {}  # channel text -> kept (value, unit)
 
 
-class _Lending:
-    """`pause_live`, `lend`, `reclaim` and what a run tells the bench while it holds a loan."""
+class Loans:
+    """The loan to a run and the pause of the live part. It owns the loan, the pause flag and its event; the instrument threads ask it whether to stand down."""
+
+    def __init__(self, lock: threading.RLock):
+        self._lock = lock
+        self.paused = False
+        self.pause_event: threading.Event | None = None
+        self.loan: _Lent | None = None
+
+    def wire(
+        self,
+        *,
+        bench: "LiveBench",
+        channels: "Channels",
+        levels: "Levels",
+        life: "Lifecycle",
+        notify: "Notifier",
+        registry: "Registry",
+        zeroing: "Zeroing",
+    ) -> None:
+        """The parts this one calls: set once, before `open`."""
+        self._bench = bench
+        self._channels = channels
+        self._levels = levels
+        self._life = life
+        self._notify = notify
+        self._registry = registry
+        self._zeroing = zeroing
 
     def pause_live(self) -> threading.Event:
         """End the bench runs and stop the readings, the instruments left connected.
@@ -63,7 +100,7 @@ class _Lending:
         event = threading.Event()
         with self._lock:
             self._life.check_open()
-            if self._loan is not None:
+            if self.loan is not None:
                 raise BenchRefused("in-run")
             self._check_pausable()
             self._declare_pause(event)
@@ -74,7 +111,7 @@ class _Lending:
         if self._zeroing.running:
             raise BenchRefused("busy", "zeroing")
         for role in self._channels.bound():
-            if self._walking(role):
+            if self._bench._walking(role):
                 raise BenchRefused("busy", role)
         for role in self._channels.bound():
             if self._levels.away(role) and (
@@ -87,38 +124,44 @@ class _Lending:
     def _declare_pause(self, event: threading.Event) -> None:
         """From here no bench run begins (`_rebind` looks again under the lock) and each
         agent ends its own; `event` is set when none is open. Caller holds the lock."""
-        self._paused = True
-        self._pause_event = event
-        for agent in list(self._agents.values()):
+        self.paused = True
+        self.pause_event = event
+        for agent in list(self._bench._agents.values()):
             agent.wake.set()
-        self._check_paused()
+        self.check_paused()
         self._notify.mark("roles", "ready")
 
     def resume_live(self) -> None:
         """Begin the bench runs again and go on with the readings; refused "in-run"
         while the instruments are on loan (`Loan.give_back` ends that)."""
         with self._lock:
-            if self._loan is not None:
+            if self.loan is not None:
                 raise BenchRefused("in-run")
             self._resume()
 
+    def clear_pause(self) -> None:
+        """The pause ends, whoever waited on it is not told (`close` uses this)."""
+        with self._lock:
+            self.paused = False
+            self.pause_event = None
+
     def _resume(self) -> None:
         with self._lock:
-            self._paused = False
-            self._pause_event = None
-            agents = list(self._agents.values())
+            self.clear_pause()
+            agents = list(self._bench._agents.values())
             for agent in agents:
                 agent.wake.set()
             self._notify.mark("roles", "ready")
 
-    def _check_paused(self) -> None:
+    def check_paused(self) -> None:
         with self._lock:
-            event = self._pause_event
+            event = self.pause_event
             if (
                 event is not None
-                and self._paused
+                and self.paused
                 and all(
-                    a.run_id is None and not a.beginning for a in self._agents.values()
+                    a.run_id is None and not a.beginning
+                    for a in self._bench._agents.values()
                 )
             ):
                 event.set()
@@ -155,9 +198,9 @@ class _Lending:
         event = threading.Event()
         with self._lock:
             self._life.check_open()
-            if self._loan is not None:
+            if self.loan is not None:
                 raise BenchRefused("lent")
-            if self._paused:
+            if self.paused:
                 raise BenchRefused("busy", "paused")
             bound = self._channels.bound()
             if not asked:
@@ -167,7 +210,7 @@ class _Lending:
                     raise BenchRefused("not-bound", role)
             for role in asked:
                 name = bound[role].instrument
-                if self._state_of(name) is not State.CONNECTED:
+                if self._bench._state_of(name) is not State.CONNECTED:
                     raise BenchRefused("not-connected", name)
             taking = self._check_kept(bound, asked)
             self._check_pausable(taking)
@@ -177,7 +220,7 @@ class _Lending:
             loan.waiting = event
             self._hold_lent(loan)
             try:
-                self._loan = loan
+                self.loan = loan
                 self._levels.drop_readings()  # the run's come in their place
                 self._declare_pause(event)
             except BaseException:
@@ -191,7 +234,7 @@ class _Lending:
                     raise BenchRefused("busy", "reclaimed")
                 lent = Loan(
                     self._loan_bench(loan),
-                    self._instruments,
+                    self._bench._instruments,
                     frozenset(
                         role for role in loan.roles if self._levels.is_accepted(role)
                     ),
@@ -202,7 +245,7 @@ class _Lending:
                     lambda run_id: self._expect(loan, run_id),
                     dict(loan.taken),
                 )
-                loan.unlisten = self._instruments.listen(
+                loan.unlisten = self._bench._instruments.listen(
                     on_notice=self._on_run_notice, on_request=self._on_run_request
                 )
         except BaseException:
@@ -231,15 +274,15 @@ class _Lending:
         or under way (`want` off on a connected instrument is a disconnect on its way).
         Caller holds the lock."""
         for name in sorted(names):
-            agent = self._agents.get(name)
+            agent = self._bench._agents.get(name)
             if agent is None or agent.ops or not agent.want:
                 raise BenchRefused("busy", name)
 
     def _hold_lent(self, loan: _Lent) -> None:
         """Hold the lent instruments in `Instruments` until the loan ends. Caller holds the lock."""
-        names = [self._agents[name].iname for name in sorted(loan.instruments)]
+        names = [self._bench._agents[name].iname for name in sorted(loan.instruments)]
         try:
-            self._instruments.hold(names)
+            self._bench._instruments.hold(names)
         except KeyError as error:
             raise BenchRefused("busy", str(error)) from None
         loan.held = names
@@ -267,7 +310,7 @@ class _Lending:
         for role in loan.roles:
             saved = self._channels.entry(role) or ProjectRole()
             info = self._channels.role_info(role)
-            state = self._limits_state(info)[1]
+            state = self._bench._limits_state(info)[1]
             limits = dict(saved.limits)
             if state == "incomplete":
                 if self._levels.is_accepted(role):
@@ -299,7 +342,7 @@ class _Lending:
         bench resumes, the loan's later `give_back` does nothing. `close()` then works as
         it does with any not-safe output."""
         with self._lock:
-            loan = self._loan
+            loan = self.loan
             if loan is None or loan.done:
                 return False
         try:
@@ -474,15 +517,15 @@ class _Lending:
     def _finish_loan(self, loan: _Lent) -> None:
         try:
             with self._lock:
-                if self._loan is loan:
-                    self._loan = None
+                if self.loan is loan:
+                    self.loan = None
                     self._resume()
         finally:
             with self._lock:
                 held, loan.held = loan.held, []
             try:
                 if held:
-                    self._instruments.release(held)
+                    self._bench._instruments.release(held)
             finally:
                 self._notify.mark("roles", "zero", "ready")
 
@@ -530,7 +573,7 @@ class _Lending:
             return
         changed = False
         with self._lock:
-            loan = self._loan
+            loan = self.loan
             if loan is None or loan.done or name not in loan.instruments:
                 return
             if run != loan.expected:  # not named yet, or another run's late notice
@@ -546,7 +589,7 @@ class _Lending:
         if method != "safe":
             return
         with self._lock:
-            loan = self._loan
+            loan = self.loan
             if loan is None or loan.done or name not in loan.instruments:
                 return
             loan.asked_safe.add(name)
@@ -603,3 +646,20 @@ class _Lending:
                     loan.after_safe[role] = float(value)
                 changed = True
         return changed
+
+    def check_lent_role(self, role: str) -> None:
+        """Refuse "in-run" what touches a role on loan, or any role on a lent instrument."""
+        loan = self.loan
+        if loan is None:
+            return
+        target = self._channels.target(role)
+        if role in loan.roles or (
+            target is not None and target.instrument in loan.instruments
+        ):
+            raise BenchRefused("in-run", role)
+
+    def check_lent(self, name: str | None) -> None:
+        """Refuse "in-run" what touches instrument `name`; None means every instrument."""
+        loan = self.loan
+        if loan is not None and (name is None or name in loan.instruments):
+            raise BenchRefused("in-run", name)

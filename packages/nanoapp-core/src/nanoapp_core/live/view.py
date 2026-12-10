@@ -91,9 +91,9 @@ class _Viewing:
             waiting.append(Reason("not-safe", entry.role))
         if self._zeroing.running:
             waiting.append(Reason("zeroing"))
-        if self._loan is not None:
+        if self._loans.loan is not None:
             waiting.append(Reason("in-run"))
-        elif self._paused:
+        elif self._loans.paused:
             waiting.append(Reason("paused"))
         if not shown:
             following = "add-instrument"
@@ -122,8 +122,8 @@ class _Viewing:
             drivers=self._drivers,
             zero=ZeroView(zero_state, tuple(not_safe), self._zeroing.zero_left()),
             problems=tuple(self._registry.problems) + tuple(self._live_problems()),
-            paused=self._paused and self._loan is None,
-            lent=self._loan is not None,
+            paused=self._loans.paused and self._loans.loan is None,
+            lent=self._loans.loan is not None,
             lists=lists,
         )
 
@@ -293,7 +293,7 @@ class _Viewing:
         target = self._channels.target(info.name)
         if target is None or not target.usable:
             return "not-bound", info.name
-        if self._zeroing.running or self._paused:
+        if self._zeroing.running or self._loans.paused:
             return "busy", info.name
         if self._state_of(target.instrument) is not State.CONNECTED:
             return "not-connected", target.instrument

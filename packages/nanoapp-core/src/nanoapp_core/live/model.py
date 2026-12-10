@@ -13,7 +13,7 @@ from nanoapp_core.instruments import Instruments, Status
 from nanoapp_core.live.channels import Channels
 from nanoapp_core.live.levels import Levels
 from nanoapp_core.live.life import Lifecycle
-from nanoapp_core.live.loans import _Lent
+from nanoapp_core.live.loans import Loans
 from nanoapp_core.live.notify import Notifier
 from nanoapp_core.live.registry import Registry
 from nanoapp_core.live.views import (
@@ -59,9 +59,6 @@ class _Model:
         self._found: list[search.Found] = []
         self._searched: list[search.Searched] = []
         self._drivers: tuple[search.DriverInfo, ...] = ()
-        self._paused = False
-        self._pause_event: threading.Event | None = None
-        self._loan: _Lent | None = None
         self._seam: Callable[[str, str], None] | None = None  # tests: hold an agent
         self._instruments: Instruments | None = None
         self._run_numbers = itertools.count(1)
@@ -81,6 +78,7 @@ class _Model:
         self._levels = Levels(self._lock, warning_seconds=warning_seconds)
         self._channels = Channels(self._lock, bench_path=bench_path, seed=seed)
         self._zeroing = Zeroing(self._lock)
+        self._loans = Loans(self._lock)
         self._wire_parts()
 
     def open(self) -> None:
@@ -117,23 +115,6 @@ class _Model:
         for name in self._channels.used_instruments():
             self._want_connected(self._agents[name])
         self._notify.mark("instruments", "roles", "ready", "problems")
-
-    def _check_lent_role(self, role: str) -> None:
-        """Refuse "in-run" what touches a role on loan, or any role on a lent instrument."""
-        loan = self._loan
-        if loan is None:
-            return
-        target = self._channels.target(role)
-        if role in loan.roles or (
-            target is not None and target.instrument in loan.instruments
-        ):
-            raise BenchRefused("in-run", role)
-
-    def _check_lent(self, name: str | None) -> None:
-        """Refuse "in-run" what touches instrument `name`; None means every instrument."""
-        loan = self._loan
-        if loan is not None and (name is None or name in loan.instruments):
-            raise BenchRefused("in-run", name)
 
     def _check_still(self, role: str) -> None:
         """The role may be changed: nothing walks it and nothing zeroes."""

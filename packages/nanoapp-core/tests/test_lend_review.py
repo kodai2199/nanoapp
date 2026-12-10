@@ -13,6 +13,7 @@ import pytest
 from nanoapp_core.errors import BenchRefused, Refused
 from nanoapp_core.instruments import Instruments
 from nanoapp_core.live import LiveBench
+from nanoapp_core.live.loans import Loans
 from nanoapp_core.runstate import RunResult, RunState
 
 HERE = Path(__file__).resolve().parent
@@ -171,7 +172,7 @@ def test_the_check_and_the_loan_are_one_step_under_the_lock(
     rig = bench_rig(make_rig, tmp_path)
     calls.clear()
     seen, racers = [], []
-    real = LiveBench._hold_lent
+    real = Loans._hold_lent
 
     def racer():
         try:
@@ -184,7 +185,7 @@ def test_the_check_and_the_loan_are_one_step_under_the_lock(
         racers[0].start()
         return real(self, loan)
 
-    monkeypatch.setattr(LiveBench, "_hold_lent", hold)
+    monkeypatch.setattr(Loans, "_hold_lent", hold)
     loan = rig.live.lend(BOTH)
     loan.expect("r1")
     racers[0].join(WAIT)
@@ -224,7 +225,7 @@ def test_whatever_fails_after_the_declare_undoes_the_loan(
     def fail(self, *args):
         raise error
 
-    monkeypatch.setattr(LiveBench, where, fail)
+    monkeypatch.setattr(Loans, where, fail)
     with pytest.raises(type(error)):
         rig.live.lend(BOTH)
     monkeypatch.undo()
@@ -379,7 +380,7 @@ def test_a_failure_recording_not_safe_still_ends_the_loan_and_marks_every_role(
     def broken(self, *args):
         raise RuntimeError("bookkeeping broke")
 
-    monkeypatch.setattr(LiveBench, "_note_not_safe", broken)
+    monkeypatch.setattr(Loans, "_note_not_safe", broken)
     loan.give_back(NOT_SAFE)  # never raises
     monkeypatch.undo()
     settled(rig)
@@ -401,7 +402,7 @@ def test_a_failure_while_resuming_still_releases_the_holds(
     def broken(self):
         raise RuntimeError("resume broke")
 
-    monkeypatch.setattr(LiveBench, "_resume", broken)
+    monkeypatch.setattr(Loans, "_resume", broken)
     loan.give_back(None)  # never raises
     assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
     assert not rig.view().lent
@@ -414,13 +415,13 @@ def test_two_give_backs_at_once_end_it_once(
     loan = rig.live.lend(BOTH)
     loan.expect("r1")
     noted = []
-    real = LiveBench._note_not_safe
+    real = Loans._note_not_safe
 
     def note(self, *args):
         noted.append(args)
         return real(self, *args)
 
-    monkeypatch.setattr(LiveBench, "_note_not_safe", note)
+    monkeypatch.setattr(Loans, "_note_not_safe", note)
     barrier = threading.Barrier(2)
 
     def give():

@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from nanoapp_core.live.bench import LiveBench
     from nanoapp_core.live.channels import Channels
     from nanoapp_core.live.life import Lifecycle
+    from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
     from nanoapp_core.live.zero import Zeroing
 
@@ -45,6 +46,7 @@ class Levels:
         bench: "LiveBench",
         channels: "Channels",
         life: "Lifecycle",
+        loans: "Loans",
         notify: "Notifier",
         zeroing: "Zeroing",
     ) -> None:
@@ -52,6 +54,7 @@ class Levels:
         self._bench = bench
         self._channels = channels
         self._life = life
+        self._loans = loans
         self._notify = notify
         self._zeroing = zeroing
 
@@ -271,7 +274,7 @@ class Levels:
         with self._lock:
             self._life.check_open()
             info = self._channels.role_info(role)
-            self._bench._check_lent_role(role)
+            self._loans.check_lent_role(role)
             self._bench._check_still(role)
             limits, state = self._bench._limits_state(info)
             for limit in limits:
@@ -289,7 +292,7 @@ class Levels:
         with self._lock:
             self._life.check_open()
             info = self._channels.role_info(role)
-            self._bench._check_lent_role(role)
+            self._loans.check_lent_role(role)
             self._bench._check_still(role)
             started = self._warned.get(role)
             if started is None:

@@ -108,7 +108,7 @@ def test_a_refused_start_leaves_the_last_run_with_its_experiment(
     control.refuse["start"] = RuntimeError("boom")
     run.start()
     until(lambda: control.called("start"), what="the start")
-    until(lambda: not run._starting, what="its end")
+    until(lambda: not run._start.going, what="its end")
     assert (run.runRef, run.runShown) == (REF, False)
 
 

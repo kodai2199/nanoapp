@@ -134,7 +134,7 @@
   <div class="space-y-2"><h3 class="text-lg font-bold">J · Bench model split (P7 and the core's smaller smells)</h3>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li><code class="p">live.py</code> becomes <code class="p">live/</code>: <code class="p">views.py</code> (the frozen views), <code class="p">limits.py</code> (pure parsing and rules), <code class="p">walk.py</code> (the stepping thread), <code class="p">bench.py</code> (the façade the app uses).</li>
-    <li>One small <code class="p">Service</code> helper for the core's threads (start, stop, join, named); validation of a run request once, at the entry; <code class="p">jsonio</code> for reading and writing JSON; <code class="p">_now</code> and <code class="p">_plain</code> once.</li>
+    <li>One small <code class="p">Service</code> helper for the core's threads (start, stop, join, named); a run request's checks at each gate it passes, because each reads state that moves between them (added to the queue, started, handed to the runner): not one validation at the entry; <code class="p">jsonio</code> for reading and writing JSON; <code class="p">_now</code> and <code class="p">_plain</code> once.</li>
   </ul></div>
 
   <div class="space-y-2"><h3 class="text-lg font-bold">K · Run bridge and big screens split (P7)</h3>

@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import tidy
-from nanoapp_core.record import RUN_FILE, read_json, write_json
+from nanoapp_core.record import RUN_FILE
+from nanoapp_core.jsonio import read_json, write_json
 
 from nanoapp.bridges import finder as finder_module
 from tests.bridges_support import Set, collect, make_project, make_run

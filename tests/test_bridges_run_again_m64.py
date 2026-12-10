@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp import _run_fake
-from nanoapp_core.record import read_json, write_json
+from nanoapp_core.jsonio import read_json, write_json
 from PySide6.QtCore import QCoreApplication
 
 from tests.bridges_support import until

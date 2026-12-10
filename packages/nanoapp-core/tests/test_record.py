@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 
+import nanoapp_core.jsonio as jsonio_module
 import nanoapp_core.record as record_module
 import pytest
 from nanoapp_core.record import (
@@ -24,10 +25,9 @@ from nanoapp_core.record import (
     local_offset,
     now_iso,
     read_journal,
-    read_json,
     read_log,
-    write_json,
 )
+from nanoapp_core.jsonio import read_json, write_json
 
 BASE = {"run": "r1", "name": "S12", "columns": [{"name": "vg", "unit": "V"}]}
 
@@ -114,8 +114,8 @@ def _flaky_replace(monkeypatch, failures):
             raise PermissionError(13, "in use")
         real(src, dst)
 
-    monkeypatch.setattr(record_module, "os", _Only(os, replace=replace))
-    monkeypatch.setattr(record_module, "time", _Only(time, sleep=pauses.append))
+    monkeypatch.setattr(jsonio_module, "os", _Only(os, replace=replace))
+    monkeypatch.setattr(jsonio_module, "time", _Only(time, sleep=pauses.append))
     return calls, pauses
 
 

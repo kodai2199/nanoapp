@@ -16,10 +16,9 @@ from nanoapp_core.record import (
     RUN_FILE,
     BenchSnapshot,
     RecordWriter,
-    read_json,
     read_log,
-    write_json,
 )
+from nanoapp_core.jsonio import read_json, write_json
 from nanoapp_core.table import (
     POINTS,
     RecordFormatError,

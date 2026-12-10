@@ -10,7 +10,8 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import compare as core_compare
-from nanoapp_core.record import RUN_FILE, read_json, write_json
+from nanoapp_core.record import RUN_FILE
+from nanoapp_core.jsonio import read_json, write_json
 from nanoapp_core.table import StoredRun
 
 from nanoapp.bridges import compare as compare_bridge

@@ -13,7 +13,8 @@ from typing import Any
 import pytest
 from nanoapp.bridges import compare as compare_bridge
 from nanoapp.bridges.compare import Compare
-from nanoapp_core.record import RUN_FILE, read_json, write_json
+from nanoapp_core.record import RUN_FILE
+from nanoapp_core.jsonio import read_json, write_json
 
 from tests.bridges_support import Set, until
 from tests.compare_support import compare_run

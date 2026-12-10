@@ -14,6 +14,8 @@ from nanoapp_sdk.transport import protocol as _protocol
 from nanoapp_sdk.transport.protocol import CallTimeout, Channel, ChannelClosed
 from nanoapp_sdk.tooling.manifest import ManifestError, Spec, spec_from_data
 
+from nanoapp_core.service import Service
+
 _TAIL_LINES = 20
 _DRAIN_WAIT = 2.0  # how long the watcher lets the pipes run dry after the process ended
 _REAP_WAIT = 5.0
@@ -99,7 +101,7 @@ class WorkerProcess:
         self._exited = (
             threading.Event()
         )  # set after the stderr drained, just before on_exit
-        self._stderr_thread: threading.Thread | None = None
+        self._stderr_thread: Service | None = None
 
     # state
 
@@ -174,16 +176,11 @@ class WorkerProcess:
             name=self.name,
         )
         self._channel.start()
-        self._stderr_thread = threading.Thread(
-            target=self._read_stderr,
-            args=(proc.stderr,),
-            name=f"{self.name}-stderr",
-            daemon=True,
+        self._stderr_thread = Service(
+            self._read_stderr, proc.stderr, name=f"{self.name}-stderr"
         )
         self._stderr_thread.start()
-        threading.Thread(
-            target=self._watch, name=f"{self.name}-watch", daemon=True
-        ).start()
+        Service(self._watch, name=f"{self.name}-watch").start()
         self._await_hello(hello_timeout)
         return self._accept_hello()
 
@@ -378,7 +375,7 @@ class WorkerProcess:
         # A grandchild that still holds a pipe would block close(): close only drained ones.
         if self._channel_closed.is_set() and proc.stdout is not None:
             self._close(proc.stdout)
-        if self._stderr_thread is not None and not self._stderr_thread.is_alive():
+        if self._stderr_thread is not None and not self._stderr_thread.alive:
             if proc.stderr is not None:
                 self._close(proc.stderr)
         if proc.stdin is not None:

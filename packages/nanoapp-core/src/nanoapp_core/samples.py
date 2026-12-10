@@ -16,14 +16,13 @@ Standard library and ``record`` only.
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 import threading
 from collections.abc import Mapping
 from pathlib import Path
 
-from nanoapp_core.record import write_json
+from nanoapp_core.jsonio import read_json, write_json
 
 __all__ = [
     "SAMPLES_FILE",
@@ -48,8 +47,7 @@ def _empty() -> dict:
 def _load(path: Path) -> tuple[dict, bool]:
     """`(data, damaged)`: the file's content, or an empty one when it is missing or unusable."""
     try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
+        data = read_json(path)
     except FileNotFoundError:
         return _empty(), False
     except (OSError, ValueError) as error:

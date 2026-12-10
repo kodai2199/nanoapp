@@ -22,7 +22,8 @@ from nanoapp_core.bench import (
     save_project,
     save_instruments,
 )
-from nanoapp_core.record import RUN_FILE, read_json
+from nanoapp_core.record import RUN_FILE
+from nanoapp_core.jsonio import read_json
 from nanoapp_core.runstate import RunState, RunResult
 
 HERE = Path(__file__).resolve().parent

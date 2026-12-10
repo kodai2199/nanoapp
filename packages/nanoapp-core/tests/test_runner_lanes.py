@@ -18,7 +18,8 @@ import pytest
 from nanoapp_core import runner as runner_module
 from nanoapp_core.actor import Lane
 from nanoapp_core.errors import Refused
-from nanoapp_core.record import JOURNAL, RUN_FILE, RecordWriter, read_journal, read_json
+from nanoapp_core.record import JOURNAL, RUN_FILE, RecordWriter, read_journal
+from nanoapp_core.jsonio import read_json
 from nanoapp_core.runner import Runner, RunSettings
 from nanoapp_core.runstate import BodyEnded, MadeSafe, Reached, RecordClosed
 from nanoapp_core.runstate import StartOver, StartRequested

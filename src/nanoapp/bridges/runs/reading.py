@@ -13,13 +13,8 @@ from nanoapp_core.datafolder import (
     is_run,
     name_parts_of,
 )
-from nanoapp_core.record import (
-    RUN_FILE,
-    BenchSnapshot,
-    Inputs,
-    read_json,
-    read_record,
-)
+from nanoapp_core.record import RUN_FILE, BenchSnapshot, Inputs, read_record
+from nanoapp_core.jsonio import read_json
 from nanoapp_core.table import StoredRun, open_run
 
 from nanoapp.bridges.context import AppContext

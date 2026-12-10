@@ -21,10 +21,9 @@ from nanoapp_core.record import (
     check_format,
     now_iso,
     read_journal,
-    read_json,
     read_log,
-    write_json,
 )
+from nanoapp_core.jsonio import read_json, write_json
 
 POINTS = "points.parquet"
 _RECORD_KEY = b"nanoapp.run"

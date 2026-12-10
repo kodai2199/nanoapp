@@ -535,7 +535,8 @@ def _build_sample(
     from dataclasses import replace
 
     from nanoapp_core.datafolder import DataFolder
-    from nanoapp_core.record import RECORD_FORMAT, write_json
+    from nanoapp_core.jsonio import write_json
+    from nanoapp_core.record import RECORD_FORMAT
 
     data_folder = DataFolder(data)
     for name, projects in _SAMPLE.items():
@@ -624,7 +625,7 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
         _wait(lambda: sheet.property("opened"), "the settings sheet did not open")
         sheet.setProperty("section", step[8:])
     elif step == "refuse-folder":
-        from nanoapp_core.record import write_json
+        from nanoapp_core.jsonio import write_json
         from PySide6.QtCore import QUrl
 
         refused = (work or Path()) / "file"
@@ -906,7 +907,7 @@ def _draw_steps(
 
     data = work / "data"
     if view.sample == "warning":
-        from nanoapp_core.record import write_json
+        from nanoapp_core.jsonio import write_json
 
         write_json(work / "file", {})  # a file where the data folder should be
         data = work / "file" / "data"

@@ -22,6 +22,7 @@ from collections.abc import Callable
 from typing import Protocol
 
 from nanoapp_core.plugins import current_system
+from nanoapp_core.service import Service
 
 __all__ = ["Hold", "SleepWatch", "keep_awake"]
 
@@ -143,7 +144,7 @@ def _windows(windll) -> tuple[Hold | None, str | None]:
             except Exception:
                 pass
 
-    thread = threading.Thread(target=hold, name="keep-awake", daemon=True)
+    thread = Service(hold, name="keep-awake")
     thread.start()
     if not ready.wait(_THREAD_WAIT):
         stop.set()
@@ -173,7 +174,7 @@ class _ChildHold:
         self._on_lost = on_lost
         self._lock = threading.Lock()
         self._released = False
-        self._watcher = threading.Thread(target=self._watch, name=_WATCHER, daemon=True)
+        self._watcher = Service(self._watch, name=_WATCHER)
 
     def start(self) -> None:
         self._watcher.start()
@@ -214,15 +215,12 @@ class _ChildHold:
             proc.terminate()
         except Exception:
             pass
-        mine = self._watcher is threading.current_thread()
-        if not mine and self._watcher.is_alive():
+        if not self._watcher.join(_STOP):
+            try:
+                proc.kill()
+            except Exception:
+                pass
             self._watcher.join(_STOP)
-            if self._watcher.is_alive():
-                try:
-                    proc.kill()
-                except Exception:
-                    pass
-                self._watcher.join(_STOP)
         _close(proc.stderr)
 
 

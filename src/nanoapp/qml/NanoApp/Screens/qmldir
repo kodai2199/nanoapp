@@ -20,6 +20,10 @@ BenchDialogs 1.0 Bench/BenchDialogs.qml
 BenchRefusal 1.0 Bench/BenchRefusal.qml
 ExperimentsScreen 1.0 ExperimentsScreen.qml
 OverviewScreen 1.0 OverviewScreen.qml
+OverviewState 1.0 Overview/OverviewState.qml
+OverviewBenchCard 1.0 Overview/OverviewBenchCard.qml
+OverviewExperimentsCard 1.0 Overview/OverviewExperimentsCard.qml
+OverviewRunsCard 1.0 Overview/OverviewRunsCard.qml
 ExperimentPage 1.0 ExperimentPage.qml
 ExperimentState 1.0 Experiment/ExperimentState.qml
 ExperimentRoles 1.0 Experiment/ExperimentRoles.qml

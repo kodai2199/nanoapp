@@ -4095,23 +4095,7 @@
     </message>
 </context>
 <context>
-    <name>OverviewScreen</name>
-    <message>
-        <source>Open runs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>projects</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>cards</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>sections</source>
-        <translation type="unfinished"></translation>
-    </message>
+    <name>OverviewBenchCard</name>
     <message>
         <source>Bench</source>
         <translation type="unfinished"></translation>
@@ -4124,6 +4108,9 @@
         <source>Open bench</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>OverviewExperimentsCard</name>
     <message>
         <source>Experiments</source>
         <translation type="unfinished"></translation>
@@ -4140,8 +4127,19 @@
         <source>Choose experiment</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>OverviewRunsCard</name>
+    <message>
+        <source>Open runs</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Runs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4154,6 +4152,21 @@
     </message>
     <message>
         <source>Show the run</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>OverviewScreen</name>
+    <message>
+        <source>projects</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>cards</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>sections</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

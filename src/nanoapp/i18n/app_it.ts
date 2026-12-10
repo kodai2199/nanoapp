@@ -4095,23 +4095,7 @@
     </message>
 </context>
 <context>
-    <name>OverviewScreen</name>
-    <message>
-        <source>Open runs</source>
-        <translation>Apri le misure</translation>
-    </message>
-    <message>
-        <source>projects</source>
-        <translation>progetti</translation>
-    </message>
-    <message>
-        <source>cards</source>
-        <translation>schede</translation>
-    </message>
-    <message>
-        <source>sections</source>
-        <translation>sezioni</translation>
-    </message>
+    <name>OverviewBenchCard</name>
     <message>
         <source>Bench</source>
         <translation>Banco di misura</translation>
@@ -4124,6 +4108,9 @@
         <source>Open bench</source>
         <translation>Apri il banco</translation>
     </message>
+</context>
+<context>
+    <name>OverviewExperimentsCard</name>
     <message>
         <source>Experiments</source>
         <translation>Esperimenti</translation>
@@ -4140,9 +4127,20 @@
         <source>Choose experiment</source>
         <translation>Scegli un esperimento</translation>
     </message>
+</context>
+<context>
+    <name>OverviewRunsCard</name>
+    <message>
+        <source>Open runs</source>
+        <translation>Apri le misure</translation>
+    </message>
     <message>
         <source>Runs</source>
         <translation>Misure</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
     </message>
     <message>
         <source>Latest runs</source>
@@ -4155,6 +4153,21 @@
     <message>
         <source>Show the run</source>
         <translation>Mostra la misura</translation>
+    </message>
+</context>
+<context>
+    <name>OverviewScreen</name>
+    <message>
+        <source>projects</source>
+        <translation>progetti</translation>
+    </message>
+    <message>
+        <source>cards</source>
+        <translation>schede</translation>
+    </message>
+    <message>
+        <source>sections</source>
+        <translation>sezioni</translation>
     </message>
 </context>
 <context>

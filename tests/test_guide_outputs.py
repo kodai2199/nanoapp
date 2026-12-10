@@ -103,6 +103,10 @@ def test_the_stop_the_pacing_page_shows_is_what_ctrl_c_prints() -> None:
         stderr=subprocess.PIPE,
         text=True,
         env=ENV,
+        # A run started in the background (`cmd &`, a CI job) has SIGINT ignored, and a
+        # child inherits that: Python then installs no KeyboardInterrupt handler and
+        # the run goes on to "done". Ctrl+C is what is under test, so give it back.
+        preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
     )
     watchdog = threading.Timer(120, proc.kill)
     watchdog.start()

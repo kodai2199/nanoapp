@@ -290,6 +290,26 @@ def test_every_state_of_the_bench_screen_has_a_picture() -> None:
         assert shots.VIEWS[name].bench == state, name
 
 
+def test_a_click_on_an_item_below_a_small_window_scrolls_to_it(
+    qapp: object, tmp_path: Path
+) -> None:
+    """`bench-warning` clicks a button the 960x600 window shows only once the page has scrolled."""
+    from PySide6.QtGui import QImage
+
+    out = tmp_path / "pictures"
+    done = run(
+        str(out), "--only", "bench-warning", "--size", "960x600", tmp_path=tmp_path
+    )
+    assert done.returncode == 0, done.stderr
+    assert sorted(p.name for p in out.iterdir()) == sorted(
+        f"bench-warning-{scheme}-{language}.png"
+        for scheme in ("light", "dark")
+        for language in ("en", "it")
+    )
+    image = QImage(str(out / "bench-warning-light-en.png"))
+    assert (image.width(), image.height()) == (960, 600)
+
+
 def test_every_bench_view_is_drawn_in_each_scheme_and_language(
     qapp: object, tmp_path: Path
 ) -> None:

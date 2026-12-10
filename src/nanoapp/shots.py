@@ -586,7 +586,20 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
         item = _find(window, step[6:], visible=True)
         if item is None:
             raise ShotTimeout(f"step {step!r}: no visible item has that name")
-        spot = item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
+
+        def centre() -> QPointF:
+            return item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
+
+        def in_window() -> bool:
+            return (
+                0 <= centre().x() < window.width()
+                and 0 <= centre().y() < window.height()
+            )
+
+        if not in_window():  # a small window: the screen scrolls to what takes focus
+            item.forceActiveFocus(Qt.FocusReason.TabFocusReason)
+            _wait(in_window, f"step {step!r}: the item did not scroll into view")
+        spot = centre()
         QTest.mouseClick(
             window,
             Qt.MouseButton.LeftButton,

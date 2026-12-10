@@ -20,6 +20,7 @@ from nanoapp_core import environments, plugins
 from nanoapp_core.bench import Bench, Instrument
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
+from nanoapp_core.service import Service
 from nanoapp_core.worker import (
     WorkerDied,
     WorkerProcess,
@@ -194,7 +195,7 @@ class Instruments:
         self._delivering = False
         self._closed = False
         self._wake = threading.Event()
-        self._checker: threading.Thread | None = None
+        self._checker: Service | None = None
 
     # reading
 
@@ -724,9 +725,7 @@ class Instruments:
         with self._lock:
             if self._checker is not None or self._closed:
                 return
-            self._checker = threading.Thread(
-                target=self._check_loop, name="instruments-check", daemon=True
-            )
+            self._checker = Service(self._check_loop, name="instruments-check")
             self._checker.start()
 
     def _check_loop(self) -> None:
@@ -821,7 +820,7 @@ class Instruments:
             finally:
                 slot.op.release()
         checker = self._checker
-        if checker is not None and checker is not threading.current_thread():
+        if checker is not None:
             checker.join(5.0)
 
     def __enter__(self) -> "Instruments":

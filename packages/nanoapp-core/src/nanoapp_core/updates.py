@@ -17,12 +17,13 @@ import re
 import shlex
 import subprocess
 import sys
-import tempfile
 import tomllib
 import urllib.request
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
+
+from nanoapp_core.jsonio import read_json, write_json
 
 REPO = "kodai2199/nanoapp"
 WINGET_ID = "kodai2199.NanoApp"  # scripts/package_manifests.py PACKAGE_ID; tests/test_packages.py checks they agree
@@ -134,29 +135,19 @@ def newest(releases: list[dict]) -> Release | None:
 
 def _read_state(state_file: Path) -> dict:
     try:
-        data = json.loads(state_file.read_text(encoding="utf-8"))
+        data = read_json(state_file)
     except OSError, ValueError:
         return {}
     return data if isinstance(data, dict) else {}
 
 
 def _write_state(state_file: Path, state: dict) -> None:
-    """Atomic: a temp file beside it, then a replace. A folder that cannot be written is ignored."""
-    temp = None
+    """Atomic (see ``write_json``). A folder that cannot be written is ignored."""
     try:
         state_file.parent.mkdir(parents=True, exist_ok=True)
-        fd, temp = tempfile.mkstemp(
-            dir=state_file.parent, prefix=".update-", suffix=".tmp"
-        )
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(state, handle)
-        os.replace(temp, state_file)
+        write_json(state_file, state)
     except OSError:
-        if temp is not None:
-            try:
-                os.unlink(temp)
-            except OSError:
-                pass
+        pass
 
 
 def _text(state: dict, key: str) -> str:

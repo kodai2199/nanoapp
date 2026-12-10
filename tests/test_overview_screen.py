@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtQml import QQmlEngine, QQmlExpression
 
 from tests.bridges_support import until
 from tests.experiments_screen_support import ExperimentsScreen, Make
@@ -256,6 +257,30 @@ def test_a_run_ending_leaves_the_checklist_without_a_reload(
     assert not shown_(screen, "benchStep")
     assert screen.find("benchCard").property("number") == 0
     assert len(screen.items("latestRun")) == 1
+
+
+def test_a_long_run_name_loses_its_middle_not_its_end(overview: Overview) -> None:
+    """Runs of one experiment share the start of their names: the end tells them apart."""
+    screen = overview()
+    shown = screen.shown
+    data_folder = shown.context.data_folder
+    user = data_folder.users()[0]
+    name = "Tensione di soglia, campione chip 4, giornata di misura 12 · ripetizione 3"
+    quick_run(
+        data_folder.project_folder(user, "g") / "run2", experiment=TRANSFER, name=name
+    )
+    shown.bridges.runs.reload()
+    shown.wait_until(lambda: shown.bridges.runs.runCount == 2, "the run counted")
+    shown.wait_until(
+        lambda: any(h.property("text") == name for h in screen.items("latestRunName")),
+        "the long name listed",
+    )
+    label = next(h for h in screen.items("latestRunName") if h.property("text") == name)
+    item = label.item()
+    # The enum itself does not cross to Python: ask QML (Text.ElideMiddle is 2).
+    middle = QQmlExpression(QQmlEngine.contextForObject(item), item, "elide === 2")
+    assert middle.evaluate()[0] is True
+    assert label.property("truncated")
 
 
 # Use these parameters.

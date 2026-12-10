@@ -7,7 +7,8 @@ import json
 from pathlib import Path
 
 import pytest
-from nanoapp_core.record import RECORD_FORMAT, read_json
+from nanoapp_core.record import RECORD_FORMAT
+from nanoapp_core.jsonio import read_json
 from PySide6.QtCore import QCoreApplication, QEvent
 
 from tests.bridges_support import until

@@ -21,7 +21,8 @@ import pytest
 import shiboken6
 from nanoapp_core.live.views import BenchView, Reason, SearchView, ZeroView
 from nanoapp_core.names import SystemFolders
-from nanoapp_core.record import RECORD_FORMAT, write_json
+from nanoapp_core.record import RECORD_FORMAT
+from nanoapp_core.jsonio import write_json
 
 from nanoapp.bridges import trash
 from nanoapp.bridges.bench import Bench

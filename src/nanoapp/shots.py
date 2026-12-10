@@ -535,7 +535,8 @@ def _build_sample(
     from dataclasses import replace
 
     from nanoapp_core.datafolder import DataFolder
-    from nanoapp_core.record import RECORD_FORMAT, write_json
+    from nanoapp_core.jsonio import write_json
+    from nanoapp_core.record import RECORD_FORMAT
 
     data_folder = DataFolder(data)
     for name, projects in _SAMPLE.items():
@@ -588,7 +589,20 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
         item = _find(window, step[6:], visible=True)
         if item is None:
             raise ShotTimeout(f"step {step!r}: no visible item has that name")
-        spot = item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
+
+        def centre() -> QPointF:
+            return item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
+
+        def in_window() -> bool:
+            return (
+                0 <= centre().x() < window.width()
+                and 0 <= centre().y() < window.height()
+            )
+
+        if not in_window():  # a small window: the screen scrolls to what takes focus
+            item.forceActiveFocus(Qt.FocusReason.TabFocusReason)
+            _wait(in_window, f"step {step!r}: the item did not scroll into view")
+        spot = centre()
         QTest.mouseClick(
             window,
             Qt.MouseButton.LeftButton,
@@ -611,7 +625,7 @@ def _step(window, step: str, work: Path | None = None) -> None:  # noqa: ANN001
         _wait(lambda: sheet.property("opened"), "the settings sheet did not open")
         sheet.setProperty("section", step[8:])
     elif step == "refuse-folder":
-        from nanoapp_core.record import write_json
+        from nanoapp_core.jsonio import write_json
         from PySide6.QtCore import QUrl
 
         refused = (work or Path()) / "file"
@@ -893,7 +907,7 @@ def _draw_steps(
 
     data = work / "data"
     if view.sample == "warning":
-        from nanoapp_core.record import write_json
+        from nanoapp_core.jsonio import write_json
 
         write_json(work / "file", {})  # a file where the data folder should be
         data = work / "file" / "data"
@@ -1191,6 +1205,15 @@ def _arrived(plot: dict, points: int) -> bool:
     return plot["feed"].count == points
 
 
+def _draw_plots(run) -> None:  # noqa: ANN001
+    """Make every curve draw what it holds now. A feed redraws on a timer (ten times a second at most),
+    so with the points in, a curve may still show its earlier line and marks, and a family's others
+    wait for the next tick to take the axes the last curve moved: the picture caught between."""
+    for plot in run.plots:
+        for feed in (plot["feed"], *(s["feed"] for s in plot["series"])):
+            feed.flush()
+
+
 def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  # noqa: ANN001
     """Wait for what a step of a run view starts: the section and its offers, the page (the
     experiment open and the fake's run, points, log and queue told), the leaving question,
@@ -1230,6 +1253,7 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
             lambda: all(_arrived(p, scene.view.points) for p in run.plots),
             "the points did not arrive",
         )
+        _draw_plots(run)
         _wait(lambda: _map_drawn(window, run), "the map did not draw its cells")
         _wait(
             lambda: bridges.queue.waiting == scene.queue.waiting,

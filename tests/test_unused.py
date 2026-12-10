@@ -134,7 +134,7 @@ def used_components() -> set[str]:
     names = set(qmldir_components())
     texts = {path.stem: text for path, text in files.items() if path.parent == CONTROLS}
     screens = " ".join(
-        text for path, text in files.items() if path.parent.name == "Screens"
+        text for path, text in files.items() if "Screens" in path.relative_to(QML).parts
     )
     python = " ".join(app_python().values())
     found = (words(screens) | words(python)) & names

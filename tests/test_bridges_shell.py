@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp.bridges.context import AppContext
-from nanoapp_core.record import write_json
+from nanoapp_core.jsonio import write_json
 from nanoapp_core.settings import AppSettings
 from nanoapp_core.datafolder import SETTINGS, DataFolder
 

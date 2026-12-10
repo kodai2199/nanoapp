@@ -360,7 +360,8 @@ def record_run(
     sample: str = "",
 ) -> Path:
     """A run folder with the record the core reads (`last_parameters`, `Runs`)."""
-    from nanoapp_core.record import RECORD_FORMAT, write_json
+    from nanoapp_core.jsonio import write_json
+    from nanoapp_core.record import RECORD_FORMAT
 
     folder.mkdir(parents=True, exist_ok=True)
     write_json(

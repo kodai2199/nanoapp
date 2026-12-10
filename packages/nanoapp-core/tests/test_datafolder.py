@@ -9,13 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core.record import (
-    RECORD_FORMAT,
-    RUN_FILE,
-    RecordWriter,
-    read_json,
-    write_json,
-)
+from nanoapp_core.record import RECORD_FORMAT, RUN_FILE, RecordWriter
+from nanoapp_core.jsonio import read_json, write_json
 from nanoapp_core.datafolder import (
     LANDINGS,
     SETTINGS,

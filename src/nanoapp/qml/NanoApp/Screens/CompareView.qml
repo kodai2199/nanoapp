@@ -103,7 +103,7 @@ FocusScope {
             onCrumbPicked: root.back()
             crumbs: [qsTr("Runs"), qsTr("Compare · %1 runs").arg(Compare.count)]
             title: qsTr("Compare runs")
-            subtitle: Compare.runs.join(" · ")
+            subtitle: Compare.runs.join(", ")
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
 

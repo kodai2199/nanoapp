@@ -26,13 +26,8 @@ from nanoapp_core import names, samples, table
 from nanoapp_core.datafolder import RunSummary, _subfolders, _summary, is_run
 from nanoapp_core.errors import Refused
 from nanoapp_core.plugins import Plugin, PluginNotFound, resolve, suggested_refs
-from nanoapp_core.record import (
-    RUN_FILE,
-    Input,
-    Inputs,
-    read_json,
-    read_record,
-)
+from nanoapp_core.record import RUN_FILE, Input, Inputs, read_record
+from nanoapp_core.jsonio import read_json
 from nanoapp_core.runner import Runner, SaveTo
 from nanoapp_core.table import StoredRun
 

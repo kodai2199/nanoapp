@@ -14,7 +14,8 @@ from pathlib import Path
 
 from nanoapp_core import compare as core_compare
 from nanoapp_core.datafolder import is_run, name_parts_of
-from nanoapp_core.record import RUN_FILE, RecordFormatError, read_json, read_record
+from nanoapp_core.record import RUN_FILE, RecordFormatError, read_record
+from nanoapp_core.jsonio import read_json
 from nanoapp_core.table import StoredRun
 from PySide6.QtCore import Property, QObject, Signal, Slot
 

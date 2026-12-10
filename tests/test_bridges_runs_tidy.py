@@ -11,7 +11,7 @@ import pytest
 from nanoapp_core import tidy
 from tests.runs_support import runs_module
 from nanoapp.bridges.runs.tidying import Tidy
-from nanoapp_core.record import read_json
+from nanoapp_core.jsonio import read_json
 from PySide6.QtCore import QObject, Signal
 
 from tests.bridges_support import make_project, until

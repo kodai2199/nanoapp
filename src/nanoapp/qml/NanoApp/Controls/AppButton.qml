@@ -21,6 +21,8 @@ Button {
     property bool large: false
     // A small one (an action inside a card): shorter, smaller type.
     property bool small: false
+    // Where a text too long for the room is cut: at the end, or (Text.ElideMiddle) in the middle where the end tells names apart.
+    property int elide: Text.ElideRight
 
     readonly property bool dimmed: !enabled
     readonly property bool hot: hovered && !busy
@@ -110,7 +112,7 @@ Button {
             text: control.text
             font: control.font
             color: control.foreground
-            elide: Text.ElideRight
+            elide: control.elide
             verticalAlignment: Text.AlignVCenter
             Layout.alignment: Qt.AlignVCenter
             Layout.fillWidth: true

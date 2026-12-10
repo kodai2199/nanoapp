@@ -88,7 +88,7 @@ class _Lending:
         for agent in list(self._agents.values()):
             agent.wake.set()
         self._check_paused()
-        self._mark("roles", "ready")
+        self._notify.mark("roles", "ready")
 
     def resume_live(self) -> None:
         """Begin the bench runs again and go on with the readings; refused "in-run"
@@ -105,7 +105,7 @@ class _Lending:
             agents = list(self._agents.values())
             for agent in agents:
                 agent.wake.set()
-            self._mark("roles", "ready")
+            self._notify.mark("roles", "ready")
 
     def _check_paused(self) -> None:
         with self._lock:
@@ -477,7 +477,7 @@ class _Lending:
                 if held:
                     self._instruments.release(held)
             finally:
-                self._mark("roles", "zero", "ready")
+                self._notify.mark("roles", "zero", "ready")
 
     @staticmethod
     def _unsafe_names(loan: _Lent, texts: Iterable[str]) -> set[str]:
@@ -531,7 +531,7 @@ class _Lending:
             for item in items:
                 changed = self._take_reading(loan, name, item) or changed
         if changed:
-            self._mark("roles", "readings", "zero", "ready")
+            self._notify.mark("roles", "readings", "zero", "ready")
 
     def _on_run_request(self, name: str, method: str) -> None:
         """A request goes to a lent instrument: from the run's `safe`, the notices that

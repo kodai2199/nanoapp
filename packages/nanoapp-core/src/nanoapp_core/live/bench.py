@@ -56,6 +56,9 @@ class LiveBench(
     (`_kind_for`, `_zero_of`, `_kept_for`, `_set_out`, `_clear_kept`, ...): what it needs
     is computed before the `plock` is taken, or read from the agent, which its own thread owns."""
 
+    def _wire_parts(self) -> None:
+        """Tell each part which others it calls."""
+
     @property
     def instruments(self) -> Instruments:
         """The instruments, for the run screen: it runs on the same connections."""
@@ -88,7 +91,7 @@ class LiveBench(
             waiter = self._closing
             self._closing = True
         if waiter:
-            if threading.current_thread() is not self._notifier:
+            if not self._notify.on_thread():
                 self._closed_event.wait(max(0.0, deadline - time.monotonic()))
             if self._result is not None:
                 return self._answer()
@@ -178,11 +181,5 @@ class LiveBench(
         for thread in threads:
             if thread is not threading.current_thread():
                 thread.join(max(0.0, until - time.monotonic()))
-        self._silent = True
-        self._notify_wake.set()
-        if self._notify_lock.acquire(timeout=1.0):  # a call in progress ends first
-            self._notify_lock.release()
-        notifier = self._notifier
-        if notifier is not None and notifier is not threading.current_thread():
-            notifier.join(1.0)
+        self._notify.stop()
         return report

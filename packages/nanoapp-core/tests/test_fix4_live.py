@@ -133,7 +133,7 @@ def test_a_zero_beginning_does_not_deadlock_a_view_that_rebuilds(make_rig):
     def view():
         with live._lock:
             go.set()
-            live._version += 1  # force a rebuild: `_role_view` takes the plock
+            live._notify.bump()  # force a rebuild: `_role_view` takes the plock
             live._cache = None
             live.view()
         done.set()
@@ -161,7 +161,7 @@ def test_zero_against_view_from_another_thread_ends_in_bounded_time(make_rig):
         try:
             while not stop.is_set():
                 with live._lock:
-                    live._version += 1  # a rebuild each time
+                    live._notify.bump()  # a rebuild each time
                 live.view()
         except BaseException as error:  # noqa: BLE001
             errors.append(error)

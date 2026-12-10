@@ -182,7 +182,7 @@ class _Walking:
             self._finish_zero_early(a)
         except Exception:
             pass
-        self._mark("instruments", "problems", "roles", "ready", "zero")
+        self._notify.mark("instruments", "problems", "roles", "ready", "zero")
 
     def _tend(self, a: _Agent) -> float | None:
         """Do the next thing this instrument needs; the delay before the next, or None."""
@@ -235,7 +235,7 @@ class _Walking:
             for role in roles:
                 del self._readings[role]
         if roles:
-            self._mark("readings")
+            self._notify.mark("readings")
 
     def _on(self, role: str, a: _Agent) -> bool:
         target = self._target(role)
@@ -273,7 +273,7 @@ class _Walking:
         a.failed = None
         a.run_error = None
         if not wanted:
-            self._mark("roles", "ready", "problems")
+            self._notify.mark("roles", "ready", "problems")
             return
         run_id = f"bench-{next(self._run_numbers)}"
         if self._seam is not None:
@@ -304,14 +304,14 @@ class _Walking:
                         pass
                 a.failed = signature
                 a.run_error = (a.name, getattr(error, "message", None) or str(error))
-                self._mark("problems", "roles", "ready")
+                self._notify.mark("problems", "roles", "ready")
                 return
             if self._seam is not None:
                 self._seam("begun", a.name)
             a.run_id, a.signature, a.bindings = run_id, signature, wanted
             a.last_set.update(keep)
             a.tick = True
-            self._mark("roles", "ready")
+            self._notify.mark("roles", "ready")
         finally:
             with self._lock:
                 a.beginning = False
@@ -366,7 +366,7 @@ class _Walking:
             ):
                 return  # the role moved, or the bench paused, while it answered
             self._readings[role] = values
-        self._mark("readings")
+        self._notify.mark("readings")
 
     def _set_out(self, role: str, value: float) -> None:
         with self._lock:
@@ -377,7 +377,7 @@ class _Walking:
                 self._zero_not_safe = [
                     entry for entry in self._zero_not_safe if entry.role != role
                 ]
-        self._mark("roles", "zero", "ready")
+        self._notify.mark("roles", "zero", "ready")
 
     def _walking(self, role: str) -> bool:
         """The role has a walk (by hand, stopping or zeroing) in progress."""
@@ -436,7 +436,7 @@ class _Walking:
                 left = max(0.0, a.due.get(role, 0.0) - self._clock())
                 delay = left if delay is None else min(delay, left)
         if sent:
-            self._mark("roles", "ready")
+            self._notify.mark("roles", "ready")
             with a.plock:
                 moving = list(a.walks)
             self._read_all(a, besides=moving)
@@ -472,7 +472,7 @@ class _Walking:
                     a.beyond.add(role)
                 if walk.zero or a.zero_active:
                     a.zero_failed.setdefault(role, reason)
-            self._mark("problems")
+            self._notify.mark("problems")
             return False
 
     def _step(self, a: _Agent, role: str, walk: _Walk, kind: KindSpec) -> bool:
@@ -553,7 +553,7 @@ class _Walking:
             self._lost_why[role] = reason
             self._out.pop(role, None)
         a.last_set.pop(role, None)
-        self._mark("roles", "zero", "ready")
+        self._notify.mark("roles", "zero", "ready")
 
     def set(self, role: str, text: str) -> None:
         """Walk the role's channel to a voltage, under its limits; returns at once."""
@@ -579,7 +579,7 @@ class _Walking:
                 agent.walks[role] = _Walk(value, "walking", limits, takes_over=True)
                 agent.walk_errors.pop(role, None)
         agent.wake.set()
-        self._mark("roles", "problems")
+        self._notify.mark("roles", "problems")
 
     def stop(self, role: str) -> None:
         """Bring the channel back to zero: a walk ends and walks back; a channel the
@@ -616,4 +616,4 @@ class _Walking:
                 with agent.plock:
                     agent.walks[role] = _Walk(self._zero_of(role), "stopping", limits)
         agent.wake.set()
-        self._mark("roles")
+        self._notify.mark("roles")

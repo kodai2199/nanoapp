@@ -1,6 +1,5 @@
 """The picture the bench gives its owner: `view()` built from the model, and the call to `on_change`."""
 
-import time
 from collections.abc import Mapping, Sequence
 
 from nanoapp_core.bench import Instrument
@@ -27,8 +26,6 @@ from nanoapp_core.live.views import (
 )
 from nanoapp_core.live.walk import _Walk
 
-_GAP = 0.05  # least time between two `on_change` calls: at most 20 a second
-
 
 class _Viewing:
     """`view()` and the owner's notifications."""
@@ -38,12 +35,12 @@ class _Viewing:
         with self._lock:
             if (
                 self._cache is None
-                or self._cache_version != self._version
+                or self._cache_version != self._notify.version
                 or self._warned
                 or self._timed()
             ):
                 self._cache = self._build()
-                self._cache_version = self._version
+                self._cache_version = self._notify.version
             return self._cache
 
     def _timed(self) -> bool:
@@ -424,33 +421,6 @@ class _Viewing:
             label=self._labels.get(info.role or info.name),
         )
 
-    def _mark(self, *parts: str) -> None:
-        with self._lock:
-            self._version += 1
-            self._pending.update(parts)
-        self._notify_wake.set()
-
-    def _notify_loop(self) -> None:
-        last = 0.0
-        while True:
-            self._notify_wake.wait()
-            gap = _GAP - (time.monotonic() - last)
-            if gap > 0:
-                time.sleep(gap)  # coalesces: a flood of changes is one call
-            with self._notify_lock:
-                if self._silent:
-                    return
-                with self._lock:
-                    parts = frozenset(self._pending)
-                    self._pending.clear()
-                    self._notify_wake.clear()
-                if parts:
-                    try:
-                        self._on_change(parts)
-                    except Exception:
-                        pass
-            last = time.monotonic()
-
     def _on_status(self, status: Status) -> None:
         with self._lock:
             self._status[status.name] = status
@@ -459,7 +429,7 @@ class _Viewing:
                 self._note_lost(status.name)
         for agent in agents:
             agent.wake.set()
-        self._mark("instruments", "ready")
+        self._notify.mark("instruments", "ready")
 
     def _note_lost(self, name: str) -> None:
         """An instrument was lost: say so for every channel it left away from zero."""

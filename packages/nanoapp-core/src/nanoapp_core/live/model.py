@@ -20,6 +20,7 @@ from nanoapp_core.live.limits import (
     _limit_error,
 )
 from nanoapp_core.live.loans import _Lent
+from nanoapp_core.live.notify import Notifier
 from nanoapp_core.live.records import _Kept, _RoleInfo, _Target
 from nanoapp_core.live.views import (
     BenchView,
@@ -58,7 +59,6 @@ class _Model:
         self._bench_path = Path(bench_path)
         self._plugins = sorted(plugins, key=lambda p: p.name)
         self._simulated = simulated
-        self._on_change = on_change
         self._seed = list(seed)
         self._read_every = read_every
         self._warning_seconds = warning_seconds
@@ -117,14 +117,10 @@ class _Model:
         self._threads: list[threading.Thread] = []
         self._removing: dict[str, threading.Event] = {}  # names being removed
 
-        self._version = 0
         self._cache: BenchView | None = None
         self._cache_version = -1
-        self._pending: set[str] = set()
-        self._notify_wake = threading.Event()
-        self._notify_lock = threading.RLock()
-        self._silent = False
-        self._notifier: threading.Thread | None = None
+        self._notify = Notifier(self._lock, on_change=on_change)
+        self._wire_parts()
 
     def open(self) -> None:
         """Load the two files (a damaged one is kept as `.damaged`), seed the project's,
@@ -166,15 +162,12 @@ class _Model:
             env=self._env,
         )
         self._status = dict(self._instruments.all())
-        self._notifier = threading.Thread(
-            target=self._notify_loop, name="livebench-notify", daemon=True
-        )
-        self._notifier.start()
+        self._notify.start()
         for name in shown:
             self._start_agent(name)
         for name in self._used_instruments():
             self._want_connected(self._agents[name])
-        self._mark("instruments", "roles", "ready", "problems")
+        self._notify.mark("instruments", "roles", "ready", "problems")
 
     def _set_aside(self, code: str, path: Path) -> None:
         """Keep a file the bench cannot read beside itself; say where it went."""
@@ -571,7 +564,7 @@ class _Model:
         with self._lock:
             for key in [k for k, h in self._kept.items() if h.role == role]:
                 del self._kept[key]
-        self._mark("roles", "ready")
+        self._notify.mark("roles", "ready")
 
     def kept(self) -> list[KeptChannel]:
         """The channels a run left on that the bench has not taken back, for the quit

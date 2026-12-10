@@ -40,7 +40,7 @@ class _Zeroing:
                     agent.zero_requested = True
         for agent in agents:
             agent.wake.set()
-        self._mark("zero", "roles", "ready")
+        self._notify.mark("zero", "roles", "ready")
 
     def _begin_zero(self, a: _Agent) -> None:
         with a.plock:
@@ -194,4 +194,4 @@ class _Zeroing:
                 return
             self._zero_state = "idle"  # `not_safe` tells a failed one, in the view
             self._zero_event.set()
-        self._mark("zero", "roles", "ready")
+        self._notify.mark("zero", "roles", "ready")

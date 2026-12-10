@@ -42,7 +42,7 @@ class _Instrumenting:
         if pending is not None:
             agent.ready.clear()
             self._spawn(text, self._add_op, agent, item, pending)
-        self._mark("instruments", "roles", "ready")
+        self._notify.mark("instruments", "roles", "ready")
 
     def _check_address(self, name: str, driver: str, address: str) -> None:
         """Refuse an address another instrument of this PC has under the same driver,
@@ -125,7 +125,7 @@ class _Instrumenting:
                     self._status.pop(name), name=text
                 )
         self._spawn_op(agent, self._replace_op, agent, item, False, counted=True)
-        self._mark("instruments", "roles", "ready")
+        self._notify.mark("instruments", "roles", "ready")
 
     def set_address(self, name: str, address: str) -> None:
         """Give an instrument another address, saved at once; refused while a role on it is away from zero."""
@@ -149,7 +149,7 @@ class _Instrumenting:
             agent = self._agents[name]
             agent.ops += 1
         self._spawn_op(agent, self._replace_op, agent, item, True, counted=True)
-        self._mark("instruments", "roles", "ready")
+        self._notify.mark("instruments", "roles", "ready")
 
     def _replace_op(self, agent: _Agent, item: Instrument, reconnect: bool) -> None:
         """Give the live instrument its new settings; connect again if it was wanted."""
@@ -183,7 +183,7 @@ class _Instrumenting:
             gone = self._removing[name] = threading.Event()
         agent.want = False
         self._spawn(name, self._remove_op, agent, gone)
-        self._mark("instruments", "roles", "ready")
+        self._notify.mark("instruments", "roles", "ready")
 
     def _remove_op(self, agent: _Agent, gone: threading.Event) -> None:
         with agent.lock:
@@ -199,7 +199,7 @@ class _Instrumenting:
                 if value is gone:
                     del self._removing[key]
         agent.wake.set()
-        self._mark("instruments", "roles", "ready")
+        self._notify.mark("instruments", "roles", "ready")
 
     def _want_connected(self, agent: _Agent) -> None:
         agent.want = True
@@ -244,7 +244,7 @@ class _Instrumenting:
                 with self._lock:
                     agent.broken = None  # a new try
                 agent.wake.set()
-                self._mark("instruments", "problems", "ready")
+                self._notify.mark("instruments", "problems", "ready")
             if self._state_of(agent.name) is not State.CONNECTED:
                 self._want_connected(agent)
 
@@ -298,22 +298,22 @@ class _Instrumenting:
             )
             self._search = current
         current.start()
-        self._mark("search")
+        self._notify.mark("search")
 
     def _on_found(self, found: search.Found) -> None:
         with self._lock:
             self._found.append(found)
-        self._mark("search")
+        self._notify.mark("search")
 
     def _on_searched(self, searched: search.Searched) -> None:
         with self._lock:
             self._searched.append(searched)
-        self._mark("search")
+        self._notify.mark("search")
 
     def _on_done(self) -> None:
         with self._lock:
             self._searching = False
-        self._mark("search")
+        self._notify.mark("search")
 
     def cancel_search(self) -> None:
         """End a running search for instruments; nothing happens when none runs."""

@@ -61,7 +61,7 @@ class _Binding:
             agent.wake.set()
         if wanted is not None and self._state_of(name) is not State.CONNECTED:
             self._want_connected(wanted)
-        self._mark("roles", "ready", "readings")
+        self._notify.mark("roles", "ready", "readings")
 
     def _check_not_placeholder(self, info: _RoleInfo) -> None:
         """Refuse "not-found" the one entry of a list role that has no channel yet."""
@@ -281,7 +281,7 @@ class _Binding:
                     for key in [k for k in table if k.startswith(f"{role}[")]:
                         del table[key]
         self._expand_roles()
-        self._mark("roles", "ready", "readings")
+        self._notify.mark("roles", "ready", "readings")
         names = {c.channel.partition(":")[0] for c in (*held.channels, *items)}
         return [a for n, a in self._agents.items() if n in names]
 
@@ -337,7 +337,7 @@ class _Binding:
             agent = self._agents.get(target.instrument) if target else None
         if agent is not None:
             agent.wake.set()
-        self._mark("roles", "ready")
+        self._notify.mark("roles", "ready")
 
     def warn(self, role: str) -> None:
         """Start the countdown before working without limits is accepted."""
@@ -355,7 +355,7 @@ class _Binding:
             if role in self._accepted:
                 return  # accepted already: nothing to count down
             self._warned[role] = self._clock()
-        self._mark("roles")
+        self._notify.mark("roles")
 
     def accept(self, role: str) -> None:
         """Accept working without limits, once `warning_seconds` have passed since `warn`."""
@@ -375,7 +375,7 @@ class _Binding:
                 raise BenchRefused("too-early", left)
             del self._warned[role]
             self._accepted.add(role)
-        self._mark("roles", "ready")
+        self._notify.mark("roles", "ready")
 
     def cancel_warning(self, role: str) -> None:
         """Drop the 10-second warning of a role that was asked to work without limits."""
@@ -383,4 +383,4 @@ class _Binding:
             self._role_info(role)
             self._check_still(role)
             self._warned.pop(role, None)
-        self._mark("roles")
+        self._notify.mark("roles")

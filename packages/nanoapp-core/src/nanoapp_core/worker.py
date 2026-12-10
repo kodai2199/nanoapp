@@ -10,9 +10,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, fields
 from pathlib import Path
 
+from nanoapp_sdk.tooling.manifest import ManifestError, Spec, spec_from_data
 from nanoapp_sdk.transport import protocol as _protocol
 from nanoapp_sdk.transport.protocol import CallTimeout, Channel, ChannelClosed
-from nanoapp_sdk.tooling.manifest import ManifestError, Spec, spec_from_data
 
 _TAIL_LINES = 20
 _DRAIN_WAIT = 2.0  # how long the watcher lets the pipes run dry after the process ended

@@ -147,6 +147,10 @@ class RunForm:
         self.wanted = None
         self.since_run = False
 
+    def ran(self) -> None:
+        """A run began, or ended: the form is as the last run left it."""
+        self.since_run = True
+
     def release(self) -> None:
         self.offer = None
         self.forms.clear()

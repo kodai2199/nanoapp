@@ -13,10 +13,9 @@ from __future__ import annotations
 import json
 import logging
 import math
-import threading
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +27,6 @@ from PySide6.QtCore import (
     Property,
     QObject,
     Qt,
-    QTimer,
     Signal,
 )
 from PySide6.QtGui import QGuiApplication
@@ -58,6 +56,7 @@ from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
 from nanoapp.bridges.run.plots import RunPlots
+from nanoapp.bridges.run.view import RunView
 from nanoapp.bridges.runs import (
     EXPORT_KINDS,
     Runs,
@@ -69,74 +68,11 @@ from nanoapp.bridges.users import show_folder
 log = logging.getLogger("nanoapp.run")
 
 JOIN_WAIT = 5.0
-FINAL = ("done", "aborted", "failed")
 
 
 def copy_text(text: str) -> None:
     """Put `text` on the clipboard. Tests replace this."""
     QGuiApplication.clipboard().setText(text)
-
-
-def _detail_text(detail: object) -> str:
-    if isinstance(detail, Mapping):
-        return "\n".join(str(value) for value in detail.values() if value)
-    return "" if detail is None else str(detail)
-
-
-# What a failure's detail carries, in the order the page shows it; the traceback only goes
-# into the copied text.
-_FACT_ORDER = ("type", "message", "file", "line", "exit_code")
-
-
-def _detail_facts(detail: object) -> list[dict[str, str]]:
-    """The failure's detail as `{code, value}` lines, one per fact, in order."""
-    if not isinstance(detail, Mapping):
-        return []
-    codes = [c for c in _FACT_ORDER if c in detail]
-    codes += [c for c in detail if c not in _FACT_ORDER and c != "traceback"]
-    return [
-        {"code": str(code), "value": str(detail[code])}
-        for code in codes
-        if detail[code] not in (None, "")
-    ]
-
-
-class _Ends:
-    """What a control's ending listener hands over: the (run id, state) of each run that ended.
-    Plain data behind a lock; the listener runs on a core thread, the window takes it later."""
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._items: list[tuple[str, str]] = []
-
-    def add(self, result: Any) -> None:
-        run = getattr(result, "run", "")
-        if not run:  # nothing began (a result with no run id cannot be told apart)
-            return
-        state = getattr(result.state, "value", result.state)
-        with self._lock:
-            self._items.append((str(run), str(state)))
-
-    def take(self) -> list[tuple[str, str]]:
-        with self._lock:
-            items, self._items = self._items, []
-        return items
-
-
-@dataclass
-class _Shown:
-    """The run on show, as the last view told it."""
-
-    started: float | None = None
-    run: str = ""
-    busy: bool = False
-    base: float = (
-        0.0  # the view's elapsed and remaining, and when (our clock) it was read
-    )
-    remaining: float | None = None
-    at: float = 0.0
-    ended: bool = False
-    extra: list[Path] = field(default_factory=list)  # exports asked for after the run
 
 
 class Run(Bridge):
@@ -234,10 +170,6 @@ class Run(Bridge):
             tuple[float | None, str, dict[str, Any], tuple[list[dict[str, Any]], bool]]
             | None
         ) = None
-        self._shown = _Shown()
-        self._told: set[str] = set()  # runs whose ending `ended` said
-        self._ends = _Ends()
-        self._unlisten: Callable[[], None] | None = None
         self._starting = False
         self._ran_before = ""  # the run's experiment before a start under way
         self._shut = False
@@ -299,7 +231,7 @@ class Run(Bridge):
             publish=lambda **changes: self._set(**changes),
             get=lambda name: getattr(self, name),
             language=lambda: self._context.language,
-            started=lambda: self._shown.started,
+            started=lambda: self._watch.shown.started,
         )
         self._leave = RunLeave(
             self,
@@ -310,21 +242,37 @@ class Run(Bridge):
             launch=self.launch,
             refused=self._refuse,
             clock=lambda: self.clock(),
-            apply=lambda view: self._apply(view),
-            on_changed=lambda: self._on_changed(),
+            apply=lambda view: self._watch.apply(view),
+            on_changed=lambda: self._watch.on_changed(),
+            is_shut=lambda: self._shut,
+        )
+        self._watch = RunView(
+            self,
+            hub=self._hub,
+            experiments=experiments,
+            runs=runs,
+            check=self._check,
+            leave=self._leave,
+            run_log=self._log,
+            plots=self._plots,
+            publish=lambda **changes: self._set(**changes),
+            get=lambda name: getattr(self, name),
+            own_run=self._own_run,
+            used_roles=self._used_roles,
+            starting=lambda: self._starting,
+            ran=self._edit.ran,
+            clock=lambda: self.clock(),
+            ended=lambda state: self.ended.emit(state),
             is_shut=lambda: self._shut,
         )
         self._feed = Feed(parent=self)
         self._hub.pipe.add(self._feed)
         queued = Qt.ConnectionType.QueuedConnection
-        self._feed.changed.connect(self._on_changed, queued)
-        self._feed.points.connect(self._on_points, queued)
+        self._feed.changed.connect(self._watch.on_changed, queued)
+        self._feed.points.connect(self._watch.on_points, queued)
         self._feed.lines.connect(self._log.receive, queued)
-        self._feed.layout.connect(self._on_layout, queued)
+        self._feed.layout.connect(self._watch.on_layout, queued)
         self._feed.queue.connect(self._leave.refresh, queued)
-        self._tick_timer = QTimer(self)
-        self._tick_timer.setInterval(1000)
-        self._tick_timer.timeout.connect(self._tick)
         shell.gate = (
             self.gate
         )  # every way out of a project asks here first, then the bench
@@ -333,7 +281,7 @@ class Run(Bridge):
         experiments.offersChanged.connect(self._edit.offers_changed)
         experiments.loadingChanged.connect(self._edit.resolve_wanted)
         runs.parametersWanted.connect(self.useParametersWithRoles)
-        self._hub.subscribe(self._control_moved)
+        self._hub.subscribe(self._watch.control_moved)
         self._hub.on_changing = self._leave.refresh
         closing = getattr(bench, "closingChanged", None)
         if closing is not None:  # the bench zeroing or closing: nothing may start
@@ -502,7 +450,7 @@ class Run(Bridge):
         control = self._hub.control
         if control is None or not (
             self.runShown
-            and (self.locked or (self._edit.since_run and self._shown.ended))
+            and (self.locked or (self._edit.since_run and self._watch.shown.ended))
         ):
             return
         try:
@@ -628,14 +576,14 @@ class Run(Bridge):
         # the last run's end, result and log are not the new run's: gone from now, and back if
         # this start is refused (`_start_ended`)
         self._before_start = (
-            self._shown.started,
+            self._watch.shown.started,
             self.state,
             self.result,
             self._log.keep(),
         )
         self._log.clear()
         self._own_run(request.experiment)
-        self._edit.since_run = True
+        self._edit.ran()
         self._set(busy=True, locked=True, state="starting", result={})
         self.launch(
             "start",
@@ -648,10 +596,12 @@ class Run(Bridge):
         self._starting = False
         before, self._before_start = self._before_start, None
         self._sync_can_start()
-        self._on_changed()  # the view is what says busy
+        self._watch.on_changed()  # the view is what says busy
         if error is None:
             return
-        if before is not None and self._shown.started == before[0]:  # no run began
+        if (
+            before is not None and self._watch.shown.started == before[0]
+        ):  # no run began
             self._log.restore(before[3])
             if not self.busy:
                 self._set(state=before[1], result=before[2])
@@ -727,121 +677,6 @@ class Run(Bridge):
 
     # The run.
 
-    def _on_changed(self) -> None:
-        control = self._hub.control
-        if control is None or self._shut:
-            return
-        try:
-            view = control.view()
-        except Exception:  # defensive, no caller to tell (the feed): logged, the next change reads again
-            log.exception("The run view was not read")
-            return
-        self._apply(view)
-        if self._release_awaited():
-            self._check.schedule()  # the core says so once it lets the control go: check again
-        self._tell_ends()
-        self._leave.check()
-        self._leave.refresh()
-        if not self.busy and self._experiments.says_run_active():
-            # the core lets control go after the ending's listeners: the other offers read it again
-            self._experiments.refresh()
-        self._hub.idle()
-
-    def _release_awaited(self) -> bool:
-        """The last check named a run still holding the control, and the view says it is over:
-        the core lets the control go next and sends a notice, which is the one to check again
-        on. A `run-active` with no run named (the bench lent to someone else) is not waiting
-        for this run's ending: no notice of ours ends it."""
-        blocker = self.blocker
-        detail = blocker.get("detail") or [""]
-        return blocker.get("code") == "run-active" and bool(detail[0]) and not self.busy
-
-    def _apply(self, view: Any, exporting: bool | None = None) -> None:
-        shown = self._shown
-        if view.started is not None and view.started != shown.started:
-            self._new_run(view)
-        if view.state == "idle" and view.started is None and shown.started is None:
-            busy = self._starting
-            self._let_go(busy)
-            self._set(busy=busy, locked=busy)
-            return
-        now = self.clock()
-        final = view.state in FINAL
-        # the runner's last event comes while the core still holds the run (the loan is not back,
-        # the exports have not begun): the page has no ending to show yet, it still says what the
-        # run was doing, and no result that is not yet told whether it exports
-        ending = final and bool(view.busy) and exporting is None
-        shown.run = view.run or shown.run
-        shown.base, shown.at = view.elapsed, now
-        shown.remaining = view.remaining
-        request = view.request
-        done = view.done or 0
-        total = view.total or 0
-        busy = bool(view.busy) or self._starting
-        if self.busy and not busy and view.exporting and view.started is not None:
-            # the core let the run go and its exports go on: the record is whole (they write in
-            # the run's own `exports` folder and change no row), so the lists read it now, not
-            # when the exports are over: a row is never left on what it was before
-            self._runs.reload()
-        self._let_go(busy)
-        self._set(
-            state=self.state if ending and self.state not in FINAL else view.state,
-            busy=busy,
-            locked=busy,
-            runTitle=view.title or "",
-            runName=request.name if request is not None else "",
-            points=view.points,
-            doneCount=done,
-            total=total,
-            progress=(min(done / total, 1.0) if total else -1.0),
-            started=float(view.started or 0.0),
-            folder=str(view.folder) if view.folder is not None else "",
-            awakeProblem=view.awake or "",
-            noLimits=list(view.no_limits),
-            simulated=bool(view.simulated),
-            usedRoles=self._used_roles(),
-        )
-        self._set(
-            elapsed=float(view.elapsed),
-            remaining=-1.0 if view.remaining is None else float(view.remaining),
-        )
-        if final and not ending:
-            self._set(result=self._result(view, exporting))
-        running = busy and not final
-        if running != self._tick_timer.isActive():
-            self._tick_timer.start() if running else self._tick_timer.stop()
-        exporting = bool(view.exporting) if exporting is None else exporting
-        working = busy or exporting  # the run is over once its exports are
-        if working != shown.busy:
-            shown.busy = working
-            self._experiments.refresh()
-            if not working and view.started is not None:
-                shown.ended = True
-                self._edit.since_run = True
-                self._runs.reload()
-                self._check.schedule()
-                key = shown.run or str(shown.started)
-                if key not in self._told:
-                    self._told.add(key)
-                    self.ended.emit(view.state)
-
-    def _let_go(self, busy: bool) -> None:
-        """A run (or a start) is over: the check from before it is stale, and the core can
-        still hold the control for the ending's listeners. Start waits for a fresh check
-        rather than coming on for a moment and being refused `run-active`."""
-        if self.busy and not busy:
-            self._check.run_ended()
-
-    def _new_run(self, view: Any) -> None:
-        """A run began: what the last one left is cleared (plots, log, result)."""
-        shown = self._shown
-        shown.started, shown.run, shown.ended, shown.extra = view.started, "", False, []
-        self._set(result={}, plot=0)
-        self._own_run(view.experiment or self.runRef)
-        self._plots.clear()
-        self._log.clear()
-        self._plots.begin(view.experiment or "", getattr(view, "layout", None))
-
     def use_layout(self, ref: str, layout: Mapping[str, Any] | None) -> None:
         """The layout (`{"columns", "plots"}`) the form's last check gave experiment `ref`: see
         `RunPlots.use_layout`."""
@@ -850,59 +685,6 @@ class Run(Bridge):
     def apply_layout(self) -> None:
         """A run shown and no point has come: its plots again from the layout."""
         self._plots.apply_layout()
-
-    def _result(self, view: Any, exporting: bool | None = None) -> dict[str, Any]:
-        paths = [Path(p) for p in view.exported]
-        for extra in self._shown.extra:
-            if extra not in paths:
-                paths.append(extra)
-        return {
-            "state": view.state,
-            "points": view.points,
-            "duration": float(view.elapsed),
-            "safe": view.safe,
-            "notSafe": list(view.not_safe),
-            "error": view.error or "",
-            "errorDetail": _detail_text(view.error_detail),
-            "errorFacts": _detail_facts(view.error_detail),
-            "exported": [
-                {"kind": p.suffix.lstrip("."), "name": p.name, "path": str(p)}
-                for p in paths
-            ],
-            "exportProblems": list(view.export_problems),
-            "kept": [
-                {"role": str(r), "channel": str(c), "value": v, "unit": str(u)}
-                for r, c, v, u in getattr(view, "kept", ())
-            ],
-            # roles that end "keep" the channel on, brought to zero by the safe state instead
-            "keptZeroed": [str(r) for r in getattr(view, "kept_zeroed", ())],
-            "exporting": bool(view.exporting) if exporting is None else exporting,
-        }
-
-    def _tick(self) -> None:
-        """Once a second while a run goes: elapsed and remaining from the bridge's own clock."""
-        shown = self._shown
-        gone = self.clock() - shown.at
-        self._set(elapsed=shown.base + gone)
-        if shown.remaining is not None:
-            self._set(remaining=max(shown.remaining - gone, 0.0))
-
-    def _on_points(self, run: str, points: list) -> None:
-        shown = self._shown
-        if run and shown.run and run != shown.run:
-            return  # a late batch of an earlier run
-        if run and not shown.run:
-            shown.run = run
-        self._plots.append(points)
-
-    def _on_layout(self, run: str, layout: Mapping[str, Any]) -> None:
-        """The running experiment's own layout came: its plots follow it, until the first
-        point. A layout of an earlier run is ignored; one that comes before the view says the
-        run began is read from the view then (`_new_run`)."""
-        shown = self._shown
-        if shown.started is None or (run and shown.run and run != shown.run):
-            return
-        self._plots.use_run_layout(layout)
 
     @action("setPlot", int)
     def setPlot(self, index: int) -> None:
@@ -978,10 +760,7 @@ class Run(Bridge):
         self.launch("export", lambda: _write_export(folder, kind), self._exported)
 
     def _exported(self, paths: list[str]) -> None:
-        self._shown.extra.extend(Path(p) for p in paths)
-        view = self._view()
-        if view is not None and view.state in FINAL:
-            self._set(result=self._result(view))
+        self._watch.exported(paths, self._view())
         shown = (
             paths[0] if len(paths) == 1 else str(Path(paths[0]).parent) if paths else ""
         )
@@ -998,89 +777,19 @@ class Run(Bridge):
 
     # Following the hub and the shell.
 
-    def _listen(self, now: Any) -> None:
-        """Hear the endings of the control's runs (from the core), not only the view's: a queue
-        chain starts the next run before the window read the ending of the one before."""
-        if self._unlisten is not None:
-            self._unlisten()
-            self._unlisten = None
-        self._ends = ends = _Ends()
-        if now is None:
-            return
-        changed = self._hub.pipe.changed
-
-        def heard(result: Any) -> None:  # a core thread: plain data and the pipe only
-            ends.add(result)
-            changed()
-
-        try:
-            self._unlisten = now.on_ended(heard)
-        except Exception:  # defensive, the view still tells the ends: logged
-            log.exception("The run control's endings were not listened to")
-
-    def _tell_ends(self) -> None:
-        for run, ended_state in self._ends.take():
-            if run not in self._told:
-                self._told.add(run)
-                self.ended.emit(ended_state)
-
-    def _control_moved(self, now: Any, before: Any) -> None:
-        self._listen(now)
-        self._set(unavailable=self._hub.unavailable)
-        if self.unavailable:
-            self._check.fail()
-            self._set(problems={}, blocker=self._check.unavailable_blocker())
-            if now is None:
-                self._gone(before)
-            else:
-                self._on_changed()
-            return
-        if self.blocker.get("code") == "unavailable":
-            self._set(blocker={})
-        if now is not None:
-            self._on_changed()
-            self._check.schedule()
-        else:
-            self._gone(before)
-
-    def _last_view(self, before: Any) -> None:
-        """The control that went tells no more: read its last view once, with exports that
-        are still being written no longer awaited (it can say "exporting" for good)."""
-        if before is None or self._shut:
-            return
-        try:
-            view = before.view()
-        except Exception:  # defensive, no caller to tell (the hub): logged
-            log.exception("The last run view was not read")
-            return
-        self._apply(view, exporting=False)
-        self._tell_ends()
-
-    def _gone(self, before: Any = None) -> None:
-        """The control went (the bench is closing): nothing here is going or can start, whatever
-        the last view said; the last result stays until the project moves."""
-        self._last_view(before)
-        self._tick_timer.stop()
-        self._check.fail()
-        self._set(busy=False, locked=False)
-        if self.state not in ("idle", "done", "aborted", "failed"):
-            self._set(state="idle")
-
     def _project_moved(self) -> None:
         """Another project (or none), or another user: what was typed is dropped."""
         self.drop_launches("confirm")
         self._edit.drop_reads()
         self._leave.reset()
         self._edit.reset()
-        self._shown = _Shown()
-        self._told.clear()
+        self._watch.reset()
         self._starting = False
         self._before_start = None
         self._set(runRef="", runExperiment="")
         self._sync_shown()
         self._log.clear()
         self._plots.clear()
-        self._tick_timer.stop()
         self._edit.show()
         self._check.reset()
         self._set(
@@ -1119,8 +828,7 @@ class Run(Bridge):
         self._check.stop()
         self._edit.files.stop()
         self._leave.stop()
-        for timer in (self._tick_timer,):
-            timer.stop()
+        self._watch.stop()
         self._log.stop()
         for key in self.join_launches(JOIN_WAIT):
             log.error("A run job (%s) did not end in %s seconds", key, JOIN_WAIT)
@@ -1134,6 +842,7 @@ class Run(Bridge):
         self._leave.release()
         self._edit.release()
         self._plots.release()
+        self._watch.release()
         self.plots = []
 
 

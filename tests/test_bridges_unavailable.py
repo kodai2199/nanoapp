@@ -48,10 +48,10 @@ def test_the_reason_goes_with_it_when_the_control_goes_after_the_project(
     run = run_set.run
     hub = run._hub
     hub.unavailable = "no control"
-    run._control_moved(None, None)
+    run._watch.control_moved(None, None)
     assert run.blocker == {"code": "unavailable", "detail": ["no control"]}
     hub.unavailable = ""
-    run._control_moved(None, None)
+    run._watch.control_moved(None, None)
     assert run.unavailable == ""
     assert run.blocker == {}
 

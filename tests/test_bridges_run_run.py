@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from nanoapp.bridges import run as run_module
 from nanoapp.bridges.run import lines as log_module
+from nanoapp.bridges.run import view as view_module
 from nanoapp.plot import PlotFeed
 from nanoapp_core.runcontrol import Request
 
@@ -200,14 +201,14 @@ def test_elapsed_ticks_from_the_bridges_own_clock_and_stops_at_the_ending(
     run_set.run.clock = lambda: now[0]
     going(control, run_set, elapsed=10.0, remaining=30.0)
     assert (
-        run_set.run._tick_timer.isActive()
-        and run_set.run._tick_timer.interval() == 1000
+        run_set.run._watch.tick_timer.isActive()
+        and run_set.run._watch.tick_timer.interval() == 1000
     )
     now[0] = 1003.0
-    run_set.run._tick()
+    run_set.run._watch.tick()
     assert (run_set.run.elapsed, run_set.run.remaining) == (13.0, 27.0)
     now[0] = 1100.0
-    run_set.run._tick()
+    run_set.run._watch.tick()
     assert run_set.run.remaining == 0.0
     control.show(
         state="done",
@@ -219,7 +220,7 @@ def test_elapsed_ticks_from_the_bridges_own_clock_and_stops_at_the_ending(
         elapsed=15.0,
     )
     until(lambda: run_set.run.state == "done", what="the ending")
-    assert not run_set.run._tick_timer.isActive() and run_set.run.elapsed == 15.0
+    assert not run_set.run._watch.tick_timer.isActive() and run_set.run.elapsed == 15.0
 
 
 def test_a_run_without_an_estimate_keeps_remaining_unknown(run_set: RunSet) -> None:
@@ -228,7 +229,7 @@ def test_a_run_without_an_estimate_keeps_remaining_unknown(run_set: RunSet) -> N
     run_set.run.clock = lambda: now[0]
     going(control, run_set, elapsed=1.0, remaining=None)
     now[0] = 9.0
-    run_set.run._tick()
+    run_set.run._watch.tick()
     assert run_set.run.elapsed == 5.0 and run_set.run.remaining == -1.0
 
 
@@ -312,7 +313,7 @@ def test_a_hundred_thousand_points_in_batches_hold_the_loop_less_than_150_ms_eac
             # CPU time, not wall time: the bound is the work's cost, and a busy machine that
             # deschedules the process must not count as the work being slow.
             began = time.process_time()
-            run_set.run._on_points(f"r{attempt + 1}", batch)
+            run_set.run._watch.on_points(f"r{attempt + 1}", batch)
             slowest = max(slowest, time.process_time() - began)
         assert feed.count == 100_000
         results.append(slowest)
@@ -527,13 +528,13 @@ def test_a_project_change_clears_the_run(run_set: RunSet) -> None:
     assert (
         run.log.rowCount() == 0
         and run.elapsed == -1.0
-        and not run._tick_timer.isActive()
+        and not run._watch.tick_timer.isActive()
     )
     _ = make_view
 
 
 def test_a_failure_detail_is_given_as_ordered_facts() -> None:
-    facts = run_module._detail_facts(
+    facts = view_module._detail_facts(
         {
             "traceback": "Traceback ...",
             "line": 12,
@@ -549,8 +550,8 @@ def test_a_failure_detail_is_given_as_ordered_facts() -> None:
         {"code": "file", "value": "/p/sweep.py"},
         {"code": "line", "value": "12"},
     ]
-    assert run_module._detail_facts(None) == []
-    assert run_module._detail_facts("plain text") == []
+    assert view_module._detail_facts(None) == []
+    assert view_module._detail_facts("plain text") == []
 
 
 def test_a_log_line_shows_its_local_clock_time_not_the_raw_stamp(

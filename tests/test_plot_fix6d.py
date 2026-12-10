@@ -190,7 +190,7 @@ def test_curves_appearing_are_told_at_most_ten_times_a_second(run_set: RunSet) -
         lambda: seen.append(len(run_set.run.plots[0]["series"]))
     )
     for i in range(12):
-        run_set.run._on_points("r1", [{"vg": 0.0, "ids": 1.0, "gate": float(i)}])
+        run_set.run._watch.on_points("r1", [{"vg": 0.0, "ids": 1.0, "gate": float(i)}])
     assert seen and seen[0] == 1  # the first goes out at once
     assert len(seen) <= 2
     until(lambda: seen[-1] == 12, what="the last state")

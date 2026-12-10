@@ -206,3 +206,15 @@ def test_the_slot_and_the_function_write_the_same_clock() -> None:
     stamp = "2026-12-09T19:36:41.825+00:00"
     assert Format().clock(stamp, "it") == formatting.clock(stamp)
     assert Format().clock("garbage", "en") == "garbage"
+
+
+def test_the_short_date_has_a_year_only_when_it_is_not_this_year() -> None:
+    from datetime import datetime
+
+    this_year = datetime.now().astimezone().year
+    now = f"{this_year}-05-17T12:05:00+00:00"
+    old = "2019-05-07T12:05:00+00:00"
+    assert " mag " in Format().shortWhen(now, "it")
+    assert str(this_year) not in Format().shortWhen(now, "it")
+    assert Format().shortWhen(old, "en") == Format().longWhen(old, "en")
+    assert Format().shortWhen("garbage", "en") == ""

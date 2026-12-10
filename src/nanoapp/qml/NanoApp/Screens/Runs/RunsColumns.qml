@@ -19,6 +19,13 @@ Item {
     readonly property real endingSingle: probe.endingSingle
     readonly property real experimentNeed: probe.experimentNeed
     readonly property int whenWidth: probe.whenWidth
+    // the date the short way, when the row is too short for it whole (the full date is the tooltip)
+    readonly property bool whenCompact: !probe.whenFit
+    readonly property bool projectOn: probe.projectFit
+    readonly property bool experimentOn: probe.experimentFit
+    readonly property int whenFullWidth: Math.max(Math.ceil(whenFullProbe.implicitWidth), whenHead.wanted)
+    readonly property int whenShortWidth: Math.max(Math.ceil(whenShortProbe.implicitWidth), whenHead.wanted)
+    readonly property var whenKinds: distinct(Runs.rows, row => String(row.when ?? "").slice(0, 7) + (String(row.when ?? "").slice(8, 10) < "10"))
     readonly property real columnGap: probe.columnGap
     // Room kept at the right end of every row, for its menu button.
     readonly property int rightInset: probe.rightPadding
@@ -79,25 +86,28 @@ Item {
                 font: head.font
                 text: head.text
             }
+            objectName: "columnHead"
             role: "caps"
             elide: Text.ElideRight
         }
 
         Column {
+            id: whenHead
             text: qsTr("When")
             Layout.preferredWidth: probe.whenWidth
             Layout.maximumWidth: probe.whenWidth
         }
         Column {
             id: experimentHead
+            visible: probe.experimentOn
             text: qsTr("Experiment")
             Layout.preferredWidth: root.experimentColumn
             Layout.maximumWidth: root.experimentColumn
         }
         Loader {
             id: projectHead
-            active: root.all
-            visible: root.all
+            active: root.all && probe.projectOn
+            visible: root.all && probe.projectOn
             Layout.preferredWidth: root.projectColumn
             Layout.maximumWidth: root.projectColumn
             sourceComponent: Column {
@@ -193,6 +203,34 @@ Item {
             }
         }
         ColumnLayout {
+            id: whenFullProbe
+
+            Repeater {
+                model: root.whenKinds
+
+                AppLabel {
+                    required property var modelData
+
+                    text: Format.when(modelData.when, Language.language)
+                    font.features: Theme.tabularDigits
+                }
+            }
+        }
+        ColumnLayout {
+            id: whenShortProbe
+
+            Repeater {
+                model: root.whenKinds
+
+                AppLabel {
+                    required property var modelData
+
+                    text: Format.shortWhen(modelData.when, Language.language)
+                    font.features: Theme.tabularDigits
+                }
+            }
+        }
+        ColumnLayout {
             id: nameProbe
 
             Repeater {
@@ -274,7 +312,12 @@ Item {
         experimentMinWidth: root.experimentMinWidth
         parametersMinWidth: root.parametersMinWidth
         endingNeed: Math.max(endingProbe.implicitWidth, endingHead.wanted)
-        endingSingle: singleProbe.implicitWidth
+        endingSingle: Math.max(singleProbe.implicitWidth, endingHead.wanted)
+        whenFullWidth: root.whenFullWidth
+        whenShortWidth: root.whenShortWidth
+        whenCompact: !probe.whenFit
+        projectOn: probe.projectFit
+        experimentOn: probe.experimentFit
         experimentNeed: experimentProbe.implicitWidth
     }
 }

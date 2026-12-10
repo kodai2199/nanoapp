@@ -17,7 +17,7 @@ from PySide6.QtQml import QQmlEngine, QQmlExpression
 
 from nanoapp import shots
 from tests.item_walk import checked, items_named
-from tests.runs_screen_support import Make, RunsScreen
+from tests.runs_screen_support import Make, RunsScreen, write_runs
 from tests.runs_support import quick_run, stamp
 
 pytest_plugins = (
@@ -27,7 +27,7 @@ pytest_plugins = (
     "tests.runs_support",
 )
 
-SIZES = [(960, 600), (1400, 800)]
+SIZES = [(960, 600), (1120, 700), (1400, 800)]
 NAME_LEAST = 96  # px: a name column is never narrower than this (when a name is longer)
 APP_VIEWS = sorted(
     name for name, view in shots.VIEWS.items() if isinstance(view, shots.AppView)
@@ -42,6 +42,7 @@ def long_runs(project: Path) -> None:
             started=stamp(number, day=2 + number),
             ended=stamp(number, 40, day=2 + number),
             name=f"Tensione di soglia, chip lungo {number + 10}",
+            experiment="Transfer curve, long sweep",
             sample="chip 4",
         )
     quick_run(
@@ -51,6 +52,11 @@ def long_runs(project: Path) -> None:
         name="Tensione di soglia, chip lungo 9",
         sample="chip 4",
     )
+
+
+def short_runs(project: Path) -> None:
+    """Runs with short names, as most labs write them."""
+    write_runs(project, 6, sample="c1")
 
 
 def drawn(screen: RunsScreen, name: str) -> list[Any]:
@@ -67,13 +73,11 @@ def elide_of(item: Any) -> int:
     return int(expression.evaluate()[0])
 
 
-@pytest.mark.parametrize("language", ["en", "it"])
-@pytest.mark.parametrize("scope", ["project", "all"])
-@pytest.mark.parametrize("size", SIZES)
-def test_the_runs_table_keeps_numbers_whole_and_names_apart(
-    runs_screen: Make, size: tuple[int, int], scope: str, language: str
-) -> None:
-    screen = runs_screen(long_runs)
+def open_runs(
+    runs_screen: Make, prepare: Any, size: tuple[int, int], scope: str, language: str
+) -> RunsScreen:
+    """The Runs section of the app in a window of `size`, in `language` and `scope`, drawn."""
+    screen = runs_screen(prepare)
     window = screen.shown.window
     window.resize(*size)
     screen.shown.wait_until(lambda: window.width() == size[0], "the size")
@@ -88,6 +92,16 @@ def test_the_runs_table_keeps_numbers_whole_and_names_apart(
         screen.settle_list()
     screen.shown.settle()
     window.grabWindow()  # lays out what waits to be polished
+    return screen
+
+
+@pytest.mark.parametrize("language", ["en", "it"])
+@pytest.mark.parametrize("scope", ["project", "all"])
+@pytest.mark.parametrize("size", SIZES)
+def test_the_runs_table_keeps_numbers_whole_and_names_apart(
+    runs_screen: Make, size: tuple[int, int], scope: str, language: str
+) -> None:
+    screen = open_runs(runs_screen, long_runs, size, scope, language)
     durations = drawn(screen, "duration")
     assert len(durations) >= 5
     for label in durations:
@@ -107,6 +121,40 @@ def test_the_runs_table_keeps_numbers_whole_and_names_apart(
             text, Qt.TextElideMode.ElideMiddle, label.width()
         )
     assert len(set(elided.values())) == len(elided), elided
+
+
+@pytest.mark.parametrize("names", ["long", "short"])
+@pytest.mark.parametrize("language", ["en", "it"])
+@pytest.mark.parametrize("scope", ["project", "all"])
+@pytest.mark.parametrize("size", [(960, 600), (1120, 700)])
+def test_no_header_of_the_runs_table_is_cut_and_the_experiment_keeps_its_first_word(
+    runs_screen: Make, size: tuple[int, int], scope: str, language: str, names: str
+) -> None:
+    screen = open_runs(
+        runs_screen,
+        {"long": long_runs, "short": short_runs}[names],
+        size,
+        scope,
+        language,
+    )
+    heads = items_named(screen.shown.window.contentItem(), "columnHead")
+    assert len(heads) >= 6
+    for head in heads:
+        assert head.property("truncated") is False, head.property("text")
+        assert head.width() >= QFontMetricsF(head.property("font")).horizontalAdvance(
+            str(head.property("text"))
+        ), head.property("text")
+    for name in ("when", "points", "duration", "sample"):
+        for label in drawn(screen, name):
+            assert label.property("truncated") is False, label.property("text")
+    experiments = drawn(screen, "experiment")
+    assert len(experiments) >= 5
+    for label in experiments:
+        text = str(label.property("text"))
+        elided = QFontMetricsF(label.property("font")).elidedText(
+            text, Qt.TextElideMode.ElideRight, label.width()
+        )
+        assert elided.startswith(text.split()[0]), (text, elided, label.width())
 
 
 @pytest.mark.parametrize("language", ["en", "it"])

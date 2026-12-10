@@ -213,7 +213,13 @@ Rectangle {
 
                     objectName: "runRow"
                     width: list.width
-                    when: Format.when(modelData.when, Language.language)
+                    when: columns.whenCompact ? Format.shortWhen(modelData.when, Language.language) : Format.when(modelData.when, Language.language)
+                    whenLong: columns.whenCompact ? Format.longWhen(modelData.when, Language.language) : ""
+                    whenCompact: columns.whenCompact
+                    whenFullWidth: columns.whenFullWidth
+                    whenShortWidth: columns.whenShortWidth
+                    projectOn: columns.projectOn
+                    experimentOn: columns.experimentOn
                     experiment: modelData.experiment
                     analysis: modelData.kind === "analysis"
                     showProject: root.all

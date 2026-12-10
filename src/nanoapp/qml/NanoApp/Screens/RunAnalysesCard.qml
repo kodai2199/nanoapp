@@ -33,6 +33,7 @@ AppCard {
                 objectName: "analysisOpen"
                 text: (row.modelData.name ?? "") !== "" ? row.modelData.name : row.modelData.title
                 variant: "quiet"
+                elide: Text.ElideMiddle
                 small: true
                 Layout.maximumWidth: parent.width * 0.6
                 onClicked: root.openRequested(row.modelData.folder)

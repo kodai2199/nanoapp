@@ -7,16 +7,14 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from nanoapp.bridges.bench import convert, short_number
-from nanoapp.formatting import DASH, reading_parts
-from nanoapp_core.live import (
+from nanoapp_core.live.views import (
     Choice,
     InstrumentView,
     LimitView,
     NotSafe,
     Problem,
-    Reason,
     ReadingView,
+    Reason,
     RoleView,
     SearchView,
     SettingView,
@@ -25,6 +23,8 @@ from nanoapp_core.live import (
 )
 from nanoapp_core.search import DriverInfo, Found, Searched
 
+from nanoapp.bridges.bench import convert, short_number
+from nanoapp.formatting import DASH, reading_parts
 from tests.bridges_support import FakeFactory, Set, blank_view, enter_project, until
 
 pytest_plugins = ("tests.bridges_support",)

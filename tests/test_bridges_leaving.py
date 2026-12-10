@@ -15,12 +15,12 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
+from nanoapp_core.live.views import NotSafe
+from nanoapp_core.runcontrol import LeftBehind
 from PySide6.QtCore import QObject
 from PySide6.QtGui import QCloseEvent
 
 from nanoapp import app
-from nanoapp_core.live import NotSafe
-from nanoapp_core.runcontrol import LeftBehind
 from tests.bridges_support import make_project, settle, until
 from tests.queue_support import FakeQueue, QueueSet, make_entry, ready
 from tests.run_support import FakeControl, collect_pairs

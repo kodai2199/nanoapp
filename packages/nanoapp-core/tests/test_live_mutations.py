@@ -1,5 +1,5 @@
 """Properties of the live bench that a mutation test found nothing guarding: each
-test here fails when one line of `live.py` that carries the property is broken.
+test here fails when one line of `live` package that carries the property is broken.
 
 The rig is the one of the other `test_live_*.py` files: a fake clock, the wait double
 and a recording spy on the instruments' requests; no real sleeping."""
@@ -10,10 +10,9 @@ import tomllib
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core import bench
-from nanoapp_core.live import NotSafe
 from nanoapp_core.errors import BenchRefused
+from nanoapp_core.live.views import NotSafe
 
 HERE = Path(__file__).resolve().parent
 

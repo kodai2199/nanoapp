@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
-from nanoapp_core.live import (
+from nanoapp_core.live.views import (
     BenchView,
     Choice,
     InstrumentView,

@@ -8,10 +8,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from nanoapp_core import bench, errors, experiments, plugins
-from nanoapp_core import live as live_module
 from nanoapp_core.errors import BenchRefused
+from nanoapp_core.live import LiveBench
 from nanoapp_core.runstate import RunResult, RunState
 
 HERE = Path(__file__).resolve().parent
@@ -258,12 +257,12 @@ def test_a_single_kept_role_the_request_leaves_out_still_blocks(
 
 def test_zero_walks_to_the_kinds_own_zero(make_rig, tmp_path, monkeypatch):
     for name in ("_kind_declared", "_kind_for"):
-        real = getattr(live_module.LiveBench, name)
+        real = getattr(LiveBench, name)
 
         def own_zero(self, *args, _real=real):
             return dataclasses.replace(_real(self, *args), zero=0.25)
 
-        monkeypatch.setattr(live_module.LiveBench, name, own_zero)
+        monkeypatch.setattr(LiveBench, name, own_zero)
     bench_ = rig.two_rig(make_rig, tmp_path)
     assert bench_.role("gate").zero == 0.25
     bench_.live.set("gate", "1.0")

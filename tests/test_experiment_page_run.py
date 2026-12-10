@@ -8,14 +8,13 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from nanoapp_core.live.views import ReadingView
 from PySide6.QtCore import Qt
 
 from nanoapp import _bench_fake as bench_fake
 from nanoapp import _run_fake as run_fake
-from nanoapp_core.live import ReadingView
-
-from tests.bridges_support import until
 from tests.bench_screen_support import accessible
+from tests.bridges_support import until
 from tests.experiment_page_support import FORM, PageScreen, go, open_page, open_run
 from tests.experiments_screen_support import ExperimentsScreen, Make
 from tests.key_support import ctrl_cap

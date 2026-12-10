@@ -4,10 +4,10 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from nanoapp.bridges.context import AppContext
-from nanoapp_core.live import NotSafe
+from nanoapp_core.live.views import NotSafe
 from nanoapp_core.settings import instruments_path
 
+from nanoapp.bridges.context import AppContext
 from tests.bridges_support import (
     FakeFactory,
     Set,

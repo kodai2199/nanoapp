@@ -1,11 +1,9 @@
 """A role is played by a channel when the driver declares the kind with every method the role lists."""
 
 import pytest
-from nanoapp_sdk import kinds as sdk_kinds
-from nanoapp_sdk.tooling import manifest
-
 from nanoapp_core import bench, errors, experiments
-from nanoapp_core.live import (
+from nanoapp_core.errors import Refused
+from nanoapp_core.live.views import (
     BenchView,
     Choice,
     InstrumentView,
@@ -14,8 +12,10 @@ from nanoapp_core.live import (
     ZeroView,
 )
 from nanoapp_core.runner import Runner, RunSettings
-from nanoapp_core.errors import Refused
+from nanoapp_sdk import kinds as sdk_kinds
+from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.tooling.manifest import spec_from_data
+
 from tests.entry_support import entry_of
 
 LEVEL = {
@@ -205,8 +205,8 @@ class _Say:
 
 
 def _run_of(decls, roles, begun, kept):
-    from nanoapp_sdk.tooling.manifest import KindSpec
     from nanoapp_core.runner import _Run
+    from nanoapp_sdk.tooling.manifest import KindSpec
 
     run = _Run("r", roles, list(begun))
     run.begun = list(begun)
@@ -291,7 +291,7 @@ def test_the_result_names_the_keep_channels_the_safe_state_zeroed():
 
 
 def test_a_live_kind_comes_from_the_drivers_declaration():
-    from nanoapp_core import live
+    from nanoapp_core.live import limits
     from nanoapp_sdk.tooling.manifest import spec_from_data
 
     block = {
@@ -326,16 +326,16 @@ def test_a_live_kind_comes_from_the_drivers_declaration():
     assert kind.label == {"en": "Generator"}
     # The hand-set check uses the kind's own bound, not a voltage's.
     assert (
-        live._beyond(kind, {"max_frequency": 100.0, "max_voltage": 1.0}, -150.0)
+        limits._beyond(kind, {"max_frequency": 100.0, "max_voltage": 1.0}, -150.0)
         == 100.0
     )
-    assert live._beyond(kind, {"max_frequency": 100.0}, 99.0) is None
-    assert live._beyond(kind, {"max_voltage": 1.0}, 5.0) is None
-    assert live._below_output(kind, "max_frequency", 50.0, 60.0)
-    assert not live._below_output(kind, "max_voltage", 5.0, 60.0)
+    assert limits._beyond(kind, {"max_frequency": 100.0}, 99.0) is None
+    assert limits._beyond(kind, {"max_voltage": 1.0}, 5.0) is None
+    assert limits._below_output(kind, "max_frequency", 50.0, 60.0)
+    assert not limits._below_output(kind, "max_voltage", 5.0, 60.0)
     # A kind with no bound is never bounded; one with no setting cannot be set by hand.
     bare = spec_from_data(
         dict(block, kinds=[{"name": "Gen", "methods": []}])
     ).kind_named("Gen")
-    assert live._beyond(bare, {"max_voltage": 1.0}, 5.0) is None
+    assert limits._beyond(bare, {"max_voltage": 1.0}, 5.0) is None
     assert bare.setting is None

@@ -253,7 +253,7 @@ def test_the_legend_words_the_parameters_by_their_declared_labels(compare) -> No
     )
     opened(bridge, a, b)
     shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
-    assert shown == ["Channel length = \u2013", "Channel length = 1e-05 m"]
+    assert shown == ["Channel length = \u2013", "Channel length = 10 \u00b5m"]
 
 
 def test_the_legend_labels_follow_the_apps_language(compare) -> None:
@@ -272,8 +272,8 @@ def test_the_legend_labels_follow_the_apps_language(compare) -> None:
     opened(bridge, a, b)
     shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
     assert shown == [
-        "Lunghezza del canale = 2e-05 m",
-        "Lunghezza del canale = 1e-05 m",
+        "Lunghezza del canale = 20 \u00b5m",
+        "Lunghezza del canale = 10 \u00b5m",
     ]
 
 
@@ -299,3 +299,31 @@ def test_the_legend_labels_the_parameters_of_an_experiment_run(compare) -> None:
     opened(bridge, a, b)
     shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
     assert shown == ["Drain voltage Vds = 0.1 V", "Drain voltage Vds = 0.5 V"]
+
+
+def test_the_legend_names_each_sample_s_value_in_sample_order(compare) -> None:
+    bridge, one = compare
+    a = _made_by(
+        compare_run(one.project / "a", "A"),
+        ANALYSIS,
+        [
+            {
+                "name": "channel_length",
+                "value": None,
+                "unit": "m",
+                # newest run first, as the core writes it
+                "by_sample": {"S10": 3e-05, "S2": 2e-05, "S1": 1e-05},
+            }
+        ],
+    )
+    b = _made_by(
+        compare_run(one.project / "b", "B", scale=2.0),
+        ANALYSIS,
+        [{"name": "channel_length", "value": 1e-05, "unit": "m"}],
+    )
+    opened(bridge, a, b)
+    shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
+    assert shown == [
+        "Channel length = S1: 10 \u00b5m \u00b7 S2: 20 \u00b5m \u00b7 S10: 30 \u00b5m",
+        "Channel length = 10 \u00b5m",
+    ]

@@ -20,6 +20,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nanoapp.bridges.base import Bridge, action, one_line, refuse, state
 from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.runs import _shown
 from nanoapp.bridges.labels import (
     column_labels,
     manifest_labels,
@@ -59,7 +60,7 @@ def _load(folders: list[Path], context: AppContext) -> _Loaded:
         parameter_labels(read_record(run.record).made_by, plugins, context.language)
         for run in runs
     ]
-    comparison = core_compare.compare(runs, words)
+    comparison = core_compare.compare(runs, words, _shown)
     record = runs[0].record
     labels = column_labels(
         record.get("columns") or (), lambda: manifest_labels(context, record)

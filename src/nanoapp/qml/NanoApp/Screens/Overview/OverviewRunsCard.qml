@@ -94,9 +94,11 @@ OverviewCard {
             // the card gives the width: the row's texts never widen it (no layout loop)
             Layout.preferredWidth: 0
             AppLabel {
+                objectName: "latestRunName"
                 text: runRow.label
                 role: "strong"
-                elide: Text.ElideRight
+                // Runs of one experiment share the start of their names (and tell apart by the end): the middle goes.
+                elide: Text.ElideMiddle
                 Layout.maximumWidth: Math.round(runsStateDot.width * 0.5)  // half the card, read off a sibling
             }
             AppLabel {

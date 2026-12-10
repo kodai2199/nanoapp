@@ -123,16 +123,77 @@ def test_the_header_counts_the_plugins_that_cannot_be_used_by_cause(
     )
     screen = experiments_screen((TRANSFER, BROKEN, unsynced, twice))
     subtitle = str(screen.one("experimentsHeader").property("subtitle"))
-    assert re.fullmatch(
-        r"1 experiments?(\(s\))? found · 1 plugins?(\(s\))? cannot be read"
-        r" · 1 plugins?(\(s\))? need their manifest synced"
-        r" · 1 plugins?(\(s\))? found twice",
-        subtitle,
+    assert subtitle == (
+        "1 experiment found · 1 plugin cannot be read"
+        " · 1 plugin needs its manifest synced · 1 plugin found twice"
     )
     # the tag says "cannot be opened"; the line under it says why, once
     assert screen.says(2, "experimentProblem") == "Manifest not synced"
     assert screen.says(3, "experimentProblem") == "Duplicate plugin"
     assert screen.says(2, "experimentTag") == "Cannot be opened"
+
+
+def _bad_plugins(n: int) -> tuple[Any, ...]:
+    """Offers with n plugins whose manifest is not synced and n found twice."""
+    out: list[Any] = [TRANSFER]
+    for i in range(n):
+        out.append(
+            offer(
+                f"g{i}",
+                roles=(),
+                problem=Problem(
+                    "x", "not-generated", ref="a:b", file="a.py", folder="/p"
+                ),
+            )
+        )
+        out.append(
+            offer(
+                f"d{i}",
+                roles=(),
+                problem=Problem("x", "duplicate", name=f"d{i}", other="/q"),
+            )
+        )
+    return tuple(out)
+
+
+@pytest.mark.parametrize(
+    ("n", "en", "it"),
+    [
+        (
+            1,
+            ("1 plugin needs its manifest synced", "1 plugin found twice"),
+            (
+                "1 plugin ha il manifesto da sincronizzare",
+                "1 plugin è presente due volte",
+            ),
+        ),
+        (
+            2,
+            ("2 plugins need their manifest synced", "2 plugins found twice"),
+            (
+                "2 plugin hanno il manifesto da sincronizzare",
+                "2 plugin sono presenti due volte",
+            ),
+        ),
+    ],
+)
+def test_the_header_counts_read_in_both_languages_with_one_and_two(
+    experiments_screen: Make, n: int, en: tuple[str, ...], it: tuple[str, ...]
+) -> None:
+    screen = experiments_screen(_bad_plugins(n))
+    subtitle = str(screen.one("experimentsHeader").property("subtitle"))
+    for text in en:
+        assert text in subtitle
+    assert "(s)" not in subtitle
+    screen.shown.bridges.language.setLanguage("it")
+    screen.wait(
+        lambda: it[0] in str(screen.prop("experimentsHeader", "subtitle")),
+        "the header in Italian",
+    )
+    subtitle = str(screen.prop("experimentsHeader", "subtitle"))
+    for text in it:
+        assert text in subtitle
+    assert "(s)" not in subtitle
 
 
 def test_the_plugin_folders_are_named_under_the_cards(

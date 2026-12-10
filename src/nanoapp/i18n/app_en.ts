@@ -2108,23 +2108,23 @@
     </message>
     <message numerus="yes">
         <source>%n plugin(s) need their manifest synced</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n plugin needs its manifest synced</numerusform>
+            <numerusform>%n plugins need their manifest synced</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n plugin(s) found twice</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n plugin found twice</numerusform>
+            <numerusform>%n plugins found twice</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n plugin(s) cannot be used</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>%n plugin cannot be used</numerusform>
+            <numerusform>%n plugins cannot be used</numerusform>
         </translation>
     </message>
     <message>

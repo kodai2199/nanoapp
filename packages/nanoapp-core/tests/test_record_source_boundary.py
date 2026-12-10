@@ -28,7 +28,6 @@ MODULES = [
         for name in (
             "bridge",
             "common",
-            "jobs",
             "labels",
             "listing",
             "opened",

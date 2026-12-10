@@ -5,6 +5,7 @@ Nothing is imported or installed: a plugin is known by the ``[tool.nanoapp]`` ta
 """
 
 import dataclasses
+import difflib
 import hashlib
 import sys
 import threading
@@ -27,6 +28,7 @@ __all__ = [
     "PluginEntry",
     "Plugin",
     "PluginNotFound",
+    "analysis_ref",
     "current_system",
     "find",
     "resolve",
@@ -140,7 +142,48 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
             else:
                 seen[plugin.name] = plugin
             found.append(plugin)
-    return sorted(found, key=lambda plugin: plugin.name)
+    return sorted(_checked(found), key=lambda plugin: plugin.name)
+
+
+def analysis_ref(plugin: str, suggested: str) -> str:
+    """The ref ``plugin:module:object`` of an analysis that an experiment of `plugin` suggests
+    by id: ``module:object`` is one of that plugin, ``plugin:module:object`` is written in full."""
+    return suggested if suggested.count(":") > 1 else f"{plugin}:{suggested}"
+
+
+def _checked(found: list[Plugin]) -> list[Plugin]:
+    """`found`, where a plugin whose experiment suggests an analysis no plugin offers has a
+    problem (and no entries) instead."""
+    offered = {
+        f"{plugin.name}:{entry.ref}"
+        for plugin in found
+        if plugin.problem is None
+        for entry in plugin.entries
+        if entry.kind == "analysis"
+    }
+    checked = []
+    for plugin in found:
+        problem = _unknown_suggestion(plugin, offered)
+        if problem is not None:
+            plugin = dataclasses.replace(plugin, entries=(), problem=problem)
+        checked.append(plugin)
+    return checked
+
+
+def _unknown_suggestion(plugin: Plugin, offered: set[str]) -> str | None:
+    """The sentence about the first analysis a plugin's experiment suggests that is not in
+    `offered`, None when all are."""
+    for entry in plugin.entries:
+        for wanted in getattr(entry.spec, "analyses", ()):
+            ref = analysis_ref(plugin.name, wanted)
+            if ref not in offered:
+                near = difflib.get_close_matches(ref, offered, n=1)
+                hint = f"; did you mean '{near[0]}'?" if near else ""
+                return (
+                    f"the experiment {entry.ref} suggests the analysis '{wanted}', "
+                    f"which no plugin offers{hint}"
+                )
+    return None
 
 
 def resolve(plugins: Sequence[Plugin], ref: str, kind: str) -> PluginEntry:

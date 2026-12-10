@@ -89,7 +89,7 @@ def names(items: list[dict]) -> list[str]:
 
 def blocks() -> list[dict]:
     return [
-        support.experiment_block("a:exp", "Transfer", analyses=("Beta", "Alpha")),
+        support.experiment_block("a:exp", "Transfer", analyses=("a:beta", "a:alpha")),
         support.analysis_block("a:alpha", "Alpha", {"vg": "V", "ids": "A"}),
         support.analysis_block("a:beta", "Beta", {"vg": "V"}),
         support.analysis_block(
@@ -134,6 +134,33 @@ def test_offer_names_follow_the_language(lab: Lab, tmp_path: Path) -> None:
     one = lab.run("r1", experiment=EXPERIMENT)
     lab.rig.bridges.context.language = "it"
     assert "Gamma it" in names(lab.bridge.offer([one]))
+
+
+def test_a_suggestion_by_id_is_offered_first_and_named_in_each_language(
+    lab: Lab, tmp_path: Path
+) -> None:
+    lab.plugin(
+        tmp_path,
+        [
+            support.experiment_block("a:exp", "Transfer", analyses=("a:gamma",)),
+            support.analysis_block("a:alpha", "Alpha", {"vg": "V"}),
+            support.analysis_block(
+                "a:gamma", {"en": "Gamma", "it": "Gamma it"}, {"vg": "V"}
+            ),
+        ],
+    )
+    one = lab.run("r1", experiment=EXPERIMENT)
+    english = lab.bridge.offer([one])
+    assert (names(english), [i["suggested"] for i in english]) == (
+        ["Gamma", "Alpha"],
+        [True, False],
+    )
+    lab.rig.bridges.context.language = "it"
+    italian = lab.bridge.offer([one])
+    assert (names(italian), [i["suggested"] for i in italian]) == (
+        ["Gamma it", "Alpha"],
+        [True, False],
+    )
 
 
 def test_offer_of_nothing_or_of_a_folder_that_is_no_run(lab: Lab) -> None:

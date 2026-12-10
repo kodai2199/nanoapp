@@ -1108,6 +1108,8 @@ def test_a_listener_start_that_took_the_slot_keeps_the_control_open_for_its_endi
     told, freed = listened(one)
     taken, go_on = threading.Event(), threading.Event()
     first_over, second_may_end = threading.Event(), threading.Event()
+    free_told = threading.Event()
+    control.on_free(free_told.set)
     real_end, real_notify = control._end, control._notify_ended
 
     def start(number: int) -> str:
@@ -1148,9 +1150,10 @@ def test_a_listener_start_that_took_the_slot_keeps_the_control_open_for_its_endi
     go_on.set()
     assert first_over.wait(10)
     second_may_end.set()
+    assert free_told.wait(10), "the second run's ending did not free the slot"
     control.wait(10)
     control._notifier.call(lambda: None)
-    assert len(freed) == 1, "the second run's ending did not free the slot"
+    assert len(freed) == 1
     assert not control._actor.snapshot().slot.phase.name == "RELEASING"
     settled(one)
 

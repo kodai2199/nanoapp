@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 import pytest
-from nanoapp_core import live
+from nanoapp_core.live import limits
 from nanoapp_core.numtext import parse_number
 
 # the text, and the number it is (None: refused)
@@ -108,11 +108,11 @@ def test_it_refuses_everything_else(text) -> None:
     ids=repr,
 )
 def test_the_live_bench_uses_it_and_says_why_not(text, code) -> None:
-    with pytest.raises(live._Invalid) as caught:
-        live._typed(text)
+    with pytest.raises(limits._Invalid) as caught:
+        limits._typed(text)
     assert caught.value.args[0] == code
-    assert not hasattr(live, "_parse_number")  # the one copy is `numtext`'s
+    assert not hasattr(limits, "_parse_number")  # the one copy is `numtext`'s
 
 
 def test_the_live_bench_reads_what_it_reads() -> None:
-    assert live._typed("0,5") == 0.5 and live._typed("1,000") == 1.0
+    assert limits._typed("0,5") == 0.5 and limits._typed("1,000") == 1.0

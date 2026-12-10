@@ -11,9 +11,9 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from nanoapp_core.live.views import BenchView, Reason, ZeroView
 
 from nanoapp import _bench_fake as bench_fake
-from nanoapp_core.live import BenchView, Reason, ZeroView
 
 WORKING = ("connected", "connecting", "preparing")
 

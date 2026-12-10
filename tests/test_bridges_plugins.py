@@ -427,7 +427,7 @@ def test_an_instrument_a_run_holds_keeps_the_plugin_of_its_driver(
 
 
 def _instrument(name: str, driver: str):
-    from nanoapp_core.live import InstrumentView
+    from nanoapp_core.live.views import InstrumentView
 
     return InstrumentView(
         name=name,

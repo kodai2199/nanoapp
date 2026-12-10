@@ -7,15 +7,14 @@ from dataclasses import replace
 from typing import Any, NamedTuple
 
 import pytest
-
-from nanoapp import _bench_fake as bench_fake
-from nanoapp_core.live import Reason
 from nanoapp_core.errors import BenchRefused
+from nanoapp_core.live.views import Reason
 from PySide6.QtCore import Qt
 
-from tests.item_walk import Handle, walk
+from nanoapp import _bench_fake as bench_fake
 from tests.bench_screen_support import Make, Screen, accessible, fits, ready
 from tests.bridges_support import until
+from tests.item_walk import Handle, walk
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 

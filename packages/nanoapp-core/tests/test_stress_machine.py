@@ -893,8 +893,15 @@ class ControlIteration:
         # the finishers tell the free listeners after their last step: `close` may return
         # in between, and the counts below would be read too early
         for thread in threading.enumerate():
-            if thread.name == "runcontrol-finish":
+            if thread.name == "runcontrol-finish" and thread not in self.before:
                 thread.join(5.0)
+                if thread.is_alive():  # its runner never ended: say where it waits
+                    frame = sys._current_frames().get(thread.ident)
+                    where = "".join(traceback.format_stack(frame)[-3:]) if frame else ""
+                    self.unexpected.append(
+                        f"a finisher still waits for its runner's end: {where}"
+                        f" slot {control._actor.snapshot().slot}"
+                    )
         control._notifier.call(lambda: None)
         control._io.call(lambda: None)
         control._actor.close(2.0)

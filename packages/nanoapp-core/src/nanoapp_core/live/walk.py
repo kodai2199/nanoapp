@@ -158,7 +158,7 @@ class _Walking:
             try:
                 with agent.lock:
                     self._drop_run(agent, polite=True)
-                    self._finish_zero_early(agent)
+                    self._zeroing.finish_early(agent)
             except Exception:
                 pass
 
@@ -179,7 +179,7 @@ class _Walking:
         except Exception:
             pass
         try:
-            self._finish_zero_early(a)
+            self._zeroing.finish_early(a)
         except Exception:
             pass
         self._notify.mark("instruments", "problems", "roles", "ready", "zero")
@@ -204,7 +204,7 @@ class _Walking:
                 self._rebind(a, wanted, signature)
                 return 0.0
             if a.zero_requested:
-                self._begin_zero(a)
+                self._zeroing.begin(a)
                 return 0.0
             delay = None
             if a.walks or a.zero_active:
@@ -226,7 +226,7 @@ class _Walking:
         with a.plock:
             a.walks.clear()
         self._clear_readings(a)
-        self._finish_zero_early(a)
+        self._zeroing.finish_early(a)
         self._check_paused()
 
     def _clear_readings(self, a: _Agent) -> None:
@@ -439,7 +439,7 @@ class _Walking:
             wait -= self._clock()
             if wait > 0:
                 return wait
-            self._end_zero(a)
+            self._zeroing.end(a)
             return 0.0
         return None
 
@@ -579,7 +579,7 @@ class _Walking:
             self._life.check_open()
             self._channels.role_info(role)
             self._check_lent_role(role)
-            if self._zero_state == "running" or self._paused:
+            if self._zeroing.running or self._paused:
                 raise BenchRefused("busy", role)
             target = self._channels.target(role)
             if target is None or not target.usable:

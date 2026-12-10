@@ -23,15 +23,15 @@ from nanoapp_core.live.views import (
 from nanoapp_core.live.walk import _Agent
 from nanoapp_core.names import plain_text
 
-"""The project's roles: binding a role to a channel, the channels of a list role, the limits."""
-
-
 if TYPE_CHECKING:
     from nanoapp_core.live.bench import LiveBench
     from nanoapp_core.live.levels import Levels
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.notify import Notifier
     from nanoapp_core.live.registry import Registry
+    from nanoapp_core.live.zero import Zeroing
+
+"""The project's roles: binding a role to a channel, the channels of a list role, the limits."""
 
 
 class Channels:
@@ -60,6 +60,7 @@ class Channels:
         life: "Lifecycle",
         notify: "Notifier",
         registry: "Registry",
+        zeroing: "Zeroing",
     ) -> None:
         """The parts this one calls: set once, before `open`."""
         self._bench = bench
@@ -67,6 +68,7 @@ class Channels:
         self._life = life
         self._notify = notify
         self._registry = registry
+        self._zeroing = zeroing
 
     def read_roles(self) -> None:
         """The roles every installed experiment asks for, in order of first appearance."""
@@ -468,7 +470,7 @@ class Channels:
         loan = self._bench._loan
         if loan is not None and any(r.startswith(f"{role}[") for r in loan.roles):
             raise BenchRefused("in-run", role)
-        if self._bench._zero_state == "running":
+        if self._zeroing.running:
             raise BenchRefused("busy", "zeroing")
         for name in self.list_names(role):
             if self._bench._walking(name):
@@ -563,7 +565,7 @@ class Channels:
     def _check_list_settled(self, role: str, names: Sequence[str]) -> None:
         """A channel the zero could not take to zero keeps its place: refused
         "output-not-zero" while any channel of the list is one."""
-        for entry in self._bench._zero_not_safe:
+        for entry in self._zeroing.not_safe_entries():
             if entry.role in names:
                 raise BenchRefused("output-not-zero", (entry.role, entry.value))
 

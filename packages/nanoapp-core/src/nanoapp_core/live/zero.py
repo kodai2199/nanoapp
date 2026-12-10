@@ -1,4 +1,5 @@
-"""Bringing every output to zero: the `zero` action and what it does on each instrument's thread."""
+import threading
+from typing import TYPE_CHECKING
 
 from nanoapp_sdk.kinds import usable_level
 
@@ -8,31 +9,93 @@ from nanoapp_core.live.views import (
 )
 from nanoapp_core.live.walk import _Agent, _Walk
 
+if TYPE_CHECKING:
+    from nanoapp_core.live.bench import LiveBench
+    from nanoapp_core.live.channels import Channels
+    from nanoapp_core.live.levels import Levels
+    from nanoapp_core.live.life import Lifecycle
+    from nanoapp_core.live.notify import Notifier
+    from nanoapp_core.live.registry import Registry
 
-class _Zeroing:
-    """The `zero` action: every channel not at zero walks there."""
+"""Bringing every output to zero: the `zero` action and what it does on each instrument's thread."""
+
+
+class Zeroing:
+    """The zero sequence: its state (idle, running, done), the instruments still to finish and what is not safe. It owns that state; the instrument threads call `begin`/`end` as they take their part, and `zero()` starts it."""
+
+    def __init__(self, lock: threading.RLock):
+        self._lock = lock
+        self._state = "idle"
+        self._unsafe: list[NotSafe] = []
+        self._open: set[str] = set()
+        self._event = threading.Event()
+        self._event.set()
+
+    def wire(
+        self,
+        *,
+        bench: "LiveBench",
+        channels: "Channels",
+        levels: "Levels",
+        life: "Lifecycle",
+        notify: "Notifier",
+        registry: "Registry",
+    ) -> None:
+        """The parts this one calls: set once, before `open`."""
+        self._bench = bench
+        self._channels = channels
+        self._levels = levels
+        self._life = life
+        self._notify = notify
+        self._registry = registry
 
     def zero(self) -> None:
         """Stop every walk and bring every bound, connected channel to zero."""
         with self._lock:
             self._life.check_open()
-            self._check_lent(None)
-            if self._paused:
+            self._bench._check_lent(None)
+            if self._bench._paused:
                 raise BenchRefused("busy", "paused")
-            if self._zero_state == "running":
+            if self._state == "running":
                 return
-            self._start_zero()
+            self.start()
 
-    def _start_zero(self) -> None:
+    @property
+    def state(self) -> str:
+        """ "idle", "running" or "done"."""
+        return self._state
+
+    @property
+    def running(self) -> bool:
+        """A zero is in progress."""
+        return self._state == "running"
+
+    def wait(self, seconds: float) -> bool:
+        """Wait for a zero in progress to end; True when none is."""
+        return self._event.wait(seconds)
+
+    def pending(self) -> list[str]:
+        """The instruments that have not finished the zero in progress."""
+        return sorted(self._open)
+
+    def not_safe_entries(self) -> list[NotSafe]:
+        """What a finished zero could not make safe (kept until a zero reaches it)."""
+        return list(self._unsafe)
+
+    def drop_not_safe(self, role: str) -> None:
+        """A zero reached the role: it is safe."""
+        self._unsafe = [entry for entry in self._unsafe if entry.role != role]
+
+    def start(self) -> None:
         with self._lock:
-            agents = list(self._agents.values())
-            self._zero_state = "running"
-            self._zero_not_safe = []
-            self._zero_open = {a.name for a in agents}
-            self._zero_event.clear()
+            agents = list(self._bench._agents.values())
+            self._state = "running"
+            self._unsafe = []
+            self._open = {a.name for a in agents}
+            self._event.clear()
             if not agents:
-                self._zero_state = "idle"
-                self._zero_event.set()
+                self._state = "idle"
+                self._event.set()
             for agent in agents:
                 with agent.plock:
                     agent.walks.clear()
@@ -42,7 +105,7 @@ class _Zeroing:
             agent.wake.set()
         self._notify.mark("zero", "roles", "ready")
 
-    def _begin_zero(self, a: _Agent) -> None:
+    def begin(self, a: _Agent) -> None:
         with a.plock:
             a.zero_requested = False
         a.zero_active = True
@@ -63,16 +126,16 @@ class _Zeroing:
             a.walks.update(walks)
             empty = not a.walks
         if empty:
-            self._end_zero(a)
+            self.end(a)
 
-    def _end_zero(self, a: _Agent) -> None:
+    def end(self, a: _Agent) -> None:
         """Every walk of the zero is over: the run's `safe` final word, then the report."""
         failed = dict(a.zero_failed)
         a.zero_active = False
         a.zero_failed = {}
         if a.bindings and a.run_id is not None:
             try:
-                reply = self._instruments.request(
+                reply = self._bench._instruments.request(
                     a.iname,
                     "safe",
                     quiet=self._call_timeout(a),
@@ -92,7 +155,7 @@ class _Zeroing:
                             self._levels.clear_kept(
                                 role
                             )  # the run's hold is over either way
-                        a.due[role] = self._clock() + float(
+                        a.due[role] = self._bench._clock() + float(
                             binding["limits"].get("step_delay") or 0.0
                         )
                 said = {r for r, m in (results or {}).items() if m}
@@ -114,7 +177,7 @@ class _Zeroing:
                 self._channel_text(role, a),
                 reason,
                 self._levels.out_of(role),
-                self._unit_of(role),
+                self.unit_of(role),
             )
             for role, reason in failed.items()
         ]
@@ -126,7 +189,7 @@ class _Zeroing:
         binding = a.bindings[role]
         kind = self._channels.kind_for(role, binding["kind"])
         try:
-            level = usable_level(self._call(a, role, kind.level))
+            level = usable_level(self._bench._call(a, role, kind.level))
         except Exception:
             return False
         zero = self._channels.zero_of(role, binding["kind"])
@@ -142,7 +205,7 @@ class _Zeroing:
             item = self._registry.file.get(a.name)
         return item.call_timeout if item is not None else 30.0
 
-    def _unit_of(self, role: str) -> str:
+    def unit_of(self, role: str) -> str:
         """The unit of the role's kind setting; "" when it has none or the role is gone."""
         with self._lock:
             try:
@@ -156,7 +219,7 @@ class _Zeroing:
             target = self._channels.target(role)
         return target.text if target is not None and target.usable else a.name
 
-    def _finish_zero_early(self, a: _Agent) -> None:
+    def finish_early(self, a: _Agent) -> None:
         """A zero is asked of an instrument that cannot be reached, or whose thread
         ends: say which of its channels are not known to be at zero, and end it."""
         with a.plock:
@@ -185,17 +248,69 @@ class _Zeroing:
                     self._channel_text(role, a),
                     reason,
                     values[role],
-                    self._unit_of(role),
+                    self.unit_of(role),
                 )
             )
         self._zero_done(a.name, report)
 
     def _zero_done(self, name: str, report: list[NotSafe]) -> None:
         with self._lock:
-            self._zero_not_safe.extend(report)
-            self._zero_open.discard(name)
-            if self._zero_open:
+            self._unsafe.extend(report)
+            self._open.discard(name)
+            if self._open:
                 return
-            self._zero_state = "idle"  # `not_safe` tells a failed one, in the view
-            self._zero_event.set()
+            self._state = "idle"  # `not_safe` tells a failed one, in the view
+            self._event.set()
         self._notify.mark("zero", "roles", "ready")
+
+    def check_idle(self) -> None:
+        if self._state == "running":
+            raise BenchRefused("busy", "zeroing")
+
+    def not_safe(self) -> list[NotSafe]:
+        """Every channel not known to be at zero: the zero's failures, then the lost."""
+        found = list(self._unsafe)
+        seen = {entry.role for entry in found}
+        for role in self._levels.lost_roles():
+            value = self._levels.lost_value(role)
+            if role in seen:
+                continue
+            target = self._channels.target(role)
+            text = target.text if target is not None else role
+            found.append(
+                NotSafe(
+                    role,
+                    text,
+                    (self._levels.lost_reason(role) or "lost"),
+                    value,
+                    self.unit_of(role),
+                )
+            )
+        return found
+
+    def zero_left(self) -> float | None:
+        """Seconds the zero in progress has still to run, at most: the longest of the
+        channels' walks to zero, each followed by the delay `safe` waits for."""
+        if self._state != "running":
+            return None
+        now = self._bench._clock()
+        longest = 0.0
+        for a in list(self._bench._agents.values()):
+            if not (a.zero_requested or a.zero_active):
+                continue
+            with a.plock:
+                walks = dict(a.walks)
+            for role, binding in list(a.bindings.items()):
+                if not self._channels.kind_for(role, binding["kind"]).zeroable:
+                    continue
+                walk = walks.get(role) or _Walk(
+                    self._channels.zero_of(role, binding["kind"]),
+                    "stopping",
+                    binding["limits"],
+                    True,
+                )
+                delay = float(binding["limits"].get("step_delay") or 0.0)
+                wait = max(0.0, a.due.get(role, 0.0) - now)
+                left = self._bench._steps_left(a, role, walk)
+                longest = max(longest, wait + left * delay)
+        return longest

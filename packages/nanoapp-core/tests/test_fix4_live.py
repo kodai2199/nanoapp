@@ -122,9 +122,9 @@ def test_a_zero_beginning_does_not_deadlock_a_view_that_rebuilds(make_rig):
 
     def patched(self, role, name=None):
         if not in_begin.is_set() and any(
-            f.name == "_begin_zero" for f in traceback.extract_stack()
+            f.name == "begin" for f in traceback.extract_stack()
         ):
-            in_begin.set()  # the agent is inside `_begin_zero`
+            in_begin.set()  # the agent is inside `Zeroing.begin`
             go.wait(5)  # the view thread takes the model's lock meanwhile
         return original(self, role, name)
 
@@ -145,7 +145,7 @@ def test_a_zero_beginning_does_not_deadlock_a_view_that_rebuilds(make_rig):
         thread = threading.Thread(target=view, daemon=True)
         thread.start()
         assert done.wait(10), "view and zero deadlocked"
-        assert live._zero_event.wait(WAIT)
+        assert live._zeroing.wait(WAIT)
     finally:
         go.set()
         Channels.kind_for = original
@@ -173,7 +173,7 @@ def test_zero_against_view_from_another_thread_ends_in_bounded_time(make_rig):
     try:
         while rounds < 25 and time.monotonic() < deadline:
             live.zero()
-            assert live._zero_event.wait(10), "a zero never ended: deadlock"
+            assert live._zeroing.wait(10), "a zero never ended: deadlock"
             rounds += 1
     finally:
         stop.set()
@@ -248,7 +248,7 @@ def test_a_zero_walk_that_failed_but_whose_safe_succeeded_clears_the_hold(
     _fail_sets(monkeypatch, rig.live)
     rig.live._agents["lockin1"].last_set["sources[2]"] = 0.7  # the run left it there
     rig.live.zero()
-    assert rig.live._zero_event.wait(WAIT)
+    assert rig.live._zeroing.wait(WAIT)
     assert rig.live.kept() == []
     assert rig.role("sources[2]").kept is None
     # the failed walk stays flagged, with its real output (see test_live_mutations)

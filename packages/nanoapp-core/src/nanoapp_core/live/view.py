@@ -14,7 +14,6 @@ from nanoapp_core.live.views import (
     InstrumentView,
     LimitView,
     ListView,
-    NotSafe,
     Problem,
     ReadingView,
     Reason,
@@ -24,7 +23,6 @@ from nanoapp_core.live.views import (
     WalkView,
     ZeroView,
 )
-from nanoapp_core.live.walk import _Walk
 
 
 class _Viewing:
@@ -45,57 +43,7 @@ class _Viewing:
 
     def _timed(self) -> bool:
         """A walk or a zero goes on: the view tells how long it still takes, so it ages."""
-        return self._zero_state == "running" or any(
-            a.walks for a in self._agents.values()
-        )
-
-    def _zero_left(self) -> float | None:
-        """Seconds the zero in progress has still to run, at most: the longest of the
-        channels' walks to zero, each followed by the delay `safe` waits for."""
-        if self._zero_state != "running":
-            return None
-        now = self._clock()
-        longest = 0.0
-        for a in list(self._agents.values()):
-            if not (a.zero_requested or a.zero_active):
-                continue
-            with a.plock:
-                walks = dict(a.walks)
-            for role, binding in list(a.bindings.items()):
-                if not self._channels.kind_for(role, binding["kind"]).zeroable:
-                    continue
-                walk = walks.get(role) or _Walk(
-                    self._channels.zero_of(role, binding["kind"]),
-                    "stopping",
-                    binding["limits"],
-                    True,
-                )
-                delay = float(binding["limits"].get("step_delay") or 0.0)
-                wait = max(0.0, a.due.get(role, 0.0) - now)
-                left = self._steps_left(a, role, walk)
-                longest = max(longest, wait + left * delay)
-        return longest
-
-    def _not_safe(self) -> list[NotSafe]:
-        """Every channel not known to be at zero: the zero's failures, then the lost."""
-        found = list(self._zero_not_safe)
-        seen = {entry.role for entry in found}
-        for role in self._levels.lost_roles():
-            value = self._levels.lost_value(role)
-            if role in seen:
-                continue
-            target = self._channels.target(role)
-            text = target.text if target is not None else role
-            found.append(
-                NotSafe(
-                    role,
-                    text,
-                    (self._levels.lost_reason(role) or "lost"),
-                    value,
-                    self._unit_of(role),
-                )
-            )
-        return found
+        return self._zeroing.running or any(a.walks for a in self._agents.values())
 
     def _build(self) -> BenchView:
         bound = self._channels.bound()
@@ -138,10 +86,10 @@ class _Viewing:
         for item in lists:
             if item.count < item.min:
                 waiting.append(Reason("short", item.role))
-        not_safe = self._not_safe()
+        not_safe = self._zeroing.not_safe()
         for entry in not_safe:
             waiting.append(Reason("not-safe", entry.role))
-        if self._zero_state == "running":
+        if self._zeroing.running:
             waiting.append(Reason("zeroing"))
         if self._loan is not None:
             waiting.append(Reason("in-run"))
@@ -158,7 +106,7 @@ class _Viewing:
             following = "connect"
         else:
             following = ""
-        if self._zero_state == "running":
+        if self._zeroing.running:
             zero_state = "running"
         else:
             zero_state = "failed" if not_safe else "idle"
@@ -172,7 +120,7 @@ class _Viewing:
                 self._searching, tuple(self._found), tuple(self._searched)
             ),
             drivers=self._drivers,
-            zero=ZeroView(zero_state, tuple(not_safe), self._zero_left()),
+            zero=ZeroView(zero_state, tuple(not_safe), self._zeroing.zero_left()),
             problems=tuple(self._registry.problems) + tuple(self._live_problems()),
             paused=self._paused and self._loan is None,
             lent=self._loan is not None,
@@ -345,7 +293,7 @@ class _Viewing:
         target = self._channels.target(info.name)
         if target is None or not target.usable:
             return "not-bound", info.name
-        if self._zero_state == "running" or self._paused:
+        if self._zeroing.running or self._paused:
             return "busy", info.name
         if self._state_of(target.instrument) is not State.CONNECTED:
             return "not-connected", target.instrument

@@ -30,12 +30,11 @@ from nanoapp_core.live.model import _Model
 from nanoapp_core.live.view import _Viewing
 from nanoapp_core.live.views import KeptChannel, NotSafe
 from nanoapp_core.live.walk import _Walking
-from nanoapp_core.live.zero import _Zeroing
 
 _AGENT_JOIN = 3.0  # `close` waits this long for the instrument threads before it cuts
 
 
-class LiveBench(_Viewing, _Walking, _Zeroing, _Lending, _Instrumenting, _Model):
+class LiveBench(_Viewing, _Walking, _Lending, _Instrumenting, _Model):
     """The bench of one open project: this PC's instruments, the project's roles, and everything live.
 
     Open it, call its actions from any thread, read `view()`, then `close()`; see the module
@@ -112,11 +111,30 @@ class LiveBench(_Viewing, _Walking, _Zeroing, _Lending, _Instrumenting, _Model):
         """
         return self._channels.set_limit(role, limit, text)
 
+    def zero(self) -> None:
+        """Stop every walk and bring every bound, connected channel to zero."""
+        return self._zeroing.zero()
+
     def _wire_parts(self) -> None:
         """Tell each part which others it calls."""
-        self._levels.wire(bench=self, channels=self._channels)
+        self._levels.wire(
+            bench=self,
+            channels=self._channels,
+            life=self._life,
+            notify=self._notify,
+            zeroing=self._zeroing,
+        )
         self._channels.wire(
             bench=self,
+            levels=self._levels,
+            life=self._life,
+            notify=self._notify,
+            registry=self._registry,
+            zeroing=self._zeroing,
+        )
+        self._zeroing.wire(
+            bench=self,
+            channels=self._channels,
             levels=self._levels,
             life=self._life,
             notify=self._notify,
@@ -196,14 +214,14 @@ class LiveBench(_Viewing, _Walking, _Zeroing, _Lending, _Instrumenting, _Model):
         for agent in agents:
             agent.want = False
         with self._lock:
-            running = self._zero_state == "running"
+            running = self._zeroing.running
         if not running:
-            self._start_zero()
-        self._zero_event.wait(self._left(deadline))
+            self._zeroing.start()
+        self._zeroing.wait(self._left(deadline))
         with self._lock:
-            report = self._not_safe()
+            report = self._zeroing.not_safe()
             seen = {entry.role for entry in report}
-            for name in sorted(self._zero_open):
+            for name in self._zeroing.pending():
                 for role in self._channels.roles_on(name):
                     if role not in seen:
                         text = self._channels.target(role).text
@@ -213,7 +231,7 @@ class LiveBench(_Viewing, _Walking, _Zeroing, _Lending, _Instrumenting, _Model):
                                 text,
                                 "did not finish in time",
                                 self._levels.out_of(role),
-                                self._unit_of(role),
+                                self._zeroing.unit_of(role),
                             )
                         )
         for agent in agents:

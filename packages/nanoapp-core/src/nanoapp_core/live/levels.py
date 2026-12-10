@@ -17,6 +17,9 @@ from nanoapp_core.live.views import (
 if TYPE_CHECKING:
     from nanoapp_core.live.bench import LiveBench
     from nanoapp_core.live.channels import Channels
+    from nanoapp_core.live.life import Lifecycle
+    from nanoapp_core.live.notify import Notifier
+    from nanoapp_core.live.zero import Zeroing
 
 
 class Levels:
@@ -36,10 +39,21 @@ class Levels:
         self._accepted: set[str] = set()
         self._warned: dict[str, float] = {}
 
-    def wire(self, *, bench: "LiveBench", channels: "Channels") -> None:
+    def wire(
+        self,
+        *,
+        bench: "LiveBench",
+        channels: "Channels",
+        life: "Lifecycle",
+        notify: "Notifier",
+        zeroing: "Zeroing",
+    ) -> None:
         """The parts this one calls: set once, before `open`."""
         self._bench = bench
         self._channels = channels
+        self._life = life
+        self._notify = notify
+        self._zeroing = zeroing
 
     # what the others may read
     @property
@@ -187,10 +201,8 @@ class Levels:
             if value == self._channels.zero_of(role):
                 self._lost.pop(role, None)
                 self._lost_why.pop(role, None)
-                self._bench._zero_not_safe = [
-                    entry for entry in self._bench._zero_not_safe if entry.role != role
-                ]
-        self._bench._notify.mark("roles", "zero", "ready")
+                self._zeroing.drop_not_safe(role)
+        self._notify.mark("roles", "zero", "ready")
 
     def away(self, role: str) -> bool:
         """The role's channel is not known to be at zero: it was set away from zero, or a
@@ -228,7 +240,7 @@ class Levels:
         with self._lock:
             for key in [k for k, h in self._held.items() if h.role == role]:
                 del self._held[key]
-        self._bench._notify.mark("roles", "ready")
+        self._notify.mark("roles", "ready")
 
     def kept(self) -> list[KeptChannel]:
         """The channels a run left on that the bench has not taken back, for the quit
@@ -257,7 +269,7 @@ class Levels:
     def warn(self, role: str) -> None:
         """Start the countdown before working without limits is accepted."""
         with self._lock:
-            self._bench._life.check_open()
+            self._life.check_open()
             info = self._channels.role_info(role)
             self._bench._check_lent_role(role)
             self._bench._check_still(role)
@@ -270,12 +282,12 @@ class Levels:
             if role in self._accepted:
                 return  # accepted already: nothing to count down
             self._warned[role] = self._bench._clock()
-        self._bench._notify.mark("roles")
+        self._notify.mark("roles")
 
     def accept(self, role: str) -> None:
         """Accept working without limits, once `warning_seconds` have passed since `warn`."""
         with self._lock:
-            self._bench._life.check_open()
+            self._life.check_open()
             info = self._channels.role_info(role)
             self._bench._check_lent_role(role)
             self._bench._check_still(role)
@@ -290,7 +302,7 @@ class Levels:
                 raise BenchRefused("too-early", left)
             del self._warned[role]
             self._accepted.add(role)
-        self._bench._notify.mark("roles", "ready")
+        self._notify.mark("roles", "ready")
 
     def cancel_warning(self, role: str) -> None:
         """Drop the 10-second warning of a role that was asked to work without limits."""
@@ -298,4 +310,4 @@ class Levels:
             self._channels.role_info(role)
             self._bench._check_still(role)
             self._warned.pop(role, None)
-        self._bench._notify.mark("roles")
+        self._notify.mark("roles")

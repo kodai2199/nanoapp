@@ -71,7 +71,7 @@ class _Lending:
 
     def _check_pausable(self, taking: Collection[str] = ()) -> None:
         """Refuse what `pause_live` refuses; caller holds the lock."""
-        if self._zero_state == "running":
+        if self._zeroing.running:
             raise BenchRefused("busy", "zeroing")
         for role in self._channels.bound():
             if self._walking(role):

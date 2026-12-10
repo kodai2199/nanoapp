@@ -70,7 +70,7 @@ class _Instrumenting:
             self._life.check_open()
             old = self._registry.instrument(name)
             self._check_lent(name)
-            self._check_idle()
+            self._zeroing.check_idle()
             text = self._registry.check_name(new, besides=name)
             if text == name:
                 raise BenchRefused("exists", text)
@@ -104,7 +104,7 @@ class _Instrumenting:
             self._life.check_open()
             old = self._registry.instrument(name)
             self._check_lent(name)
-            self._check_idle()
+            self._zeroing.check_idle()
             place = address.strip() if isinstance(address, str) else ""
             if not place:
                 raise BenchRefused("empty-address")
@@ -142,7 +142,7 @@ class _Instrumenting:
             self._life.check_open()
             self._registry.instrument(name)
             self._check_lent(name)
-            self._check_idle()
+            self._zeroing.check_idle()
             self._channels.check_detach([name])
             roles = self._channels.roles_on(name)
             self._registry.remove(name)
@@ -205,7 +205,7 @@ class _Instrumenting:
             if name is not None:
                 self._registry.instrument(name)
             self._check_lent(name)
-            self._check_idle()
+            self._zeroing.check_idle()
             names = [name] if name is not None else self._channels.used_instruments()
             agents = [self._agents[n] for n in names]
         for agent in agents:
@@ -228,7 +228,7 @@ class _Instrumenting:
             if name is not None:
                 self._registry.instrument(name)
             self._check_lent(name)
-            self._check_idle()
+            self._zeroing.check_idle()
             names = [name] if name is not None else list(self._agents)
             self._channels.check_detach(names)
             agents = [self._agents[n] for n in names]

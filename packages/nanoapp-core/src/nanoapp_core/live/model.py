@@ -18,9 +18,9 @@ from nanoapp_core.live.notify import Notifier
 from nanoapp_core.live.registry import Registry
 from nanoapp_core.live.views import (
     BenchView,
-    NotSafe,
 )
 from nanoapp_core.live.walk import _Agent
+from nanoapp_core.live.zero import Zeroing
 from nanoapp_core.plugins import Plugin
 
 
@@ -59,11 +59,6 @@ class _Model:
         self._found: list[search.Found] = []
         self._searched: list[search.Searched] = []
         self._drivers: tuple[search.DriverInfo, ...] = ()
-        self._zero_state = "idle"
-        self._zero_not_safe: list[NotSafe] = []
-        self._zero_open: set[str] = set()
-        self._zero_event = threading.Event()
-        self._zero_event.set()
         self._paused = False
         self._pause_event: threading.Event | None = None
         self._loan: _Lent | None = None
@@ -85,6 +80,7 @@ class _Model:
         )
         self._levels = Levels(self._lock, warning_seconds=warning_seconds)
         self._channels = Channels(self._lock, bench_path=bench_path, seed=seed)
+        self._zeroing = Zeroing(self._lock)
         self._wire_parts()
 
     def open(self) -> None:
@@ -139,13 +135,9 @@ class _Model:
         if loan is not None and (name is None or name in loan.instruments):
             raise BenchRefused("in-run", name)
 
-    def _check_idle(self) -> None:
-        if self._zero_state == "running":
-            raise BenchRefused("busy", "zeroing")
-
     def _check_still(self, role: str) -> None:
         """The role may be changed: nothing walks it and nothing zeroes."""
-        if self._zero_state == "running":
+        if self._zeroing.running:
             raise BenchRefused("busy", "zeroing")
         if self._walking(role):
             raise BenchRefused("busy", role)

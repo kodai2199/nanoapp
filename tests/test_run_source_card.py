@@ -284,3 +284,29 @@ def test_open_linked_opens_a_run_of_another_project_and_refuses_a_stranger(
     one.runs.openLinked(str(other / "r"))
     until(lambda: one.runs.opened.get("name") == "Far", what="the run")
     assert one.runs.opened["here"] is False
+
+
+def test_long_analysis_names_elide_in_the_middle_so_their_ends_tell_them_apart(
+    runs_screen: Make, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    no_trash(monkeypatch)
+
+    def prepare(project: Path) -> None:
+        run_of(project, "run-a", "a", "Sweep A")
+        for n in (1, 2):
+            analysis_of(
+                project,
+                f"ana-{n}",
+                ("a", "Sweep A", "run-a"),
+                name=f"Tensione di soglia, misure della serie lunga · S{n}",
+                started=f"2026-12-0{n}T10:00:00.000+00:00",
+            )
+
+    screen = runs_screen(prepare)
+    screen.shown.window.resize(960, 600)
+    opened(screen, "run-a")
+    screen.wait(lambda: screen.items("runAnalysesCard"), "the analyses")
+    buttons = screen.items("analysisOpen")
+    assert len(buttons) == 2
+    for button in buttons:
+        assert int(button.property("elide")) == 2  # Text.ElideMiddle

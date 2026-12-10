@@ -904,3 +904,64 @@ def test_the_row_of_the_run_that_is_going_counts_its_points_live(
     other = [i for i, one in enumerate(screen.rows()) if one["ending"] != "running"][0]
     old = screen.items("runRow")[other].item()
     assert cell(old, "points").property("text") == str(screen.rows()[other]["points"])
+
+
+def test_the_menu_button_of_a_filtered_row_never_covers_its_ending(
+    runs_screen: Make,
+) -> None:
+    screen = runs_screen(world)
+    screen.runs.filter = "S2"
+    screen.wait(lambda: names(screen) == ["S2"], "the one run")
+    screen.shown.settle()
+    row = checked(screen.one("runRow").item(), "the row")
+    more = checked(cell(row, "moreButton"), "the menu button")
+    ending = checked(cell(row, "ending"), "the ending")
+    assert scene_x(ending) + ending.width() <= scene_x(more)
+    header = checked(screen.one("runsColumns").item(), "the header")
+    assert scene_x(header) + header.width() <= scene_x(more)
+
+
+def drawn_right_edges(row: Any) -> list[float]:
+    """Right edge of every visible tag or ending word in the row's ending cell, in scene x."""
+    ending = checked(cell(row, "ending"), "the ending")
+    flow = next(i for i in ending.childItems() if i.property("need") is not None)
+    return [
+        scene_x(checked(tag, "a tag")) + tag.width()
+        for tag in flow.childItems()
+        if tag.isVisible() and tag.width() > 0
+    ]
+
+
+@pytest.mark.parametrize("scope", ["project", "all"])
+@pytest.mark.parametrize("language", ["en", "it"])
+def test_no_ending_word_or_tag_runs_under_the_menu_button_or_past_the_table(
+    runs_screen: Make, language: str, scope: str
+) -> None:
+    from nanoapp import _runs_fake
+
+    screen = runs_screen(lambda project: _runs_fake.write(project, "list"))
+    window = screen.shown.window
+    window.resize(960, 600)
+    screen.wait(lambda: window.width() == 960, "the size")
+    if scope == "all":
+        screen.shown.click_at(screen.one("scopeSwitch"), across=0.75)
+        screen.wait(lambda: screen.runs.scope == "all", "the scope")
+    screen.find("languageSwitch").activated.emit(language)
+    until(lambda: screen.shown.bridges.language.language == language, what=language)
+    screen.wait(lambda: len(screen.runs.rows) >= 3, "the runs")
+    screen.shown.settle()
+    window.grabWindow()
+    screen.shown.settle()
+    rows = screen.items("runRow")
+    assert len(rows) >= 3
+    endings = set()
+    for one in rows:
+        row = checked(one.item(), "a row")
+        more = checked(cell(row, "moreButton"), "the menu button")
+        edges = drawn_right_edges(row)
+        assert edges, "an ending"
+        endings.add(str(row.property("ending")))
+        for edge in edges:
+            assert edge <= scene_x(more), (language, scope, row.property("endingText"))
+            assert edge <= scene_x(row) + row.width(), (language, scope)
+    assert {"done", "failed", "stopped"} <= endings, endings

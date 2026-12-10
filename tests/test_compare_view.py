@@ -91,7 +91,21 @@ def test_a_card_for_each_shared_plot_and_a_crumb_with_the_run_count(view) -> Non
         "Compare · 2 runs",
     ]
     assert not one.visible("compareLoading") and not one.visible("compareNothing")
-    assert one.shown.find("compareHeader").property("subtitle") == "A · B"
+    assert one.shown.find("compareHeader").property("subtitle") == "A, B"
+
+
+def test_the_subtitle_reads_each_name_whole_when_a_name_holds_a_middle_dot(
+    view,
+) -> None:
+    folders = [
+        compare_run(view.project / "a", "Soglia · 2 misure", vds=0.1),  # type: ignore[attr-defined]
+        compare_run(view.project / "b", "Soglia · S1", vds=0.5),  # type: ignore[attr-defined]
+    ]
+    one = view(folders)
+    assert (
+        one.shown.find("compareHeader").property("subtitle")
+        == "Soglia · 2 misure, Soglia · S1"
+    )
 
 
 def test_each_card_has_the_legend_of_the_runs(view) -> None:

@@ -2,9 +2,11 @@
 
 Come primo esempio si scrive una curva IV: si imposta una tensione, si legge la corrente e si ripete per
 un elenco di tensioni, mentre l’app disegna la corrente in funzione della tensione man mano che arrivano i punti.
-L’esperimento è una sola funzione, con un ciclo di quattro righe, e otto idee: una cartella, una funzione, i
-parametri, un ruolo, le colonne, i grafici, un manifest e un’esecuzione. I comandi di questa pagina si danno da un
-terminale aperto nella cartella del plugin e richiedono `uv` (si veda [Installare uv](index.md#uv)).
+L’esperimento è una sola funzione, con un ciclo di quattro righe.
+Per eseguirlo da riga di comando servono otto idee: una cartella, una funzione, i parametri, un ruolo, le colonne, i
+grafici, un manifest e un’esecuzione; per vederlo nell’app ne servono altre due, aggiungere il plugin e assegnare un
+canale al suo ruolo nel banco di misura. I comandi di questa pagina si danno da un terminale aperto nella cartella del
+plugin e richiedono `uv` e `git` (si veda [Installare uv](index.md#uv)).
 
 ## Preparare la cartella {#folder}
 
@@ -21,7 +23,7 @@ Nella cartella si crea `pyproject.toml`:
 
 - `name` è il nome con cui l’app elenca il plugin.
 - `dependencies` raccoglie ciò che il plugin importa, cioè l’SDK, in una qualsiasi versione dell’intervallo scritto lì.
-- `[tool.uv.sources]` dice a `uv` da dove prendere l’SDK: dal suo repository su GitHub. La riga va tenuta
+- `[tool.uv.sources]` dice a `uv` da dove prendere l’SDK: dal suo repository su GitHub, che `uv` scarica con `git`. La riga va tenuta
   finché la versione che serve non è su PyPI; per usare invece una copia del repository sul proprio disco
   si veda [L’SDK da una copia del repository](testing.md#sdk-checkout).
 - `dev` contiene ciò che serve solo a chi sviluppa il plugin: `pytest`.
@@ -157,7 +159,7 @@ una retta, dovuta alla resistenza in serie di 50 ohm del diodo simulato.
 
 Il source meter simulato ha tre canali indipendenti: `a` e `b` sono gate e drain di un transistor fittizio, mentre
 `c` è un diodo verso massa. Senza `--role`, a `smu` viene assegnato `a`, cioè il gate, che perde soltanto circa
-1 pA per volt, e la tabella mostra quindi solo rumore. Il simulatore e i suoi limiti sono descritti in
+10 pA per volt, e la tabella mostra quindi solo rumore. Il simulatore e i suoi limiti sono descritti in
 [Test](testing.md); per una curva vera serve un source meter vero sul banco.
 
 Anche qui i valori che il modulo non accetterebbe vengono rifiutati, prima che parta qualsiasi cosa. Ctrl+C equivale a
@@ -167,10 +169,13 @@ Per vedere il plugin nell’app si apre **Impostazioni**{.ui}, **Plugin**{.ui}, 
 **Aggiungi da una cartella…**{.ui} e si sceglie la cartella. Il plugin viene usato dove si trova, quindi le modifiche
 hanno effetto dopo **Aggiorna**{.ui} (maggiori dettagli in [I plugin nelle Impostazioni](../use/plugins.md#add-folder)).
 In alternativa si può copiare la cartella, senza `.venv` ma con `uv.lock`, nella cartella `plugins` (si veda
-[Dove l’app cerca i plugin](index.md#where)). A quel punto `Curva IV` compare nella schermata **Esperimenti**{.ui};
-la prima volta che lo si apre l’app prepara l’ambiente, e serve qualche istante. Resta solo da assegnare un canale a
-`smu` nella schermata **Banco di misura**{.ui} e avviare l’esperimento come qualsiasi altro, come spiegato in
-[Eseguire una misura](../use/run.md).
+[Dove l’app cerca i plugin](index.md#where)). A quel punto l’esperimento compare nella schermata **Esperimenti**{.ui}
+come `IV curve`: il nome, come le etichette dei parametri e delle colonne, resta in inglese finché non c’è un
+`strings.toml` ([Etichette in più lingue](languages.md)). La prima volta che lo si apre l’app prepara l’ambiente, e
+serve qualche istante. Resta solo da assegnare un canale a `smu` nella schermata **Banco di misura**{.ui} e avviare
+l’esperimento come qualsiasi altro, come spiegato in [Eseguire una misura](../use/run.md). Senza strumenti veri si
+attivano lì gli strumenti simulati e si assegna a `smu` il canale `c` del source meter simulato, il diodo usato in
+questa pagina ([Provare con gli strumenti simulati](../use/bench.md#simulated)).
 
 Se la schermata segnala che un plugin non può essere letto, il comando `check` lanciato nella sua cartella dice che
 cosa manca; una volta corretto il problema si preme **Aggiorna**{.ui}.

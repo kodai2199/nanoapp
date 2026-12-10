@@ -39,18 +39,22 @@ preme Ferma, e il tempo passato in pausa non viene conteggiato. Per questo si us
 Se un ciclo non contiene né chiamate a `run` né chiamate a uno strumento, al suo interno serve un `run.check()`;
 altrimenti Ferma deve aspettare che il ciclo finisca.
 
-Senza l’app, Ctrl+C equivale a Ferma. Per provarlo basta `settle=1`, che lascia un secondo tra un punto e l’altro:
+Senza l’app, Ctrl+C equivale a Ferma. Per provarlo, nella cartella della curva IV più completa, basta `settle=1`, che
+lascia un secondo tra un punto e l’altro:
 
 ```sh
-uv run python -m nanoapp_sdk run --set settle=1
+uv run python -m nanoapp_sdk run --role smu=c --set settle=1
 ```
 
 ```text
        v (V)         i (A)
-          -1   9.40715e-10
-       -0.95  -1.39753e-09
-stopped: 2 points; the instruments are at their safe state
+          -1   9.41705e-10
+       -0.95  -1.39659e-09
+        -0.9  -6.79724e-10
+stopped: 3 points; the instruments are at their safe state
 ```
+
+Il numero dopo `stopped:` è il punto in cui Ctrl+C ha fermato la misura e cambia da un’esecuzione all’altra.
 
 ## La colonna elapsed {#elapsed}
 

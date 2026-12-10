@@ -143,5 +143,12 @@ and `run`.
 uv run --with-editable /home/ada/nanoapp/packages/nanoapp-sdk python -m nanoapp_sdk check
 ```
 
+That command still reads the `[tool.uv.sources]` line, so on a computer without `git` `uv` fails before it uses the
+copy. There, write the copy's path in the line instead, and put the original back before sharing the plugin:
+
+```toml
+nanoapp-sdk = { path = "/home/ada/nanoapp/packages/nanoapp-sdk", editable = true }
+```
+
 The first-party plugins in the repository take the SDK from a path in their `pyproject.toml`, because
 they live beside it. Do not copy that line.

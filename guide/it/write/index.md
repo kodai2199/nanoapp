@@ -100,6 +100,11 @@ Per controllare che ci sia, in un terminale nuovo:
 uv --version
 ```
 
+L’SDK si scarica dal suo repository su GitHub, come nel [primo esperimento](first-experiment.md), e per farlo `uv`
+usa `git`: va installato dalla [pagina di download di git](https://git-scm.com/downloads) e si controlla con
+`git --version`. Senza git si può prendere l’SDK da una copia del repository sul proprio disco
+([L’SDK da una copia del repository](testing.md#sdk-checkout)).
+
 ### Le versioni di Python {#python}
 
 Con `requires-python` in `pyproject.toml` si indica la versione di Python più vecchia che il plugin supporta, ad

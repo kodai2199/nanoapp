@@ -37,18 +37,22 @@ does not count. Use `run.sleep`, never `time.sleep`.
 A loop with no `run` call and no instrument call needs `run.check()` inside, or Stop waits for the
 loop to end.
 
-Without the app, Ctrl+C is Stop. With `settle=1` there is a second between points, enough to try it:
+Without the app, Ctrl+C is Stop. In the folder of the fuller IV curve, `settle=1` leaves a second between points,
+enough to try it:
 
 ```sh
-uv run python -m nanoapp_sdk run --set settle=1
+uv run python -m nanoapp_sdk run --role smu=c --set settle=1
 ```
 
 ```text
        v (V)         i (A)
-          -1   9.40715e-10
-       -0.95  -1.39753e-09
-stopped: 2 points; the instruments are at their safe state
+          -1   9.41705e-10
+       -0.95  -1.39659e-09
+        -0.9  -6.79724e-10
+stopped: 3 points; the instruments are at their safe state
 ```
+
+The number after `stopped:` is where Ctrl+C caught the run; it differs from one run to the next.
 
 ## The elapsed column {#elapsed}
 

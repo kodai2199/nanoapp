@@ -158,5 +158,13 @@ Lo stesso si può fare con `pytest` e con `run`.
 uv run --with-editable /home/ada/nanoapp/packages/nanoapp-sdk python -m nanoapp_sdk check
 ```
 
+Quel comando legge comunque la riga di `[tool.uv.sources]`, quindi su un computer senza `git` `uv` fallisce prima di
+usare la copia. In quel caso si scrive nella riga il percorso della copia, e prima di condividere il plugin si rimette
+la riga originale:
+
+```toml
+nanoapp-sdk = { path = "/home/ada/nanoapp/packages/nanoapp-sdk", editable = true }
+```
+
 I plugin ufficiali del repository prendono invece l’SDK da un percorso scritto nel loro `pyproject.toml`, perché si
 trovano accanto all’SDK: quella riga non va copiata.

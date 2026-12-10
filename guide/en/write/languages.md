@@ -4,8 +4,9 @@ Any text the app shows can be plain text, shown in every language, or one text p
 user's language. Write the English text in the declaration and the translations in one file, `strings.toml`, next to
 `pyproject.toml`.
 
-The IV curve of [your first experiment](first-experiment.md) is written this way: its Italian is in
-`plugins/iv-curve/strings.toml`.
+The IV curve of [your first experiment](first-experiment.md) has no `strings.toml`, so it reads in English in
+every language; the table [below](#strings) gives it its Italian. The fuller IV curve of
+[Stop, Pause and time](pacing.md#iv-curve) ships with one, in `plugins/iv-curve/strings.toml`.
 
 ## The strings table {#strings}
 
@@ -16,7 +17,8 @@ listed in `entries` (`"iv_curve:iv_curve"`). Inside it:
 [it."iv_curve:iv_curve"]
 name = "Curva IV"
 params.start = { label = "Tensione iniziale", help = "Tensione del primo punto." }
-params.settle = "Tempo di assestamento"
+params.stop = { label = "Tensione finale", help = "Tensione dell'ultimo punto." }
+params.points = { label = "Punti", help = "Quante tensioni misurare, la prima e l'ultima comprese." }
 columns.v = "Tensione"
 columns.i = "Corrente"
 ```

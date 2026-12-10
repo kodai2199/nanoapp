@@ -1,9 +1,11 @@
 # Your first experiment
 
 An IV curve: set a voltage, read the current, repeat over a list of voltages. The app draws
-current against voltage as the points arrive. The experiment is one function with a loop of four lines,
-and eight ideas: a folder, a function, parameters, a role, columns, plots, a manifest and a run. Commands
-run in a terminal inside the plugin folder; `uv` must be installed ([A plugin is a folder](index.md#uv)).
+current against voltage as the points arrive. The experiment is one function with a loop of four lines.
+Running it on the command line takes eight ideas: a folder, a function, parameters, a role, columns, plots, a
+manifest and a run; seeing it in the app takes two more, adding the plugin and giving its role a channel on
+the Bench. Commands run in a terminal inside the plugin folder; `uv` and `git` must be installed
+([A plugin is a folder](index.md#uv)).
 
 ## Make the folder {#folder}
 
@@ -20,7 +22,7 @@ Create `pyproject.toml`:
 
 - `name` is how the app lists the plugin.
 - `dependencies` holds what the plugin imports: the SDK, any release in the range written there.
-- `[tool.uv.sources]` says where `uv` gets the SDK from: its repository on GitHub. Keep the line
+- `[tool.uv.sources]` says where `uv` gets the SDK from: its repository on GitHub, which `uv` fetches with `git`. Keep the line
   until the release you need is on PyPI; to use a copy of the repository on your disk instead, see
   [The SDK from a checkout](testing.md#sdk-checkout).
 - `dev` holds what only the author needs: `pytest`.
@@ -29,8 +31,7 @@ Create `pyproject.toml`:
 - `entries` names what the plugin offers: the function `iv_curve` in `iv_curve.py`.
 
 `uv sync` fetches the SDK, writes `uv.lock` and `.venv` and installs the SDK and `pytest`. Keep `uv.lock`
-with the
-plugin: it rebuilds the same environment on every computer.
+with the plugin: it rebuilds the same environment on every computer.
 
 ```sh
 uv sync
@@ -154,7 +155,7 @@ the 50 ohm series resistance of the made-up diode.
 
 The simulated meter has three independent channels: `a` and `b` are the gate and drain of a made-up
 transistor, `c` a diode to ground. Without `--role`, `smu` gets `a`, the gate, which only leaks about
-1 pA per volt, so the table shows noise. The simulator and its limits are described in
+10 pA per volt, so the table shows noise. The simulator and its limits are described in
 [Testing](testing.md); a real curve needs a real source meter on the bench.
 
 A value the form would refuse is refused here, and nothing runs. Ctrl+C is Stop ([Stop, Pause and time](pacing.md)).
@@ -163,9 +164,12 @@ To see it in the app, open **Settings**{.ui}, **Plugins**{.ui}, press **Add from
 choose the folder: it is used where it is, so edits take effect after **Refresh**{.ui} (see
 [Plugins in Settings](../use/plugins.md#add-folder)). Alternatively copy the folder, without `.venv`
 and with `uv.lock`, into the `plugins` folder ([Where the app looks](index.md#where)). `IV curve`
-appears on the **Experiments**{.ui} screen. The first opening prepares the environment, which takes a
-moment. Then give `smu` a channel on the **Bench**{.ui} screen and run it like any experiment
-([A run](../use/run.md)).
+appears on the **Experiments**{.ui} screen, in English whatever the app's language until a `strings.toml`
+adds translations ([Labels in languages](languages.md)). The first opening prepares the environment, which
+takes a moment. Then give `smu` a channel on the **Bench**{.ui} screen and run it like any experiment
+([A run](../use/run.md)). Without hardware, turn on the simulated instruments there and give `smu` the
+channel `c` of the simulated source meter, the diode used above ([Try it with simulated
+instruments](../use/bench.md#simulated)).
 
 If the screen says a plugin cannot be read, `check` in its folder says what is missing; press
 **Refresh**{.ui} after fixing it.

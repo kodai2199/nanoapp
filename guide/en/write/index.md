@@ -97,6 +97,11 @@ terminal:
 uv --version
 ```
 
+The SDK is fetched from its repository on GitHub, as in [Your first experiment](first-experiment.md), and `uv`
+runs `git` for that: install it from [the git download page](https://git-scm.com/downloads) and check
+with `git --version`. Without git, take the SDK from a copy of the repository on your disk
+([The SDK from a checkout](testing.md#sdk-checkout)).
+
 ### Python versions {#python}
 
 `requires-python` in `pyproject.toml` names the oldest Python the plugin supports, for example

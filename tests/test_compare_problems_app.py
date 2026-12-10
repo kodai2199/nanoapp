@@ -37,9 +37,11 @@ def test_a_run_still_recording_is_worded_and_re_worded_on_a_language_switch(
     note = screen.find("compareNote")
     screen.shown.bridges.compare.refused.emit("compare", "still-recording", "Live")
     screen.wait(
-        lambda: note.property("text")
-        == "Could not compare the runs: run Live is still being recorded; "
-        "compare it once it has finished.",
+        lambda: (
+            note.property("text")
+            == "Could not compare the runs: run Live is still being recorded; "
+            "compare it once it has finished."
+        ),
         "the English words",
     )
     assert screen.shown.bridges.language.setLanguage("it")

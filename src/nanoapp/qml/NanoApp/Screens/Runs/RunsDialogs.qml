@@ -213,7 +213,7 @@ Item {
             if (analyseForm.show(item.ref, analyseSheet.runIds, back, keyboard, {}))
                 analyseSheet.close()
             else
-                analyseSheet.error = analyseForm.error
+                analyseSheet.said = analyseForm.said
         }
     }
     AnalyseForm {

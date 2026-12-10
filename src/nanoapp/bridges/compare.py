@@ -126,7 +126,9 @@ def _write_csv(comparison: core_compare.Comparison, folder: Path) -> list[str]:
 
 
 def _code_of(error: BaseException) -> str:
-    if isinstance(error, Refused) and error.code:  # the core's own code (a run still recording)
+    if (
+        isinstance(error, Refused) and error.code
+    ):  # the core's own code (a run still recording)
         return str(error.code)
     if isinstance(error, RecordFormatError):
         return "other-format"

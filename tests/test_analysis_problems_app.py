@@ -125,18 +125,18 @@ def test_an_error_below_the_fold_of_the_form_is_scrolled_into_view(
     screen.shown.window.resize(960, 600)
     screen.wait(lambda: screen.shown.window.width() == 960, "the size")
     form = open_use_form(screen)
-    body = next(i for i in items_named(screen.root(), "dialogBody"))
-    label = screen.find("analyseFormError")
-    assert body.property("contentHeight") > body.height()  # it does scroll
-    say(form, told("unreadable", reason="bad magic"))
 
-    def place() -> tuple[float, float]:
+    def place() -> tuple[float, float, float]:
+        """Bottom of the error line, the scroll and the height of the body (items found anew)."""
+        body = next(iter(items_named(screen.root(), "dialogBody")))
+        label = screen.find("analyseFormError")
         top = label.mapToItem(body.property("contentItem"), 0, 0).y()
-        return top - body.property("contentY"), top + label.height()
+        return top + label.height(), body.property("contentY"), body.height()
 
+    say(form, told("unreadable", reason="bad magic"))
     # the line is laid out below the fold, then the form scrolls to it
-    screen.wait(lambda: place()[1] > body.height(), "the error laid out")
+    screen.wait(lambda: place()[0] > place()[2], "the error laid out")
     screen.wait(
-        lambda: place()[1] - body.property("contentY") <= body.height() + 1,
+        lambda: place()[0] - place()[1] <= place()[2] + 1,
         "the error in view",
     )

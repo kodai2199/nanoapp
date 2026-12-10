@@ -1462,6 +1462,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Queued: starts when %1 ends</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Holds after this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Run several, one after the other</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1583,6 +1591,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Finishing the last run: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>NOT safe: %1 may still be live</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1636,10 +1648,6 @@
     </message>
     <message>
         <source>Cannot start</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Last opened</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2071,6 +2079,10 @@
     </message>
     <message>
         <source>This experiment cannot be opened: its plugin is damaged</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last run</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4512,6 +4524,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A run it read is gone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>A run is going</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4828,6 +4844,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>a run it read is gone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>these runs have no plot in common</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4904,6 +4924,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>yes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 in %2 and in %3</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4962,6 +4990,54 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>State: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outputs brought to zero: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 was started again and reconnected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is at its safe state</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: could not be brought to its safe state: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 stopped answering: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The user accepted a run without limits and takes responsibility for any damage.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The experiment sent a layout again, or after its first point: ignored, the columns stay as they were.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl+C was pressed again while the instruments were being made safe; it was held back until they were.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The experiment did not stop within %1 s; its process is killed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The run was interrupted: the app stopped before it ended. Its points up to then are kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Older lines are in the log file only.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 not kept on, brought to zero</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4975,6 +5051,10 @@
     </message>
     <message>
         <source>%1 %2…%3%4, step %5</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2…%3, step %4</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -527,7 +527,7 @@ def _fake_run():
 
     def drain():
         drained.clear()
-        runner._events.put(runner_module.Event("drained", None, {}))
+        runner._publish(runner_module.Event("drained", None, {}))
         assert drained.wait(10)
 
     drain()  # the changes of the setup are delivered, and not the test's business

@@ -71,9 +71,17 @@ FocusScope {
     }
     // Pause holds a run at its next checkpoint: only one that runs, or one that is held (Resume).
     readonly property bool canPause: root.runState === "running" || root.runState === "paused"
-    readonly property bool blocked: root.blocker.code !== undefined
-    readonly property var line: root.blocked ? ({ text: ExperimentWords.startLine(root.blocker, root.parameters),
-        action: ExperimentWords.startAction(root.blocker) }) : ({ text: "", action: "" })
+    // What is wrong with this form itself (a run going elsewhere passes): it cannot be queued either.
+    readonly property bool queueable: Run.ownBlocker.code === undefined
+    // The reason the line gives: while another experiment runs, the form's own one before "a run is going".
+    readonly property var lineBlocker: root.elsewhere && !root.queueable ? Run.ownBlocker : root.blocker
+    readonly property bool blocked: root.lineBlocker.code !== undefined
+    readonly property var line: root.blocked ? ({ text: ExperimentWords.startLine(root.lineBlocker, root.parameters, ExperimentWords.finished(Run.busy, Run.state)),
+        action: ExperimentWords.startAction(root.lineBlocker, ExperimentWords.finished(Run.busy, Run.state)) }) : ({ text: "", action: "" })
+    // This form already waits in the queue (just added, or an earlier one with the same parameters),
+    // ... and as it stands now: an edit after it was added is another run, not yet in the queue.
+    readonly property bool queuedHere: Queue.entries.some(entry => entry.kind === "run" && entry.experiment === root.ref
+        && Object.keys(entry.values).every(name => Run.values[name] === undefined || String(Run.values[name]) === String(entry.values[name])))
     readonly property var problemTexts: {
         const found = {}
         for (const name of Object.keys(Run.problems))
@@ -109,7 +117,7 @@ FocusScope {
     // One tag: the state of the run, and which run of the queue it is while the queue goes.
     readonly property string stateText: {
         const state = root.going ? RunWords.going(Run.state) : root.ended ? (root.notSafe ? RunWords.endingNotSafe(root.outcome) : RunWords.ending(root.outcome)) : qsTr("Ready to configure")
-        return root.mine && Queue.on && Queue.total > 0 ? qsTr("%1 · %2").arg(state).arg(ExperimentWords.queuePosition(Queue.position, Queue.total)) : state
+        return root.mine && Queue.on && Queue.position > 0 ? qsTr("%1 · %2").arg(state).arg(ExperimentWords.queuePosition(Queue.position, Queue.total)) : state
     }
     readonly property bool overlayOpen: exportMenu.opened || seriesDialog.opened || beforeRunDialog.opened
     readonly property alias body: body
@@ -119,27 +127,10 @@ FocusScope {
     readonly property bool inField: root.focused !== null && root.focused.cursorPosition !== undefined
     readonly property int pad: Theme.space2
     readonly property real leftWidth: Math.max(Theme.cardMinWidth, Math.round((column.width - Theme.gridGap) / 3))
-    readonly property var hints: {
-        if (root.going)
-            return [{ keys: [KeyLabels.space], label: Run.state === "paused" ? qsTr("resume") : qsTr("pause") },
-                    { keys: [KeyLabels.ctrlPeriod], label: qsTr("stop") },
-                    ...(root.holdAfterShown ? [{ keys: [KeyLabels.ctrlH], label: qsTr("hold after") }] : []),
-                    ...(root.holdsAfterShown ? [{ keys: [KeyLabels.ctrlH], label: qsTr("undo hold") }] : []),
-                    { keys: ["1", "2", "3"], label: qsTr("sections") }]
-        if (root.elsewhere)
-            return [{ keys: [KeyLabels.ctrlEnter], label: qsTr("add to queue") },
-                    { keys: [KeyLabels.esc], label: qsTr("all experiments") },
-                    { keys: ["1", "2", "3"], label: qsTr("sections") }]
-        if (root.afterRun)
-            return [{ keys: [KeyLabels.ctrlEnter], label: qsTr("start") },
-                    { keys: [KeyLabels.ctrlE], label: qsTr("export") },
-                    { keys: [KeyLabels.esc], label: qsTr("all experiments") },
-                    { keys: ["1", "2", "3"], label: qsTr("sections") }]
-        return [{ keys: [KeyLabels.ctrlEnter], label: qsTr("start") },
-                { keys: [KeyLabels.ctrlShiftEnter], label: qsTr("add to queue") },
-                { keys: [KeyLabels.esc], label: qsTr("all experiments") },
-                { keys: ["1", "2", "3"], label: qsTr("sections") }]
-    }
+    // What the status line says: Esc and the sections are the window's keys, the others this page's.
+    readonly property var hints: keys.hints
+    // The window's keys, to name them in `keys`.
+    property var windowActions
 
     signal back
     signal goTo(string section)
@@ -385,31 +376,16 @@ FocusScope {
         root.syncRoles()
     }
 
-    // Ctrl+H asks for the hold after this run, or takes it back, also in a text field (Notes): a shortcut,
-    // not a key. Nothing when neither is shown; a held key does it once.
-    Shortcut {
-        sequence: "Ctrl+H"
-        autoRepeat: false
-        enabled: root.visible && (root.holdAfterShown || root.holdsAfterShown)
-        onActivated: Queue.setHoldAfter(root.holdAfterShown)
-    }
-
-    // Alt+1 .. Alt+9 choose a plot, also from a text field (which would type the digit): a shortcut, not a key.
-    Instantiator {
-        model: 9
-        delegate: Shortcut {
-            required property int index
-            sequence: "Alt+" + (index + 1)
-            enabled: root.visible && root.runPlots.length > 1
-            onActivated: plotCard.choose(index)
-        }
-    }
     Connections {
         target: Run
         function onRefused(action, code, detail) {
-            root.message = ExperimentWords.pageRefusal(action, code, detail, root.parameters)
+            const text = ExperimentWords.pageRefusal(action, code, detail, root.parameters)
+            if (text !== "")
+                root.message = text
         }
         function onUsedRolesChanged() { root.syncRoles() }
+        // a refusal is about the form it was said of: an edit takes it back
+        function onValuesChanged() { root.message = "" }
         function onRunShownChanged() { root.syncRoles() }
         function onPicksChanged() { root.syncRoles() }
         function onDone(action, detail) {
@@ -441,32 +417,39 @@ FocusScope {
         function onLanguageChanged() { root.syncRoles() }
     }
 
-    // A key a text field uses never gets here (the field takes it): Space pauses only off a field. The
-    // test for the field is the focused item's own, so a space typed in the Notes is text.
-    // A key held down repeats: its repeats are taken and do nothing (a held Ctrl+Enter must not start runs).
-    Keys.onPressed: event => {
-        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) {
-            if (!event.isAutoRepeat)
-                root.addToQueue()
-            event.accepted = true
-        } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
-            if (!event.isAutoRepeat)
-                root.start()
-            event.accepted = true
-        } else if (event.key === Qt.Key_E && (event.modifiers & Qt.ControlModifier) && root.afterRun) {
-            if (!event.isAutoRepeat)
-                exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
-            event.accepted = true
-        } else if (event.key === Qt.Key_Period && (event.modifiers & Qt.ControlModifier) && root.going) {
-            if (!event.isAutoRepeat)
-                Run.stop()
-            event.accepted = true
-        } else if (event.key === Qt.Key_Space && event.modifiers === Qt.NoModifier && root.going && !root.inField) {
-            if (!event.isAutoRepeat)
-                root.pauseOrResume()
-            event.accepted = true
-        }
+    // The keys of the page (the footer tells them). A key a text field uses never gets here (the field
+    // takes it): Space pauses only off a field, the test for it the focused item's own, so a space typed
+    // in the Notes is text. A key held down repeats: its repeats are taken and do nothing (a held
+    // Ctrl+Enter must not start runs). Ctrl+H and Alt+1 .. Alt+9 (a plot) work also in a text field (Notes,
+    // which would type the digit): shortcuts, not keys.
+    AppActions {
+        id: keys
+        objectName: "experimentPageActions"
+        inherit: root.windowActions
+        actions: [
+            { id: "queue", key: "Ctrl+Shift+Return", label: qsTr("add to queue"), run: () => root.addToQueue() }, // lint-ok: keys and ids, not shown: Ctrl+Shift+Return, queue
+            { id: "start", key: "Ctrl+Return", label: qsTr("start"), run: () => root.start() }, // lint-ok: keys and ids, not shown: Ctrl+Return, start
+            { id: "export", key: "Ctrl+E", label: qsTr("export"), enabled: root.afterRun, run: () => exportMenu.openAt(exportButton, Qt.point(0, exportButton.height)) }, // lint-ok: keys and ids, not shown: Ctrl+E, export
+            { id: "stop", key: "Ctrl+.", label: qsTr("stop"), enabled: root.going, run: () => Run.stop() }, // lint-ok: keys and ids, not shown: Ctrl+., stop
+            { id: "pause", key: "Space", label: Run.state === "paused" ? qsTr("resume") : qsTr("pause"), enabled: root.going && !root.inField, shown: root.going, run: () => root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
+            { id: "hold", key: "Ctrl+H", label: root.holdAfterShown ? qsTr("hold after") : qsTr("undo hold"), global: true, enabled: root.visible && (root.holdAfterShown || root.holdsAfterShown), run: () => Queue.setHoldAfter(root.holdAfterShown) } // lint-ok: keys and ids, not shown: Ctrl+H, hold
+        ].concat(Array.from({ length: 9 }, (_, index) => ({
+            id: "plot-" + (index + 1), key: "Alt+" + (index + 1), silent: true, global: true, // lint-ok: an action id and a key, not shown
+            enabled: root.visible && root.runPlots.length > 1, run: () => plotCard.choose(index)
+        })))
+        set: root.going ? "going" : root.elsewhere ? "elsewhere" : root.afterRun ? "afterRun" : "ready" // lint-ok: names, not shown
+        sets: ({
+            "going": ["pause", "stop", "hold", { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }], // lint-ok: keys and ids, not shown: going, hold, pause, section-1, section-2, section-3, stop
+            "elsewhere": [...(root.queueable ? [{ ids: ["start"], label: qsTr("add to queue") }] : []), { ids: ["back"], label: qsTr("all experiments") }, // lint-ok: keys and ids, not shown: elsewhere
+                          { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }], // lint-ok: keys and ids, not shown: section-1, section-2, section-3
+            "afterRun": ["start", "export", { ids: ["back"], label: qsTr("all experiments") }, // lint-ok: keys and ids, not shown: afterRun, export, start
+                         { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }], // lint-ok: keys and ids, not shown: section-1, section-2, section-3
+            "ready": ["start", "queue", { ids: ["back"], label: qsTr("all experiments") }, // lint-ok: keys and ids, not shown: queue, ready, start
+                      { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }] // lint-ok: keys and ids, not shown: section-1, section-2, section-3
+        })
     }
+    Keys.onPressed: event => { event.accepted = keys.handle(event) }
+
     Keys.onTabPressed: event => {
         const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
         if (root.nextItem && next && !root.holds(root, next)) {
@@ -533,8 +516,9 @@ FocusScope {
                 // Another experiment runs: Start waits for its end, and this is the way on.
                 AppLabel {
                     objectName: "startWaitLine"
-                    visible: root.elsewhere
-                    text: qsTr("Starts when %1 ends: add it to the queue").arg(Run.runExperiment)
+                    visible: root.elsewhere && root.queueable
+                    text: root.queuedHere ? qsTr("Queued: starts when %1 ends").arg(Run.runExperiment)
+                        : qsTr("Starts when %1 ends: add it to the queue").arg(Run.runExperiment)
                     role: "detail"
                     color: Theme.textSecondary
                     horizontalAlignment: Text.AlignRight
@@ -547,6 +531,7 @@ FocusScope {
                     id: queueNextButton
                     objectName: "queueNextButton"
                     visible: root.elsewhere
+                    enabled: root.queueable
                     text: qsTr("Add to queue")
                     variant: "accent"
                     large: true
@@ -572,7 +557,7 @@ FocusScope {
                         AppLabel {
                             objectName: "holdsAfterLine"
                             visible: root.holdsAfterShown
-                            text: qsTr("Holds after run %1 of %2").arg(Queue.position).arg(Queue.total)
+                            text: Queue.position > 0 ? qsTr("Holds after run %1 of %2").arg(Queue.position).arg(Queue.total) : qsTr("Holds after this run")
                             color: Theme.warning
                             font.features: Theme.tabularDigits
                             Layout.alignment: Qt.AlignVCenter
@@ -648,7 +633,7 @@ FocusScope {
                 }
                 RowLayout {
                     objectName: "startLineRow"
-                    visible: root.blocked && !root.going && !(root.elsewhere && root.blocker.code === "run-active")
+                    visible: root.blocked && !root.going && !(root.elsewhere && root.lineBlocker.code === "run-active")
                     spacing: Theme.space2
                     Layout.alignment: Qt.AlignRight
                     Layout.maximumWidth: Theme.cardMinWidth
@@ -785,7 +770,9 @@ FocusScope {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 0
 
+                            // while another experiment runs, the one above is the way on: not two of them
                             ColumnLayout {
+                                visible: !root.elsewhere
                                 spacing: Theme.space1
                                 width: Math.min(moreRuns.width, Math.max(addToQueueButton.implicitWidth, Math.floor((moreRuns.width - moreRuns.spacing) / 2)))
 
@@ -793,6 +780,7 @@ FocusScope {
                                     id: addToQueueButton
                                     objectName: "addToQueueButton"
                                     text: qsTr("Add to queue")
+                                    enabled: root.queueable
                                     keys: [KeyLabels.ctrlShiftEnter]
                                     onClicked: root.addToQueue()
                                 }

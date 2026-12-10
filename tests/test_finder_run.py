@@ -9,14 +9,16 @@ from typing import Any
 import pytest
 from PySide6.QtCore import Qt
 
+from nanoapp import _run_fake as run_fake
 from nanoapp.bridges import run as run_module
 from nanoapp.bridges import runs as runs_module
 from nanoapp.bridges._text import in_language
 from tests.bridges_support import until
-from tests.experiment_page_support import go, open_run
+from tests.experiment_page_support import go, open_page, open_run
 from tests.key_support import ctrl_cap
 from tests.runs_screen_support import Make as RunsMake
 from tests.runs_support import make_record_run, stamp
+from tests.test_experiment_page_belongs import other_page
 from tests.test_bench_screen_final import TOKEN, check_packed, hint_boxes
 from tests.experiments_screen_support import ExperimentsScreen, Make
 
@@ -117,6 +119,20 @@ def test_a_finished_run_offers_the_exports_and_start(
     finder = page.screen.shown.bridges.finder
     assert not [e for e in finder.find("again") if e["kind"] == "command"]
     assert not [t for t in found if "again" in t.lower()]
+
+
+def test_another_experiments_page_offers_no_export_of_the_last_run(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "done")
+    other = other_page(page)
+    other.screen.shown.settle()
+    assert not page.run.runShown
+    assert not {"Export as CSV", "Export as Feather", "Export as PNG"} & set(
+        commands(other.screen)
+    )
+    page = open_page(other.screen, run_fake.REF)
+    assert "Export as CSV" in commands(page.screen)
 
 
 def test_entries_waiting_with_the_queue_idle_offer_to_run_it(

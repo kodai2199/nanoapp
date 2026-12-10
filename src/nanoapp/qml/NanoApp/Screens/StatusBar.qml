@@ -128,7 +128,7 @@ AppStatusLine {
         visible: statusLine.win.inProject && text !== ""
         text: {
             const run = Run.busy ? RunWords.statusText(Run.state, Run.elapsed) : ""
-            return Queue.on && Queue.total > 0 ? ExperimentWords.queueStatus(Queue.position, Queue.total, run) : run
+            return Queue.on && Queue.position > 0 ? ExperimentWords.queueStatus(Queue.position, Queue.total, run) : run
         }
         role: "detail"
         color: Run.state === "running" || Run.state === "starting" ? Theme.textSecondary : Theme.warning

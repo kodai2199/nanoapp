@@ -336,9 +336,9 @@ def test_the_layout_is_sent_before_the_first_point(start):
     assert layout == {
         "run": 1,
         "columns": [
-            {"name": "v0", "unit": "V"},
-            {"name": "v1", "unit": "V"},
-            {"name": "i", "unit": "A"},
+            {"name": "v0", "unit": "V", "label": "V0"},
+            {"name": "v1", "unit": "V", "label": "V1"},
+            {"name": "i", "unit": "A", "label": "I"},
         ],
         "plots": [{"x": "v0", "y": "i", "log_y": True}, ["v1", "i"]],
     }

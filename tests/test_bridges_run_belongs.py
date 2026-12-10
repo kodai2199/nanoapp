@@ -1,5 +1,8 @@
 """The run belongs to the experiment it started from: another experiment's page is its own."""
 
+import threading
+
+from nanoapp_core.runcontrol import Request
 from tests.bridges_support import settle, until
 from tests.run_support import FakeControl, RunSet, make_offer, open_project
 from tests.test_bridges_run_run import REF, going
@@ -107,3 +110,22 @@ def test_a_refused_start_leaves_the_last_run_with_its_experiment(
     until(lambda: control.called("start"), what="the start")
     until(lambda: not run._starting, what="its end")
     assert (run.runRef, run.runShown) == (REF, False)
+
+
+def test_the_folder_name_of_another_experiment_is_not_shown_until_its_check_answers(
+    run_set: RunSet,
+) -> None:
+    control = two(run_set)
+    run = run_set.run
+    until(lambda: run.folderName == "run-x", what="the first check")
+    gate = threading.Event()
+
+    def named(request: Request) -> str:
+        gate.wait(30)
+        return "run-other"
+
+    control.folder_name = named  # type: ignore[method-assign]
+    show(run_set, OTHER)
+    assert run.folderName == ""
+    gate.set()
+    until(lambda: run.folderName == "run-other", what="the check of the other form")

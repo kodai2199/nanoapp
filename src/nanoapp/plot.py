@@ -889,6 +889,13 @@ class CurvesFeed(QObject):
             f" {unit}" if unit else ""
         )
 
+    def retext(self, texts: Sequence[str]) -> None:
+        """Compare: the legend's texts, one per whole curve in the order `add_run` made them."""
+        heads = [c for c in self._curves if c.legend]
+        for head, text in zip(heads, texts):
+            for curve in head.parts:
+                curve.text = text
+
     def relabel(self, label: Callable[[str], str]) -> None:
         """The app's language changed."""
         self._label = label

@@ -11,7 +11,6 @@ import base64
 import hashlib
 import importlib.metadata
 import platform
-import queue
 import shutil
 import threading
 import uuid
@@ -27,7 +26,7 @@ from nanoapp_sdk.tooling.manifest import KindSpec
 from nanoapp_sdk.declare.params import File, check_values, file_name_problem
 
 from nanoapp_core import environments, names, plugins, table
-from nanoapp_core.actor import Actor, LaneEffectors
+from nanoapp_core.actor import Actor, Lane, LaneEffectors
 from nanoapp_core.bench import Bench
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import Refused, StoppedBeforeStart
@@ -63,6 +62,7 @@ from nanoapp_core.runstate import (
     Notify,
     Observed,
     PauseRequested,
+    RELEASE_STEPS,
     Reached,
     RecordClosed,
     ResumeRequested,
@@ -71,6 +71,7 @@ from nanoapp_core.runstate import (
     RunStatus,
     Signal,
     StartFailed,
+    StartEntered,
     StartOver,
     StartRequested,
     StopRequested,
@@ -335,24 +336,42 @@ class _RunEffects(LaneEffectors):
     (the ending, a kill, letting go of the instruments) gets a thread of its own, named
     `nanoapp-*`, which reports back by events."""
 
-    def __init__(self, runner: "Runner") -> None:
-        self._runner = runner
+    def __init__(self, runner: "Runner | None" = None) -> None:
+        # the runners that answer for the runs it names: one, or (shared actor) the last two
+        self._runners: tuple[Runner, ...] = ()
         self._spawned: list[threading.Thread] = []  # only the lane touches it
         self._timers: list[threading.Timer] = []
         super().__init__("runner-changes")
+        if runner is not None:
+            self.adopt(runner)
+
+    def adopt(self, runner: "Runner") -> None:
+        """`runner` answers for the runs it makes. The previous one stays: its last effects
+        may still be on their way. Called by the thread that makes the runner."""
+        self._runners = (*self._runners[-1:], runner)
+
+    def runner_for(self, run_id: str) -> "Runner | None":
+        """The adopted runner that has the run `run_id`, newest first."""
+        for runner in reversed(self._runners):
+            if run_id in runner._by_id:
+                return runner
+        return None
 
     def handle(self, effect: Effect) -> None:
-        runner = self._runner
         if isinstance(effect, Notify):
             if effect.kind == "change":
-                runner._changed(effect.payload)  # type: ignore[arg-type]
+                runner = self.runner_for(effect.payload.run)  # type: ignore[attr-defined]
+                if runner is not None:
+                    runner._changed(effect.payload)  # type: ignore[arg-type]
             return
         if isinstance(effect, CloseResources):
-            self._spawn("close", runner._close_resources)
+            if self._runners:
+                self._spawn("close", self._runners[-1]._close_resources)
             return
-        run = runner._by_id.get(getattr(effect, "run", ""))
-        if run is None:
+        runner = self.runner_for(getattr(effect, "run", ""))
+        if runner is None:
             return
+        run = runner._by_id[effect.run]  # type: ignore[attr-defined]
         if isinstance(effect, Signal):
             runner._signal(run, effect.method)
         elif isinstance(effect, ArmGrace):
@@ -448,8 +467,7 @@ class _Run:
         self.writer: RecordWriter | None = None
         self.instrument_rows: list[dict] = []  # the record's `instruments`
         self.save_error: str | None = None  # the data could not be written
-        self.record_lock = threading.Lock()  # one write to the record at a time
-        self.record_closed = False
+        self.record_closed = False  # the io lane's
         self.begun: list[str] = []  # instruments whose run.begin was answered, in order
         self.beginning: str | None = (
             None  # the one whose run.begin was sent, unanswered
@@ -458,6 +476,7 @@ class _Run:
         # an analysis: the `inputs` its `start` carries, and the record's `source.inputs`
         self.inputs: list[dict] | None = None
         self.sources: list[Input] = []
+        self.by_sample: dict[str, dict[str, object]] = {}  # field -> {sample: value}
         self.actor: Actor | None = None  # the runner's: the model's facts of this run
         self.seen: RunStatus | None = None  # the last of them
         self.points_total = 0
@@ -535,7 +554,11 @@ class Runner:
         settings: RunSettings = RunSettings(),
         instruments: Instruments | None = None,
         worker_factory: Callable[..., WorkerProcess] | None = None,  # a seam for tests
+        actor: Actor | None = None,
+        steps: Sequence[str] | None = None,
     ) -> None:
+        if steps is not None and actor is None:
+            raise ValueError("steps need an actor to share")
         self._bench = bench
         self._settings = settings
         self._on_event = on_event
@@ -543,16 +566,27 @@ class Runner:
         self._worker_factory = worker_factory or WorkerProcess
         self._to_close = [True]  # the instruments are let go of once
         self._resources_closed = threading.Event()
-        self._events: queue.SimpleQueue[Event | None] = queue.SimpleQueue()
-        self._sealed = False
+        # The record is written by the io lane alone and the listeners are called by the
+        # notifier lane alone: an event is written, then handed on, in the order it was emitted.
+        self._io = Lane("runner-io")
+        self._notifier = Lane("runner-events")
         self._recording: _Run | None = None  # the run whose events are written
         self._folder: Path | None = None  # folder of the current or last run
-        self._dispatcher = threading.Thread(
-            target=self._dispatch, name="runner-events", daemon=True
-        )
-        self._dispatcher.start()
         self._by_id: dict[str, _Run] = {}  # the runs the model's effects name
-        self._actor = Actor(Machine(), _RunEffects(self), "runner")
+        # With an actor (the run control's) the slot is the control's: it takes the start and
+        # frees the slot by `steps`; this runner only adopts the effects of its runs.
+        self._shared = actor is not None
+        self.stop_forgotten = False  # shared: a Stop before `start` was set aside
+        self._steps = (
+            tuple(RELEASE_STEPS if steps is None else steps)
+            if actor is not None
+            else ()
+        )
+        if actor is None:
+            actor = Actor(Machine(), _RunEffects(self), "runner")
+        else:
+            actor.effectors.adopt(self)  # type: ignore[attr-defined]
+        self._actor = actor
         self._borrowed = instruments is not None
         self._unlisten: Callable[[], None] | None = None
         if instruments is not None:
@@ -598,21 +632,30 @@ class Runner:
     # events
 
     def _emit(self, kind: str, run: str | None, **data: object) -> None:
-        if run is not None:
-            self._record_event(kind, run, data)
-        if not self._sealed:
-            self._events.put(Event(kind, run, data))
+        self._publish(Event(kind, run, data))
 
-    def _dispatch(self) -> None:
-        while True:
-            event = self._events.get()
-            if event is None:
-                return
-            if self._on_event is not None:
-                try:
-                    self._on_event(event)
-                except Exception:
-                    pass
+    def _publish(self, event: Event) -> None:
+        """Hand `event` to the io lane: written to the record (if it belongs to a run), then
+        delivered. Never waits. From the io lane itself (a line the writing of an event
+        adds) it is handled at once, so the lines come in the order they used to."""
+        if self._io.on_lane():
+            self._write_then_deliver(event)
+        else:
+            self._io.put(lambda: self._write_then_deliver(event))
+
+    def _write_then_deliver(self, event: Event) -> None:
+        """On the io lane: the point is on disk before any listener sees it."""
+        if event.run is not None:
+            self._record_event(event.kind, event.run, event.data)
+        self._notifier.put(lambda: self._deliver(event))
+
+    def _deliver(self, event: Event) -> None:
+        """On the notifier lane: one listener, one event at a time; its error is its own."""
+        if self._on_event is not None:
+            try:
+                self._on_event(event)
+            except Exception:
+                pass
 
     def _instrument_changed(self, status: Status) -> None:
         self._emit(
@@ -665,6 +708,8 @@ class Runner:
                     text="The experiment sent a layout again, or after its first "
                     "point: ignored, the columns stay as they were.",
                     level="warning",
+                    key="layout-again",
+                    args={},
                 )
                 return
             run.layout_seen = True
@@ -766,13 +811,16 @@ class Runner:
         inputs: Sequence[Mapping],
         sources: Sequence[Input],
         save: SaveTo,
+        by_sample: Mapping[str, Mapping[str, object]] | None = None,
     ) -> str:
         """Begin an analysis of finished runs; returns its id once the worker is going.
 
         The runner path of `start` with no bench: no instrument is asked, held or made safe.
         `inputs` is what `start` carries to the analysis (see `analyses.prepare`), `sources`
         the record's `source.inputs`; the record is saved as `save` says (an analysis is
-        always saved). Stop, a crash, an error and a timeout end it as they end a run.
+        always saved). `by_sample` is `{field: {sample: value}}` for a sample field the samples
+        differ on: the record's entry for it keeps `value` null and gains the per-sample values.
+        Stop, a crash, an error and a timeout end it as they end a run.
         """
         return self._start(
             lambda: self._check_analysis(analysis, params),
@@ -780,7 +828,11 @@ class Runner:
             None,
             save,
             (),
-            (list(inputs), list(sources)),
+            (
+                list(inputs),
+                list(sources),
+                {k: dict(v) for k, v in (by_sample or {}).items()},
+            ),
         )
 
     def _start(self, check, accept_no_limits, kept, save, confirmation, analysis=None):
@@ -791,7 +843,7 @@ class Runner:
         try:
             try:
                 # the one decision: closed, ending, active, or ours
-                self._actor.ask(StartRequested())
+                self._take_slot()
             except KeyboardInterrupt:  # the answer came (`ask` waits for it): accepted
                 accepted = True
                 raise
@@ -804,7 +856,7 @@ class Runner:
             pending.confirmation = confirmation
             pending.started_kept = taken
             if analysis is not None:
-                pending.inputs, pending.sources = analysis
+                pending.inputs, pending.sources, pending.by_sample = analysis
             self._folder = None
             if save is not None:
                 missing = (
@@ -816,9 +868,7 @@ class Runner:
             self._connect_used(used)
             self._record_instruments(pending)
             run = self._begin(pending, entry, values)
-            ctx["over"] = True
-            self._actor.send(StartOver())
-            self._actor.wait(Cond.NOT_STARTING, _START_OVER_WAIT)
+            self._start_over(False, ctx)
             return run.id
         except BaseException as exc:
             if not accepted:  # refused: the slot was never ours
@@ -1243,11 +1293,21 @@ class Runner:
             return KeyboardInterrupt()  # nothing was touched: let the user out
         return error
 
+    def _take_slot(self) -> None:
+        """The one decision on a start: closed, ending, active, or ours. Shared: made, and
+        a Stop that came before this `start` is set aside (`stop_forgotten`)."""
+        if self._shared:
+            self.stop_forgotten = bool(self._actor.ask(StartEntered()))
+        else:
+            self._actor.ask(StartRequested())
+
     def _start_over(self, restore: bool, ctx: dict[str, bool]) -> None:
         """start() is over (once): another may begin. A failed start gives the last run back."""
         if ctx.get("over"):
             return
         ctx["over"] = True
+        if self._shared:
+            return  # the control ends its own start
         self._actor.send(StartOver(restore=restore))
         self._actor.wait(Cond.NOT_STARTING, _START_OVER_WAIT)
 
@@ -1261,6 +1321,8 @@ class Runner:
                 source="core",
                 text="Ctrl+C was pressed again while the instruments were being made "
                 "safe; it was held back until they were.",
+                key="ctrl-c-held",
+                args={},
             )
 
     def _abandon(self, run: _Run, outcome: str, reason: str) -> None:
@@ -1400,7 +1462,9 @@ class Runner:
             ) from None
         run.folder = folder
         try:
-            record["parameters"] = self._record_parameters(spec, values, shown, folder)
+            record["parameters"] = self._record_parameters(
+                spec, values, shown, folder, run.by_sample
+            )
             run.writer = RecordWriter(folder, record)
         except BaseException as exc:
             # nothing else is in the folder this run made: take it away again
@@ -1418,10 +1482,12 @@ class Runner:
         self._folder = folder
         self._recording = run
         if missing:
-            self._core_line(run, "warning", _NO_LIMITS)
+            self._core_line(run, "warning", _NO_LIMITS, key="no-limits", args={})
 
     @staticmethod
-    def _record_parameters(spec, values, shown, folder: Path) -> list[dict]:
+    def _record_parameters(
+        spec, values, shown, folder: Path, by_sample: Mapping | None = None
+    ) -> list[dict]:
         """The parameters the run used; each file is copied to `inputs/` first (F7) and
         recorded with the hash of the bytes written."""
         specs = {p["name"]: p for p in spec.parameters}
@@ -1430,6 +1496,8 @@ class Runner:
         for name in shown:
             value = values[name]
             row = {"name": name, "value": value, "unit": specs[name].get("unit", "")}
+            if value is None and by_sample and by_sample.get(name):
+                row["by_sample"] = dict(by_sample[name])
             if isinstance(value, File):
                 stored = _input_name(value.name, taken)
                 inputs = folder / INPUTS_DIR
@@ -1508,6 +1576,10 @@ class Runner:
 
     def _update_record(self, run: _Run, key: str, fields: Mapping) -> None:
         """Merge `fields` into a record block while the run is live."""
+        self._io.call(self._update_block, run, key, fields)
+
+    def _update_block(self, run: _Run, key: str, fields: Mapping) -> None:
+        """On the io lane."""
         if run.writer is None:
             return
         try:
@@ -1516,21 +1588,24 @@ class Runner:
             self._save_failed(run, exc)
 
     def _save_problem(self, run: _Run) -> str | None:
-        """The message of a failed write in `run`, if any."""
-        with run.record_lock:
-            if run.save_error is None and run.writer is not None:
-                failure = run.writer.failed
-                if failure is not None:
-                    run.save_error = _unsaved(failure)
-            return run.save_error
+        """The message of a failed write in `run`, if any (after every write emitted so far)."""
+        return self._io.call(self._save_error, run)  # type: ignore[return-value]
+
+    def _save_error(self, run: _Run) -> str | None:
+        """On the io lane."""
+        if run.save_error is None and run.writer is not None:
+            failure = run.writer.failed
+            if failure is not None:
+                run.save_error = _unsaved(failure)
+        return run.save_error
 
     def _save_failed(self, run: _Run, exc: RecordError) -> None:
-        """A write failed: say so once and stop the run (from a thread of its own)."""
-        with run.record_lock:
-            if run.save_error is not None:
-                return
-            run.save_error = _unsaved(exc)
-            text = run.save_error
+        """A write failed: say so once and stop the run (from a thread of its own). On the
+        io lane."""
+        if run.save_error is not None:
+            return
+        run.save_error = _unsaved(exc)
+        text = run.save_error
         self._emit("log", run.id, source="core", text=text, level="error")
         threading.Thread(
             target=self._stop_unsaved, args=(run,), name="nanoapp-unsaved", daemon=True
@@ -1556,7 +1631,12 @@ class Runner:
                     source = f"driver:{source}"
                 level = "warning" if kind == "warning" else data.get("level", "info")
                 run.writer.log(
-                    level, source, str(data.get("text")), where=data.get("where")
+                    level,
+                    source,
+                    str(data.get("text")),
+                    where=data.get("where"),
+                    key=data.get("key"),
+                    args=data.get("args"),
                 )
             elif kind == "run":
                 self._record_state(run, data)
@@ -1574,7 +1654,9 @@ class Runner:
     def _record_state(self, run: _Run, data: Mapping) -> None:
         assert run.writer is not None
         state = data["state"]
-        self._core_line(run, "info", f"State: {state}")
+        self._core_line(
+            run, "info", f"State: {state}", key="state", args={"state": state}
+        )
         if state not in ("done", "aborted", "failed") or not data.get("error"):
             return
         if data["error"] == run.save_error:
@@ -1601,18 +1683,25 @@ class Runner:
         *,
         source: str = "core",
         where: str | None = None,
+        key: str | None = None,
+        args: Mapping[str, object] | None = None,
     ) -> None:
         """A line of the run's own log: a "log" event, so the file and the window get the same.
-        A run that is not saved has no such log: it says nothing."""
+        A run that is not saved has no such log: it says nothing. `key` and `args` let the
+        app word the line; `text` stays the English."""
         if run.writer is None:
             return
         extra = {} if where is None else {"where": where}
+        if key is not None:
+            extra.update(key=key, args=dict(args or {}))
         self._emit("log", run.id, source=source, text=text, level=level, **extra)
 
     def _log_unstarted(self, run: _Run, reason: str) -> None:
         """The log of a start that failed before the run had a state machine."""
         self._core_line(run, "error", reason)
-        self._core_line(run, "info", "State: failed")
+        self._core_line(
+            run, "info", "State: failed", key="state", args={"state": "failed"}
+        )
 
     def _close_record(
         self,
@@ -1622,12 +1711,23 @@ class Runner:
         safe: bool,
         not_safe: Sequence[str],
     ) -> None:
-        """Write the ending of a saved run and seal its table; never raises."""
-        with run.record_lock:
-            writer = run.writer
-            if writer is None or run.record_closed:
-                return
-            run.record_closed = True
+        """Write the ending of a saved run and seal its table; never raises. Done on the io
+        lane, so after every point emitted before it and before the caller goes on."""
+        self._io.call(self._close_written, run, state, error, safe, not_safe)
+
+    def _close_written(
+        self,
+        run: _Run,
+        state: str,
+        error: str | None,
+        safe: bool,
+        not_safe: Sequence[str],
+    ) -> None:
+        """On the io lane."""
+        writer = run.writer
+        if writer is None or run.record_closed:
+            return
+        run.record_closed = True
         # an analysis has no bench to close: its source stays as it was opened
         closing = (
             {}
@@ -1739,26 +1839,25 @@ class Runner:
 
         Refused when no run is going, the run is not saved, its record is already closed
         or failed (the notes were not applied: never a silent nothing). Whatever the run
-        saved before is kept; the notes are in run.json at once. Takes the record's lock
-        for the write only, so it never waits on the run.
+        saved before is kept; the notes are in run.json at once. Written by the io lane, in
+        order with the points: when it returns, every point emitted before it is on disk.
+        It never waits on the run, only on the writes queued before it.
         """
         run = self._current("change the notes of")
-        failure: RecordError | None = None
-        with run.record_lock:
-            writer = run.writer
-            if writer is None or run.record_closed:
-                raise Refused("The run is not saved, or its record is already closed.")
-            try:
-                writer.update(notes=text)
-            except RecordError as exc:
-                failure = exc
-            else:
-                if writer.failed is not None or writer.record.get("notes") != text:
-                    raise Refused(
-                        "The notes could not be written: the record is closed."
-                    )
-        if failure is not None:
-            self._save_failed(run, failure)
+        self._io.call(self._write_notes, run, text)
+
+    def _write_notes(self, run: _Run, text: str) -> None:
+        """On the io lane."""
+        writer = run.writer
+        if writer is None or run.record_closed:
+            raise Refused("The run is not saved, or its record is already closed.")
+        try:
+            writer.update(notes=text)
+        except RecordError as exc:
+            self._save_failed(run, exc)
+        else:
+            if writer.failed is not None or writer.record.get("notes") != text:
+                raise Refused("The notes could not be written: the record is closed.")
 
     def log(self, text: str, *, level: str = "info") -> None:
         """Add a line from the core to the log of the run that is going (and its events).
@@ -1796,17 +1895,22 @@ class Runner:
         return timer
 
     def _kill_overdue(self, run: _Run) -> None:
-        """The experiment ignored Stop for the whole grace: kill its worker."""
+        """Kill the experiment's worker: it ignored Stop for the whole grace (said in
+        the log), or the run is abandoned."""
         worker = run.worker
         if worker is None:
             return
-        self._emit(
-            "log",
-            run.id,
-            source="core",
-            text=f"The experiment did not stop within {self._settings.stop_grace:g} s; "
-            f"its process is killed.",
-        )
+        facts = run.facts()
+        if facts is not None and facts.overdue:  # not for an abandon: no grace ran out
+            self._emit(
+                "log",
+                run.id,
+                source="core",
+                text=f"The experiment did not stop within {self._settings.stop_grace:g} s; "
+                f"its process is killed.",
+                key="stop-overdue",
+                args={"seconds": self._settings.stop_grace},
+            )
         worker.kill()
 
     # the end
@@ -2060,23 +2164,36 @@ class Runner:
 
     def _log_zero(self, run: _Run) -> None:
         """Say, in the run's log, which outputs the safe state brought to zero and to what."""
+        brought = _brought_to_zero(run)
         zeroed = [
             f"{argument} {decl.zero:.3f} {decl.setting[1]}"
-            for argument, decl, _ending in _brought_to_zero(run)
+            for argument, decl, _ending in brought
         ]
         if zeroed:
+            outputs = [
+                {"name": argument, "value": decl.zero, "unit": decl.setting[1]}
+                for argument, decl, _ending in brought
+            ]
             self._core_line(
-                run, "info", f"Outputs brought to zero: {', '.join(zeroed)}"
+                run,
+                "info",
+                f"Outputs brought to zero: {', '.join(zeroed)}",
+                key="outputs-zeroed",
+                args={"outputs": outputs},
             )
 
     def _log_kept(self, run: _Run) -> None:
         """Say, in the run's log, which outputs the run left on and at what."""
         for binding, item in run.kept_channels.items():
             if isinstance(item, Mapping):
-                text = kept_text(
-                    binding, item.get("value"), str(item.get("unit") or "")
+                value, unit = item.get("value"), str(item.get("unit") or "")
+                self._core_line(
+                    run,
+                    "info",
+                    kept_text(binding, value, unit),
+                    key="kept-on",
+                    args={"name": binding, "value": value, "unit": unit},
                 )
-                self._core_line(run, "info", text)
 
     def _safe_one(self, run: _Run, name: str) -> list[str]:
         if name not in run.lost_names:
@@ -2135,7 +2252,12 @@ class Runner:
         if run.lost_names.setdefault(name, reason) is not reason:
             return  # said already
         self._emit(
-            "log", run.id, source="core", text=f"{name} stopped answering: {reason}"
+            "log",
+            run.id,
+            source="core",
+            text=f"{name} stopped answering: {reason}",
+            key="stopped-answering",
+            args={"name": name, "reason": reason},
         )
 
     def _recover(self, run: _Run, name: str) -> list[str]:
@@ -2155,6 +2277,8 @@ class Runner:
                 run.id,
                 source="core",
                 text=f"{name} was started again and reconnected",
+                key="restarted",
+                args={"name": name},
             )
             try:
                 self._instruments.request(
@@ -2170,13 +2294,25 @@ class Runner:
                 problem = f"{type(exc).__name__}: {exc}"
         if problem is None and not texts:
             self._emit(
-                "log", run.id, source="core", text=f"{name} is at its safe state"
+                "log",
+                run.id,
+                source="core",
+                text=f"{name} is at its safe state",
+                key="safe",
+                args={"name": name},
             )
             return []
         if problem is None:
             return texts
         text = f"{name}: could not be brought to its safe state: {problem}"
-        self._emit("log", run.id, source="core", text=text)
+        self._emit(
+            "log",
+            run.id,
+            source="core",
+            text=text,
+            key="not-safe",
+            args={"name": name, "problem": problem},
+        )
         return [text]
 
     def _remember(self, run: _Run) -> None:
@@ -2201,7 +2337,7 @@ class Runner:
         if not run.reached:
             return
         try:
-            self._actor.ask(RecordClosed(run.id), _FINAL_WAIT)
+            self._actor.ask(RecordClosed(run.id, steps=self._steps), _FINAL_WAIT)
         except Refused, RuntimeError, TimeoutError:
             pass
 
@@ -2252,7 +2388,25 @@ class Runner:
 
     def close(self) -> None:
         """Stop an active run (or a start still checking), wait for it to end safely, then
-        close everything."""
+        close everything. With a shared actor the control owns the slot,
+        its start and its ending: this runner's run is stopped, and only what the runner
+        holds is let go."""
+        if self._shared:
+            run = (
+                self._run
+            )  # a run of this runner still going: stopped, waited for, killed
+            if run is not None and run.reached and not run.finished.is_set():
+                self.stop()
+                if not self._actor.wait(
+                    Cond.FINISHED, _CLOSE_WAIT + self._settings.stop_grace
+                ):
+                    if run.worker is not None:
+                        run.worker.kill()
+            self._close_resources()
+            self._resources_closed.wait(_CLOSE_WAIT)
+            self._io.close(5.0)
+            self._notifier.close(5.0)
+            return
         try:
             self._actor.ask(
                 CloseRequested()
@@ -2265,11 +2419,9 @@ class Runner:
                 run.worker.kill()
         self._close_resources()  # the model asks for it too, once the slot is free
         self._resources_closed.wait(_CLOSE_WAIT)
-        self._actor.close(5.0)  # its changes reach the events first
-        self._events.put(None)
-        self._sealed = True
-        if threading.current_thread() is not self._dispatcher:
-            self._dispatcher.join(5.0)
+        self._actor.close(5.0)  # its changes reach the io lane first
+        self._io.close(5.0)  # what was emitted is written, then handed to the listeners
+        self._notifier.close(5.0)  # ... and delivered, unless a listener hangs
 
     def _close_resources(self) -> None:
         """Let go of the instruments, once (the model's `CloseResources`, or `close`)."""

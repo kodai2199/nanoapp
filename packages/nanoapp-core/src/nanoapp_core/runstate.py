@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import enum
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
 
@@ -162,6 +162,44 @@ class RunStatus:
 
 
 @dataclass(frozen=True)
+class Shown:
+    """What the control shows of its run besides the run's own facts (`RunControl.view`)."""
+
+    title: str = ""
+    started: float | None = None  # wall clock
+    t0: float = 0.0  # monotonic clock
+    t_end: float | None = None
+    no_limits: tuple[str, ...] = ()
+    simulated: bool = False
+    exported: tuple[Path, ...] = ()
+    export_problems: tuple[str, ...] = ()
+    exporting: bool = False  # the exports of the ending are being written
+    busy: bool = False  # the loan is out, or the PC held, or the runner open
+    kept: tuple[tuple[str, str, float | None, str], ...] = ()
+    kept_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
+    notes: str = ""
+    # what the window shows of the run itself (the control's `RunView`)
+    key: int = 0  # whose facts these are: a late writer of an older run is dropped
+    request: object = None  # what was asked (the control's `Request`)
+    state: str = "starting"
+    run: str | None = None
+    folder: Path | None = None
+    points: int = 0
+    done: int | None = None
+    total: int | None = None
+    remaining: float | None = None
+    safe: bool | None = None
+    not_safe: tuple[str, ...] = ()
+    error: str | None = None
+    error_detail: Mapping | None = None
+    layout: Mapping | None = None
+    awake: str | None = None  # None: held awake, else why not
+    ended: bool = False  # the one ending was claimed
+    abandoned: bool = False
+    expected: bool = False  # the loan was told the run's id (once)
+
+
+@dataclass(frozen=True)
 class Slot:
     """The one run slot: what may exist, and what is owed before another may."""
 
@@ -176,6 +214,8 @@ class Slot:
     holds: bool = False  # the control keeps the slot for the ending listeners
     contended: bool = False  # someone asked for the slot while it was held
     abandoned: bool = False
+    holder: int = 0  # the `key` of the last start the slot accepted
+    shown: Shown | None = None  # the control's facts for the run it shows
     releasing: tuple[str, ...] = ()  # steps still owed in RELEASING
 
 
@@ -227,6 +267,15 @@ class Event:
 @dataclass(frozen=True)
 class StartRequested(Event):
     by_listener: bool = False  # an ending listener starts the next run
+    key: int = 0  # the caller's own mark of the start (`Slot.holder`)
+    ticket: object = None
+
+
+@dataclass(frozen=True)
+class StartEntered(Event):
+    """A runner sharing the slot enters its `start`: a Stop that came before is not held
+    against it (the control that made the slot asks it again). Answered True when one was."""
+
     ticket: object = None
 
 
@@ -302,8 +351,50 @@ class AbandonRequested(Event):
 
 
 @dataclass(frozen=True)
+class Contended(Event):
+    """A caller was told `run-active` while the slot was held: it is owed a `Freed`."""
+
+
+@dataclass(frozen=True)
+class GaveUp(Event):
+    """The control's start ended before any run existed (CHECKING): it winds down, in order,
+    `steps` (the slot stays held for its ending listeners), naming no run (`""`)."""
+
+    steps: tuple[str, ...] = RELEASE_STEPS
+    ticket: object = None
+
+
+@dataclass(frozen=True)
 class Reclaimed(Event):
     told: tuple[str, ...] = ()  # one text per instrument that could not be made safe
+    ticket: object = None  # answered True when the slot was moved on, else False
+
+
+@dataclass(frozen=True)
+class ControlBegan(Event):
+    """The control began to show a run (its loan is out): `shown` replaces the facts."""
+
+    shown: Shown
+    ticket: object = None  # answered True
+
+
+@dataclass(frozen=True)
+class Annotated(Event):
+    """The control's facts changed: `fields` (names of `Shown`) are set. Nothing is shown: ignored."""
+
+    fields: Mapping
+    # the facts must be so for the change to be made (`key` too: an older run's late writer
+    # is dropped); a change made or dropped is answered True or False
+    expect: Mapping | None = None
+    ticket: object = None
+
+
+@dataclass(frozen=True)
+class Unshown(Event):
+    """Nothing began after all: the control shows nothing."""
+
+    key: int = 0  # only this run's facts go (0: whatever is shown)
+    ticket: object = None  # answered True when facts went
 
 
 class Gate(enum.Enum):
@@ -396,17 +487,20 @@ class Ended(Event):
 
 @dataclass(frozen=True)
 class LoanBack(Event):
-    run: str
+    run: str  # "" when the start made no run (`GaveUp`)
+    ticket: object = None  # answered True when this step freed the slot
 
 
 @dataclass(frozen=True)
 class Exported(Event):
-    run: str
+    run: str  # "" when the start made no run (`GaveUp`)
+    ticket: object = None  # answered True when this step freed the slot
 
 
 @dataclass(frozen=True)
 class ListenersDone(Event):
-    run: str
+    run: str  # "" when the start made no run (`GaveUp`)
+    ticket: object = None  # answered True when this step freed the slot
 
 
 # the queue
@@ -695,7 +789,7 @@ def _start_requested(machine: Machine, event: StartRequested) -> Out:
         return _deny(machine, event, "closed", "The runner is closed.")
     if slot.phase is Phase.MAKING_SAFE:
         return _deny(
-            machine,
+            _put(machine, contended=True),
             event,
             "ending",
             "The previous run is still being brought to its safe state; one run at a time.",
@@ -708,14 +802,22 @@ def _start_requested(machine: Machine, event: StartRequested) -> Out:
             starting=True,
             stop_early=False,
             previous=slot.run,
+            holder=event.key,
             holds=False,
+            contended=False,
             releasing=(),
         )
         return new, _answer(event, True)
-    busy = _put(machine, contended=True) if slot.phase is Phase.RELEASING else machine
+    busy = _put(machine, contended=True)  # owed a `Freed` whatever the phase
     return _deny(
         busy, event, "run-active", "A run is already active; one run at a time."
     )
+
+
+@_handles(StartEntered, IGNORE, CHECKING=ROW)
+def _start_entered(machine: Machine, event: StartEntered) -> Out:
+    asked = machine.slot.stop_early
+    return _put(machine, stop_early=False), _answer(event, asked)
 
 
 @_handles(Reached, IGNORE, CHECKING=ROW)
@@ -1101,19 +1203,23 @@ def _ended(machine: Machine, event: Ended) -> Out:
 
 
 def _step(event: type[Event], name: str):
-    """LoanBack, Exported, ListenersDone: the control gives back, in order; the last frees the slot."""
+    """LoanBack, Exported, ListenersDone: the control gives back, in order; the last frees the slot.
+    Answered True when it did; False when the step is out of order, stale, or a listener's
+    own start took the slot over (then nothing is freed and no `Freed` is owed)."""
 
     @_handles(event, IGNORE, RELEASING=ROW)
     def handler(machine: Machine, ev: Event) -> Out:
         slot = machine.slot
         owed = slot.releasing
-        if slot.phase is not Phase.RELEASING or _current(machine, ev) is None:
-            return machine, ()
+        named = ev.run == "" or _current(machine, ev) is not None  # type: ignore[attr-defined]
+        if slot.phase is not Phase.RELEASING or not named:
+            return _quiet(machine, ev, False)
         if not owed or owed[0] != name:
-            return machine, ()
+            return _quiet(machine, ev, False)
         if len(owed) > 1:
-            return _put(machine, releasing=owed[1:]), ()
-        return _idle(machine)
+            return _put(machine, releasing=owed[1:]), _answer(ev, False)
+        new, effects = _idle(machine)
+        return new, effects + _answer(ev, True)
 
     return handler
 
@@ -1138,6 +1244,22 @@ def _close_requested(machine: Machine, event: CloseRequested) -> Out:
         new, effects = _stop_run(new, slot.run)
     new, more = _close_if_free(new)
     return new, effects + more + _answer(event, True)
+
+
+@_handles(Contended, ROW)
+def _contended(machine: Machine, event: Contended) -> Out:
+    slot = machine.slot
+    if slot.phase is Phase.IDLE and not slot.starting:
+        return machine, ()
+    return _put(machine, contended=True), ()
+
+
+@_handles(GaveUp, IGNORE, CHECKING=ROW)
+def _gave_up(machine: Machine, event: GaveUp) -> Out:
+    if machine.slot.phase is not Phase.CHECKING:
+        return _quiet(machine, event)
+    new = _put(machine, phase=Phase.RELEASING, holds=True, releasing=event.steps)
+    return new, _answer(event, True)
 
 
 @_handles(AbandonRequested, ROW)
@@ -1166,7 +1288,7 @@ def _abandon_requested(machine: Machine, event: AbandonRequested) -> Out:
 def _reclaimed(machine: Machine, event: Reclaimed) -> Out:
     run = machine.slot.run
     if machine.slot.phase not in (*_LIVE_PHASES, Phase.MAKING_SAFE):
-        return machine, ()
+        return _quiet(machine, event, False)
     told = tuple(event.told)
     change = _change(run, RunState.FAILED, error=run.error, safe=False, not_safe=told)
     moved = replace(run, state=RunState.FAILED, safe=False, not_safe=told)
@@ -1178,7 +1300,34 @@ def _reclaimed(machine: Machine, event: Reclaimed) -> Out:
         holds=True,
         releasing=RELEASE_STEPS,
     )
-    return new, (change,)
+    return new, (change, *_answer(event, True))
+
+
+@_handles(ControlBegan, ROW)
+def _control_began(machine: Machine, event: ControlBegan) -> Out:
+    return _put(machine, shown=event.shown), _answer(event, True)
+
+
+@_handles(Annotated, ROW)
+def _annotated(machine: Machine, event: Annotated) -> Out:
+    shown = machine.slot.shown
+    known = {f.name for f in fields(Shown)}
+    unknown = (set(event.fields) | set(event.expect or ())) - known
+    if unknown:
+        raise ValueError(f"unknown facts: {sorted(unknown)}")
+    if shown is None or any(
+        getattr(shown, name) != value for name, value in (event.expect or {}).items()
+    ):
+        return _quiet(machine, event, False)
+    return _put(machine, shown=replace(shown, **event.fields)), _answer(event, True)
+
+
+@_handles(Unshown, ROW)
+def _unshown(machine: Machine, event: Unshown) -> Out:
+    shown = machine.slot.shown
+    if shown is None or event.key not in (0, shown.key):
+        return _quiet(machine, event, False)
+    return _put(machine, shown=None), _answer(event, True)
 
 
 @_handles(Wait, ROW)

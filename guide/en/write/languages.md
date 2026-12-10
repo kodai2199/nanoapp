@@ -19,7 +19,8 @@ The IV curve of [your first experiment](first-experiment.md) is written this way
 - The messages returned by your `check`, and the lines of your `confirm` ([The form](form.md)).
 
 A unit is not translated: `"V"` is `"V"` everywhere. A text the same in every language needs no table. A label left
-out is not an error: a parameter shows the name of its argument, a column the name you gave it.
+out is not an error: a parameter shows the name of its argument and a column the name you gave it, each made readable
+(`vg_start` shows as "Vg start").
 
 Give `label` and `help` of one parameter in the same languages, or an Italian reader sees an Italian label above an
 English help. A plugin with only `"en"` works in every language, in English.

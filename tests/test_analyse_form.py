@@ -222,3 +222,68 @@ def test_runs_of_several_samples_get_one_card_each_and_a_value_for_each(
     per_sample = started.calls[0][4]
     assert sorted(per_sample) == ["chip 1", "chip 2", "chip 3"]
     assert sorted(v["length"] for v in per_sample.values()) == [1e-6, 2e-6, 3e-6]
+
+
+def device_params() -> list[dict]:
+    """The SDK's three device fields as the manifest carries them."""
+    group = {"en": "Device", "it": "Dispositivo"}
+    return [
+        {
+            "name": name,
+            "type": "float",
+            "unit": unit,
+            "remember": "sample",
+            "label": {"en": en, "it": it},
+            "group": group,
+        }
+        for name, unit, en, it in (
+            ("channel_length", "m", "Channel length", "Lunghezza del canale"),
+            ("channel_width", "m", "Channel width", "Larghezza del canale"),
+            ("oxide_capacitance", "F/m2", "Oxide capacitance", "Capacità dell'ossido"),
+        )
+    ]
+
+
+@pytest.mark.parametrize("code", ["en", "it"])
+@pytest.mark.parametrize("several", [False, True])
+def test_the_sample_cards_draw_the_device_fields_and_their_values_reach_the_request(
+    runs_screen: Make,
+    install: Callable[..., None],  # noqa: F811
+    started: Started,
+    code: str,
+    several: bool,
+) -> None:
+    install(
+        lab=[analysis_block("a:cond", "Conductance", FIT, parameters=device_params())]
+    )
+    screen = runs_screen(apart if several else world)
+    assert screen.shown.bridges.language.setLanguage(code)
+    started.folder = screen.rows()[0]["folder"]
+    open_form(screen, 3 if several else 2)
+    labels = {
+        "en": ["Channel length", "Channel width", "Oxide capacitance"],
+        "it": ["Lunghezza del canale", "Larghezza del canale", "Capacità dell'ossido"],
+    }[code]
+    cards = screen.items("analyseSample")
+    assert len(cards) == (3 if several else 1)
+    found = fields(screen)
+    assert sorted(found) == sorted(labels)
+    assert all(len(items) == len(cards) for items in found.values())
+    heading = {"en": "Device", "it": "Dispositivo"}[code]
+    assert [h.property("text") for h in screen.items("groupHeading")] == [
+        heading
+    ] * len(cards)
+    for label, number in zip(labels, ("2e-5", "1e-4", "3e-8")):
+        for at in range(len(cards)):
+            assert found[label][at].property("visible")
+            fill(screen, label, number, at)
+    screen.wait(lambda: start_enabled(screen), "Start enabled")
+    screen.shown.click(screen.find("analyseFormStart").item())
+    screen.wait(lambda: bool(started.calls), "the analysis asked")
+    per_sample = started.calls[0][4]
+    want = {"channel_length": 2e-5, "channel_width": 1e-4, "oxide_capacitance": 3e-8}
+    if several:
+        assert sorted(per_sample) == ["chip 1", "chip 2", "chip 3"]
+        assert all(v == want for v in per_sample.values())
+    else:
+        assert per_sample == {"chip 4": want}

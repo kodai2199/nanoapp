@@ -55,9 +55,9 @@ DECLARED = {
         {"name": "drain", "kind": "SourceMeter", "methods": SOURCE_METER_METHODS},
     ],
     "columns": [
-        {"name": "vg", "unit": "V"},
-        {"name": "vds", "unit": "V"},
-        {"name": "ids", "unit": "A"},
+        {"name": "vg", "unit": "V", "label": "Vg"},
+        {"name": "vds", "unit": "V", "label": "Vds"},
+        {"name": "ids", "unit": "A", "label": "Ids"},
     ],
     "plots": [["vg", "ids"]],
     "parameters": [
@@ -68,11 +68,38 @@ DECLARED = {
             "default": 0.1,
             "min": -1.0,
             "max": 1.0,
+            "label": "Vds",
         },
-        {"name": "vg_start", "type": "float", "unit": "V", "default": -20.0},
-        {"name": "vg_stop", "type": "float", "unit": "V", "default": 20.0},
-        {"name": "step", "type": "float", "unit": "V", "default": 0.5, "min": 0.001},
-        {"name": "settle", "type": "float", "unit": "s", "default": 0.02, "min": 0.0},
+        {
+            "name": "vg_start",
+            "type": "float",
+            "unit": "V",
+            "default": -20.0,
+            "label": "Vg start",
+        },
+        {
+            "name": "vg_stop",
+            "type": "float",
+            "unit": "V",
+            "default": 20.0,
+            "label": "Vg stop",
+        },
+        {
+            "name": "step",
+            "type": "float",
+            "unit": "V",
+            "default": 0.5,
+            "min": 0.001,
+            "label": "Step",
+        },
+        {
+            "name": "settle",
+            "type": "float",
+            "unit": "s",
+            "default": 0.02,
+            "min": 0.0,
+            "label": "Settle",
+        },
     ],
 }
 
@@ -291,11 +318,12 @@ def test_render_writes_one_inline_table_per_line_as_on_the_spec_page():
         'methods = ["set_voltage", "measure_voltage", "measure_current"] },'
     ) in lines
     assert (
-        '  { name = "vds", type = "float", unit = "V", default = 0.1, min = -1.0, max = 1.0 },'
-        in lines
+        '  { name = "vds", type = "float", unit = "V", default = 0.1, min = -1.0, max = 1.0, '
+        'label = "Vds" },' in lines
     )
     assert (
-        '  { name = "vg_start", type = "float", unit = "V", default = -20.0 },' in lines
+        '  { name = "vg_start", type = "float", unit = "V", default = -20.0, '
+        'label = "Vg start" },' in lines
     )
     assert 'plots = [["vg", "ids"]]' in lines
 

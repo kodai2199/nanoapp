@@ -364,6 +364,19 @@ def test_on_log_gets_every_line_of_the_saved_log_state_changes_too(control):
     assert ("info", "hello from the experiment") in told
 
 
+def test_on_log_carries_the_key_and_args_of_the_saved_lines(control):
+    """The app words a keyed line live as in the saved run: `on_log` passes them on."""
+    b = control()
+    run = b.rc.start(Request(ref("prints"), {}))
+    b.rc.wait(WAIT)
+    b.settled()
+    told = [(line.get("key"), line.get("args")) for r, line in b.logs if r == run]
+    saved = record.read_log(b.rc.view().folder / record.LOG)
+    assert told == [(line.get("key"), line.get("args")) for line in saved]
+    assert ("state", {"state": "done"}) in told
+    assert (None, None) in told  # the experiment's own line has none
+
+
 def test_the_outputs_brought_to_zero_are_in_the_saved_log_and_told_to_on_log(control):
     b = control()
     run = b.rc.start(Request(ref("prints"), {}))
@@ -910,6 +923,16 @@ def test_abandon_kills_the_experiment_then_reclaims_while_the_runner_hangs(
     until(lambda: not support.alive(experiment[0]), "the experiment to be gone")
     assert drivers == b.rig.live.pids()  # the bench's drivers were not touched
     hang.set()  # the runner's own ending goes on, and finds nothing left to do
+
+
+def test_an_abandon_does_not_log_a_grace_that_never_ran_out(control):
+    b = control()
+    b.rc._settings = RunSettings(env=support.ENV, stop_grace=60.0)
+    b.rc.start(Request(ref("ignores_stop"), {}))
+    b.wait_view(lambda v: v.points >= 1, "the first point")
+    assert b.rc.abandon("no") is True
+    assert b.rc.close(WAIT) is True
+    assert not [line for _, line in b.logs if line.get("key") == "stop-overdue"]
 
 
 def test_abandon_that_cannot_confirm_the_kill_reclaims_nothing(control, monkeypatch):

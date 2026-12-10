@@ -72,25 +72,10 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     // An export asked from a row of the list: the run is opened, exported, and left again.
     property string pendingExport
     readonly property string goingReason: qsTr("A run is going")
-    readonly property var hints: {
-        if (root.comparing)
-            return [{ keys: [KeyLabels.esc], label: qsTr("back") },
-                    { keys: ["1", "2", "3"], label: qsTr("sections") }]
-        if (root.opened)
-            return [{ keys: [KeyLabels.esc], label: qsTr("back") },
-                    { keys: [KeyLabels.ctrlE], label: qsTr("export") },
-                    { keys: ["1", "2", "3"], label: qsTr("sections") }]
-        if (root.showList)
-            return [{ keys: [KeyLabels.enter], label: qsTr("open") },
-                    { keys: [KeyLabels.f3], label: qsTr("filter") },
-                    { keys: ["A"], label: qsTr("all projects") },
-                    { keys: [KeyLabels.shiftA], label: qsTr("analyse") },
-                    { keys: ["C"], label: qsTr("compare") },
-                    { keys: [KeyLabels.del], label: qsTr("move to trash") },
-                    { keys: ["1", "2", "3"], label: qsTr("sections") }]
-        return [{ keys: [KeyLabels.f3], label: qsTr("filter") },
-                { keys: ["1", "2", "3"], label: qsTr("sections") }]
-    }
+    // What the status line says; Esc, F3 and the sections are the window's keys, the others this screen's.
+    readonly property var hints: keys.hints
+    // The window's keys, to name them in `keys`.
+    property var windowActions
     // Where the focus is (a hint for the tests): "view" when a run is opened, else "list".
     signal enterSidebar
     signal goTo(string section)
@@ -371,6 +356,26 @@ readonly property real projectColumn: root.all ? probe.projectColumn : 0
     onNoRunsChanged: Qt.callLater(root.keepFocus)
     onNothingFoundChanged: Qt.callLater(root.keepFocus)
     onVisibleChanged: if (!visible) root.pendingExport = ""
+    // Use these parameters on an analysis result: the Analyse form of its analysis, on the runs it read.
+    Connections {
+        target: Runs
+        function onAnalysisWanted(ref, folders, values) {
+            if (!analyseForm.show(ref, folders, null, false, values)) {
+                root.message = analyseForm.error
+                root.messageIsDone = false
+            }
+        }
+    }
+    // The experiment of a run is gone: the page that would show the refusal is not there.
+    Connections {
+        target: Run
+        function onRefused(action, code, detail) {
+            if (action === "useParameters") {
+                root.message = RunWords.refusal(action, code, detail)
+                root.messageIsDone = false
+            }
+        }
+    }
     Connections {
         target: Runs
         function onRowsChanged() { root.reselect() }
@@ -1004,21 +1009,43 @@ parametersOn: probe.parametersFit
         experimentNeed: experimentProbe.implicitWidth
     }
     // The names of the columns are the ones of AppRunRow; the keys of Tab, Home and the like are the table's.
-    // A switches the scope when no field has the focus (a field takes the letter as its own); F2 asks for the details.
-    Keys.onPressed: event => {
-        if (root.opened || root.comparing || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
-            return
-        if (event.key === Qt.Key_A && !(event.modifiers & Qt.ShiftModifier)) {
-            Runs.scope = root.all ? "project" : "all" // lint-ok: scope codes, not shown
-            event.accepted = true
-        } else if (event.key === Qt.Key_A) {
-            root.askAnalyse(root.chosenFolders(), Qt.Key_A)
-            event.accepted = true
-        } else if (event.key === Qt.Key_C && Runs.selection.length > 1) {
-            root.askCompare()
-            event.accepted = true
-        }
+    // The keys of the screen (the footer tells them): A switches the scope when no field has the focus (a
+    // field takes the letter as its own), Shift+A analyses, C compares; in an open run Ctrl+E exports, F2
+    // asks for the details and Shift+A for the analysis; Alt+1 .. Alt+9 choose a plot from anywhere in the
+    // view, the notes field too (which would type the digit).
+    AppActions {
+        id: keys
+        objectName: "runsActions"
+        inherit: root.windowActions
+        readonly property bool onList: !root.opened && !root.comparing
+        readonly property bool inView: root.opened && view.hasFocus
+        actions: [
+            { id: "scope", key: "A", label: qsTr("all projects"), enabled: keys.onList, run: () => { Runs.scope = root.all ? "project" : "all" } }, // lint-ok: keys and ids, not shown: A, all, project, scope
+            { id: "analyse", key: "Shift+A", label: qsTr("analyse"), enabled: keys.onList, run: () => root.askAnalyse(root.chosenFolders(), Qt.Key_A) }, // lint-ok: keys and ids, not shown: Shift+A, analyse
+            { id: "compare", key: "C", label: qsTr("compare"), enabled: keys.onList && Runs.selection.length > 1, shown: keys.onList, run: () => root.askCompare() }, // lint-ok: keys and ids, not shown: C, compare
+            { id: "export", key: "Ctrl+E", label: qsTr("export"), enabled: keys.inView, shown: root.opened, run: () => view.openExport() }, // lint-ok: keys and ids, not shown: Ctrl+E, export
+            { id: "edit-run", key: "F2", silent: true, enabled: keys.inView && !view.going, run: () => view.editRequested() }, // lint-ok: an action id and a key, not shown
+            { id: "analyse-run", key: "Shift+A", silent: true, enabled: keys.inView && !view.going, run: () => view.analyseRequested() } // lint-ok: an action id and a key, not shown
+        ].concat(Array.from({ length: 9 }, (_, index) => ({
+            id: "plot-" + (index + 1), key: "Alt+" + (index + 1), silent: true, global: true, // lint-ok: an action id and a key, not shown
+            enabled: view.visible && Runs.plots.length > 1, run: () => view.choosePlot(index)
+        })))
+        set: root.comparing ? "comparing" : root.opened ? "opened" : root.showList ? "list" : "none" // lint-ok: names, not shown
+        sets: ({
+            "comparing": [{ ids: ["back"], label: qsTr("back") }, { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }], // lint-ok: keys and ids, not shown: comparing, section-1, section-2, section-3
+            "opened": [{ ids: ["back"], label: qsTr("back") }, "export", { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }], // lint-ok: keys and ids, not shown: export, opened, section-1, section-2, section-3
+            "list": [ // lint-ok: a name, not shown
+                { keys: [KeyLabels.enter], label: qsTr("open"), by: true },
+                { ids: ["find-runs"], label: qsTr("filter") },
+                "scope", "analyse", "compare", // lint-ok: action ids, not shown
+                { keys: [KeyLabels.del], label: qsTr("move to trash"), by: true },
+                { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") } // lint-ok: keys and ids, not shown: section-1, section-2, section-3
+            ],
+            "none": [{ ids: ["find-runs"], label: qsTr("filter") }, { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }] // lint-ok: keys and ids, not shown: none, section-1, section-2, section-3
+        })
     }
+    Keys.onPressed: event => { event.accepted = keys.handle(event) }
+
     Keys.onTabPressed: event => {
     const focused = Window.window ? Window.window.activeFocusItem : null
         const next = focused ? focused.nextItemInFocusChain(true) : null
@@ -1070,7 +1097,7 @@ parametersOn: probe.parametersFit
         onChosen: item => {
             const back = analyseSheet.previousFocus
             const keyboard = analyseSheet.keyboard
-            if (analyseForm.show(item.ref, analyseSheet.runIds, back, keyboard))
+            if (analyseForm.show(item.ref, analyseSheet.runIds, back, keyboard, {}))
                 analyseSheet.close()
             else
                 analyseSheet.error = analyseForm.error

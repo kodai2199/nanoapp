@@ -1,4 +1,4 @@
-"""Random clients against one Runner: whatever order Start, Stop, Pause, Resume, close, a worker
+"""Random clients against one Runner, and against one RunControl: whatever order Start, Stop, Pause, Resume, close, a worker
 crash and a lost instrument come in, nothing deadlocks and nothing is left behind.
 
 The Runner is real; the experiment's worker process and the instruments are fakes with the
@@ -7,12 +7,14 @@ walked hundreds of times. Real processes stay in the other suites for fidelity.
 
 Each iteration is one seed. The seed fixes what every client does and every script it starts
 (not how the threads interleave): a failure names its seed, and `NANOAPP_STRESS_SEED=<seed>`
-replays it. `NANOAPP_STRESS_N` sets how many iterations (default 300).
+replays it (`NANOAPP_STRESS_SEED=1,2,3` replays several). `NANOAPP_STRESS_N` sets how many iterations
+(default 300) and `NANOAPP_STRESS_BASE` the first seed.
 """
 
 import collections
 import dataclasses
 import importlib.util
+import itertools
 import json
 import os
 import random
@@ -22,14 +24,24 @@ import threading
 import time
 import traceback
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from nanoapp_core import bench
-from nanoapp_core.errors import Refused
+from nanoapp_core import bench, environments
+from nanoapp_core import runner as runner_module
+from nanoapp_core.errors import BenchRefused, Refused
 from nanoapp_core.instruments import InstrumentLost, State, Status
+from nanoapp_core.live import Loan
+from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runner import Runner, RunSettings, SaveTo
-from nanoapp_core.runstate import Phase
+from nanoapp_core.runstate import (
+    Finish,
+    Phase,
+    StartRequested,
+    StopRequested,
+    transition,
+)
 from nanoapp_core.worker import Hello, WorkerDied, WorkerRefused, WorkerTimeout
 from nanoapp_sdk.transport.protocol import RemoteError
 
@@ -52,6 +64,7 @@ helpers = load("test_runner_helpers_stress", HERE / "test_runner.py")
 
 # what a client may be told and shrug off; anything else is a bug the test reports
 EXPECTED = (Refused, WorkerDied, WorkerTimeout, WorkerRefused, RemoteError)
+LIVE_PHASES = (Phase.STARTING, Phase.RUNNING, Phase.PAUSED, Phase.STOPPING)
 
 
 # --- the fakes -----------------------------------------------------------------------------
@@ -114,6 +127,7 @@ class FakeWorkerProcess:
         self._code = None
         self._run = None
         self._threads: list[threading.Thread] = []
+        self._spawning = threading.Lock()
         self._pid = next(self.pids)
         registry.append(self)
 
@@ -199,7 +213,9 @@ class FakeWorkerProcess:
             self._spawn("watch", self._on_exit, code)
 
     def _settle(self):
-        for thread in list(self._threads):
+        with self._spawning:
+            threads = list(self._threads)
+        for thread in threads:
             if thread is not threading.current_thread():
                 thread.join(5.0)
 
@@ -207,8 +223,9 @@ class FakeWorkerProcess:
         thread = threading.Thread(
             target=target, args=args, name=f"fake-{self.name}-{what}", daemon=True
         )
-        self._threads.append(thread)
-        thread.start()
+        with self._spawning:  # `_settle` never sees a thread that has not started
+            thread.start()
+            self._threads.append(thread)
 
     def finished(self) -> bool:
         return not any(t.is_alive() for t in self._threads)
@@ -274,6 +291,7 @@ class FakeInstruments:
         self.held: set[str] = set()
         self.lost: set[str] = set()
         self.problems: list[str] = []
+        self.overlaps: list[str] = []  # a run began while another was open
         self.log: list[
             tuple[str, str, str | None]
         ] = []  # (instrument, method, run), in order
@@ -331,11 +349,17 @@ class FakeInstruments:
         run = params.get("run")
         with self._lock:
             self.log.append((name, method, run))
-            if method in ("call", "safe") and name in self.lost:
+            if (
+                name in self.lost
+            ):  # as `Instruments.request`: not connected, nothing goes
                 raise InstrumentLost(name, "the instrument stopped answering")
             if method == "run.begin":
                 if run in self.open[name]:
                     self.problems.append(f"{name}: run.begin twice for {run}")
+                elif self.open[name]:
+                    self.overlaps.append(
+                        f"{name}: run.begin for {run} while {sorted(self.open[name])} is open"
+                    )
                 self.open[name].add(run)
                 self.begun[name, run] += 1
             elif method == "run.end":
@@ -346,6 +370,20 @@ class FakeInstruments:
         if method == "safe":
             return {"results": {}, "kept": {}}
         return 0.0
+
+
+def lingering(before: set) -> list[str]:
+    """The `nanoapp-*` threads a scenario made and left (other tests' are not its own)."""
+    deadline = time.monotonic() + 2.0
+    while True:
+        left = [
+            t.name
+            for t in threading.enumerate()
+            if t.name.startswith("nanoapp-") and t not in before
+        ]
+        if not left or time.monotonic() > deadline:
+            return left
+        time.sleep(0.01)
 
 
 # --- one iteration -----------------------------------------------------------------------------
@@ -365,6 +403,7 @@ class Iteration:
     )
 
     def __init__(self, seed: int, folder: Path):
+        self.before = set(threading.enumerate())
         self.seed = seed
         self.folder = folder
         self.rng = random.Random(seed)
@@ -464,7 +503,7 @@ class Iteration:
                 found.append(f"a fake worker is still alive ({worker.name})")
             if not worker.finished():
                 found.append(f"a fake worker's thread is still running ({worker.name})")
-        left = self.lingering()
+        left = lingering(self.before)
         if left:
             found.append(f"threads left behind: {left}")
         began = {
@@ -492,17 +531,6 @@ class Iteration:
                 found.append(f"a record was never closed: {path.parent.name}")
         return found
 
-    @staticmethod
-    def lingering() -> list[str]:
-        deadline = time.monotonic() + 2.0
-        while True:
-            left = [
-                t.name for t in threading.enumerate() if t.name.startswith("nanoapp-")
-            ]
-            if not left or time.monotonic() > deadline:
-                return left
-            time.sleep(0.01)
-
     def dump(self, path: Path) -> None:
         """Where every thread is, and what the machine thinks, for a hang."""
         names = {t.ident: t.name for t in threading.enumerate()}
@@ -522,10 +550,9 @@ class Iteration:
 
 def seeds() -> list[int]:
     if os.environ.get("NANOAPP_STRESS_SEED"):
-        return [int(os.environ["NANOAPP_STRESS_SEED"])]
-    return [
-        BASE_SEED + i for i in range(int(os.environ.get("NANOAPP_STRESS_N", "300")))
-    ]
+        return [int(n) for n in os.environ["NANOAPP_STRESS_SEED"].split(",")]
+    base = int(os.environ.get("NANOAPP_STRESS_BASE", BASE_SEED))
+    return [base + i for i in range(int(os.environ.get("NANOAPP_STRESS_N", "300")))]
 
 
 def test_random_clients_never_deadlock_or_leave_anything_behind(tmp_path):
@@ -547,3 +574,649 @@ def test_random_clients_never_deadlock_or_leave_anything_behind(tmp_path):
             f"seed {seed} (replay: NANOAPP_STRESS_SEED={seed}): " + "; ".join(found)
         )
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def test_a_lost_fake_instrument_takes_no_request_and_holds_no_run():
+    # Lost between `reconnect` and `run.begin` (what `_recover` does), the real
+    # `Instruments.request` raises for every method; a fake that took the `run.begin` left a
+    # run open that no `run.end` could ever close (the failure seen on Windows CI).
+    fake = FakeInstruments(["a"])
+    fake.request("a", "run.begin", run="r1")
+    fake.lose("a")
+    assert not fake.open["a"]
+    for method in ("run.begin", "call", "safe", "run.end"):
+        with pytest.raises(InstrumentLost):
+            fake.request("a", method, run="r1")
+    assert not fake.open["a"]
+    fake.reconnect("a")
+    fake.request("a", "run.begin", run="r1")
+    fake.request("a", "run.end", run="r1")
+    assert not fake.open["a"]
+
+
+# --- the run control -----------------------------------------------------------------------------
+
+
+def _role(name, channel):
+    return SimpleNamespace(
+        name=name,
+        role=name,
+        index=None,
+        channel=channel,
+        missing=None,
+        kind="SourceMeter",
+        kind_methods=None,
+        accepted=True,
+        limits_state="ok",
+        kept=None,
+        keep_only=False,
+        output=None,
+        zero=0,
+        choices=(),
+        walk=None,
+    )
+
+
+class FakeLive:
+    """The live bench as `RunControl` sees it: one loan at a time, each taken back once,
+    by `give_back` (the run's ending) or `reclaim` (an abandon)."""
+
+    def __init__(self, bench_, instruments):
+        self._bench = bench_
+        self._instruments = instruments
+        self._lock = threading.Lock()
+        self.out: list[int] = []  # loans not yet taken back
+        self.lent = 0
+        self.taken = 0
+        self.reclaims = 0
+        self.problems: list[str] = []
+
+    def view(self):
+        """The bench as a start reads it: two roles on one fake instrument, so a start
+        lends and the run goes on to a worker."""
+        return SimpleNamespace(
+            roles=[_role("gate", "m:a"), _role("drain", "m:b")],
+            instruments=[
+                SimpleNamespace(name="m", state="connected", driver="file-source-meter")
+            ],
+            zero=SimpleNamespace(state="idle", not_safe=()),
+            paused=False,
+            lent=bool(self.out),
+        )
+
+    def lend(self, names, **kwargs):
+        with self._lock:
+            if self.out:
+                self.problems.append("lend while a loan was out")
+                raise BenchRefused("lent")
+            self.lent += 1
+            mine = self.lent
+            self.out.append(mine)
+
+        def give_back(result=None, **more):
+            self._take(mine)
+
+        return Loan(
+            self._bench,
+            self._instruments,
+            frozenset(),
+            frozenset(),
+            give_back,
+        )
+
+    def _take(self, mine: int) -> bool:
+        with self._lock:
+            if mine not in self.out:
+                return False
+            self.out.remove(mine)
+            self.taken += 1
+            return True
+
+    def reclaim(self, reason=""):
+        with self._lock:
+            found = list(self.out)
+        for mine in found:
+            if self._take(mine):
+                self.reclaims += 1
+        return bool(found)
+
+
+class ControlIteration:
+    """One seed: a `RunControl` over a shared actor, a real `Runner` per run on the fakes,
+    clients (and ending listeners that start again) hammering it."""
+
+    OPS = (
+        ("start", 6),
+        ("stop", 3),
+        ("pause", 2),
+        ("resume", 2),
+        ("notes", 2),
+        ("exports", 1),
+        ("crash", 2),
+        ("lose", 1),
+        ("wait", 1.5),
+        ("view", 2),
+        ("close", 0.4),
+        ("begin_close", 0.2),
+        ("abandon", 0.6),
+        ("unlisten", 0.5),
+    )
+    SHRUGGED = EXPECTED + (ValueError, TimeoutError)
+
+    def __init__(self, seed: int, folder: Path, monkeypatch):
+        self.before = set(threading.enumerate())
+        self.seed = seed
+        self.folder = folder
+        self.rng = random.Random(seed)
+        self.listen_rng = random.Random(seed ^ 0x5EED)
+        self.workers: list[FakeWorkerProcess] = []
+        self.instruments = FakeInstruments()
+        self.unexpected: list[str] = []
+        self.local = threading.local()
+        self.counter = itertools.count(1)
+        self.relaunch = self.rng.randrange(0, 12)  # starts the listeners may still make
+        self.kinds: list[str] = []
+        self.born: set[str] = set()  # every run id the runner made, where it makes it
+        self.holds: list[
+            tuple[int, bool]
+        ] = []  # (key, by a listener) per accepted start
+        self.finished: collections.Counter = collections.Counter()
+        self.free_told: collections.Counter = collections.Counter()
+        self.ended_told: collections.Counter = collections.Counter()
+        data = helpers.bench_data(folder, limits=helpers.SLOW)
+        self.live = FakeLive(bench.parse(data), self.instruments)
+        monkeypatch.setattr(runner_module, "WorkerProcess", self.factory)
+        monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: True)
+        remember = Runner._remember
+        born = self.born
+
+        def remembering(runner, run):
+            born.add(run.id)
+            return remember(runner, run)
+
+        monkeypatch.setattr(Runner, "_remember", remembering)
+        self.control = RunControl(
+            self.live,
+            [helpers.PLUGINS],
+            save=self.save,
+            exports=lambda: list(self.kinds),
+            on_change=self.on_change,
+            keep_awake=lambda reason, **kwargs: (None, "stress"),
+            settings=RunSettings(
+                env=helpers.ENV, hello_timeout=0.3, stop_grace=0.05, start_timeout=5.0
+            ),
+        )
+        self.control._actor._step = self.step  # audited on the actor's own thread
+        self.control.on_free(lambda: self.free_told.update([0]))
+        self.control.on_free(lambda: self.free_told.update([1]))
+        self.control.on_free(self.start_again)
+        self.control.on_ended(self.ended)
+        self.control.on_ended(self.start_again)
+        self.removable = self.control.on_free(lambda: None)
+
+    # the seams
+
+    def factory(self, name, command, cwd, **callbacks):
+        script = getattr(self.local, "script", None) or Script()
+        return FakeWorkerProcess(
+            name, command, cwd, script=script, registry=self.workers, **callbacks
+        )
+
+    def save(self, request):
+        return SaveTo(
+            self.folder / "data",
+            user=USER,
+            project_name="Project",
+            name=request.name,
+        )
+
+    def on_change(self):
+        self.look()
+
+    def step(self, machine, event):
+        """The model's step, audited: nothing the model must never do."""
+        new, effects = transition(machine, event)
+        try:
+            self.audit(machine, event, new, effects)
+        except Exception as error:
+            self.unexpected.append(f"audit: {error!r}")
+        return new, effects
+
+    def audit(self, old, event, new, effects):
+        for effect in effects:
+            if isinstance(effect, Finish):
+                run = new.slot.run
+                if run is None or run.id != effect.run or run.claim is None:
+                    self.unexpected.append(f"Finish for {effect.run} without its claim")
+                self.finished[effect.run] += 1
+                if self.finished[effect.run] > 1:
+                    self.unexpected.append(f"Finish twice for {effect.run}")
+        if isinstance(event, StartRequested) and new.slot.holder == event.key:
+            # accepted: a takeover is told no free, its predecessor's ending went on
+            self.holds.append((event.key, event.by_listener and old.slot.holds))
+        before, after = old.slot.run, new.slot.run
+        if (
+            before is not None
+            and after is not None
+            and before.id == after.id
+            and before.stop_asked
+            and not after.stop_asked
+        ):
+            self.unexpected.append(f"the stop latch of {before.id} was cleared")
+        if isinstance(event, StopRequested):
+            was, now = old.slot, new.slot
+            if was.starting or was.phase in (Phase.CHECKING, *LIVE_PHASES):
+                kept = (
+                    now.stop_early
+                    or (now.run is not None and now.run.stop_asked)
+                    or now.phase in (Phase.MAKING_SAFE, Phase.RELEASING, Phase.IDLE)
+                )
+                if not kept:
+                    self.unexpected.append(f"a Stop was lost in {was.phase}")
+
+    def look(self):
+        """What a window may see, from one snapshot."""
+        slot = self.control._actor.snapshot().slot
+        if slot.phase is Phase.IDLE and not slot.starting:
+            if slot.shown is not None and slot.shown.busy:
+                self.unexpected.append("view busy with the slot idle")
+        view = self.control.view()
+        # a run has its id from the runner's `_remember`, before any worker hears it
+        if view.run is not None and view.run not in self.born:
+            self.unexpected.append(f"view shows run {view.run}, which no runner made")
+
+    def runs(self) -> set[str]:
+        return {w._run for w in list(self.workers) if w._run}
+
+    def ended(self, result):
+        if result is not None:
+            self.ended_told.update([result.run])
+
+    def start_again(self, *args):
+        """A listener that starts the next run."""
+        if self.relaunch <= 0 or self.listen_rng.random() < 0.5:
+            return
+        self.relaunch -= 1
+        try:
+            self.begin(self.listen_rng)
+        except self.SHRUGGED:
+            pass
+        except BaseException as error:
+            self.unexpected.append(f"listener start: {type(error).__name__}: {error}")
+
+    def begin(self, rng: random.Random):
+        self.local.script = Script.draw(rng)
+        number = next(self.counter)
+        return self.control.start(
+            Request(
+                EXPERIMENT,
+                {"stop": 1, "step": 0.5},
+                f"run{number}-{rng.randrange(10**6)}",
+                "",
+                "",
+            )
+        )
+
+    # the clients
+
+    def run(self) -> None:
+        clients = [
+            threading.Thread(
+                target=self.client,
+                args=(random.Random(self.rng.random()), self.rng.randrange(5, 16)),
+                name=f"fake-client-{i}",
+                daemon=True,
+            )
+            for i in range(self.rng.randrange(3, 5))
+        ]
+        for thread in clients:
+            thread.start()
+        for thread in clients:
+            thread.join()
+        self.drain()
+
+    def drain(self) -> None:
+        control = self.control
+        control.begin_close()
+        if not control.close(5.0):
+            self.unexpected.append("close did not finish in 5 s")
+            control.abandon("stress", force=True)
+            control.close(2.0)
+        control._notifier.call(lambda: None)
+        control._io.call(lambda: None)
+        control._actor.close(2.0)
+        control._close_lanes(2.0)
+
+    def client(self, rng: random.Random, count: int) -> None:
+        ops, weights = zip(*self.OPS)
+        for _ in range(count):
+            for _ in range(rng.randrange(0, 4)):
+                time.sleep(0)
+            if rng.random() < 0.3:
+                time.sleep(rng.uniform(0, 0.01))
+            op = rng.choices(ops, weights)[0]
+            try:
+                self.do(op, rng)
+            except self.SHRUGGED:
+                pass
+            except BaseException as error:
+                self.unexpected.append(f"{op}: {type(error).__name__}: {error}")
+
+    def do(self, op: str, rng: random.Random) -> None:
+        control = self.control
+        if op == "start":
+            self.begin(rng)
+        elif op == "stop":
+            control.stop()
+        elif op == "pause":
+            control.pause()
+        elif op == "resume":
+            control.resume()
+        elif op == "notes":
+            control.set_notes(f"notes {rng.randrange(1000)}")
+        elif op == "exports":
+            self.kinds = rng.choice([[], ["csv"], ["csv", "nothing-like-it"]])
+        elif op == "crash":
+            alive = [w for w in list(self.workers) if w.alive]
+            if alive:
+                rng.choice(alive).crash()
+        elif op == "lose":
+            self.instruments.lose(rng.choice(NAMES))
+        elif op == "wait":
+            control.wait(rng.choice([0, 0.005, 0.05]))
+        elif op == "view":
+            self.look()
+        elif op == "close":
+            control.close(rng.choice([0, 0.01, 0.2]))
+        elif op == "begin_close":
+            control.begin_close()
+        elif op == "abandon":
+            control.abandon("stress", force=rng.random() < 0.3)
+        elif op == "unlisten":
+            self.removable()
+
+    # after the run
+
+    def problems(self) -> list[str]:
+        found = list(self.unexpected) + self.instruments.problems + self.live.problems
+        control = self.control
+        slot = control._actor.snapshot().slot
+        if slot.phase is not Phase.IDLE or slot.starting:
+            found.append(
+                f"the slot is {slot.phase} (starting {slot.starting}), not idle"
+            )
+        if self.live.out or self.live.lent != self.live.taken:
+            found.append(
+                f"loans: lent {self.live.lent}, taken back {self.live.taken},"
+                f" out {self.live.out}"
+            )
+        if self.instruments.overlaps and not self.live.reclaims:
+            found.extend(self.instruments.overlaps)  # two live runs
+        accepted = len(self.holds)
+        freed = accepted - sum(1 for _, by_listener in self.holds if by_listener)
+        for which in (0, 1):
+            if self.free_told[which] != freed:
+                found.append(
+                    f"on_free listener {which} told {self.free_told[which]} times for"
+                    f" {freed} freed slots ({accepted} accepted starts)"
+                )
+        if any(count > 1 for count in self.ended_told.values()):
+            found.append(f"a run's ending told twice: {dict(self.ended_told)}")
+        for worker in self.workers:
+            if worker.alive:
+                found.append(f"a fake worker still alive ({worker.name})")
+            if not worker.finished():
+                found.append(f"a fake worker's thread still running ({worker.name})")
+        for run in self.runs() - self.born:
+            found.append(f"a worker has run {run}, which no runner made")
+        left = lingering(self.before)
+        if left:
+            found.append(f"threads left behind: {left}")
+        if not self.live.reclaims:
+            for name, open_runs in self.instruments.open.items():
+                if open_runs:
+                    found.append(
+                        f"{name}: run.begin without run.end {sorted(open_runs)}"
+                    )
+        if self.instruments.held:
+            found.append(f"instruments still held: {sorted(self.instruments.held)}")
+        for path in (self.folder / "data").rglob("run.json"):
+            if "ended" not in json.loads(path.read_text()):
+                found.append(f"a record never closed: {path.parent.name}")
+        if control.view().busy:
+            found.append("the view is busy after the close")
+        return found
+
+    def dump(self, path: Path) -> None:
+        """Where each thread is, and what the model thinks, in a hang."""
+        names = {t.ident: t.name for t in threading.enumerate()}
+        lines = [f"seed {self.seed}", ""]
+        for ident, frame in sys._current_frames().items():
+            lines.append(f"--- {names.get(ident, ident)}")
+            lines.extend(traceback.format_stack(frame))
+        actor = self.control._actor
+        lines += [
+            "",
+            f"snapshot: {actor.snapshot()}",
+            f"inbox length: {actor._inbox.qsize()}",
+            f"_go: {self.control._go}",
+            f"holds: {self.holds}",
+            f"workers alive: {[w.name for w in self.workers if w.alive]}",
+        ]
+        path.write_text("\n".join(lines))
+
+
+def walk_control(tmp_path, monkeypatch, seeds_to_walk) -> collections.Counter:
+    """Walk the seeds; the totals say what they exercised."""
+    totals: collections.Counter = collections.Counter()
+    for seed in seeds_to_walk:
+        folder = tmp_path / f"ct{seed}"
+        folder.mkdir()
+        with monkeypatch.context() as patch:
+            one = ControlIteration(seed, folder, patch)
+            thread = threading.Thread(
+                target=one.run, name="fake-iteration", daemon=True
+            )
+            thread.start()
+            thread.join(WATCHDOG)
+            if thread.is_alive():
+                report = tmp_path / f"stress-control-{seed}.txt"
+                one.dump(report)
+                pytest.fail(
+                    f"deadlock: seed {seed} (replay: NANOAPP_STRESS_SEED={seed});"
+                    f" frames in {report}"
+                )
+            found = one.problems()
+            totals["loans"] += one.live.lent
+            totals["workers run"] += len(one.runs())
+            totals["endings told"] += len(one.ended_told)
+        assert not found, (
+            f"seed {seed} (replay: NANOAPP_STRESS_SEED={seed}): " + "; ".join(found)
+        )
+        shutil.rmtree(folder, ignore_errors=True)
+    return totals
+
+
+def test_random_clients_never_deadlock_a_run_control(tmp_path, monkeypatch):
+    chosen = seeds()
+    totals = walk_control(tmp_path, monkeypatch, chosen)
+    if len(chosen) >= 20:  # a replay of one seed may refuse every start
+        assert totals["loans"] > 0 and totals["workers run"] > 0, (
+            f"the stress exercised nothing: {dict(totals)} over {len(chosen)} seeds"
+        )
+    print(f"run control stress: {dict(totals)} over {len(chosen)} seeds")
+
+
+def test_a_close_that_comes_while_a_start_gives_up_leaves_the_slot_free(
+    tmp_path, monkeypatch
+):
+    # found by the stress: a `close` between `over` and the ending listeners' last
+    # step closed the actor, the step was dropped and the slot stayed RELEASING
+    walk_control(tmp_path, monkeypatch, [20261429])
+
+
+# --- a run's ending, told once; a close from a listener ------------------------------------------
+
+
+def one_control(tmp_path, monkeypatch, *, finish_after=None) -> ControlIteration:
+    """A `ControlIteration` with no starts of its own: tests add their listeners."""
+    folder = tmp_path / "one"
+    folder.mkdir()
+    one = ControlIteration(1, folder, monkeypatch)
+    one.relaunch = 0
+    one.local.script = Script(finish_after=finish_after)
+    return one
+
+
+def listened(one: ControlIteration) -> tuple[list, list]:
+    """Add a test's ending and free listeners; return what they hear."""
+    control = one.control
+    told: list = []
+    freed: list = []
+    control.on_ended(lambda result: told.append(result))
+    control.on_free(lambda: freed.append(1))
+    return told, freed
+
+
+def settled(one: ControlIteration) -> None:
+    one.drain()
+    found = [p for p in one.problems() if "told twice" not in p]
+    assert not found, found
+
+
+def test_two_abandons_of_one_run_tell_its_ending_once(tmp_path, monkeypatch):
+    """The first to claim the ending tells it; the other, though it took the loan back,
+    tells nothing."""
+    one = one_control(tmp_path, monkeypatch)
+    control = one.control
+    told, freed = listened(one)
+    first_at_claim = threading.Event()
+    second_claimed = threading.Event()
+    own_may_end = threading.Event()
+    real_annotate = control._annotate
+    real_end = control._end
+
+    def annotate(go, expect=None, **facts):
+        if not (facts.get("ended") and facts.get("abandoned")):
+            return real_annotate(go, expect, **facts)
+        if threading.current_thread().name == "abandon-first":
+            first_at_claim.set()
+            assert second_claimed.wait(10)
+        claimed = real_annotate(go, expect, **facts)
+        if threading.current_thread().name == "abandon-second":
+            second_claimed.set()
+        return claimed
+
+    def end(go, result, unknown):
+        own_may_end.wait(10)
+        return real_end(go, result, unknown)
+
+    monkeypatch.setattr(control, "_annotate", annotate)
+    monkeypatch.setattr(control, "_end", end)
+    one.begin(random.Random(1))
+    answers: dict[str, bool] = {}
+
+    def abandon(name):
+        answers[name] = control.abandon("test", force=True)
+
+    first = threading.Thread(target=abandon, args=("first",), name="abandon-first")
+    first.start()
+    assert first_at_claim.wait(10)
+    second = threading.Thread(target=abandon, args=("second",), name="abandon-second")
+    second.start()
+    second.join(15)
+    first.join(15)
+    own_may_end.set()
+    control.wait(5)
+    control._notifier.call(lambda: None)
+    assert answers == {"first": True, "second": True}
+    assert [r.state.value for r in told] == ["failed"]
+    assert told[0].error and "abandoned" in told[0].error
+    assert len(freed) == 1
+    settled(one)
+
+
+def test_an_abandon_during_an_ending_tells_nothing_the_ending_tells_once(
+    tmp_path, monkeypatch
+):
+    """The run's own ending claimed first (it waits in `give_back`): an abandon takes
+    the loan back and frees the slot, but the ending's result is the one listeners get."""
+    one = one_control(tmp_path, monkeypatch, finish_after=1)
+    control = one.control
+    told, freed = listened(one)
+    entered, gate = threading.Event(), threading.Event()
+    real_lend = one.live.lend
+
+    def lend(names, **kwargs):
+        loan = real_lend(names, **kwargs)
+        give_back = loan.give_back
+
+        def held(*args, **more):
+            entered.set()
+            gate.wait(10)
+            return give_back(*args, **more)
+
+        return dataclasses.replace(loan, give_back=held)
+
+    monkeypatch.setattr(one.live, "lend", lend)
+    one.begin(random.Random(1))
+    assert entered.wait(10), "the ending never reached give_back"
+    abandoned = threading.Thread(
+        target=lambda: control.abandon("test", force=True), daemon=True
+    )
+    abandoned.start()
+    abandoned.join(15)
+    assert not abandoned.is_alive()
+    assert told == []  # the abandon told nothing
+    assert not control.view().busy
+    assert control.close(
+        5
+    )  # the control is over before its own ending is: it ends on its own
+    gate.set()
+    deadline = time.monotonic() + 10
+    while not told and time.monotonic() < deadline:
+        time.sleep(0.01)
+    control._notifier.call(lambda: None)
+    assert [r.state.value for r in told] == ["done"]
+    assert not any(r.error and "abandoned" in r.error for r in told)
+    assert len(freed) == 1
+    assert one.live.lent == one.live.taken == 1
+    assert not control.view().busy
+    settled(one)
+
+
+def test_a_close_from_an_on_change_listener_does_not_wait_for_the_exports(
+    tmp_path, monkeypatch
+):
+    """`on_change` runs on the notifier lane, which the ending's listeners are read
+    from: a `close` there that waited for the ending to be over would wait out its grace."""
+    one = one_control(tmp_path, monkeypatch, finish_after=1)
+    control = one.control
+    listened(one)
+    took: list[float] = []
+
+    def on_change():
+        view = control.view()
+        if view.state == "done" and not view.busy and not took:
+            began = time.monotonic()
+            took.append(0.0)
+            control.close(None)
+            took[0] = time.monotonic() - began
+
+    control._on_change = on_change
+    one.begin(random.Random(1))
+    deadline = time.monotonic() + 10
+    while not took and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert took, "on_change never saw the end"
+    control.wait(5)
+    assert took[0] < 1.0, f"close took {took[0]:.1f} s inside on_change"
+    # nothing left behind once the wind-up has run
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if not control._notifier.threads() and not control._io.threads():
+            break
+        time.sleep(0.01)
+    assert not control._notifier.threads() and not control._io.threads()
+    assert not control._actor._thread.is_alive()
+    settled(one)

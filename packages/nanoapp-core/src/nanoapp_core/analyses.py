@@ -622,6 +622,7 @@ def run_analysis(
             elif field_name in kept:
                 mine[field_name] = kept[field_name]
         each[one] = mine
+    by_sample: dict[str, dict[str, object]] = {}
     for field_name in fields:  # the record shows the value the samples agree on
         values.pop(field_name, None)
         agreed = [mine[field_name] for mine in each.values() if field_name in mine]
@@ -631,6 +632,14 @@ def run_analysis(
             and all(v == agreed[0] for v in agreed)
         ):
             values[field_name] = agreed[0]
+        else:  # or, when they differ, what each had
+            had = {
+                one: mine[field_name]
+                for one, mine in each.items()
+                if one and mine.get(field_name) is not None
+            }
+            if had:
+                by_sample[field_name] = had
     try:
         chosen = _chosen(offer, mapping)
         read = _read(offer, runs, chosen, each)
@@ -650,7 +659,12 @@ def run_analysis(
         sample,
     )
     run_id = runner.start_analysis(
-        ref, values, inputs=[item for item, _ in read], sources=sources, save=save
+        ref,
+        values,
+        inputs=[item for item, _ in read],
+        sources=sources,
+        save=save,
+        by_sample=by_sample,
     )
     if owner is not None:
         for one, mine in each.items():

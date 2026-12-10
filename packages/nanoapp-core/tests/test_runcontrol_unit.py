@@ -1,8 +1,10 @@
 """The parts of the run control that need no worker: the guard (keep awake, sleep check),
 the progress rate, the words for a duration, and the pace of `on_change`."""
 
+import gc
 import json
 import threading
+import weakref
 
 import pytest
 
@@ -10,6 +12,24 @@ from nanoapp_core import runcontrol
 from nanoapp_core.runcontrol import Guard, RunControl
 from nanoapp_core.runstate import RunState, RunResult
 from nanoapp_core.runner import Event
+
+
+@pytest.fixture(autouse=True)
+def _close_the_controls_actors(monkeypatch):
+    """A control made here is never closed: its actor's threads must not outlive the test."""
+    made = []
+    real = RunControl.__init__
+
+    def init(self, *args, **kwargs):
+        real(self, *args, **kwargs)
+        made.append(self)
+
+    monkeypatch.setattr(RunControl, "__init__", init)
+    yield
+    for control in made:
+        control._actor.close(2.0)
+        control._close_lanes(2.0)
+
 
 WAIT = 10.0
 
@@ -244,6 +264,11 @@ class Pace:
         return self.now
 
 
+def delivered(control):
+    """The notifier lane has called the window for everything queued so far."""
+    control._notifier.call(lambda: None)
+
+
 def paced():
     told = []
     control = RunControl(
@@ -257,18 +282,23 @@ def test_on_change_for_progress_is_at_most_about_ten_a_second_and_the_last_one_c
     control, told = paced()
     for _ in range(500):
         control._changed(soft=True)
+    delivered(control)
     assert len(told) == 1  # one at once; the rest wait for one trailing call
     (timer,) = control._make_timer.made
     assert timer.started and timer.daemon and timer.delay == pytest.approx(0.1)
     control._pace.now = 0.1
     timer.call()  # the trailing one comes
+    delivered(control)
     assert len(told) == 2
     control._changed(soft=True)  # too soon after the trailing one: waits again
+    delivered(control)
     assert len(told) == 2 and len(control._make_timer.made) == 2
     control._changed()  # a state change is never held back, and takes the timer's place
+    delivered(control)
     assert len(told) == 3 and control._make_timer.made[1].cancelled
     control._pace.now = 5.0
     control._changed(soft=True)
+    delivered(control)
     assert len(told) == 4  # after a long quiet: at once
 
 
@@ -277,6 +307,7 @@ def test_nothing_trails_after_close_says_everything_is_over_or_after_abandon():
         control, told = paced()
         control._changed(soft=True)
         control._changed(soft=True)
+        delivered(control)
         (timer,) = control._make_timer.made
         assert len(told) == 1
         assert leave(control) is True  # no run: nothing to wait for
@@ -312,8 +343,8 @@ def test_the_view_has_no_estimate_while_paused_and_elapsed_keeps_counting():
         object(), [], save=None, exports=lambda: [], clock=lambda: now[0]
     )
     go = runcontrol._Go(runcontrol.Request("x", {}))
-    go.t0 = 100.0
-    control._go = control._shown = go
+    control._go = go
+    control._show(go, t0=100.0)
 
     def tell(kind, **data):
         control._on_event(go, Event(kind, "r", data))
@@ -342,7 +373,8 @@ def test_events_after_the_final_state_change_nothing_and_points_come_from_the_re
     (tmp_path / "run.json").write_text(json.dumps({"points": 7}), encoding="utf-8")
     control = RunControl(object(), [], save=None, exports=lambda: [])
     go = runcontrol._Go(runcontrol.Request("x", {}))
-    control._go = control._shown = go
+    control._go = go
+    control._show(go)
     heard = []
     control._on_points = lambda run, points: heard.append(len(points))
     result = RunResult("r", RunState.ABORTED, None, None, True, (), tmp_path)
@@ -371,7 +403,8 @@ def test_events_after_the_final_state_change_nothing_and_points_come_from_the_re
 def test_a_second_ending_of_the_same_run_tells_nothing_and_gives_nothing_back(tmp_path):
     control = RunControl(object(), [], save=None, exports=lambda: [])
     go = runcontrol._Go(runcontrol.Request("x", {}))
-    control._go = control._shown = go
+    control._go = go
+    control._show(go)
     given, told = [], []
 
     class Loan:
@@ -389,3 +422,75 @@ def test_a_second_ending_of_the_same_run_tells_nothing_and_gives_nothing_back(tm
     # a second ending of the same run (abandon, an abort)
     control._end(go, result, None)
     assert told == [result] and given == [result]
+
+
+# 5. the chain of runs `_go` keeps
+
+
+def _chain(control):
+    length, go = 0, control._go
+    while go is not None:
+        length, go = length + 1, go.previous
+    return length
+
+
+def test_a_long_sequence_of_runs_does_not_grow_what_the_control_keeps():
+    control = RunControl(object(), [], save=None, exports=lambda: [])
+    first = None
+    for n in range(200):
+        go = runcontrol._Go(runcontrol.Request("x:y", {}), key=n + 1)
+        if n % 3:  # one that lent, others that never did
+            go.loan = object()
+        control._hold_go(go)
+        if first is None:
+            first = weakref.ref(go)
+        if go.loan is not None:
+            go.previous = None  # what `_start` does once the loan is out
+        assert _chain(control) <= 3
+    gc.collect()
+    assert first() is None  # the first run is not kept by a chain
+    assert _chain(control) <= 3
+
+
+# 6. the start that holds the slot, and what reads it before it has taken `_go`
+
+
+def test_a_reader_waits_for_the_start_that_holds_the_slot_to_take_go(monkeypatch):
+    control = RunControl(object(), [], save=None, exports=lambda: [])
+    in_ask, take, stay = threading.Event(), threading.Event(), threading.Event()
+    real_hold, entered = RunControl._hold_go, threading.Event()
+
+    def hold(self, go):
+        entered.set()
+        assert take.wait(WAIT)  # answered, `_go` not yet taken
+        real_hold(self, go)
+
+    def check(self, request, running):
+        in_ask.set()
+        assert stay.wait(WAIT)  # holds the slot, still checking
+        raise runcontrol.RunRefused("no", ())
+
+    monkeypatch.setattr(RunControl, "_hold_go", hold)
+    monkeypatch.setattr(RunControl, "_check", check)
+    starter = threading.Thread(
+        target=lambda: pytest.raises(
+            runcontrol.RunRefused, control.start, runcontrol.Request("x:y", {})
+        ),
+        daemon=True,
+    )
+    starter.start()
+    assert entered.wait(WAIT)
+    found: list = []
+    reader = threading.Thread(
+        target=lambda: found.append(control._holder()), daemon=True
+    )
+    reader.start()
+    reader.join(0.2)
+    assert reader.is_alive() and not found  # it waits for the start, it does not guess
+    take.set()
+    assert in_ask.wait(WAIT)
+    reader.join(WAIT)
+    holder = control._actor.snapshot().slot.holder
+    assert len(found) == 1 and found[0] is control._go and found[0].key == holder
+    stay.set()
+    starter.join(WAIT)

@@ -47,7 +47,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QGuiApplication
 
-from nanoapp.bridges._text import column_label, in_language
+from nanoapp.bridges._text import column_label, group_name, in_language
 from nanoapp.bridges._hub import Feed
 from nanoapp.bridges.base import (
     Bridge,
@@ -59,6 +59,7 @@ from nanoapp.bridges.base import (
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, _plain, blocker_detail
+from nanoapp.bridges.labels import column_labels
 from nanoapp.bridges.runs import (
     EXPORT_KINDS,
     Runs,
@@ -70,6 +71,9 @@ from nanoapp.formatting import clock
 from nanoapp.plot import BuiltPlot, MapSpec, plot_spec, title_ids
 
 log = logging.getLogger("nanoapp.run")
+
+# blockers that pass with the bench's moment, not with the form: another run going, the bench moving
+_PASSING = ("run-active", "bench-busy")
 
 JOIN_WAIT = 5.0
 GREW_MS = 100  # new curves are told to QML at most ten times a second
@@ -115,13 +119,6 @@ def _typed(spec: Mapping[str, Any], value: object) -> object:
     return value if isinstance(value, str) else _text(value)
 
 
-def _group_name(group: object) -> str:
-    """A group's name: its text, or (one text per language) the English one."""
-    if isinstance(group, Mapping):
-        return str(group.get("en") or next(iter(group.values()), ""))
-    return "" if group is None else str(group)
-
-
 def _choice_labels(spec: Mapping[str, Any], language: str) -> list[str]:
     """The labels of a choice's values in the app's language, aligned with `choices`; a value
     with no label shows its text."""
@@ -144,7 +141,7 @@ def _parameter(spec: Mapping[str, Any], language: str) -> dict[str, Any]:
         "choices": [_text(c) for c in spec.get("choices") or []],
         "choiceLabels": _choice_labels(spec, language),
         "default": _typed(spec, spec.get("default")),
-        "group": _group_name(spec.get("group")),
+        "group": group_name(spec.get("group")),
         "when": _when(spec.get("when")),
     }
     if found["kind"] == "file":
@@ -250,7 +247,7 @@ def _groups(
     found: dict[str, Any] = {}
     folded: dict[str, bool] = {}
     for spec in (*parameters, *(s for decl in decls for s in decl.settings)):
-        name = _group_name(spec.get("group"))
+        name = group_name(spec.get("group"))
         if name and name not in found:
             found[name] = in_language(spec.get("group"), language) or name
         if name and spec.get("folded") is True:
@@ -613,14 +610,18 @@ class _Shown:
 
 
 class LogModel(QAbstractListModel):
-    """The run's log lines: roles `time`, `level`, `source`, `text`. Appended in batches; at
-    `LOG_CAP` the oldest go and the first line says so."""
+    """The run's log lines: roles `time`, `level`, `source`, `text` (the core's English words) and
+    `key`, `args` (the line's code and facts, "" and {} for a line that has none: the QML words
+    it). Appended in batches; at `LOG_CAP` the oldest go and the first line says so (key
+    `older-lines`)."""
 
-    TIME, LEVEL, SOURCE, TEXT = (Qt.ItemDataRole.UserRole + n for n in range(1, 5))
+    TIME, LEVEL, SOURCE, TEXT, KEY, ARGS = (
+        Qt.ItemDataRole.UserRole + n for n in range(1, 7)
+    )
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self._rows: list[dict[str, str]] = []
+        self._rows: list[dict[str, Any]] = []
         self._dropped = False
 
     def roleNames(self) -> dict:  # noqa: N802
@@ -629,6 +630,8 @@ class LogModel(QAbstractListModel):
             self.LEVEL: b"level",
             self.SOURCE: b"source",
             self.TEXT: b"text",
+            self.KEY: b"key",
+            self.ARGS: b"args",
         }
 
     def rowCount(
@@ -644,9 +647,15 @@ class LogModel(QAbstractListModel):
             self.LEVEL: "level",
             self.SOURCE: "source",
             self.TEXT: "text",
+            self.KEY: "key",
+            self.ARGS: "args",
         }
         key = names.get(role)  # type: ignore[call-overload]
-        return self._rows[index.row()][key] if key else None
+        return (
+            self._rows[index.row()].get(key, "" if key != "args" else {})
+            if key
+            else None
+        )
 
     def clear(self) -> None:
         if self._rows:
@@ -654,7 +663,7 @@ class LogModel(QAbstractListModel):
             self._rows, self._dropped = [], False
             self.endResetModel()
 
-    def append(self, lines: list[dict[str, str]]) -> None:
+    def append(self, lines: list[dict[str, Any]]) -> None:
         if not lines:
             return
         if len(lines) > LOG_CAP:  # one batch over the cap: only its end stays
@@ -679,6 +688,8 @@ class LogModel(QAbstractListModel):
                         "level": "info",
                         "source": "nanoapp",
                         "text": OLDER_LINES,
+                        "key": "older-lines",
+                        "args": {},
                     },
                 )
                 self.endInsertRows()
@@ -716,7 +727,8 @@ class Run(Bridge):
 
     Form: `experiment`, `values`, `problems` (name -> {code, detail}), `name`, `sample`, `notes`,
     `folderName`, `canStart`, `blocker` ({code, detail}: a wrong field is code "field", detail [name],
-    before a bench blocker), `locked`. Run: `state`, `busy`, `runTitle`, `runName`, `points`,
+    before a bench blocker), `ownBlocker` (the same without a run going or the bench moving: what is
+    wrong with the form itself, which the queue will not take), `locked`. Run: `state`, `busy`, `runTitle`, `runName`, `points`,
     `doneCount`, `total`, `progress`, `elapsed`, `remaining`, `started`, `folder`, `result`,
     `awakeProblem`, `noLimits`, `simulated`, `usedRoles`, `plots`, `plot`, `log`. The run is one,
     whatever experiment is shown: `runRef` (the experiment it started from, kept after its end until
@@ -745,6 +757,7 @@ class Run(Bridge):
     canStart = state(bool, False)
     unavailable = state(str, "")
     blocker = state("QVariantMap", {})
+    ownBlocker = state("QVariantMap", {})
     locked = state(bool, False)
     busy = state(bool, False)
     runTitle = state(str, "")
@@ -955,6 +968,9 @@ class Run(Bridge):
     def _open(self, offer: Offer) -> None:
         """Show the form of `offer`: the one kept for it, or a new one (declared defaults first,
         then the last parameters of the project, read in a launch)."""
+        if self._offer is None or self._offer.ref != offer.ref:
+            # the last experiment's name goes until this form's check answers
+            self._set(folderName="")
         self._offer = offer
         self._sync_shown()
         form = self._forms.get(offer.ref)
@@ -1552,11 +1568,12 @@ class Run(Bridge):
         control = self._hub.control
         if self.unavailable:
             self._form_ok = False
-            self._set(problems={}, blocker=self._unavailable_blocker())
+            blocker = self._unavailable_blocker()
+            self._set(problems={}, blocker=blocker, ownBlocker=blocker)
             return
         if request is None or control is None:
             self._form_ok = False
-            self._set(problems={}, blocker={}, folderName="")
+            self._set(problems={}, blocker={}, ownBlocker={}, folderName="")
             return
         if self.launching("check"):
             self._check_again = True
@@ -1622,6 +1639,7 @@ class Run(Bridge):
             self._set(
                 problems={},
                 blocker={"code": "internal", "detail": [one_line(error)]},
+                ownBlocker={"code": "internal", "detail": [one_line(error)]},
             )
             return
         if self.unavailable:
@@ -1650,6 +1668,33 @@ class Run(Bridge):
             }
         else:
             blocker = {}
+        if not self.busy and not any(b.code == "run-active" for b in blockers):
+            # the core let the control go: the offers read while it held it say so no more
+            self._experiments.control_free()
+        # what is wrong with the form itself: a run going (or the bench moving) passes with the run
+        own = blocker
+        # a run going moves the outputs itself: they are zero again when the form's turn comes
+        passing = (
+            (*_PASSING, "output-not-zero")
+            if any(b.code == "run-active" for b in blockers)
+            else _PASSING
+        )
+        if blocker.get("code") in _PASSING:
+            own = next(
+                (
+                    {
+                        "code": b.code,
+                        "detail": blocker_detail(
+                            b,
+                            self._context.language,
+                            self._offer.kind_labels if self._offer else None,
+                        ),
+                    }
+                    for b in blockers
+                    if b.code not in passing
+                ),
+                {},
+            )
         error = result.error
         form.error = (
             None
@@ -1666,6 +1711,7 @@ class Run(Bridge):
         self._set(
             problems=mine,
             blocker=blocker,
+            ownBlocker=own,
             folderName=folder_name,
             pluginError=form.error,
             columns=form.columns,
@@ -2414,6 +2460,9 @@ class Run(Bridge):
         self._tell_ends()
         self._leave_check()
         self._leave_refresh()
+        if not self.busy and self._experiments.says_run_active():
+            # the core lets control go after the ending's listeners: the other offers read it again
+            self._experiments.refresh()
         self._hub.idle()
 
     def _release_awaited(self) -> bool:
@@ -2562,7 +2611,9 @@ class Run(Bridge):
                 if isinstance(c, Mapping) and "name" in c
             ]
             units = {str(c["name"]): str(c.get("unit") or "") for c in columns}
-            labels = {str(c["name"]): c["label"] for c in columns if c.get("label")}
+            labels = column_labels(
+                columns, lambda: offer.column_labels if offer is not None else {}
+            )
         elif offer is not None:
             declared, units, labels = (
                 offer.plots,
@@ -2672,6 +2723,10 @@ class Run(Bridge):
             {
                 **{k: str(line.get(k, "")) for k in ("level", "source", "text")},
                 "time": clock(line.get("time", "")),  # the core's stamp, local HH:MM:SS
+                "key": str(line.get("key") or ""),
+                "args": dict(args)
+                if isinstance(args := line.get("args"), dict)
+                else {},
             }
         )
         if not self._lines_timer.isActive():

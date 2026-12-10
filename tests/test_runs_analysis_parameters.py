@@ -209,6 +209,27 @@ def test_the_card_reads_each_sample_s_value_of_a_differing_field(
     assert texts(screen, "parameterUnit") == ["m", "F/m2"]
 
 
+def test_an_analysis_without_parameters_has_no_parameters_card(
+    runs_screen: Make,
+) -> None:
+    def made(project: Path) -> None:
+        read_two(project, [])
+
+    screen = runs_screen(made)
+    screen.open_run("ana")
+    screen.wait(lambda: screen.items("runView"), "the run view")
+    screen.wait(lambda: screen.items("runDetailsCard"), "the details card")
+    screen.shown.settle()
+    assert screen.items("runParametersCard") == []
+
+
+def test_an_analysis_with_parameters_keeps_its_parameters_card(
+    runs_screen: Make,
+) -> None:
+    screen = card(runs_screen(written))
+    assert screen.items("runParametersCard")
+
+
 # --- the screen ----------------------------------------------------------------------------------
 
 

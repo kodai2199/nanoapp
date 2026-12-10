@@ -383,7 +383,7 @@ def test_a_walk_of_too_many_steps_is_refused_not_shortened_into_a_jump(
 def test_the_core_itself_plans_no_walk_from_an_unusable_level(junk, max_step):
     """The worker checks a level as well, but the core must not plan from junk."""
     from nanoapp_core.live import LiveBench
-    from nanoapp_core.live.bench import _Walk
+    from nanoapp_core.live.walk import _Walk
     from nanoapp_sdk.errors import LimitError
     from nanoapp_sdk.tooling.manifest import KindSpec
 

@@ -22,16 +22,27 @@ pause) until it has been brought to zero.
 
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from pathlib import Path
 
 from nanoapp_core.instruments import Instruments
-from nanoapp_core.live.model import _Model
+from nanoapp_core.live.channels import Channels
+from nanoapp_core.live.connections import Connections
+from nanoapp_core.live.levels import Levels
+from nanoapp_core.live.life import Lifecycle
+from nanoapp_core.live.loans import Loans
+from nanoapp_core.live.notify import Notifier
+from nanoapp_core.live.registry import Registry
+from nanoapp_core.live.view import Viewing
 from nanoapp_core.live.views import BenchView, KeptChannel, Loan, NotSafe
+from nanoapp_core.live.walk import Walks
+from nanoapp_core.live.zero import Zeroing
+from nanoapp_core.plugins import Plugin
 
 _AGENT_JOIN = 3.0  # `close` waits this long for the instrument threads before it cuts
 
 
-class LiveBench(_Model):
+class LiveBench:
     """The bench of one open project: this PC's instruments, the project's roles, and everything live.
 
     Open it, call its actions from any thread, read `view()`, then `close()`; see the module
@@ -43,10 +54,82 @@ class LiveBench(_Model):
     of that file (milliseconds, longer on a slow disk). `open()` reads the two files before it
     returns. `close()` waits up to its `timeout`.
 
-    Lock order: the model's `_lock` first, then an agent's `plock`, never the reverse. A
-    section that holds a `plock` takes no `_lock`, directly or through a helper
-    (`_kind_for`, `_zero_of`, `_kept_for`, `_set_out`, `_clear_kept`, ...): what it needs
-    is computed before the `plock` is taken, or read from the agent, which its own thread owns."""
+    Locks, and the order to take them in. The bench has one `RLock`, `_lock`, made here
+    and handed to every part (`Notifier`, `Lifecycle`, `Registry`, `Levels`, `Channels`,
+    `Zeroing`, `Loans`, `Connections`, `Walks`, `Viewing`): each part keeps its own
+    state, and a section that changes the state of several parts at once runs under that
+    one lock. It is never held across a call out to an instrument, a plugin, a file
+    read or the owner's `on_change`. Two more locks sit below it. An agent's `plock`
+    belongs to its `_Agent` in `Walks` (the walks and flags other threads set); `Channels`
+    and `Viewing` take it as well, always inside `_lock`. The `Notifier`'s `_call_lock`
+    keeps two `on_change` calls apart and is taken with no other lock held. Order:
+    `_lock` first, then an agent's `plock`, never the reverse. A section that holds a
+    `plock` takes no `_lock`, directly or through a helper (`Channels.kind_for`,
+    `Channels.zero_of`, `Levels.kept_for`, `Levels.set_out`, `Levels.clear_kept`, ...):
+    what it needs is computed before the `plock` is taken, or read from the agent, which
+    its own thread owns."""
+
+    def __init__(
+        self,
+        *,
+        instruments_path: Path,
+        bench_path: Path,
+        plugins: Sequence[Plugin],
+        simulated: bool,
+        on_change: Callable[[frozenset[str]], None],
+        seed: Sequence[Path] = (),
+        read_every: float = 1.0,
+        warning_seconds: float = 10.0,
+        clock: Callable[[], float] = time.monotonic,
+        env: Mapping[str, object] | None = None,
+        wait: Callable[[threading.Event, float], bool] | None = None,
+    ):
+        """`wait(event, seconds)` is every pause of the bench's threads (the tick between
+        two readings, the delay between two steps of a walk): it returns True when the
+        event was set. `clock` times the steps and the 10-second rule. Tests inject
+        their own; real time is the default."""
+
+        self._lock = (
+            threading.RLock()
+        )  # shared by the parts; never held across a call out
+
+        self._notify = Notifier(self._lock, on_change=on_change)
+        self._life = Lifecycle(self._lock)
+        self._registry = Registry(
+            self._lock,
+            instruments_path=instruments_path,
+            plugins=plugins,
+            simulated=simulated,
+        )
+        self._levels = Levels(self._lock, warning_seconds=warning_seconds)
+        self._channels = Channels(self._lock, bench_path=bench_path, seed=seed)
+        self._zeroing = Zeroing(self._lock)
+        self._loans = Loans(self._lock)
+        self._connections = Connections(self._lock, env=env)
+        self._walks = Walks(self._lock, read_every=read_every, clock=clock, wait=wait)
+        self._viewing = Viewing(self._lock)
+        self._wire_parts()
+
+    def open(self) -> None:
+        """Load the two files (a damaged one is kept as `.damaged`), seed the project's,
+        and connect what the project uses. Returns at once; connecting goes on behind."""
+        self._life.begin_open()
+        try:
+            self._open()
+        finally:
+            self._life.end_open()
+
+    def _open(self) -> None:
+        self._registry.load()
+        self._channels.load()
+        self._channels.read_roles()
+        shown = self._connections.open()
+        self._notify.start()
+        for name in shown:
+            self._walks.start_agent(name)
+        for name in self._channels.used_instruments():
+            self._connections.want_connected(self._walks.agents[name])
+        self._notify.mark("instruments", "roles", "ready", "problems")
 
     def kept(self) -> list[KeptChannel]:
         """The channels a run left on that the bench has not taken back, for the quit
@@ -359,15 +442,8 @@ class LiveBench(_Model):
         with self._lock:
             self._loans.clear_pause()
             self._levels.end_notices()
-            current = self._connections.current_search
-        searching: list[threading.Thread] = []
-        if current is not None:
-            current.cancel()
-            # cancelled, its threads end by themselves: they are waited for below
-            searching = current.threads()
-        agents = list(self._walks.agents.values())
-        for agent in agents:
-            agent.want = False
+        searching = self._connections.end_search()
+        agents = self._walks.stand_down()
         with self._lock:
             running = self._zeroing.running
         if not running:
@@ -389,20 +465,9 @@ class LiveBench(_Model):
                                 self._zeroing.unit_of(role),
                             )
                         )
-        for agent in agents:
-            agent.stop = True
-            agent.wake.set()
-        until = time.monotonic() + min(_AGENT_JOIN, self._left(deadline, 0.5))
-        for agent in agents:
-            if agent.thread is not None:
-                agent.thread.join(max(0.0, until - time.monotonic()))
+        self._walks.end_agents(agents, min(_AGENT_JOIN, self._left(deadline, 0.5)))
         self._connections.instruments.close()  # also cuts a call that never answers
-        with self._lock:
-            threads = list(self._walks.threads)
-        for agent in agents:
-            if agent.thread is not None:
-                threads.append(agent.thread)
-        threads += searching
+        threads = self._walks.all_threads(agents) + searching
         until = time.monotonic() + self._left(deadline, 1.0)
         for thread in threads:
             if thread is not threading.current_thread():

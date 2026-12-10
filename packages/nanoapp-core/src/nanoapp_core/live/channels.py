@@ -257,7 +257,7 @@ class Channels:
             return [name for name in self._registry.file if name in used]
 
     def bindings(self, name: str) -> dict[str, dict]:
-        """The bench run's bindings for one instrument, from the model as it is now."""
+        """The bench run's bindings for one instrument, from the parts as they are now."""
         with self._lock:
             found = {}
             for role, target in self.bound().items():
@@ -602,11 +602,7 @@ class Channels:
         old = {f"{role}[{i}]": f"{role}[{new}]" for i, new in moves.items()}
 
         self._levels.renumber(role, old)
-        for agent in self._walks.agents.values():
-            with agent.plock:
-                for table in (agent.walk_errors, agent.zero_failed):
-                    for key in [k for k in table if k.startswith(f"{role}[")]:
-                        del table[key]
+        self._walks.forget_errors(role)
         self._expand_roles()
         self._notify.mark("roles", "ready", "readings")
         names = {c.channel.partition(":")[0] for c in (*held.channels, *items)}

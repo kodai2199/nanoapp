@@ -118,7 +118,7 @@ class Zeroing:
         a.zero_failed = {}
         a.beyond = set()
         walks = {}
-        for role, binding in list(a.bindings.items()):  # the model lock, then plock
+        for role, binding in list(a.bindings.items()):  # the bench's lock, then plock
             if self._channels.kind_for(
                 role, binding["kind"]
             ).zeroable:  # a keep-only one stays

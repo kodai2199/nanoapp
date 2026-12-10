@@ -1,4 +1,4 @@
-"""The picture the bench gives its owner: `view()` built from the model, and the call to `on_change`."""
+"""The picture the bench gives its owner: `view()` built from the parts, and the call to `on_change`."""
 
 import threading
 from collections.abc import Mapping, Sequence

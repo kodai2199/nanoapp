@@ -357,6 +357,16 @@ class Connections:
         if current is not None:
             self._walks.spawn("cancel-search", current.cancel)
 
+    def end_search(self) -> list[threading.Thread]:
+        """Cancel the search, if one was started, and return its threads, which end by
+        themselves: `close` waits for them."""
+        with self._lock:
+            current = self.current_search
+        if current is None:
+            return []
+        current.cancel()
+        return current.threads()
+
     def state_of(self, name: str) -> State:
         agent = self._walks.agents.get(name)
         if agent is not None and agent.broken is not None:

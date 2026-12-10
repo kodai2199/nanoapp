@@ -76,7 +76,7 @@ class _Agent:
         self.plock = threading.Lock()  # the walks and flags other threads set
         self.wake = threading.Event()
         self.want = False  # the instrument should be connected
-        self.ops = 0  # connect, disconnect and replace operations queued or running (model lock)
+        self.ops = 0  # connect, disconnect and replace operations queued or running (the bench's lock)
         self.stop = False
         self.dead = False
         self.thread: threading.Thread | None = None
@@ -95,7 +95,9 @@ class _Agent:
         self.walk_errors: dict[str, str] = {}
         self.run_error: tuple[str, str] | None = None
         self.broken: str | None = None  # the thread met an unexpected error
-        self.beginning = False  # a bench run is being begun (guarded by the model lock)
+        self.beginning = (
+            False  # a bench run is being begun (guarded by the bench's lock)
+        )
         self.ready = threading.Event()  # `Instruments` has the instrument
         self.ready.set()
 
@@ -143,6 +145,39 @@ class Walks:
         self.agents[text] = agent
         agent.ops += 1
         return agent
+
+    def forget_errors(self, role: str) -> None:
+        """Drop what the agents remember went wrong on the channels of the list `role`
+        (their numbers just changed). Caller holds the lock."""
+        for agent in self.agents.values():
+            with agent.plock:
+                for table in (agent.walk_errors, agent.zero_failed):
+                    for key in [k for k in table if k.startswith(f"{role}[")]:
+                        del table[key]
+
+    def stand_down(self) -> list[_Agent]:
+        """No agent wants its instrument connected any more; returns the agents."""
+        agents = list(self.agents.values())
+        for agent in agents:
+            agent.want = False
+        return agents
+
+    def end_agents(self, agents: list[_Agent], within: float) -> None:
+        """Tell the agents to end and wait up to `within` seconds for their threads."""
+        for agent in agents:
+            agent.stop = True
+            agent.wake.set()
+        until = time.monotonic() + within
+        for agent in agents:
+            if agent.thread is not None:
+                agent.thread.join(max(0.0, until - time.monotonic()))
+
+    def all_threads(self, agents: list[_Agent]) -> list[threading.Thread]:
+        """The threads started by hand besides the agents' own, and the agents' own."""
+        with self._lock:
+            threads = list(self.threads)
+        threads += [a.thread for a in agents if a.thread is not None]
+        return threads
 
     def take_agent(self, name: str) -> _Agent:
         """Take the agent of `name` out of the bench. Caller holds the lock."""
@@ -624,7 +659,7 @@ class Walks:
             agent = self.agents[self._channels.target(role).instrument]
             with (
                 agent.plock
-            ):  # under the model's lock: a zero or a rebind cannot slip in
+            ):  # under the bench's lock: a zero or a rebind cannot slip in
                 agent.walks[role] = _Walk(value, "walking", limits, takes_over=True)
                 agent.walk_errors.pop(role, None)
         agent.wake.set()

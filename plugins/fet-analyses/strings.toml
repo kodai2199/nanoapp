@@ -1,7 +1,7 @@
 [it."fet_analyses:threshold_voltage"]
 name = "Tensione di soglia"
 params.window = { label = "Finestra del fit (punti)", help = "Quanti punti usa ogni fit lineare della pendenza." }
-params.regime = { label = "Regime", help = "Auto sceglie lineare quando Vds è piccola rispetto al sovrapilotaggio del gate." }
+params.regime = { label = "Regime", help = "Auto sceglie lineare quando Vds è piccola rispetto al sovrapilotaggio del gate.", choices.auto = "Automatico", choices.linear = "Lineare", choices.saturation = "Saturazione" }
 
 [it."fet_analyses:transconductance"]
 name = "Transconduttanza e mobilità"

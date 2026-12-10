@@ -38,6 +38,7 @@ __all__ = [
     "DataFolder",
     "is_run",
     "last_parameters",
+    "name_parts_of",
     "set_notes",
 ]
 
@@ -204,6 +205,8 @@ class RunSummary:
     kind: str = "experiment"  # what made the record: "experiment" or "analysis"
     # parameter -> {sample: value}: what each sample had where the samples differed (an analysis)
     by_sample: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
+    # an analysis result's name as parts ({} for any other name): see `analyses._title`
+    name_parts: Mapping[str, object] = field(default_factory=dict)
 
     def row(self, relative_to: Path | None = None) -> dict:
         """One flat row for a table: the folder (posix, relative to ``relative_to`` when
@@ -297,7 +300,23 @@ def _summary(folder: Path, record: object) -> RunSummary:
         entry=_entry(found.made_by),
         kind=found.kind,
         by_sample=by_sample,
+        name_parts=name_parts_of(record),
     )
+
+
+def name_parts_of(record: Mapping) -> dict[str, object]:
+    """The parts of an analysis result's name in `record` (``name_parts``), or {} when they are
+    missing or not whole: the name is then the text recorded as ``name``."""
+    found = record.get("name_parts")
+    if (
+        isinstance(found, Mapping)
+        and isinstance(found.get("analysis"), str)
+        and isinstance(found.get("name"), (str, Mapping))
+        and isinstance(found.get("runs"), int)
+        and not isinstance(found.get("runs"), bool)
+    ):
+        return dict(found)
+    return {}
 
 
 def _entry(experiment: object) -> str:

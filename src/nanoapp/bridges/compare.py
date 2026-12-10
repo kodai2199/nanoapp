@@ -13,15 +13,17 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from nanoapp_core import compare as core_compare
-from nanoapp_core.datafolder import is_run
+from nanoapp_core.datafolder import is_run, name_parts_of
 from nanoapp_core.record import RUN_FILE, RecordFormatError, read_json, read_record
 from nanoapp_core.table import StoredRun
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nanoapp.bridges.base import Bridge, action, one_line, refuse, state
+from nanoapp.bridges._text import analysis_name
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.runs import _shown
+from nanoapp.bridges.runs import _choice_label, _choice_labels_of, _shown
 from nanoapp.bridges.labels import (
+    declared_parameters,
     column_labels,
     manifest_labels,
     parameter_labels,
@@ -61,16 +63,50 @@ def _words(runs: list[StoredRun], context: AppContext) -> list[dict[str, str]]:
     ]
 
 
-def _legend(folders: list[Path], context: AppContext) -> list[str]:
-    """The legend again, in the app's language now."""
+def _shown_in(runs: list[StoredRun], context: AppContext) -> core_compare.Shown:
+    """How the legend words a value: a choice as its declared label in the app's language (the
+    first of the runs that declares the parameter), any other value as the Runs list does."""
+    plugins = plugin_folders_of(context)
+    choices: dict[str, Mapping[str, object]] = {}
+    for run in runs:
+        found = declared_parameters(read_record(run.record).made_by, plugins)
+        for name, given in _choice_labels_of(found).items():
+            choices.setdefault(name, given)
+
+    def shown(value: object, unit: str, by_sample: object, name: str) -> str:
+        return _choice_label(choices.get(name), value, context.language) or _shown(
+            value, unit, by_sample
+        )
+
+    return shown
+
+
+def _names(runs: list[StoredRun], context: AppContext) -> list[str]:
+    """The runs' names, an analysis result's in the app's language."""
+    return [
+        analysis_name(
+            str(run.record.get("name") or run.record.get("run") or ""),
+            name_parts_of(run.record),
+            context.language,
+        )
+        for run in runs
+    ]
+
+
+def _legend(folders: list[Path], context: AppContext) -> tuple[list[str], list[str]]:
+    """The legend and the runs' names again, in the app's language now."""
     runs = [_stored(folder) for folder in folders]
-    return core_compare.legend(runs, _words(runs, context), _shown)
+    names = _names(runs, context)
+    words, shown = _words(runs, context), _shown_in(runs, context)
+    return core_compare.legend(runs, words, shown, names), names
 
 
 def _load(folders: list[Path], context: AppContext) -> _Loaded:
     runs = [_stored(folder) for folder in folders]
     words = _words(runs, context)
-    comparison = core_compare.compare(runs, words, _shown)
+    comparison = core_compare.compare(
+        runs, words, _shown_in(runs, context), _names(runs, context)
+    )
     record = runs[0].record
     labels = column_labels(
         record.get("columns") or (), lambda: manifest_labels(context, record)
@@ -133,6 +169,8 @@ class Compare(Bridge):
         self._folders: list[Path] = []
         self._exported: Path | None = None  # the folder the last export went to
         self._shut = False
+        # the language switches so far: a read begun before one is worded for the old language
+        self._relabels = 0
 
     # Properties.
 
@@ -213,11 +251,14 @@ class Compare(Bridge):
         self.launch(
             "compare",
             lambda: _load(folders, self._context),
-            self._opened,
+            lambda loaded, epoch=self._relabels: self._opened(loaded, epoch),
             self._unopened,
         )
 
-    def _opened(self, loaded: _Loaded) -> None:
+    def _opened(self, loaded: _Loaded, epoch: int) -> None:
+        """The read ended. A language switch since it began (`epoch`) leaves its legend and names
+        worded for the language it began in (and its plurals from whichever translator the worker
+        met): they are worded again, in the language of now."""
         self.loading = False
         if self._shut:
             return
@@ -230,6 +271,8 @@ class Compare(Bridge):
         if not self._plots:
             refuse("nothing-shared")
         self.done.emit("compare", "")
+        if epoch != self._relabels:
+            self._reword()
 
     def _unopened(self, error: BaseException) -> None:
         self.loading = False
@@ -295,21 +338,30 @@ class Compare(Bridge):
             built.relabel(self._context.language)
         if self._plots:
             self.plotsChanged.emit()
-            folders = list(self._folders)
-            self.launch(
-                "legend",
-                lambda: _legend(folders, self._context),
-                lambda texts: self._worded(folders, texts),
-                lambda error: log.warning("legend not worded again: %s", error),
-            )
+        self._relabels += 1
+        if self._comparison is not None:
+            self._reword()
 
-    def _worded(self, folders: list[Path], texts: list[str]) -> None:
-        """The legend in the new language, unless another comparison is open by now."""
-        if self._shut or folders != self._folders:
+    def _reword(self) -> None:
+        """Read the legend and the names again, in the app's language now."""
+        folders = list(self._folders)
+        self.launch(
+            "legend",
+            lambda: _legend(folders, self._context),
+            lambda found: self._worded(folders, *found),
+            lambda error: log.warning("legend not worded again: %s", error),
+        )
+
+    def _worded(self, folders: list[Path], texts: list[str], names: list[str]) -> None:
+        """The legend and the runs' names in the new language, unless another comparison is open
+        by now."""
+        if self._shut or folders != self._folders or self._comparison is None:
             return
+        self._comparison.runs = names
         for built in self._plots:
             if built.curves is not None:
                 built.curves.retext(texts)
+        self.runsChanged.emit()
         self.plotsChanged.emit()
 
     # The scale.

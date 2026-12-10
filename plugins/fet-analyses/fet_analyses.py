@@ -70,6 +70,7 @@ def threshold_voltage(
     regime: str = Param(
         "auto",
         choices=["auto", "linear", "saturation"],
+        choice_labels={"auto": "Auto", "linear": "Linear", "saturation": "Saturation"},
         help="Auto picks linear when Vds is small against the gate overdrive.",
     ),
     channel_length: float | None = device.channel_length(),

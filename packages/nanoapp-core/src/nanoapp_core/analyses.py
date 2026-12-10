@@ -558,10 +558,20 @@ def _relative(path: Path, start: Path) -> str:
         return path.as_posix()
 
 
-def _title(decl: AnalysisSpec, label: str, count: int) -> str:
-    """The name of an analysis's result: ``Threshold voltage · 4 runs``, or the run's."""
+def _title(decl: AnalysisSpec, label: str, count: int) -> tuple[str, dict[str, object]]:
+    """The name of an analysis's result in English (``Threshold voltage · 4 runs``, or the run's)
+    and its parts, the record's ``name_parts``: the analysis' entry, its name as declared (a
+    text, or one per language), the run count and, for one run, that run's name. The app words
+    the parts in its language; the English text is for the command line and older readers."""
     what = names.plain_text(decl.name) or decl.entry
-    return f"{what} · {label if count == 1 else f'{count} runs'}"
+    parts: dict[str, object] = {
+        "analysis": decl.entry,
+        "name": decl.name or decl.entry,
+        "runs": count,
+    }
+    if count == 1:
+        parts["label"] = label
+    return f"{what} · {label if count == 1 else f'{count} runs'}", parts
 
 
 def run_analysis(
@@ -646,12 +656,14 @@ def run_analysis(
     ]
     first = records[0]
     shown = str(first.get("project") or "")
+    title, parts = _title(decl, read[0][0]["name"], len(read))
     save = SaveTo(
         project,
         dict(first["user"]) if isinstance(first.get("user"), Mapping) else {},
         shown if names.folder_name(shown) == project.name else project.name,
-        name or _title(decl, read[0][0]["name"], len(read)),
+        name or title,
         sample,
+        name_parts=None if name else parts,  # a name given is the name
     )
     run_id = runner.start_analysis(
         ref,

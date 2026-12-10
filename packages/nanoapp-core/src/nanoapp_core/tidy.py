@@ -267,6 +267,8 @@ def edit_run(
     entry = {"when": _stamp(now), "what": "details", "from": before, "to": after}
     changed = _with_entry(record, entry)
     changed.update({k: v for k, v in after.items() if k != "folder"})
+    if "name" in after:  # a name typed is no longer the generated one the app words
+        changed.pop("name_parts", None)
     _write_record(folder, changed)
     if target != folder:
         try:

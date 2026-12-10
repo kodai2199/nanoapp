@@ -508,7 +508,7 @@ def test_the_hints_of_a_channel_card_are_true_for_the_focused_item(
     before = calls(screen)
     if kind == "box":
         screen.key(Qt.Key.Key_Return)
-        until(lambda: hints(screen) == ["move", "choose", "close"], what="list hints")
+        until(lambda: hints(screen) == ["choose", "close", "move"], what="list hints")
         screen.key(Qt.Key.Key_Escape)
         until(lambda: hints(screen) == CARD_HINTS["box"], what="closed again")
         assert screen.shown.bridges.shell.project != ""
@@ -596,7 +596,7 @@ def test_the_hints_of_the_add_sheet_are_true_for_the_focused_item(
         assert sent() == []
     elif kind == "driver":
         screen.key(Qt.Key.Key_Return)
-        until(lambda: hints(screen) == ["move", "choose", "close"], what="list hints")
+        until(lambda: hints(screen) == ["choose", "close", "move"], what="list hints")
         screen.key(Qt.Key.Key_Escape)
         until(lambda: hints(screen) == SHEET_HINTS["driver"], what="closed again")
         assert screen.find("addInstrumentSheet").property("opened")

@@ -184,6 +184,112 @@ class Walks:
         """Take the agent of `name` out of the bench. Caller holds the lock."""
         return self.agents.pop(name)
 
+    # The agent record is written only here. The other parts name what happened and
+    # these methods set the fields. Each says which lock it needs; none takes `_lock`,
+    # and `plock` is taken inside `_lock`, never the other way.
+
+    def mark_unready(self, agent: _Agent) -> None:
+        """`Instruments` has not got this instrument yet (one of its name is still
+        being ended): its first connection waits for `mark_ready`. No lock needed."""
+        agent.ready.clear()
+
+    def mark_ready(self, agent: _Agent) -> None:
+        """`Instruments` has the instrument, or gave up on it: connections may go on."""
+        agent.ready.set()
+
+    def count_op(self, agent: _Agent) -> None:
+        """One more operation is queued on the agent; `spawn_op(counted=True)` follows.
+        Caller holds the lock."""
+        agent.ops += 1
+
+    def wish_connected(self, agent: _Agent) -> None:
+        """The instrument should be connected. No lock needed."""
+        agent.want = True
+
+    def wish_not_connected(self, agent: _Agent) -> None:
+        """The instrument should not be connected. Takes no lock (a caller may hold the
+        bench's)."""
+        agent.want = False
+
+    def mark_dead(self, agent: _Agent) -> None:
+        """The instrument is removed: the agent's thread ends and nothing connects it
+        again. Caller holds the agent's `lock`."""
+        agent.stop = agent.dead = True
+
+    def instrument_renamed(self, agent: _Agent, name: str) -> None:
+        """`Instruments` knows the instrument by `name` now. Caller holds the agent's
+        `lock`."""
+        agent.iname = name
+
+    def clear_broken(self, agent: _Agent) -> None:
+        """Forget that the thread met an unexpected error: a new try. Caller holds the
+        lock."""
+        agent.broken = None
+
+    def request_zero(self, agent: _Agent) -> None:
+        """A zero is asked of the agent: its walks and their errors are dropped. Takes
+        `plock`."""
+        with agent.plock:
+            agent.walks.clear()
+            agent.walk_errors.clear()
+            agent.zero_requested = True
+
+    def zero_started(self, agent: _Agent) -> None:
+        """The agent's thread begins the zero it was asked. Takes `plock` for the request
+        only; the agent's own thread sets the rest."""
+        with agent.plock:
+            agent.zero_requested = False
+        agent.zero_active = True
+        agent.zero_failed = {}
+        agent.beyond = set()
+
+    def add_zero_walks(self, agent: _Agent, walks: dict[str, _Walk]) -> bool:
+        """The walks to zero join the agent's; True when it has none at all. Takes
+        `plock`."""
+        with agent.plock:
+            agent.walks.update(walks)
+            return not agent.walks
+
+    def zero_ended(self, agent: _Agent) -> dict[str, str]:
+        """Every walk to zero is over: the zero is no longer active; returns what it
+        recorded as failed. The agent's own thread calls it, without `plock`."""
+        failed = dict(agent.zero_failed)
+        agent.zero_active = False
+        agent.zero_failed = {}
+        return failed
+
+    def zero_cut_short(self, agent: _Agent) -> tuple[bool, dict[str, str]]:
+        """The zero will never reach the instrument: forget what was asked and the
+        walks; returns whether a zero was asked, and what it recorded as failed. Takes
+        `plock`."""
+        with agent.plock:
+            asked = agent.zero_requested or agent.zero_active
+            agent.zero_requested = False
+            failed = dict(agent.zero_failed)
+            agent.zero_failed = {}
+            agent.walks.clear()
+        return asked, failed
+
+    def zero_inactive(self, agent: _Agent) -> None:
+        """No zero is active on the agent. The agent's own thread calls it, without
+        `plock`."""
+        agent.zero_active = False
+
+    def level_known(self, agent: _Agent, role: str, level: float) -> None:
+        """The run knows `role` is at `level`. The agent's own thread calls it, without
+        `plock`."""
+        agent.last_set[role] = level
+
+    def set_due_in(self, agent: _Agent, role: str, delay: float) -> None:
+        """The next set of `role` is due `delay` seconds from now. The agent's own thread
+        calls it, without `plock`."""
+        agent.due[role] = self.clock() + delay
+
+    def clear_walk_error(self, agent: _Agent, role: str) -> None:
+        """`role` has no problem to report. Takes `plock`."""
+        with agent.plock:
+            agent.walk_errors.pop(role, None)
+
     def spawn(self, name: str, target: Callable, *args: object) -> None:
         thread = Service(target, *args, name=f"livebench-{name}")
         with self._lock:

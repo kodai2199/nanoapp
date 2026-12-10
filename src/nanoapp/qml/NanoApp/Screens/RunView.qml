@@ -23,6 +23,15 @@ FocusScope {
     readonly property Item lastItem: logCard.lastItem
     // A run of another project (opened from the list of all projects): its crumbs name the project, and its parameters
     // go into this project's form only when this project offers its experiment.
+    readonly property string when: Format.longWhen(root.run.when ?? "", Language.language)
+    // What the run's name says that its title does not: an analysis result's name starts with its
+    // analysis (the title), so only the rest ("2 runs") is new; a name equal to the title says nothing.
+    readonly property string nameBeyondTitle: {
+        const name = root.run.name ?? "", title = root.run.title ?? ""
+        if (name === title)
+            return ""
+        return title !== "" && name.startsWith(title + " · ") ? name.slice(title.length + 3) : name
+    }
     readonly property string crumbName: (root.run.name ?? "") !== "" ? root.run.name : (root.run.title ?? "")
     readonly property bool elsewhere: root.run.here === false
     // an analysis result is used on the runs it read: off when one is gone
@@ -156,8 +165,9 @@ FocusScope {
             onCrumbPicked: root.back()
             crumbs: root.elsewhere ? [qsTr("Runs"), root.run.project ?? "", root.crumbName] : [qsTr("Runs"), root.crumbName]
             title: root.run.title ?? ""
-            subtitle: (root.run.name ?? "") !== "" ? qsTr("Run %1 · %2").arg(root.run.name).arg(Format.longWhen(root.run.when ?? "", Language.language))
-                : Format.longWhen(root.run.when ?? "", Language.language)
+            subtitle: root.nameBeyondTitle === "" ? root.when
+                : root.nameBeyondTitle !== (root.run.name ?? "") ? root.nameBeyondTitle + " · " + root.when
+                : qsTr("Run %1 · %2").arg(root.nameBeyondTitle).arg(root.when)
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
             detail: Flow {

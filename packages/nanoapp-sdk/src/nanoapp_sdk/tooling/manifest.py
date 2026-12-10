@@ -7,6 +7,7 @@ Only ``declared_from_code``, ``sync``, ``check`` and ``check_plugin`` load its c
 from __future__ import annotations
 
 import copy
+import difflib
 import importlib
 import re
 import sys
@@ -30,6 +31,7 @@ from nanoapp_sdk.tooling.manifest_model import (
     spec_from_data,
 )
 from nanoapp_sdk.declare.experiment import Map, Plot
+from nanoapp_sdk.tooling import strings
 
 __all__ = [
     "BEGIN",
@@ -257,7 +259,7 @@ def describe(entry: str, obj) -> dict:
     ``{"x", "y", "by"?, "log_x"?, "log_y"?, "directions"?}`` (``y`` a list for several
     curves; only the true options), or ``{"map": true, "x", "y", "z", "scale"?, "xs"?, "ys"?, "label"?}``.
 
-    An experiment also has ``analyses`` (a list of analysis names, left out when empty)
+    An experiment also has ``analyses`` (a list of analysis ids, left out when empty)
     right before ``parameters``.
 
     An analysis: ``entry``, ``kind`` (``"analysis"``), ``format``, ``name``, ``runs``,
@@ -423,7 +425,8 @@ def declared_from_code(folder) -> list:
 
     The folder is put first on ``sys.path`` for the import. ``ManifestError`` when a
     module cannot be imported, a name is not in it, or the object is neither an
-    experiment nor a driver; the message names the entry.
+    experiment nor a driver; the message names the entry. The plugin's ``strings.toml``, when
+    it has one, is merged into the blocks (see ``nanoapp_sdk.tooling.strings``).
 
     Example:
 
@@ -454,7 +457,52 @@ def declared_from_code(folder) -> list:
         >>> [(block["entry"], block["kind"]) for block in blocks]
         [('demo_plugin:demo', 'experiment')]
     """
-    return [describe(entry, obj) for entry, obj in load(folder).items()]
+    objects = load(folder)
+    _check_analysis_ids(objects, _read(folder)["name"], _pyproject(folder))
+    blocks = [describe(entry, obj) for entry, obj in objects.items()]
+    return strings.merge(blocks, strings.read(folder), folder)
+
+
+def _check_analysis_ids(objects: dict, plugin: str, path: Path) -> None:
+    """``ManifestError`` when two analyses of the plugin are called alike (an analysis is
+    named by its function name), or an experiment suggests an analysis of this plugin
+    that is not there or writes this plugin's name in front of it."""
+    names: dict[str, str] = {}
+    for entry, obj in objects.items():
+        if obj.__nanoapp__.kind == "analysis":
+            name = entry.partition(":")[2]
+            if name in names:
+                raise ManifestError(
+                    f"{path}: the analyses '{names[name]}' and '{entry}' are both called "
+                    f"'{name}'; an experiment names an analysis by its function name, so "
+                    "rename one"
+                )
+            names[name] = entry
+    for entry, obj in objects.items():
+        for wanted in getattr(obj.__nanoapp__, "analyses", ()):
+            owner, colon, name = wanted.rpartition(":")
+            if colon and _fold(owner) != _fold(plugin):
+                continue  # another plugin: the core finds it, or skips it
+            if colon:
+                spelled = (
+                    "" if owner == plugin else f" ('{owner}' is spelled '{plugin}')"
+                )
+                raise ManifestError(
+                    f"{path}: entry '{entry}': analyses lists '{wanted}'; an analysis of "
+                    f"this plugin{spelled} is written '{name}' alone"
+                )
+            if name not in names:
+                near = difflib.get_close_matches(name, names, n=1)
+                hint = f"; did you mean '{near[0]}'?" if near else ""
+                raise ManifestError(
+                    f"{path}: entry '{entry}': analyses lists '{wanted}', but this plugin "
+                    f"declares no analysis of that name{hint}"
+                )
+
+
+def _fold(name: str) -> str:
+    """`name` without case, and with `_` as `-`: how near two plugin names are."""
+    return name.lower().replace("_", "-")
 
 
 def load(folder) -> dict:

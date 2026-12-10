@@ -181,7 +181,7 @@ def _follow_tidying(
     # The runs bridge learns of a rename of a project it shows (once it knows how).
     renamed = getattr(runs, "project_renamed", None)
     if renamed is not None:
-        projects.renamed.connect(renamed)
+        runs.listen(projects.renamed, renamed)
     projects.renamed.connect(lambda *_: finder.refresh())
 
     def done(action: str, *_: str) -> None:
@@ -237,7 +237,10 @@ def register(context: AppContext, i18n_dir: Path, engine: Any = None) -> Bridges
     language.engine = engine
     # the author texts they show, the compare view's axes and legend
     for shown in (bench, runs, experiments, run, queue, compare):
-        language.languageChanged.connect(shown.relabel)
+        if shown is runs:  # this one is cut loose when it is released
+            runs.listen(language.languageChanged, runs.relabel)
+        else:
+            language.languageChanged.connect(shown.relabel)
     made = Bridges(
         shell,
         users,

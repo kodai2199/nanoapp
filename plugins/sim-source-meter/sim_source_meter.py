@@ -13,7 +13,7 @@ _ANSWERING = {f"SIM::{n}" for n in range(1, 5)}
 
 
 @driver(
-    name={"en": "Simulated source meter", "it": "Source meter simulato"},
+    name="Simulated source meter",
     channels=("a", "b", "c"),
     simulated=True,
 )

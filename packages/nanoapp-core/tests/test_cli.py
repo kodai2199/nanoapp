@@ -200,6 +200,35 @@ def test_plugins_shows_the_problem_of_a_broken_plugin_and_lists_the_others(
     assert "Traceback" not in err
 
 
+def test_plugins_notes_a_suggested_analysis_whose_plugin_is_not_installed(
+    env, tmp_path
+):
+    alone = tmp_path / "alone" / "transfer-curve"
+    alone.mkdir(parents=True)
+    source = REPO / "plugins" / "transfer-curve" / "pyproject.toml"
+    (alone / "pyproject.toml").write_bytes(source.read_bytes())
+    code, out, err = cli_run(env, "plugins", "--plugins", tmp_path / "alone")
+    assert code == 0, err
+    lines = out.splitlines()
+    assert "experiment: Transfer curve" in lines[0]
+    assert "problem:" not in out
+    notes = [line for line in lines if line.startswith("note:")]
+    assert len(notes) == 1 and "'fet-analyses'" in notes[0]  # one per missing plugin
+    assert "not installed" in notes[0]
+    assert "threshold_voltage" in notes[0]
+
+
+def test_plugins_shows_an_analysis_by_the_id_an_experiment_writes(env):
+    code, out, err = cli_run(env, "plugins", cwd=REPO)
+    assert code == 0, err
+    (line,) = [x for x in out.splitlines() if "analysis: Threshold voltage" in x]
+    assert line.endswith("(fet-analyses:threshold_voltage)")
+    assert (
+        "fet_analyses:"
+        not in out.split("analysis: Threshold voltage")[1].split("\n")[0]
+    )
+
+
 def test_plugins_on_an_empty_folder_says_so(env, tmp_path):
     empty = tmp_path / "empty"
     empty.mkdir()

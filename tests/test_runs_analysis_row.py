@@ -67,7 +67,7 @@ def test_search_finds_an_analysis_by_its_name(runs_screen: Make) -> None:
 
 
 def test_a_parameter_without_a_value_is_a_dash_alone_in_the_row() -> None:
-    from nanoapp.bridges.runs import _value_and_unit
+    from nanoapp.bridges.runs.wording import _value_and_unit
 
     assert _value_and_unit(None, "m") == {"value": "–", "unit": ""}
     assert _value_and_unit(2e-5, "m") == {"value": "20", "unit": "µm"}

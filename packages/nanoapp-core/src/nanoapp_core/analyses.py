@@ -25,7 +25,7 @@ from nanoapp_sdk.tooling.manifest import AnalysisSpec
 from nanoapp_core import names, samples, table
 from nanoapp_core.datafolder import RunSummary, _subfolders, _summary, is_run
 from nanoapp_core.errors import Refused
-from nanoapp_core.plugins import Plugin, PluginNotFound, resolve
+from nanoapp_core.plugins import Plugin, PluginNotFound, resolve, suggested_refs
 from nanoapp_core.record import (
     RUN_FILE,
     Input,
@@ -136,7 +136,7 @@ class _Fit:
     count: int
     by_base: Mapping[str, tuple[str, ...]]  # base unit -> columns every run has in it
     experiment: str | None  # "plugin:entry" when every run is of one
-    suggested: tuple[str, ...]  # the analysis names that experiment declares
+    suggested: tuple[str, ...]  # the refs of the analyses that experiment suggests
     used: Mapping[str, Mapping[str, str]]  # analysis ref -> columns, newest first
 
 
@@ -223,7 +223,7 @@ def _fit(
                     plugin.name,
                     entry.ref,
                 ) == experiment and entry.kind == "experiment":
-                    suggested = entry.spec.analyses
+                    suggested = suggested_refs(plugins, plugin, entry)
     used = samples.mappings(user_folder, key) if user_folder and key else {}
     return _Fit(
         len(records),
@@ -232,11 +232,6 @@ def _fit(
         suggested,
         used,
     )
-
-
-def _wanted_names(name: object) -> set[str]:
-    texts = name.values() if isinstance(name, Mapping) else [name]
-    return {str(text).strip().casefold() for text in texts}
 
 
 def _pick(wanted: str, candidates: tuple[str, ...], last: str | None) -> str | None:
@@ -372,15 +367,12 @@ def unfit(
 
 
 def _ordered(found: list[Offer], fit: _Fit) -> list[Offer]:
-    suggestions = [_wanted_names(n) for n in fit.suggested]
     recent = list(fit.used)
-    top: list[tuple[int, Offer]] = []
-    for offer in found:
-        named = _wanted_names(offer.name)
-        for index, wanted in enumerate(suggestions):
-            if named & wanted:
-                top.append((index, offer))
-                break
+    top = [
+        (fit.suggested.index(offer.ref), offer)
+        for offer in found
+        if offer.ref in fit.suggested
+    ]
     suggested_refs = {offer.ref for _, offer in top}
     top.sort(key=lambda item: item[0])
     ordered = [replace(offer, suggested=True) for _, offer in top]

@@ -21,7 +21,8 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from nanoapp.bridges.base import Bridge, action, one_line, refuse, state
 from nanoapp.bridges._text import analysis_name
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.runs import _choice_label, _choice_labels_of, _shown
+from nanoapp.bridges.runs.reading import _choice_labels_of
+from nanoapp.bridges.runs.wording import _choice_label, _shown
 from nanoapp.bridges.labels import (
     declared_parameters,
     column_labels,

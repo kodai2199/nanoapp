@@ -5,8 +5,8 @@
 
 The `.ts` files keep their translations between runs (lupdate merges), drop obsolete messages and
 carry no line numbers (`-locations none`), so a run changes them only when a text changed. The
-`.qm` files are compiled with no option, as `tests/qml_rules.stale_qm` does. Standard library only;
-the Qt tools are looked for next to the running Python, then on PATH.
+`.qm` files are compiled with no option, as `tests/qml_rules.stale_qm` does. Standard library and the core's
+`APP_LANGUAGES` only; the Qt tools are looked for next to the running Python, then on PATH.
 """
 
 from __future__ import annotations
@@ -18,11 +18,15 @@ import sys
 import tempfile
 from pathlib import Path
 
+from nanoapp_core.languages import APP_LANGUAGES
+
 REPO = Path(__file__).resolve().parent.parent
 QML_DIR = REPO / "src" / "nanoapp" / "qml"
 I18N_DIR = REPO / "src" / "nanoapp" / "i18n"
 SOURCE_LANGUAGE = "en"
-LANGUAGES = ("en", "it")
+LANGUAGES = (
+    APP_LANGUAGES  # the core's list: one source for the app, the core and this script
+)
 
 
 def find_tool(name: str) -> str:

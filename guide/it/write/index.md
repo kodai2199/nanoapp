@@ -55,13 +55,15 @@ flowchart LR
 
 ## Che cosa c’è nella cartella {#folder}
 
-La curva IV che fa da esempio in questa guida è fatta di quattro file:
+La curva IV che fa da esempio in questa guida finisce per avere cinque file; il primo esperimento ne richiede due,
+più `uv.lock`:
 
 | File | Contenuto |
 |---|---|
 | `pyproject.toml` | Nome del plugin, versioni di Python e dell’SDK richieste, e che cosa offre. |
 | `iv_curve.py` | L’esperimento. |
 | `test_iv_curve.py` | I test, che non hanno bisogno né dell’app né di uno strumento ([test](testing.md)). |
+| `strings.toml` | Le traduzioni, una tabella per lingua ([etichette in più lingue](languages.md#strings)). |
 | `uv.lock` | Lo scrive `uv` e contiene la versione esatta di ogni pacchetto. |
 
 In `pyproject.toml` ci sono due parti particolari.
@@ -98,6 +100,11 @@ Per controllare che ci sia, in un terminale nuovo:
 uv --version
 ```
 
+L’SDK si scarica dal suo repository su GitHub, come nel [primo esperimento](first-experiment.md), e per farlo `uv`
+usa `git`: va installato dalla [pagina di download di git](https://git-scm.com/downloads) e si controlla con
+`git --version`. Senza git si può prendere l’SDK da una copia del repository sul proprio disco
+([L’SDK da una copia del repository](testing.md#sdk-checkout)).
+
 ### Le versioni di Python {#python}
 
 Con `requires-python` in `pyproject.toml` si indica la versione di Python più vecchia che il plugin supporta, ad
@@ -119,7 +126,7 @@ Se due plugin hanno lo stesso nome di progetto, il secondo viene ignorato e l’
 
 Un plugin può anche restare dove si trova: basta aggiungerlo da **Impostazioni**{.ui}, **Plugin**{.ui},
 **Aggiungi da una cartella…**{.ui}. Se invece lo si vuole copiare nella cartella `plugins`, va copiato senza `.venv`
-ma insieme a `uv.lock` (si veda [Sincronizzare, eseguire e aprire nell’app](first-experiment.md#sync-run)).
+ma insieme a `uv.lock` (si veda [Manifest, esecuzione e app](first-experiment.md#sync-run)).
 
 La schermata **Esperimenti**{.ui} elenca queste cartelle sotto **I plugin si cercano in**{.ui}, come collegamenti, e
 **Apri la cartella**{.ui} ne apre una nel gestore di file. Dopo aver aggiunto o modificato un plugin si preme

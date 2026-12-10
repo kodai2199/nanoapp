@@ -33,7 +33,8 @@ from nanoapp.bridges.base import Bridge, action, one_line, refuse, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import _plain
 from nanoapp.bridges.run.fields import _groups, _parameter, _text, _typed
-from nanoapp.bridges.runs import ENDINGS, _local
+from nanoapp.bridges.runs.common import ENDINGS
+from nanoapp.bridges.runs.wording import _local
 from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.analyses")

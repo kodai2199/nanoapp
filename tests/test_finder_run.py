@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt
 
 from nanoapp import _run_fake as run_fake
 from nanoapp.bridges import run as run_module
-from nanoapp.bridges import runs as runs_module
+from tests.runs_support import runs_module
 from nanoapp.bridges._text import in_language
 from tests.bridges_support import until
 from tests.experiment_page_support import go, open_page, open_run

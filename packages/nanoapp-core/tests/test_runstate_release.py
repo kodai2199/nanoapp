@@ -198,3 +198,40 @@ def test_a_runner_entering_start_sets_aside_a_stop_that_came_before():
     assert answers(effects) == [False]  # nothing to set aside the second time
     _, effects = apply(machine, rs.StopRequested(), rs.Reached("r1", ticket=TICKET))
     assert rs.Gate.STOP_EARLY in answers(effects)  # a Stop after it is held
+
+
+def live() -> Machine:
+    machine, _ = apply(
+        Machine(),
+        rs.StartRequested(),
+        rs.Reached("r1"),
+        rs.WorkerUp("r1"),
+        rs.StartOver(),
+    )
+    return machine
+
+
+def test_an_abandon_kills_and_the_reclaim_moves_the_slot_on_and_says_so():
+    machine, effects = apply(live(), rs.AbandonRequested(ticket=TICKET))
+    assert rs.Kill("r1") in effects and rs.Reclaim("abandon") in effects
+    machine, effects = apply(machine, rs.Reclaimed(("smu",), ticket=TICKET))
+    assert answers(effects)[-1] is True
+    assert machine.slot.phase is Phase.RELEASING and machine.slot.abandoned
+    assert machine.slot.holds and machine.slot.releasing == rs.RELEASE_STEPS
+    # a second reclaim finds the slot moved on already
+    _, effects = apply(machine, rs.Reclaimed(("smu",), ticket=TICKET))
+    assert answers(effects) == [False]
+
+
+def test_a_reclaim_with_nothing_live_changes_nothing_and_says_so():
+    machine, effects = apply(Machine(), rs.Reclaimed(ticket=TICKET))
+    assert machine == Machine() and answers(effects) == [False]
+
+
+def test_the_loan_is_told_the_run_once():
+    machine, _ = apply(Machine(), rs.ControlBegan(rs.Shown(key=1)))
+    claim = rs.Annotated({"expected": True}, {"key": 1, "expected": False}, TICKET)
+    machine, effects = apply(machine, claim)
+    assert answers(effects) == [True] and machine.slot.shown.expected
+    _, effects = apply(machine, claim)
+    assert answers(effects) == [False]

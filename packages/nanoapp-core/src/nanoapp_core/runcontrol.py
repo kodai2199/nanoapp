@@ -14,6 +14,7 @@ import copy
 import dataclasses
 import itertools
 import logging
+import queue
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -47,6 +48,7 @@ from nanoapp_core.record import now_iso, read_json
 from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo, _RunEffects
 from nanoapp_core.runstate import (
     RELEASE_STEPS,
+    AbandonRequested,
     Annotated,
     CloseRequested,
     Contended,
@@ -58,6 +60,7 @@ from nanoapp_core.runstate import (
     Machine,
     Phase,
     RecordClosed,
+    Reclaimed,
     RunResult,
     RunState,
     Shown,
@@ -357,13 +360,15 @@ class _Rate:
 @dataclass(eq=False)
 class _Go:
     """One run's bookkeeping, from `start` to its ending. What the window shows of it
-    lives in the model (`Shown`, under `key`), written through `RunControl._annotate`."""
+    lives in the model (`Shown`, under `key`), written through `RunControl._annotate`.
+    Each field has one writer: the start's thread (`runner`, `guard`, `finisher`, `live`,
+    `loan`, `title`) before anything reads it, the ending's claim (`result`), or an event
+    (`over`, `freed`, `settled`); `pending` is a queue."""
 
     request: Request
     previous: "_Go | None" = None
     key: int = 0
-    lock: threading.Lock = field(default_factory=threading.Lock)
-    over: threading.Event = field(default_factory=threading.Event)  # everything is over
+    over: threading.Event = field(default_factory=threading.Event)  # everything over
     freed: threading.Event = field(default_factory=threading.Event)  # not busy any more
     title: str = ""
     loan: "Loan | None" = None
@@ -371,16 +376,12 @@ class _Go:
     guard: Guard | None = None
     finisher: threading.Thread | None = None
     live: bool = False  # runner.start returned: the run exists
-    ended: bool = (
-        False  # the ending was claimed (the model's `ended`, kept once unshown)
-    )
     settled: threading.Event = field(
         default_factory=threading.Event
-    )  # `start` has returned
-    expected: bool = False  # the loan was told the run's id
-    notes_seq: int = 0
-    notes_written: int = 0
-    pending: list[str] = field(default_factory=list)  # core lines before the run exists
+    )  # `start` returned
+    pending: queue.SimpleQueue = field(
+        default_factory=queue.SimpleQueue
+    )  # core lines before the run exists
     result: RunResult | None = None
     rate: _Rate = field(default_factory=_Rate)  # the events thread's alone
 
@@ -650,8 +651,7 @@ class RunControl:
             actor=self._actor,
             steps=RELEASE_STEPS,
         )
-        with go.lock:
-            go.runner = runner
+        go.runner = runner
         go.guard = Guard(
             f"NanoApp is running {go.title}",
             lambda text: self._core_log(go, text),
@@ -677,15 +677,12 @@ class RunControl:
         self._start_over(go, restore=False)
         if runner.stop_forgotten:  # a Stop came before `runner.start` was entered
             self._quietly(runner.stop)
-        with go.lock:
-            go.live = True
-            pending, go.pending = go.pending, []
+        go.live = True
         self._annotate(go, {"run": None}, run=run)
         self._launch(go)
         self._quietly(self._expect, go, run)
         self._note_folder(go)
-        for text in pending:
-            self._log_now(go, text)
+        self._log_pending(go)
         self._changed()
         return run
 
@@ -720,8 +717,7 @@ class RunControl:
             with self._lock:
                 if self._go is go:
                     self._go = go.previous
-            if freed:
-                self._notify_free()
+            self._released(freed, changed=False)
             return
         self._end(go, getattr(error, "run_result", None), error if unknown else None)
 
@@ -770,7 +766,6 @@ class RunControl:
         if not claimed and self._has(go):
             return  # the one ending was claimed already
         go.result = told
-        go.ended = True
         released: bool | None = None  # the last step was sent before `over`
         try:
             self._quietly(
@@ -874,9 +869,16 @@ class RunControl:
             finally:
                 self._local.go = before
             released = self._give_back(go, ListenersDone)
-        if released:
-            self._changed()  # a check made while it was held was told run-active
-            self._notify_free()
+        self._released(released)
+
+    def _released(self, freed: bool, *, changed: bool = True) -> None:
+        """The one way to `on_free`: the ticket of `ListenersDone` said the caller's step
+        freed the slot (not when a listener's own start took it over)."""
+        if not freed:
+            return
+        if changed:
+            self._changed()  # a check made while this was held was told run-active
+        self._notify_free()
 
     def _notify_free(self) -> None:
         """Outside the lock, after the last step freed the control: the free listeners."""
@@ -936,12 +938,12 @@ class RunControl:
 
     def _expect(self, go: _Go, run: str | None) -> None:
         """Tell the loan which run it belongs to (readings of any other are ignored)."""
-        with go.lock:
-            loan = go.loan
-            if loan is None or not run or go.expected or self._facts(go).ended:
-                return
-            go.expected = True
-        loan.expect(run)
+        loan = go.loan
+        if loan is None or not run:
+            return
+        # once, and not after the ending was claimed
+        if self._annotate(go, {"expected": False, "ended": False}, expected=True):
+            loan.expect(run)
 
     def _quietly(self, call: Callable, *args, **kwargs):
         label = getattr(call, "__name__", None) or repr(call)
@@ -981,9 +983,7 @@ class RunControl:
 
     def _deliver_held(self, go: _Go) -> None:
         """Core lines held back for a run that never began go to `on_log` with no run."""
-        with go.lock:
-            held, go.pending = go.pending, []
-        for text in held:
+        for text in self._drain(go):
             line = {
                 "time": now_iso(),
                 "level": "warning",
@@ -1057,9 +1057,8 @@ class RunControl:
         if go is None:
             raise ValueError("There is no run to add notes to.")
         runner = go.runner
-        with go.lock:
-            facts = self._facts(go)
-            ended, folder, previous = facts.ended, facts.folder, facts.notes
+        facts = self._facts(go)
+        ended, folder, previous = facts.ended, facts.folder, facts.notes
         if runner is not None and go.live and not ended:
             try:
                 runner.set_notes(notes)
@@ -1071,12 +1070,9 @@ class RunControl:
         if folder is None:
             raise ValueError("The run was not saved: there is no record for notes.")
         self._noted(go, notes)
-        with go.lock:
-            go.notes_seq += 1
-            seq = go.notes_seq
         threading.Thread(
             target=self._write_notes,
-            args=(go, folder, notes, previous, seq),
+            args=(go, folder, notes, previous),
             name="runcontrol-notes",
             daemon=True,
         ).start()
@@ -1085,21 +1081,15 @@ class RunControl:
         self._annotate(go, notes=notes)
         self._changed()
 
-    def _write_notes(
-        self, go: _Go, folder: Path, notes: str, previous: str, seq: int
-    ) -> None:
+    def _write_notes(self, go: _Go, folder: Path, notes: str, previous: str) -> None:
         try:
             if go.runner is not None and go.live:
                 go.runner.wait(_FINAL_WAIT)  # its record is closed before this returns
             with self._notes_lock:  # one write at a time, and an older text never last
-                with go.lock:
-                    stale = seq < go.notes_written
-                    go.notes_written = max(go.notes_written, seq)
-                if not stale:
+                if self._facts(go).notes == notes:  # not replaced by a later text
                     datafolder.set_notes(folder, notes)
         except Exception as error:
-            with go.lock:
-                self._annotate(go, {"notes": notes}, notes=previous)
+            self._annotate(go, {"notes": notes}, notes=previous)
             line = {
                 "time": now_iso(),
                 "level": "warning",
@@ -1246,8 +1236,7 @@ class RunControl:
         ending listeners, and returns True. A worker left alive is not touched again: the
         bench's close, which the caller goes on to, stops the driver workers."""
         self._tell(CloseRequested(begin_only=True))
-        with self._lock:
-            go = self._go
+        go = self._go
         if go is None or go.freed.is_set():
             self._silence()
             return True
@@ -1255,12 +1244,12 @@ class RunControl:
         if not self._stop_start(go, _FORCE_WAIT if force else _ABANDON_START_WAIT):
             if not force:
                 return False
-        with go.lock:
-            runner = go.runner
+        runner = go.runner
         if runner is not None:
             killed = self._kill(runner, _FORCE_WAIT if force else None)
             if not killed and not force:
                 return False
+        self._tell(AbandonRequested(force=force))  # decided: the model's latch and kill
         workers = self._experiment_pids(go, runner)
         sentence = (
             f"The run of {go.title or 'an experiment'} did not end and was abandoned."
@@ -1281,7 +1270,7 @@ class RunControl:
             self._facts(go).folder,
         )
         # else its own ending gave the loan back
-        mark = reclaimed or not go.ended
+        mark = reclaimed
         if self._has(go):
             t_end = self._facts(go).t_end
             mark = self._annotate(
@@ -1299,8 +1288,6 @@ class RunControl:
             )
         if mark:
             go.result = told
-            go.ended = True
-        if mark:
             self._left = LeftBehind(
                 workers,
                 () if go.loan is None else tuple(sorted(go.loan.bench.instruments)),
@@ -1309,7 +1296,8 @@ class RunControl:
             go.freed.set()
             self._silence()
             go.over.set()
-            self._hold_release(go, RELEASE_STEPS)  # the slot is let go with the loan
+            self._tell(Reclaimed(told=(sentence,)))  # the slot: failed, not safe
+            self._hold_release(go, RELEASE_STEPS)  # what it did not take: let go
             self._start_over(go, restore=False)
             self._give_back(go, LoanBack)
             self._give_back(go, Exported)
@@ -1361,8 +1349,7 @@ class RunControl:
         before `runner.start` entered is forgotten by it."""
         deadline = time.monotonic() + wait
         while True:
-            with go.lock:
-                runner = go.runner
+            runner = go.runner
             if runner is not None:
                 self._quietly(runner.stop)
             left = deadline - time.monotonic()
@@ -1491,11 +1478,26 @@ class RunControl:
     def _core_log(self, go: _Go, text: str) -> None:
         """One warning line of the core into the run's log; held back until the run exists
         (and given to `on_log` with no run if it never does)."""
-        with go.lock:
-            if not go.live:
-                go.pending.append(text)
-                return
-        self._log_now(go, text)
+        if go.live:
+            self._log_now(go, text)
+            return
+        go.pending.put(text)
+        if go.live:  # the run came while the line was put: whoever drains delivers it
+            self._log_pending(go)
+
+    @staticmethod
+    def _drain(go: _Go) -> list[str]:
+        """The lines held back, each taken by one caller only."""
+        lines = []
+        while True:
+            try:
+                lines.append(go.pending.get_nowait())
+            except queue.Empty:
+                return lines
+
+    def _log_pending(self, go: _Go) -> None:
+        for text in self._drain(go):
+            self._log_now(go, text)
 
     @staticmethod
     def _log_now(go: _Go, text: str) -> None:

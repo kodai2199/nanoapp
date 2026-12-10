@@ -1881,19 +1881,22 @@ class Runner:
         return timer
 
     def _kill_overdue(self, run: _Run) -> None:
-        """The experiment ignored Stop for the whole grace: kill its worker."""
+        """Kill the experiment's worker: it ignored Stop for the whole grace (said in
+        the log), or the run is abandoned."""
         worker = run.worker
         if worker is None:
             return
-        self._emit(
-            "log",
-            run.id,
-            source="core",
-            text=f"The experiment did not stop within {self._settings.stop_grace:g} s; "
-            f"its process is killed.",
-            key="stop-overdue",
-            args={"seconds": self._settings.stop_grace},
-        )
+        facts = run.facts()
+        if facts is not None and facts.overdue:  # not for an abandon: no grace ran out
+            self._emit(
+                "log",
+                run.id,
+                source="core",
+                text=f"The experiment did not stop within {self._settings.stop_grace:g} s; "
+                f"its process is killed.",
+                key="stop-overdue",
+                args={"seconds": self._settings.stop_grace},
+            )
         worker.kill()
 
     # the end

@@ -196,6 +196,7 @@ class Shown:
     awake: str | None = None  # None: held awake, else why not
     ended: bool = False  # the one ending was claimed
     abandoned: bool = False
+    expected: bool = False  # the loan was told the run's id (once)
 
 
 @dataclass(frozen=True)
@@ -364,6 +365,7 @@ class GaveUp(Event):
 @dataclass(frozen=True)
 class Reclaimed(Event):
     told: tuple[str, ...] = ()  # one text per instrument that could not be made safe
+    ticket: object = None  # answered True when the slot was moved on, else False
 
 
 @dataclass(frozen=True)
@@ -1283,7 +1285,7 @@ def _abandon_requested(machine: Machine, event: AbandonRequested) -> Out:
 def _reclaimed(machine: Machine, event: Reclaimed) -> Out:
     run = machine.slot.run
     if machine.slot.phase not in (*_LIVE_PHASES, Phase.MAKING_SAFE):
-        return machine, ()
+        return _quiet(machine, event, False)
     told = tuple(event.told)
     change = _change(run, RunState.FAILED, error=run.error, safe=False, not_safe=told)
     moved = replace(run, state=RunState.FAILED, safe=False, not_safe=told)
@@ -1295,7 +1297,7 @@ def _reclaimed(machine: Machine, event: Reclaimed) -> Out:
         holds=True,
         releasing=RELEASE_STEPS,
     )
-    return new, (change,)
+    return new, (change, *_answer(event, True))
 
 
 @_handles(ControlBegan, ROW)

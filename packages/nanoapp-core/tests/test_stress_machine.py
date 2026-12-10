@@ -27,12 +27,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from nanoapp_core import bench, environments
 from nanoapp_core import runner as runner_module
 from nanoapp_core.errors import BenchRefused, Refused
 from nanoapp_core.instruments import InstrumentLost, State, Status
-from nanoapp_core.live import Loan
+from nanoapp_core.live.views import Loan
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runner import Runner, RunSettings, SaveTo
 from nanoapp_core.runstate import (

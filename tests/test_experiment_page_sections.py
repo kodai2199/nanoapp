@@ -6,9 +6,9 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from nanoapp_core.live.views import Reason
 from PySide6.QtCore import Qt
 
-from nanoapp_core.live import Reason
 from tests.bridges_support import until
 from tests.experiment_page_support import go, open_run
 from tests.experiments_screen_support import Make

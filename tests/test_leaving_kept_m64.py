@@ -6,7 +6,7 @@ zero (the core's close does); Stay keeps everything, Leave goes on. Fake state `
 from __future__ import annotations
 
 import pytest
-from nanoapp_core.live import KeptChannel
+from nanoapp_core.live.views import KeptChannel
 from PySide6.QtCore import Qt
 
 from tests.bridges_support import until

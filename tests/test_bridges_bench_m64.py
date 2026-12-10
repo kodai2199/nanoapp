@@ -7,11 +7,8 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-
-from nanoapp import _bench_fake as fake
-from nanoapp.bridges.bench import convert
-from nanoapp.formatting import DASH
-from nanoapp_core.live import (
+from nanoapp_core.errors import BenchRefused
+from nanoapp_core.live.views import (
     KeptChannel,
     ListView,
     NotSafe,
@@ -20,7 +17,10 @@ from nanoapp_core.live import (
     SettingView,
     ZeroView,
 )
-from nanoapp_core.errors import BenchRefused
+
+from nanoapp import _bench_fake as fake
+from nanoapp.bridges.bench import convert
+from nanoapp.formatting import DASH
 from tests.bridges_support import (
     FakeFactory,
     FakeLive,
@@ -492,7 +492,7 @@ def test_the_found_instruments_and_the_searches_are_sorted_for_the_sheet() -> No
 
 
 def test_the_shape_conflicts_pass_as_problems_with_their_details() -> None:
-    from nanoapp_core.live import Problem
+    from nanoapp_core.live.views import Problem
 
     view = blank_view(
         problems=(

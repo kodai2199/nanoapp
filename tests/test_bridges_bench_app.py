@@ -4,10 +4,10 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from nanoapp.bridges import AppContext, register
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 
+from nanoapp.bridges import AppContext, register
 from tests.bridges_support import FakeFactory, settle, until
 
 pytest_plugins = ("tests.bridges_support",)
@@ -91,9 +91,9 @@ QtObject {
 def test_the_bench_singleton_is_found_in_two_engines_of_one_process(
     qapp: Any, load_qml: Any, qml_engine: Any, tmp_path: Path
 ) -> None:
-    from nanoapp.app import QML_DIR
-
     from PySide6.QtQml import QQmlComponent, QQmlEngine
+
+    from nanoapp.app import QML_DIR
 
     first = register(
         context_for(tmp_path / "one", FakeFactory()), tmp_path / "i18n", qml_engine
@@ -176,7 +176,7 @@ def test_two_window_close_requests_are_one(
 def test_a_window_close_with_channels_not_safe_stays_open_until_leave_anyway(
     qapp: Any, start_app: Any, tmp_path: Path
 ) -> None:
-    from nanoapp_core.live import NotSafe
+    from nanoapp_core.live.views import NotSafe
 
     fake = FakeFactory()
     context = context_for(tmp_path, fake)
@@ -202,7 +202,7 @@ def test_a_window_close_with_channels_not_safe_stays_open_until_leave_anyway(
 def test_a_window_close_zeroes_then_closes_and_shows_a_failed_close_nowhere(
     qapp: Any, start_app: Any, tmp_path: Path
 ) -> None:
-    from nanoapp_core.live import NotSafe
+    from nanoapp_core.live.views import NotSafe
 
     fake = FakeFactory()
     context = context_for(tmp_path, fake)

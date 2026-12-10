@@ -8,9 +8,9 @@ import time
 from pathlib import Path
 
 import pytest
-from nanoapp_core import bench
-from nanoapp_core import live as live_module
+from nanoapp_core import bench, search
 from nanoapp_core.errors import BenchRefused
+from nanoapp_core.live import LiveBench
 
 HERE = Path(__file__).resolve().parent
 
@@ -363,7 +363,7 @@ def test_an_unexpected_error_in_an_instrument_thread_is_shown_and_can_be_tried_a
         instruments=[instrument(tmp_path, "m1")],
         roles=project(gate=("m1:a", FULL)),
     )
-    real = live_module.LiveBench._rebind
+    real = LiveBench._rebind
     calls = []
 
     def boom(self, *args):
@@ -372,7 +372,7 @@ def test_an_unexpected_error_in_an_instrument_thread_is_shown_and_can_be_tried_a
             raise TypeError("boom")
         return real(self, *args)
 
-    monkeypatch.setattr(live_module.LiveBench, "_rebind", boom)
+    monkeypatch.setattr(LiveBench, "_rebind", boom)
     rig.open()
     view = rig.wait_until(
         lambda v: rig.instrument_view("m1").state == "not responding",
@@ -537,14 +537,14 @@ def test_close_during_open_waits_for_it_and_open_after_close_is_refused(
     make_rig, tmp_path, monkeypatch
 ):
     gate, entered = threading.Event(), threading.Event()
-    real = live_module.search.drivers
+    real = search.drivers
 
     def slow(*args, **kwargs):
         entered.set()
         assert gate.wait(support.WAIT)
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(live_module.search, "drivers", slow)
+    monkeypatch.setattr(search, "drivers", slow)
     rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=project())
     opener = threading.Thread(target=rig.live.open)
     opener.start()

@@ -19,23 +19,19 @@ from typing import Any
 
 import pytest
 import shiboken6
+from nanoapp_core.live.views import BenchView, Reason, SearchView, ZeroView
+from nanoapp_core.names import SystemFolders
+from nanoapp_core.record import RECORD_FORMAT, write_json
+
 from nanoapp.bridges import trash
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.finder import Finder
-from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.language import Language
+from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import Users
-from nanoapp_core.live import (
-    BenchView,
-    Reason,
-    SearchView,
-    ZeroView,
-)
-from nanoapp_core.names import SystemFolders
-from nanoapp_core.record import RECORD_FORMAT, write_json
 
 
 @dataclass

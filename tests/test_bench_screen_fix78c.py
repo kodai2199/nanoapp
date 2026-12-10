@@ -8,9 +8,10 @@ import re
 from dataclasses import replace
 from typing import Any
 
-from nanoapp import _bench_fake as fake
-from nanoapp_core.live import NotSafe, ZeroView
+from nanoapp_core.live.views import NotSafe, ZeroView
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
+
+from nanoapp import _bench_fake as fake
 from tests.bench_screen_support import Make, Screen, ready
 from tests.item_walk import items_named
 

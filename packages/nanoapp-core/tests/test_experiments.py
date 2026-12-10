@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import plugins
-from nanoapp_core.experiments import blockers, check_parameters, offers
 from nanoapp_core.errors import Blocker
-from nanoapp_core.live import (
+from nanoapp_core.experiments import blockers, check_parameters, offers
+from nanoapp_core.live.views import (
     BenchView,
     Choice,
     InstrumentView,
@@ -18,8 +18,8 @@ from nanoapp_core.live import (
     WalkView,
     ZeroView,
 )
-from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.declare.params import ParameterError, check_values
+from nanoapp_sdk.tooling import manifest
 
 PARAMETERS = [
     {

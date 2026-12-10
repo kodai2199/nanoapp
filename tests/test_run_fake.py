@@ -5,7 +5,7 @@ properties what its name promises."""
 from typing import Any
 
 import pytest
-from nanoapp_core.live import KeptChannel
+from nanoapp_core.live.views import KeptChannel
 from nanoapp_core.runcontrol import Request
 
 from nanoapp import _bench_fake as bench_fake

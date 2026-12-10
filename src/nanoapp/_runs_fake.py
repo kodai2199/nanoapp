@@ -272,8 +272,8 @@ def _install_view(bridge: Any, kind: str) -> Callable[[], None]:
         bridge._load = scoped  # noqa: SLF001
     if kind in ("selected", "all-selected"):
 
-        def listed(self: Any, outcome: Any) -> None:
-            done(self, outcome)
+        def listed(self: Any, outcome: Any, epoch: int) -> None:
+            done(self, outcome, epoch)
             rows = self.rows
             if len(rows) >= 3 and not self.selection:
                 self.select(rows[0]["folder"])

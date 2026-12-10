@@ -13,14 +13,14 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from nanoapp_sdk.declare.params import ParameterError, check_value, file_name_problem
 from nanoapp_sdk.kinds import by_name
 from nanoapp_sdk.tooling.manifest import KindSpec, ManifestError
-from nanoapp_sdk.declare.params import ParameterError, check_value, file_name_problem
 
 from nanoapp_core import environments, plugins
 from nanoapp_core.errors import Blocker
 from nanoapp_core.instruments import State
-from nanoapp_core.live import BenchView
+from nanoapp_core.live.views import BenchView
 from nanoapp_core.numtext import parse_number
 from nanoapp_core.plugins import PluginEntry
 

@@ -106,12 +106,21 @@ def by_name(parameters: Any) -> dict[str, dict[str, Any]]:
 
 
 def texts(screen: RunsScreen, name: str) -> list[str]:
-    """The texts of the items called `name`, in reading order: top to bottom, then left
-    to right (the order items are found in differs between systems)."""
+    """The texts of the items called `name`, in reading order of the card's cells: top to
+    bottom, then left to right. A cell's value sits under a label that may wrap, so the
+    value's own place is not the cell's; the order items are found in differs between
+    systems."""
 
-    def where(item: Any) -> tuple[int, int]:
-        point = item.mapToScene(QPointF(0, 0))
-        return round(point.y()), round(point.x())
+    def where(item: Any) -> tuple[int, int, int]:
+        cell = item
+        while cell is not None and cell.objectName() != "runParameter":
+            cell = cell.parentItem()
+        point = (cell or item).mapToScene(QPointF(0, 0))
+        return (
+            round(point.y()),
+            round(point.x()),
+            round(item.mapToScene(QPointF(0, 0)).y()),
+        )
 
     return [
         str(item.property("text")) for item in sorted(screen.items(name), key=where)
@@ -319,7 +328,7 @@ def test_the_card_reads_the_labels_values_and_groups_in_english(
 ) -> None:
     screen = card(runs_screen(written))
     assert texts(screen, "parameterLabel") == LABELS["en"]
-    assert texts(screen, "parameterValue") == ["5", "auto", "–", "1", "10"]
+    assert texts(screen, "parameterValue") == ["5", "Auto", "–", "1", "10"]
     assert texts(screen, "parameterUnit") == ["mm", "nF/m2"]
     assert texts(screen, "groupHeading") == ["Device"]
     assert "undefined" not in " ".join(texts(screen, "parameterValue"))
@@ -428,13 +437,13 @@ def test_the_list_row_of_an_analysis_uses_the_declared_labels(rig: Any) -> None:
     analysis_run(project.project / "ana")
     project.reload()
     (row,) = project.runs.rows
-    assert row["parameters"] == "Fit window (points) = 5, Regime = auto"
+    assert row["parameters"] == "Fit window (points) = 5, Regime = Auto"
     assert [v["label"] for v in row["values"]][:2] == ["Fit window (points)", "Regime"]
     project.runs._context.language = "it"
     project.runs.relabel()
     project.reload()
     (row,) = project.runs.rows
-    assert row["parameters"] == "Finestra del fit (punti) = 5, Regime = auto"
+    assert row["parameters"] == "Finestra del fit (punti) = 5, Regime = Automatico"
 
 
 def test_the_filter_finds_an_analysis_by_a_declared_label(rig: Any) -> None:

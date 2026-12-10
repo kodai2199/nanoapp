@@ -234,6 +234,18 @@ def test_output_resistance_per_gate_voltage_matches_the_linear_region(pol, noise
         assert r["run"] == "Output"
 
 
+def test_the_regime_choices_are_captioned_in_both_languages():
+    (field,) = [
+        p for p in threshold_voltage.__nanoapp__.parameters if p["name"] == "regime"
+    ]
+    assert field["choices"] == ["auto", "linear", "saturation"]
+    assert field["choice_labels"] == {
+        "auto": {"en": "Auto", "it": "Automatico"},
+        "linear": {"en": "Linear", "it": "Lineare"},
+        "saturation": {"en": "Saturation", "it": "Saturazione"},
+    }
+
+
 def test_output_resistance_range_is_a_fraction_of_the_drain_sweep():
     run = output_curve((20,), noise=0)
     spec = output_resistance.__nanoapp__

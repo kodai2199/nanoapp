@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import experiments
-from nanoapp_core import live as live_module
 from nanoapp_core.errors import BenchRefused, RunRefused
+from nanoapp_core.live import LiveBench
 from nanoapp_core.runcontrol import Pick, Request
 from nanoapp_core.runstate import RunState
 
@@ -117,7 +117,7 @@ def test_the_lent_roles_follow_the_picks_and_single_and_optional_roles_are_uncha
 def test_a_zero_beginning_does_not_deadlock_a_view_that_rebuilds(make_rig):
     rig = fix3.lock_rig(make_rig)
     live = rig.live
-    original = live_module.LiveBench._kind_for
+    original = LiveBench._kind_for
     in_begin, go = threading.Event(), threading.Event()
 
     def patched(self, role, name=None):
@@ -138,7 +138,7 @@ def test_a_zero_beginning_does_not_deadlock_a_view_that_rebuilds(make_rig):
             live.view()
         done.set()
 
-    live_module.LiveBench._kind_for = patched
+    LiveBench._kind_for = patched
     try:
         live.zero()
         assert in_begin.wait(WAIT)
@@ -148,7 +148,7 @@ def test_a_zero_beginning_does_not_deadlock_a_view_that_rebuilds(make_rig):
         assert live._zero_event.wait(WAIT)
     finally:
         go.set()
-        live_module.LiveBench._kind_for = original
+        LiveBench._kind_for = original
 
 
 def test_zero_against_view_from_another_thread_ends_in_bounded_time(make_rig):

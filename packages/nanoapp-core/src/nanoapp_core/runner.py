@@ -137,6 +137,8 @@ class SaveTo:
     name: str = ""
     sample: str = ""
     notes: str = ""
+    # an analysis result's name as parts (`analyses.run_analysis`), for the app to word
+    name_parts: Mapping[str, object] | None = None
 
 
 def _picks_refused(problems: Sequence[Mapping]) -> Refused:
@@ -1430,6 +1432,9 @@ class Runner:
                 "python": platform.python_version(),
             },
         }
+        # the English `name` stays for the command line and older readers
+        if save.name_parts:
+            record["name_parts"] = dict(save.name_parts)
         bench = {
             "roles": self._record_roles(entry, run, kinds),
             "started_kept": list(run.started_kept),

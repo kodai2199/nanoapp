@@ -139,6 +139,11 @@ class Lane:
     def on_lane(self) -> bool:
         return threading.current_thread() is self._thread
 
+    @property
+    def closed(self) -> bool:
+        """`close` was called: what is put now is dropped."""
+        return self._closed
+
     def put(self, job: Callable[[], None]) -> None:
         """Queue `job`. Never blocks. After `close` it is dropped. An error in a job is
         logged and the lane goes on."""

@@ -51,6 +51,7 @@ from nanoapp_core.runstate import (
     AbandonRequested,
     Annotated,
     CloseRequested,
+    Cond,
     Contended,
     ControlBegan,
     Exported,
@@ -68,6 +69,7 @@ from nanoapp_core.runstate import (
     StartRequested,
     StopRequested,
     Unshown,
+    holds,
 )
 
 _logger = logging.getLogger("nanoapp.core.runcontrol")
@@ -477,6 +479,9 @@ class RunControl:
         # listener lists and `_reported`; the flag `_quiet` is set once by anyone
         self._notifier = Lane("control-notify")
         self._quiet = False  # after close() said everything is over, or abandon()
+        self._late_close = (
+            False  # a listener closed the control: the last of its run ends it
+        )
         self._last_notice = float("-inf")
         self._timer = None
         self._pace: Callable[[], float] = time.monotonic  # seams of the throttle
@@ -944,6 +949,10 @@ class RunControl:
                     self._delivering[me] = before
             released = self._give_back(go, ListenersDone)
         self._released(released)
+        if self._late_close and threading.get_ident() not in self._delivering:
+            self._wind_up(
+                _SILENCE_WAIT
+            )  # a listener closed the control: the last step is in
 
     def _released(self, freed: bool, *, changed: bool = True) -> None:
         """The one way to `on_free`: the ticket of `ListenersDone` said the caller's step
@@ -1286,9 +1295,26 @@ class RunControl:
                         _OVER_GRACE,
                     )
         if freed and (go is None or go.over.is_set()):
-            self._actor.close(timeout)
-            self._close_lanes(timeout)
+            self._close_when_over(timeout)
         return freed
+
+    def _close_when_over(self, timeout: float | None) -> None:
+        """End the control's threads once the ending listeners (called after `over`) have
+        returned and the last step is in. Not waited for inside a listener, nor past
+        `timeout`: the thread that ends the run's last step ends them then (`_late_close`)."""
+        wait = _OVER_GRACE if timeout is None else timeout
+        if threading.get_ident() in self._delivering or not self._actor.wait(
+            Cond.OVER, wait
+        ):
+            self._late_close = True
+            if not holds(Cond.OVER, self._actor.snapshot()):
+                return
+        self._wind_up(timeout)
+
+    def _wind_up(self, timeout: float | None = None) -> None:
+        """End the control's threads: the actor's, then the lanes'."""
+        self._actor.close(timeout)
+        self._close_lanes(timeout)
 
     def _close_lanes(self, timeout: float | None = None) -> bool:
         """End the control's own threads (what they were handed is done first)."""
@@ -1444,6 +1470,10 @@ class RunControl:
     def _silence(self) -> None:
         """No more `on_change`, the trailing one included."""
         self._quiet = True  # at once: what is queued behind finds it
+        if (
+            self._notifier.closed
+        ):  # nothing is queued, nothing will run: no one to wait for
+            return
         done = threading.Event()
         self._notifier.put(lambda: self._hush(done))
         if not self._notifier.on_lane():

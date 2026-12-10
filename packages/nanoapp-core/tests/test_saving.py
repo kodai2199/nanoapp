@@ -153,9 +153,9 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
     assert instrument["identity"] and instrument["sdk"] and instrument["version"]
     assert instrument["limits"] == {"gate": SLOW, "drain": SLOW}
     assert record["columns"] == [
-        {"name": "vg", "unit": "V"},
-        {"name": "vd", "unit": "V"},
-        {"name": "i", "unit": "A"},
+        {"name": "vg", "unit": "V", "label": "Vg"},
+        {"name": "vd", "unit": "V", "label": "Vd"},
+        {"name": "i", "unit": "A", "label": "I"},
         {"name": "elapsed", "unit": "s"},
     ]
     assert record["plots"] == [["vg", "i"]] and record["in_name"] == ["drain_v"]

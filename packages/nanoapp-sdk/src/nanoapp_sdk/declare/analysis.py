@@ -103,7 +103,9 @@ class AnalysisSpec:
     parameters: tuple  # plain-data parameters (see nanoapp_sdk.declare.params), in argument order
     in_name: tuple = ()  # parameter names that go into the result folder's name
     kind: str = "analysis"
-    column_labels: dict = field(default_factory=dict)  # column name -> label, if given
+    column_labels: dict = field(
+        default_factory=dict
+    )  # column name -> label (readable name if not given)
     check: object = None  # check(form), if given
     layout: object = None  # layout(form), if given: it returns the columns and plots
 

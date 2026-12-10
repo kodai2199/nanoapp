@@ -491,8 +491,14 @@ class RecordWriter:
         *,
         where: str | None = None,
         time: str | None = None,
+        key: str | None = None,
+        args: Mapping[str, object] | None = None,
     ) -> None:
-        """Append one log line; ``level`` is debug, info, warning or error."""
+        """Append one log line; ``level`` is debug, info, warning or error.
+
+        ``key`` and ``args`` (a JSON object) name the line for the app, which words it in
+        its own language; ``message`` stays the English text. They are written together.
+        """
         if level not in _LEVELS:
             raise ValueError(f"Unknown log level {level!r}")
         line = {
@@ -503,6 +509,9 @@ class RecordWriter:
         }
         if where is not None:
             line["where"] = where
+        if key is not None:
+            line["key"] = key
+            line["args"] = dict(args or {})
         text = json.dumps(line, ensure_ascii=False, separators=(",", ":")) + "\n"
         with self._lock:
             self._append(self._log, text)

@@ -63,7 +63,7 @@ def test_a_fixed_run_has_no_layout_flag_and_records_that_it_ran(
     assert record["format"] == RECORD_FORMAT
     assert "layout" not in record and "confirmation" not in record
     assert record["columns"] == [
-        {"name": "vg", "unit": "V"},
+        {"name": "vg", "unit": "V", "label": "Vg"},
         {"name": "elapsed", "unit": "s"},
     ]
     assert record["ran"] is True and record["source"]["bench"]["started_kept"] == []

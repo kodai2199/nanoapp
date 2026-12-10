@@ -44,12 +44,14 @@ def test_the_function_is_returned_unchanged_and_carries_its_declaration():
         "default": 0.1,
         "min": -1.0,
         "max": 1.0,
+        "label": "Vds",
     }
     assert spec.parameters[2] == {
         "name": "repeats",
         "type": "int",
         "default": 1,
         "min": 1,
+        "label": "Repeats",
     }
 
 
@@ -174,7 +176,9 @@ def test_annotations_written_as_text_are_understood():
     )
     spec = namespace["late"].__nanoapp__
     assert spec.roles == (("gate", kinds.SourceMeter),)
-    assert spec.parameters == ({"name": "n", "type": "int", "default": 2},)
+    assert spec.parameters == (
+        {"name": "n", "type": "int", "default": 2, "label": "N"},
+    )
 
 
 def test_in_name_is_stored_as_a_tuple_and_is_empty_by_default():

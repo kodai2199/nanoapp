@@ -27,11 +27,11 @@ si importa allo stesso modo, ma è un modulo e non fa parte di questo elenco.
 | `device` | Campi già pronti, ricordati per campione: `channel_length()`, `channel_width()`, `oxide_capacitance()`. |
 | `kinds` | Quello che un esperimento può chiedere a uno strumento, descritto in [Tipi](#kinds). |
 | `Aborted` | Viene sollevata al primo punto di controllo dopo Ferma. Essendo una `BaseException`, i blocchi `finally` vengono eseguiti, ma `except Exception` non la intercetta. Non va mai sollevata né intercettata. |
-| `LimitError`, `ParameterError`, `DeclarationError`, `LayoutError` | Nell’ordine: una richiesta che supera un limite di sicurezza, un valore di parametro rifiutato, una dichiarazione sbagliata (è un `TypeError`) e un layout sbagliato; questi ultimi due vengono sollevati quando si carica il file. |
-| `RoleSpec` | Ciò che `@experiment` ricava da un argomento strumento; nei test si legge da `experiment.__nanoapp__.roles`. |
+| `LimitError`, `ParameterError`, `DeclarationError` | Nell’ordine: una richiesta che supera un limite di sicurezza, un valore di parametro rifiutato, una dichiarazione sbagliata (è un `TypeError`) e un layout sbagliato; questi ultimi due vengono sollevati quando si carica il file. |
+| `InputRun` | Ciò che un’analisi riceve per ogni misura in ingresso; non lo si costruisce mai. Vedi [Leggere una misura](analysis.md#input-run). |
 
-`InputRun` e `Segment`, gli oggetti che un’analisi riceve, non sono esportati: si trovano in `nanoapp_sdk.declare.analysis` e
-non c’è mai bisogno di costruirli. Maggiori dettagli in [Leggere una misura](analysis.md#input-run).
+`Segment`, l’oggetto che restituisce `InputRun.segments`, non è esportato: si trova in `nanoapp_sdk.declare.analysis` e
+non c’è mai bisogno di costruirlo.
 
 Il nome di colonna `elapsed` è riservato: NanoApp aggiunge da sé questa colonna, con i secondi trascorsi dall’inizio
 della misura, pause comprese.

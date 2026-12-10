@@ -328,7 +328,7 @@ FocusScope {
                     RunLogCard {
                         id: logCard
                         tabTarget: root.nextItem
-                        lines: Runs.log.map(line => Object.assign({}, line, { time: Format.clock(line.time, Language.language) }))
+                        lines: Runs.log.map(line => ({ time: Format.clock(line.time, Language.language), level: line.level, source: line.source, text: RunWords.logText(line.key, line.args, line.text) }))
                         onCopied: text => root.copyText(text)
                     }
                 }

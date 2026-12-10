@@ -20,6 +20,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nanoapp.bridges.base import Bridge, action, one_line, refuse, state
 from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.labels import column_labels, manifest_labels
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
 from nanoapp.plot import BuiltPlot, LineSpec
@@ -46,13 +47,13 @@ def _stored(folder: Path) -> StoredRun:
     return StoredRun(folder, read_record(read_json(folder / RUN_FILE)).raw, False)
 
 
-def _load(folders: list[Path]) -> _Loaded:
+def _load(folders: list[Path], context: AppContext) -> _Loaded:
     runs = [_stored(folder) for folder in folders]
     comparison = core_compare.compare(runs)
-    labels: dict[str, object] = {}
-    for column in runs[0].record.get("columns") or ():
-        if isinstance(column, Mapping) and column.get("label"):
-            labels[str(column.get("name"))] = column["label"]
+    record = runs[0].record
+    labels = column_labels(
+        record.get("columns") or (), lambda: manifest_labels(context, record)
+    )
     return _Loaded(comparison, labels, folders)
 
 
@@ -188,7 +189,12 @@ class Compare(Bridge):
         self._clear()
         self._folders = folders
         self.loading = True
-        self.launch("compare", lambda: _load(folders), self._opened, self._unopened)
+        self.launch(
+            "compare",
+            lambda: _load(folders, self._context),
+            self._opened,
+            self._unopened,
+        )
 
     def _opened(self, loaded: _Loaded) -> None:
         self.loading = False

@@ -39,6 +39,7 @@ from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import Bridge, action, one_line, refusal, state
 from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.finder import fold
+from nanoapp.bridges.labels import column_labels, manifest_labels
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
 from nanoapp.plot import BuiltPlot, MapSpec, plot_spec
@@ -562,10 +563,12 @@ def _read_opened(
     active: bool,
     within: Path | None = None,
     trash: Collection[Path] | None = None,
+    context: AppContext | None = None,
 ) -> dict[str, Any]:
     """Open the run (the core completes an interrupted one) and read its table and log. A run
     that is going or ending (`active`) is only read: its record, journal and log as they are
-    on disk, nothing completed, sealed or rewritten. `within` is the user's folder: where the runs an
+    on disk, nothing completed, sealed or rewritten. `context` finds the plugin that made the run
+    (labels its record lacks). `within` is the user's folder: where the runs an
     analysis read, and the analyses that read this run, are looked for (`trash`: where trashed ones are)."""
     if active:
         stored = StoredRun(folder, read_record(read_json(folder / RUN_FILE)).raw, False)
@@ -597,11 +600,10 @@ def _read_opened(
         for column in record.get("columns") or ()
         if isinstance(column, Mapping)
     }
-    labels = {
-        str(column.get("name")): column["label"]
-        for column in record.get("columns") or ()
-        if isinstance(column, Mapping) and column.get("label")
-    }
+    labels = column_labels(
+        record.get("columns") or (),
+        lambda: manifest_labels(context, record) if context else {},
+    )
     parameters = []
     for item in record.get("parameters") or ():
         if isinstance(item, Mapping) and "name" in item:
@@ -645,6 +647,8 @@ def _read_opened(
             "level": str(line.get("level") or "info"),
             "source": str(line.get("source") or ""),
             "text": str(line.get("message") or ""),
+            "key": str(line.get("key") or ""),
+            "args": dict(args) if isinstance(args := line.get("args"), dict) else {},
         }
         for line in lines
     ]
@@ -1152,7 +1156,7 @@ class Runs(Bridge):
         self._opening = path
         self._launch(
             "open",
-            lambda: _read_opened(path, active, within, trash),
+            lambda: _read_opened(path, active, within, trash, self._context),
             self._open_read,
             self._open_failed,
         )

@@ -344,7 +344,10 @@ def test_log_lines_arrive_in_batches_per_turn_and_clear_at_the_next_start(
         "level",
         "source",
         "text",
+        "key",
+        "args",
     }
+    assert log.data(first, log.KEY) == "" and log.data(first, log.ARGS) == {}
     assert log.data(log.index(299, 0), log.TEXT) == "line 299"
     going(control, run_set, started=200.0, run="r2")
     assert log.rowCount() == 0

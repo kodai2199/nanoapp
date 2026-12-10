@@ -27,11 +27,11 @@ same way but is a module, not a name in this list.
 | `device` | Ready fields remembered by sample: `channel_length()`, `channel_width()`, `oxide_capacitance()`. |
 | `kinds` | What an experiment can ask of an instrument; see [Kinds](#kinds). |
 | `Aborted` | Raised at the next checkpoint after Stop. A `BaseException`: `finally` runs, `except Exception` does not catch it. Never raise or catch it. |
-| `LimitError`, `ParameterError`, `DeclarationError`, `LayoutError` | A request beyond a safety limit; a refused parameter value; a wrong declaration (a `TypeError`) or layout, raised when the file loads. |
-| `RoleSpec` | What `@experiment` reads about one instrument argument; tests may read it from `experiment.__nanoapp__.roles`. |
+| `LimitError`, `ParameterError`, `DeclarationError` | A request beyond a safety limit; a refused parameter value; a wrong declaration (a `TypeError`) or layout, raised when the file loads. |
+| `InputRun` | What an analysis receives for each input run; you never build it. See [One run](analysis.md#input-run). |
 
-`InputRun` and `Segment`, the objects an analysis receives, are not exported: they live in `nanoapp_sdk.declare.analysis`
-and you never build them. See [One run](analysis.md#input-run).
+`Segment`, the object `InputRun.segments` returns, is not exported: it lives in `nanoapp_sdk.declare.analysis`
+and you never build it.
 
 The column name `elapsed` is reserved: NanoApp adds it, in seconds since the run began, pauses included.
 

@@ -23,15 +23,15 @@ format = 2
 name = { en = "Mean current", it = "Corrente media" }
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A", vds = { unit = "V", optional = true } } }
 columns = [
-  { name = "run", unit = "" },
-  { name = "sample", unit = "" },
-  { name = "mean", unit = "A" },
-  { name = "vds", unit = "V" },
+  { name = "run", unit = "", label = "Run" },
+  { name = "sample", unit = "", label = "Sample" },
+  { name = "mean", unit = "A", label = "Mean" },
+  { name = "vds", unit = "V", label = "Vds" },
 ]
 plots = [["run", "mean"]]
 parameters = [
-  { name = "scale", type = "float", default = 1.0, min = 0.0 },
-  { name = "length", type = "float", unit = "m", optional = true, remember = "sample" },
+  { name = "scale", type = "float", default = 1.0, min = 0.0, label = "Scale" },
+  { name = "length", type = "float", unit = "m", optional = true, label = "Length", remember = "sample" },
 ]
 
 [[tool.nanoapp.declared]]
@@ -41,12 +41,12 @@ format = 2
 name = "Lengths"
 runs = { argument = "runs", min = 1, columns = { vg = "V", ids = "A" } }
 columns = [
-  { name = "run", unit = "" },
-  { name = "length", unit = "m" },
+  { name = "run", unit = "", label = "Run" },
+  { name = "length", unit = "m", label = "Length" },
 ]
 plots = []
 parameters = [
-  { name = "length", type = "float", unit = "m", optional = true, remember = "sample" },
+  { name = "length", type = "float", unit = "m", optional = true, label = "Length", remember = "sample" },
 ]
 
 [[tool.nanoapp.declared]]
@@ -56,7 +56,7 @@ format = 2
 name = "Breaks"
 runs = { argument = "runs", min = 1, columns = { vg = "V" } }
 columns = [
-  { name = "x", unit = "" },
+  { name = "x", unit = "", label = "X" },
 ]
 plots = []
 parameters = []
@@ -68,7 +68,7 @@ format = 2
 name = "Slow"
 runs = { argument = "runs", min = 1, columns = { vg = "V" } }
 columns = [
-  { name = "n", unit = "" },
+  { name = "n", unit = "", label = "N" },
 ]
 plots = []
 parameters = []
@@ -80,7 +80,7 @@ format = 2
 name = "Crashes"
 runs = { argument = "runs", min = 1, columns = { vg = "V" } }
 columns = [
-  { name = "x", unit = "" },
+  { name = "x", unit = "", label = "X" },
 ]
 plots = []
 parameters = []

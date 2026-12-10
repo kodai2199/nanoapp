@@ -8,11 +8,11 @@ from nanoapp_sdk import (
     Column,
     DeclarationError,
     Layout,
-    LayoutError,
     Map,
     Plot,
     experiment,
 )
+from nanoapp_sdk.declare.experiment import LayoutError
 
 
 def refused(build):

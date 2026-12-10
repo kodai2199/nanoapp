@@ -60,10 +60,10 @@ def check_gate_voltages(form):
 @experiment(
     name={"en": "Output curve", "it": "Curva di uscita"},
     columns={
-        "vds": Column("V", label={"en": "Vds", "it": "Vds"}),
-        "vg": Column("V", label={"en": "Vg", "it": "Vg"}),
-        "ids": Column("A", label={"en": "Ids", "it": "Ids"}),
-        "ig": Column("A", label={"en": "Ig", "it": "Ig"}),
+        "vds": Column("V"),
+        "vg": Column("V"),
+        "ids": Column("A"),
+        "ig": Column("A"),
     },
     plots=[Plot("vds", "ids", by="vg"), Plot("vds", "ig", by="vg")],
     in_name=("gate_voltages",),

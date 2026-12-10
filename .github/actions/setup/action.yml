@@ -39,7 +39,35 @@ runs:
     - name: Qt system libraries (Linux)
       if: inputs.qt == 'true' && runner.os == 'Linux'
       shell: bash
-      run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      run: |
+        packages="libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3"
+        # Some runners ship only the Microsoft apt source: install what is missing, and retry.
+        missing() {
+          for pkg in $packages; do
+            if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q 'install ok installed'; then
+              echo "$pkg"
+            fi
+          done
+        }
+        todo=$(missing)
+        if [ -z "$todo" ]; then
+          echo "Qt system libraries already installed"
+          exit 0
+        fi
+        for attempt in 1 2 3; do
+          # shellcheck disable=SC2086
+          if sudo apt-get update && sudo apt-get install -y $todo; then break; fi
+          echo "apt attempt $attempt of 3 failed"
+          if [ "$attempt" -lt 3 ]; then sleep 10; fi
+        done
+        todo=$(missing)
+        if [ -n "$todo" ]; then
+          echo "Still missing: $(echo $todo)"
+          grep -rh ^deb /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null || true
+          ls /etc/apt/sources.list.d/ || true
+          echo "::error::Qt system libraries not installable after 3 attempts: $(echo $todo)"
+          exit 1
+        fi
     - name: Install the project
       if: inputs.sync == 'true'
       shell: bash

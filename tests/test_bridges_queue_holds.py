@@ -133,3 +133,35 @@ def test_held_point_reads_code_point(queue_set: QueueSet) -> None:
     )
     until(lambda: queue_set.queue.held, what="the hold")
     assert queue_set.queue.held == {"code": "point"}
+
+
+def test_a_point_hold_keeps_the_place_the_queue_stood_at(queue_set: QueueSet) -> None:
+    """The core turns the queue off at a hold point: the run that reached it is still where the
+    queue stands, so the numbers do not drop to 0 and back (the tag flickered)."""
+    ready(queue_set)
+    queue = queue_set.queue
+    queue_set.fake.show(
+        entries=(make_entry(2), make_entry(3)), on=True, position=1, total=3
+    )
+    until(lambda: (queue.position, queue.total) == (1, 3), what="run 1 of 3")
+    queue_set.fake.show(on=False, position=None, total=None, held=("point", ()))
+    until(lambda: queue.held == {"code": "point"} and not queue.on, what="the hold")
+    assert (queue.position, queue.total) == (1, 3)
+    queue_set.fake.show(on=True, position=1, total=3, held=None)
+    until(lambda: queue.on and not queue.held, what="Continue")
+    assert (queue.position, queue.total) == (1, 3)
+
+
+def test_any_other_hold_or_the_end_of_the_queue_resets_the_place(
+    queue_set: QueueSet,
+) -> None:
+    ready(queue_set)
+    queue = queue_set.queue
+    queue_set.fake.show(entries=(make_entry(2),), on=True, position=1, total=2)
+    until(lambda: queue.position == 1, what="run 1 of 2")
+    queue_set.fake.show(on=False, position=None, total=None, held=("stopped", ()))
+    until(lambda: queue.held == {"code": "stopped"}, what="the hold")
+    assert (queue.position, queue.total) == (0, 0)
+    queue_set.fake.show(held=("point", ()))
+    until(lambda: queue.held == {"code": "point"}, what="a point after a stop")
+    assert (queue.position, queue.total) == (0, 0)  # no run went since: nothing to keep

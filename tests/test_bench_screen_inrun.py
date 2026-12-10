@@ -7,8 +7,9 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
+from nanoapp_core.live.views import Reason
+
 from nanoapp import _bench_fake as bench_fake
-from nanoapp_core.live import Reason
 from tests.bench_screen_support import Make, Screen, ready
 from tests.bridges_support import until
 from tests.item_walk import items_named

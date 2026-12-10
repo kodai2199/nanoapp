@@ -8,11 +8,11 @@ import re
 from dataclasses import replace
 from pathlib import Path
 
+from nanoapp_core.live.views import Problem, SearchView
+from nanoapp_core.search import Found
 from PySide6.QtCore import Qt
 
 from nanoapp import _bench_fake as fake
-from nanoapp_core.live import Problem, SearchView
-from nanoapp_core.search import Found
 from tests.bench_screen_support import Make, accessible, open_add, ready
 from tests.item_walk import walk
 from tests.test_guide_walk import on_a_role_card

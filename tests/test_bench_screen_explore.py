@@ -12,16 +12,16 @@ import threading
 from typing import Any
 
 import pytest
+from nanoapp_core.errors import BenchRefused
+from nanoapp_core.live.views import LimitView, NotSafe, Reason, ZeroView
 from PySide6.QtCore import Qt
 
 from nanoapp import _bench_fake as bench_fake
-from nanoapp_core.live import LimitView, NotSafe, Reason, ZeroView
-from nanoapp_core.errors import BenchRefused
 from tests.bench_screen_support import Make, Screen, accessible, fits, open_add, ready
 from tests.bridges_support import until
 from tests.item_walk import Handle, walk
-from tests.test_bench_screen_leave import at_the_projects, gated, rows, sheet, stuck
 from tests.test_bench_screen_instruments import open_menu, pick
+from tests.test_bench_screen_leave import at_the_projects, gated, rows, sheet, stuck
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 

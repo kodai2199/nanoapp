@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import bench
-from nanoapp_core import live as live_module
-from nanoapp_core.live import NotSafe, Reason
 from nanoapp_core.errors import BenchRefused
+from nanoapp_core.live import LiveBench
+from nanoapp_core.live.views import NotSafe, Reason, RoleView
 
 HERE = Path(__file__).resolve().parent
 
@@ -564,8 +564,8 @@ def test_c8_a_list_at_its_minimum_is_no_reason(make_rig, monkeypatch):
 
 def test_a_role_view_carries_the_field_labels_its_kind_declares(make_rig, monkeypatch):
     labels = {"x": {"en": "In phase"}}
-    real_declares = live_module.LiveBench._declares
-    real_kind = live_module.LiveBench._kind_declared
+    real_declares = LiveBench._declares
+    real_kind = LiveBench._kind_declared
 
     def labelled(spec):
         kinds = tuple(dataclasses.replace(k, field_labels=labels) for k in spec.kinds)
@@ -579,11 +579,8 @@ def test_a_role_view_carries_the_field_labels_its_kind_declares(make_rig, monkey
     def kind_declared(self, name):
         return dataclasses.replace(real_kind(self, name), field_labels=labels)
 
-    monkeypatch.setattr(live_module.LiveBench, "_declares", declares)
-    monkeypatch.setattr(live_module.LiveBench, "_kind_declared", kind_declared)
+    monkeypatch.setattr(LiveBench, "_declares", declares)
+    monkeypatch.setattr(LiveBench, "_kind_declared", kind_declared)
     rig = fix3.lock_rig(make_rig)
     assert rig.role("lockin").field_labels == {"x": {"en": "In phase"}}
-    assert (
-        live_module.RoleView.__dataclass_fields__["field_labels"].default_factory
-        is dict
-    )
+    assert RoleView.__dataclass_fields__["field_labels"].default_factory is dict

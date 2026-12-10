@@ -1,0 +1,599 @@
+"""Lending the bench's instruments to a run, and pausing the live part while a run screen is open."""
+
+import dataclasses
+import logging
+import sys
+import threading
+import time
+import traceback
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+
+from nanoapp_core import bench
+from nanoapp_core.bench import ProjectRole
+from nanoapp_core.errors import BenchRefused
+from nanoapp_core.instruments import State
+from nanoapp_core.live.limits import (
+    _limit_error,
+    _number,
+)
+from nanoapp_core.live.records import _Kept, _Target
+from nanoapp_core.live.views import (
+    Loan,
+)
+from nanoapp_core.runstate import RunResult
+
+log = logging.getLogger("nanoapp.core.live")
+
+
+class _Lent:
+    """A loan in progress: what is lent, and whether it has been given back."""
+
+    def __init__(self, roles: Iterable[str], instruments: Iterable[str]):
+        self.roles = tuple(roles)
+        self.instruments = frozenset(instruments)
+        self.done = False
+        self.expected: str | None = None  # the one run whose readings this loan takes
+        self.unlisten: Callable[[], None] | None = None
+        self.held: list[
+            str
+        ] = []  # the names the bench holds in `Instruments`, until the loan ends
+        self.asked_safe: set[str] = set()  # lent instruments the run asked `safe` of
+        self.after_safe: dict[
+            str, float
+        ] = {}  # role -> last value the run sent after that
+        # what `lend` waits on until the bench runs are over; the end sets it too
+        self.waiting: threading.Event | None = None
+        # the run's name for each lent channel (`sources[0]`) -> the bench's (`sources[2]`)
+        self.names: dict[str, str] = {}
+        self.taken: dict[
+            str, tuple[float | None, str]
+        ] = {}  # channel text -> kept (value, unit)
+
+
+class _Lending:
+    """`pause_live`, `lend`, `reclaim` and what a run tells the bench while it holds a loan."""
+
+    def pause_live(self) -> threading.Event:
+        """End the bench runs and stop the readings, the instruments left connected.
+
+        Refused "busy" while a walk or a zero goes on, "output-not-zero" while a
+        channel the bench set is not at zero, and "in-run" while the instruments are on
+        loan. The event is set once no bench run is open or being begun.
+        """
+        event = threading.Event()
+        with self._lock:
+            self._check_not_closed()
+            if self._loan is not None:
+                raise BenchRefused("in-run")
+            self._check_pausable()
+            self._declare_pause(event)
+        return event
+
+    def _check_pausable(self, taking: Collection[str] = ()) -> None:
+        """Refuse what `pause_live` refuses; caller holds the lock."""
+        if self._zero_state == "running":
+            raise BenchRefused("busy", "zeroing")
+        for role in self._bound():
+            if self._walking(role):
+                raise BenchRefused("busy", role)
+        for role in self._bound():
+            if self._away(role) and (role not in taking or role in self._lost):
+                raise BenchRefused("output-not-zero", (role, self._away_value(role)))
+
+    def _declare_pause(self, event: threading.Event) -> None:
+        """From here no bench run begins (`_rebind` looks again under the lock) and each
+        agent ends its own; `event` is set when none is open. Caller holds the lock."""
+        self._paused = True
+        self._pause_event = event
+        for agent in list(self._agents.values()):
+            agent.wake.set()
+        self._check_paused()
+        self._mark("roles", "ready")
+
+    def resume_live(self) -> None:
+        """Begin the bench runs again and go on with the readings; refused "in-run"
+        while the instruments are on loan (`Loan.give_back` ends that)."""
+        with self._lock:
+            if self._loan is not None:
+                raise BenchRefused("in-run")
+            self._resume()
+
+    def _resume(self) -> None:
+        with self._lock:
+            self._paused = False
+            self._pause_event = None
+            agents = list(self._agents.values())
+            for agent in agents:
+                agent.wake.set()
+            self._mark("roles", "ready")
+
+    def _check_paused(self) -> None:
+        with self._lock:
+            event = self._pause_event
+            if (
+                event is not None
+                and self._paused
+                and all(
+                    a.run_id is None and not a.beginning for a in self._agents.values()
+                )
+            ):
+                event.set()
+
+    def lend(self, roles: Iterable[str], *, timeout: float = 10.0) -> Loan:
+        """Hand the connected instruments of `roles` to a run, and stop using them.
+
+        The bench's runs end, its readings stop and nothing of it begins again until
+        `Loan.give_back` (or `reclaim`); the workers stay connected, so the run never
+        connects. The gap a plain pause had (an agent already past its look at the pause
+        beginning a run after it was declared) is closed in `_rebind`. Refused: "closed",
+        "lent" (a loan is out), "not-bound" (a role), "not-connected" (its instrument),
+        "busy" and "output-not-zero" (as `pause_live`; "busy" "paused" while paused),
+        "busy" with the instrument when a connect, disconnect or replace of a lent
+        instrument is wanted or under way (the check and the loan are one step under the
+        lock, so none can be queued between), and "timeout" when the bench's runs did not
+        end within `timeout` seconds (the bench then goes on as if nothing had happened).
+        Anything else that goes wrong after the loan is declared (an interrupt in the
+        wait included) undoes it before it propagates: a loan is never left abandoned.
+
+        From the declare to the end of the loan the bench holds the lent instruments in
+        `Instruments` (no idle check talks to a lent driver) and releases them once.
+        While lent, the actions that touch a lent instrument or role are refused
+        "in-run", `search` too (a scan may disturb a bus a run measures on). The whole
+        bench is quiet: the readings of the instruments not lent stay stopped too. The
+        run's readings (`run.readings` notices of runs that are not the bench's own)
+        fill the same `RoleView` fields.
+
+        `Runner._recover` reconnecting a lost borrowed instrument to bring it safe stays
+        as it is: it is the safe path, the one place a run connects, and the bench's
+        agents stay paused while it does.
+        """
+        asked = list(dict.fromkeys([roles] if isinstance(roles, str) else roles))
+        event = threading.Event()
+        with self._lock:
+            self._check_not_closed()
+            if self._loan is not None:
+                raise BenchRefused("lent")
+            if self._paused:
+                raise BenchRefused("busy", "paused")
+            bound = self._bound()
+            if not asked:
+                raise BenchRefused("not-bound", "")
+            for role in asked:
+                if role not in bound:
+                    raise BenchRefused("not-bound", role)
+            for role in asked:
+                name = bound[role].instrument
+                if self._state_of(name) is not State.CONNECTED:
+                    raise BenchRefused("not-connected", name)
+            taking = self._check_kept(bound, asked)
+            self._check_pausable(taking)
+            self._check_no_operation({bound[role].instrument for role in asked})
+            loan = _Lent(asked, {bound[role].instrument for role in asked})
+            loan.taken = {bound[role].text: taking[role] for role in taking}
+            loan.waiting = event
+            self._hold_lent(loan)
+            try:
+                self._loan = loan
+                self._readings.clear()  # the run's come in their place
+                self._declare_pause(event)
+            except BaseException:
+                self._end_loan(loan, None)
+                raise
+        try:
+            if not event.wait(timeout):
+                raise BenchRefused("timeout", timeout)
+            with self._lock:
+                if loan.done:  # taken back (`reclaim`) before it was granted
+                    raise BenchRefused("busy", "reclaimed")
+                lent = Loan(
+                    self._loan_bench(loan),
+                    self._instruments,
+                    frozenset(role for role in loan.roles if role in self._accepted),
+                    self._simulated_among(loan.instruments),
+                    lambda result=None, *, not_safe_unknown=(): self._give_back(
+                        loan, result, not_safe_unknown
+                    ),
+                    lambda run_id: self._expect(loan, run_id),
+                    dict(loan.taken),
+                )
+                loan.unlisten = self._instruments.listen(
+                    on_notice=self._on_run_notice, on_request=self._on_run_request
+                )
+        except BaseException:
+            self._end_loan(loan, None)
+            raise
+        return lent
+
+    def _check_kept(
+        self, bound: Mapping[str, _Target], asked: Sequence[str]
+    ) -> dict[str, tuple[float | None, str]]:
+        """A start must use every channel a run left on: refuse "kept" (role, channel text, value,
+        unit) for one it leaves out. Returns `role -> (value, unit)` of those it takes over.
+        Caller holds the lock."""
+        taking = {}
+        for role, target in bound.items():
+            found = self._kept_for(role)
+            if found is None or not found.blocking:
+                continue
+            if role not in asked:
+                raise BenchRefused("kept", (role, target.text, found.value, found.unit))
+            taking[role] = (found.value, found.unit)
+        return taking
+
+    def _check_no_operation(self, names: Iterable[str]) -> None:
+        """Refuse "busy" while a connect, disconnect or replace of one of `names` is wanted
+        or under way (`want` off on a connected instrument is a disconnect on its way).
+        Caller holds the lock."""
+        for name in sorted(names):
+            agent = self._agents.get(name)
+            if agent is None or agent.ops or not agent.want:
+                raise BenchRefused("busy", name)
+
+    def _hold_lent(self, loan: _Lent) -> None:
+        """Hold the lent instruments in `Instruments` until the loan ends. Caller holds the lock."""
+        names = [self._agents[name].iname for name in sorted(loan.instruments)]
+        try:
+            self._instruments.hold(names)
+        except KeyError as error:
+            raise BenchRefused("busy", str(error)) from None
+        loan.held = names
+
+    def _simulated_among(self, names: Iterable[str]) -> frozenset[str]:
+        """The instruments of `names` whose driver is a simulated one. Caller holds the lock."""
+        found = set()
+        for name in names:
+            entry, _, _ = self._lookup(self._file[name].driver)
+            if entry is not None and entry.simulated:
+                found.add(name)
+        return frozenset(found)
+
+    def _loan_bench(self, loan: _Lent) -> bench.Bench:
+        """The bench for the lent roles: limits as `_bindings` would send them, except
+        that a role whose limits are invalid or incomplete and was not accepted has none
+        (the runner then refuses it), and an accepted one keeps the valid limits the
+        user did set. Caller holds the lock."""
+        instruments = {
+            name: dataclasses.replace(item, limits={}, channel_limits={})
+            for name, item in self._file.items()
+            if name in loan.instruments
+        }
+        project: dict[str, ProjectRole] = {}
+        for role in loan.roles:
+            saved = self._entry(role) or ProjectRole()
+            info = self._role_info(role)
+            state = self._limits_state(info)[1]
+            limits = dict(saved.limits)
+            if state == "incomplete":
+                if role in self._accepted:
+                    limits = {
+                        key: value
+                        for key, value in limits.items()
+                        if not _limit_error(key, value)
+                    }
+                else:
+                    limits = {}
+            if info.index is None:
+                project[role] = ProjectRole(saved.channel, limits)
+                loan.names[role] = role
+            else:  # one channel of a list role: back into its list, in order
+                held = project.get(info.role, ProjectRole()).channels
+                item = bench.ProjectChannel(str(saved.channel), limits)
+                project[info.role] = ProjectRole(None, {}, (*held, item))
+                loan.names[f"{info.role}[{len(held)}]"] = role
+        return bench.compose(instruments, bench.ProjectBench(project)).bench
+
+    def reclaim(self, reason: str = "") -> bool:
+        """Take the loan back without its borrower; False when nothing is lent or the loan
+        had already ended (a `give_back` won the race and recorded the ending, not this call).
+
+        For a borrower that never returns. The caller must first have ended the
+        borrower's run or killed its experiment worker: the bench starts reading and
+        setting again at once. Every lent role is recorded not safe ("was in a run that
+        did not end", with `reason` and the last value the readings gave, if any), the
+        bench resumes, the loan's later `give_back` does nothing. `close()` then works as
+        it does with any not-safe output."""
+        with self._lock:
+            loan = self._loan
+            if loan is None or loan.done:
+                return False
+        try:
+            return self._end_loan(loan, None, reclaimed=reason)
+        except Exception:
+            traceback.print_exc(file=sys.stderr)
+        return True  # the ending was taken, and failed half way: nothing is lent
+
+    def _give_back(
+        self,
+        loan: _Lent,
+        result: RunResult | None,
+        not_safe_unknown: Collection[str] = (),
+    ) -> None:
+        """`Loan.give_back`: once, never raising."""
+        try:
+            self._end_loan(loan, result, not_safe_unknown)
+        except Exception:
+            traceback.print_exc(file=sys.stderr)
+
+    def _end_loan(
+        self,
+        loan: _Lent,
+        result: RunResult | None,
+        not_safe_unknown: Collection[str] = (),
+        *,
+        reclaimed: str | None = None,
+    ) -> bool:
+        """End the loan, once; True for the one call that did (the others return False
+        at once). Recording what is known of the outputs may fail; the loan still ends:
+        cleared, the bench resumed, the holds released, in that order."""
+        with self._lock:
+            if loan.done:
+                return False
+            loan.done = True
+            loan.expected = None
+            if loan.waiting is not None:
+                loan.waiting.set()  # a `lend` still waiting stops at once
+            unlisten, loan.unlisten = loan.unlisten, None
+        try:
+            if unlisten is not None:
+                unlisten()
+        finally:
+            try:
+                self._record_end(loan, result, not_safe_unknown, reclaimed)
+            finally:
+                self._finish_loan(loan)
+        return True
+
+    def _expect(self, loan: _Lent, run_id: str) -> None:
+        """`Loan.expect`: the first run named is the loan's run."""
+        if not isinstance(run_id, str) or not run_id:
+            return
+        with self._lock:
+            if not loan.done and loan.expected is None:
+                loan.expected = run_id
+
+    def _record_end(
+        self,
+        loan: _Lent,
+        result: RunResult | None,
+        not_safe_unknown: Collection[str],
+        reclaimed: str | None,
+    ) -> None:
+        """What the bench believes of the lent outputs once the loan is over. A failure
+        here is logged and marks every lent role not safe: the safe side."""
+        try:
+            with self._lock:
+                if reclaimed is not None:
+                    why = "was in a run that did not end"
+                    for role in loan.roles:
+                        self._lose_lent(
+                            role, f"{why}: {reclaimed}" if reclaimed else why
+                        )
+                    return
+                if result is not None:
+                    only = None  # the lent roles the result speaks for: all
+                    if not getattr(result, "started", True):
+                        # the experiment never ran: no channel was touched but those of an
+                        # instrument it was routed a call to, and `safe` was asked of that
+                        safed = set(getattr(result, "safed", ()) or ())
+                        only = {
+                            role
+                            for role in loan.roles
+                            if (target := self._target(role)) is not None
+                            and target.instrument in safed
+                        }
+                    if only is None or only:
+                        if result.safe:
+                            self._note_safe(loan, only)
+                        else:
+                            self._note_not_safe(loan, result.not_safe, only)
+                        self._note_kept(loan, result, only)
+                named = (
+                    {not_safe_unknown}
+                    if isinstance(not_safe_unknown, str)
+                    else set(not_safe_unknown)
+                )
+                for role in loan.roles:
+                    target = self._target(role)
+                    if target is not None and target.instrument in named:
+                        self._lose_lent(role, None)
+        except Exception:
+            traceback.print_exc(file=sys.stderr)
+            with self._lock:
+                for role in loan.roles:
+                    self._lose_lent(role, None)
+
+    def _note_kept(
+        self, loan: _Lent, result: RunResult, only: Collection[str] | None = None
+    ) -> None:
+        """A run that began ended: its lent channels are kept again only if its `safe`
+        reply said so, else clear. A run not safe for some instruments still leaves the
+        channels of the others kept. `only` limits it to those roles. Caller holds the lock."""
+        for role in loan.roles if only is None else only:
+            for key in [k for k, h in self._kept.items() if h.role == role]:
+                del self._kept[key]
+        # a run not safe: only the instruments it did not name are properly kept
+        lost = set() if result.safe else self._unsafe_names(loan, result.not_safe)
+        matched, unmatched = set(), []
+        for binding, item in (getattr(result, "kept", None) or {}).items():
+            role = loan.names.get(binding)  # the run's name: not the bench's
+            if role is None:
+                unmatched.append(binding)
+            target = self._target(role) if role is not None else None
+            if role is None or target is None or not isinstance(item, Mapping):
+                continue
+            if only is not None and role not in only:
+                continue
+            if target.instrument in lost:  # `_note_not_safe` has marked it
+                continue
+            matched.add(role)
+            value = _number(item.get("value"))
+            kind = self._kind_for(role)
+            unit = str(item.get("unit") or (kind.setting[1] if kind.setting else ""))
+            self._kept[(target.instrument, target.channel)] = _Kept(
+                role,
+                target.instrument,
+                target.channel,
+                None if value is None else float(value),
+                unit,
+                result.run,
+                blocking=not self._keep_only(role),
+            )
+            if value is None:
+                self._lost[role] = self._out.get(role)
+            else:
+                self._set_out(role, float(value))
+        if unmatched:
+            # a hold the loan cannot name: which channel it is on is not known, so no
+            # lent role it might be is believed at zero
+            log.warning("a run kept %s, which no lent channel has", sorted(unmatched))
+            for role in loan.roles if only is None else only:
+                if role not in matched:
+                    self._lose_lent(role, None)
+
+    def _lose_lent(self, role: str, why: str | None) -> None:
+        """A lent role is not known to be at zero. Caller holds the lock."""
+        self._lost[role] = self._out.get(role)
+        if why is not None:
+            self._lost_why[role] = why
+
+    def _note_safe(self, loan: _Lent, only: Collection[str] | None = None) -> None:
+        """A run ended safe: each lent role (of `only`, if given) is at its safe state, the
+        value of the last notice after the run asked `safe` if there was one, else zero.
+        Caller holds the lock."""
+        for role in loan.roles if only is None else only:
+            if self._target(role) is not None:
+                self._set_out(role, loan.after_safe.get(role, self._zero_of(role)))
+
+    def _finish_loan(self, loan: _Lent) -> None:
+        try:
+            with self._lock:
+                if self._loan is loan:
+                    self._loan = None
+                    self._resume()
+        finally:
+            with self._lock:
+                held, loan.held = loan.held, []
+            try:
+                if held:
+                    self._instruments.release(held)
+            finally:
+                self._mark("roles", "zero", "ready")
+
+    @staticmethod
+    def _unsafe_names(loan: _Lent, texts: Iterable[str]) -> set[str]:
+        """The lent instruments a not-safe run names (all of them when it names none)."""
+        names: set[str] = set()
+        for text in texts:
+            found = {
+                name
+                for name in loan.instruments
+                if text == name
+                or text.startswith(f"{name}:")
+                or f"({name}:" in text
+                or f"({name})" in text
+            }
+            names |= found or loan.instruments
+        return names or set(loan.instruments)
+
+    def _note_not_safe(
+        self, loan: _Lent, texts: Iterable[str], only: Collection[str] | None = None
+    ) -> None:
+        """A run ended not safe: say, as for an instrument lost with an output up, that
+        its channels are not known to be at zero. The value shown is the last one the
+        run's readings gave. `texts` name the instruments (`m: ...`, `gate (m:a): ...`);
+        one that names none of the lent ones counts for all of them. `only` limits it to
+        those roles. Caller holds the lock."""
+        names = self._unsafe_names(loan, texts)
+        for role in loan.roles if only is None else only:
+            target = self._target(role)
+            if target is not None and target.instrument in names:
+                self._lost[role] = self._out.get(role)
+
+    def _on_run_notice(self, name: str, method: str, params: object) -> None:
+        """`run.readings` of a lent instrument's driver: what the run set and read, shown
+        like the bench's own. Anything else, anything malformed and the bench's own runs
+        (`bench-N`) are ignored, and so is everything once the loan has ended."""
+        if method != "run.readings" or not isinstance(params, dict):
+            return
+        run = params.get("run")
+        if not isinstance(run, str) or not run or run.startswith("bench-"):
+            return
+        items = params.get("readings")
+        if not isinstance(items, list):
+            return
+        changed = False
+        with self._lock:
+            loan = self._loan
+            if loan is None or loan.done or name not in loan.instruments:
+                return
+            if run != loan.expected:  # not named yet, or another run's late notice
+                return
+            for item in items:
+                changed = self._take_reading(loan, name, item) or changed
+        if changed:
+            self._mark("roles", "readings", "zero", "ready")
+
+    def _on_run_request(self, name: str, method: str) -> None:
+        """A request goes to a lent instrument: from the run's `safe`, the notices that
+        come are what the outputs were left at."""
+        if method != "safe":
+            return
+        with self._lock:
+            loan = self._loan
+            if loan is None or loan.done or name not in loan.instruments:
+                return
+            loan.asked_safe.add(name)
+            for role in loan.roles:
+                target = self._target(role)
+                if target is not None and target.instrument == name:
+                    loan.after_safe.pop(role, None)
+
+    def _take_reading(self, loan: _Lent, name: str, item: object) -> bool:
+        """One binding's entry of a `run.readings` notice; True if it changed the view.
+
+        The entry names the kind and the channel, not the binding: it goes to
+        every lent role of `name` that is of that class on that channel."""
+        if not isinstance(item, dict):
+            return False
+        cls, channel = item.get("kind"), item.get("channel")
+        if not isinstance(cls, str):
+            return False
+        changed = False
+        for role in loan.roles:
+            target = self._target(role)
+            if (
+                target is None
+                or not target.usable
+                or target.instrument != name
+                or channel != target.channel
+                or self._role_info(role).kind != cls
+            ):
+                continue
+            changed = self._show_reading(role, item, loan) or changed
+        return changed
+
+    def _show_reading(self, role: str, item: dict, loan: _Lent) -> bool:
+        kind = self._kind_for(role)
+        age = item.get("age")
+        age = float(age) if _number(age) is not None and age >= 0 else 0.0
+        at = time.time() - age
+        changed = False
+        read = item.get("read")
+        known = {quantity for quantity, _, _ in kind.readings}
+        if isinstance(read, dict):
+            for quantity, value in read.items():
+                if quantity in known and (value is None or _number(value) is not None):
+                    self._readings.setdefault(role, {})[quantity] = (
+                        None if value is None else float(value),
+                        at,
+                    )
+                    changed = True
+        sent = item.get("set")
+        if isinstance(sent, dict) and kind.setting is not None:
+            value = _number(sent.get(kind.setting[0]))
+            if value is not None:
+                self._set_out(role, float(value))
+                if self._target(role).instrument in loan.asked_safe:
+                    loan.after_safe[role] = float(value)
+                changed = True
+        return changed

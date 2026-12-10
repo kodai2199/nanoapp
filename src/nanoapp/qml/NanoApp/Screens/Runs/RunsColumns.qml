@@ -20,6 +20,8 @@ Item {
     readonly property real experimentNeed: probe.experimentNeed
     readonly property int whenWidth: probe.whenWidth
     readonly property int columnGap: probe.columnGap
+    // Room kept at the right end of every row, for its menu button.
+    readonly property int rightInset: probe.rightPadding
     readonly property int nameColumn: Math.max(probe.nameBase, nameHead.wanted)
     readonly property int sampleColumn: Math.max(probe.sampleBase, sampleHead.wanted)
     readonly property int pointsColumn: Math.max(probe.pointsBase, pointsHead.wanted)
@@ -217,6 +219,7 @@ Item {
     AppRunRow {
         id: probe
         visible: false
+        hasMenu: true
         width: root.listWidth
         height: 0
         showProject: root.all

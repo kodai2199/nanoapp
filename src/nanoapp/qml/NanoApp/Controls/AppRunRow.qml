@@ -84,7 +84,9 @@ AppRow {
     implicitHeight: Math.max(Theme.controlHeightLarge, cell.implicitHeight + Theme.space2 * 2)
     implicitWidth: Theme.windowMinWidth - Theme.sidebarWidth - Theme.contentPadding * 2
     leftPadding: Theme.space4
-    rightPadding: Theme.space4
+    // The menu button lies over the right end of the row: the last column stops short of it.
+    readonly property int menuRoom: hasMenu ? moreButton.width + Theme.space2 + Theme.space1 : 0
+    rightPadding: Math.max(Theme.space4, menuRoom)
     accessibleTitle: wordsOf.join(", ")
     Layout.fillWidth: true
     Layout.minimumWidth: 0

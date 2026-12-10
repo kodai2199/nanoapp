@@ -95,7 +95,7 @@ Rectangle {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         Layout.leftMargin: Theme.space4
-        Layout.rightMargin: Theme.space4
+        Layout.rightMargin: columns.rightInset
         Layout.preferredHeight: Theme.controlHeight
     }
         Rectangle {

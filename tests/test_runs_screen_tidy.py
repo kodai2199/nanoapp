@@ -904,3 +904,18 @@ def test_the_row_of_the_run_that_is_going_counts_its_points_live(
     other = [i for i, one in enumerate(screen.rows()) if one["ending"] != "running"][0]
     old = screen.items("runRow")[other].item()
     assert cell(old, "points").property("text") == str(screen.rows()[other]["points"])
+
+
+def test_the_menu_button_of_a_filtered_row_never_covers_its_ending(
+    runs_screen: Make,
+) -> None:
+    screen = runs_screen(world)
+    screen.runs.filter = "S2"
+    screen.wait(lambda: names(screen) == ["S2"], "the one run")
+    screen.shown.settle()
+    row = checked(screen.one("runRow").item(), "the row")
+    more = checked(cell(row, "moreButton"), "the menu button")
+    ending = checked(cell(row, "ending"), "the ending")
+    assert scene_x(ending) + ending.width() <= scene_x(more)
+    header = checked(screen.one("runsColumns").item(), "the header")
+    assert scene_x(header) + header.width() <= scene_x(more)

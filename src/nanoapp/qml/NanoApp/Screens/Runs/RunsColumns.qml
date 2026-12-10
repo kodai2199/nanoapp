@@ -42,7 +42,7 @@ Item {
     // A duration is never cut: the column holds the longest (the digits are tabular, so the length says the width).
     readonly property int durationColumn: Math.max(probe.durationBase, durationHead.wanted, Math.ceil(durationProbe.implicitWidth))
     readonly property int experimentMinWidth: Math.ceil(experimentHead.wanted)
-    readonly property int projectMinWidth: Math.ceil(projectWord.implicitWidth)
+    readonly property int projectMinWidth: Math.max(Math.ceil(projectWord.implicitWidth), Math.min(Math.ceil(projectProbe.implicitWidth), Theme.space7 * 2))
     readonly property int projectWant: Math.min(Math.max(Math.ceil(projectProbe.implicitWidth), root.projectMinWidth), Theme.space7 * 4)
     readonly property real projectColumn: root.all ? probe.projectColumn : 0
     readonly property var projectKinds: distinct(Runs.whole, row => row.project)

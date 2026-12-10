@@ -368,6 +368,13 @@ def test_the_shown_names_and_projects_are_distinct_and_no_number_is_cut(
             projects
         )
         assert HEADS[language]["project"] in heads, heads
+        # each project shows whole, or its first word (up to 12 letters, at least 6) whole
+        for project in {row["project"] for row in rows}:
+            head = project[: min(12, max(6, len(project.split()[0])))]
+            assert any(s == project or s.startswith(head) for s in projects), (
+                project,
+                projects,
+            )
     else:
         assert drawn(screen, "project") == []
     for name in ("when", "points", "duration"):

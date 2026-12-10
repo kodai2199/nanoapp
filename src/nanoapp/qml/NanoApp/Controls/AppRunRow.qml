@@ -66,8 +66,11 @@ AppRow {
     // tells; 0 unknown), and what each shows in its column.
     property int nameKeep: 0
     property int projectKeep: 0
-    readonly property string nameShown: elided(nameMetrics, runName, nameKeep, nameColumn)
-    readonly property string projectShown: elided(projectMetrics, projectName, projectKeep, projectColumn)
+    readonly property string nameShown: elided(nameMetrics, runName, nameKeep, nameColumn, 0)
+    readonly property string projectShown: elided(projectMetrics, projectName, projectKeep, projectColumn, projectHead)
+    // Letters of a project's beginning that stay when it is cut: its first word, whole, up to 12
+    // ("Graphene…2026", not "Gra…026"), at least 6.
+    readonly property int projectHead: Math.min(12, Math.max(6, projectName.search(/\s|$/)))
     readonly property int sampleBase: 52
     property int sampleWidth: sampleBase
     readonly property int pointsBase: 44
@@ -128,16 +131,21 @@ AppRow {
     // `text` as it shows in `width`: whole, or cut. Where `keep` (the place it first differs from the
     // most alike other text of the list, 0 when unknown) lies far in, the part from just before it
     // stays and the beginning gives way, so that texts told apart late stay apart; else it is cut in the middle.
-    function elided(metrics, text, keep, width) {
+    // At least `head` letters of the beginning stay with it (the tail draws in from its left when they do not fit; with no part to keep, the end of the text follows them).
+    function elided(metrics, text, keep, width, head) {
         const room = width - 1
         if (metrics.font.pixelSize <= 0 || room <= 0 || metrics.advanceWidth(text) <= room)
             return text
-        const from = Math.max(0, keep - 2)
-        if (from > 0) {
+        const least = metrics.advanceWidth(text.slice(0, head) + "…")
+        for (let from = Math.max(0, keep - 2); from > 0 && from <= keep; from++) {
             const tail = text.slice(from)
             const left = room - metrics.advanceWidth(tail)
-            if (left >= metrics.advanceWidth("…"))
+            if (left >= least)
                 return metrics.elidedText(text.slice(0, from), Qt.ElideRight, left) + tail
+        }
+        if (head > 0 && metrics.advanceWidth(text.slice(0, head) + "…") <= room) {
+            const start = text.slice(0, head)
+            return start + metrics.elidedText(text.slice(head), Qt.ElideLeft, room - metrics.advanceWidth(start))
         }
         return metrics.elidedText(text, Qt.ElideMiddle, room)
     }
@@ -150,12 +158,14 @@ AppRow {
     readonly property real spare: Math.max(0, fixedRoom - whenWidth - whenMargin - nameLeast - sampleWidth
         - (pointsOn ? pointsWidth : 0) - durationWidth - columnGap * gapCount - parametersFloor - projectLeast
         - endingSingle - experimentFloor)
-    // The name takes its width first (up to its widest, `nameCap`), then the project (a share of
-    // what is left, up to its widest), then the ending and the experiment share the rest, the
-    // parameters getting what remains.
-    readonly property real nameExtra: Math.max(0, Math.min(Math.min(nameNeed, nameCap) - nameLeast, spare))
+    // The name and the project share what lies above their least (each up to its widest, the name up to
+    // `nameCap`; one that does not want its half leaves it to the other); then the ending and the
+    // experiment share the rest, the parameters getting what remains.
+    readonly property real nameMore: Math.max(0, Math.min(nameNeed, nameCap) - nameLeast)
+    readonly property real projectMore: hasProject ? Math.max(0, projectWidth - projectMinWidth) : 0
+    readonly property real nameExtra: Math.min(nameMore, Math.max(spare / 2, spare - projectMore))
     readonly property real nameColumn: Math.ceil(nameLeast + nameExtra)
-    readonly property real projectExtra: hasProject ? Math.max(0, Math.min(projectWidth - projectMinWidth, (spare - nameExtra) * 0.4)) : 0
+    readonly property real projectExtra: Math.min(projectMore, Math.max(0, spare - nameExtra))
     readonly property real projectColumn: hasProject ? Math.ceil(projectMinWidth + projectExtra) : 0
     // What the ending and the experiment share (their least included).
     readonly property real room: spare - nameExtra - projectExtra + endingSingle + experimentFloor

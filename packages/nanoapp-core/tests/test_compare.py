@@ -7,13 +7,12 @@ from pathlib import Path
 
 import matplotlib.image
 import pytest
-
 from nanoapp_core import compare as compare_module
 from nanoapp_core import export as export_module
 from nanoapp_core import palette
 from nanoapp_core.compare import compare, legend, shared_plots, write_csv, write_png
-from nanoapp_core.record import RecordWriter
 from nanoapp_core.errors import Refused
+from nanoapp_core.record import RecordWriter
 from nanoapp_core.table import StoredRun, open_run, seal
 
 STARTED = "2026-11-28T13:02:13.512+00:00"

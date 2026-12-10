@@ -10,9 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 import nanoapp_core
+import pytest
 
 CORE = Path(nanoapp_core.__file__).parent
 MODULES = sorted(p.stem for p in CORE.glob("*.py") if p.stem != "__init__")

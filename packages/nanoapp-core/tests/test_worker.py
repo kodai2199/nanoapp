@@ -13,7 +13,6 @@ import uuid
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core.worker import (
     Hello,
     WorkerDied,
@@ -22,8 +21,8 @@ from nanoapp_core.worker import (
     WorkerTimeout,
     worker_command,
 )
-from nanoapp_sdk.transport import protocol as _protocol
 from nanoapp_sdk.tooling.manifest import spec_from_data
+from nanoapp_sdk.transport import protocol as _protocol
 from nanoapp_sdk.transport.protocol import RemoteError
 
 WAIT = 5.0

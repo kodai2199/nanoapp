@@ -10,9 +10,8 @@ import threading
 from pathlib import Path
 
 import pytest
-
-from nanoapp_core.live import LiveBench
 from nanoapp_core.errors import BenchRefused
+from nanoapp_core.live import LiveBench
 
 HERE = Path(__file__).resolve().parent
 
@@ -116,7 +115,9 @@ def test_a_give_back_that_won_the_race_is_not_a_reclaim(
     seam.release.set()
     thread.join(WAIT)
     assert [reclaimed for _, reclaimed in seam.calls] == [None]  # one record: its
-    assert not rig.live._lost_why  # no "run that did not end" on a run that did
+    assert (
+        not rig.live._levels.has_lost_reasons()
+    )  # no "run that did not end" on a run that did
     assert not rig.view().lent
 
 

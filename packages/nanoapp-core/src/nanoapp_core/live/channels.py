@@ -10,7 +10,6 @@ from nanoapp_core.bench import ProjectRole
 from nanoapp_core.errors import BenchRefused
 from nanoapp_core.instruments import State
 from nanoapp_core.live.limits import (
-    _MAX_STEP_DELAY,
     _below_output,
     _Invalid,
     _parse_limit,
@@ -46,13 +45,15 @@ class _Binding:
             if current.channel == text:
                 return
             self._check_still(role)
-            if self._away(role):
-                raise BenchRefused("output-not-zero", (role, self._away_value(role)))
+            if self._levels.away(role):
+                raise BenchRefused(
+                    "output-not-zero", (role, self._levels.away_value(role))
+                )
             previous = self._target(role)
             before = dict(self._project)
             self._project[role] = dataclasses.replace(current, channel=text)
             self._save_project(before)
-            self._forget([role])
+            self._levels.forget([role])
             touched = {previous.instrument} if previous is not None else set()
             touched.add(name)
             agents = [self._agents[n] for n in touched if n in self._agents]
@@ -189,12 +190,14 @@ class _Binding:
             self._check_list_free(role)
             self._check_list_settled(role, names)
             gone = names[index]
-            found = self._kept_for(gone)
+            found = self._levels.kept_for(gone)
             if found is not None and found.blocking:
                 target = self._target(gone)
                 raise BenchRefused("kept", (gone, target.text, found.value, found.unit))
-            if self._away(gone):
-                raise BenchRefused("output-not-zero", (gone, self._away_value(gone)))
+            if self._levels.away(gone):
+                raise BenchRefused(
+                    "output-not-zero", (gone, self._levels.away_value(gone))
+                )
             held = self._project[role]
             items = held.channels[:index] + held.channels[index + 1 :]
             moves = {i: i - (i > index) for i in range(len(names)) if i != index}
@@ -255,26 +258,7 @@ class _Binding:
         self._save_project(before)
         old = {f"{role}[{i}]": f"{role}[{new}]" for i, new in moves.items()}
 
-        def carried(table: dict) -> dict:
-            kept = {k: v for k, v in table.items() if not k.startswith(f"{role}[")}
-            kept.update({old[k]: v for k, v in table.items() if k in old})
-            return kept
-
-        self._out = carried(self._out)
-        self._lost = carried(self._lost)
-        self._lost_why = carried(self._lost_why)
-        self._readings = carried(self._readings)
-        self._warned = carried(self._warned)
-        self._accepted = {
-            old.get(r, r)
-            for r in self._accepted
-            if r in old or not r.startswith(f"{role}[")
-        }
-        self._kept = {
-            key: (dataclasses.replace(h, role=old[h.role]) if h.role in old else h)
-            for key, h in self._kept.items()
-            if h.role in old or not h.role.startswith(f"{role}[")
-        }
+        self._levels.renumber(role, old)
         for agent in self._agents.values():
             with agent.plock:
                 for table in (agent.walk_errors, agent.zero_failed):
@@ -312,12 +296,14 @@ class _Binding:
                         error.args[0] if len(error.args) == 1 else error.args,
                     ) from None
             self._check_still(role)
-            out = self._out.get(role)
-            if value is None and self._away(role):
-                raise BenchRefused("output-not-zero", (role, self._away_value(role)))
+            out = self._levels.out_of(role)
+            if value is None and self._levels.away(role):
+                raise BenchRefused(
+                    "output-not-zero", (role, self._levels.away_value(role))
+                )
             if _below_output(self._kind_for(info.name), limit, value, out) or (
                 out is None  # lost, level not known: no bound can be checked against it
-                and role in self._lost
+                and self._levels.is_lost(role)
                 and limit == self._kind_for(info.name).bound
                 and value is not None
             ):
@@ -331,56 +317,9 @@ class _Binding:
             self._store_limits(info, limits)
             self._save_project(before)
             if self._limits_state(info)[1] == "set":
-                self._accepted.discard(role)
-                self._warned.pop(role, None)
+                self._levels.settle(role)
             target = self._target(role)
             agent = self._agents.get(target.instrument) if target else None
         if agent is not None:
             agent.wake.set()
         self._notify.mark("roles", "ready")
-
-    def warn(self, role: str) -> None:
-        """Start the countdown before working without limits is accepted."""
-        with self._lock:
-            self._life.check_open()
-            info = self._role_info(role)
-            self._check_lent_role(role)
-            self._check_still(role)
-            limits, state = self._limits_state(info)
-            for limit in limits:
-                if limit.error:  # no way round a value the bench refuses
-                    raise BenchRefused("invalid", (limit.error, _MAX_STEP_DELAY))
-            if state in ("set", "not-needed"):
-                raise BenchRefused("limits-set", role)
-            if role in self._accepted:
-                return  # accepted already: nothing to count down
-            self._warned[role] = self._clock()
-        self._notify.mark("roles")
-
-    def accept(self, role: str) -> None:
-        """Accept working without limits, once `warning_seconds` have passed since `warn`."""
-        with self._lock:
-            self._life.check_open()
-            info = self._role_info(role)
-            self._check_lent_role(role)
-            self._check_still(role)
-            started = self._warned.get(role)
-            if started is None:
-                raise BenchRefused("not-warned", role)
-            if self._limits_state(info)[1] in ("set", "not-needed"):
-                self._warned.pop(role, None)
-                raise BenchRefused("limits-set", role)
-            left = self._warning_seconds - (self._clock() - started)
-            if left > 0:
-                raise BenchRefused("too-early", left)
-            del self._warned[role]
-            self._accepted.add(role)
-        self._notify.mark("roles", "ready")
-
-    def cancel_warning(self, role: str) -> None:
-        """Drop the 10-second warning of a role that was asked to work without limits."""
-        with self._lock:
-            self._role_info(role)
-            self._check_still(role)
-            self._warned.pop(role, None)
-        self._notify.mark("roles")

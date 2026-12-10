@@ -29,7 +29,7 @@ from nanoapp_core.live.instruments import _Instrumenting
 from nanoapp_core.live.loans import _Lending
 from nanoapp_core.live.model import _Model
 from nanoapp_core.live.view import _Viewing
-from nanoapp_core.live.views import NotSafe
+from nanoapp_core.live.views import KeptChannel, NotSafe
 from nanoapp_core.live.walk import _Walking
 from nanoapp_core.live.zero import _Zeroing
 
@@ -55,8 +55,26 @@ class LiveBench(
     (`_kind_for`, `_zero_of`, `_kept_for`, `_set_out`, `_clear_kept`, ...): what it needs
     is computed before the `plock` is taken, or read from the agent, which its own thread owns."""
 
+    def kept(self) -> list[KeptChannel]:
+        """The channels a run left on that the bench has not taken back, for the quit
+        question; a kind that only keeps is left out (it is always in that state)."""
+        return self._levels.kept()
+
+    def warn(self, role: str) -> None:
+        """Start the countdown before working without limits is accepted."""
+        return self._levels.warn(role)
+
+    def accept(self, role: str) -> None:
+        """Accept working without limits, once `warning_seconds` have passed since `warn`."""
+        return self._levels.accept(role)
+
+    def cancel_warning(self, role: str) -> None:
+        """Drop the 10-second warning of a role that was asked to work without limits."""
+        return self._levels.cancel_warning(role)
+
     def _wire_parts(self) -> None:
         """Tell each part which others it calls."""
+        self._levels.wire(bench=self)
 
     @property
     def instruments(self) -> Instruments:
@@ -120,8 +138,7 @@ class LiveBench(
         with self._lock:
             self._paused = False
             self._pause_event = None
-            self._accepted.clear()  # an acceptance ends with the bench
-            self._warned.clear()
+            self._levels.end_notices()
             current = self._search
         searching: list[threading.Thread] = []
         if current is not None:
@@ -148,7 +165,7 @@ class LiveBench(
                                 role,
                                 text,
                                 "did not finish in time",
-                                self._out.get(role),
+                                self._levels.out_of(role),
                                 self._unit_of(role),
                             )
                         )

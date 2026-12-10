@@ -12,8 +12,8 @@ import threading
 from pathlib import Path
 
 import pytest
-
-from nanoapp_core import analyses, runner as runner_module, table
+from nanoapp_core import analyses, table
+from nanoapp_core import runner as runner_module
 from nanoapp_core.errors import StoppedBeforeStart
 from nanoapp_core.record import read_record
 from nanoapp_core.runner import SaveTo

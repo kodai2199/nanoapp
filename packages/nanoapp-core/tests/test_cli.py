@@ -13,17 +13,16 @@ import uuid
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core import cli
 from nanoapp_core.bench import (
+    Instrument,
     ProjectBench,
     ProjectRole,
-    Instrument,
-    save_project,
     save_instruments,
+    save_project,
 )
 from nanoapp_core.record import RUN_FILE, read_json
-from nanoapp_core.runstate import RunState, RunResult
+from nanoapp_core.runstate import RunResult, RunState
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -1125,7 +1124,7 @@ def test_the_example_files_run_the_transfer_curve_on_the_simulated_source_meter(
 
 
 def test_a_failed_export_is_printed_and_logged_and_leaves_the_exit_code(env, tmp_path):
-    from nanoapp_core.datafolder import Settings, DataFolder
+    from nanoapp_core.datafolder import DataFolder, Settings
 
     datafolder = DataFolder(tmp_path / "data")
     user = datafolder.create_user("Giulio")

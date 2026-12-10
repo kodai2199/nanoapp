@@ -2,6 +2,7 @@
 kept, renames, zero, the kept blocker by picks, kinds with a zero of their own, the lock."""
 
 import dataclasses
+import functools
 import importlib.util
 import threading
 from pathlib import Path
@@ -288,7 +289,7 @@ def test_an_unknown_role_or_binding_has_no_zero(make_rig):
 # 7: the model is read under its lock
 
 
-@pytest.mark.parametrize("read", ["_kept_for", "_kind_for"])
+@pytest.mark.parametrize("read", ["_levels.kept_for", "_kind_for"])
 def test_reading_the_model_waits_for_its_lock(make_rig, read):
     bench_ = lock_rig(make_rig)
     live = bench_.live
@@ -300,7 +301,7 @@ def test_reading_the_model_waits_for_its_lock(make_rig, read):
             release.wait(10)
 
     def reader():
-        getattr(live, read)("lockin")
+        functools.reduce(getattr, read.split("."), live)("lockin")
         done.set()
 
     holder = threading.Thread(target=hold)

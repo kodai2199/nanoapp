@@ -36,7 +36,7 @@ class _Viewing:
             if (
                 self._cache is None
                 or self._cache_version != self._notify.version
-                or self._warned
+                or self._levels.has_warnings()
                 or self._timed()
             ):
                 self._cache = self._build()
@@ -80,7 +80,8 @@ class _Viewing:
         """Every channel not known to be at zero: the zero's failures, then the lost."""
         found = list(self._zero_not_safe)
         seen = {entry.role for entry in found}
-        for role, value in self._lost.items():
+        for role in self._levels.lost_roles():
+            value = self._levels.lost_value(role)
             if role in seen:
                 continue
             target = self._target(role)
@@ -89,7 +90,7 @@ class _Viewing:
                 NotSafe(
                     role,
                     text,
-                    self._lost_why.get(role, "lost"),
+                    (self._levels.lost_reason(role) or "lost"),
                     value,
                     self._unit_of(role),
                 )
@@ -347,7 +348,7 @@ class _Viewing:
         limits, state = self._limits_state(info)
         if any(limit.error for limit in limits):
             return "no-limits", info.name
-        if state in ("none", "incomplete") and info.name not in self._accepted:
+        if state in ("none", "incomplete") and not self._levels.is_accepted(info.name):
             return "no-limits", info.name
         return None
 
@@ -369,20 +370,22 @@ class _Viewing:
             else:
                 channel = target.text
         limits, state = self._limits_state(info)
-        warned = self._warned.get(info.name)
+        warned = self._levels.warned_at(info.name)
         remaining = None
         if warned is not None:
-            remaining = max(0.0, self._warning_seconds - (self._clock() - warned))
+            remaining = max(
+                0.0, self._levels.warning_seconds - (self._clock() - warned)
+            )
         live = (
             channel is not None and self._state_of(target.instrument) is State.CONNECTED
         )
-        values = self._readings.get(info.name, {}) if live else {}
+        values = (self._levels.readings_of(info.name) or {}) if live else {}
         readings = tuple(
             ReadingView(name, unit, *values.get(name, (None, None)))
             for name, unit, _ in kind.readings
         )
         why = self._why_not_set(info)
-        kept = self._kept_for(info.name) if channel is not None else None
+        kept = self._levels.kept_for(info.name) if channel is not None else None
         walk = None
         agent = self._agents.get(target.instrument) if channel is not None else None
         if agent is not None:
@@ -403,7 +406,7 @@ class _Viewing:
             missing=missing,
             limits=limits,
             limits_state=state,
-            accepted=info.name in self._accepted,
+            accepted=self._levels.is_accepted(info.name),
             warning_remaining=remaining,
             readings=readings,
             setting=(
@@ -412,7 +415,7 @@ class _Viewing:
             can_set=why is None,
             cannot_set_why=why[0] if why else None,
             walk=walk,
-            output=self._out.get(info.name) if channel is not None else None,
+            output=self._levels.out_of(info.name) if channel is not None else None,
             kind_methods=self._bound_methods(info, target) if channel else None,
             role=info.role or info.name,
             index=info.index,
@@ -438,6 +441,6 @@ class _Viewing:
     def _note_lost(self, name: str) -> None:
         """An instrument was lost: say so for every channel it left away from zero."""
         for role in self._roles_on(name):
-            value = self._out.get(role)
-            if self._off(role, value):
-                self._lost[role] = value
+            value = self._levels.out_of(role)
+            if self._levels.off(role, value):
+                self._levels.lose(role)

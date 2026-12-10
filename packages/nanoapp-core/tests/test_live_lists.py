@@ -526,7 +526,7 @@ def test_b5_a_not_safe_channel_carries_the_unit_of_its_kind(make_rig):
     until(lambda: rig.role("sources[1]").output == 0.3, "the set")
     until(lambda: rig.role("sources[1]").walk is None, "the walk to end")
     with rig.live._lock:
-        rig.live._lost["sources[1]"] = 0.3
+        rig.live._levels.lose("sources[1]")  # its value 0.3 stands
         shown = rig.live._not_safe()
     (one,) = shown
     assert (one.role, one.value, one.unit) == ("sources[1]", 0.3, "V")

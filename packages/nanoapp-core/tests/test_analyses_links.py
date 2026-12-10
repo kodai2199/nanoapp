@@ -6,7 +6,6 @@ import time
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core import analyses, tidy
 from nanoapp_core.record import Input
 

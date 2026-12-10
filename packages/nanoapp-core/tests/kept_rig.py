@@ -7,8 +7,8 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-from nanoapp_core.runner import Runner, SaveTo, RunSettings
 from nanoapp_core.errors import Refused
+from nanoapp_core.runner import Runner, RunSettings, SaveTo
 
 HERE = Path(__file__).resolve().parent
 

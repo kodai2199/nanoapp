@@ -11,11 +11,10 @@ import time
 from pathlib import Path
 
 import pytest
-
+from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import State
 from nanoapp_core.record import JOURNAL
 from nanoapp_core.runstate import RunState
-from nanoapp_core.errors import Refused
 from nanoapp_core.table import open_run
 
 HERE = Path(__file__).resolve().parent

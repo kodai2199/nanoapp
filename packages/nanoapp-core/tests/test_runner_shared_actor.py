@@ -9,7 +9,6 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core import bench
 from nanoapp_core import runstate as rs
 from nanoapp_core.actor import Actor

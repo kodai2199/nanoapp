@@ -86,8 +86,10 @@ class _Zeroing:
                             if role not in failed:  # a failed walk stays flagged
                                 zero = self._zero_of(role, binding["kind"])
                                 a.last_set[role] = zero
-                                self._set_out(role, zero)
-                            self._clear_kept(role)  # the run's hold is over either way
+                                self._levels.set_out(role, zero)
+                            self._levels.clear_kept(
+                                role
+                            )  # the run's hold is over either way
                         a.due[role] = self._clock() + float(
                             binding["limits"].get("step_delay") or 0.0
                         )
@@ -109,7 +111,7 @@ class _Zeroing:
                 role,
                 self._channel_text(role, a),
                 reason,
-                self._out.get(role),
+                self._levels.out_of(role),
                 self._unit_of(role),
             )
             for role, reason in failed.items()
@@ -129,8 +131,8 @@ class _Zeroing:
         if level != zero:
             return False
         a.last_set[role] = zero
-        self._set_out(role, zero)  # clears it from the lost
-        self._clear_kept(role)
+        self._levels.set_out(role, zero)  # clears it from the lost
+        self._levels.clear_kept(role)
         return True
 
     def _call_timeout(self, a: _Agent) -> float:
@@ -166,12 +168,12 @@ class _Zeroing:
         a.zero_active = False
         with self._lock:
             roles = self._roles_on(a.name)
-            values = {role: self._out.get(role) for role in roles}
+            values = {role: self._levels.out_of(role) for role in roles}
         report = []
         for role in roles:
             if role in failed:
                 reason = failed[role]
-            elif self._off(role, values[role]):
+            elif self._levels.off(role, values[role]):
                 reason = "lost"
             else:
                 continue

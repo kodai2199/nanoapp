@@ -9,7 +9,6 @@ import time
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core import updates
 
 pytestmark = pytest.mark.xdist_group("handover")

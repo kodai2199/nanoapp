@@ -16,8 +16,8 @@ import time
 from pathlib import Path
 
 from nanoapp_core import bench
-from nanoapp_core.runstate import RunState
 from nanoapp_core.runner import Runner
+from nanoapp_core.runstate import RunState
 
 REPO = Path(__file__).resolve().parents[3]
 PLUGINS = [REPO / "plugins", Path(__file__).resolve().parent / "plugins"]

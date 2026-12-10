@@ -231,9 +231,9 @@ class _Walking:
 
     def _clear_readings(self, a: _Agent) -> None:
         with self._lock:
-            roles = [r for r in self._readings if self._on(r, a)]
+            roles = [r for r in self._levels.reading_roles() if self._on(r, a)]
             for role in roles:
-                del self._readings[role]
+                self._levels.drop_readings([role])
         if roles:
             self._notify.mark("readings")
 
@@ -365,19 +365,8 @@ class _Walking:
                 or self._paused
             ):
                 return  # the role moved, or the bench paused, while it answered
-            self._readings[role] = values
+            self._levels.set_readings(role, values)
         self._notify.mark("readings")
-
-    def _set_out(self, role: str, value: float) -> None:
-        with self._lock:
-            self._out[role] = value
-            if value == self._zero_of(role):
-                self._lost.pop(role, None)
-                self._lost_why.pop(role, None)
-                self._zero_not_safe = [
-                    entry for entry in self._zero_not_safe if entry.role != role
-                ]
-        self._notify.mark("roles", "zero", "ready")
 
     def _walking(self, role: str) -> bool:
         """The role has a walk (by hand, stopping or zeroing) in progress."""
@@ -394,7 +383,7 @@ class _Walking:
         if walk.plan is not None:
             _, delta, steps, done = walk.plan
             return 0 if delta == 0 and done == 0 else steps - done
-        start = a.last_set.get(role, self._out.get(role))
+        start = a.last_set.get(role, self._levels.out_of(role))
         if start is None:
             return 1
         delta = walk.target - start
@@ -521,9 +510,9 @@ class _Walking:
         start, delta, steps, done = walk.plan
         if delta == 0 and done == 0:  # already there: nothing to send
             a.last_set[role] = walk.target
-            self._set_out(role, walk.target)
+            self._levels.set_out(role, walk.target)
             if walk.takes_over or walk.target == self._zero_of(role):
-                self._clear_kept(role)
+                self._levels.clear_kept(role)
             return False
         done += 1
         value = walk.target if done == steps else start + delta * done / steps
@@ -537,10 +526,12 @@ class _Walking:
         a.last_set[role] = value
         a.due[role] = self._clock() + float(limits.get("step_delay") or 0.0)
         walk.plan[3] = done
-        self._set_out(role, value)
+        self._levels.set_out(role, value)
         if walk.takes_over or (done == steps and walk.target == self._zero_of(role)):
             walk.takes_over = False
-            self._clear_kept(role)  # the bench owns the value now, or it is at zero
+            self._levels.clear_kept(
+                role
+            )  # the bench owns the value now, or it is at zero
         self._read_role(a, role)
         return done < steps
 
@@ -549,9 +540,7 @@ class _Walking:
         believed where it was. A zero that reaches it clears it (`_set_out`)."""
         reason = getattr(error, "message", None) or str(error) or type(error).__name__
         with self._lock:
-            self._lost[role] = None
-            self._lost_why[role] = reason
-            self._out.pop(role, None)
+            self._levels.lose_unknown(role, reason)
         a.last_set.pop(role, None)
         self._notify.mark("roles", "zero", "ready")
 
@@ -606,9 +595,13 @@ class _Walking:
                 else:
                     acted = False
             if not acted:
-                if not self._away(role):  # a level not known is away: walked back
-                    if self._out.get(role) is not None:
-                        self._clear_kept(role)  # already at zero: nothing to walk
+                if not self._levels.away(
+                    role
+                ):  # a level not known is away: walked back
+                    if self._levels.out_of(role) is not None:
+                        self._levels.clear_kept(
+                            role
+                        )  # already at zero: nothing to walk
                     return
                 if self._state_of(target.instrument) is not State.CONNECTED:
                     raise BenchRefused("not-connected", target.instrument)

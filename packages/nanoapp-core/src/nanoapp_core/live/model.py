@@ -14,17 +14,17 @@ from nanoapp_core import bench, search
 from nanoapp_core.bench import BenchError, ProjectRole
 from nanoapp_core.errors import BenchRefused
 from nanoapp_core.instruments import Instruments, Status
+from nanoapp_core.live.levels import Levels
 from nanoapp_core.live.life import Lifecycle
 from nanoapp_core.live.limits import (
     _limit_error,
 )
 from nanoapp_core.live.loans import _Lent
 from nanoapp_core.live.notify import Notifier
-from nanoapp_core.live.records import _Kept, _RoleInfo, _Target
+from nanoapp_core.live.records import _RoleInfo, _Target
 from nanoapp_core.live.registry import Registry
 from nanoapp_core.live.views import (
     BenchView,
-    KeptChannel,
     NotSafe,
     Problem,
 )
@@ -58,7 +58,6 @@ class _Model:
         self._bench_path = Path(bench_path)
         self._seed = list(seed)
         self._read_every = read_every
-        self._warning_seconds = warning_seconds
         self._clock = clock
         self._env = dict(env or {})
         self._wait = wait or (lambda event, seconds: event.wait(seconds))
@@ -76,16 +75,6 @@ class _Model:
         self._kinds: dict[str, KindSpec] = {}
         self._status: dict[str, Status] = {}
         self._agents: dict[str, _Agent] = {}
-        self._readings: dict[str, dict[str, tuple[float | None, float]]] = {}
-        self._out: dict[str, float] = {}  # role -> the last voltage the bench set
-        self._lost: dict[
-            str, float | None
-        ] = {}  # role -> its value when the instrument was lost (None: not known)
-        self._lost_why: dict[str, str] = {}  # role -> why, when not just "lost"
-        # (instrument, channel) -> what a run left on there (M6.4 D6)
-        self._kept: dict[tuple[str, str | None], _Kept] = {}
-        self._accepted: set[str] = set()
-        self._warned: dict[str, float] = {}
         self._search: search.Search | None = None
         self._searching = False
         self._found: list[search.Found] = []
@@ -115,6 +104,7 @@ class _Model:
             plugins=plugins,
             simulated=simulated,
         )
+        self._levels = Levels(self._lock, warning_seconds=warning_seconds)
         self._wire_parts()
 
     def open(self) -> None:
@@ -311,15 +301,6 @@ class _Model:
         a kind that declares none). An unknown role or binding raises: it is a bug."""
         return self._kind_for(role, name).zero
 
-    def _off(self, role: str, value: float | None) -> bool:
-        """A value the bench set that is not the role's zero; a kind that only holds has
-        none to be away from."""
-        return (
-            value is not None
-            and not self._keep_only(role)
-            and value != self._zero_of(role)
-        )
-
     def _target(self, role: str) -> _Target | None:
         entry = self._entry(role)
         if entry is None or entry.channel is None:
@@ -435,15 +416,10 @@ class _Model:
             if self._walking(role):
                 raise BenchRefused("busy", role)
         for role in roles:
-            if self._away(role):
-                raise BenchRefused("output-not-zero", (role, self._away_value(role)))
-
-    def _away(self, role: str) -> bool:
-        """The role's channel is not known to be at zero: it was set away from zero, or a
-        run left it not safe (`_lost`, whatever the last value known). Caller holds the lock."""
-        if self._keep_only(role):  # a kind that only keeps is never away
-            return False
-        return role in self._lost or self._off(role, self._out.get(role))
+            if self._levels.away(role):
+                raise BenchRefused(
+                    "output-not-zero", (role, self._levels.away_value(role))
+                )
 
     def _keep_only(self, role: str) -> bool:
         """The role's kind ends only by "keep": it is always in that state, as Raw is."""
@@ -452,49 +428,3 @@ class _Model:
         except BenchRefused:
             return False
         return bool(ends) and "zero" not in ends
-
-    def _kept_for(self, role: str) -> _Kept | None:
-        """What a run left the role's channel at, while it stays kept. Caller holds the lock."""
-        with self._lock:
-            target = self._target(role)
-            if target is None:
-                return None
-            return self._kept.get((target.instrument, target.channel))
-
-    def _clear_kept(self, role: str) -> None:
-        """The channel is not kept any more: the bench owns its value again."""
-        with self._lock:
-            for key in [k for k, h in self._kept.items() if h.role == role]:
-                del self._kept[key]
-        self._notify.mark("roles", "ready")
-
-    def kept(self) -> list[KeptChannel]:
-        """The channels a run left on that the bench has not taken back, for the quit
-        question; a kind that only keeps is left out (it is always in that state)."""
-        with self._lock:
-            return sorted(
-                (
-                    KeptChannel(h.instrument, h.channel, h.value, h.unit, h.run, h.role)
-                    for h in self._kept.values()
-                    if h.blocking
-                ),
-                key=lambda h: (h.instrument, h.channel or ""),
-            )
-
-    def _away_value(self, role: str) -> float | None:
-        """The value to name for a role `_away` says is not at zero; None when unknown."""
-        for value in (self._out.get(role), self._lost.get(role)):
-            if self._off(role, value):
-                return value
-        return None
-
-    def _forget(self, roles: Sequence[str]) -> None:
-        """Roles whose channel changes or goes: what is known of them ends, except that
-        a role not safe stays so until a zero reaches it (the callers refuse first)."""
-        for role in roles:
-            self._accepted.discard(role)
-            self._warned.pop(role, None)
-            self._readings.pop(role, None)
-            self._out.pop(role, None)
-            for key in [k for k, h in self._kept.items() if h.role == role]:
-                del self._kept[key]

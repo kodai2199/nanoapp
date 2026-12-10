@@ -4,7 +4,6 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core import bench
 
 LIST = """\
@@ -144,8 +143,8 @@ def _write(tmp_path, text):
 # blockers per role shape (R4)
 
 from nanoapp_core import plugins  # noqa: E402
-from nanoapp_core.experiments import blockers  # noqa: E402
 from nanoapp_core.errors import Blocker  # noqa: E402
+from nanoapp_core.experiments import blockers  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(
     "experiments_helpers", Path(__file__).with_name("test_experiments.py")

@@ -7,10 +7,9 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core import analyses, bench, table
 from nanoapp_core.record import Inputs, read_record
-from nanoapp_core.runner import Runner, SaveTo, RunSettings
+from nanoapp_core.runner import Runner, RunSettings, SaveTo
 from nanoapp_core.runstate import RunState
 
 pytestmark = pytest.mark.xdist_group("real-plugins")

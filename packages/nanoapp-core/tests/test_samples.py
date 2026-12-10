@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core import record, samples
 
 

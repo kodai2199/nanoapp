@@ -7,14 +7,13 @@ import logging
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core.settings import (
-    LOG_FILE,
     DAMAGED_SUFFIX,
+    LOG_FILE,
     SETTINGS_FILE,
     AppSettings,
-    is_damaged,
     instruments_path,
+    is_damaged,
     keep_damaged_copy,
     load_settings,
     plugin_folders,

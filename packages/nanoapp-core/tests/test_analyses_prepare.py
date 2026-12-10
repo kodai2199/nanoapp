@@ -7,7 +7,6 @@ import time
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core import analyses
 
 _spec = importlib.util.spec_from_file_location(

@@ -10,9 +10,9 @@ import time
 from pathlib import Path
 
 import pytest
+from nanoapp_core.errors import BenchRefused, Refused
 from nanoapp_core.instruments import Instruments
 from nanoapp_core.live import LiveBench
-from nanoapp_core.errors import BenchRefused, Refused
 from nanoapp_core.runstate import RunResult, RunState
 
 HERE = Path(__file__).resolve().parent

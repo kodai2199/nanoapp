@@ -7,14 +7,13 @@ import time
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core import analyses, instruments, samples, table
 from nanoapp_core import runner as runner_module
 from nanoapp_core.bench import Bench
 from nanoapp_core.datafolder import DataFolder
+from nanoapp_core.errors import Refused
 from nanoapp_core.record import Inputs, read_record
 from nanoapp_core.runner import Runner, RunSettings
-from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
 from nanoapp_core.worker import WorkerProcess
 

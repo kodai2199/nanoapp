@@ -8,20 +8,19 @@ import tomllib
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core import bench
 from nanoapp_core.bench import (
     Bench,
     BenchError,
+    Instrument,
     ProjectBench,
     ProjectRole,
-    Instrument,
     compose,
     keep_damaged,
-    load_project,
     load_instruments,
-    save_project,
+    load_project,
     save_instruments,
+    save_project,
     seed_project,
 )
 

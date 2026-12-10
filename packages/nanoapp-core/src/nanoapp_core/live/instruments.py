@@ -102,14 +102,7 @@ class _Instrumenting:
             except BenchRefused:
                 self._registry.restore(before_file)
                 raise
-            self._kept = {  # what runs left on follows the instrument
-                (text if key[0] == name else key[0], key[1]): (
-                    dataclasses.replace(kept, instrument=text)
-                    if key[0] == name
-                    else kept
-                )
-                for key, kept in self._kept.items()
-            }
+            self._levels.rename_instrument(name, text)  # what runs left on follows it
             agent = self._agents.pop(name)
             agent.name = text
             self._agents[text] = agent
@@ -137,7 +130,9 @@ class _Instrumenting:
             self._check_detach([name])
             item = dataclasses.replace(old, address=place)
             self._registry.put(item)
-            self._forget(self._roles_on(name))  # another address, another instrument
+            self._levels.forget(
+                self._roles_on(name)
+            )  # another address, another instrument
             agent = self._agents[name]
             agent.ops += 1
         self._spawn_op(agent, self._replace_op, agent, item, True, counted=True)
@@ -167,7 +162,7 @@ class _Instrumenting:
             self._check_detach([name])
             roles = self._roles_on(name)
             self._registry.remove(name)
-            self._forget(roles)
+            self._levels.forget(roles)
             agent = self._agents.pop(name)
             self._status.pop(name, None)
             gone = self._removing[name] = threading.Event()

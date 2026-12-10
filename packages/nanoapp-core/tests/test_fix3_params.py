@@ -1,9 +1,10 @@
 """The form's check: a parameter its `when` hides, and file names (M6.4 review fixes)."""
 
 import hashlib
-import pytest
 
+import pytest
 from nanoapp_core import experiments
+
 from tests.entry_support import experiment_entry
 
 CSV = b"0.0\n1.0\n"

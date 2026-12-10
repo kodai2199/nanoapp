@@ -15,13 +15,12 @@ import time
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core import record, runcontrol
 from nanoapp_core import runner as runner_module
-from nanoapp_core.errors import BenchRefused, RunRefused, Refused, StoppedBeforeStart
+from nanoapp_core.errors import BenchRefused, Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.runcontrol import Request, RunControl
+from nanoapp_core.runner import Runner, RunSettings, SaveTo
 from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import SaveTo, Runner, RunSettings
 
 HERE = Path(__file__).resolve().parent
 

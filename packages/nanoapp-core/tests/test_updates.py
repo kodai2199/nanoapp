@@ -10,7 +10,6 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core import updates
 from nanoapp_core.updates import (
     Install,

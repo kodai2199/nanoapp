@@ -6,9 +6,9 @@ import csv
 from pathlib import Path
 
 import pytest
+from nanoapp_core.datafolder import DataFolder, last_parameters, set_notes
 from nanoapp_core.export import export_run_list
 from nanoapp_core.record import LOG, RECORD_FORMAT, RUN_FILE, read_json, write_json
-from nanoapp_core.datafolder import DataFolder, last_parameters, set_notes
 
 
 def record(started="2026-11-28T13:02:13.512+00:00", experiment="Transfer curve", **kw):

@@ -17,13 +17,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from nanoapp_core import runcontrol
 from nanoapp_core.errors import BenchRefused, RunRefused, StoppedBeforeStart
 from nanoapp_core.runcontrol import Request
-from nanoapp_core.runqueue import RunQueue
-from nanoapp_core.runstate import RunState, RunResult
 from nanoapp_core.runner import Runner, RunSettings
+from nanoapp_core.runqueue import RunQueue
+from nanoapp_core.runstate import RunResult, RunState
 
 HERE = Path(__file__).resolve().parent
 

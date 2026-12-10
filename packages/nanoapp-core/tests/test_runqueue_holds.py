@@ -7,7 +7,6 @@ import threading
 from pathlib import Path
 
 import pytest
-
 from nanoapp_core import runqueue
 from nanoapp_core.runqueue import QueueView
 from nanoapp_core.runstate import RunState

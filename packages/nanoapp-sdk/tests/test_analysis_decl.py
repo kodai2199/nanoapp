@@ -442,7 +442,10 @@ def test_sync_writes_an_analysis_block_and_check_passes(tmp_path):
             "vds": {"unit": "V", "optional": True},
         },
     }
-    assert ana["columns"] == [{"name": "run", "unit": ""}, {"name": "vth", "unit": "V"}]
+    assert ana["columns"] == [
+        {"name": "run", "unit": "", "label": "Run"},
+        {"name": "vth", "unit": "V", "label": "Vth"},
+    ]
     assert ana["plots"] == [{"x": "run", "y": "vth", "directions": True}]
     assert "roles" not in ana
     names = {p["name"]: p for p in ana["parameters"]}

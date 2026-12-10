@@ -331,7 +331,9 @@ class FakeInstruments:
         run = params.get("run")
         with self._lock:
             self.log.append((name, method, run))
-            if method in ("call", "safe") and name in self.lost:
+            if (
+                name in self.lost
+            ):  # as `Instruments.request`: not connected, nothing goes
                 raise InstrumentLost(name, "the instrument stopped answering")
             if method == "run.begin":
                 if run in self.open[name]:
@@ -547,3 +549,21 @@ def test_random_clients_never_deadlock_or_leave_anything_behind(tmp_path):
             f"seed {seed} (replay: NANOAPP_STRESS_SEED={seed}): " + "; ".join(found)
         )
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def test_a_lost_fake_instrument_takes_no_request_and_holds_no_run():
+    # Lost between `reconnect` and `run.begin` (what `_recover` does), the real
+    # `Instruments.request` raises for every method; a fake that took the `run.begin` left a
+    # run open that no `run.end` could ever close (the failure seen on Windows CI).
+    fake = FakeInstruments(["a"])
+    fake.request("a", "run.begin", run="r1")
+    fake.lose("a")
+    assert not fake.open["a"]
+    for method in ("run.begin", "call", "safe", "run.end"):
+        with pytest.raises(InstrumentLost):
+            fake.request("a", method, run="r1")
+    assert not fake.open["a"]
+    fake.reconnect("a")
+    fake.request("a", "run.begin", run="r1")
+    fake.request("a", "run.end", run="r1")
+    assert not fake.open["a"]

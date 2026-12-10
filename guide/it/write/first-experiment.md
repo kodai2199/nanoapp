@@ -87,7 +87,8 @@ predefinito:
 - `unit` compare accanto al campo, mentre `min` e `max` delimitano il valore, estremi inclusi: un valore fuori
   intervallo viene rifiutato prima che parta qualsiasi cosa.
 - `label` è il nome del campo e `help` la frase che compare sotto. Entrambi si possono dare in più lingue
-  ([Etichette in più lingue](languages.md)).
+  ([Etichette in più lingue](languages.md)). Senza `label` compare il nome dell’argomento reso leggibile:
+  `vg_start` diventa «Vg start».
 
 Dentro la funzione un parametro è un valore come un altro. Le firme complete sono nel [riferimento API](api.md).
 
@@ -119,7 +120,7 @@ Gli altri tipi, i ruoli facoltativi e gli elenchi di canali sono descritti in
 ## Colonne e grafici {#columns}
 
 `columns` associa un’unità a ogni nome registrato; con `Column("V", label=...)` si aggiunge anche un’etichetta per
-tabelle e assi, altrimenti compare il nome. `run.emit(v=volts, i=amps)` registra un punto: i nomi devono
+tabelle e assi, altrimenti compare il nome reso leggibile (`vg_start` diventa «Vg start»). `run.emit(v=volts, i=amps)` registra un punto: i nomi devono
 corrispondere esattamente alle colonne dichiarate, e se ne manca uno o ce n’è uno sconosciuto l’errore lo indica
 per nome. Ogni valore può essere un numero, un testo o un booleano.
 

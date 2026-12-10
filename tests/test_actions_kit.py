@@ -10,6 +10,7 @@ from typing import Any
 
 from PySide6.QtCore import Qt
 
+from tests.key_support import ctrl_cap
 from tests.test_screens import Start, ctrl, keys, open_state
 
 pytest_plugins = ("tests.bridges_support",)
@@ -57,9 +58,9 @@ def test_a_hint_is_made_from_its_action(show_window: Callable[..., Any]) -> None
     _shown, item = place(show_window)
     hints = item.property("hintsNow").toVariant()
     assert [h["label"] for h in hints] == ["move", "new thing", "find", "back", "stop"]
-    assert hints[1]["keys"] == ["Ctrl N"]
+    assert hints[1]["keys"] == [ctrl_cap("N")]
     assert hints[2]["keys"] == ["F3"]
-    assert hints[4]["keys"] == ["Ctrl ."]
+    assert hints[4]["keys"] == [ctrl_cap(".")]
 
 
 def test_an_action_that_is_off_has_no_hint_and_no_key(
@@ -188,6 +189,6 @@ def test_the_windows_hints_are_made_from_its_actions(start_app: Start) -> None:
     assert kit.property("problems").toVariant() == []
     hints = kit.property("hints").toVariant()
     assert [h["label"] for h in hints] == ["new user", "find"]  # the welcome
-    assert [h["keys"] for h in hints] == [["Ctrl U"], ["Ctrl F"]]
+    assert [h["keys"] for h in hints] == [[ctrl_cap("U")], [ctrl_cap("F")]]
     ctrl(app, key.Key_U)  # the hinted key does what it says
     app.wait_until(lambda: open_state(app, "newUserDialog"), "the new user dialog")

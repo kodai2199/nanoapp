@@ -36,10 +36,10 @@ roles = [
   { name = "drain", kind = "SourceMeter", methods = ["set_voltage", "measure_voltage", "measure_current"] },
 ]
 columns = [
-  { name = "vds", unit = "V", label = { en = "Vds", it = "Vds" } },
-  { name = "vg", unit = "V", label = { en = "Vg", it = "Vg" } },
-  { name = "ids", unit = "A", label = { en = "Ids", it = "Ids" } },
-  { name = "ig", unit = "A", label = { en = "Ig", it = "Ig" } },
+  { name = "vds", unit = "V", label = "Vds" },
+  { name = "vg", unit = "V", label = "Vg" },
+  { name = "ids", unit = "A", label = "Ids" },
+  { name = "ig", unit = "A", label = "Ig" },
 ]
 plots = [
   { x = "vds", y = "ids", by = "vg" },

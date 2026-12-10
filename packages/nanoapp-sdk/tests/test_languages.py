@@ -98,7 +98,7 @@ def test_a_column_may_carry_a_label_and_the_plain_unit_still_works():
 
     spec = demo.__nanoapp__
     assert spec.columns == {"vg": "V", "ids": "A"}
-    assert spec.column_labels == {"ids": {"en": "Ids", "it": "Ids it"}}
+    assert spec.column_labels == {"vg": "Vg", "ids": {"en": "Ids", "it": "Ids it"}}
 
 
 def test_a_column_label_without_english_is_refused_naming_the_column():
@@ -127,7 +127,7 @@ def test_the_manifest_stores_text_as_written_and_sync_and_check_agree(tmp_path):
     assert experiment_block["name"] == {"en": "Demo", "it": "Prova"}
     assert experiment_block["columns"] == [
         {"name": "vg", "unit": "V", "label": {"en": "Gate", "it": "Gate"}},
-        {"name": "ids", "unit": "A"},
+        {"name": "ids", "unit": "A", "label": "Ids"},
     ]
     assert experiment_block["parameters"][0]["label"] == {
         "en": "Drain",

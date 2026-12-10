@@ -1,16 +1,11 @@
 """Transfer curve: sweep the gate (up, and optionally back), read the drain and gate currents."""
 
-from nanoapp_sdk import Column, Param, Plot, experiment, kinds
+from nanoapp_sdk import Param, Plot, experiment, kinds
 
 
 @experiment(
     name={"en": "Transfer curve", "it": "Curva di trasferimento"},
-    columns={
-        "vg": Column("V", label={"en": "Vg", "it": "Vg"}),
-        "vds": Column("V", label={"en": "Vds", "it": "Vds"}),
-        "ids": Column("A", label={"en": "Ids", "it": "Ids"}),
-        "ig": Column("A", label={"en": "Ig", "it": "Ig"}),
-    },
+    columns={"vg": "V", "vds": "V", "ids": "A", "ig": "A"},
     plots=[
         Plot("vg", "ids", directions=True),
         Plot("vg", "ids", log_y=True, directions=True),

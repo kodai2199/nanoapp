@@ -25,6 +25,7 @@ def test_describe_lists_the_fields_in_class_order_as_plain_data():
         "type": "str",
         "default": "fixed",
         "choices": ["fixed", "inner", "outer"],
+        "label": "Use",
     }
     assert specs[1]["when"] == {"name": "use", "values": ["fixed"]}
     assert specs[2]["group"] == "Sweep" and specs[2]["unit"] == "V"

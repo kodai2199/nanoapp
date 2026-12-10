@@ -273,3 +273,44 @@ def test_a_declared_grid_with_a_repeated_value_is_one_column_live_and_exported(
     feed.flush()
     assert feed.xs == [1.0, 2.0, 3.0] and feed.columns == 3
     assert [feed.cell(c, 0) for c in range(3)] == [10.0, 20.0, 30.0]
+
+
+def test_a_layout_without_labels_falls_back_to_the_manifests_column_labels(
+    run_set: RunSet,
+) -> None:
+    run_set.controls.setup = lambda control: setattr(
+        control,
+        "offer_list",
+        [
+            make_offer(
+                plots=(["vg", "ids"],),
+                column_labels={"vg": "Gate", "ids": "Current"},
+            )
+        ],
+    )
+    control = open_project(run_set)
+    run_set.experiments.open(REF)
+    until(lambda: run_set.run.folderName, what="the first check")
+
+    def named() -> list[dict[str, Any]]:
+        return [p["titleLabels"] for p in run_set.run.plots]
+
+    begin(control, run_set)
+    announce(control, FORM_LAYOUT)  # a record from before column labels existed
+    until(
+        lambda: named() == [{"x": "Gate", "ys": ["Current"]}],
+        what="the manifest's labels",
+    )
+    labelled = {
+        "columns": [
+            {"name": "vg", "unit": "V", "label": "Own gate"},
+            {"name": "ids", "unit": "A"},
+        ],
+        "plots": [{"x": "vg", "y": ["ids"]}],
+    }
+    begin(control, run_set, started=200.0)
+    announce(control, labelled)
+    until(
+        lambda: named() == [{"x": "Own gate", "ys": ["Current"]}],
+        what="the record's own label",
+    )

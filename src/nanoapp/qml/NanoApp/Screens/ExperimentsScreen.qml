@@ -395,7 +395,7 @@ FocusScope {
                 details: card.modelData.version !== "" ? qsTr("%1 %2").arg(card.modelData.plugin).arg(card.modelData.version) : card.modelData.plugin
                 rolesText: ExperimentWords.needs(card.modelData.roles)
                 problem: card.damaged ? ExperimentWords.damaged() : ""
-                fault: card.modelData.problem
+                fault: SettingsWords.problemText(card.modelData)
                 faultShown: card.damaged && root.faultsOpen[card.modelData.ref] === true
                 file: card.modelData.file
                 tag: card.damaged ? qsTr("Cannot be opened")

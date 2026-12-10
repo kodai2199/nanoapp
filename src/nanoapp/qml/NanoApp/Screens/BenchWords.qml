@@ -299,7 +299,7 @@ QtObject {
     // `now` is the bridge's clock (`Bench.now()`), the same one `item.since` was read from.
     function instrumentStatus(item, now) {
         if (item.problem !== "")
-            return item.problem
+            return SettingsWords.problemText(item)
         switch (item.state) {
         case "preparing":
             return qsTr("Preparing (first time only) · %1").arg(Format.elapsed(now - item.since))

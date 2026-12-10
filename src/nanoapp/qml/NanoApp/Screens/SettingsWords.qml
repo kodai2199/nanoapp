@@ -109,9 +109,69 @@ QtObject {
         return item.notes.map(note => noteText(note)).join("\n")
     }
 
+    // What a build tool said (uv, the manifest reader), as its own quoted words, never inside one of ours:
+    // " uv says: “...”", or "" when it said nothing.
+    function toolSaid(detail, tool) {
+        return detail !== "" ? " " + qsTr("%1 says: “%2”").arg(tool).arg(detail) : ""
+    }
+
+    // Why a plugin cannot be used, said in the app's language: `item` has the core's `problem` sentence and
+    // its `problemCode`, `problemFacts` (a plugin, a driver of the bench or an experiment of the list). A problem
+    // without a code, or one nobody worded, shows as the core wrote it.
+    function problemText(item) {
+        const facts = item.problemFacts ?? {}
+        switch (item.problemCode ?? "") {
+        case "manifest":
+            return qsTr("Its manifest cannot be read.") + toolSaid(facts.detail ?? "", qsTr("The manifest reader"))
+        case "not-generated":
+            return qsTr("%1 is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in %2.").arg(facts.ref).arg(facts.folder)
+        case "duplicate":
+            return qsTr("%1 is already provided by %2; this folder is ignored.").arg(facts.name).arg(facts.other)
+        case "wrong-system":
+            return qsTr("%1 is not made for %2; it is made for %3.").arg(facts.plugin).arg(systemName(facts.system))
+                .arg(facts.systems.length > 0 ? facts.systems.map(code => systemName(code)).join(", ") : qsTr("no system"))
+        case "plugin-unusable":
+            return qsTr("The plugin “%1” cannot be used; Settings, Plugins says why.").arg(facts.plugin)
+        case "no-plugin":
+            return qsTr("There is no plugin named “%1”. Plugins found: %2.").arg(facts.plugin).arg(facts.found.length > 0 ? facts.found.join(", ") : qsTr("none"))
+        case "no-entry":
+            return facts.entry !== ""
+                ? qsTr("The plugin “%1” has no %2 entry “%3”. Its entries: %4.").arg(facts.plugin).arg(kindName(facts.kind)).arg(facts.entry).arg(entryList(facts.have))
+                : qsTr("The plugin “%1” has no %2 entry. Its entries: %3.").arg(facts.plugin).arg(kindName(facts.kind)).arg(entryList(facts.have))
+        case "many-entries":
+            return qsTr("The plugin “%1” has several %2 entries; name one as “%1:module:object”. They are: %3.").arg(facts.plugin).arg(kindName(facts.kind)).arg(facts.refs.join(", "))
+        default:
+            return item.problem
+        }
+    }
+
+    function entryList(refs) {
+        return refs.length > 0 ? refs.join(", ") : qsTr("none")
+    }
+
+    function kindName(kind) {
+        return kind === "driver" ? qsTr("driver") : kind === "analysis" ? qsTr("analysis") : qsTr("experiment")
+    }
+
+    // Why an environment could not be built: its `cause` (a Plugins refusal code) and what uv said.
+    function envText(cause, detail) {
+        switch (cause) {
+        case "uv-missing":
+            return qsTr("uv is not installed, and NanoApp needs it to prepare a plugin.")
+        case "lock-outdated":
+            return qsTr("Its lock file is out of date. Run “uv lock” in its folder, then prepare it again.")
+        case "lock-missing":
+            return qsTr("It has no lock file. Run “uv lock” in its folder, then prepare it again.")
+        case "build-timeout":
+            return qsTr("Building its environment took too long and was stopped.") + toolSaid(detail, qsTr("uv"))
+        default:
+            return qsTr("Its environment could not be built.") + toolSaid(detail, qsTr("uv"))
+        }
+    }
+
     // Why a plugin is not ready, when it says (the manifest's, or the environment's).
     function stateDetail(item) {
-        return item.problem !== "" ? item.problem : item.env === "failed" ? item.envDetail : ""
+        return item.problem !== "" ? problemText(item) : item.env === "failed" ? envText(item.envCause, item.envDetail) : ""
     }
 
     // The ⋯ menu of a plugin.
@@ -162,7 +222,7 @@ QtObject {
             return qsTr("That folder holds no NanoApp plugin: its pyproject.toml has no [tool.nanoapp] table.")
         case "bad-manifest":
         case "unreadable":
-            return qsTr("The plugin’s manifest cannot be read: %1").arg(detail)
+            return qsTr("The plugin’s manifest cannot be read.") + toolSaid(detail, qsTr("The manifest reader"))
         case "exists":
             return qsTr("That plugin is in the list already.")
         case "not-found":
@@ -186,7 +246,9 @@ QtObject {
         case "lock-missing":
             return qsTr("The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.")
         case "build-failed":
-            return qsTr("The plugin’s environment could not be built: %1").arg(detail)
+            return qsTr("The plugin’s environment could not be built.") + toolSaid(detail, qsTr("uv"))
+        case "build-timeout":
+            return qsTr("Building the plugin’s environment took too long and was stopped.") + toolSaid(detail, qsTr("uv"))
         case "cancelled":
             return qsTr("Preparing was stopped.")
         case "busy":
@@ -245,7 +307,11 @@ QtObject {
         case "env-to-prepare":
             return { title: plugin, text: qsTr("Its environment is not prepared yet. Open the Plugins page and prepare it.") }
         case "env-failed":
-            return { title: plugin, text: qsTr("Its environment could not be built.") + (details.length > 0 ? " " + details[0] : "") }
+        case "env-build-timeout":
+        case "env-lock-outdated":
+        case "env-lock-missing":
+        case "env-uv-missing":
+            return { title: plugin, text: envText(entry.code.slice(4), details[0] ?? "") }
         case "env-unknown":
             return { title: plugin, text: qsTr("Its environment cannot be told from here.") }
         case "system-declared":

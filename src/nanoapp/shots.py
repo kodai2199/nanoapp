@@ -1121,9 +1121,7 @@ def _fake_settings(bridges: Any, work: Path) -> None:
     plugins = bridges.plugins
     where = {folder.name: str(folder) for folder, _ in made}
     plugins._updates[where["sr830"]] = "v0.3.0"
-    plugins._failed[where["my-sweep"]] = (
-        "The uv.lock of plugin my-sweep does not match its pyproject.toml; run `uv lock` in its folder."
-    )
+    plugins._failed[where["my-sweep"]] = ("lock-outdated", "")
     plugins._preparing.add(where["old-rig"])
     plugins._reload()
     plugins.git = "nanoapp-shots-no-git"  # a button that asks Git finds none: no network, no clone

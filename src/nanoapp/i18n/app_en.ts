@@ -1699,11 +1699,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The plugin could not be prepared: %1</source>
+        <source>The plugin could not be prepared</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The plugin could not be prepared</source>
+        <source>uv</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin could not be prepared: it took too long</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5778,6 +5782,78 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 says: “%2”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its manifest cannot be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The manifest reader</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is already provided by %2; this folder is ignored.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not made for %2; it is made for %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no system</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” cannot be used; Settings, Plugins says why.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no plugin named “%1”. Plugins found: %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has several %2 entries; name one as “%1:module:object”. They are: %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>driver</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>analysis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>uv is not installed, and NanoApp needs it to prepare a plugin.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its lock file is out of date. Run “uv lock” in its folder, then prepare it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It has no lock file. Run “uv lock” in its folder, then prepare it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Building its environment took too long and was stopped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Show folder</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5849,10 +5925,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The plugin’s manifest cannot be read: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>That plugin is in the list already.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5894,10 +5966,6 @@
     </message>
     <message>
         <source>The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s environment could not be built: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5982,6 +6050,26 @@
     </message>
     <message>
         <source>Its environment could not be built.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has no %2 entry “%3”. Its entries: %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has no %2 entry. Its entries: %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s manifest cannot be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s environment could not be built.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Building the plugin’s environment took too long and was stopped.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

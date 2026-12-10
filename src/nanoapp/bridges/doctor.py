@@ -236,5 +236,6 @@ def _info(
         requires=_requires(manifest) if manifest is not None else (),
         env_state=_ENV.get(item["env"], "to-prepare"),
         env_detail=item["envDetail"],
+        env_cause=item["envCause"],
         source_kind=item["sourceKind"],
     )

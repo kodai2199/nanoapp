@@ -36,7 +36,7 @@ from PySide6.QtCore import Property, QObject, Qt, QTimer, Signal, Slot
 from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges._hub import RunHub
 from nanoapp.bridges._text import in_language
-from nanoapp.bridges.base import Bridge, action, reason, refuse, state
+from nanoapp.bridges.base import Bridge, action, coded, reason, refuse, state
 from nanoapp.bridges.context import AppContext, _no_runs, log
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
@@ -304,7 +304,7 @@ def convert(
             "channels": list(i.channels),
             "channelKinds": _channel_kinds(i, language),
             "inUse": i.in_use,
-            "problem": i.problem or "",
+            **coded(i.problem),
             "needs": _needs(i.needs),
         }
         for i in view.instruments
@@ -373,7 +373,7 @@ def convert(
                 "name": in_language(d.name, language),
                 "simulated": d.simulated,
                 "canSearch": d.can_search,
-                "problem": d.problem or "",
+                **coded(d.problem),
                 "needs": _needs(d.needs),
             }
             for d in view.drivers

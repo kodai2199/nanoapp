@@ -1699,12 +1699,16 @@
         <translation>Il plugin non si può preparare: non ha un lock file</translation>
     </message>
     <message>
-        <source>The plugin could not be prepared: %1</source>
-        <translation>Non è stato possibile preparare il plugin: %1</translation>
-    </message>
-    <message>
         <source>The plugin could not be prepared</source>
         <translation>Non è stato possibile preparare il plugin</translation>
+    </message>
+    <message>
+        <source>uv</source>
+        <translation>uv</translation>
+    </message>
+    <message>
+        <source>The plugin could not be prepared: it took too long</source>
+        <translation>Non è stato possibile preparare il plugin: l’operazione è durata troppo</translation>
     </message>
     <message>
         <source>Something went wrong: %1</source>
@@ -5778,6 +5782,78 @@
         <translation>Alcuni testi sono in %1, lingue che l’app non ha (ha %2). Quei testi non vengono mai mostrati.</translation>
     </message>
     <message>
+        <source>%1 says: “%2”</source>
+        <translation>%1 riporta: “%2”</translation>
+    </message>
+    <message>
+        <source>Its manifest cannot be read.</source>
+        <translation>Il manifesto non si può leggere.</translation>
+    </message>
+    <message>
+        <source>The manifest reader</source>
+        <translation>Il lettore del manifesto</translation>
+    </message>
+    <message>
+        <source>%1 is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in %2.</source>
+        <translation>%1 non è nella parte generata del manifesto. Eseguire “python -m nanoapp_sdk sync” in %2.</translation>
+    </message>
+    <message>
+        <source>%1 is already provided by %2; this folder is ignored.</source>
+        <translation>%1 è già fornito da %2: questa cartella viene ignorata.</translation>
+    </message>
+    <message>
+        <source>%1 is not made for %2; it is made for %3.</source>
+        <translation>%1 non è fatto per %2, ma per %3.</translation>
+    </message>
+    <message>
+        <source>no system</source>
+        <translation>nessun sistema</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” cannot be used; Settings, Plugins says why.</source>
+        <translation>Il plugin “%1” non si può usare: Impostazioni, Plugin ne spiega il motivo.</translation>
+    </message>
+    <message>
+        <source>There is no plugin named “%1”. Plugins found: %2.</source>
+        <translation>Non esiste nessun plugin chiamato “%1”. Plugin trovati: %2.</translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation>nessuno</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has several %2 entries; name one as “%1:module:object”. They are: %3.</source>
+        <translation>Il plugin “%1” ha più voci di tipo %2: indicarne una come “%1:modulo:oggetto”. Sono: %3.</translation>
+    </message>
+    <message>
+        <source>driver</source>
+        <translation>driver</translation>
+    </message>
+    <message>
+        <source>analysis</source>
+        <translation>analisi</translation>
+    </message>
+    <message>
+        <source>experiment</source>
+        <translation>esperimento</translation>
+    </message>
+    <message>
+        <source>uv is not installed, and NanoApp needs it to prepare a plugin.</source>
+        <translation>uv non è installato, e NanoApp ne ha bisogno per preparare un plugin.</translation>
+    </message>
+    <message>
+        <source>Its lock file is out of date. Run “uv lock” in its folder, then prepare it again.</source>
+        <translation>Il file di blocco non è aggiornato. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
+    </message>
+    <message>
+        <source>It has no lock file. Run “uv lock” in its folder, then prepare it again.</source>
+        <translation>Manca il file di blocco. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
+    </message>
+    <message>
+        <source>Building its environment took too long and was stopped.</source>
+        <translation>La costruzione dell’ambiente è durata troppo ed è stata interrotta.</translation>
+    </message>
+    <message>
         <source>Show folder</source>
         <translation>Mostra cartella</translation>
     </message>
@@ -5849,10 +5925,6 @@
         <translation>Quella cartella non contiene un plugin di NanoApp: il suo pyproject.toml non ha la tabella [tool.nanoapp].</translation>
     </message>
     <message>
-        <source>The plugin’s manifest cannot be read: %1</source>
-        <translation>Non si riesce a leggere il manifesto del plugin: %1</translation>
-    </message>
-    <message>
         <source>That plugin is in the list already.</source>
         <translation>Quel plugin è già nell’elenco.</translation>
     </message>
@@ -5895,10 +5967,6 @@
     <message>
         <source>The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.</source>
         <translation>Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
-    </message>
-    <message>
-        <source>The plugin’s environment could not be built: %1</source>
-        <translation>Non si è potuto costruire l’ambiente del plugin: %1</translation>
     </message>
     <message>
         <source>Preparing was stopped.</source>
@@ -5983,6 +6051,26 @@
     <message>
         <source>Its environment could not be built.</source>
         <translation>Non si è potuto costruire il suo ambiente.</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has no %2 entry “%3”. Its entries: %4.</source>
+        <translation>Il plugin “%1” non ha voci di tipo %2 “%3”. Voci presenti: %4.</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has no %2 entry. Its entries: %3.</source>
+        <translation>Il plugin “%1” non ha voci di tipo %2. Voci presenti: %3.</translation>
+    </message>
+    <message>
+        <source>The plugin’s manifest cannot be read.</source>
+        <translation>Il manifesto del plugin non si può leggere.</translation>
+    </message>
+    <message>
+        <source>The plugin’s environment could not be built.</source>
+        <translation>Non si è potuto costruire l’ambiente del plugin.</translation>
+    </message>
+    <message>
+        <source>Building the plugin’s environment took too long and was stopped.</source>
+        <translation>La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta.</translation>
     </message>
     <message>
         <source>Its environment cannot be told from here.</source>

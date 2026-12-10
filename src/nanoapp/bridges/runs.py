@@ -43,7 +43,7 @@ from nanoapp.bridges.finder import fold
 from nanoapp.bridges.labels import declared_parameters, plugin_folders_of
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
-from nanoapp.formatting import DASH
+from nanoapp.formatting import DASH, quantity
 from nanoapp.plot import BuiltPlot, MapSpec, plot_spec
 
 log = logging.getLogger("nanoapp.runs")
@@ -168,9 +168,15 @@ def _value_text(value: object) -> str:
     return str(value)
 
 
+def _typed(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
 def _with_unit(value: object, unit: object) -> str:
     if value is None:  # no value: a dash alone, never a unit after it
         return DASH
+    if _typed(value):  # an SI prefix, every digit (volts stay plain)
+        return quantity(value, str(unit or ""))
     return f"{_value_text(value)} {unit}".strip() if unit else _value_text(value)
 
 
@@ -194,6 +200,16 @@ def _value_and_unit(value: object, unit: object, by_sample: object = None) -> di
     """The value's text and its unit, apart (a sample's values carry theirs: unit empty)."""
     if value is None and by_sample:
         return {"value": _by_sample_text(by_sample, unit), "unit": ""}
+    if isinstance(value, bool):  # the screen says it as yes or no, in its language
+        return {"value": _value_text(value), "unit": "", "boolean": True}
+    if _typed(value):
+        text = quantity(value, str(unit or ""))
+        number, gap, shown = text.rpartition(" ")
+        return (
+            {"value": number, "unit": shown}
+            if gap and unit
+            else {"value": text, "unit": ""}
+        )
     return {"value": _value_text(value), "unit": unit or ""}
 
 
@@ -712,11 +728,9 @@ def _read_opened(
                     "unit": str(item.get("unit") or ""),
                     "text": _shown(item.get("value"), item.get("unit"), by_sample),
                     # what the card writes: the value and, apart, its unit
-                    **(
-                        {"shown": written["value"], "shownUnit": ""}
-                        if item.get("value") is None and written["value"]
-                        else {}
-                    ),
+                    "shown": written["value"] or DASH,
+                    "shownUnit": written["unit"] if written["value"] else "",
+                    **({"boolean": True} if written.get("boolean") else {}),
                 }
             )
     plots = []

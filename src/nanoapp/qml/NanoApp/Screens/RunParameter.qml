@@ -73,7 +73,8 @@ ColumnLayout {
             AppLabel {
                 objectName: "parameterValue"
                 // no value: a dash alone, never "undefined" or a unit after it
-                text: item.param.shown ?? (item.param.value === null || item.param.value === undefined ? "\u2013" : String(item.param.value))
+                text: item.param.boolean === true ? RunWords.yesNo(item.param.value === true)
+                    : item.param.shown ?? (item.param.value === null || item.param.value === undefined ? "\u2013" : String(item.param.value))
                 font.features: Theme.tabularDigits
                 elide: Text.ElideRight
                 Layout.fillWidth: true

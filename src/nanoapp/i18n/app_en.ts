@@ -4924,6 +4924,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>yes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 in %2 and in %3</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4995,6 +5003,10 @@
     </message>
     <message>
         <source>%1 %2…%3%4, step %5</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2…%3, step %4</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

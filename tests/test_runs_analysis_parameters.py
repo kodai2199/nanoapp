@@ -129,7 +129,7 @@ def test_an_analysis_result_opens_with_the_declared_labels_and_groups(
     assert shown["window"]["group"] == "" and shown["regime"]["group"] == ""
     assert {shown[n]["group"] for n in list(shown)[2:]} == {"Device"}
     assert [g["name"] for g in project.runs.opened["groups"]] == ["Device"]
-    assert shown["channel_width"]["text"] == "0.001 m"
+    assert shown["channel_width"]["text"] == "1 mm"
     # no value: no number, and no unit after a dash
     assert shown["channel_length"]["value"] is None
     assert shown["channel_length"]["text"] == "–"
@@ -179,7 +179,10 @@ def test_a_field_the_samples_differ_on_names_each_sample_s_value(rig: Any) -> No
     assert text.count("m") == 2 and "\u2013" not in text  # unit after each, no dash
     assert shown["channel_length"]["shown"] == text
     assert shown["channel_length"]["shownUnit"] == ""
-    assert "shown" not in shown["channel_width"]
+    assert (
+        shown["channel_width"]["shown"] == "1"
+        and shown["channel_width"]["shownUnit"] == "mm"
+    )
     (row,) = project.runs.rows
     listed = {v["name"]: v for v in row["values"]}
     assert listed["channel_length"]["value"] == text
@@ -206,7 +209,7 @@ def test_the_card_reads_each_sample_s_value_of_a_differing_field(
     shown = texts(screen, "parameterValue")
     assert shown[2].startswith("S1: ") and " \u00b7 S2: " in shown[2]
     # the length's unit is in its text: the width's and the capacitance's stand apart
-    assert texts(screen, "parameterUnit") == ["m", "F/m2"]
+    assert texts(screen, "parameterUnit") == ["mm", "nF/m2"]
 
 
 def test_an_analysis_without_parameters_has_no_parameters_card(
@@ -230,6 +233,72 @@ def test_an_analysis_with_parameters_keeps_its_parameters_card(
     assert screen.items("runParametersCard")
 
 
+TYPED = [
+    {"name": "window", "value": 5, "unit": ""},
+    {"name": "channel_width", "value": 1e-05, "unit": "m"},
+    {"name": "vds", "value": 0.0002, "unit": "V"},
+    {"name": "ratio", "value": 1e-08, "unit": ""},
+    {"name": "smooth", "value": True, "unit": ""},
+    {"name": "nested", "value": False, "unit": ""},
+]
+
+
+def test_values_are_written_as_typed_values_with_a_prefix_and_every_digit(
+    rig: Any,
+) -> None:
+    project: Rig = rig()
+    analysis_run(project.project / "ana", parameters=TYPED)
+    project.reload()
+    assert project.open(project.project / "ana") == []
+    shown = by_name(project.runs.opened["parameters"])
+    written = {n: (p["shown"], p["shownUnit"]) for n, p in shown.items()}
+    assert written["window"] == ("5", "")
+    assert written["channel_width"] == ("10", "\u00b5m")
+    assert written["vds"] == ("0.0002", "V")  # volts stay plain
+    assert written["ratio"] == ("0.00000001", "")  # never 1e-08 beside 0.00001
+    assert shown["smooth"]["boolean"] is True and shown["nested"]["boolean"] is True
+    (row,) = project.runs.rows
+    listed = {v["name"]: (v["value"], v["unit"]) for v in row["values"]}
+    assert listed["channel_width"] == ("10", "\u00b5m")
+    assert listed["ratio"] == ("0.00000001", "")
+    assert "boolean" not in shown["window"]
+
+
+def test_the_card_writes_booleans_as_yes_and_no_in_the_apps_language(
+    runs_screen: Make,
+) -> None:
+    def made(project: Path) -> None:
+        read_two(project, TYPED)
+
+    screen = runs_screen(made)
+    assert screen.shown.bridges.language.setLanguage("it")
+    screen = card(screen)
+    shown = texts(screen, "parameterValue")
+    assert shown[3:5] == ["s\u00ec", "no"]
+    assert "true" not in shown and "false" not in shown
+    assert texts(screen, "parameterUnit") == ["V", "\u00b5m"]
+
+
+def test_the_card_writes_booleans_as_yes_and_no_in_english(
+    runs_screen: Make,
+) -> None:
+    def made(project: Path) -> None:
+        read_two(project, TYPED)
+
+    shown = texts(card(runs_screen(made)), "parameterValue")
+    assert shown == ["5", "0.0002", "0.00000001", "yes", "no", "10"]
+
+
+def test_the_list_row_writes_the_values_the_same_way(runs_screen: Make) -> None:
+    def made(project: Path) -> None:
+        read_two(project, TYPED)
+
+    screen = runs_screen(made)
+    text = " ".join(texts(screen, "parameters"))
+    assert "10 \u00b5m" in text and "0.0002 V" in text and "0.00000001" in text
+    assert "yes" in text and "true" not in text and "e-0" not in text
+
+
 # --- the screen ----------------------------------------------------------------------------------
 
 
@@ -238,8 +307,8 @@ def test_the_card_reads_the_labels_values_and_groups_in_english(
 ) -> None:
     screen = card(runs_screen(written))
     assert texts(screen, "parameterLabel") == LABELS["en"]
-    assert texts(screen, "parameterValue") == ["5", "auto", "–", "0.001", "1e-8"]
-    assert texts(screen, "parameterUnit") == ["m", "F/m2"]
+    assert texts(screen, "parameterValue") == ["5", "auto", "–", "1", "10"]
+    assert texts(screen, "parameterUnit") == ["mm", "nF/m2"]
     assert texts(screen, "groupHeading") == ["Device"]
     assert "undefined" not in " ".join(texts(screen, "parameterValue"))
 

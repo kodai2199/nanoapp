@@ -4924,6 +4924,14 @@
         <translation>Qualcosa è andato storto dentro NanoApp.</translation>
     </message>
     <message>
+        <source>yes</source>
+        <translation>sì</translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation>no</translation>
+    </message>
+    <message>
         <source>%1 in %2 and in %3</source>
         <translation>%1 in %2 e in %3</translation>
     </message>
@@ -4996,6 +5004,10 @@
     <message>
         <source>%1 %2…%3%4, step %5</source>
         <translation>%1 %2…%3%4, passo %5</translation>
+    </message>
+    <message>
+        <source>%1 %2…%3, step %4</source>
+        <translation>%1 %2…%3, passo %4</translation>
     </message>
 </context>
 <context>

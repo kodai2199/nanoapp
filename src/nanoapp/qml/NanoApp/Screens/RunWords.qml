@@ -293,6 +293,11 @@ QtObject {
         }
     }
 
+    // A switch parameter's value, as a person reads it.
+    function yesNo(on) {
+        return on ? qsTr("yes") : qsTr("no")
+    }
+
     // One note of a comparison (a plot the core left out, `Compare.notes` item): its sentence, in the
     // language of the window when the core gave the facts, else the core's own sentence.
     function compareNote(note) {
@@ -401,10 +406,16 @@ QtObject {
                 used[sweep.stop.name] = true
                 used[sweep.step.name] = true
                 const stem = sweep.stem === "" ? qsTr("Sweep") : sweep.stem.charAt(0).toUpperCase() + sweep.stem.slice(1)
-                parts.push(qsTr("%1 %2…%3%4, step %5").arg(stem).arg(Format.minus(item.value)).arg(Format.minus(sweep.stop.value))
-                    .arg(unit(item)).arg(Format.minus(sweep.step.value)))
+                const alike = sweep.stop.unit === item.unit && sweep.step.unit === item.unit
+                // one unit for all three, unless each took its own prefix (1 Hz…1 kHz, step 100 Hz)
+                parts.push(alike
+                    ? qsTr("%1 %2…%3%4, step %5").arg(stem).arg(Format.minus(item.value)).arg(Format.minus(sweep.stop.value))
+                        .arg(unit(item)).arg(Format.minus(sweep.step.value))
+                    : qsTr("%1 %2…%3, step %4").arg(stem).arg(Format.minus(item.value) + unit(item))
+                        .arg(Format.minus(sweep.stop.value) + unit(sweep.stop)).arg(Format.minus(sweep.step.value) + unit(sweep.step)))
             } else {
-                parts.push((item.label || labels[item.name] || item.name) + " " + Format.minus(item.value) + unit(item))
+                const value = item.boolean === true ? yesNo(item.value === "true") : Format.minus(item.value)
+                parts.push((item.label || labels[item.name] || item.name) + " " + value + unit(item))
             }
         }
         return parts

@@ -891,6 +891,11 @@ class ControlIteration:
             self.unexpected.append("close did not finish in 5 s")
             control.abandon("stress", force=True)
             control.close(2.0)
+        # the finishers tell the free listeners after their last step: `close` may return
+        # in between, and the counts below would be read too early
+        for thread in threading.enumerate():
+            if thread.name == "runcontrol-finish":
+                thread.join(5.0)
         control._notifier.call(lambda: None)
         control._io.call(lambda: None)
         control._actor.close(2.0)

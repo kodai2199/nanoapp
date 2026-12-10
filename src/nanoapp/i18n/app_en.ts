@@ -1332,6 +1332,127 @@
     </message>
 </context>
 <context>
+    <name>ExperimentDialogs</name>
+    <message>
+        <source>Export as CSV</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export as Feather</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentForm</name>
+    <message>
+        <source>Locked while measuring</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>More than one run?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds to the running queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run several, one after the other</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a series…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One run for each value of a parameter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Details (optional)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>in this project, named with your parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notes stay editable</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentHeader</name>
+    <message>
+        <source>Experiments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run %1 · %2 · %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation type="unfinished">Start</translation>
+    </message>
+    <message>
+        <source>Queued: starts when %1 ends</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Starts when %1 ends: add it to the queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to queue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Holds after run %1 of %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Holds after this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hold after this run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished">Stop</translation>
+    </message>
+    <message>
+        <source>Stop: outputs go to zero</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ExperimentPage</name>
     <message>
         <source>resume</source>
@@ -1366,75 +1487,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>no channel chosen</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Experiments</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stopped by an error</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Exporting…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Ready to configure</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Run %1 · %2 · %3</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Start</source>
-        <translation>Start</translation>
-    </message>
-    <message>
-        <source>Starts when %1 ends: add it to the queue</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Resume</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation>Stop</translation>
-    </message>
-    <message>
-        <source>Stop: outputs go to zero</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Close</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Locked while measuring</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>More than one run?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Export as…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Notes stay editable</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1445,52 +1498,22 @@
         <source>undo hold</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>ExperimentRoles</name>
     <message>
-        <source>Holds after run %1 of %2</source>
+        <source>no channel chosen</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentSide</name>
+    <message>
+        <source>Stopped by an error</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Hold after this run</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add to queue</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Queued: starts when %1 ends</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Holds after this run</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Run several, one after the other</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Adds to the running queue</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add a series…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>One run for each value of a parameter</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Details (optional)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>in this project, named with your parameters</source>
+        <source>Exporting…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1522,6 +1545,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Export as…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Show in the file manager</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1529,16 +1556,15 @@
         <source>Open in Runs</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>ExperimentState</name>
     <message>
-        <source>Export as CSV</source>
+        <source>Ready to configure</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Export as Feather</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Export as PNG</source>
+        <source>%1 · %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5184,7 +5210,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Cancel</translation>
+        <translation>Cancel</translation>
     </message>
 </context>
 <context>

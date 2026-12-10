@@ -14,6 +14,12 @@ BenchScreen 1.0 BenchScreen.qml
 ExperimentsScreen 1.0 ExperimentsScreen.qml
 OverviewScreen 1.0 OverviewScreen.qml
 ExperimentPage 1.0 ExperimentPage.qml
+ExperimentState 1.0 Experiment/ExperimentState.qml
+ExperimentRoles 1.0 Experiment/ExperimentRoles.qml
+ExperimentHeader 1.0 Experiment/ExperimentHeader.qml
+ExperimentForm 1.0 Experiment/ExperimentForm.qml
+ExperimentSide 1.0 Experiment/ExperimentSide.qml
+ExperimentDialogs 1.0 Experiment/ExperimentDialogs.qml
 RunsScreen 1.0 RunsScreen.qml
 RunsTable 1.0 Runs/RunsTable.qml
 RunsColumns 1.0 Runs/RunsColumns.qml

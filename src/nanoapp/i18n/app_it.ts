@@ -1332,6 +1332,127 @@
     </message>
 </context>
 <context>
+    <name>ExperimentDialogs</name>
+    <message>
+        <source>Export as CSV</source>
+        <translation>Esporta come CSV</translation>
+    </message>
+    <message>
+        <source>Export as Feather</source>
+        <translation>Esporta come Feather</translation>
+    </message>
+    <message>
+        <source>Export as PNG</source>
+        <translation>Esporta come PNG</translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentForm</name>
+    <message>
+        <source>Locked while measuring</source>
+        <translation>Bloccato durante la misura</translation>
+    </message>
+    <message>
+        <source>More than one run?</source>
+        <translation>Più di una misura?</translation>
+    </message>
+    <message>
+        <source>Add to queue</source>
+        <translation>Aggiungi alla coda</translation>
+    </message>
+    <message>
+        <source>Adds to the running queue</source>
+        <translation>Va in fondo alla coda già avviata</translation>
+    </message>
+    <message>
+        <source>Run several, one after the other</source>
+        <translation>Più misure, una dopo l’altra</translation>
+    </message>
+    <message>
+        <source>Add a series…</source>
+        <translation>Aggiungi una serie…</translation>
+    </message>
+    <message>
+        <source>One run for each value of a parameter</source>
+        <translation>Una misura per ogni valore di un parametro</translation>
+    </message>
+    <message>
+        <source>Details (optional)</source>
+        <translation>Dettagli (facoltativi)</translation>
+    </message>
+    <message>
+        <source>in this project, named with your parameters</source>
+        <translation>in questo progetto, con un nome ricavato dai parametri</translation>
+    </message>
+    <message>
+        <source>Notes stay editable</source>
+        <translation>Le note restano modificabili</translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentHeader</name>
+    <message>
+        <source>Experiments</source>
+        <translation>Esperimenti</translation>
+    </message>
+    <message>
+        <source>Run %1 · %2 · %3</source>
+        <translation>Misura %1 · %2 · %3</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Avvia</translation>
+    </message>
+    <message>
+        <source>Queued: starts when %1 ends</source>
+        <translation>In coda: parte quando finisce “%1”</translation>
+    </message>
+    <message>
+        <source>Starts when %1 ends: add it to the queue</source>
+        <translation>Parte quando finisce “%1”: si può mettere in coda</translation>
+    </message>
+    <message>
+        <source>Add to queue</source>
+        <translation>Aggiungi alla coda</translation>
+    </message>
+    <message>
+        <source>Holds after run %1 of %2</source>
+        <translation>Attesa dopo la misura %1 di %2</translation>
+    </message>
+    <message>
+        <source>Holds after this run</source>
+        <translation>Attenderà dopo questa misura</translation>
+    </message>
+    <message>
+        <source>Hold after this run</source>
+        <translation>Attendi dopo questa misura</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Riprendi</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pausa</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Ferma</translation>
+    </message>
+    <message>
+        <source>Stop: outputs go to zero</source>
+        <translation>Ferma: le uscite vanno a zero</translation>
+    </message>
+</context>
+<context>
     <name>ExperimentPage</name>
     <message>
         <source>resume</source>
@@ -1366,76 +1487,8 @@
         <translation>aggiungi alla coda</translation>
     </message>
     <message>
-        <source>no channel chosen</source>
-        <translation>nessun canale scelto</translation>
-    </message>
-    <message>
-        <source>Experiments</source>
-        <translation>Esperimenti</translation>
-    </message>
-    <message>
-        <source>%1 · %2</source>
-        <translation>%1 · %2</translation>
-    </message>
-    <message>
-        <source>Stopped by an error</source>
-        <translation>Fermata da un errore</translation>
-    </message>
-    <message>
-        <source>Exporting…</source>
-        <translation>Esportazione…</translation>
-    </message>
-    <message>
-        <source>Ready to configure</source>
-        <translation>Pronto da configurare</translation>
-    </message>
-    <message>
-        <source>Run %1 · %2 · %3</source>
-        <translation>Misura %1 · %2 · %3</translation>
-    </message>
-    <message>
-        <source>Start</source>
-        <translation>Avvia</translation>
-    </message>
-    <message>
-        <source>Starts when %1 ends: add it to the queue</source>
-        <translation>Parte quando finisce “%1”: si può mettere in coda</translation>
-    </message>
-    <message>
-        <source>Resume</source>
-        <translation>Riprendi</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>Pausa</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation>Ferma</translation>
-    </message>
-    <message>
-        <source>Stop: outputs go to zero</source>
-        <translation>Ferma: le uscite vanno a zero</translation>
-    </message>
-    <message>
         <source>Close</source>
         <translation>Chiudi</translation>
-    </message>
-    <message>
-        <source>Locked while measuring</source>
-        <translation>Bloccato durante la misura</translation>
-    </message>
-    <message>
-        <source>More than one run?</source>
-        <translation>Più di una misura?</translation>
-    </message>
-    <message>
-        <source>Export as…</source>
-        <translation>Esporta come…</translation>
-    </message>
-    <message>
-        <source>Notes stay editable</source>
-        <translation>Le note restano modificabili</translation>
     </message>
     <message>
         <source>hold after</source>
@@ -1445,53 +1498,23 @@
         <source>undo hold</source>
         <translation>annulla l’attesa</translation>
     </message>
+</context>
+<context>
+    <name>ExperimentRoles</name>
     <message>
-        <source>Holds after run %1 of %2</source>
-        <translation>Attesa dopo la misura %1 di %2</translation>
+        <source>no channel chosen</source>
+        <translation>nessun canale scelto</translation>
+    </message>
+</context>
+<context>
+    <name>ExperimentSide</name>
+    <message>
+        <source>Stopped by an error</source>
+        <translation>Fermata da un errore</translation>
     </message>
     <message>
-        <source>Hold after this run</source>
-        <translation>Attendi dopo questa misura</translation>
-    </message>
-    <message>
-        <source>Undo</source>
-        <translation>Annulla</translation>
-    </message>
-    <message>
-        <source>Add to queue</source>
-        <translation>Aggiungi alla coda</translation>
-    </message>
-    <message>
-        <source>Queued: starts when %1 ends</source>
-        <translation>In coda: parte quando finisce “%1”</translation>
-    </message>
-    <message>
-        <source>Holds after this run</source>
-        <translation>Attenderà dopo questa misura</translation>
-    </message>
-    <message>
-        <source>Run several, one after the other</source>
-        <translation>Più misure, una dopo l’altra</translation>
-    </message>
-    <message>
-        <source>Adds to the running queue</source>
-        <translation>Va in fondo alla coda già avviata</translation>
-    </message>
-    <message>
-        <source>Add a series…</source>
-        <translation>Aggiungi una serie…</translation>
-    </message>
-    <message>
-        <source>One run for each value of a parameter</source>
-        <translation>Una misura per ogni valore di un parametro</translation>
-    </message>
-    <message>
-        <source>Details (optional)</source>
-        <translation>Dettagli (facoltativi)</translation>
-    </message>
-    <message>
-        <source>in this project, named with your parameters</source>
-        <translation>in questo progetto, con un nome ricavato dai parametri</translation>
+        <source>Exporting…</source>
+        <translation>Esportazione…</translation>
     </message>
     <message>
         <source>%1 of %2 points</source>
@@ -1522,6 +1545,10 @@
         <translation>Mostra</translation>
     </message>
     <message>
+        <source>Export as…</source>
+        <translation>Esporta come…</translation>
+    </message>
+    <message>
         <source>Show in the file manager</source>
         <translation>Mostra nel gestore file</translation>
     </message>
@@ -1529,17 +1556,16 @@
         <source>Open in Runs</source>
         <translation>Apri in Misure</translation>
     </message>
+</context>
+<context>
+    <name>ExperimentState</name>
     <message>
-        <source>Export as CSV</source>
-        <translation>Esporta come CSV</translation>
+        <source>Ready to configure</source>
+        <translation>Pronto da configurare</translation>
     </message>
     <message>
-        <source>Export as Feather</source>
-        <translation>Esporta come Feather</translation>
-    </message>
-    <message>
-        <source>Export as PNG</source>
-        <translation>Esporta come PNG</translation>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
     </message>
 </context>
 <context>

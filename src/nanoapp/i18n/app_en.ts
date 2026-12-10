@@ -203,16 +203,16 @@
     </message>
     <message numerus="yes">
         <source>“%1” needs at least %n run(s).</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>“%1” needs at least %n run.</numerusform>
+            <numerusform>“%1” needs at least %n runs.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>“%1” takes at most %n run(s).</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>“%1” takes at most %n run.</numerusform>
+            <numerusform>“%1” takes at most %n runs.</numerusform>
         </translation>
     </message>
     <message>

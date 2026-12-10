@@ -82,11 +82,11 @@ FocusScope {
     Connections {
         target: Compare
         function onRefused(action, code, detail) {
-            root.told = {"done": false, "action": action, "code": code, "detail": detail}
+            root.told = { done: false, action: action, code: code, detail: detail }
         }
         function onDone(action, detail) {
             if (action === "exportPng" || action === "exportCsv") {
-                root.told = {"done": true, "action": action, "code": "", "detail": detail}
+                root.told = { done: true, action: action, code: "", detail: detail }
                 root.exported = true
             }
         }

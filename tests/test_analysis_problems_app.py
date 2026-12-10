@@ -41,7 +41,7 @@ CODED = {
     ),
     "few-runs": (
         {"name": {"en": "Mean", "it": "Media"}, "count": 2},
-        "“Mean” needs at least 2 run(s).",
+        "“Mean” needs at least 2 runs.",
         "“Media” richiede almeno 2 misure.",
     ),
     "column": (

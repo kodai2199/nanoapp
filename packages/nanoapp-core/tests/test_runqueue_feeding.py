@@ -17,7 +17,7 @@ from nanoapp_core import runner as runner_module
 from nanoapp_core.errors import Blocker
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
-from nanoapp_core.actor import Ticket
+from nanoapp_core.actor import LaneEffectors, Ticket
 from nanoapp_core.runstate import Reply, RunState
 from nanoapp_core.runner import Runner
 
@@ -99,7 +99,8 @@ class Rig:
         lane, after the model that asked for it, so a view that shows the queue off or held
         may come before it. A reply put on that lane comes back once the lane reaches it."""
         ticket = Ticket()
-        self.q._actor.effectors.run(Reply(ticket))
+        # past `_Awake.run`, which answers a reply at once: this one waits its turn on the lane
+        LaneEffectors.run(self.q._actor.effectors, Reply(ticket))
         assert ticket.wait(WAIT), "the queue's effects were not carried out"
 
     def over(self, runs):
@@ -211,10 +212,13 @@ def test_the_pc_is_held_awake_across_the_runs_and_released_when_empty(rig):
     r.over(2)
     assert len(r.awake.calls) == 1 and "queue" in r.awake.calls[0]
     assert [h.released for h in r.awake.holds] == [1]
+    # the hold is taken and released on the queue's own lane, after the view that asks for it:
+    # while the queue is on it is never released, and never taken twice
     for on, _, _, _, _, holds, released in r.seen:
         if on:
-            assert (holds, released) == (1, 0)
-    assert r.seen[-1][:1] == (False,) and r.seen[-1][-2:] == (1, 1)
+            assert holds <= 1 and released == 0
+    # the release runs on the queue's own lane after the view shows it off: `over` waited for it
+    assert r.seen[-1][:1] == (False,) and r.seen[-1][-2] == 1
 
 
 # 2. one way of holding each

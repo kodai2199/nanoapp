@@ -3,7 +3,7 @@
     uv run python scripts/guide.py build [--out DIR]       # both languages into DIR (default src/nanoapp/guide/)
     uv run python scripts/guide.py check                   # build to a temp folder, run every check; exit 1 on a problem
     uv run python scripts/guide.py pages --out DIR         # the site for GitHub Pages: master and every release tag
-    uv run python scripts/guide.py pictures [--only NAME ...]  # remake pictures from guide/pictures.toml
+    uv run python scripts/guide.py pictures [--only NAME ...] [--check]  # remake pictures from guide/pictures.toml
     uv run python scripts/guide.py serve [--lang en]       # preview one language while writing
 
 Each language is staged first (its Markdown, `guide/assets/` and its own pictures copied into one folder), because
@@ -671,7 +671,7 @@ def pictures(
     with tempfile.TemporaryDirectory(prefix="nanoapp-shots-") as temp:
         views = sorted(set(chosen.values()))
         run_tool(
-            [sys.executable, "-m", "nanoapp.shots", temp, "--only", *views],
+            [sys.executable, "-m", "nanoapp.shots", temp, "--steady", "--only", *views],
             timeout=600,
             what="the picture tool",
         )
@@ -680,6 +680,26 @@ def pictures(
                 target = dest / lang / f"{name}.png"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(Path(temp) / f"{view}-light-{lang}.png", target)
+
+
+def check_pictures(
+    names: list[str] | None = None, tracked: Path = GUIDE / "assets" / "pictures"
+) -> list[str]:
+    """Remake the pictures into a temp folder and name each one that differs from the file in `tracked`."""
+    with tempfile.TemporaryDirectory(prefix="nanoapp-pictures-") as temp:
+        pictures(names, Path(temp))
+        made = sorted(p.relative_to(temp) for p in Path(temp).rglob("*.png"))
+        return [
+            f"{tracked / rel}: "
+            + (
+                "is not tracked"
+                if not (tracked / rel).is_file()
+                else "differs from a fresh picture"
+            )
+            for rel in made
+            if not (tracked / rel).is_file()
+            or (tracked / rel).read_bytes() != (Path(temp) / rel).read_bytes()
+        ]
 
 
 # serve
@@ -737,6 +757,11 @@ def main(argv: list[str] | None = None) -> int:
         "pictures", help="remake pictures from guide/pictures.toml"
     )
     pictures_parser.add_argument("--only", nargs="+", metavar="NAME")
+    pictures_parser.add_argument(
+        "--check",
+        action="store_true",
+        help="remake into a temp folder and fail if one differs from the tracked picture",
+    )
     serve_parser = commands.add_parser("serve", help="preview one language")
     serve_parser.add_argument("--lang", choices=LANGUAGES, default=SOURCE_LANGUAGE)
     args = parser.parse_args(argv)
@@ -756,7 +781,19 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             print("guide checks passed")
         elif args.command == "pictures":
-            pictures(args.only)
+            if args.check:
+                stale = check_pictures(args.only)
+                for line in stale:
+                    print(line, file=sys.stderr)
+                if stale:
+                    print(
+                        f"{len(stale)} picture(s) differ: run `scripts/guide.py pictures` and commit them",
+                        file=sys.stderr,
+                    )
+                    return 1
+                print("pictures match")
+            else:
+                pictures(args.only)
         else:
             return serve(args.lang)
     except GuideError as error:

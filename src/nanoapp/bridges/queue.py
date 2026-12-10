@@ -77,6 +77,14 @@ def _checked(code: str, detail: tuple, language: str = "en") -> dict[str, Any]:
                     else _plain(more),
                 }
                 found["sentence"] = str(more[0]) if more else ""
+            elif name == UNEXPECTED and problem == "start-refused":
+                # the runner's own refusal at the turn: its code, facts and sentence
+                refused_code, facts, sentence = more
+                found["refusal"] = {
+                    "code": str(refused_code),
+                    "detail": [*_plain(facts), str(sentence)],
+                }
+                found["sentence"] = str(sentence)
             elif name == UNEXPECTED:
                 found["sentence"] = str(more[0]) if more else ""
             else:

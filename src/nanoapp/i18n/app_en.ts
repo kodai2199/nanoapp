@@ -1704,6 +1704,118 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 is a list of channels in this experiment; the bench gives it one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is one channel in this experiment; the bench gives it a list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 needs at least %2 channels; the bench gives %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 takes at most %2 channels; the bench gives %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 points at channel “%2” of %3, which has: %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 points at channel “%2” of %3, which has none</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 points at %2, whose driver cannot be used: %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The instruments are on loan from the bench: connect them there</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is in use by the run that is going</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not on this bench</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is bound to %2, which this PC does not have</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 refused the run.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The instrument</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A value is not valid.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The check</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The channels chosen do not fit: see the form</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Interrupted again and again while the run was being ended: the instruments may NOT be at their safe state</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The run is still being brought to its safe state and the instruments may NOT be safe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The experiment refused to start.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The run cannot be saved: no folder could be made in “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The system</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The run cannot be saved.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The record</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The run cannot be saved: the input files could not be written in “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The run is not saved, or its record is already closed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The notes could not be written: the record is closed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No run is going</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Cannot start</source>
         <translation type="unfinished"></translation>
     </message>

@@ -1704,6 +1704,118 @@
         <translation>Le misure non sono disponibili</translation>
     </message>
     <message>
+        <source>%1 is a list of channels in this experiment; the bench gives it one</source>
+        <translation>%1 è un elenco di canali in questo esperimento; il banco di misura ne dà uno solo</translation>
+    </message>
+    <message>
+        <source>%1 is one channel in this experiment; the bench gives it a list</source>
+        <translation>%1 è un solo canale in questo esperimento; il banco di misura ne dà un elenco</translation>
+    </message>
+    <message>
+        <source>%1 needs at least %2 channels; the bench gives %3</source>
+        <translation>%1 richiede almeno %2 canali; il banco di misura ne dà %3</translation>
+    </message>
+    <message>
+        <source>%1 takes at most %2 channels; the bench gives %3</source>
+        <translation>%1 accetta al massimo %2 canali; il banco di misura ne dà %3</translation>
+    </message>
+    <message>
+        <source>%1 points at channel “%2” of %3, which has: %4</source>
+        <translation>%1 indica il canale “%2” di %3, che ha: %4</translation>
+    </message>
+    <message>
+        <source>%1 points at channel “%2” of %3, which has none</source>
+        <translation>%1 indica il canale “%2” di %3, che non ne ha</translation>
+    </message>
+    <message>
+        <source>%1 points at %2, whose driver cannot be used: %3</source>
+        <translation>%1 indica %2, il cui driver non si può usare: %3</translation>
+    </message>
+    <message>
+        <source>The instruments are on loan from the bench: connect them there</source>
+        <translation>Gli strumenti sono prestati dal banco di misura: si collegano da lì</translation>
+    </message>
+    <message>
+        <source>%1 is in use by the run that is going</source>
+        <translation>%1 è in uso nella misura in corso</translation>
+    </message>
+    <message>
+        <source>%1 is not on this bench</source>
+        <translation>%1 non è su questo banco di misura</translation>
+    </message>
+    <message>
+        <source>%1 is bound to %2, which this PC does not have</source>
+        <translation>%1 è legato a %2, che questo computer non ha</translation>
+    </message>
+    <message>
+        <source>%1 refused the run.</source>
+        <translation>%1 ha rifiutato la misura.</translation>
+    </message>
+    <message>
+        <source>The instrument</source>
+        <translation>Lo strumento</translation>
+    </message>
+    <message>
+        <source>A value is not valid.</source>
+        <translation>Un valore non è valido.</translation>
+    </message>
+    <message>
+        <source>The check</source>
+        <translation>Il controllo</translation>
+    </message>
+    <message>
+        <source>The channels chosen do not fit: see the form</source>
+        <translation>I canali scelti non vanno bene: si veda il modulo</translation>
+    </message>
+    <message>
+        <source>Interrupted again and again while the run was being ended: the instruments may NOT be at their safe state</source>
+        <translation>Interrotta più volte mentre la misura veniva conclusa: gli strumenti potrebbero NON essere allo stato sicuro</translation>
+    </message>
+    <message>
+        <source>The run is still being brought to its safe state and the instruments may NOT be safe</source>
+        <translation>La misura viene ancora portata allo stato sicuro e gli strumenti potrebbero NON essere sicuri</translation>
+    </message>
+    <message>
+        <source>The experiment refused to start.</source>
+        <translation>L’esperimento ha rifiutato di partire.</translation>
+    </message>
+    <message>
+        <source>The experiment</source>
+        <translation>L’esperimento</translation>
+    </message>
+    <message>
+        <source>The run cannot be saved: no folder could be made in “%1”.</source>
+        <translation>La misura non si può salvare: non si è potuta creare una cartella in “%1”.</translation>
+    </message>
+    <message>
+        <source>The system</source>
+        <translation>Il sistema</translation>
+    </message>
+    <message>
+        <source>The run cannot be saved.</source>
+        <translation>La misura non si può salvare.</translation>
+    </message>
+    <message>
+        <source>The record</source>
+        <translation>Il registro</translation>
+    </message>
+    <message>
+        <source>The run cannot be saved: the input files could not be written in “%1”.</source>
+        <translation>La misura non si può salvare: non si sono potuti scrivere i file di ingresso in “%1”.</translation>
+    </message>
+    <message>
+        <source>The run is not saved, or its record is already closed</source>
+        <translation>La misura non è salvata, oppure il suo registro è già chiuso</translation>
+    </message>
+    <message>
+        <source>The notes could not be written: the record is closed</source>
+        <translation>Non si sono potute scrivere le note: il registro è chiuso</translation>
+    </message>
+    <message>
+        <source>No run is going</source>
+        <translation>Nessuna misura in corso</translation>
+    </message>
+    <message>
         <source>Cannot start</source>
         <translation>Non si può avviare</translation>
     </message>

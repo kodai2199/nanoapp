@@ -13,7 +13,7 @@ from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.runcontrol import Request
 
 from nanoapp.bridges.base import one_line, refuse
-from nanoapp.bridges.experiments import blocker_detail
+from nanoapp.bridges.experiments import blocker_detail, start_refusal
 from nanoapp.bridges.run.parts import Face, drop_callbacks
 
 log = logging.getLogger("nanoapp.run")
@@ -195,7 +195,12 @@ class RunStart:
             else:
                 self._refused("start", "refused", one_line(error))
         elif isinstance(error, Refused):
-            self._refused("start", "refused", one_line(error))
+            code, detail = start_refusal(
+                error,
+                self._language(),
+                self._offer().kind_labels if self._offer() else None,
+            )
+            self._refused("start", code, detail)
         else:
             log.error("The run did not start: %s", error, exc_info=error)
             self._refused("start", "internal", one_line(error))

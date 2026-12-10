@@ -226,11 +226,12 @@ voltage**, **Transconductance and mobility**, **Output resistance** and **Gate l
 - `test_fet_analyses.py` runs them on the simulated transistor, whose true values are known: threshold within
   0.1 V, subthreshold swing and mobility within 10 %.
 
-An experiment can suggest analyses by id, `"<plugin>:<module>:<object>"` (just `"<module>:<object>"` for one in the
-same plugin): the transfer-curve experiment declares
-`@experiment(analyses=("fet-analyses:fet_analyses:threshold_voltage", ...))`. The app lists them first, under
-**Suggested**{.ui}. An id that no plugin offers makes the experiment's plugin unusable, and **Plugins**{.ui} in the
-settings says which id.
+An experiment can suggest analyses by id: `"<plugin>:<name>"`, where `<name>` is the analysis's function name
+(just `"<name>"` for one in the same plugin). The transfer-curve experiment declares
+`@experiment(analyses=("fet-analyses:threshold_voltage", ...))`, and the app lists them first, under
+**Suggested**{.ui}. `sync` and `check` refuse a name this plugin does not declare, and two analyses of one plugin
+with the same function name. A suggestion of a plugin that is not installed, or that has no such analysis, is
+skipped: the experiment still works, and `python -m nanoapp_core plugins` prints a note naming it.
 
 ## Try it in the app {#app}
 

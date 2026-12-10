@@ -241,11 +241,12 @@ Nella cartella `plugins/fet-analyses/` del repository ci sono quattro analisi pe
 - `test_fet_analyses.py` esegue le analisi sul transistor simulato, di cui si conoscono i valori veri, e richiede la
   soglia entro 0,1 V, la pendenza sottosoglia e la mobilità entro il 10 %.
 
-Un esperimento può suggerire delle analisi tramite il loro identificativo, `"<plugin>:<modulo>:<oggetto>"` (basta
-`"<modulo>:<oggetto>"` per un’analisi dello stesso plugin). Quello della curva di trasferimento, ad esempio, dichiara
-`@experiment(analyses=("fet-analyses:fet_analyses:threshold_voltage", ...))`, e l’app le mostra per prime, sotto
-**Suggerite**{.ui}. Un identificativo che nessun plugin offre rende inutilizzabile il plugin dell’esperimento, e
-**Plugin**{.ui} nelle impostazioni indica quale.
+Un esperimento può suggerire delle analisi tramite il loro identificativo, `"<plugin>:<nome>"`, dove `<nome>` è il nome
+della funzione dell’analisi (basta `"<nome>"` per un’analisi dello stesso plugin). Quello della curva di
+trasferimento, ad esempio, dichiara `@experiment(analyses=("fet-analyses:threshold_voltage", ...))`, e l’app le mostra
+per prime, sotto **Suggerite**{.ui}. `sync` e `check` rifiutano un nome che questo plugin non dichiara e due analisi
+dello stesso plugin con lo stesso nome di funzione. Un suggerimento di un plugin non installato, o che non ha quell’analisi,
+viene saltato: l’esperimento funziona comunque e `python -m nanoapp_core plugins` stampa una nota che lo indica.
 
 ## Provare l’analisi nell’app {#app}
 

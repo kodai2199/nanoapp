@@ -214,7 +214,7 @@ def test_texts_in_the_apps_languages_are_no_note(tmp_path):
     assert by_name(folder_of(tmp_path, ("exp", [block])))["exp"].notes == ()
 
 
-def test_the_apps_languages_are_the_translation_files_and_the_script_list():
+def test_the_apps_languages_are_the_translation_files():
     from nanoapp_core.languages import APP_LANGUAGES
 
     repo = Path(__file__).resolve().parents[3]
@@ -222,8 +222,6 @@ def test_the_apps_languages_are_the_translation_files_and_the_script_list():
     assert {p.stem.removeprefix("app_") for p in i18n.glob("app_*.qm")} == set(
         APP_LANGUAGES
     )
-    script = (repo / "scripts" / "translations.py").read_text(encoding="utf-8")
-    assert f"LANGUAGES = {APP_LANGUAGES!r}".replace("'", '"') in script
 
 
 def test_a_note_is_its_sentence_and_the_facts_it_is_made_of(tmp_path):

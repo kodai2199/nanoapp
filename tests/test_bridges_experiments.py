@@ -216,7 +216,7 @@ def test_a_failed_build_is_a_refusal_with_the_cores_code_and_sentence(
     run_set.experiments.prepare("plug:mod:exp")
     until(lambda: seen, what="the refusal")
     assert seen == [
-        ("prepare", "build-failed", "error: no such thing")
+        ("prepare", "build-failed", "error: no\nsuch thing")
     ]  # the tool's words only
     assert not run_set.experiments.offers[0]["preparing"]
 

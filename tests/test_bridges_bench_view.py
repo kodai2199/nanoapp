@@ -179,6 +179,8 @@ def test_the_instruments_and_the_status_items() -> None:
         "status": "ok",
         "state": "connected",
         "reason": "",
+        "reasonCode": "",
+        "reasonFacts": {},
         "identity": "Sim 1",
         "channels": ["smu1:a", "smu1:b"],
         "channelKinds": [],
@@ -470,7 +472,13 @@ def test_search_and_drivers() -> None:
          "description": "", "simulated": False, "known": False},
     ]  # fmt: skip
     assert shown["searched"] == [
-        {"driverName": "Sim", "outcome": "found", "detail": ""}
+        {
+            "driverName": "Sim",
+            "outcome": "found",
+            "detail": "",
+            "detailCode": "",
+            "detailFacts": {},
+        }
     ]
     assert shown["drivers"] == [
         {"driver": "sim-source-meter", "name": "Sim", "simulated": True,

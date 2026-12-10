@@ -607,7 +607,7 @@ QtObject {
             return qsTr("%1: not searched").arg(item.driverName)
         default:
             // a problem of the plugin itself is said once, in the Model list above
-            if (["manifest", "not-generated", "duplicate", "wrong-system"].includes(item.detailCode))
+            if (["manifest", "not-generated", "duplicate", "wrong-system"].includes(item.detailCode)) // lint-ok: problem codes, not shown
                 return qsTr("%1: not searched").arg(item.driverName)
             return item.detail !== ""
                 ? qsTr("%1: %2").arg(item.driverName).arg(SettingsWords.problemText({ problem: item.detail, problemCode: item.detailCode, problemFacts: item.detailFacts }))

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 import types
 import typing
 from dataclasses import dataclass, field
@@ -335,7 +336,7 @@ class ExperimentSpec:
     check: object = None  # check(form), if given
     layout: object = None  # layout(form), if given: it returns the columns and plots
     confirm: object = None  # confirm(form), if given
-    analyses: tuple = ()  # names of the analyses this experiment suggests
+    analyses: tuple = ()  # ids of the analyses this experiment suggests
 
     @property
     def log_columns(self) -> frozenset:
@@ -445,8 +446,10 @@ def experiment(
     none may be listed twice. A ``when`` of a parameter must name another parameter, and
     its values must fit that parameter.
 
-    ``analyses`` lists the names of the analyses this experiment suggests
-    (``analyses=("Threshold voltage",)``); the app offers them for its runs.
+    ``analyses`` lists the ids of the analyses this experiment suggests: ``"<module>:<object>"``
+    for one in this plugin, ``"<plugin>:<module>:<object>"`` for one in another
+    (``analyses=("fet-analyses:fet_analyses:threshold_voltage",)``); the app offers them
+    first for its runs.
 
     Every mistake raises ``DeclarationError`` when the file is loaded. The message starts
     with the file name and the function's line (``transfer.py:12``), names the argument
@@ -602,16 +605,23 @@ def _check_in_name(in_name, parameters, refuse) -> list:
     return listed
 
 
+_ANALYSIS_ID = re.compile(r"[^:\s]+(:[^:\s]+){1,2}")
+
+
 def _check_analyses(analyses, refuse) -> list:
-    """The analysis names ``analyses`` lists, right, or ``refuse(message)``."""
+    """The analysis ids ``analyses`` lists, right, or ``refuse(message)``."""
+    example = '("fet_analyses:threshold_voltage",)'
     if isinstance(analyses, str) or not isinstance(analyses, (list, tuple)):
         refuse(
-            f'analyses must be a tuple of analysis names such as ("Threshold voltage",); got {analyses!r}'
+            f"analyses must be a tuple of analysis ids such as {example}; got {analyses!r}"
         )
     listed = []
     for item in analyses:
-        if not isinstance(item, str) or not item.strip():
-            refuse(f"analyses must list analysis names (non-empty texts); got {item!r}")
+        if not isinstance(item, str) or not _ANALYSIS_ID.fullmatch(item):
+            refuse(
+                "analyses must list analysis ids, '<module>:<object>' (in this plugin) "
+                f"or '<plugin>:<module>:<object>', such as {example}; got {item!r}"
+            )
         if item in listed:
             refuse(f"analyses lists '{item}' twice")
         listed.append(item)

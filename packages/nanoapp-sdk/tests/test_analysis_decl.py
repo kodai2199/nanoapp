@@ -357,11 +357,11 @@ def test_plot_directions_must_be_a_bool_and_keeps_a_pair_distinct():
 
 
 def test_an_experiment_keeps_the_analyses_it_suggests():
-    @experiment(name="E", columns={"a": "V"}, analyses=["Threshold voltage"])
+    @experiment(name="E", columns={"a": "V"}, analyses=["demo_plugin:threshold"])
     def exp(run):
         pass
 
-    assert exp.__nanoapp__.analyses == ("Threshold voltage",)
+    assert exp.__nanoapp__.analyses == ("demo_plugin:threshold",)
 
     @experiment(name="E", columns={"a": "V"})
     def plain(run):
@@ -370,8 +370,20 @@ def test_an_experiment_keeps_the_analyses_it_suggests():
     assert plain.__nanoapp__.analyses == ()
 
 
-@pytest.mark.parametrize("value", ["Threshold", [1], [""], ["A", "A"], 5])
-def test_experiment_analyses_must_be_a_list_of_distinct_names(value):
+@pytest.mark.parametrize(
+    "value",
+    [
+        "a:b",
+        ["Threshold"],
+        ["Threshold voltage"],
+        [1],
+        [""],
+        ["a:b", "a:b"],
+        ["a:b:c:d"],
+    ]
+    + [["a:"], ["x::y"], 5],
+)
+def test_experiment_analyses_must_be_a_list_of_distinct_ids(value):
     with pytest.raises(DeclarationError, match="analyses"):
         experiment(name="E", columns={"a": "V"}, analyses=value)(lambda run: None)
 
@@ -395,7 +407,7 @@ from nanoapp_sdk import Param, Plot, Runs, analysis, device, experiment
     name="Gate sweep",
     columns={"vg": "V", "ids": "A"},
     plots=[("vg", "ids")],
-    analyses=["Threshold voltage"],
+    analyses=["demo_plugin:threshold"],
 )
 def measure(run):
     run.emit(vg=0.0, ids=1e-9)
@@ -429,7 +441,7 @@ def test_sync_writes_an_analysis_block_and_check_passes(tmp_path):
         "nanoapp"
     ]["declared"]
     exp, ana = declared
-    assert exp["kind"] == "experiment" and exp["analyses"] == ["Threshold voltage"]
+    assert exp["kind"] == "experiment" and exp["analyses"] == ["demo_plugin:threshold"]
     assert ana["kind"] == "analysis" and ana["format"] == manifest.FORMAT
     assert ana["name"] == {"en": "Threshold voltage", "it": "Tensione di soglia"}
     assert ana["runs"] == {
@@ -479,7 +491,9 @@ def test_check_fails_when_the_suggested_analyses_change(tmp_path):
     make_plugin(tmp_path)
     manifest.sync(tmp_path)
     (tmp_path / "demo_plugin.py").write_text(
-        CODE.replace('analyses=["Threshold voltage"]', 'analyses=["Other"]')
+        CODE.replace(
+            'analyses=["demo_plugin:threshold"]', 'analyses=["demo_plugin:other"]'
+        )
     )
     assert any("measure: analyses differs" in p for p in manifest.check(tmp_path))
 

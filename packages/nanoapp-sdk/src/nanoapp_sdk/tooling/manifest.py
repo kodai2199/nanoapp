@@ -30,6 +30,7 @@ from nanoapp_sdk.tooling.manifest_model import (
     spec_from_data,
 )
 from nanoapp_sdk.declare.experiment import Map, Plot
+from nanoapp_sdk.tooling import strings
 
 __all__ = [
     "BEGIN",
@@ -257,7 +258,7 @@ def describe(entry: str, obj) -> dict:
     ``{"x", "y", "by"?, "log_x"?, "log_y"?, "directions"?}`` (``y`` a list for several
     curves; only the true options), or ``{"map": true, "x", "y", "z", "scale"?, "xs"?, "ys"?, "label"?}``.
 
-    An experiment also has ``analyses`` (a list of analysis names, left out when empty)
+    An experiment also has ``analyses`` (a list of analysis ids, left out when empty)
     right before ``parameters``.
 
     An analysis: ``entry``, ``kind`` (``"analysis"``), ``format``, ``name``, ``runs``,
@@ -423,7 +424,8 @@ def declared_from_code(folder) -> list:
 
     The folder is put first on ``sys.path`` for the import. ``ManifestError`` when a
     module cannot be imported, a name is not in it, or the object is neither an
-    experiment nor a driver; the message names the entry.
+    experiment nor a driver; the message names the entry. The plugin's ``strings.toml``, when
+    it has one, is merged into the blocks (see ``nanoapp_sdk.tooling.strings``).
 
     Example:
 
@@ -454,7 +456,8 @@ def declared_from_code(folder) -> list:
         >>> [(block["entry"], block["kind"]) for block in blocks]
         [('demo_plugin:demo', 'experiment')]
     """
-    return [describe(entry, obj) for entry, obj in load(folder).items()]
+    blocks = [describe(entry, obj) for entry, obj in load(folder).items()]
+    return strings.merge(blocks, strings.read(folder), folder)
 
 
 def load(folder) -> dict:

@@ -47,7 +47,10 @@ for its state. The line gives the source, then the version, and the systems when
 | **To prepare**{.ui} | Not built yet. **Prepare again**{.ui} in its menu builds it, and so does opening one of its experiments (the card says **Preparing…**{.ui}). |
 | **Could not be prepared**{.ui} | The build failed; the line under the row says why. See [A plugin cannot be prepared](problems.md#not-prepared). |
 | **Not made for Linux** (or **Windows**, **macOS**) | The plugin says it was made for other systems. It stays in the list and may not work here. |
-| **Its manifest cannot be read**{.ui} | The plugin's `pyproject.toml` has a mistake; the line under the row says which. |
+| **Its manifest cannot be read**{.ui} | The plugin's `pyproject.toml` has a mistake; the line under the row is what the manifest reader said, quoted. |
+| **Not generated**{.ui} | The manifest lacks something the code declares; the line under the row says what, and to run `python -m nanoapp_sdk sync` in the folder. |
+| **Ignored: same name as another**{.ui} | Another folder already provides a plugin of this name; the line under the row names it. |
+| **Cannot be used**{.ui} | Another problem; the line under the row says it. |
 
 A plugin with an update out shows **update: v0.3.0** (its newest tag) and an **Update**{.ui} button.
 

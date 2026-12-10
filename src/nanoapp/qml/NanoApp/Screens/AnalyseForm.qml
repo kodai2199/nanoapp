@@ -24,7 +24,9 @@ AppDialog {
     property var values: ({})
     property var mapping: ({})
     property var checked: ({ ok: false, problems: ({}) })
-    property string error
+    // What the last refusal or failure said, as data (null: nothing): the words are made of it in the language of the day.
+    property var said: null
+    readonly property string error: AnalyseWords.say(root.said)
 
     readonly property var columns: root.form.columns ?? []
     readonly property var samples: root.form.samples ?? []
@@ -43,7 +45,7 @@ AppDialog {
     // result's; the sample fields stay as remembered); false when it was refused (`error` says why).
     // `back` is the item that had focus before the sheet that chose this analysis.
     function show(ref: string, folders: var, back: var, keyboard: bool, given: var): bool {
-        root.error = ""
+        root.said = null
         const found = Analyses.formFor(ref, folders)
         if (found.ref === undefined)
             return false
@@ -127,7 +129,7 @@ AppDialog {
     function go(): void {
         if (!root.ready)
             return
-        root.error = ""
+        root.said = null
         Analyses.start(root.ref, root.runIds, root.values, root.mapping)
     }
 
@@ -166,13 +168,13 @@ AppDialog {
         target: Analyses
         function onRefused(action, code, detail) {
             if (action === "formFor" || action === "check" || action === "start")
-                root.error = AnalyseWords.refusal(action, code, detail)
+                root.said = { kind: "refusal", action: action, code: code, detail: detail }
         }
         function onFinished(folder, state, error) {
             if (!root.opened)
                 return
             if (folder === "" && error !== "")
-                root.error = AnalyseWords.failure(error)
+                root.said = { kind: "failure", error: error }
             else
                 root.close()
         }

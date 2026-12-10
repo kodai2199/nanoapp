@@ -11,6 +11,23 @@ from nanoapp_core.runcontrol import Guard, RunControl
 from nanoapp_core.runstate import RunState, RunResult
 from nanoapp_core.runner import Event
 
+
+@pytest.fixture(autouse=True)
+def _close_the_controls_actors(monkeypatch):
+    """A control made here is never closed: its actor's threads must not outlive the test."""
+    made = []
+    real = RunControl.__init__
+
+    def init(self, *args, **kwargs):
+        real(self, *args, **kwargs)
+        made.append(self)
+
+    monkeypatch.setattr(RunControl, "__init__", init)
+    yield
+    for control in made:
+        control._actor.close(2.0)
+
+
 WAIT = 10.0
 
 

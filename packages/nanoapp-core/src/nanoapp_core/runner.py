@@ -2380,7 +2380,9 @@ class Runner:
             )  # a run of this runner still going: stopped, waited for, killed
             if run is not None and run.reached and not run.finished.is_set():
                 self.stop()
-                if not run.finished.wait(_CLOSE_WAIT + self._settings.stop_grace):
+                if not self._actor.wait(
+                    Cond.FINISHED, _CLOSE_WAIT + self._settings.stop_grace
+                ):
                     if run.worker is not None:
                         run.worker.kill()
             self._close_resources()

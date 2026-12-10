@@ -19,6 +19,9 @@ AppRow {
     property string description
     property string address
     property string statusText
+    // The state in whole (when `statusText` is the short form of it): in the tooltip and in the accessible
+    // description; empty: `statusText` is all of it.
+    property string statusFull
     // More about the state (what the driver needs): in the tooltip and in the accessible description.
     property string statusNote
     property var channels: []
@@ -33,7 +36,7 @@ AppRow {
     implicitWidth: Theme.cardMinWidth
     moreAtTop: true
     accessibleTitle: name
-    Accessible.description: [description, address, statusText, statusNote, channels.join(" ")]
+    Accessible.description: [description, address, statusFull || statusText, statusNote, channels.join(" ")]
         .filter(s => s !== "").join(", ")
     leftPadding: Theme.space5 - Theme.space1
     rightPadding: Theme.space4
@@ -124,6 +127,8 @@ AppRow {
                 // A full-width card has its state at the right of its first line.
                 parent: root.fullWidth ? headerRow : statusRow
                 tooltip: false
+                // Room for a reason of some length: the card is tall enough for three lines, not for four.
+                maxLines: 3
                 status: root.status
                 text: root.statusText
                 Layout.fillWidth: !root.fullWidth
@@ -136,7 +141,7 @@ AppRow {
                 }
                 AppToolTip {
                     objectName: "instrumentStatusTip"
-                    text: [root.statusText, root.statusNote].filter(part => part !== "").join("\n")
+                    text: [root.statusFull || root.statusText, root.statusNote].filter(part => part !== "").join("\n")
                     visible: statusHover.hovered && root.statusText !== ""
                 }
             }

@@ -15,13 +15,16 @@ Item {
     function openMenu(row, anchor, where) {
         root.target = row
         const connected = row.status === "ok" || row.status === "busy"
+        const why = BenchWords.instrumentWhy(row)
         menu.items = [
             { id: connected ? "disconnect" : "connect", text: connected ? qsTr("Disconnect") : qsTr("Connect") },  // lint-ok: disconnect and connect are menu entry ids, not shown
             { id: "rename", text: qsTr("Rename…") },  // lint-ok: rename is a menu entry id, not shown
             { id: "address", text: qsTr("Change address…") },  // lint-ok: address is a menu entry id, not shown
             { separator: true },
             { id: "remove", text: qsTr("Remove from this PC"), keys: [KeyLabels.del], danger: true, iconName: "trash-2" },  // lint-ok: remove is a menu entry id, not shown
-            { note: true, text: qsTr("No data is deleted: runs and files stay where they are.") }
+            { note: true, text: qsTr("No data is deleted: runs and files stay where they are.") },
+            // the whole of the state, which the card shows short
+            ...(why !== "" ? [{ separator: true }, { note: true, text: why }] : [])
         ]
         menu.openAt(anchor, where)
     }

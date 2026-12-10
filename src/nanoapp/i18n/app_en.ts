@@ -5920,6 +5920,54 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Manifest cannot be read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Manifest not synced</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicate plugin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plugin not usable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plugin “%1” is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No %1 entry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Several %1 entries</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>uv is not installed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lock file out of date</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No lock file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Build took too long</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Environment not built</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>driver</source>
         <translation type="unfinished"></translation>
     </message>

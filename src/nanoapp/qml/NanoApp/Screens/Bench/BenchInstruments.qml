@@ -76,6 +76,7 @@ ColumnLayout {
             address: modelData.address
             status: modelData.status
             statusText: BenchWords.instrumentStatus(modelData, root.now)
+            statusFull: BenchWords.instrumentStatusFull(modelData, root.now)
             statusNote: modelData.needs.length > 0 && (modelData.status === "bad" || modelData.problem !== "")
                 ? BenchWords.needsText(modelData.needs) : ""
             channels: modelData.state === "connected" && modelData.channelKinds.length === 0 ? modelData.channels.map(item => item.split(":").pop()) : []

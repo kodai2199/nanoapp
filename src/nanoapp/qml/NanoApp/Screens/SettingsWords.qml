@@ -168,6 +168,50 @@ QtObject {
         }
     }
 
+    // The same problem in a few words, for a card with two short lines (the whole sentence is `problemText`).
+    // A problem without a code, or one nobody worded, is the core's sentence: the card elides it.
+    function problemShort(item) {
+        const facts = item.problemFacts ?? {}
+        switch (item.problemCode ?? "") {
+        case "manifest":
+            return qsTr("Manifest cannot be read")
+        case "environment":
+            return envShort(facts.cause ?? "")
+        case "not-generated":
+            return qsTr("Manifest not synced")
+        case "duplicate":
+            return qsTr("Duplicate plugin")
+        case "wrong-system":
+            return qsTr("Not made for %1").arg(systemName(facts.system))
+        case "plugin-unusable":
+            return qsTr("Plugin not usable")
+        case "no-plugin":
+            return qsTr("Plugin “%1” is missing").arg(facts.plugin)
+        case "no-entry":
+            return qsTr("No %1 entry").arg(kindName(facts.kind))
+        case "many-entries":
+            return qsTr("Several %1 entries").arg(kindName(facts.kind))
+        default:
+            return item.problem
+        }
+    }
+
+    // An environment's failure in a few words: the whole of it is `envText`.
+    function envShort(cause) {
+        switch (cause) {
+        case "uv-missing":
+            return qsTr("uv is not installed")
+        case "lock-outdated":
+            return qsTr("Lock file out of date")
+        case "lock-missing":
+            return qsTr("No lock file")
+        case "build-timeout":
+            return qsTr("Build took too long")
+        default:
+            return qsTr("Environment not built")
+        }
+    }
+
     function entryList(refs) {
         return refs.length > 0 ? refs.join(", ") : qsTr("none")
     }

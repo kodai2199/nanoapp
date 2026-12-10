@@ -110,11 +110,11 @@ def test_an_instrument_whose_environment_cannot_be_built_says_so_in_both_languag
     screen = ready(
         bench_screen, replace(bench_fake.add_view(), instruments=(instrument,))
     )
-    assert screen.instrument("smu1").property("statusText") == english
+    assert screen.instrument("smu1").property("statusFull") == english
     language(screen, "it")
-    assert screen.instrument("smu1").property("statusText") == italian
+    assert screen.instrument("smu1").property("statusFull") == italian
     language(screen, "en")
-    assert screen.instrument("smu1").property("statusText") == english
+    assert screen.instrument("smu1").property("statusFull") == english
 
 
 def test_a_reason_without_a_code_shows_as_the_core_wrote_it(

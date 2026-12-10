@@ -5920,6 +5920,54 @@
         <translation>Il plugin “%1” ha più voci di tipo %2: indicarne una come “%1:modulo:oggetto”. Sono: %3.</translation>
     </message>
     <message>
+        <source>Manifest cannot be read</source>
+        <translation>Manifesto illeggibile</translation>
+    </message>
+    <message>
+        <source>Manifest not synced</source>
+        <translation>Manifesto non sincronizzato</translation>
+    </message>
+    <message>
+        <source>Duplicate plugin</source>
+        <translation>Plugin duplicato</translation>
+    </message>
+    <message>
+        <source>Plugin not usable</source>
+        <translation>Plugin non utilizzabile</translation>
+    </message>
+    <message>
+        <source>Plugin “%1” is missing</source>
+        <translation>Plugin “%1” assente</translation>
+    </message>
+    <message>
+        <source>No %1 entry</source>
+        <translation>Nessuna voce di tipo %1</translation>
+    </message>
+    <message>
+        <source>Several %1 entries</source>
+        <translation>Più voci di tipo %1</translation>
+    </message>
+    <message>
+        <source>uv is not installed</source>
+        <translation>uv non è installato</translation>
+    </message>
+    <message>
+        <source>Lock file out of date</source>
+        <translation>File di blocco non aggiornato</translation>
+    </message>
+    <message>
+        <source>No lock file</source>
+        <translation>Manca il file di blocco</translation>
+    </message>
+    <message>
+        <source>Build took too long</source>
+        <translation>Costruzione troppo lunga</translation>
+    </message>
+    <message>
+        <source>Environment not built</source>
+        <translation>Ambiente non costruito</translation>
+    </message>
+    <message>
         <source>driver</source>
         <translation>driver</translation>
     </message>

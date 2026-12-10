@@ -91,6 +91,30 @@ def test_a_new_name_renames_the_folder_by_the_m6_rule_and_leaves_a_trail(user):
     ]
 
 
+_PARTS = {"analysis": "fet:vth", "name": {"en": "Threshold voltage"}, "runs": 2}
+
+
+def test_a_new_name_drops_the_parts_of_the_generated_one(user):
+    run = _run(
+        user.folder / "P",
+        "r",
+        name="Threshold voltage \u00b7 2 runs",
+        name_parts=_PARTS,
+    )
+    when = "2026-12-01T15:00:00.000+00:00"
+    new = edit_run(
+        run, name="My fit", sample="chip 4", notes="first try", now=_clock(when)
+    )
+    assert "name_parts" not in read_json(new / RUN_FILE)
+
+
+def test_notes_alone_keep_the_parts_of_the_name(user):
+    run = _run(user.folder / "P", "r", name_parts=_PARTS)
+    when = "2026-12-01T15:00:00.000+00:00"
+    edit_run(run, name="S12", sample="chip 4", notes="better", now=_clock(when))
+    assert read_json(run / RUN_FILE)["name_parts"] == _PARTS
+
+
 def test_notes_alone_write_only_the_record(user):
     run = _run(user.folder / "P", "r")
     new = edit_run(

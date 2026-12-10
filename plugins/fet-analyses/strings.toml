@@ -1,0 +1,15 @@
+[it."fet_analyses:threshold_voltage"]
+name = "Tensione di soglia"
+params.window = { label = "Finestra del fit (punti)", help = "Quanti punti usa ogni fit lineare della pendenza." }
+params.regime = { label = "Regime", help = "Auto sceglie lineare quando Vds è piccola rispetto al sovrapilotaggio del gate." }
+
+[it."fet_analyses:transconductance"]
+name = "Transconduttanza e mobilità"
+params.window = { label = "Finestra del fit (punti)", help = "Quanti punti usa ogni fit lineare della pendenza." }
+
+[it."fet_analyses:output_resistance"]
+name = "Resistenza di uscita"
+params.range = { label = "Frazione dell'intervallo di VDS", help = "La prima parte dello sweep del drain su cui si legge la pendenza." }
+
+[it."fet_analyses:gate_leakage"]
+name = "Perdita di gate"

@@ -58,7 +58,7 @@ def check_gate_voltages(form):
 
 
 @experiment(
-    name={"en": "Output curve", "it": "Curva di uscita"},
+    name="Output curve",
     columns={
         "vds": Column("V"),
         "vg": Column("V"),
@@ -67,7 +67,7 @@ def check_gate_voltages(form):
     },
     plots=[Plot("vds", "ids", by="vg"), Plot("vds", "ig", by="vg")],
     in_name=("gate_voltages",),
-    analyses=("Output resistance",),
+    analyses=("fet-analyses:fet_analyses:output_resistance",),
     check=check_gate_voltages,
 )
 def output_curve(
@@ -79,34 +79,31 @@ def output_curve(
         unit="V",
         min=-40,
         max=40,
-        label={"en": "Drain from", "it": "Drain da"},
+        label="Drain from",
     ),
     vds_stop: float = Param(
         20,
         unit="V",
         min=-40,
         max=40,
-        label={"en": "Drain to", "it": "Drain a"},
+        label="Drain to",
     ),
     vds_step: float = Param(
         0.5,
         unit="V",
         min=0.001,
-        label={"en": "Drain step", "it": "Passo del drain"},
+        label="Drain step",
     ),
     gate_voltages: str = Param(
         "0, 5, 10, 15, 20",
-        label={"en": "Gate voltages", "it": "Tensioni di gate"},
-        help={
-            "en": "Gate voltages, in volts, separated by commas: one drain sweep for each.",
-            "it": "Tensioni di gate, in volt, separate da virgole: uno sweep del drain per ciascuna.",
-        },
+        label="Gate voltages",
+        help="Gate voltages, in volts, separated by commas: one drain sweep for each.",
     ),
     settle: float = Param(
         0.02,
         unit="s",
         min=0,
-        label={"en": "Settling time", "it": "Tempo di assestamento"},
+        label="Settling time",
     ),
 ):
     for vg in parse_gate_voltages(gate_voltages):

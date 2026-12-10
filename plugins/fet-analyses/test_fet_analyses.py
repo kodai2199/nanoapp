@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_sdk import testing
+from nanoapp_sdk.tooling.manifest import Manifest
 from nanoapp_sdk.tooling.simfet import FetModel, drain_current, gate_current
 from nanoapp_sdk.declare.analysis import AnalysisSpec
 
@@ -263,8 +264,9 @@ def test_gate_leakage_ratio_is_nan_when_no_gate_current_flows():
 
 
 def test_the_four_analyses_are_declared_as_the_curves_suggest_them():
+    shown = Manifest.read(Path(__file__).parent)  # the Italian names: strings.toml
     names = {
-        fn.__nanoapp__.name["en"]: fn
+        shown.spec(f"fet_analyses:{fn.__name__}").name["en"]: fn
         for fn in (threshold_voltage, transconductance, output_resistance, gate_leakage)
     }
     assert set(names) == {
@@ -274,7 +276,8 @@ def test_the_four_analyses_are_declared_as_the_curves_suggest_them():
         "Gate leakage",
     }
     assert all(isinstance(fn.__nanoapp__, AnalysisSpec) for fn in names.values())
-    assert names["Threshold voltage"].__nanoapp__.name["it"] == "Tensione di soglia"
+    threshold = shown.spec("fet_analyses:threshold_voltage")
+    assert threshold.name["it"] == "Tensione di soglia"
     runs = threshold_voltage.__nanoapp__.runs
     assert (runs.columns, runs.optional, runs.min) == (
         {"vg": "V", "ids": "A", "vds": "V"},

@@ -1,5 +1,8 @@
+from pathlib import Path
+
 import pytest
 from nanoapp_sdk import ParameterError, testing
+from nanoapp_sdk.tooling.manifest import Manifest
 
 from transfer_curve import transfer_curve
 
@@ -124,9 +127,9 @@ def test_the_plots_and_the_analyses_are_declared():
         ("vg", "ig", False, True),
     ]
     assert spec.analyses == (
-        "Threshold voltage",
-        "Transconductance and mobility",
-        "Gate leakage",
+        "fet-analyses:fet_analyses:threshold_voltage",
+        "fet-analyses:fet_analyses:transconductance",
+        "fet-analyses:fet_analyses:gate_leakage",
     )
 
 
@@ -135,10 +138,11 @@ def test_the_manifest_matches_the_code():
 
 
 def test_the_form_and_the_columns_are_labelled_in_english_and_italian():
-    spec = transfer_curve.__nanoapp__
+    # the Italian texts are in strings.toml; the manifest carries both languages
+    spec = Manifest.read(Path(__file__).parent).spec("transfer_curve:transfer_curve")
     assert spec.name == {"en": "Transfer curve", "it": "Curva di trasferimento"}
-    labels = {p["name"]: p["label"] for p in spec.parameters}
-    assert labels["vg_start"] == {"en": "Gate from", "it": "Gate da"}
-    assert labels["settle"]["it"] == "Tempo di assestamento"
-    assert labels["sweep_back"]["it"] and labels["cycles"]["it"]
-    assert set(spec.column_labels) == {"vg", "vds", "ids", "ig"}
+    params = {p["name"]: p for p in spec.parameters}
+    assert params["vg_start"]["label"] == {"en": "Gate from", "it": "Gate da"}
+    assert params["settle"]["label"]["it"] == "Tempo di assestamento"
+    assert params["sweep_back"]["help"]["en"] and params["cycles"]["help"]["it"]
+    assert {c.name for c in spec.columns} == {"vg", "vds", "ids", "ig"}

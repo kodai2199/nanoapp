@@ -1,0 +1,60 @@
+# Stop, Pause and time
+
+What happens when the user presses **Stop**{.ui} or **Pause**{.ui}, and how to pace readings in time. The examples use the
+IV curve of [your first experiment](first-experiment.md).
+
+## Stop and Pause checkpoints {#checkpoints}
+
+**Stop**{.ui} and **Pause**{.ui} act at a **checkpoint**, not in the middle of a line. Every call to
+`run` (`emit`, `log`, `progress`, `sweep`, `sleep`) is a checkpoint, and so is every instrument
+call. A long wait is one all the way through: `run.sleep(settle)` ends early on Stop, and paused time
+does not count. Use `run.sleep`, never `time.sleep`.
+
+- **Pause** holds the experiment at the next checkpoint until **Resume**{.ui}.
+- **Stop** raises `Aborted` at the next checkpoint and the channel returns to 0 V. `Aborted` is not an
+  ordinary error: `except Exception` does not catch it, and it should not be caught. Clean up in
+  `finally`.
+
+A loop with no `run` call and no instrument call needs `run.check()` inside, or Stop waits for the
+loop to end.
+
+Without the app, Ctrl+C is Stop. With `settle=1` there is a second between points, enough to try it:
+
+```sh
+uv run python -m nanoapp_sdk run --set settle=1
+```
+
+```text
+       v (V)         i (A)
+          -1   9.40715e-10
+       -0.95  -1.39753e-09
+stopped: 2 points; the instruments are at their safe state
+```
+
+## The elapsed column {#elapsed}
+
+NanoApp appends one column to every point, `elapsed`: seconds since the run began, pauses included.
+It is the only reserved name, and a plot cannot use it. For current against time, declare and emit a
+time column of your own ([reference](reference.md#names)).
+
+## Readings paced in time {#time}
+
+An experiment that reads every few seconds for a while, instead of sweeping a value, needs the point
+count and a wait. The count is the duration over the interval plus one, because there is a reading at
+0 s and another at the end. Use `round`, not `int` (`0.3 / 0.1` is `2.9999999999999996`), and give the
+interval a `min` in its `Param` so it cannot be zero. `run.progress(done, total)` tells the app how far
+the run is; `run.sweep` does it for you, a loop of your own calls it, as the IV curve does. A fragment,
+assuming `duration` and `interval` are parameters in seconds, `smu` a source-meter role and `i` the
+only column:
+
+```python
+points = round(duration / interval) + 1
+for n in range(points):
+    run.emit(i=smu.measure_current())
+    run.progress(n + 1, points)
+    if n < points - 1:
+        run.sleep(interval)
+```
+
+Each reading takes time of its own, so the real spacing exceeds `interval`; `elapsed` records when
+each point was taken.

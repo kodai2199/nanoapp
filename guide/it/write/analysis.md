@@ -241,9 +241,11 @@ Nella cartella `plugins/fet-analyses/` del repository ci sono quattro analisi pe
 - `test_fet_analyses.py` esegue le analisi sul transistor simulato, di cui si conoscono i valori veri, e richiede la
   soglia entro 0,1 V, la pendenza sottosoglia e la mobilità entro il 10 %.
 
-Un esperimento può suggerire delle analisi. Quello della curva di trasferimento, ad esempio, dichiara
-`@experiment(analyses=("Threshold voltage", "Transconductance and mobility", "Gate leakage"))`: i nomi sono quelli
-delle analisi, e l’app le mostra per prime, sotto **Suggerite**{.ui}.
+Un esperimento può suggerire delle analisi tramite il loro identificativo, `"<plugin>:<modulo>:<oggetto>"` (basta
+`"<modulo>:<oggetto>"` per un’analisi dello stesso plugin). Quello della curva di trasferimento, ad esempio, dichiara
+`@experiment(analyses=("fet-analyses:fet_analyses:threshold_voltage", ...))`, e l’app le mostra per prime, sotto
+**Suggerite**{.ui}. Un identificativo che nessun plugin offre rende inutilizzabile il plugin dell’esperimento, e
+**Plugin**{.ui} nelle impostazioni indica quale.
 
 ## Provare l’analisi nell’app {#app}
 

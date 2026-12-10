@@ -54,13 +54,14 @@ flowchart LR
 
 ## What is in the folder {#folder}
 
-The IV curve of this guide has four files:
+The IV curve of this guide has five files:
 
 | File | What it is |
 |---|---|
 | `pyproject.toml` | Name, Python and SDK it needs, and what it offers. |
 | `iv_curve.py` | The experiment. |
 | `test_iv_curve.py` | The tests; they need no app and no instrument ([testing](testing.md)). |
+| `strings.toml` | The translations, one table per language ([labels in languages](languages.md#strings)). |
 | `uv.lock` | Written by `uv`: the exact version of every package. |
 
 `pyproject.toml` has two special parts.

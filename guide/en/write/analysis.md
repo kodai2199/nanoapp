@@ -226,9 +226,11 @@ voltage**, **Transconductance and mobility**, **Output resistance** and **Gate l
 - `test_fet_analyses.py` runs them on the simulated transistor, whose true values are known: threshold within
   0.1 V, subthreshold swing and mobility within 10 %.
 
-An experiment can suggest analyses: the transfer-curve experiment declares
-`@experiment(analyses=("Threshold voltage", "Transconductance and mobility", "Gate leakage"))`. The names
-are those of the analyses, and the app lists them first, under **Suggested**{.ui}.
+An experiment can suggest analyses by id, `"<plugin>:<module>:<object>"` (just `"<module>:<object>"` for one in the
+same plugin): the transfer-curve experiment declares
+`@experiment(analyses=("fet-analyses:fet_analyses:threshold_voltage", ...))`. The app lists them first, under
+**Suggested**{.ui}. An id that no plugin offers makes the experiment's plugin unusable, and **Plugins**{.ui} in the
+settings says which id.
 
 ## Try it in the app {#app}
 

@@ -55,13 +55,14 @@ flowchart LR
 
 ## Che cosa c’è nella cartella {#folder}
 
-La curva IV che fa da esempio in questa guida è fatta di quattro file:
+La curva IV che fa da esempio in questa guida è fatta di cinque file:
 
 | File | Contenuto |
 |---|---|
 | `pyproject.toml` | Nome del plugin, versioni di Python e dell’SDK richieste, e che cosa offre. |
 | `iv_curve.py` | L’esperimento. |
 | `test_iv_curve.py` | I test, che non hanno bisogno né dell’app né di uno strumento ([test](testing.md)). |
+| `strings.toml` | Le traduzioni, una tabella per lingua ([etichette in più lingue](languages.md#strings)). |
 | `uv.lock` | Lo scrive `uv` e contiene la versione esatta di ogni pacchetto. |
 
 In `pyproject.toml` ci sono due parti particolari.

@@ -132,3 +132,16 @@ environment). A problem it cannot get past prints one line starting `error:`, no
 
 Ctrl+C is Stop. Exit code 0 when done, 1 on failure, 130 when stopped. `run` never uses your own driver: to
 try one, call `testing.run` from a test or script. Analyses: [Writing an analysis](analysis.md#test).
+
+## The SDK from a checkout {#sdk-checkout}
+
+To try the plugin against the SDK of a repository copy (a newer one, say), leave `pyproject.toml`
+alone and add the folder to one command. Nothing is written to `uv.lock`; the same works for `pytest`
+and `run`.
+
+```sh
+uv run --with-editable /home/ada/nanoapp/packages/nanoapp-sdk python -m nanoapp_sdk check
+```
+
+The first-party plugins in the repository take the SDK from a path in their `pyproject.toml`, because
+they live beside it. Do not copy that line.

@@ -147,3 +147,16 @@ esperimento. `run` accetta queste opzioni:
 Ctrl+C equivale a Ferma. Il codice di uscita è 0 se la misura arriva in fondo, 1 se fallisce e 130 se viene fermata.
 `run` non usa mai un driver scritto dall’autore del plugin: per provarne uno si chiama `testing.run` da un test o da
 uno script. Per le analisi si veda [Scrivere un’analisi](analysis.md#test).
+
+## L’SDK da una copia del repository {#sdk-checkout}
+
+Per provare il plugin con l’SDK di una copia del repository (ad esempio una versione più recente) non serve toccare
+`pyproject.toml`: basta aggiungere la cartella dell’SDK al singolo comando, e in `uv.lock` non viene scritto nulla.
+Lo stesso si può fare con `pytest` e con `run`.
+
+```sh
+uv run --with-editable /home/ada/nanoapp/packages/nanoapp-sdk python -m nanoapp_sdk check
+```
+
+I plugin ufficiali del repository prendono invece l’SDK da un percorso scritto nel loro `pyproject.toml`, perché si
+trovano accanto all’SDK: quella riga non va copiata.

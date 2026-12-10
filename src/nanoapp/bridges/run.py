@@ -2508,6 +2508,11 @@ class Run(Bridge):
         done = view.done or 0
         total = view.total or 0
         busy = bool(view.busy) or self._starting
+        if self.busy and not busy and view.exporting and view.started is not None:
+            # the core let the run go and its exports go on: the record is whole (they write in
+            # the run's own `exports` folder and change no row), so the lists read it now, not
+            # when the exports are over: a row is never left on what it was before
+            self._runs.reload()
         self._let_go(busy)
         self._set(
             state=view.state,

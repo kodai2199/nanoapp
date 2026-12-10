@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import tidy
-from nanoapp.bridges import runs as runs_module
-from nanoapp.bridges.runs import Runs
+from tests.runs_support import runs_module
+from nanoapp.bridges.runs.tidying import Tidy
 from nanoapp_core.record import read_json
 from PySide6.QtCore import QObject, Signal
 
@@ -825,13 +825,13 @@ def test_move_to_new_checks_the_runs_once(rig, monkeypatch: pytest.MonkeyPatch) 
     project = rig()
     a, _, _ = two_runs_and_a_target(project)
     calls: list[list] = []
-    real = Runs._movable
+    real = Tidy._movable
 
     def counting(self, folders):
         calls.append(folders)
         return real(self, folders)
 
-    monkeypatch.setattr(Runs, "_movable", counting)
+    monkeypatch.setattr(Tidy, "_movable", counting)
     _, done = signals(project.runs)
     project.runs.moveToNew([str(a)], "fresh")
     assert len(calls) == 1 and done == [("move", "1\tfresh")]

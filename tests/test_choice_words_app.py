@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from nanoapp.bridges import runs as runs_module
+from tests.runs_support import runs_module
 from nanoapp.bridges.experiments import _last_map
 from tests.bridges_support import until
 from tests.runs_support import Rig

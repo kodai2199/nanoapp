@@ -8,12 +8,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from nanoapp.bridges import bench as bench_module
-from nanoapp.bridges import settings as settings_module
 from nanoapp_core import bench
-from nanoapp_core.live import NotSafe
+from nanoapp_core.live.views import NotSafe
 from nanoapp_core.settings import instruments_path
 
+from nanoapp.bridges import bench as bench_module
+from nanoapp.bridges import settings as settings_module
 from tests.bridges_support import (
     FakeFactory,
     Set,

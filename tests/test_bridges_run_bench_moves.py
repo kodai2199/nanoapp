@@ -2,7 +2,13 @@
 
 from dataclasses import replace
 
-from nanoapp_core.live import Choice, LimitView, ReadingView, RoleView, SettingView
+from nanoapp_core.live.views import (
+    Choice,
+    LimitView,
+    ReadingView,
+    RoleView,
+    SettingView,
+)
 
 from tests.bridges_support import until
 from tests.run_support import RunSet, open_project

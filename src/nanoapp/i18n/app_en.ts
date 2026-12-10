@@ -5848,6 +5848,30 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>“%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” is not installed (the nearest is “%2”). Suggestions left out: %3, in %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” is not installed. Suggestions left out: %2, in %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has no analysis “%2” (the nearest is “%3”). Suggestion left out: %4, in %5.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has no analysis “%2”. Suggestion left out: %3, in %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some texts are in %1, which the app does not speak (it has %2). Those texts are never shown.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Show folder</source>
         <translation type="unfinished"></translation>
     </message>

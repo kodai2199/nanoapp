@@ -126,7 +126,7 @@ class Voltmeter(kinds.Kind):
 
 # --8<-- [start:driver]
 @driver(
-    name={"en": "SR830 lock-in (simulated)", "it": "Lock-in SR830 (simulato)"},
+    name="SR830 lock-in (simulated)",
     channels={
         "ref": (LockIn, FrequencySource),
         **{f"aux{n}": (DCSource,) for n in range(1, 5)},

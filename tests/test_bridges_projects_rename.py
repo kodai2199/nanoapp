@@ -210,6 +210,9 @@ def test_a_rename_tells_the_runs_and_the_finder(
         def project_renamed(self, old: str, new: str) -> None:
             told.append((old, new))
 
+        def listen(self, signal: object, slot: object) -> None:
+            signal.connect(slot)  # type: ignore[attr-defined]
+
     class FakeFinder:
         def refresh(self) -> None:
             refreshed.append("finder")

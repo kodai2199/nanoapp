@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
-from nanoapp.bridges import runs as runs_module
+from tests.runs_support import runs_module
 from nanoapp_core.record import RECORD_FORMAT, write_json
 
 from tests.bridges_support import until

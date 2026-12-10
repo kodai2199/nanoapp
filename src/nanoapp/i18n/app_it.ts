@@ -5848,6 +5848,30 @@
         <translation>Pronto</translation>
     </message>
     <message>
+        <source>“%1”</source>
+        <translation>«%1»</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” is not installed (the nearest is “%2”). Suggestions left out: %3, in %4.</source>
+        <translation>Il plugin «%1» non è installato (il più simile è «%2»). Suggerimenti tralasciati: %3, in %4.</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” is not installed. Suggestions left out: %2, in %3.</source>
+        <translation>Il plugin «%1» non è installato. Suggerimenti tralasciati: %2, in %3.</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has no analysis “%2” (the nearest is “%3”). Suggestion left out: %4, in %5.</source>
+        <translation>Il plugin «%1» non ha l’analisi «%2» (la più simile è «%3»). Suggerimento tralasciato: %4, in %5.</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has no analysis “%2”. Suggestion left out: %3, in %4.</source>
+        <translation>Il plugin «%1» non ha l’analisi «%2». Suggerimento tralasciato: %3, in %4.</translation>
+    </message>
+    <message>
+        <source>Some texts are in %1, which the app does not speak (it has %2). Those texts are never shown.</source>
+        <translation>Alcuni testi sono in %1, lingue che l’app non ha (ha %2). Quei testi non vengono mai mostrati.</translation>
+    </message>
+    <message>
         <source>Show folder</source>
         <translation>Mostra cartella</translation>
     </message>

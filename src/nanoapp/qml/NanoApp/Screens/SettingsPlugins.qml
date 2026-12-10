@@ -168,6 +168,7 @@ ColumnLayout {
                 title: modelData.label
                 source: SettingsWords.sourceLine(modelData) + (modelData.updateTo !== "" ? " · " + qsTr("update: %1").arg(modelData.updateTo) : "")
                 why: SettingsWords.stateDetail(modelData)
+                note: SettingsWords.notesText(modelData)
                 status: stateOf.status
                 stateText: stateOf.text
                 hidden: modelData.hidden

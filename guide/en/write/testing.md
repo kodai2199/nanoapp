@@ -12,7 +12,7 @@
 Put `test_iv_curve.py` in the plugin folder; `pytest` runs every `test_` function in every `test_` file.
 
 ```python
---8<-- "plugins/iv-curve/test_iv_curve.py"
+--8<-- "guide/code/first-experiment/test_iv_curve.py"
 ```
 
 The helper `sweep` wires the role `smu` to channel `c` of the simulated source meter, a diode, so the
@@ -59,8 +59,8 @@ A role left out of `roles` is bound for you, and only some kinds can be:
 A list role takes a list of pairs: `roles={"sources": [(meter, "a"), (meter, "b")]}`. A driver you wrote is
 used as given; `connect` is not called, so call it before the run (`meter.connect("ADDR")`).
 
-To test a failure, build a fake on `SimSourceMeter`. In `test_a_reading_over_the_limit_ends_the_sweep` its
-`measure_current` always answers 1 A, so the first reading is over the limit. `meter.history` lists every
+To test a failure, build a fake on `SimSourceMeter`. In `test_a_reading_is_recorded_as_the_meter_gave_it` its
+`measure_current` always answers 1 A, so every point holds that value. `meter.history` lists every
 `(channel, volts)` the experiment asked for. See [A driver](driver.md#fake).
 
 ??? note "Details: SimSourceMeter"
@@ -72,7 +72,7 @@ To test a failure, build a fake on `SimSourceMeter`. In `test_a_reading_over_the
 
 Tests run in real time: `run.sleep` and `step_delay` really wait, and the SDK cannot speed the clock up.
 Pass short values through `params`, as `params={"settle": 0, "points": 5}`, and leave `step_delay` out unless
-the test is about it. The IV curve's `settle` is 0.02 s, so its helper passes `settle=0`.
+the test is about it. The fuller IV curve of [Stop, Pause and time](pacing.md#iv-curve) has a `settle` of 0.02 s, so a test of it passes `settle=0`.
 
 `elapsed`, the column NanoApp adds in the app, is not in `result.points`; do not assert on it.
 
@@ -132,3 +132,23 @@ environment). A problem it cannot get past prints one line starting `error:`, no
 
 Ctrl+C is Stop. Exit code 0 when done, 1 on failure, 130 when stopped. `run` never uses your own driver: to
 try one, call `testing.run` from a test or script. Analyses: [Writing an analysis](analysis.md#test).
+
+## The SDK from a checkout {#sdk-checkout}
+
+To try the plugin against the SDK of a repository copy (a newer one, say), leave `pyproject.toml`
+alone and add the folder to one command. Nothing is written to `uv.lock`; the same works for `pytest`
+and `run`.
+
+```sh
+uv run --with-editable /home/ada/nanoapp/packages/nanoapp-sdk python -m nanoapp_sdk check
+```
+
+That command still reads the `[tool.uv.sources]` line, so on a computer without `git` `uv` fails before it uses the
+copy. There, write the copy's path in the line instead, and put the original back before sharing the plugin:
+
+```toml
+nanoapp-sdk = { path = "/home/ada/nanoapp/packages/nanoapp-sdk", editable = true }
+```
+
+The first-party plugins in the repository take the SDK from a path in their `pyproject.toml`, because
+they live beside it. Do not copy that line.

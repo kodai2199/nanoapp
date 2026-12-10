@@ -3,7 +3,7 @@
     uv run python scripts/guide.py build [--out DIR]       # both languages into DIR (default src/nanoapp/guide/)
     uv run python scripts/guide.py check                   # build to a temp folder, run every check; exit 1 on a problem
     uv run python scripts/guide.py pages --out DIR         # the site for GitHub Pages: master and every release tag
-    uv run python scripts/guide.py pictures [--only NAME ...]  # remake pictures from guide/pictures.toml
+    uv run python scripts/guide.py pictures [--only NAME ...] [--check]  # remake pictures from guide/pictures.toml
     uv run python scripts/guide.py serve [--lang en]       # preview one language while writing
 
 Each language is staged first (its Markdown, `guide/assets/` and its own pictures copied into one folder), because
@@ -33,6 +33,9 @@ REPO = Path(__file__).resolve().parent.parent
 GUIDE = REPO / "guide"
 I18N = REPO / "src" / "nanoapp" / "i18n"
 DEFAULT_OUT = REPO / "src" / "nanoapp" / "guide"
+# The plugin the first-experiment page is written from; the page includes its files.
+EXAMPLE = GUIDE / "code" / "first-experiment"
+SDK_PROJECT = REPO / "packages" / "nanoapp-sdk" / "pyproject.toml"
 # The app's own mark and typefaces, staged into every language's assets so the guide looks like the app.
 BRAND_FILES = {
     "assets/brand/mark.svg": REPO / "src" / "nanoapp" / "brand" / "mark.svg",
@@ -647,9 +650,32 @@ def check_ui_names(guide_dir: Path = GUIDE, i18n_dir: Path = I18N) -> list[str]:
     return problems
 
 
+def check_example_sdk_range(
+    example: Path = EXAMPLE, sdk_project: Path = SDK_PROJECT
+) -> list[str]:
+    """The example plugin asks for the SDK's own minor line: `>=X.Y,<X.(Y+1)` for the SDK at X.Y.Z."""
+    sdk = tomllib.loads(sdk_project.read_text(encoding="utf-8"))["project"]["version"]
+    major, minor = (int(part) for part in sdk.split(".")[:2])
+    want = f"nanoapp-sdk>={major}.{minor},<{major}.{minor + 1}"
+    project = tomllib.loads((example / "pyproject.toml").read_text(encoding="utf-8"))
+    have = [
+        dep.replace(" ", "")
+        for dep in project["project"].get("dependencies", [])
+        if dep.replace(" ", "").startswith("nanoapp-sdk")
+    ]
+    if have == [want]:
+        return []
+    return [
+        f"{example.name}/pyproject.toml: the SDK is {sdk}, so the range must be "
+        f"{want!r}; it has {have}. Change it there; the page includes the file."
+    ]
+
+
 def check() -> list[str]:
     """Every check, on the sources and on a fresh build."""
-    problems = check_sources() + check_nav() + check_ui_names()
+    problems = (
+        check_sources() + check_nav() + check_ui_names() + check_example_sdk_range()
+    )
     with tempfile.TemporaryDirectory(prefix="nanoapp-guide-check-") as temp:
         build(Path(temp))
         problems += check_links(Path(temp)) + check_offline(Path(temp))
@@ -671,7 +697,7 @@ def pictures(
     with tempfile.TemporaryDirectory(prefix="nanoapp-shots-") as temp:
         views = sorted(set(chosen.values()))
         run_tool(
-            [sys.executable, "-m", "nanoapp.shots", temp, "--only", *views],
+            [sys.executable, "-m", "nanoapp.shots", temp, "--steady", "--only", *views],
             timeout=600,
             what="the picture tool",
         )
@@ -680,6 +706,26 @@ def pictures(
                 target = dest / lang / f"{name}.png"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(Path(temp) / f"{view}-light-{lang}.png", target)
+
+
+def check_pictures(
+    names: list[str] | None = None, tracked: Path = GUIDE / "assets" / "pictures"
+) -> list[str]:
+    """Remake the pictures into a temp folder and name each one that differs from the file in `tracked`."""
+    with tempfile.TemporaryDirectory(prefix="nanoapp-pictures-") as temp:
+        pictures(names, Path(temp))
+        made = sorted(p.relative_to(temp) for p in Path(temp).rglob("*.png"))
+        return [
+            f"{tracked / rel}: "
+            + (
+                "is not tracked"
+                if not (tracked / rel).is_file()
+                else "differs from a fresh picture"
+            )
+            for rel in made
+            if not (tracked / rel).is_file()
+            or (tracked / rel).read_bytes() != (Path(temp) / rel).read_bytes()
+        ]
 
 
 # serve
@@ -737,6 +783,11 @@ def main(argv: list[str] | None = None) -> int:
         "pictures", help="remake pictures from guide/pictures.toml"
     )
     pictures_parser.add_argument("--only", nargs="+", metavar="NAME")
+    pictures_parser.add_argument(
+        "--check",
+        action="store_true",
+        help="remake into a temp folder and fail if one differs from the tracked picture",
+    )
     serve_parser = commands.add_parser("serve", help="preview one language")
     serve_parser.add_argument("--lang", choices=LANGUAGES, default=SOURCE_LANGUAGE)
     args = parser.parse_args(argv)
@@ -756,7 +807,19 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             print("guide checks passed")
         elif args.command == "pictures":
-            pictures(args.only)
+            if args.check:
+                stale = check_pictures(args.only)
+                for line in stale:
+                    print(line, file=sys.stderr)
+                if stale:
+                    print(
+                        f"{len(stale)} picture(s) differ: run `scripts/guide.py pictures` and commit them",
+                        file=sys.stderr,
+                    )
+                    return 1
+                print("pictures match")
+            else:
+                pictures(args.only)
         else:
             return serve(args.lang)
     except GuideError as error:

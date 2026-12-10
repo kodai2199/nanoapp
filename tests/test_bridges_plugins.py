@@ -69,6 +69,7 @@ def test_every_kind_of_source_is_listed_with_its_fields(
         "hidden": False,
         "systems": delta["systems"],
         "problem": "",
+        "notes": [],
         "env": "to-prepare",
         "envDetail": "",
         "updateTo": "",
@@ -426,7 +427,7 @@ def test_an_instrument_a_run_holds_keeps_the_plugin_of_its_driver(
 
 
 def _instrument(name: str, driver: str):
-    from nanoapp_core.live import InstrumentView
+    from nanoapp_core.live.views import InstrumentView
 
     return InstrumentView(
         name=name,

@@ -50,8 +50,9 @@ def test_a_linked_crumb_is_in_the_accent_tone_and_the_last_one_is_not(
 
 # --- U5, U6: the next step and the checklist ---------------------------------------------------------
 
+from nanoapp_core.live.views import Reason  # noqa: E402
+
 from nanoapp import _bench_fake as bench_fake  # noqa: E402
-from nanoapp_core.live import Reason  # noqa: E402
 from tests.bench_screen_support import Make, accessible, open_add, ready  # noqa: E402
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")

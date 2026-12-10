@@ -14,11 +14,8 @@ WINDOW = Param(
     5,
     min=3,
     max=51,
-    label={"en": "Fit window (points)", "it": "Finestra del fit (punti)"},
-    help={
-        "en": "How many points each straight-line fit of the slope uses.",
-        "it": "Quanti punti usa ogni fit lineare della pendenza.",
-    },
+    label="Fit window (points)",
+    help="How many points each straight-line fit of the slope uses.",
 )
 
 
@@ -46,7 +43,7 @@ def _log_geometry(run, length, width, cox):
 
 # --8<-- [start:declaration]
 @analysis(
-    name={"en": "Threshold voltage", "it": "Tensione di soglia"},
+    name="Threshold voltage",
     columns={
         "run": "",
         "vds": "V",
@@ -73,16 +70,8 @@ def threshold_voltage(
     regime: str = Param(
         "auto",
         choices=["auto", "linear", "saturation"],
-        choice_labels={
-            "auto": {"en": "Auto", "it": "Automatico"},
-            "linear": {"en": "Linear", "it": "Lineare"},
-            "saturation": {"en": "Saturation", "it": "Saturazione"},
-        },
-        label={"en": "Regime", "it": "Regime"},
-        help={
-            "en": "Auto picks linear when Vds is small against the gate overdrive.",
-            "it": "Auto sceglie lineare quando Vds è piccola rispetto al sovrapilotaggio del gate.",
-        },
+        choice_labels={"auto": "Auto", "linear": "Linear", "saturation": "Saturation"},
+        help="Auto picks linear when Vds is small against the gate overdrive.",
     ),
     channel_length: float | None = device.channel_length(),
     channel_width: float | None = device.channel_width(),
@@ -144,10 +133,7 @@ def threshold_voltage(
 
 
 @analysis(
-    name={
-        "en": "Transconductance and mobility",
-        "it": "Transconduttanza e mobilità",
-    },
+    name="Transconductance and mobility",
     columns={
         "run": "",
         "vds": "V",
@@ -196,7 +182,7 @@ def transconductance(
 
 
 @analysis(
-    name={"en": "Output resistance", "it": "Resistenza di uscita"},
+    name="Output resistance",
     columns={"run": "", "vg": "V", "ron": "ohm"},
     plots=[Plot("vg", "ron", log_y=True)],
 )
@@ -207,14 +193,8 @@ def output_resistance(
         0.1,
         min=0.01,
         max=0.5,
-        label={
-            "en": "Fraction of the VDS range",
-            "it": "Frazione dell'intervallo di VDS",
-        },
-        help={
-            "en": "The first part of the drain sweep the slope is read over.",
-            "it": "La prima parte dello sweep del drain su cui si legge la pendenza.",
-        },
+        label="Fraction of the VDS range",
+        help="The first part of the drain sweep the slope is read over.",
     ),
 ):
     for r in runs:
@@ -231,7 +211,7 @@ def output_resistance(
 
 # --8<-- [start:leakage]
 @analysis(
-    name={"en": "Gate leakage", "it": "Perdita di gate"},
+    name="Gate leakage",
     columns={"run": "", "vds": "V", "ig_max": "A", "ratio": ""},
     plots=[Plot("vds", "ig_max")],
 )

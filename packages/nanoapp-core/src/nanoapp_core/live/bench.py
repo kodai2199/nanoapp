@@ -64,10 +64,12 @@ class LiveBench:
     and `Viewing` take it as well, always inside `_lock`. The `Notifier`'s `_call_lock`
     keeps two `on_change` calls apart and is taken with no other lock held. Order:
     `_lock` first, then an agent's `plock`, never the reverse. A section that holds a
-    `plock` takes no `_lock`, directly or through a helper (`Channels.kind_for`,
-    `Channels.zero_of`, `Levels.kept_for`, `Levels.set_out`, `Levels.clear_kept`, ...):
-    what it needs is computed before the `plock` is taken, or read from the agent, which
-    its own thread owns."""
+    `plock` takes no `_lock` it does not already hold, directly or through a helper
+    (`Channels.kind_for`, `Channels.zero_of`, `Levels.kept_for`, `Levels.set_out`,
+    `Levels.clear_kept`, ...): what it needs is computed before the `plock` is taken, or
+    read from the agent, which its own thread owns. (`Walks.stop` reads `zero_of` under a
+    `plock` only inside its caller's `_lock`, which the RLock re-enters.) An agent record
+    is shared: Zeroing and Connections set its fields under its `plock`, as Walks does."""
 
     def __init__(
         self,

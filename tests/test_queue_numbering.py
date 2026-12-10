@@ -75,3 +75,21 @@ def test_a_hold_after_a_run_begun_with_start_does_not_name_a_number(
         lambda: page.screen.texts("holdsAfterLine") == ["Holds after run 1 of 1"],
         "the number",
     )
+
+
+def test_the_tag_keeps_its_run_while_a_point_hold_holds_the_queue(
+    experiments_screen: Make,
+) -> None:
+    """Run 1 of 3 ends, the queue is held after it and goes on: the tag says "Run 1 of 3"
+    the whole time, it did not drop the number while held and take it back."""
+    page = open_run(experiments_screen, "done")
+    shown = page.screen.shown
+    core_says(page, entries=run_fake.entries(0.3), on=True, position=1, total=3)
+    shown.wait_until(lambda: page.text("stateTag") == "Done · Run 1 of 3", "run 1 of 3")
+    core_says(page, on=False, position=None, total=None, held=("point", ()))
+    shown.wait_until(lambda: shown.bridges.queue.held == {"code": "point"}, "the hold")
+    assert page.text("stateTag") == "Done · Run 1 of 3"
+    core_says(page, on=True, position=1, total=3, held=None)
+    assert page.text("stateTag") == "Done · Run 1 of 3"
+    core_says(page, entries=(), on=False, position=None, total=None)
+    shown.wait_until(lambda: page.text("stateTag") == "Done", "the queue over")

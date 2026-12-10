@@ -191,7 +191,8 @@ class Queue(Bridge):
     `kind` is "parameter", "role" (`value` a list of channel texts, or null for "the bench's"
     channels), "setting" or "ending" (these three also carry `role`, `roleLabel`, `index` (null
     for a role of one channel) and, but for "role", `setting`)), `waiting` (runs only), `on`,
-    `position`, `total` (0 when off), `held` (`{}` or `{code, sentence, confirm: {code, detail}, blockers, problems,
+    `position`, `total` (0 when off, but for a `point` hold: the run that reached it is still the
+    one the queue stands at, so they keep what the queue said while it went), `held` (`{}` or `{code, sentence, confirm: {code, detail}, blockers, problems,
     notSafe}`; `code` is `stopped`, `point`, `failed`, `refused` or `not-safe`; `confirm`
     of a `confirm-changed` has `detail` [old lines, new lines], as text in the app's language), `holdAfter`,
     `busy` (an add, a series, a run or a proceed is going or waits its turn). `seriesTargets()`
@@ -237,6 +238,7 @@ class Queue(Bridge):
         )
         self._shut = False
         self._running = False
+        self._place = (0, 0)  # the run and count the queue last said while on
         self._later: deque[tuple[str, Any, Callable[[], Any]]] = deque()
         self._feed = Feed(parent=self)
         self._hub.pipe.add(self._feed)
@@ -278,6 +280,7 @@ class Queue(Bridge):
 
     def _apply(self, view: Any) -> None:
         if view is None:
+            self._place = (0, 0)
             self.assign(
                 entries=[],
                 waiting=0,
@@ -288,14 +291,23 @@ class Queue(Bridge):
                 holdAfter=False,
             )
             return
+        position, total = view.position or 0, view.total or 0
+        if view.on:
+            self._place = (position, total)
+        elif view.held is not None and view.held[0] == "point":
+            position, total = (
+                self._place
+            )  # held after run n of m: the tag is not one run less
+        else:
+            self._place = (0, 0)
         first = next((e.id for e in view.entries if e.kind == "run"), None)
         entries = [self._entry(entry, entry.id == first) for entry in view.entries]
         self.assign(
             entries=entries,
             waiting=view.waiting,
             on=bool(view.on),
-            position=view.position or 0,
-            total=view.total or 0,
+            position=position,
+            total=total,
             held=_held(view.held, self._context.language),
             holdAfter=bool(view.hold_after),
         )

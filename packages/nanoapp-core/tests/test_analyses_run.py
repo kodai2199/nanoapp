@@ -425,6 +425,49 @@ def test_each_run_is_analysed_with_the_field_of_its_own_sample(rig, project, dat
     assert shown["length"] is None  # the samples differ: no one value to show
 
 
+def test_the_record_keeps_what_each_sample_had_when_they_differ(rig, project, data):
+    runs = two_samples(project)
+    r = rig()
+    values = {"chip 4": {"length": 2e-5}, "chip 5": {"length": 3e-5}}
+    result = run_to_the_end(
+        r, LENGTHS, runs, user_folder=data / "giulio", sample_values=values
+    )
+    assert result.state == RunState.DONE, result.error
+    (row,) = [
+        p for p in read_record(result.folder).raw["parameters"] if p["name"] == "length"
+    ]
+    assert row["value"] is None
+    assert row["by_sample"] == {"chip 4": 2e-5, "chip 5": 3e-5}
+
+
+def test_a_field_left_empty_has_no_per_sample_values(rig, project, data):
+    runs = two_samples(project)
+    r = rig()
+    result = run_to_the_end(r, LENGTHS, runs, user_folder=data / "giulio")
+    assert result.state == RunState.DONE, result.error
+    (row,) = [
+        p for p in read_record(result.folder).raw["parameters"] if p["name"] == "length"
+    ]
+    assert row["value"] is None
+    assert "by_sample" not in row
+
+
+def test_samples_that_agree_record_one_value_and_no_per_sample_values(
+    rig, project, data
+):
+    runs = two_samples(project)
+    r = rig()
+    values = {"chip 4": {"length": 2e-5}, "chip 5": {"length": 2e-5}}
+    result = run_to_the_end(
+        r, LENGTHS, runs, user_folder=data / "giulio", sample_values=values
+    )
+    (row,) = [
+        p for p in read_record(result.folder).raw["parameters"] if p["name"] == "length"
+    ]
+    assert row["value"] == 2e-5
+    assert "by_sample" not in row
+
+
 def test_a_sample_without_a_value_takes_what_it_remembers(rig, project, data):
     runs = two_samples(project)
     user = data / "giulio"

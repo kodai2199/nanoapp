@@ -174,6 +174,29 @@ def _with_unit(value: object, unit: object) -> str:
     return f"{_value_text(value)} {unit}".strip() if unit else _value_text(value)
 
 
+def _by_sample_text(by_sample: object, unit: object) -> str:
+    """What each sample had, where the samples differed: ``S1: 1 m · S2: 2 m``."""
+    if not isinstance(by_sample, Mapping):
+        return ""
+    return " \u00b7 ".join(
+        f"{sample}: {_with_unit(value, unit)}" for sample, value in by_sample.items()
+    )
+
+
+def _shown(value: object, unit: object, by_sample: object = None) -> str:
+    """A parameter as one text: its value and unit, or (no value, but each sample's) theirs."""
+    if value is None and by_sample:
+        return _by_sample_text(by_sample, unit)
+    return _with_unit(value, unit)
+
+
+def _value_and_unit(value: object, unit: object, by_sample: object = None) -> dict:
+    """The value's text and its unit, apart (a sample's values carry theirs: unit empty)."""
+    if value is None and by_sample:
+        return {"value": _by_sample_text(by_sample, unit), "unit": ""}
+    return {"value": _value_text(value), "unit": unit or ""}
+
+
 def _duration_text(seconds: float | None) -> str:
     if seconds is None:
         return ""
@@ -291,7 +314,7 @@ def _row(
         "name": summary.name,
         "sample": summary.sample,
         "parameters": ", ".join(
-            f"{labels.get(name, name)} = {_with_unit(value, unit)}"
+            f"{labels.get(name, name)} = {_shown(value, unit, summary.by_sample.get(name))}"
             for name, value, unit in chosen
         ),
         # every value, as texts, for the list's compact summary (the screen puts the labels to them)
@@ -299,8 +322,7 @@ def _row(
             {
                 "name": name,
                 **({"label": labels[name]} if name in labels else {}),
-                "value": _value_text(value),
-                "unit": unit or "",
+                **_value_and_unit(value, unit, summary.by_sample.get(name)),
             }
             for name, value, unit in summary.parameters
         ],
@@ -348,7 +370,7 @@ def _haystack(
             labels.get(name, ""),
             name,
             _value_text(value),
-            _with_unit(value, unit),
+            _shown(value, unit, summary.by_sample.get(name)),
         ]
     return tuple(dict.fromkeys(_words("\n".join(texts))))
 
@@ -680,13 +702,21 @@ def _read_opened(
     parameters = []
     for item in record.get("parameters") or ():
         if isinstance(item, Mapping) and "name" in item:
+            by_sample = item.get("by_sample")
+            written = _value_and_unit(item.get("value"), item.get("unit"), by_sample)
             parameters.append(
                 {
                     "name": str(item["name"]),
                     "label": str(item["name"]),
                     "value": item.get("value"),
                     "unit": str(item.get("unit") or ""),
-                    "text": _with_unit(item.get("value"), item.get("unit")),
+                    "text": _shown(item.get("value"), item.get("unit"), by_sample),
+                    # what the card writes: the value and, apart, its unit
+                    **(
+                        {"shown": written["value"], "shownUnit": ""}
+                        if item.get("value") is None and written["value"]
+                        else {}
+                    ),
                 }
             )
     plots = []
@@ -1012,6 +1042,7 @@ class Runs(Bridge):
         user = self._shell.current_user() if self._scope == "all" else None
         self.loading = True
         declared = self._declared()
+        plugins = self._plugin_folders()  # read here: the job holds no QObject
         self._launch(
             "list",
             lambda: _read_list(
@@ -1042,7 +1073,6 @@ class Runs(Bridge):
                 self.refused.emit(action, "busy", str(path))
                 return True
         return False
-        plugins = self._plugin_folders()  # read here: the job holds no QObject
 
     def _load_latest(self) -> None:
         """The project's newest runs again, whatever the list's scope: its own job."""
@@ -1242,6 +1272,7 @@ class Runs(Bridge):
         within = user.folder if user is not None else None
         trash = core_analyses.system_trash()
         self._opening = path
+        plugins = self._plugin_folders()  # read here: the job holds no QObject
         self._launch(
             "open",
             lambda: _read_opened(path, active, within, trash, plugins),
@@ -1272,7 +1303,6 @@ class Runs(Bridge):
     def _shown_groups(self) -> dict[str, list[dict[str, Any]]]:
         """`{"groups": ...}` of the opened analysis result's parameters, as its form has them
         (nothing for a run that has none: an experiment's card is flat)."""
-        plugins = self._plugin_folders()  # read here: the job holds no QObject
         language = self._context.language
         found: dict[str, dict[str, Any]] = {}
         for spec in self._opened_declared:

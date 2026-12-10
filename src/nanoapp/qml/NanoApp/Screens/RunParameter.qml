@@ -23,6 +23,10 @@ ColumnLayout {
     // how many columns of the card's grid it takes (a file field takes the row)
     property int span: 1
     readonly property string current: String(item.held ?? "")
+    // a read-only card's unit: the one beside the value it shows (none after a dash or a text of
+    // each sample's values, which carries its own)
+    readonly property string unitText: item.param.shown !== undefined ? (item.param.shownUnit ?? "")
+        : item.param.value === null || item.param.value === undefined ? "" : item.param.unit
     // the most options a choice draws as a segmented row; more are a list
     readonly property int segments: 4
 
@@ -69,7 +73,7 @@ ColumnLayout {
             AppLabel {
                 objectName: "parameterValue"
                 // no value: a dash alone, never "undefined" or a unit after it
-                text: item.param.value === null || item.param.value === undefined ? "\u2013" : String(item.param.value)
+                text: item.param.shown ?? (item.param.value === null || item.param.value === undefined ? "\u2013" : String(item.param.value))
                 font.features: Theme.tabularDigits
                 elide: Text.ElideRight
                 Layout.fillWidth: true
@@ -77,8 +81,8 @@ ColumnLayout {
             }
             AppLabel {
                 objectName: "parameterUnit"
-                visible: item.param.unit !== "" && item.param.value !== null && item.param.value !== undefined
-                text: item.param.unit
+                visible: item.unitText !== ""
+                text: item.unitText
                 role: "muted"
             }
         }

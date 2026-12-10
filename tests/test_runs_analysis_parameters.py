@@ -53,7 +53,11 @@ LABELS = {
 }
 
 
-def analysis_run(folder: Path, inputs: tuple[Path, ...] = ()) -> Path:
+def analysis_run(
+    folder: Path,
+    inputs: tuple[Path, ...] = (),
+    parameters: list[dict[str, Any]] = RECORDED,
+) -> Path:
     """A finished analysis result: a sealed run whose record names the analysis and the runs
     (`inputs`, folders beside it) it read."""
     make_record_run(folder, started=stamp(5), name="Threshold voltage", sample="")
@@ -67,7 +71,7 @@ def analysis_run(folder: Path, inputs: tuple[Path, ...] = ()) -> Path:
         "name": {"en": "Threshold voltage", "it": "Tensione di soglia"},
         "sdk": "0.7.0",
     }
-    record["parameters"] = RECORDED
+    record["parameters"] = parameters
     if inputs:
         record["source"] = {
             "inputs": [
@@ -87,11 +91,11 @@ def written(project: Path) -> None:
     analysis_run(project / "ana")
 
 
-def read_two(project: Path) -> None:
+def read_two(project: Path, parameters: list[dict[str, Any]] = RECORDED) -> None:
     """An analysis result and the two runs it read."""
     first = make_record_run(project / "in1", started=stamp(1), name="S1", sample="S1")
     second = make_record_run(project / "in2", started=stamp(2), name="S2", sample="S2")
-    analysis_run(project / "ana", (first, second))
+    analysis_run(project / "ana", (first, second), parameters)
 
 
 def by_name(parameters: Any) -> dict[str, dict[str, Any]]:
@@ -149,6 +153,60 @@ def test_an_experiment_result_keeps_the_names_it_always_had(rig: Any) -> None:
     assert project.open(project.project / "run") == []
     assert "groups" not in project.runs.opened
     assert [p["label"] for p in project.runs.opened["parameters"]] == ["vds"]
+
+
+DIFFERING = [
+    *RECORDED[:2],
+    {
+        "name": "channel_length",
+        "value": None,
+        "unit": "m",
+        "by_sample": {"S1": 1e-05, "S2": 2e-05},
+    },
+    *RECORDED[3:],
+]
+
+
+def test_a_field_the_samples_differ_on_names_each_sample_s_value(rig: Any) -> None:
+    project: Rig = rig()
+    analysis_run(project.project / "ana", parameters=DIFFERING)
+    project.reload()
+    assert project.open(project.project / "ana") == []
+    shown = by_name(project.runs.opened["parameters"])
+    assert shown["channel_length"]["value"] is None
+    text = shown["channel_length"]["text"]
+    assert text.startswith("S1: ") and " \u00b7 S2: " in text
+    assert text.count("m") == 2 and "\u2013" not in text  # unit after each, no dash
+    assert shown["channel_length"]["shown"] == text
+    assert shown["channel_length"]["shownUnit"] == ""
+    assert "shown" not in shown["channel_width"]
+    (row,) = project.runs.rows
+    listed = {v["name"]: v for v in row["values"]}
+    assert listed["channel_length"]["value"] == text
+    assert listed["channel_length"]["unit"] == ""
+
+
+def test_the_filter_finds_a_sample_s_value_of_a_differing_field(rig: Any) -> None:
+    project: Rig = rig()
+    analysis_run(project.project / "ana", parameters=DIFFERING)
+    project.real("run")
+    project.reload()
+    project.runs.filter = "S2"
+    until(lambda: len(project.runs.rows) == 1, what="the filter")
+    assert project.runs.rows[0]["kind"] == "analysis"
+
+
+def test_the_card_reads_each_sample_s_value_of_a_differing_field(
+    runs_screen: Make,
+) -> None:
+    def made(project: Path) -> None:
+        read_two(project, DIFFERING)
+
+    screen = card(runs_screen(made))
+    shown = texts(screen, "parameterValue")
+    assert shown[2].startswith("S1: ") and " \u00b7 S2: " in shown[2]
+    # the length's unit is in its text: the width's and the capacitance's stand apart
+    assert texts(screen, "parameterUnit") == ["m", "F/m2"]
 
 
 # --- the screen ----------------------------------------------------------------------------------

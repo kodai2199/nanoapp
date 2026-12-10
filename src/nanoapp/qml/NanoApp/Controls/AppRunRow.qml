@@ -8,9 +8,12 @@ import NanoApp.Theme
 // fixed columns keep their width, so rows line up with a header; the experiment and the parameters share the
 // rest and elide, the tags never do: the ending column is as wide as its tags need (up to a share of the row)
 // and a tag that does not fit beside the others wraps under them, the row growing. A number is never cut:
-// the duration column is as wide as its longest. In a narrow row the name keeps a useful part of its width
-// (cut in the middle, so that names with the same beginning stay apart) while the parameters, then the
-// points, then the experiment give way.
+// the duration column is as wide as its longest. A header is never cut: a shown column is at least as wide as
+// its header word. In a narrow row the parameters give way first, then the points, then the date goes short
+// ("7 mag 12:05"), then the project and the experiment elide their values (the experiment keeps its name
+// before the name column grows), and last they hide, header and cells together. The name keeps a useful part
+// of its width, cut in the middle so that names with the same beginning stay apart; sample, duration and
+// ending keep theirs.
 AppRow {
     id: root
 

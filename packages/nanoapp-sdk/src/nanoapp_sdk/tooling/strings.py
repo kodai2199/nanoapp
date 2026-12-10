@@ -18,12 +18,14 @@ from nanoapp_sdk._text import DEFAULT_LANGUAGE, plain, readable
 from nanoapp_sdk.declare.params import _choice_key
 from nanoapp_sdk.tooling.manifest_model import ManifestError
 
-__all__ = ["FILE", "merge", "read"]
+__all__ = ["FILE", "merge", "read", "translated"]
 
 FILE = "strings.toml"
 _KEYS = ("name", "params", "columns", "roles", "groups")
 _PARAM_KEYS = ("label", "help", "choices")
 _ROLE_KEYS = ("label", "help")
+# where a parameter block keeps a key `describe` writes after the ones a translation adds
+_AFTER = {"help": ("group", "folded", "when", "remember"), "label": ("help", "group")}
 
 
 def read(folder) -> dict:
@@ -67,6 +69,18 @@ def merge(blocks: list, table: dict, folder) -> list:
                 raise ManifestError(f"{where} must be a table of texts")
             _declaration(block, lang, texts, where)
     return blocks
+
+
+def translated(block: dict, folder) -> dict:
+    """One ``declared`` block with the table's texts for its declaration in it (what a worker,
+    which holds one declaration, answers to ``describe``)."""
+    entry = block["entry"]
+    mine = {
+        lang: {entry: declarations[entry]}
+        for lang, declarations in read(folder).items()
+        if isinstance(declarations, dict) and entry in declarations
+    }
+    return merge([block], mine, folder)[0]
 
 
 def _declaration(block: dict, lang: str, texts: dict, where: str) -> None:
@@ -186,7 +200,7 @@ def _put(holder: dict, key: str, lang: str, text, default, what: str) -> None:
     if lang == DEFAULT_LANGUAGE:
         if current is not None and current != default:
             raise ManifestError(_twice(what, lang))
-        holder[key] = text
+        _set(holder, key, text)
         return
     base = default if current is None else current
     if base is None:
@@ -194,7 +208,22 @@ def _put(holder: dict, key: str, lang: str, text, default, what: str) -> None:
             f"{what}: no '{DEFAULT_LANGUAGE}' text to translate; write it in the "
             "declaration, or in the table under the default language"
         )
-    holder[key] = {DEFAULT_LANGUAGE: base, lang: text}
+    _set(holder, key, {DEFAULT_LANGUAGE: base, lang: text})
+
+
+def _set(holder: dict, key: str, value) -> None:
+    """``holder[key] = value``; a key that is new goes before the keys `describe` writes
+    after it, so that a translation does not change the order of a block."""
+    later = _AFTER.get(key, ())
+    if key in holder or not any(k in holder for k in later):
+        holder[key] = value
+        return
+    items = list(holder.items())
+    holder.clear()
+    for name, kept in items:
+        if name in later and key not in holder:
+            holder[key] = value
+        holder[name] = kept
 
 
 def _twice(what: str, lang: str) -> str:

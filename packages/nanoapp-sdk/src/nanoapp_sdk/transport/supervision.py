@@ -24,6 +24,7 @@ from nanoapp_sdk.transport.protocol import (
 )
 from nanoapp_sdk.errors import Aborted, ParameterError
 from nanoapp_sdk.tooling.manifest import describe
+from nanoapp_sdk.tooling.strings import translated
 
 ALIVE_EVERY = 0.2  # fewest seconds between two ``run.alive`` notices
 _HELD_BEAT = 0.25  # while held, how often the watcher looks (a little over ALIVE_EVERY)
@@ -297,7 +298,8 @@ class _Worker:
                 traceback.print_exc()
 
     def _describe(self, params):
-        return describe(self._entry, self._obj)
+        # the worker runs in the plugin's folder, where strings.toml is
+        return translated(describe(self._entry, self._obj), os.getcwd())
 
     def _shutdown(self, params):
         self._leaving = True

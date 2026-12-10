@@ -187,9 +187,9 @@ QtObject {
         case "lock-missing":
             return qsTr("The plugin cannot be prepared: it has no lock file")
         case "build-failed":
-            return qsTr("The plugin could not be prepared") + SettingsWords.toolSaid(detail, qsTr("uv"))
+            return qsTr("The plugin could not be prepared") + "." + SettingsWords.toolSaid(detail, qsTr("uv"))
         case "build-timeout":
-            return qsTr("The plugin could not be prepared: it took too long") + SettingsWords.toolSaid(detail, qsTr("uv"))
+            return qsTr("The plugin could not be prepared: it took too long") + "." + SettingsWords.toolSaid(detail, qsTr("uv"))
         default:
             return detail !== "" ? qsTr("Something went wrong: %1").arg(detail) : qsTr("Something went wrong")
         }

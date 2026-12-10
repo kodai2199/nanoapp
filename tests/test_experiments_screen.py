@@ -500,7 +500,7 @@ def test_a_refusal_of_the_bridge_is_said_on_the_screen(
     screen.wait(
         lambda: (
             screen.prop("experimentsMessage", "text")
-            == "The plugin could not be prepared: no network"
+            == "The plugin could not be prepared. uv says: “no network”"
         ),
         "the second refusal",
     )

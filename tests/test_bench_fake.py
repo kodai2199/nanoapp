@@ -1,6 +1,6 @@
 """The fake bench views are views the real core could produce.
 
-The rules below come from `nanoapp_core.live` (`LiveBench._build`, `_role_view`, `_why_not_set`,
+The rules below come from `nanoapp_core.live` (`Viewing._build`, `_role_view`, `Walks.why_not_set`,
 `_choices`). Every state in `STATES` is held to all of them, so a picture or a screen test is never
 drawn from an impossible view (a Connect hint while the driver prepares, a live reading on a lost
 instrument, a "not safe" channel the header does not mention, ...).
@@ -155,7 +155,7 @@ def broken_rules(view: BenchView) -> list[str]:
 
 
 def _why_rules(view: BenchView, item, states: dict[str, str]) -> list[str]:
-    """`can_set` as `LiveBench._why_not_set` gives it, and a reason exactly when it is False."""
+    """`can_set` as `Walks.why_not_set` gives it, and a reason exactly when it is False."""
     if item.setting is None:
         blocked = True
     elif item.channel is None:

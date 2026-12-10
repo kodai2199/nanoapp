@@ -10,9 +10,9 @@ import time
 from pathlib import Path
 
 import pytest
-from nanoapp_core.instruments import Instruments
-from nanoapp_core.live import LiveBench
 from nanoapp_core.errors import BenchRefused, Refused
+from nanoapp_core.instruments import Instruments
+from nanoapp_core.live.loans import Loans
 from nanoapp_core.runstate import RunResult, RunState
 
 HERE = Path(__file__).resolve().parent
@@ -98,17 +98,17 @@ def settled(rig):
 
 
 def blocking(monkeypatch, rig, attribute):
-    """Make `LiveBench.<attribute>` (an op the bench spawns) wait until `release`, then
+    """Make `Connections.<attribute>` (an op the bench spawns) wait until `release`, then
     do its work. Returns (entered, release)."""
     entered, release = threading.Event(), threading.Event()
-    real = getattr(LiveBench, attribute)
+    real = getattr(rig.live._connections, attribute)
 
     def op(*args):
         entered.set()
         assert release.wait(WAIT)
-        return real(rig.live, *args)
+        return real(*args)
 
-    monkeypatch.setattr(rig.live, attribute, op)
+    monkeypatch.setattr(rig.live._connections, attribute, op)
     return entered, release
 
 
@@ -143,11 +143,13 @@ def test_lend_is_refused_busy_while_a_replace_or_a_connect_is_queued(
         rig.live.lend(BOTH)
     assert (caught.value.code, caught.value.detail) == ("busy", "m2")
     release.set()
-    until(lambda: rig.live._agents["m2"].ops == 0, "the replace to end")
+    until(lambda: rig.live._walks.agents["m2"].ops == 0, "the replace to end")
     rig.connected("m2")
     entered, release = blocking(monkeypatch, rig, "_connect_op")
-    agent = rig.live._agents["m2"]
-    rig.live._want_connected(agent)  # a connect wanted of a connected instrument
+    agent = rig.live._walks.agents["m2"]
+    rig.live._connections.want_connected(
+        agent
+    )  # a connect wanted of a connected instrument
     assert entered.wait(WAIT) and agent.ops == 1
     assert refusal(rig.live.lend, BOTH) == "busy"
     release.set()
@@ -157,9 +159,9 @@ def test_lend_is_refused_busy_while_a_replace_or_a_connect_is_queued(
 
 def test_a_connected_instrument_that_is_wanted_off_is_busy(make_rig, tmp_path):
     rig = bench_rig(make_rig, tmp_path)
-    rig.live._agents["m"].want = False
+    rig.live._walks.agents["m"].want = False
     assert refusal(rig.live.lend, BOTH) == "busy"
-    rig.live._agents["m"].want = True
+    rig.live._walks.agents["m"].want = True
     rig.live.lend(BOTH).give_back(None)
 
 
@@ -171,7 +173,7 @@ def test_the_check_and_the_loan_are_one_step_under_the_lock(
     rig = bench_rig(make_rig, tmp_path)
     calls.clear()
     seen, racers = [], []
-    real = LiveBench._hold_lent
+    real = Loans._hold_lent
 
     def racer():
         try:
@@ -184,11 +186,11 @@ def test_the_check_and_the_loan_are_one_step_under_the_lock(
         racers[0].start()
         return real(self, loan)
 
-    monkeypatch.setattr(LiveBench, "_hold_lent", hold)
+    monkeypatch.setattr(Loans, "_hold_lent", hold)
     loan = rig.live.lend(BOTH)
     loan.expect("r1")
     racers[0].join(WAIT)
-    assert seen == ["in-run"] and rig.live._agents["m"].ops == 0
+    assert seen == ["in-run"] and rig.live._walks.agents["m"].ops == 0
     assert rig.instrument_view("m").state == "connected" and calls == []
     loan.give_back(None)
 
@@ -196,9 +198,11 @@ def test_the_check_and_the_loan_are_one_step_under_the_lock(
 def test_nothing_is_queued_for_a_lent_instrument(make_rig, tmp_path, lend, calls):
     rig = bench_rig(make_rig, tmp_path)
     lend(rig, BOTH)
-    agent = rig.live._agents["m"]
+    agent = rig.live._walks.agents["m"]
     calls.clear()
-    rig.live._want_connected(agent)  # what `bind` or a replace op would call
+    rig.live._connections.want_connected(
+        agent
+    )  # what `bind` or a replace op would call
     assert agent.ops == 0 and calls == []
     assert rig.instrument_view("m").state == "connected"
 
@@ -224,7 +228,7 @@ def test_whatever_fails_after_the_declare_undoes_the_loan(
     def fail(self, *args):
         raise error
 
-    monkeypatch.setattr(LiveBench, where, fail)
+    monkeypatch.setattr(Loans, where, fail)
     with pytest.raises(type(error)):
         rig.live.lend(BOTH)
     monkeypatch.undo()
@@ -284,7 +288,7 @@ def test_a_lend_that_times_out_releases_its_holds(
         roles=support.project(gate=("m:a", support.FULL), drain=("m:b", support.FULL)),
         waits=support.Waits("real"),
     )
-    rig.live._seam = seam
+    rig.live._walks.seam = seam
     rig.open()
     try:
         assert held.wait(WAIT)
@@ -340,7 +344,7 @@ def test_reclaim_while_the_lend_still_waits_ends_that_lend(
         roles=support.project(gate=("m:a", support.FULL), drain=("m:b", support.FULL)),
         waits=support.Waits("real"),
     )
-    rig.live._seam = seam
+    rig.live._walks.seam = seam
     rig.open()
     caught = []
 
@@ -379,7 +383,7 @@ def test_a_failure_recording_not_safe_still_ends_the_loan_and_marks_every_role(
     def broken(self, *args):
         raise RuntimeError("bookkeeping broke")
 
-    monkeypatch.setattr(LiveBench, "_note_not_safe", broken)
+    monkeypatch.setattr(Loans, "_note_not_safe", broken)
     loan.give_back(NOT_SAFE)  # never raises
     monkeypatch.undo()
     settled(rig)
@@ -401,7 +405,7 @@ def test_a_failure_while_resuming_still_releases_the_holds(
     def broken(self):
         raise RuntimeError("resume broke")
 
-    monkeypatch.setattr(LiveBench, "_resume", broken)
+    monkeypatch.setattr(Loans, "_resume", broken)
     loan.give_back(None)  # never raises
     assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
     assert not rig.view().lent
@@ -414,13 +418,13 @@ def test_two_give_backs_at_once_end_it_once(
     loan = rig.live.lend(BOTH)
     loan.expect("r1")
     noted = []
-    real = LiveBench._note_not_safe
+    real = Loans._note_not_safe
 
     def note(self, *args):
         noted.append(args)
         return real(self, *args)
 
-    monkeypatch.setattr(LiveBench, "_note_not_safe", note)
+    monkeypatch.setattr(Loans, "_note_not_safe", note)
     barrier = threading.Barrier(2)
 
     def give():

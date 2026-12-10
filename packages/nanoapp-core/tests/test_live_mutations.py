@@ -372,7 +372,7 @@ def test_a_zero_ended_early_reports_a_channel_left_up_as_lost(
     finished(rig)
     # the agent may meet the lost instrument before the status notice has been taken:
     # the zero's own report must not depend on that notice
-    monkeypatch.setattr(rig.live, "_note_lost", lambda name: None)
+    monkeypatch.setattr(rig.live._connections, "note_lost", lambda name: None)
     (pid,) = rig.live.pids()
     support.kill(pid)
     rig.wait_until(

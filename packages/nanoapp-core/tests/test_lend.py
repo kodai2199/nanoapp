@@ -12,9 +12,8 @@ import time
 from pathlib import Path
 
 import pytest
-
-from nanoapp_core.instruments import Instruments
 from nanoapp_core.errors import BenchRefused
+from nanoapp_core.instruments import Instruments
 
 HERE = Path(__file__).resolve().parent
 
@@ -56,7 +55,7 @@ def connected(rig, *names):
     refuses "busy" an instrument whose operation is still under way, as it is just after."""
     rig.connected(*names)
     until(
-        lambda: all(rig.live._agents[n].ops == 0 for n in names),
+        lambda: all(rig.live._walks.agents[n].ops == 0 for n in names),
         "the connect operations to end",
     )
 
@@ -375,7 +374,7 @@ def test_a_lend_that_times_out_leaves_the_bench_as_it_was(make_rig, tmp_path, re
         roles=project(gate=("m:a", FULL), drain=("m:b", FULL)),
         waits=support.Waits("real"),
     )
-    rig.live._seam = seam
+    rig.live._walks.seam = seam
     rig.open()
     try:
         assert held.wait(WAIT)
@@ -415,7 +414,7 @@ def test_no_bench_run_begins_after_the_loan_is_declared(
         roles=project(gate=("m:a", FULL), drain=("m:b", FULL)),
         waits=support.Waits("real"),
     )
-    rig.live._seam = seam
+    rig.live._walks.seam = seam
     rig.open()
     try:
         assert held.wait(WAIT)
@@ -453,7 +452,7 @@ def test_a_run_being_begun_when_the_loan_is_declared_is_ended_before_it_is_grant
         roles=project(gate=("m:a", FULL), drain=("m:b", FULL)),
         waits=support.Waits("real"),
     )
-    rig.live._seam = seam
+    rig.live._walks.seam = seam
     rig.open()
     granted = []
     errors = []

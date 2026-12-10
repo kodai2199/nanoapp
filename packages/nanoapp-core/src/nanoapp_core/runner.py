@@ -62,6 +62,7 @@ from nanoapp_core.runstate import (
     Notify,
     Observed,
     PauseRequested,
+    RELEASE_STEPS,
     Reached,
     RecordClosed,
     ResumeRequested,
@@ -70,6 +71,7 @@ from nanoapp_core.runstate import (
     RunStatus,
     Signal,
     StartFailed,
+    StartEntered,
     StartOver,
     StartRequested,
     StopRequested,
@@ -334,24 +336,42 @@ class _RunEffects(LaneEffectors):
     (the ending, a kill, letting go of the instruments) gets a thread of its own, named
     `nanoapp-*`, which reports back by events."""
 
-    def __init__(self, runner: "Runner") -> None:
-        self._runner = runner
+    def __init__(self, runner: "Runner | None" = None) -> None:
+        # the runners that answer for the runs it names: one, or (shared actor) the last two
+        self._runners: tuple[Runner, ...] = ()
         self._spawned: list[threading.Thread] = []  # only the lane touches it
         self._timers: list[threading.Timer] = []
         super().__init__("runner-changes")
+        if runner is not None:
+            self.adopt(runner)
+
+    def adopt(self, runner: "Runner") -> None:
+        """`runner` answers for the runs it makes. The previous one stays: its last effects
+        may still be on their way. Called by the thread that makes the runner."""
+        self._runners = (*self._runners[-1:], runner)
+
+    def runner_for(self, run_id: str) -> "Runner | None":
+        """The adopted runner that has the run `run_id`, newest first."""
+        for runner in reversed(self._runners):
+            if run_id in runner._by_id:
+                return runner
+        return None
 
     def handle(self, effect: Effect) -> None:
-        runner = self._runner
         if isinstance(effect, Notify):
             if effect.kind == "change":
-                runner._changed(effect.payload)  # type: ignore[arg-type]
+                runner = self.runner_for(effect.payload.run)  # type: ignore[attr-defined]
+                if runner is not None:
+                    runner._changed(effect.payload)  # type: ignore[arg-type]
             return
         if isinstance(effect, CloseResources):
-            self._spawn("close", runner._close_resources)
+            if self._runners:
+                self._spawn("close", self._runners[-1]._close_resources)
             return
-        run = runner._by_id.get(getattr(effect, "run", ""))
-        if run is None:
+        runner = self.runner_for(getattr(effect, "run", ""))
+        if runner is None:
             return
+        run = runner._by_id[effect.run]  # type: ignore[attr-defined]
         if isinstance(effect, Signal):
             runner._signal(run, effect.method)
         elif isinstance(effect, ArmGrace):
@@ -534,7 +554,11 @@ class Runner:
         settings: RunSettings = RunSettings(),
         instruments: Instruments | None = None,
         worker_factory: Callable[..., WorkerProcess] | None = None,  # a seam for tests
+        actor: Actor | None = None,
+        steps: Sequence[str] | None = None,
     ) -> None:
+        if steps is not None and actor is None:
+            raise ValueError("steps need an actor to share")
         self._bench = bench
         self._settings = settings
         self._on_event = on_event
@@ -549,7 +573,20 @@ class Runner:
         self._recording: _Run | None = None  # the run whose events are written
         self._folder: Path | None = None  # folder of the current or last run
         self._by_id: dict[str, _Run] = {}  # the runs the model's effects name
-        self._actor = Actor(Machine(), _RunEffects(self), "runner")
+        # With an actor (the run control's) the slot is the control's: it takes the start and
+        # frees the slot by `steps`; this runner only adopts the effects of its runs.
+        self._shared = actor is not None
+        self.stop_forgotten = False  # shared: a Stop before `start` was set aside
+        self._steps = (
+            tuple(RELEASE_STEPS if steps is None else steps)
+            if actor is not None
+            else ()
+        )
+        if actor is None:
+            actor = Actor(Machine(), _RunEffects(self), "runner")
+        else:
+            actor.effectors.adopt(self)  # type: ignore[attr-defined]
+        self._actor = actor
         self._borrowed = instruments is not None
         self._unlisten: Callable[[], None] | None = None
         if instruments is not None:
@@ -806,7 +843,7 @@ class Runner:
         try:
             try:
                 # the one decision: closed, ending, active, or ours
-                self._actor.ask(StartRequested())
+                self._take_slot()
             except KeyboardInterrupt:  # the answer came (`ask` waits for it): accepted
                 accepted = True
                 raise
@@ -831,9 +868,7 @@ class Runner:
             self._connect_used(used)
             self._record_instruments(pending)
             run = self._begin(pending, entry, values)
-            ctx["over"] = True
-            self._actor.send(StartOver())
-            self._actor.wait(Cond.NOT_STARTING, _START_OVER_WAIT)
+            self._start_over(False, ctx)
             return run.id
         except BaseException as exc:
             if not accepted:  # refused: the slot was never ours
@@ -1258,11 +1293,21 @@ class Runner:
             return KeyboardInterrupt()  # nothing was touched: let the user out
         return error
 
+    def _take_slot(self) -> None:
+        """The one decision on a start: closed, ending, active, or ours. Shared: made, and
+        a Stop that came before this `start` is set aside (`stop_forgotten`)."""
+        if self._shared:
+            self.stop_forgotten = bool(self._actor.ask(StartEntered()))
+        else:
+            self._actor.ask(StartRequested())
+
     def _start_over(self, restore: bool, ctx: dict[str, bool]) -> None:
         """start() is over (once): another may begin. A failed start gives the last run back."""
         if ctx.get("over"):
             return
         ctx["over"] = True
+        if self._shared:
+            return  # the control ends its own start
         self._actor.send(StartOver(restore=restore))
         self._actor.wait(Cond.NOT_STARTING, _START_OVER_WAIT)
 
@@ -1850,19 +1895,22 @@ class Runner:
         return timer
 
     def _kill_overdue(self, run: _Run) -> None:
-        """The experiment ignored Stop for the whole grace: kill its worker."""
+        """Kill the experiment's worker: it ignored Stop for the whole grace (said in
+        the log), or the run is abandoned."""
         worker = run.worker
         if worker is None:
             return
-        self._emit(
-            "log",
-            run.id,
-            source="core",
-            text=f"The experiment did not stop within {self._settings.stop_grace:g} s; "
-            f"its process is killed.",
-            key="stop-overdue",
-            args={"seconds": self._settings.stop_grace},
-        )
+        facts = run.facts()
+        if facts is not None and facts.overdue:  # not for an abandon: no grace ran out
+            self._emit(
+                "log",
+                run.id,
+                source="core",
+                text=f"The experiment did not stop within {self._settings.stop_grace:g} s; "
+                f"its process is killed.",
+                key="stop-overdue",
+                args={"seconds": self._settings.stop_grace},
+            )
         worker.kill()
 
     # the end
@@ -2289,7 +2337,7 @@ class Runner:
         if not run.reached:
             return
         try:
-            self._actor.ask(RecordClosed(run.id), _FINAL_WAIT)
+            self._actor.ask(RecordClosed(run.id, steps=self._steps), _FINAL_WAIT)
         except Refused, RuntimeError, TimeoutError:
             pass
 
@@ -2340,7 +2388,25 @@ class Runner:
 
     def close(self) -> None:
         """Stop an active run (or a start still checking), wait for it to end safely, then
-        close everything."""
+        close everything. With a shared actor the control owns the slot,
+        its start and its ending: this runner's run is stopped, and only what the runner
+        holds is let go."""
+        if self._shared:
+            run = (
+                self._run
+            )  # a run of this runner still going: stopped, waited for, killed
+            if run is not None and run.reached and not run.finished.is_set():
+                self.stop()
+                if not self._actor.wait(
+                    Cond.FINISHED, _CLOSE_WAIT + self._settings.stop_grace
+                ):
+                    if run.worker is not None:
+                        run.worker.kill()
+            self._close_resources()
+            self._resources_closed.wait(_CLOSE_WAIT)
+            self._io.close(5.0)
+            self._notifier.close(5.0)
+            return
         try:
             self._actor.ask(
                 CloseRequested()

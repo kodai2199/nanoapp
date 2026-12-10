@@ -419,7 +419,7 @@ def test_abandon_during_the_start_stops_it_before_anything_begins(
     abandoner = threading.Thread(target=lambda: answers.append(b.rc.abandon("stuck")))
     abandoner.start()
     if where == "init":
-        until(lambda: b.rc._go.stop_asked, "the Stop to be asked")
+        until(lambda: b.rc._actor.snapshot().slot.stop_early, "the Stop to be asked")
     else:
         until(lambda: b.rc._go.runner._stop_early, "the runner to remember the Stop")
     hang.release.set()
@@ -598,8 +598,5 @@ def test_two_quick_notes_after_a_run_end_with_the_newer_text_on_disk(
     assert entered.wait(WAIT)
     b.rc.set_notes("two")
     gate.set()
-    until(
-        lambda: not [t for t in threading.enumerate() if t.name == "runcontrol-notes"],
-        "the notes threads",
-    )
+    b.rc._io.call(lambda: None)  # the notes lane has written what it was handed
     assert writes[-1] == "two" and b.rc.view().request.notes == "two"

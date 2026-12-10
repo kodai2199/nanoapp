@@ -925,6 +925,16 @@ def test_abandon_kills_the_experiment_then_reclaims_while_the_runner_hangs(
     hang.set()  # the runner's own ending goes on, and finds nothing left to do
 
 
+def test_an_abandon_does_not_log_a_grace_that_never_ran_out(control):
+    b = control()
+    b.rc._settings = RunSettings(env=support.ENV, stop_grace=60.0)
+    b.rc.start(Request(ref("ignores_stop"), {}))
+    b.wait_view(lambda v: v.points >= 1, "the first point")
+    assert b.rc.abandon("no") is True
+    assert b.rc.close(WAIT) is True
+    assert not [line for _, line in b.logs if line.get("key") == "stop-overdue"]
+
+
 def test_abandon_that_cannot_confirm_the_kill_reclaims_nothing(control, monkeypatch):
     b = control()
     b.rc._settings = RunSettings(env=support.ENV, stop_grace=60.0)

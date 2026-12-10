@@ -367,7 +367,11 @@ QtObject {
         case "not-safe":
             return facts.name !== undefined && facts.problem !== undefined ? qsTr("%1: could not be brought to its safe state: %2").arg(facts.name).arg(facts.problem) : text
         case "stopped-answering":
-            return facts.name !== undefined && facts.reason !== undefined ? qsTr("%1 stopped answering: %2").arg(facts.name).arg(facts.reason) : text
+            return facts.name !== undefined && facts.reason !== undefined
+                ? qsTr("%1 stopped answering: %2").arg(facts.name).arg(SettingsWords.problemText({ problem: facts.reason, problemCode: facts.reasonCode, problemFacts: facts.reasonFacts }))
+                : text
+        case "not-declared": // a plugin's warning, before the run exists
+            return facts.plugin !== undefined ? SettingsWords.problemText({ problem: text, problemCode: key, problemFacts: facts }) : text
         case "no-limits":
             return qsTr("The user accepted a run without limits and takes responsibility for any damage.")
         case "layout-again":

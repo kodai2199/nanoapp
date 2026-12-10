@@ -32,10 +32,22 @@ QtObject {
 
     // How many experiments the list holds and how many plugins could not be read.
     function count(offers) {
-        const unreadable = offers.filter(offer => offer.problem !== "").length
-        const found = offers.length - unreadable
+        const faulty = offers.filter(offer => offer.problem !== "")
+        const found = offers.length - faulty.length
         const line = qsTr("%n experiment(s) found", "", found)
-        return unreadable > 0 ? qsTr("%1 · %2").arg(line).arg(qsTr("%n plugin(s) cannot be read", "", unreadable)) : line
+        // by cause: a duplicate or a manifest not synced is not an unreadable one
+        const count = code => faulty.filter(offer => (offer.problemCode ?? "") === code).length
+        const unreadable = count("manifest")
+        const unsynced = count("not-generated")
+        const twice = count("duplicate")
+        const other = faulty.length - unreadable - unsynced - twice
+        const causes = [
+            unreadable > 0 ? qsTr("%n plugin(s) cannot be read", "", unreadable) : "",
+            unsynced > 0 ? qsTr("%n plugin(s) need their manifest synced", "", unsynced) : "",
+            twice > 0 ? qsTr("%n plugin(s) found twice", "", twice) : "",
+            other > 0 ? qsTr("%n plugin(s) cannot be used", "", other) : ""
+        ].filter(text => text !== "")
+        return causes.length > 0 ? qsTr("%1 · %2").arg(line).arg(causes.reduce((all, text) => qsTr("%1 · %2").arg(all).arg(text))) : line
     }
 
     // The folders plugins are looked for in, as one phrase.
@@ -172,7 +184,7 @@ QtObject {
     }
 
     // A refused action of the list, as one sentence.
-    function refusal(action, code, detail) {
+    function refusal(action, code, detail, plugin) {
         switch (code) {
         case "not-found":
             return qsTr("That experiment is not there any more: refresh")
@@ -181,15 +193,12 @@ QtObject {
         case "plugin-changing":
             return qsTr("That plugin is being changed in Settings; try again when it is done")
         case "uv-missing":
-            return qsTr("The plugin cannot be prepared: uv is not installed")
         case "lock-outdated":
-            return qsTr("The plugin cannot be prepared: its lock file is out of date")
         case "lock-missing":
-            return qsTr("The plugin cannot be prepared: it has no lock file")
         case "build-failed":
-            return qsTr("The plugin could not be prepared") + "." + SettingsWords.toolSaid(detail, qsTr("uv"))
         case "build-timeout":
-            return qsTr("The plugin could not be prepared: it took too long") + "." + SettingsWords.toolSaid(detail, qsTr("uv"))
+            // the plugin by name and what to do, as Settings says it
+            return qsTr("The plugin “%1” could not be prepared. %2").arg(plugin ?? "").arg(SettingsWords.envText(code, detail))
         default:
             return detail !== "" ? qsTr("Something went wrong: %1").arg(detail) : qsTr("Something went wrong")
         }

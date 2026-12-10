@@ -525,7 +525,11 @@ def test_an_update_whose_environment_fails_shows_the_failure_not_updated(
     (button,) = named(app, "settingsPlugins", "pluginUpdate")
     app.click(button)
     app.wait_until(lambda: shown(app, "pluginsMessage"), "the failure")
-    assert "no lock file" in text_of(app, "pluginsMessage")
+    # said once: the banner points to the plugin's row, the row says why
+    assert text_of(app, "pluginsMessage") == (
+        "The plugin “remote-plugin” could not be prepared. Its row says why."
+    )
+    assert "no lock file" in rows(app)["Remote plugin"]["why"]
     assert not shown(app, "pluginsNotice")
     assert rows(app)["Remote plugin"]["source"].startswith("Git · v1.1.0")
 
@@ -853,7 +857,8 @@ def test_an_update_whose_environment_fails_shows_the_failure_and_not_updated(
     assert (
         not shown(app, "pluginsNotice") or text_of(app, "pluginsNotice") != "Updated."
     )
-    assert "lock file" in text_of(app, "pluginsMessage")
+    assert "Its row says why" in text_of(app, "pluginsMessage")
+    assert "lock file" in rows(app)["Remote plugin"]["why"]
 
 
 def test_the_plugins_page_shows_the_notes_as_notes_in_both_languages(

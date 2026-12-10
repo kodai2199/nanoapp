@@ -40,7 +40,7 @@ FocusScope {
     property var windowActions
     // The last refusal as `{action, code, detail}` (null: none); the message words it in the language of the day.
     property var refusal: null
-    readonly property string message: root.refusal === null ? "" : ExperimentWords.refusal(root.refusal.action, root.refusal.code, root.refusal.detail)
+    readonly property string message: root.refusal === null ? "" : ExperimentWords.refusal(root.refusal.action, root.refusal.code, root.refusal.detail, root.refusal.plugin)
     // The clock, in seconds, that a preparing plugin's time is counted on (`since` is on it too).
     property real now: Date.now() / 1000
     // True once the user moved the selection: the first one is the last used experiment.
@@ -216,6 +216,9 @@ FocusScope {
         function onLastUsedChanged() { Qt.callLater(root.pickLast) }
         function onRefused(action, code, detail) {
             root.refusal = { action: action, code: code, detail: detail }
+        }
+        function onPrepareFailed(plugin, code, detail) {
+            root.refusal = { action: "prepare", code: code, detail: detail, plugin: plugin } // lint-ok: an action code, not shown
         }
     }
 
@@ -395,7 +398,7 @@ FocusScope {
                 name: card.modelData.name
                 details: card.modelData.version !== "" ? qsTr("%1 %2").arg(card.modelData.plugin).arg(card.modelData.version) : card.modelData.plugin
                 rolesText: ExperimentWords.needs(card.modelData.roles)
-                problem: card.damaged ? ExperimentWords.damaged() : ""
+                problem: card.damaged ? SettingsWords.problemShort(card.modelData) : "" // why, in a few words: the tag says it cannot be opened
                 fault: SettingsWords.problemText(card.modelData)
                 faultShown: card.damaged && root.faultsOpen[card.modelData.ref] === true
                 file: card.modelData.file

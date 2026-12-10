@@ -25,7 +25,6 @@ import time
 from collections.abc import Iterable
 
 from nanoapp_core.instruments import Instruments
-from nanoapp_core.live.instruments import _Instrumenting
 from nanoapp_core.live.model import _Model
 from nanoapp_core.live.view import _Viewing
 from nanoapp_core.live.views import KeptChannel, Loan, NotSafe
@@ -34,7 +33,7 @@ from nanoapp_core.live.walk import _Walking
 _AGENT_JOIN = 3.0  # `close` waits this long for the instrument threads before it cuts
 
 
-class LiveBench(_Viewing, _Walking, _Instrumenting, _Model):
+class LiveBench(_Viewing, _Walking, _Model):
     """The bench of one open project: this PC's instruments, the project's roles, and everything live.
 
     Open it, call its actions from any thread, read `view()`, then `close()`; see the module
@@ -171,6 +170,44 @@ class LiveBench(_Viewing, _Walking, _Instrumenting, _Model):
         it does with any not-safe output."""
         return self._loans.reclaim(reason)
 
+    def add_instrument(self, name: str, driver: str, address: str) -> None:
+        """Add an instrument (name, driver, address) to this PC's file and to the bench."""
+        return self._connections.add_instrument(name, driver, address)
+
+    def rename_instrument(self, name: str, new: str) -> None:
+        """Rename an instrument; the roles bound to it follow, and the old name stays an alias."""
+        return self._connections.rename_instrument(name, new)
+
+    def set_address(self, name: str, address: str) -> None:
+        """Give an instrument another address, saved at once; refused while a role on it is away from zero."""
+        return self._connections.set_address(name, address)
+
+    def remove_instrument(self, name: str) -> None:
+        """Take an instrument off this PC's file; refused while a role on it is away from zero."""
+        return self._connections.remove_instrument(name)
+
+    def connect(self, name: str | None = None) -> None:
+        """Connect one instrument, or every one in use; returns at once."""
+        return self._connections.connect(name)
+
+    def disconnect(self, name: str | None = None) -> None:
+        """Disconnect one instrument, or every one; returns at once.
+
+        Refused "output-not-zero" while a channel of it is away from zero: bring the
+        outputs to zero first.
+        """
+        return self._connections.disconnect(name)
+
+    def search(self) -> None:
+        """Ask every installed driver which instruments it can find; results come to
+        the view. Refused "in-run" while instruments are on loan: a driver's `discover()`
+        may scan a bus a run is measuring on (`cancel_search` stays allowed)."""
+        return self._connections.search()
+
+    def cancel_search(self) -> None:
+        """End a running search for instruments; nothing happens when none runs."""
+        return self._connections.cancel_search()
+
     def _wire_parts(self) -> None:
         """Tell each part which others it calls."""
         self._levels.wire(
@@ -183,6 +220,7 @@ class LiveBench(_Viewing, _Walking, _Instrumenting, _Model):
         )
         self._channels.wire(
             bench=self,
+            connections=self._connections,
             levels=self._levels,
             life=self._life,
             loans=self._loans,
@@ -193,6 +231,7 @@ class LiveBench(_Viewing, _Walking, _Instrumenting, _Model):
         self._zeroing.wire(
             bench=self,
             channels=self._channels,
+            connections=self._connections,
             levels=self._levels,
             life=self._life,
             loans=self._loans,
@@ -202,8 +241,19 @@ class LiveBench(_Viewing, _Walking, _Instrumenting, _Model):
         self._loans.wire(
             bench=self,
             channels=self._channels,
+            connections=self._connections,
             levels=self._levels,
             life=self._life,
+            notify=self._notify,
+            registry=self._registry,
+            zeroing=self._zeroing,
+        )
+        self._connections.wire(
+            bench=self,
+            channels=self._channels,
+            levels=self._levels,
+            life=self._life,
+            loans=self._loans,
             notify=self._notify,
             registry=self._registry,
             zeroing=self._zeroing,
@@ -212,11 +262,15 @@ class LiveBench(_Viewing, _Walking, _Instrumenting, _Model):
     @property
     def instruments(self) -> Instruments:
         """The instruments, for the run screen: it runs on the same connections."""
-        return self._instruments
+        return self._connections.instruments
 
     def pids(self) -> list[int]:
         """The process ids of the driver workers running (for diagnostics and tests)."""
-        return self._instruments.pids() if self._instruments is not None else []
+        return (
+            self._connections.instruments.pids()
+            if self._connections.instruments is not None
+            else []
+        )
 
     def close(self, timeout: float = 60.0) -> tuple[NotSafe, ...]:
         """Bring every output to zero, end the bench runs, disconnect, end the workers.
@@ -266,12 +320,12 @@ class LiveBench(_Viewing, _Walking, _Instrumenting, _Model):
         if not self._life.opened:
             return []
         self._life.wait_open(self._left(deadline))
-        if self._instruments is None:
+        if self._connections.instruments is None:
             return []
         with self._lock:
             self._loans.clear_pause()
             self._levels.end_notices()
-            current = self._search
+            current = self._connections.current_search
         searching: list[threading.Thread] = []
         if current is not None:
             current.cancel()
@@ -308,7 +362,7 @@ class LiveBench(_Viewing, _Walking, _Instrumenting, _Model):
         for agent in agents:
             if agent.thread is not None:
                 agent.thread.join(max(0.0, until - time.monotonic()))
-        self._instruments.close()  # also cuts a call that never answers
+        self._connections.instruments.close()  # also cuts a call that never answers
         with self._lock:
             threads = list(self._threads)
         for agent in agents:

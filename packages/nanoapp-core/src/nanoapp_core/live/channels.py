@@ -1,3 +1,5 @@
+"""The project's roles: binding a role to a channel, the channels of a list role, the limits."""
+
 import dataclasses
 import threading
 from collections.abc import Mapping, Sequence
@@ -25,14 +27,13 @@ from nanoapp_core.names import plain_text
 
 if TYPE_CHECKING:
     from nanoapp_core.live.bench import LiveBench
+    from nanoapp_core.live.connections import Connections
     from nanoapp_core.live.levels import Levels
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
     from nanoapp_core.live.registry import Registry
     from nanoapp_core.live.zero import Zeroing
-
-"""The project's roles: binding a role to a channel, the channels of a list role, the limits."""
 
 
 class Channels:
@@ -57,6 +58,7 @@ class Channels:
         self,
         *,
         bench: "LiveBench",
+        connections: "Connections",
         levels: "Levels",
         life: "Lifecycle",
         loans: "Loans",
@@ -66,6 +68,7 @@ class Channels:
     ) -> None:
         """The parts this one calls: set once, before `open`."""
         self._bench = bench
+        self._connections = connections
         self._levels = levels
         self._life = life
         self._loans = loans
@@ -393,8 +396,11 @@ class Channels:
             wanted = self._bench._agents.get(name) if text is not None else None
         for agent in agents:
             agent.wake.set()
-        if wanted is not None and self._bench._state_of(name) is not State.CONNECTED:
-            self._bench._want_connected(wanted)
+        if (
+            wanted is not None
+            and self._connections.state_of(name) is not State.CONNECTED
+        ):
+            self._connections.want_connected(wanted)
         self._notify.mark("roles", "ready", "readings")
 
     def _check_not_placeholder(self, info: _RoleInfo) -> None:
@@ -504,8 +510,11 @@ class Channels:
             wanted = self._bench._agents.get(name)
         for agent in woken:
             agent.wake.set()
-        if wanted is not None and self._bench._state_of(name) is not State.CONNECTED:
-            self._bench._want_connected(wanted)
+        if (
+            wanted is not None
+            and self._connections.state_of(name) is not State.CONNECTED
+        ):
+            self._connections.want_connected(wanted)
 
     def remove_channel(self, role: str, index: int) -> None:
         """Remove channel number `index` of a list role, saved at once; the later ones

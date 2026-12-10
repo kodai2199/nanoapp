@@ -171,7 +171,7 @@ class _Walking:
         text = f"{type(error).__name__}: {error}"
         with self._lock:
             a.broken = text
-            self._note_lost(a.name)
+            self._connections.note_lost(a.name)
         with a.plock:
             a.walks.clear()
         try:
@@ -216,7 +216,7 @@ class _Walking:
 
     def _status_state(self, a: _Agent) -> State:
         try:
-            return self._instruments.status(a.iname).state
+            return self._connections.instruments.status(a.iname).state
         except KeyError:
             return State.NOT_CONNECTED
 
@@ -242,7 +242,7 @@ class _Walking:
         return target is not None and target.instrument == a.name
 
     def _call(self, a: _Agent, role: str, method: str, *args: object) -> object:
-        reply = self._instruments.request(
+        reply = self._connections.instruments.request(
             a.iname, "call", run=a.run_id, name=role, method=method, args=list(args)
         )
         return reply.get("value") if isinstance(reply, dict) else reply
@@ -291,15 +291,15 @@ class _Walking:
         try:
             held = False
             try:
-                self._instruments.hold([a.iname])
+                self._connections.instruments.hold([a.iname])
                 held = True
-                self._instruments.request(
+                self._connections.instruments.request(
                     a.iname, "run.begin", run=run_id, bindings=list(wanted.values())
                 )
             except Exception as error:
                 if held:
                     try:
-                        self._instruments.release([a.iname])
+                        self._connections.instruments.release([a.iname])
                     except KeyError:
                         pass
                 a.failed = signature
@@ -322,11 +322,11 @@ class _Walking:
             return
         if polite:
             try:
-                self._instruments.request(a.iname, "run.end", run=a.run_id)
+                self._connections.instruments.request(a.iname, "run.end", run=a.run_id)
             except Exception:
                 pass
         try:
-            self._instruments.release([a.iname])
+            self._connections.instruments.release([a.iname])
         except KeyError:
             pass
         a.run_id = None
@@ -605,7 +605,7 @@ class _Walking:
                             role
                         )  # already at zero: nothing to walk
                     return
-                if self._state_of(target.instrument) is not State.CONNECTED:
+                if self._connections.state_of(target.instrument) is not State.CONNECTED:
                     raise BenchRefused("not-connected", target.instrument)
                 limits = (self._channels.entry(role) or ProjectRole()).limits
                 with agent.plock:

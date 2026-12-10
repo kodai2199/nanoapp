@@ -2,16 +2,83 @@
 
 import dataclasses
 import threading
+from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
-from nanoapp_core import search
+from nanoapp_core import bench, search
 from nanoapp_core.bench import Instrument
 from nanoapp_core.errors import BenchRefused
-from nanoapp_core.instruments import State, Status
+from nanoapp_core.instruments import Instruments, State, Status
 from nanoapp_core.live.walk import _Agent
 
 
-class _Instrumenting:
-    """Actions on the instruments and the search for new ones."""
+if TYPE_CHECKING:
+    from nanoapp_core.live.bench import LiveBench
+    from nanoapp_core.live.channels import Channels
+    from nanoapp_core.live.levels import Levels
+    from nanoapp_core.live.life import Lifecycle
+    from nanoapp_core.live.loans import Loans
+    from nanoapp_core.live.notify import Notifier
+    from nanoapp_core.live.registry import Registry
+    from nanoapp_core.live.zero import Zeroing
+
+
+class Connections:
+    """The instruments of the PC: the `Instruments` handle, the latest status of each, the search in progress and its findings, the drivers installed and the names being removed. It owns that state; the instrument threads report into it and the actions on instruments go through it."""
+
+    def __init__(self, lock: threading.RLock, env: Mapping[str, object] | None):
+        self._lock = lock
+        self.env = dict(env or {})
+        self.status: dict[str, Status] = {}
+        self.current_search: search.Search | None = None
+        self.searching = False
+        self.found: list[search.Found] = []
+        self.searched: list[search.Searched] = []
+        self.drivers: tuple[search.DriverInfo, ...] = ()
+        self.instruments: Instruments | None = None
+        self.removing: dict[str, threading.Event] = {}  # names being removed
+
+    def wire(
+        self,
+        *,
+        bench: "LiveBench",
+        channels: "Channels",
+        levels: "Levels",
+        life: "Lifecycle",
+        loans: "Loans",
+        notify: "Notifier",
+        registry: "Registry",
+        zeroing: "Zeroing",
+    ) -> None:
+        """The parts this one calls: set once, before `open`."""
+        self._bench = bench
+        self._channels = channels
+        self._levels = levels
+        self._life = life
+        self._loans = loans
+        self._notify = notify
+        self._registry = registry
+        self._zeroing = zeroing
+
+    def open(self) -> dict[str, Instrument]:
+        """Find the drivers, make the `Instruments` for the shown items of the file and
+        read their first status; returns those items. Called once, by `open`."""
+        self.drivers = tuple(
+            search.drivers(self._registry.plugins, simulated=self._registry.simulated)
+        )
+        shown = {
+            name: item
+            for name, item in self._registry.file.items()
+            if not self._registry.hidden(item)
+        }
+        self.instruments = Instruments(
+            bench.Bench(shown, {}),
+            self._registry.plugins,
+            on_change=self.on_status,
+            env=self.env,
+        )
+        self.status = dict(self.instruments.all())
+        return shown
 
     def add_instrument(self, name: str, driver: str, address: str) -> None:
         """Add an instrument (name, driver, address) to this PC's file and to the bench."""
@@ -28,18 +95,18 @@ class _Instrumenting:
             self._check_address(text, ref, place)
             item = Instrument(text, ref, place, {}, {})
             self._registry.put(item)
-            pending = self._removing.get(text)
+            pending = self.removing.get(text)
             if pending is None:
-                self._instruments.add(item)
-                self._status[text] = self._instruments.status(text)
+                self.instruments.add(item)
+                self.status[text] = self.instruments.status(text)
             else:  # the instrument of that name is still being ended: add behind it
-                self._status[text] = Status(
+                self.status[text] = Status(
                     text, State.NOT_CONNECTED, driver=item.driver, address=item.address
                 )
-        agent = self._start_agent(text)
+        agent = self._bench._start_agent(text)
         if pending is not None:
             agent.ready.clear()
-            self._spawn(text, self._add_op, agent, item, pending)
+            self._bench._spawn(text, self._add_op, agent, item, pending)
         self._notify.mark("instruments", "roles", "ready")
 
     def _check_address(self, name: str, driver: str, address: str) -> None:
@@ -58,7 +125,7 @@ class _Instrumenting:
     ) -> None:
         pending.wait(30)
         try:
-            self._instruments.add(item)
+            self.instruments.add(item)
         except Exception:
             pass
         agent.ready.set()
@@ -87,15 +154,15 @@ class _Instrumenting:
                 self._registry.restore(before_file)
                 raise
             self._levels.rename_instrument(name, text)  # what runs left on follows it
-            agent = self._agents.pop(name)
+            agent = self._bench._agents.pop(name)
             agent.name = text
-            self._agents[text] = agent
+            self._bench._agents[text] = agent
             agent.ops += 1
-            if name in self._status:
-                self._status[text] = dataclasses.replace(
-                    self._status.pop(name), name=text
+            if name in self.status:
+                self.status[text] = dataclasses.replace(
+                    self.status.pop(name), name=text
                 )
-        self._spawn_op(agent, self._replace_op, agent, item, False, counted=True)
+        self._bench._spawn_op(agent, self._replace_op, agent, item, False, counted=True)
         self._notify.mark("instruments", "roles", "ready")
 
     def set_address(self, name: str, address: str) -> None:
@@ -117,24 +184,24 @@ class _Instrumenting:
             self._levels.forget(
                 self._channels.roles_on(name)
             )  # another address, another instrument
-            agent = self._agents[name]
+            agent = self._bench._agents[name]
             agent.ops += 1
-        self._spawn_op(agent, self._replace_op, agent, item, True, counted=True)
+        self._bench._spawn_op(agent, self._replace_op, agent, item, True, counted=True)
         self._notify.mark("instruments", "roles", "ready")
 
     def _replace_op(self, agent: _Agent, item: Instrument, reconnect: bool) -> None:
         """Give the live instrument its new settings; connect again if it was wanted."""
         with agent.lock:
-            was = self._status_state(agent) is State.CONNECTED
+            was = self._bench._status_state(agent) is State.CONNECTED
             if reconnect:
-                self._drop_run(agent, polite=True)
+                self._bench._drop_run(agent, polite=True)
             try:
-                self._instruments.replace(agent.iname, item)
+                self.instruments.replace(agent.iname, item)
                 agent.iname = item.name
             except Exception:
                 return
         if reconnect and (was or agent.want):
-            self._want_connected(agent)
+            self.want_connected(agent)
 
     def remove_instrument(self, name: str) -> None:
         """Take an instrument off this PC's file; refused while a role on it is away from zero."""
@@ -147,32 +214,32 @@ class _Instrumenting:
             roles = self._channels.roles_on(name)
             self._registry.remove(name)
             self._levels.forget(roles)
-            agent = self._agents.pop(name)
-            self._status.pop(name, None)
-            gone = self._removing[name] = threading.Event()
+            agent = self._bench._agents.pop(name)
+            self.status.pop(name, None)
+            gone = self.removing[name] = threading.Event()
         agent.want = False
-        self._spawn(name, self._remove_op, agent, gone)
+        self._bench._spawn(name, self._remove_op, agent, gone)
         self._notify.mark("instruments", "roles", "ready")
 
     def _remove_op(self, agent: _Agent, gone: threading.Event) -> None:
         with agent.lock:
             agent.stop = agent.dead = True
-            self._drop_run(agent, polite=True)
+            self._bench._drop_run(agent, polite=True)
             try:
-                self._instruments.remove(agent.iname)
+                self.instruments.remove(agent.iname)
             except Exception:
                 pass
         gone.set()
         with self._lock:
-            for key, value in list(self._removing.items()):
+            for key, value in list(self.removing.items()):
                 if value is gone:
-                    del self._removing[key]
+                    del self.removing[key]
         agent.wake.set()
         self._notify.mark("instruments", "roles", "ready")
 
-    def _want_connected(self, agent: _Agent) -> None:
+    def want_connected(self, agent: _Agent) -> None:
         agent.want = True
-        if self._state_of(agent.name) in (State.CONNECTING, State.PREPARING):
+        if self.state_of(agent.name) in (State.CONNECTING, State.PREPARING):
             return  # one is on its way; another would only queue behind it
         with self._lock:
             if (
@@ -181,7 +248,7 @@ class _Instrumenting:
             ):
                 return  # lent, so connected: nothing is queued for it
             agent.ops += 1
-        self._spawn_op(agent, self._connect_op, agent, counted=True)
+        self._bench._spawn_op(agent, self._connect_op, agent, counted=True)
 
     def _connect_op(self, agent: _Agent) -> None:
         agent.ready.wait(30)
@@ -189,7 +256,7 @@ class _Instrumenting:
             if not agent.want or self._life.closing or agent.dead:
                 return
             try:
-                self._instruments.connect(agent.iname)
+                self.instruments.connect(agent.iname)
             except KeyError:
                 continue
             except Exception:
@@ -197,7 +264,7 @@ class _Instrumenting:
             break
         if not agent.want:
             try:
-                self._instruments.disconnect(agent.iname)
+                self.instruments.disconnect(agent.iname)
             except Exception:
                 pass
 
@@ -210,15 +277,15 @@ class _Instrumenting:
             self._loans.check_lent(name)
             self._zeroing.check_idle()
             names = [name] if name is not None else self._channels.used_instruments()
-            agents = [self._agents[n] for n in names]
+            agents = [self._bench._agents[n] for n in names]
         for agent in agents:
             if agent.broken is not None:
                 with self._lock:
                     agent.broken = None  # a new try
                 agent.wake.set()
                 self._notify.mark("instruments", "problems", "ready")
-            if self._state_of(agent.name) is not State.CONNECTED:
-                self._want_connected(agent)
+            if self.state_of(agent.name) is not State.CONNECTED:
+                self.want_connected(agent)
 
     def disconnect(self, name: str | None = None) -> None:
         """Disconnect one instrument, or every one; returns at once.
@@ -232,20 +299,20 @@ class _Instrumenting:
                 self._registry.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
-            names = [name] if name is not None else list(self._agents)
+            names = [name] if name is not None else list(self._bench._agents)
             self._channels.check_detach(names)
-            agents = [self._agents[n] for n in names]
+            agents = [self._bench._agents[n] for n in names]
             for (
                 agent
             ) in agents:  # with the check: `lend` sees the wish and the op, or neither
                 agent.want = False
                 agent.ops += 1
         for agent in agents:
-            self._spawn_op(agent, self._disconnect_op, agent, counted=True)
+            self._bench._spawn_op(agent, self._disconnect_op, agent, counted=True)
 
     def _disconnect_op(self, agent: _Agent) -> None:
         try:
-            self._instruments.disconnect(agent.iname)
+            self.instruments.disconnect(agent.iname)
         except Exception:
             pass
 
@@ -256,40 +323,64 @@ class _Instrumenting:
         with self._lock:
             self._life.check_open()
             self._loans.check_lent(None)
-            if self._searching:
+            if self.searching:
                 return
-            self._searching = True
-            self._found, self._searched = [], []
+            self.searching = True
+            self.found, self.searched = [], []
             current = search.Search(
                 self._registry.plugins,
                 simulated=self._registry.simulated,
                 on_found=self._on_found,
                 on_searched=self._on_searched,
                 on_done=self._on_done,
-                env=self._env,
+                env=self.env,
             )
-            self._search = current
+            self.current_search = current
         current.start()
         self._notify.mark("search")
 
     def _on_found(self, found: search.Found) -> None:
         with self._lock:
-            self._found.append(found)
+            self.found.append(found)
         self._notify.mark("search")
 
     def _on_searched(self, searched: search.Searched) -> None:
         with self._lock:
-            self._searched.append(searched)
+            self.searched.append(searched)
         self._notify.mark("search")
 
     def _on_done(self) -> None:
         with self._lock:
-            self._searching = False
+            self.searching = False
         self._notify.mark("search")
 
     def cancel_search(self) -> None:
         """End a running search for instruments; nothing happens when none runs."""
         with self._lock:
-            current = self._search if self._searching else None
+            current = self.current_search if self.searching else None
         if current is not None:
-            self._spawn("cancel-search", current.cancel)
+            self._bench._spawn("cancel-search", current.cancel)
+
+    def state_of(self, name: str) -> State:
+        agent = self._bench._agents.get(name)
+        if agent is not None and agent.broken is not None:
+            return State.NOT_RESPONDING
+        status = self.status.get(name)
+        return status.state if status is not None else State.NOT_CONNECTED
+
+    def on_status(self, status: Status) -> None:
+        with self._lock:
+            self.status[status.name] = status
+            agents = [a for a in self._bench._agents.values() if a.iname == status.name]
+            if status.state in (State.NOT_RESPONDING, State.NOT_REACHABLE):
+                self.note_lost(status.name)
+        for agent in agents:
+            agent.wake.set()
+        self._notify.mark("instruments", "ready")
+
+    def note_lost(self, name: str) -> None:
+        """An instrument was lost: say so for every channel it left away from zero."""
+        for role in self._channels.roles_on(name):
+            value = self._levels.out_of(role)
+            if self._levels.off(role, value):
+                self._levels.lose(role)

@@ -1,3 +1,5 @@
+"""Lending the bench's instruments to a run, and pausing the live part while a run screen is open."""
+
 import dataclasses
 import logging
 import sys
@@ -21,17 +23,16 @@ from nanoapp_core.live.views import (
 )
 from nanoapp_core.runstate import RunResult
 
-"""Lending the bench's instruments to a run, and pausing the live part while a run screen is open."""
-
-
 if TYPE_CHECKING:
     from nanoapp_core.live.bench import LiveBench
     from nanoapp_core.live.channels import Channels
+    from nanoapp_core.live.connections import Connections
     from nanoapp_core.live.levels import Levels
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.notify import Notifier
     from nanoapp_core.live.registry import Registry
     from nanoapp_core.live.zero import Zeroing
+
 
 log = logging.getLogger("nanoapp.core.live")
 
@@ -75,6 +76,7 @@ class Loans:
         *,
         bench: "LiveBench",
         channels: "Channels",
+        connections: "Connections",
         levels: "Levels",
         life: "Lifecycle",
         notify: "Notifier",
@@ -84,6 +86,7 @@ class Loans:
         """The parts this one calls: set once, before `open`."""
         self._bench = bench
         self._channels = channels
+        self._connections = connections
         self._levels = levels
         self._life = life
         self._notify = notify
@@ -210,7 +213,7 @@ class Loans:
                     raise BenchRefused("not-bound", role)
             for role in asked:
                 name = bound[role].instrument
-                if self._bench._state_of(name) is not State.CONNECTED:
+                if self._connections.state_of(name) is not State.CONNECTED:
                     raise BenchRefused("not-connected", name)
             taking = self._check_kept(bound, asked)
             self._check_pausable(taking)
@@ -234,7 +237,7 @@ class Loans:
                     raise BenchRefused("busy", "reclaimed")
                 lent = Loan(
                     self._loan_bench(loan),
-                    self._bench._instruments,
+                    self._connections.instruments,
                     frozenset(
                         role for role in loan.roles if self._levels.is_accepted(role)
                     ),
@@ -245,7 +248,7 @@ class Loans:
                     lambda run_id: self._expect(loan, run_id),
                     dict(loan.taken),
                 )
-                loan.unlisten = self._bench._instruments.listen(
+                loan.unlisten = self._connections.instruments.listen(
                     on_notice=self._on_run_notice, on_request=self._on_run_request
                 )
         except BaseException:
@@ -282,7 +285,7 @@ class Loans:
         """Hold the lent instruments in `Instruments` until the loan ends. Caller holds the lock."""
         names = [self._bench._agents[name].iname for name in sorted(loan.instruments)]
         try:
-            self._bench._instruments.hold(names)
+            self._connections.instruments.hold(names)
         except KeyError as error:
             raise BenchRefused("busy", str(error)) from None
         loan.held = names
@@ -525,7 +528,7 @@ class Loans:
                 held, loan.held = loan.held, []
             try:
                 if held:
-                    self._bench._instruments.release(held)
+                    self._connections.instruments.release(held)
             finally:
                 self._notify.mark("roles", "zero", "ready")
 

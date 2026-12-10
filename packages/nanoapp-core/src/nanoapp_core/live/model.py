@@ -7,10 +7,9 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
-from nanoapp_core import bench, search
 from nanoapp_core.errors import BenchRefused
-from nanoapp_core.instruments import Instruments, Status
 from nanoapp_core.live.channels import Channels
+from nanoapp_core.live.connections import Connections
 from nanoapp_core.live.levels import Levels
 from nanoapp_core.live.life import Lifecycle
 from nanoapp_core.live.loans import Loans
@@ -48,22 +47,13 @@ class _Model:
         their own; real time is the default."""
         self._read_every = read_every
         self._clock = clock
-        self._env = dict(env or {})
         self._wait = wait or (lambda event, seconds: event.wait(seconds))
 
         self._lock = threading.RLock()  # the model; never held across a call out
-        self._status: dict[str, Status] = {}
         self._agents: dict[str, _Agent] = {}
-        self._search: search.Search | None = None
-        self._searching = False
-        self._found: list[search.Found] = []
-        self._searched: list[search.Searched] = []
-        self._drivers: tuple[search.DriverInfo, ...] = ()
         self._seam: Callable[[str, str], None] | None = None  # tests: hold an agent
-        self._instruments: Instruments | None = None
         self._run_numbers = itertools.count(1)
         self._threads: list[threading.Thread] = []
-        self._removing: dict[str, threading.Event] = {}  # names being removed
 
         self._cache: BenchView | None = None
         self._cache_version = -1
@@ -79,6 +69,7 @@ class _Model:
         self._channels = Channels(self._lock, bench_path=bench_path, seed=seed)
         self._zeroing = Zeroing(self._lock)
         self._loans = Loans(self._lock)
+        self._connections = Connections(self._lock, env=env)
         self._wire_parts()
 
     def open(self) -> None:
@@ -94,26 +85,12 @@ class _Model:
         self._registry.load()
         self._channels.load()
         self._channels.read_roles()
-        self._drivers = tuple(
-            search.drivers(self._registry.plugins, simulated=self._registry.simulated)
-        )
-        shown = {
-            name: item
-            for name, item in self._registry.file.items()
-            if not self._registry.hidden(item)
-        }
-        self._instruments = Instruments(
-            bench.Bench(shown, {}),
-            self._registry.plugins,
-            on_change=self._on_status,
-            env=self._env,
-        )
-        self._status = dict(self._instruments.all())
+        shown = self._connections.open()
         self._notify.start()
         for name in shown:
             self._start_agent(name)
         for name in self._channels.used_instruments():
-            self._want_connected(self._agents[name])
+            self._connections.want_connected(self._agents[name])
         self._notify.mark("instruments", "roles", "ready", "problems")
 
     def _check_still(self, role: str) -> None:

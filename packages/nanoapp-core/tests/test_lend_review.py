@@ -12,7 +12,6 @@ from pathlib import Path
 import pytest
 from nanoapp_core.errors import BenchRefused, Refused
 from nanoapp_core.instruments import Instruments
-from nanoapp_core.live import LiveBench
 from nanoapp_core.live.loans import Loans
 from nanoapp_core.runstate import RunResult, RunState
 
@@ -99,17 +98,17 @@ def settled(rig):
 
 
 def blocking(monkeypatch, rig, attribute):
-    """Make `LiveBench.<attribute>` (an op the bench spawns) wait until `release`, then
+    """Make `Connections.<attribute>` (an op the bench spawns) wait until `release`, then
     do its work. Returns (entered, release)."""
     entered, release = threading.Event(), threading.Event()
-    real = getattr(LiveBench, attribute)
+    real = getattr(rig.live._connections, attribute)
 
     def op(*args):
         entered.set()
         assert release.wait(WAIT)
-        return real(rig.live, *args)
+        return real(*args)
 
-    monkeypatch.setattr(rig.live, attribute, op)
+    monkeypatch.setattr(rig.live._connections, attribute, op)
     return entered, release
 
 
@@ -148,7 +147,9 @@ def test_lend_is_refused_busy_while_a_replace_or_a_connect_is_queued(
     rig.connected("m2")
     entered, release = blocking(monkeypatch, rig, "_connect_op")
     agent = rig.live._agents["m2"]
-    rig.live._want_connected(agent)  # a connect wanted of a connected instrument
+    rig.live._connections.want_connected(
+        agent
+    )  # a connect wanted of a connected instrument
     assert entered.wait(WAIT) and agent.ops == 1
     assert refusal(rig.live.lend, BOTH) == "busy"
     release.set()
@@ -199,7 +200,9 @@ def test_nothing_is_queued_for_a_lent_instrument(make_rig, tmp_path, lend, calls
     lend(rig, BOTH)
     agent = rig.live._agents["m"]
     calls.clear()
-    rig.live._want_connected(agent)  # what `bind` or a replace op would call
+    rig.live._connections.want_connected(
+        agent
+    )  # what `bind` or a replace op would call
     assert agent.ops == 0 and calls == []
     assert rig.instrument_view("m").state == "connected"
 

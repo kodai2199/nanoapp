@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 
 from nanoapp_core.bench import Instrument
-from nanoapp_core.instruments import State, Status
+from nanoapp_core.instruments import State
 from nanoapp_core.live.limits import (
     _limit_error,
 )
@@ -68,7 +68,7 @@ class _Viewing:
         states = {}
         for item in shown:
             if item.name in used:
-                states[item.name] = self._state_of(item.name)
+                states[item.name] = self._connections.state_of(item.name)
                 if states[item.name] in (State.CONNECTING, State.PREPARING):
                     waiting.append(Reason("connecting", item.name))
                 elif states[item.name] is not State.CONNECTED:
@@ -117,9 +117,11 @@ class _Viewing:
             next=following,
             waiting=tuple(waiting),
             search=SearchView(
-                self._searching, tuple(self._found), tuple(self._searched)
+                self._connections.searching,
+                tuple(self._connections.found),
+                tuple(self._connections.searched),
             ),
-            drivers=self._drivers,
+            drivers=self._connections.drivers,
             zero=ZeroView(zero_state, tuple(not_safe), self._zeroing.zero_left()),
             problems=tuple(self._registry.problems) + tuple(self._live_problems()),
             paused=self._loans.paused and self._loans.loan is None,
@@ -187,16 +189,9 @@ class _Viewing:
                 found.append(Problem("set-failed", (role, text)))
         return found
 
-    def _state_of(self, name: str) -> State:
-        agent = self._agents.get(name)
-        if agent is not None and agent.broken is not None:
-            return State.NOT_RESPONDING
-        status = self._status.get(name)
-        return status.state if status is not None else State.NOT_CONNECTED
-
     def _instrument_view(self, item: Instrument, in_use: bool) -> InstrumentView:
         entry, plugin, problem = self._registry.lookup(item.driver)
-        status = self._status.get(item.name)
+        status = self._connections.status.get(item.name)
         needs: tuple[str, ...] = ()
         if plugin is not None:
             texts = []
@@ -208,7 +203,7 @@ class _Viewing:
                     text += f" ({need['url']})"
                 texts.append(text)
             needs = tuple(texts)
-        state = self._state_of(item.name)
+        state = self._connections.state_of(item.name)
         reason = status.reason if status else None
         agent = self._agents.get(item.name)
         if agent is not None and agent.broken is not None:
@@ -295,7 +290,7 @@ class _Viewing:
             return "not-bound", info.name
         if self._zeroing.running or self._loans.paused:
             return "busy", info.name
-        if self._state_of(target.instrument) is not State.CONNECTED:
+        if self._connections.state_of(target.instrument) is not State.CONNECTED:
             return "not-connected", target.instrument
         limits, state = self._limits_state(info)
         if any(limit.error for limit in limits):
@@ -329,7 +324,8 @@ class _Viewing:
                 0.0, self._levels.warning_seconds - (self._clock() - warned)
             )
         live = (
-            channel is not None and self._state_of(target.instrument) is State.CONNECTED
+            channel is not None
+            and self._connections.state_of(target.instrument) is State.CONNECTED
         )
         values = (self._levels.readings_of(info.name) or {}) if live else {}
         readings = tuple(
@@ -381,20 +377,3 @@ class _Viewing:
             field_labels=dict(kind.field_labels),
             label=self._channels.labels.get(info.role or info.name),
         )
-
-    def _on_status(self, status: Status) -> None:
-        with self._lock:
-            self._status[status.name] = status
-            agents = [a for a in self._agents.values() if a.iname == status.name]
-            if status.state in (State.NOT_RESPONDING, State.NOT_REACHABLE):
-                self._note_lost(status.name)
-        for agent in agents:
-            agent.wake.set()
-        self._notify.mark("instruments", "ready")
-
-    def _note_lost(self, name: str) -> None:
-        """An instrument was lost: say so for every channel it left away from zero."""
-        for role in self._channels.roles_on(name):
-            value = self._levels.out_of(role)
-            if self._levels.off(role, value):
-                self._levels.lose(role)

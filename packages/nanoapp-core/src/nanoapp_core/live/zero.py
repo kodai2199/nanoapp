@@ -1,3 +1,5 @@
+"""Bringing every output to zero: the `zero` action and what it does on each instrument's thread."""
+
 import threading
 from typing import TYPE_CHECKING
 
@@ -12,13 +14,12 @@ from nanoapp_core.live.walk import _Agent, _Walk
 if TYPE_CHECKING:
     from nanoapp_core.live.bench import LiveBench
     from nanoapp_core.live.channels import Channels
+    from nanoapp_core.live.connections import Connections
     from nanoapp_core.live.levels import Levels
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
     from nanoapp_core.live.registry import Registry
-
-"""Bringing every output to zero: the `zero` action and what it does on each instrument's thread."""
 
 
 class Zeroing:
@@ -37,6 +38,7 @@ class Zeroing:
         *,
         bench: "LiveBench",
         channels: "Channels",
+        connections: "Connections",
         levels: "Levels",
         life: "Lifecycle",
         loans: "Loans",
@@ -46,6 +48,7 @@ class Zeroing:
         """The parts this one calls: set once, before `open`."""
         self._bench = bench
         self._channels = channels
+        self._connections = connections
         self._levels = levels
         self._life = life
         self._loans = loans
@@ -138,7 +141,7 @@ class Zeroing:
         a.zero_failed = {}
         if a.bindings and a.run_id is not None:
             try:
-                reply = self._bench._instruments.request(
+                reply = self._connections.instruments.request(
                     a.iname,
                     "safe",
                     quiet=self._call_timeout(a),

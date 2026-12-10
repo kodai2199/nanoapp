@@ -229,6 +229,7 @@ def test_the_card_reads_the_labels_in_italian(runs_screen: Make) -> None:
     screen = card(screen)
     assert texts(screen, "parameterLabel") == LABELS["it"]
     assert texts(screen, "parameterValue")[2] == "–"
+    assert texts(screen, "groupHeading") == ["Dispositivo"]
     assert "undefined" not in " ".join(texts(screen, "parameterValue"))
 
 

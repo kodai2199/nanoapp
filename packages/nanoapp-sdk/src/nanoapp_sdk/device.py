@@ -36,7 +36,7 @@ def _field(name: str, unit: str, en: str, it: str) -> Param:
         unit=unit,
         label={"en": en, "it": it},
         remember="sample",
-        group=Group("Device"),
+        group=Group({"en": "Device", "it": "Dispositivo"}),
     )
     param._device = name
     return param

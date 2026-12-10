@@ -95,7 +95,7 @@ def test_add_to_queue_queues_the_shown_form_to_follow_the_run(
     assert (request.experiment, request.name) == (OTHER, "next")
     assert request.values["vds"] == "0.7"
     assert queue_set.fake.called("run") == [()]
-    assert ("add", 1) in seen
+    until(lambda: ("add", 1) in seen, what="the queue telling it added")
     assert queue.waiting == 1 and run.runRef == REF and run.busy
 
 

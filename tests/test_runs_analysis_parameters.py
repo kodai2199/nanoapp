@@ -106,12 +106,21 @@ def by_name(parameters: Any) -> dict[str, dict[str, Any]]:
 
 
 def texts(screen: RunsScreen, name: str) -> list[str]:
-    """The texts of the items called `name`, in reading order: top to bottom, then left
-    to right (the order items are found in differs between systems)."""
+    """The texts of the items called `name`, in reading order of the card's cells: top to
+    bottom, then left to right. A cell's value sits under a label that may wrap, so the
+    value's own place is not the cell's; the order items are found in differs between
+    systems."""
 
-    def where(item: Any) -> tuple[int, int]:
-        point = item.mapToScene(QPointF(0, 0))
-        return round(point.y()), round(point.x())
+    def where(item: Any) -> tuple[int, int, int]:
+        cell = item
+        while cell is not None and cell.objectName() != "runParameter":
+            cell = cell.parentItem()
+        point = (cell or item).mapToScene(QPointF(0, 0))
+        return (
+            round(point.y()),
+            round(point.x()),
+            round(item.mapToScene(QPointF(0, 0)).y()),
+        )
 
     return [
         str(item.property("text")) for item in sorted(screen.items(name), key=where)

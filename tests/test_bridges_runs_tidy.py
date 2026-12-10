@@ -214,6 +214,7 @@ def test_a_filter_a_reload_and_a_scope_prune_the_selection(rig) -> None:
     assert project.runs.selection == [c, a]
     project.runs.filter = ""
     project.runs.selectAll()
+    project.settle()  # Windows refuses to rename a folder a background read still has open
     (project.project / "c").rename(project.project / "gone")  # not a run any more
     for entry in (project.project / "gone").iterdir():
         entry.unlink()

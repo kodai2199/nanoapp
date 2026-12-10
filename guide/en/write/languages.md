@@ -1,34 +1,66 @@
 # Labels in languages
 
-Any text the app shows can be plain text or a table with one text per language code. The app picks the
-user's language.
+Any text the app shows can be plain text, shown in every language, or one text per language. The app picks the
+user's language. Write the English text in the declaration and the translations in one file, `strings.toml`, next to
+`pyproject.toml`.
 
-- Plain text, `"Voltage"`, is shown in every language.
-- A table, `{"en": "Voltage", "it": "Tensione"}`, uses the app's short codes: `en`, `it`.
+The IV curve of [your first experiment](first-experiment.md) has no `strings.toml`, so it reads in English in
+every language; the table [below](#strings) gives it its Italian. The fuller IV curve of
+[Stop, Pause and time](pacing.md#iv-curve) ships with one, in `plugins/iv-curve/strings.toml`.
 
-The IV curve of [your first experiment](first-experiment.md) is written this way throughout.
+## The strings table {#strings}
 
-## Where a table is accepted {#labels}
+`strings.toml` has one table per language and declaration, named `[<language>."<entry>"]`, where the entry is the one
+listed in `entries` (`"iv_curve:iv_curve"`). Inside it:
 
-- `name` of `@experiment`, `@analysis` and `@driver`.
-- `label` of a `Column(...)`, and of a `Map(...)`.
-- `label`, `help` and `choice_labels` of a `Param(...)`.
-- The text of a `Group(...)` heading ([The form](form.md#groups)).
-- `label` and `help` of `Role(...)` and `Roles(...)`.
-- `label` and `field_labels` of a kind of your own.
+```toml
+[it."iv_curve:iv_curve"]
+name = "Curva IV"
+params.start = { label = "Tensione iniziale", help = "Tensione del primo punto." }
+params.stop = { label = "Tensione finale", help = "Tensione dell'ultimo punto." }
+params.points = { label = "Punti", help = "Quante tensioni misurare, la prima e l'ultima comprese." }
+columns.v = "Tensione"
+columns.i = "Corrente"
+```
+
+| Key | Translates |
+| --- | --- |
+| `name` | the `name` of the declaration |
+| `params.<argument>` | the label of a parameter, or `{ label, help, choices.<value> }` for its label, its help and the label of each choice |
+| `columns.<column>` | the label of a column |
+| `roles.<role>` | the label of a role, or `{ label, help }` |
+| `groups.<group>` | a group heading, named by its English text |
+
+A translation needs the text it translates. A parameter without a `label` shows its argument's name made readable
+(`vg_start` shows as "Vg start"), and that is the English text; give the other texts (`help`, a role's `label`) in the
+declaration, or in the table under `[en."<entry>"]`, which holds long English helps without crowding the function.
+`sync` merges the table into the manifest, which carries one text per language, so the app is not told anything new.
+
+`sync` and `check` refuse a table that is wrong, and the line names the file and the key:
+
+```text
+/home/ada/transfer-curve/strings.toml: [it."transfer_curve:transfer_curve"] params: 'vg_strat' names nothing declared; the nearest param is 'vg_start'
+```
+
+- A key that names nothing declared: an entry, argument, column, role, group or choice that the declaration does not
+  have. The line gives the nearest name.
+- The same text given twice: the `it` label of a parameter written in the declaration and in the table. Keep one.
+
+A plugin with only English works in every language, in English. A unit is not translated: `"V"` is `"V"` everywhere.
+
+## Inline tables {#labels}
+
+Every text in a declaration also takes a table, `{"en": "Voltage", "it": "Tensione"}`, with the app's short codes
+`en` and `it`: `name`, `label`, `help`, `choice_labels`, a `Group(...)` heading. A language given inline cannot be given
+again in `strings.toml`. The strings table does not reach the texts of the code itself, which stay inline:
+
+- `label` and `field_labels` of a kind of your own, and the `label` of a `Map(...)`.
 - The messages returned by your `check`, and the lines of your `confirm` ([The form](form.md)).
-
-A unit is not translated: `"V"` is `"V"` everywhere. A text the same in every language needs no table. A label left
-out is not an error: a parameter shows the name of its argument and a column the name you gave it, each made readable
-(`vg_start` shows as "Vg start").
-
-Give `label` and `help` of one parameter in the same languages, or an Italian reader sees an Italian label above an
-English help. A plugin with only `"en"` works in every language, in English.
 
 ## The "en" text is required {#en-required}
 
-`"en"` is shown when the user's language is not in the table. A table without it is refused when the file loads,
-so `sync` ends with one `error:` line:
+`"en"` is shown when the user's language is not in the table. An inline table without it is refused when the file
+loads, so `sync` ends with one `error:` line:
 
 ```text
 error: /tmp/transfer-curve/pyproject.toml: entry 'transfer:transfer' cannot be imported (DeclarationError: transfer.py:8: the experiment's name: the "en" text is required (the one shown when a language is missing), for example {"en": "Transfer curve"}; got languages it)
@@ -38,5 +70,5 @@ The line gives the plugin's `pyproject.toml`, the entry, the file and line in yo
 `check` prints the same line without `error:` and exits 1; `testing.check_plugin()` fails and lists it. An empty name,
 a text that is not a string and an empty language code are refused too, each naming its field.
 
-After changing a table, run `sync`: the tables are part of the manifest and the app reads the manifest. `check`
+After changing `strings.toml` run `sync`: the texts are part of the manifest and the app reads the manifest. `check`
 fails until you do.

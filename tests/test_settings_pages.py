@@ -854,3 +854,37 @@ def test_an_update_whose_environment_fails_shows_the_failure_and_not_updated(
         not shown(app, "pluginsNotice") or text_of(app, "pluginsNotice") != "Updated."
     )
     assert "lock file" in text_of(app, "pluginsMessage")
+
+
+def test_the_plugins_page_shows_the_notes_as_notes_in_both_languages(
+    pages: Pages,
+) -> None:
+    folder = pages.folder_plugin("alpha")
+    path = folder / "pyproject.toml"
+    text = path.read_text(encoding="utf-8")
+    assert "check = true\n" in text
+    path.write_text(
+        text.replace(
+            "check = true\n", 'check = true\nanalyses = ["gone:x", "gone:y"]\n', 1
+        ),
+        encoding="utf-8",
+    )
+    pages.folder_plugin("beta")  # no note, no line
+    app = pages.open()
+    section(app, "plugins")
+    shown_row = row(app, "Alpha")
+    assert shown_row.property("why") == ""  # a note is not a problem
+    assert shown_row.property("note") == (
+        "The plugin “gone” is not installed. Suggestions left out: “gone:x”, “gone:y”, "
+        "in pulses:pulses."
+    )
+    assert row(app, "Beta").property("note") == ""
+    (note_label,) = [i for i in named(app, "settingsPlugins", "pluginNote")]
+    assert note_label.property("text") == shown_row.property("note")
+    assert not [i for i in named(app, "settingsPlugins", "pluginWhy")]
+    app.bridges.language.setLanguage("it")
+    app.wait_until(
+        lambda: "non è installato" in str(row(app, "Alpha").property("note")), "Italian"
+    )
+    assert "«gone:x»" in str(row(app, "Alpha").property("note"))
+    app.bridges.language.setLanguage("en")

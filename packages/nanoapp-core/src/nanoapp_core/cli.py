@@ -319,6 +319,8 @@ def _plugins(folders) -> int:
             print((prefix + text).rstrip())
         for text in plugin.warnings:
             print(f"warning: {_one_line(text)}", file=sys.stderr)
+        for text in plugin.notes:
+            print(f"note: {_one_line(text)}")
     return 0
 
 
@@ -335,6 +337,8 @@ def _entry_lines(plugin) -> list[str]:
             if kinds.count(entry.kind) == 1
             else f"{plugin.name}:{entry.ref}"
         )
+        if entry.kind == "analysis":  # the id an experiment's `analyses=` writes
+            ref = f"{plugin.name}:{entry.ref.partition(':')[2]}"
         lines.append(f"{title.ljust(width)}  ({ref})")
     return lines
 

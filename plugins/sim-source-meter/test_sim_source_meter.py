@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from nanoapp_sdk import Param, experiment, kinds, testing
 from nanoapp_sdk.tooling import manifest
@@ -77,7 +79,8 @@ def test_any_other_address_finds_nothing(address):
 
 
 def test_the_name_is_given_in_english_and_italian():
-    assert SimSourceMeter.__nanoapp__.name == {
-        "en": "Simulated source meter",
-        "it": "Source meter simulato",
-    }
+    # the Italian name is in strings.toml; the manifest carries both languages
+    spec = manifest.Manifest.read(Path(__file__).parent).spec(
+        "sim_source_meter:SimSourceMeter"
+    )
+    assert spec.name == {"en": "Simulated source meter", "it": "Source meter simulato"}

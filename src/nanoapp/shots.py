@@ -8,7 +8,9 @@ temporary one for the run. Returns 1 when a view does not load or a picture is o
 """
 
 import argparse
+import contextlib
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -809,6 +811,40 @@ def _settle(done, timeout: float = READY_TIMEOUT) -> bool:  # noqa: ANN001
     return True
 
 
+_STEADY_WAIT = 120.0  # seconds a steady folder waits for the one in use
+_STILL_AFTER = 0.05  # seconds between two grabs that must be the same picture
+
+
+def _freeze_busy(window) -> None:  # noqa: ANN001
+    """Stop the loading marks (`AppBusy`) at the start of their loop: they turn on the clock, so
+    the picture would show any phase of it."""
+    for item in _items(window.contentItem()):
+        if "AppBusy" in item.metaObject().className():
+            item.setProperty("running", False)
+            item.setProperty("phase", 0.0)
+
+
+def _grab_still(window):  # noqa: ANN001, ANN202
+    """Grab the window once nothing moves: the loading marks stopped, then two grabs
+    `_STILL_AFTER` apart the same, so a switch or a panel that is still sliding has arrived."""
+    from PySide6.QtGui import QGuiApplication
+
+    _freeze_busy(window)
+    image = window.grabWindow()
+    deadline = time.monotonic() + READY_TIMEOUT
+    while True:
+        until = time.monotonic() + _STILL_AFTER
+        while time.monotonic() < until:
+            QGuiApplication.processEvents()
+            time.sleep(0.002)
+        again = window.grabWindow()
+        if again == image:
+            return again
+        if time.monotonic() > deadline:
+            raise ShotTimeout("the picture did not stop moving")
+        image = again
+
+
 def _draw_app(
     view: AppView,
     scheme: str,
@@ -998,7 +1034,7 @@ def _draw_steps(
         problems.extend(running.warnings)
         if inspect is not None:  # for the tests that use the live window
             inspect(window, running, lambda: _recorded(benches, seams))
-        return window.grabWindow()
+        return _grab_still(window)
     finally:
         if undo_runs is not None:
             undo_runs()
@@ -1375,6 +1411,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--size", metavar="WIDTHxHEIGHT", help="window size, instead of the view's own"
     )
+    parser.add_argument(
+        "--steady",
+        action="store_true",
+        help="every view works in the same folder path, so the pictures do not depend on where they were made",
+    )
     args = parser.parse_args(sys.argv[1:] if argv is None else list(argv))
     size_override: tuple[int, int] | None = None
     if args.size:
@@ -1391,7 +1432,35 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     with tempfile.TemporaryDirectory(prefix="nanoapp-shots-") as temp:
         _isolate_user_folders(Path(temp))
-        return _run(args.out_dir, args.only or list(VIEWS), size_override)
+        return _run(args.out_dir, args.only or list(VIEWS), size_override, args.steady)
+
+
+@contextlib.contextmanager
+def _sample_folder(steady: bool):  # noqa: ANN202
+    """The folder a view's app works in; its path shows in some pictures (the plugins, the checks).
+
+    `steady`: the same path every time (`<temp>/nanoapp-sample`, empty, and the folder itself is the
+    lock, so a second picture tool waits its turn); else a new one, so tools can run side by side."""
+    if not steady:
+        with tempfile.TemporaryDirectory(prefix="nanoapp-sample-") as work:
+            yield Path(work)
+        return
+    work = Path(tempfile.gettempdir()) / "nanoapp-sample"
+    deadline = time.monotonic() + _STEADY_WAIT
+    while True:
+        try:
+            work.mkdir()
+            break
+        except FileExistsError:
+            if time.monotonic() > deadline:
+                raise ShotTimeout(
+                    f"{work} is held by another picture tool (or left by one that was killed: remove it)"
+                ) from None
+            time.sleep(0.2)
+    try:
+        yield work
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def _save(image, out_dir: Path, label: str, problems: list[str]) -> None:  # noqa: ANN001
@@ -1404,7 +1473,12 @@ def _save(image, out_dir: Path, label: str, problems: list[str]) -> None:  # noq
         problems.append(f"{label}: could not write the file")
 
 
-def _run(out_dir: Path, names: list[str], size_override: tuple[int, int] | None) -> int:
+def _run(
+    out_dir: Path,
+    names: list[str],
+    size_override: tuple[int, int] | None,
+    steady: bool = False,
+) -> int:
     from PySide6.QtCore import QCoreApplication, QStandardPaths, QTranslator
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlEngine
@@ -1420,6 +1494,9 @@ def _run(out_dir: Path, names: list[str], size_override: tuple[int, int] | None)
     QQuickStyle.setStyle("Basic")
     app = QGuiApplication.instance() or QGuiApplication(["nanoapp-shots"])
     fonts.load()  # the shipped Inter, as the app does before it draws anything
+    app.styleHints().setCursorFlashTime(
+        0
+    )  # a text cursor that blinks is on in every picture
     out_dir.mkdir(parents=True, exist_ok=True)
 
     problems: list[str] = []
@@ -1436,12 +1513,12 @@ def _run(out_dir: Path, names: list[str], size_override: tuple[int, int] | None)
             for scheme in SCHEMES:
                 label = f"{name}-{scheme}-{code}"
                 if isinstance(view, AppView):
-                    with tempfile.TemporaryDirectory(prefix="nanoapp-sample-") as work:
+                    with _sample_folder(steady) as work:
                         image = _draw_app(
                             replace(view, width=size[0], height=size[1]),
                             scheme,
                             code,
-                            Path(work),
+                            work,
                             problems,
                             label,
                         )

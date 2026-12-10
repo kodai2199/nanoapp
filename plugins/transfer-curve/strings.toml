@@ -1,0 +1,13 @@
+[en."transfer_curve:transfer_curve"]
+params.sweep_back.help = "After the gate reaches its end, sweep it back to where it started."
+params.cycles.help = "How many times the gate goes there and back."
+
+[it."transfer_curve:transfer_curve"]
+name = "Curva di trasferimento"
+params.vds = "Tensione di drain Vds"
+params.vg_start = "Gate da"
+params.vg_stop = "Gate a"
+params.step = "Passo del gate"
+params.sweep_back = { label = "Ritorno", help = "Dopo l'arrivo del gate, lo riporta al punto di partenza." }
+params.cycles = { label = "Cicli", help = "Quante volte il gate va e torna." }
+params.settle = "Tempo di assestamento"

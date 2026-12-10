@@ -1,0 +1,7 @@
+[it."output_curve:output_curve"]
+name = "Curva di uscita"
+params.vds_start = "Drain da"
+params.vds_stop = "Drain a"
+params.vds_step = "Passo del drain"
+params.gate_voltages = { label = "Tensioni di gate", help = "Tensioni di gate, in volt, separate da virgole: uno sweep del drain per ciascuna." }
+params.settle = "Tempo di assestamento"

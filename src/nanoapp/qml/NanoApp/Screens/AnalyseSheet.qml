@@ -133,11 +133,26 @@ AppDialog {
         root.open()
     }
 
+    // The analyses' names again, in the language now chosen, while the sheet is open: what was
+    // typed, folded and highlighted stays.
+    function relabel() {
+        if (!root.opened)
+            return
+        const fresh = Analyses.offer(root.runIds)
+        if (fresh.length > 0)
+            root.offers = fresh
+    }
+
     onQueryChanged: list.first()
 
     title: qsTr("Analyse %n run(s)", "", root.runIds.length)
     width: parent ? Math.min(Theme.finderWidth + Theme.space7, parent.width - Theme.space6 * 2) : Theme.finderWidth
     initialFocus: search.field
+
+    Connections {
+        target: Language
+        function onLanguageChanged() { root.relabel() }
+    }
 
     Connections {
         target: Analyses

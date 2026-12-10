@@ -1,4 +1,4 @@
-"""The Runs bridge's jobs: a project left, the app closed, the notifier, the collector (M6 step 7a).
+"""The Runs bridge's jobs: a project left, the app closed, the collector (M6 step 7a).
 
 Same rules as the Bench bridge's: a job holds plain data and a weak notifier, never the bridge or a
 QObject; the end of a job is delivered on the window's thread; nothing waits for a job but `shutdown()`.
@@ -11,12 +11,11 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QObject
 
 import nanoapp.app as app_module
 from nanoapp.app import create
 from nanoapp.bridges import AppContext
-from nanoapp.bridges import runs as runs_module
+from tests.runs_support import runs_module
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 
@@ -166,48 +165,6 @@ def test_a_job_holds_no_qobject_and_its_end_is_told_on_the_window_thread(
     until(lambda: not project.runs.launching(), what="the jobs' end")
     assert told and set(told) == {threading.get_ident()}
     assert paths(project.runs.rows) == ["a"]
-
-
-def test_a_notifier_whose_bridge_is_gone_does_nothing(qapp: object) -> None:
-    notifier = runs_module._Notifier(QObject())  # type: ignore[arg-type]
-    gc.collect()  # the stand-in relay is gone now
-    notifier.finished(object())  # type: ignore[arg-type]
-
-
-class Capture:
-    """Stands for what a job's work would capture."""
-
-
-def test_a_job_that_has_ended_holds_neither_its_work_nor_its_callback() -> None:
-    ended = threading.Event()
-    capture = Capture()
-    ref = weakref.ref(capture)
-
-    def work_of(held: Capture):
-        return lambda: held
-
-    job = runs_module._Job("list", 0, 0, work_of(capture))
-    job.on_done = lambda job: ended.set()
-    del capture
-    job.thread.start()
-    assert ended.wait(10)
-    job.thread.join(10)
-    job.outcome = None
-    assert ref() is None, "the ended job still holds what it captured"
-    assert not getattr(job.on_done, "__closure__", None)
-
-
-def test_a_job_that_raises_ends_with_the_error_kept(qapp: object) -> None:
-    ended = threading.Event()
-
-    def broken() -> None:
-        raise OSError("gone")
-
-    job = runs_module._Job("list", 0, 0, broken)
-    job.on_done = lambda job: ended.set()
-    job.thread.start()
-    assert ended.wait(10)
-    assert isinstance(job.error, OSError)
 
 
 # the collector

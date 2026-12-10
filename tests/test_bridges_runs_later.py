@@ -74,7 +74,7 @@ def test_slow_trash_returns_at_once_and_is_done_later(
 ) -> None:
     project, folder = opened(rig)
     monkeypatch.setattr(
-        "nanoapp.bridges.runs.system_trash.move_to_trash",
+        "nanoapp.bridges.trash.move_to_trash",
         lambda path: (True, ""),
     )
     refused, done = answers_later(
@@ -89,7 +89,7 @@ def test_a_failing_trash_or_notes_job_is_refused_later(
 ) -> None:
     project, folder = opened(rig)
     monkeypatch.setattr(
-        "nanoapp.bridges.runs.system_trash.move_to_trash",
+        "nanoapp.bridges.trash.move_to_trash",
         lambda path: (False, "no trash here"),
     )
     refused, done = signals(project.runs)

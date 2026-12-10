@@ -73,6 +73,42 @@ QtObject {
         return { status: "ok", text: qsTr("Ready") }
     }
 
+
+    // `“a”, “b”`: names in a sentence, in the order they were given.
+    function quoted(names) {
+        return names.map(name => qsTr("“%1”").arg(name)).join(", ")
+    }
+
+    // One note the core made about a plugin, said in the app's language (not a problem: the
+    // plugin works, a suggestion or a text just goes unused).
+    function noteText(note) {
+        const near = note.nearest !== undefined && note.nearest !== ""
+        const experiments = note.experiments === undefined ? "" : note.experiments.join(", ")
+        switch (note.code) {
+        case "plugin-missing": {
+            const wanted = quoted(note.analyses.map(name => note.plugin + ":" + name))
+            return near
+                ? qsTr("The plugin “%1” is not installed (the nearest is “%2”). Suggestions left out: %3, in %4.").arg(note.plugin).arg(note.nearest).arg(wanted).arg(experiments)
+                : qsTr("The plugin “%1” is not installed. Suggestions left out: %2, in %3.").arg(note.plugin).arg(wanted).arg(experiments)
+        }
+        case "analysis-missing": {
+            const wanted = quoted([note.plugin + ":" + note.analysis])
+            return near
+                ? qsTr("The plugin “%1” has no analysis “%2” (the nearest is “%3”). Suggestion left out: %4, in %5.").arg(note.plugin).arg(note.analysis).arg(note.nearest).arg(wanted).arg(experiments)
+                : qsTr("The plugin “%1” has no analysis “%2”. Suggestion left out: %3, in %4.").arg(note.plugin).arg(note.analysis).arg(wanted).arg(experiments)
+        }
+        case "language":
+            return qsTr("Some texts are in %1, which the app does not speak (it has %2). Those texts are never shown.").arg(quoted(note.languages)).arg(quoted(note.app))
+        default:
+            return note.text
+        }
+    }
+
+    // A plugin's notes, one per line ("" for none).
+    function notesText(item) {
+        return item.notes.map(note => noteText(note)).join("\n")
+    }
+
     // Why a plugin is not ready, when it says (the manifest's, or the environment's).
     function stateDetail(item) {
         return item.problem !== "" ? item.problem : item.env === "failed" ? item.envDetail : ""

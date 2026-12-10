@@ -1021,7 +1021,7 @@ class Runs(Bridge):
                 language,
                 declared,
                 user,
-                self._plugin_folders(),
+                plugins,
             ),
             self._listed,
             self._list_failed,
@@ -1042,6 +1042,7 @@ class Runs(Bridge):
                 self.refused.emit(action, "busy", str(path))
                 return True
         return False
+        plugins = self._plugin_folders()  # read here: the job holds no QObject
 
     def _load_latest(self) -> None:
         """The project's newest runs again, whatever the list's scope: its own job."""
@@ -1243,7 +1244,7 @@ class Runs(Bridge):
         self._opening = path
         self._launch(
             "open",
-            lambda: _read_opened(path, active, within, trash, self._plugin_folders()),
+            lambda: _read_opened(path, active, within, trash, plugins),
             self._open_read,
             self._open_failed,
         )
@@ -1271,6 +1272,7 @@ class Runs(Bridge):
     def _shown_groups(self) -> dict[str, list[dict[str, Any]]]:
         """`{"groups": ...}` of the opened analysis result's parameters, as its form has them
         (nothing for a run that has none: an experiment's card is flat)."""
+        plugins = self._plugin_folders()  # read here: the job holds no QObject
         language = self._context.language
         found: dict[str, dict[str, Any]] = {}
         for spec in self._opened_declared:

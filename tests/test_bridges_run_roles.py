@@ -643,7 +643,7 @@ def test_an_accepted_answer_gives_the_live_plots_its_layout(run_set: RunSet) -> 
 
 
 def test_a_group_starts_open_unless_the_author_flagged_it_folded() -> None:
-    from nanoapp.bridges.run import _groups
+    from nanoapp.bridges.run.fields import _groups
 
     specs = [
         {"name": "a", "group": "Reference"},

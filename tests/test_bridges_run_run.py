@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp.bridges import run as run_module
+from nanoapp.bridges.run import lines as log_module
 from nanoapp.plot import PlotFeed
 from nanoapp_core.runcontrol import Request
 
@@ -356,8 +357,8 @@ def test_log_lines_arrive_in_batches_per_turn_and_clear_at_the_next_start(
 def test_the_log_keeps_the_newest_lines_and_the_first_says_so(
     run_set: RunSet, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(run_module, "LOG_CAP", 5)
-    log = run_module.LogModel()
+    monkeypatch.setattr(log_module, "LOG_CAP", 5)
+    log = log_module.LogModel()
     log.append(
         [
             {"time": "", "level": "info", "source": "s", "text": f"t{i}"}
@@ -372,9 +373,9 @@ def test_the_log_keeps_the_newest_lines_and_the_first_says_so(
         ]
     )
     texts = [log.data(log.index(row, 0), log.TEXT) for row in range(log.rowCount())]
-    assert texts == [run_module.OLDER_LINES, "t4", "t5", "t6", "t7"] or (
+    assert texts == [log_module.OLDER_LINES, "t4", "t5", "t6", "t7"] or (
         len(texts) == 6
-        and texts[0] == run_module.OLDER_LINES
+        and texts[0] == log_module.OLDER_LINES
         and texts[-4:] == ["t4", "t5", "t6", "t7"]
     )
     log.append([{"time": "", "level": "info", "source": "s", "text": "t8"}])
@@ -382,7 +383,7 @@ def test_the_log_keeps_the_newest_lines_and_the_first_says_so(
         log.rowCount() <= 6
         and log.data(log.index(log.rowCount() - 1, 0), log.TEXT) == "t8"
     )
-    assert log.data(log.index(0, 0), log.TEXT) == run_module.OLDER_LINES
+    assert log.data(log.index(0, 0), log.TEXT) == log_module.OLDER_LINES
     log.append(
         [
             {"time": "", "level": "info", "source": "s", "text": f"b{i}"}

@@ -10,12 +10,9 @@ its name.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import math
-import os
-import re
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -25,30 +22,21 @@ from typing import Any
 
 from nanoapp_core.datafolder import last_parameters
 from nanoapp_core.errors import Refused, RunRefused
-from nanoapp_core.experiments import (
-    _FILE_CEILING_KB,
-    _FILE_KB,
-    Offer,
-    check_parameter_specs,
-)
-from nanoapp_core.formcheck import FormResult, Pick
-from nanoapp_core.runcontrol import LeftBehind, Request
+from nanoapp_core.experiments import Offer
+from nanoapp_core.formcheck import FormResult
 from nanoapp_core.plugins import ExperimentSpec, RoleSpec
+from nanoapp_core.runcontrol import LeftBehind, Request
 from PySide6.QtCore import (
     Property,
-    QAbstractListModel,
-    QModelIndex,
     QObject,
-    QPersistentModelIndex,
     Qt,
     QTimer,
-    QUrl,
     Signal,
 )
 from PySide6.QtGui import QGuiApplication
 
-from nanoapp.bridges._text import column_label, group_name, in_language
 from nanoapp.bridges._hub import Feed
+from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import (
     Bridge,
     action,
@@ -60,6 +48,35 @@ from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, _plain, blocker_detail
 from nanoapp.bridges.labels import column_labels
+from nanoapp.bridges.run.fields import (
+    _decls,
+    _defaults,
+    _defaults_of,
+    _ending_default,
+    _experiment_map,
+    _field,
+    _flaws,
+    _Form,
+    _hidden_in,
+    _kind,
+    _native,
+    _offered,
+    _Pick,
+    _picks_asked,
+    _typed,
+)
+from nanoapp.bridges.run.files import (
+    FILE_CODES,
+    WATCH_EVERY,
+    _changed_on_disk,
+    _file_entry,
+    _file_key,
+    _FileRefused,
+    _is_file,
+    _local_path,
+    _read_file,
+)
+from nanoapp.bridges.run.lines import RunLog
 from nanoapp.bridges.runs import (
     EXPORT_KINDS,
     Runs,
@@ -67,8 +84,8 @@ from nanoapp.bridges.runs import (
 )
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
-from nanoapp.formatting import clock
-from nanoapp.plot import BuiltPlot, MapSpec, plot_spec, title_ids
+
+from nanoapp.plot import BuiltPlot, plot_spec
 
 log = logging.getLogger("nanoapp.run")
 
@@ -77,9 +94,7 @@ _PASSING = ("run-active", "bench-busy")
 
 JOIN_WAIT = 5.0
 GREW_MS = 100  # new curves are told to QML at most ten times a second
-LOG_CAP = 50_000  # lines the log model keeps (the file keeps all)
 FINAL = ("done", "aborted", "failed")
-OLDER_LINES = "Older lines are in the log file only."
 LEAVE_FORCE_AFTER = 10.0  # seconds in "stopping" before "Leave anyway" is offered
 ABANDON_REASON = "The project was left while the run was still going: it was abandoned."
 
@@ -87,236 +102,6 @@ ABANDON_REASON = "The project was left while the run was still going: it was aba
 def copy_text(text: str) -> None:
     """Put `text` on the clipboard. Tests replace this."""
     QGuiApplication.clipboard().setText(text)
-
-
-def _text(value: object) -> str:
-    """A number as a person would type it."""
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, float):
-        if math.isfinite(value) and value == int(value) and abs(value) < 1e15:
-            return str(int(value))
-        return repr(value)
-    return "" if value is None else str(value)
-
-
-def _kind(spec: Mapping[str, Any]) -> str:
-    if spec.get("type") == "file":
-        return "file"
-    if spec.get("choices"):
-        return "choice"
-    return {"float": "number", "int": "integer", "bool": "switch"}.get(
-        str(spec.get("type")), "text"
-    )
-
-
-def _typed(spec: Mapping[str, Any], value: object) -> object:
-    """What a field holds for `value`: a bool for a switch, else text."""
-    if _kind(spec) == "file":  # a read file's value, or none: never text
-        return dict(value) if _is_file(value) else None
-    if _kind(spec) == "switch":
-        return bool(value)
-    return value if isinstance(value, str) else _text(value)
-
-
-def _choice_labels(spec: Mapping[str, Any], language: str) -> list[str]:
-    """The labels of a choice's values in the app's language, aligned with `choices`; a value
-    with no label shows its text."""
-    given = spec.get("choice_labels") or {}
-    return [
-        in_language(given.get(_text(c)), language) or _text(c)
-        for c in spec.get("choices") or []
-    ]
-
-
-def _parameter(spec: Mapping[str, Any], language: str) -> dict[str, Any]:
-    found: dict[str, Any] = {
-        "name": str(spec["name"]),
-        "label": in_language(spec.get("label"), language) or str(spec["name"]),
-        "help": in_language(spec.get("help"), language),
-        "kind": _kind(spec),
-        "unit": str(spec.get("unit") or ""),
-        "min": spec.get("min"),
-        "max": spec.get("max"),
-        "choices": [_text(c) for c in spec.get("choices") or []],
-        "choiceLabels": _choice_labels(spec, language),
-        "default": _typed(spec, spec.get("default")),
-        "group": group_name(spec.get("group")),
-        "when": _when(spec.get("when")),
-    }
-    if found["kind"] == "file":
-        found["suffixes"] = list(spec.get("suffixes") or [])
-        found["maxKb"] = spec.get("max_kb")
-    return found
-
-
-def _when(when: object) -> dict[str, Any] | None:
-    if not isinstance(when, Mapping):
-        return None
-    return {"name": str(when["name"]), "values": list(when.get("values") or [])}
-
-
-def _decls(offer: Offer, spec: ExperimentSpec | None) -> tuple[RoleSpec, ...]:
-    """The roles of `offer` as its manifest declares them; the offer's (name, kind) when the
-    manifest is not at hand."""
-    if spec is not None:
-        return spec.roles
-    return tuple(RoleSpec(name, kind, ()) for name, kind in offer.roles)
-
-
-def _base(name: str) -> str:
-    return name.partition("[")[0]
-
-
-def _channels(bench: Sequence[Mapping[str, Any]], role: str) -> list[dict[str, Any]]:
-    """The channels the bench has for `role`, in bench order: bound and usable ones only (the form
-    never offers a channel the bench has not limited or cannot reach)."""
-    return [
-        {
-            "channel": str(entry["channel"]),
-            "keep_only": bool(entry.get("keepOnly")),
-            "endings": tuple(str(e) for e in entry.get("endings") or ()),
-        }
-        for entry in bench
-        if (entry.get("role") or _base(str(entry.get("name")))) == role
-        and entry.get("channel")
-        and not entry.get("missingCode")
-    ]
-
-
-def _endings(
-    decl: RoleSpec, keep_only: bool, kind_endings: Sequence[str] = ()
-) -> list[str]:
-    """The endings the role allows that the bench's kind allows; the first is the default."""
-    if decl.at_end is not None:
-        base = decl.at_end
-    else:
-        base = tuple(kind_endings) or ("zero", "keep")
-    return [e for e in base if e == "keep" or not keep_only]
-
-
-def _offered(
-    decl: RoleSpec, bench: Sequence[Mapping[str, Any]]
-) -> list[dict[str, Any]]:
-    return [
-        {
-            "channel": found["channel"],
-            "instrument": found["channel"].partition(":")[0],
-            "label": found["channel"],
-            "endings": _endings(decl, found["keep_only"], found["endings"]),
-        }
-        for found in _channels(bench, decl.name)
-    ]
-
-
-def _role_map(
-    decl: RoleSpec, bench: Sequence[Mapping[str, Any]], language: str
-) -> dict[str, Any]:
-    offered = _offered(decl, bench)
-    base = decl.at_end if decl.at_end is not None else ("zero", "keep")
-    endings = (
-        list(dict.fromkeys(e for o in offered for e in o["endings"]))
-        if offered
-        else list(base)
-    )
-    low, high = {"one": (1, 1), "optional": (0, 1)}.get(
-        decl.shape, (decl.min, decl.max)
-    )
-    entry = next((e for e in bench if _base(str(e.get("name"))) == decl.name), {})
-    return {
-        "name": decl.name,
-        "label": in_language(decl.label, language) or decl.name,
-        "kind": decl.kind,
-        "kindLabel": in_language(entry.get("kindLabel"), language) or decl.kind,
-        "shape": decl.shape,
-        "min": low,
-        "max": high,
-        "endings": endings,
-        "settings": [_parameter(spec, language) for spec in decl.settings],
-        "offered": offered,
-    }
-
-
-def _groups(
-    parameters: Sequence[Mapping[str, Any]],
-    decls: Sequence[RoleSpec],
-    language: str,
-) -> list[dict[str, Any]]:
-    """The groups of the form in declared order (parameters first); a group starts open
-    unless the author's specs flag it `"folded": true`."""
-    found: dict[str, Any] = {}
-    folded: dict[str, bool] = {}
-    for spec in (*parameters, *(s for decl in decls for s in decl.settings)):
-        name = group_name(spec.get("group"))
-        if name and name not in found:
-            found[name] = in_language(spec.get("group"), language) or name
-        if name and spec.get("folded") is True:
-            folded[name] = True
-    return [
-        {"name": name, "label": label, "folded": folded.get(name, False)}
-        for name, label in found.items()
-    ]
-
-
-def _experiment_map(
-    offer: Offer,
-    language: str,
-    found: ExperimentSpec | None = None,
-    bench: Sequence[Mapping[str, Any]] = (),
-) -> dict[str, Any]:
-    plots: list[dict[str, Any]] = []
-    names: dict[str, None] = {}
-    for plot in offer.plots:
-        spec = plot_spec(plot)
-        if spec is None:
-            continue
-        ids = title_ids(spec)
-        if isinstance(spec, MapSpec):
-            ys, by, z, log_x, log_y = [spec.y], None, spec.z, False, False
-        else:
-            ys, by, z, log_x, log_y = spec.ys, spec.by, None, spec.log_x, spec.log_y
-        plots.append(
-            {
-                "kind": "map" if isinstance(spec, MapSpec) else "lines",
-                "x": spec.x,
-                "y": ys[0],  # the first y: what the idle placeholder reads
-                "ys": list(ys),
-                "by": by,
-                "z": z,
-                "logX": log_x,
-                "logY": log_y,
-                "titleIds": ids,
-                "titleLabels": {
-                    "x": column_label(offer.column_labels, ids["x"], language),
-                    "ys": [
-                        column_label(offer.column_labels, n, language)
-                        for n in ids["ys"]
-                    ],
-                },
-            }
-        )
-        names.update(
-            dict.fromkeys([spec.x, *ys, *([by] if by else []), *([z] if z else [])])
-        )
-    decls = _decls(offer, found)
-    return {
-        "ref": offer.ref,
-        "name": in_language(offer.name, language),
-        "plugin": offer.plugin,
-        "parameters": [_parameter(spec, language) for spec in offer.parameters],
-        "roles": [_role_map(decl, bench, language) for decl in decls],
-        "confirms": bool(found and found.confirm),
-        "groups": _groups(offer.parameters, decls, language),
-        "plots": plots,
-        # the plots' columns by id, named in the language (the plugin gives no label)
-        "columns": {
-            name: column_label(offer.column_labels, name, language) for name in names
-        },
-    }
-
-
-def _defaults(offer: Offer) -> dict[str, object]:
-    return {str(s["name"]): _typed(s, s.get("default")) for s in offer.parameters}
 
 
 def _read_start(
@@ -381,196 +166,6 @@ def _detail_facts(detail: object) -> list[dict[str, str]]:
     ]
 
 
-@dataclass
-class _Form:
-    """What is typed for one experiment."""
-
-    values: dict[str, object]
-    name: str = ""
-    sample: str = ""
-    notes: str = ""
-    touched: bool = (
-        False  # a person changed something: the last parameters no longer replace it
-    )
-    read: bool = False  # the last parameters were asked for
-    # the picks of the instrument roles (None: not made yet), whether a person made one, the
-    # channels a request put back named that the bench no longer has, and what the last check said
-    # of the layout and of the plugin
-    picks: dict[str, list[_Pick]] | None = None
-    picked: bool = False
-    dropped: dict[str, list[str]] = field(default_factory=dict)
-    columns: list[dict[str, str]] = field(default_factory=list)
-    error: dict[str, Any] | None = None
-    # file parameters (F7): what the disk said when each was read (mtime_ns, size), the ones it
-    # has changed since, and why the last pick of one was refused (`{code, detail}`)
-    disk: dict[str, tuple[int, int]] = field(default_factory=dict)
-    changed: set[str] = field(default_factory=set)
-    file_problems: dict[str, dict[str, Any]] = field(default_factory=dict)
-
-    def forget_files(self) -> None:
-        self.disk.clear()
-        self.changed.clear()
-        self.file_problems.clear()
-
-
-@dataclass
-class _Pick:
-    """One channel picked for a role: its settings as typed, and its ending."""
-
-    channel: str
-    settings: dict[str, object]
-    at_end: str | None  # None: the core chooses, until the person picks an ending
-
-    def shown(self, default: str = "zero") -> dict[str, Any]:
-        """`default` is the ending the core would use for it (`endingDefault`)."""
-        return {
-            "channel": self.channel,
-            "settings": dict(self.settings),
-            "atEnd": self.at_end,
-            "endingDefault": default,
-        }
-
-
-def _ending_default(decl: RoleSpec | None, offered: Mapping[str, Any] | None) -> str:
-    """The ending the core uses for a pick that names none: the role's first declared one, else
-    the kind's (the first the channel allows), else "zero"."""
-    endings = offered["endings"] if offered is not None else ()
-    if endings:
-        return str(endings[0])
-    return str(decl.at_end[0]) if decl is not None and decl.at_end else "zero"
-
-
-def _defaults_of(specs: Sequence[Mapping[str, Any]]) -> dict[str, object]:
-    return {str(s["name"]): _typed(s, s.get("default")) for s in specs}
-
-
-def _hidden_in(
-    specs: Sequence[Mapping[str, Any]], values: Mapping[str, object]
-) -> tuple[dict[str, object], dict[str, tuple], list[str]]:
-    """`(converted, problems, hidden names)` of `values` against `specs` by the core's own rule: a
-    field its `when` hides is neither converted nor checked."""
-    converted, problems = check_parameter_specs(list(specs), dict(values))
-    hidden = [
-        str(s["name"])
-        for s in specs
-        if s["name"] not in converted and s["name"] not in problems
-    ]
-    return converted, problems, hidden
-
-
-def _field(decl: RoleSpec, index: int) -> str:
-    """What the SDK calls a pick: `sources[1]`, or `gate` for a role of one."""
-    return f"{decl.name}[{index}]" if decl.shape == "list" else decl.name
-
-
-def _native(decl: RoleSpec, pick: _Pick) -> Pick:
-    """The core's pick: settings its `when` hides left out, numbers as numbers; a text that is no
-    number goes on as typed, for the core to say so on its field."""
-    converted, problems, _ = _hidden_in(decl.settings, pick.settings)
-    settings = dict(converted)
-    for name in problems:
-        if name in pick.settings:
-            settings[name] = pick.settings[name]
-    return Pick(pick.channel, settings, pick.at_end or None)
-
-
-def _flaws(problems: Mapping[str, tuple], request: object) -> FormResult:
-    """A `FormResult` of the `check`'s parameter problems (a control without `form`)."""
-    return FormResult(
-        tuple(
-            {"field": name, "message": code, "code": code, "detail": detail}
-            for name, (code, detail) in problems.items()
-        ),
-        request=request,
-    )
-
-
-FILE_CODES = ("bad-suffix", "too-big", "unreadable", "not-local")
-_URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+://")  # a scheme, not a drive letter
-WATCH_EVERY = 2000  # ms between looks at the files a form holds (see `_watch_files`)
-
-
-class _FileRefused(Exception):
-    """A picked file the form will not take: `code` is one of `FILE_CODES`."""
-
-    def __init__(self, code: str, detail: list[Any]) -> None:
-        super().__init__(code)
-        self.code, self.detail = code, detail
-
-
-def _is_file(value: object) -> bool:
-    """A file parameter's value as the core takes it: has the bytes."""
-    return isinstance(value, Mapping) and isinstance(
-        value.get("data"), (bytes, bytearray)
-    )
-
-
-def _file_entry(value: Mapping[str, Any], changed: bool) -> dict[str, Any]:
-    """What the form shows of a read file: never its bytes."""
-    data = bytes(value["data"])
-    return {
-        "name": str(value.get("name") or ""),
-        "path": str(value.get("path") or ""),
-        "size": len(data),
-        "sha256": str(value.get("sha256") or hashlib.sha256(data).hexdigest()),
-        "changed": changed,
-    }
-
-
-def _local_path(text: str) -> str:
-    """A path or a `file:` URL (what a dialog gives) as a local path; "" for a URL that names no
-    local file."""
-    if text.startswith("file:"):
-        local = QUrl(text).toLocalFile()  # Qt gives "C:/x" on Windows
-        return str(Path(local)) if local else ""
-    return "" if _URL.match(text) else text
-
-
-def _read_file(path: str, spec: Mapping[str, Any]) -> dict[str, Any]:
-    """Read `path` for the file parameter `spec`, off the window's thread: `{"value": {name, data,
-    sha256, path}, "disk": (mtime_ns, size)}`, or `_FileRefused` (bad-suffix: [suffixes],
-    too-big: [kB], unreadable: [why])."""
-    name = Path(path).name
-    suffixes = [str(s) for s in spec.get("suffixes") or ()]
-    if suffixes and not name.lower().endswith(tuple(s.lower() for s in suffixes)):
-        raise _FileRefused("bad-suffix", suffixes)
-    limit = min(int(spec.get("max_kb") or _FILE_KB), _FILE_CEILING_KB)
-    try:
-        with open(path, "rb") as handle:
-            found = os.fstat(handle.fileno())
-            if found.st_size > limit * 1024:
-                raise _FileRefused("too-big", [limit])
-            data = handle.read(limit * 1024 + 1)
-    except OSError as error:
-        raise _FileRefused("unreadable", [error.strerror or str(error)]) from error
-    if len(data) > limit * 1024:
-        raise _FileRefused("too-big", [limit])
-    value = {
-        "name": name,
-        "data": data,
-        "sha256": hashlib.sha256(data).hexdigest(),
-        "path": str(path),
-    }
-    return {"value": value, "disk": (found.st_mtime_ns, found.st_size)}
-
-
-def _changed_on_disk(
-    entries: Sequence[tuple[str, str, tuple[int, int]]],
-) -> list[tuple[str, tuple[int, int]]]:
-    """The `(name, disk)` of the files whose time or size is no longer what was read, or that
-    are gone (off the window's thread)."""
-    found = []
-    for name, path, disk in entries:
-        try:
-            now = os.stat(path)
-            same = (now.st_mtime_ns, now.st_size) == disk
-        except OSError:
-            same = False
-        if not same:
-            found.append((name, disk))
-    return found
-
-
 class _Ends:
     """What a control's ending listener hands over: the (run id, state) of each run that ended.
     Plain data behind a lock; the listener runs on a core thread, the window takes it later."""
@@ -607,118 +202,6 @@ class _Shown:
     at: float = 0.0
     ended: bool = False
     extra: list[Path] = field(default_factory=list)  # exports asked for after the run
-
-
-class LogModel(QAbstractListModel):
-    """The run's log lines: roles `time`, `level`, `source`, `text` (the core's English words) and
-    `key`, `args` (the line's code and facts, "" and {} for a line that has none: the QML words
-    it). Appended in batches; at `LOG_CAP` the oldest go and the first line says so (key
-    `older-lines`)."""
-
-    TIME, LEVEL, SOURCE, TEXT, KEY, ARGS = (
-        Qt.ItemDataRole.UserRole + n for n in range(1, 7)
-    )
-
-    def __init__(self, parent: QObject | None = None) -> None:
-        super().__init__(parent)
-        self._rows: list[dict[str, Any]] = []
-        self._dropped = False
-
-    def roleNames(self) -> dict:  # noqa: N802
-        return {
-            self.TIME: b"time",
-            self.LEVEL: b"level",
-            self.SOURCE: b"source",
-            self.TEXT: b"text",
-            self.KEY: b"key",
-            self.ARGS: b"args",
-        }
-
-    def rowCount(
-        self, parent: QModelIndex | QPersistentModelIndex = QModelIndex()
-    ) -> int:  # noqa: N802
-        return 0 if parent.isValid() else len(self._rows)
-
-    def data(self, index: QModelIndex | QPersistentModelIndex, role: int = 0) -> Any:
-        if not index.isValid() or not 0 <= index.row() < len(self._rows):
-            return None
-        names = {
-            self.TIME: "time",
-            self.LEVEL: "level",
-            self.SOURCE: "source",
-            self.TEXT: "text",
-            self.KEY: "key",
-            self.ARGS: "args",
-        }
-        key = names.get(role)  # type: ignore[call-overload]
-        return (
-            self._rows[index.row()].get(key, "" if key != "args" else {})
-            if key
-            else None
-        )
-
-    def clear(self) -> None:
-        if self._rows:
-            self.beginResetModel()
-            self._rows, self._dropped = [], False
-            self.endResetModel()
-
-    def keep(self) -> tuple[list[dict[str, Any]], bool]:
-        """What `restore` puts back: the lines, and whether the oldest were dropped."""
-        return list(self._rows), self._dropped
-
-    def restore(self, kept: tuple[list[dict[str, Any]], bool]) -> None:
-        self.beginResetModel()
-        self._rows, self._dropped = list(kept[0]), kept[1]
-        self.endResetModel()
-
-    def append(self, lines: list[dict[str, Any]]) -> None:
-        if not lines:
-            return
-        if len(lines) > LOG_CAP:  # one batch over the cap: only its end stays
-            lines = lines[-LOG_CAP:]
-        start = len(self._rows)
-        self.beginInsertRows(QModelIndex(), start, start + len(lines) - 1)
-        self._rows.extend(lines)
-        self.endInsertRows()
-        excess = len(self._rows) - LOG_CAP - (1 if self._dropped else 0)
-        if excess > 0:
-            first = 1 if self._dropped else 0
-            self.beginRemoveRows(QModelIndex(), first, first + excess - 1)
-            del self._rows[first : first + excess]
-            self.endRemoveRows()
-            if not self._dropped:
-                self._dropped = True
-                self.beginInsertRows(QModelIndex(), 0, 0)
-                self._rows.insert(
-                    0,
-                    {
-                        "time": "",
-                        "level": "info",
-                        "source": "nanoapp",
-                        "text": OLDER_LINES,
-                        "key": "older-lines",
-                        "args": {},
-                    },
-                )
-                self.endInsertRows()
-
-
-def _picks_asked(roles: Mapping[str, Any]) -> dict[str, tuple[Pick, ...]]:
-    """A record's roles as the form's picks shape (role -> [{channel, settings, atEnd}])
-    come, as the request's picks `_put_back` takes."""
-    found: dict[str, tuple[Pick, ...]] = {}
-    for role, items in roles.items():
-        found[str(role)] = tuple(
-            Pick(
-                str(item["channel"]),
-                dict(item.get("settings") or {}),
-                item.get("atEnd") or None,
-            )
-            for item in items or ()
-            if isinstance(item, Mapping) and "channel" in item
-        )
-    return found
 
 
 def _check_form(control: Any, request: Request) -> tuple[FormResult, tuple, str]:
@@ -797,7 +280,7 @@ class Run(Bridge):
     confirmation = state("QVariantList", [])
     confirmReady = state(bool, False)
     files = state("QVariantMap", {})
-    log = Property(QObject, lambda s: s._log, constant=True)
+    log = Property(QObject, lambda s: s._log.model, constant=True)
     # declared last: in this class body it hides the kit's `state`
     state = state(str, "idle")
 
@@ -865,15 +348,14 @@ class Run(Bridge):
         self._grew_pending = False  # a curve came while the last plots signal was young
         self._plot_ref = ""  # the experiment the plots belong to
         self._plot_points = 0  # points the plots took: the layout cannot change after
-        self._pending_lines: list[dict[str, str]] = []
         self._shut = False
-        self._log = LogModel(self)
+        self._log = RunLog(self)
         self._feed = Feed(parent=self)
         self._hub.pipe.add(self._feed)
         queued = Qt.ConnectionType.QueuedConnection
         self._feed.changed.connect(self._on_changed, queued)
         self._feed.points.connect(self._on_points, queued)
-        self._feed.lines.connect(self._on_lines, queued)
+        self._feed.lines.connect(self._log.receive, queued)
         self._feed.layout.connect(self._on_layout, queued)
         self._feed.queue.connect(self._leave_refresh, queued)
         self._check_timer = QTimer(self)
@@ -888,10 +370,6 @@ class Run(Bridge):
         self._grew_timer.setSingleShot(True)
         self._grew_timer.setInterval(GREW_MS)
         self._grew_timer.timeout.connect(self._grew_due)
-        self._lines_timer = QTimer(self)
-        self._lines_timer.setSingleShot(True)
-        self._lines_timer.setInterval(0)
-        self._lines_timer.timeout.connect(self._flush_lines)
         self._tick_timer = QTimer(self)
         self._tick_timer.setInterval(1000)
         self._tick_timer.timeout.connect(self._tick)
@@ -2123,7 +1601,6 @@ class Run(Bridge):
             self.result,
             self._log.keep(),
         )
-        self._pending_lines.clear()
         self._log.clear()
         self._own_run(request.experiment)
         self._since_run = True
@@ -2606,7 +2083,6 @@ class Run(Bridge):
         self._set(result={}, plot=0)
         self._own_run(view.experiment or self.runRef)
         self._clear_plots()
-        self._pending_lines.clear()
         self._log.clear()
         offer = self._experiments.offer(view.experiment) if view.experiment else None
         self._plot_ref = view.experiment or ""
@@ -2756,24 +2232,6 @@ class Run(Bridge):
             return
         self._run_layout = (self._plot_ref, layout)
         self.apply_layout()
-
-    def _on_lines(self, run: str, line: dict) -> None:
-        self._pending_lines.append(
-            {
-                **{k: str(line.get(k, "")) for k in ("level", "source", "text")},
-                "time": clock(line.get("time", "")),  # the core's stamp, local HH:MM:SS
-                "key": str(line.get("key") or ""),
-                "args": dict(args)
-                if isinstance(args := line.get("args"), dict)
-                else {},
-            }
-        )
-        if not self._lines_timer.isActive():
-            self._lines_timer.start()
-
-    def _flush_lines(self) -> None:
-        lines, self._pending_lines = self._pending_lines, []
-        self._log.append(lines)
 
     @action("setPlot", int)
     def setPlot(self, index: int) -> None:
@@ -2956,7 +2414,6 @@ class Run(Bridge):
         self._sync_shown()
         self._check_again = False
         self._since_run = False
-        self._pending_lines.clear()
         self._log.clear()
         self._clear_plots()
         self._tick_timer.stop()
@@ -2998,12 +2455,12 @@ class Run(Bridge):
         for timer in (
             self._check_timer,
             self._slow_timer,
-            self._lines_timer,
             self._tick_timer,
             self._leave_timer,
             self._watch_timer,
         ):
             timer.stop()
+        self._log.stop()
         for key in self.join_launches(JOIN_WAIT):
             log.error("A run job (%s) did not end in %s seconds", key, JOIN_WAIT)
         self.drop_launches()
@@ -3029,11 +2486,6 @@ def _never() -> bool:
 def _listed(*items: str) -> str:
     """A blocker's detail: the JSON text of a list."""
     return json.dumps(list(items))
-
-
-def _file_key(ref: str, name: str) -> str:
-    """The launch key of a read of file field `name` of experiment `ref`."""
-    return f"file:{ref}:{name}"
 
 
 def _not_read(error: BaseException) -> None:

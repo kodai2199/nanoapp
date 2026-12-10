@@ -10,7 +10,7 @@ from nanoapp_core.export import _nearest, _within
 from nanoapp_core.formcheck import FormResult
 from PySide6.QtCore import QCoreApplication
 
-from nanoapp.bridges.run import _experiment_map
+from nanoapp.bridges.run.fields import _experiment_map
 from nanoapp.mapfeed import MapFeed
 from nanoapp.plot import BuiltPlot, CurvesFeed, LineSpec, PlotFeed, plot_spec
 from tests.bridges_support import until

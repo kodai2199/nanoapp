@@ -5059,6 +5059,135 @@
     </message>
 </context>
 <context>
+    <name>RunsColumns</name>
+    <message>
+        <source>When</source>
+        <translation>Quando</translation>
+    </message>
+    <message>
+        <source>Experiment</source>
+        <translation>Esperimento</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Progetto</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Sample</source>
+        <translation>Campione</translation>
+    </message>
+    <message>
+        <source>Parameters</source>
+        <translation>Parametri</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>Punti</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Durata</translation>
+    </message>
+    <message>
+        <source>Ending</source>
+        <translation>Esito</translation>
+    </message>
+</context>
+<context>
+    <name>RunsDialogs</name>
+    <message>
+        <source>A run is going</source>
+        <translation>Una misura è in corso</translation>
+    </message>
+    <message>
+        <source>Choose one run</source>
+        <translation>Scegliere una sola misura</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Use these parameters</source>
+        <translation>Riusa i parametri</translation>
+    </message>
+    <message>
+        <source>Not in this project</source>
+        <translation>Non è in questo progetto</translation>
+    </message>
+    <message>
+        <source>Analyse…</source>
+        <translation>Analizza…</translation>
+    </message>
+    <message>
+        <source>Compare</source>
+        <translation>Confronta</translation>
+    </message>
+    <message>
+        <source>Choose two or more runs</source>
+        <translation>Scegliere due o più misure</translation>
+    </message>
+    <message>
+        <source>Edit details…</source>
+        <translation>Modifica dettagli…</translation>
+    </message>
+    <message>
+        <source>Move to project…</source>
+        <translation>Sposta in un progetto…</translation>
+    </message>
+    <message>
+        <source>Export as CSV</source>
+        <translation>Esporta come CSV</translation>
+    </message>
+    <message>
+        <source>Export as Feather</source>
+        <translation>Esporta come Feather</translation>
+    </message>
+    <message>
+        <source>Export as PNG</source>
+        <translation>Esporta come PNG</translation>
+    </message>
+    <message>
+        <source>Show in the file manager</source>
+        <translation>Mostra nel gestore file</translation>
+    </message>
+    <message>
+        <source>Move to the trash</source>
+        <translation>Sposta nel cestino</translation>
+    </message>
+    <message>
+        <source>Goes to the system trash. Nothing is deleted.</source>
+        <translation>Va nel cestino del sistema. Niente viene eliminato.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Move %n runs to the trash?</source>
+        <translation>
+            <numerusform>Spostare %n&#xa0;misura nel cestino?</numerusform>
+            <numerusform>Spostare %n&#xa0;misure nel cestino?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Move %1 to the trash?</source>
+        <translation>Spostare %1 nel cestino?</translation>
+    </message>
+    <message>
+        <source>The folders of the runs go to the system trash. Nothing is deleted outright.</source>
+        <translation>Le cartelle delle misure vanno nel cestino del sistema. Niente viene eliminato in modo definitivo.</translation>
+    </message>
+    <message>
+        <source>The run&apos;s folder goes to the system trash. Nothing is deleted outright.</source>
+        <translation>La cartella della misura va nel cestino del sistema. Niente viene eliminato in modo definitivo.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+</context>
+<context>
     <name>RunsScreen</name>
     <message>
         <source>back</source>
@@ -5115,18 +5244,6 @@
         <translation>Mostra</translation>
     </message>
     <message>
-        <source>Runs</source>
-        <translation>Misure</translation>
-    </message>
-    <message>
-        <source>Export the list</source>
-        <translation>Esporta l&apos;elenco</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Apri</translation>
-    </message>
-    <message>
         <source>all projects</source>
         <translation>tutti i progetti</translation>
     </message>
@@ -5138,44 +5255,8 @@
         </translation>
     </message>
     <message>
-        <source>Choose one run</source>
-        <translation>Scegliere una sola misura</translation>
-    </message>
-    <message>
-        <source>A run is going</source>
-        <translation>Una misura è in corso</translation>
-    </message>
-    <message>
-        <source>Edit details…</source>
-        <translation>Modifica dettagli…</translation>
-    </message>
-    <message>
-        <source>Move to project…</source>
-        <translation>Sposta in un progetto…</translation>
-    </message>
-    <message>
-        <source>Filter runs</source>
-        <translation>Filtra le misure</translation>
-    </message>
-    <message>
         <source>Clear the filter</source>
         <translation>Svuota il filtro</translation>
-    </message>
-    <message>
-        <source>Runs of</source>
-        <translation>Misure di</translation>
-    </message>
-    <message>
-        <source>This project</source>
-        <translation>Questo progetto</translation>
-    </message>
-    <message>
-        <source>All projects</source>
-        <translation>Tutti i progetti</translation>
-    </message>
-    <message>
-        <source>Del moves the focused run to the trash</source>
-        <translation>Canc sposta nel cestino la misura selezionata</translation>
     </message>
     <message>
         <source>analyse</source>
@@ -5184,26 +5265,6 @@
     <message>
         <source>compare</source>
         <translation>confronta</translation>
-    </message>
-    <message>
-        <source>Not in this project</source>
-        <translation>Non è in questo progetto</translation>
-    </message>
-    <message>
-        <source>Analyse…</source>
-        <translation>Analizza…</translation>
-    </message>
-    <message>
-        <source>Compare</source>
-        <translation>Confronta</translation>
-    </message>
-    <message>
-        <source>Choose two or more runs</source>
-        <translation>Scegliere due o più misure</translation>
-    </message>
-    <message>
-        <source>Del moves the selected runs to the trash</source>
-        <translation>Canc sposta nel cestino le misure selezionate</translation>
     </message>
     <message>
         <source>The runs made in this project will be listed here.</source>
@@ -5221,96 +5282,63 @@
         <source>No run matches “%1”.</source>
         <translation>Nessuna misura corrisponde a “%1”.</translation>
     </message>
+</context>
+<context>
+    <name>RunsTable</name>
     <message>
-        <source>When</source>
-        <translation>Quando</translation>
-    </message>
-    <message>
-        <source>Experiment</source>
-        <translation>Esperimento</translation>
-    </message>
-    <message>
-        <source>Project</source>
-        <translation>Progetto</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation>Nome</translation>
-    </message>
-    <message>
-        <source>Sample</source>
-        <translation>Campione</translation>
-    </message>
-    <message>
-        <source>Parameters</source>
-        <translation>Parametri</translation>
-    </message>
-    <message>
-        <source>Points</source>
-        <translation>Punti</translation>
-    </message>
-    <message>
-        <source>Time</source>
-        <translation>Durata</translation>
-    </message>
-    <message>
-        <source>Ending</source>
-        <translation>Esito</translation>
+        <source>Runs</source>
+        <translation>Misure</translation>
     </message>
     <message>
         <source>Run menu</source>
         <translation>Menu della misura</translation>
     </message>
+</context>
+<context>
+    <name>RunsToolbar</name>
     <message>
-        <source>Export as CSV</source>
-        <translation>Esporta come CSV</translation>
+        <source>Runs</source>
+        <translation>Misure</translation>
     </message>
     <message>
-        <source>Export as Feather</source>
-        <translation>Esporta come Feather</translation>
+        <source>Export the list</source>
+        <translation>Esporta l&apos;elenco</translation>
     </message>
     <message>
-        <source>Use these parameters</source>
-        <translation>Riusa i parametri</translation>
+        <source>Compare</source>
+        <translation>Confronta</translation>
     </message>
     <message>
-        <source>Export as PNG</source>
-        <translation>Esporta come PNG</translation>
+        <source>Open</source>
+        <translation>Apri</translation>
     </message>
     <message>
-        <source>Show in the file manager</source>
-        <translation>Mostra nel gestore file</translation>
+        <source>Filter runs</source>
+        <translation>Filtra le misure</translation>
     </message>
     <message>
-        <source>Move to the trash</source>
-        <translation>Sposta nel cestino</translation>
+        <source>Clear the filter</source>
+        <translation>Svuota il filtro</translation>
     </message>
     <message>
-        <source>Goes to the system trash. Nothing is deleted.</source>
-        <translation>Va nel cestino del sistema. Niente viene eliminato.</translation>
+        <source>Runs of</source>
+        <translation>Misure di</translation>
     </message>
     <message>
-        <source>Move %1 to the trash?</source>
-        <translation>Spostare %1 nel cestino?</translation>
-    </message>
-    <message numerus="yes">
-        <source>Move %n runs to the trash?</source>
-        <translation>
-            <numerusform>Spostare %n&#xa0;misura nel cestino?</numerusform>
-            <numerusform>Spostare %n&#xa0;misure nel cestino?</numerusform>
-        </translation>
+        <source>Del moves the selected runs to the trash</source>
+        <translation>Canc sposta nel cestino le misure selezionate</translation>
     </message>
     <message>
-        <source>The folders of the runs go to the system trash. Nothing is deleted outright.</source>
-        <translation>Le cartelle delle misure vanno nel cestino del sistema. Niente viene eliminato in modo definitivo.</translation>
+        <source>Del moves the focused run to the trash</source>
+        <translation>Canc sposta nel cestino la misura selezionata</translation>
     </message>
     <message>
-        <source>The run&apos;s folder goes to the system trash. Nothing is deleted outright.</source>
-        <translation>La cartella della misura va nel cestino del sistema. Niente viene eliminato in modo definitivo.</translation>
+        <source>This project</source>
+        <translation>Questo progetto</translation>
     </message>
     <message>
-        <source>Cancel</source>
-        <translation>Annulla</translation>
+        <source>All projects</source>
+        <translation>Tutti i progetti</translation>
     </message>
 </context>
 <context>

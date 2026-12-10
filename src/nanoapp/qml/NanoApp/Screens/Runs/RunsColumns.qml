@@ -1,0 +1,236 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import NanoApp.Theme
+import NanoApp.Controls
+import NanoApp.Bridge
+import NanoApp.Screens
+
+// The columns of the runs table: the header row and the probes that measure them. A probe row and the widest
+// ending, experiment and project say how wide each column is, so the header and every row agree; a column
+// is never narrower than its header word. The table reads the widths from here.
+Item {
+    id: root
+
+    required property bool all
+    required property real listWidth
+    readonly property bool parametersFit: probe.parametersFit
+    readonly property real endingNeed: probe.endingNeed
+    readonly property real endingSingle: probe.endingSingle
+    readonly property real experimentNeed: probe.experimentNeed
+    readonly property int whenWidth: probe.whenWidth
+    readonly property int columnGap: probe.columnGap
+    readonly property int nameColumn: Math.max(probe.nameBase, nameHead.wanted)
+    readonly property int sampleColumn: Math.max(probe.sampleBase, sampleHead.wanted)
+    readonly property int pointsColumn: Math.max(probe.pointsBase, pointsHead.wanted)
+    readonly property int durationColumn: Math.max(probe.durationBase, durationHead.wanted)
+    readonly property int experimentMinWidth: Math.ceil(experimentHead.wanted)
+    readonly property int projectMinWidth: Math.ceil(projectWord.implicitWidth)
+    readonly property int projectWant: Math.min(Math.max(Math.ceil(projectProbe.implicitWidth), root.projectMinWidth), Theme.space7 * 4)
+    readonly property real projectColumn: root.all ? probe.projectColumn : 0
+    readonly property var projectKinds: distinct(Runs.rows, row => row.project)
+    readonly property real endingColumn: probe.endingColumn
+    readonly property real experimentColumn: probe.experimentColumn
+    readonly property var endingKinds: distinct(Runs.rows, row => row.ending + "|" + row.tags.join(","))
+    readonly property var experimentKinds: distinct(Runs.rows, row => row.kind + "|" + row.experiment)
+    readonly property int parametersMinWidth: Math.ceil(parametersHead.wanted)
+
+    function distinct(rows, key) {
+        const seen = {}
+        const found = []
+        for (const row of rows) {
+            const id = key(row)
+            if (!seen[id]) {
+                seen[id] = true
+                found.push(row)
+            }
+        }
+        return found
+    }
+
+    RowLayout {
+        objectName: "runsColumns"
+        anchors.fill: parent
+    spacing: probe.columnGap
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.leftMargin: Theme.space4
+        Layout.rightMargin: Theme.space4
+        Layout.preferredHeight: Theme.controlHeight
+
+        component Column: AppLabel {
+            id: head
+            // the word as it is drawn, whatever width the layout gives it
+            readonly property real wanted: Math.ceil(metrics.advanceWidth)
+            TextMetrics {
+                id: metrics
+                font: head.font
+                text: head.text
+            }
+            role: "caps"
+            elide: Text.ElideRight
+        }
+
+        Column {
+            text: qsTr("When")
+            Layout.preferredWidth: probe.whenWidth
+            Layout.maximumWidth: probe.whenWidth
+        }
+        Column {
+            id: experimentHead
+            text: qsTr("Experiment")
+            Layout.preferredWidth: root.experimentColumn
+            Layout.maximumWidth: root.experimentColumn
+        }
+        Loader {
+            id: projectHead
+            active: root.all
+            visible: root.all
+            Layout.preferredWidth: root.projectColumn
+            Layout.maximumWidth: root.projectColumn
+            sourceComponent: Column {
+                text: qsTr("Project")
+                width: projectHead.width
+            }
+        }
+        Column {
+            id: nameHead
+            text: qsTr("Name")
+            Layout.preferredWidth: root.nameColumn
+            Layout.maximumWidth: root.nameColumn
+        }
+        Column {
+            id: sampleHead
+            text: qsTr("Sample")
+            Layout.preferredWidth: root.sampleColumn
+            Layout.maximumWidth: root.sampleColumn
+        }
+        Column {
+            id: parametersHead
+            visible: probe.parametersFit
+            text: qsTr("Parameters")
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            Layout.minimumWidth: root.parametersMinWidth
+        }
+        Item {
+            visible: !probe.parametersFit
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+        }
+        Column {
+            id: pointsHead
+            text: qsTr("Points")
+            horizontalAlignment: Text.AlignRight
+            Layout.preferredWidth: root.pointsColumn
+            Layout.maximumWidth: root.pointsColumn
+        }
+        Column {
+            id: durationHead
+            text: qsTr("Time")
+            horizontalAlignment: Text.AlignRight
+            Layout.preferredWidth: root.durationColumn
+            Layout.maximumWidth: root.durationColumn
+        }
+        Column {
+            id: endingHead
+            text: qsTr("Ending")
+            Layout.preferredWidth: root.endingColumn
+            Layout.maximumWidth: root.endingColumn
+        }
+    }
+
+    Item {
+        width: 0
+        height: 0
+        clip: true
+
+        ColumnLayout {
+            id: endingProbe
+
+            Repeater {
+                model: root.endingKinds
+
+                AppRunRow.Ending {
+                    required property var modelData
+
+                    probe: true
+                    Layout.preferredWidth: need
+                    ending: modelData.ending === "running" ? "" : modelData.ending
+                    endingText: RunWords.ending(modelData.ending === "running" ? "" : modelData.ending)
+                    tags: RunWords.tags(modelData, Run.state)
+                }
+            }
+        }
+        ColumnLayout {
+            id: singleProbe
+
+            Repeater {
+                model: root.endingKinds
+
+                AppRunRow.Ending {
+                    required property var modelData
+
+                    probe: true
+                    Layout.preferredWidth: widest
+                    ending: modelData.ending === "running" ? "" : modelData.ending
+                    endingText: RunWords.ending(modelData.ending === "running" ? "" : modelData.ending)
+                    tags: RunWords.tags(modelData, Run.state)
+                }
+            }
+        }
+        AppLabel {
+            id: projectWord
+
+            role: "caps"
+            text: qsTr("Project")
+        }
+        ColumnLayout {
+            id: projectProbe
+
+            Repeater {
+                model: root.projectKinds
+
+                AppLabel {
+                    required property var modelData
+
+                    text: modelData.project
+                }
+            }
+        }
+        ColumnLayout {
+            id: experimentProbe
+
+            Repeater {
+                model: root.experimentKinds
+
+                AppLabel {
+                    required property var modelData
+
+                    text: modelData.experiment
+                    leftPadding: modelData.kind === "analysis" ? Theme.iconTiny + Theme.space1 : 0
+                }
+            }
+        }
+    }
+    // Measures the columns of a row for the header (a row's own fixed widths).
+    AppRunRow {
+        id: probe
+        visible: false
+        width: root.listWidth
+        height: 0
+        showProject: root.all
+        projectWidth: root.projectWant
+        projectMinWidth: root.projectMinWidth
+        parametersOn: probe.parametersFit
+        nameWidth: root.nameColumn
+        sampleWidth: root.sampleColumn
+        pointsWidth: root.pointsColumn
+        durationWidth: root.durationColumn
+        experimentMinWidth: root.experimentMinWidth
+        parametersMinWidth: root.parametersMinWidth
+        endingNeed: Math.max(endingProbe.implicitWidth, endingHead.wanted)
+        endingSingle: singleProbe.implicitWidth
+        experimentNeed: experimentProbe.implicitWidth
+    }
+}

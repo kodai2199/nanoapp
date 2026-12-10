@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 from nanoapp_core.record import Input
-from PySide6.QtCore import QRectF
+from PySide6.QtCore import QPointF, QRectF
 
 from tests.bridges_support import until
 from tests.runs_screen_support import Make, RunsScreen
@@ -106,7 +106,16 @@ def by_name(parameters: Any) -> dict[str, dict[str, Any]]:
 
 
 def texts(screen: RunsScreen, name: str) -> list[str]:
-    return [str(item.property("text")) for item in screen.items(name)]
+    """The texts of the items called `name`, in reading order: top to bottom, then left
+    to right (the order items are found in differs between systems)."""
+
+    def where(item: Any) -> tuple[int, int]:
+        point = item.mapToScene(QPointF(0, 0))
+        return round(point.y()), round(point.x())
+
+    return [
+        str(item.property("text")) for item in sorted(screen.items(name), key=where)
+    ]
 
 
 def card(screen: RunsScreen) -> RunsScreen:

@@ -15,7 +15,13 @@ from nanoapp_sdk.transport.protocol import RemoteError
 from nanoapp_core import environments
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.names import plain_text
-from nanoapp_core.plugins import Plugin, PluginEntry, current_system, wrong_system
+from nanoapp_core.plugins import (
+    Plugin,
+    PluginEntry,
+    current_system,
+    environment_problem,
+    wrong_system,
+)
 from nanoapp_core.worker import (
     WorkerDied,
     WorkerProcess,
@@ -292,7 +298,7 @@ class Search:
         except EnvironmentProblem as exc:
             if exc.cause == "cancelled":
                 return "failed", _CANCELLED
-            return "preparing-failed", str(exc)
+            return "preparing-failed", environment_problem(exc)
         worker = WorkerProcess(
             f"{plugin.name} search",
             worker_command(python, entry.ref),

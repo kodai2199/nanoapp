@@ -56,7 +56,10 @@ class State(enum.Enum):
 
 @dataclass(frozen=True)
 class Status:
-    """The state of one instrument, with the reason and the identity it reported."""
+    """The state of one instrument, with the reason and the identity it reported.
+
+    A `reason` that is a `plugins.Coded` (a plugin that cannot be found or built) carries its `code`
+    and `facts` for a window to word; any other is a plain sentence."""
 
     name: str
     state: State
@@ -538,10 +541,13 @@ class Instruments:
         except EnvironmentProblem as exc:
             if exc.cause == "cancelled":
                 return self._stopped(slot, conn)
-            return self._failed(slot, conn, str(exc))
+            return self._failed(slot, conn, plugins.environment_problem(exc))
+        except PluginNotFound as exc:
+            return self._failed(
+                slot, conn, plugins.Problem(str(exc), exc.code, **exc.facts)
+            )
         except (
             _Failed,
-            PluginNotFound,
             WorkerDied,
             WorkerRefused,
             WorkerTimeout,

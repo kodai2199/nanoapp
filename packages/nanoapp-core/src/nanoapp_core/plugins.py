@@ -14,6 +14,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.languages import APP_LANGUAGES, DEFAULT_LANGUAGE
 
 from nanoapp_sdk.tooling import manifest
@@ -105,8 +106,9 @@ class Note(Coded):
 
 class Problem(Coded):
     """Why a plugin cannot be used: `code` is ``manifest`` (`detail`: the manifest reader's own
-    sentence), ``not-generated`` (`ref`, `file`, `folder`) or ``duplicate`` (`name`, `other`: the
-    folder that has the name already)."""
+    sentence), ``not-generated`` (`ref`, `file`, `folder`), ``duplicate`` (`name`, `other`: the
+    folder that has the name already), ``wrong-system`` (`plugin`, `system`, `systems`) or
+    ``environment`` (`plugin`, `cause`, `detail`: see `environment_problem`)."""
 
 
 @dataclass(frozen=True)
@@ -141,6 +143,20 @@ class PluginNotFound(LookupError):
         super().__init__(message)
         self.code = code
         self.facts = facts
+
+
+def environment_problem(error: EnvironmentProblem) -> Problem:
+    """Why a plugin's environment cannot be built, with the cause and what uv said apart from our
+    words (``environment``: `plugin`, `cause`, `detail`). `cause` is the error's, or ``build-timeout``
+    when the build ran out of time; the sentence is the error's own English."""
+    cause = "build-timeout" if error.timeout is not None else error.cause
+    return Problem(
+        str(error),
+        "environment",
+        plugin=error.plugin,
+        cause=cause,
+        detail=error.detail,
+    )
 
 
 def wrong_system(plugin: Plugin, system: str) -> Problem | None:

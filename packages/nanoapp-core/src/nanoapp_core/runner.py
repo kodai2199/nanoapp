@@ -2407,6 +2407,16 @@ class Runner:
                 ):
                     if run.worker is not None:
                         run.worker.kill()
+            if (
+                run is not None
+                and run.reached
+                and not run.ending
+                and not run.finished.is_set()
+            ):
+                # an abandoned run: the model left its phases before the experiment's
+                # end was heard, so nobody claimed the ending; whoever waits for the
+                # run is let go, with no result
+                run.finished.set()
             self._close_resources()
             self._resources_closed.wait(_CLOSE_WAIT)
             self._io.close(5.0)

@@ -1013,6 +1013,37 @@ def test_a_forced_abandon_does_not_wait_for_a_kill_that_never_returns(
     b.rc.close(WAIT)
 
 
+def test_a_forced_abandon_whose_kill_comes_late_leaves_no_thread_waiting_for_the_run(
+    control, monkeypatch
+):
+    """The loan is reclaimed before the experiment's process dies: the model has left the
+    run's phases by then, hears no end of the body and never claims the ending, so the
+    runner's run is never finished. The thread that waits for it must not wait for ever."""
+    b, hang = _hanging_run(control, monkeypatch)
+    finisher = b.rc._go.finisher
+    assert finisher is not None and finisher.is_alive()
+    parked, real_overdue = threading.Event(), Runner._kill_overdue
+    monkeypatch.setattr(
+        Runner,
+        "_kill_overdue",
+        lambda self, run: (parked.wait(WAIT), real_overdue(self, run)),
+    )
+    stuck, real = threading.Event(), Runner.kill_experiment
+    monkeypatch.setattr(Runner, "kill_experiment", lambda self: stuck.wait(WAIT))
+    monkeypatch.setattr(runcontrol, "_FORCE_WAIT", 0.3)
+    assert b.rc.abandon("left", force=True) is True
+    assert b.spy.reclaims == ["left"] and not b.rig.view().lent  # before the kill
+    runner = b.rc._go.runner
+    parked.set()  # now the process dies, with the model past listening
+    stuck.set()
+    finisher.join(WAIT)
+    alive = finisher.is_alive()
+    assert real(runner)
+    hang.set()
+    b.rc.close(WAIT)
+    assert not alive, "the finisher still waits for a run that nobody will finish"
+
+
 def test_a_start_after_the_close_is_refused_with_the_code_closed(control):
     """The refusal is structured: a code the window turns into words, not a sentence."""
     b = control()

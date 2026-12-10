@@ -13,11 +13,11 @@ import sys
 from pathlib import Path
 
 import pytest
-from nanoapp_core import bench, errors
-from nanoapp_core import runner as runner_module
-from nanoapp_core.errors import Refused
-from nanoapp_core.runner import Runner, RunSettings, SaveTo
+
+from nanoapp_core import bench, errors, runner as runner_module
 from nanoapp_core.runstate import RunResult, RunState
+from nanoapp_core.runner import SaveTo, Runner, RunSettings
+from nanoapp_core.errors import Refused
 from nanoapp_sdk.transport.protocol import RemoteError
 
 HERE = Path(__file__).resolve().parent

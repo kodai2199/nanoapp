@@ -10,10 +10,9 @@ import uuid
 from pathlib import Path
 
 import pytest
+
 from nanoapp_core.record import Inputs, read_record
-from nanoapp_core.runstate import (
-    RunResult,  # noqa: F401  (the CLI's own exit codes are asserted)
-)
+from nanoapp_core.runstate import RunResult  # noqa: F401  (the CLI's own exit codes are asserted)
 
 
 def load(name, filename):

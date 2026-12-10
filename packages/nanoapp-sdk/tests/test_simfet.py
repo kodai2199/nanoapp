@@ -4,6 +4,7 @@ import math
 from dataclasses import replace
 
 import pytest
+
 from nanoapp_sdk import testing
 from nanoapp_sdk.tooling.simfet import FetModel, drain_current, gate_current
 

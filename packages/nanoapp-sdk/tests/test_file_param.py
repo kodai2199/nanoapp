@@ -4,6 +4,7 @@ import base64
 import hashlib
 
 import pytest
+
 from nanoapp_sdk import (
     DeclarationError,
     File,

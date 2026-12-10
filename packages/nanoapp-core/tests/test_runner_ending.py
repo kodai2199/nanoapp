@@ -15,13 +15,13 @@ import time
 from pathlib import Path
 
 import pytest
-from nanoapp_core import errors, table
-from nanoapp_core import runner as runner_module
-from nanoapp_core.actor import Actor
-from nanoapp_core.errors import Refused
+
+from nanoapp_core import errors, runner as runner_module, table
 from nanoapp_core.instruments import InstrumentLost
-from nanoapp_core.runner import SaveTo
+from nanoapp_core.actor import Actor
 from nanoapp_core.runstate import MadeSafe, RunState, WorkerUp
+from nanoapp_core.runner import SaveTo
+from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk.transport.protocol import RemoteError
 

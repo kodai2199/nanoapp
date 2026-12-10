@@ -1,6 +1,7 @@
 """M6.4 review: the walk and make_safe, on fake links, with a read-back that lies."""
 
 import pytest
+
 from nanoapp_sdk import DeclarationError, LimitError, kinds
 
 

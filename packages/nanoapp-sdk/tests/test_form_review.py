@@ -3,6 +3,7 @@
 import hashlib
 
 import pytest
+
 from nanoapp_sdk import (
     File,
     Param,

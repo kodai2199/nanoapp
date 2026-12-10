@@ -4,10 +4,12 @@ import sys
 import tomllib
 
 import pytest
+
 from nanoapp_sdk import ParameterError, kinds
-from nanoapp_sdk.declare.params import check_values
+
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.tooling.manifest import BEGIN, END, ManifestError
+from nanoapp_sdk.declare.params import check_values
 
 AUTHOR_PART = """\
 [project]

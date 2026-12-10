@@ -11,11 +11,10 @@ from types import SimpleNamespace
 import pytest
 from nanoapp_core import cli, environments, formcheck, plugins
 from nanoapp_core.bench import Bench
-from nanoapp_core.errors import RunRefused
 from nanoapp_core.plugins import Plugin
 from nanoapp_core.runcontrol import Request
+from nanoapp_core.errors import RunRefused
 from nanoapp_sdk.tooling.manifest import RoleSpec
-
 from tests.entry_support import experiment_entry
 
 HERE = Path(__file__).resolve().parent

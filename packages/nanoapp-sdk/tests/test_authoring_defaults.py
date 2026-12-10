@@ -1,7 +1,8 @@
 """H2a: labels default to the readable name; the top-level names authors meet."""
 
-import nanoapp_sdk
 import pytest
+
+import nanoapp_sdk
 from nanoapp_sdk import Column, Layout, Param, Runs, analysis, experiment, kinds
 from nanoapp_sdk.declare.form import layout_parts
 

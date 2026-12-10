@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+
 from nanoapp_core import tidy
 from nanoapp_core.datafolder import DataFolder, Settings
 from nanoapp_core.record import RECORD_FORMAT, RUN_FILE, read_json, write_json

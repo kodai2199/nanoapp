@@ -9,8 +9,11 @@ import importlib
 from pathlib import Path
 
 import pytest
+
 from nanoapp_sdk import testing
+
 from nanoapp_sdk.runtime import engine as _engine
+
 from nanoapp_sdk.runtime import run as _run
 
 MODULES = [

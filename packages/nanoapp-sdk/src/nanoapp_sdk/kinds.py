@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 
 from nanoapp_sdk.tooling.manifest_model import KindSpec
-
 from ._text import check_text
 from .errors import DeclarationError, LimitError
 

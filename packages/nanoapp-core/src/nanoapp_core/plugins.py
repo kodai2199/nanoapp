@@ -14,6 +14,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from nanoapp_core.languages import APP_LANGUAGES, DEFAULT_LANGUAGE
+
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.tooling.manifest import (
     AnalysisSpec,
@@ -21,8 +23,6 @@ from nanoapp_sdk.tooling.manifest import (
     ExperimentSpec,
     RoleSpec,
 )
-
-from nanoapp_core.languages import APP_LANGUAGES, DEFAULT_LANGUAGE
 
 __all__ = [
     "Note",

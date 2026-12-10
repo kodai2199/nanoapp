@@ -14,6 +14,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
+
 from nanoapp_sdk import driver, kinds
 from nanoapp_sdk.runtime.engine import Link
 from nanoapp_sdk.transport.driver_dispatch import (

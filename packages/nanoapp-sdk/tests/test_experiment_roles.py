@@ -3,6 +3,7 @@
 import typing
 
 import pytest
+
 from nanoapp_sdk import (
     DeclarationError,
     File,

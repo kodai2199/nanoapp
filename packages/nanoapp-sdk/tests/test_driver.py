@@ -1,6 +1,7 @@
 """F11: a class marked with @driver, and every way to mark it wrongly."""
 
 import pytest
+
 from nanoapp_sdk import DeclarationError, driver, kinds
 from nanoapp_sdk.declare.driver import DriverSpec
 

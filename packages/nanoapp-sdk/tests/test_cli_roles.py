@@ -1,6 +1,7 @@
 """``nanoapp_sdk run --role`` with optional and list roles."""
 
 import pytest
+
 from nanoapp_sdk.tooling.cli import main
 
 PROJECT = """\

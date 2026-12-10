@@ -3,7 +3,9 @@
 import json
 
 import pytest
+
 from nanoapp_sdk import DeclarationError, Param, Settings, kinds
+
 from nanoapp_sdk.tooling import manifest
 
 

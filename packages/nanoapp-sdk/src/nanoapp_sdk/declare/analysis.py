@@ -6,6 +6,7 @@ import json
 import math
 from dataclasses import dataclass, field
 
+from nanoapp_sdk.errors import DeclarationError, ParameterError
 from nanoapp_sdk.declare._signature import (
     arguments_after_run,
     checked_name,
@@ -22,7 +23,6 @@ from nanoapp_sdk.declare.experiment import (
     log_columns_of,
 )
 from nanoapp_sdk.declare.params import Param, _check_folding, _check_when
-from nanoapp_sdk.errors import DeclarationError, ParameterError
 
 __all__ = ["AnalysisSpec", "InputRun", "Runs", "Segment", "analysis"]
 

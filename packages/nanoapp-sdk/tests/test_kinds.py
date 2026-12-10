@@ -1,6 +1,7 @@
 """F6 to F10: kinds, limits around the driver's code, and the safe state after every ending."""
 
 import pytest
+
 from nanoapp_sdk import (
     LimitError,
     Param,

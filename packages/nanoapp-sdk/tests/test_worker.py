@@ -16,11 +16,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+
 from nanoapp_sdk import __version__, driver, kinds, testing
-from nanoapp_sdk.runtime.engine import Result
+
 from nanoapp_sdk.tooling import manifest
-from nanoapp_sdk.transport.driver_dispatch import READINGS_EVERY
+from nanoapp_sdk.runtime.engine import Result
 from nanoapp_sdk.transport.protocol import PROTOCOL, Channel, RemoteError, decode
+from nanoapp_sdk.transport.driver_dispatch import READINGS_EVERY
 from nanoapp_sdk.transport.run_dispatch import _StreamSink
 
 WAIT = 5  # seconds: far more than anything here needs

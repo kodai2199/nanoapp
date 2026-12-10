@@ -28,6 +28,7 @@ from __future__ import annotations
 import inspect
 
 from nanoapp_sdk._text import check_text
+from nanoapp_sdk.errors import DeclarationError, ParameterError
 from nanoapp_sdk.declare.experiment import (
     Layout,
     LayoutError,
@@ -36,7 +37,6 @@ from nanoapp_sdk.declare.experiment import (
     log_columns_of,
 )
 from nanoapp_sdk.declare.params import _matches, check_value
-from nanoapp_sdk.errors import DeclarationError, ParameterError
 
 
 class PluginError(Exception):

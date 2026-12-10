@@ -21,6 +21,7 @@ from nanoapp_core.environments import (
     reset_outside,
 )
 
+
 HEX = re.compile(r"plug-[0-9a-f]{12}")
 
 needs_uv = pytest.mark.skipif(shutil.which("uv") is None, reason="uv is not installed")

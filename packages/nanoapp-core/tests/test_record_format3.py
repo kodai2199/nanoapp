@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import pytest
+
 from nanoapp_core import export as export_module
 from nanoapp_core.datafolder import DataFolder, last_parameters, set_notes
 from nanoapp_core.record import (

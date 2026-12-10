@@ -1,18 +1,18 @@
 """M6.4 step 10 fix d: a hidden field's check problem is dropped; one layout per run."""
 
 from nanoapp_sdk import (
+    driver,
     Layout,
     Param,
     Roles,
     Settings,
-    driver,
     experiment,
     kinds,
     testing,
 )
-from nanoapp_sdk.declare.form import collect_form, run_check
 from nanoapp_sdk.runtime.control import Control
 from nanoapp_sdk.runtime.engine import execute
+from nanoapp_sdk.declare.form import collect_form, run_check
 
 
 class DC(kinds.Kind):

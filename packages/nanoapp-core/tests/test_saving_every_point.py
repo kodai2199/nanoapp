@@ -9,8 +9,8 @@ import time
 from pathlib import Path
 
 from nanoapp_core import table
-from nanoapp_core.runner import SaveTo
 from nanoapp_core.runstate import RunState
+from nanoapp_core.runner import SaveTo
 
 HERE = Path(__file__).resolve().parent
 

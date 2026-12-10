@@ -1,9 +1,10 @@
 """M6: text for people in several languages, and ``Column`` with a label."""
 
 import pytest
+
 from nanoapp_sdk import Column, DeclarationError, Param, driver, experiment, kinds
-from nanoapp_sdk._text import plain
 from nanoapp_sdk.tooling import manifest
+from nanoapp_sdk._text import plain
 
 PYPROJECT = """\
 [project]

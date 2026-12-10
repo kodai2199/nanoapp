@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core.names import (
+    plain_text,
     SystemFolders,
     folder_name,
     free_name,
     natural_key,
-    plain_text,
     run_folder_name,
     system_folders,
     unique_folder,

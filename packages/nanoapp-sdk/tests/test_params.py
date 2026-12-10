@@ -3,6 +3,7 @@
 import math
 
 import pytest
+
 from nanoapp_sdk import DeclarationError, Param, ParameterError
 from nanoapp_sdk.declare.params import check_value, check_values
 

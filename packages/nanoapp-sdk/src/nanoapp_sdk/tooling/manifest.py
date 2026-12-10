@@ -15,9 +15,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from nanoapp_sdk.declare.experiment import Map, Plot
 from nanoapp_sdk.errors import DeclarationError
-from nanoapp_sdk.tooling import strings
 from nanoapp_sdk.tooling.manifest_model import (
     FORMAT,
     AnalysisSpec,
@@ -32,6 +30,8 @@ from nanoapp_sdk.tooling.manifest_model import (
     Spec,
     spec_from_data,
 )
+from nanoapp_sdk.declare.experiment import Map, Plot
+from nanoapp_sdk.tooling import strings
 
 __all__ = [
     "BEGIN",

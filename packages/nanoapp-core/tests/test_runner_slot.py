@@ -8,8 +8,8 @@ import threading
 from pathlib import Path
 
 import pytest
-from nanoapp_core import actor as actor_module
-from nanoapp_core import runner as runner_module
+
+from nanoapp_core import actor as actor_module, runner as runner_module
 from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import Phase, RunState, StopRequested
 

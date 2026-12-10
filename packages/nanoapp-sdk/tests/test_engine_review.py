@@ -2,10 +2,11 @@
 one channel bound once, hidden parameters as None, kinds matched by name."""
 
 import pytest
+
 from nanoapp_sdk import (
     DeclarationError,
-    Param,
     ParameterError,
+    Param,
     Roles,
     driver,
     experiment,

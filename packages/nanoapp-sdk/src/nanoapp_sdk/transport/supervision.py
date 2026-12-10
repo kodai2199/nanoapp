@@ -11,13 +11,10 @@ import time
 import traceback
 
 from nanoapp_sdk import __version__
-from nanoapp_sdk.errors import Aborted, ParameterError
 from nanoapp_sdk.runtime.engine import (
     _SDK_FOLDER,
     _run_error,
 )
-from nanoapp_sdk.tooling.manifest import describe
-from nanoapp_sdk.tooling.strings import translated
 from nanoapp_sdk.transport.protocol import (
     PROTOCOL,
     Channel,
@@ -25,6 +22,9 @@ from nanoapp_sdk.transport.protocol import (
     RemoteError,
     decode,
 )
+from nanoapp_sdk.errors import Aborted, ParameterError
+from nanoapp_sdk.tooling.manifest import describe
+from nanoapp_sdk.tooling.strings import translated
 
 ALIVE_EVERY = 0.2  # fewest seconds between two ``run.alive`` notices
 _HELD_BEAT = 0.25  # while held, how often the watcher looks (a little over ALIVE_EVERY)

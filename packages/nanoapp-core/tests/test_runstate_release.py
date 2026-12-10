@@ -4,6 +4,7 @@ listeners run (`by_listener`), what `holds` and `contended` say, and when `Freed
 from __future__ import annotations
 
 import pytest
+
 from nanoapp_core import runstate as rs
 from nanoapp_core.runstate import Denied, Machine, Phase, Reply, transition
 

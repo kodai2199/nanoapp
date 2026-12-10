@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
+
 from nanoapp_core.runstate import RunState
 
 _spec = importlib.util.spec_from_file_location(

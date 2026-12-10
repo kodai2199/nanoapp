@@ -7,6 +7,7 @@ something has *not* happened, so a slow machine cannot make a test fail.
 import threading
 
 import pytest
+
 from nanoapp_sdk import Aborted, ParameterError, driver, experiment, kinds, testing
 from nanoapp_sdk.runtime import control as _control
 from nanoapp_sdk.runtime.control import Control

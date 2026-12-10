@@ -11,6 +11,7 @@ import threading
 import time
 
 import pytest
+
 from nanoapp_sdk import (
     Param,
     ParameterError,
@@ -20,10 +21,10 @@ from nanoapp_sdk import (
     kinds,
     testing,
 )
-from nanoapp_sdk.declare.analysis import InputRun, Segment
-from nanoapp_sdk.tooling.cli import main
 from nanoapp_sdk.transport import protocol as _protocol
 from nanoapp_sdk.transport.protocol import Channel, RemoteError
+from nanoapp_sdk.declare.analysis import InputRun, Segment
+from nanoapp_sdk.tooling.cli import main
 
 WAIT = 5
 

@@ -20,10 +20,10 @@ from datetime import datetime
 from pathlib import Path
 
 from nanoapp_sdk.declare.form import _check_each
-from nanoapp_sdk.declare.params import File, check_values, file_name_problem
+from nanoapp_sdk.transport.protocol import RemoteError
 from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.tooling.manifest import KindSpec
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.declare.params import File, check_values, file_name_problem
 
 from nanoapp_core import environments, names, plugins, table
 from nanoapp_core.actor import Actor, Lane, LaneEffectors
@@ -45,7 +45,6 @@ from nanoapp_core.record import (
 )
 from nanoapp_core.runstate import (
     FINAL,
-    RELEASE_STEPS,
     ArmGrace,
     BodyEnded,
     CallRouted,
@@ -63,6 +62,7 @@ from nanoapp_core.runstate import (
     Notify,
     Observed,
     PauseRequested,
+    RELEASE_STEPS,
     Reached,
     RecordClosed,
     ResumeRequested,
@@ -70,8 +70,8 @@ from nanoapp_core.runstate import (
     RunState,
     RunStatus,
     Signal,
-    StartEntered,
     StartFailed,
+    StartEntered,
     StartOver,
     StartRequested,
     StopRequested,

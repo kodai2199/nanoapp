@@ -10,6 +10,7 @@ import threading
 import time
 
 import pytest
+
 from nanoapp_sdk.transport import protocol as _protocol
 from nanoapp_sdk.transport.protocol import Channel, decode
 

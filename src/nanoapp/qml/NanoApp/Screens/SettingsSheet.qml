@@ -44,11 +44,9 @@ AppDialog {
     onSectionChanged: root.message = ""
 
     // Help cannot open over this sheet: F1 here opens the guide's page for Settings, when a guide ships.
-    Shortcut {
-        sequence: "F1"
-        autoRepeat: false
-        enabled: root.opened && Shell.guideFile !== ""
-        onActivated: Shell.openGuide("settings")  // lint-ok: a guide page name, not shown
+    AppActions {
+        enabled: root.opened
+        actions: [{ id: "guide", key: "F1", silent: true, global: true, enabled: Shell.guideFile !== "", run: () => Shell.openGuide("settings") }] // lint-ok: a guide page name, not shown
     }
 
     AppMessage {

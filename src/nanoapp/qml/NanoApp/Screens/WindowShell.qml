@@ -143,6 +143,7 @@ Item {
                         }
                         OverviewScreen {
                             id: overview
+                            windowActions: root.win.actions
                             anchors.fill: parent
                             visible: root.win.inProject && Shell.section === "overview"
                             prevItem: nav.lastTop
@@ -158,6 +159,7 @@ Item {
                         }
                         BenchScreen {
                             id: bench
+                            windowActions: root.win.actions
                             anchors.fill: parent
                             visible: root.win.inProject && Shell.section === "bench"
                             prevItem: nav.lastTop
@@ -171,6 +173,7 @@ Item {
                         }
                         RunsScreen {
                             id: runsScreen
+                            windowActions: root.win.actions
                             anchors.fill: parent
                             visible: root.win.inProject && Shell.section === "runs"
                             prevItem: nav.lastTop
@@ -189,6 +192,7 @@ Item {
 
                             ExperimentsScreen {
                                 id: experiments
+                                windowActions: root.win.actions
                                 prevItem: nav.lastTop
                                 nextItem: nav.firstFoot
                                 onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
@@ -200,6 +204,7 @@ Item {
 
                                 ExperimentPage {
                                     id: experimentPage
+                                    windowActions: root.win.actions
                                     anchors.fill: parent
                                     prevItem: nav.lastTop
                                     nextItem: nav.firstFoot

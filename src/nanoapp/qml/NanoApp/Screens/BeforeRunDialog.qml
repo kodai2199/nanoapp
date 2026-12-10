@@ -45,11 +45,12 @@ AppDialog {
     }
 
     // Ctrl+Enter: the key the page starts with. The dialog is a popup, so the page never hears it.
-    Shortcut {
-        sequences: ["Ctrl+Return", "Ctrl+Enter"]
-        autoRepeat: false
+    AppActions {
         enabled: root.opened
-        onActivated: root.accept()
+        actions: [
+            { id: "accept", key: "Ctrl+Return", silent: true, global: true, run: () => root.accept() }, // lint-ok: a key sequence, not shown
+            { id: "accept-keypad", key: "Ctrl+Enter", silent: true, global: true, run: () => root.accept() } // lint-ok: a key sequence, not shown
+        ]
     }
 
     AppLabel {

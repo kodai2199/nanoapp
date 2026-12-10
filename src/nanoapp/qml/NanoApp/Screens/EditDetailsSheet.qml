@@ -40,6 +40,12 @@ AppFormDialog {
         root.edit(row.folder, row.name ?? "", row.sample ?? "", row.notesAll ?? "")
     }
 
+    // Ctrl+Enter in the Notes field saves.
+    AppActions {
+        id: keys
+        actions: [{ id: "save", key: "Ctrl+Return", silent: true, run: () => root.save() }] // lint-ok: a key sequence, not shown
+    }
+
     function save() {
         if (!root.opened)
             return
@@ -98,13 +104,7 @@ AppFormDialog {
         label: qsTr("Notes")
         minLines: 3
         maxLines: 6
-        field.Keys.onPressed: event => {
-            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
-                if (!event.isAutoRepeat)
-                    root.save()
-                event.accepted = true
-            }
-        }
+        field.Keys.onPressed: event => { event.accepted = keys.handle(event) }
         Layout.fillWidth: true
     }
 }

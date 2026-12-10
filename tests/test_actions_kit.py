@@ -103,6 +103,84 @@ def test_a_disabled_kit_runs_nothing(show_window: Callable[..., Any]) -> None:
     assert item.property("finds") == 0
 
 
+PAGE = """
+    Item {
+        id: page
+        objectName: "page"
+        anchors.fill: parent
+        focus: true
+        property var log: []
+        property bool picked: false
+        readonly property var hintsNow: kit.hints
+        readonly property var problemsNow: kit.problems
+        Keys.onPressed: event => { event.accepted = kit.handle(event) }
+        AppActions {
+            id: outer
+            actions: [
+                { id: "back", key: "Esc", silent: true, run: () => {} },
+                { id: "s1", key: "1", silent: true, run: () => {} },
+                { id: "s2", key: "2", silent: true, run: () => {} }
+            ]
+        }
+        AppActions {
+            id: kit
+            inherit: outer
+            set: "x"
+            actions: [
+                { id: "start", key: "Ctrl+Return", silent: true, run: () => page.log.push("start") },
+                { id: "queue", key: "Ctrl+Shift+Return", silent: true, run: () => page.log.push("queue") },
+                { id: "all", key: "A", label: "all", run: () => page.log.push("all") },
+                { id: "analyse", key: "Shift+A", label: "analyse", run: () => page.log.push("analyse") },
+                { id: "compare", key: "C", label: "compare", enabled: page.picked, shown: true, run: () => page.log.push("compare") }
+            ]
+            sets: ({ "x": [{ ids: ["back"], label: "up" }, "all", "analyse", "compare", { ids: ["s1", "s2"], label: "sections" }] })
+        }
+    }
+"""
+
+
+def test_a_set_names_the_actions_of_the_window_around_under_its_own_label(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(PAGE)
+    item = shown.find("page")
+    assert item.property("problemsNow").toVariant() == []
+    hints = item.property("hintsNow").toVariant()
+    assert [h["label"] for h in hints] == [
+        "up",
+        "all",
+        "analyse",
+        "compare",
+        "sections",
+    ]
+    assert hints[0]["keys"] == [hints[0]["keys"][0]]
+    assert hints[4]["keys"] == ["1", "2"]
+
+
+def test_shift_counts_only_when_the_key_names_it_and_enter_is_return(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(PAGE)
+    item = shown.find("page")
+    ctrl_mod = Qt.KeyboardModifier.ControlModifier
+    shift = Qt.KeyboardModifier.ShiftModifier
+    shown.key(Qt.Key.Key_A)
+    shown.key(Qt.Key.Key_A, shift)
+    shown.key(Qt.Key.Key_Return, ctrl_mod)
+    shown.key(Qt.Key.Key_Enter, ctrl_mod)
+    shown.key(Qt.Key.Key_Return, ctrl_mod | shift)
+    # "C" is told even when it does not work: a key that is off passes.
+    shown.key(Qt.Key.Key_C)
+    assert list(item.property("log").toVariant()) == [
+        "all",
+        "analyse",
+        "start",
+        "start",
+        "queue",
+    ]
+    assert "compare" in [h["label"] for h in item.property("hintsNow").toVariant()]
+
+
 def test_the_declaration_has_one_problem_per_orphan(
     show_window: Callable[..., Any],
 ) -> None:
@@ -142,33 +220,17 @@ MAIN = Path(__file__).resolve().parent.parent / "src" / "nanoapp" / "qml" / "Nan
 
 
 def test_no_screen_declares_a_hint_outside_the_kit() -> None:
-    """A hint literal (`keys:` with `label:`) lives in `AppActions` sets and nowhere else: the screens
-    named here still build their own and leave when their keys move onto actions."""
-    waived = {
-        "Screens/BenchScreen.qml",
-        "Screens/ExperimentPage.qml",
-        "Screens/ExperimentsScreen.qml",
-        "Screens/OverviewScreen.qml",
-        "Screens/RunsScreen.qml",
-        "Dev/Gallery.qml",
-    }
-    pattern = re.compile(r"\{\s*keys:\s*[^}]*\blabel:")
-    found = {
-        path.relative_to(MAIN).as_posix()
-        for path in MAIN.rglob("*.qml")
-        if pattern.search(path.read_text(encoding="utf-8"))
-        and path.name
-        not in (
-            "AppActions.qml",
-            "Main.qml",
-            "WindowShell.qml",
-            "WindowActions.qml",
-            "Overlays.qml",
-        )
-    }
-    assert found <= waived, (
-        f"hint literals outside AppActions: {sorted(found - waived)}"
-    )
+    """A hint literal (`keys:` with `label:`) is the keys of a list or a widget that handles them
+    itself, and says so (`by:`); a key of an action is told from the action (`ids:` or its id)."""
+    pattern = re.compile(r"\{\s*keys:[^}]*\}")
+    found = []
+    for path in MAIN.rglob("*.qml"):
+        if path.name in ("AppActions.qml", "Gallery.qml"):
+            continue
+        for literal in pattern.findall(path.read_text(encoding="utf-8")):
+            if "label:" in literal and "by:" not in literal:
+                found.append(f"{path.relative_to(MAIN).as_posix()}: {literal}")
+    assert found == [], f"hint literals that no list handles: {found}"
 
 
 def test_the_window_files_declare_only_list_owned_hint_literals() -> None:
@@ -192,3 +254,101 @@ def test_the_windows_hints_are_made_from_its_actions(start_app: Start) -> None:
     assert [h["keys"] for h in hints] == [[ctrl_cap("U")], [ctrl_cap("F")]]
     ctrl(app, key.Key_U)  # the hinted key does what it says
     app.wait_until(lambda: open_state(app, "newUserDialog"), "the new user dialog")
+
+
+STRICT = """
+Item {
+    id: page
+    objectName: "page"
+    anchors.fill: parent
+    focus: true
+    property var log: []
+    readonly property var problemsNow: kit.problems
+    Keys.onPressed: event => { event.accepted = kit.handle(event) }
+    AppActions {
+        id: kit
+        set: "x"
+        actions: [
+            { id: "pause", key: "Space", label: "pause", run: () => page.log.push("pause") },
+            { id: "start", key: "Ctrl+Return", label: "start", run: () => page.log.push("start") },
+            { id: "queue", key: "Ctrl+Shift+Return", label: "queue", enabled: false, shown: true, run: () => page.log.push("queue") },
+            { id: "stop", key: "Ctrl+.", label: "stop", run: () => page.log.push("stop") },
+            { id: "go", key: "Enter", label: "go", run: () => page.log.push("go") }
+        ]
+        sets: ({ "x": ["pause", "start", "queue", "stop", "go"] })
+    }
+}
+"""
+
+
+def test_shift_counts_for_space_and_not_for_punctuation(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(STRICT)
+    item = shown.find("page")
+    shift = Qt.KeyboardModifier.ShiftModifier
+    shown.key(Qt.Key.Key_Space, shift)
+    assert list(item.property("log").toVariant()) == []
+    shown.key(Qt.Key.Key_Space)
+    shown.key(Qt.Key.Key_Period, Qt.KeyboardModifier.ControlModifier | shift)
+    assert list(item.property("log").toVariant()) == ["pause", "stop"]
+
+
+def test_a_disabled_shift_action_absorbs_its_key(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(STRICT)
+    item = shown.find("page")
+    ctrl_mod = Qt.KeyboardModifier.ControlModifier
+    shift = Qt.KeyboardModifier.ShiftModifier
+    shown.key(Qt.Key.Key_Return, ctrl_mod | shift)
+    assert list(item.property("log").toVariant()) == []
+    shown.key(Qt.Key.Key_Return, ctrl_mod)
+    assert list(item.property("log").toVariant()) == ["start"]
+
+
+def test_enter_is_a_key_name_and_an_unreadable_name_is_a_problem(
+    show_window: Callable[..., Any], load_qml: Callable[..., Any]
+) -> None:
+    shown = show_window(STRICT)
+    item = shown.find("page")
+    assert item.property("problemsNow").toVariant() == []
+    shown.key(Qt.Key.Key_Return)
+    shown.key(Qt.Key.Key_Enter)
+    assert list(item.property("log").toVariant()) == ["go", "go"]
+    kit = load_qml(
+        "import QtQuick\nimport NanoApp.Controls\n"
+        'AppActions { objectName: "kit"; set: "x"; actions: ['
+        '{ id: "a", key: "Ctrl+Bogus", silent: true, run: () => {} }]; '
+        'sets: ({ "x": [] }) }'
+    )
+    assert kit.property("problems").toVariant() == [
+        "a: its key Ctrl+Bogus is not a key"
+    ]
+
+
+SHARED = """
+Item {
+    id: page
+    objectName: "page"
+    anchors.fill: parent
+    focus: true
+    property var log: []
+    Keys.onPressed: event => { event.accepted = kit.handle(event) }
+    AppActions {
+        id: kit
+        actions: [
+            { id: "off", key: "Shift+A", silent: true, enabled: false, run: () => page.log.push("off") },
+            { id: "on", key: "Shift+A", silent: true, run: () => page.log.push("on") }
+        ]
+    }
+}
+"""
+
+
+def test_a_disabled_shift_action_does_not_shadow_an_enabled_one_on_its_key(
+    show_window: Callable[..., Any],
+) -> None:
+    shown = show_window(SHARED)
+    shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ShiftModifier)
+    assert list(shown.find("page").property("log").toVariant()) == ["on"]

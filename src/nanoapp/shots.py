@@ -1199,6 +1199,15 @@ def _arrived(plot: dict, points: int) -> bool:
     return plot["feed"].count == points
 
 
+def _draw_plots(run) -> None:  # noqa: ANN001
+    """Make every curve draw what it holds now. A feed redraws on a timer (ten times a second at most),
+    so with the points in, a curve may still show its earlier line and marks, and a family's others
+    wait for the next tick to take the axes the last curve moved: the picture caught between."""
+    for plot in run.plots:
+        for feed in (plot["feed"], *(s["feed"] for s in plot["series"])):
+            feed.flush()
+
+
 def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  # noqa: ANN001
     """Wait for what a step of a run view starts: the section and its offers, the page (the
     experiment open and the fake's run, points, log and queue told), the leaving question,
@@ -1238,6 +1247,7 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
             lambda: all(_arrived(p, scene.view.points) for p in run.plots),
             "the points did not arrive",
         )
+        _draw_plots(run)
         _wait(lambda: _map_drawn(window, run), "the map did not draw its cells")
         _wait(
             lambda: bridges.queue.waiting == scene.queue.waiting,

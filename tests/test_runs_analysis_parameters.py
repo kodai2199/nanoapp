@@ -310,7 +310,7 @@ def test_the_card_reads_the_labels_values_and_groups_in_english(
 ) -> None:
     screen = card(runs_screen(written))
     assert texts(screen, "parameterLabel") == LABELS["en"]
-    assert texts(screen, "parameterValue") == ["5", "auto", "–", "1", "10"]
+    assert texts(screen, "parameterValue") == ["5", "Auto", "–", "1", "10"]
     assert texts(screen, "parameterUnit") == ["mm", "nF/m2"]
     assert texts(screen, "groupHeading") == ["Device"]
     assert "undefined" not in " ".join(texts(screen, "parameterValue"))
@@ -419,13 +419,13 @@ def test_the_list_row_of_an_analysis_uses_the_declared_labels(rig: Any) -> None:
     analysis_run(project.project / "ana")
     project.reload()
     (row,) = project.runs.rows
-    assert row["parameters"] == "Fit window (points) = 5, Regime = auto"
+    assert row["parameters"] == "Fit window (points) = 5, Regime = Auto"
     assert [v["label"] for v in row["values"]][:2] == ["Fit window (points)", "Regime"]
     project.runs._context.language = "it"
     project.runs.relabel()
     project.reload()
     (row,) = project.runs.rows
-    assert row["parameters"] == "Finestra del fit (punti) = 5, Regime = auto"
+    assert row["parameters"] == "Finestra del fit (punti) = 5, Regime = Automatico"
 
 
 def test_the_filter_finds_an_analysis_by_a_declared_label(rig: Any) -> None:

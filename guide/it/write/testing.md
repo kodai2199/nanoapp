@@ -13,7 +13,7 @@ Basta mettere `test_iv_curve.py` nella cartella del plugin: `pytest` esegue tutt
 `test_`.
 
 ```python
---8<-- "plugins/iv-curve/test_iv_curve.py"
+--8<-- "guide/code/first-experiment/test_iv_curve.py"
 ```
 
 La funzione di supporto `sweep` collega il ruolo `smu` al canale `c` del source meter simulato, dove c’è un diodo, e
@@ -64,8 +64,8 @@ Un driver scritto apposta viene usato così com’è; `connect` però non viene 
 misura (`meter.connect("ADDR")`).
 
 Per vedere come si comporta l’esperimento davanti a un guasto si costruisce uno strumento finto a partire da
-`SimSourceMeter`. In `test_a_reading_over_the_limit_ends_the_sweep` il suo `measure_current` risponde sempre 1 A, e
-così già la prima lettura supera il limite. `meter.history` elenca tutte le coppie `(canale, volt)` richieste
+`SimSourceMeter`. In `test_a_reading_is_recorded_as_the_meter_gave_it` il suo `measure_current` risponde sempre 1 A, e
+così ogni punto contiene quel valore. `meter.history` elenca tutte le coppie `(canale, volt)` richieste
 dall’esperimento. Altri dettagli in [Un driver](driver.md#fake).
 
 ??? note "Dettagli: SimSourceMeter"
@@ -77,8 +77,8 @@ dall’esperimento. Altri dettagli in [Un driver](driver.md#fake).
 
 I test girano in tempo reale: `run.sleep` e `step_delay` aspettano davvero, e l’SDK non ha modo di accelerare
 l’orologio. Conviene quindi passare valori brevi con `params`, come `params={"settle": 0, "points": 5}`, e non
-toccare `step_delay`, a meno che il test non riguardi proprio quello. Nella curva IV `settle` vale 0,02 s, ed è per
-questo che la sua funzione di supporto passa `settle=0`.
+toccare `step_delay`, a meno che il test non riguardi proprio quello. Nella curva IV più completa di
+[Ferma, Pausa e tempo](pacing.md#iv-curve) `settle` vale 0,02 s, e un test che la esegue passa quindi `settle=0`.
 
 `elapsed`, la colonna che NanoApp aggiunge nell’app, non compare in `result.points`, quindi nei test non va
 verificata.

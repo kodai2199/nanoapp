@@ -1,9 +1,9 @@
 # Il primo esperimento
 
-Come primo esempio si scrive una curva IV: si imposta una tensione, si aspetta, si legge la corrente e si ripete per
+Come primo esempio si scrive una curva IV: si imposta una tensione, si legge la corrente e si ripete per
 un elenco di tensioni, mentre l’app disegna la corrente in funzione della tensione man mano che arrivano i punti.
-L’esperimento è una sola funzione, con una decina di righe di logica e otto idee: una cartella, una funzione, i
-parametri, un ruolo, le colonne, i grafici, un manifest e una esecuzione. I comandi di questa pagina si danno da un
+L’esperimento è una sola funzione, con un ciclo di quattro righe, e otto idee: una cartella, una funzione, i
+parametri, un ruolo, le colonne, i grafici, un manifest e un’esecuzione. I comandi di questa pagina si danno da un
 terminale aperto nella cartella del plugin e richiedono `uv` (si veda [Installare uv](index.md#uv)).
 
 ## Preparare la cartella {#folder}
@@ -16,33 +16,20 @@ cd iv-curve
 Nella cartella si crea `pyproject.toml`:
 
 ```toml
-[project]
-name = "iv-curve"
-version = "0.1.0"
-requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.6,<0.7"]
-
-[dependency-groups]
-dev = ["pytest>=8"]
-
-[tool.uv]
-package = false
-
-[tool.pytest.ini_options]
-pythonpath = ["."]
-
-[tool.nanoapp]
-entries = ["iv_curve:iv_curve"]
+--8<-- "guide/code/first-experiment/pyproject.toml:project"
 ```
 
 - `name` è il nome con cui l’app elenca il plugin.
-- `dependencies` raccoglie ciò che il plugin importa, cioè l’SDK, in una qualsiasi versione della serie 0.6.
+- `dependencies` raccoglie ciò che il plugin importa, cioè l’SDK, in una qualsiasi versione dell’intervallo scritto lì.
+- `[tool.uv.sources]` dice a `uv` da dove prendere l’SDK: dal suo repository su GitHub. La riga va tenuta
+  finché la versione che serve non è su PyPI; per usare invece una copia del repository sul proprio disco
+  si veda [L’SDK da una copia del repository](testing.md#sdk-checkout).
 - `dev` contiene ciò che serve solo a chi sviluppa il plugin: `pytest`.
 - `package = false` dice che la cartella contiene degli script e non un pacchetto da installare, mentre
   `pythonpath` permette a `pytest` di trovare il file.
 - `entries` indica che cosa offre il plugin: la funzione `iv_curve` del file `iv_curve.py`.
 
-Il comando `uv sync` scrive `uv.lock` e `.venv` e installa l’SDK e `pytest`. `uv.lock` va conservato insieme al
+Il comando `uv sync` scarica l’SDK, scrive `uv.lock` e `.venv` e installa l’SDK e `pytest`. `uv.lock` va conservato insieme al
 plugin, perché permette di ricostruire lo stesso ambiente su qualunque computer.
 
 ```sh
@@ -54,14 +41,14 @@ uv sync
 `iv_curve.py`:
 
 ```python
---8<-- "plugins/iv-curve/iv_curve.py:imports"
+--8<-- "guide/code/first-experiment/iv_curve.py:imports"
 
 
---8<-- "plugins/iv-curve/iv_curve.py:experiment"
+--8<-- "guide/code/first-experiment/iv_curve.py:experiment"
 ```
 
 Il decoratore `@experiment` contrassegna la funzione. Il suo primo argomento è sempre `run`, l’oggetto attraverso
-cui l’esperimento comunica con l’app mentre è in corso (punti, righe di registro, avanzamento); tutti gli altri
+cui l’esperimento comunica con l’app mentre è in corso, qui per registrare i punti; tutti gli altri
 argomenti sono parametri o strumenti.
 
 ## Parametri {#params}
@@ -105,7 +92,8 @@ per nome. Ogni valore può essere un numero, un testo o un booleano.
 verticale. Le altre disposizioni, assi logaritmici compresi, sono descritte in
 [Colonne e grafici dai parametri](layout.md).
 
-Come si fermano, si sospendono e si cadenzano le misure è spiegato in [Ferma, Pausa e tempo](pacing.md).
+Un’attesa tra i punti, una barra di avanzamento, righe di registro e un limite di corrente danno una curva IV
+più completa: [Ferma, Pausa e tempo](pacing.md#iv-curve).
 
 ## Manifest, esecuzione e app {#sync-run}
 
@@ -128,7 +116,7 @@ the manifest matches the code
 ```
 
 Ora `pyproject.toml` contiene, tra `# >>> nanoapp` e `# <<< nanoapp`, un blocco con nome, ruolo, colonne, grafico e
-i cinque parametri: è il manifest. Questo blocco è generato e non va modificato a mano.
+i tre parametri: è il manifest. Questo blocco è generato e non va modificato a mano.
 
 Il comando `run` esegue l’esperimento senza l’app, sul source meter simulato dell’SDK, quindi non tocca niente di
 reale. `--role smu=c` assegna al ruolo il canale `c` del source meter simulato, che è un diodo; `--set` cambia un

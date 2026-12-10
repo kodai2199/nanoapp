@@ -12,7 +12,7 @@
 Put `test_iv_curve.py` in the plugin folder; `pytest` runs every `test_` function in every `test_` file.
 
 ```python
---8<-- "plugins/iv-curve/test_iv_curve.py"
+--8<-- "guide/code/first-experiment/test_iv_curve.py"
 ```
 
 The helper `sweep` wires the role `smu` to channel `c` of the simulated source meter, a diode, so the
@@ -59,8 +59,8 @@ A role left out of `roles` is bound for you, and only some kinds can be:
 A list role takes a list of pairs: `roles={"sources": [(meter, "a"), (meter, "b")]}`. A driver you wrote is
 used as given; `connect` is not called, so call it before the run (`meter.connect("ADDR")`).
 
-To test a failure, build a fake on `SimSourceMeter`. In `test_a_reading_over_the_limit_ends_the_sweep` its
-`measure_current` always answers 1 A, so the first reading is over the limit. `meter.history` lists every
+To test a failure, build a fake on `SimSourceMeter`. In `test_a_reading_is_recorded_as_the_meter_gave_it` its
+`measure_current` always answers 1 A, so every point holds that value. `meter.history` lists every
 `(channel, volts)` the experiment asked for. See [A driver](driver.md#fake).
 
 ??? note "Details: SimSourceMeter"
@@ -72,7 +72,7 @@ To test a failure, build a fake on `SimSourceMeter`. In `test_a_reading_over_the
 
 Tests run in real time: `run.sleep` and `step_delay` really wait, and the SDK cannot speed the clock up.
 Pass short values through `params`, as `params={"settle": 0, "points": 5}`, and leave `step_delay` out unless
-the test is about it. The IV curve's `settle` is 0.02 s, so its helper passes `settle=0`.
+the test is about it. The fuller IV curve of [Stop, Pause and time](pacing.md#iv-curve) has a `settle` of 0.02 s, so a test of it passes `settle=0`.
 
 `elapsed`, the column NanoApp adds in the app, is not in `result.points`; do not assert on it.
 

@@ -146,7 +146,7 @@ modulo delle analisi a compilarlo.
 
 `nanoapp_sdk.device` mette a disposizione tre campi già pronti: `device.channel_length()` (m),
 `device.channel_width()` (m) e `device.oxide_capacitance()` (F/m²). Ciascuno è un `Param` con la sua unità, le
-etichette in inglese e in italiano e `remember="sample"`, raccolto sotto l’intestazione **Device**. L’argomento deve
+etichette in inglese e in italiano e `remember="sample"`, raccolto sotto l’intestazione **Dispositivo**. L’argomento deve
 chiamarsi come il campo (`channel_length`, `channel_width` o `oxide_capacitance`), e qualunque altro nome viene
 rifiutato. L’analisi della tensione di soglia li dichiara così:
 

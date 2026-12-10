@@ -1,7 +1,26 @@
 # Ferma, Pausa e tempo
 
 Che cosa succede quando l’utente preme **Ferma**{.ui} o **Pausa**{.ui}, e come si cadenzano le letture nel tempo. Gli
-esempi usano la curva IV del [primo esperimento](first-experiment.md).
+esempi usano la curva IV più completa qui sotto, che aggiunge a quella del [primo esperimento](first-experiment.md)
+un’attesa dopo ogni tensione, una barra di avanzamento, una riga di registro e un limite di corrente.
+
+## La curva IV più completa {#iv-curve}
+
+```python
+--8<-- "plugins/iv-curve/iv_curve.py:imports"
+
+
+--8<-- "plugins/iv-curve/iv_curve.py:experiment"
+```
+
+Quattro cose sono nuove, tutte nel ciclo e in due parametri in più:
+
+- `run.sleep(settle)` aspetta che lo strumento si assesti dopo ogni cambio di tensione. È un punto di controllo
+  ([più avanti](#checkpoints)).
+- `run.progress(n + 1, points)` dice all’app a che punto è la misura.
+- `run.log(...)` scrive una riga nel registro della misura.
+- `limit` è una corrente che la scansione non deve superare: il source meter non limita da sé la corrente, quindi
+  il ciclo controlla ogni lettura, la registra nel registro e si ferma con `break`. L’uscita torna comunque a 0 V.
 
 ## Quando agiscono Ferma e Pausa {#checkpoints}
 
@@ -46,7 +65,7 @@ numero di punti e di un’attesa. Il numero di punti è la durata divisa per l�
 lettura a 0 s e una alla fine. Va calcolato con `round` e non con `int` (`0.3 / 0.1` vale `2.9999999999999996`), e
 all’intervallo si dà un `min` nel suo `Param`, in modo che non possa valere zero. Con `run.progress(done, total)` si
 comunica all’app a che punto è la misura: `run.sweep` lo fa da sé, mentre un ciclo scritto a mano deve chiamarlo,
-come fa la curva IV. Ecco un frammento in cui `duration` e `interval` sono parametri in secondi, `smu` è un ruolo
+come fa la curva IV più completa. Ecco un frammento in cui `duration` e `interval` sono parametri in secondi, `smu` è un ruolo
 di tipo source meter e `i` l’unica colonna:
 
 ```python

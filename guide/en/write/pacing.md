@@ -1,7 +1,26 @@
 # Stop, Pause and time
 
 What happens when the user presses **Stop**{.ui} or **Pause**{.ui}, and how to pace readings in time. The examples use the
-IV curve of [your first experiment](first-experiment.md).
+fuller IV curve below, which adds to the one of [your first experiment](first-experiment.md) a wait after
+each voltage, a progress bar, a log line and a current limit.
+
+## The fuller IV curve {#iv-curve}
+
+```python
+--8<-- "plugins/iv-curve/iv_curve.py:imports"
+
+
+--8<-- "plugins/iv-curve/iv_curve.py:experiment"
+```
+
+Four things are new, all in the loop and in two more parameters:
+
+- `run.sleep(settle)` waits for the instrument to settle after each voltage change. It is a
+  checkpoint ([below](#checkpoints)).
+- `run.progress(n + 1, points)` tells the app how far the run is.
+- `run.log(...)` writes a line in the run's log.
+- `limit` is a current the sweep must not pass: the source meter does not limit the current by
+  itself, so the loop checks every reading, logs it and `break`s. The output still goes back to 0 V.
 
 ## Stop and Pause checkpoints {#checkpoints}
 

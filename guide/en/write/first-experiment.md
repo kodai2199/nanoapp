@@ -1,8 +1,8 @@
 # Your first experiment
 
-An IV curve: set a voltage, wait, read the current, repeat over a list of voltages. The app draws
-current against voltage as the points arrive. The experiment is one function with about ten lines of
-logic, and eight ideas: a folder, a function, parameters, a role, columns, plots, a manifest and a run. Commands
+An IV curve: set a voltage, read the current, repeat over a list of voltages. The app draws
+current against voltage as the points arrive. The experiment is one function with a loop of four lines,
+and eight ideas: a folder, a function, parameters, a role, columns, plots, a manifest and a run. Commands
 run in a terminal inside the plugin folder; `uv` must be installed ([A plugin is a folder](index.md#uv)).
 
 ## Make the folder {#folder}
@@ -15,33 +15,21 @@ cd iv-curve
 Create `pyproject.toml`:
 
 ```toml
-[project]
-name = "iv-curve"
-version = "0.1.0"
-requires-python = ">=3.11"
-dependencies = ["nanoapp-sdk>=0.6,<0.7"]
-
-[dependency-groups]
-dev = ["pytest>=8"]
-
-[tool.uv]
-package = false
-
-[tool.pytest.ini_options]
-pythonpath = ["."]
-
-[tool.nanoapp]
-entries = ["iv_curve:iv_curve"]
+--8<-- "guide/code/first-experiment/pyproject.toml:project"
 ```
 
 - `name` is how the app lists the plugin.
-- `dependencies` holds what the plugin imports: the SDK, any release of its 0.6 line.
+- `dependencies` holds what the plugin imports: the SDK, any release in the range written there.
+- `[tool.uv.sources]` says where `uv` gets the SDK from: its repository on GitHub. Keep the line
+  until the release you need is on PyPI; to use a copy of the repository on your disk instead, see
+  [The SDK from a checkout](testing.md#sdk-checkout).
 - `dev` holds what only the author needs: `pytest`.
 - `package = false` marks a folder of scripts, not a package to install. `pythonpath` lets `pytest`
   find the file.
 - `entries` names what the plugin offers: the function `iv_curve` in `iv_curve.py`.
 
-`uv sync` writes `uv.lock` and `.venv` and installs the SDK and `pytest`. Keep `uv.lock` with the
+`uv sync` fetches the SDK, writes `uv.lock` and `.venv` and installs the SDK and `pytest`. Keep `uv.lock`
+with the
 plugin: it rebuilds the same environment on every computer.
 
 ```sh
@@ -53,14 +41,14 @@ uv sync
 `iv_curve.py`:
 
 ```python
---8<-- "plugins/iv-curve/iv_curve.py:imports"
+--8<-- "guide/code/first-experiment/iv_curve.py:imports"
 
 
---8<-- "plugins/iv-curve/iv_curve.py:experiment"
+--8<-- "guide/code/first-experiment/iv_curve.py:experiment"
 ```
 
 `@experiment` marks the function. Its first argument is always `run`, the object that talks to the
-app while the experiment goes: points, log lines, progress. Every other argument is a parameter or
+app while the experiment goes; here it records the points. Every other argument is a parameter or
 an instrument.
 
 ## Parameters {#params}
@@ -101,7 +89,8 @@ number, a text or a boolean.
 `plots` lists the plots drawn during the run: `("v", "i")` puts `v` on the horizontal axis and `i` on
 the vertical. More layouts, logarithmic axes included: [Columns and plots from the parameters](layout.md).
 
-Stopping, pausing and timing a run: [Stop, Pause and time](pacing.md).
+Waiting between points, a progress bar, log lines and a current limit make a fuller IV curve:
+[Stop, Pause and time](pacing.md#iv-curve).
 
 ## Manifest, run, see it in the app {#sync-run}
 
@@ -124,7 +113,7 @@ the manifest matches the code
 ```
 
 `pyproject.toml` now has a block between `# >>> nanoapp` and `# <<< nanoapp` with the name, role,
-columns, plot and the five parameters: the manifest. It is generated: do not edit it.
+columns, plot and the three parameters: the manifest. It is generated: do not edit it.
 
 `run` executes the experiment with no app, on the SDK's simulated source meter, and touches nothing
 real. `--role smu=c` gives the role channel `c` of that meter, a diode; `--set` changes a parameter,

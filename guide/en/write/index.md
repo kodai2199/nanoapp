@@ -54,7 +54,7 @@ flowchart LR
 
 ## What is in the folder {#folder}
 
-The IV curve of this guide has five files:
+The IV curve of this guide ends up with five files; the first experiment needs the first two, and `uv.lock`:
 
 | File | What it is |
 |---|---|

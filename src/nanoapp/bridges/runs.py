@@ -23,7 +23,7 @@ from nanoapp_core import export as core_export
 from nanoapp_core import plugins as core_plugins
 from nanoapp_core import tidy
 from nanoapp_core.datafolder import DataFolder, RunSummary, User, is_run, set_notes
-from nanoapp_core.names import folder_name
+from nanoapp_core.names import folder_name, natural_key
 from nanoapp_core.record import (
     RUN_FILE,
     BenchSnapshot,
@@ -190,7 +190,10 @@ def _by_sample_text(by_sample: object, unit: object) -> str:
     if not isinstance(by_sample, Mapping):
         return ""
     return " \u00b7 ".join(
-        f"{sample}: {_with_unit(value, unit)}" for sample, value in by_sample.items()
+        f"{sample}: {_with_unit(value, unit)}"
+        for sample, value in sorted(
+            by_sample.items(), key=lambda one: natural_key(str(one[0]))
+        )
     )
 
 

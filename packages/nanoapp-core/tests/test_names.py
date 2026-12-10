@@ -13,6 +13,7 @@ from nanoapp_core.names import (
     SystemFolders,
     folder_name,
     free_name,
+    natural_key,
     run_folder_name,
     system_folders,
     unique_folder,
@@ -249,3 +250,8 @@ def test_plain_text_is_the_text_or_the_english_one():
     assert plain_text("Gate") == "Gate"
     assert plain_text({"en": "Gate", "it": "Porta"}) == "Gate"
     assert plain_text({"it": "Porta"}) == "" and plain_text(None) == ""
+
+
+def test_natural_key_reads_digits_as_numbers() -> None:
+    names = ["S10", "S2", "chip 1", "S1", "s3"]
+    assert sorted(names, key=natural_key) == ["chip 1", "S1", "S2", "s3", "S10"]

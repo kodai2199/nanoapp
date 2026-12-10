@@ -490,3 +490,31 @@ def test_the_card_shows_every_sample_s_value_in_full_at_the_smallest_window(
     )
     outer = frame.mapRectToScene(QRectF(0, 0, frame.width(), frame.height()))
     assert outer.contains(box)
+
+
+NEWEST_FIRST = [
+    *RECORDED[:2],
+    {
+        "name": "channel_length",
+        "value": None,
+        "unit": "m",
+        "by_sample": {"S10": 3e-05, "S2": 2e-05, "S1": 1e-05},
+    },
+    *RECORDED[3:],
+]
+
+
+def test_each_sample_s_value_comes_in_sample_order_on_the_card_and_the_row(
+    rig: Any,
+) -> None:
+    project: Rig = rig()
+    analysis_run(project.project / "ana", parameters=NEWEST_FIRST)
+    project.reload()
+    assert project.open(project.project / "ana") == []
+    want = "S1: 10 \u00b5m \u00b7 S2: 20 \u00b5m \u00b7 S10: 30 \u00b5m"
+    shown = by_name(project.runs.opened["parameters"])
+    assert shown["channel_length"]["text"] == want
+    assert shown["channel_length"]["shown"] == want
+    (row,) = project.runs.rows
+    listed = {v["name"]: v for v in row["values"]}
+    assert listed["channel_length"]["value"] == want

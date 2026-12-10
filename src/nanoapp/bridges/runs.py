@@ -22,7 +22,14 @@ from nanoapp_core import analyses as core_analyses
 from nanoapp_core import export as core_export
 from nanoapp_core import plugins as core_plugins
 from nanoapp_core import tidy
-from nanoapp_core.datafolder import DataFolder, RunSummary, User, is_run, set_notes
+from nanoapp_core.datafolder import (
+    DataFolder,
+    RunSummary,
+    User,
+    is_run,
+    name_parts_of,
+    set_notes,
+)
 from nanoapp_core.names import folder_name, natural_key
 from nanoapp_core.record import (
     RUN_FILE,
@@ -36,7 +43,7 @@ from nanoapp_core.table import StoredRun, open_run
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges import trash as system_trash
-from nanoapp.bridges._text import group_name, in_language
+from nanoapp.bridges._text import analysis_name, group_name, in_language
 from nanoapp.bridges.base import Bridge, action, one_line, refusal, state
 from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.finder import fold
@@ -337,7 +344,7 @@ def _row(
         "when": summary.started,
         "experiment": in_language(summary.experiment, language),
         "kind": summary.kind,  # "experiment", or "analysis" (the list marks it)
-        "name": summary.name,
+        "name": analysis_name(summary.name, summary.name_parts, language),
         "sample": summary.sample,
         "parameters": ", ".join(
             f"{labels.get(name, name)} = {_shown(value, unit, summary.by_sample.get(name))}"
@@ -384,6 +391,8 @@ def _haystack(
     labels = declared.get(_labels_of(summary, language)) or {}
     texts = [
         summary.name,
+        analysis_name(summary.name, summary.name_parts, language),
+        *_texts(summary.name_parts.get("name", "")),  # the analysis, in each language
         summary.sample,
         *_texts(summary.experiment),
         summary.notes,
@@ -499,6 +508,9 @@ def _analyses_of(folder: Path, within: Path | None) -> list[dict[str, Any]]:
             "folder": str(summary.folder),
             "experiment": summary.experiment,
             "name": summary.name,
+            "nameParts": dict(
+                summary.name_parts
+            ),  # the bridge words it: `_shown_analyses`
             "when": summary.started,
             "ending": ENDINGS.get(summary.state, "failed"),
         }
@@ -790,6 +802,7 @@ def _read_opened(
         if experiment.get("plugin") and experiment.get("entry")
         else "",
         "name": str(record.get("name") or ""),
+        "nameParts": name_parts_of(record),  # `Runs` words it in the app's language
         "sample": str(record.get("sample") or ""),
         "notes": str(record.get("notes") or ""),
         "when": started,
@@ -928,6 +941,8 @@ class Runs(Bridge):
         self._filter = ""
         self._scope = "project"
         self._anchor: str | None = None
+        self._opened_name = ""  # the opened run's name as recorded, and its parts
+        self._opened_name_parts: Mapping[str, object] = {}
         self._opened_title: object = ""  # the experiment's name as the record has it
         self._opened_parameters: list[dict[str, Any]] = []  # as read: label = name
         self._analysis_specs: list[tuple[Any, list[Mapping[str, Any]]]] = []
@@ -1344,15 +1359,27 @@ class Runs(Bridge):
                 found[name]["folded"] = True
         return {"groups": list(found.values())} if found else {}
 
+    def _shown_name(self) -> str:
+        """The opened run's name: an analysis result's in the app's language."""
+        return analysis_name(
+            self._opened_name, self._opened_name_parts, self._context.language
+        )
+
     def _shown_title(self) -> str:
         return in_language(self._opened_title, self._context.language)
 
     def _shown_analyses(self) -> list[dict[str, Any]]:
         """The analyses that read the opened run, their experiment's name in the app's language."""
+        language = self._context.language
         return [
             {
-                **{key: value for key, value in item.items() if key != "experiment"},
-                "title": in_language(item["experiment"], self._context.language),
+                **{
+                    key: value
+                    for key, value in item.items()
+                    if key not in ("experiment", "nameParts")
+                },
+                "title": in_language(item["experiment"], language),
+                "name": analysis_name(item["name"], item["nameParts"], language),
             }
             for item in self._opened_analyses
         ]
@@ -1395,12 +1422,14 @@ class Runs(Bridge):
             self.renew("plots", self._entries())
         self._rebuild_rows()
         if self.opened and (
-            self.opened.get("title") != self._shown_title()
+            self.opened.get("name") != self._shown_name()
+            or self.opened.get("title") != self._shown_title()
             or self.opened.get("analyses") != self._shown_analyses()
             or self.opened.get("parameters") != self._shown_parameters()
         ):
             self.opened = {
                 **self.opened,
+                "name": self._shown_name(),
                 "title": self._shown_title(),
                 "analyses": self._shown_analyses(),
                 "parameters": self._shown_parameters(),
@@ -1412,13 +1441,16 @@ class Runs(Bridge):
         self._drop_plots()
         self._plots = [self._feed(spec) for spec in found["plots"]]
         self._opened_title = found["opened"]["title"]
+        self._opened_name = found["opened"]["name"]
+        self._opened_name_parts = found["opened"]["nameParts"]
         self._opened_parameters = found["opened"]["parameters"]
         self._opened_declared = found["declared"]
         self._opened_analyses = found["analyses"]
         self._opened_folder = Path(found["opened"]["folder"])
         self.assign(
             opened={
-                **found["opened"],
+                **{k: v for k, v in found["opened"].items() if k != "nameParts"},
+                "name": self._shown_name(),
                 "title": self._shown_title(),
                 "analyses": self._shown_analyses(),
                 "parameters": self._shown_parameters(),
@@ -1721,13 +1753,19 @@ class Runs(Bridge):
         if opened is not None and opened in moves:
             new = moves[opened]
             self._opened_folder = new
+            if "name" in fields:
+                self._opened_name = fields["name"]
+                self._opened_name_parts = fields.get(
+                    "name_parts", self._opened_name_parts
+                )
             self.opened = {
                 **self.opened,
                 "folder": str(new),
                 "folderName": new.name,
                 "exports": _exports_of(new),
                 **self._place(new),
-                **fields,
+                **{k: v for k, v in fields.items() if k not in ("name_parts",)},
+                "name": self._shown_name(),
             }
         self._apply_filter(force=True)
         if pending is not None:
@@ -1771,6 +1809,18 @@ class Runs(Bridge):
             return
         if self._refuse_busy("edit", [path]):
             return
+        # the name the app showed for an analysis result is not a new name: the record keeps its own
+        shown = next((s for s in self._summaries if s.folder == path), None)
+        fields: dict[str, Any] = {"name": name.strip()}
+        if (
+            shown is not None
+            and shown.name_parts
+            and name.strip()
+            == analysis_name(shown.name, shown.name_parts, self._context.language)
+        ):
+            name = fields["name"] = shown.name
+        elif shown is not None and name.strip() != shown.name:
+            fields["name_parts"] = {}  # a name typed: the core drops the parts
         try:
             new = tidy.edit_run(
                 path, name=name, sample=sample, notes=notes, active=self._active()
@@ -1779,7 +1829,7 @@ class Runs(Bridge):
             self._refuse("edit", error)
             return
         # a run left running is completed by the core: the list is read again anyway
-        self._follow({path: new}, name=name.strip(), sample=sample.strip(), notes=notes)
+        self._follow({path: new}, sample=sample.strip(), notes=notes, **fields)
         self.done.emit("edit", str(new))
 
     @action("move", "QVariantList", str)

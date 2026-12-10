@@ -548,6 +548,23 @@ def test_a_summary_keeps_the_experiments_name_as_recorded(
     assert found["two"].row()["experiment"] == "Transfer curve"  # a table has one text
 
 
+def test_a_summary_keeps_the_parts_of_an_analysis_name(datafolder: DataFolder) -> None:
+    user = datafolder.create_user("Giulio")
+    parts = {
+        "analysis": "fet:vth",
+        "name": {"en": "Threshold voltage", "it": "Tensione di soglia"},
+        "runs": 1,
+        "label": "S1",
+    }
+    _make_run(user.folder / "new", name="Threshold voltage \u00b7 S1", name_parts=parts)
+    _make_run(user.folder / "old", name="Threshold voltage \u00b7 S1")
+    _make_run(user.folder / "bad", name="x", name_parts=["not", "parts"])
+    found = {s.folder.name: s for s in datafolder.runs(user.folder)}
+    assert found["new"].name == "Threshold voltage \u00b7 S1"  # the English text stays
+    assert found["new"].name_parts == parts
+    assert found["old"].name_parts == {} and found["bad"].name_parts == {}
+
+
 def test_the_data_folder_knows_its_path(tmp_path: Path) -> None:
     assert DataFolder(tmp_path / "data").path == tmp_path / "data"
 

@@ -14,7 +14,7 @@ from nanoapp_core import tidy
 from nanoapp_core.datafolder import User
 from PySide6.QtCore import QDate, QLocale, QObject
 
-from nanoapp.bridges._text import in_language
+from nanoapp.bridges._text import analysis_name, in_language
 from nanoapp.bridges.base import Bridge, action, refuse
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.projects import Projects
@@ -199,9 +199,8 @@ class Finder(Bridge):
         entries = []
         for project, run in tidy.user_runs(data_folder, user):
             experiment = in_language(run.experiment, language)
-            title = " · ".join(
-                part for part in (run.name, experiment, run.sample) if part
-            )
+            name = analysis_name(run.name, run.name_parts, language)
+            title = " · ".join(part for part in (name, experiment, run.sample) if part)
             if not title:  # nothing to find it by but its place
                 continue
             day = _day(run.started, language)
@@ -213,7 +212,7 @@ class Finder(Bridge):
                     user=user.folder.name,
                     project=project,
                     path=fold(project),
-                    extra_words=(run.name, run.sample, experiment, project),
+                    extra_words=(run.name, name, run.sample, experiment, project),
                     last_run=run.started,
                     folder=str(run.folder),
                 )

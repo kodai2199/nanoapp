@@ -203,13 +203,14 @@ def legend(
     runs: Sequence[StoredRun],
     parameter_labels: Sequence[Mapping[str, str]] = (),
     shown: Shown | None = None,
+    run_names: Sequence[str] | None = None,
 ) -> list[str]:
     """One legend entry per run: the parameters (and the columns constant within each
     run) whose values differ among the runs, as ``V_DS = 5 V``, joined with ", "; the
     run names when nothing differs. A parameter the samples of a run differ on reads as
     each sample's value. `shown(value, unit, by_sample)`, when given, words a value (the
     app's own typed text); without it values read as plain numbers."""
-    names = [_name(run) for run in runs]
+    names = list(run_names) if run_names else [_name(run) for run in runs]
     if len(runs) < 2:
         return names
     # a column is only a constant of a run that has several points
@@ -282,6 +283,7 @@ def compare(
     runs: Sequence[StoredRun],
     parameter_labels: Sequence[Mapping[str, str]] = (),
     shown: Shown | None = None,
+    run_names: Sequence[str] | None = None,
 ) -> Comparison:
     """The plots the runs share, each with one series per run: its points, the legend
     label, a colour from the palette in run order, and its direction segments.
@@ -297,7 +299,7 @@ def compare(
             raise Refused(
                 f"Run '{label}' is still being recorded; compare it once it has finished."
             )
-    labels = legend(runs, parameter_labels, shown)
+    labels = legend(runs, parameter_labels, shown, run_names)
     tables = [run.table() for run in runs]
     plots = []
     notes = []
@@ -360,7 +362,8 @@ def compare(
                 series,
             )
         )
-    return Comparison([_name(run) for run in runs], labels, plots, notes, clashes)
+    shown_names = list(run_names) if run_names else [_name(run) for run in runs]
+    return Comparison(shown_names, labels, plots, notes, clashes)
 
 
 def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:

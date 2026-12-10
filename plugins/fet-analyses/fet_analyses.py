@@ -73,6 +73,11 @@ def threshold_voltage(
     regime: str = Param(
         "auto",
         choices=["auto", "linear", "saturation"],
+        choice_labels={
+            "auto": {"en": "Auto", "it": "Automatico"},
+            "linear": {"en": "Linear", "it": "Lineare"},
+            "saturation": {"en": "Saturation", "it": "Saturazione"},
+        },
         label={"en": "Regime", "it": "Regime"},
         help={
             "en": "Auto picks linear when Vds is small against the gate overdrive.",

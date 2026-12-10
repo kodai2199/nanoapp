@@ -5004,6 +5004,14 @@
         <translation>queste misure non hanno nessun grafico in comune</translation>
     </message>
     <message>
+        <source>run %1 is still being recorded; compare it once it has finished</source>
+        <translation>la misura %1 è ancora in registrazione: confrontala a registrazione conclusa</translation>
+    </message>
+    <message>
+        <source>a run is still being recorded; compare it once it has finished</source>
+        <translation>una misura è ancora in registrazione: confrontala a registrazione conclusa</translation>
+    </message>
+    <message>
         <source>it is being written</source>
         <translation>è in corso di scrittura</translation>
     </message>

@@ -96,7 +96,7 @@ def test_an_analysis_that_ends_in_error_says_so_under_the_form(
     open_form(screen)
     screen.shown.bridges.analyses.finished.emit("", "error", "boom")
     screen.wait(lambda: form(screen).property("error") != "", "the error")
-    assert form(screen).property("error") == "The analysis failed: boom"
+    assert form(screen).property("error") == "The analysis failed. The plugin says: “boom”"
 
 
 def test_a_refused_offer_says_why_instead_of_no_analysis(

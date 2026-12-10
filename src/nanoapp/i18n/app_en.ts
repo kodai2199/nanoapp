@@ -5004,6 +5004,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>run %1 is still being recorded; compare it once it has finished</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>a run is still being recorded; compare it once it has finished</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>it is being written</source>
         <translation type="unfinished"></translation>
     </message>

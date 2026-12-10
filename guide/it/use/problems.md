@@ -10,6 +10,7 @@
   sono a zero.
 - [Una misura non parte o non va a buon fine](#run-problems): un rifiuto, un parametro, una serie, una misura che si è fermata,
   la coda, l’elenco delle misure.
+- [Un’analisi o un confronto viene rifiutato](#analysis-problems): una misura ancora in registrazione, una colonna che manca, un plugin che non c’è più o che è fallito.
 - [Un plugin non compare o non funziona](#plugin-problems): nessun esperimento nell’elenco, un plugin che non si apre o non si
   riesce a preparare.
 - [Un aggiornamento non è riuscito](#update-problems).
@@ -210,6 +211,27 @@ i permessi e lo spazio libero della cartella dei dati si veda [Cartella dei dati
     | "Una misura è in corso: non si può modificare finché non termina." | Quella misura è in corso. | Attendere che finisca. |
     | "Nome e Campione sono una sola riga di al massimo 80 caratteri." | C’è un a capo, oppure più di 80 caratteri. | Accorciarli. |
     | "La misura è già in quel progetto." / "Quel progetto non esiste più." | Una delle misure è già nel progetto scelto, quindi non si è spostato nulla; oppure il progetto è stato rimosso o rinominato nel frattempo. | Scegliere un altro progetto in **Sposta in un progetto…**{.ui}. |
+
+### Un’analisi o un confronto viene rifiutato {#analysis-problems}
+
+Il foglio di **Analizza…**{.ui} lo dice in una riga sotto l’elenco, il modulo di un’analisi in una riga sotto i suoi campi e un
+confronto in una riga sotto i suoi pulsanti. Nomina la misura, la colonna o l’analisi di cui si tratta, nella lingua della
+finestra. Un rifiuto non cambia nulla: eliminare la causa e chiedere di nuovo. Quando un’analisi parte e poi fallisce, il
+modulo dice *L’analisi è fallita.* e poi, a parte e tra virgolette, ciò che ha detto il plugin stesso (*Il plugin riporta: “…”*):
+quella parte è dell’autore del plugin, nella lingua in cui l’ha scritta, ed è il posto dove cercare la causa.
+
+??? note "Dettagli: i messaggi"
+    | Messaggio | Che cosa è successo | Che cosa fare |
+    |---|---|---|
+    | "“%1” è ancora in registrazione: analizzarla a registrazione conclusa." / "Non è stato possibile confrontare le misure: la misura %1 è ancora in registrazione: confrontala a registrazione conclusa." | La misura %1 è ancora in corso, quindi la sua tabella non è completa. | Attendere la fine della misura e chiedere di nuovo. |
+    | "“%1” richiede almeno %n misure." / "“%1” accetta al massimo %n misure." | All’analisi %1 sono state date meno misure, o più misure, di quante ne accetta. | Selezionare il numero giusto di misure. |
+    | "“%1” richiede una colonna in %2 per “%3” in ogni misura." | Un ingresso dell’analisi, %3, non trova in una delle misure una colonna nell’unità %2. | Scegliere misure che l’hanno rilevato, oppure un’altra colonna nel modulo. |
+    | "“%1” non ha la colonna “%2”." / "In “%1” la colonna “%2” è in %3, ma l’analisi richiede %4." / "In “%1” la colonna “%2” contiene testo, non numeri." | La colonna scelta nel modulo non è nella misura %1, è in un’altra unità, oppure non è una colonna di numeri. | Scegliere un’altra colonna nel modulo. |
+    | "L’analisi non ha l’ingresso “%1”: gli ingressi sono %2." / "Non è stata scelta nessuna colonna per “%1”." | All’analisi è stato chiesto un ingresso che non dichiara, oppure un ingresso è rimasto senza colonna. | Scegliere una colonna per ogni ingresso. Se il plugin è cambiato nel frattempo, riaprire il modulo. |
+    | "Non si è potuta leggere una misura. Il lettore riporta: “…”" / "Una misura è stata scritta da una versione di NanoApp che questa non sa leggere." / "Una delle misure non c’è più." | I dati o la tabella di una misura sono danneggiati, vengono da un’altra versione di sviluppo, oppure la cartella è stata spostata. | Guardare la misura in [L’elenco delle misure](#saving); lasciarla fuori dalla selezione. |
+    | "Non esiste nessun plugin chiamato “%1”. Plugin trovati: …" (e le altre righe sul plugin) | Il plugin che ha fatto l’analisi non è installato, oppure non si può usare. | Si veda [Un plugin non compare o non funziona](#plugin-problems). |
+    | "Un’analisi è in corso: attendere che finisca." | Un’analisi alla volta. | Attendere, oppure premere **Ferma**{.ui} nel suo modulo. |
+    | "L’analisi è fallita. Il plugin riporta: “…”" | L’analisi è partita e ha sollevato un errore. | Leggere il testo tra virgolette; inviarlo a chi ha scritto il plugin. Il risultato fallito resta con il suo registro. |
 
 ## Un plugin non compare o non funziona {#plugin-problems}
 

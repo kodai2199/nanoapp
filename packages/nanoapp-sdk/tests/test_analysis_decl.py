@@ -519,6 +519,27 @@ def test_this_plugins_own_name_in_front_is_a_second_form_and_refused(tmp_path):
         manifest.sync(tmp_path)
 
 
+@pytest.mark.parametrize("written", ["Demo", "DEMO"])
+def test_a_near_miss_of_this_plugins_name_in_front_is_refused_too(tmp_path, written):
+    make_plugin(tmp_path, CODE.replace('["threshold"]', f'["{written}:threshold"]'))
+    with pytest.raises(manifest.ManifestError, match="'threshold' alone") as caught:
+        manifest.sync(tmp_path)
+    assert f"'{written}' is spelled 'demo'" in str(caught.value)
+
+
+def test_an_underscore_for_a_hyphen_in_this_plugins_name_is_refused(tmp_path):
+    make_plugin(tmp_path, CODE.replace('["threshold"]', '["gate_sweep:threshold"]'))
+    (tmp_path / "pyproject.toml").write_text(
+        PYPROJECT.replace('"demo"', '"gate-sweep"')
+    )
+    with pytest.raises(manifest.ManifestError, match="'threshold' alone"):
+        manifest.sync(tmp_path)
+    assert "'gate_sweep' is spelled 'gate-sweep'" in manifest.check(tmp_path)[0]
+    # a different plugin whose name only looks alike is still another plugin
+    make_plugin(tmp_path, CODE.replace('["threshold"]', '["gate-sweeps:x"]'))
+    assert manifest.sync(tmp_path) is True
+
+
 def test_two_analyses_with_the_same_function_name_are_refused(tmp_path):
     other = CODE.split("@experiment(")[0] + CODE[CODE.index("@analysis(") :]
     make_plugin(tmp_path)

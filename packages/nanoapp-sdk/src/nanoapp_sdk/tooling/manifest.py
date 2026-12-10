@@ -481,12 +481,15 @@ def _check_analysis_ids(objects: dict, plugin: str, path: Path) -> None:
     for entry, obj in objects.items():
         for wanted in getattr(obj.__nanoapp__, "analyses", ()):
             owner, colon, name = wanted.rpartition(":")
-            if colon and owner != plugin:
+            if colon and _fold(owner) != _fold(plugin):
                 continue  # another plugin: the core finds it, or skips it
             if colon:
+                spelled = (
+                    "" if owner == plugin else f" ('{owner}' is spelled '{plugin}')"
+                )
                 raise ManifestError(
                     f"{path}: entry '{entry}': analyses lists '{wanted}'; an analysis of "
-                    f"this plugin is written '{name}' alone"
+                    f"this plugin{spelled} is written '{name}' alone"
                 )
             if name not in names:
                 near = difflib.get_close_matches(name, names, n=1)
@@ -495,6 +498,11 @@ def _check_analysis_ids(objects: dict, plugin: str, path: Path) -> None:
                     f"{path}: entry '{entry}': analyses lists '{wanted}', but this plugin "
                     f"declares no analysis of that name{hint}"
                 )
+
+
+def _fold(name: str) -> str:
+    """`name` without case, and with `_` as `-`: how near two plugin names are."""
+    return name.lower().replace("_", "-")
 
 
 def load(folder) -> dict:

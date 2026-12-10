@@ -215,3 +215,54 @@ def test_a_table_that_is_not_toml_is_refused_with_its_file(tmp_path):
 def test_the_module_parses_on_python_3_11():
     source = Path(strings.__file__).read_text(encoding="utf-8")
     ast.parse(source, feature_version=(3, 11))
+
+
+@pytest.mark.parametrize(
+    ("key", "words"),
+    [
+        ("IT", ["'IT'", "write 'it'"]),
+        ("it_IT", ["'it_IT'", "write 'it'"]),
+        ("it-IT", ["write 'it'"]),
+        ("italiano", ["'italiano'", "two-letter lowercase code"]),
+        ("e", ["two-letter"]),
+    ],
+)
+def test_a_language_key_that_is_not_a_lowercase_code_is_refused(tmp_path, key, words):
+    make(tmp_path, f'[{key}."demo_plugin:measure"]\nname = "Scansione"\n')
+    with pytest.raises(ManifestError) as caught:
+        manifest.declared_from_code(tmp_path)
+    for word in words:
+        assert word in str(caught.value)
+    assert any("two-letter" in p or "write '" in p for p in manifest.check(tmp_path))
+
+
+@pytest.mark.parametrize(
+    ("table", "hint"),
+    [
+        (
+            '[it."demo_plugin:measure"]\nname = "Scansione\nparams.plain = "x"\n',
+            "closing quote",
+        ),
+        ('[it."demo_plugin:measure"\nname = "x"\n', "closing ']'"),
+        ('[it."demo_plugin:measure"]\nname "x"\n', "needs '='"),
+        ('[it."demo_plugin:measure"]\nname =\n', "between double quotes"),
+    ],
+)
+def test_a_syntax_error_names_file_and_line_and_the_usual_slip(tmp_path, table, hint):
+    make(tmp_path, table)
+    with pytest.raises(ManifestError) as caught:
+        manifest.declared_from_code(tmp_path)
+    text = str(caught.value)
+    assert "strings.toml:" in text and hint in text
+    line = int(text.split("strings.toml:")[1].split(":")[0])
+    assert line in (1, 2)
+    assert "`" in text  # the line itself
+    assert "(at line" not in text
+
+
+def test_choices_on_a_parameter_without_choices_say_so(tmp_path):
+    make(tmp_path, '[it."demo_plugin:measure"]\nparams.plain = { choices.a = "A" }\n')
+    with pytest.raises(ManifestError) as caught:
+        manifest.declared_from_code(tmp_path)
+    assert "'plain' has no choices" in str(caught.value)
+    assert "none" not in str(caught.value)

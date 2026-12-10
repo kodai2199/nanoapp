@@ -11,6 +11,7 @@ texts may stay in the declaration; the table holds the others.
 from __future__ import annotations
 
 import difflib
+import re
 import tomllib
 from pathlib import Path
 
@@ -25,6 +26,16 @@ _KEYS = ("name", "params", "columns", "roles", "groups")
 _PARAM_KEYS = ("label", "help", "choices")
 _ROLE_KEYS = ("label", "help")
 # where a parameter block keeps a key `describe` writes after the ones a translation adds
+_LANGUAGE = re.compile(r"[a-z]{2}")
+# what to tell, by what tomllib says: a closing quote or bracket forgotten is the usual slip
+_HINTS = (
+    ("Illegal character '\\n'", '; a text is missing its closing quote (")'),
+    ("Expected ']'", "; a table header needs its closing ']'"),
+    ("Expected '='", "; a key needs '=' and a text, for example name = \"...\""),
+    ("Invalid value", '; write a text between double quotes ("...")'),
+    ("Cannot declare", "; the same table or key is written twice"),
+    ("Expected newline", '; one setting per line; look for a stray quote (")'),
+)
 _AFTER = {"help": ("group", "folded", "when", "remember"), "label": ("help", "group")}
 
 
@@ -33,13 +44,41 @@ def read(folder) -> dict:
     when it cannot be read."""
     path = Path(folder) / FILE
     try:
-        return tomllib.loads(path.read_bytes().decode("utf-8"))
+        text = path.read_bytes().decode("utf-8")
+        return tomllib.loads(text)
     except FileNotFoundError:
         return {}
     except (OSError, UnicodeDecodeError) as error:
         raise ManifestError(f"{path}: cannot read UTF-8 ({error})") from None
     except tomllib.TOMLDecodeError as error:
-        raise ManifestError(f"{path}: {error}") from None
+        raise ManifestError(_syntax(path, text, error)) from None
+
+
+def _syntax(path: Path, text: str, error: tomllib.TOMLDecodeError) -> str:
+    """The sentence for a TOML syntax error: file and line, the line itself, and, for the
+    common slips, what to write instead."""
+    message = str(error)
+    found = re.search(r"\(at line (\d+), column (\d+)\)", message)
+    reason = message[: found.start()].strip() if found else message
+    if not found:
+        return f"{path}: {reason}"
+    number = int(found.group(1))
+    lines = text.splitlines()
+    shown = lines[number - 1].strip() if number <= len(lines) else ""
+    hint = next((hint for key, hint in _HINTS if key in reason), "")
+    return f"{path}:{number}: {reason}" + (f" in `{shown}`" if shown else "") + hint
+
+
+def _check_language(lang: str, path: Path) -> None:
+    """``ManifestError`` unless `lang` is a lowercase two-letter language code."""
+    if _LANGUAGE.fullmatch(lang):
+        return
+    code = re.split(r"[_-]", lang, maxsplit=1)[0].lower()
+    if _LANGUAGE.fullmatch(code):
+        fix = f"write '{code}'"
+    else:
+        fix = "a language is its two-letter lowercase code, such as 'it'"
+    raise ManifestError(f"{path}: '{lang}': {fix}")
 
 
 def merge(blocks: list, table: dict, folder) -> list:
@@ -52,6 +91,7 @@ def merge(blocks: list, table: dict, folder) -> list:
     by_entry = {block["entry"]: block for block in blocks}
     # the default language first: a translation needs its text to translate
     for lang in sorted(table, key=lambda code: code != DEFAULT_LANGUAGE):
+        _check_language(lang, path)
         declarations = table[lang]
         if not isinstance(declarations, dict):
             raise ManifestError(
@@ -101,6 +141,8 @@ def _declaration(block: dict, lang: str, texts: dict, where: str) -> None:
         _put(found, "help", lang, help_, None, f"{what}.help")
         keys = [_choice_key(c) for c in found.get("choices", ())]
         for choice, text in choices.items():
+            if not keys:
+                raise ManifestError(f"{what}: '{argument}' has no choices")
             if choice not in keys:
                 raise ManifestError(f"{what}: {_nearest(choice, keys, 'choice')}")
             labels = found.setdefault("choice_labels", {})

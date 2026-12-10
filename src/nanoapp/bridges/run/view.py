@@ -140,6 +140,34 @@ class RunView:
         self._told.clear()
         self.tick_timer.stop()
 
+    def forget(self) -> None:
+        """Show no run and no problem: what the bridge publishes when the project moves."""
+        self._publish(
+            problems={},
+            blocker={},
+            unavailable="",
+            folderName="",
+            locked=False,
+            state="idle",
+            busy=False,
+            runTitle="",
+            runName="",
+            points=0,
+            doneCount=0,
+            total=0,
+            progress=-1.0,
+            elapsed=-1.0,
+            remaining=-1.0,
+            started=0.0,
+            folder="",
+            result={},
+            awakeProblem="",
+            noLimits=[],
+            simulated=False,
+            usedRoles=[],
+            plot=0,
+        )
+
     def stop(self) -> None:
         self.tick_timer.stop()
 

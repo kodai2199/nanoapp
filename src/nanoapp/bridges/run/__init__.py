@@ -640,31 +640,7 @@ class Run(Bridge):
         self._plots.clear()
         self._edit.show()
         self._check.reset()
-        self._set(
-            problems={},
-            blocker={},
-            unavailable="",
-            folderName="",
-            locked=False,
-            state="idle",
-            busy=False,
-            runTitle="",
-            runName="",
-            points=0,
-            doneCount=0,
-            total=0,
-            progress=-1.0,
-            elapsed=-1.0,
-            remaining=-1.0,
-            started=0.0,
-            folder="",
-            result={},
-            awakeProblem="",
-            noLimits=[],
-            simulated=False,
-            usedRoles=[],
-            plot=0,
-        )
+        self._watch.forget()
 
     # The end.
 

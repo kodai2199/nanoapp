@@ -30,7 +30,7 @@ class _Binding:
         `remove_channel` and `move_channel`: refused "not-found" here.
         """
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             info = self._role_info(role)
             self._check_lent_role(role)
             if info.index is not None:
@@ -152,7 +152,7 @@ class _Binding:
         "wrong-kind" as `bind`, "taken" when another role has the channel, "in-run" on
         loan, "busy" while the list walks or zeroing goes on."""
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             role, kind_name = self._list_role(role)
             self._check_list_free(role)
             name, rest = self._resolve_channel(
@@ -181,7 +181,7 @@ class _Binding:
         "output-not-zero" while that channel is away from zero, "kept" while a run left
         it kept, "in-run" and "busy" as `add_channel`."""
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             role, _ = self._list_role(role)
             names = self._list_names(role)
             if type(index) is not int or not 0 <= index < len(names):
@@ -209,7 +209,7 @@ class _Binding:
         Refused "not-found" for a role that is no list or a number it has no channel at,
         "in-run" and "busy" as `add_channel`."""
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             role, _ = self._list_role(role)
             names = self._list_names(role)
             for number in (source, target):
@@ -293,7 +293,7 @@ class _Binding:
         maximum voltage under the voltage the channel is at.
         """
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             info = self._role_info(role)
             self._check_lent_role(role)
             self._check_not_placeholder(info)
@@ -342,7 +342,7 @@ class _Binding:
     def warn(self, role: str) -> None:
         """Start the countdown before working without limits is accepted."""
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             info = self._role_info(role)
             self._check_lent_role(role)
             self._check_still(role)
@@ -360,7 +360,7 @@ class _Binding:
     def accept(self, role: str) -> None:
         """Accept working without limits, once `warning_seconds` have passed since `warn`."""
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             info = self._role_info(role)
             self._check_lent_role(role)
             self._check_still(role)

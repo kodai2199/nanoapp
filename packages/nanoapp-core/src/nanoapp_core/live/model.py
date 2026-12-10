@@ -15,6 +15,7 @@ from nanoapp_core import bench, plugins, search
 from nanoapp_core.bench import BenchError, Instrument, ProjectRole
 from nanoapp_core.errors import BenchRefused
 from nanoapp_core.instruments import Instruments, Status
+from nanoapp_core.live.life import Lifecycle
 from nanoapp_core.live.limits import (
     _NAME,
     _limit_error,
@@ -67,13 +68,6 @@ class _Model:
         self._wait = wait or (lambda event, seconds: event.wait(seconds))
 
         self._lock = threading.RLock()  # the model; never held across a call out
-        self._opened = False
-        self._open_done = threading.Event()
-        self._closing = False
-        self._closed = False
-        self._closed_event = threading.Event()
-        self._result: tuple[NotSafe, ...] | None = None
-        self._close_error: BaseException | None = None
         self._file: dict[str, Instrument] = {}
         self._project: dict[str, ProjectRole] = {}
         self._problems: list[Problem] = []
@@ -120,19 +114,17 @@ class _Model:
         self._cache: BenchView | None = None
         self._cache_version = -1
         self._notify = Notifier(self._lock, on_change=on_change)
+        self._life = Lifecycle(self._lock)
         self._wire_parts()
 
     def open(self) -> None:
         """Load the two files (a damaged one is kept as `.damaged`), seed the project's,
         and connect what the project uses. Returns at once; connecting goes on behind."""
-        with self._lock:
-            if self._opened or self._closing:
-                raise RuntimeError("the bench is open or closed already")
-            self._opened = True
+        self._life.begin_open()
         try:
             self._open()
         finally:
-            self._open_done.set()
+            self._life.end_open()
 
     def _open(self) -> None:
         try:
@@ -467,15 +459,6 @@ class _Model:
         loan = self._loan
         if loan is not None and (name is None or name in loan.instruments):
             raise BenchRefused("in-run", name)
-
-    def _check_not_closed(self) -> None:
-        if (
-            self._closing
-            or self._closed
-            or not self._opened
-            or not self._open_done.is_set()
-        ):
-            raise BenchRefused("closed")
 
     def _save_instruments(self, before: dict[str, Instrument]) -> None:
         try:

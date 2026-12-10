@@ -16,7 +16,7 @@ class _Instrumenting:
     def add_instrument(self, name: str, driver: str, address: str) -> None:
         """Add an instrument (name, driver, address) to this PC's file and to the bench."""
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             text = self._check_name(name)
             ref = driver.strip() if isinstance(driver, str) else ""
             entry, _, _ = self._lookup(ref) if ref else (None, None, None)
@@ -69,7 +69,7 @@ class _Instrumenting:
     def rename_instrument(self, name: str, new: str) -> None:
         """Rename an instrument; the roles bound to it follow, and the old name stays an alias."""
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             old = self._instrument(name)
             self._check_lent(name)
             self._check_idle()
@@ -130,7 +130,7 @@ class _Instrumenting:
     def set_address(self, name: str, address: str) -> None:
         """Give an instrument another address, saved at once; refused while a role on it is away from zero."""
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             old = self._instrument(name)
             self._check_lent(name)
             self._check_idle()
@@ -168,7 +168,7 @@ class _Instrumenting:
     def remove_instrument(self, name: str) -> None:
         """Take an instrument off this PC's file; refused while a role on it is away from zero."""
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             self._instrument(name)
             self._check_lent(name)
             self._check_idle()
@@ -214,7 +214,7 @@ class _Instrumenting:
     def _connect_op(self, agent: _Agent) -> None:
         agent.ready.wait(30)
         for _ in range(3):
-            if not agent.want or self._closing or agent.dead:
+            if not agent.want or self._life.closing or agent.dead:
                 return
             try:
                 self._instruments.connect(agent.iname)
@@ -232,7 +232,7 @@ class _Instrumenting:
     def connect(self, name: str | None = None) -> None:
         """Connect one instrument, or every one in use; returns at once."""
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             if name is not None:
                 self._instrument(name)
             self._check_lent(name)
@@ -255,7 +255,7 @@ class _Instrumenting:
         outputs to zero first.
         """
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             if name is not None:
                 self._instrument(name)
             self._check_lent(name)
@@ -282,7 +282,7 @@ class _Instrumenting:
         the view. Refused "in-run" while instruments are on loan: a driver's `discover()`
         may scan a bus a run is measuring on (`cancel_search` stays allowed)."""
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             self._check_lent(None)
             if self._searching:
                 return

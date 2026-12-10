@@ -62,7 +62,7 @@ class _Lending:
         """
         event = threading.Event()
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             if self._loan is not None:
                 raise BenchRefused("in-run")
             self._check_pausable()
@@ -150,7 +150,7 @@ class _Lending:
         asked = list(dict.fromkeys([roles] if isinstance(roles, str) else roles))
         event = threading.Event()
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             if self._loan is not None:
                 raise BenchRefused("lent")
             if self._paused:

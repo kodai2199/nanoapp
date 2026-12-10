@@ -84,23 +84,21 @@ class LiveBench(
         """
         deadline = time.monotonic() + timeout
         with self._lock:
-            if self._result is not None:
-                return self._answer()
-            if self._loan is not None and not self._closing:
-                raise BenchRefused("in-run")  # the caller ends the run first
-            waiter = self._closing
-            self._closing = True
-        if waiter:
+            state = self._life.claim_close(in_run=self._loan is not None)
+        if state == "done":
+            return self._life.answer()
+        if state == "waiting":
             if not self._notify.on_thread():
-                self._closed_event.wait(max(0.0, deadline - time.monotonic()))
-            if self._result is not None:
-                return self._answer()
+                self._life.wait_closed(max(0.0, deadline - time.monotonic()))
+            if self._life.answered:
+                return self._life.answer()
             return (NotSafe("", "", "close-still-running"),)
         report: list[NotSafe] = []
+        error: Exception | None = None
         try:
             report = self._shutdown(deadline)
-        except Exception as error:
-            self._close_error = error
+        except Exception as caught:
+            error = caught
             raise
         except BaseException:
             report = [
@@ -108,24 +106,16 @@ class LiveBench(
             ]  # Ctrl+C is not the close's result
             raise
         finally:
-            self._result = tuple(report)
-            self._closed = True
-            self._closed_event.set()
-        return self._result
-
-    def _answer(self) -> tuple[NotSafe, ...]:
-        if self._close_error is not None:
-            raise self._close_error
-        assert self._result is not None
-        return self._result
+            self._life.finish(tuple(report), error)
+        return tuple(report)
 
     def _left(self, deadline: float, least: float = 0.0) -> float:
         return max(least, deadline - time.monotonic())
 
     def _shutdown(self, deadline: float) -> list[NotSafe]:
-        if not self._opened:
+        if not self._life.opened:
             return []
-        self._open_done.wait(self._left(deadline))
+        self._life.wait_open(self._left(deadline))
         if self._instruments is None:
             return []
         with self._lock:

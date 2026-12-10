@@ -15,7 +15,7 @@ class _Zeroing:
     def zero(self) -> None:
         """Stop every walk and bring every bound, connected channel to zero."""
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             self._check_lent(None)
             if self._paused:
                 raise BenchRefused("busy", "paused")

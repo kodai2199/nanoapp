@@ -558,7 +558,7 @@ class _Walking:
     def set(self, role: str, text: str) -> None:
         """Walk the role's channel to a voltage, under its limits; returns at once."""
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             info = self._role_info(role)
             self._check_lent_role(role)
             why = self._why_not_set(info)
@@ -585,7 +585,7 @@ class _Walking:
         """Bring the channel back to zero: a walk ends and walks back; a channel the
         bench left away from zero is walked there; otherwise nothing is done."""
         with self._lock:
-            self._check_not_closed()
+            self._life.check_open()
             self._role_info(role)
             self._check_lent_role(role)
             if self._zero_state == "running" or self._paused:

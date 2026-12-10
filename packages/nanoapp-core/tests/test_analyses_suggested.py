@@ -142,9 +142,110 @@ def test_transfer_curve_alone_is_usable_and_its_runs_are_offered_no_missing_sugg
     (folder / "pyproject.toml").write_bytes(source.read_bytes())
     (plugin,) = plugins.find([tmp_path / "plugins"])
     assert plugin.problem is None and len(plugin.entries) == 1
-    assert len(plugin.notes) == 3 and all("'fet-analyses'" in n for n in plugin.notes)
+    (note,) = plugin.notes  # one note for the plugin, not one per analysis
+    assert "'fet-analyses' is not installed" in note
+    assert all(f"'fet-analyses:{n}'" in note for n in ("threshold_voltage",))
     run = support.record_of(
         {"vg": "V", "ids": "A"},
         experiment=("transfer-curve", "transfer_curve:transfer_curve"),
     )
     assert analyses.offers([plugin], [run]) == []
+
+
+def test_one_note_per_missing_plugin_names_all_its_analyses_and_experiments(tmp_path):
+    found = folder_of(
+        tmp_path,
+        (
+            "exp",
+            [
+                support.experiment_block("exp:run", "Run", ("gone:a", "gone:b", "own")),
+                support.experiment_block("exp:two", "Two", ("gone:a", "other:c")),
+                analysis("exp:own", "Own"),
+            ],
+        ),
+    )
+    gone, other = by_name(found)["exp"].notes
+    assert gone.count("not installed") == 1
+    assert all(f"'gone:{n}'" in gone for n in "ab") and gone.count("'gone:a'") == 1
+    assert "exp:run" in gone and "exp:two" in gone
+    assert "'other:c'" in other and "exp:two" in other
+
+
+def test_a_misspelled_plugin_name_gets_the_nearest_installed_plugin(tmp_path):
+    found = folder_of(
+        tmp_path,
+        ("fet-analyses", [analysis("fet:threshold_voltage", "Vth")]),
+        (
+            "exp",
+            [
+                support.experiment_block(
+                    "exp:run", "Run", ("fet-analyze:threshold_voltage",)
+                )
+            ],
+        ),
+    )
+    (note,) = by_name(found)["exp"].notes
+    assert "'fet-analyze' is not installed" in note
+    assert "the nearest is 'fet-analyses'" in note
+    # nothing near: no hint
+    far = folder_of(
+        tmp_path / "far",
+        ("exp", [support.experiment_block("exp:run", "Run", ("zzz:x",))]),
+    )
+    assert "nearest" not in by_name(far)["exp"].notes[0]
+
+
+def test_texts_in_a_language_the_app_lacks_are_a_note_listing_the_apps_languages(
+    tmp_path,
+):
+    block = support.experiment_block("exp:run", "Run")
+    block["name"] = {"en": "Run", "it": "Corsa", "xx": "Xx"}
+    block["columns"] = [{"name": "vg", "unit": "V", "label": {"en": "Vg", "yy": "Y"}}]
+    plugin = by_name(folder_of(tmp_path, ("exp", [block])))["exp"]
+    assert plugin.problem is None
+    (note,) = plugin.notes
+    assert "'xx', 'yy'" in note and "'it'" not in note
+    assert "en, it" in note  # the languages the app has
+
+
+def test_texts_in_the_apps_languages_are_no_note(tmp_path):
+    block = support.experiment_block("exp:run", "Run")
+    block["name"] = {"en": "Run", "it": "Corsa"}
+    assert by_name(folder_of(tmp_path, ("exp", [block])))["exp"].notes == ()
+
+
+def test_the_apps_languages_are_the_translation_files_and_the_script_list():
+    from nanoapp_core.languages import APP_LANGUAGES
+
+    repo = Path(__file__).resolve().parents[3]
+    i18n = repo / "src" / "nanoapp" / "i18n"
+    assert {p.stem.removeprefix("app_") for p in i18n.glob("app_*.qm")} == set(
+        APP_LANGUAGES
+    )
+    script = (repo / "scripts" / "translations.py").read_text(encoding="utf-8")
+    assert f"LANGUAGES = {APP_LANGUAGES!r}".replace("'", '"') in script
+
+
+def test_a_note_is_its_sentence_and_the_facts_it_is_made_of(tmp_path):
+    import copy
+    import pickle
+
+    found = folder_of(
+        tmp_path,
+        ("ana", [analysis("ana:alpha", "Alpha")]),
+        (
+            "exp",
+            [support.experiment_block("exp:run", "Run", ("ana:alpa", "gone:x"))],
+        ),
+    )
+    close, gone = by_name(found)["exp"].notes
+    assert isinstance(close, str) and close.code == "analysis-missing"
+    assert close.facts == {
+        "plugin": "ana",
+        "analysis": "alpa",
+        "experiments": ["exp:run"],
+        "nearest": "alpha",
+    }
+    assert gone.code == "plugin-missing" and gone.facts["analyses"] == ["x"]
+    for same in (copy.deepcopy(gone), pickle.loads(pickle.dumps(gone))):
+        assert (str(same), same.code, same.facts) == (str(gone), gone.code, gone.facts)

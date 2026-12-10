@@ -14,6 +14,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from nanoapp_core.languages import APP_LANGUAGES, DEFAULT_LANGUAGE
+
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.tooling.manifest import (
     AnalysisSpec,
@@ -23,6 +25,7 @@ from nanoapp_sdk.tooling.manifest import (
 )
 
 __all__ = [
+    "Note",
     "ExperimentSpec",  # the types the app reads an entry by: it imports the core only
     "RoleSpec",
     "PluginEntry",
@@ -75,6 +78,25 @@ class PluginEntry:
         return isinstance(self.spec, DriverSpec) and self.spec.discover
 
 
+class Note(str):
+    """A note about a plugin, as its English sentence, plus what the sentence is made of: `code`
+    (``plugin-missing``, ``analysis-missing`` or ``language``) and `facts`, so the app can say it
+    in its own language. Not a warning: nothing is wrong with the plugin, a suggestion or a
+    text just goes unused."""
+
+    code: str
+    facts: Mapping[str, object]
+
+    def __new__(cls, text: str, code: str, **facts: object) -> Note:
+        note = super().__new__(cls, text)
+        note.code = code
+        note.facts = facts
+        return note
+
+    def __getnewargs_ex__(self):
+        return (str(self), self.code), dict(self.facts)
+
+
 @dataclass(frozen=True)
 class Plugin:
     """A plugin folder. ``problem`` is a plain sentence when it cannot be used."""
@@ -87,7 +109,7 @@ class Plugin:
     requires: tuple[Mapping[str, object], ...]
     problem: str | None
     warnings: tuple[str, ...]
-    notes: tuple[str, ...] = ()  # what `find` found out about the suggested analyses
+    notes: tuple[Note, ...] = ()  # what `find` found out about the suggested analyses
 
     @property
     def analyses(self) -> tuple[AnalysisSpec, ...]:
@@ -153,7 +175,7 @@ def suggested_refs(
     suggests that `plugins` offer, in the order it lists them; a suggestion none offers is left out."""
     offered = _offered(plugins)
     refs = (
-        _resolved(offered, plugin.name, wanted)[0]
+        _resolved(offered, plugin.name, wanted)
         for wanted in getattr(entry.spec, "analyses", ())
     )
     return tuple(ref for ref in refs if ref is not None)
@@ -172,39 +194,86 @@ def _offered(plugins: Iterable[Plugin]) -> dict[str, dict[str, str]]:
     }
 
 
-def _resolved(
-    offered: dict[str, dict[str, str]], own: str, wanted: str
-) -> tuple[str | None, str | None]:
-    """The ref the id `wanted` (``<plugin>:<name>``, or ``<name>`` in plugin `own`) names, or
-    None and the sentence about what is missing."""
+def _split(own: str, wanted: str) -> tuple[str, str]:
+    """The plugin and the function name an analysis id `wanted` in plugin `own` names."""
     owner, colon, name = wanted.rpartition(":")
-    owner = owner if colon else own
-    names = offered.get(owner)
-    if names is None:
-        return None, f"the plugin '{owner}' is not installed"
-    if name in names:
-        return names[name], None
-    near = difflib.get_close_matches(name, names, n=1)
-    hint = f"; the nearest is '{owner}:{near[0]}'" if near else ""
-    return None, f"the plugin '{owner}' has no analysis '{name}'{hint}"
+    return (owner if colon else own), name
+
+
+def _resolved(offered: dict[str, dict[str, str]], own: str, wanted: str) -> str | None:
+    """The ref the id `wanted` (``<plugin>:<name>``, or ``<name>`` in plugin `own`) names, or
+    None when no installed plugin offers it."""
+    owner, name = _split(own, wanted)
+    return offered.get(owner, {}).get(name)
 
 
 def _checked(found: list[Plugin]) -> list[Plugin]:
     """`found`, where a plugin whose experiment suggests an analysis no installed plugin
-    offers has a note about it (the suggestion is skipped, the experiment still works)."""
+    offers has a note about it (the suggestion is skipped, the experiment still works): one
+    note per plugin that is not installed, and one per analysis an installed plugin lacks."""
     offered = _offered(found)
     checked = []
     for plugin in found:
+        # what is missing -> (the analyses wanted of it, the experiments that suggest them)
+        missing: dict[tuple[str, ...], tuple[list[str], list[str]]] = {}
+        for entry in plugin.entries:
+            for wanted in getattr(entry.spec, "analyses", ()):
+                if _resolved(offered, plugin.name, wanted) is not None:
+                    continue
+                owner, name = _split(plugin.name, wanted)
+                key = (owner,) if owner not in offered else (owner, name)
+                names, experiments = missing.setdefault(key, ([], []))
+                if name not in names:
+                    names.append(name)
+                if entry.ref not in experiments:
+                    experiments.append(entry.ref)
         notes = tuple(
-            f"the experiment {entry.ref} suggests the analysis '{wanted}': {why}; "
-            "the suggestion is skipped"
-            for entry in plugin.entries
-            for wanted in getattr(entry.spec, "analyses", ())
-            for _, why in [_resolved(offered, plugin.name, wanted)]
-            if why is not None
+            _note(offered, key, names, experiments)
+            for key, (names, experiments) in missing.items()
         )
+        notes = (*plugin.notes, *notes)
         checked.append(dataclasses.replace(plugin, notes=notes) if notes else plugin)
     return checked
+
+
+def _note(
+    offered: dict[str, dict[str, str]],
+    key: tuple[str, ...],
+    names: list[str],
+    experiments: list[str],
+) -> Note:
+    """The note for a missing plugin (`key` is its name) or a missing analysis (`key` is the
+    plugin and the name), and the experiments that suggest it."""
+    owner = key[0]
+    where = f"(in {', '.join(experiments)})"
+    if len(key) == 1:
+        # a plugin that offers analyses and is spelled almost alike is the likely slip
+        near = difflib.get_close_matches(
+            owner, [name for name, found in offered.items() if found], n=1
+        )
+        hint = f"; the nearest is '{near[0]}'" if near else ""
+        wanted = ", ".join(f"'{owner}:{name}'" for name in names)
+        return Note(
+            f"the plugin '{owner}' is not installed{hint}; skipped suggestions: "
+            f"{wanted} {where}",
+            "plugin-missing",
+            plugin=owner,
+            analyses=names,
+            experiments=experiments,
+            nearest=near[0] if near else "",
+        )
+    name = key[1]
+    close = difflib.get_close_matches(name, offered[owner], n=1)
+    hint = f"; the nearest is '{owner}:{close[0]}'" if close else ""
+    return Note(
+        f"the plugin '{owner}' has no analysis '{name}'{hint}; skipped suggestion: "
+        f"'{owner}:{name}' {where}",
+        "analysis-missing",
+        plugin=owner,
+        analysis=name,
+        experiments=experiments,
+        nearest=close[0] if close else "",
+    )
 
 
 def resolve(plugins: Sequence[Plugin], ref: str, kind: str) -> PluginEntry:
@@ -312,4 +381,32 @@ def _read(folder: Path, system: str) -> Plugin:
         found.requires,
         None,
         warnings,
+        _language_notes(name, entries),
+    )
+
+
+def _languages_of(data: object) -> set[str]:
+    """The language codes the texts in `data` (a block, as the manifest holds it) are given in:
+    a table with the default language and only texts is one text in several languages."""
+    if isinstance(data, Mapping):
+        if DEFAULT_LANGUAGE in data and all(isinstance(v, str) for v in data.values()):
+            return set(data)
+        return set().union(*map(_languages_of, data.values()))
+    if isinstance(data, (list, tuple)):
+        return set().union(*map(_languages_of, data))
+    return set()
+
+
+def _language_notes(name: str, entries: list[PluginEntry]) -> tuple[str, ...]:
+    """A note when the plugin has texts in a language the app has no translation for."""
+    codes: set[str] = set()
+    for entry in entries:
+        codes |= _languages_of(entry.spec.to_data())
+    unknown = sorted(codes - set(APP_LANGUAGES))
+    if not unknown:
+        return ()
+    shown = ", ".join(f"'{code}'" for code in unknown)
+    return (
+        f"the plugin '{name}' has texts in {shown}, but the app is in "
+        f"{', '.join(APP_LANGUAGES)}; those texts are never shown",
     )

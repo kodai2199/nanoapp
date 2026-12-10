@@ -500,7 +500,7 @@ def test_a_refusal_of_the_bridge_is_said_on_the_screen(
     screen.wait(
         lambda: (
             screen.prop("experimentsMessage", "text")
-            == "The plugin could not be prepared: no network"
+            == "The plugin could not be prepared. uv says: “no network”"
         ),
         "the second refusal",
     )
@@ -704,3 +704,55 @@ def test_the_empty_state_says_plainly_when_no_folder_is_known(
     )
     assert screen.items("emptyOpenFolder") == []  # nothing to open
     assert screen.one("emptyRefresh").property("visible")
+
+
+def test_a_refusal_is_worded_again_when_the_language_changes(
+    experiments_screen: Make,
+) -> None:
+    """The message keeps the refusal's code and detail, not a sentence in the language of the day."""
+    screen = experiments_screen(LISTED)
+    language = screen.shown.bridges.language
+    screen.experiments.refused.emit("prepare", "build-failed", "no network")
+    screen.wait(
+        lambda: (
+            screen.prop("experimentsMessage", "text")
+            == "The plugin could not be prepared. uv says: “no network”"
+        ),
+        "the refusal in English",
+    )
+    language.setLanguage("it")
+    screen.wait(
+        lambda: (
+            screen.prop("experimentsMessage", "text")
+            == "Non è stato possibile preparare il plugin. uv riporta: “no network”"
+        ),
+        "the refusal in Italian",
+    )
+    language.setLanguage("en")
+    screen.wait(
+        lambda: str(screen.prop("experimentsMessage", "text")).startswith(
+            "The plugin could not"
+        ),
+        "and back",
+    )
+
+
+def test_the_lock_file_has_one_name_in_italian(experiments_screen: Make) -> None:
+    screen = experiments_screen(LISTED)
+    screen.shown.bridges.language.setLanguage("it")
+    screen.experiments.refused.emit("prepare", "lock-outdated", "")
+    screen.wait(
+        lambda: (
+            screen.prop("experimentsMessage", "text")
+            == "Il plugin non si può preparare: il file di blocco non è aggiornato"
+        ),
+        "the outdated lock",
+    )
+    screen.experiments.refused.emit("prepare", "lock-missing", "")
+    screen.wait(
+        lambda: (
+            screen.prop("experimentsMessage", "text")
+            == "Il plugin non si può preparare: non ha un file di blocco"
+        ),
+        "the missing lock",
+    )

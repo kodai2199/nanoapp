@@ -84,7 +84,7 @@ chiederanno di nuovo un canale. Mentre una misura sta usando gli strumenti non s
     | **Connessione in corso**{.ui} | NanoApp sta aprendo la comunicazione. |
     | **Connesso**{.ui} | Lo strumento risponde (pallino verde). |
     | **Non connesso**{.ui} | Lo strumento è in elenco, ma non è aperto. |
-    | **Non raggiungibile**{.ui} | NanoApp non è riuscito a connetterlo (nessuna risposta, oppure il plugin o il driver non ha funzionato); segue il motivo. Non ritenta da solo. |
+    | **Non raggiungibile**{.ui} | NanoApp non è riuscito a connetterlo (nessuna risposta, oppure il plugin o il driver non ha funzionato); segue il motivo, in poche parole (la frase intera è nel suggerimento e in fondo al menu della scheda). Non ritenta da solo. |
     | **Non risponde**{.ui} | Lo strumento c’era, ma ha smesso di rispondere. |
 
     Negli ultimi due casi compare anche il pulsante **Riprova**{.ui}, che ripete la connessione. Nel pannello, uno strumento che è già sul banco è

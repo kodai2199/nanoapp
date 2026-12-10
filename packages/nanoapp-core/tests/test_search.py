@@ -314,6 +314,24 @@ def test_a_failed_build_ends_that_driver_with_the_reason(run, monkeypatch):
     assert got.pids == []
 
 
+def test_a_failed_build_detail_carries_its_cause_and_uvs_words(run, monkeypatch):
+    def broken(plugin, folder, **kwargs):
+        raise EnvironmentProblem(
+            plugin, "lock-outdated", "the uv.lock is old", "error: uv said"
+        )
+
+    monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: False)
+    monkeypatch.setattr(environments, "ensure", broken)
+    got = run(only("Pair"))
+    got.search.start()
+    assert got.search.wait(WAIT)
+    (result,) = got.searched.values()
+    assert result.detail == "the uv.lock is old"
+    assert result.detail.code == "environment"
+    assert result.detail.facts["cause"] == "lock-outdated"
+    assert result.detail.facts["detail"] == "error: uv said"
+
+
 def test_a_failed_build_is_tried_once_per_plugin(run, monkeypatch):
     calls = []
 

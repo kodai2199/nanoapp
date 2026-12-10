@@ -22,6 +22,7 @@ from nanoapp_core.live.views import (
     ZeroView,
 )
 from nanoapp_core.search import DriverInfo, Found, Searched
+from nanoapp_core.plugins import Problem as PluginProblem
 
 from nanoapp.bridges.bench.convert import convert
 from nanoapp.bridges.bench.words import short_number
@@ -178,11 +179,15 @@ def test_the_instruments_and_the_status_items() -> None:
         "status": "ok",
         "state": "connected",
         "reason": "",
+        "reasonCode": "",
+        "reasonFacts": {},
         "identity": "Sim 1",
         "channels": ["smu1:a", "smu1:b"],
         "channelKinds": [],
         "inUse": False,
         "problem": "",
+        "problemCode": "",
+        "problemFacts": {},
         "needs": [],
     }
     assert [s["name"] for s in shown["statusItems"]] == ["i0", "i2", "i4"]
@@ -197,6 +202,23 @@ def test_the_instruments_and_the_status_items() -> None:
     )
     (one,) = convert(blank_view(instruments=(sick,)), {}, {})["instruments"]
     assert (one["reason"], one["problem"]) == ("no answer", "not installed")
+    assert (one["problemCode"], one["problemFacts"]) == (
+        "",
+        {},
+    )  # no code: shown as written
+    coded = instrument(
+        problem=PluginProblem(
+            "ghost is not for linux",
+            "wrong-system",
+            plugin="ghost",
+            system="linux",
+            systems=[],
+        )
+    )
+    (one,) = convert(blank_view(instruments=(coded,)), {}, {})["instruments"]
+    assert one["problem"] == "ghost is not for linux"  # the sentence stays
+    assert one["problemCode"] == "wrong-system"
+    assert one["problemFacts"] == {"plugin": "ghost", "system": "linux", "systems": []}
 
 
 def test_the_roles() -> None:
@@ -450,14 +472,21 @@ def test_search_and_drivers() -> None:
          "description": "", "simulated": False, "known": False},
     ]  # fmt: skip
     assert shown["searched"] == [
-        {"driverName": "Sim", "outcome": "found", "detail": ""}
+        {
+            "driverName": "Sim",
+            "outcome": "found",
+            "detail": "",
+            "detailCode": "",
+            "detailFacts": {},
+        }
     ]
     assert shown["drivers"] == [
         {"driver": "sim-source-meter", "name": "Sim", "simulated": True,
-         "canSearch": True, "problem": "",
+         "canSearch": True, "problem": "", "problemCode": "", "problemFacts": {},
          "needs": [{"name": "lib", "why": "", "url": ""}]},
         {"driver": "q", "name": "Q", "simulated": False,
-         "canSearch": False, "problem": "not for linux", "needs": []},
+         "canSearch": False, "problem": "not for linux", "problemCode": "",
+         "problemFacts": {}, "needs": []},
     ]  # fmt: skip
 
 

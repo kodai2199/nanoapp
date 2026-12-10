@@ -15,7 +15,13 @@ from nanoapp_sdk.transport.protocol import RemoteError
 from nanoapp_core import environments
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.names import plain_text
-from nanoapp_core.plugins import Plugin, PluginEntry, current_system
+from nanoapp_core.plugins import (
+    Plugin,
+    PluginEntry,
+    current_system,
+    environment_problem,
+    wrong_system,
+)
 from nanoapp_core.worker import (
     WorkerDied,
     WorkerProcess,
@@ -80,13 +86,6 @@ def _driver_key(plugin: Plugin, entry: PluginEntry) -> str:
     """The shortest reference `plugins.resolve` accepts for this driver."""
     count = sum(1 for e in plugin.entries if e.kind == "driver")
     return plugin.name if count == 1 else f"{plugin.name}:{entry.ref}"
-
-
-def _system_problem(plugin: Plugin, system: str) -> str | None:
-    if system in plugin.systems:
-        return None
-    works = ", ".join(plugin.systems) or "no system"
-    return f"{plugin.name} is not for {system}; it is for {works}."
 
 
 def _needs(plugin: Plugin) -> tuple[str, ...]:
@@ -154,7 +153,7 @@ def drivers(plugins: Sequence[Plugin], *, simulated: bool) -> list[DriverInfo]:
                 kinds=tuple(k.name for k in offer.kinds),
                 simulated=entry.simulated,
                 can_search=entry.can_discover,
-                problem=_system_problem(plugin, system),
+                problem=wrong_system(plugin, system),
                 needs=_needs(plugin),
             )
         )
@@ -289,7 +288,7 @@ class Search:
 
     def _ask(self, plugin: Plugin, entry: PluginEntry, key: str) -> tuple[str, str]:
         """Search with `entry`; returns the outcome and its detail."""
-        problem = _system_problem(plugin, self._system)
+        problem = wrong_system(plugin, self._system)
         if problem is not None:
             return "unsupported-system", problem
         if not entry.can_discover:
@@ -299,7 +298,7 @@ class Search:
         except EnvironmentProblem as exc:
             if exc.cause == "cancelled":
                 return "failed", _CANCELLED
-            return "preparing-failed", str(exc)
+            return "preparing-failed", environment_problem(exc)
         worker = WorkerProcess(
             f"{plugin.name} search",
             worker_command(python, entry.ref),

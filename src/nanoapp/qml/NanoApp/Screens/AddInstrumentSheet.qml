@@ -260,7 +260,7 @@ AppDialog {
             label: qsTr("Model")
             model: Bench.drivers.map(item => {
                 const name = item.simulated ? qsTr("%1 · Simulated").arg(item.name) : item.name
-                return { value: item.driver, text: item.problem !== "" ? qsTr("%1 · %2").arg(name).arg(item.problem) : name }
+                return { value: item.driver, text: item.problem !== "" ? qsTr("%1 · %2").arg(name).arg(SettingsWords.problemText(item)) : name }
             })
             currentValue: root.driver
             Accessible.name: qsTr("Model")

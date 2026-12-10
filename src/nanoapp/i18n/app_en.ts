@@ -1269,6 +1269,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1: not searched</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1: could not search</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1752,11 +1756,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The plugin could not be prepared: %1</source>
+        <source>The plugin could not be prepared</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The plugin could not be prepared</source>
+        <source>uv</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin could not be prepared: it took too long</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5868,7 +5876,123 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Some texts are in %1, which the app does not speak (it has %2). Those texts are never shown.</source>
+        <source>%1 says: “%2”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its manifest cannot be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The manifest reader</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is already provided by %2; this folder is ignored.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not made for %2; it is made for %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no system</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” cannot be used; Settings, Plugins says why.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no plugin named “%1”. Plugins found: %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has several %2 entries; name one as “%1:module:object”. They are: %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Manifest cannot be read</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Manifest not synced</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicate plugin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plugin not usable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plugin “%1” is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No %1 entry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Several %1 entries</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>uv is not installed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lock file out of date</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No lock file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Build took too long</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Environment not built</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>driver</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>analysis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>experiment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>uv is not installed, and NanoApp needs it to prepare a plugin.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its lock file is out of date. Run “uv lock” in its folder, then prepare it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It has no lock file. Run “uv lock” in its folder, then prepare it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Building its environment took too long and was stopped.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5943,10 +6067,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The plugin’s manifest cannot be read: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>That plugin is in the list already.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5988,10 +6108,6 @@
     </message>
     <message>
         <source>The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin’s environment could not be built: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6076,6 +6192,46 @@
     </message>
     <message>
         <source>Its environment could not be built.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not generated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ignored: same name as another</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot be used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some texts are in %1, a language the app does not have (it has %2). Those texts are never shown.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some texts are in %1, languages the app does not have (it has %2). Those texts are never shown.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has no %2 entry “%3”. Its entries: %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has no %2 entry. Its entries: %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s manifest cannot be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s environment could not be built.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Building the plugin’s environment took too long and was stopped.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -9,7 +9,7 @@ dove viene e se è pronto, e permette di aggiungerli, aggiornarli, nasconderli e
 
 ## Perché un plugin va preparato {#environments}
 
-Ogni plugin gira in un ambiente separato, costruito a partire dal suo lock file, e il suo codice viene eseguito in un processo
+Ogni plugin gira in un ambiente separato, costruito a partire dal suo file di blocco, e il suo codice viene eseguito in un processo
 worker a parte che comunica con NanoApp. In questo modo due plugin non si disturbano mai a vicenda e il Python del computer
 resta intatto. L’ambiente viene costruito al primo utilizzo: per questo un plugin va **preparato** prima di poterlo usare, e la
 prima volta serve la rete.
@@ -50,7 +50,10 @@ indica meno di tre, i sistemi per cui è fatto.
 | **Da preparare**{.ui} | L’ambiente non è ancora stato costruito. Lo costruisce **Prepara di nuovo**{.ui} nel menu del plugin, oppure l’apertura di uno dei suoi esperimenti (nel frattempo la scheda mostra **Preparazione…**{.ui}). |
 | **Non si è potuto preparare**{.ui} | La costruzione dell’ambiente non è riuscita, e la riga sotto il nome ne spiega il motivo. Si veda [Un plugin non si può preparare](problems.md#not-prepared). |
 | **Non fatto per Linux** (o **Windows**, **macOS**) | Il plugin dichiara di essere fatto per altri sistemi. Resta nell’elenco, ma su questo computer potrebbe non funzionare. |
-| **Non si riesce a leggere il suo manifesto**{.ui} | Il `pyproject.toml` del plugin contiene un errore, indicato nella riga sotto il nome. |
+| **Non si riesce a leggere il suo manifesto**{.ui} | Il `pyproject.toml` del plugin contiene un errore; la riga sotto il nome riporta, tra virgolette, quanto ha detto il lettore del manifesto. |
+| **Non generato**{.ui} | Nel manifesto manca qualcosa che il codice dichiara; la riga sotto il nome dice che cosa, e di eseguire `python -m nanoapp_sdk sync` nella cartella. |
+| **Ignorato: stesso nome di un altro**{.ui} | Un’altra cartella fornisce già un plugin con questo nome; la riga sotto il nome la indica. |
+| **Non utilizzabile**{.ui} | Un altro problema, che la riga sotto il nome spiega. |
 
 Quando per un plugin è uscito un aggiornamento, compaiono **aggiornamento: v0.3.0** (il tag più recente) e il pulsante
 **Aggiorna**{.ui}.

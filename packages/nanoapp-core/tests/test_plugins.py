@@ -3,7 +3,15 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import plugins
-from nanoapp_core.plugins import PluginEntry, Plugin, PluginNotFound, find, resolve
+from nanoapp_core.plugins import (
+    Note,
+    Plugin,
+    PluginEntry,
+    PluginNotFound,
+    Problem,
+    find,
+    resolve,
+)
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.tooling.manifest import spec_from_data
 
@@ -333,3 +341,85 @@ def test_find_stores_absolute_folders_for_relative_roots(
     found = find([Path("roots")])
     assert [p.folder for p in found] == [(tmp_path / "roots" / "alpha").resolve()]
     assert found[0].folder.is_absolute()
+
+
+# The texts the app shows carry a stable code and facts (the English stays).
+
+
+def test_a_manifest_that_cannot_be_read_is_a_coded_problem(tmp_path: Path) -> None:
+    folder = tmp_path / "bad"
+    folder.mkdir()
+    (folder / "pyproject.toml").write_text(
+        '[project]\nname = "bad"\n[tool.nanoapp]\nentries = 3\n', encoding="utf-8"
+    )
+    (found,) = find([tmp_path], system="linux")
+    assert isinstance(found.problem, Problem)
+    assert found.problem.code == "manifest"
+    # the SDK's own sentence is the fact: the app quotes it as the tool's words
+    assert found.problem.facts["detail"] == str(found.problem)
+
+
+def test_a_missing_generated_part_is_a_coded_problem(tmp_path: Path) -> None:
+    folder = make(tmp_path, "fresh", sync=False)
+    (found,) = find([tmp_path], system="linux")
+    assert isinstance(found.problem, Problem)
+    assert found.problem.code == "not-generated"
+    assert found.problem.facts["folder"] == str(folder)
+    assert found.problem.facts["ref"] == "demo_mod:demo"
+    assert "python -m nanoapp_sdk sync" in found.problem  # the English text stays
+
+
+def test_a_second_folder_of_the_same_plugin_is_a_coded_problem(tmp_path: Path) -> None:
+    first = make(tmp_path / "a", "one", name="same")
+    second = make(tmp_path / "b", "two", name="same")
+    found = find([tmp_path / "a", tmp_path / "b"], system="linux")
+    ignored = next(p for p in found if p.problem is not None)
+    assert ignored.problem.code == "duplicate"
+    assert ignored.problem.facts == {"name": "same", "other": str(first)}
+    assert ignored.folder == second
+
+
+def test_a_language_the_app_lacks_is_a_note_with_a_code() -> None:
+    notes = plugins._language_notes("poly", [_entry_with_name({"en": "A", "xx": "B"})])
+    (note,) = notes
+    assert isinstance(note, Note)
+    assert note.code == "language"
+    assert note.facts["languages"] == ["xx"]
+    assert "xx" in str(note)  # the English text stays
+
+
+def _entry_with_name(name: dict):
+    from nanoapp_core.plugins import PluginEntry
+    from nanoapp_sdk.tooling.manifest import spec_from_data
+
+    data = block("m:f")
+    data["name"] = name
+    return PluginEntry("poly", "m:f", spec_from_data(data))
+
+
+def test_resolving_a_broken_plugin_says_why_in_a_code(tmp_path: Path) -> None:
+    found = make_set(tmp_path)
+    with pytest.raises(PluginNotFound) as caught:
+        resolve(found, "broken", "experiment")
+    assert caught.value.code == "plugin-unusable"
+    assert caught.value.facts["plugin"] == "broken"
+
+
+def test_resolving_an_unknown_plugin_names_the_ones_found(tmp_path: Path) -> None:
+    found = make_set(tmp_path)
+    with pytest.raises(PluginNotFound) as caught:
+        resolve(found, "ghost", "experiment")
+    assert caught.value.code == "no-plugin"
+    assert caught.value.facts["plugin"] == "ghost"
+    assert "exp" in caught.value.facts["found"]
+
+
+def test_resolving_a_missing_kind_or_ambiguous_entry_has_codes(tmp_path: Path) -> None:
+    found = make_set(tmp_path)
+    with pytest.raises(PluginNotFound) as caught:
+        resolve(found, "exp", "driver")
+    assert (caught.value.code, caught.value.facts["kind"]) == ("no-entry", "driver")
+    with pytest.raises(PluginNotFound) as caught:
+        resolve(found, "many", "experiment")
+    assert caught.value.code == "many-entries"
+    assert "m:a" in caught.value.facts["refs"]

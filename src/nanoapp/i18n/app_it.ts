@@ -1269,6 +1269,10 @@
         <translation>Gli strumenti GPIB e USB non si possono cercare: scrivere l’indirizzo</translation>
     </message>
     <message>
+        <source>%1: not searched</source>
+        <translation>%1: non cercato</translation>
+    </message>
+    <message>
         <source>%1: could not search</source>
         <translation>%1: ricerca non riuscita</translation>
     </message>
@@ -1745,19 +1749,23 @@
     </message>
     <message>
         <source>The plugin cannot be prepared: its lock file is out of date</source>
-        <translation>Il plugin non si può preparare: il suo lock file non è aggiornato</translation>
+        <translation>Il plugin non si può preparare: il file di blocco non è aggiornato</translation>
     </message>
     <message>
         <source>The plugin cannot be prepared: it has no lock file</source>
-        <translation>Il plugin non si può preparare: non ha un lock file</translation>
-    </message>
-    <message>
-        <source>The plugin could not be prepared: %1</source>
-        <translation>Non è stato possibile preparare il plugin: %1</translation>
+        <translation>Il plugin non si può preparare: non ha un file di blocco</translation>
     </message>
     <message>
         <source>The plugin could not be prepared</source>
         <translation>Non è stato possibile preparare il plugin</translation>
+    </message>
+    <message>
+        <source>uv</source>
+        <translation>uv</translation>
+    </message>
+    <message>
+        <source>The plugin could not be prepared: it took too long</source>
+        <translation>Non è stato possibile preparare il plugin: l’operazione è durata troppo</translation>
     </message>
     <message>
         <source>Something went wrong: %1</source>
@@ -5849,27 +5857,143 @@
     </message>
     <message>
         <source>“%1”</source>
-        <translation>«%1»</translation>
+        <translation>“%1”</translation>
     </message>
     <message>
         <source>The plugin “%1” is not installed (the nearest is “%2”). Suggestions left out: %3, in %4.</source>
-        <translation>Il plugin «%1» non è installato (il più simile è «%2»). Suggerimenti tralasciati: %3, in %4.</translation>
+        <translation>Il plugin “%1” non è installato (il più simile è “%2”). Suggerimenti tralasciati: %3, in %4.</translation>
     </message>
     <message>
         <source>The plugin “%1” is not installed. Suggestions left out: %2, in %3.</source>
-        <translation>Il plugin «%1» non è installato. Suggerimenti tralasciati: %2, in %3.</translation>
+        <translation>Il plugin “%1” non è installato. Suggerimenti tralasciati: %2, in %3.</translation>
     </message>
     <message>
         <source>The plugin “%1” has no analysis “%2” (the nearest is “%3”). Suggestion left out: %4, in %5.</source>
-        <translation>Il plugin «%1» non ha l’analisi «%2» (la più simile è «%3»). Suggerimento tralasciato: %4, in %5.</translation>
+        <translation>Il plugin “%1” non ha l’analisi “%2” (la più simile è “%3”). Suggerimento tralasciato: %4, in %5.</translation>
     </message>
     <message>
         <source>The plugin “%1” has no analysis “%2”. Suggestion left out: %3, in %4.</source>
-        <translation>Il plugin «%1» non ha l’analisi «%2». Suggerimento tralasciato: %3, in %4.</translation>
+        <translation>Il plugin “%1” non ha l’analisi “%2”. Suggerimento tralasciato: %3, in %4.</translation>
     </message>
     <message>
-        <source>Some texts are in %1, which the app does not speak (it has %2). Those texts are never shown.</source>
-        <translation>Alcuni testi sono in %1, lingue che l’app non ha (ha %2). Quei testi non vengono mai mostrati.</translation>
+        <source>%1 says: “%2”</source>
+        <translation>%1 riporta: “%2”</translation>
+    </message>
+    <message>
+        <source>Its manifest cannot be read.</source>
+        <translation>Il manifesto non si può leggere.</translation>
+    </message>
+    <message>
+        <source>The manifest reader</source>
+        <translation>Il lettore del manifesto</translation>
+    </message>
+    <message>
+        <source>%1 is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in %2.</source>
+        <translation>%1 non è nella parte generata del manifesto. Eseguire “python -m nanoapp_sdk sync” in %2.</translation>
+    </message>
+    <message>
+        <source>%1 is already provided by %2; this folder is ignored.</source>
+        <translation>%1 è già fornito da %2: questa cartella viene ignorata.</translation>
+    </message>
+    <message>
+        <source>%1 is not made for %2; it is made for %3.</source>
+        <translation>%1 non è fatto per %2, ma per %3.</translation>
+    </message>
+    <message>
+        <source>no system</source>
+        <translation>nessun sistema</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” cannot be used; Settings, Plugins says why.</source>
+        <translation>Il plugin “%1” non si può usare: Impostazioni, Plugin ne spiega il motivo.</translation>
+    </message>
+    <message>
+        <source>There is no plugin named “%1”. Plugins found: %2.</source>
+        <translation>Non esiste nessun plugin chiamato “%1”. Plugin trovati: %2.</translation>
+    </message>
+    <message>
+        <source>none</source>
+        <translation>nessuno</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has several %2 entries; name one as “%1:module:object”. They are: %3.</source>
+        <translation>Il plugin “%1” ha più voci di tipo %2: indicarne una come “%1:modulo:oggetto”. Sono: %3.</translation>
+    </message>
+    <message>
+        <source>Manifest cannot be read</source>
+        <translation>Manifesto illeggibile</translation>
+    </message>
+    <message>
+        <source>Manifest not synced</source>
+        <translation>Manifesto non sincronizzato</translation>
+    </message>
+    <message>
+        <source>Duplicate plugin</source>
+        <translation>Plugin duplicato</translation>
+    </message>
+    <message>
+        <source>Plugin not usable</source>
+        <translation>Plugin non utilizzabile</translation>
+    </message>
+    <message>
+        <source>Plugin “%1” is missing</source>
+        <translation>Plugin “%1” assente</translation>
+    </message>
+    <message>
+        <source>No %1 entry</source>
+        <translation>Nessuna voce di tipo %1</translation>
+    </message>
+    <message>
+        <source>Several %1 entries</source>
+        <translation>Più voci di tipo %1</translation>
+    </message>
+    <message>
+        <source>uv is not installed</source>
+        <translation>uv non è installato</translation>
+    </message>
+    <message>
+        <source>Lock file out of date</source>
+        <translation>File di blocco non aggiornato</translation>
+    </message>
+    <message>
+        <source>No lock file</source>
+        <translation>Manca il file di blocco</translation>
+    </message>
+    <message>
+        <source>Build took too long</source>
+        <translation>Costruzione troppo lunga</translation>
+    </message>
+    <message>
+        <source>Environment not built</source>
+        <translation>Ambiente non costruito</translation>
+    </message>
+    <message>
+        <source>driver</source>
+        <translation>driver</translation>
+    </message>
+    <message>
+        <source>analysis</source>
+        <translation>analisi</translation>
+    </message>
+    <message>
+        <source>experiment</source>
+        <translation>esperimento</translation>
+    </message>
+    <message>
+        <source>uv is not installed, and NanoApp needs it to prepare a plugin.</source>
+        <translation>uv non è installato, e NanoApp ne ha bisogno per preparare un plugin.</translation>
+    </message>
+    <message>
+        <source>Its lock file is out of date. Run “uv lock” in its folder, then prepare it again.</source>
+        <translation>Il file di blocco non è aggiornato. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
+    </message>
+    <message>
+        <source>It has no lock file. Run “uv lock” in its folder, then prepare it again.</source>
+        <translation>Manca il file di blocco. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
+    </message>
+    <message>
+        <source>Building its environment took too long and was stopped.</source>
+        <translation>La costruzione dell’ambiente è durata troppo ed è stata interrotta.</translation>
     </message>
     <message>
         <source>Show folder</source>
@@ -5943,10 +6067,6 @@
         <translation>Quella cartella non contiene un plugin di NanoApp: il suo pyproject.toml non ha la tabella [tool.nanoapp].</translation>
     </message>
     <message>
-        <source>The plugin’s manifest cannot be read: %1</source>
-        <translation>Non si riesce a leggere il manifesto del plugin: %1</translation>
-    </message>
-    <message>
         <source>That plugin is in the list already.</source>
         <translation>Quel plugin è già nell’elenco.</translation>
     </message>
@@ -5989,10 +6109,6 @@
     <message>
         <source>The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.</source>
         <translation>Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.</translation>
-    </message>
-    <message>
-        <source>The plugin’s environment could not be built: %1</source>
-        <translation>Non si è potuto costruire l’ambiente del plugin: %1</translation>
     </message>
     <message>
         <source>Preparing was stopped.</source>
@@ -6077,6 +6193,46 @@
     <message>
         <source>Its environment could not be built.</source>
         <translation>Non si è potuto costruire il suo ambiente.</translation>
+    </message>
+    <message>
+        <source>Not generated</source>
+        <translation>Non generato</translation>
+    </message>
+    <message>
+        <source>Ignored: same name as another</source>
+        <translation>Ignorato: stesso nome di un altro</translation>
+    </message>
+    <message>
+        <source>Cannot be used</source>
+        <translation>Non utilizzabile</translation>
+    </message>
+    <message>
+        <source>Some texts are in %1, a language the app does not have (it has %2). Those texts are never shown.</source>
+        <translation>Alcuni testi sono in %1, una lingua che l’app non ha (ha %2). Quei testi non vengono mai mostrati.</translation>
+    </message>
+    <message>
+        <source>Some texts are in %1, languages the app does not have (it has %2). Those texts are never shown.</source>
+        <translation>Alcuni testi sono in %1, lingue che l’app non ha (ha %2). Quei testi non vengono mai mostrati.</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has no %2 entry “%3”. Its entries: %4.</source>
+        <translation>Il plugin “%1” non ha voci di tipo %2 “%3”. Voci presenti: %4.</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” has no %2 entry. Its entries: %3.</source>
+        <translation>Il plugin “%1” non ha voci di tipo %2. Voci presenti: %3.</translation>
+    </message>
+    <message>
+        <source>The plugin’s manifest cannot be read.</source>
+        <translation>Il manifesto del plugin non si può leggere.</translation>
+    </message>
+    <message>
+        <source>The plugin’s environment could not be built.</source>
+        <translation>Non si è potuto costruire l’ambiente del plugin.</translation>
+    </message>
+    <message>
+        <source>Building the plugin’s environment took too long and was stopped.</source>
+        <translation>La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta.</translation>
     </message>
     <message>
         <source>Its environment cannot be told from here.</source>

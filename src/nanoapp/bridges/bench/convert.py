@@ -10,6 +10,7 @@ from typing import Any
 from nanoapp_core.live.views import BenchView, KeptChannel, RoleView
 
 from nanoapp.bridges._text import in_language
+from nanoapp.bridges.base import coded
 from nanoapp.bridges.bench.readiness import (
     _can_zero,
     _needed,
@@ -209,12 +210,12 @@ def convert(
             "simulated": i.simulated,
             "status": _LOOK.get(i.state, "idle"),
             "state": i.state,
-            "reason": i.reason or "",
+            **coded(i.reason, "reason"),
             "identity": i.identity or "",
             "channels": list(i.channels),
             "channelKinds": _channel_kinds(i, language),
             "inUse": i.in_use,
-            "problem": i.problem or "",
+            **coded(i.problem),
             "needs": _needs(i.needs),
         }
         for i in view.instruments
@@ -267,7 +268,7 @@ def convert(
             {
                 "driverName": in_language(s.driver_name, language),
                 "outcome": s.outcome,
-                "detail": s.detail,
+                **coded(s.detail, "detail"),
             }
             for s in sorted(
                 view.search.searched,
@@ -283,7 +284,7 @@ def convert(
                 "name": in_language(d.name, language),
                 "simulated": d.simulated,
                 "canSearch": d.can_search,
-                "problem": d.problem or "",
+                **coded(d.problem),
                 "needs": _needs(d.needs),
             }
             for d in view.drivers

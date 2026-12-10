@@ -27,7 +27,14 @@ from PySide6.QtCore import QObject, Signal
 
 from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges import trash
-from nanoapp.bridges.base import Bridge, action, one_line, refuse, state
+from nanoapp.bridges.base import (
+    Bridge,
+    action,
+    coded,
+    environment_refusal,
+    refuse,
+    state,
+)
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments
@@ -116,7 +123,8 @@ class Plugins(Bridge):
         self._hub = bench.hub
         self._experiments: Experiments | None = experiments
         self._updates: dict[str, str] = {}  # plugin folder -> a newer tag
-        self._failed: dict[str, str] = {}  # plugin folder -> why its environment failed
+        # plugin folder -> why its environment failed: (code, what the build tool said)
+        self._failed: dict[str, tuple[str, str]] = {}
         self._preparing: set[str] = set()  # plugin folders
         self._changing = ""  # the plugin the job out changes, told to the hub
         self._changed_name = ""  # the one the job that ended changed
@@ -157,12 +165,14 @@ class Plugins(Bridge):
             kind = record.kind
         else:
             kind = self._kind_of(folder, shipped)
+        cause = ""
         if path in self._preparing:
             env, detail = "preparing", ""
         elif self._is_ready(plugin):
             env, detail = "ready", ""
         elif path in self._failed:
-            env, detail = "failed", self._failed[path]
+            env = "failed"
+            cause, detail = self._failed[path]
         else:
             env, detail = "to-prepare", ""
         return {
@@ -175,11 +185,12 @@ class Plugins(Bridge):
             "ref": record.ref if record is not None else "",
             "hidden": bool(record is not None and record.hidden),
             "systems": list(plugin.systems),
-            "problem": plugin.problem or "",
+            **coded(plugin.problem),
             "notes": [
                 {"code": n.code, "text": str(n), **n.facts} for n in plugin.notes
             ],
             "env": env,
+            "envCause": cause,
             "envDetail": detail,
             "updateTo": self._updates.get(path, ""),
         }
@@ -387,9 +398,10 @@ class Plugins(Bridge):
             if problem is None:
                 self._changed("update", str(folder))
                 return
-            self._failed[str(folder)] = one_line(problem)
+            code, detail = environment_refusal(problem)
+            self._failed[str(folder)] = (code, detail)
             self._reload(changed=True)  # updated, but not done: no "done" to word
-            self.refused.emit("prepare", problem.cause, one_line(problem))
+            self.refused.emit("prepare", code, detail)
 
         self._preparing.add(str(folder))
         self._start("update", str(folder), work, done, name)
@@ -476,9 +488,10 @@ class Plugins(Bridge):
                 # the job asked again whether a run uses the plugin: the code, not the core's words
                 refuse("in-use", self._changed_name)
             if isinstance(error, environments.EnvironmentProblem):
+                code, detail = environment_refusal(error)
                 if error.cause != "cancelled":
-                    self._failed[path] = one_line(error)
-                refuse(error.cause, one_line(error))
+                    self._failed[path] = (code, detail)
+                refuse(code, detail)
             raise error
         finally:
             if kind in ("update", "prepare"):

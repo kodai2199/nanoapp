@@ -11,9 +11,24 @@ def nothing(*args: Any, **kwargs: Any) -> None:
     """What a released part calls in place of the bridge's callables."""
 
 
+def yes() -> bool:
+    """What a released part's `is_shut` says."""
+    return True
+
+
 def drop_callbacks(part: object) -> None:
-    """Replace the functions, bound methods and partials a part holds by `nothing`, so that the
-    bridge it was built with is freed by reference counting once released."""
+    """Replace the functions, bound methods and partials a part holds by `nothing` (its `is_shut`
+    by `yes`), so that the bridge it was built with is freed by reference counting once released
+    and the part does no more."""
     for name, value in list(vars(part).items()):
         if isinstance(value, (FunctionType, MethodType, functools.partial)):
-            setattr(part, name, nothing)
+            setattr(part, name, yes if name == "_is_shut" else nothing)
+
+
+def cut(signal: Any, slot: Any = None) -> None:
+    """Disconnect `slot` from `signal` (every slot when none is given); no error when it was not
+    connected."""
+    try:
+        signal.disconnect() if slot is None else signal.disconnect(slot)
+    except RuntimeError, TypeError:  # not connected
+        pass

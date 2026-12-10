@@ -9,6 +9,7 @@ from nanoapp_core.runcontrol import Request
 
 from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import refuse
+from nanoapp.bridges.run.parts import drop_callbacks
 
 
 class RunConfirm:
@@ -36,6 +37,10 @@ class RunConfirm:
         self._asked: Request | None = None
         self._lines: tuple = ()
         self._ready = False
+
+    def release(self) -> None:
+        self._asked, self._lines, self._ready = None, (), False
+        drop_callbacks(self)
 
     @property
     def ready(self) -> bool:

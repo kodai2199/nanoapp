@@ -10,6 +10,7 @@ from nanoapp_core.experiments import Offer
 from nanoapp_core.plugins import ExperimentSpec, RoleSpec
 
 from nanoapp.bridges.base import refuse
+from nanoapp.bridges.run.parts import drop_callbacks
 from nanoapp.bridges.run.fields import (
     _decls,
     _defaults_of,
@@ -45,6 +46,9 @@ class RunPicks:
         self._bench_roles = bench_roles
         self._not_locked = not_locked
         self._changed = changed
+
+    def release(self) -> None:
+        drop_callbacks(self)
 
     def specs(self) -> tuple[RoleSpec, ...]:
         offer = self._offer()

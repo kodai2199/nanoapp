@@ -88,6 +88,7 @@ class RunPlots:
             pass
         self._built = []
         self.layout = None
+        self._parent = None  # the bridge names this part: no cycle
         drop_callbacks(self)
 
     def use_layout(self, ref: str, layout: Mapping[str, Any] | None) -> None:

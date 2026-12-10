@@ -29,6 +29,7 @@ from nanoapp.bridges.run.filereads import RunFiles
 from nanoapp.bridges.run.files import _is_file, _not_read
 from nanoapp.bridges.run.picks import RunPicks
 from nanoapp.bridges.shell import Shell
+from nanoapp.bridges.run.parts import drop_callbacks
 
 
 def _read_start(
@@ -155,6 +156,9 @@ class RunForm:
         self.offer = None
         self.forms.clear()
         self.wanted = None
+        self.files.release()
+        self.picks.release()
+        drop_callbacks(self)
 
     def open(self, offer: Offer) -> None:
         """Show the form of `offer`: the one kept for it, or a new one (declared defaults first,

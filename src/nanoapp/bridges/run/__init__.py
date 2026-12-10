@@ -54,6 +54,7 @@ from nanoapp.bridges.run.files import (
 from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
+from nanoapp.bridges.run.parts import cut
 from nanoapp.bridges.run.plots import RunPlots
 from nanoapp.bridges.run.start import RunStart
 from nanoapp.bridges.run.view import RunView
@@ -713,17 +714,48 @@ class Run(Bridge):
         self.drop_launches()
 
     def release(self) -> None:
-        """Cut what this bridge keeps to itself, after `shutdown()` (see `Running.close`)."""
+        """Cut what this bridge keeps to itself, after `shutdown()` (see `Running.close`): the
+        parts stay in place and are emptied, the signals connected to the bridge's and the
+        parts' slots are cut."""
         self._shut = True
         self.release_launches()
+        self._cut()
         self._bench = None
-        self._leave.release()
-        self._edit.release()
-        self._plots.release()
-        self._watch.release()
-        self._start.release()
-        self._asks.release()
+        for part in (
+            self._edit,
+            self._check,
+            self._confirm,
+            self._log,
+            self._leave,
+            self._plots,
+            self._watch,
+            self._start,
+            self._asks,
+        ):
+            part.release()
         self.plots = []
+
+    def _cut(self) -> None:
+        """Disconnect every signal that was connected to a slot of the bridge or of a part."""
+        feed = self._feed
+        for signal in (feed.changed, feed.points, feed.lines, feed.layout, feed.queue):
+            cut(signal)
+        cut(self._experiments.offersChanged, self._edit.offers_changed)
+        cut(self._experiments.loadingChanged, self._edit.resolve_wanted)
+        cut(self._runs.parametersWanted, self.useParametersWithRoles)
+        closing = getattr(self._bench, "closingChanged", None)
+        if closing is not None:
+            cut(closing, self._sync_can_start)
+        cut(self._shell.projectChanged, self._project_moved)
+        cut(self._shell.userChanged, self._project_moved)
+        for signal in (
+            self._bench.rolesChanged,
+            self._bench.instrumentsChanged,
+            self._bench.zeroingChanged,
+            self._bench.notSafeChanged,
+            self._bench.readyChanged,
+        ):
+            cut(signal, self._check.bench_moved)
 
 
 def _never() -> bool:

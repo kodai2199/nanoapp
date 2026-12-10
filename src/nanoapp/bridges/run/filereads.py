@@ -11,6 +11,7 @@ from nanoapp_core.experiments import Offer
 from PySide6.QtCore import QObject, QTimer
 
 from nanoapp.bridges.base import one_line, refuse
+from nanoapp.bridges.run.parts import cut, drop_callbacks
 from nanoapp.bridges.run.fields import _Form, _kind
 from nanoapp.bridges.run.files import (
     FILE_CODES,
@@ -80,6 +81,11 @@ class RunFiles:
 
     def stop(self) -> None:
         self.watch_timer.stop()
+
+    def release(self) -> None:
+        self.stop()
+        cut(self.watch_timer.timeout, self.watch)
+        drop_callbacks(self)
 
     def entries(self, form: _Form) -> dict[str, dict[str, Any]]:
         return {

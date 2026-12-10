@@ -14,6 +14,7 @@ from PySide6.QtCore import (
 )
 
 from nanoapp.formatting import clock
+from nanoapp.bridges.run.parts import cut
 
 LOG_CAP = 50_000  # lines the log model keeps (the file keeps all)
 OLDER_LINES = "Older lines are in the log file only."
@@ -159,3 +160,8 @@ class RunLog(QObject):
 
     def stop(self) -> None:
         self._timer.stop()
+
+    def release(self) -> None:
+        self.stop()
+        cut(self._timer.timeout, self._flush)
+        self._pending = []

@@ -14,6 +14,7 @@ from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import one_line
 from nanoapp.bridges.experiments import _plain, blocker_detail
 from nanoapp.bridges.run.fields import _flaws, _Form
+from nanoapp.bridges.run.parts import cut, drop_callbacks
 
 log = logging.getLogger("nanoapp.run")
 
@@ -105,6 +106,12 @@ class RunCheck:
     def stop(self) -> None:
         self.check_timer.stop()
         self.slow_timer.stop()
+
+    def release(self) -> None:
+        self.stop()
+        cut(self.check_timer.timeout, self.recheck)
+        cut(self.slow_timer.timeout, self.recheck)
+        drop_callbacks(self)
 
     def fail(self) -> None:
         """The form is not known good: Start waits for the next check."""

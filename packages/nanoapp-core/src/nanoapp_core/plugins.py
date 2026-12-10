@@ -31,10 +31,12 @@ __all__ = [
     "PluginEntry",
     "Plugin",
     "PluginNotFound",
+    "Problem",
     "current_system",
     "find",
     "resolve",
     "suggested_refs",
+    "wrong_system",
 ]
 
 _SYSTEMS = {
@@ -78,28 +80,39 @@ class PluginEntry:
         return isinstance(self.spec, DriverSpec) and self.spec.discover
 
 
-class Note(str):
-    """A note about a plugin, as its English sentence, plus what the sentence is made of: `code`
-    (``plugin-missing``, ``analysis-missing`` or ``language``) and `facts`, so the app can say it
-    in its own language. Not a warning: nothing is wrong with the plugin, a suggestion or a
-    text just goes unused."""
+class Coded(str):
+    """An English sentence plus what it is made of: a stable `code` and `facts`, so the app can
+    say it in its own language. The sentence stays for the command line, the logs and anything
+    that only reads text."""
 
     code: str
     facts: Mapping[str, object]
 
-    def __new__(cls, text: str, code: str, **facts: object) -> Note:
-        note = super().__new__(cls, text)
-        note.code = code
-        note.facts = facts
-        return note
+    def __new__(cls, text: str, code: str, **facts: object) -> Coded:
+        coded = super().__new__(cls, text)
+        coded.code = code
+        coded.facts = facts
+        return coded
 
     def __getnewargs_ex__(self):
         return (str(self), self.code), dict(self.facts)
 
 
+class Note(Coded):
+    """A note about a plugin: `code` is ``plugin-missing``, ``analysis-missing`` or ``language``.
+    Not a warning: nothing is wrong with the plugin, a suggestion or a text just goes unused."""
+
+
+class Problem(Coded):
+    """Why a plugin cannot be used: `code` is ``manifest`` (`detail`: the manifest reader's own
+    sentence), ``not-generated`` (`ref`, `file`, `folder`) or ``duplicate`` (`name`, `other`: the
+    folder that has the name already)."""
+
+
 @dataclass(frozen=True)
 class Plugin:
-    """A plugin folder. ``problem`` is a plain sentence when it cannot be used."""
+    """A plugin folder. ``problem`` is a `Problem` (a plain sentence with a code) when it cannot
+    be used."""
 
     name: str
     version: str
@@ -107,7 +120,7 @@ class Plugin:
     entries: tuple[PluginEntry, ...]
     systems: tuple[str, ...]
     requires: tuple[Mapping[str, object], ...]
-    problem: str | None
+    problem: Problem | None
     warnings: tuple[str, ...]
     notes: tuple[Note, ...] = ()  # what `find` found out about the suggested analyses
 
@@ -119,7 +132,29 @@ class Plugin:
 
 
 class PluginNotFound(LookupError):
-    """A reference names no usable plugin or entry. The message says what exists."""
+    """A reference names no usable plugin or entry. The message says what exists; `code` and
+    `facts` say it for the app: ``plugin-unusable`` (`plugin`), ``no-plugin`` (`plugin`, `found`:
+    the names), ``no-entry`` (`plugin`, `kind`, `entry`, `have`: the refs) or ``many-entries``
+    (`plugin`, `kind`, `refs`)."""
+
+    def __init__(self, message: str, code: str = "", **facts: object) -> None:
+        super().__init__(message)
+        self.code = code
+        self.facts = facts
+
+
+def wrong_system(plugin: Plugin, system: str) -> Problem | None:
+    """Why `plugin` is not for `system` (``wrong-system``: `plugin`, `system`, `systems`), or None."""
+    if system in plugin.systems:
+        return None
+    works = ", ".join(plugin.systems) or "no system"
+    return Problem(
+        f"{plugin.name} is not for {system}; it is for {works}.",
+        "wrong-system",
+        plugin=plugin.name,
+        system=system,
+        systems=list(plugin.systems),
+    )
 
 
 def current_system() -> str:
@@ -157,9 +192,12 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
                 plugin = dataclasses.replace(
                     plugin,
                     entries=(),
-                    problem=(
+                    problem=Problem(
                         f"{plugin.name} is already provided by {other.folder}; "
-                        f"this folder is ignored"
+                        f"this folder is ignored",
+                        "duplicate",
+                        name=plugin.name,
+                        other=str(other.folder),
                     ),
                 )
             else:
@@ -287,10 +325,17 @@ def resolve(plugins: Sequence[Plugin], ref: str, kind: str) -> PluginEntry:
     if plugin is None:
         broken = next((p for p in plugins if p.name == name), None)
         if broken is not None:
-            raise PluginNotFound(f"The plugin {name} cannot be used: {broken.problem}")
-        names = ", ".join(sorted({p.name for p in plugins})) or "none"
+            raise PluginNotFound(
+                f"The plugin {name} cannot be used: {broken.problem}",
+                "plugin-unusable",
+                plugin=name,
+            )
+        known = sorted({p.name for p in plugins})
         raise PluginNotFound(
-            f"There is no plugin named {name}. Plugins found: {names}."
+            f"There is no plugin named {name}. Plugins found: {', '.join(known) or 'none'}.",
+            "no-plugin",
+            plugin=name,
+            found=known,
         )
     matching = [
         entry
@@ -303,12 +348,21 @@ def resolve(plugins: Sequence[Plugin], ref: str, kind: str) -> PluginEntry:
         wanted = f" '{entry_ref}'" if entry_ref else ""
         have = ", ".join(f"{e.ref} ({e.kind})" for e in plugin.entries) or "none"
         raise PluginNotFound(
-            f"The plugin {name} has no {kind} entry{wanted}. Its entries: {have}."
+            f"The plugin {name} has no {kind} entry{wanted}. Its entries: {have}.",
+            "no-entry",
+            plugin=name,
+            kind=kind,
+            entry=entry_ref,
+            have=[entry.ref for entry in plugin.entries],
         )
     refs = ", ".join(entry.ref for entry in matching)
     raise PluginNotFound(
         f"The plugin {name} has several {kind} entries; name one as "
-        f"{name}:<module>:<object>. They are: {refs}."
+        f"{name}:<module>:<object>. They are: {refs}.",
+        "many-entries",
+        plugin=name,
+        kind=kind,
+        refs=[entry.ref for entry in matching],
     )
 
 
@@ -351,14 +405,23 @@ def _read(folder: Path, system: str) -> Plugin:
     try:
         found = manifest.Manifest.read(folder)
     except manifest.ManifestError as error:
-        return Plugin(folder.name, "", folder, (), (), (), str(error), ())
+        return Plugin(
+            folder.name,
+            "",
+            folder,
+            (),
+            (),
+            (),
+            Problem(str(error), "manifest", detail=str(error)),
+            (),
+        )
     name = found.name or folder.name
     systems = found.systems
     warnings = ()
     if system not in systems:
         warnings = (f"{name} is not declared for {system}; it may not work here",)
 
-    def unusable(problem: str) -> Plugin:
+    def unusable(problem: Problem) -> Plugin:
         return Plugin(
             name, found.version, folder, (), systems, found.requires, problem, warnings
         )
@@ -368,8 +431,14 @@ def _read(folder: Path, system: str) -> Plugin:
         spec = found.spec(ref)
         if spec is None:
             return unusable(
-                f"{folder / 'pyproject.toml'}: {ref} is not in the generated part. "
-                + _SYNC.format(folder=folder)
+                Problem(
+                    f"{folder / 'pyproject.toml'}: {ref} is not in the generated part. "
+                    + _SYNC.format(folder=folder),
+                    "not-generated",
+                    ref=ref,
+                    file=str(folder / "pyproject.toml"),
+                    folder=str(folder),
+                )
             )
         entries.append(PluginEntry(name, ref, spec))
     return Plugin(
@@ -397,7 +466,7 @@ def _languages_of(data: object) -> set[str]:
     return set()
 
 
-def _language_notes(name: str, entries: list[PluginEntry]) -> tuple[str, ...]:
+def _language_notes(name: str, entries: list[PluginEntry]) -> tuple[Note, ...]:
     """A note when the plugin has texts in a language the app has no translation for."""
     codes: set[str] = set()
     for entry in entries:
@@ -407,6 +476,12 @@ def _language_notes(name: str, entries: list[PluginEntry]) -> tuple[str, ...]:
         return ()
     shown = ", ".join(f"'{code}'" for code in unknown)
     return (
-        f"the plugin '{name}' has texts in {shown}, but the app is in "
-        f"{', '.join(APP_LANGUAGES)}; those texts are never shown",
+        Note(
+            f"the plugin '{name}' has texts in {shown}, but the app is in "
+            f"{', '.join(APP_LANGUAGES)}; those texts are never shown",
+            "language",
+            plugin=name,
+            languages=unknown,
+            app=list(APP_LANGUAGES),
+        ),
     )

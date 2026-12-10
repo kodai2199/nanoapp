@@ -299,22 +299,15 @@ class _Model:
 
     def _lookup(
         self, driver: str
-    ) -> tuple[PluginEntry | None, Plugin | None, str | None]:
-        """The entry and plugin a driver text names, else a plain reason why not."""
+    ) -> tuple[PluginEntry | None, Plugin | None, plugins.Coded | None]:
+        """The entry and plugin a driver text names, else why not: a plain reason with its code
+        and facts (`plugins.Problem`)."""
         try:
             entry = plugins.resolve(self._plugins, driver, "driver")
         except PluginNotFound as error:
-            return None, None, str(error)
+            return None, None, plugins.Problem(str(error), error.code, **error.facts)
         plugin = next(p for p in self._plugins if p.name == entry.plugin)
-        system = plugins.current_system()
-        if system not in plugin.systems:
-            works = ", ".join(plugin.systems) or "no system"
-            return (
-                entry,
-                plugin,
-                f"{plugin.name} is not for {system}; it is for {works}.",
-            )
-        return entry, plugin, None
+        return entry, plugin, plugins.wrong_system(plugin, plugins.current_system())
 
     def _hidden(self, instrument: Instrument) -> bool:
         """A simulated instrument, while the simulated ones are off."""

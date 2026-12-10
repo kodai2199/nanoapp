@@ -31,13 +31,25 @@ class EnvironmentProblem(Exception):
     """A plugin's environment could not be built.
 
     `cause` is "uv-missing", "lock-outdated", "lock-missing", "build-failed" or
-    "cancelled" (the caller asked to stop).
+    "cancelled" (the caller asked to stop). `message` is the English sentence (command line,
+    logs); a window words the `cause` itself. `detail` is what the tool said, uv's own last
+    lines ("" when it said nothing or was not run), kept apart from our words so it can be shown
+    as the tool's; `timeout` is the seconds a build was given when it ran out of them.
     """
 
-    def __init__(self, plugin: str, cause: str, message: str):
+    def __init__(
+        self,
+        plugin: str,
+        cause: str,
+        message: str,
+        detail: str = "",
+        timeout: float | None = None,
+    ):
         super().__init__(message)
         self.plugin = plugin
         self.cause = cause
+        self.detail = detail
+        self.timeout = timeout
 
 
 def keep_outside(root: Path, envs: Path) -> None:
@@ -351,11 +363,14 @@ def _ensure(
         partial = exc.stderr
         if isinstance(partial, bytes):
             partial = partial.decode("utf-8", errors="replace")
+        tail = _tail(partial or "")
         raise EnvironmentProblem(
             plugin,
             "build-failed",
             f"Building the environment of plugin {plugin} timed out after "
-            f"{timeout:g} seconds.\n{_tail(partial or '')}".rstrip(),
+            f"{timeout:g} seconds.\n{tail}".rstrip(),
+            tail,
+            timeout,
         ) from None
     if done.returncode != 0:
         if _lock_outdated(done.stderr):
@@ -365,10 +380,12 @@ def _ensure(
                 f"The uv.lock of plugin {plugin} does not match its pyproject.toml; "
                 f"run `uv lock` in {folder}.",
             )
+        tail = _tail(done.stderr)
         raise EnvironmentProblem(
             plugin,
             "build-failed",
-            f"Building the environment of plugin {plugin} failed.\n{_tail(done.stderr)}".rstrip(),
+            f"Building the environment of plugin {plugin} failed.\n{tail}".rstrip(),
+            tail,
         )
     fingerprint = _fingerprint(folder)
     if fingerprint is not None:

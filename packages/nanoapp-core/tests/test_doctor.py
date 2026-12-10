@@ -264,3 +264,21 @@ def test_report_never_lists_the_data_inside_a_folder(tmp_path):
     text = report(checks(tmp_path), app_version="1", system="linux", plugins=[])
     assert "secret-run-name" not in text
     assert isinstance(tmp_path, Path)
+
+
+def test_a_failed_build_names_its_cause_in_the_code(tmp_path):
+    for cause, code in {
+        "build-failed": "env-failed",
+        "": "env-failed",
+        "build-timeout": "env-build-timeout",
+        "lock-outdated": "env-lock-outdated",
+        "lock-missing": "env-lock-missing",
+        "uv-missing": "env-uv-missing",
+    }.items():
+        info = plugin(env_state="failed", env_cause=cause, env_detail="uv said")
+        found = by_id(checks(tmp_path, [info]))["env:alpha"]
+        assert (found.state, found.code, found.details) == (
+            "missing",
+            code,
+            ("uv said",),
+        )

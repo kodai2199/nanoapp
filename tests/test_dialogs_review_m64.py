@@ -10,14 +10,14 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+from nanoapp_core.errors import BenchRefused
+from nanoapp_core.formcheck import ConfirmResult
+from nanoapp_core.live.views import KeptChannel
 from PySide6.QtCore import Qt
 from PySide6.QtQml import QQmlEngine, QQmlExpression
 
-from nanoapp import _run_fake as run_fake
 from nanoapp import _bench_fake as bench_fake
-from nanoapp_core.formcheck import ConfirmResult
-from nanoapp_core.live import KeptChannel
-from nanoapp_core.errors import BenchRefused
+from nanoapp import _run_fake as run_fake
 from tests.bench_screen_support import Make as BenchMake
 from tests.bench_screen_support import ready
 from tests.bridges_support import until

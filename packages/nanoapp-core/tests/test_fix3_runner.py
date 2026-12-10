@@ -10,12 +10,12 @@ import threading
 from pathlib import Path
 
 import pytest
-from nanoapp_core import bench, plugins, environments
-from nanoapp_core import live as live_module
+from nanoapp_core import bench, environments, plugins
 from nanoapp_core import runner as runner_module
-from nanoapp_core.formcheck import Pick
-from nanoapp_core.runner import Runner, SaveTo, RunSettings
 from nanoapp_core.errors import Refused
+from nanoapp_core.formcheck import Pick
+from nanoapp_core.live.bench import _Kept
+from nanoapp_core.runner import Runner, RunSettings, SaveTo
 from nanoapp_core.runstate import RunState
 from nanoapp_core.worker import WorkerDied, WorkerProcess, WorkerRefused, WorkerTimeout
 from nanoapp_sdk.transport.protocol import RemoteError
@@ -217,7 +217,7 @@ def _hold_drain(bench_, value=0.3):
     """The drain (on meter n) kept too, by a kind that only holds, so a start may leave it out."""
     live = bench_.live
     with live._lock:
-        live._kept[("n", "a")] = live_module._Kept(
+        live._kept[("n", "a")] = _Kept(
             "drain", "n", "a", value, "V", "r0", blocking=False
         )
     assert {h.role for h in live._kept.values()} == {"gate", "drain"}

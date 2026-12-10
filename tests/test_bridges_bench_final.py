@@ -9,9 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QTimer
-from nanoapp.bridges.bench import convert
-from nanoapp_core.live import (
+from nanoapp_core.live.views import (
     Choice,
     InstrumentView,
     LimitView,
@@ -21,7 +19,9 @@ from nanoapp_core.live import (
     SettingView,
 )
 from nanoapp_core.search import DriverInfo
+from PySide6.QtCore import QTimer
 
+from nanoapp.bridges.bench import convert
 from tests.bridges_support import (
     FakeFactory,
     Set,

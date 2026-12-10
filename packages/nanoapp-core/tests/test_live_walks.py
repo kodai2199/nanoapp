@@ -8,10 +8,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from nanoapp_core import bench, experiments
 from nanoapp_core.errors import BenchRefused
 from nanoapp_sdk.tooling.manifest import RoleSpec
+
 from tests.entry_support import experiment_entry
 
 HERE = Path(__file__).resolve().parent
@@ -382,7 +382,9 @@ def test_a_walk_of_too_many_steps_is_refused_not_shortened_into_a_jump(
 @pytest.mark.parametrize("max_step", [0.5, None])
 def test_the_core_itself_plans_no_walk_from_an_unusable_level(junk, max_step):
     """The worker checks a level as well, but the core must not plan from junk."""
-    from nanoapp_core import live
+    from nanoapp_core.live import LiveBench
+    from nanoapp_core.live.bench import _Walk
+    from nanoapp_sdk.errors import LimitError
     from nanoapp_sdk.tooling.manifest import KindSpec
 
     kind = KindSpec(
@@ -400,9 +402,9 @@ def test_the_core_itself_plans_no_walk_from_an_unusable_level(junk, max_step):
         _lose_unknown=lambda a, r, e: lost.append(r),
     )
     agent = SimpleNamespace(last_set={}, due={})
-    walk = live._Walk(2.0, "walking", {"max_step": max_step} if max_step else {})
-    with pytest.raises(live.LimitError):
-        live.LiveBench._step(fake, agent, "odd", walk, kind)
+    walk = _Walk(2.0, "walking", {"max_step": max_step} if max_step else {})
+    with pytest.raises(LimitError):
+        LiveBench._step(fake, agent, "odd", walk, kind)
     assert calls == [("get_v",)] and lost == ["odd"]  # read, never set
 
 

@@ -31,22 +31,27 @@ import nanoapp_core
 import nanoapp_sdk
 import nanoapp_sdk.transport.protocol
 import pytest
-from nanoapp.bridges import plugins as plugins_bridge
-from nanoapp.bridges import run as run_bridge
-from nanoapp.bridges import shell
 from nanoapp_core import (
     bench,
     datafolder,
     export,
     instruments,
-    live,
     names,
     record,
-    runqueue,
     runner,
+    runqueue,
+    samples,
+    settings,
+    sources,
+    table,
+    updates,
 )
-from nanoapp_core import samples, settings, sources, table, updates
+from nanoapp_core.live import LiveBench, limits
 from nanoapp_sdk.tooling import manifest_model as _manifest_model
+
+from nanoapp.bridges import plugins as plugins_bridge
+from nanoapp.bridges import run as run_bridge
+from nanoapp.bridges import shell
 
 REPO = Path(__file__).resolve().parent.parent
 SPECS = REPO / "specs"
@@ -314,11 +319,11 @@ FACTS: dict[str, Callable[[], Found]] = {
         "nanoapp_core/updates.py fetch_releases(timeout)",
     ),
     "limits-wait-max": lambda: _fact(
-        live._MAX_STEP_DELAY, "nanoapp_core/live.py _MAX_STEP_DELAY"
+        limits._MAX_STEP_DELAY, "nanoapp_core/live/limits.py _MAX_STEP_DELAY"
     ),
     "warning-seconds": lambda: _fact(
-        _default(live.LiveBench.__init__, "warning_seconds"),
-        "nanoapp_core/live.py LiveBench(warning_seconds)",
+        _default(LiveBench.__init__, "warning_seconds"),
+        "nanoapp_core/live/bench.py LiveBench(warning_seconds)",
     ),
     "leave-after": lambda: _fact(
         run_bridge.LEAVE_FORCE_AFTER, "nanoapp/bridges/run.py LEAVE_FORCE_AFTER"

@@ -177,7 +177,7 @@ QtObject {
         case "start-timeout":
             return qsTr("The plugin’s process did not start within %1 s.").arg(facts.seconds)
         case "protocol":
-            return qsTr("The plugin’s environment was built with an older SDK (it speaks protocol %1, this app speaks %2). Prepare the plugin again to rebuild it.").arg(facts.found ?? "?").arg(facts.expected) // lint-ok: protocol numbers, not shown
+            return qsTr("The plugin’s environment was built with an older SDK (it speaks protocol %1, this app speaks %2). Prepare the plugin again to rebuild it.").arg(facts.found ?? "?").arg(facts.expected)
         case "bad-hello":
             return qsTr("The first message of the plugin’s process could not be read.") + ownWords(facts.detail, qsTr("The reader"))
         case "manifest-differs":

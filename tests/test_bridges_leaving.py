@@ -378,23 +378,23 @@ def test_leave_anyway_is_offered_after_ten_seconds(leave: Leave) -> None:
     now = stopping(leave)
     refused = collect_pairs(leave.run.refused, 2)
     forced = collect_pairs(leave.run.leaveCanForceChanged, 0)
-    assert leave.run._leave_timer.isActive()
+    assert leave.run._leave.timer.isActive()
     now[0] += 9.9
-    leave.run._leave_tick()
+    leave.run._leave.tick()
     assert not leave.run.leaveCanForce
     leave.run.leaveAnyway()
     assert refused == [("leaveAnyway", "too-early")]
     assert leave.control.called("abandon") == []
     now[0] += 0.1
-    leave.run._leave_tick()
+    leave.run._leave.tick()
     assert leave.run.leaveCanForce and forced == [()]
-    assert not leave.run._leave_timer.isActive()
+    assert not leave.run._leave.timer.isActive()
 
 
 def test_leave_anyway_abandons_off_the_window_thread_and_goes_on(leave: Leave) -> None:
     now = stopping(leave)
     now[0] += 10
-    leave.run._leave_tick()
+    leave.run._leave.tick()
     leave.run.leaveAnyway()
     until(lambda: _shell(leave).project == "", what="the project left")
     assert leave.control.threads["abandon"] != threading.current_thread().name
@@ -408,7 +408,7 @@ def test_leave_anyway_abandons_off_the_window_thread_and_goes_on(leave: Leave) -
 
 
 def app_reason() -> str:
-    from nanoapp.bridges.run import ABANDON_REASON
+    from nanoapp.bridges.run.leave import ABANDON_REASON
 
     return ABANDON_REASON
 
@@ -440,7 +440,7 @@ def test_an_abandon_that_fails_is_stuck_and_a_second_leave_anyway_goes_through(
     stuck_for_good(leave)
     now = stopping(leave)
     now[0] += 10
-    leave.run._leave_tick()
+    leave.run._leave.tick()
     refused = collect_pairs(leave.run.refused, 3)
     leave.run.leaveAnyway()
     until(lambda: leave.run.leaving == "stuck", what="stuck")
@@ -468,7 +468,7 @@ def test_the_project_going_away_ends_the_question_for_good(leave: Leave) -> None
     stuck_for_good(leave)
     now = stopping(leave)
     now[0] += 10
-    leave.run._leave_tick()
+    leave.run._leave.tick()
     leave.run.leaveAnyway()
     until(lambda: leave.run.leaving == "stuck", what="stuck")
     leave.run._project_moved()
@@ -599,7 +599,7 @@ def test_cancel_at_the_zero_sheet_after_leave_anyway_gives_a_fresh_control_and_q
     stuck_zero(leave)
     now = stopping(leave)
     now[0] += 10
-    leave.run._leave_tick()
+    leave.run._leave.tick()
     leave.run.leaveAnyway()
     until(lambda: bench.stuck, what="the zero stuck")
     old, old_queue = leave.control, leave.fake

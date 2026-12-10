@@ -12,7 +12,7 @@ from nanoapp_core import bench
 from nanoapp_core.live.views import NotSafe
 from nanoapp_core.settings import instruments_path
 
-from nanoapp.bridges import bench as bench_module
+from nanoapp.bridges.bench import feed as feed_module, life as life_module
 from nanoapp.bridges import settings as settings_module
 from tests.bridges_support import (
     FakeFactory,
@@ -403,7 +403,7 @@ def test_the_last_request_wins_and_there_is_one_close(
 def test_a_zero_that_never_ends_is_stuck_after_the_wait_and_can_be_tried_again(
     bench_set: Set, fake_live: FakeFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(bench_module, "CLOSE_WAIT", 0.2)
+    monkeypatch.setattr(life_module, "CLOSE_WAIT", 0.2)
     gate = threading.Event()
     fake_live.setup = lambda live: setattr(live, "zero_gate", gate)
     live = opened(bench_set, fake_live)
@@ -424,7 +424,7 @@ def test_a_zero_that_never_ends_is_stuck_after_the_wait_and_can_be_tried_again(
 def test_a_close_that_never_ends_leaves_after_the_wait_and_says_so(
     bench_set: Set, fake_live: FakeFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(bench_module, "CLOSE_WAIT", 0.2)
+    monkeypatch.setattr(life_module, "CLOSE_WAIT", 0.2)
     gate = threading.Event()
     fake_live.setup = lambda live: setattr(live, "close_gate", gate)
     live = opened(bench_set, fake_live)
@@ -543,18 +543,18 @@ def test_a_conversion_that_fails_keeps_the_last_good_data_and_says_so(
     live.current = replace(live.current, instruments=(instrument(),))
     live.fire("instruments")
     until(lambda: len(bench_.instruments) == 1)
-    real = bench_module.convert
+    real = feed_module.convert
 
     def broken(*args: Any) -> Any:
         raise OverflowError("boom")
 
-    monkeypatch.setattr(bench_module, "convert", broken)
+    monkeypatch.setattr(feed_module, "convert", broken)
     problems = seen(bench_.problemsChanged)
     live.fire("instruments")
     until(lambda: problems, what="the problem")
     assert bench_.problems == [{"code": "internal", "detail": ["OverflowError: boom"]}]
     assert len(bench_.instruments) == 1  # the last good ones
-    monkeypatch.setattr(bench_module, "convert", real)
+    monkeypatch.setattr(feed_module, "convert", real)
     live.fire("instruments")
     until(lambda: bench_.problems == [], what="the problem to go")
 
@@ -565,7 +565,7 @@ def test_a_slot_that_fails_inside_is_logged_and_refused(
     opened(bench_set, fake_live)
     bench_ = bench_set.bench
     refused = seen(bench_.refused)
-    bench_._known_names = None  # type: ignore[assignment]  (a bug, as a test)
+    bench_._instruments._known_names = None  # type: ignore[assignment]  (a bug, as a test)
     assert bench_.suggestName("x") == ""
     assert [(a, c) for a, c, _ in refused] == [("suggestName", "internal")]
     assert "suggestName" in caplog.text and "Traceback" in caplog.text
@@ -642,7 +642,7 @@ def test_a_simulated_switch_that_cannot_be_saved_with_no_bench(
 def test_quitting_ends_the_workers_by_pid_when_a_job_does_not_end(
     bench_set: Set, fake_live: FakeFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(bench_module, "CLOSE_WAIT", 0.2)
+    monkeypatch.setattr(life_module, "CLOSE_WAIT", 0.2)
     sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
     gate = threading.Event()
 

@@ -109,7 +109,7 @@ class Screen:
     def applied(self) -> bool:
         """The bridge has taken the view the live bench says now (not just its names or flags)."""
         # `_view` is the last view the bridge read: the one point at which "applied" is exact.
-        return self.bench._view == self.live.view()
+        return self.bench._feed.view == self.live.view()
 
     def show(
         self,

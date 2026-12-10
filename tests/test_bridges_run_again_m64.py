@@ -309,14 +309,14 @@ def test_empty_roles_leave_the_picks_alone(run_set: RunSet) -> None:
 
 def test_picks_asked_before_the_offers_are_read_wait_for_them(run_set: RunSet) -> None:
     open_lockin(run_set)
-    run_set.run._wanted = None
+    run_set.run._edit.wanted = None
     wanted = (
         _run_fake.LOCKIN,
         {},
         "S4",
         {"sources": [{"channel": "smu1:a", "settings": {}, "atEnd": "zero"}]},
     )
-    run_set.run._wanted = wanted
-    run_set.run._offers_changed()
+    run_set.run._edit.wanted = wanted
+    run_set.run._edit.offers_changed()
     until(lambda: run_set.run.sample == "S4", what="the values")
     assert [p["channel"] for p in run_set.run.picks["sources"]] == ["smu1:a"]

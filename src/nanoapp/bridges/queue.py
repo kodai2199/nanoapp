@@ -26,7 +26,8 @@ from nanoapp.bridges.base import Bridge, action, one_line, state
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, _plain
-from nanoapp.bridges.run import Run, _decls, _parameter, _role_map, _text
+from nanoapp.bridges.run import Run
+from nanoapp.bridges.run.fields import _decls, _parameter, _role_map, _text
 from nanoapp.bridges.shell import Shell
 
 log = logging.getLogger("nanoapp.run")

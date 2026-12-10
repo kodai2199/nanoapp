@@ -3,6 +3,7 @@ holds when it reaches one ("point"), Continue and Run drop it, "Hold after this 
 a hold at the top. Real workers: test_runqueue_feeding.py."""
 
 import importlib.util
+import threading
 from pathlib import Path
 
 import pytest
@@ -38,17 +39,21 @@ def ids(queue):
 class _Hold:
     def __init__(self):
         self.released = 0
+        self.done = threading.Event()
 
     def release(self):
         self.released += 1
+        self.done.set()
 
 
 class _Awake:
     def __init__(self):
         self.holds = []
+        self.taken = threading.Event()
 
     def __call__(self, reason, *, on_lost=None, **kwargs):
         self.holds.append(_Hold())
+        self.taken.set()
         return self.holds[-1], None
 
 
@@ -337,9 +342,11 @@ def test_a_held_point_releases_the_pc(fake, made):
     b = queue.add(sweep(vds="0.2"))
     queue.add_hold(b.id)
     queue.run()
+    assert awake.taken.wait(10)  # taken on the hold's own lane
     assert len(awake.holds) == 1 and awake.holds[0].released == 0
     fake.end()
-    assert queue.view().held == ("point", ()) and awake.holds[0].released == 1
+    assert queue.view().held == ("point", ())
+    assert awake.holds[0].done.wait(10) and awake.holds[0].released == 1  # on its lane
 
 
 def test_the_code_asked_no_longer_exists():
@@ -361,3 +368,68 @@ def test_run_while_on_with_a_hold_at_the_top_changes_nothing(fake, made):
     view = queue.view()
     assert view.on and view.held is None and view.hold_after
     assert kinds(queue) == ["hold", "run", "run"]
+
+
+class _Gated:
+    """A keep-awake whose take and release each wait for the test: a slow spawn."""
+
+    def __init__(self):
+        self.take_gate, self.release_gate = threading.Event(), threading.Event()
+        self.in_take, self.in_release = threading.Event(), threading.Event()
+        self.taken = self.released = 0
+
+    def __call__(self, reason, *, on_lost=None, **kwargs):
+        self.in_take.set()
+        assert self.take_gate.wait(10)
+        self.taken += 1
+        return self, None
+
+    def release(self):
+        self.in_release.set()
+        assert self.release_gate.wait(10)
+        self.released += 1
+
+
+def _prompt(call):
+    """Run `call` on a thread and return its value; fails when it does not return."""
+    out, done = [], threading.Event()
+
+    def go():
+        try:
+            out.append(call())
+        finally:
+            done.set()
+
+    threading.Thread(target=go, daemon=True).start()
+    assert done.wait(5), "a queue call waited on the keep-awake hold"
+    return out[0] if out else None
+
+
+def test_no_queue_call_waits_on_the_keep_awake_hold(fake, made):
+    awake = _Gated()
+    queue = made(keep_awake=awake)
+    queue.add(sweep(vds="0.1"))
+    _prompt(queue.run)  # the hold is being taken: the lane is stuck in the spawn
+    assert awake.in_take.wait(10)
+    d = _prompt(lambda: queue.add(sweep(vds="0.2")))
+    e = _prompt(lambda: queue.add(sweep(vds="0.3")))
+    _prompt(lambda: queue.hold_after(True))
+    _prompt(lambda: queue.move(e.id, -1))
+    _prompt(lambda: queue.remove(d.id))
+    _prompt(queue.view)
+    awake.take_gate.set()
+    _prompt(
+        fake.end
+    )  # the queue holds at the point and releases the PC: the lane is stuck
+    assert awake.in_release.wait(10)
+    f = _prompt(lambda: queue.add(sweep(vds="0.4")))
+    _prompt(lambda: queue.add_hold(f.id))
+    _prompt(lambda: queue.hold_after(True))
+    _prompt(lambda: queue.move(f.id, -1))
+    _prompt(lambda: queue.remove(f.id))
+    _prompt(queue.view)
+    _prompt(queue.stop)
+    assert awake.taken == 1 and awake.released == 0
+    awake.release_gate.set()
+    _prompt(queue.close)
+    assert awake.taken == awake.released == 1

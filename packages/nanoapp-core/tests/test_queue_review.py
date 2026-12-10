@@ -201,7 +201,7 @@ def test_whatever_leaves_start_the_queue_is_not_starting_and_holds_refused(error
     with pytest.raises(type(error)):
         q.run()
     view = q.view()
-    assert q._starting is False and not view.on
+    assert q.starting is False and not view.on
     assert [e.id for e in view.entries][0] == first.id and len(view.entries) == 2
     assert view.held[0] == "refused"
     assert type(error).__name__ in view.held[1][1][""][1][0]

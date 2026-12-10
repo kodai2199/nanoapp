@@ -8,6 +8,7 @@ import threading
 from pathlib import Path
 
 from nanoapp.bridges import run as run_module
+from nanoapp.bridges.run import view as view_module
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
@@ -18,7 +19,7 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support")
 REF = "plug:mod:exp"
 REQUEST = Request(REF, {"vds": "0.1"}, "my run", "S", "")
 FOLDER = Path("/data/u/g/r1")
-FINAL = run_module.FINAL
+FINAL = view_module.FINAL
 
 
 def watch(run: run_module.Run) -> list[tuple[str, bool, str | None, bool | None, int]]:

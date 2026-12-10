@@ -271,11 +271,11 @@ def test_the_elapsed_time_and_the_estimate_follow_the_clock_as_it_ticks(
 ) -> None:
     page = open_run(experiments_screen, "running")
     page.clock[0] += 5
-    page.run._tick()
+    page.run._watch.tick()
     until(lambda: progress(page)[1] == "00:43 elapsed", what="the tick")
     assert progress(page)[2] == "about 00:21 left"
     page.clock[0] += 125
-    page.run._tick()
+    page.run._watch.tick()
     until(lambda: progress(page)[1] == "02:48 elapsed", what="the next tick")
     assert (
         progress(page)[2] == "about 00:00 left"
@@ -291,7 +291,7 @@ def test_without_a_total_there_is_no_bar_and_no_estimate(
     assert not bar.property("barShown")
     assert page.screen.items("bar") == []
     page.clock[0] += 3
-    page.run._tick()
+    page.run._watch.tick()
     until(lambda: progress(page)[1] == "00:41 elapsed", what="the tick")
     assert progress(page)[2] == ""
 

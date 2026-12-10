@@ -24,7 +24,8 @@ from nanoapp_core.live.views import (
 from nanoapp_core.search import DriverInfo, Found, Searched
 from nanoapp_core.plugins import Problem as PluginProblem
 
-from nanoapp.bridges.bench import convert, short_number
+from nanoapp.bridges.bench.convert import convert
+from nanoapp.bridges.bench.words import short_number
 from nanoapp.formatting import DASH, reading_parts
 from tests.bridges_support import FakeFactory, Set, blank_view, enter_project, until
 

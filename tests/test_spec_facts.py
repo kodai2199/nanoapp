@@ -50,7 +50,7 @@ from nanoapp_core.live import LiveBench, limits
 from nanoapp_sdk.tooling import manifest_model as _manifest_model
 
 from nanoapp.bridges import plugins as plugins_bridge
-from nanoapp.bridges import run as run_bridge
+from nanoapp.bridges.run import leave as run_bridge
 from nanoapp.bridges import shell
 
 REPO = Path(__file__).resolve().parent.parent

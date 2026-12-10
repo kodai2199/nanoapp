@@ -500,7 +500,7 @@ def test_the_run_bridge_builds_its_plots_from_the_runs_layout(run_set: RunSet) -
     until(
         lambda: (
             not run_set.run.launching("check")
-            and not run_set.run._check_timer.isActive()
+            and not run_set.run._check.check_timer.isActive()
         ),
         what="the checks done",
     )

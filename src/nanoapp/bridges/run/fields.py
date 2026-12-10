@@ -1,0 +1,370 @@
+"""The form's data as the page shows it: parameters, roles and picks as maps, and what a form keeps."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from nanoapp_core.experiments import (
+    Offer,
+    check_parameter_specs,
+)
+from nanoapp_core.formcheck import FormResult, Pick
+from nanoapp_core.plugins import ExperimentSpec, RoleSpec
+
+from nanoapp.bridges._text import column_label, group_name, in_language
+from nanoapp.bridges.run.files import _is_file
+from nanoapp.plot import MapSpec, plot_spec, title_ids
+
+
+def _text(value: object) -> str:
+    """A number as a person would type it."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float):
+        if math.isfinite(value) and value == int(value) and abs(value) < 1e15:
+            return str(int(value))
+        return repr(value)
+    return "" if value is None else str(value)
+
+
+def _kind(spec: Mapping[str, Any]) -> str:
+    if spec.get("type") == "file":
+        return "file"
+    if spec.get("choices"):
+        return "choice"
+    return {"float": "number", "int": "integer", "bool": "switch"}.get(
+        str(spec.get("type")), "text"
+    )
+
+
+def _typed(spec: Mapping[str, Any], value: object) -> object:
+    """What a field holds for `value`: a bool for a switch, else text."""
+    if _kind(spec) == "file":  # a read file's value, or none: never text
+        return dict(value) if _is_file(value) else None
+    if _kind(spec) == "switch":
+        return bool(value)
+    return value if isinstance(value, str) else _text(value)
+
+
+def _choice_labels(spec: Mapping[str, Any], language: str) -> list[str]:
+    """The labels of a choice's values in the app's language, aligned with `choices`; a value
+    with no label shows its text."""
+    given = spec.get("choice_labels") or {}
+    return [
+        in_language(given.get(_text(c)), language) or _text(c)
+        for c in spec.get("choices") or []
+    ]
+
+
+def _parameter(spec: Mapping[str, Any], language: str) -> dict[str, Any]:
+    found: dict[str, Any] = {
+        "name": str(spec["name"]),
+        "label": in_language(spec.get("label"), language) or str(spec["name"]),
+        "help": in_language(spec.get("help"), language),
+        "kind": _kind(spec),
+        "unit": str(spec.get("unit") or ""),
+        "min": spec.get("min"),
+        "max": spec.get("max"),
+        "choices": [_text(c) for c in spec.get("choices") or []],
+        "choiceLabels": _choice_labels(spec, language),
+        "default": _typed(spec, spec.get("default")),
+        "group": group_name(spec.get("group")),
+        "when": _when(spec.get("when")),
+    }
+    if found["kind"] == "file":
+        found["suffixes"] = list(spec.get("suffixes") or [])
+        found["maxKb"] = spec.get("max_kb")
+    return found
+
+
+def _when(when: object) -> dict[str, Any] | None:
+    if not isinstance(when, Mapping):
+        return None
+    return {"name": str(when["name"]), "values": list(when.get("values") or [])}
+
+
+def _decls(offer: Offer, spec: ExperimentSpec | None) -> tuple[RoleSpec, ...]:
+    """The roles of `offer` as its manifest declares them; the offer's (name, kind) when the
+    manifest is not at hand."""
+    if spec is not None:
+        return spec.roles
+    return tuple(RoleSpec(name, kind, ()) for name, kind in offer.roles)
+
+
+def _base(name: str) -> str:
+    return name.partition("[")[0]
+
+
+def _channels(bench: Sequence[Mapping[str, Any]], role: str) -> list[dict[str, Any]]:
+    """The channels the bench has for `role`, in bench order: bound and usable ones only (the form
+    never offers a channel the bench has not limited or cannot reach)."""
+    return [
+        {
+            "channel": str(entry["channel"]),
+            "keep_only": bool(entry.get("keepOnly")),
+            "endings": tuple(str(e) for e in entry.get("endings") or ()),
+        }
+        for entry in bench
+        if (entry.get("role") or _base(str(entry.get("name")))) == role
+        and entry.get("channel")
+        and not entry.get("missingCode")
+    ]
+
+
+def _endings(
+    decl: RoleSpec, keep_only: bool, kind_endings: Sequence[str] = ()
+) -> list[str]:
+    """The endings the role allows that the bench's kind allows; the first is the default."""
+    if decl.at_end is not None:
+        base = decl.at_end
+    else:
+        base = tuple(kind_endings) or ("zero", "keep")
+    return [e for e in base if e == "keep" or not keep_only]
+
+
+def _offered(
+    decl: RoleSpec, bench: Sequence[Mapping[str, Any]]
+) -> list[dict[str, Any]]:
+    return [
+        {
+            "channel": found["channel"],
+            "instrument": found["channel"].partition(":")[0],
+            "label": found["channel"],
+            "endings": _endings(decl, found["keep_only"], found["endings"]),
+        }
+        for found in _channels(bench, decl.name)
+    ]
+
+
+def _role_map(
+    decl: RoleSpec, bench: Sequence[Mapping[str, Any]], language: str
+) -> dict[str, Any]:
+    offered = _offered(decl, bench)
+    base = decl.at_end if decl.at_end is not None else ("zero", "keep")
+    endings = (
+        list(dict.fromkeys(e for o in offered for e in o["endings"]))
+        if offered
+        else list(base)
+    )
+    low, high = {"one": (1, 1), "optional": (0, 1)}.get(
+        decl.shape, (decl.min, decl.max)
+    )
+    entry = next((e for e in bench if _base(str(e.get("name"))) == decl.name), {})
+    return {
+        "name": decl.name,
+        "label": in_language(decl.label, language) or decl.name,
+        "kind": decl.kind,
+        "kindLabel": in_language(entry.get("kindLabel"), language) or decl.kind,
+        "shape": decl.shape,
+        "min": low,
+        "max": high,
+        "endings": endings,
+        "settings": [_parameter(spec, language) for spec in decl.settings],
+        "offered": offered,
+    }
+
+
+def _groups(
+    parameters: Sequence[Mapping[str, Any]],
+    decls: Sequence[RoleSpec],
+    language: str,
+) -> list[dict[str, Any]]:
+    """The groups of the form in declared order (parameters first); a group starts open
+    unless the author's specs flag it `"folded": true`."""
+    found: dict[str, Any] = {}
+    folded: dict[str, bool] = {}
+    for spec in (*parameters, *(s for decl in decls for s in decl.settings)):
+        name = group_name(spec.get("group"))
+        if name and name not in found:
+            found[name] = in_language(spec.get("group"), language) or name
+        if name and spec.get("folded") is True:
+            folded[name] = True
+    return [
+        {"name": name, "label": label, "folded": folded.get(name, False)}
+        for name, label in found.items()
+    ]
+
+
+def _experiment_map(
+    offer: Offer,
+    language: str,
+    found: ExperimentSpec | None = None,
+    bench: Sequence[Mapping[str, Any]] = (),
+) -> dict[str, Any]:
+    plots: list[dict[str, Any]] = []
+    names: dict[str, None] = {}
+    for plot in offer.plots:
+        spec = plot_spec(plot)
+        if spec is None:
+            continue
+        ids = title_ids(spec)
+        if isinstance(spec, MapSpec):
+            ys, by, z, log_x, log_y = [spec.y], None, spec.z, False, False
+        else:
+            ys, by, z, log_x, log_y = spec.ys, spec.by, None, spec.log_x, spec.log_y
+        plots.append(
+            {
+                "kind": "map" if isinstance(spec, MapSpec) else "lines",
+                "x": spec.x,
+                "y": ys[0],  # the first y: what the idle placeholder reads
+                "ys": list(ys),
+                "by": by,
+                "z": z,
+                "logX": log_x,
+                "logY": log_y,
+                "titleIds": ids,
+                "titleLabels": {
+                    "x": column_label(offer.column_labels, ids["x"], language),
+                    "ys": [
+                        column_label(offer.column_labels, n, language)
+                        for n in ids["ys"]
+                    ],
+                },
+            }
+        )
+        names.update(
+            dict.fromkeys([spec.x, *ys, *([by] if by else []), *([z] if z else [])])
+        )
+    decls = _decls(offer, found)
+    return {
+        "ref": offer.ref,
+        "name": in_language(offer.name, language),
+        "plugin": offer.plugin,
+        "parameters": [_parameter(spec, language) for spec in offer.parameters],
+        "roles": [_role_map(decl, bench, language) for decl in decls],
+        "confirms": bool(found and found.confirm),
+        "groups": _groups(offer.parameters, decls, language),
+        "plots": plots,
+        # the plots' columns by id, named in the language (the plugin gives no label)
+        "columns": {
+            name: column_label(offer.column_labels, name, language) for name in names
+        },
+    }
+
+
+def _defaults(offer: Offer) -> dict[str, object]:
+    return {str(s["name"]): _typed(s, s.get("default")) for s in offer.parameters}
+
+
+@dataclass
+class _Form:
+    """What is typed for one experiment."""
+
+    values: dict[str, object]
+    name: str = ""
+    sample: str = ""
+    notes: str = ""
+    touched: bool = (
+        False  # a person changed something: the last parameters no longer replace it
+    )
+    read: bool = False  # the last parameters were asked for
+    # the picks of the instrument roles (None: not made yet), whether a person made one, the
+    # channels a request put back named that the bench no longer has, and what the last check said
+    # of the layout and of the plugin
+    picks: dict[str, list[_Pick]] | None = None
+    picked: bool = False
+    dropped: dict[str, list[str]] = field(default_factory=dict)
+    columns: list[dict[str, str]] = field(default_factory=list)
+    error: dict[str, Any] | None = None
+    # file parameters (F7): what the disk said when each was read (mtime_ns, size), the ones it
+    # has changed since, and why the last pick of one was refused (`{code, detail}`)
+    disk: dict[str, tuple[int, int]] = field(default_factory=dict)
+    changed: set[str] = field(default_factory=set)
+    file_problems: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+    def forget_files(self) -> None:
+        self.disk.clear()
+        self.changed.clear()
+        self.file_problems.clear()
+
+
+@dataclass
+class _Pick:
+    """One channel picked for a role: its settings as typed, and its ending."""
+
+    channel: str
+    settings: dict[str, object]
+    at_end: str | None  # None: the core chooses, until the person picks an ending
+
+    def shown(self, default: str = "zero") -> dict[str, Any]:
+        """`default` is the ending the core would use for it (`endingDefault`)."""
+        return {
+            "channel": self.channel,
+            "settings": dict(self.settings),
+            "atEnd": self.at_end,
+            "endingDefault": default,
+        }
+
+
+def _ending_default(decl: RoleSpec | None, offered: Mapping[str, Any] | None) -> str:
+    """The ending the core uses for a pick that names none: the role's first declared one, else
+    the kind's (the first the channel allows), else "zero"."""
+    endings = offered["endings"] if offered is not None else ()
+    if endings:
+        return str(endings[0])
+    return str(decl.at_end[0]) if decl is not None and decl.at_end else "zero"
+
+
+def _defaults_of(specs: Sequence[Mapping[str, Any]]) -> dict[str, object]:
+    return {str(s["name"]): _typed(s, s.get("default")) for s in specs}
+
+
+def _hidden_in(
+    specs: Sequence[Mapping[str, Any]], values: Mapping[str, object]
+) -> tuple[dict[str, object], dict[str, tuple], list[str]]:
+    """`(converted, problems, hidden names)` of `values` against `specs` by the core's own rule: a
+    field its `when` hides is neither converted nor checked."""
+    converted, problems = check_parameter_specs(list(specs), dict(values))
+    hidden = [
+        str(s["name"])
+        for s in specs
+        if s["name"] not in converted and s["name"] not in problems
+    ]
+    return converted, problems, hidden
+
+
+def _field(decl: RoleSpec, index: int) -> str:
+    """What the SDK calls a pick: `sources[1]`, or `gate` for a role of one."""
+    return f"{decl.name}[{index}]" if decl.shape == "list" else decl.name
+
+
+def _native(decl: RoleSpec, pick: _Pick) -> Pick:
+    """The core's pick: settings its `when` hides left out, numbers as numbers; a text that is no
+    number goes on as typed, for the core to say so on its field."""
+    converted, problems, _ = _hidden_in(decl.settings, pick.settings)
+    settings = dict(converted)
+    for name in problems:
+        if name in pick.settings:
+            settings[name] = pick.settings[name]
+    return Pick(pick.channel, settings, pick.at_end or None)
+
+
+def _flaws(problems: Mapping[str, tuple], request: object) -> FormResult:
+    """A `FormResult` of the `check`'s parameter problems (a control without `form`)."""
+    return FormResult(
+        tuple(
+            {"field": name, "message": code, "code": code, "detail": detail}
+            for name, (code, detail) in problems.items()
+        ),
+        request=request,
+    )
+
+
+def _picks_asked(roles: Mapping[str, Any]) -> dict[str, tuple[Pick, ...]]:
+    """A record's roles as the form's picks shape (role -> [{channel, settings, atEnd}])
+    come, as the request's picks `_put_back` takes."""
+    found: dict[str, tuple[Pick, ...]] = {}
+    for role, items in roles.items():
+        found[str(role)] = tuple(
+            Pick(
+                str(item["channel"]),
+                dict(item.get("settings") or {}),
+                item.get("atEnd") or None,
+            )
+            for item in items or ()
+            if isinstance(item, Mapping) and "channel" in item
+        )
+    return found

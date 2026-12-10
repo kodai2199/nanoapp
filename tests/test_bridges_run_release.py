@@ -45,10 +45,10 @@ def test_change_notices_while_another_holder_keeps_the_control_do_not_check_each
     until(lambda: not run.launching(), what="the last read")
     # the bench lent to someone else: run-active with no run named, and no ending to wait for
     control.blockers = (Blocker("run-active", ("",)),)
-    run._schedule()
+    run._check.schedule()
     until(lambda: run.blocker.get("code") == "run-active", what="the blocker")
     until(
-        lambda: not (run.launching("check") or run._check_timer.isActive()),
+        lambda: not (run.launching("check") or run._check.check_timer.isActive()),
         what="the check",
     )
     checks = len(control.called("check"))
@@ -56,7 +56,7 @@ def test_change_notices_while_another_holder_keeps_the_control_do_not_check_each
         control.kwargs["on_change"]()
     settle(5)
     until(
-        lambda: not (run.launching("check") or run._check_timer.isActive()),
+        lambda: not (run.launching("check") or run._check.check_timer.isActive()),
         what="no check",
     )
     assert len(control.called("check")) == checks

@@ -10,7 +10,7 @@ from nanoapp_core.export import _nearest, _within
 from nanoapp_core.formcheck import FormResult
 from PySide6.QtCore import QCoreApplication
 
-from nanoapp.bridges.run import _experiment_map
+from nanoapp.bridges.run.fields import _experiment_map
 from nanoapp.mapfeed import MapFeed
 from nanoapp.plot import BuiltPlot, CurvesFeed, LineSpec, PlotFeed, plot_spec
 from tests.bridges_support import until
@@ -117,7 +117,7 @@ def test_a_form_check_does_not_touch_the_plots_of_a_run_that_began(
     before = [p["feed"] for p in run_set.run.plots]
     for layout in (FORM_LAYOUT, None):  # what a form check that comes late gives
         late = (FormResult((), layout, None, None), (), "x")
-        run_set.run._show_check(late, None)
+        run_set.run._check.show(late, None)
         QCoreApplication.processEvents()
         assert titles(run_set) == ["X / f", "X / f"]
         assert [p["feed"] for p in run_set.run.plots] == before
@@ -127,7 +127,7 @@ def test_the_form_layout_still_shapes_the_plots_before_any_run(run_set: RunSet) 
     control = ready(run_set)
     control.layout = FORM_LAYOUT
     run_set.run.setName("again")
-    until(lambda: run_set.run._plot_layout is not None, what="the form's layout")
+    until(lambda: run_set.run._plots.layout is not None, what="the form's layout")
     begin(control, run_set)
     assert titles(run_set) == ["ids / vg"]
 
@@ -153,7 +153,7 @@ def test_a_form_check_after_a_run_is_kept_for_the_next_run(run_set: RunSet) -> N
         "plots": [{"x": "a", "y": ["b"]}],
     }
     late = (FormResult((), other, None, None), (), "x")
-    run_set.run._show_check(late, None)
+    run_set.run._check.show(late, None)
     assert titles(run_set) == ["X / f", "X / f"]  # the shown run is untouched
     begin(control, run_set, started=200.0)  # run 2 announced no layout
     assert titles(run_set) == ["b / a"]
@@ -167,7 +167,7 @@ def test_the_plot_shown_is_kept_within_the_rebuilt_plots(run_set: RunSet) -> Non
     run_set.run.setPlot(1)
     assert run_set.run.plot == 1
     run_set.run.use_layout(REF, FORM_LAYOUT)  # one plot: nothing at 1 any more
-    run_set.run._run_layout = None
+    run_set.run._plots.run_layout = None
     run_set.run.apply_layout()
     assert len(run_set.run.plots) == 1 and run_set.run.plot == 0
 
@@ -190,7 +190,7 @@ def test_curves_appearing_are_told_at_most_ten_times_a_second(run_set: RunSet) -
         lambda: seen.append(len(run_set.run.plots[0]["series"]))
     )
     for i in range(12):
-        run_set.run._on_points("r1", [{"vg": 0.0, "ids": 1.0, "gate": float(i)}])
+        run_set.run._watch.on_points("r1", [{"vg": 0.0, "ids": 1.0, "gate": float(i)}])
     assert seen and seen[0] == 1  # the first goes out at once
     assert len(seen) <= 2
     until(lambda: seen[-1] == 12, what="the last state")

@@ -10,7 +10,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 
 from nanoapp import _run_fake as run_fake
-from nanoapp.bridges import run as run_module
+from nanoapp.bridges.run import lines as log_module
 
 from tests.bridges_support import until
 from tests.experiment_page_support import open_run
@@ -87,8 +87,8 @@ def test_a_hub_line_keeps_its_key_and_args_and_an_unkeyed_one_has_none(
 
 
 def test_the_older_lines_row_has_its_key(monkeypatch: Any) -> None:
-    monkeypatch.setattr(run_module, "LOG_CAP", 3)
-    log = run_module.LogModel()
+    monkeypatch.setattr(log_module, "LOG_CAP", 3)
+    log = log_module.LogModel()
     for first in (
         0,
         3,
@@ -99,7 +99,7 @@ def test_the_older_lines_row_has_its_key(monkeypatch: Any) -> None:
                 for n in range(first, first + 3)
             ]
         )
-    assert row(log, 0) == (run_module.OLDER_LINES, "older-lines", {})
+    assert row(log, 0) == (log_module.OLDER_LINES, "older-lines", {})
     assert row(log, 1)[1:] == ("", {})
 
 

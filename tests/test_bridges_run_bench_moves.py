@@ -62,8 +62,8 @@ def quiet(rs: RunSet) -> None:
     until(
         lambda: (
             not rs.run.launching("check")
-            and not rs.run._check_timer.isActive()
-            and not rs.run._slow_timer.isActive()
+            and not rs.run._check.check_timer.isActive()
+            and not rs.run._check.slow_timer.isActive()
         ),
         what="the checks done",
     )

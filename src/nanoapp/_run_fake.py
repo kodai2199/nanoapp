@@ -1250,7 +1250,7 @@ class Seams:
             return
         run.leaveConfirm()
         now[0] += 11.0
-        run._leave_tick()
+        run._leave.tick()
         if want == "stuck":
             run.leaveAnyway()
 
@@ -1267,7 +1267,7 @@ class Seams:
             }
             form.disk["table"] = (0, len(data))
             form.changed.add("table")
-            run._files_moved(form)
+            run._edit.files.moved(form)
         if not form.sample:
             run.setSample("S12")  # the dialog says whose it is
 

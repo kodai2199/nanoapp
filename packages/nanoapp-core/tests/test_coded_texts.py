@@ -102,3 +102,19 @@ def test_a_plugin_warning_reaches_the_log_with_its_key_and_facts() -> None:
         },
     )
     assert told[1][2]["key"] is None and told[1][2]["args"] == {}
+
+
+def test_a_step_that_failed_keeps_the_code_of_a_worker_error() -> None:
+    from nanoapp_core.instruments import InstrumentLost
+    from nanoapp_core.live.walk import _why
+    from nanoapp_core.plugins import Coded
+    from nanoapp_core.worker import WorkerDied
+
+    died = Coded("it ended", "died-waiting", method="set")
+    assert _why(WorkerDied(died)).code == "died-waiting"
+    lost = InstrumentLost("smu1", "Instrument smu1 stopped answering: it ended", died)
+    assert _why(lost).code == "died-waiting"  # the cause, not the sentence around it
+    plain = InstrumentLost("smu1", "Instrument smu1 is not connected", None)
+    assert _why(plain) == "Instrument smu1 is not connected"
+    assert not hasattr(_why(plain), "code")
+    assert _why(KeyError()) == "KeyError"

@@ -9,7 +9,7 @@ from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.views import (
     NotSafe,
 )
-from nanoapp_core.live.walk import _Agent, _Walk
+from nanoapp_core.live.walk import _Agent, _Walk, _why
 
 if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
@@ -171,7 +171,7 @@ class Zeroing:
                         with a.plock:
                             a.walk_errors.pop(role, None)  # it is at zero: no problem
             except Exception as error:
-                text = getattr(error, "message", None) or str(error)
+                text = _why(error)
                 for role in a.bindings:
                     failed.setdefault(role, text)
         else:

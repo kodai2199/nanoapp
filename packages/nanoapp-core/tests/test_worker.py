@@ -635,5 +635,16 @@ park()
 
 
 def test_an_error_without_a_code_is_said_as_its_sentence():
-    told = said(WorkerDied("the form check is closed"))
-    assert told == "the form check is closed" and not hasattr(told, "code")
+    told = said(WorkerDied("it went"))
+    assert told == "it went" and not hasattr(told, "code")
+
+
+def test_a_closed_form_check_is_said_with_its_code(tmp_path):
+    from nanoapp_core.formcheck import FormCheck
+
+    check = FormCheck([tmp_path])
+    check.close()
+    with pytest.raises(WorkerDied) as info:
+        check._worker("k", None, None)
+    told = said(info.value)
+    assert told == "the form check is closed" and told.code == "form-check-closed"

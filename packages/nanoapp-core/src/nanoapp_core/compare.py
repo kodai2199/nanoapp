@@ -33,9 +33,9 @@ from nanoapp_core.table import StoredRun
 
 log = logging.getLogger("nanoapp.core.compare")
 
-# How the app words a value for the legend: (value, unit, by_sample) -> text; `by_sample` is
-# what each sample had when the value is none.
-Shown = Callable[[object, str, "Mapping[str, object] | None"], str]
+# How the app words a value for the legend: (value, unit, by_sample, name) -> text; `by_sample`
+# is what each sample had when the value is none, `name` the parameter's (or column's) name.
+Shown = Callable[[object, str, "Mapping[str, object] | None", str], str]
 
 _SAME = 1e-9  # relative: two numbers closer than this are the same value
 
@@ -181,11 +181,13 @@ def _quantities(
     return found
 
 
-def _text(label: str, value: object, unit: str, shown: Shown | None = None) -> str:
+def _text(
+    name: str, label: str, value: object, unit: str, shown: Shown | None = None
+) -> str:
     if isinstance(value, Mapping):  # what each sample had, in sample order
         ordered = sorted(value.items(), key=lambda one: natural_key(str(one[0])))
         if shown is not None:
-            return f"{label} = {shown(None, unit, dict(ordered))}"
+            return f"{label} = {shown(None, unit, dict(ordered), name)}"
         return f"{label} = " + " \u00b7 ".join(
             f"{sample}: {_number_text(one)}" + (f" {unit}" if unit else "")
             for sample, one in ordered
@@ -195,7 +197,7 @@ def _text(label: str, value: object, unit: str, shown: Shown | None = None) -> s
     if isinstance(value, bool):
         value = "yes" if value else "no"
     elif shown is not None:
-        return f"{label} = {shown(value, unit, None)}"
+        return f"{label} = {shown(value, unit, None, name)}"
     return f"{label} = {_number_text(value)}" + (f" {unit}" if unit else "")
 
 
@@ -208,7 +210,7 @@ def legend(
     """One legend entry per run: the parameters (and the columns constant within each
     run) whose values differ among the runs, as ``V_DS = 5 V``, joined with ", "; the
     run names when nothing differs. A parameter the samples of a run differ on reads as
-    each sample's value. `shown(value, unit, by_sample)`, when given, words a value (the
+    each sample's value. `shown(value, unit, by_sample, name)`, when given, words a value (the
     app's own typed text); without it values read as plain numbers."""
     names = list(run_names) if run_names else [_name(run) for run in runs]
     if len(runs) < 2:
@@ -233,7 +235,9 @@ def legend(
         return names
     texts = []
     for found in per_run:
-        parts = [_text(*found[name], shown) for name in differing if name in found]
+        parts = [
+            _text(name, *found[name], shown) for name in differing if name in found
+        ]
         texts.append(", ".join(parts))
     return [text or name for text, name in zip(texts, names)]
 

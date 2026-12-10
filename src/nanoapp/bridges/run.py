@@ -2531,6 +2531,10 @@ class Run(Bridge):
             return
         now = self.clock()
         final = view.state in FINAL
+        # the runner's last event comes while the core still holds the run (the loan is not back,
+        # the exports have not begun): the page has no ending to show yet, it still says what the
+        # run was doing, and no result that is not yet told whether it exports
+        ending = final and bool(view.busy) and exporting is None
         shown.run = view.run or shown.run
         shown.base, shown.at = view.elapsed, now
         shown.remaining = view.remaining
@@ -2545,7 +2549,7 @@ class Run(Bridge):
             self._runs.reload()
         self._let_go(busy)
         self._set(
-            state=view.state,
+            state=self.state if ending and self.state not in FINAL else view.state,
             busy=busy,
             locked=busy,
             runTitle=view.title or "",
@@ -2565,7 +2569,7 @@ class Run(Bridge):
             elapsed=float(view.elapsed),
             remaining=-1.0 if view.remaining is None else float(view.remaining),
         )
-        if final:
+        if final and not ending:
             self._set(result=self._result(view, exporting))
         running = busy and not final
         if running != self._tick_timer.isActive():

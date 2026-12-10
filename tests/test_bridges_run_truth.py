@@ -10,7 +10,7 @@ from pathlib import Path
 from nanoapp.bridges import run as run_module
 from nanoapp_core.runcontrol import Request
 
-from tests.bridges_support import until
+from tests.bridges_support import settle, until
 from tests.run_support import FakeControl, RunSet, make_view, open_project
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -63,6 +63,34 @@ def show(control: FakeControl, **changes: object) -> None:
     }
     base.update(changes)
     control.show(**base)
+
+
+def test_a_run_ending_never_shows_its_result_before_the_exports_are_told(
+    run_set: RunSet,
+) -> None:
+    """The core says `done` while it still holds the run (`busy`, exports not yet begun), then
+    that the exports go, then that the run is free: the page reads "making safe" until the
+    exports are told, never a blank tag or a result that says it is not exporting."""
+    control = ready(run_set)
+    run = run_set.run
+    show(control, state="making safe", busy=True)
+    until(lambda: run.state == "making safe", what="making safe")
+    seen = watch(run)
+    show(control, state="done", busy=True)  # the runner's last event, the loan not back
+    settle()
+    show(control, state="done", busy=True, exporting=True)  # the ending's own view
+    settle()
+    show(control, state="done", busy=False, exporting=True)  # the loan is back
+    until(lambda: run.result.get("exporting") is True, what="the exports going")
+    show(control, state="done", busy=False)
+    until(lambda: run.result.get("exporting") is False, what="the exports written")
+    assert seen
+    for state, busy, result_state, exporting, _ in seen:
+        assert not (busy and state in FINAL), seen  # the tag would be blank
+        assert result_state is None or not busy, seen
+    # the result first appears with `exporting` already true
+    first = next(s for s in seen if s[2] is not None)
+    assert first[3] is True, seen
 
 
 def test_a_start_never_shows_the_last_run_as_the_new_one(run_set: RunSet) -> None:

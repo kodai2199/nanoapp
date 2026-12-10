@@ -28,12 +28,11 @@ from nanoapp_core.instruments import Instruments
 from nanoapp_core.live.model import _Model
 from nanoapp_core.live.view import _Viewing
 from nanoapp_core.live.views import KeptChannel, Loan, NotSafe
-from nanoapp_core.live.walk import _Walking
 
 _AGENT_JOIN = 3.0  # `close` waits this long for the instrument threads before it cuts
 
 
-class LiveBench(_Viewing, _Walking, _Model):
+class LiveBench(_Viewing, _Model):
     """The bench of one open project: this PC's instruments, the project's roles, and everything live.
 
     Open it, call its actions from any thread, read `view()`, then `close()`; see the module
@@ -208,6 +207,15 @@ class LiveBench(_Viewing, _Walking, _Model):
         """End a running search for instruments; nothing happens when none runs."""
         return self._connections.cancel_search()
 
+    def set(self, role: str, text: str) -> None:
+        """Walk the role's channel to a voltage, under its limits; returns at once."""
+        return self._walks.set(role, text)
+
+    def stop(self, role: str) -> None:
+        """Bring the channel back to zero: a walk ends and walks back; a channel the
+        bench left away from zero is walked there; otherwise nothing is done."""
+        return self._walks.stop(role)
+
     def _wire_parts(self) -> None:
         """Tell each part which others it calls."""
         self._levels.wire(
@@ -216,6 +224,7 @@ class LiveBench(_Viewing, _Walking, _Model):
             life=self._life,
             loans=self._loans,
             notify=self._notify,
+            walks=self._walks,
             zeroing=self._zeroing,
         )
         self._channels.wire(
@@ -226,10 +235,10 @@ class LiveBench(_Viewing, _Walking, _Model):
             loans=self._loans,
             notify=self._notify,
             registry=self._registry,
+            walks=self._walks,
             zeroing=self._zeroing,
         )
         self._zeroing.wire(
-            bench=self,
             channels=self._channels,
             connections=self._connections,
             levels=self._levels,
@@ -237,6 +246,7 @@ class LiveBench(_Viewing, _Walking, _Model):
             loans=self._loans,
             notify=self._notify,
             registry=self._registry,
+            walks=self._walks,
         )
         self._loans.wire(
             bench=self,
@@ -246,16 +256,27 @@ class LiveBench(_Viewing, _Walking, _Model):
             life=self._life,
             notify=self._notify,
             registry=self._registry,
+            walks=self._walks,
             zeroing=self._zeroing,
         )
         self._connections.wire(
-            bench=self,
             channels=self._channels,
             levels=self._levels,
             life=self._life,
             loans=self._loans,
             notify=self._notify,
             registry=self._registry,
+            walks=self._walks,
+            zeroing=self._zeroing,
+        )
+        self._walks.wire(
+            bench=self,
+            channels=self._channels,
+            connections=self._connections,
+            levels=self._levels,
+            life=self._life,
+            loans=self._loans,
+            notify=self._notify,
             zeroing=self._zeroing,
         )
 
@@ -331,7 +352,7 @@ class LiveBench(_Viewing, _Walking, _Model):
             current.cancel()
             # cancelled, its threads end by themselves: they are waited for below
             searching = current.threads()
-        agents = list(self._agents.values())
+        agents = list(self._walks.agents.values())
         for agent in agents:
             agent.want = False
         with self._lock:
@@ -364,7 +385,7 @@ class LiveBench(_Viewing, _Walking, _Model):
                 agent.thread.join(max(0.0, until - time.monotonic()))
         self._connections.instruments.close()  # also cuts a call that never answers
         with self._lock:
-            threads = list(self._threads)
+            threads = list(self._walks.threads)
         for agent in agents:
             if agent.thread is not None:
                 threads.append(agent.thread)

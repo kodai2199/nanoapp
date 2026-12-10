@@ -210,14 +210,14 @@ def _hold_third(rig, value=0.7):
 
 def _fail_sets(monkeypatch, live):
     broken = threading.Event()
-    original = live._call
+    original = live._walks.call
 
     def call(a, role, method, *args):
         if method == "set_level" and not broken.is_set():
             raise RuntimeError("the instrument refused the set")
         return original(a, role, method, *args)
 
-    monkeypatch.setattr(live, "_call", call)
+    monkeypatch.setattr(live._walks, "call", call)
     return broken
 
 
@@ -225,7 +225,7 @@ def test_a_set_whose_first_step_fails_keeps_the_hold(make_rig, monkeypatch):
     rig = fix3.lock_rig(make_rig)
     _hold_third(rig)
     broken = _fail_sets(monkeypatch, rig.live)
-    agent = rig.live._agents["lockin1"]
+    agent = rig.live._walks.agents["lockin1"]
     rig.live.set("sources[2]", "0.1")
     assert rig.role("sources[2]").kept == (0.7, "V")  # not before the walk begins
     until(lambda: "sources[2]" in agent.walk_errors, "the first step to fail")
@@ -246,7 +246,9 @@ def test_a_zero_walk_that_failed_but_whose_safe_succeeded_clears_the_hold(
     rig = fix3.lock_rig(make_rig)
     _hold_third(rig)
     _fail_sets(monkeypatch, rig.live)
-    rig.live._agents["lockin1"].last_set["sources[2]"] = 0.7  # the run left it there
+    rig.live._walks.agents["lockin1"].last_set["sources[2]"] = (
+        0.7  # the run left it there
+    )
     rig.live.zero()
     assert rig.live._zeroing.wait(WAIT)
     assert rig.live.kept() == []

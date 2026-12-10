@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.notify import Notifier
     from nanoapp_core.live.registry import Registry
+    from nanoapp_core.live.walk import Walks
     from nanoapp_core.live.zero import Zeroing
 
 
@@ -81,6 +82,7 @@ class Loans:
         life: "Lifecycle",
         notify: "Notifier",
         registry: "Registry",
+        walks: "Walks",
         zeroing: "Zeroing",
     ) -> None:
         """The parts this one calls: set once, before `open`."""
@@ -91,6 +93,7 @@ class Loans:
         self._life = life
         self._notify = notify
         self._registry = registry
+        self._walks = walks
         self._zeroing = zeroing
 
     def pause_live(self) -> threading.Event:
@@ -114,7 +117,7 @@ class Loans:
         if self._zeroing.running:
             raise BenchRefused("busy", "zeroing")
         for role in self._channels.bound():
-            if self._bench._walking(role):
+            if self._walks.walking(role):
                 raise BenchRefused("busy", role)
         for role in self._channels.bound():
             if self._levels.away(role) and (
@@ -129,7 +132,7 @@ class Loans:
         agent ends its own; `event` is set when none is open. Caller holds the lock."""
         self.paused = True
         self.pause_event = event
-        for agent in list(self._bench._agents.values()):
+        for agent in list(self._walks.agents.values()):
             agent.wake.set()
         self.check_paused()
         self._notify.mark("roles", "ready")
@@ -151,7 +154,7 @@ class Loans:
     def _resume(self) -> None:
         with self._lock:
             self.clear_pause()
-            agents = list(self._bench._agents.values())
+            agents = list(self._walks.agents.values())
             for agent in agents:
                 agent.wake.set()
             self._notify.mark("roles", "ready")
@@ -164,7 +167,7 @@ class Loans:
                 and self.paused
                 and all(
                     a.run_id is None and not a.beginning
-                    for a in self._bench._agents.values()
+                    for a in self._walks.agents.values()
                 )
             ):
                 event.set()
@@ -277,13 +280,13 @@ class Loans:
         or under way (`want` off on a connected instrument is a disconnect on its way).
         Caller holds the lock."""
         for name in sorted(names):
-            agent = self._bench._agents.get(name)
+            agent = self._walks.agents.get(name)
             if agent is None or agent.ops or not agent.want:
                 raise BenchRefused("busy", name)
 
     def _hold_lent(self, loan: _Lent) -> None:
         """Hold the lent instruments in `Instruments` until the loan ends. Caller holds the lock."""
-        names = [self._bench._agents[name].iname for name in sorted(loan.instruments)]
+        names = [self._walks.agents[name].iname for name in sorted(loan.instruments)]
         try:
             self._connections.instruments.hold(names)
         except KeyError as error:

@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
+    from nanoapp_core.live.walk import Walks
     from nanoapp_core.live.zero import Zeroing
 
 
@@ -48,6 +49,7 @@ class Levels:
         life: "Lifecycle",
         loans: "Loans",
         notify: "Notifier",
+        walks: "Walks",
         zeroing: "Zeroing",
     ) -> None:
         """The parts this one calls: set once, before `open`."""
@@ -56,6 +58,7 @@ class Levels:
         self._life = life
         self._loans = loans
         self._notify = notify
+        self._walks = walks
         self._zeroing = zeroing
 
     # what the others may read
@@ -275,7 +278,7 @@ class Levels:
             self._life.check_open()
             info = self._channels.role_info(role)
             self._loans.check_lent_role(role)
-            self._bench._check_still(role)
+            self._walks.check_still(role)
             limits, state = self._bench._limits_state(info)
             for limit in limits:
                 if limit.error:  # no way round a value the bench refuses
@@ -284,7 +287,7 @@ class Levels:
                 raise BenchRefused("limits-set", role)
             if role in self._accepted:
                 return  # accepted already: nothing to count down
-            self._warned[role] = self._bench._clock()
+            self._warned[role] = self._walks.clock()
         self._notify.mark("roles")
 
     def accept(self, role: str) -> None:
@@ -293,14 +296,14 @@ class Levels:
             self._life.check_open()
             info = self._channels.role_info(role)
             self._loans.check_lent_role(role)
-            self._bench._check_still(role)
+            self._walks.check_still(role)
             started = self._warned.get(role)
             if started is None:
                 raise BenchRefused("not-warned", role)
             if self._bench._limits_state(info)[1] in ("set", "not-needed"):
                 self._warned.pop(role, None)
                 raise BenchRefused("limits-set", role)
-            left = self._warning_seconds - (self._bench._clock() - started)
+            left = self._warning_seconds - (self._walks.clock() - started)
             if left > 0:
                 raise BenchRefused("too-early", left)
             del self._warned[role]
@@ -311,6 +314,6 @@ class Levels:
         """Drop the 10-second warning of a role that was asked to work without limits."""
         with self._lock:
             self._channels.role_info(role)
-            self._bench._check_still(role)
+            self._walks.check_still(role)
             self._warned.pop(role, None)
         self._notify.mark("roles")

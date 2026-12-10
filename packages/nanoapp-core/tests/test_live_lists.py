@@ -109,7 +109,7 @@ def test_a_channel_cannot_be_added_to_a_list_that_is_on_loan(make_rig):
 
 def test_a_channel_is_not_added_while_a_list_role_walks(make_rig, monkeypatch):
     rig = fix3.lock_rig(make_rig)
-    monkeypatch.setattr(rig.live, "_walking", lambda role: role == "sources[1]")
+    monkeypatch.setattr(rig.live._walks, "walking", lambda role: role == "sources[1]")
     refused("busy", rig.live.add_channel, "sources", "lockin1:aux4")
     refused("busy", rig.live.remove_channel, "sources", 2)
     refused("busy", rig.live.move_channel, "sources", 0, 2)
@@ -449,7 +449,7 @@ class Counting:
 def test_b4_every_instrument_on_a_list_is_woken_after_an_edit(make_rig):
     rig = fix3.lock_rig(make_rig)
     live = rig.live
-    agent = live._agents["lockin1"]
+    agent = live._walks.agents["lockin1"]
     rig.waits.wait_for_rounds(1)  # the agent idles in its reading pause
     woke = Counting(agent.wake)
     for edit in (

@@ -12,7 +12,6 @@ from nanoapp_core.live.views import (
 from nanoapp_core.live.walk import _Agent, _Walk
 
 if TYPE_CHECKING:
-    from nanoapp_core.live.bench import LiveBench
     from nanoapp_core.live.channels import Channels
     from nanoapp_core.live.connections import Connections
     from nanoapp_core.live.levels import Levels
@@ -20,6 +19,7 @@ if TYPE_CHECKING:
     from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
     from nanoapp_core.live.registry import Registry
+    from nanoapp_core.live.walk import Walks
 
 
 class Zeroing:
@@ -36,7 +36,6 @@ class Zeroing:
     def wire(
         self,
         *,
-        bench: "LiveBench",
         channels: "Channels",
         connections: "Connections",
         levels: "Levels",
@@ -44,9 +43,9 @@ class Zeroing:
         loans: "Loans",
         notify: "Notifier",
         registry: "Registry",
+        walks: "Walks",
     ) -> None:
         """The parts this one calls: set once, before `open`."""
-        self._bench = bench
         self._channels = channels
         self._connections = connections
         self._levels = levels
@@ -54,6 +53,7 @@ class Zeroing:
         self._loans = loans
         self._notify = notify
         self._registry = registry
+        self._walks = walks
 
     def zero(self) -> None:
         """Stop every walk and bring every bound, connected channel to zero."""
@@ -94,7 +94,7 @@ class Zeroing:
 
     def start(self) -> None:
         with self._lock:
-            agents = list(self._bench._agents.values())
+            agents = list(self._walks.agents.values())
             self._state = "running"
             self._unsafe = []
             self._open = {a.name for a in agents}
@@ -161,7 +161,7 @@ class Zeroing:
                             self._levels.clear_kept(
                                 role
                             )  # the run's hold is over either way
-                        a.due[role] = self._bench._clock() + float(
+                        a.due[role] = self._walks.clock() + float(
                             binding["limits"].get("step_delay") or 0.0
                         )
                 said = {r for r, m in (results or {}).items() if m}
@@ -195,7 +195,7 @@ class Zeroing:
         binding = a.bindings[role]
         kind = self._channels.kind_for(role, binding["kind"])
         try:
-            level = usable_level(self._bench._call(a, role, kind.level))
+            level = usable_level(self._walks.call(a, role, kind.level))
         except Exception:
             return False
         zero = self._channels.zero_of(role, binding["kind"])
@@ -299,9 +299,9 @@ class Zeroing:
         channels' walks to zero, each followed by the delay `safe` waits for."""
         if self._state != "running":
             return None
-        now = self._bench._clock()
+        now = self._walks.clock()
         longest = 0.0
-        for a in list(self._bench._agents.values()):
+        for a in list(self._walks.agents.values()):
             if not (a.zero_requested or a.zero_active):
                 continue
             with a.plock:
@@ -317,6 +317,6 @@ class Zeroing:
                 )
                 delay = float(binding["limits"].get("step_delay") or 0.0)
                 wait = max(0.0, a.due.get(role, 0.0) - now)
-                left = self._bench._steps_left(a, role, walk)
+                left = self._walks.steps_left(a, role, walk)
                 longest = max(longest, wait + left * delay)
         return longest

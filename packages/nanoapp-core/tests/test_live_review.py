@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core import bench, search
 from nanoapp_core.errors import BenchRefused
-from nanoapp_core.live import LiveBench
+from nanoapp_core.live.walk import Walks
 
 HERE = Path(__file__).resolve().parent
 
@@ -363,7 +363,7 @@ def test_an_unexpected_error_in_an_instrument_thread_is_shown_and_can_be_tried_a
         instruments=[instrument(tmp_path, "m1")],
         roles=project(gate=("m1:a", FULL)),
     )
-    real = LiveBench._rebind
+    real = Walks._rebind
     calls = []
 
     def boom(self, *args):
@@ -372,7 +372,7 @@ def test_an_unexpected_error_in_an_instrument_thread_is_shown_and_can_be_tried_a
             raise TypeError("boom")
         return real(self, *args)
 
-    monkeypatch.setattr(LiveBench, "_rebind", boom)
+    monkeypatch.setattr(Walks, "_rebind", boom)
     rig.open()
     view = rig.wait_until(
         lambda v: rig.instrument_view("m1").state == "not responding",
@@ -384,7 +384,7 @@ def test_an_unexpected_error_in_an_instrument_thread_is_shown_and_can_be_tried_a
     ]
     assert not view.ready and view.next == "connect"
     assert "TypeError: boom" in capfd.readouterr().err  # logged
-    (agent,) = rig.live._agents.values()
+    (agent,) = rig.live._walks.agents.values()
     assert agent.thread.is_alive()
     rig.live.zero()  # does not hang on the broken instrument
     rig.wait_until(lambda v: v.zero.state != "running", what="the zero to end")

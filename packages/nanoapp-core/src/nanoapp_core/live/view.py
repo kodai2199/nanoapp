@@ -43,7 +43,9 @@ class _Viewing:
 
     def _timed(self) -> bool:
         """A walk or a zero goes on: the view tells how long it still takes, so it ages."""
-        return self._zeroing.running or any(a.walks for a in self._agents.values())
+        return self._zeroing.running or any(
+            a.walks for a in self._walks.agents.values()
+        )
 
     def _build(self) -> BenchView:
         bound = self._channels.bound()
@@ -180,7 +182,7 @@ class _Viewing:
 
     def _live_problems(self) -> list[Problem]:
         found = []
-        for name, agent in self._agents.items():
+        for name, agent in self._walks.agents.items():
             if agent.broken is not None:
                 found.append(Problem("thread-failed", (name, agent.broken)))
             if agent.run_error is not None:
@@ -205,7 +207,7 @@ class _Viewing:
             needs = tuple(texts)
         state = self._connections.state_of(item.name)
         reason = status.reason if status else None
-        agent = self._agents.get(item.name)
+        agent = self._walks.agents.get(item.name)
         if agent is not None and agent.broken is not None:
             reason = agent.broken
         offer = self._registry.declares(entry)
@@ -280,25 +282,6 @@ class _Viewing:
             return limits, "set"
         return limits, "incomplete" if any(have) else "none"
 
-    def _why_not_set(self, info: _RoleInfo) -> tuple[str, str] | None:
-        """Why the role cannot be set to a voltage now: a code and a detail, or None."""
-        kind = self._channels.kind_for(info.name)
-        if kind.setting is None:
-            return "no-setting", info.name
-        target = self._channels.target(info.name)
-        if target is None or not target.usable:
-            return "not-bound", info.name
-        if self._zeroing.running or self._loans.paused:
-            return "busy", info.name
-        if self._connections.state_of(target.instrument) is not State.CONNECTED:
-            return "not-connected", target.instrument
-        limits, state = self._limits_state(info)
-        if any(limit.error for limit in limits):
-            return "no-limits", info.name
-        if state in ("none", "incomplete") and not self._levels.is_accepted(info.name):
-            return "no-limits", info.name
-        return None
-
     def _role_view(
         self,
         info: _RoleInfo,
@@ -321,7 +304,7 @@ class _Viewing:
         remaining = None
         if warned is not None:
             remaining = max(
-                0.0, self._levels.warning_seconds - (self._clock() - warned)
+                0.0, self._levels.warning_seconds - (self._walks.clock() - warned)
             )
         live = (
             channel is not None
@@ -332,10 +315,12 @@ class _Viewing:
             ReadingView(name, unit, *values.get(name, (None, None)))
             for name, unit, _ in kind.readings
         )
-        why = self._why_not_set(info)
+        why = self._walks.why_not_set(info)
         kept = self._levels.kept_for(info.name) if channel is not None else None
         walk = None
-        agent = self._agents.get(target.instrument) if channel is not None else None
+        agent = (
+            self._walks.agents.get(target.instrument) if channel is not None else None
+        )
         if agent is not None:
             with agent.plock:
                 current = agent.walks.get(info.name)
@@ -343,7 +328,9 @@ class _Viewing:
                     walk = WalkView(
                         current.target,
                         current.state,
-                        self._walk_left(agent, info.name, current, self._clock()),
+                        self._walks.walk_left(
+                            agent, info.name, current, self._walks.clock()
+                        ),
                     )
         return RoleView(
             name=info.name,

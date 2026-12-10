@@ -11,15 +11,14 @@ from nanoapp_core.errors import BenchRefused
 from nanoapp_core.instruments import Instruments, State, Status
 from nanoapp_core.live.walk import _Agent
 
-
 if TYPE_CHECKING:
-    from nanoapp_core.live.bench import LiveBench
     from nanoapp_core.live.channels import Channels
     from nanoapp_core.live.levels import Levels
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
     from nanoapp_core.live.registry import Registry
+    from nanoapp_core.live.walk import Walks
     from nanoapp_core.live.zero import Zeroing
 
 
@@ -41,23 +40,23 @@ class Connections:
     def wire(
         self,
         *,
-        bench: "LiveBench",
         channels: "Channels",
         levels: "Levels",
         life: "Lifecycle",
         loans: "Loans",
         notify: "Notifier",
         registry: "Registry",
+        walks: "Walks",
         zeroing: "Zeroing",
     ) -> None:
         """The parts this one calls: set once, before `open`."""
-        self._bench = bench
         self._channels = channels
         self._levels = levels
         self._life = life
         self._loans = loans
         self._notify = notify
         self._registry = registry
+        self._walks = walks
         self._zeroing = zeroing
 
     def open(self) -> dict[str, Instrument]:
@@ -103,10 +102,10 @@ class Connections:
                 self.status[text] = Status(
                     text, State.NOT_CONNECTED, driver=item.driver, address=item.address
                 )
-        agent = self._bench._start_agent(text)
+        agent = self._walks.start_agent(text)
         if pending is not None:
             agent.ready.clear()
-            self._bench._spawn(text, self._add_op, agent, item, pending)
+            self._walks.spawn(text, self._add_op, agent, item, pending)
         self._notify.mark("instruments", "roles", "ready")
 
     def _check_address(self, name: str, driver: str, address: str) -> None:
@@ -154,15 +153,12 @@ class Connections:
                 self._registry.restore(before_file)
                 raise
             self._levels.rename_instrument(name, text)  # what runs left on follows it
-            agent = self._bench._agents.pop(name)
-            agent.name = text
-            self._bench._agents[text] = agent
-            agent.ops += 1
+            agent = self._walks.rename_agent(name, text)
             if name in self.status:
                 self.status[text] = dataclasses.replace(
                     self.status.pop(name), name=text
                 )
-        self._bench._spawn_op(agent, self._replace_op, agent, item, False, counted=True)
+        self._walks.spawn_op(agent, self._replace_op, agent, item, False, counted=True)
         self._notify.mark("instruments", "roles", "ready")
 
     def set_address(self, name: str, address: str) -> None:
@@ -184,17 +180,17 @@ class Connections:
             self._levels.forget(
                 self._channels.roles_on(name)
             )  # another address, another instrument
-            agent = self._bench._agents[name]
+            agent = self._walks.agents[name]
             agent.ops += 1
-        self._bench._spawn_op(agent, self._replace_op, agent, item, True, counted=True)
+        self._walks.spawn_op(agent, self._replace_op, agent, item, True, counted=True)
         self._notify.mark("instruments", "roles", "ready")
 
     def _replace_op(self, agent: _Agent, item: Instrument, reconnect: bool) -> None:
         """Give the live instrument its new settings; connect again if it was wanted."""
         with agent.lock:
-            was = self._bench._status_state(agent) is State.CONNECTED
+            was = self._walks.status_state(agent) is State.CONNECTED
             if reconnect:
-                self._bench._drop_run(agent, polite=True)
+                self._walks.drop_run(agent, polite=True)
             try:
                 self.instruments.replace(agent.iname, item)
                 agent.iname = item.name
@@ -214,17 +210,17 @@ class Connections:
             roles = self._channels.roles_on(name)
             self._registry.remove(name)
             self._levels.forget(roles)
-            agent = self._bench._agents.pop(name)
+            agent = self._walks.take_agent(name)
             self.status.pop(name, None)
             gone = self.removing[name] = threading.Event()
         agent.want = False
-        self._bench._spawn(name, self._remove_op, agent, gone)
+        self._walks.spawn(name, self._remove_op, agent, gone)
         self._notify.mark("instruments", "roles", "ready")
 
     def _remove_op(self, agent: _Agent, gone: threading.Event) -> None:
         with agent.lock:
             agent.stop = agent.dead = True
-            self._bench._drop_run(agent, polite=True)
+            self._walks.drop_run(agent, polite=True)
             try:
                 self.instruments.remove(agent.iname)
             except Exception:
@@ -248,7 +244,7 @@ class Connections:
             ):
                 return  # lent, so connected: nothing is queued for it
             agent.ops += 1
-        self._bench._spawn_op(agent, self._connect_op, agent, counted=True)
+        self._walks.spawn_op(agent, self._connect_op, agent, counted=True)
 
     def _connect_op(self, agent: _Agent) -> None:
         agent.ready.wait(30)
@@ -277,7 +273,7 @@ class Connections:
             self._loans.check_lent(name)
             self._zeroing.check_idle()
             names = [name] if name is not None else self._channels.used_instruments()
-            agents = [self._bench._agents[n] for n in names]
+            agents = [self._walks.agents[n] for n in names]
         for agent in agents:
             if agent.broken is not None:
                 with self._lock:
@@ -299,16 +295,16 @@ class Connections:
                 self._registry.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
-            names = [name] if name is not None else list(self._bench._agents)
+            names = [name] if name is not None else list(self._walks.agents)
             self._channels.check_detach(names)
-            agents = [self._bench._agents[n] for n in names]
+            agents = [self._walks.agents[n] for n in names]
             for (
                 agent
             ) in agents:  # with the check: `lend` sees the wish and the op, or neither
                 agent.want = False
                 agent.ops += 1
         for agent in agents:
-            self._bench._spawn_op(agent, self._disconnect_op, agent, counted=True)
+            self._walks.spawn_op(agent, self._disconnect_op, agent, counted=True)
 
     def _disconnect_op(self, agent: _Agent) -> None:
         try:
@@ -359,10 +355,10 @@ class Connections:
         with self._lock:
             current = self.current_search if self.searching else None
         if current is not None:
-            self._bench._spawn("cancel-search", current.cancel)
+            self._walks.spawn("cancel-search", current.cancel)
 
     def state_of(self, name: str) -> State:
-        agent = self._bench._agents.get(name)
+        agent = self._walks.agents.get(name)
         if agent is not None and agent.broken is not None:
             return State.NOT_RESPONDING
         status = self.status.get(name)
@@ -371,7 +367,7 @@ class Connections:
     def on_status(self, status: Status) -> None:
         with self._lock:
             self.status[status.name] = status
-            agents = [a for a in self._bench._agents.values() if a.iname == status.name]
+            agents = [a for a in self._walks.agents.values() if a.iname == status.name]
             if status.state in (State.NOT_RESPONDING, State.NOT_REACHABLE):
                 self.note_lost(status.name)
         for agent in agents:

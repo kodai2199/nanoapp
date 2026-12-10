@@ -33,6 +33,7 @@ if TYPE_CHECKING:
     from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
     from nanoapp_core.live.registry import Registry
+    from nanoapp_core.live.walk import Walks
     from nanoapp_core.live.zero import Zeroing
 
 
@@ -64,6 +65,7 @@ class Channels:
         loans: "Loans",
         notify: "Notifier",
         registry: "Registry",
+        walks: "Walks",
         zeroing: "Zeroing",
     ) -> None:
         """The parts this one calls: set once, before `open`."""
@@ -74,6 +76,7 @@ class Channels:
         self._loans = loans
         self._notify = notify
         self._registry = registry
+        self._walks = walks
         self._zeroing = zeroing
 
     def read_roles(self) -> None:
@@ -347,7 +350,7 @@ class Channels:
         at zero: "busy" while it walks, "output-not-zero" while it is away from zero."""
         roles = [role for name in names for role in self.roles_on(name)]
         for role in roles:
-            if self._bench._walking(role):
+            if self._walks.walking(role):
                 raise BenchRefused("busy", role)
         for role in roles:
             if self._levels.away(role):
@@ -378,7 +381,7 @@ class Channels:
             current = self.project.get(role, ProjectRole())
             if current.channel == text:
                 return
-            self._bench._check_still(role)
+            self._walks.check_still(role)
             if self._levels.away(role):
                 raise BenchRefused(
                     "output-not-zero", (role, self._levels.away_value(role))
@@ -390,10 +393,8 @@ class Channels:
             self._levels.forget([role])
             touched = {previous.instrument} if previous is not None else set()
             touched.add(name)
-            agents = [
-                self._bench._agents[n] for n in touched if n in self._bench._agents
-            ]
-            wanted = self._bench._agents.get(name) if text is not None else None
+            agents = [self._walks.agents[n] for n in touched if n in self._walks.agents]
+            wanted = self._walks.agents.get(name) if text is not None else None
         for agent in agents:
             agent.wake.set()
         if (
@@ -482,7 +483,7 @@ class Channels:
         if self._zeroing.running:
             raise BenchRefused("busy", "zeroing")
         for name in self.list_names(role):
-            if self._bench._walking(name):
+            if self._walks.walking(name):
                 raise BenchRefused("busy", name)
 
     def add_channel(self, role: str, channel: str) -> None:
@@ -507,7 +508,7 @@ class Channels:
             woken = self._set_list(
                 role, items, {i: i for i in range(len(held.channels))}
             )
-            wanted = self._bench._agents.get(name)
+            wanted = self._walks.agents.get(name)
         for agent in woken:
             agent.wake.set()
         if (
@@ -601,7 +602,7 @@ class Channels:
         old = {f"{role}[{i}]": f"{role}[{new}]" for i, new in moves.items()}
 
         self._levels.renumber(role, old)
-        for agent in self._bench._agents.values():
+        for agent in self._walks.agents.values():
             with agent.plock:
                 for table in (agent.walk_errors, agent.zero_failed):
                     for key in [k for k in table if k.startswith(f"{role}[")]:
@@ -609,7 +610,7 @@ class Channels:
         self._expand_roles()
         self._notify.mark("roles", "ready", "readings")
         names = {c.channel.partition(":")[0] for c in (*held.channels, *items)}
-        return [a for n, a in self._bench._agents.items() if n in names]
+        return [a for n, a in self._walks.agents.items() if n in names]
 
     def set_limit(self, role: str, limit: str, text: str | None) -> None:
         """Set one limit of a role from what a user typed; None or "" clears it.
@@ -637,7 +638,7 @@ class Channels:
                         "invalid",
                         error.args[0] if len(error.args) == 1 else error.args,
                     ) from None
-            self._bench._check_still(role)
+            self._walks.check_still(role)
             out = self._levels.out_of(role)
             if value is None and self._levels.away(role):
                 raise BenchRefused(
@@ -661,7 +662,7 @@ class Channels:
             if self._bench._limits_state(info)[1] == "set":
                 self._levels.settle(role)
             target = self.target(role)
-            agent = self._bench._agents.get(target.instrument) if target else None
+            agent = self._walks.agents.get(target.instrument) if target else None
         if agent is not None:
             agent.wake.set()
         self._notify.mark("roles", "ready")

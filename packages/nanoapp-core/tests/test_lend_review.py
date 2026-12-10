@@ -143,10 +143,10 @@ def test_lend_is_refused_busy_while_a_replace_or_a_connect_is_queued(
         rig.live.lend(BOTH)
     assert (caught.value.code, caught.value.detail) == ("busy", "m2")
     release.set()
-    until(lambda: rig.live._agents["m2"].ops == 0, "the replace to end")
+    until(lambda: rig.live._walks.agents["m2"].ops == 0, "the replace to end")
     rig.connected("m2")
     entered, release = blocking(monkeypatch, rig, "_connect_op")
-    agent = rig.live._agents["m2"]
+    agent = rig.live._walks.agents["m2"]
     rig.live._connections.want_connected(
         agent
     )  # a connect wanted of a connected instrument
@@ -159,9 +159,9 @@ def test_lend_is_refused_busy_while_a_replace_or_a_connect_is_queued(
 
 def test_a_connected_instrument_that_is_wanted_off_is_busy(make_rig, tmp_path):
     rig = bench_rig(make_rig, tmp_path)
-    rig.live._agents["m"].want = False
+    rig.live._walks.agents["m"].want = False
     assert refusal(rig.live.lend, BOTH) == "busy"
-    rig.live._agents["m"].want = True
+    rig.live._walks.agents["m"].want = True
     rig.live.lend(BOTH).give_back(None)
 
 
@@ -190,7 +190,7 @@ def test_the_check_and_the_loan_are_one_step_under_the_lock(
     loan = rig.live.lend(BOTH)
     loan.expect("r1")
     racers[0].join(WAIT)
-    assert seen == ["in-run"] and rig.live._agents["m"].ops == 0
+    assert seen == ["in-run"] and rig.live._walks.agents["m"].ops == 0
     assert rig.instrument_view("m").state == "connected" and calls == []
     loan.give_back(None)
 
@@ -198,7 +198,7 @@ def test_the_check_and_the_loan_are_one_step_under_the_lock(
 def test_nothing_is_queued_for_a_lent_instrument(make_rig, tmp_path, lend, calls):
     rig = bench_rig(make_rig, tmp_path)
     lend(rig, BOTH)
-    agent = rig.live._agents["m"]
+    agent = rig.live._walks.agents["m"]
     calls.clear()
     rig.live._connections.want_connected(
         agent
@@ -288,7 +288,7 @@ def test_a_lend_that_times_out_releases_its_holds(
         roles=support.project(gate=("m:a", support.FULL), drain=("m:b", support.FULL)),
         waits=support.Waits("real"),
     )
-    rig.live._seam = seam
+    rig.live._walks.seam = seam
     rig.open()
     try:
         assert held.wait(WAIT)
@@ -344,7 +344,7 @@ def test_reclaim_while_the_lend_still_waits_ends_that_lend(
         roles=support.project(gate=("m:a", support.FULL), drain=("m:b", support.FULL)),
         waits=support.Waits("real"),
     )
-    rig.live._seam = seam
+    rig.live._walks.seam = seam
     rig.open()
     caught = []
 

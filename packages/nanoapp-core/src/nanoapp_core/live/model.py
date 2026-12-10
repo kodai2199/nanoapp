@@ -1,13 +1,11 @@
 """The bench's model: the state one `LiveBench` keeps under its lock, its two files, and the lookups
 that read it."""
 
-import itertools
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
-from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.channels import Channels
 from nanoapp_core.live.connections import Connections
 from nanoapp_core.live.levels import Levels
@@ -18,7 +16,7 @@ from nanoapp_core.live.registry import Registry
 from nanoapp_core.live.views import (
     BenchView,
 )
-from nanoapp_core.live.walk import _Agent
+from nanoapp_core.live.walk import Walks
 from nanoapp_core.live.zero import Zeroing
 from nanoapp_core.plugins import Plugin
 
@@ -45,15 +43,8 @@ class _Model:
         two readings, the delay between two steps of a walk): it returns True when the
         event was set. `clock` times the steps and the 10-second rule. Tests inject
         their own; real time is the default."""
-        self._read_every = read_every
-        self._clock = clock
-        self._wait = wait or (lambda event, seconds: event.wait(seconds))
 
         self._lock = threading.RLock()  # the model; never held across a call out
-        self._agents: dict[str, _Agent] = {}
-        self._seam: Callable[[str, str], None] | None = None  # tests: hold an agent
-        self._run_numbers = itertools.count(1)
-        self._threads: list[threading.Thread] = []
 
         self._cache: BenchView | None = None
         self._cache_version = -1
@@ -70,6 +61,7 @@ class _Model:
         self._zeroing = Zeroing(self._lock)
         self._loans = Loans(self._lock)
         self._connections = Connections(self._lock, env=env)
+        self._walks = Walks(self._lock, read_every=read_every, clock=clock, wait=wait)
         self._wire_parts()
 
     def open(self) -> None:
@@ -88,14 +80,7 @@ class _Model:
         shown = self._connections.open()
         self._notify.start()
         for name in shown:
-            self._start_agent(name)
+            self._walks.start_agent(name)
         for name in self._channels.used_instruments():
-            self._connections.want_connected(self._agents[name])
+            self._connections.want_connected(self._walks.agents[name])
         self._notify.mark("instruments", "roles", "ready", "problems")
-
-    def _check_still(self, role: str) -> None:
-        """The role may be changed: nothing walks it and nothing zeroes."""
-        if self._zeroing.running:
-            raise BenchRefused("busy", "zeroing")
-        if self._walking(role):
-            raise BenchRefused("busy", role)

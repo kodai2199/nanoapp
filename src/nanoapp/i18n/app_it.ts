@@ -4990,6 +4990,54 @@
         <translation>canale %1 lasciato acceso</translation>
     </message>
     <message>
+        <source>State: %1</source>
+        <translation>Stato: %1</translation>
+    </message>
+    <message>
+        <source>Outputs brought to zero: %1</source>
+        <translation>Uscite azzerate: %1</translation>
+    </message>
+    <message>
+        <source>%1 was started again and reconnected</source>
+        <translation>Strumento %1 riavviato e riconnesso</translation>
+    </message>
+    <message>
+        <source>%1 is at its safe state</source>
+        <translation>Strumento %1 in sicurezza</translation>
+    </message>
+    <message>
+        <source>%1: could not be brought to its safe state: %2</source>
+        <translation>Strumento %1 non portato in sicurezza: %2</translation>
+    </message>
+    <message>
+        <source>%1 stopped answering: %2</source>
+        <translation>Strumento %1 non risponde più: %2</translation>
+    </message>
+    <message>
+        <source>The user accepted a run without limits and takes responsibility for any damage.</source>
+        <translation>Misura senza limiti accettata dall’utente, che si assume la responsabilità di eventuali danni.</translation>
+    </message>
+    <message>
+        <source>The experiment sent a layout again, or after its first point: ignored, the columns stay as they were.</source>
+        <translation>L’esperimento ha inviato di nuovo il layout, o dopo il primo punto: ignorato, le colonne restano invariate.</translation>
+    </message>
+    <message>
+        <source>Ctrl+C was pressed again while the instruments were being made safe; it was held back until they were.</source>
+        <translation>Ctrl+C premuto di nuovo durante la messa in sicurezza degli strumenti: rinviato fino al termine.</translation>
+    </message>
+    <message>
+        <source>The experiment did not stop within %1 s; its process is killed.</source>
+        <translation>L’esperimento non si è fermato entro %1 s: il processo viene terminato.</translation>
+    </message>
+    <message>
+        <source>The run was interrupted: the app stopped before it ended. Its points up to then are kept.</source>
+        <translation>Misura interrotta: l’app si è chiusa prima della fine. I punti fino ad allora sono conservati.</translation>
+    </message>
+    <message>
+        <source>Older lines are in the log file only.</source>
+        <translation>Le righe più vecchie sono solo nel file di registro.</translation>
+    </message>
+    <message>
         <source>%1 not kept on, brought to zero</source>
         <translation>canale %1 non lasciato acceso, portato a zero</translation>
     </message>

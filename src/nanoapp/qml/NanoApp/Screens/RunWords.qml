@@ -3,7 +3,7 @@ import QtQuick
 import NanoApp.Bridge
 
 // The words of the runs: what the Runs bridge says in codes (an ending, a tag, a refusal), as the words people
-// read. One word per state, wherever it is shown.
+// read. One word per state, wherever it is shown. `logText` words a core log line from its key.
 QtObject {
     function ending(code) {
         switch (code) {
@@ -343,6 +343,46 @@ QtObject {
         if (withValue)
             return (mid ? qsTr("%1 kept on at %2", "in the middle of a line") : qsTr("%1 kept on at %2")).arg(name).arg(Format.reading(value, unit ?? ""))
         return (mid ? qsTr("%1 kept on", "in the middle of a line") : qsTr("%1 kept on")).arg(name)
+    }
+
+    // A core log line in the app's language: the words of its `key` and `args` (the line's facts), else `text`, the
+    // line as written (a line without a key, a key nobody worded, facts that do not fit).
+    function logText(key, args, text) {
+        const facts = args ?? {}
+        switch (key ?? "") {
+        case "state": {
+            const word = ending(outcome(facts.state)) || going(facts.state)
+            return word !== "" ? qsTr("State: %1").arg(word.charAt(0).toLowerCase() + word.slice(1)) : text
+        }
+        case "outputs-zeroed":
+            if (typeof facts.outputs?.map !== "function")
+                return text
+            return qsTr("Outputs brought to zero: %1").arg(facts.outputs.map(item => keptName(item.name) + " " + Format.reading(item.value, item.unit ?? "")).join(", "))
+        case "kept-on":
+            return facts.name !== undefined ? keptText(facts.name, facts.value, facts.unit) : text
+        case "restarted":
+            return facts.name !== undefined ? qsTr("%1 was started again and reconnected").arg(facts.name) : text
+        case "safe":
+            return facts.name !== undefined ? qsTr("%1 is at its safe state").arg(facts.name) : text
+        case "not-safe":
+            return facts.name !== undefined && facts.problem !== undefined ? qsTr("%1: could not be brought to its safe state: %2").arg(facts.name).arg(facts.problem) : text
+        case "stopped-answering":
+            return facts.name !== undefined && facts.reason !== undefined ? qsTr("%1 stopped answering: %2").arg(facts.name).arg(facts.reason) : text
+        case "no-limits":
+            return qsTr("The user accepted a run without limits and takes responsibility for any damage.")
+        case "layout-again":
+            return qsTr("The experiment sent a layout again, or after its first point: ignored, the columns stay as they were.")
+        case "ctrl-c-held":
+            return qsTr("Ctrl+C was pressed again while the instruments were being made safe; it was held back until they were.")
+        case "stop-overdue":
+            return typeof facts.seconds === "number" ? qsTr("The experiment did not stop within %1 s; its process is killed.").arg(facts.seconds) : text
+        case "interrupted":
+            return qsTr("The run was interrupted: the app stopped before it ended. Its points up to then are kept.")
+        case "older-lines":
+            return qsTr("Older lines are in the log file only.")
+        default:
+            return text
+        }
     }
 
     // The channels a run left on (`Run.result.kept`), as the result line says them; `midLine` when the line

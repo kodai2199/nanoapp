@@ -57,44 +57,57 @@ FocusScope {
         }
         return false
     }
-    readonly property var hints: {
-        const find = { keys: [KeyLabels.ctrlF], label: qsTr("find") }
-        const projects = { keys: [KeyLabels.esc], label: qsTr("overview") }
-        const add = { keys: [KeyLabels.ctrlI], label: qsTr("add instrument") }
-        const tab = { keys: [KeyLabels.tab], label: qsTr("next field") }
-        const pick = [{ keys: KeyLabels.vertical, label: qsTr("move") }, { keys: [KeyLabels.enter], label: qsTr("choose") },
-                      { keys: [KeyLabels.esc], label: qsTr("close") }]
+    readonly property var hintItems: {
+        const find = { ids: ["finder"], label: qsTr("find") }
+        const projects = { ids: ["back"], label: qsTr("overview") }
+        const add = { ids: ["add-instrument"], label: qsTr("add instrument") }
+        const tab = { keys: [KeyLabels.tab], label: qsTr("next field"), by: true }
+        const pick = [{ keys: KeyLabels.vertical, label: qsTr("move"), by: true }, { keys: [KeyLabels.enter], label: qsTr("choose"), by: true },
+                      { keys: [KeyLabels.esc], label: qsTr("close"), by: true }]
         if (section === "overlay") {
             if (zeroing.opened)
-                return zeroing.stuck || zeroing.waiting ? [{ keys: [KeyLabels.tab], label: qsTr("next") }, { keys: [KeyLabels.enter], label: qsTr("choose") }] : []
+                return zeroing.stuck || zeroing.waiting ? [{ keys: [KeyLabels.tab], label: qsTr("next"), by: true }, { keys: [KeyLabels.enter], label: qsTr("choose"), by: true }] : []
             if (addSheet.opened) {
                 if (addSheet.choosing)
                     return pick
-                const close = { keys: [KeyLabels.esc], label: qsTr("close") }
+                const close = { keys: [KeyLabels.esc], label: qsTr("close"), by: true }
                 const what = enterLabel(focusKind)
                 if (focusKind === "addCancel")
-                    return [tab, { keys: [KeyLabels.enter, KeyLabels.esc], label: qsTr("close") }]
-                return what === "" ? [tab, close] : [tab, { keys: [KeyLabels.enter], label: what }, close]
+                    return [tab, { keys: [KeyLabels.enter, KeyLabels.esc], label: qsTr("close"), by: true }]
+                return what === "" ? [tab, close] : [tab, { keys: [KeyLabels.enter], label: what, by: true }, close]
             }
-            return [{ keys: [KeyLabels.tab], label: qsTr("next") }, { keys: [KeyLabels.enter], label: qsTr("choose") },
-                    { keys: [KeyLabels.esc], label: qsTr("cancel") }]
+            return [{ keys: [KeyLabels.tab], label: qsTr("next"), by: true }, { keys: [KeyLabels.enter], label: qsTr("choose"), by: true },
+                    { keys: [KeyLabels.esc], label: qsTr("cancel"), by: true }]
         }
         if (cardChoosing)
             return pick
         if (section === "grid") {
             const picked = current
-            const keys = [{ keys: KeyLabels.arrows, label: qsTr("move") },
-                          { keys: [KeyLabels.enter], label: !picked ? qsTr("add") : picked.status === "ok" ? qsTr("menu") : qsTr("connect") },
+            const list = [{ keys: KeyLabels.arrows, label: qsTr("move"), by: true },
+                          { keys: [KeyLabels.enter], label: !picked ? qsTr("add") : picked.status === "ok" ? qsTr("menu") : qsTr("connect"), by: true },
                           add]
             if (picked)
-                keys.push({ keys: [KeyLabels.del], label: qsTr("remove") })
-            return keys.concat([find, projects])
+                list.push({ keys: [KeyLabels.del], label: qsTr("remove"), by: true })
+            return list.concat([find, projects])
         }
         if (section === "card") {
             const what = enterLabel(focusKind)
-            return (what === "" ? [tab] : [tab, { keys: [KeyLabels.enter], label: what }]).concat([add, find, projects])
+            return (what === "" ? [tab] : [tab, { keys: [KeyLabels.enter], label: what, by: true }]).concat([add, find, projects])
         }
         return Bench.active ? [add, find, projects] : [find, projects]
+    }
+    // What the status line says: the finder, Esc and Ctrl+I are the window's keys, the rest the widgets' own.
+    readonly property var hints: keys.hints
+    // The window's keys, to name them in `keys`.
+    property var windowActions
+    AppActions {
+        id: keys
+        objectName: "benchActions"
+        inherit: root.windowActions
+        // Esc stops the walk of the focused channel; else it goes on (a field with unsaved text took it already).
+        actions: [{ id: "stop-walk", key: "Esc", silent: true, enabled: root.cardOf(root.focused)?.entry.walking === true, run: () => root.cardOf(root.focused).stopWalk() }] // lint-ok: an action id and a key, not shown
+        set: "now" // lint-ok: a name, not shown
+        sets: ({ "now": root.hintItems }) // lint-ok: a name, not shown
     }
     // The bridge's clock (`Bench.now()`): "Preparing the driver" counts from `since` on it. It ticks only while
     // some instrument is preparing and the screen is shown.
@@ -459,13 +472,7 @@ FocusScope {
         root.lastItem = root.findLast()
     }
 
-    // Esc stops the walk of the focused channel; else it goes on (a field with unsaved text took it already).
-    Keys.onEscapePressed: event => {
-        const card = root.cardOf(root.focused)
-        event.accepted = card !== null && card.entry.walking
-        if (event.accepted)
-            card.stopWalk()
-    }
+    Keys.onEscapePressed: event => { event.accepted = keys.handle(event) }
     Keys.onTabPressed: event => {
         const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
         if (root.nextItem && next && !root.holds(root, next)) {

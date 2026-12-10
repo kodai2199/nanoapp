@@ -261,12 +261,9 @@ def test_a_held_delete_removes_one_queue_entry_only(experiments_screen: Make) ->
 # --- every Shortcut -----------------------------------------------------------------------
 
 # A Shortcut that may repeat: file name and sequence -> why holding the key is harmless.
-MAY_REPEAT = {
-    (
-        "ExperimentPage.qml",
-        '"Alt+" + (index + 1)',
-    ): "chooses a plot to look at: no instrument acts",
-}
+MAY_REPEAT: dict[
+    tuple[str, str], str
+] = {}  # none now: the plot keys are `AppActions`, once per press
 
 
 def shortcuts() -> list[tuple[str, str, str]]:

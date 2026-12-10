@@ -10,7 +10,8 @@ AppCard {
     objectName: "runLogCard"
 
     property var lines: []
-    // A live log instead of `lines`: a model with the four roles that the caller owns (the run's).
+    // A live log instead of `lines`: a model with the four roles and `key`, `args` that the caller owns (the run's);
+    // its lines are worded here from their key (`RunWords.logText`), where `lines` come worded.
     property var source: null
     readonly property alias view: log
     // The last control of the log, and where Tab goes from it (the page's next item).
@@ -42,6 +43,7 @@ AppCard {
     }
     AppLogView {
         id: log
+        wording: root.source !== null ? (line => RunWords.logText(line.key, line.args, line.text)) : null
         objectName: "runLog"
         title: qsTr("Log")
         minLines: 6

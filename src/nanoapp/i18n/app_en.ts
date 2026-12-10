@@ -4990,6 +4990,54 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>State: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outputs brought to zero: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 was started again and reconnected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is at its safe state</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: could not be brought to its safe state: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 stopped answering: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The user accepted a run without limits and takes responsibility for any damage.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The experiment sent a layout again, or after its first point: ignored, the columns stay as they were.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ctrl+C was pressed again while the instruments were being made safe; it was held back until they were.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The experiment did not stop within %1 s; its process is killed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The run was interrupted: the app stopped before it ended. Its points up to then are kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Older lines are in the log file only.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 not kept on, brought to zero</source>
         <translation type="unfinished"></translation>
     </message>

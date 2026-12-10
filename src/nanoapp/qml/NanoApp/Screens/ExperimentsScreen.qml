@@ -34,16 +34,10 @@ FocusScope {
     // The last stop before the folder links (and Refresh).
     readonly property Item listStop: root.showList ? grid : root.nothingFound ? clearButton : find.field
     readonly property bool preparingAny: root.offers.some(offer => offer.preparing)
-    readonly property var hints: root.showList
-        ? [{ keys: KeyLabels.vertical, label: qsTr("move") },
-           { keys: [KeyLabels.enter], label: qsTr("open") },
-           { keys: [KeyLabels.f3], label: qsTr("filter") },
-           { keys: ["1", "2", "3"], label: qsTr("sections") }].concat(
-               root.current && root.current.problem !== "" ? [{ keys: ["D"], label: qsTr("details") }] : [])
-        : root.hasOffers
-        ? [{ keys: [KeyLabels.f3], label: qsTr("filter") },
-           { keys: ["1", "2", "3"], label: qsTr("sections") }]
-        : [{ keys: ["1", "2", "3"], label: qsTr("sections") }]
+    // What the status line says; F3 and the sections are the window's keys, D is this screen's.
+    readonly property var hints: keys.hints
+    // The window's keys, to name them in `keys`.
+    property var windowActions
     // The last refusal, as a sentence.
     property string message
     // The clock, in seconds, that a preparing plugin's time is counted on (`since` is on it too).
@@ -181,13 +175,27 @@ FocusScope {
     }
 
     // D opens the details of a damaged plugin's card.
-    Keys.onPressed: event => {
-        if (event.key === Qt.Key_D && event.modifiers === Qt.NoModifier && root.showList && grid.activeFocus
-                && root.current && root.current.problem !== "") {
-            root.toggleFault(root.current)
-            event.accepted = true
-        }
+    AppActions {
+        id: keys
+        objectName: "experimentsActions"
+        inherit: root.windowActions
+        actions: [
+            { id: "details", key: "D", label: qsTr("details"), enabled: root.showList && grid.activeFocus && !!root.current && root.current.problem !== "", shown: root.showList && !!root.current && root.current.problem !== "", run: () => root.toggleFault(root.current) } // lint-ok: keys and ids, not shown: D, details
+        ]
+        set: root.showList ? "list" : root.hasOffers ? "offers" : "none" // lint-ok: names, not shown
+        sets: ({
+            "list": [ // lint-ok: a name, not shown
+                { keys: KeyLabels.vertical, label: qsTr("move"), by: "the cards" }, // lint-ok: keys and ids, not shown: the cards
+                { keys: [KeyLabels.enter], label: qsTr("open"), by: "the cards" }, // lint-ok: keys and ids, not shown: the cards
+                { ids: ["find-experiments"], label: qsTr("filter") },
+                { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }, // lint-ok: keys and ids, not shown: section-1, section-2, section-3
+                "details" // lint-ok: an action id, not shown
+            ],
+            "offers": [{ ids: ["find-experiments"], label: qsTr("filter") }, { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }], // lint-ok: keys and ids, not shown: offers, section-1, section-2, section-3
+            "none": [{ ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }] // lint-ok: keys and ids, not shown: none, section-1, section-2, section-3
+        })
     }
+    Keys.onPressed: event => { event.accepted = keys.handle(event) }
 
     onShowListChanged: {
         Qt.callLater(root.keepFocus)

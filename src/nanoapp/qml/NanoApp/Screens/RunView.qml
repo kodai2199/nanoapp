@@ -101,28 +101,13 @@ FocusScope {
         function onOpenedChanged() { root.saved = false }
         function onDone(action) { if (action === "setNotes") root.saved = true }
     }
-    // Alt+1 .. Alt+9 choose a plot from anywhere in the view, also from the notes field (which would type the digit)
-    Instantiator {
-        model: 9
-        delegate: Shortcut {
-            required property int index
-            sequence: "Alt+" + (index + 1)
-            autoRepeat: false
-            enabled: root.visible && Runs.plots.length > 1
-            onActivated: plotCard.choose(index)
-        }
+    // The keys of the open run are the screen's (`RunsScreen` declares them); these are what they ask for.
+    readonly property bool hasFocus: root.focused !== null && root.holds(root, root.focused)
+    function openExport() {
+        exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
     }
-    Keys.onPressed: event => {
-        if (event.key === Qt.Key_E && (event.modifiers & Qt.ControlModifier)) {
-            exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
-            event.accepted = true
-        } else if (event.key === Qt.Key_F2 && !root.going) {
-            root.editRequested()
-            event.accepted = true
-        } else if (event.key === Qt.Key_A && (event.modifiers & Qt.ShiftModifier) && !root.going) {
-            root.analyseRequested()
-            event.accepted = true
-        }
+    function choosePlot(index) {
+        plotCard.choose(index)
     }
     Keys.onTabPressed: event => {
         const next = root.focused ? root.focused.nextItemInFocusChain(true) : null
@@ -348,7 +333,7 @@ FocusScope {
                     RunLogCard {
                         id: logCard
                         tabTarget: root.nextItem
-                        lines: Runs.log.map(line => Object.assign({}, line, { time: Format.clock(line.time, Language.language) }))
+                        lines: Runs.log.map(line => ({ time: Format.clock(line.time, Language.language), level: line.level, source: line.source, text: RunWords.logText(line.key, line.args, line.text) }))
                         onCopied: text => root.copyText(text)
                     }
                 }

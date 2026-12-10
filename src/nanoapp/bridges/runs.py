@@ -772,6 +772,8 @@ def _read_opened(
             "level": str(line.get("level") or "info"),
             "source": str(line.get("source") or ""),
             "text": str(line.get("message") or ""),
+            "key": str(line.get("key") or ""),
+            "args": dict(args) if isinstance(args := line.get("args"), dict) else {},
         }
         for line in lines
     ]

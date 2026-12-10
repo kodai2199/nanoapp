@@ -1269,6 +1269,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1: not searched</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1: could not search</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5872,10 +5876,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Some texts are in %1, which the app does not speak (it has %2). Those texts are never shown.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1 says: “%2”</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6144,6 +6144,26 @@
     </message>
     <message>
         <source>Its environment could not be built.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not generated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ignored: same name as another</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot be used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some texts are in %1, a language the app does not have (it has %2). Those texts are never shown.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some texts are in %1, languages the app does not have (it has %2). Those texts are never shown.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

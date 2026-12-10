@@ -46,16 +46,15 @@ def open_plugins(pages: Pages) -> ShownApp:
 def test_a_broken_manifest_reads_in_english_and_italian(pages: Pages) -> None:
     app = open_plugins(pages)
     text = why(app, "Broken")
-    assert text.startswith("Its manifest cannot be read. The manifest reader says: “")
+    # the state says what is wrong; the why gives only what the reader said, once
+    assert text.startswith("The manifest reader says: “")
     assert "entries" in text  # the SDK's own sentence, inside the quotes
     switch(app, "it")
     text = why(app, "Broken")
-    assert text.startswith(
-        "Il manifesto non si può leggere. Il lettore del manifesto riporta: “"
-    )
+    assert text.startswith("Il lettore del manifesto riporta: “")
     assert "Its manifest" not in text
     switch(app, "en")  # and back
-    assert why(app, "Broken").startswith("Its manifest cannot be read.")
+    assert why(app, "Broken").startswith("The manifest reader says: “")
 
 
 def test_a_failed_build_quotes_what_uv_said_apart(pages: Pages) -> None:

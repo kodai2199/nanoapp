@@ -1269,6 +1269,10 @@
         <translation>Gli strumenti GPIB e USB non si possono cercare: scrivere l’indirizzo</translation>
     </message>
     <message>
+        <source>%1: not searched</source>
+        <translation>%1: non cercato</translation>
+    </message>
+    <message>
         <source>%1: could not search</source>
         <translation>%1: ricerca non riuscita</translation>
     </message>
@@ -1745,11 +1749,11 @@
     </message>
     <message>
         <source>The plugin cannot be prepared: its lock file is out of date</source>
-        <translation>Il plugin non si può preparare: il suo lock file non è aggiornato</translation>
+        <translation>Il plugin non si può preparare: il file di blocco non è aggiornato</translation>
     </message>
     <message>
         <source>The plugin cannot be prepared: it has no lock file</source>
-        <translation>Il plugin non si può preparare: non ha un lock file</translation>
+        <translation>Il plugin non si può preparare: non ha un file di blocco</translation>
     </message>
     <message>
         <source>The plugin could not be prepared</source>
@@ -5853,27 +5857,23 @@
     </message>
     <message>
         <source>“%1”</source>
-        <translation>«%1»</translation>
+        <translation>“%1”</translation>
     </message>
     <message>
         <source>The plugin “%1” is not installed (the nearest is “%2”). Suggestions left out: %3, in %4.</source>
-        <translation>Il plugin «%1» non è installato (il più simile è «%2»). Suggerimenti tralasciati: %3, in %4.</translation>
+        <translation>Il plugin “%1” non è installato (il più simile è “%2”). Suggerimenti tralasciati: %3, in %4.</translation>
     </message>
     <message>
         <source>The plugin “%1” is not installed. Suggestions left out: %2, in %3.</source>
-        <translation>Il plugin «%1» non è installato. Suggerimenti tralasciati: %2, in %3.</translation>
+        <translation>Il plugin “%1” non è installato. Suggerimenti tralasciati: %2, in %3.</translation>
     </message>
     <message>
         <source>The plugin “%1” has no analysis “%2” (the nearest is “%3”). Suggestion left out: %4, in %5.</source>
-        <translation>Il plugin «%1» non ha l’analisi «%2» (la più simile è «%3»). Suggerimento tralasciato: %4, in %5.</translation>
+        <translation>Il plugin “%1” non ha l’analisi “%2” (la più simile è “%3”). Suggerimento tralasciato: %4, in %5.</translation>
     </message>
     <message>
         <source>The plugin “%1” has no analysis “%2”. Suggestion left out: %3, in %4.</source>
-        <translation>Il plugin «%1» non ha l’analisi «%2». Suggerimento tralasciato: %3, in %4.</translation>
-    </message>
-    <message>
-        <source>Some texts are in %1, which the app does not speak (it has %2). Those texts are never shown.</source>
-        <translation>Alcuni testi sono in %1, lingue che l’app non ha (ha %2). Quei testi non vengono mai mostrati.</translation>
+        <translation>Il plugin “%1” non ha l’analisi “%2”. Suggerimento tralasciato: %3, in %4.</translation>
     </message>
     <message>
         <source>%1 says: “%2”</source>
@@ -6145,6 +6145,26 @@
     <message>
         <source>Its environment could not be built.</source>
         <translation>Non si è potuto costruire il suo ambiente.</translation>
+    </message>
+    <message>
+        <source>Not generated</source>
+        <translation>Non generato</translation>
+    </message>
+    <message>
+        <source>Ignored: same name as another</source>
+        <translation>Ignorato: stesso nome di un altro</translation>
+    </message>
+    <message>
+        <source>Cannot be used</source>
+        <translation>Non utilizzabile</translation>
+    </message>
+    <message>
+        <source>Some texts are in %1, a language the app does not have (it has %2). Those texts are never shown.</source>
+        <translation>Alcuni testi sono in %1, una lingua che l’app non ha (ha %2). Quei testi non vengono mai mostrati.</translation>
+    </message>
+    <message>
+        <source>Some texts are in %1, languages the app does not have (it has %2). Those texts are never shown.</source>
+        <translation>Alcuni testi sono in %1, lingue che l’app non ha (ha %2). Quei testi non vengono mai mostrati.</translation>
     </message>
     <message>
         <source>The plugin “%1” has no %2 entry “%3”. Its entries: %4.</source>

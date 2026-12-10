@@ -210,7 +210,7 @@ def convert(
             "simulated": i.simulated,
             "status": _LOOK.get(i.state, "idle"),
             "state": i.state,
-            "reason": i.reason or "",
+            **coded(i.reason, "reason"),
             "identity": i.identity or "",
             "channels": list(i.channels),
             "channelKinds": _channel_kinds(i, language),
@@ -268,7 +268,7 @@ def convert(
             {
                 "driverName": in_language(s.driver_name, language),
                 "outcome": s.outcome,
-                "detail": s.detail,
+                **coded(s.detail, "detail"),
             }
             for s in sorted(
                 view.search.searched,

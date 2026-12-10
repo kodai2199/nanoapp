@@ -60,10 +60,12 @@ def coded(text: object, key: str = "problem") -> dict[str, Any]:
 
 def environment_refusal(error: BaseException) -> tuple[str, str]:
     """The `(code, detail)` a failed environment build is told as: the cause (`build-timeout`
-    when the build ran out of time) and what the tool said, nothing of the core's English."""
+    when the build ran out of time) and what the tool said, nothing of the core's English. The
+    tool's lines stay apart (stripped, one per line); the screen joins them in its one line."""
     timed_out = getattr(error, "timeout", None) is not None
     code = "build-timeout" if timed_out else str(getattr(error, "cause", ""))
-    return code, one_line(getattr(error, "detail", ""))
+    lines = str(getattr(error, "detail", "")).splitlines()
+    return code, "\n".join(line.strip() for line in lines if line.strip())
 
 
 def reason(error: OSError) -> str:

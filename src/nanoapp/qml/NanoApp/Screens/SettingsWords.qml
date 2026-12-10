@@ -60,8 +60,18 @@ QtObject {
 
     // A plugin's state: `{status, text}` for the dot and its word.
     function state(item) {
-        if (item.problem !== "")
-            return { status: "bad", text: qsTr("Its manifest cannot be read") }
+        if (item.problem !== "") {
+            switch (item.problemCode ?? "") {
+            case "manifest":
+                return { status: "bad", text: qsTr("Its manifest cannot be read") }
+            case "not-generated":
+                return { status: "bad", text: qsTr("Not generated") }
+            case "duplicate":
+                return { status: "bad", text: qsTr("Ignored: same name as another") }
+            default:
+                return { status: "bad", text: qsTr("Cannot be used") }
+            }
+        }
         if (item.env === "preparing")
             return { status: "busy", text: qsTr("Preparing…") }
         if (!supported(item))
@@ -98,7 +108,9 @@ QtObject {
                 : qsTr("The plugin “%1” has no analysis “%2”. Suggestion left out: %3, in %4.").arg(note.plugin).arg(note.analysis).arg(wanted).arg(experiments)
         }
         case "language":
-            return qsTr("Some texts are in %1, which the app does not speak (it has %2). Those texts are never shown.").arg(quoted(note.languages)).arg(quoted(note.app))
+            return note.languages.length === 1
+                ? qsTr("Some texts are in %1, a language the app does not have (it has %2). Those texts are never shown.").arg(quoted(note.languages)).arg(quoted(note.app))
+                : qsTr("Some texts are in %1, languages the app does not have (it has %2). Those texts are never shown.").arg(quoted(note.languages)).arg(quoted(note.app))
         default:
             return note.text
         }
@@ -112,7 +124,16 @@ QtObject {
     // What a build tool said (uv, the manifest reader), as its own quoted words, never inside one of ours:
     // " uv says: “...”", or "" when it said nothing.
     function toolSaid(detail, tool) {
-        return detail !== "" ? " " + qsTr("%1 says: “%2”").arg(tool).arg(detail) : ""
+        const said = toolLine(detail)
+        return said !== "" ? " " + qsTr("%1 says: “%2”").arg(tool).arg(said) : ""
+    }
+
+    // The tool's lines as one: stripped, empty ones dropped, joined with a slash. uv's progress lines
+    // before its first "error" are left out: they say nothing about what went wrong.
+    function toolLine(detail) {
+        const lines = String(detail ?? "").split("\n").map(line => line.trim()).filter(line => line !== "")
+        const first = lines.findIndex(line => line.startsWith("error"))
+        return (first > 0 ? lines.slice(first) : lines).join(" / ")
     }
 
     // Why a plugin cannot be used, said in the app's language: `item` has the core's `problem` sentence and
@@ -123,6 +144,8 @@ QtObject {
         switch (item.problemCode ?? "") {
         case "manifest":
             return qsTr("Its manifest cannot be read.") + toolSaid(facts.detail ?? "", qsTr("The manifest reader"))
+        case "environment":
+            return envText(facts.cause ?? "", facts.detail ?? "")
         case "not-generated":
             return qsTr("%1 is not in the generated part of its manifest. Run “python -m nanoapp_sdk sync” in %2.").arg(facts.ref).arg(facts.folder)
         case "duplicate":
@@ -169,9 +192,13 @@ QtObject {
         }
     }
 
-    // Why a plugin is not ready, when it says (the manifest's, or the environment's).
+    // Why a plugin is not ready, when it says (the manifest's, or the environment's). The state already
+    // says what is wrong with a manifest, so its why gives only what the reader said (the quote).
     function stateDetail(item) {
-        return item.problem !== "" ? problemText(item) : item.env === "failed" ? envText(item.envCause, item.envDetail) : ""
+        if (item.problem === "")
+            return item.env === "failed" ? envText(item.envCause, item.envDetail) : ""
+        const said = item.problemCode === "manifest" ? toolSaid(item.problemFacts?.detail ?? "", qsTr("The manifest reader")) : ""
+        return said !== "" ? said.trim() : problemText(item)
     }
 
     // The ⋯ menu of a plugin.

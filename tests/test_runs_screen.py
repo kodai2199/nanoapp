@@ -503,7 +503,7 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
     text = cell(screen.items("runRow")[0].item(), "parameters").property("text")
     # no declared labels known yet: the names; the sweep reads from, to and step as one value
     assert (
-        text == "vds 0.1 V \u00b7 Vg \u221220\u202620 V, step 0.5 \u00b7 settle 0.02 s"
+        text == "vds 0.1 V \u00b7 Vg \u221220\u202620 V, step 0.5 \u00b7 settle 20 ms"
     )
     # the experiment's declared labels, in the app's language
     experiments.offers = [
@@ -520,7 +520,7 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
     text = cell(screen.items("runRow")[0].item(), "parameters").property("text")
     assert text == (
         "Drain voltage Vds 0.1 V \u00b7 Vg \u221220\u202620 V, step 0.5"
-        " \u00b7 Settling time 0.02 s"
+        " \u00b7 Settling time 20 ms"
     )
     # the whole of it is in the tooltip, shown when the column cannot hold it
 

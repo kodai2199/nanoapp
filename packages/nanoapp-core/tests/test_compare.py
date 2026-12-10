@@ -106,6 +106,18 @@ def test_legend_a_differing_parameter(tmp_path: Path) -> None:
     assert legend([a, b]) == ["vds = 5 V", "vds = 0.1 V"]
 
 
+def test_legend_names_each_sample_s_value_in_sample_order(tmp_path: Path) -> None:
+    samples = {"S10": 3.0, "S2": 2.0, "S1": 1.0}
+    a = make(
+        tmp_path / "a", parameters=[{**param("l", None, "m"), "by_sample": samples}]
+    )
+    b = make(tmp_path / "b", parameters=[param("l", 5, "m")])
+    assert legend([a, b]) == ["l = S1: 1 m \u00b7 S2: 2 m \u00b7 S10: 3 m", "l = 5 m"]
+    words = lambda value, unit, by_sample: f"{value}|{unit}|{by_sample}"  # noqa: E731
+    assert legend([a, b], shown=words)[1] == "l = 5|m|None"
+    assert legend([a, b], shown=words)[0].startswith("l = None|m|{'S1': 1.0")
+
+
 def test_legend_a_differing_constant_column(tmp_path: Path) -> None:
     a = make(tmp_path / "a", vds=0.1)
     b = make(tmp_path / "b", vds=0.5)
@@ -311,3 +323,21 @@ def test_a_plot_whose_units_are_not_the_same_quantity_is_left_out_and_said(
         result.clashes
     )  # the facts behind the sentence, for a window to say its own way
     assert (x, y) == ("vg", "ig") and found == [("ig", "A", "V")]
+
+
+def test_legend_uses_the_labels_it_is_given(tmp_path: Path) -> None:
+    a = make(tmp_path / "a", parameters=[param("vds", 5, "V")])
+    b = make(tmp_path / "b", parameters=[param("vds", 0.1, "V")])
+    labels = [{"vds": "Drain voltage"}, {"vds": "Drain voltage"}]
+    assert legend([a, b], labels) == ["Drain voltage = 5 V", "Drain voltage = 0.1 V"]
+    assert legend([a, b], [{}, {}]) == ["vds = 5 V", "vds = 0.1 V"]
+
+
+def test_legend_a_missing_value_is_a_dash_alone(tmp_path: Path) -> None:
+    a = make(tmp_path / "a", parameters=[param("length", None, "m")])
+    b = make(tmp_path / "b", parameters=[param("length", 1e-05, "m")])
+    assert legend([a, b]) == ["length = –", "length = 1e-05 m"]
+    assert legend([a, b], [{"length": "Channel length"}, {}]) == [
+        "Channel length = –",
+        "length = 1e-05 m",
+    ]

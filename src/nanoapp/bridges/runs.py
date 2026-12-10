@@ -12,7 +12,7 @@ import math
 import re
 import threading
 import weakref
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -20,9 +20,10 @@ from typing import Any
 
 from nanoapp_core import analyses as core_analyses
 from nanoapp_core import export as core_export
+from nanoapp_core import plugins as core_plugins
 from nanoapp_core import tidy
 from nanoapp_core.datafolder import DataFolder, RunSummary, User, is_run, set_notes
-from nanoapp_core.names import folder_name
+from nanoapp_core.names import folder_name, natural_key
 from nanoapp_core.record import (
     RUN_FILE,
     BenchSnapshot,
@@ -35,13 +36,19 @@ from nanoapp_core.table import StoredRun, open_run
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges import trash as system_trash
-from nanoapp.bridges._text import in_language
+from nanoapp.bridges._text import group_name, in_language
 from nanoapp.bridges.base import Bridge, action, one_line, refusal, state
 from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.finder import fold
-from nanoapp.bridges.labels import column_labels, manifest_labels
+from nanoapp.bridges.labels import (
+    column_labels,
+    declared_parameters,
+    manifest_labels,
+    plugin_folders_of,
+)
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
+from nanoapp.formatting import DASH, quantity
 from nanoapp.plot import BuiltPlot, MapSpec, plot_spec
 
 log = logging.getLogger("nanoapp.runs")
@@ -166,8 +173,54 @@ def _value_text(value: object) -> str:
     return str(value)
 
 
+def _typed(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
 def _with_unit(value: object, unit: object) -> str:
+    if value is None:  # no value: a dash alone, never a unit after it
+        return DASH
+    if _typed(value):  # an SI prefix, every digit (volts stay plain)
+        return quantity(value, str(unit or ""))
     return f"{_value_text(value)} {unit}".strip() if unit else _value_text(value)
+
+
+def _by_sample_text(by_sample: object, unit: object) -> str:
+    """What each sample had, where the samples differed: ``S1: 1 m · S2: 2 m``."""
+    if not isinstance(by_sample, Mapping):
+        return ""
+    return " \u00b7 ".join(
+        f"{sample}: {_with_unit(value, unit)}"
+        for sample, value in sorted(
+            by_sample.items(), key=lambda one: natural_key(str(one[0]))
+        )
+    )
+
+
+def _shown(value: object, unit: object, by_sample: object = None) -> str:
+    """A parameter as one text: its value and unit, or (no value, but each sample's) theirs."""
+    if value is None and by_sample:
+        return _by_sample_text(by_sample, unit)
+    return _with_unit(value, unit)
+
+
+def _value_and_unit(value: object, unit: object, by_sample: object = None) -> dict:
+    """The value's text and its unit, apart (a sample's values carry theirs: unit empty)."""
+    if value is None and by_sample:
+        return {"value": _by_sample_text(by_sample, unit), "unit": ""}
+    if value is None:  # no value: a dash alone, the unit is not shown after it
+        return {"value": DASH, "unit": ""}
+    if isinstance(value, bool):  # the screen says it as yes or no, in its language
+        return {"value": _value_text(value), "unit": "", "boolean": True}
+    if _typed(value):
+        text = quantity(value, str(unit or ""))
+        number, gap, shown = text.rpartition(" ")
+        return (
+            {"value": number, "unit": shown}
+            if gap and unit
+            else {"value": text, "unit": ""}
+        )
+    return {"value": _value_text(value), "unit": unit or ""}
 
 
 def _duration_text(seconds: float | None) -> str:
@@ -209,7 +262,7 @@ def _declared_labels(
     """The declared parameter labels of each experiment (`Experiments.offers`): its name in the
     app's language -> {parameter name: label in that language}."""
     return {
-        str(offer.get("name")): {
+        _label_key("experiment", str(offer.get("name"))): {
             str(item["name"]): str(item["label"])
             for item in offer.get("parameters") or ()
             if item.get("name") and item.get("label")
@@ -218,10 +271,47 @@ def _declared_labels(
     }
 
 
+def _label_key(kind: str, name: str) -> str:
+    """Where `declared` holds the labels of an experiment or of an analysis (both are told by
+    their names, which may agree)."""
+    return f"{kind}:{name}"
+
+
+def _analysis_specs(
+    folders: Sequence[Path],
+) -> list[tuple[Any, list[Mapping[str, Any]]]]:
+    """The analyses the plugins offer, as (name as declared, declared parameters): what the
+    list words the parameters of an analysis result with."""
+    return [
+        (spec.name, list(spec.parameters))
+        for plugin in core_plugins.find(folders)
+        for spec in plugin.analyses
+    ]
+
+
+def _analysis_labels(
+    specs: Collection[tuple[Any, Sequence[Mapping[str, Any]]]], language: str
+) -> dict[str, dict[str, str]]:
+    """`_declared_labels` of the analyses (`_analysis_specs`), in `language`."""
+    return {
+        _label_key("analysis", in_language(name, language)): {
+            str(item["name"]): in_language(item.get("label"), language)
+            for item in parameters
+            if item.get("name") and item.get("label")
+        }
+        for name, parameters in specs
+    }
+
+
 def _entry_ref(record: Mapping[str, Any]) -> str | None:
     """The experiment entry a run's record names, or None."""
     ref = read_record(record).made_by.get("entry")
     return ref if isinstance(ref, str) and ref else None
+
+
+def _labels_of(summary: RunSummary, language: str) -> str:
+    """The key of `summary`'s labels in `declared`."""
+    return _label_key(summary.kind, in_language(summary.experiment, language))
 
 
 def _row(
@@ -237,7 +327,7 @@ def _row(
         ending = "interrupted"  # left running by an app that ended: the core completes it on opening
     else:
         ending = ENDINGS.get(state, "failed")
-    labels = declared.get(in_language(summary.experiment, language)) or {}
+    labels = declared.get(_labels_of(summary, language)) or {}
     listed = {name: (name, value, unit) for name, value, unit in summary.parameters}
     chosen = [listed[name] for name in summary.in_name if name in listed]
     chosen = chosen or list(summary.parameters[:2])
@@ -250,7 +340,7 @@ def _row(
         "name": summary.name,
         "sample": summary.sample,
         "parameters": ", ".join(
-            f"{labels.get(name, name)} = {_with_unit(value, unit)}"
+            f"{labels.get(name, name)} = {_shown(value, unit, summary.by_sample.get(name))}"
             for name, value, unit in chosen
         ),
         # every value, as texts, for the list's compact summary (the screen puts the labels to them)
@@ -258,8 +348,7 @@ def _row(
             {
                 "name": name,
                 **({"label": labels[name]} if name in labels else {}),
-                "value": _value_text(value),
-                "unit": unit or "",
+                **_value_and_unit(value, unit, summary.by_sample.get(name)),
             }
             for name, value, unit in summary.parameters
         ],
@@ -292,7 +381,7 @@ def _haystack(
 ) -> tuple[str, ...]:
     """The words the filter looks in: name, sample, experiment, notes, time (stored and
     local), project and each parameter (declared label, name, value, value with unit)."""
-    labels = declared.get(in_language(summary.experiment, language)) or {}
+    labels = declared.get(_labels_of(summary, language)) or {}
     texts = [
         summary.name,
         summary.sample,
@@ -307,7 +396,7 @@ def _haystack(
             labels.get(name, ""),
             name,
             _value_text(value),
-            _with_unit(value, unit),
+            _shown(value, unit, summary.by_sample.get(name)),
         ]
     return tuple(dict.fromkeys(_words("\n".join(texts))))
 
@@ -319,14 +408,19 @@ def _read_list(
     language: str,
     declared: Mapping[str, Mapping[str, str]],
     user: User | None = None,
+    plugins: Sequence[Path] = (),
 ) -> tuple[
     list[RunSummary],
     list[dict[str, Any]],
     list[tuple[str, ...]],
     dict[str, str],
+    list[tuple[Any, list[Mapping[str, Any]]]],
 ]:
     """The runs directly in `folder`, newest first (with `user`: every run of every project
-    of that user): summaries, rows and filter words."""
+    of that user): summaries, rows and filter words, and the analyses the `plugins` offer
+    (their parameters' labels word the rows of analysis results)."""
+    specs = _analysis_specs(plugins) if plugins else []
+    declared = {**declared, **_analysis_labels(specs, language)}
     if user is None:
         summaries = data_folder.runs(folder, below=False)
     else:
@@ -336,16 +430,20 @@ def _read_list(
         [_row(summary, active, language, declared) for summary in summaries],
         [_haystack(summary, language, declared) for summary in summaries],
         _refs_of(summaries, folder),
+        specs,
     )
 
 
 def _refs_of(summaries: list[RunSummary], project: Path) -> dict[str, str]:
-    """The experiment entry each run of another project names (folder -> entry): what
+    """The experiment entry each run of another project names (folder -> entry; an analysis
+    result names none: it is used on the runs it read): what
     `useBlocked` answers from, without a read on the GUI thread."""
     return {
         str(summary.folder): summary.entry
         for summary in summaries
-        if summary.entry and summary.folder.parent != project
+        if summary.entry
+        and summary.kind != "analysis"
+        and summary.folder.parent != project
     }
 
 
@@ -558,18 +656,42 @@ def _error_details(error: str, lines: list[dict]) -> str:
     return "\n".join(parts)
 
 
+def _read_to_use(
+    path: Path, folder: str, within: Path | None, trash: Collection[Path] | None
+) -> tuple[Path, str, Any, list[Path] | None]:
+    """What `useParameters` reads of the run in `path`: its record and, for an analysis result,
+    the folders of the runs it read (None for an experiment's run; an empty list when one of
+    them is gone)."""
+    record = _read_record(path)
+    if record is None or read_record(record).made_by.get("kind") != "analysis":
+        return path, folder, record, None
+    found = core_analyses.resolve_inputs(path, within=within, trash=trash)
+    here = [item.folder for item in found if item.state == "found" and item.folder]
+    return path, folder, record, here if len(here) == len(found) else []
+
+
+def _declared_of(found: Any, folders: Sequence[Path]) -> list[Mapping[str, Any]]:
+    """The parameters the analysis that made a result declares (its manifest's; none for an
+    experiment's run, or when the plugin is gone): their labels and groups word the card."""
+    return (
+        declared_parameters(found.made_by, folders) if found.kind == "analysis" else []
+    )
+
+
 def _read_opened(
     folder: Path,
     active: bool,
     within: Path | None = None,
     trash: Collection[Path] | None = None,
+    plugins: Sequence[Path] = (),
     context: AppContext | None = None,
 ) -> dict[str, Any]:
     """Open the run (the core completes an interrupted one) and read its table and log. A run
     that is going or ending (`active`) is only read: its record, journal and log as they are
     on disk, nothing completed, sealed or rewritten. `context` finds the plugin that made the run
     (labels its record lacks). `within` is the user's folder: where the runs an
-    analysis read, and the analyses that read this run, are looked for (`trash`: where trashed ones are)."""
+    analysis read, and the analyses that read this run, are looked for (`trash`: where trashed ones are).
+    `plugins` are the folders the analysis of a result is looked for in (its declared labels)."""
     if active:
         stored = StoredRun(folder, read_record(read_json(folder / RUN_FILE)).raw, False)
     else:
@@ -607,13 +729,19 @@ def _read_opened(
     parameters = []
     for item in record.get("parameters") or ():
         if isinstance(item, Mapping) and "name" in item:
+            by_sample = item.get("by_sample")
+            written = _value_and_unit(item.get("value"), item.get("unit"), by_sample)
             parameters.append(
                 {
                     "name": str(item["name"]),
                     "label": str(item["name"]),
                     "value": item.get("value"),
                     "unit": str(item.get("unit") or ""),
-                    "text": _with_unit(item.get("value"), item.get("unit")),
+                    "text": _shown(item.get("value"), item.get("unit"), by_sample),
+                    # what the card writes: the value and, apart, its unit
+                    "shown": written["value"] or DASH,
+                    "shownUnit": written["unit"] if written["value"] else "",
+                    **({"boolean": True} if written.get("boolean") else {}),
                 }
             )
     plots = []
@@ -684,6 +812,7 @@ def _read_opened(
     }
     return {
         "opened": opened,
+        "declared": _declared_of(found, plugins),
         "plots": plots,
         "log": shown,
         "analyses": _analyses_of(folder, within),
@@ -759,7 +888,7 @@ class Runs(Bridge):
     ``same-project`` (the run is already there), ``not-a-project``, ``exists`` (a project of that
     name, ignoring case), ``empty-name``, ``separator`` (a slash or backslash in a project name)
     and ``not-here`` (``useParameters`` of a run of another project whose experiment this project
-    does not offer). The core's own codes map: ``not-a-run`` to ``not-found``, ``invalid-name`` to
+    does not offer). ``no-inputs`` (``useParameters`` of an analysis result whose input run is gone). The core's own codes map: ``not-a-run`` to ``not-found``, ``invalid-name`` to
     ``invalid``, ``os`` to ``os-error``.
     """
 
@@ -769,6 +898,9 @@ class Runs(Bridge):
     # experiment, parameters, sample, and the record's picks: role -> [{channel, settings,
     # atEnd}] ({} for a record without any)
     parametersWanted = Signal(str, "QVariantMap", str, "QVariantMap")
+    # an analysis result's analysis (ref), the folders of the runs it read and its parameters:
+    # the Analyse form asks for them
+    analysisWanted = Signal(str, "QVariantList", "QVariantMap")
 
     rows = state("QVariantList", [])
     latest = state("QVariantList", [])
@@ -797,6 +929,9 @@ class Runs(Bridge):
         self._scope = "project"
         self._anchor: str | None = None
         self._opened_title: object = ""  # the experiment's name as the record has it
+        self._opened_parameters: list[dict[str, Any]] = []  # as read: label = name
+        self._analysis_specs: list[tuple[Any, list[Mapping[str, Any]]]] = []
+        self._opened_declared: list[Mapping[str, Any]] = []  # of an analysis result
         self._opened_analyses: list[
             dict[str, Any]
         ] = []  # the analyses of the opened run, as read
@@ -934,9 +1069,18 @@ class Runs(Bridge):
         user = self._shell.current_user() if self._scope == "all" else None
         self.loading = True
         declared = self._declared()
+        plugins = self._plugin_folders()  # read here: the job holds no QObject
         self._launch(
             "list",
-            lambda: _read_list(data_folder, folder, active, language, declared, user),
+            lambda: _read_list(
+                data_folder,
+                folder,
+                active,
+                language,
+                declared,
+                user,
+                plugins,
+            ),
             self._listed,
             self._list_failed,
         )
@@ -1074,8 +1218,9 @@ class Runs(Bridge):
 
     def _listed(self, outcome: Any) -> None:
         self.loading = False
-        summaries, rows, haystacks, self._refs = outcome
+        summaries, rows, haystacks, self._refs, self._analysis_specs = outcome
         self._set_list(summaries, rows, haystacks)
+        self._set_latest(self._latest_summaries)  # with the analyses' labels, now known
 
     def _list_failed(self, error: BaseException) -> None:
         self.loading = False
@@ -1154,12 +1299,50 @@ class Runs(Bridge):
         within = user.folder if user is not None else None
         trash = core_analyses.system_trash()
         self._opening = path
+        plugins = self._plugin_folders()  # read here: the job holds no QObject
         self._launch(
             "open",
-            lambda: _read_opened(path, active, within, trash, self._context),
+            lambda: _read_opened(path, active, within, trash, plugins, self._context),
             self._open_read,
             self._open_failed,
         )
+
+    def _plugin_folders(self) -> list[Path]:
+        return plugin_folders_of(self._context)
+
+    def _shown_parameters(self) -> list[dict[str, Any]]:
+        """The opened run's parameters; an analysis result's carry the labels and groups the
+        analysis declares, in the app's language (an experiment's are labelled by the screen)."""
+        language = self._context.language
+        specs = {str(spec["name"]): spec for spec in self._opened_declared}
+        return [
+            {
+                **item,
+                "label": in_language(specs[item["name"]].get("label"), language)
+                or item["name"],
+                "group": group_name(specs[item["name"]].get("group")),
+            }
+            if item["name"] in specs
+            else item
+            for item in self._opened_parameters
+        ]
+
+    def _shown_groups(self) -> dict[str, list[dict[str, Any]]]:
+        """`{"groups": ...}` of the opened analysis result's parameters, as its form has them
+        (nothing for a run that has none: an experiment's card is flat)."""
+        language = self._context.language
+        found: dict[str, dict[str, Any]] = {}
+        for spec in self._opened_declared:
+            name = group_name(spec.get("group"))
+            if name and name not in found:
+                found[name] = {
+                    "name": name,
+                    "label": in_language(spec.get("group"), language) or name,
+                    "folded": False,
+                }
+            if name and spec.get("folded") is True:
+                found[name]["folded"] = True
+        return {"groups": list(found.values())} if found else {}
 
     def _shown_title(self) -> str:
         return in_language(self._opened_title, self._context.language)
@@ -1182,7 +1365,10 @@ class Runs(Bridge):
 
     def _declared(self) -> dict[str, dict[str, str]]:
         offers = self._experiments.offers if self._experiments is not None else []
-        return _declared_labels(offers)
+        return {
+            **_declared_labels(offers),
+            **_analysis_labels(self._analysis_specs, self._context.language),
+        }
 
     def _rebuild_rows(self) -> None:
         """The rows again, in the app's language and with the declared labels known now."""
@@ -1211,11 +1397,14 @@ class Runs(Bridge):
         if self.opened and (
             self.opened.get("title") != self._shown_title()
             or self.opened.get("analyses") != self._shown_analyses()
+            or self.opened.get("parameters") != self._shown_parameters()
         ):
             self.opened = {
                 **self.opened,
                 "title": self._shown_title(),
                 "analyses": self._shown_analyses(),
+                "parameters": self._shown_parameters(),
+                **self._shown_groups(),
             }
 
     def _open_read(self, found: Any) -> None:
@@ -1223,6 +1412,8 @@ class Runs(Bridge):
         self._drop_plots()
         self._plots = [self._feed(spec) for spec in found["plots"]]
         self._opened_title = found["opened"]["title"]
+        self._opened_parameters = found["opened"]["parameters"]
+        self._opened_declared = found["declared"]
         self._opened_analyses = found["analyses"]
         self._opened_folder = Path(found["opened"]["folder"])
         self.assign(
@@ -1230,6 +1421,8 @@ class Runs(Bridge):
                 **found["opened"],
                 "title": self._shown_title(),
                 "analyses": self._shown_analyses(),
+                "parameters": self._shown_parameters(),
+                **self._shown_groups(),
                 **self._place(self._opened_folder),
             },
             plots=self._entries(),
@@ -1432,17 +1625,23 @@ class Runs(Bridge):
         if path is None:
             self.refused.emit("useParameters", "not-found", folder)
             return
+        user = self._shell.current_user()
+        within = user.folder if user is not None else None
+        trash = core_analyses.system_trash()
         self._launch(
             "useParameters",
-            lambda: (path, folder, _read_record(path)),
+            lambda: _read_to_use(path, folder, within, trash),
             self._values_read,
             self._told("useParameters", _code_of),
         )
 
-    def _values_read(self, outcome: tuple[Path, str, Any]) -> None:
-        path, folder, record = outcome
+    def _values_read(self, outcome: tuple[Path, str, Any, list[Path] | None]) -> None:
+        path, folder, record, inputs = outcome
         if record is None:  # not a run any more
             self.refused.emit("useParameters", "not-found", folder)
+            return
+        if inputs is not None:  # an analysis result: its form, on the runs it read
+            self._analysis_wanted(record, inputs)
             return
         ref = _entry_ref(record)
         if ref is None:
@@ -1458,6 +1657,22 @@ class Runs(Bridge):
         }
         sample = str(record.get("sample") or "")
         self.parametersWanted.emit(ref, values, sample, _picks_of(record))
+
+    def _analysis_wanted(self, record: Mapping[str, Any], inputs: list[Path]) -> None:
+        """`useParameters` of an analysis result: its analysis, the runs it read (each found
+        now) and its parameters; `no-inputs` when one of them is gone or none was recorded."""
+        made = read_record(record).made_by
+        if not inputs or not (made.get("plugin") and made.get("entry")):
+            self.refused.emit("useParameters", "no-inputs", "")
+            return
+        values = {
+            str(item["name"]): item.get("value")
+            for item in record.get("parameters") or ()
+            if isinstance(item, Mapping) and "name" in item
+        }
+        self.analysisWanted.emit(
+            f"{made['plugin']}:{made['entry']}", [str(path) for path in inputs], values
+        )
 
     @Slot(str, result=bool)
     def useBlocked(self, folder: str) -> bool:

@@ -150,8 +150,8 @@ def test_a_job_holds_no_qobject_and_its_end_is_told_on_the_window_thread(
     rig, held
 ) -> None:
     project = rig()
+    project.reload()  # the first listing is over: the run made next is what the reload brings
     project.run("a")
-    project.settle()
     gate = held("_read_list")
     told: list[int] = []
     project.runs.rowsChanged.connect(lambda: told.append(threading.get_ident()))

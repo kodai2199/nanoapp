@@ -47,7 +47,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QGuiApplication
 
-from nanoapp.bridges._text import column_label, in_language
+from nanoapp.bridges._text import column_label, group_name, in_language
 from nanoapp.bridges._hub import Feed
 from nanoapp.bridges.base import (
     Bridge,
@@ -119,13 +119,6 @@ def _typed(spec: Mapping[str, Any], value: object) -> object:
     return value if isinstance(value, str) else _text(value)
 
 
-def _group_name(group: object) -> str:
-    """A group's name: its text, or (one text per language) the English one."""
-    if isinstance(group, Mapping):
-        return str(group.get("en") or next(iter(group.values()), ""))
-    return "" if group is None else str(group)
-
-
 def _choice_labels(spec: Mapping[str, Any], language: str) -> list[str]:
     """The labels of a choice's values in the app's language, aligned with `choices`; a value
     with no label shows its text."""
@@ -148,7 +141,7 @@ def _parameter(spec: Mapping[str, Any], language: str) -> dict[str, Any]:
         "choices": [_text(c) for c in spec.get("choices") or []],
         "choiceLabels": _choice_labels(spec, language),
         "default": _typed(spec, spec.get("default")),
-        "group": _group_name(spec.get("group")),
+        "group": group_name(spec.get("group")),
         "when": _when(spec.get("when")),
     }
     if found["kind"] == "file":
@@ -254,7 +247,7 @@ def _groups(
     found: dict[str, Any] = {}
     folded: dict[str, bool] = {}
     for spec in (*parameters, *(s for decl in decls for s in decl.settings)):
-        name = _group_name(spec.get("group"))
+        name = group_name(spec.get("group"))
         if name and name not in found:
             found[name] = in_language(spec.get("group"), language) or name
         if name and spec.get("folded") is True:

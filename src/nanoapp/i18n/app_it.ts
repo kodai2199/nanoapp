@@ -4524,6 +4524,10 @@
         <translation>Non è in questo progetto</translation>
     </message>
     <message>
+        <source>A run it read is gone</source>
+        <translation>Una misura letta non c’è più</translation>
+    </message>
+    <message>
         <source>A run is going</source>
         <translation>Una misura è in corso</translation>
     </message>
@@ -4840,6 +4844,10 @@
         <translation>questo progetto non offre il suo esperimento</translation>
     </message>
     <message>
+        <source>a run it read is gone</source>
+        <translation>una misura letta non c’è più</translation>
+    </message>
+    <message>
         <source>these runs have no plot in common</source>
         <translation>queste misure non hanno nessun grafico in comune</translation>
     </message>
@@ -4914,6 +4922,14 @@
     <message>
         <source>Something went wrong inside NanoApp.</source>
         <translation>Qualcosa è andato storto dentro NanoApp.</translation>
+    </message>
+    <message>
+        <source>yes</source>
+        <translation>sì</translation>
+    </message>
+    <message>
+        <source>no</source>
+        <translation>no</translation>
     </message>
     <message>
         <source>%1 in %2 and in %3</source>
@@ -5036,6 +5052,10 @@
     <message>
         <source>%1 %2…%3%4, step %5</source>
         <translation>%1 %2…%3%4, passo %5</translation>
+    </message>
+    <message>
+        <source>%1 %2…%3, step %4</source>
+        <translation>%1 %2…%3, passo %4</translation>
     </message>
 </context>
 <context>

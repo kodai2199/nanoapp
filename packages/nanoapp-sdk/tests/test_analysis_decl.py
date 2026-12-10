@@ -271,7 +271,7 @@ def test_device_fields_carry_unit_labels_and_remember(factory, name, unit, en, i
     assert spec["unit"] == unit and spec["optional"] is True
     assert spec["label"] == {"en": en, "it": it}
     assert spec["remember"] == "sample"
-    assert spec["group"] == "Device"
+    assert spec["group"] == {"en": "Device", "it": "Dispositivo"}
     assert factory() is not factory()  # a fresh Param each time
 
 

@@ -203,3 +203,12 @@ def plain_text(value: object) -> str:
     if isinstance(value, Mapping):
         return str(value.get("en") or "")
     return "" if value is None else str(value)
+
+
+def natural_key(text: str) -> tuple[tuple[int, int, str], ...]:
+    """A sort key that reads digits as numbers: S2 before S10."""
+    return tuple(
+        (0, int(part), "") if part.isdigit() else (1, 0, part.casefold())
+        for part in re.split(r"(\d+)", text)
+        if part
+    )

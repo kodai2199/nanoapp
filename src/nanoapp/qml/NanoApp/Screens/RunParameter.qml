@@ -23,6 +23,10 @@ ColumnLayout {
     // how many columns of the card's grid it takes (a file field takes the row)
     property int span: 1
     readonly property string current: String(item.held ?? "")
+    // a read-only card's unit: the one beside the value it shows (none after a dash or a text of
+    // each sample's values, which carries its own)
+    readonly property string unitText: item.param.shown !== undefined ? (item.param.shownUnit ?? "")
+        : item.param.value === null || item.param.value === undefined ? "" : item.param.unit
     // the most options a choice draws as a segmented row; more are a list
     readonly property int segments: 4
 
@@ -52,7 +56,8 @@ ColumnLayout {
     }
     Rectangle {
         visible: !item.editable
-        implicitHeight: Theme.controlHeight
+        // a long text (each sample's value) wraps and the box grows with it
+        implicitHeight: Math.max(Theme.controlHeight, valueLabel.implicitHeight + Theme.space2 * 2)
         radius: Theme.radiusMedium
         color: Theme.surfaceSide
         border.width: Theme.borderWidth
@@ -67,17 +72,20 @@ ColumnLayout {
             spacing: Theme.space2
 
             AppLabel {
+                id: valueLabel
                 objectName: "parameterValue"
-                text: String(item.param.value)
+                // no value: a dash alone, never "undefined" or a unit after it
+                text: item.param.boolean === true ? RunWords.yesNo(item.param.value === true)
+                    : item.param.shown ?? (item.param.value === null || item.param.value === undefined ? "\u2013" : String(item.param.value))
                 font.features: Theme.tabularDigits
-                elide: Text.ElideRight
+                wrap: true
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }
             AppLabel {
                 objectName: "parameterUnit"
-                visible: item.param.unit !== ""
-                text: item.param.unit
+                visible: item.unitText !== ""
+                text: item.unitText
                 role: "muted"
             }
         }

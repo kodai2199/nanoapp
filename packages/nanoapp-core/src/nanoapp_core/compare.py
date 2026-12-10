@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -28,10 +28,14 @@ from nanoapp_core.export import (
     _write_csv,
     free_path,
 )
-from nanoapp_core.names import folder_name, plain_text
+from nanoapp_core.names import folder_name, natural_key, plain_text
 from nanoapp_core.table import StoredRun
 
 log = logging.getLogger("nanoapp.core.compare")
+
+# How the app words a value for the legend: (value, unit, by_sample) -> text; `by_sample` is
+# what each sample had when the value is none.
+Shown = Callable[[object, str, "Mapping[str, object] | None"], str]
 
 _SAME = 1e-9  # relative: two numbers closer than this are the same value
 
@@ -138,15 +142,22 @@ def _same(a: object, b: object) -> bool:
 
 
 def _quantities(
-    run: StoredRun, with_columns: bool
+    run: StoredRun, with_columns: bool, parameter_labels: Mapping[str, str] = {}
 ) -> dict[str, tuple[str, object, str]]:
     """What describes the run: name -> (label, value, unit); its parameters, then its
     columns that hold one value for the whole run."""
     found: dict[str, tuple[str, object, str]] = {}
     for p in run.record.get("parameters") or []:
         if isinstance(p, Mapping) and isinstance(p.get("name"), str):
-            label = plain_text(p.get("label")) or p["name"]
-            found[p["name"]] = (label, p.get("value"), p.get("unit") or "")
+            label = (
+                plain_text(p.get("label"))
+                or parameter_labels.get(p["name"])
+                or p["name"]
+            )
+            value, by_sample = p.get("value"), p.get("by_sample")
+            if value is None and isinstance(by_sample, Mapping) and by_sample:
+                value = dict(by_sample)  # the samples had different values
+            found[p["name"]] = (label, value, p.get("unit") or "")
     if with_columns:
         table = run.table()
         labels = {
@@ -170,16 +181,34 @@ def _quantities(
     return found
 
 
-def _text(label: str, value: object, unit: str) -> str:
+def _text(label: str, value: object, unit: str, shown: Shown | None = None) -> str:
+    if isinstance(value, Mapping):  # what each sample had, in sample order
+        ordered = sorted(value.items(), key=lambda one: natural_key(str(one[0])))
+        if shown is not None:
+            return f"{label} = {shown(None, unit, dict(ordered))}"
+        return f"{label} = " + " \u00b7 ".join(
+            f"{sample}: {_number_text(one)}" + (f" {unit}" if unit else "")
+            for sample, one in ordered
+        )
+    if value is None:  # no value: a dash alone, never a unit after it
+        return f"{label} = –"
     if isinstance(value, bool):
         value = "yes" if value else "no"
+    elif shown is not None:
+        return f"{label} = {shown(value, unit, None)}"
     return f"{label} = {_number_text(value)}" + (f" {unit}" if unit else "")
 
 
-def legend(runs: Sequence[StoredRun]) -> list[str]:
+def legend(
+    runs: Sequence[StoredRun],
+    parameter_labels: Sequence[Mapping[str, str]] = (),
+    shown: Shown | None = None,
+) -> list[str]:
     """One legend entry per run: the parameters (and the columns constant within each
     run) whose values differ among the runs, as ``V_DS = 5 V``, joined with ", "; the
-    run names when nothing differs."""
+    run names when nothing differs. A parameter the samples of a run differ on reads as
+    each sample's value. `shown(value, unit, by_sample)`, when given, words a value (the
+    app's own typed text); without it values read as plain numbers."""
     names = [_name(run) for run in runs]
     if len(runs) < 2:
         return names
@@ -187,7 +216,12 @@ def legend(runs: Sequence[StoredRun]) -> list[str]:
     with_columns = all(
         (run.record.get("points") or run.table().num_rows) > 1 for run in runs
     )
-    per_run = [_quantities(run, with_columns) for run in runs]
+    per_run = [
+        _quantities(
+            run, with_columns, parameter_labels[n] if n < len(parameter_labels) else {}
+        )
+        for n, run in enumerate(runs)
+    ]
     order = list(dict.fromkeys(name for found in per_run for name in found))
     differing = []
     for name in order:
@@ -198,7 +232,7 @@ def legend(runs: Sequence[StoredRun]) -> list[str]:
         return names
     texts = []
     for found in per_run:
-        parts = [_text(*found[name]) for name in differing if name in found]
+        parts = [_text(*found[name], shown) for name in differing if name in found]
         texts.append(", ".join(parts))
     return [text or name for text, name in zip(texts, names)]
 
@@ -244,7 +278,11 @@ def _unit_note(x: str, y: str, found: list[tuple[str, str, str]]) -> str:
     )
 
 
-def compare(runs: Sequence[StoredRun]) -> Comparison:
+def compare(
+    runs: Sequence[StoredRun],
+    parameter_labels: Sequence[Mapping[str, str]] = (),
+    shown: Shown | None = None,
+) -> Comparison:
     """The plots the runs share, each with one series per run: its points, the legend
     label, a colour from the palette in run order, and its direction segments.
 
@@ -259,7 +297,7 @@ def compare(runs: Sequence[StoredRun]) -> Comparison:
             raise Refused(
                 f"Run '{label}' is still being recorded; compare it once it has finished."
             )
-    labels = legend(runs)
+    labels = legend(runs, parameter_labels, shown)
     tables = [run.table() for run in runs]
     plots = []
     notes = []

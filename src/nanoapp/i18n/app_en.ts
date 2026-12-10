@@ -4524,6 +4524,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A run it read is gone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>A run is going</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4840,6 +4844,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>a run it read is gone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>these runs have no plot in common</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4913,6 +4921,14 @@
     </message>
     <message>
         <source>Something went wrong inside NanoApp.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>yes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5035,6 +5051,10 @@
     </message>
     <message>
         <source>%1 %2…%3%4, step %5</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2…%3, step %4</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

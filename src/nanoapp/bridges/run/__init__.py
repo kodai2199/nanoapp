@@ -48,6 +48,7 @@ from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import Experiments, _plain, blocker_detail
 from nanoapp.bridges.labels import column_labels
+from nanoapp.bridges.run.confirm import RunConfirm
 from nanoapp.bridges.run.fields import (
     _decls,
     _defaults,
@@ -324,11 +325,6 @@ class Run(Bridge):
         self._unlisten: Callable[[], None] | None = None
         self._starting = False
         self._ran_before = ""  # the run's experiment before a start under way
-        # Before this run (F9): the form that was asked about, the lines the core gave (as
-        # given: they go into the record), whether they came, and which ask is the current one
-        self._confirmed: Request | None = None
-        self._confirm_lines: tuple = ()
-        self._confirm_ready = False
         self._reads: set[str] = set()  # launches a project move drops
         self._last_bench_key: object = (
             None  # what the last bench change left that matters
@@ -350,6 +346,14 @@ class Run(Bridge):
         self._plot_points = 0  # points the plots took: the layout cannot change after
         self._shut = False
         self._log = RunLog(self)
+        self._confirm = RunConfirm(
+            launch=self.launch,
+            drop_launches=self.drop_launches,
+            publish=self._set,
+            request=self._request,
+            language=lambda: self._context.language,
+            refused=self._refuse,
+        )
         self._feed = Feed(parent=self)
         self._hub.pipe.add(self._feed)
         queued = Qt.ConnectionType.QueuedConnection
@@ -501,7 +505,7 @@ class Run(Bridge):
 
     def _show_form(self) -> None:
         offer, form = self._offer, self._form
-        self._drop_confirm()  # a dialog asked about another form
+        self._confirm.drop()  # a dialog asked about another form
         if offer is None or form is None:
             self._set(
                 experiment={},
@@ -961,7 +965,7 @@ class Run(Bridge):
         if self.runRef:
             self._own_run(self.runRef)
         if self.confirming:
-            self._set(confirmation=self._confirm_text())
+            self._confirm.relabel()
 
     def _offers_changed(self) -> None:
         offer = self._offer
@@ -1264,80 +1268,24 @@ class Run(Bridge):
         request, control = self._preflight()
         spec = self._spec(self._offer)
         if spec and spec.confirm and getattr(control, "confirm", None):
-            self._ask_confirm(control, request)
+            self._confirm.ask(control, request)
             return
         self._begin(control, request)
-
-    def _ask_confirm(self, control: Any, request: Request) -> None:
-        self._confirmed, self._confirm_lines, self._confirm_ready = request, (), False
-        self._set(confirming=True, confirmation=[], confirmReady=False)
-        self.launch(
-            "confirm",
-            lambda: control.confirm(request),
-            lambda result: self._confirm_answered(result, None),
-            lambda error: self._confirm_answered(None, error),
-        )
-
-    def _drop_confirm(self) -> None:
-        """No dialog: an answer still to come is stale."""
-        self.drop_launches("confirm")
-        self._confirmed, self._confirm_lines, self._confirm_ready = None, (), False
-        self._set(confirming=False, confirmation=[], confirmReady=False)
-
-    def _confirm_text(self) -> list[str]:
-        language = self._context.language
-        return [in_language(line, language) for line in self._confirm_lines]
-
-    def _confirm_answered(self, result: Any, error: BaseException | None) -> None:
-        if self._confirmed is None or self._request() != self._confirmed:
-            self._drop_confirm()  # the form went on while the answer came
-            self._refuse("start", "stale")
-            return
-        if error is None and getattr(result, "error", None):
-            failure = result.error
-            kind, text = failure.get("type") or "", failure.get("message") or ""
-            code, detail = "confirm-error", [str(kind), str(text)]
-        elif error is None and getattr(result, "problems", None):
-            code, detail = "confirm-problem", self._confirm_problems(result.problems)
-        elif error is not None:
-            code, detail = "confirm-failed", [str(error)]
-        else:
-            self._confirm_lines, self._confirm_ready = tuple(result.lines), True
-            self._set(confirmation=self._confirm_text(), confirmReady=True)
-            return
-        self._drop_confirm()
-        self._refuse("start", code, detail)
-
-    def _confirm_problems(
-        self, problems: Sequence[Mapping[str, Any]]
-    ) -> list[dict[str, Any]]:
-        """The summary's problems as `[{field, messages}]`, in the app's language."""
-        language = self._context.language
-        found: dict[str, list[str]] = {}
-        for item in problems:
-            found.setdefault(str(item.get("field") or ""), []).append(
-                in_language(item.get("message"), language)
-            )
-        return [{"field": name, "messages": texts} for name, texts in found.items()]
 
     @action("confirmStart")
     def confirmStart(self) -> None:
         """Start the run with the lines on show (Ctrl+Enter, or the button). The form must be
-        what was confirmed: `stale` otherwise, and the dialog goes."""
-        if not self.confirming or not self._confirm_ready:
+        the confirmed one: `stale` otherwise, and the dialog goes."""
+        if not self.confirming or not self._confirm.ready:
             refuse("no-confirmation")
-        lines = self._confirm_lines
-        if self._request() != self._confirmed:
-            self._drop_confirm()
-            refuse("stale")
-        self._drop_confirm()
+        lines = self._confirm.accept()
         request, control = self._preflight()
         self._begin(control, replace(request, confirmation=lines))
 
     @action("cancelConfirm")
     def cancelConfirm(self) -> None:
-        """Close Before this run: nothing starts."""
-        self._drop_confirm()
+        """Close Before run: nothing starts."""
+        self._confirm.drop()
         self._sync_can_start()
 
     # File parameters (F7).

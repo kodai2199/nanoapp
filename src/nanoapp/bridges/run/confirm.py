@@ -1,0 +1,107 @@
+"""The Before-run sheet: what an experiment's `confirm` says of the form about to start."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
+
+from nanoapp_core.runcontrol import Request
+
+from nanoapp.bridges._text import in_language
+from nanoapp.bridges.base import refuse
+
+
+class RunConfirm:
+    """Owns the sheet: the request it was asked about, the lines the control gave and whether
+    they came. It publishes `confirming`, `confirmation` and `confirmReady` through `publish`
+    and knows the form only as `request()` (the form's request now: the sheet is stale when it
+    differs from the one asked) and the bridge only through the callables it is given."""
+
+    def __init__(
+        self,
+        *,
+        launch: Callable[..., None],
+        drop_launches: Callable[..., None],
+        publish: Callable[..., None],
+        request: Callable[[], Request | None],
+        language: Callable[[], str],
+        refused: Callable[[str, str, Any], None],
+    ) -> None:
+        self._launch = launch
+        self._drop_launches = drop_launches
+        self._publish = publish
+        self._request = request
+        self._language = language
+        self._refused = refused
+        self._asked: Request | None = None
+        self._lines: tuple = ()
+        self._ready = False
+
+    @property
+    def ready(self) -> bool:
+        return self._ready
+
+    def ask(self, control: Any, request: Request) -> None:
+        """Ask the control for the sheet of `request`; the answer comes through `_answered`."""
+        self._asked, self._lines, self._ready = request, (), False
+        self._publish(confirming=True, confirmation=[], confirmReady=False)
+        self._launch(
+            "confirm",
+            lambda: control.confirm(request),
+            lambda result: self._answered(result, None),
+            lambda error: self._answered(None, error),
+        )
+
+    def drop(self) -> None:
+        """No sheet: an answer still to come is stale."""
+        self._drop_launches("confirm")
+        self._asked, self._lines, self._ready = None, (), False
+        self._publish(confirming=False, confirmation=[], confirmReady=False)
+
+    def relabel(self) -> None:
+        """The app's language changed: the lines again."""
+        self._publish(confirmation=self._text())
+
+    def accept(self) -> tuple:
+        """The lines the person confirmed, the sheet closed; `stale` (and the sheet gone) when
+        the form went on since it was asked."""
+        lines = self._lines
+        if self._request() != self._asked:
+            self.drop()
+            refuse("stale")
+        self.drop()
+        return lines
+
+    def _text(self) -> list[str]:
+        language = self._language()
+        return [in_language(line, language) for line in self._lines]
+
+    def _answered(self, result: Any, error: BaseException | None) -> None:
+        if self._asked is None or self._request() != self._asked:
+            self.drop()  # the form went on while it waited
+            self._refused("start", "stale", "")
+            return
+        if error is None and getattr(result, "error", None):
+            failure = result.error
+            kind, text = failure.get("type") or "", failure.get("message") or ""
+            code, detail = "confirm-error", [str(kind), str(text)]
+        elif error is None and getattr(result, "problems", None):
+            code, detail = "confirm-problem", self._problems(result.problems)
+        elif error is not None:
+            code, detail = "confirm-failed", [str(error)]
+        else:
+            self._lines, self._ready = tuple(result.lines), True
+            self._publish(confirmation=self._text(), confirmReady=True)
+            return
+        self.drop()
+        self._refused("start", code, detail)
+
+    def _problems(self, problems: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+        """The summary's problems `[{field, messages}]`, in the app's language."""
+        language = self._language()
+        found: dict[str, list[str]] = {}
+        for item in problems:
+            found.setdefault(str(item.get("field") or ""), []).append(
+                in_language(item.get("message"), language)
+            )
+        return [{"field": name, "messages": texts} for name, texts in found.items()]

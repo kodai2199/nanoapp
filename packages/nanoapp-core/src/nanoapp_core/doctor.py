@@ -16,10 +16,11 @@ import dataclasses
 import shutil
 import subprocess
 import tempfile
-import threading
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+
+from nanoapp_core.service import Service
 
 GITHUB = "https://github.com"
 _REACH_TIMEOUT = 3.0
@@ -73,7 +74,7 @@ def _reach(url: str, timeout: float = _REACH_TIMEOUT) -> bool:
         except Exception:
             answer.append(False)
 
-    thread = threading.Thread(target=ask, name="doctor-reach", daemon=True)
+    thread = Service(ask, name="doctor-reach")
     thread.start()
     thread.join(timeout)
     return bool(answer) and answer[0]

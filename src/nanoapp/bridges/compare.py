@@ -13,12 +13,13 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from nanoapp_core import compare as core_compare
-from nanoapp_core.datafolder import is_run
+from nanoapp_core.datafolder import is_run, name_parts_of
 from nanoapp_core.record import RUN_FILE, RecordFormatError, read_json, read_record
 from nanoapp_core.table import StoredRun
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nanoapp.bridges.base import Bridge, action, one_line, refuse, state
+from nanoapp.bridges._text import analysis_name
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.runs import _shown
 from nanoapp.bridges.labels import (
@@ -61,16 +62,29 @@ def _words(runs: list[StoredRun], context: AppContext) -> list[dict[str, str]]:
     ]
 
 
-def _legend(folders: list[Path], context: AppContext) -> list[str]:
-    """The legend again, in the app's language now."""
+def _names(runs: list[StoredRun], context: AppContext) -> list[str]:
+    """The runs' names, an analysis result's in the app's language."""
+    return [
+        analysis_name(
+            str(run.record.get("name") or run.record.get("run") or ""),
+            name_parts_of(run.record),
+            context.language,
+        )
+        for run in runs
+    ]
+
+
+def _legend(folders: list[Path], context: AppContext) -> tuple[list[str], list[str]]:
+    """The legend and the runs' names again, in the app's language now."""
     runs = [_stored(folder) for folder in folders]
-    return core_compare.legend(runs, _words(runs, context), _shown)
+    names = _names(runs, context)
+    return core_compare.legend(runs, _words(runs, context), _shown, names), names
 
 
 def _load(folders: list[Path], context: AppContext) -> _Loaded:
     runs = [_stored(folder) for folder in folders]
     words = _words(runs, context)
-    comparison = core_compare.compare(runs, words, _shown)
+    comparison = core_compare.compare(runs, words, _shown, _names(runs, context))
     record = runs[0].record
     labels = column_labels(
         record.get("columns") or (), lambda: manifest_labels(context, record)
@@ -295,21 +309,25 @@ class Compare(Bridge):
             built.relabel(self._context.language)
         if self._plots:
             self.plotsChanged.emit()
+        if self._comparison is not None:
             folders = list(self._folders)
             self.launch(
                 "legend",
                 lambda: _legend(folders, self._context),
-                lambda texts: self._worded(folders, texts),
+                lambda found: self._worded(folders, *found),
                 lambda error: log.warning("legend not worded again: %s", error),
             )
 
-    def _worded(self, folders: list[Path], texts: list[str]) -> None:
-        """The legend in the new language, unless another comparison is open by now."""
-        if self._shut or folders != self._folders:
+    def _worded(self, folders: list[Path], texts: list[str], names: list[str]) -> None:
+        """The legend and the runs' names in the new language, unless another comparison is open
+        by now."""
+        if self._shut or folders != self._folders or self._comparison is None:
             return
+        self._comparison.runs = names
         for built in self._plots:
             if built.curves is not None:
                 built.curves.retext(texts)
+        self.runsChanged.emit()
         self.plotsChanged.emit()
 
     # The scale.

@@ -34,8 +34,6 @@ QtObject {
         switch (inner) {
         case "still-recording":
             return qsTr("“%1” is still being recorded; analyse it once it has finished.").arg(facts.run)
-        case "not-a-run":
-            return qsTr("“%1” is not a run folder: its record is missing.").arg(facts.folder)
         case "no-runs":
             return qsTr("No run was given to analyse.")
         case "few-runs":
@@ -68,8 +66,8 @@ QtObject {
         case "no-entry":
         case "many-entries":
             return SettingsWords.problemText({ problemCode: inner, problemFacts: facts, problem: "" })
-        case "not-found":
-            return qsTr("One of the runs is not there any more.")
+        case "not-found": // a run that is gone or has no record: one cause, named, never by its path
+            return (facts.run ?? "") !== "" ? qsTr("“%1” is not there any more.").arg(facts.run) : qsTr("One of the runs is not there any more.")
         case "not-fit":
             return detail !== "" ? detail : qsTr("This analysis does not fit these runs.")
         case "invalid":

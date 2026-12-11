@@ -144,11 +144,14 @@ AppDialog {
     }
 
     // The form's words again, from the same analysis in the language now chosen: what was typed and
-    // picked stays (`values` and `mapping` are not touched).
+    // picked stays (`values` and `mapping` are not touched). What was said stays too, as the same
+    // cause: asking again is not a new refusal (a run gone since would say another cause).
     function relabel(): void {
         if (!root.opened || root.ref === "")
             return
+        const kept = root.said
         const found = Analyses.formFor(root.ref, root.runIds)
+        root.said = kept
         if (found.ref !== undefined)
             root.form = found
     }

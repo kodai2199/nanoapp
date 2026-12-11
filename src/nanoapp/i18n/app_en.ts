@@ -194,10 +194,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>“%1” is not a run folder: its record is missing.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>No run was given to analyse.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -265,6 +261,10 @@
     </message>
     <message>
         <source>One of the runs is not there any more.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>“%1” is not there any more.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

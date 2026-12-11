@@ -194,10 +194,6 @@
         <translation>“%1” è ancora in registrazione: analizzarla a registrazione conclusa.</translation>
     </message>
     <message>
-        <source>“%1” is not a run folder: its record is missing.</source>
-        <translation>“%1” non è una cartella di misura: ne manca la registrazione.</translation>
-    </message>
-    <message>
         <source>No run was given to analyse.</source>
         <translation>Nessuna misura da analizzare.</translation>
     </message>
@@ -266,6 +262,10 @@
     <message>
         <source>One of the runs is not there any more.</source>
         <translation>Una delle misure non c’è più.</translation>
+    </message>
+    <message>
+        <source>“%1” is not there any more.</source>
+        <translation>“%1” non c’è più.</translation>
     </message>
     <message>
         <source>This analysis does not fit these runs.</source>
@@ -4949,7 +4949,7 @@
     </message>
     <message>
         <source>it was written by another development version of NanoApp</source>
-        <translation>è stata scritta da un&apos;altra versione di sviluppo di NanoApp</translation>
+        <translation>è stata scritta da un’altra versione di sviluppo di NanoApp</translation>
     </message>
     <message>
         <source>it is still being measured</source>
@@ -5005,11 +5005,11 @@
     </message>
     <message>
         <source>run %1 is still being recorded; compare it once it has finished</source>
-        <translation>la misura %1 è ancora in registrazione: confrontala a registrazione conclusa</translation>
+        <translation>la misura %1 è ancora in registrazione: confrontarla a registrazione conclusa</translation>
     </message>
     <message>
         <source>a run is still being recorded; compare it once it has finished</source>
-        <translation>una misura è ancora in registrazione: confrontala a registrazione conclusa</translation>
+        <translation>una misura è ancora in registrazione: confrontarla a registrazione conclusa</translation>
     </message>
     <message>
         <source>it is being written</source>
@@ -5033,7 +5033,7 @@
     </message>
     <message>
         <source>The run was written by another development version of NanoApp.</source>
-        <translation>La misura è stata scritta da un&apos;altra versione di sviluppo di NanoApp.</translation>
+        <translation>La misura è stata scritta da un’altra versione di sviluppo di NanoApp.</translation>
     </message>
     <message>
         <source>The folder cannot be written to.</source>

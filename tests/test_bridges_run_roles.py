@@ -7,7 +7,7 @@ from __future__ import annotations
 import threading
 from typing import Any
 
-from nanoapp import _run_fake
+from tools.fakes import run as run_fake
 from nanoapp_core.formcheck import FormResult, Pick, check_roles
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runner import RunSettings
@@ -25,7 +25,7 @@ from tests.run_support import (
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
-LOCKIN = _run_fake.LOCKIN
+LOCKIN = run_fake.LOCKIN
 OFFERED = {
     "lockin": ["sr830:ref"],
     "sources": ["smu1:a", "sr830:aux1"],
@@ -58,7 +58,7 @@ def offering(rs: RunSet, offer: Any) -> Any:
 
 def core_rule(control: Any) -> None:
     """The control's form answers with the core's own rule on the picks (`check_roles`)."""
-    decls = _run_fake.lockin_spec().roles
+    decls = run_fake.lockin_spec().roles
 
     def hook(request: Request) -> FormResult:
         _, found = check_roles(decls, OFFERED, request.roles or {})
@@ -433,7 +433,7 @@ def test_the_plugins_error_turns_start_off(run_set: RunSet) -> None:
 def test_the_layouts_columns_are_what_the_run_writes(run_set: RunSet) -> None:
     control = open_lockin(run_set)
     assert run_set.run.columns == []
-    control.layout = _run_fake.lockin_layout()
+    control.layout = run_fake.lockin_layout()
     run_set.run.setName("x")
     until(lambda: run_set.run.columns, what="the columns")
     assert run_set.run.columns == [
@@ -636,7 +636,7 @@ def test_an_accepted_answer_gives_the_live_plots_its_layout(run_set: RunSet) -> 
     control = open_lockin(run_set)
     given: list[tuple[str, Any]] = []
     run_set.run.use_layout = lambda ref, layout: given.append((ref, layout))  # type: ignore[method-assign]
-    control.layout = _run_fake.lockin_layout()
+    control.layout = run_fake.lockin_layout()
     run_set.run.setName("x")
     until(lambda: given, what="the layout given")
     assert given[-1] == (LOCKIN, control.layout)

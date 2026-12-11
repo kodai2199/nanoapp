@@ -937,9 +937,9 @@ def drawn_right_edges(row: Any) -> list[float]:
 def test_no_ending_word_or_tag_runs_under_the_menu_button_or_past_the_table(
     runs_screen: Make, language: str, scope: str
 ) -> None:
-    from nanoapp import _runs_fake
+    from tools.fakes import runs as runs_fake
 
-    screen = runs_screen(lambda project: _runs_fake.write(project, "list"))
+    screen = runs_screen(lambda project: runs_fake.write(project, "list"))
     window = screen.shown.window
     window.resize(960, 600)
     screen.wait(lambda: window.width() == 960, "the size")

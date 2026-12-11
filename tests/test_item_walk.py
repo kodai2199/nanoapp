@@ -10,7 +10,7 @@ import shiboken6
 from PySide6.QtCore import QObject
 from PySide6.QtQuick import QQuickItem
 
-from nanoapp import _bench_fake as bench_fake
+from tools.fakes import bench as bench_fake
 from tests.bench_screen_support import Make, ready
 from tests.item_walk import Handle, Missing, address_of, checked, walk, within
 

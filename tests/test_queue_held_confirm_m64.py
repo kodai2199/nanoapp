@@ -101,7 +101,7 @@ def test_the_raw_lists_are_never_shown(experiments_screen: Make) -> None:
 def test_a_hold_for_its_summary_with_a_blocker_still_says_the_blocker(
     experiments_screen: Make,
 ) -> None:
-    from nanoapp import _run_fake as run_fake
+    from tools.fakes import run as run_fake
 
     page = form_page(experiments_screen, "queue")
     blocker = run_fake.Blocker("no-limits", ("gate",))

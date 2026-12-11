@@ -16,8 +16,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFontMetricsF
 from PySide6.QtQml import QQmlEngine, QQmlExpression
 
-from nanoapp import _bench_fake as bench_fake
-from nanoapp import shots
+from tools.fakes import bench as bench_fake
+from tools import shots
 from tests.bench_screen_support import Make as BenchMake
 from tests.bench_screen_support import ready
 from tests.item_walk import checked, items_named

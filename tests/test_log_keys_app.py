@@ -9,7 +9,7 @@ from typing import Any
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 
-from nanoapp import _run_fake as run_fake
+from tools.fakes import run as run_fake
 from nanoapp.bridges.run import lines as log_module
 
 from tests.bridges_support import until

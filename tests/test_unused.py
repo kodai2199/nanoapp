@@ -111,9 +111,7 @@ def app_qml() -> dict[Path, str]:
 
 def app_python() -> dict[Path, str]:
     return {
-        path: path.read_text(encoding="utf-8")
-        for path in sorted(SRC.rglob("*.py"))
-        if path.name != "shots.py"
+        path: path.read_text(encoding="utf-8") for path in sorted(SRC.rglob("*.py"))
     }
 
 

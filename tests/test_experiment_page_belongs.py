@@ -3,7 +3,7 @@ page is its own form, and the run bar at the top names the run and is the way to
 
 from __future__ import annotations
 
-from nanoapp import _run_fake as run_fake
+from tools.fakes import run as run_fake
 from tests.experiment_page_support import PageScreen, open_page, open_run
 from tests.experiments_screen_support import Make
 from tests.test_run_bar import bar_shown

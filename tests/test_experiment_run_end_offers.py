@@ -7,7 +7,7 @@ from __future__ import annotations
 import threading
 from dataclasses import replace
 
-from nanoapp import _run_fake as run_fake
+from tools.fakes import run as run_fake
 from nanoapp_core.errors import Blocker
 from tests.bridges_support import until
 from tests.experiment_page_support import PageScreen, open_run, ready_other

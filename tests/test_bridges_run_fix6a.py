@@ -10,7 +10,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from nanoapp import _run_fake
+from tools.fakes import run as run_fake
 from nanoapp_core.experiments import check_parameter_specs
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
@@ -139,10 +139,10 @@ def test_a_manifest_only_reload_reaches_the_form(run_set: RunSet) -> None:
     control = open_lockin(run_set)
     run = run_set.run
     assert run.experiment["confirms"] is True
-    block = control.specs[_run_fake.LOCKIN].to_data()
+    block = control.specs[run_fake.LOCKIN].to_data()
     del block["confirm"]
     block["roles"][1]["settings"][1]["default"] = 2.5
-    control.specs[_run_fake.LOCKIN] = spec_from_data(block)
+    control.specs[run_fake.LOCKIN] = spec_from_data(block)
     run_set.experiments.reload()
     until(lambda: run.experiment["confirms"] is False, what="the new manifest")
     sources = next(r for r in run.experiment["roles"] if r["name"] == "sources")
@@ -235,7 +235,7 @@ def test_a_none_ending_stays_none_when_a_request_is_put_back(run_set: RunSet) ->
     open_lockin(run_set)
     run = run_set.run
     asked = Request(
-        _run_fake.LOCKIN,
+        run_fake.LOCKIN,
         {},
         roles={
             "lockin": Pick("sr830:ref", {}, None),
@@ -246,7 +246,7 @@ def test_a_none_ending_stays_none_when_a_request_is_put_back(run_set: RunSet) ->
     assert [p["atEnd"] for p in run.picks["sources"]] == [None, "keep"]
     assert run.picks["lockin"][0]["atEnd"] is None
     run.useParametersWithRoles(
-        _run_fake.LOCKIN,
+        run_fake.LOCKIN,
         {},
         "S",
         {"sources": [{"channel": "smu1:a", "settings": {}, "atEnd": None}]},

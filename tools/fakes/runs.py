@@ -1,4 +1,4 @@
-"""Private: runs for the Runs screen pictures (`shots.py`) and nothing else; the app never imports it.
+"""Private: runs for the Runs screen pictures (`tools/shots.py`) and nothing else; the app never imports it.
 
 The `Runs` bridge reads a project's folder, so the fake is plain data on disk: run folders written
 the way core writes them (`RecordWriter`, then `table.seal`), no change to the bridge. Two views

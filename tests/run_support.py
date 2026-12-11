@@ -431,16 +431,16 @@ def open_lockin(
 ) -> FakeControl:
     """A project whose control offers the lock-in sweep, the bench as given; its form open and
     first checked."""
-    from nanoapp import _run_fake
+    from tools.fakes import run as run_fake
     from tests.bridges_support import until
 
     def setup(control: FakeControl) -> None:
-        control.offer_list = [_run_fake.lockin_offer()]
-        control.specs[_run_fake.LOCKIN] = _run_fake.lockin_spec()
+        control.offer_list = [run_fake.lockin_offer()]
+        control.specs[run_fake.LOCKIN] = run_fake.lockin_spec()
 
     rs.controls.setup = setup
     rs.run._bench_roles = lambda: list(roles)  # type: ignore[method-assign]
     control = open_project(rs)
-    rs.experiments.open(_run_fake.LOCKIN)
+    rs.experiments.open(run_fake.LOCKIN)
     until(lambda: rs.run.experiment.get("roles") and rs.run.folderName, what="the form")
     return control

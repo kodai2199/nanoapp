@@ -2,7 +2,7 @@
 
 A button that does nothing is the worst a screen can have: it looks like a promise. The first usability
 review found one (U1: the link at the foot of an experiment card, with no action to run, was dead). This test
-draws every view of the app the picture tool knows (`nanoapp.shots.VIEWS`, with its fakes), finds every
+draws every view of the app the picture tool knows (`tools.shots.VIEWS`, with its fakes), finds every
 visible, enabled `AppButton`, link, card and row that has a click handler, clicks each with a real mouse
 event, and asks what happened. Something must have: a call recorded by a fake (the bench, the control, the
 queue), a change in the properties of a bridge, a section, screen, dialog, menu or sheet that opened or
@@ -28,7 +28,7 @@ from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
 
-from nanoapp import shots
+from tools import shots
 
 VIEWS = sorted(
     name for name, view in shots.VIEWS.items() if isinstance(view, shots.AppView)

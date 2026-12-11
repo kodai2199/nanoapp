@@ -62,7 +62,7 @@ When the QML wording changes, run the check: it names every page that quotes the
 ## Pictures {#pictures}
 
 Pictures are views of the app drawn offscreen, one per colour scheme and language. `guide/pictures.toml` maps each
-picture name to a view of the picture tool (`python -m nanoapp.shots`); `scripts/guide.py pictures` remakes them into
+picture name to a view of the picture tool (`python -m tools.shots`); `scripts/guide.py pictures` remakes them into
 `guide/assets/pictures/<lang>/`.
 
 A page uses only names listed in `pictures.toml`, by relative path, whatever the language:

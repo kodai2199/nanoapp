@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import Qt
 
-from nanoapp import _bench_fake as bench_fake
+from tools.fakes import bench as bench_fake
 from tests.bench_screen_support import Make as BenchMake
 from tests.bench_screen_support import accessible, ready
 from tests.key_support import ctrl_cap

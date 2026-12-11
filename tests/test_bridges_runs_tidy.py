@@ -596,24 +596,24 @@ def test_a_renamed_project_is_followed_by_the_rows_the_selection_and_the_opened_
 
 
 def test_the_fake_kinds_all_and_selected_set_the_view_up_and_are_put_back(rig) -> None:
-    from nanoapp import _runs_fake
+    from tools.fakes import runs as runs_fake
 
     project = rig()
-    _runs_fake.write(project.project, "all")
-    undo = _runs_fake.install("all")
+    runs_fake.write(project.project, "all")
+    undo = runs_fake.install("all")
     try:
         project.reload()
         project.settle()
         assert project.runs.scope == "all" and project.runs.total == 8
         assert {row["project"] for row in project.runs.rows} == {
             "g",
-            *_runs_fake.OTHER_PROJECTS,
+            *runs_fake.OTHER_PROJECTS,
         }
     finally:
         undo()
     settled(project, scope="project")
     assert project.runs.total == 3
-    undo = _runs_fake.install("selected")
+    undo = runs_fake.install("selected")
     try:
         project.reload()
         until(lambda: len(project.runs.selection) == 3, what="the selection")

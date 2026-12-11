@@ -1,6 +1,6 @@
 """Kept channels on the experiment page (M6.4 F8, D6, step 7c): the result line says where a run left a
 channel, and the start blocker `kept` and its refusal are worded with the way out to the bench. Fake state:
-`done-kept` (`_run_fake`)."""
+`done-kept` (`tools.fakes.run`)."""
 
 from __future__ import annotations
 

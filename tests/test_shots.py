@@ -1,4 +1,4 @@
-"""`python -m nanoapp.shots` draws named views off-screen to PNG files (M4 spec, F11)."""
+"""`python -m tools.shots` draws named views off-screen to PNG files (M4 spec, F11)."""
 
 import json
 import os
@@ -16,7 +16,7 @@ def run(
 ) -> subprocess.CompletedProcess[str]:
     env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
     return subprocess.run(
-        [sys.executable, "-m", "nanoapp.shots", *args],
+        [sys.executable, "-m", "tools.shots", *args],
         env=env,
         cwd=tmp_path,
         capture_output=True,
@@ -61,7 +61,7 @@ def test_an_unknown_view_is_refused(tmp_path: Path) -> None:
 def test_a_flat_picture_is_detected(qapp: object) -> None:
     from PySide6.QtGui import QColor, QImage
 
-    from nanoapp.shots import _is_flat
+    from tools.shots import _is_flat
 
     flat = QImage(20, 20, QImage.Format.Format_ARGB32)
     flat.fill(QColor("#123456"))
@@ -168,7 +168,7 @@ def test_every_app_view_is_drawn_in_light_and_dark(
 def test_the_sample_folder_has_users_with_different_runs_and_projects(
     qapp: object, tmp_path: Path
 ) -> None:
-    from nanoapp.shots import _build_sample
+    from tools.shots import _build_sample
     from nanoapp_core.datafolder import DataFolder
 
     _build_sample(tmp_path, "dark", "en")
@@ -192,7 +192,7 @@ def test_the_pictures_are_drawn_with_the_shipped_inter(
 ) -> None:
     from PySide6.QtGui import QFont, QFontDatabase, QFontInfo
 
-    from nanoapp import shots
+    from tools import shots
 
     seen: list[str] = []
 
@@ -206,7 +206,7 @@ def test_the_pictures_are_drawn_with_the_shipped_inter(
 
 
 def test_the_user_menu_picture_shows_a_users_menu() -> None:
-    from nanoapp import shots
+    from tools import shots
 
     view = shots.VIEWS["user-menu"]
     assert (
@@ -217,7 +217,7 @@ def test_the_user_menu_picture_shows_a_users_menu() -> None:
 
 
 def test_the_new_pictures_say_what_they_show() -> None:
-    from nanoapp import shots
+    from tools import shots
 
     new_user = shots.VIEWS["new-user"]
     assert new_user.dialog == "newUserDialog" and "ctrl+u" in new_user.steps
@@ -270,7 +270,7 @@ BENCH_VIEWS = (
 
 
 def test_the_bench_in_a_run_has_a_picture_of_the_run_fakes_running_state() -> None:
-    from nanoapp import shots
+    from tools import shots
 
     view = shots.VIEWS["bench-inrun"]
     assert isinstance(view, shots.AppView)
@@ -282,7 +282,8 @@ def test_the_bench_in_a_run_has_a_picture_of_the_run_fakes_running_state() -> No
 
 
 def test_every_state_of_the_bench_screen_has_a_picture() -> None:
-    from nanoapp import _bench_fake as bench_fake, shots
+    from tools import shots
+    from tools.fakes import bench as bench_fake
 
     for state in bench_fake.STATES:
         name = "bench" if state == "ready" else f"bench-{state}"
@@ -315,7 +316,7 @@ def test_every_bench_view_is_drawn_in_each_scheme_and_language(
 ) -> None:
     from PySide6.QtGui import QImage
 
-    from nanoapp import shots
+    from tools import shots
 
     assert set(BENCH_VIEWS) <= set(shots.VIEWS)
     out = tmp_path / "pictures"
@@ -356,7 +357,7 @@ def test_every_bench_view_is_drawn_in_each_scheme_and_language(
 
 def test_a_step_that_finds_nothing_fails_naming_the_step() -> None:
     """A click or a focus on an item that is not there was silent; now it stops the picture."""
-    from nanoapp import shots
+    from tools import shots
 
     class Empty:
         def contentItem(self) -> object:  # noqa: N802
@@ -377,7 +378,7 @@ def test_the_plot_and_run_parts_are_drawn_in_each_scheme_and_language(
 ) -> None:
     from PySide6.QtGui import QImage
 
-    from nanoapp import shots
+    from tools import shots
 
     assert set(RUN_PART_VIEWS) <= set(shots.VIEWS)
     out = tmp_path / "pictures"
@@ -424,7 +425,7 @@ RUNS_VIEWS = (
 
 
 def test_the_runs_views_say_what_they_show() -> None:
-    from nanoapp import shots
+    from tools import shots
 
     for name in RUNS_VIEWS:
         view = shots.VIEWS[name]
@@ -442,13 +443,13 @@ def test_the_runs_views_say_what_they_show() -> None:
 def test_the_runs_fake_writes_runs_of_every_ending_and_puts_the_bridge_back(
     tmp_path: Path,
 ) -> None:
-    from nanoapp import _runs_fake
+    from tools.fakes import runs as runs_fake
     from nanoapp.bridges import trash
     from nanoapp.bridges.runs import bridge as runs_module
 
     project = tmp_path / "g"
     project.mkdir()
-    _runs_fake.write(project, "list")
+    runs_fake.write(project, "list")
     records = [
         json.loads((folder / "run.json").read_text(encoding="utf-8"))
         for folder in sorted(project.glob("run-*"))
@@ -458,15 +459,15 @@ def test_the_runs_fake_writes_runs_of_every_ending_and_puts_the_bridge_back(
     assert any(r["source"]["bench"]["safe"] is False for r in records)
     assert any(r["source"]["bench"]["instruments"][0]["simulated"] for r in records)
     with pytest.raises(FileExistsError):  # nothing is removed to make room
-        _runs_fake.write(project, "list")
+        runs_fake.write(project, "list")
     assert len(list(project.glob("run-*"))) == 8
     fresh = tmp_path / "fresh"
     fresh.mkdir()
-    _runs_fake.write(fresh, "empty")
+    runs_fake.write(fresh, "empty")
     assert list(fresh.glob("run-*")) == []
     real_read, real_trash = runs_module._read_list, trash.move_to_trash
     for kind in ("loading", "refused"):
-        undo = _runs_fake.install(kind)
+        undo = runs_fake.install(kind)
         assert (runs_module._read_list, trash.move_to_trash) != (real_read, real_trash)
         undo()
         assert (runs_module._read_list, trash.move_to_trash) == (real_read, real_trash)
@@ -477,7 +478,7 @@ def test_every_runs_view_is_drawn_in_each_scheme_and_language(
 ) -> None:
     from PySide6.QtGui import QImage
 
-    from nanoapp import shots
+    from tools import shots
 
     out = tmp_path / "pictures"
     done = run(str(out), "--only", *RUNS_VIEWS, tmp_path=tmp_path, timeout=2400)
@@ -516,18 +517,19 @@ RUN_VIEWS = (
 
 
 def test_every_state_of_the_run_fake_has_a_picture() -> None:
-    from nanoapp import _run_fake, shots
+    from tools import shots
+    from tools.fakes import run as run_fake
 
-    for state in _run_fake.STATES:
+    for state in run_fake.STATES:
         views = [n for n, v in shots.VIEWS.items() if getattr(v, "run", "") == state]
         assert views, state
         assert views[0] in RUN_VIEWS, (state, views)
     assert set(RUN_VIEWS) <= set(shots.VIEWS)
-    assert len(RUN_VIEWS) == len(set(RUN_VIEWS)) == len(_run_fake.STATES) + 2
+    assert len(RUN_VIEWS) == len(set(RUN_VIEWS)) == len(run_fake.STATES) + 2
 
 
 def test_the_run_views_say_what_they_show() -> None:
-    from nanoapp import shots
+    from tools import shots
 
     for name in RUN_VIEWS:
         view = shots.VIEWS[name]
@@ -551,7 +553,7 @@ def test_every_run_view_is_drawn_in_each_scheme_and_language(
 ) -> None:
     from PySide6.QtGui import QImage
 
-    from nanoapp import shots
+    from tools import shots
 
     out = tmp_path / "pictures"
     done = run(str(out), "--only", *RUN_VIEWS, tmp_path=tmp_path, timeout=3000)
@@ -580,7 +582,7 @@ def test_every_run_view_is_drawn_in_each_scheme_and_language(
 def test_a_steady_sample_folder_has_the_same_path_every_time(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from nanoapp import shots
+    from tools import shots
 
     monkeypatch.setattr(shots.tempfile, "gettempdir", lambda: str(tmp_path))
     with shots._sample_folder(True) as first:
@@ -602,7 +604,7 @@ def test_the_picture_tool_has_every_curve_draw_its_points_before_the_grab(
     """A feed draws on a timer: with the points in, a family may still hold its earlier lines and marks."""
     from types import SimpleNamespace
 
-    from nanoapp import shots
+    from tools import shots
     from nanoapp.plot import CurvesFeed
 
     family = CurvesFeed("vds", ["ids"], by="vg")

@@ -7,7 +7,7 @@ from dataclasses import replace
 
 from PySide6.QtCore import Qt
 
-from nanoapp import _bench_fake as fake
+from tools.fakes import bench as fake
 from tests.bench_screen_support import Make, ready
 from tests.bridges_support import until
 from tests.item_walk import Handle, walk

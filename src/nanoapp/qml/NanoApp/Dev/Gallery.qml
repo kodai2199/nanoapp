@@ -4,7 +4,7 @@ import NanoApp.Bridge
 import NanoApp.Controls
 import NanoApp.Theme
 
-// Every component of NanoApp.Controls in its states: pictures (shots.py) and tests. The top is a believable
+// Every component of NanoApp.Controls in its states: pictures (tools/shots.py) and tests. The top is a believable
 // frame (side bar, header, grid of cards, status line); the loose parts follow.
 Item {
     id: root

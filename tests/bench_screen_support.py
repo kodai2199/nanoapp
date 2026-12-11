@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from nanoapp import _bench_fake as bench_fake
+from tools.fakes import bench as bench_fake
 from nanoapp.bridges import AppContext
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings

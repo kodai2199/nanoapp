@@ -1,5 +1,5 @@
 """The run bar (M6 words, step 4e, Q9): while a run goes, or a queue is on, a slim bar at the top of every
-screen but the run's own page says what runs and offers Show and Stop. The fake control (`nanoapp._run_fake`)
+screen but the run's own page says what runs and offers Show and Stop. The fake control (`tools.fakes.run`)
 shows the run and records the calls; real keys and real mouse events, nothing waits fixed time."""
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt
 import pytest
 
 from tests.experiments_screen_support import ExperimentsScreen, Make
-from nanoapp import _run_fake as run_fake
+from tools.fakes import run as run_fake
 from tests.experiment_page_support import go, open_page, open_run
 from tests.test_leaving_screen import ends
 from tests.test_screens import box

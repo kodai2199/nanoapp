@@ -8,7 +8,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from nanoapp import _bench_fake as bench_fake
+from tools.fakes import bench as bench_fake
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.plugins import Coded, Problem, environment_problem
 from nanoapp_core.search import Searched

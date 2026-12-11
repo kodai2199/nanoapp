@@ -1,7 +1,7 @@
 """Leaving the project, or closing the window, while the bench holds a channel a run left
 (M6.4 D6, step 7c): the sheet asks, lists the kept channels and says leaving brings them to
 zero (the core's close does); Stay keeps everything, Leave goes on. Fake state `leaving-kept`
-(`_run_fake`: the lock-in bench whose first source is kept on at 0.500 V)."""
+(`tools.fakes.run`: the lock-in bench whose first source is kept on at 0.500 V)."""
 
 from __future__ import annotations
 

@@ -8,7 +8,7 @@ import threading
 from typing import Any
 
 import pytest
-from nanoapp import _run_fake
+from tools.fakes import run as run_fake
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.errors import RunRefused
@@ -186,9 +186,9 @@ def test_role_and_setting_rows_take_their_labels_from_the_entrys_declaration(
 def test_an_entry_of_another_experiment_than_the_open_form_has_its_own_labels(
     queue_set: QueueSet,
 ) -> None:
-    _declare(queue_set, make_offer(), _run_fake.lockin_offer())
-    ready(queue_set, _run_fake.LOCKIN)
-    assert queue_set.rs.run.experiment["ref"] == _run_fake.LOCKIN
+    _declare(queue_set, make_offer(), run_fake.lockin_offer())
+    ready(queue_set, run_fake.LOCKIN)
+    assert queue_set.rs.run.experiment["ref"] == run_fake.LOCKIN
     queue_set.fake.show(entries=(make_entry(1, differs=GATE_DIFFERS),))
     _shown(queue_set)
     assert _gate_labels(queue_set) == ("Gate source", "Level", "Gate source")

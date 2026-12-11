@@ -1,7 +1,7 @@
 """Before this run (M6.4 F9, R11, step 7c): an experiment that declares a summary opens a dialog when Start
 is pressed, with the sample and the plugin's lines. Enter alone never starts, Ctrl+Enter does, Cancel and Esc
 start nothing, a stale answer and each refusal of the summary are worded. An experiment without a summary starts
-as before. The fake is `confirm-form` (`_run_fake`): gate pulses, a file parameter, the control answers three
+as before. The fake is `confirm-form` (`tools.fakes.run`): gate pulses, a file parameter, the control answers three
 lines."""
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from PySide6.QtCore import Qt
 
-from nanoapp import _run_fake as run_fake
+from tools.fakes import run as run_fake
 from nanoapp_core.formcheck import ConfirmResult
 from tests.bridges_support import until
 from tests.experiment_page_support import PageScreen, open_page

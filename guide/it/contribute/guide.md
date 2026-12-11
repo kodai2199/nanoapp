@@ -70,7 +70,7 @@ testo.
 
 Le immagini sono viste dell’app disegnate offscreen, una per ciascuno schema di colori e per ciascuna lingua.
 `guide/pictures.toml` associa ogni nome di immagine a una vista dello strumento che le produce
-(`python -m nanoapp.shots`), e `scripts/guide.py pictures` le rigenera in `guide/assets/pictures/<lingua>/`.
+(`python -m tools.shots`), e `scripts/guide.py pictures` le rigenera in `guide/assets/pictures/<lingua>/`.
 
 Una pagina usa soltanto i nomi elencati in `pictures.toml`, con un percorso relativo che è lo stesso in qualunque
 lingua:

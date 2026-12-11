@@ -167,6 +167,30 @@ def test_app_imports_only_what_it_may() -> None:
     assert violations(source_dir, "nanoapp", allowed) == []
 
 
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from tools import shots",
+        "import tools.shots",
+        "from tools.fakes import run",
+    ],
+)
+def test_the_app_checker_refuses_tools(source: str) -> None:
+    found = foreign_imports(source, own="nanoapp", allowed={"PySide6", "nanoapp_core"})
+    assert found == ["tools"]
+
+
+def test_the_app_never_imports_tools() -> None:
+    """`tools/` (the picture tool and the fakes) is not shipped: the app must run without it."""
+    source_dir = SRC / "nanoapp"
+    found = [
+        path.relative_to(source_dir).as_posix()
+        for path in sorted(source_dir.rglob("*.py"))
+        if "tools" in foreign_imports(path.read_text(encoding="utf-8"), own="nanoapp")
+    ]
+    assert found == []
+
+
 def test_the_plugins_staged_in_the_app_are_not_the_apps_own_code(
     tmp_path: Path,
 ) -> None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from nanoapp import _run_fake
+from tools.fakes import run as run_fake
 
 from tests.bridges_support import until
 from tests.run_support import RunSet, open_lockin, project_folder
@@ -41,7 +41,7 @@ def _record(run_set: RunSet, name: str, entry: str, sample: str):
 def test_one_use_values_fills_the_form_once(run_set: RunSet) -> None:
     open_lockin(run_set)
     calls = _spy(run_set)
-    folder = _record(run_set, "r1", _run_fake.LOCKIN, "S9")
+    folder = _record(run_set, "r1", run_fake.LOCKIN, "S9")
     run_set.runs.useParameters(str(folder))
     # the form's own read of the newest run may set the sample first: wait for the fill itself
     until(lambda: calls and run_set.run.sample == "S9", what="the values")

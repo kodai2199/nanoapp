@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from nanoapp import _bench_fake as bench_fake
+from tools.fakes import bench as bench_fake
 from nanoapp.bridges.bench.convert import convert
 
 

@@ -11,7 +11,7 @@ from typing import Any
 
 from PySide6.QtCore import Qt
 
-from nanoapp import _run_fake as run_fake
+from tools.fakes import run as run_fake
 from tests.bridges_support import until
 from tests.experiments_screen_support import Make
 from tests.experiment_page_support import open_run

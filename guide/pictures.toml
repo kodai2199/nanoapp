@@ -1,4 +1,4 @@
-# picture name = view of the picture tool (`python -m nanoapp.shots`); `scripts/guide.py pictures` remakes them all.
+# picture name = view of the picture tool (`python -m tools.shots`); `scripts/guide.py pictures` remakes them all.
 # Each page shows it as `assets/pictures/<name>.png`, whatever the language.
 users = "users"
 start = "start"

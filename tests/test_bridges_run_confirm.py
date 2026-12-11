@@ -8,7 +8,7 @@ import json
 import threading
 from typing import Any
 
-from nanoapp import _run_fake
+from tools.fakes import run as run_fake
 from nanoapp_core.formcheck import ConfirmResult
 from nanoapp_core.runcontrol import Request
 from tests.bridges_support import until
@@ -243,4 +243,4 @@ def test_a_control_that_cannot_confirm_starts_the_run(run_set: RunSet) -> None:
 
 
 def test_the_lockin_scene_declares_confirm() -> None:
-    assert _run_fake.lockin_spec().confirm is True
+    assert run_fake.lockin_spec().confirm is True

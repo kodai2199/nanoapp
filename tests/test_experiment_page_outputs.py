@@ -7,8 +7,8 @@ from dataclasses import replace
 
 from nanoapp_core.live.views import ReadingView
 
-from nanoapp import _bench_fake as bench_fake
-from nanoapp import _run_fake as run_fake
+from tools.fakes import bench as bench_fake
+from tools.fakes import run as run_fake
 from tests.experiment_page_support import open_page, open_run
 from tests.experiments_screen_support import Make
 

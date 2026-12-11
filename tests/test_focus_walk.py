@@ -353,7 +353,7 @@ def test_every_action_leaves_the_focus_on_the_main_item_of_the_state(
 def test_the_focus_ends_on_the_bench_item_when_the_bench_opens_first(
     bench_screen,  # noqa: ANN001
 ) -> None:
-    from nanoapp import _bench_fake as bench_fake
+    from tools.fakes import bench as bench_fake
     from tests.bridges_support import until
 
     screen = bench_screen(bench_fake.empty_view())
@@ -370,7 +370,7 @@ def test_the_focus_ends_on_the_bench_item_when_the_bench_opens_after(
     """The open is held until the focus has settled on the Bench row, then it ends."""
     import threading
 
-    from nanoapp import _bench_fake as bench_fake
+    from tools.fakes import bench as bench_fake
     from tests.bridges_support import until
 
     released = threading.Event()
@@ -408,7 +408,7 @@ def test_the_focus_is_always_usable_walking_the_bench_and_its_overlays(
 ) -> None:  # noqa: ANN001
     from PySide6.QtCore import Qt
 
-    from nanoapp import _bench_fake as bench_fake
+    from tools.fakes import bench as bench_fake
     from tests.bridges_support import until
 
     screen = bench_screen(bench_fake.attention_view())

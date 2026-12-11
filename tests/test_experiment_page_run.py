@@ -1,7 +1,7 @@
 """The page of an experiment while a run goes (M6 step 9, part C, first half): the form locked and the
 state in words, Pause / Resume / Stop and their keys, the progress, the live plot and log, the instruments
 card, focus through every state change and geometry. Italian is not asserted (part F). The states are the
-fake's (`_run_fake`): `starting running running-noprogress paused stopping making-safe`."""
+fake's (`tools.fakes.run`): `starting running running-noprogress paused stopping making-safe`."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ import pytest
 from nanoapp_core.live.views import ReadingView
 from PySide6.QtCore import Qt
 
-from nanoapp import _bench_fake as bench_fake
-from nanoapp import _run_fake as run_fake
+from tools.fakes import bench as bench_fake
+from tools.fakes import run as run_fake
 from tests.bench_screen_support import accessible
 from tests.bridges_support import until
 from tests.experiment_page_support import FORM, PageScreen, go, open_page, open_run

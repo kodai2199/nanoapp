@@ -1,5 +1,5 @@
 """Helpers for the tests of the Experiments section (M6 step 9, part A): the app's window, off-screen, on
-a fake control that offers the experiments a test chooses (`nanoapp._run_fake`), and a bench that is ready.
+a fake control that offers the experiments a test chooses (`tools.fakes.run`), and a bench that is ready.
 
 `experiments_screen(offers, last=...)` makes the user and the project, writes one run of the experiment
 named `last` (the list's "last used"), starts the app, opens the project and shows the section. What the
@@ -20,8 +20,8 @@ from typing import Any
 import pytest
 from PySide6.QtCore import Qt
 
-from nanoapp import _bench_fake as bench_fake
-from nanoapp import _run_fake as run_fake
+from tools.fakes import bench as bench_fake
+from tools.fakes import run as run_fake
 from nanoapp.bridges import experiments as experiments_module
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.experiments import Offer

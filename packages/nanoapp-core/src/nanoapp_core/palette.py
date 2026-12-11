@@ -1,7 +1,7 @@
 """The colours of curves and maps, drawn alike on the screen and in the PNG export (M6.4).
 
 The app's `Theme.curveColor`, `nanoapp.mapitem` and the PNG export all take their values from here
-(`tests/test_palette_fix78d.py` holds the app's QML literals to it). Plain data and a little
+(`tests/core/test_palette_fix78d.py` holds the app's QML literals to it). Plain data and a little
 arithmetic: no Qt, no matplotlib.
 """
 

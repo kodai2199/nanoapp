@@ -24,7 +24,7 @@ posizione. Ogni pagina ha lo stesso percorso nelle due lingue.
 Le stesse regole sono presidiate anche da questi test:
 
 ```sh
-uv run pytest -q tests/test_guide.py tests/test_retired_names.py
+uv run pytest -q tests/rules/test_guide.py tests/rules/test_retired_names.py
 ```
 
 ## Che cosa verifica il controllo {#checks}
@@ -37,7 +37,7 @@ uv run pytest -q tests/test_guide.py tests/test_retired_names.py
 - Niente viene caricato dalla rete. Solo un normale collegamento può portare fuori dalla guida, mentre script, stili,
   immagini e caratteri provengono dalla build stessa.
 - Ogni etichetta marcata come testo dell’app esiste davvero tra i testi dell’app ([sezione seguente](#ui-names)).
-- Non ricompare nessun nome ritirato: il controllo di `tests/test_retired_names.py` cerca anche nella guida,
+- Non ricompare nessun nome ritirato: il controllo di `tests/rules/test_retired_names.py` cerca anche nella guida,
   confrontandola con il glossario di `specs/m6_words.html`. Se la parola di uno strumento coincide per caso con un
   nome ritirato, serve una voce in quel test che ne spieghi il motivo.
 

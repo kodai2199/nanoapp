@@ -1,0 +1,232 @@
+"""The bridge kit: a state property that notifies by itself, a guarded action, a launch."""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+from nanoapp.bridges.base import Bridge, action, one_line, state
+from nanoapp.bridges.context import AppContext
+from PySide6.QtCore import QCoreApplication, QObject, QUrl
+from PySide6.QtQml import QQmlComponent, QQmlEngine
+
+
+class Probe(Bridge):
+    busy = state(bool, False)
+    title = state(str, "")
+    rows = state("QVariantList", [])
+
+    @action("boom")
+    def boom(self) -> None:
+        raise OSError("disk gone")
+
+    @action("pick", str, result=str, nothing="none")
+    def pick(self, text: str) -> str:
+        if not text:
+            raise ValueError("empty")
+        return text.upper()
+
+
+@pytest.fixture
+def probe(qapp: Any) -> Probe:
+    return Probe(AppContext.__new__(AppContext))
+
+
+def wait_for(until: Callable[[], bool], seconds: float = 5.0) -> None:
+    end = time.monotonic() + seconds
+    while not until():
+        assert time.monotonic() < end, "timed out"
+        QCoreApplication.processEvents()
+        time.sleep(0.002)
+
+
+def test_one_line_joins_white_space() -> None:
+    assert one_line("a \n b\t c") == "a b c"
+
+
+def test_state_notifies_once_and_only_on_change(probe: Probe) -> None:
+    seen: list[bool] = []
+    probe.busyChanged.connect(lambda: seen.append(probe.busy))
+    probe.busy = False  # the default again: nothing
+    probe.busy = True
+    probe.busy = True
+    probe.busy = False
+    assert seen == [True, False]
+
+
+def test_states_start_at_their_default_and_do_not_share_it(qapp: Any) -> None:
+    one, other = Probe(None), Probe(None)  # type: ignore[arg-type]
+    one.rows = [1]
+    assert (one.title, one.busy, one.rows, other.rows) == ("", False, [1], [])
+
+
+def test_state_is_a_qml_property_that_qml_reads_and_cannot_write(
+    probe: Probe, qapp: Any
+) -> None:
+    engine = QQmlEngine()
+    engine.rootContext().setContextProperty("Probe", probe)
+    component = QQmlComponent(engine)
+    component.setData(
+        b"import QtQml\nQtObject { property bool seen: Probe.busy\n"
+        b"  function poke() { Probe.busy = true } }",
+        QUrl("kit.qml"),
+    )
+    item: QObject = component.create()
+    assert item is not None, component.errorString()
+    assert item.property("seen") is False
+    probe.busy = True
+    assert item.property("seen") is True
+    probe.busy = False
+    item.metaObject().invokeMethod(item, "poke")
+    assert probe.busy is False  # a state is read-only for QML
+
+
+def test_an_action_that_raises_is_refused_and_returns_nothing(probe: Probe) -> None:
+    told: list[tuple] = []
+    probe.refused.connect(lambda *args: told.append(args))
+    assert probe.pick("ab") == "AB"
+    assert probe.pick("") == "none"
+    probe.boom()
+    assert told == [("pick", "invalid", ""), ("boom", "os-error", "disk gone")]
+
+
+def test_an_error_with_a_code_and_a_detail_keeps_them(probe: Probe) -> None:
+    class Coded(Exception):
+        code = "no-manifest"
+        detail = "not\nthere"
+
+    told: list[tuple] = []
+    probe.refused.connect(lambda *args: told.append(args))
+    probe.launch(
+        "k",
+        lambda: 1 / 0,
+        done=lambda _: None,
+        failed=lambda _: (_ for _ in ()).throw(Coded()),
+    )
+    wait_for(lambda: bool(told))
+    assert told == [("k", "no-manifest", "not there")]
+
+
+def test_launch_runs_off_the_gui_thread_and_lands_on_it(probe: Probe) -> None:
+    ran: list[int] = []
+    landed: list[tuple[Any, int]] = []
+    probe.launch(
+        "k",
+        lambda: ran.append(threading.get_ident()) or "result",
+        done=lambda outcome: landed.append((outcome, threading.get_ident())),
+    )
+    wait_for(lambda: bool(landed))
+    assert landed == [("result", threading.get_ident())]
+    assert ran != [threading.get_ident()]
+    assert not probe.launching()
+
+
+def test_the_latest_launch_of_a_key_wins(probe: Probe) -> None:
+    release = threading.Event()
+    landed: list[str] = []
+    probe.launch("k", lambda: release.wait(5) and "first", done=landed.append)
+    probe.launch("k", lambda: "second", done=landed.append)
+    wait_for(lambda: landed == ["second"])
+    release.set()
+    wait_for(lambda: not probe.launching())
+    assert landed == ["second"]
+
+
+def test_launches_of_other_keys_do_not_drop_each_other(probe: Probe) -> None:
+    landed: list[str] = []
+    probe.launch("a", lambda: "a", done=landed.append)
+    probe.launch("b", lambda: "b", done=landed.append)
+    wait_for(lambda: len(landed) == 2)
+    assert sorted(landed) == ["a", "b"]
+
+
+def test_dropped_launches_land_nowhere(probe: Probe) -> None:
+    release = threading.Event()
+    landed: list[str] = []
+    probe.launch("k", lambda: release.wait(5) and "late", done=landed.append)
+    probe.drop_launches()
+    release.set()
+    wait_for(lambda: not probe.launching())
+    assert landed == []
+
+
+def test_a_launch_that_raises_is_refused_under_its_key(probe: Probe) -> None:
+    told: list[tuple] = []
+    probe.refused.connect(lambda *args: told.append(args))
+
+    def work() -> None:
+        raise PermissionError(13, "no way")
+
+    probe.launch("save", work, done=lambda _: None)
+    wait_for(lambda: bool(told))
+    assert told == [("save", "not-writable", "no way")]
+
+
+def test_a_launch_that_raises_goes_to_its_own_failed(probe: Probe) -> None:
+    errors: list[BaseException] = []
+    told: list[tuple] = []
+    probe.refused.connect(lambda *args: told.append(args))
+
+    def work() -> None:
+        raise RuntimeError("bad")
+
+    probe.launch("k", work, done=lambda _: None, failed=errors.append)
+    wait_for(lambda: bool(errors))
+    assert [str(error) for error in errors] == ["bad"] and told == []
+
+
+def test_a_done_that_raises_is_refused_not_lost(probe: Probe) -> None:
+    told: list[tuple] = []
+    probe.refused.connect(lambda *args: told.append(args))
+
+    def done(_: Any) -> None:
+        raise RuntimeError("in  done")
+
+    probe.launch("k", lambda: 1, done=done)
+    wait_for(lambda: bool(told))
+    assert told == [("k", "internal", "in done")]
+
+
+def test_assign_notifies_after_every_value_is_in_place(probe: Probe) -> None:
+    seen: list[tuple[str, bool]] = []
+    probe.titleChanged.connect(lambda: seen.append((probe.title, probe.busy)))
+    probe.assign(title="a", busy=True, rows=[])
+    assert seen == [("a", True)]
+
+
+def test_join_launches_waits_for_the_work_and_names_what_stays(probe: Probe) -> None:
+    gate = threading.Event()
+    probe.launch("slow", gate.wait, lambda _: None)
+    assert probe.join_launches(0.05) == ["slow"]
+    gate.set()
+    assert probe.join_launches(5.0) == []
+
+
+def test_drop_launches_of_some_keys_leaves_the_others(probe: Probe) -> None:
+    landed: list[str] = []
+    probe.launch("a", lambda: "a", landed.append)
+    probe.launch("b", lambda: "b", landed.append)
+    probe.drop_launches("a")
+    wait_for(lambda: not probe.launching())
+    wait_for(lambda: landed == ["b"])
+
+
+def test_a_flying_launch_holds_no_qobject_for_its_thread_to_drop(probe: Probe) -> None:
+    from tests.bridges.test_bridges_bench_notifier import reaches_qobject
+
+    gate = threading.Event()
+    probe.launch("slow", gate.wait, lambda _: probe.rows)
+    jobs = list(probe._flying)
+    assert jobs and not any(reaches_qobject(job.work) for job in jobs)
+    gate.set()
+    wait_for(lambda: not probe.launching())
+
+
+def test_renew_notifies_even_when_the_value_is_equal(probe: Probe) -> None:
+    seen: list[int] = []
+    probe.rowsChanged.connect(lambda: seen.append(1))
+    probe.renew("rows", [])
+    assert seen == [1]

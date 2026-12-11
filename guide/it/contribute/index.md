@@ -134,7 +134,7 @@ flowchart LR
 - L’app importa il core e Qt, mai l’SDK né un plugin.
 - Un plugin importa qualsiasi cosa contenga il suo ambiente, ma di NanoApp soltanto l’SDK.
 
-`tests/test_boundaries.py` legge le istruzioni `import` e, se un confine viene violato, fa fallire la build.
+`tests/rules/test_boundaries.py` legge le istruzioni `import` e, se un confine viene violato, fa fallire la build.
 
 ## Come procede una modifica {#flow}
 

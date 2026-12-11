@@ -10,7 +10,7 @@ and the reading of a cell. `MapBar` paints the colour bar's gradient.
 
 The colour scales are data, here: a perceptual sequential map (viridis) for linear and log, a
 diverging one for the symmetric scale, whose middle is zero. The empty colour is the card's sunken
-surface (`Theme.surfaceSunken`, which `tests/test_map_item.py` checks), light or dark.
+surface (`Theme.surfaceSunken`, which `tests/core/test_map_item.py` checks), light or dark.
 """
 
 from __future__ import annotations

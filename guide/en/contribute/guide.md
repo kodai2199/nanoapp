@@ -22,7 +22,7 @@ and its `nav`; a new page goes into both, in the same place. Pages keep the same
 The tests that guard the same rules:
 
 ```sh
-uv run pytest -q tests/test_guide.py tests/test_retired_names.py
+uv run pytest -q tests/rules/test_guide.py tests/rules/test_retired_names.py
 ```
 
 ## What the check enforces {#checks}
@@ -35,7 +35,7 @@ uv run pytest -q tests/test_guide.py tests/test_retired_names.py
 - Nothing loads from the network. Only a plain link may lead outside; scripts, styles, pictures and fonts come from
   the build itself.
 - Every label marked as the app's is a text of the app ([next section](#ui-names)).
-- No retired name comes back: the check in `tests/test_retired_names.py` searches the guide too, against the
+- No retired name comes back: the check in `tests/rules/test_retired_names.py` searches the guide too, against the
   glossary in `specs/m6_words.html`. A word of a tool that happens to match needs an entry in that test, with the reason.
 
 ## Quote the app's own words {#ui-names}

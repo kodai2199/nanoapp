@@ -11,4 +11,4 @@ else
   py="$RUNNER_TEMP/kept/app-zip/app/bin/python"
   uv pip install --python "$py" pytest pytest-xdist
 fi
-"$py" -m pytest -p no:cacheprovider -q -n 2 tests/test_guide_walk.py tests/test_every_button.py
+"$py" -m pytest -p no:cacheprovider -q -n 2 tests/screens/test_guide_walk.py tests/screens/test_every_button.py

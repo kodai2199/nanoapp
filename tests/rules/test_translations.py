@@ -1,0 +1,115 @@
+"""`scripts/translations.py --check` passes on the repository: the .ts files and the .qm files are current."""
+
+import re
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent.parent
+SCRIPT = REPO / "scripts" / "translations.py"
+
+
+def tools_found() -> bool:
+    return all(
+        (Path(sys.executable).parent / name).is_file() or shutil.which(name)
+        for name in ("pyside6-lupdate", "pyside6-lrelease")
+    )
+
+
+def test_the_translation_files_are_current() -> None:
+    if not tools_found():
+        pytest.skip("pyside6-lupdate or pyside6-lrelease not found")
+    done = subprocess.run(
+        [sys.executable, str(SCRIPT), "--check"],
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+
+
+def test_adding_a_channel_is_worded_with_the_kind_after_a_colon() -> None:
+    """ "Add a %1" takes the kind's label, which keeps its own capitals: Italian says it after a colon."""
+    text = (REPO / "src" / "nanoapp" / "i18n" / "app_it.ts").read_text("utf-8")
+    assert "<translation>Aggiungi: %1</translation>" in text
+    assert "<translation>Aggiungi %1</translation>" not in text
+
+
+SECOND_PERSON = re.compile(
+    r"\b(tu|ti|tuo|tua|tuoi|tue|puoi|vuoi|devi|hai)\b", re.IGNORECASE
+)
+
+
+def italian_translations() -> list[str]:
+    root = ET.parse(REPO / "src" / "nanoapp" / "i18n" / "app_it.ts").getroot()
+    return [
+        text
+        for translation in root.iter("translation")
+        for text in [translation.text or "", *(f.text or "" for f in translation)]
+        if text
+    ]
+
+
+def test_an_italian_count_keeps_its_number_with_its_noun() -> None:
+    """A number and the word after it never part at a line end: a non-breaking space joins them."""
+    found = [text for text in italian_translations() if re.search(r"%n [^\W\d_]", text)]
+    assert found == []
+
+
+def test_the_italian_register_is_impersonal() -> None:
+    """Italian texts never address the user as tu: infinitive for instructions, si for descriptions."""
+    found = [text for text in italian_translations() if SECOND_PERSON.search(text)]
+    assert found == []
+
+
+# A placeholder that opens a sentence is a name the plugin or user chose, of any gender: an adjective or
+# participle right after it ("Frequenza non è valido") cannot agree. A noun before it ("Canale %1 lasciato
+# acceso") says what agrees.
+AGREES_WITH_PLACEHOLDER = re.compile(
+    r"(?:^|[.:;] )%\d (?:non )?(?:(?:è|sono) )?(?!stat[oaie]\b)"
+    r"\w*(?:ato|ata|ati|ate|uto|uta|ito|ita|so|sa|bile|valido|valida)\b"
+)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "%1 non è valido",
+        "%1 è lasciato acceso a %2",
+        "%1 lasciato acceso",
+        "%1 non connesso",
+        "%1 non raggiungibile",
+        "Fermato. %1 è simulato",
+    ],
+)
+def test_the_gendered_wordings_are_what_the_check_catches(text: str) -> None:
+    assert AGREES_WITH_PLACEHOLDER.search(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "%1: valore non valido",
+        "Il canale %1 è lasciato acceso a %2",
+        "Canale %1 lasciato acceso",
+        "Nessuna connessione con %1",
+        "%1 non è su questo PC",
+        "%1 è un canale in un esperimento",
+        "Il progetto è stato chiuso e la misura %1 è stata abbandonata.",
+    ],
+)
+def test_the_neutral_wordings_pass_the_check(text: str) -> None:
+    assert not AGREES_WITH_PLACEHOLDER.search(text)
+
+
+def test_no_italian_text_agrees_an_adjective_with_a_placeholder() -> None:
+    """A label may be feminine ("Frequenza", "Tensione di drain Vds"): no "%1 non è valido"."""
+    found = [
+        text for text in italian_translations() if AGREES_WITH_PLACEHOLDER.search(text)
+    ]
+    assert found == []

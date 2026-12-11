@@ -1994,13 +1994,12 @@ class Runner:
                 detail=[f"{self._settings.stop_grace:g}"],
             )
         else:
-            sentence = (
-                f"The experiment's process ended unexpectedly (exit code {code})."
-            )
+            noun = "analysis" if run.inputs is not None else "experiment"
+            sentence = f"The {noun}'s process ended unexpectedly (exit code {code})."
             lines = " / ".join(tail)
             if tail:
                 sentence += " Its last lines: " + lines
-            text = Coded(sentence, "worker-exited", detail=[str(code), lines])
+            text = Coded(sentence, "worker-exited", detail=[str(code), lines, noun])
         self._actor.send(WorkerExited(run.id, code, text))
 
     def _notice_state(
@@ -2700,6 +2699,6 @@ def _describe(error: Mapping) -> str:
     """One line for an error the experiment (or the runner) reported as data."""
     kind, message = error.get("type"), error.get("message")
     text = f"{kind}: {message}" if kind else str(message or "")
-    if error.get("file"):
-        text += f" ({error['file']}, line {error.get('line')})"
+    if error.get("file"):  # the file's name, not where it lies on this machine
+        text += f" ({Path(str(error['file'])).name}, line {error.get('line')})"
     return text

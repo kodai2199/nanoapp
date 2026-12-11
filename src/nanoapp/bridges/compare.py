@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from nanoapp_core import compare as core_compare
+from nanoapp_core.errors import Refused
 from nanoapp_core.datafolder import is_run, name_parts_of
 from nanoapp_core.record import RUN_FILE, RecordFormatError, read_record
 from nanoapp_core.jsonio import read_json
@@ -126,14 +127,20 @@ def _write_csv(comparison: core_compare.Comparison, folder: Path) -> list[str]:
 
 def _code_of(error: BaseException) -> str:
     if (
-        type(error).__name__ == "Refused"
-    ):  # the core says why in a sentence (a run still recording)
-        return "refused"
+        isinstance(error, Refused) and error.code
+    ):  # the core's own code (a run still recording)
+        return str(error.code)
     if isinstance(error, RecordFormatError):
         return "other-format"
     if isinstance(error, FileNotFoundError):
         return "not-found"
     return "unreadable"
+
+
+def _detail_of(error: BaseException) -> str:
+    if isinstance(error, Refused) and isinstance(error.detail, dict):
+        return str(error.detail.get("run", ""))  # the run the core named
+    return one_line(error)
 
 
 class Compare(Bridge):
@@ -282,7 +289,7 @@ class Compare(Bridge):
             return
         self._folders = []
         self.runsChanged.emit()
-        refuse(_code_of(error), one_line(error))
+        refuse(_code_of(error), _detail_of(error))
 
     def _build(
         self, plot: core_compare.ComparedPlot, labels: Mapping[str, object]

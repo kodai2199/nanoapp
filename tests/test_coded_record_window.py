@@ -12,6 +12,7 @@ from PySide6.QtGui import QGuiApplication
 from tests.item_walk import checked, walk
 from tests.runs_screen_support import Make, RunsScreen
 from tests.runs_support import make_record_run, stamp
+from tests.test_analysis_review_fixes import edit_record
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -184,4 +185,36 @@ def test_a_crashed_worker_is_worded_from_its_code(runs_screen: Make) -> None:
     say(screen, "it")
     assert screen.prop("runResult", "text") == (
         "Fallita: Il processo dell’esperimento si è interrotto all’improvviso (codice di uscita 3)."
+    )
+
+
+def test_a_crashed_analysis_is_worded_from_its_code(runs_screen: Make) -> None:
+    sentence = "The analysis's process ended unexpectedly (exit code 3)."
+
+    def written_analysis(project: Path) -> None:
+        make_record_run(
+            project / "ana",
+            started=stamp(0),
+            name="Breaks",
+            sample="",
+            state="failed",
+            error=sentence,
+            error_code="worker-exited",
+            error_facts={"detail": ["3", "", "analysis"]},
+            log=(("error", "core", sentence),),
+        )
+        edit_record(
+            project / "ana",
+            lambda d: d["made_by"].update(
+                kind="analysis", plugin="means", entry="means:breaks"
+            ),
+        )
+
+    screen = runs_screen(written_analysis)
+    screen.open_run("ana")
+    screen.wait(lambda: screen.items("runResult"), "the result line")
+    assert screen.prop("runResult", "text") == f"Failed: {sentence}"
+    say(screen, "it")
+    assert screen.prop("runResult", "text") == (
+        "Fallita: Il processo dell’analisi si è interrotto all’improvviso (codice di uscita 3)."
     )

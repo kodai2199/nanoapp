@@ -27,7 +27,7 @@ mobility needs the channel length, the width and the oxide capacitance.
 
 Select one or more runs, or open one, and press <kbd>Shift A</kbd>; or choose **Analyse…**{.ui} in the run's menu or on the
 open run. (<kbd>A</kbd> alone switches **This project**{.ui} and **All projects**{.ui}.) A run that is still measuring is
-refused.
+refused (see [An analysis or a comparison is refused](problems.md#analysis-problems)).
 
 A list opens with **Search the analyses**{.ui} ready:
 
@@ -67,7 +67,7 @@ muted, tagged **In the trash**{.ui} or **Not found**{.ui}. The runs it read show
 as links, then `and 3 more`.
 
 If the analysis fails or is stopped, the result is kept with that ending (**Failed**{.ui} or **Stopped**{.ui}) and the log
-says why.
+says why, and the form quotes the plugin's own words apart.
 
 ## Compare runs {#compare}
 

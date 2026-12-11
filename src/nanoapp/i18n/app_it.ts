@@ -190,8 +190,82 @@
         </translation>
     </message>
     <message>
+        <source>“%1” is still being recorded; analyse it once it has finished.</source>
+        <translation>“%1” è ancora in registrazione: analizzarla a registrazione conclusa.</translation>
+    </message>
+    <message>
+        <source>No run was given to analyse.</source>
+        <translation>Nessuna misura da analizzare.</translation>
+    </message>
+    <message numerus="yes">
+        <source>“%1” needs at least %n run(s).</source>
+        <translation>
+            <numerusform>“%1” richiede almeno %n&#xa0;misura.</numerusform>
+            <numerusform>“%1” richiede almeno %n&#xa0;misure.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>“%1” takes at most %n run(s).</source>
+        <translation>
+            <numerusform>“%1” accetta al massimo %n&#xa0;misura.</numerusform>
+            <numerusform>“%1” accetta al massimo %n&#xa0;misure.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>“%1” needs a column in %2 for “%3” in every run.</source>
+        <translation>“%1” richiede una colonna in %2 per “%3” in ogni misura.</translation>
+    </message>
+    <message>
+        <source>“%1” needs a column without unit for “%2” in every run.</source>
+        <translation>“%1” richiede una colonna senza unità per “%2” in ogni misura.</translation>
+    </message>
+    <message>
+        <source>The analysis has no input “%1”; its inputs are: %2.</source>
+        <translation>L’analisi non ha l’ingresso “%1”: gli ingressi sono %2.</translation>
+    </message>
+    <message>
+        <source>No column was chosen for “%1”.</source>
+        <translation>Non è stata scelta nessuna colonna per “%1”.</translation>
+    </message>
+    <message>
+        <source>In “%1” the column “%2” is in %3, but the analysis needs %4.</source>
+        <translation>In “%1” la colonna “%2” è in %3, ma l’analisi richiede %4.</translation>
+    </message>
+    <message>
+        <source>no unit</source>
+        <translation>senza unità</translation>
+    </message>
+    <message>
+        <source>“%1” has no column “%2”.</source>
+        <translation>“%1” non ha la colonna “%2”.</translation>
+    </message>
+    <message>
+        <source>In “%1” the column “%2” holds text, not numbers.</source>
+        <translation>In “%1” la colonna “%2” contiene testo, non numeri.</translation>
+    </message>
+    <message>
+        <source>The column “%1” is not in the table.</source>
+        <translation>La colonna “%1” non è nella tabella.</translation>
+    </message>
+    <message>
+        <source>A run was written by a version of NanoApp that this one cannot read.</source>
+        <translation>Una misura è stata scritta da una versione di NanoApp che questa non sa leggere.</translation>
+    </message>
+    <message>
+        <source>A run could not be read.</source>
+        <translation>Non si è potuta leggere una misura.</translation>
+    </message>
+    <message>
+        <source>The reader</source>
+        <translation>Il lettore</translation>
+    </message>
+    <message>
         <source>One of the runs is not there any more.</source>
         <translation>Una delle misure non c’è più.</translation>
+    </message>
+    <message>
+        <source>“%1” is not there any more.</source>
+        <translation>“%1” non c’è più.</translation>
     </message>
     <message>
         <source>This analysis does not fit these runs.</source>
@@ -230,8 +304,12 @@
         <translation>Qualcosa è andato storto dentro NanoApp.</translation>
     </message>
     <message>
-        <source>The analysis failed: %1</source>
-        <translation>L’analisi è fallita: %1</translation>
+        <source>The analysis failed.</source>
+        <translation>L’analisi è fallita.</translation>
+    </message>
+    <message>
+        <source>The plugin</source>
+        <translation>Il plugin</translation>
     </message>
     <message>
         <source>choose a column</source>
@@ -1682,6 +1760,10 @@
     <message>
         <source>The bench is busy</source>
         <translation>Il banco di misura è occupato</translation>
+    </message>
+    <message>
+        <source>The analysis&apos;s process ended unexpectedly (exit code %1).</source>
+        <translation>Il processo dell’analisi si è interrotto all’improvviso (codice di uscita %1).</translation>
     </message>
     <message>
         <source>The experiment&apos;s process ended unexpectedly (exit code %1).</source>
@@ -4999,7 +5081,7 @@
     </message>
     <message>
         <source>it was written by another development version of NanoApp</source>
-        <translation>è stata scritta da un&apos;altra versione di sviluppo di NanoApp</translation>
+        <translation>è stata scritta da un’altra versione di sviluppo di NanoApp</translation>
     </message>
     <message>
         <source>it is still being measured</source>
@@ -5054,6 +5136,14 @@
         <translation>queste misure non hanno nessun grafico in comune</translation>
     </message>
     <message>
+        <source>run %1 is still being recorded; compare it once it has finished</source>
+        <translation>la misura %1 è ancora in registrazione: confrontarla a registrazione conclusa</translation>
+    </message>
+    <message>
+        <source>a run is still being recorded; compare it once it has finished</source>
+        <translation>una misura è ancora in registrazione: confrontarla a registrazione conclusa</translation>
+    </message>
+    <message>
         <source>it is being written</source>
         <translation>è in corso di scrittura</translation>
     </message>
@@ -5075,7 +5165,7 @@
     </message>
     <message>
         <source>The run was written by another development version of NanoApp.</source>
-        <translation>La misura è stata scritta da un&apos;altra versione di sviluppo di NanoApp.</translation>
+        <translation>La misura è stata scritta da un’altra versione di sviluppo di NanoApp.</translation>
     </message>
     <message>
         <source>The folder cannot be written to.</source>

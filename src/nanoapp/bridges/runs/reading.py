@@ -419,6 +419,17 @@ def _read_opened(
         if error
         else "",
         **({"reasonCode": reason, "reasonFacts": facts} if reason else {}),
+        # the error is the plugin's own text (its log line says so), not the core's: set only then
+        **(
+            {"errorByPlugin": True}
+            if any(
+                line.get("level") == "error"
+                and line.get("source") == "experiment"
+                and line.get("message") == str(record.get("error") or "")
+                for line in lines
+            )
+            else {}
+        ),
         "parameters": parameters,
         "kind": found.kind,
         "roles": _roles(record, without),

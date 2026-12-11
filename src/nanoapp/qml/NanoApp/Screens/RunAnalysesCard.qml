@@ -21,7 +21,9 @@ AppCard {
     Repeater {
         model: root.analyses.slice(0, root.shown)
 
-        RowLayout {
+        // A row wraps when the card is narrow: the name keeps its room (it elides only when alone on its line
+        // it is still too long) and the time and the chip go to the next line.
+        Flow {
             id: row
             required property var modelData
             objectName: "analysisRow"
@@ -30,21 +32,21 @@ AppCard {
             Layout.minimumWidth: 0
 
             AppButton {
+                id: nameButton
                 objectName: "analysisOpen"
                 text: (row.modelData.name ?? "") !== "" ? row.modelData.name : row.modelData.title
                 variant: "quiet"
                 elide: Text.ElideMiddle
                 small: true
-                Layout.maximumWidth: parent.width * 0.6
+                width: Math.min(implicitWidth, row.width)
                 onClicked: root.openRequested(row.modelData.folder)
             }
             AppLabel {
                 objectName: "analysisWhen"
                 text: Format.when(row.modelData.when, Language.language)
                 role: "muted"
-            }
-            Item {
-                Layout.fillWidth: true
+                height: nameButton.height
+                verticalAlignment: Text.AlignVCenter
             }
             AppTag {
                 objectName: "analysisEnding"

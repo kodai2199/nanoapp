@@ -301,7 +301,9 @@ def compare(
         if run.record.get("state") == "running":
             label = run.record.get("name") or run.record.get("run") or "a run"
             raise Refused(
-                f"Run '{label}' is still being recorded; compare it once it has finished."
+                f"Run '{label}' is still being recorded; compare it once it has finished.",
+                "still-recording",
+                {"run": str(label)},
             )
     labels = legend(runs, parameter_labels, shown, run_names)
     tables = [run.table() for run in runs]

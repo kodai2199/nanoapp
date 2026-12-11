@@ -96,7 +96,9 @@ def test_an_analysis_that_ends_in_error_says_so_under_the_form(
     open_form(screen)
     screen.shown.bridges.analyses.finished.emit("", "error", "boom")
     screen.wait(lambda: form(screen).property("error") != "", "the error")
-    assert form(screen).property("error") == "The analysis failed: boom"
+    assert (
+        form(screen).property("error") == "The analysis failed. The plugin says: “boom”"
+    )
 
 
 def test_a_refused_offer_says_why_instead_of_no_analysis(
@@ -109,6 +111,20 @@ def test_a_refused_offer_says_why_instead_of_no_analysis(
     screen.wait(lambda: sheet(screen).property("error") != "", "the refusal")
     assert screen.find("analyseError").property("visible")
     assert not screen.find("analyseEmpty").property("visible")
+
+
+def test_a_choice_the_form_refuses_leaves_the_sheet_open_with_the_reason(
+    runs_screen: Make,
+    lab: None,
+) -> None:
+    screen = runs_screen(world)
+    ask(screen)
+    screen.wait(lambda: sheet(screen).property("entries"), "the analyses")
+    shutil.rmtree(screen.rows()[0]["folder"])  # gone after the list was drawn
+    screen.key(Qt.Key.Key_Return)
+    screen.wait(lambda: sheet(screen).property("error") != "", "the reason")
+    assert sheet(screen).property("opened")
+    assert screen.find("analyseError").property("visible")
 
 
 def test_leaving_the_comparison_lets_the_bridge_go_of_it(runs_screen: Make) -> None:

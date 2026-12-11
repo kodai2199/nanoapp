@@ -12,7 +12,7 @@ import NanoApp.Theme
 // keyboard (Up and Down, with Shift for a range, Ctrl+A for all) and copied with Ctrl+C: the view only says
 // `copy(text)`, the caller owns the clipboard. Only the lines on screen have items, so 10,000 lines are cheap.
 // `wording` (a function of a line's model, giving its text) says the words of a line from the roles beyond those
-// four (`key`, `args`: a model may have them); the line shown and the line copied take it.
+// four (`key`, `args`: a model may have them); the line shown and the line copied take it. A long line wraps: it is never cut.
 Item {
     id: root
 
@@ -137,7 +137,7 @@ Item {
             readonly property bool chosen: root.selFrom >= 0 && index >= root.selFrom && index <= root.selTo
 
             width: ListView.view.width
-            height: root.lineHeight
+            height: Math.max(root.lineHeight, body.implicitHeight + Theme.space1)  // a long line wraps: its cause is read whole
             color: chosen ? Theme.surfaceSelected : Theme.clear
 
             Row {
@@ -149,7 +149,7 @@ Item {
                 Text {
                     id: when
 
-                    anchors.verticalCenter: parent.verticalCenter
+                    y: Theme.space1 / 2
                     text: line.time
                     color: Theme.textMuted
                     font.family: Theme.fontFamily
@@ -157,11 +157,12 @@ Item {
                     font.features: Theme.tabularDigits
                 }
                 Text {
+                    id: body
                     objectName: "lineText"
-                    anchors.verticalCenter: parent.verticalCenter
+                    y: Theme.space1 / 2
                     width: Math.max(0, parent.width - when.width - parent.spacing)
                     text: (line.source !== "" ? line.source + ": " : "") + root.words(line.model)
-                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
                     color: line.level === "error" ? Theme.danger
                         : line.level === "warning" ? Theme.warning : Theme.text
                     font.family: Theme.fontFamily

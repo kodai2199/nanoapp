@@ -128,7 +128,7 @@ ColumnLayout {
         objectName: "pluginsMessage"
         visible: root.notice === "" && (Plugins.message.code ?? "") !== ""
         tone: "error"
-        text: SettingsWords.pluginMessage(Plugins.message)
+        text: SettingsWords.pluginBanner(Plugins.message, Plugins.items)
         Layout.fillWidth: true
     }
 

@@ -19,13 +19,14 @@ from nanoapp_sdk.transport.protocol import RemoteError
 from nanoapp_core import environments, plugins
 from nanoapp_core.bench import Bench, Instrument
 from nanoapp_core.environments import EnvironmentProblem
-from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
+from nanoapp_core.plugins import Coded, Plugin, PluginEntry, PluginNotFound
 from nanoapp_core.service import Service
 from nanoapp_core.worker import (
     WorkerDied,
     WorkerProcess,
     WorkerRefused,
     WorkerTimeout,
+    said,
     worker_command,
 )
 
@@ -71,11 +72,13 @@ class Status:
 
 
 class InstrumentLost(Exception):
-    """The instrument is not connected, or stopped answering; `name` says which."""
+    """The instrument is not connected, or stopped answering; `name` says which. `reason` is why
+    (a `plugins.Coded` when it has a code and facts, else a sentence), or None."""
 
-    def __init__(self, name: str, message: str):
+    def __init__(self, name: str, message: str, reason: str | None = None):
         super().__init__(message)
         self.name = name
+        self.reason = reason
 
 
 class InstrumentBusy(Exception):
@@ -534,7 +537,11 @@ class Instruments:
                 )
             except WorkerTimeout:
                 raise _Failed(
-                    f"no answer within {instrument.connect_timeout:g} s"
+                    Coded(
+                        f"no answer within {instrument.connect_timeout:g} s",
+                        "connect-timeout",
+                        seconds=instrument.connect_timeout,
+                    )
                 ) from None
             self._open_or_fail(attempt)
         except _Cancelled:
@@ -552,11 +559,23 @@ class Instruments:
             WorkerDied,
             WorkerRefused,
             WorkerTimeout,
-            RemoteError,
         ) as exc:
-            return self._failed(slot, conn, str(exc))
+            return self._failed(slot, conn, said(exc))
+        except RemoteError as exc:  # the driver's own words
+            return self._failed(
+                slot, conn, Coded(str(exc), "driver-said", detail=exc.message)
+            )
         except Exception as exc:
-            return self._failed(slot, conn, f"{type(exc).__name__}: {exc}")
+            return self._failed(
+                slot,
+                conn,
+                Coded(
+                    f"{type(exc).__name__}: {exc}",
+                    "unexpected",
+                    type=type(exc).__name__,
+                    detail=str(exc),
+                ),
+            )
         identity = answer.get("identity") if isinstance(answer, dict) else None
         with self._lock:
             slot.next_check = time.monotonic() + instrument.check_every
@@ -572,7 +591,7 @@ class Instruments:
 
     def _open_or_fail(self, attempt: _Attempt) -> None:
         if self._closed:
-            raise _Failed("the instruments are being closed")
+            raise _Failed(Coded("the instruments are being closed", "closing"))
         if attempt.cancelled:
             raise _Cancelled()
 
@@ -617,7 +636,9 @@ class Instruments:
         with slot.op:
             conn = self._connected(slot)
             if conn is None:
-                raise InstrumentLost(name, self._not_connected(slot))
+                raise InstrumentLost(
+                    name, self._not_connected(slot), self._peek(slot).reason
+                )
             if timeout is None and quiet is None:
                 timeout = slot.instrument.call_timeout
             try:
@@ -625,10 +646,10 @@ class Instruments:
                     method, timeout=timeout, quiet=quiet, **params
                 )
             except (WorkerTimeout, WorkerDied) as exc:
-                reason = str(exc)
+                reason = said(exc)
                 self._lost(slot, conn, reason)
                 raise InstrumentLost(
-                    name, f"Instrument {name} stopped answering: {reason}"
+                    name, f"Instrument {name} stopped answering: {reason}", reason
                 ) from exc
             with self._lock:
                 slot.next_check = time.monotonic() + slot.instrument.check_every
@@ -682,10 +703,16 @@ class Instruments:
             if slot.status.state is not State.CONNECTED:
                 return
             conn.closing = True
-        reason = f"the worker process ended (exit code {code})"
+        text = f"the worker process ended (exit code {code})"
         tail = conn.worker.stderr_tail()
         if tail:
-            reason += f"; it last wrote: {tail[-1]}"
+            text += f"; it last wrote: {tail[-1]}"
+        reason = Coded(
+            text,
+            "process-ended",
+            exit_code=code,
+            last=tail[-1] if tail else "",
+        )
         self._change(slot, State.NOT_RESPONDING, reason)
 
     # the idle check
@@ -786,11 +813,27 @@ class Instruments:
             try:
                 conn.worker.request("identify", timeout=limit)
             except WorkerTimeout:
-                self._lost(slot, conn, f"no answer to identify within {limit:g} s")
+                self._lost(
+                    slot,
+                    conn,
+                    Coded(
+                        f"no answer to identify within {limit:g} s",
+                        "identify-timeout",
+                        seconds=limit,
+                    ),
+                )
             except WorkerDied as exc:
-                self._lost(slot, conn, str(exc))
+                self._lost(slot, conn, said(exc))
             except RemoteError as exc:
-                self._lost(slot, conn, f"identify failed: {exc.message}")
+                self._lost(
+                    slot,
+                    conn,
+                    Coded(
+                        f"identify failed: {exc.message}",
+                        "identify-failed",
+                        detail=exc.message,
+                    ),
+                )
             else:
                 with self._lock:
                     slot.next_check = time.monotonic() + slot.instrument.check_every

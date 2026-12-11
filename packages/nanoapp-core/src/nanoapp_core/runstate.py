@@ -153,7 +153,9 @@ class RunStatus:
     outcome: RunState | None = None  # the final state, once the body ended
     error: str | None = None
     overdue: bool = False  # the experiment ignored Stop and was killed
-    lost: str | None = None  # an instrument was lost (the first one's text)
+    lost: str | None = (
+        None  # an instrument was lost (the first one's text, kept as given)
+    )
     routed: frozenset[str] = frozenset()  # instruments an instrument call was sent to
     never_started: bool = False
     safe: bool | None = None
@@ -451,7 +453,7 @@ class GraceOver(Event):
 @dataclass(frozen=True)
 class InstrumentLost(Event):
     run: str
-    why: str
+    why: str  # a `plugins.Coded` from the runner: its code and facts reach the ending
 
 
 @dataclass(frozen=True)

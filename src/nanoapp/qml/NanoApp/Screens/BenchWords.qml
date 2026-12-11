@@ -466,14 +466,19 @@ QtObject {
         case "open-failed":
             return qsTr("The bench could not be opened: %1").arg(item.detail[0])
         case "run-refused":
-            return qsTr("%1 refused to start: %2").arg(item.detail[0]).arg(item.detail[1])
+            return qsTr("%1 refused to start: %2").arg(item.detail[0]).arg(detailText(item))
         case "set-failed":
-            return qsTr("%1 could not be set: %2").arg(item.detail[0]).arg(item.detail[1])
+            return qsTr("%1 could not be set: %2").arg(item.detail[0]).arg(detailText(item))
         case "thread-failed":
             return qsTr("%1 stopped answering: %2").arg(item.detail[0]).arg(item.detail[1])
         default:
             return qsTr("Something went wrong: %1").arg(item.detail.join(" "))
         }
+    }
+
+    // The last words of a bench problem (what a worker or an instrument said), in the app's language.
+    function detailText(item) {
+        return SettingsWords.problemText({ problem: item.detail[item.detail.length - 1], problemCode: item.reasonCode, problemFacts: item.reasonFacts })
     }
 
     // A channel that could not be made safe, for the leaving sheet.
@@ -489,8 +494,8 @@ QtObject {
             return item.detail !== "" ? qsTr("The outputs could not be brought to zero: %1").arg(item.detail) : qsTr("The outputs could not be brought to zero")
         if (item.reason === "did not finish in time")
             return qsTr("%1 did not reach zero in time").arg(roleNameOf(roles, item.role))
-        // The driver's own words follow, as it wrote them.
-        return item.reason !== "" ? qsTr("%1 could not be brought to zero: %2").arg(roleNameOf(roles, item.role)).arg(item.reason) : qsTr("%1 could not be brought to zero").arg(roleNameOf(roles, item.role))
+        // The driver's own words follow, as it wrote them; the worker's, in the app's language.
+        return item.reason !== "" ? qsTr("%1 could not be brought to zero: %2").arg(roleNameOf(roles, item.role)).arg(reasonText(item)) : qsTr("%1 could not be brought to zero").arg(roleNameOf(roles, item.role))
     }
 
     // The right side of the status line: the instruments in use, then the roles that work without limits.

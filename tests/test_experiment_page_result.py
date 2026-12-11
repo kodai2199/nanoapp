@@ -576,7 +576,7 @@ def test_a_fact_time_is_shown_as_a_clock_and_a_new_code_as_it_is(
         ("en", "outputs at zero · gate not kept on, brought to zero · 47 points saved"),
         (
             "it",
-            "uscite a zero · canale gate non lasciato acceso, portato a zero · 47 punti salvati",
+            "uscite a zero · canale gate non lasciato acceso, portato a zero · 47\u00a0punti salvati",
         ),
     ],
 )
@@ -601,7 +601,7 @@ def test_a_failed_run_says_the_kept_channel_it_brought_to_zero(
         ("en", "outputs at zero · gate not kept on, brought to zero · 47 points saved"),
         (
             "it",
-            "uscite a zero · canale gate non lasciato acceso, portato a zero · 47 punti salvati",
+            "uscite a zero · canale gate non lasciato acceso, portato a zero · 47\u00a0punti salvati",
         ),
     ],
 )

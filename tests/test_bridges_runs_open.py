@@ -54,6 +54,7 @@ def test_an_opened_run_tells_what_the_record_and_the_table_hold(rig) -> None:
         "duration": "01:04",
         "safe": True,
         "notSafe": [],
+        "notSafeWhy": [],
         "error": "",
         "errorDetail": "",
         "parameters": [
@@ -193,6 +194,34 @@ def test_an_error_has_a_sentence_and_details_with_the_last_log_lines(rig) -> Non
     ]
     assert "in sweep.py, line 9" in opened["errorDetail"]
     assert "step 7" in opened["errorDetail"] and "step 2" not in opened["errorDetail"]
+
+
+def test_a_not_safe_text_has_the_code_and_facts_its_log_line_kept(rig) -> None:
+    said = {"detail": "stuck", "role": "gate", "where": "m:a"}
+    project, _ = opened_rig(
+        rig,
+        state="failed",
+        safe=False,
+        not_safe=("gate (m:a): stuck", "m: plain"),
+        log=(
+            (
+                "info",
+                "core",
+                "m: could not be brought to its safe state: gate (m:a): stuck",
+                "not-safe",
+                {
+                    "name": "m",
+                    "problem": "gate (m:a): stuck",
+                    "problemCode": "driver-said",
+                    "problemFacts": said,
+                },
+            ),
+        ),
+    )
+    assert project.runs.opened["notSafeWhy"] == [
+        {"code": "driver-said", "facts": said},
+        {"code": "", "facts": {}},
+    ]
 
 
 def test_simulated_and_no_limits_show_in_the_tags_and_the_roles(rig) -> None:

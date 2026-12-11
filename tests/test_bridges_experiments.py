@@ -212,12 +212,12 @@ def test_a_failed_build_is_a_refusal_with_the_cores_code_and_sentence(
 
     monkeypatch.setattr(environments, "ensure", ensure)
     open_project(run_set)
-    seen = collect_pairs(run_set.experiments.refused, 3)
+    seen = collect_pairs(run_set.experiments.prepareFailed, 3)
     run_set.experiments.prepare("plug:mod:exp")
     until(lambda: seen, what="the refusal")
     assert seen == [
-        ("prepare", "build-failed", "error: no\nsuch thing")
-    ]  # the tool's words only
+        ("plug", "build-failed", "error: no\nsuch thing")
+    ]  # the plugin, and the tool's words only
     assert not run_set.experiments.offers[0]["preparing"]
 
 
@@ -348,7 +348,9 @@ def test_a_build_that_ran_out_of_time_is_told_as_a_timeout(
 
     monkeypatch.setattr(environments, "ensure", ensure)
     open_project(run_set)
-    seen = collect_pairs(run_set.experiments.refused, 3)
+    seen = collect_pairs(run_set.experiments.prepareFailed, 3)
     run_set.experiments.prepare("plug:mod:exp")
     until(lambda: seen, what="the refusal")
-    assert seen == [("prepare", "build-timeout", "downloading")]
+    assert seen == [
+        ("plug", "build-timeout", "downloading")
+    ]  # the plugin, the cause, uv's words

@@ -329,8 +329,8 @@
     <message numerus="yes">
         <source>+%n more</source>
         <translation>
-            <numerusform>+%n altra</numerusform>
-            <numerusform>+%n altre</numerusform>
+            <numerusform>+%n&#xa0;altra</numerusform>
+            <numerusform>+%n&#xa0;altre</numerusform>
         </translation>
     </message>
 </context>
@@ -381,8 +381,8 @@
     <message numerus="yes">
         <source>%n cell(s) not above zero, shown grey</source>
         <translation>
-            <numerusform>%n cella non sopra zero, mostrata in grigio</numerusform>
-            <numerusform>%n celle non sopra zero, mostrate in grigio</numerusform>
+            <numerusform>%n&#xa0;cella non sopra zero, mostrata in grigio</numerusform>
+            <numerusform>%n&#xa0;celle non sopra zero, mostrate in grigio</numerusform>
         </translation>
     </message>
     <message>
@@ -1946,30 +1946,6 @@
         <translation>Quel plugin è in modifica nelle Impostazioni; riprovare quando ha finito</translation>
     </message>
     <message>
-        <source>The plugin cannot be prepared: uv is not installed</source>
-        <translation>Il plugin non si può preparare: uv non è installato</translation>
-    </message>
-    <message>
-        <source>The plugin cannot be prepared: its lock file is out of date</source>
-        <translation>Il plugin non si può preparare: il file di blocco non è aggiornato</translation>
-    </message>
-    <message>
-        <source>The plugin cannot be prepared: it has no lock file</source>
-        <translation>Il plugin non si può preparare: non ha un file di blocco</translation>
-    </message>
-    <message>
-        <source>The plugin could not be prepared</source>
-        <translation>Non è stato possibile preparare il plugin</translation>
-    </message>
-    <message>
-        <source>uv</source>
-        <translation>uv</translation>
-    </message>
-    <message>
-        <source>The plugin could not be prepared: it took too long</source>
-        <translation>Non è stato possibile preparare il plugin: l’operazione è durata troppo</translation>
-    </message>
-    <message>
         <source>Something went wrong: %1</source>
         <translation>Qualcosa è andato storto: %1</translation>
     </message>
@@ -2332,6 +2308,27 @@
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
     </message>
+    <message numerus="yes">
+        <source>%n plugin(s) need their manifest synced</source>
+        <translation>
+            <numerusform>%n&#xa0;plugin ha il manifesto da sincronizzare</numerusform>
+            <numerusform>%n&#xa0;plugin hanno il manifesto da sincronizzare</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n plugin(s) found twice</source>
+        <translation>
+            <numerusform>%n&#xa0;plugin è presente due volte</numerusform>
+            <numerusform>%n&#xa0;plugin sono presenti due volte</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n plugin(s) cannot be used</source>
+        <translation>
+            <numerusform>%n&#xa0;plugin non si può usare</numerusform>
+            <numerusform>%n&#xa0;plugin non si possono usare</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Experiments come in plugins: put them in %1.</source>
         <translation>Gli esperimenti arrivano con i plugin: metterli in %1.</translation>
@@ -2363,6 +2360,10 @@
     <message>
         <source>That experiment is not there any more: refresh</source>
         <translation>Quell&apos;esperimento non c&apos;è più: aggiornare</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” could not be prepared. %2</source>
+        <translation>Il plugin “%1” non si è potuto preparare. %2</translation>
     </message>
     <message>
         <source>Take off</source>
@@ -2419,8 +2420,8 @@
     <message numerus="yes">
         <source>and %n more</source>
         <translation>
-            <numerusform>e %n riga in più</numerusform>
-            <numerusform>e %n righe in più</numerusform>
+            <numerusform>e %n&#xa0;riga in più</numerusform>
+            <numerusform>e %n&#xa0;righe in più</numerusform>
         </translation>
     </message>
     <message>
@@ -4999,8 +5000,8 @@
     <message numerus="yes">
         <source>%n point(s) saved</source>
         <translation>
-            <numerusform>%n punto salvato</numerusform>
-            <numerusform>%n punti salvati</numerusform>
+            <numerusform>%n&#xa0;punto salvato</numerusform>
+            <numerusform>%n&#xa0;punti salvati</numerusform>
         </translation>
     </message>
     <message>
@@ -5280,6 +5281,14 @@
         <source>%1 kept on</source>
         <comment>in the middle of a line</comment>
         <translation>canale %1 lasciato acceso</translation>
+    </message>
+    <message>
+        <source>%1 (%2): %3</source>
+        <translation>%1 (%2): %3</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
     </message>
     <message>
         <source>State: %1</source>
@@ -5658,8 +5667,8 @@
     <message numerus="yes">
         <source>%n runs, holding between them</source>
         <translation>
-            <numerusform>%n misura, con un’attesa tra l’una e l’altra</numerusform>
-            <numerusform>%n misure, con un’attesa tra l’una e l’altra</numerusform>
+            <numerusform>%n&#xa0;misura, con un’attesa tra l’una e l’altra</numerusform>
+            <numerusform>%n&#xa0;misure, con un’attesa tra l’una e l’altra</numerusform>
         </translation>
     </message>
     <message>
@@ -5864,8 +5873,8 @@
     <message numerus="yes">
         <source>%n plugin</source>
         <translation>
-            <numerusform>%n plugin</numerusform>
-            <numerusform>%n plugin</numerusform>
+            <numerusform>%n&#xa0;plugin</numerusform>
+            <numerusform>%n&#xa0;plugin</numerusform>
         </translation>
     </message>
     <message>
@@ -6098,6 +6107,10 @@
         <translation>%1 riporta: “%2”</translation>
     </message>
     <message>
+        <source>(exit code %1)</source>
+        <translation>(codice di uscita %1)</translation>
+    </message>
+    <message>
         <source>Its manifest cannot be read.</source>
         <translation>Il manifesto non si può leggere.</translation>
     </message>
@@ -6120,6 +6133,58 @@
     <message>
         <source>no system</source>
         <translation>nessun sistema</translation>
+    </message>
+    <message>
+        <source>The system</source>
+        <translation>Il sistema</translation>
+    </message>
+    <message>
+        <source>The plugin’s environment was built with an older SDK (it speaks protocol %1, this app speaks %2). Prepare the plugin again to rebuild it.</source>
+        <translation>L’ambiente del plugin è stato costruito con un SDK più vecchio (parla il protocollo %1, quest’app il %2). Il plugin va preparato di nuovo per ricostruirlo.</translation>
+    </message>
+    <message>
+        <source>The reader</source>
+        <translation>Il lettore</translation>
+    </message>
+    <message>
+        <source>The manifest of “%1” no longer matches its code (differs in: %2). Run “python -m nanoapp_sdk sync” in %3.</source>
+        <translation>Il manifesto di “%1” non corrisponde più al suo codice (differisce in: %2). Va eseguito “python -m nanoapp_sdk sync” in %3.</translation>
+    </message>
+    <message>
+        <source>Its last line: “%1”</source>
+        <translation>Ultima riga: “%1”</translation>
+    </message>
+    <message>
+        <source>Nothing answered within %1 s.</source>
+        <translation>Nessuna risposta entro %1 s.</translation>
+    </message>
+    <message>
+        <source>It did not answer its check within %1 s.</source>
+        <translation>Non ha risposto al controllo entro %1 s.</translation>
+    </message>
+    <message>
+        <source>Its check failed.</source>
+        <translation>Il controllo non è riuscito.</translation>
+    </message>
+    <message>
+        <source>The instruments are being closed.</source>
+        <translation>Gli strumenti si stanno chiudendo.</translation>
+    </message>
+    <message>
+        <source>The search was cancelled.</source>
+        <translation>La ricerca è stata annullata.</translation>
+    </message>
+    <message>
+        <source>An unexpected error (%1).</source>
+        <translation>Errore imprevisto (%1).</translation>
+    </message>
+    <message>
+        <source>The app</source>
+        <translation>L’app</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” is not declared for %2; it may not work here.</source>
+        <translation>Il plugin “%1” non è dichiarato per %2: qui potrebbe non funzionare.</translation>
     </message>
     <message>
         <source>The plugin “%1” cannot be used; Settings, Plugins says why.</source>
@@ -6148,6 +6213,46 @@
     <message>
         <source>Duplicate plugin</source>
         <translation>Plugin duplicato</translation>
+    </message>
+    <message>
+        <source>Not started</source>
+        <translation>Non avviato</translation>
+    </message>
+    <message>
+        <source>Environment has an old SDK</source>
+        <translation>SDK dell’ambiente vecchio</translation>
+    </message>
+    <message>
+        <source>Manifest out of date</source>
+        <translation>Manifesto non aggiornato</translation>
+    </message>
+    <message>
+        <source>No answer in time</source>
+        <translation>Nessuna risposta in tempo</translation>
+    </message>
+    <message>
+        <source>No answer to its check</source>
+        <translation>Nessuna risposta al controllo</translation>
+    </message>
+    <message>
+        <source>Its check failed</source>
+        <translation>Controllo non riuscito</translation>
+    </message>
+    <message>
+        <source>Being closed</source>
+        <translation>In chiusura</translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation>Annullata</translation>
+    </message>
+    <message>
+        <source>Unexpected error</source>
+        <translation>Errore imprevisto</translation>
+    </message>
+    <message>
+        <source>Not declared for %1</source>
+        <translation>Non dichiarato per %1</translation>
     </message>
     <message>
         <source>Plugin not usable</source>
@@ -6272,13 +6377,21 @@
     <message numerus="yes">
         <source>%n plugin can be updated.</source>
         <translation>
-            <numerusform>%n plugin si può aggiornare.</numerusform>
-            <numerusform>%n plugin si possono aggiornare.</numerusform>
+            <numerusform>%n&#xa0;plugin si può aggiornare.</numerusform>
+            <numerusform>%n&#xa0;plugin si possono aggiornare.</numerusform>
         </translation>
     </message>
     <message>
         <source>Every plugin from Git is up to date.</source>
         <translation>Ogni plugin da Git è aggiornato.</translation>
+    </message>
+    <message>
+        <source>The plugin “%1” could not be prepared. Its row says why.</source>
+        <translation>Il plugin “%1” non si è potuto preparare. Il perché è nella sua riga.</translation>
+    </message>
+    <message>
+        <source>Some plugins could not be prepared. Their rows say why.</source>
+        <translation>Alcuni plugin non si sono potuti preparare. Il perché è nelle loro righe.</translation>
     </message>
     <message>
         <source>That folder holds no NanoApp plugin: its pyproject.toml has no [tool.nanoapp] table.</source>
@@ -6433,12 +6546,88 @@
         <translation>Alcuni testi sono in %1, lingue che l’app non ha (ha %2). Quei testi non vengono mai mostrati.</translation>
     </message>
     <message>
+        <source>The plugin’s process was ended before it started.</source>
+        <translation>Il processo del plugin è stato terminato prima di partire.</translation>
+    </message>
+    <message>
+        <source>The plugin’s process could not be started.</source>
+        <translation>Il processo del plugin non si è potuto avviare.</translation>
+    </message>
+    <message>
+        <source>The plugin’s process ended before it was ready%1.</source>
+        <translation>Il processo del plugin è terminato prima di essere pronto%1.</translation>
+    </message>
+    <message>
+        <source>The process</source>
+        <translation>Il processo</translation>
+    </message>
+    <message>
+        <source>The plugin’s process did not answer within %1 s of starting and was stopped.</source>
+        <translation>Il processo del plugin non ha risposto entro %1 s dall’avvio ed è stato fermato.</translation>
+    </message>
+    <message>
+        <source>The plugin’s process did not start within %1 s.</source>
+        <translation>Il processo del plugin non è partito entro %1 s.</translation>
+    </message>
+    <message>
+        <source>The first message of the plugin’s process could not be read.</source>
+        <translation>Il primo messaggio del processo del plugin non si è potuto leggere.</translation>
+    </message>
+    <message>
+        <source>The plugin’s process is not running%1.</source>
+        <translation>Il processo del plugin non è in esecuzione%1.</translation>
+    </message>
+    <message>
+        <source>The plugin’s process did not answer “%1” within %2 s.</source>
+        <translation>Il processo del plugin non ha risposto a “%1” entro %2 s.</translation>
+    </message>
+    <message>
+        <source>The plugin’s process said nothing for %1 s while it was asked “%2”.</source>
+        <translation>Il processo del plugin non ha detto nulla per %1 s mentre gli si chiedeva “%2”.</translation>
+    </message>
+    <message>
+        <source>The plugin’s process ended while it was asked “%1”%2.</source>
+        <translation>Il processo del plugin è terminato mentre gli si chiedeva “%1”%2.</translation>
+    </message>
+    <message>
+        <source>The plugin’s process ended%1.</source>
+        <translation>Il processo del plugin è terminato%1.</translation>
+    </message>
+    <message>
+        <source>The plugin</source>
+        <translation>Il plugin</translation>
+    </message>
+    <message>
+        <source>The plugin says: “%1”</source>
+        <translation>Il plugin riporta: “%1”</translation>
+    </message>
+    <message>
         <source>The plugin “%1” has no %2 entry “%3”. Its entries: %4.</source>
         <translation>Il plugin “%1” non ha voci di tipo %2 “%3”. Voci presenti: %4.</translation>
     </message>
     <message>
         <source>The plugin “%1” has no %2 entry. Its entries: %3.</source>
         <translation>Il plugin “%1” non ha voci di tipo %2. Voci presenti: %3.</translation>
+    </message>
+    <message>
+        <source>Process could not start</source>
+        <translation>Processo non avviabile</translation>
+    </message>
+    <message>
+        <source>Process ended</source>
+        <translation>Processo terminato</translation>
+    </message>
+    <message>
+        <source>Process did not start</source>
+        <translation>Processo non partito</translation>
+    </message>
+    <message>
+        <source>Process not understood</source>
+        <translation>Processo non compreso</translation>
+    </message>
+    <message>
+        <source>Process not running</source>
+        <translation>Processo non attivo</translation>
     </message>
     <message>
         <source>The plugin’s manifest cannot be read.</source>

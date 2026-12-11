@@ -6,6 +6,7 @@ from typing import Any
 
 from nanoapp_core.live.views import BenchView, RoleView
 
+from nanoapp.bridges.base import coded
 from nanoapp.formatting import reading_parts
 
 _ROLE_WAITS = ("no-limits", "limits-incomplete", "missing", "not-safe", "short")
@@ -121,6 +122,12 @@ def _back(role: str, view: BenchView | None) -> bool:
     )
 
 
+def _reason(text: object) -> dict[str, Any]:
+    """`reason`, and its `reasonCode` and `reasonFacts` when the core coded it (a worker's)."""
+    said = coded(text, "reason")
+    return said if said["reasonCode"] else {"reason": said["reason"]}
+
+
 def _not_safe(items: Any, view: BenchView | None = None) -> list[dict[str, Any]]:
     """A channel that could not be made safe; `value` is what it was left at, when known.
 
@@ -134,7 +141,7 @@ def _not_safe(items: Any, view: BenchView | None = None) -> list[dict[str, Any]]
             {
                 "role": n.role,
                 "channel": n.channel,
-                "reason": n.reason,
+                **_reason(n.reason),
                 "value": value,
                 "unit": unit,
                 "detail": "",
@@ -144,12 +151,22 @@ def _not_safe(items: Any, view: BenchView | None = None) -> list[dict[str, Any]]
     return found
 
 
+def _problem(code: str, detail: Any) -> dict[str, Any]:
+    """A problem of the bench: its `code` and `detail` words; the last of them may carry a code
+    of its own (`reasonCode`, `reasonFacts`: a worker's), for the screen to word."""
+    detail = list(detail)
+    found: dict[str, Any] = {"code": code, "detail": detail}
+    said = _reason(detail[-1] if detail else "")
+    found.update({k: v for k, v in said.items() if k != "reason"})
+    return found
+
+
 def _failed_entry(text: str, reason: str = "close-failed") -> dict[str, Any]:
     """The `notSafe` entry of a zero or close that raised or did not finish: nothing is known."""
     return {
         "role": "",
         "channel": "",
-        "reason": reason,
+        **_reason(reason),
         "value": "",
         "unit": "",
         "detail": text,

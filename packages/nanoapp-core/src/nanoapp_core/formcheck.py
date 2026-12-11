@@ -43,6 +43,7 @@ _CALL_TIMEOUT = (
     8.0  # longest one `form` or `confirm` waits (the SDK's own limit is 5 s)
 )
 _HELLO_TIMEOUT = 20.0
+_CLOSED = plugins.Coded("the form check is closed", "form-check-closed")
 _ENDINGS = ("zero", "keep")
 
 
@@ -610,11 +611,11 @@ class FormCheck:
     def _worker(self, key: str, plugin, entry) -> _Held:
         with self._small:
             if self._closed:
-                raise WorkerDied("the form check is closed")
+                raise WorkerDied(_CLOSED)
             slot = self._slots.setdefault(key, _Slot())
         with slot.lock:  # this entry only: another entry's start does not wait for it
             if self._closed:  # closed while this call waited for the entry
-                raise WorkerDied("the form check is closed")
+                raise WorkerDied(_CLOSED)
             stamp = _stamp(plugin.folder)
             held = slot.held
             if held is not None and held.worker.alive and held.stamp == stamp:
@@ -625,7 +626,7 @@ class FormCheck:
                 _stop(held.worker)
             with self._build_lock(plugin.folder):  # one uv sync per folder at a time
                 if self._closed:  # closed while this call waited its turn
-                    raise WorkerDied("the form check is closed")
+                    raise WorkerDied(_CLOSED)
                 python = environments.ensure(
                     plugin.name,
                     plugin.folder,
@@ -638,7 +639,7 @@ class FormCheck:
             )
             with self._small:
                 if self._closed:
-                    raise WorkerDied("the form check is closed")
+                    raise WorkerDied(_CLOSED)
                 slot.starting = worker  # `close` kills it without waiting
             try:
                 worker.start(self._hello_timeout)
@@ -657,7 +658,7 @@ class FormCheck:
                     slot.held = held
             if closed:  # closed while it started: it is nobody's worker now
                 _stop(worker)
-                raise WorkerDied("the form check is closed")
+                raise WorkerDied(_CLOSED)
             return held
 
     def _build_lock(self, folder: Path) -> threading.Lock:

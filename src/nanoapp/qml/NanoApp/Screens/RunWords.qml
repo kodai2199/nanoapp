@@ -346,13 +346,31 @@ QtObject {
         return (mid ? qsTr("%1 kept on", "in the middle of a line") : qsTr("%1 kept on")).arg(name)
     }
 
-    // Why a run failed or was refused, in the app's language: the words of the record's `code` and `facts`
-    // (`facts.detail` is what a refusal knows), else `sentence`, what the record says (a record from before
-    // the code, or a code nobody worded).
-    function reasonText(code, facts, sentence) {
-        // `facts.detail` comes through the bridge as a Qt list inside a Qt map: array-like, but `Array.isArray` says no
-        if ((code ?? "") === "" || typeof facts?.detail?.length !== "number")
+    // An instrument that stopped answering, in the app's language: its name and why (the cause's own code and facts).
+    function lostText(facts) {
+        return qsTr("%1 stopped answering: %2").arg(facts.name).arg(SettingsWords.problemText({ problem: facts.reason, problemCode: facts.reasonCode, problemFacts: facts.reasonFacts }))
+    }
+
+    // What a run did not bring to its safe state, one item: a driver's own words (`driver-said`, with the
+    // `role`, the `where` and the `detail` they came with) are labelled as the plugin's; any other is its sentence.
+    function notSafeText(code, facts, sentence) {
+        if (code !== "driver-said" || (facts?.detail ?? "") === "")
             return sentence ?? ""
+        const said = SettingsWords.problemText({ problem: sentence, problemCode: code, problemFacts: facts })
+        return (facts.role ?? "") !== "" ? qsTr("%1 (%2): %3").arg(facts.role).arg(facts.where ?? "").arg(said) : qsTr("%1: %2").arg(facts.where ?? "").arg(said)
+    }
+
+    // Why a run failed or was refused, in the app's language: the words of the run's or record's `code` and `facts`
+    // (a lost instrument; a worker's own code; `facts.detail` is what a refusal of the core knows), else `sentence`,
+    // as the core or the record says it (a record from before the code, or a code nobody worded).
+    function reasonText(code, facts, sentence) {
+        if ((code ?? "") === "")
+            return sentence ?? ""
+        if (code === "stopped-answering" && facts?.name !== undefined && facts?.reason !== undefined)
+            return lostText(facts)
+        // `facts.detail` comes through the bridge as a Qt list inside a Qt map: array-like, but `Array.isArray` says no
+        if (typeof facts?.detail?.length !== "number")
+            return SettingsWords.problemText({ problem: sentence ?? "", problemCode: code, problemFacts: facts ?? {} })
         const detail = Array.from(facts.detail)
         return ExperimentWords.blocker({ code: code, detail: detail.concat([sentence ?? ""]) }, false)
     }
@@ -377,11 +395,13 @@ QtObject {
         case "safe":
             return facts.name !== undefined ? qsTr("%1 is at its safe state").arg(facts.name) : text
         case "not-safe":
-            return facts.name !== undefined && facts.problem !== undefined ? qsTr("%1: could not be brought to its safe state: %2").arg(facts.name).arg(facts.problem) : text
+            return facts.name !== undefined && facts.problem !== undefined ? qsTr("%1: could not be brought to its safe state: %2").arg(facts.name).arg(notSafeText(facts.problemCode, facts.problemFacts, facts.problem)) : text
         case "stopped-answering":
-            return facts.name !== undefined && facts.reason !== undefined ? qsTr("%1 stopped answering: %2").arg(facts.name).arg(facts.reason) : text
+            return facts.name !== undefined && facts.reason !== undefined ? lostText(facts) : text
         case "run-error":
             return reasonText(facts.code, facts.facts, text)
+        case "not-declared": // a plugin's warning, before the run exists
+            return facts.plugin !== undefined ? SettingsWords.problemText({ problem: text, problemCode: key, problemFacts: facts }) : text
         case "no-limits":
             return qsTr("The user accepted a run without limits and takes responsibility for any damage.")
         case "layout-again":

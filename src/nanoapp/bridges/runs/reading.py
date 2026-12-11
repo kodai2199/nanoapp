@@ -227,6 +227,27 @@ def _exports_of(folder: Path) -> list[dict[str, str]]:
     ]
 
 
+def _not_safe_why(not_safe: list, lines: list[dict]) -> list[dict]:
+    """For each `notSafe` text the code and facts the run's log kept for it (`not-safe` lines),
+    so the page can word the driver's own words as the plugin's: `{code, facts}`, empty for a
+    plain sentence and for a record written before the lines had them."""
+    kept: dict[str, dict] = {}
+    for line in lines:
+        args = line.get("args")
+        if line.get("key") == "not-safe" and isinstance(args, dict):
+            facts = args.get("problemFacts")
+            if args.get("problemCode") and isinstance(facts, dict):
+                kept[str(args.get("problem"))] = {
+                    "code": str(args["problemCode"]),
+                    "facts": dict(facts),
+                }
+    return [kept.get(str(text), {"code": "", "facts": {}}) for text in not_safe]
+
+
+# the log lines that tell the run's reason (a lost instrument's own, or the coded error of any run)
+_REASON_KEYS = ("run-error", "stopped-answering")
+
+
 def _error_details(error: str, lines: list[dict], worded: bool = False) -> str:
     """Where and what, and the last log lines: the text behind "Details". A reason the app
     words itself (`worded`) is not told here, nor again in the lines: the screen puts it first."""
@@ -244,7 +265,7 @@ def _error_details(error: str, lines: list[dict], worded: bool = False) -> str:
     parts.extend(
         f"{line.get('time', '')} {line.get('level', '')} {line.get('source', '')}: {line.get('message', '')}"
         for line in lines[-LOG_TAIL:]
-        if not (worded and line.get("key") == "run-error")
+        if not (worded and line.get("key") in _REASON_KEYS)
     )
     return "\n".join(parts)
 
@@ -412,6 +433,7 @@ def _read_opened(
         "duration": _duration_text(seconds),
         "safe": safe if isinstance(safe, bool) else None,
         "notSafe": not_safe,
+        "notSafeWhy": _not_safe_why(not_safe, lines),
         "error": error,
         "errorDetail": _error_details(
             str(record.get("error") or ""), lines, bool(reason)

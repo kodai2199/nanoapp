@@ -161,7 +161,7 @@ FocusScope {
         AppBanner {
             objectName: "runNotSafe"
             visible: root.notSafe
-            text: (root.run.notSafe ?? []).length > 0 ? qsTr("NOT safe · %1").arg(root.run.notSafe.join("; ")) : qsTr("NOT safe")
+            text: (root.run.notSafe ?? []).length > 0 ? qsTr("NOT safe · %1").arg(root.run.notSafe.map((text, i) => RunWords.notSafeText(root.run.notSafeWhy?.[i]?.code, root.run.notSafeWhy?.[i]?.facts, text)).join("; ")) : qsTr("NOT safe")
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space4
         }

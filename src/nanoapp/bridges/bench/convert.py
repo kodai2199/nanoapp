@@ -12,6 +12,7 @@ from nanoapp_core.live.views import BenchView, KeptChannel, RoleView
 from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import coded
 from nanoapp.bridges.bench.readiness import (
+    _problem,
     _can_zero,
     _needed,
     _not_safe,
@@ -227,7 +228,7 @@ def convert(
         "todo": _todo(view),
         "steps": _steps(view),
         "waiting": [_waiting(w) for w in view.waiting],
-        "problems": [{"code": p.code, "detail": list(p.detail)} for p in view.problems],
+        "problems": [_problem(p.code, p.detail) for p in view.problems],
         "instruments": instruments,
         "roles": [
             _role(

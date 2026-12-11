@@ -48,8 +48,9 @@ FocusScope {
         const projects = { ids: ["back"], label: qsTr("overview") }
         const add = { ids: ["add-instrument"], label: qsTr("add instrument") }
         const tab = { keys: [KeyLabels.tab], label: qsTr("next field"), by: true }
-        const pick = [{ keys: KeyLabels.vertical, label: qsTr("move"), by: true }, { keys: [KeyLabels.enter], label: qsTr("choose"), by: true },
-                      { keys: [KeyLabels.esc], label: qsTr("close"), by: true }]
+        // In order of importance, movement last: a narrow window leaves out what is at the end.
+        const pick = [{ keys: [KeyLabels.enter], label: qsTr("choose"), by: true }, { keys: [KeyLabels.esc], label: qsTr("close"), by: true },
+                      { keys: KeyLabels.vertical, label: qsTr("move"), by: true }]
         if (section === "overlay") {
             if (popups.zeroing.opened)
                 return popups.zeroing.stuck || popups.zeroing.waiting ? [{ keys: [KeyLabels.tab], label: qsTr("next"), by: true }, { keys: [KeyLabels.enter], label: qsTr("choose"), by: true }] : []
@@ -69,12 +70,11 @@ FocusScope {
             return pick
         if (section === "grid") {
             const picked = current
-            const list = [{ keys: KeyLabels.arrows, label: qsTr("move"), by: true },
-                          { keys: [KeyLabels.enter], label: !picked ? qsTr("add") : picked.status === "ok" ? qsTr("menu") : qsTr("connect"), by: true },
+            const list = [{ keys: [KeyLabels.enter], label: !picked ? qsTr("add") : picked.status === "ok" ? qsTr("menu") : qsTr("connect"), by: true },
                           add]
             if (picked)
                 list.push({ keys: [KeyLabels.del], label: qsTr("remove"), by: true })
-            return list.concat([find, projects])
+            return list.concat([find, projects, { keys: KeyLabels.arrows, label: qsTr("move"), by: true }])
         }
         if (section === "card") {
             const what = enterLabel(focusKind)

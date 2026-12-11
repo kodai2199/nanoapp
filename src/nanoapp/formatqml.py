@@ -6,6 +6,7 @@ names) and offers it all to QML as `NanoApp.Bridge` 1.0 `Format`. It holds no st
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from PySide6.QtCore import QDate, QDateTime, QLocale, QObject, QTime, Slot
@@ -17,6 +18,7 @@ from nanoapp.formatting import local_time
 URI = "NanoApp.Bridge"
 WHEN = "yyyy-MM-dd HH:mm"
 LONG_WHEN = "d MMM yyyy HH:mm"
+SHORT_WHEN = "d MMM HH:mm"
 DAY = "d MMM"
 DAY_YEAR = "d MMM yyyy"
 LONG_DAY = "d MMMM yyyy"
@@ -76,6 +78,13 @@ class Format(QObject):
     @Slot("QVariant", str, result=str)
     def longWhen(self, stamp: Any, language: str) -> str:
         return written(stamp, LONG_WHEN, language)
+
+    @Slot("QVariant", str, result=str)
+    def shortWhen(self, stamp: Any, language: str) -> str:
+        """Day and time the short way; the year only when it is not this year."""
+        moment = local_time(stamp)
+        this_year = moment is not None and moment.year == datetime.now().year
+        return written(stamp, SHORT_WHEN if this_year else LONG_WHEN, language)
 
     @Slot("QVariant", str, result=str)
     def clock(self, stamp: Any, language: str) -> str:

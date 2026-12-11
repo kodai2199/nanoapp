@@ -55,28 +55,28 @@ AppActions {
         : "projects" // lint-ok: a name or a code, not shown
     sets: ({
         "select": [ // lint-ok: a name or a code, not shown
-            { keys: KeyLabels.arrows, label: qsTr("move"), by: "the users" }, // lint-ok: the users are codes and key names, not shown
             { keys: [KeyLabels.enter], label: qsTr("choose"), by: "the users" }, // lint-ok: the users are codes and key names, not shown
             "new-user", // lint-ok: a name or a code, not shown
-            { keys: [KeyLabels.del], label: qsTr("move to trash"), by: "the users" } // lint-ok: the users are codes and key names, not shown
+            { keys: [KeyLabels.del], label: qsTr("move to trash"), by: "the users" }, // lint-ok: the users are codes and key names, not shown
+            { keys: KeyLabels.arrows, label: qsTr("move"), by: "the users" } // lint-ok: the users are codes and key names, not shown
         ],
         "user": [ // lint-ok: a name or a code, not shown
-            { keys: KeyLabels.vertical, label: qsTr("move"), by: "the side bar" }, // lint-ok: the side bar are codes and key names, not shown
             { keys: [KeyLabels.enter], label: qsTr("show projects"), by: "the side bar" }, // lint-ok: the side bar are codes and key names, not shown
             "new-user", // lint-ok: a name or a code, not shown
-            { keys: [KeyLabels.del], label: qsTr("move to trash"), by: "the side bar" } // lint-ok: the side bar are codes and key names, not shown
+            { keys: [KeyLabels.del], label: qsTr("move to trash"), by: "the side bar" }, // lint-ok: the side bar are codes and key names, not shown
+            { keys: KeyLabels.vertical, label: qsTr("move"), by: "the side bar" } // lint-ok: the side bar are codes and key names, not shown
         ],
         "blocked": ["settings", "finder"], // lint-ok: a name or a code, not shown
         "welcome": ["new-user", "finder"], // lint-ok: a name or a code, not shown
         "noProjects": ["new-project", "new-user", "switch-user", "finder"], // lint-ok: a name or a code, not shown
         "nothingFound": ["clear-filter", "new-project"], // lint-ok: a name or a code, not shown
         "projects": [ // lint-ok: a name or a code, not shown
-            { keys: KeyLabels.arrows, label: qsTr("move"), by: "the projects" }, // lint-ok: the projects are codes and key names, not shown
             { keys: [KeyLabels.enter], label: qsTr("open"), by: "the projects" }, // lint-ok: the projects are codes and key names, not shown
             "new-project", // lint-ok: a name or a code, not shown
             "find-projects", // lint-ok: a name or a code, not shown
             { keys: [KeyLabels.del], label: qsTr("move to trash"), by: "the projects" }, // lint-ok: the projects are codes and key names, not shown
-            "switch-user" // lint-ok: a name or a code, not shown
+            "switch-user", // lint-ok: a name or a code, not shown
+            { keys: KeyLabels.arrows, label: qsTr("move"), by: "the projects" } // lint-ok: the projects are codes and key names, not shown
         ]
     })
 }

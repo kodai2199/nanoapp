@@ -63,14 +63,18 @@ Popup {
         wide = widest + leftPadding + rightPadding
     }
 
+    // Where the menu was asked to open (its top left corner, in the window's coordinates). It is kept inside
+    // the window as it grows too (a note that wraps once the width is set), so it never runs past an edge.
+    property real wantX: 0
+    property real wantY: 0
+    x: Math.max(Theme.space2, Math.min(wantX, (parent ? parent.width : 0) - width - Theme.space2))
+    y: Math.max(Theme.space2, Math.min(wantY, (parent ? parent.height : 0) - implicitHeight - Theme.space2))
     // Opens the menu with its top left corner at `where` in `anchor`'s coordinates, kept inside the window.
     function openAt(anchor: Item, where: point): void {
         measure()
-        const area = Overlay.overlay
-        const spot = anchor.mapToItem(area, where.x, where.y)
-        x = Math.max(Theme.space2, Math.min(spot.x, area.width - width - Theme.space2))
-        y = Math.max(Theme.space2, spot.y + implicitHeight + Theme.space2 > area.height
-                     ? area.height - implicitHeight - Theme.space2 : spot.y)
+        const spot = anchor.mapToItem(Overlay.overlay, where.x, where.y)
+        wantX = spot.x
+        wantY = spot.y
         open()
     }
 

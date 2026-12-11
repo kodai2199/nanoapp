@@ -3,8 +3,8 @@ import QtQuick
 import QtQuick.Layouts
 import NanoApp.Theme
 
-// The bottom line: the keys that work now (`hints`, a list of `{keys, label}`) at the left, a state and
-// a slot at the right.
+// The bottom line: the keys that work now (`hints`, a list of `{keys, label}`, the most important first) at the
+// left, a state and a slot at the right. A hint never shows cut: those that do not fit are left out.
 Rectangle {
     id: root
 
@@ -13,6 +13,30 @@ Rectangle {
     // True when the slot holds something: an item of the slot cannot tell, as it is not shown while the slot is hidden.
     property bool trailingShown: false
     default property alias trailing: slot.data
+    readonly property real hintGap: Theme.space4 + Theme.space1
+    // How wide each hint is in full (reported by the hints), and how many of them fit in the room the right
+    // side leaves: the list is in order of importance, so those that do not fit, from the first that does
+    // not, are left out. A hint is shown whole or not at all.
+    property var naturals: []
+    readonly property int hintsShown: {
+        let used = 0
+        let count = 0
+        for (let i = 0; i < hints.length; i++) {
+            used += (naturals[i] ?? 0) + (i > 0 ? hintGap : 0)
+            if (used > hintsBox.width)
+                break
+            count++
+        }
+        return count
+    }
+
+    function measured(index, wanted) {
+        if (naturals[index] === wanted)
+            return
+        const found = naturals.slice()
+        found[index] = wanted
+        naturals = found
+    }
 
     implicitHeight: Theme.statusLineHeight
     implicitWidth: Theme.windowMinWidth
@@ -33,8 +57,11 @@ Rectangle {
         spacing: Theme.space4 + Theme.space1
 
         RowLayout {
-            spacing: Theme.space4 + Theme.space1
+            id: hintsBox
+
+            spacing: root.hintGap
             Layout.fillWidth: true
+            Layout.preferredWidth: 0
             Layout.minimumWidth: 0
             // The keys take what the right side leaves, so that the right side stays at the right.
             Layout.maximumWidth: Infinity
@@ -43,24 +70,35 @@ Rectangle {
                 model: root.hints
 
                 RowLayout {
+                    id: hint
+
                     objectName: "statusHint"
 
                     required property var modelData
+                    required property int index
+                    // The hint as wide as its words, whatever its row shows (a hidden row measures nothing).
+                    readonly property real natural: Math.ceil(hintKeys.implicitWidth) + spacing + Math.ceil(hintLabel.implicitWidth)
 
+                    visible: index < root.hintsShown
                     spacing: Theme.space2 - Theme.space1 / 2
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: Math.ceil(implicitWidth)
-                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: natural
+                    Layout.maximumWidth: natural
+                    onNaturalChanged: root.measured(index, natural)
+                    Component.onCompleted: root.measured(index, natural)
 
                     AppKeys {
-                        keys: parent.modelData.keys
+                        id: hintKeys
+
+                        keys: hint.modelData.keys
                         small: true
                         Layout.alignment: Qt.AlignVCenter
                     }
                     AppLabel {
-                        text: parent.modelData.label
+                        id: hintLabel
+
+                        objectName: "statusHintLabel"
+                        text: hint.modelData.label
                         role: "detail"
-                        Layout.fillWidth: true
                     }
                 }
             }

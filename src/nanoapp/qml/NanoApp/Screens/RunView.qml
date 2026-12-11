@@ -174,6 +174,7 @@ FocusScope {
             onCrumbPicked: root.back()
             crumbs: root.elsewhere ? [qsTr("Runs"), root.run.project ?? "", root.crumbName] : [qsTr("Runs"), root.crumbName]
             title: root.run.title ?? ""
+            subtitleTail: root.when
             subtitle: root.nameBeyondTitle === "" ? root.when
                 : root.nameBeyondTitle !== (root.run.name ?? "") ? root.nameBeyondTitle + " · " + root.when
                 : qsTr("Run %1 · %2").arg(root.nameBeyondTitle).arg(root.when)

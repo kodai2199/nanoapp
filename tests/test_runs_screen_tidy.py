@@ -214,9 +214,9 @@ def test_the_columns_of_all_projects_fit_at_the_three_widths_in_both_languages(
         screen.shown.settle()
         window.grabWindow()
         screen.shown.settle()
-        # Parameters, the column that gives way first, may be left out where the others need the room
+        # Parameters, the column that gives way first, then Points, may be left out where the others need the room
         words = [word for word in header_words(screen) if word.isVisible()]
-        assert len(words) in (8, 9), (width, code)
+        assert len(words) in (7, 8, 9), (width, code)
         if width > 960:
             assert len(words) == 9, (width, code)
         for word in words:

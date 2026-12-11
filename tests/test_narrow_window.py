@@ -446,6 +446,28 @@ def test_both_scopes_show_the_date_one_way_and_a_standard_gap_follows_it(
     assert min(gaps + when_gaps(screen)) >= STANDARD_GAP, (gaps, when_gaps(screen))
 
 
+@pytest.mark.parametrize("size", [(960, 600), (1280, 800), (1920, 1080)])
+@pytest.mark.parametrize("language", ["en", "it"])
+def test_the_opened_run_s_date_follows_its_name(
+    runs_screen: Make, language: str, size: tuple[int, int]
+) -> None:
+    screen = open_runs(runs_screen, stress_runs, size, "project", language)
+    screen.open_run("long12")
+    screen.shown.settle()
+    head, tail = screen.one("subtitleHead"), screen.one("subtitleTail")
+    root = screen.shown.window.contentItem()
+    # where the name's text ends, not its box: a box stretched to the date hid the gap
+    left, right = (
+        float(head.property("leftPadding")),
+        float(head.property("rightPadding")),
+    )
+    room = float(head.property("width")) - left - right
+    drawn = left + min(float(head.property("contentWidth")), room)
+    end = checked(head.item(), "the name").mapToItem(root, drawn, 0)
+    start = checked(tail.item(), "the date").mapToItem(root, 0, 0)
+    assert 0 <= start.x() - end.x() <= 12, (end.x(), start.x())
+
+
 @pytest.mark.parametrize("language", ["en", "it"])
 def test_the_opened_run_names_its_date_whole_in_the_smallest_window(
     runs_screen: Make, language: str

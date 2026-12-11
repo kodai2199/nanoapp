@@ -224,33 +224,40 @@ Item {
 
                 // The end of the line (a date) that stays whole while the rest elides.
                 readonly property bool tailed: root.subtitleTail !== "" && !root.wrapTexts && root.subtitle.endsWith(root.subtitleTail)
+                    && root.subtitle.length > root.subtitleTail.length
                 readonly property string head: tailed ? root.subtitle.slice(0, root.subtitle.length - root.subtitleTail.length).replace(/[\s·]+$/, "") : root.subtitle
                 visible: root.subtitle !== ""
                 spacing: Theme.space1
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.space1
 
+                // With a tail the name keeps room for it at its right (`rightPadding`, so it elides first) and
+                // the date is drawn right after the name's text, not at the end of the row.
                 AppLabel {
                     id: subtitleLabel
 
+                    objectName: "subtitleHead"
                     visible: subtitleRow.head !== ""
                     text: subtitleRow.head
                     wrap: root.wrapTexts
                     font.pixelSize: Theme.textName
                     color: Theme.textMuted
+                    rightPadding: subtitleRow.tailed ? Math.ceil(tailLabel.implicitWidth) + subtitleRow.spacing : 0
                     Layout.fillWidth: true
-                }
-                AppLabel {
-                    id: tailLabel
 
-                    objectName: "subtitleTail"
-                    visible: subtitleRow.tailed
-                    text: (subtitleRow.head !== "" ? "· " : "") + root.subtitleTail
-                    elide: Text.ElideNone
-                    font.pixelSize: Theme.textName
-                    color: Theme.textMuted
-                    Layout.fillWidth: false
-                    Layout.minimumWidth: Math.ceil(implicitWidth)
+                    AppLabel {
+                        id: tailLabel
+
+                        objectName: "subtitleTail"
+                        visible: subtitleRow.tailed
+                        text: "· " + root.subtitleTail
+                        elide: Text.ElideNone
+                        font.pixelSize: Theme.textName
+                        color: Theme.textMuted
+                        x: subtitleLabel.leftPadding + Math.min(subtitleLabel.implicitWidth - subtitleLabel.leftPadding - subtitleLabel.rightPadding, subtitleLabel.width - subtitleLabel.leftPadding - subtitleLabel.rightPadding) + subtitleRow.spacing
+                        y: subtitleLabel.topPadding
+                        width: Math.ceil(implicitWidth)
+                    }
                 }
             }
             RowLayout {

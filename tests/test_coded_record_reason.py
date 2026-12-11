@@ -41,11 +41,16 @@ def test_a_record_before_the_code_shows_its_sentence(load_qml: Any) -> None:
 
 
 def test_a_code_the_screen_does_not_word_shows_the_sentence(load_qml: Any) -> None:
-    # a worker's own code carries named facts, not a refusal's `detail`
-    words = reason(load_qml, "no-hello", {"name": "w", "seconds": 3}, "w: no hello")
-    assert words.property("text") == "w: no hello"
     words = reason(load_qml, "from-the-future", {"detail": ["a"]}, "its sentence")
     assert words.property("text") == "its sentence"
+
+
+def test_a_workers_own_code_is_worded_from_its_named_facts(load_qml: Any) -> None:
+    # a worker's code (coded-worker) carries named facts, not a refusal's `detail`
+    words = reason(load_qml, "no-hello", {"name": "w", "seconds": 3}, "w: no hello")
+    assert words.property("text") == (
+        "The plugin’s process did not answer within 3 s of starting and was stopped."
+    )
 
 
 def test_the_log_line_of_a_reason_is_worded_like_the_reason(

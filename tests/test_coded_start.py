@@ -98,8 +98,8 @@ WORDED = [
     (
         "lock-outdated",
         ("",),
-        "its lock file is out of date",
-        "il file di blocco non è aggiornato",
+        "lock file is out of date",
+        "Il file di blocco non è aggiornato",
     ),
     (
         "save-record",

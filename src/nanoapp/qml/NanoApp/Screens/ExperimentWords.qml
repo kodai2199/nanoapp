@@ -159,7 +159,7 @@ QtObject {
         case "uv-missing":
         case "build-failed":
         case "build-timeout":
-            return refusal("start", blocker.code, String(detail[0] ?? "")) // lint-ok: action, not shown
+            return SettingsWords.envText(blocker.code, String(detail[0] ?? "")) // the core's refusal names no plugin: the cause and what to do, as Settings says it
         case "borrowed":
             return qsTr("The instruments are on loan from the bench: connect them there")
         case "instrument-in-run":

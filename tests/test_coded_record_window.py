@@ -26,6 +26,14 @@ FACTS = {"detail": ["smu1"]}
 ENGLISH = "smu1 is not on this bench"
 ITALIAN = "smu1 non è su questo banco di misura"
 CRASH = "The experiment's process ended unexpectedly (exit code 3)."
+LOST = "Instrument smu1 stopped answering: its process ended (exit code -9)."
+# what the core writes for a run that lost an instrument: the loss's own code and the cause's code and facts
+LOST_FACTS = {
+    "name": "smu1",
+    "reason": "its process ended (exit code -9)",
+    "reasonCode": "process-ended",
+    "reasonFacts": {"exit_code": -9},
+}
 
 
 def written(project: Path) -> None:
@@ -67,6 +75,19 @@ def written(project: Path) -> None:
         error_facts={"detail": ["3", ""]},
         name="Cr",
         log=(),
+    )
+    make_record_run(
+        project / "r-lost",
+        started=stamp(30),
+        state="failed",
+        error=LOST,
+        error_code="stopped-answering",
+        error_facts=LOST_FACTS,
+        name="Lo",
+        log=(
+            ("error", "core", LOST, "stopped-answering", LOST_FACTS),
+            ("info", "core", "State: failed"),
+        ),
     )
 
 
@@ -217,4 +238,25 @@ def test_a_crashed_analysis_is_worded_from_its_code(runs_screen: Make) -> None:
     say(screen, "it")
     assert screen.prop("runResult", "text") == (
         "Fallita: Il processo dell’analisi si è interrotto all’improvviso (codice di uscita 3)."
+    )
+
+
+def test_an_instrument_lost_mid_run_reads_in_the_app_language_on_its_record(
+    runs_screen: Make,
+) -> None:
+    screen = opened(runs_screen, "r-lost")
+    assert screen.prop("runResult", "text").startswith(
+        "Failed: smu1 stopped answering: "
+    )
+    say(screen, "it")
+    assert screen.prop("runResult", "text") == (
+        "Fallita: Strumento smu1 non risponde più: Il processo del plugin è terminato (codice di uscita -9)."
+    )
+    text = details(screen)
+    assert text.startswith("Strumento smu1 non risponde più")
+    assert LOST not in text
+    assert "stopped answering" not in log_words(screen)
+    say(screen, "en")
+    assert screen.prop("runResult", "text").startswith(
+        "Failed: smu1 stopped answering: "
     )

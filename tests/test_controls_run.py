@@ -567,7 +567,7 @@ def test_nothing_is_copied_when_nothing_is_chosen(
 
 @pytest.mark.parametrize("spacing", SPACINGS)
 @pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_long_log_line_is_elided_inside_the_view(
+def test_a_long_log_line_wraps_inside_the_view(
     show_window: Show, widen_font: Callable[[int], None], scheme: str, spacing: int
 ) -> None:
     widen_font(spacing)
@@ -582,6 +582,42 @@ def test_a_long_log_line_is_elided_inside_the_view(
     shown = show_window(source, scheme=scheme, width=MIN_WIDTH, height=300)
     shown.settle()
     assert paints_outside(shown.find("subject")) == []
+
+
+def test_a_long_log_line_is_read_whole(show_window: Show) -> None:
+    source = f"""
+    ListModel {{ id: lines
+        Component.onCompleted: {{
+            lines.append({{ time: "14:03:00", level: "error", source: "core", text: "short" }})
+            lines.append({{ time: "14:03:01", level: "error", source: "core", text: "{LONG} {LONG} {LONG}" }})
+            log.model = lines
+        }} }}
+    AppLogView {{ id: log; objectName: "subject"; x: 20; y: 20; width: 400; height: 220 }}
+    """
+    shown = show_window(source, width=MIN_WIDTH, height=300)
+    shown.settle()
+    short, long = sorted(
+        named(shown.find("subject"), "lineText"), key=lambda i: len(i.property("text"))
+    )
+    assert short.property("truncated") is False and long.property("truncated") is False
+    assert long.property("lineCount") > 1 and short.property("lineCount") == 1
+    assert long.property("height") > short.property("height")
+
+
+def test_a_plugin_row_tells_why_whole(show_window: Show) -> None:
+    why = " / ".join(
+        f"error: Distribution not found at file:///p/dist{i}" for i in range(8)
+    )
+    source = f"""
+    AppPluginRow {{ objectName: "subject"; x: 20; y: 20; width: 560; title: "SR830"
+        source: "Folder"; status: "error"; stateText: "Not ready"; why: "{why}" }}
+    """
+    shown = show_window(source, width=MIN_WIDTH, height=400)
+    shown.settle()
+    (label,) = named(shown.find("subject"), "pluginWhy")
+    assert label.property("truncated") is False
+    assert label.property("lineCount") > 3
+    assert label.property("text") == why
 
 
 # --- run row -------------------------------------------------------------------------------------

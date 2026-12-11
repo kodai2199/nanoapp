@@ -66,6 +66,28 @@ KINDS = [
         ),
         ("Not responding: Process ended", "Non risponde: Processo terminato"),
     ),
+    # a traceback comes from Python as a list of lines, not a JS array: still joined with " / "
+    Kind(
+        "died-with-a-traceback",
+        lost(
+            Coded(
+                "ended",
+                "died-waiting",
+                method="call",
+                exit_code=3,
+                tail=[
+                    "Traceback (most recent call last):",
+                    '  File "x.py", line 3',
+                    "RuntimeError: boom",
+                ],
+            )
+        ),
+        (
+            'Not reachable: The plugin’s process ended while it was asked “call” (exit code 3). The process says: “Traceback (most recent call last): / File "x.py", line 3 / RuntimeError: boom”',
+            'Non raggiungibile: Il processo del plugin è terminato mentre gli si chiedeva “call” (codice di uscita 3). Il processo riporta: “Traceback (most recent call last): / File "x.py", line 3 / RuntimeError: boom”',
+        ),
+        ("Not reachable: Process ended", "Non raggiungibile: Processo terminato"),
+    ),
     Kind(
         "manifest-differs",
         lost(
@@ -133,6 +155,9 @@ def test_each_card_tooltip_opens_on_hover_with_its_whole_text(
         _, status, _ = card_parts(screen, kind.name)
         tip = status.object_below("instrumentStatusTip")
         assert tip.property("text"), kind.name
+        screen.shown.scroll_into_view(
+            status.item()
+        )  # the lower cards are below the window
         screen.shown.hover(status)
         screen.shown.wait_until(
             lambda tip=tip: tip.property("visible") is True,
@@ -152,11 +177,15 @@ def test_a_long_tooltip_does_not_hold_back_the_next_card_s(
         ("", ""),
         None,
     )
-    kinds = [crash, *KINDS, *[replace(k, name=f"{k.name}-2") for k in KINDS]]
+    same = [
+        k for k in KINDS if k.name != "died-with-a-traceback"
+    ]  # as many cards as fit the window
+    kinds = [crash, *same, *[replace(k, name=f"{k.name}-2") for k in same]]
     screen = ready(bench_screen, bench_of(kinds))
     for kind in kinds:
         _, status, _ = card_parts(screen, kind.name)
         tip = status.object_below("instrumentStatusTip")
+        screen.shown.scroll_into_view(status.item())
         screen.shown.hover(status)
         screen.shown.wait_until(
             lambda tip=tip: tip.property("visible") is True,

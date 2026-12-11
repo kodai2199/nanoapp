@@ -131,7 +131,9 @@ QtObject {
     // What a process or a driver said, as its own quoted words, never inside one of ours: " The driver says: “...”"
     // (`text` a string or the lines of one), or "" when it said nothing.
     function ownWords(text, who) {
-        const lines = Array.isArray(text) ? text : String(text ?? "").split("\n")
+        // a list from Python (the lines of a traceback) is list-like, not a JS array: `String()` would join it with ","
+        const list = text !== null && typeof text === "object" && typeof text.length === "number"
+        const lines = list ? Array.from(text) : String(text ?? "").split("\n")
         const said = lines.map(line => String(line).trim()).filter(line => line !== "").join(" / ")
         return said !== "" ? " " + qsTr("%1 says: “%2”").arg(who).arg(said) : ""
     }

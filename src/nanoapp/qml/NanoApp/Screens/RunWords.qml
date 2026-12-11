@@ -345,6 +345,19 @@ QtObject {
         return (mid ? qsTr("%1 kept on", "in the middle of a line") : qsTr("%1 kept on")).arg(name)
     }
 
+    // An instrument that stopped answering, in the app's language: its name and why (the cause's own code and facts).
+    function lostText(facts) {
+        return qsTr("%1 stopped answering: %2").arg(facts.name).arg(SettingsWords.problemText({ problem: facts.reason, problemCode: facts.reasonCode, problemFacts: facts.reasonFacts }))
+    }
+
+    // Why a run failed, in the app's language: the words of the run's `code` and `facts` when it has them (a lost
+    // instrument), else `sentence`, as the core or the record says it.
+    function reasonText(code, facts, sentence) {
+        if (code === "stopped-answering" && facts?.name !== undefined && facts?.reason !== undefined)
+            return lostText(facts)
+        return sentence ?? ""
+    }
+
     // A core log line in the app's language: the words of its `key` and `args` (the line's facts), else `text`, the
     // line as written (a line without a key, a key nobody worded, facts that do not fit).
     function logText(key, args, text) {
@@ -367,9 +380,7 @@ QtObject {
         case "not-safe":
             return facts.name !== undefined && facts.problem !== undefined ? qsTr("%1: could not be brought to its safe state: %2").arg(facts.name).arg(facts.problem) : text
         case "stopped-answering":
-            return facts.name !== undefined && facts.reason !== undefined
-                ? qsTr("%1 stopped answering: %2").arg(facts.name).arg(SettingsWords.problemText({ problem: facts.reason, problemCode: facts.reasonCode, problemFacts: facts.reasonFacts }))
-                : text
+            return facts.name !== undefined && facts.reason !== undefined ? lostText(facts) : text
         case "not-declared": // a plugin's warning, before the run exists
             return facts.plugin !== undefined ? SettingsWords.problemText({ problem: text, problemCode: key, problemFacts: facts }) : text
         case "no-limits":

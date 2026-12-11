@@ -850,3 +850,33 @@ def test_the_lock_file_has_one_name_in_italian(experiments_screen: Make) -> None
         ),
         "the missing lock",
     )
+
+
+@pytest.mark.parametrize("size", [(1120, 720), (960, 600)])
+@pytest.mark.parametrize("lang", ["en", "it"])
+def test_the_header_reads_every_cause_whole_at_both_sizes(
+    experiments_screen: Make, size: tuple[int, int], lang: str
+) -> None:
+    other = offer(
+        "elsewhere",
+        roles=(),
+        problem=Problem(
+            "x", "wrong-system", plugin="elsewhere", system="win32", systems=["linux"]
+        ),
+    )
+    screen = experiments_screen((*_bad_plugins(12), BROKEN, other), size=size)
+    if lang == "it":
+        screen.shown.bridges.language.setLanguage("it")
+        screen.wait(
+            lambda: "trovato" in str(screen.prop("experimentsHeader", "subtitle")),
+            "Italian",
+        )
+    for _ in range(2):
+        screen.shown.settle()
+    subtitle = str(screen.prop("experimentsHeader", "subtitle"))
+    (label,) = items_named(screen.shown.window.contentItem(), "headerSubtitle")
+    assert label.property("text") == subtitle
+    assert label.property("truncated") is False  # no cause is cut, or lost
+    assert label.property("contentHeight") > 0
+    assert label.property("contentWidth") <= label.property("width") + TEXT_SLACK
+    assert subtitle.count(" · ") >= 4  # the found line and all four causes

@@ -219,6 +219,7 @@ Item {
             }
             AppLabel {
                 id: subtitleLabel
+                objectName: "headerSubtitle"
 
                 visible: root.subtitle !== ""
                 text: root.subtitle

@@ -175,9 +175,10 @@ Control {
     }
 
     function keysOf(): var {
-        if (keyRole === "" || !Array.isArray(model))
+        // a list from Python is list-like, not always a JS array
+        if (keyRole === "" || model === null || typeof model !== "object" || typeof model.length !== "number")
             return []
-        return model.map(entry => entry ? entry[keyRole] : undefined)
+        return Array.from(model, entry => entry ? entry[keyRole] : undefined)
     }
     // The model changed: keep the selection valid. The trailing cell stays current if it was; else the card
     // follows its key, or keeps its index (so the card that takes the place of a removed one is selected), and

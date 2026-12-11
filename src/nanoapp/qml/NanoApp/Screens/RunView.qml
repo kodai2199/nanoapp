@@ -95,7 +95,9 @@ FocusScope {
     // The roles with their limits worded as the bench words them (never the record's keys).
     readonly property var roles: (root.run.roles ?? []).map(item => Object.assign({}, item, { role: BenchWords.roleNameOf(Bench.roles, item.role), limits: BenchWords.limitsLine(item.limitItems ?? []) }))
     // What the result line says: how it ended, and the points, the time and whether it was safe.
-    readonly property string resultText: failed ? qsTr("Failed: %1").arg(run.error ?? "") : RunWords.ending(run.ending)
+    // Why it failed, in the app's language (the code and facts the run came with), else as the core says it.
+    readonly property string reason: RunWords.reasonText(run.reasonCode, run.reasonFacts, run.error ?? "")
+    readonly property string resultText: failed ? qsTr("Failed: %1").arg(root.reason) : RunWords.ending(run.ending)
     readonly property string resultDetail: {
         const parts = [RunWords.pointsText(run.points ?? 0)]
         if ((run.duration ?? "") !== "")

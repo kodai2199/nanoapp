@@ -251,8 +251,8 @@
     <message numerus="yes">
         <source>+%n more</source>
         <translation>
-            <numerusform>+%n altra</numerusform>
-            <numerusform>+%n altre</numerusform>
+            <numerusform>+%n&#xa0;altra</numerusform>
+            <numerusform>+%n&#xa0;altre</numerusform>
         </translation>
     </message>
 </context>
@@ -303,8 +303,8 @@
     <message numerus="yes">
         <source>%n cell(s) not above zero, shown grey</source>
         <translation>
-            <numerusform>%n cella non sopra zero, mostrata in grigio</numerusform>
-            <numerusform>%n celle non sopra zero, mostrate in grigio</numerusform>
+            <numerusform>%n&#xa0;cella non sopra zero, mostrata in grigio</numerusform>
+            <numerusform>%n&#xa0;celle non sopra zero, mostrate in grigio</numerusform>
         </translation>
     </message>
     <message>
@@ -2109,22 +2109,22 @@
     <message numerus="yes">
         <source>%n plugin(s) need their manifest synced</source>
         <translation>
-            <numerusform>%n plugin ha il manifesto da sincronizzare</numerusform>
-            <numerusform>%n plugin hanno il manifesto da sincronizzare</numerusform>
+            <numerusform>%n&#xa0;plugin ha il manifesto da sincronizzare</numerusform>
+            <numerusform>%n&#xa0;plugin hanno il manifesto da sincronizzare</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n plugin(s) found twice</source>
         <translation>
-            <numerusform>%n plugin è presente due volte</numerusform>
-            <numerusform>%n plugin sono presenti due volte</numerusform>
+            <numerusform>%n&#xa0;plugin è presente due volte</numerusform>
+            <numerusform>%n&#xa0;plugin sono presenti due volte</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>%n plugin(s) cannot be used</source>
         <translation>
-            <numerusform>%n plugin non si può usare</numerusform>
-            <numerusform>%n plugin non si possono usare</numerusform>
+            <numerusform>%n&#xa0;plugin non si può usare</numerusform>
+            <numerusform>%n&#xa0;plugin non si possono usare</numerusform>
         </translation>
     </message>
     <message>
@@ -2210,8 +2210,8 @@
     <message numerus="yes">
         <source>and %n more</source>
         <translation>
-            <numerusform>e %n riga in più</numerusform>
-            <numerusform>e %n righe in più</numerusform>
+            <numerusform>e %n&#xa0;riga in più</numerusform>
+            <numerusform>e %n&#xa0;righe in più</numerusform>
         </translation>
     </message>
     <message>
@@ -4790,8 +4790,8 @@
     <message numerus="yes">
         <source>%n point(s) saved</source>
         <translation>
-            <numerusform>%n punto salvato</numerusform>
-            <numerusform>%n punti salvati</numerusform>
+            <numerusform>%n&#xa0;punto salvato</numerusform>
+            <numerusform>%n&#xa0;punti salvati</numerusform>
         </translation>
     </message>
     <message>
@@ -5441,8 +5441,8 @@
     <message numerus="yes">
         <source>%n runs, holding between them</source>
         <translation>
-            <numerusform>%n misura, con un’attesa tra l’una e l’altra</numerusform>
-            <numerusform>%n misure, con un’attesa tra l’una e l’altra</numerusform>
+            <numerusform>%n&#xa0;misura, con un’attesa tra l’una e l’altra</numerusform>
+            <numerusform>%n&#xa0;misure, con un’attesa tra l’una e l’altra</numerusform>
         </translation>
     </message>
     <message>
@@ -5647,8 +5647,8 @@
     <message numerus="yes">
         <source>%n plugin</source>
         <translation>
-            <numerusform>%n plugin</numerusform>
-            <numerusform>%n plugin</numerusform>
+            <numerusform>%n&#xa0;plugin</numerusform>
+            <numerusform>%n&#xa0;plugin</numerusform>
         </translation>
     </message>
     <message>
@@ -6151,8 +6151,8 @@
     <message numerus="yes">
         <source>%n plugin can be updated.</source>
         <translation>
-            <numerusform>%n plugin si può aggiornare.</numerusform>
-            <numerusform>%n plugin si possono aggiornare.</numerusform>
+            <numerusform>%n&#xa0;plugin si può aggiornare.</numerusform>
+            <numerusform>%n&#xa0;plugin si possono aggiornare.</numerusform>
         </translation>
     </message>
     <message>

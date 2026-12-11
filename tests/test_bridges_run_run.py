@@ -193,6 +193,49 @@ def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again
     assert ended == ["done"]  # the same run: told once
 
 
+def test_a_run_that_failed_with_a_code_gives_it_beside_the_sentence(
+    run_set: RunSet,
+) -> None:
+    from nanoapp_core.plugins import Coded
+
+    control = ready(run_set)
+    going(control, run_set)
+    lost = Coded(
+        "Instrument smu stopped answering: it ended",
+        "stopped-answering",
+        name="smu",
+        reasonCode="died-waiting",
+        reasonFacts={"method": "call", "exit_code": 3, "tail": ""},
+    )
+    control.show(
+        state="failed",
+        busy=False,
+        run="r1",
+        experiment=REF,
+        request=REQUEST,
+        started=100.0,
+        error=lost,
+        safe=True,
+    )
+    run = run_set.run
+    until(lambda: run.result.get("state") == "failed", what="failed")
+    assert run.result["error"] == "Instrument smu stopped answering: it ended"
+    assert run.result["reasonCode"] == "stopped-answering"
+    assert run.result["reasonFacts"]["reasonFacts"]["exit_code"] == 3
+    control.show(
+        state="failed",
+        busy=False,
+        run="r2",
+        experiment=REF,
+        request=REQUEST,
+        started=100.0,
+        error="It broke.",
+        safe=True,
+    )
+    until(lambda: run.result.get("error") == "It broke.", what="a plain error")
+    assert "reasonCode" not in run.result  # nothing to word: the sentence stands
+
+
 def test_elapsed_ticks_from_the_bridges_own_clock_and_stops_at_the_ending(
     run_set: RunSet,
 ) -> None:

@@ -249,6 +249,7 @@ FocusScope {
             linkedCrumbs: [0, 1]
             onCrumbPicked: index => index === 0 ? Bench.leave() : root.goTo("overview") // lint-ok: code, not shown
             title: qsTr("Experiments")
+            wrapTexts: true  // the causes of unusable plugins are all read, on a second line when they do not fit
             subtitle: root.loading ? qsTr("Reading experiments…") : root.none ? "" : root.filtering ? qsTr("%1 of %n experiment(s)", "", root.offers.length).arg(root.shown.length)
                 : ExperimentWords.count(root.offers)
             Layout.fillWidth: true

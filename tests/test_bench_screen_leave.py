@@ -183,6 +183,35 @@ def test_a_worker_that_ended_is_worded_in_the_language_on_the_leaving_sheet(
     )
 
 
+def test_what_a_driver_said_on_the_leaving_sheet_is_labelled_the_plugin_s(
+    bench_screen: Make,
+) -> None:
+    from nanoapp_core.live.views import NotSafe
+    from nanoapp_core.plugins import Coded
+
+    said = Coded(
+        "relay stuck closed on channel a",
+        "driver-said",
+        detail="relay stuck closed on channel a",
+    )
+    screen, gate = gated(bench_screen)
+    screen.live.zero_not_safe = (NotSafe("drain", "smu1:b", said),)
+    stuck(screen, gate)
+    assert rows(screen) == [
+        "drain could not be brought to zero: The plugin says: “relay stuck closed on channel a”"
+    ]
+    screen.shown.bridges.language.setLanguage("it")
+    until(
+        lambda: (
+            rows(screen)
+            == [
+                "Non è stato possibile portare drain a zero: Il plugin riporta: “relay stuck closed on channel a”"
+            ]
+        ),
+        what="Italian",
+    )
+
+
 def test_a_stuck_zero_turns_the_sheet_red_lists_the_channels_and_offers_three_ways_on(
     bench_screen: Make,
 ) -> None:

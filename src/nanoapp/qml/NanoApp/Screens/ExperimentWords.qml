@@ -351,7 +351,7 @@ QtObject {
     function pickRefusal(code, detail) {
         switch (code) {
         case "not-on-bench":
-            return qsTr("%1 is not on the bench").arg(channelText(Array.isArray(detail) ? detail[0] : detail))
+            return qsTr("%1 is not on the bench").arg(channelText(listOf(detail)[0]))
         case "full":
             return qsTr("That instrument has its channel already")
         case "not-optional":
@@ -439,7 +439,7 @@ QtObject {
             }
         }
         if (["export", "showFolder", "copyDetails"].includes(action) && code !== "locked")  // lint-ok: actions, not shown
-            return RunWords.refusal(action, code, Array.isArray(detail) ? detail.join(" ") : String(detail ?? ""))
+            return RunWords.refusal(action, code, listOf(detail).join(" "))
         if (["addPick", "removePick", "movePick", "setPickChannel", "setPickSetting", "setPickEnding"].includes(action)) // lint-ok: actions, not shown
             return pickRefusal(code, detail)
         if (code === "locked")

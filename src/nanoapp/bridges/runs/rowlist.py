@@ -54,6 +54,11 @@ class RunList:
         return self._filter
 
     @property
+    def every_row(self) -> list[dict[str, Any]]:
+        """The rows of the whole list, whatever the filter keeps."""
+        return self._all
+
+    @property
     def latest_summaries(self) -> list[RunSummary]:
         return self._latest_summaries
 

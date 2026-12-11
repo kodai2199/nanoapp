@@ -874,7 +874,7 @@ def test_the_header_reads_every_cause_whole_at_both_sizes(
     for _ in range(2):
         screen.shown.settle()
     subtitle = str(screen.prop("experimentsHeader", "subtitle"))
-    (label,) = items_named(screen.shown.window.contentItem(), "headerSubtitle")
+    (label,) = items_named(screen.shown.window.contentItem(), "subtitleHead")
     assert label.property("text") == subtitle
     assert label.property("truncated") is False  # no cause is cut, or lost
     assert label.property("contentHeight") > 0

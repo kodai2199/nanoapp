@@ -186,11 +186,11 @@ FocusScope {
         set: root.showList ? "list" : root.hasOffers ? "offers" : "none" // lint-ok: names, not shown
         sets: ({
             "list": [ // lint-ok: a name, not shown
-                { keys: KeyLabels.vertical, label: qsTr("move"), by: "the cards" }, // lint-ok: keys and ids, not shown: the cards
                 { keys: [KeyLabels.enter], label: qsTr("open"), by: "the cards" }, // lint-ok: keys and ids, not shown: the cards
                 { ids: ["find-experiments"], label: qsTr("filter") },
                 { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }, // lint-ok: keys and ids, not shown: section-1, section-2, section-3
-                "details" // lint-ok: an action id, not shown
+                "details", // lint-ok: an action id, not shown
+                { keys: KeyLabels.vertical, label: qsTr("move"), by: "the cards" } // lint-ok: keys and ids, not shown: the cards
             ],
             "offers": [{ ids: ["find-experiments"], label: qsTr("filter") }, { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }], // lint-ok: keys and ids, not shown: offers, section-1, section-2, section-3
             "none": [{ ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }] // lint-ok: keys and ids, not shown: none, section-1, section-2, section-3

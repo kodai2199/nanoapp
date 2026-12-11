@@ -63,25 +63,21 @@ Popup {
         wide = widest + leftPadding + rightPadding
     }
 
+    // Where the menu was asked to open (its top left corner, in the window's coordinates). It is kept inside
+    // the window as it grows too (a note that wraps once the width is set), so it never runs past an edge.
+    property real wantX: 0
+    property real wantY: 0
+    x: Math.max(Theme.space2, Math.min(wantX, (parent ? parent.width : 0) - width - Theme.space2))
+    // its height, not what it would want: past the window's height the rows scroll
+    y: Math.max(Theme.space2, Math.min(wantY, (parent ? parent.height : 0) - height - Theme.space2))
     // Opens the menu with its top left corner at `where` in `anchor`'s coordinates, kept inside the window.
     function openAt(anchor: Item, where: point): void {
         measure()
-        const area = Overlay.overlay
-        const spot = anchor.mapToItem(area, where.x, where.y)
-        x = Math.max(Theme.space2, Math.min(spot.x, area.width - width - Theme.space2))
-        wantedY = spot.y
-        place()
+        const spot = anchor.mapToItem(Overlay.overlay, where.x, where.y)
+        wantX = spot.x
+        wantY = spot.y
         open()
     }
-
-    // Where the menu's top is: where it was asked, moved up while it would run past the window's bottom. Said again whenever
-    // the menu's height changes: a long note wraps only once the width is set, after the menu was placed.
-    property real wantedY: 0
-    function place(): void {
-        const area = Overlay.overlay
-        y = Math.max(Theme.space2, Math.min(wantedY, area.height - height - Theme.space2))
-    }
-    onHeightChanged: if (visible) place()
 
     parent: Overlay.overlay
     modal: true

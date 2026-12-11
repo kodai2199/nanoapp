@@ -9,12 +9,18 @@ from pathlib import Path
 import pytest
 
 SIZE = "640x480"
+REPO = Path(__file__).resolve().parent.parent
 
 
 def run(
     *args: str, tmp_path: Path, timeout: int = 180
 ) -> subprocess.CompletedProcess[str]:
-    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
+    # `tools` is a folder of the repo, not an installed package: the child runs in tmp_path.
+    env = {
+        **os.environ,
+        "QT_QPA_PLATFORM": "offscreen",
+        "PYTHONPATH": os.pathsep.join([str(REPO), os.environ.get("PYTHONPATH", "")]),
+    }
     return subprocess.run(
         [sys.executable, "-m", "tools.shots", *args],
         env=env,

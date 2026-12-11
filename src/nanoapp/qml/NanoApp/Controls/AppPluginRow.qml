@@ -93,9 +93,7 @@ AppRow {
                 text: root.why
                 role: "detail"
                 color: Theme.danger
-                wrap: true
-                maximumLineCount: 3
-                elide: Text.ElideRight
+                wrap: true  // the whole cause, whatever its length: a build's own words are what tells what to do
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0
             }

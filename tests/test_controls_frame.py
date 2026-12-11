@@ -1361,3 +1361,46 @@ def test_the_action_of_a_message_keeps_its_whole_label(
     )
     button = shown.find("act")
     assert button.property("width") >= button.property("implicitWidth")
+
+
+TALL = """
+Item {
+    id: stage
+    objectName: "stage"
+    anchors.fill: parent
+    Item { id: anchor; objectName: "anchor"; x: 40; y: 150; width: 100; height: 40 }
+    AppButton { id: opener; objectName: "opener"; x: 300; y: 20; text: "Open" }
+    AppMenu {
+        id: menu; objectName: "menu"
+        items: [{ id: "open", text: "Open" },
+                { note: true, text: "@NOTE@" },
+                { id: "last", text: "Last" }]
+    }
+    function openMenu() { menu.openAt(anchor, Qt.point(0, 40)) }
+}
+"""
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_a_menu_with_a_long_note_fits_the_window_and_scrolls(
+    show_window: Callable[..., Any], scheme: str
+) -> None:
+    from PySide6.QtCore import Qt
+
+    note = " / ".join(f"File c{i}.py, line {i}, in main" for i in range(60))
+    shown = show_window(
+        TALL.replace("@NOTE@", note), scheme=scheme, width=480, height=300
+    )
+    menu = open_menu(shown)
+    shown.settle()
+    window_height = shown.window.height()
+    assert menu.property("y") >= 0
+    assert (
+        menu.property("y") + menu.property("height") <= window_height
+    )  # inside, not past the bottom
+    # the rows that do not fit are reached by the keys: the last one is in view
+    shown.key(Qt.Key.Key_End)
+    shown.settle()
+    assert menu.property("currentIndex") == 2
+    flick = shown.find("menu").property("contentItem")
+    assert flick.property("contentY") > 0

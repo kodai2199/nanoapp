@@ -23,7 +23,9 @@ from nanoapp_core.live.limits import (
     _typed,
 )
 from nanoapp_core.live.records import _RoleInfo
+from nanoapp_core.plugins import Coded
 from nanoapp_core.service import Service
+from nanoapp_core.worker import said
 
 if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
@@ -34,6 +36,17 @@ if TYPE_CHECKING:
     from nanoapp_core.live.notify import Notifier
     from nanoapp_core.live.view import Viewing
     from nanoapp_core.live.zero import Zeroing
+
+
+def _why(error: BaseException) -> str:
+    """Why a step or a zero failed, as a sentence; a `Coded` one (the driver's words, the worker's,
+    or the cause an instrument was lost for) keeps its code and facts for the app to word."""
+    told = getattr(error, "message", None)
+    if told:  # the driver's own words: the app labels them as the plugin's
+        return Coded(told, "driver-said", detail=told)
+    if isinstance(error, InstrumentLost) and isinstance(error.reason, Coded):
+        return error.reason
+    return said(error) or type(error).__name__
 
 
 class _BeyondBound(LimitError):
@@ -496,7 +509,7 @@ class Walks:
                     except KeyError:
                         pass
                 a.failed = signature
-                a.run_error = (a.name, getattr(error, "message", None) or str(error))
+                a.run_error = (a.name, _why(error))
                 self._notify.mark("problems", "roles", "ready")
                 return
             if self.seam is not None:
@@ -645,9 +658,7 @@ class Walks:
         try:
             return self._step(a, role, walk, kind)
         except Exception as error:
-            reason = (
-                getattr(error, "message", None) or str(error) or type(error).__name__
-            )
+            reason = _why(error)
             with a.plock:
                 a.walk_errors[role] = reason
                 if isinstance(error, _BeyondBound):

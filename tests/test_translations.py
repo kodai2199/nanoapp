@@ -55,6 +55,12 @@ def italian_translations() -> list[str]:
     ]
 
 
+def test_an_italian_count_keeps_its_number_with_its_noun() -> None:
+    """A number and the word after it never part at a line end: a non-breaking space joins them."""
+    found = [text for text in italian_translations() if re.search(r"%n [^\W\d_]", text)]
+    assert found == []
+
+
 def test_the_italian_register_is_impersonal() -> None:
     """Italian texts never address the user as tu: infinitive for instructions, si for descriptions."""
     found = [text for text in italian_translations() if SECOND_PERSON.search(text)]

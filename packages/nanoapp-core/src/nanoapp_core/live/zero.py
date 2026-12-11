@@ -9,7 +9,8 @@ from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.views import (
     NotSafe,
 )
-from nanoapp_core.live.walk import _Agent, _Walk
+from nanoapp_core.live.walk import _Agent, _Walk, _why
+from nanoapp_core.plugins import Coded
 
 if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
@@ -140,7 +141,10 @@ class Zeroing:
                 for role, message in (results or {}).items():
                     binding = a.bindings.get(role)
                     if message:
-                        failed.setdefault(role, str(message))
+                        failed.setdefault(
+                            role,
+                            Coded(str(message), "driver-said", detail=str(message)),
+                        )
                     elif binding is not None:
                         if self._channels.kind_for(role, binding["kind"]).zeroable:
                             if role not in failed:  # a failed walk stays flagged
@@ -161,7 +165,7 @@ class Zeroing:
                             a, role
                         )  # it is at zero: no problem
             except Exception as error:
-                text = getattr(error, "message", None) or str(error)
+                text = _why(error)
                 for role in a.bindings:
                     failed.setdefault(role, text)
         else:

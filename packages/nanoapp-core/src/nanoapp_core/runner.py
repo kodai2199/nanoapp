@@ -32,7 +32,7 @@ from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.formcheck import Chosen, Pick, check_roles
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
-from nanoapp_core.plugins import Plugin, PluginNotFound
+from nanoapp_core.plugins import Coded, Plugin, PluginNotFound
 from nanoapp_core.record import (
     INPUTS_DIR,
     Input,
@@ -1119,7 +1119,13 @@ class Runner:
         for plugin in self.plugins:
             if plugin.name == plugin_name:
                 for text in plugin.warnings:
-                    self._emit("warning", None, text=text)
+                    self._emit(
+                        "warning",
+                        None,
+                        text=text,
+                        key=getattr(text, "code", None),  # a line the app words itself
+                        args=dict(getattr(text, "facts", {})),
+                    )
 
     def _connect_used(self, used: Sequence[str]) -> None:
         for name in used:
@@ -1678,6 +1684,7 @@ class Runner:
             str(data["error"]),
             source="core" if core else "experiment",
             where=where,
+            **_error_key(data["error"]),
         )
 
     def _core_line(
@@ -1810,8 +1817,8 @@ class Runner:
                 args=params.get("args", []),
             )
         except InstrumentLost as exc:
-            self._note_lost(run, instrument, exc)
-            self._actor.send(LostEvent(run.id, str(exc)))  # the model stops the run
+            lost = self._note_lost(run, instrument, exc)
+            self._actor.send(LostEvent(run.id, lost))  # the model stops the run
             raise RemoteError("InstrumentLost", str(exc)) from exc
 
     def _signal(self, run: _Run, method: str) -> None:
@@ -2206,12 +2213,20 @@ class Runner:
             try:
                 return self._ask_safe(run, name)
             except InstrumentLost as exc:
-                self._note_lost(run, name, exc)
-                self._actor.send(LostEvent(run.id, str(exc)))  # the run ends FAILED
+                lost = self._note_lost(run, name, exc)
+                self._actor.send(LostEvent(run.id, lost))  # the run ends FAILED
             except RemoteError as exc:
                 if exc.type == "StaleRun" and name not in run.begun:
                     return []  # its begin never arrived: nothing to make safe
-                return [f"{name}: {exc.type}: {exc.message}"]
+                return [
+                    self._driver_said(
+                        run,
+                        name,
+                        f"{name}: {exc.type}: {exc.message}",
+                        exc.message,
+                        where=name,
+                    )
+                ]
             except Exception as exc:
                 return [f"{name}: {type(exc).__name__}: {exc}"]
         return self._recover(run, name)
@@ -2247,24 +2262,65 @@ class Runner:
                 continue
             target = run.roles.get(argument, (name, None))
             where = name if target[1] is None else f"{name}:{target[1]}"
-            texts.append(f"{argument} ({where}): {message}")
+            texts.append(
+                self._driver_said(
+                    run,
+                    name,
+                    f"{argument} ({where}): {message}",
+                    message,
+                    role=argument,
+                    where=where,
+                )
+            )
         return texts
 
-    def _note_lost(self, run: _Run, name: str, exc: InstrumentLost) -> None:
-        """Remember (once) that `name` is lost in this run, and say so."""
+    def _driver_said(
+        self, run: _Run, name: str, text: str, said: object, **facts: object
+    ) -> Coded:
+        """A `safe` failure that is the driver's own words: the sentence as a `Coded`
+        (`driver-said`, the words in `detail`) so the app labels them as the plugin's, and a
+        log line carrying the same code and facts, which is what a saved run keeps."""
+        facts = {"detail": str(said), **facts}
+        self._emit(
+            "log",
+            run.id,
+            source="core",
+            text=f"{name}: could not be brought to its safe state: {text}",
+            key="not-safe",
+            args={
+                "name": name,
+                "problem": text,
+                "problemCode": "driver-said",
+                "problemFacts": facts,
+            },
+        )
+        return Coded(text, "driver-said", **facts)
+
+    def _note_lost(self, run: _Run, name: str, exc: InstrumentLost) -> Coded:
+        """Remember (once) that `name` is lost in this run, and say so. Returns why the run
+        fails: the sentence as a `Coded` (`stopped-answering`, with the facts of the log line),
+        so the app words it in its own language."""
         status = self._instruments.status(name)
         reason = status.reason if status.state is State.NOT_RESPONDING else None
-        reason = reason or str(exc)
+        reason = reason or exc.reason or str(exc)
+        facts = {
+            "name": name,
+            "reason": str(reason),
+            "reasonCode": getattr(reason, "code", ""),
+            "reasonFacts": dict(getattr(reason, "facts", {})),
+        }
+        lost = Coded(str(exc), "stopped-answering", **facts)
         if run.lost_names.setdefault(name, reason) is not reason:
-            return  # said already
+            return lost  # said already
         self._emit(
             "log",
             run.id,
             source="core",
             text=f"{name} stopped answering: {reason}",
             key="stopped-answering",
-            args={"name": name, "reason": reason},
+            args=facts,
         )
+        return lost
 
     def _recover(self, run: _Run, name: str) -> list[str]:
         """Start a lost instrument again and make it safe; texts of what failed."""
@@ -2557,6 +2613,14 @@ def _refusal(exc: BaseException) -> str | None:
     ):
         return str(exc)
     return None
+
+
+def _error_key(error: object) -> dict[str, object]:
+    """`key` and `args` of the log line that tells an error with a code (a lost instrument's):
+    its code and its facts, which the app words."""
+    if not isinstance(error, Coded):
+        return {}
+    return {"key": error.code, "args": dict(error.facts)}
 
 
 def _describe(error: Mapping) -> str:

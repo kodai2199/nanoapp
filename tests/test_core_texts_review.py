@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from nanoapp import _bench_fake as bench_fake
 from nanoapp_core.environments import EnvironmentProblem
-from nanoapp_core.plugins import Problem, environment_problem
+from nanoapp_core.plugins import Coded, Problem, environment_problem
 from nanoapp_core.search import Searched
 
 from nanoapp.bridges.base import environment_refusal
@@ -212,6 +212,49 @@ def test_a_problem_the_model_list_already_says_is_not_said_again(
     assert searched_lines(screen) == ["broken: not searched", "ghost: not searched"]
     language(screen, "it")
     assert searched_lines(screen) == ["broken: non cercato", "ghost: non cercato"]
+
+
+def test_a_search_that_ran_out_of_time_or_could_not_start_is_worded_on_the_sheet(
+    bench_screen: Make,
+) -> None:
+    view = sheet_view(
+        Searched(
+            "d-slow",
+            "d-slow",
+            "failed",
+            Coded("no answer in 8 s", "search-timeout", seconds=8),
+        ),
+        Searched(
+            "d-stuck",
+            "d-stuck",
+            "failed",
+            Coded("no start in 20 s", "start-timeout", seconds=20),
+        ),
+        Searched(
+            "d-dead",
+            "d-dead",
+            "failed",
+            Coded(
+                "ended",
+                "exited-early",
+                exit_code=1,
+                tail="ImportError: no module named visa",
+            ),
+        ),
+    )
+    screen = ready(bench_screen, view)
+    open_add(screen)
+    assert searched_lines(screen) == [
+        "d-dead: The plugin’s process ended before it was ready (exit code 1). The process says: “ImportError: no module named visa”",
+        "d-slow: Nothing answered within 8 s.",
+        "d-stuck: The plugin’s process did not start within 20 s.",
+    ]
+    language(screen, "it")
+    assert searched_lines(screen) == [
+        "d-dead: Il processo del plugin è terminato prima di essere pronto (codice di uscita 1). Il processo riporta: “ImportError: no module named visa”",
+        "d-slow: Nessuna risposta entro 8 s.",
+        "d-stuck: Il processo del plugin non è partito entro 20 s.",
+    ]
 
 
 # F5 and F6: the Plugins row's state says the cause, its why the detail

@@ -346,6 +346,28 @@ QtObject {
         return (mid ? qsTr("%1 kept on", "in the middle of a line") : qsTr("%1 kept on")).arg(name)
     }
 
+    // An instrument that stopped answering, in the app's language: its name and why (the cause's own code and facts).
+    function lostText(facts) {
+        return qsTr("%1 stopped answering: %2").arg(facts.name).arg(SettingsWords.problemText({ problem: facts.reason, problemCode: facts.reasonCode, problemFacts: facts.reasonFacts }))
+    }
+
+    // What a run did not bring to its safe state, one item: a driver's own words (`driver-said`, with the
+    // `role`, the `where` and the `detail` they came with) are labelled as the plugin's; any other is its sentence.
+    function notSafeText(code, facts, sentence) {
+        if (code !== "driver-said" || (facts?.detail ?? "") === "")
+            return sentence ?? ""
+        const said = SettingsWords.problemText({ problem: sentence, problemCode: code, problemFacts: facts })
+        return (facts.role ?? "") !== "" ? qsTr("%1 (%2): %3").arg(facts.role).arg(facts.where ?? "").arg(said) : qsTr("%1: %2").arg(facts.where ?? "").arg(said)
+    }
+
+    // Why a run failed, in the app's language: the words of the run's `code` and `facts` when it has them (a lost
+    // instrument), else `sentence`, as the core or the record says it.
+    function reasonText(code, facts, sentence) {
+        if (code === "stopped-answering" && facts?.name !== undefined && facts?.reason !== undefined)
+            return lostText(facts)
+        return sentence ?? ""
+    }
+
     // A core log line in the app's language: the words of its `key` and `args` (the line's facts), else `text`, the
     // line as written (a line without a key, a key nobody worded, facts that do not fit).
     function logText(key, args, text) {
@@ -366,9 +388,11 @@ QtObject {
         case "safe":
             return facts.name !== undefined ? qsTr("%1 is at its safe state").arg(facts.name) : text
         case "not-safe":
-            return facts.name !== undefined && facts.problem !== undefined ? qsTr("%1: could not be brought to its safe state: %2").arg(facts.name).arg(facts.problem) : text
+            return facts.name !== undefined && facts.problem !== undefined ? qsTr("%1: could not be brought to its safe state: %2").arg(facts.name).arg(notSafeText(facts.problemCode, facts.problemFacts, facts.problem)) : text
         case "stopped-answering":
-            return facts.name !== undefined && facts.reason !== undefined ? qsTr("%1 stopped answering: %2").arg(facts.name).arg(facts.reason) : text
+            return facts.name !== undefined && facts.reason !== undefined ? lostText(facts) : text
+        case "not-declared": // a plugin's warning, before the run exists
+            return facts.plugin !== undefined ? SettingsWords.problemText({ problem: text, problemCode: key, problemFacts: facts }) : text
         case "no-limits":
             return qsTr("The user accepted a run without limits and takes responsibility for any damage.")
         case "layout-again":

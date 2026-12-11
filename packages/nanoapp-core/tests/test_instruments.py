@@ -1123,3 +1123,53 @@ def test_a_connect_stopped_while_its_worker_starts_never_touches_the_instrument(
     thread.join(WAIT)
     assert not thread.is_alive()
     rig.assert_gone()
+
+
+# what the window words: the reason of a status keeps its code and facts
+
+
+def test_a_connect_that_never_answers_says_how_long_it_waited(make):
+    rig = make()
+    rig.flags("m", hang=["connect"])
+    status = rig.instruments.connect("m")
+    assert status.reason.code == "connect-timeout"
+    assert status.reason.facts == {"seconds": 0.5}
+
+
+def test_a_driver_that_fails_is_quoted_as_its_own_words(make):
+    rig = make()
+    rig.flags("m", fail=["connect"])
+    status = rig.instruments.connect("m")
+    assert status.reason.code == "driver-said"
+    assert "connect told to fail" in status.reason.facts["detail"]
+
+
+def test_a_check_that_gets_no_answer_says_so_with_the_wait(make):
+    rig = make()
+    rig.connected()
+    rig.flags("m", hang=["identify"])
+    assert rig.wait_for("m", State.NOT_RESPONDING)
+    reason = rig.instruments.status("m").reason
+    assert reason.code == "identify-timeout" and reason.facts["seconds"] == 0.5
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
+def test_a_worker_killed_from_outside_says_its_exit_code(make):
+    rig = make({"m": {"check_every": 0}})
+    rig.connected()
+    os.kill(rig.pids[0], signal.SIGKILL)
+    assert rig.wait_for("m", State.NOT_RESPONDING)
+    reason = rig.instruments.status("m").reason
+    assert reason.code == "process-ended" and reason.facts["exit_code"] == -9
+
+
+def test_a_lost_instrument_hands_its_reason_on(make):
+    rig = make({"m": {"check_every": 0}})
+    rig.connected()
+    rig.flags("m", hang=["identify"])
+    with pytest.raises(InstrumentLost) as lost:
+        rig.instruments.request("m", "identify", timeout=0.3)
+    assert lost.value.reason.code == "call-timeout"
+    with pytest.raises(InstrumentLost) as again:
+        rig.instruments.request("m", "identify")
+    assert again.value.reason.code == "call-timeout"

@@ -195,7 +195,8 @@ class Experiments(Bridge):
     and `loading`. `open(ref)` shows an experiment's page; `prepare(ref)` builds its plugin's
     environment. `refused(action, code, detail)` says why a slot did nothing (`not-found`,
     `unreadable`, an environment's `uv-missing`, `lock-outdated`, `lock-missing`, `build-failed`,
-    `internal`); `done(action, detail)` that it did.
+    `internal`); `done(action, detail)` that it did; `prepareFailed(plugin, code, detail)` that building a
+    plugin's environment failed (`code` as `environment_refusal` gives it, `detail` what uv said).
     """
 
     offers = state("QVariantList", [])
@@ -205,6 +206,9 @@ class Experiments(Bridge):
     loading = state(bool, False)
     filterChanged = Signal()
     done = Signal(str, str)  # action, detail
+    prepareFailed = Signal(
+        str, str, str
+    )  # plugin, code, detail: a build of its environment failed
 
     def __init__(
         self,
@@ -531,7 +535,7 @@ class Experiments(Bridge):
         elif cause == "cancelled" or (cancelled is not None and cancelled.is_set()):
             self.done.emit("cancelPrepare", ref)
         elif isinstance(error, environments.EnvironmentProblem):
-            self.refused.emit("prepare", *environment_refusal(error))
+            self.prepareFailed.emit(plugin, *environment_refusal(error))
         else:
             self.refused.emit("prepare", *refusal(error, (), "prepare"))
         self._set_offers(

@@ -68,7 +68,8 @@ Popup {
     property real wantX: 0
     property real wantY: 0
     x: Math.max(Theme.space2, Math.min(wantX, (parent ? parent.width : 0) - width - Theme.space2))
-    y: Math.max(Theme.space2, Math.min(wantY, (parent ? parent.height : 0) - implicitHeight - Theme.space2))
+    // its height, not what it would want: past the window's height the rows scroll
+    y: Math.max(Theme.space2, Math.min(wantY, (parent ? parent.height : 0) - height - Theme.space2))
     // Opens the menu with its top left corner at `where` in `anchor`'s coordinates, kept inside the window.
     function openAt(anchor: Item, where: point): void {
         measure()
@@ -86,6 +87,8 @@ Popup {
     padding: Theme.space2 - Theme.space1 / 2
     width: Math.min(Math.max(Theme.menuWidth, wide), parent ? parent.width - Theme.space4 : Theme.menuWidth)
     implicitHeight: contentHeight + topPadding + bottomPadding
+    // never taller than the window: past that the rows scroll
+    height: Math.min(implicitHeight, parent ? parent.height - Theme.space4 : implicitHeight)
 
     onAboutToShow: {
         measure()
@@ -127,161 +130,185 @@ Popup {
         }
     }
 
-    contentItem: ColumnLayout {
-        id: list
+    // The rows scroll when the menu is taller than the window; the current row is kept in view.
+    function reveal(): void {
+        const row = rows.itemAt(currentIndex)
+        if (!row)
+            return
+        if (row.y < scroller.contentY)
+            scroller.contentY = row.y
+        else if (row.y + row.height > scroller.contentY + scroller.height)
+            scroller.contentY = Math.min(row.y, row.y + row.height - scroller.height)
+    }
+    onCurrentIndexChanged: reveal()
 
-        spacing: 0
-        Accessible.role: Accessible.PopupMenu
-        Accessible.name: root.items.length > 0 ? root.items[0].text ?? "" : ""
+    contentItem: Flickable {
+        id: scroller
 
-        Keys.onPressed: event => {
-            root.keyboard = true
-            event.accepted = true
-            switch (event.key) {
-            case Qt.Key_Down:
-                root.currentIndex = root.step(root.currentIndex, 1)
-                break
-            case Qt.Key_Up:
-                root.currentIndex = root.step(root.currentIndex, -1)
-                break
-            case Qt.Key_Home:
-                root.currentIndex = root.first()
-                break
-            case Qt.Key_End:
-                root.currentIndex = root.last()
-                break
-            case Qt.Key_Return:
-            case Qt.Key_Enter:
-            case Qt.Key_Space:
-                root.choose(root.currentIndex)
-                break
-            default:
-                event.accepted = false
-                if (event.text.length === 1 && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
-                    const letter = event.text.toLowerCase()
-                    const count = root.items.length
-                    for (let k = 1; k <= count; k++) {
-                        const i = (root.currentIndex + k) % count
-                        const entry = root.items[i]
-                        if (root.isAction(entry) && entry.text.toLowerCase().startsWith(letter)) {
-                            root.currentIndex = i
-                            event.accepted = true
-                            break
+        clip: true
+        implicitHeight: list.implicitHeight
+        contentWidth: width
+        contentHeight: list.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: AppScrollBar {}
+
+        ColumnLayout {
+            id: list
+
+            width: scroller.width
+            spacing: 0
+            Accessible.role: Accessible.PopupMenu
+            Accessible.name: root.items.length > 0 ? root.items[0].text ?? "" : ""
+
+            Keys.onPressed: event => {
+                root.keyboard = true
+                event.accepted = true
+                switch (event.key) {
+                case Qt.Key_Down:
+                    root.currentIndex = root.step(root.currentIndex, 1)
+                    break
+                case Qt.Key_Up:
+                    root.currentIndex = root.step(root.currentIndex, -1)
+                    break
+                case Qt.Key_Home:
+                    root.currentIndex = root.first()
+                    break
+                case Qt.Key_End:
+                    root.currentIndex = root.last()
+                    break
+                case Qt.Key_Return:
+                case Qt.Key_Enter:
+                case Qt.Key_Space:
+                    root.choose(root.currentIndex)
+                    break
+                default:
+                    event.accepted = false
+                    if (event.text.length === 1 && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
+                        const letter = event.text.toLowerCase()
+                        const count = root.items.length
+                        for (let k = 1; k <= count; k++) {
+                            const i = (root.currentIndex + k) % count
+                            const entry = root.items[i]
+                            if (root.isAction(entry) && entry.text.toLowerCase().startsWith(letter)) {
+                                root.currentIndex = i
+                                event.accepted = true
+                                break
+                            }
                         }
                     }
                 }
             }
-        }
 
-        Repeater {
-            id: rows
-            model: root.items
+            Repeater {
+                id: rows
+                model: root.items
 
-            MenuRow {
-                id: entry
+                MenuRow {
+                    id: entry
 
-                required property int index
-                required property var modelData
-                readonly property bool action: root.isAction(modelData)
-                readonly property bool current: action && root.currentIndex === index
-                readonly property bool danger: modelData.danger === true
-                readonly property bool off: modelData.off === true
-                // What the action's row wants of the menu's width, its margins counted.
-                rowWidth: action || off ? rowContent.implicitWidth + (Theme.space3 - Theme.space1 / 2) * 2 : 0
-                readonly property bool checkable: modelData.checked !== undefined
-                readonly property string icon: modelData.iconName ?? ""
+                    required property int index
+                    required property var modelData
+                    readonly property bool action: root.isAction(modelData)
+                    readonly property bool current: action && root.currentIndex === index
+                    readonly property bool danger: modelData.danger === true
+                    readonly property bool off: modelData.off === true
+                    // What the action's row wants of the menu's width, its margins counted.
+                    rowWidth: action || off ? rowContent.implicitWidth + (Theme.space3 - Theme.space1 / 2) * 2 : 0
+                    readonly property bool checkable: modelData.checked !== undefined
+                    readonly property string icon: modelData.iconName ?? ""
 
-                spacing: 0
-                Layout.fillWidth: true
-                Accessible.role: action ? Accessible.MenuItem : Accessible.StaticText
-                Accessible.checkable: checkable
-                Accessible.checked: modelData.checked === true
-                Accessible.name: modelData.text ?? ""
-
-                Item {
-                    visible: entry.modelData.separator === true
+                    spacing: 0
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.space3 + Theme.borderWidth
+                    Accessible.role: action ? Accessible.MenuItem : Accessible.StaticText
+                    Accessible.checkable: checkable
+                    Accessible.checked: modelData.checked === true
+                    Accessible.name: modelData.text ?? ""
 
+                    Item {
+                        visible: entry.modelData.separator === true
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Theme.space3 + Theme.borderWidth
+
+                        Rectangle {
+                            x: Theme.space1
+                            width: parent.width - Theme.space1 * 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            height: Theme.borderWidth
+                            color: Theme.divider
+                        }
+                    }
+                    AppLabel {
+                        visible: entry.modelData.note === true
+                        text: entry.modelData.text ?? ""
+                        role: "detail"
+                        wrap: true
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.space3 - Theme.space1 / 2
+                        Layout.rightMargin: Theme.space3 - Theme.space1 / 2
+                        Layout.topMargin: Theme.space1
+                        Layout.bottomMargin: Theme.space1
+                    }
                     Rectangle {
-                        x: Theme.space1
-                        width: parent.width - Theme.space1 * 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        height: Theme.borderWidth
-                        color: Theme.divider
-                    }
-                }
-                AppLabel {
-                    visible: entry.modelData.note === true
-                    text: entry.modelData.text ?? ""
-                    role: "detail"
-                    wrap: true
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.space3 - Theme.space1 / 2
-                    Layout.rightMargin: Theme.space3 - Theme.space1 / 2
-                    Layout.topMargin: Theme.space1
-                    Layout.bottomMargin: Theme.space1
-                }
-                Rectangle {
-                    visible: entry.action || entry.off
-                    radius: Theme.radiusMedium
-                    color: entry.current ? (entry.danger ? Theme.dangerSurface : Theme.accentSoft) : Theme.clear
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.menuItemHeight
+                        visible: entry.action || entry.off
+                        radius: Theme.radiusMedium
+                        color: entry.current ? (entry.danger ? Theme.dangerSurface : Theme.accentSoft) : Theme.clear
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Theme.menuItemHeight
 
-                    RowLayout {
-                        id: rowContent
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.space3 - Theme.space1 / 2
-                        anchors.rightMargin: Theme.space3 - Theme.space1 / 2
-                        spacing: Theme.space3 - Theme.borderWidth * 2
+                        RowLayout {
+                            id: rowContent
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.space3 - Theme.space1 / 2
+                            anchors.rightMargin: Theme.space3 - Theme.space1 / 2
+                            spacing: Theme.space3 - Theme.borderWidth * 2
 
-                        Icon {
-                            visible: entry.icon !== "" || entry.checkable
-                            opacity: entry.checkable && entry.modelData.checked !== true ? 0 : 1
-                            name: entry.checkable ? "check" : entry.icon
-                            size: Theme.iconSmall
-                            color: entry.off ? Theme.textDisabled : entry.danger ? Theme.danger : Theme.textMuted
-                            Layout.alignment: Qt.AlignVCenter
+                            Icon {
+                                visible: entry.icon !== "" || entry.checkable
+                                opacity: entry.checkable && entry.modelData.checked !== true ? 0 : 1
+                                name: entry.checkable ? "check" : entry.icon
+                                size: Theme.iconSmall
+                                color: entry.off ? Theme.textDisabled : entry.danger ? Theme.danger : Theme.textMuted
+                                Layout.alignment: Qt.AlignVCenter
+                            }
+                            AppLabel {
+                                text: entry.modelData.text ?? ""
+                                font.weight: Theme.weightMedium
+                                color: entry.off ? Theme.textDisabled : entry.danger ? Theme.danger : Theme.text
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
+                            }
+                            AppKeys {
+                                visible: !entry.off && (entry.modelData.keys ?? []).length > 0
+                                keys: entry.modelData.keys ?? []
+                                Layout.alignment: Qt.AlignVCenter
+                            }
                         }
-                        AppLabel {
-                            text: entry.modelData.text ?? ""
-                            font.weight: Theme.weightMedium
-                            color: entry.off ? Theme.textDisabled : entry.danger ? Theme.danger : Theme.text
-                            Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignVCenter
+                        FocusRing {
+                            visible: entry.current && root.keyboard
+                            outside: false
+                            controlRadius: Theme.radiusMedium
                         }
-                        AppKeys {
-                            visible: !entry.off && (entry.modelData.keys ?? []).length > 0
-                            keys: entry.modelData.keys ?? []
-                            Layout.alignment: Qt.AlignVCenter
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: !entry.off
+                            hoverEnabled: true
+                            onPositionChanged: {
+                                root.keyboard = false
+                                root.currentIndex = entry.index
+                            }
+                            onClicked: root.choose(entry.index)
                         }
                     }
-                    FocusRing {
-                        visible: entry.current && root.keyboard
-                        outside: false
-                        controlRadius: Theme.radiusMedium
+                    AppLabel {
+                        visible: entry.off && (entry.modelData.reason ?? "") !== ""
+                        text: entry.modelData.reason ?? ""
+                        role: "detail"
+                        wrap: true
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.space3 - Theme.space1 / 2
+                        Layout.rightMargin: Theme.space3 - Theme.space1 / 2
+                        Layout.bottomMargin: Theme.space1
                     }
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: !entry.off
-                        hoverEnabled: true
-                        onPositionChanged: {
-                            root.keyboard = false
-                            root.currentIndex = entry.index
-                        }
-                        onClicked: root.choose(entry.index)
-                    }
-                }
-                AppLabel {
-                    visible: entry.off && (entry.modelData.reason ?? "") !== ""
-                    text: entry.modelData.reason ?? ""
-                    role: "detail"
-                    wrap: true
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.space3 - Theme.space1 / 2
-                    Layout.rightMargin: Theme.space3 - Theme.space1 / 2
-                    Layout.bottomMargin: Theme.space1
                 }
             }
         }

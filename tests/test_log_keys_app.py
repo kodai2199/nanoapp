@@ -222,3 +222,70 @@ def test_an_unkeyed_live_line_shows_as_written_in_italian(
     page.screen.seams.controls[-1].on_log(run_fake.RUN, hub_line("Point 41"))
     until(lambda: page.run.log.rowCount() == before + 1, what="the line")
     screen.wait(lambda: screen.texts("lineText")[-1] == "core: Point 41", "the line")
+
+
+# e. what a worker and a plugin say, in the live log
+WORKER_LINES: tuple[tuple, ...] = (
+    (
+        "smu1 stopped answering: the plugin's process ended",
+        "stopped-answering",
+        {
+            "name": "smu1",
+            "reason": "the plugin's process ended while it was asked 'read'",
+            "reasonCode": "died-waiting",
+            "reasonFacts": {"method": "read", "exit_code": 3, "tail": ""},
+        },
+        (
+            "core: smu1 stopped answering: The plugin’s process ended while it was asked “read” (exit code 3).",
+            "core: Strumento smu1 non risponde più: Il processo del plugin è terminato mentre gli si chiedeva “read” (codice di uscita 3).",
+        ),
+    ),
+    (
+        "keithley: could not be brought to its safe state: gate (keithley:a): relay stuck",
+        "not-safe",
+        {
+            "name": "keithley",
+            "problem": "gate (keithley:a): relay stuck",
+            "problemCode": "driver-said",
+            "problemFacts": {
+                "detail": "relay stuck",
+                "role": "gate",
+                "where": "keithley:a",
+            },
+        },
+        (
+            "core: keithley: could not be brought to its safe state: gate (keithley:a): The plugin says: “relay stuck”",
+            "core: Strumento keithley non portato in sicurezza: gate (keithley:a): Il plugin riporta: “relay stuck”",
+        ),
+    ),
+    (
+        "demo is not declared for linux",
+        "not-declared",
+        {"plugin": "demo", "system": "linux"},
+        (
+            "core: The plugin “demo” is not declared for Linux; it may not work here.",
+            "core: Il plugin “demo” non è dichiarato per Linux: qui potrebbe non funzionare.",
+        ),
+    ),
+)
+
+
+def test_a_worker_or_plugin_line_reads_in_the_language_across_a_switch(
+    experiments_screen: ExperimentsMake,
+) -> None:
+    page = open_run(experiments_screen, "running")
+    screen = page.screen
+    control = screen.seams.controls[-1]
+    for text, key, args, _ in WORKER_LINES:
+        before = page.run.log.rowCount()
+        # a plugin's warning is told before any run: no run goes with it
+        run = None if key == "not-declared" else run_fake.RUN
+        control.on_log(run, hub_line(text, key, args))
+        until(lambda: page.run.log.rowCount() == before + 1, what="the line")
+    for language in ("en", "it", "en"):
+        screen.shown.bridges.language.setLanguage(language)
+        want = [line[3][0 if language == "en" else 1] for line in WORKER_LINES]
+        screen.wait(
+            lambda want=want: screen.texts("lineText")[-len(want) :] == want,
+            f"the lines in {language}",
+        )

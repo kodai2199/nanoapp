@@ -12,6 +12,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, QTimer
 
+from nanoapp.bridges.base import coded
 from nanoapp.bridges.run.check import RunCheck
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
@@ -21,6 +22,15 @@ from nanoapp.bridges.run.plots import RunPlots
 log = logging.getLogger("nanoapp.run")
 
 FINAL = ("done", "aborted", "failed")
+
+
+def _reason_code(error: object) -> dict[str, Any]:
+    """`reasonCode` and `reasonFacts` of a run's error that has a code (a lost instrument's), for
+    the screen to word in its language; nothing for a plain sentence."""
+    said = coded(error, "reason")
+    return (
+        {k: v for k, v in said.items() if k != "reason"} if said["reasonCode"] else {}
+    )
 
 
 def _detail_text(detail: object) -> str:
@@ -346,6 +356,7 @@ class RunView:
             "safe": view.safe,
             "notSafe": list(view.not_safe),
             "error": view.error or "",
+            **_reason_code(view.error),
             "errorDetail": _detail_text(view.error_detail),
             "errorFacts": _detail_facts(view.error_detail),
             "exported": [

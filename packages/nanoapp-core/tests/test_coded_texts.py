@@ -75,3 +75,52 @@ def test_a_timeout_says_how_long(tmp_path: Path, monkeypatch) -> None:
     assert caught.value.cause == "build-failed"
     assert caught.value.timeout == 7
     assert caught.value.detail == "downloading"
+
+
+def test_a_plugin_warning_reaches_the_log_with_its_key_and_facts() -> None:
+    from types import SimpleNamespace
+
+    from nanoapp_core.plugins import Coded
+    from nanoapp_core.runner import Runner
+
+    warning = Coded(
+        "demo is not declared for linux", "not-declared", plugin="demo", system="linux"
+    )
+    told: list[tuple] = []
+    stub = SimpleNamespace(
+        plugins=[SimpleNamespace(name="demo", warnings=(warning, "plain"))],
+        _emit=lambda kind, run, **data: told.append((kind, run, data)),
+    )
+    Runner._warn(stub, "demo", set())
+    assert told[0] == (
+        "warning",
+        None,
+        {
+            "text": str(warning),
+            "key": "not-declared",
+            "args": {"plugin": "demo", "system": "linux"},
+        },
+    )
+    assert told[1][2]["key"] is None and told[1][2]["args"] == {}
+
+
+def test_a_step_that_failed_keeps_the_code_of_a_worker_error() -> None:
+    from nanoapp_core.instruments import InstrumentLost
+    from nanoapp_core.live.walk import _why
+    from nanoapp_core.plugins import Coded
+    from nanoapp_core.worker import WorkerDied
+
+    died = Coded("it ended", "died-waiting", method="set")
+    assert _why(WorkerDied(died)).code == "died-waiting"
+    lost = InstrumentLost("smu1", "Instrument smu1 stopped answering: it ended", died)
+    assert _why(lost).code == "died-waiting"  # the cause, not the sentence around it
+    plain = InstrumentLost("smu1", "Instrument smu1 is not connected", None)
+    assert _why(plain) == "Instrument smu1 is not connected"
+    assert not hasattr(_why(plain), "code")
+    assert _why(KeyError()) == "KeyError"
+    # what a driver says is told as its own words, so the app labels it ("The plugin says: ...")
+    from nanoapp_sdk.transport.protocol import RemoteError
+
+    said = _why(RemoteError("RuntimeError", "relay stuck closed on channel a"))
+    assert said == "relay stuck closed on channel a"
+    assert said.code == "driver-said" and said.facts == {"detail": str(said)}

@@ -95,8 +95,10 @@ FocusScope {
     // The roles with their limits worded as the bench words them (never the record's keys).
     readonly property var roles: (root.run.roles ?? []).map(item => Object.assign({}, item, { role: BenchWords.roleNameOf(Bench.roles, item.role), limits: BenchWords.limitsLine(item.limitItems ?? []) }))
     // What the result line says: how it ended, and the points, the time and whether it was safe.
+    // Why it failed, in the app's language (the code and facts the run came with), else as the core says it.
+    readonly property string reason: RunWords.reasonText(run.reasonCode, run.reasonFacts, run.error ?? "")
     // An analysis that raised says it as the plugin's own text, quoted apart (the core's own reasons stay as the record says them).
-    readonly property string resultText: failed ? (root.analysis && root.run.errorByPlugin === true ? AnalyseWords.failure(run.error ?? "") : qsTr("Failed: %1").arg(run.error ?? "")) : RunWords.ending(run.ending)
+    readonly property string resultText: failed ? (root.analysis && root.run.errorByPlugin === true ? AnalyseWords.failure(run.error ?? "") : qsTr("Failed: %1").arg(root.reason)) : RunWords.ending(run.ending)
     readonly property string resultDetail: {
         const parts = [RunWords.pointsText(run.points ?? 0)]
         if ((run.duration ?? "") !== "")
@@ -153,7 +155,7 @@ FocusScope {
         AppBanner {
             objectName: "runNotSafe"
             visible: root.notSafe
-            text: (root.run.notSafe ?? []).length > 0 ? qsTr("NOT safe · %1").arg(root.run.notSafe.join("; ")) : qsTr("NOT safe")
+            text: (root.run.notSafe ?? []).length > 0 ? qsTr("NOT safe · %1").arg(root.run.notSafe.map((text, i) => RunWords.notSafeText(root.run.notSafeWhy?.[i]?.code, root.run.notSafeWhy?.[i]?.facts, text)).join("; ")) : qsTr("NOT safe")
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space4
         }

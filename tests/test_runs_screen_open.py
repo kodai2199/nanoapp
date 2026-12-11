@@ -396,6 +396,51 @@ def test_a_run_that_is_not_safe_has_the_red_banner_and_says_so_in_the_result(
     assert "NOT safe" in texts(screen, "runTag")
 
 
+def test_what_a_driver_said_when_a_run_could_not_be_made_safe_is_the_plugin_s_in_both_languages(
+    runs_screen: Make,
+) -> None:
+    said = "relay stuck closed on channel a"
+    facts = {"detail": said, "role": "gate", "where": "keithley:a"}
+    text = f"gate (keithley:a): {said}"
+
+    def written_said(project: Path) -> None:
+        make_record_run(
+            project / "r-said",
+            started=stamp(0),
+            safe=False,
+            not_safe=(text, "drain: plain sentence"),
+            name="Sa",
+            log=(
+                ("info", "core", "started"),
+                (
+                    "info",
+                    "core",
+                    f"keithley: could not be brought to its safe state: {text}",
+                    "not-safe",
+                    {
+                        "name": "keithley",
+                        "problem": text,
+                        "problemCode": "driver-said",
+                        "problemFacts": facts,
+                    },
+                ),
+            ),
+        )
+
+    screen = runs_screen(written_said)
+    screen.open_run("r-said")
+    screen.wait(lambda: screen.items("runResult"), "the result line")
+    screen.shown.settle()
+    assert screen.prop("runNotSafe", "text") == (
+        f"NOT safe · gate (keithley:a): The plugin says: \u201c{said}\u201d; drain: plain sentence"
+    )
+    language(screen, "it")
+    shown = screen.prop("runNotSafe", "text")
+    assert f"gate (keithley:a): Il plugin riporta: \u201c{said}\u201d" in shown
+    assert shown.endswith("; drain: plain sentence")
+    assert "The plugin says" not in shown and "NOT safe" not in shown
+
+
 def test_an_interrupted_run_says_interrupted_in_the_result_line(
     runs_screen: Make,
 ) -> None:

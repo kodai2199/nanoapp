@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from nanoapp.bridges.bench.readiness import _problem
 from nanoapp.bridges.bench.relay import _nothing
 from nanoapp.bridges.context import log
 
@@ -28,10 +29,10 @@ class Problems:
         """Ours, then the view's."""
         extra = []
         if self._open_error:
-            extra.append({"code": "open-failed", "detail": [self._open_error]})
+            extra.append(_problem("open-failed", [self._open_error]))
         internal = self._internal_slot or self._internal_view
         if internal:
-            extra.append({"code": "internal", "detail": [internal]})
+            extra.append(_problem("internal", [internal]))
         return extra + self._view_problems
 
     def of_view(self, problems: list[dict[str, Any]]) -> None:

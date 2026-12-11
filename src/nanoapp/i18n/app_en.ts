@@ -1822,30 +1822,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The plugin cannot be prepared: uv is not installed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin cannot be prepared: its lock file is out of date</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin cannot be prepared: it has no lock file</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin could not be prepared</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>uv</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The plugin could not be prepared: it took too long</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Something went wrong: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2208,6 +2184,27 @@
         <source>%1 (%2)</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>%n plugin(s) need their manifest synced</source>
+        <translation>
+            <numerusform>%n plugin needs its manifest synced</numerusform>
+            <numerusform>%n plugins need their manifest synced</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n plugin(s) found twice</source>
+        <translation>
+            <numerusform>%n plugin found twice</numerusform>
+            <numerusform>%n plugins found twice</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n plugin(s) cannot be used</source>
+        <translation>
+            <numerusform>%n plugin cannot be used</numerusform>
+            <numerusform>%n plugins cannot be used</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Experiments come in plugins: put them in %1.</source>
         <translation type="unfinished"></translation>
@@ -2230,6 +2227,10 @@
     </message>
     <message>
         <source>That experiment is not there any more: refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” could not be prepared. %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5150,6 +5151,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 (%2): %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>State: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5966,6 +5975,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>(exit code %1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Its manifest cannot be read.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5987,6 +6000,58 @@
     </message>
     <message>
         <source>no system</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The system</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s environment was built with an older SDK (it speaks protocol %1, this app speaks %2). Prepare the plugin again to rebuild it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The reader</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The manifest of “%1” no longer matches its code (differs in: %2). Run “python -m nanoapp_sdk sync” in %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its last line: “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing answered within %1 s.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>It did not answer its check within %1 s.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its check failed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The instruments are being closed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The search was cancelled.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An unexpected error (%1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The app</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” is not declared for %2; it may not work here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6015,6 +6080,46 @@
     </message>
     <message>
         <source>Duplicate plugin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not started</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Environment has an old SDK</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Manifest out of date</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No answer in time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No answer to its check</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its check failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Being closed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unexpected error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not declared for %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6146,6 +6251,14 @@
     </message>
     <message>
         <source>Every plugin from Git is up to date.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin “%1” could not be prepared. Its row says why.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some plugins could not be prepared. Their rows say why.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6301,11 +6414,87 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The plugin’s process was ended before it started.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s process could not be started.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s process ended before it was ready%1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The process</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s process did not answer within %1 s of starting and was stopped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s process did not start within %1 s.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The first message of the plugin’s process could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s process is not running%1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s process did not answer “%1” within %2 s.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s process said nothing for %1 s while it was asked “%2”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s process ended while it was asked “%1”%2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin’s process ended%1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin says: “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The plugin “%1” has no %2 entry “%3”. Its entries: %4.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The plugin “%1” has no %2 entry. Its entries: %3.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Process could not start</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Process ended</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Process did not start</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Process not understood</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Process not running</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

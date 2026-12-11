@@ -128,6 +128,21 @@ QtObject {
         return said !== "" ? " " + qsTr("%1 says: “%2”").arg(tool).arg(said) : ""
     }
 
+    // What a process or a driver said, as its own quoted words, never inside one of ours: " The driver says: “...”"
+    // (`text` a string or the lines of one), or "" when it said nothing.
+    function ownWords(text, who) {
+        // a list from Python (the lines of a traceback) is list-like, not a JS array: `String()` would join it with ","
+        const list = text !== null && typeof text === "object" && typeof text.length === "number"
+        const lines = list ? Array.from(text) : String(text ?? "").split("\n")
+        const said = lines.map(line => String(line).trim()).filter(line => line !== "").join(" / ")
+        return said !== "" ? " " + qsTr("%1 says: “%2”").arg(who).arg(said) : ""
+    }
+
+    // " (exit code 3)", or "" when the exit code is not known.
+    function exitNote(code) {
+        return code !== undefined && code !== null ? " " + qsTr("(exit code %1)").arg(code) : ""
+    }
+
     // The tool's lines as one: stripped, empty ones dropped, joined with a slash. uv's progress lines
     // before its first "error" are left out: they say nothing about what went wrong.
     function toolLine(detail) {
@@ -153,6 +168,49 @@ QtObject {
         case "wrong-system":
             return qsTr("%1 is not made for %2; it is made for %3.").arg(facts.plugin).arg(systemName(facts.system))
                 .arg(facts.systems.length > 0 ? facts.systems.map(code => systemName(code)).join(", ") : qsTr("no system"))
+        case "ended-first":
+            return qsTr("The plugin’s process was ended before it started.")
+        case "cannot-start":
+            return qsTr("The plugin’s process could not be started.") + ownWords(facts.detail, qsTr("The system"))
+        case "exited-early":
+            return qsTr("The plugin’s process ended before it was ready%1.").arg(exitNote(facts.exit_code)) + ownWords(facts.tail, qsTr("The process"))
+        case "no-hello":
+            return qsTr("The plugin’s process did not answer within %1 s of starting and was stopped.").arg(facts.seconds) + ownWords(facts.tail, qsTr("The process"))
+        case "start-timeout":
+            return qsTr("The plugin’s process did not start within %1 s.").arg(facts.seconds)
+        case "protocol":
+            return qsTr("The plugin’s environment was built with an older SDK (it speaks protocol %1, this app speaks %2). Prepare the plugin again to rebuild it.").arg(facts.found ?? "?").arg(facts.expected)
+        case "bad-hello":
+            return qsTr("The first message of the plugin’s process could not be read.") + ownWords(facts.detail, qsTr("The reader"))
+        case "manifest-differs":
+            return qsTr("The manifest of “%1” no longer matches its code (differs in: %2). Run “python -m nanoapp_sdk sync” in %3.").arg(facts.name).arg((facts.fields ?? []).join(", ")).arg(facts.folder)
+        case "not-running":
+            return qsTr("The plugin’s process is not running%1.").arg(exitNote(facts.exit_code)) + ownWords(facts.tail, qsTr("The process"))
+        case "call-timeout":
+            return qsTr("The plugin’s process did not answer “%1” within %2 s.").arg(facts.method).arg(facts.seconds)
+        case "call-quiet":
+            return qsTr("The plugin’s process said nothing for %1 s while it was asked “%2”.").arg(facts.seconds).arg(facts.method)
+        case "died-waiting":
+            return qsTr("The plugin’s process ended while it was asked “%1”%2.").arg(facts.method).arg(exitNote(facts.exit_code)) + ownWords(facts.tail, qsTr("The process"))
+        case "process-ended":
+            return qsTr("The plugin’s process ended%1.").arg(exitNote(facts.exit_code)) + ((facts.last ?? "") !== "" ? " " + qsTr("Its last line: “%1”").arg(facts.last) : "")
+        case "connect-timeout":
+        case "search-timeout":
+            return qsTr("Nothing answered within %1 s.").arg(facts.seconds)
+        case "identify-timeout":
+            return qsTr("It did not answer its check within %1 s.").arg(facts.seconds)
+        case "identify-failed":
+            return qsTr("Its check failed.") + ownWords(facts.detail, qsTr("The plugin"))
+        case "closing":
+            return qsTr("The instruments are being closed.")
+        case "cancelled":
+            return qsTr("The search was cancelled.")
+        case "driver-said":
+            return qsTr("The plugin says: “%1”").arg(facts.detail)
+        case "unexpected":
+            return qsTr("An unexpected error (%1).").arg(facts.type) + ownWords(facts.detail, qsTr("The app"))
+        case "not-declared":
+            return qsTr("The plugin “%1” is not declared for %2; it may not work here.").arg(facts.plugin).arg(systemName(facts.system))
         case "plugin-unusable":
             return qsTr("The plugin “%1” cannot be used; Settings, Plugins says why.").arg(facts.plugin)
         case "no-plugin":
@@ -183,6 +241,44 @@ QtObject {
             return qsTr("Duplicate plugin")
         case "wrong-system":
             return qsTr("Not made for %1").arg(systemName(facts.system))
+        case "ended-first":
+            return qsTr("Not started")
+        case "cannot-start":
+            return qsTr("Process could not start")
+        case "exited-early":
+        case "died-waiting":
+        case "process-ended":
+            return qsTr("Process ended")
+        case "no-hello":
+        case "start-timeout":
+            return qsTr("Process did not start")
+        case "protocol":
+            return qsTr("Environment has an old SDK")
+        case "bad-hello":
+            return qsTr("Process not understood")
+        case "manifest-differs":
+            return qsTr("Manifest out of date")
+        case "not-running":
+            return qsTr("Process not running")
+        case "call-timeout":
+        case "call-quiet":
+        case "connect-timeout":
+        case "search-timeout":
+            return qsTr("No answer in time")
+        case "identify-timeout":
+            return qsTr("No answer to its check")
+        case "identify-failed":
+            return qsTr("Its check failed")
+        case "closing":
+            return qsTr("Being closed")
+        case "cancelled":
+            return qsTr("Cancelled")
+        case "driver-said":
+            return qsTr("The plugin says: “%1”").arg(facts.detail)
+        case "unexpected":
+            return qsTr("Unexpected error")
+        case "not-declared":
+            return qsTr("Not declared for %1").arg(systemName(facts.system))
         case "plugin-unusable":
             return qsTr("Plugin not usable")
         case "no-plugin":
@@ -286,6 +382,17 @@ QtObject {
     }
 
     // A Plugins refusal or failure (`message`: `{action, code, detail}`), one sentence.
+    // The Plugins page's banner: a failed build is said once, in the plugin's own row; the banner points to it.
+    function pluginBanner(message, items) {
+        const building = ["uv-missing", "lock-outdated", "lock-missing", "build-failed", "build-timeout"] // lint-ok: refusal codes, not shown
+        const failed = items.filter(item => item.env === "failed")
+        if (!building.includes(message.code) || failed.length === 0)
+            return pluginMessage(message)
+        return failed.length === 1
+            ? qsTr("The plugin “%1” could not be prepared. Its row says why.").arg(failed[0].name)
+            : qsTr("Some plugins could not be prepared. Their rows say why.")
+    }
+
     function pluginMessage(message) {
         const detail = message.detail ?? ""
         switch (message.code) {

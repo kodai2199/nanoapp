@@ -55,7 +55,8 @@ class Runs(Bridge):
     """The runs of the open project (or of every project of the user) and the one opened.
 
     ``rows`` (maps: folder, project, when, experiment, name, sample, parameters, values, points,
-    duration, ending, tags, notes), ``filter`` (every word is the start of a word of a row's texts),
+    duration, ending, tags, notes), ``whole`` (the same rows whatever the filter keeps: the
+    list's columns measure them, so a filter does not move them), ``filter`` (every word is the start of a word of a row's texts),
     ``scope`` (``project``, the default, or ``all``: every run of the user; kept while the app
     runs), ``selection`` (the folders chosen in the list, in the order shown), ``total``,
     ``loading``, ``opened`` (a map, ``{}`` when none; ``project`` and ``here``: the run is in the
@@ -85,6 +86,7 @@ class Runs(Bridge):
     analysisWanted = Signal(str, "QVariantList", "QVariantMap")
 
     rows = state("QVariantList", [])
+    whole = state("QVariantList", [])
     latest = state("QVariantList", [])
     runCount = state(int, 0)
     selection = state("QVariantList", [])
@@ -160,6 +162,7 @@ class Runs(Bridge):
 
     def _show_rows(self, rows: list[dict[str, Any]]) -> None:
         self.rows = rows
+        self.whole = self._list.every_row
         self._selection.prune()
 
     def _show_total(self, total: int) -> None:

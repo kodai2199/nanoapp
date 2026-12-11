@@ -19,24 +19,61 @@ Item {
     readonly property real endingSingle: probe.endingSingle
     readonly property real experimentNeed: probe.experimentNeed
     readonly property int whenWidth: probe.whenWidth
+    // the date the short way, when the row is too short for it whole (the full date is the tooltip)
+    readonly property bool whenCompact: !probe.whenFit
+    readonly property real whenMargin: probe.whenMargin
+    readonly property bool experimentOn: probe.experimentFit
+    readonly property int whenFullWidth: Math.max(Math.ceil(whenFullProbe.implicitWidth), whenHead.wanted)
+    readonly property int whenShortWidth: Math.max(Math.ceil(whenShortProbe.implicitWidth), whenHead.wanted)
+    readonly property var whenKinds: distinct(Runs.whole, row => String(row.when ?? "").slice(0, 7) + (String(row.when ?? "").slice(8, 10) < "10"))
     readonly property real columnGap: probe.columnGap
     // Room kept at the right end of every row, for its menu button.
     readonly property int rightInset: probe.rightPadding
-    readonly property int nameColumn: Math.max(probe.nameBase, nameHead.wanted)
+    readonly property int nameMinWidth: Math.max(probe.nameBase, nameHead.wanted)
+    readonly property real nameNeed: nameProbe.implicitWidth
+    readonly property real nameColumn: probe.nameColumn
+    readonly property bool pointsFit: probe.pointsFit
     readonly property int sampleColumn: Math.max(probe.sampleBase, sampleHead.wanted)
-    readonly property int pointsColumn: Math.max(probe.pointsBase, pointsHead.wanted)
-    readonly property int durationColumn: Math.max(probe.durationBase, durationHead.wanted)
+    // points never cut: the column holds the longest (tabular digits, so the length says the width).
+    readonly property int pointsColumn: Math.max(probe.pointsBase, pointsHead.wanted, Math.ceil(pointsProbe.implicitWidth))
+    // Where each name, and each project, first differs from the most alike other of the whole list.
+    readonly property var nameKeeps: keepsOf(Runs.whole.map(row => row.name))
+    readonly property var projectKeeps: keepsOf(Runs.whole.map(row => row.project))
+    // A duration is never cut: the column holds the longest (the digits are tabular, so the length says the width).
+    readonly property int durationColumn: Math.max(probe.durationBase, durationHead.wanted, Math.ceil(durationProbe.implicitWidth))
     readonly property int experimentMinWidth: Math.ceil(experimentHead.wanted)
-    readonly property int projectMinWidth: Math.ceil(projectWord.implicitWidth)
+    readonly property int projectMinWidth: Math.max(Math.ceil(projectWord.implicitWidth), Math.min(Math.ceil(projectProbe.implicitWidth), Theme.space7 * 2))
     readonly property int projectWant: Math.min(Math.max(Math.ceil(projectProbe.implicitWidth), root.projectMinWidth), Theme.space7 * 4)
     readonly property real projectColumn: root.all ? probe.projectColumn : 0
-    readonly property var projectKinds: distinct(Runs.rows, row => row.project)
+    readonly property var projectKinds: distinct(Runs.whole, row => row.project)
     readonly property real endingColumn: probe.endingColumn
     readonly property real experimentColumn: probe.experimentColumn
     readonly property real experimentFloor: probe.experimentFloor
-    readonly property var endingKinds: distinct(Runs.rows, row => row.ending + "|" + row.tags.join(","))
-    readonly property var experimentKinds: distinct(Runs.rows, row => row.kind + "|" + row.experiment)
+    readonly property var endingKinds: distinct(Runs.whole, row => row.ending + "|" + row.tags.join(","))
+    readonly property var experimentKinds: distinct(Runs.whole, row => row.kind + "|" + row.experiment)
     readonly property int parametersMinWidth: Math.ceil(parametersHead.wanted)
+
+    // The few longest names: they stand for all of them in measuring the name column.
+    function longest(rows, count) {
+        return rows.slice().sort((a, b) => b.name.length - a.name.length).slice(0, count)
+    }
+
+    // For each text, how far it agrees with its nearest neighbour in order (the most alike other text).
+    function keepsOf(texts) {
+        const sorted = Array.from(new Set(texts)).sort()
+        const keeps = {}
+        const agree = (a, b) => {
+            let n = 0
+            while (n < a.length && n < b.length && a[n] === b[n])
+                n++
+            return n
+        }
+        for (let i = 0; i < sorted.length; i++) {
+            keeps[sorted[i]] = Math.max(i > 0 ? agree(sorted[i - 1], sorted[i]) : 0,
+                                        i + 1 < sorted.length ? agree(sorted[i], sorted[i + 1]) : 0)
+        }
+        return keeps
+    }
 
     function distinct(rows, key) {
         const seen = {}
@@ -70,17 +107,21 @@ Item {
                 font: head.font
                 text: head.text
             }
+            objectName: "columnHead"
             role: "caps"
             elide: Text.ElideRight
         }
 
         Column {
+            id: whenHead
             text: qsTr("When")
             Layout.preferredWidth: probe.whenWidth
             Layout.maximumWidth: probe.whenWidth
+            Layout.rightMargin: probe.whenMargin
         }
         Column {
             id: experimentHead
+            visible: probe.experimentOn
             text: qsTr("Experiment")
             Layout.preferredWidth: root.experimentColumn
             Layout.maximumWidth: root.experimentColumn
@@ -123,6 +164,7 @@ Item {
         }
         Column {
             id: pointsHead
+            visible: probe.pointsOn
             text: qsTr("Points")
             horizontalAlignment: Text.AlignRight
             Layout.preferredWidth: root.pointsColumn
@@ -182,6 +224,76 @@ Item {
                 }
             }
         }
+        ColumnLayout {
+            id: whenFullProbe
+
+            Repeater {
+                model: root.whenKinds
+
+                AppLabel {
+                    required property var modelData
+
+                    text: Format.when(modelData.when, Language.language)
+                    font.features: Theme.tabularDigits
+                }
+            }
+        }
+        ColumnLayout {
+            id: whenShortProbe
+
+            Repeater {
+                model: root.whenKinds
+
+                AppLabel {
+                    required property var modelData
+
+                    text: Format.shortWhen(modelData.when, Language.language)
+                    font.features: Theme.tabularDigits
+                }
+            }
+        }
+        ColumnLayout {
+            id: nameProbe
+
+            Repeater {
+                model: root.longest(Runs.whole, 8)
+
+                AppLabel {
+                    required property var modelData
+
+                    text: modelData.name
+                    font.weight: Theme.weightBold
+                }
+            }
+        }
+        ColumnLayout {
+            id: pointsProbe
+
+            Repeater {
+                model: root.distinct(Runs.whole, row => String(row.points).length)
+
+                AppLabel {
+                    required property var modelData
+
+                    text: String(modelData.points)
+                    font.features: Theme.tabularDigits
+                }
+            }
+        }
+        ColumnLayout {
+            id: durationProbe
+
+            Repeater {
+                model: root.distinct(Runs.whole, row => row.duration.length)
+
+                AppLabel {
+                    required property var modelData
+
+                    text: modelData.duration
+                    font.features: Theme.tabularDigits
+                }
+            }
+        }
         AppLabel {
             id: projectWord
 
@@ -227,14 +339,20 @@ Item {
         projectWidth: root.projectWant
         projectMinWidth: root.projectMinWidth
         parametersOn: probe.parametersFit
-        nameWidth: root.nameColumn
+        nameNeed: root.nameNeed
+        nameMinWidth: root.nameMinWidth
+        pointsOn: probe.pointsFit
         sampleWidth: root.sampleColumn
         pointsWidth: root.pointsColumn
         durationWidth: root.durationColumn
         experimentMinWidth: root.experimentMinWidth
         parametersMinWidth: root.parametersMinWidth
         endingNeed: Math.max(endingProbe.implicitWidth, endingHead.wanted)
-        endingSingle: singleProbe.implicitWidth
+        endingSingle: Math.max(singleProbe.implicitWidth, endingHead.wanted)
+        whenFullWidth: root.whenFullWidth
+        whenShortWidth: root.whenShortWidth
+        whenCompact: !probe.whenFit
+        experimentOn: probe.experimentFit
         experimentNeed: experimentProbe.implicitWidth
     }
 }

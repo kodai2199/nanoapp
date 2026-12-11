@@ -114,7 +114,7 @@ def test_it_opens_on_the_users_with_the_last_one_highlighted_and_not_chosen(
     assert app.find("userSelectHeader").property("title") == "Who is measuring?"
     assert app.find("userSelectHeader").property("subtitle") == "3 users"
     assert app.find("newUserCard").isVisible()
-    assert app.find("statusLine").property("hints").toVariant()[1]["label"] == "choose"
+    assert app.find("statusLine").property("hints").toVariant()[0]["label"] == "choose"
     assert app.warnings == []
     assert {p: p.read_bytes() for p in settings.rglob("*") if p.is_file()} == contents
     assert sorted(p.relative_to(data) for p in data.rglob("*")) == before

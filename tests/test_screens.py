@@ -329,15 +329,16 @@ def test_the_keys_of_the_start_do_what_the_status_line_says(
     populate(tmp_path / "data")
     app = start_app()
     hints = app.find("statusLine").property("hints").toVariant()
+    # movement is the least telling hint, so it comes last (a narrow window drops it first)
     assert [h["label"] for h in hints] == [
-        "move",
         "open",
         "new project",
         "find",
         "move to trash",
         "switch user",
+        "move",
     ]
-    assert [h["keys"] for h in hints][2:] == [
+    assert [h["keys"] for h in hints][1:5] == [
         [ctrl_cap("N")],
         ["F3"],
         ["Del"],
@@ -363,14 +364,15 @@ def test_the_keys_of_the_start_do_what_the_status_line_says(
     wait_project(app, "Curves")
     app.wait_until(lambda: app.bridges.bench.active, "the bench open")
     hints = app.find("statusLine").property("hints").toVariant()
-    # The Overview opens with the card of the next step in focus: its keys come before the sections'.
+    # The Overview opens with the card of the next step in focus: its action comes before the sections',
+    # and moving between the cards, the least telling hint, comes last.
     assert [h["label"] for h in hints] == [
         "projects",
-        "cards",
         "Open bench",
         "sections",
+        "cards",
     ]
-    assert [h["keys"] for h in hints] == [["Esc"], ["←", "→"], ["↵"], ["1", "2", "3"]]
+    assert [h["keys"] for h in hints] == [["Esc"], ["↵"], ["1", "2", "3"], ["←", "→"]]
     app.key(Key.Key_Escape)
     app.wait_until(lambda: app.bridges.shell.project == "", "Esc steps out")
     ctrl(app, Key.Key_U)

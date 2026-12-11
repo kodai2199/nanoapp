@@ -54,10 +54,12 @@ FocusScope {
             "all": [ // lint-ok: a name, not shown
                 { ids: ["back"], label: qsTr("projects") },
                 ...(root.cardFocused ? [
-                    { keys: root.stacked ? KeyLabels.vertical : [KeyLabels.arrows[0], KeyLabels.arrows[1]], label: qsTr("cards"), by: "the cards" }, // lint-ok: keys and ids, not shown: the cards
                     { keys: [KeyLabels.enter], label: root.cardActionText, by: "the cards" } // lint-ok: a name, not shown
                 ] : []),
-                { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") } // lint-ok: keys and ids, not shown: section-1, section-2, section-3
+                { ids: ["section-1", "section-2", "section-3"], label: qsTr("sections") }, // lint-ok: keys and ids, not shown: section-1, section-2, section-3
+                ...(root.cardFocused ? [
+                    { keys: root.stacked ? KeyLabels.vertical : [KeyLabels.arrows[0], KeyLabels.arrows[1]], label: qsTr("cards"), by: "the cards" } // lint-ok: keys and ids, not shown: the cards
+                ] : [])
             ]
         })
     }

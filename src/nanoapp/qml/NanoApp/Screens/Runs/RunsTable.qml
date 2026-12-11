@@ -213,13 +213,20 @@ Rectangle {
 
                     objectName: "runRow"
                     width: list.width
-                    when: Format.when(modelData.when, Language.language)
+                    when: columns.whenCompact ? Format.shortWhen(modelData.when, Language.language) : Format.when(modelData.when, Language.language)
+                    whenLong: columns.whenCompact ? Format.longWhen(modelData.when, Language.language) : ""
+                    whenCompact: columns.whenCompact
+                    whenFullWidth: columns.whenFullWidth
+                    whenShortWidth: columns.whenShortWidth
+                    experimentOn: columns.experimentOn
                     experiment: modelData.experiment
                     analysis: modelData.kind === "analysis"
                     showProject: root.all
                     projectName: modelData.project
-                    projectWidth: columns.projectColumn
-                    projectMinWidth: columns.projectColumn
+                    projectWidth: columns.projectWant
+                    projectMinWidth: columns.projectMinWidth
+                    projectKeep: columns.projectKeeps[modelData.project] ?? 0
+                    nameKeep: columns.nameKeeps[modelData.name] ?? 0
                     parametersOn: columns.parametersFit
                     columnGap: columns.columnGap
                     runName: modelData.name
@@ -227,7 +234,9 @@ Rectangle {
                     parameters: RunWords.parameterSummary(modelData.values, Experiments.offers, modelData.experiment)
                     // the file has no count until the run ends: the one going says what the run bar says
                     points: String(modelData.ending === "running" && Run.busy ? (Run.progress >= 0 ? Run.doneCount : Run.points) : modelData.points)
-                    nameWidth: columns.nameColumn
+                    nameNeed: columns.nameNeed
+                    nameMinWidth: columns.nameMinWidth
+                    pointsOn: columns.pointsFit
                     sampleWidth: columns.sampleColumn
                     pointsWidth: columns.pointsColumn
                     durationWidth: columns.durationColumn

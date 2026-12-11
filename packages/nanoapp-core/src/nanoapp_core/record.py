@@ -23,7 +23,7 @@ LOG = "log.jsonl"
 INPUTS_DIR = "inputs"  # the files a run was given as file parameters, beside run.json
 EXPORTS_DIR = "exports"  # where a run's exports go unless told otherwise
 # The keys of run.json besides `format` and `source`: the common part every record has from its
-# start (the runner writes them; tests/test_spec_facts.py checks it), and what its ending sets
+# start (the runner writes them; tests/rules/test_spec_facts.py checks it), and what its ending sets
 # (`problems` only when there were some).
 COMMON_KEYS = (
     "run",

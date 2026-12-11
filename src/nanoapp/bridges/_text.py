@@ -62,6 +62,6 @@ def analysis_name(name: str, parts: Mapping[str, object], language: str) -> str:
         label = str(parts.get("label") or "")
         return f"{declared} · {label}" if label else name
     # the words of AnalyseForm.qml's line ("%1 · %n run(s)"), which lupdate keeps in the catalogue;
-    # tests/test_analysis_names_app.py fails if that line goes
+    # tests/bridges/test_analysis_names_app.py fails if that line goes
     text = QCoreApplication.translate("AnalyseForm", "%1 · %n run(s)", "", runs)
     return text.replace("%1", declared)

@@ -9,4 +9,4 @@ sudo apt-get update && sudo apt-get install -y fuse3 libegl1 libgl1 libxkbcommon
 uv run --no-project python scripts/build_installers.py appimage --zip "$(ls zips/NanoApp-*-linux-*.zip)" --out appimage
 ls -l appimage/*.AppImage
 uv sync --locked
-NANOAPP_APPIMAGE_FILE="$(ls "$PWD"/appimage/NanoApp-*-x86_64.AppImage)" uv run pytest tests/test_appimage.py -q -p no:cacheprovider
+NANOAPP_APPIMAGE_FILE="$(ls "$PWD"/appimage/NanoApp-*-x86_64.AppImage)" uv run pytest tests/packaging/test_appimage.py -q -p no:cacheprovider

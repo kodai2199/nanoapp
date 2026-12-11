@@ -25,5 +25,5 @@ echo ::endgroup::
 # installs from them: the newest release, NANOAPP_VERSION=9.9.9 and v9.9.9 (install.sh on Linux and
 # macOS, install.ps1 on Windows, as a file and as `| iex`).
 echo "::group::The script downloads a release, resolves its tag, installs its wheels"
-uv run pytest tests/test_install_scripts.py -k release_folder -q -p no:cacheprovider
+uv run pytest tests/packaging/test_install_scripts.py -k release_folder -q -p no:cacheprovider
 echo ::endgroup::

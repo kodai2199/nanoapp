@@ -3,7 +3,7 @@ tests only; the app never imports it.
 
 Fixed views and no worker. Nothing here opens an instrument or starts a process; every view is plain
 data from `nanoapp_core` (`Offer`, `RunView`, `QueueView`), each one a view the core could produce
-(`tests/test_run_fake.py`). A state is a `Scene`; `seams(name)` turns one into what the context takes
+(`tests/core/test_run_fake.py`). A state is a `Scene`; `seams(name)` turns one into what the context takes
 (`control_factory`, `queue_factory`) and names the `tools.fakes.bench` state that goes with it.
 
 The `leaving-*` states (a run or entries waiting while the project is left) are states of the `Run`

@@ -1,7 +1,7 @@
 """Private: a fake live bench for the bench pictures (`tools/shots.py`) and the screen tests only; the app never imports it.
 
 Fixed views and no worker. Nothing here opens an instrument or starts a process; every view is plain data
-from `nanoapp_core.live`, and each one is a view the core could produce (`tests/test_bench_fake.py`).
+from `nanoapp_core.live`, and each one is a view the core could produce (`tests/core/test_bench_fake.py`).
 """
 
 import threading
@@ -798,7 +798,7 @@ def zero_kind_view() -> BenchView:
 
 # Every state of the bench screen, by name. The pictures, the focus and the language tests
 # all go through this list, so a state added here is drawn and tested everywhere, and
-# `tests/test_bench_fake.py` holds each to what the core can say.
+# `tests/core/test_bench_fake.py` holds each to what the core can say.
 STATES: dict[str, Callable[[], BenchView]] = {
     "ready": view,
     "attention": attention_view,

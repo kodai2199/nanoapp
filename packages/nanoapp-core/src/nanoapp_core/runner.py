@@ -2217,7 +2217,15 @@ class Runner:
             except RemoteError as exc:
                 if exc.type == "StaleRun" and name not in run.begun:
                     return []  # its begin never arrived: nothing to make safe
-                return [f"{name}: {exc.type}: {exc.message}"]
+                return [
+                    self._driver_said(
+                        run,
+                        name,
+                        f"{name}: {exc.type}: {exc.message}",
+                        exc.message,
+                        where=name,
+                    )
+                ]
             except Exception as exc:
                 return [f"{name}: {type(exc).__name__}: {exc}"]
         return self._recover(run, name)
@@ -2253,8 +2261,39 @@ class Runner:
                 continue
             target = run.roles.get(argument, (name, None))
             where = name if target[1] is None else f"{name}:{target[1]}"
-            texts.append(f"{argument} ({where}): {message}")
+            texts.append(
+                self._driver_said(
+                    run,
+                    name,
+                    f"{argument} ({where}): {message}",
+                    message,
+                    role=argument,
+                    where=where,
+                )
+            )
         return texts
+
+    def _driver_said(
+        self, run: _Run, name: str, text: str, said: object, **facts: object
+    ) -> Coded:
+        """A `safe` failure that is the driver's own words: the sentence as a `Coded`
+        (`driver-said`, the words in `detail`) so the app labels them as the plugin's, and a
+        log line carrying the same code and facts, which is what a saved run keeps."""
+        facts = {"detail": str(said), **facts}
+        self._emit(
+            "log",
+            run.id,
+            source="core",
+            text=f"{name}: could not be brought to its safe state: {text}",
+            key="not-safe",
+            args={
+                "name": name,
+                "problem": text,
+                "problemCode": "driver-said",
+                "problemFacts": facts,
+            },
+        )
+        return Coded(text, "driver-said", **facts)
 
     def _note_lost(self, run: _Run, name: str, exc: InstrumentLost) -> Coded:
         """Remember (once) that `name` is lost in this run, and say so. Returns why the run

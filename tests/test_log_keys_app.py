@@ -241,6 +241,24 @@ WORKER_LINES: tuple[tuple, ...] = (
         ),
     ),
     (
+        "keithley: could not be brought to its safe state: gate (keithley:a): relay stuck",
+        "not-safe",
+        {
+            "name": "keithley",
+            "problem": "gate (keithley:a): relay stuck",
+            "problemCode": "driver-said",
+            "problemFacts": {
+                "detail": "relay stuck",
+                "role": "gate",
+                "where": "keithley:a",
+            },
+        },
+        (
+            "core: keithley: could not be brought to its safe state: gate (keithley:a): The plugin says: “relay stuck”",
+            "core: Strumento keithley non portato in sicurezza: gate (keithley:a): Il plugin riporta: “relay stuck”",
+        ),
+    ),
+    (
         "demo is not declared for linux",
         "not-declared",
         {"plugin": "demo", "system": "linux"},

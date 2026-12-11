@@ -162,7 +162,9 @@ def test_a_lost_instrument_is_logged_with_keys(make, tmp_path):
     assert result.state is RunState.FAILED and result.safe
     stored = saving.saved(rig, result)
     keys = of_run(stored)
-    (lost,) = keys["stopped-answering"]
+    # the line of the loss, then the run's own error line (same key, see the test below)
+    lost, ending = keys["stopped-answering"]
+    assert ending["level"] == "error" and ending["args"] == lost["args"]
     assert lost["args"]["name"] == "m"
     assert lost["message"] == f"m stopped answering: {lost['args']['reason']}"
     assert lost["args"]["reasonCode"] == "process-ended"  # the window words it
@@ -249,3 +251,27 @@ def test_an_experiment_killed_after_the_grace_logs_the_overdue_key(make, tmp_pat
     assert line["message"] == (
         "The experiment did not stop within 0.5 s; its process is killed."
     )
+
+
+def test_a_driver_that_refuses_to_be_made_safe_is_said_as_the_plugin_s(make, tmp_path):
+    rig = make(saving.crashes.bench(tmp_path))
+    saving.start_slow(rig, save=saving.target(tmp_path))
+    saving.filemeter.set_flags(tmp_path / "m", fail=["set_voltage"])
+    result = rig.finish()
+    assert result.safe is False
+    entry = result.not_safe[0]
+    assert entry.startswith("gate (m:a): ")
+    # the sentence keeps its code, and the driver's words apart from our own
+    assert entry.code == "driver-said"
+    assert entry.facts["role"] == "gate" and entry.facts["where"] == "m:a"
+    assert entry == f"gate (m:a): {entry.facts['detail']}"
+    assert "told to fail" in entry.facts["detail"]
+    # the saved log says it with the same facts, so the record can word it
+    stored = saving.saved(rig, result)
+    lines = [x for x in of_run(stored)["not-safe"] if x["args"]["problem"] == entry]
+    assert lines
+    args = lines[0]["args"]
+    assert args["problemCode"] == "driver-said"
+    assert args["problemFacts"] == dict(entry.facts)
+    assert args["name"] == "m"
+    assert lines[0]["message"] == f"m: could not be brought to its safe state: {entry}"

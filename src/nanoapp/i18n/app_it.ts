@@ -5065,6 +5065,14 @@
         <translation>canale %1 lasciato acceso</translation>
     </message>
     <message>
+        <source>%1 (%2): %3</source>
+        <translation>%1 (%2): %3</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
         <source>State: %1</source>
         <translation>Stato: %1</translation>
     </message>

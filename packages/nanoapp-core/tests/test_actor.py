@@ -26,6 +26,7 @@ class Recorder(Effectors):
 @pytest.fixture
 def actors():
     made: list[Actor] = []
+    before = set(threading.enumerate())  # threads other tests left are not this one's
 
     def make(effectors=None, **kwargs) -> Actor:
         actor = Actor(Machine(), effectors, "test", **kwargs)
@@ -35,7 +36,15 @@ def actors():
     yield make
     for actor in made:
         assert actor.close(WAIT)
-    assert not [t for t in threading.enumerate() if t.name.startswith("nanoapp-")]
+    assert not left_since(before)
+
+
+def left_since(before: set[threading.Thread]) -> list[threading.Thread]:
+    return [
+        t
+        for t in threading.enumerate()
+        if t.name.startswith("nanoapp-") and t not in before
+    ]
 
 
 def start_a_run(actor: Actor, run: str = "r1") -> None:
@@ -175,13 +184,14 @@ def test_a_wait_that_gave_up_is_forgotten(actors):
 
 
 def test_close_joins_and_leaves_no_thread(actors):
+    before = set(threading.enumerate())
     actor = Actor(Machine(), LaneEffectors("lane"), "closing")
     start_a_run(actor)
     names = {t.name for t in actor.threads()}
     assert names == {"nanoapp-closing", "nanoapp-lane"}
     assert actor.close(WAIT) is True
     assert actor.threads() == []
-    assert not [t for t in threading.enumerate() if t.name.startswith("nanoapp-")]
+    assert not left_since(before)
     actor.send(rs.QAdd("late"))  # dropped, never raises
     with pytest.raises(Refused) as caught:
         actor.ask(rs.QAdd("late"))
@@ -292,3 +302,21 @@ def test_a_caller_whose_event_came_after_the_last_read_is_not_left_waiting(actor
         actor.ask(rs.StopRequested())
     assert caught.value.code == "closed"
     assert time.monotonic() - started < WAIT / 2
+
+
+@pytest.fixture
+def stray():
+    """A `nanoapp-*` thread another test left in this process: alive when the test
+    starts, and until after the `actors` check at its end."""
+    stop = threading.Event()
+    thread = threading.Thread(target=stop.wait, name="nanoapp-stray", daemon=True)
+    thread.start()
+    yield thread
+    stop.set()
+    thread.join(WAIT)
+
+
+def test_a_thread_another_test_left_is_not_an_actors_leak(stray, actors):
+    actor = actors()
+    start_a_run(actor)
+    assert stray.is_alive()

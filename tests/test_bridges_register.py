@@ -481,15 +481,7 @@ ALLOWED: dict[tuple[str, str], set[str]] = {
     ("bridges/updates.py", "_discard_work"): {"rmtree"},
     # the self-test writes its bench into a temporary folder it removes itself.
     ("selftest.py", "_execute"): {"write_text"},
-    # the Settings pictures write four plugin manifests into the pictures' own work folder.
-    ("shots.py", "_fake_settings"): {"write_text"},
-    # the steady pictures' work folder (`<temp>/nanoapp-sample`) is the tool's own: it made it and
-    # removes it when the pictures are done.
-    ("shots.py", ""): {"shutil"},
-    ("shots.py", "_sample_folder"): {"rmtree"},
 }
-# shots.py otherwise needs no allowance: it saves pictures with QImage.save and the sample data with
-# the core's `write_json`, neither of which is flagged. A flagged call there would be reported.
 
 
 def test_nothing_in_the_app_deletes_or_moves_outright() -> None:

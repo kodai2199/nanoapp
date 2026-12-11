@@ -1,6 +1,6 @@
 """Draw named views off-screen and save them as pictures (M4 spec, F11).
 
-    python -m nanoapp.shots OUT_DIR [--only NAME ...] [--size WIDTHxHEIGHT]
+    python -m tools.shots OUT_DIR [--only NAME ...] [--size WIDTHxHEIGHT]
 
 One PNG per view, scheme (light, dark) and language: `<name>-<scheme>-<language>.png`. Later steps add
 views to VIEWS. Nothing here touches the user's folders: the home folder and the XDG folders point to a
@@ -50,10 +50,10 @@ class AppView:
     width: int = 1120
     height: int = 720
     bench: str = ""  # a fake live bench (`bench_fake`) the project opens with
-    runs: str = ""  # fake runs (`_runs_fake`) written in the project the person opens
-    run: str = (
-        ""  # a state of `_run_fake` (its bench goes with it unless `bench` is given)
+    runs: str = (
+        ""  # fake runs (`tools.fakes.runs`) written in the project the person opens
     )
+    run: str = ""  # a state of `tools.fakes.run` (its bench goes with it unless `bench` is given)
     simulated: bool = True  # the setting "show simulated instruments"
     ready: str = (
         "opened"  # the property of the dialog that must be true before the picture
@@ -352,14 +352,14 @@ def _show_update(bridge: Any, state: str, work: Path) -> None:
 
 def _run_views() -> dict[str, AppView]:
     """The Experiments section and the experiment's page, one view per state of
-    `_run_fake` (and the series dialog open on the form): `run-<state>` for the page, the state's
+    `tools.fakes.run` (and the series dialog open on the form): `run-<state>` for the page, the state's
     own name for the queue and leaving ones, `experiments*` for the list."""
-    from nanoapp import _run_fake
+    from tools.fakes import run as run_fake
 
     def view(
         state: str, *steps: str, dialog: str = "", ready: str = "opened"
     ) -> AppView:
-        page = ("page",) if _run_fake.STATES[state]().opened else ()
+        page = ("page",) if run_fake.STATES[state]().opened else ()
         return AppView(
             "full",
             ("enter", "2", *page, *steps),
@@ -387,7 +387,7 @@ def _run_views() -> dict[str, AppView]:
         "preparing": "experiments-preparing",
     }
     views: dict[str, AppView] = {}
-    for state in _run_fake.STATES:
+    for state in run_fake.STATES:
         if state in named:
             name = named[state]
         elif state.startswith(("queue", "leaving")):
@@ -531,7 +531,7 @@ def _build_sample(
 ) -> None:
     """Make the sample folder: users with settings, projects and runs (records `run.json`).
 
-    `fake_runs`: the last project of each person gets no runs here (`_runs_fake` writes its own)."""
+    `fake_runs`: the last project of each person gets no runs here (`tools.fakes.runs` writes its own)."""
     from dataclasses import replace
 
     from nanoapp_core.datafolder import DataFolder
@@ -700,7 +700,7 @@ def _fake_bench(name: str) -> tuple[Any, list[Any]]:
     (the open waits), "zeroing" (a zero that runs), "zeroing-long" (one that says it takes 12 s),
     "stuck" (a zero that cannot finish) and "inrun" (the ready bench lent to a run).
     """
-    from nanoapp import _bench_fake as bench_fake
+    from tools.fakes import bench as bench_fake
 
     state = {
         "opening": "ready",
@@ -901,7 +901,8 @@ def _draw_steps(
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtTest import QTest
 
-    from nanoapp import _run_fake, _runs_fake
+    from tools.fakes import run as run_fake
+    from tools.fakes import runs as runs_fake
     from nanoapp.app import I18N_DIR, create
     from nanoapp.bridges import AppContext
 
@@ -914,7 +915,7 @@ def _draw_steps(
     elif view.sample != "empty":
         _build_sample(data, scheme, language, fake_runs=bool(view.runs))
     if view.runs:
-        _runs_fake.write(_runs_project(data), view.runs)
+        runs_fake.write(_runs_project(data), view.runs)
     settings = AppSettings(
         data_folder=data,
         last_user={"full": "Anna Rossi", "noprojects": "Chiara Neri"}.get(view.sample),
@@ -925,7 +926,7 @@ def _draw_steps(
     if view.run:  # the experiments are looked for in a folder that exists, as in use
         (work / "cfg" / "plugins").mkdir(parents=True, exist_ok=True)
     context = AppContext(folders, settings, app_root=None)
-    seams = _run_fake.seams(view.run) if view.run else None
+    seams = run_fake.seams(view.run) if view.run else None
     if seams is not None:  # the control and the queue show the state; so does the bench
         context.control_factory = seams.control_factory
         context.queue_factory = seams.queue_factory
@@ -962,7 +963,7 @@ def _draw_steps(
         _show_update(running.bridges.updates, view.update, work)
     if view.settings:
         _fake_settings(running.bridges, work)
-    undo_runs = _runs_fake.install(view.runs) if view.runs else None
+    undo_runs = runs_fake.install(view.runs) if view.runs else None
     try:
         window = running.window
         if window is None:
@@ -1419,7 +1420,7 @@ def _draw(
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="python -m nanoapp.shots",
+        prog="python -m tools.shots",
         description="Draw views off-screen to PNG files.",
     )
     parser.add_argument("out_dir", metavar="OUT_DIR", type=Path)

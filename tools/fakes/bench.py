@@ -1,4 +1,4 @@
-"""Private: a fake live bench for the bench pictures (`shots.py`) and the screen tests only; the app never imports it.
+"""Private: a fake live bench for the bench pictures (`tools/shots.py`) and the screen tests only; the app never imports it.
 
 Fixed views and no worker. Nothing here opens an instrument or starts a process; every view is plain data
 from `nanoapp_core.live`, and each one is a view the core could produce (`tests/test_bench_fake.py`).

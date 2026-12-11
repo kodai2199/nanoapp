@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 import pytest
-from nanoapp import _bench_fake as bench_fake
+from tools.fakes import bench as bench_fake
 from nanoapp_core.plugins import Problem
 from PySide6.QtCore import Qt
 

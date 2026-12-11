@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from nanoapp import _bench_fake as fake
+from tools.fakes import bench as fake
 from tests.bench_screen_support import Make, ready
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")

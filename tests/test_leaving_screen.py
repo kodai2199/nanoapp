@@ -1,7 +1,7 @@
 """Leaving a project, or closing the window, while a run goes or entries wait: the sheet the
 window shows for each state of `Run.leaving` (M6 step 9, part E, pieces 1 to 3).
 
-The fake control (`nanoapp._run_fake`) has no leaving states: the bridges drive it. A run
+The fake control (`tools.fakes.run`) has no leaving states: the bridges drive it. A run
 that never ends is the fake's `stop()` doing nothing; one that ends is `ends()`; a run that
 cannot be abandoned is an `abandon` this file replaces on the control.
 """
@@ -16,7 +16,7 @@ import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 
-from nanoapp import _run_fake as run_fake
+from tools.fakes import run as run_fake
 from nanoapp_core.runcontrol import LeftBehind
 from tests.bridges_support import until
 from tests.experiments_screen_support import ExperimentsScreen, Make

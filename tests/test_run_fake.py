@@ -8,8 +8,8 @@ import pytest
 from nanoapp_core.live.views import KeptChannel
 from nanoapp_core.runcontrol import Request
 
-from nanoapp import _bench_fake as bench_fake
-from nanoapp import _run_fake as run_fake
+from tools.fakes import bench as bench_fake
+from tools.fakes import run as run_fake
 from tests.bridges_support import FakeFactory, enter_project, until
 from tests.queue_support import QueueSet
 

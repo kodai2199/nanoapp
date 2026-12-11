@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from nanoapp import _run_fake as run_fake
+from tools.fakes import run as run_fake
 from nanoapp_core.experiments import Offer
 from nanoapp_core.errors import Blocker
 from tests.bridges_support import until

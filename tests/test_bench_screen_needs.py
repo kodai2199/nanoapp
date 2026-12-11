@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from nanoapp import _bench_fake as bench_fake
+from tools.fakes import bench as bench_fake
 from tests.bench_screen_support import Make, ready
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")

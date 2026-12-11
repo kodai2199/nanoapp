@@ -8,7 +8,7 @@ from typing import Any
 
 from PySide6.QtCore import Qt
 
-from nanoapp import _run_fake as run_fake
+from tools.fakes import run as run_fake
 from tests.experiment_page_support import PageScreen, open_run, ready_other
 from tests.experiments_screen_support import Make
 from tests.test_experiment_page_belongs import other_page

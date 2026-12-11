@@ -697,7 +697,8 @@ def pictures(
     with tempfile.TemporaryDirectory(prefix="nanoapp-shots-") as temp:
         views = sorted(set(chosen.values()))
         run_tool(
-            [sys.executable, "-m", "nanoapp.shots", temp, "--steady", "--only", *views],
+            [sys.executable, "-m", "tools.shots", temp, "--steady", "--only", *views],
+            cwd=REPO,
             timeout=600,
             what="the picture tool",
         )

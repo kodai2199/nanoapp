@@ -1,6 +1,6 @@
 """The queue on the experiment's page (M6 step 9, part D): "Add to queue" and its keys, the
 queue card (entries, count), its keys, running the queue, the held states in words and the
-series dialog. Built on the fake's queue states (`_run_fake`: `queue`, `queue-idle`,
+series dialog. Built on the fake's queue states (`tools.fakes.run`: `queue`, `queue-idle`,
 `queue-held-*`), whose queue shows one view and does nothing asked (its calls are recorded;
 `core_says` plays the core's answer). Italian is not asserted (part F)."""
 
@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from PySide6.QtCore import QObject, Qt
 
-from nanoapp import _run_fake as run_fake
+from tools.fakes import run as run_fake
 from tests.bridges_support import until
 from tests.experiment_page_support import PageScreen, open_run
 from tests.experiments_screen_support import Make

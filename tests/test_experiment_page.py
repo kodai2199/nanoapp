@@ -8,10 +8,10 @@ from typing import Any
 import pytest
 from PySide6.QtCore import Qt
 
-from nanoapp import _run_fake as run_fake
+from tools.fakes import run as run_fake
 from tests.bench_screen_support import accessible
 from tests.bridges_support import until
-from nanoapp import _bench_fake as bench_fake
+from tools.fakes import bench as bench_fake
 from nanoapp_core.errors import Blocker, RunRefused
 
 from tests.experiment_page_support import FORM, PageScreen, form_offer, open_page

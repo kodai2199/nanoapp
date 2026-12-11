@@ -18,7 +18,7 @@ from nanoapp_core.live.views import (
     ZeroView,
 )
 
-from nanoapp import _bench_fake as fake
+from tools.fakes import bench as fake
 from nanoapp.bridges.bench.convert import convert
 from nanoapp.formatting import DASH
 from tests.bridges_support import (

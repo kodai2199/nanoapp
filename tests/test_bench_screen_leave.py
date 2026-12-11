@@ -7,7 +7,7 @@ from typing import Any
 
 from PySide6.QtCore import Qt
 
-from nanoapp import _bench_fake as bench_fake
+from tools.fakes import bench as bench_fake
 from tests.bench_screen_support import Make, Screen
 from tests.bridges_support import until
 from tests.item_walk import walk

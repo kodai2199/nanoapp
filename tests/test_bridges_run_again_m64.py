@@ -7,7 +7,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from nanoapp import _run_fake
+from tools.fakes import run as run_fake
 from nanoapp_core.jsonio import read_json, write_json
 from PySide6.QtCore import QCoreApplication
 
@@ -184,7 +184,7 @@ ROWS = [
 
 def _with_roles(project: Any, name: str, rows: list | None) -> Path:
     folder = quick_run(
-        project.project / name, entry=_run_fake.LOCKIN, experiment="Lock-in sweep"
+        project.project / name, entry=run_fake.LOCKIN, experiment="Lock-in sweep"
     )
     record = read_json(folder / "run.json")
     if rows is None:
@@ -236,7 +236,7 @@ def test_a_record_without_roles_says_empty_roles(rig) -> None:
 def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
     open_lockin(run_set)
     run_set.runs.parametersWanted.emit(
-        _run_fake.LOCKIN,
+        run_fake.LOCKIN,
         {"frequency": 200},
         "S1",
         {
@@ -280,7 +280,7 @@ def test_a_channel_the_bench_no_longer_has_is_dropped_and_shown(
 ) -> None:
     open_lockin(run_set)
     run_set.runs.parametersWanted.emit(
-        _run_fake.LOCKIN,
+        run_fake.LOCKIN,
         {},
         "S2",
         {
@@ -302,7 +302,7 @@ def test_a_channel_the_bench_no_longer_has_is_dropped_and_shown(
 def test_empty_roles_leave_the_picks_alone(run_set: RunSet) -> None:
     open_lockin(run_set)
     before = run_set.run.picks
-    run_set.runs.parametersWanted.emit(_run_fake.LOCKIN, {"frequency": 300}, "S3", {})
+    run_set.runs.parametersWanted.emit(run_fake.LOCKIN, {"frequency": 300}, "S3", {})
     until(lambda: run_set.run.sample == "S3", what="the values")
     assert run_set.run.values["frequency"] == "300" and run_set.run.picks == before
 
@@ -311,7 +311,7 @@ def test_picks_asked_before_the_offers_are_read_wait_for_them(run_set: RunSet) -
     open_lockin(run_set)
     run_set.run._edit.wanted = None
     wanted = (
-        _run_fake.LOCKIN,
+        run_fake.LOCKIN,
         {},
         "S4",
         {"sources": [{"channel": "smu1:a", "settings": {}, "atEnd": "zero"}]},

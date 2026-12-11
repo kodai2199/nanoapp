@@ -4,7 +4,7 @@ tests only; the app never imports it.
 Fixed views and no worker. Nothing here opens an instrument or starts a process; every view is plain
 data from `nanoapp_core` (`Offer`, `RunView`, `QueueView`), each one a view the core could produce
 (`tests/test_run_fake.py`). A state is a `Scene`; `seams(name)` turns one into what the context takes
-(`control_factory`, `queue_factory`) and names the `_bench_fake` state that goes with it.
+(`control_factory`, `queue_factory`) and names the `tools.fakes.bench` state that goes with it.
 
 The `leaving-*` states (a run or entries waiting while the project is left) are states of the `Run`
 bridge, not of a control: the scene says what the sheet should be (`leaving`), and `Seams.drive(run)`
@@ -478,7 +478,7 @@ def queue_view(**changes: Any) -> QueueView:
 @dataclass(frozen=True)
 class Scene:
     """One state: what the control offers and shows, what the queue shows, the points and log
-    lines the control tells the window, the `_bench_fake` state that goes with it and the
+    lines the control tells the window, the `tools.fakes.bench` state that goes with it and the
     experiment (`opened`, a ref or "") a screen test opens to see its page."""
 
     offers: tuple[Offer, ...]
@@ -909,7 +909,7 @@ STATES: dict[str, Callable[[], Scene]] = {
         hold_after=True,
     ),
     "leaving-run": lambda: replace(_going(), leaving="asking"),
-    # the bench holds a channel a run left (`_bench_fake`'s lists state): leaving brings it to zero
+    # the bench holds a channel a run left (`tools.fakes.bench`'s lists state): leaving brings it to zero
     "leaving-kept": lambda: replace(
         Scene(
             (lockin_offer(), resistance_offer()),
@@ -1204,7 +1204,7 @@ class StillQueue:
 @dataclass
 class Seams:
     """What a state gives the context: `control_factory` and `queue_factory` (set them on the
-    `AppContext`), the `_bench_fake` state to show beside them (`bench`), the experiment to
+    `AppContext`), the `tools.fakes.bench` state to show beside them (`bench`), the experiment to
     open (`opened`) and `replay()`, which tells the bridges the points, log and queue once the
     project is open and the offers read. `controls` and `queues` are what the factories made."""
 

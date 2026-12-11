@@ -13,7 +13,7 @@ from dataclasses import replace
 import pytest
 from nanoapp_core.live.views import BenchView, Reason, ZeroView
 
-from nanoapp import _bench_fake as bench_fake
+from tools.fakes import bench as bench_fake
 
 WORKING = ("connected", "connecting", "preparing")
 

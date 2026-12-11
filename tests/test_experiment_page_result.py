@@ -1,6 +1,6 @@
 """The page of an experiment after a run (M6 step 9, part C, second half): the result line,
 its actions, a run that is not safe, what a run shows on the other sections, one real run by keys,
-geometry. States of the fake (`_run_fake`): `done stopped failed notsafe lost awake nosave`
+geometry. States of the fake (`tools.fakes.run`): `done stopped failed notsafe lost awake nosave`
 and, for the other sections, `running paused stopping`. Italian is not asserted (part F)."""
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from PySide6.QtCore import Qt
 
-from nanoapp import _run_fake as run_fake
+from tools.fakes import run as run_fake
 from nanoapp.bridges import run as run_module
 from tests.bridges_support import until
 from tests.experiment_page_support import PageScreen, go, open_run

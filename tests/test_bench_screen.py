@@ -9,7 +9,7 @@ from dataclasses import replace
 import pytest
 from nanoapp_core.live.views import NotSafe, Reason, ZeroView
 
-from nanoapp import _bench_fake as bench_fake
+from tools.fakes import bench as bench_fake
 from tests.bench_screen_support import Make, Screen, accessible, ready
 from tests.bridges_support import until
 from tests.test_screens import box

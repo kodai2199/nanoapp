@@ -44,7 +44,7 @@ PACKAGING = [
     "*/uv.lock",
 ]
 # Not shipped, so adding or removing one of these changes nothing in a wheel or a zip.
-NOT_SHIPPED = ["specs/*", "tests/*", "*/tests/*", "*.md"]
+NOT_SHIPPED = ["specs/*", "tests/*", "*/tests/*", "tools/*", "*.md"]
 
 
 def matches(path: str, patterns: list[str]) -> bool:

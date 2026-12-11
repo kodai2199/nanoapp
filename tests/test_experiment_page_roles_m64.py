@@ -8,8 +8,8 @@ from __future__ import annotations
 from dataclasses import replace
 from PySide6.QtCore import Qt
 
-from nanoapp import _bench_fake as bench_fake
-from nanoapp import _run_fake
+from tools.fakes import bench as bench_fake
+from tools.fakes import run as run_fake
 from tests.experiment_page_support import FORM, PageScreen, open_page
 from tests.experiments_screen_support import ExperimentsScreen, Make, offer
 from tests.item_walk import Handle, items_named
@@ -23,7 +23,7 @@ pytest_plugins = (
 
 def lockin(make: Make) -> tuple[ExperimentsScreen, PageScreen]:
     screen = make(state="lockin-form", real_open=True)
-    return screen, open_page(screen, _run_fake.LOCKIN)
+    return screen, open_page(screen, run_fake.LOCKIN)
 
 
 def rows(screen: ExperimentsScreen, role: str) -> list[Handle]:

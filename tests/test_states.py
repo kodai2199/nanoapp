@@ -603,7 +603,7 @@ def test_every_bench_state_keeps_a_usable_focus_and_its_hints_in_both_schemes_an
     scheme: str,
     language: str,  # noqa: ANN001
 ) -> None:
-    from nanoapp import _bench_fake as bench_fake
+    from tools.fakes import bench as bench_fake
     from tests.bridges_support import until
 
     views = bench_fake.STATES  # every state of the bench screen

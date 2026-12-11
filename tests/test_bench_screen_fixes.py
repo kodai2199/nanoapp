@@ -11,7 +11,7 @@ from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.views import Reason
 from PySide6.QtCore import Qt
 
-from nanoapp import _bench_fake as bench_fake
+from tools.fakes import bench as bench_fake
 from tests.bench_screen_support import Make, Screen, accessible, fits, ready
 from tests.bridges_support import until
 from tests.item_walk import Handle, walk

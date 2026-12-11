@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from nanoapp import _run_fake as run_fake
+from tools.fakes import run as run_fake
 from tests.experiment_page_support import open_run
 from tests.experiments_screen_support import Make
 from tests.test_experiment_page_queue import core_says

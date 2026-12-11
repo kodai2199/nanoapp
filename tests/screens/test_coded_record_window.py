@@ -12,7 +12,7 @@ from PySide6.QtGui import QGuiApplication
 from tests.item_walk import checked, walk
 from tests.runs_screen_support import Make, RunsScreen
 from tests.runs_support import make_record_run, stamp
-from tests.screens.test_analysis_review_fixes import edit_record
+from tests.screens.test_analysis_wording_window import edit_record
 
 pytest_plugins = (
     "tests.bridges_support",

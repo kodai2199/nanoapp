@@ -24,7 +24,7 @@ def _load(name, path):
     return module
 
 
-review = _load("test_lend_review_for_fixes", HERE / "test_lend_review.py")
+review = _load("test_lend_review_for_fixes", HERE / "test_lend_never_leaves_undone.py")
 make_rig = review.make_rig
 token = review.token
 lend = review.lend

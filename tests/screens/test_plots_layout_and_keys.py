@@ -13,7 +13,7 @@ from tests.item_walk import checked, walk
 from tests.screens.test_app_map import lockin
 from tests.screens.test_controls import QML_DIR
 from tests.screens.test_controls_frame import child_named, elided_texts
-from tests.screens.test_plot_curves_m64 import curves_of, family_rows, give
+from tests.screens.test_plot_curves import curves_of, family_rows, give
 
 from nanoapp.mapfeed import MapFeed
 from nanoapp.plot import CurvesFeed

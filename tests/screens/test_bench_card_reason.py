@@ -14,7 +14,7 @@ from PySide6.QtCore import Qt
 from tests.bench_screen_support import TEXT_SLACK, Make, Screen, ready
 from tests.bridges_support import until
 from tests.screens.test_bench_screen_instruments import menu_texts, open_menu
-from tests.bridges.test_core_texts_review import failed_build, language
+from tests.bridges.test_bridges_plugin_problem_texts import failed_build, language
 
 pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
 

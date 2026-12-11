@@ -139,5 +139,5 @@ def test_a_field_that_is_not_text_is_the_unknown_field_error(bad):
     with pytest.raises(PluginError) as caught:
         run_check(spec, form)
     assert "unknown field" in str(caught.value)
-    assert caught.value.error.file.endswith("test_form_review.py")
+    assert caught.value.error.file.endswith("test_form_field_at_fault.py")
     assert caught.value.error.line == check.__code__.co_firstlineno

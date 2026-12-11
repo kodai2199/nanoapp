@@ -5,7 +5,7 @@ every cell that has one, and what a painted item needs to draw them: the size, t
 value, the range of z for the scale, and the cell under the mouse. `changed` comes at most ten
 times a second however fast the points arrive. The placing of points on a declared grid is the
 same rule as Export's (`nanoapp_core.export._within`), mirrored here because the export module
-needs pyarrow to import; `tests/bridges/test_plot_feeds_m64.py` holds the two to the same answers.
+needs pyarrow to import; `tests/bridges/test_plot_feeds.py` holds the two to the same answers.
 """
 
 from __future__ import annotations

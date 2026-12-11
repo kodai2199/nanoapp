@@ -19,7 +19,7 @@ from tests.key_support import ctrl_cap
 from tests.runs_screen_support import Make as RunsMake
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_experiment_page_belongs import other_page
-from tests.screens.test_bench_screen_final import TOKEN, check_packed, hint_boxes
+from tests.screens.test_bench_screen_drivers import TOKEN, check_packed, hint_boxes
 from tests.experiments_screen_support import ExperimentsScreen, Make
 
 pytest_plugins = (

@@ -342,7 +342,7 @@ def test_each_channel_labels_what_is_set_and_what_is_measured(
 def test_the_header_buttons_keep_their_whole_text(
     bench_screen: Make, code: str, width: int, make_view: Callable[[], Any]
 ) -> None:
-    from tests.screens.test_bench_screen_polish import language
+    from tests.screens.test_bench_screen import language
 
     screen = ready(bench_screen, make_view())
     language(screen, code)

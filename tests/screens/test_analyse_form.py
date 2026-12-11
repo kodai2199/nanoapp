@@ -14,7 +14,7 @@ from nanoapp.bridges import analyses as analyses_module
 from tests.runs_screen_support import Make, RunsScreen
 from tests.runs_support import quick_run, stamp
 from tests.screens.test_analyse_sheet import ask, install, plain, sheet  # noqa: F401
-from tests.screens.test_runs_screen_tidy import sheet_gone, sheet_open
+from tests.screens.test_runs_screen_scope_and_moves import sheet_gone, sheet_open
 
 pytest_plugins = (
     "tests.bridges_support",

@@ -1,6 +1,6 @@
 """Leaving the project while a run's exports are still being written, on the real core and the
 simulated source meter, off-screen (M6 step 10 Y2). The writer is slowed at the core's seam
-(`export.after_run`, as in core `test_runcontrol_review.py` section 4)."""
+(`export.after_run`, as in core `test_runcontrol_stop_and_ending.py` section 4)."""
 
 from __future__ import annotations
 

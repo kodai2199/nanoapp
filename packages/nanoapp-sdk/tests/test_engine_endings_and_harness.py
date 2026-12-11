@@ -263,7 +263,9 @@ def test_a_hidden_file_is_none_in_the_function():
 
 
 def test_a_parameter_called_field_is_refused_with_its_place():
-    with pytest.raises(DeclarationError, match=r"test_engine_review\.py:\d+.*'field'"):
+    with pytest.raises(
+        DeclarationError, match=r"test_engine_endings_and_harness\.py:\d+.*'field'"
+    ):
 
         @experiment(name="F", columns={"x": "V"})
         def f(run, field: float = Param(1.0)):
@@ -476,11 +478,11 @@ def test_a_bad_return_value_is_a_public_error_pointing_at_the_function(
     text = str(caught.value)
     assert what in text and func.__name__ in text
     assert (
-        "test_engine_review.py" in text
+        "test_engine_endings_and_harness.py" in text
         and f"line {func.__code__.co_firstlineno}" in text
     )
     assert caught.value.line == func.__code__.co_firstlineno
-    assert caught.value.file.endswith("test_engine_review.py")
+    assert caught.value.file.endswith("test_engine_endings_and_harness.py")
 
 
 def test_an_exception_inside_the_function_stays_as_it_is():
@@ -539,7 +541,7 @@ def test_a_plugin_error_in_check_fails_the_run_pointing_at_the_function(smu, che
     result = testing.run(make_checked(check), roles={"gate": (smu, "a")})
     assert result.state == "failed" and result.started is False
     assert result.problems == []
-    assert result.error.file.endswith("test_engine_review.py")
+    assert result.error.file.endswith("test_engine_endings_and_harness.py")
     assert result.error.line in (
         check.__code__.co_firstlineno,
         check.__code__.co_firstlineno + 1,

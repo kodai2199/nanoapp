@@ -13,7 +13,7 @@ from typing import Any
 
 from nanoapp_core import environments
 from nanoapp_core.datafolder import last_parameters
-from nanoapp_core.errors import Blocker
+from nanoapp_core.errors import Blocker, Refused
 from nanoapp_core.experiments import Offer, sdk_kind_label
 from nanoapp_core.names import plain_text
 from nanoapp_core.settings import plugin_folders
@@ -27,6 +27,7 @@ from nanoapp.bridges.base import (
     action,
     coded,
     environment_refusal,
+    one_line,
     refusal,
     refuse,
     state,
@@ -66,6 +67,15 @@ def _kind_label(kind: str, language: str, labels: Mapping[str, Any] | None) -> s
     )
 
 
+def _kinds_label(
+    kinds: object, language: str, labels: Mapping[str, Any] | None
+) -> str | list[str]:
+    """One kind in words, or each of a list of kinds (the ones a channel plays)."""
+    if isinstance(kinds, list):
+        return [_kind_label(str(k), language, labels) for k in kinds]
+    return _kind_label(str(kinds), language, labels)
+
+
 def blocker_detail(
     blocker: Blocker, language: str = "en", labels: Mapping[str, Any] | None = None
 ) -> Any:
@@ -75,9 +85,32 @@ def blocker_detail(
     if blocker.code == "wrong-kind":
         detail = [
             detail[0],
-            *(_kind_label(str(k), language, labels) for k in detail[1:]),
+            *(_kinds_label(k, language, labels) for k in detail[1:3]),
+            *detail[3:],  # the methods the driver lacks, as they are
         ]
     return detail
+
+
+def refusal_detail(
+    error: Refused, language: str = "en", labels: Mapping[str, Any] | None = None
+) -> list[Any]:
+    """The detail a coded refusal of a start is told with: its facts (as a blocker of the same
+    code has them), then the core's sentence, which the screen says for a code it has no words
+    for."""
+    return [
+        *blocker_detail(Blocker(error.code, tuple(error.detail)), language, labels),
+        one_line(error),
+    ]
+
+
+def start_refusal(
+    error: Refused, language: str = "en", labels: Mapping[str, Any] | None = None
+) -> tuple[str, Any]:
+    """The `(code, detail)` a `Refused` of a start is told as: a coded one by its code with its
+    facts and sentence, any other as `refused` with the sentence."""
+    if error.code and isinstance(error.detail, tuple):
+        return error.code, refusal_detail(error, language, labels)
+    return "refused", one_line(error)
 
 
 def _blocker(

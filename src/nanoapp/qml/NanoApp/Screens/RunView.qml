@@ -95,8 +95,14 @@ FocusScope {
     // The roles with their limits worded as the bench words them (never the record's keys).
     readonly property var roles: (root.run.roles ?? []).map(item => Object.assign({}, item, { role: BenchWords.roleNameOf(Bench.roles, item.role), limits: BenchWords.limitsLine(item.limitItems ?? []) }))
     // What the result line says: how it ended, and the points, the time and whether it was safe.
-    // Why it failed, in the app's language (the code and facts the run came with), else as the core says it.
+    // Why it failed, in the app's language (the record's code and facts), else as the record says it.
     readonly property string reason: RunWords.reasonText(run.reasonCode, run.reasonFacts, run.error ?? "")
+    // The text behind "Details": the reason first, then where it came from and the last log lines. A record with a
+    // code leaves its sentence out of `errorDetail` (the reason above is that sentence, worded); one without opens
+    // with it already.
+    readonly property string detailsText: (run.reasonCode ?? "") !== ""
+        ? [root.reason, root.run.errorDetail ?? ""].filter(part => part !== "").join("\n")
+        : (root.run.errorDetail ?? "")
     // An analysis that raised says it as the plugin's own text, quoted apart (the core's own reasons stay as the record says them).
     readonly property string resultText: failed ? (root.analysis && root.run.errorByPlugin === true ? AnalyseWords.failure(run.error ?? "") : qsTr("Failed: %1").arg(root.reason)) : RunWords.ending(run.ending)
     readonly property string resultDetail: {
@@ -290,8 +296,8 @@ FocusScope {
                         resultTone: root.notSafe ? "notsafe" : RunWords.resultTone(root.run.ending ?? "")  // lint-ok: a code or a format, not shown
                         resultText: root.resultText
                         resultDetail: root.resultDetail
-                        details: root.failed ? (root.run.errorDetail ?? "") : ""
-                        onCopyDetails: root.copyText(root.run.errorDetail ?? "")
+                        details: root.failed ? root.detailsText : ""
+                        onCopyDetails: root.copyText(root.detailsText)
 
                         AppButton {
                             id: exportButton

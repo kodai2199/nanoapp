@@ -91,9 +91,16 @@ QtObject {
         case "preparing":
             return qsTr("Plugin not prepared yet (first time only)")
         case "missing-role":
-            return qsTr("Needs %1: no channel chosen").arg(detail[0])
-        case "wrong-kind":
-            return qsTr("%1 needs this kind of instrument: %2 (not %3)").arg(detail[0]).arg(detail[1]).arg(detail[2])
+            return qsTr("%1 needs a channel").arg(detail[0])
+        case "wrong-kind": {
+            // the right kind, without methods the experiment calls (a list: a refusal's last item is its sentence), or
+            // not one the channel plays (the kinds it does play: a list from a refusal, one name from a blocker)
+            const lacking = typeof detail[3] === "object" ? Array.from(detail[3]) : []
+            if (lacking.length > 0)
+                return qsTr("The instrument for %1 lacks what the experiment needs: %2").arg(detail[0]).arg(lacking.join(", "))
+            const played = typeof detail[2] === "object" ? Array.from(detail[2]).join(", ") : detail[2]
+            return qsTr("%1 needs this kind of instrument: %2 (not %3)").arg(detail[0]).arg(detail[1]).arg(played)
+        }
         case "not-connected":
             return qsTr("%1 is not connected").arg(detail[1])
         case "limits-incomplete":
@@ -108,6 +115,15 @@ QtObject {
                 : qsTr("%1 is kept on: zero it on the bench").arg(RunWords.keptName(detail[0]))
         case "bench-busy":
             return qsTr("The bench is busy")
+        case "worker-exited": {
+            // the record's reason: the exit code, the process's last lines (empty when it said none), and what ran
+            const ended = detail[2] === "analysis"
+                ? qsTr("The analysis's process ended unexpectedly (exit code %1).").arg(detail[0])
+                : qsTr("The experiment's process ended unexpectedly (exit code %1).").arg(detail[0])
+            return detail[1] ? ended + " " + qsTr("Its last lines: %1").arg(detail[1]) : ended
+        }
+        case "worker-overdue":
+            return qsTr("The experiment did not stop within %1 s and its process was killed.").arg(detail[0])
         case "unknown-experiment":
             return qsTr("This experiment is not there any more")
         case "closed":
@@ -116,8 +132,73 @@ QtObject {
             return qsTr("%1 is being changed in Settings; try again when it is done").arg(detail[0])
         case "unavailable":
             return detail.length > 0 && detail[0] !== "" ? detail[0] : qsTr("Runs are not available")
-        default:
-            return qsTr("Cannot start")
+        case "wrong-shape":
+            return detail[1] === "list"
+                ? qsTr("%1 is a list of channels in this experiment; the bench gives it one").arg(detail[0])
+                : qsTr("%1 is one channel in this experiment; the bench gives it a list").arg(detail[0])
+        case "list-too-short":
+            return qsTr("%1 needs at least %2 channels; the bench gives %3").arg(detail[0]).arg(detail[2]).arg(detail[1])
+        case "list-too-long":
+            return qsTr("%1 takes at most %2 channels; the bench gives %3").arg(detail[0]).arg(detail[2]).arg(detail[1])
+        case "unknown-channel": {
+            const have = Array.from(detail[3] ?? [])
+            return have.length > 0
+                ? qsTr("%1 points at channel “%2” of %3, which has: %4").arg(detail[0]).arg(detail[1]).arg(detail[2]).arg(have.join(", "))
+                : qsTr("%1 points at channel “%2” of %3, which has none").arg(detail[0]).arg(detail[1]).arg(detail[2])
+        }
+        case "role-driver":
+            return qsTr("%1 points at %2, whose driver cannot be used: %3").arg(detail[0]).arg(detail[1])
+                .arg(SettingsWords.problemText({ problemCode: String(detail[2] ?? ""), problemFacts: detail[3] ?? {} }))
+        case "plugin-unusable":
+        case "no-plugin":
+        case "no-entry":
+        case "many-entries":
+            return SettingsWords.problemText({ problemCode: blocker.code, problemFacts: detail[0] ?? {} })
+        case "lock-outdated":
+        case "lock-missing":
+        case "uv-missing":
+        case "build-failed":
+        case "build-timeout":
+            return SettingsWords.envText(blocker.code, String(detail[0] ?? "")) // the core's refusal names no plugin: the cause and what to do, as Settings says it
+        case "borrowed":
+            return qsTr("The instruments are on loan from the bench: connect them there")
+        case "instrument-in-run":
+            return qsTr("%1 is in use by the run that is going").arg(detail[0])
+        case "instrument-missing":
+            return qsTr("%1 is not on this bench").arg(detail[0])
+        case "instrument-absent":
+            return qsTr("%1 is bound to %2, which this PC does not have").arg(detail[0]).arg(detail[1])
+        case "instrument-not-connected":
+            return qsTr("%1 is not connected").arg(detail[0])
+        case "instrument-refused-run":
+            return qsTr("%1 refused the run.").arg(detail[0]) + SettingsWords.toolSaid(String(detail[1] ?? ""), qsTr("The instrument"))
+        case "parameter":
+            return qsTr("A value is not valid.") + SettingsWords.toolSaid(String(detail[0] ?? ""), qsTr("The check"))
+        case "picks":
+            return qsTr("The channels chosen do not fit: see the form")
+        case "interrupted-unsafe":
+            return qsTr("Interrupted again and again while the run was being ended: the instruments may NOT be at their safe state")
+        case "still-unsafe":
+            return qsTr("The run is still being brought to its safe state and the instruments may NOT be safe")
+        case "experiment-refused":
+            return qsTr("The experiment refused to start.") + SettingsWords.toolSaid(String(detail[0] ?? ""), qsTr("The experiment"))
+        case "save-folder":
+            return qsTr("The run cannot be saved: no folder could be made in “%1”.").arg(detail[0]) + SettingsWords.toolSaid(String(detail[1] ?? ""), qsTr("The system"))
+        case "save-record":
+            return qsTr("The run cannot be saved.") + SettingsWords.toolSaid(String(detail[0] ?? ""), qsTr("The record"))
+        case "save-inputs":
+            return qsTr("The run cannot be saved: the input files could not be written in “%1”.").arg(detail[0]) + SettingsWords.toolSaid(String(detail[1] ?? ""), qsTr("The system"))
+        case "record-closed":
+            return qsTr("The run is not saved, or its record is already closed")
+        case "notes-not-written":
+            return qsTr("The notes could not be written: the record is closed")
+        case "no-run":
+            return qsTr("No run is going")
+        default: {
+            // a code nobody worded: the core's sentence, which a coded refusal gives last
+            const last = detail.length > 0 ? detail[detail.length - 1] : ""
+            return typeof last === "string" && last !== "" ? last : qsTr("Cannot start")
+        }
         }
     }
 
@@ -422,6 +503,10 @@ QtObject {
         return [text]
     }
 
+    // The start refused, with its cause: what the red message says (and the line under Start, when it is the same).
+    function couldNotStart(cause) {
+        return qsTr("Could not start: %1").arg(cause)
+    }
     // A refusal of the page, as one sentence; `action` the slot refused, `detail` the text `Run.refused` gave.
     function pageRefusal(action, code, detail, parameters) {
         // a Stop, Pause or Resume that finds the run over (it ended as the key was pressed): nothing to say
@@ -435,7 +520,7 @@ QtObject {
             case "internal":
                 return qsTr("Could not start: something went wrong inside NanoApp")
             default:
-                return qsTr("Could not start: %1").arg(startLine({ code: code, detail: list }, parameters))
+                return couldNotStart(startLine({ code: code, detail: list }, parameters))
             }
         }
         if (["export", "showFolder", "copyDetails"].includes(action) && code !== "locked")  // lint-ok: actions, not shown
@@ -607,6 +692,8 @@ QtObject {
         const names = Object.keys(held.problems ?? {})
         if (names.length > 0)
             return qsTr("%1: %2").arg(labelOf(parameters, names[0])).arg(problem(held.problems[names[0]]))
+        if (held.refusal?.code !== undefined)
+            return startLine(held.refusal, parameters)
         if (held.confirm?.code !== undefined)
             return startLine(held.confirm, parameters)
         return held.sentence ?? qsTr("Cannot start")

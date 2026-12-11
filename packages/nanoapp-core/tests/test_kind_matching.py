@@ -339,3 +339,21 @@ def test_a_live_kind_comes_from_the_drivers_declaration():
     ).kind_named("Gen")
     assert limits._beyond(bare, {"max_voltage": 1.0}, 5.0) is None
     assert bare.setting is None
+
+
+def test_a_missing_method_refusal_has_the_blockers_facts(start):
+    drv = driver_block([WEAK], [("a", ["DCSource"])])
+    with pytest.raises(Refused) as caught:
+        start(drv, experiment_block(["set_level", "level"]))
+    assert caught.value.code == "wrong-kind"
+    assert caught.value.detail == ("src", "DCSource", "DCSource", ["level"])
+
+
+def test_a_kind_not_played_refusal_lists_the_kinds_the_channel_plays(start):
+    drv = driver_block(
+        [LEVEL, sdk_kinds.SourceMeter.describe()], [("a", ["SourceMeter"])]
+    )
+    with pytest.raises(Refused) as caught:
+        start(drv, experiment_block(["set_level"]))
+    assert caught.value.code == "wrong-kind"
+    assert caught.value.detail == ("src", "DCSource", ["SourceMeter"])

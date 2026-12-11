@@ -328,3 +328,55 @@ def test_the_record_names_the_picked_channels_accepted_without_limits(
     assert result.state == RunState.DONE, result
     record = table.open_run(result.folder).record
     assert record["source"]["bench"]["no_limits"]["instruments"] == [SRC[2]]
+
+
+def test_the_refusal_of_a_start_has_a_code_and_its_facts(rig_for):
+    # the same code and facts as the blocker that says it, so the app words it once
+    rig = rig_for(gated_bench({SRC[2]}), FOLDERS, env={"offline": False})
+    with pytest.raises(Refused) as caught:
+        rig.runner.start(SWEEP, {"tau": 0.01}, roles={"sources": (Pick(SRC[2]),)})
+    assert caught.value.code == "no-limits"
+    assert caught.value.detail == ("lockin1:aux3",)
+    assert rig.experiment_pids() == []
+
+
+@pytest.mark.parametrize(
+    "shape, roles, lists, code, detail",
+    [
+        ("list", {"x": ("a", "1")}, {}, "wrong-shape", ("x", "list")),
+        ("single", {}, {"x": [("a", "1")]}, "wrong-shape", ("x", "single")),
+        ("list", {}, {"x": [("a", "1")]}, "list-too-short", ("x", 1, 2)),
+        ("list", {}, {"x": [("a", "1")] * 4}, "list-too-long", ("x", 4, 3)),
+        ("single", {}, {}, "missing-role", ("x", "DCSource")),
+    ],
+)
+def test_a_bench_that_does_not_give_the_role_refuses_with_the_blockers_code(
+    shape, roles, lists, code, detail
+):
+    from types import SimpleNamespace
+
+    from nanoapp_core.runner import _bench_targets
+
+    item = SimpleNamespace(name="x", shape=shape, min=2, max=3, kind="DCSource")
+    bench_ = SimpleNamespace(roles=roles, lists=lists)
+    with pytest.raises(Refused) as caught:
+        _bench_targets(item, bench_)
+    assert (caught.value.code, caught.value.detail) == (code, detail)
+
+
+def test_the_experiments_own_refusal_is_quoted_without_the_sdks_prefix():
+    from nanoapp_core.runner import _wrapped
+    from nanoapp_sdk.transport.protocol import RemoteError
+
+    problems = RemoteError(
+        "ParameterError", "the form has problems: vg: too high; vd: negative"
+    )
+    wrapped = _wrapped(problems, "sentence")
+    assert (wrapped.code, wrapped.detail) == (
+        "experiment-refused",
+        ("vg: too high; vd: negative",),
+    )
+    assert str(wrapped) == "sentence"
+    # what the author's own code said stays as it was
+    own = _wrapped(RemoteError("RuntimeError", "the form has problems: mine"), "s")
+    assert own.detail == ("the form has problems: mine",)

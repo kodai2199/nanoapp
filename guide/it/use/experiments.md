@@ -38,7 +38,7 @@ scheda che non può partire si apre, e la sua pagina spiega il perché. Per torn
 
     | Messaggio | Che cosa è successo | Che cosa fare |
     |---|---|---|
-    | **Serve gate: nessun canale scelto** | Al ruolo non è stato assegnato nessun canale. | Con **Vai al banco di misura**{.ui} scegliere un canale per il ruolo. |
+    | **Per gate serve un canale** | Al ruolo non è stato assegnato nessun canale. | Con **Vai al banco di misura**{.ui} scegliere un canale per il ruolo. |
     | **gate richiede questo tipo di strumento: Source meter (non Lock-in)** | Il canale del ruolo appartiene a un tipo di strumento diverso da quello richiesto dall’esperimento. Se i due tipi coincidono, al driver dello strumento manca una funzione che l’esperimento usa. | Scegliere sul banco un canale del tipo giusto, oppure un altro strumento. |
     | **smu1 non è connesso** | Lo strumento del ruolo non è connesso. | Connetterlo dal banco. |
     | **gate non ha limiti** oppure **gate ha limiti incompleti** | Il canale del ruolo non ha limiti di sicurezza, o non li ha tutti e tre. | Impostare i tre limiti sul banco, oppure accettare di lavorare senza limiti. |

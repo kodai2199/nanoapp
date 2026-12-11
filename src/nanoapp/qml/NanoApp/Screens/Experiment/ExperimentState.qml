@@ -33,8 +33,14 @@ QtObject {
     // The reason the line gives: while another experiment runs, the form's own one before "a run is going".
     readonly property var lineBlocker: root.elsewhere && !root.queueable ? Run.ownBlocker : root.blocker
     readonly property bool blocked: root.lineBlocker.code !== undefined
-    readonly property var line: root.blocked ? ({ text: ExperimentWords.startLine(root.lineBlocker, root.parameters, ExperimentWords.finished(Run.busy, Run.state)),
-        action: ExperimentWords.startAction(root.lineBlocker, ExperimentWords.finished(Run.busy, Run.state)) }) : ({ text: "", action: "" })
+    // The line under Start is shown (a run going elsewhere says "a run is going" at the run bar, not here).
+    readonly property bool noteShown: root.blocked && !root.going && !(root.elsewhere && root.lineBlocker.code === "run-active")
+    // The same, said as the refusal says it: a role with no channel is "needs a channel", not "not valid".
+    readonly property var lineWords: root.lineBlocker.code === "field"
+        && ["not-picked", "no-bench-channel"].includes(Run.problems[root.lineBlocker.detail[0]]?.code) // lint-ok: codes, not shown
+        ? ({ code: "missing-role", detail: [root.lineBlocker.detail[0]] }) : root.lineBlocker // lint-ok: codes, not shown
+    readonly property var line: root.blocked ? ({ text: ExperimentWords.startLine(root.lineWords, root.parameters, ExperimentWords.finished(Run.busy, Run.state)),
+        action: ExperimentWords.startAction(root.lineWords, ExperimentWords.finished(Run.busy, Run.state)) }) : ({ text: "", action: "" })
     // This form already waits in the queue (just added, or an earlier one with the same parameters),
     // ... and as it stands now: an edit after it was added is another run, not yet in the queue.
     readonly property bool queuedHere: Queue.entries.some(entry => entry.kind === "run" && entry.experiment === root.ref

@@ -292,3 +292,17 @@ def test_a_failed_run_still_says_the_channel_it_asked_before_the_loss_is_kept_on
         and "gate" not in t
         for t in logs
     ), logs
+
+
+def test_a_worker_that_dies_records_its_code_so_the_app_words_it(
+    make_rig, tmp_path, run
+):
+    from nanoapp_core import table
+
+    bench = rig.two_rig(make_rig, tmp_path)
+    out = run(bench, BOTH, exp("keeps_then_dies"))
+    record = table.open_run(out.result.folder).record
+    assert record["state"] == "failed"
+    assert "ended unexpectedly" in record["error"]  # the sentence stays
+    assert record["error_code"] == "worker-exited"
+    assert record["error_facts"]["detail"][0] == "3"

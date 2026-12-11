@@ -50,7 +50,7 @@ def set_language(bridges: Set, code: str) -> None:
 
 
 def names(rig: Rig) -> dict[str, str]:
-    return {str(row["folder"]).rsplit("/", 1)[-1]: row["name"] for row in rig.runs.rows}
+    return {Path(str(row["folder"])).name: row["name"] for row in rig.runs.rows}
 
 
 def test_the_name_is_worded_in_each_language_with_its_plural(bridges: Set) -> None:

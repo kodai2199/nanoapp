@@ -23,8 +23,8 @@ def _load(name, path):
     return module
 
 
-fix3 = _load("lists_fix3_live", HERE / "test_fix3_live.py")
-fix4 = _load("lists_fix4_live", HERE / "test_fix4_live.py")
+fix3 = _load("lists_fix3_live", HERE / "test_live_kept_channels.py")
+fix4 = _load("lists_fix4_live", HERE / "test_live_hold_order.py")
 make_rig, token, until = fix3.make_rig, fix3.token, fix3.until
 
 

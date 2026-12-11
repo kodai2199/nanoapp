@@ -26,21 +26,21 @@ from tests.experiments_screen_support import Make
 from tests.run_support import RunSet
 from tests.bridges.test_bridges_run_confirm import asked
 from tests.bridges.test_bridges_run_confirm import ready as lockin_ready
-from tests.screens.test_experiment_page_confirm_m64 import (
+from tests.screens.test_experiment_page_confirm import (
     closed,
     ctrl_enter,
     is_open,
     pulses,
     starts,
 )
-from tests.screens.test_kept_result_m64 import detail, hold
+from tests.screens.test_kept_result import detail, hold
 from tests.screens.test_leaving_screen import (
     going,
     shown_sheet,
     stopping,
     way_escape,
 )
-from tests.screens.test_queue_summary_m64 import FIRST, more, queue_page, shown
+from tests.screens.test_queue_summary import FIRST, more, queue_page, shown
 
 pytest_plugins = (
     "tests.bridges_support",

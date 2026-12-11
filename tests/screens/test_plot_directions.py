@@ -14,7 +14,7 @@ from nanoapp.plot import BuiltPlot, CurvesFeed, LineSpec, plot_spec
 from tests.compare_support import BACK, compare_run
 from tests.item_walk import walk
 from tests.runs_support import Rig, rig  # noqa: F401  (a fixture)
-from tests.screens.test_plot_curves_m64 import PLOT, give
+from tests.screens.test_plot_curves import PLOT, give
 
 pytestmark = pytest.mark.usefixtures("qapp")
 pytest_plugins = (

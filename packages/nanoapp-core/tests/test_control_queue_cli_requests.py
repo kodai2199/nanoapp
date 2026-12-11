@@ -28,7 +28,7 @@ def _load(name, path):
 
 
 rigs = _load("roles_rig_fix3", HERE / "roles_rig.py")
-m64 = _load("queue_m64_fix3", HERE / "test_runqueue_m64.py")
+m64 = _load("queue_m64_fix3", HERE / "test_runqueue_requests.py")
 alive = rigs.alive
 
 FOLDERS = [rigs.TEST_PLUGINS, rigs.REAL_PLUGINS]

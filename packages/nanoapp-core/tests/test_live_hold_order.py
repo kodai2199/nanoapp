@@ -27,7 +27,7 @@ def _load(name, path):
     return module
 
 
-fix3 = _load("fix4_live_fix3", HERE / "test_fix3_live.py")
+fix3 = _load("fix4_live_fix3", HERE / "test_live_kept_channels.py")
 base = _load("fix4_live_runcontrol", HERE / "test_runcontrol.py")
 make_rig, token, until = fix3.make_rig, fix3.token, fix3.until
 control, short_waits = base.control, base.short_waits

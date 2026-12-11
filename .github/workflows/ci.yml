@@ -133,7 +133,7 @@ jobs:
           --ignore=tests/screens/test_experiment_page_queue_real.py
           --ignore=tests/screens/test_whole_flow.py
           --ignore=tests/screens/test_author_flow.py
-          --ignore=tests/screens/test_tidy_flow.py
+          --ignore=tests/screens/test_last_weeks_runs_flow.py
           --ignore=tests/screens/test_guide_walk.py
       - name: Keep this share's test durations
         if: ${{ !cancelled() }}
@@ -156,7 +156,7 @@ jobs:
           tests/screens/test_experiment_page_queue_real.py
           tests/screens/test_whole_flow.py
           tests/screens/test_author_flow.py
-          tests/screens/test_tidy_flow.py
+          tests/screens/test_last_weeks_runs_flow.py
           tests/screens/test_guide_walk.py
       - name: The app loads its window
         run: uv run nanoapp --check

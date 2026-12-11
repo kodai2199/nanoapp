@@ -11,7 +11,7 @@ from nanoapp_core.errors import Blocker, RunRefused
 
 HERE = Path(__file__).resolve().parent
 _spec = importlib.util.spec_from_file_location(
-    "queue_confirm_base", HERE / "test_runqueue_m64.py"
+    "queue_confirm_base", HERE / "test_runqueue_requests.py"
 )
 m64 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(m64)

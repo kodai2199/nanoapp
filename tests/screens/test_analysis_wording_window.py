@@ -21,7 +21,7 @@ from tests.analyses_core_support import support
 from tests.runs_screen_support import Make, RunsScreen
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_runs_analysis_parameters import analysis_run
-from tests.screens.test_runs_screen_tidy import SHIFT, click_row
+from tests.screens.test_runs_screen_scope_and_moves import SHIFT, click_row
 
 pytest_plugins = (
     "tests.bridges_support",

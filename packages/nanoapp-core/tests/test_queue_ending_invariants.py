@@ -37,10 +37,13 @@ def _load(name, path):
 
 
 review = _load(
-    "test_runcontrol_review_for_queue_review", HERE / "test_runcontrol_review.py"
+    "test_runcontrol_review_for_queue_review",
+    HERE / "test_runcontrol_stop_and_ending.py",
 )
 queue_tests = _load("test_runqueue_for_queue_review", HERE / "test_runqueue.py")
-lend_review = _load("test_lend_review_for_queue_review", HERE / "test_lend_review.py")
+lend_review = _load(
+    "test_lend_review_for_queue_review", HERE / "test_lend_never_leaves_undone.py"
+)
 control = review.control
 make_rig = review.make_rig
 token = review.token

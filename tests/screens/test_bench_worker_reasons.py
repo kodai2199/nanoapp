@@ -22,7 +22,7 @@ from tests.screens.test_bench_card_reason import (
     narrow,
 )
 from tests.screens.test_bench_screen_instruments import menu_texts, open_menu
-from tests.bridges.test_core_texts_review import language
+from tests.bridges.test_bridges_plugin_problem_texts import language
 
 pytest_plugins = ("tests.bench_screen_support", "tests.screens.test_bench_card_reason")
 

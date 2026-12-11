@@ -118,3 +118,9 @@ def test_a_step_that_failed_keeps_the_code_of_a_worker_error() -> None:
     assert _why(plain) == "Instrument smu1 is not connected"
     assert not hasattr(_why(plain), "code")
     assert _why(KeyError()) == "KeyError"
+    # what a driver says is told as its own words, so the app labels it ("The plugin says: ...")
+    from nanoapp_sdk.transport.protocol import RemoteError
+
+    said = _why(RemoteError("RuntimeError", "relay stuck closed on channel a"))
+    assert said == "relay stuck closed on channel a"
+    assert said.code == "driver-said" and said.facts == {"detail": str(said)}

@@ -181,6 +181,30 @@ def test_a_lost_instrument_is_logged_with_keys(make, tmp_path):
 
 
 @linux_only
+def test_a_run_that_lost_an_instrument_ends_with_its_code_and_facts(make, tmp_path):
+    rig = make(saving.crashes.bench(tmp_path))
+    saving.start_slow(rig, save=saving.target(tmp_path))
+    (pid,) = set(rig.runner.worker_pids()) - set(rig.experiment_pids())
+    os.kill(pid, signal.SIGKILL)
+    result = rig.finish()
+    assert result.state is RunState.FAILED
+    # the run's own error keeps the code, so a window words it (a switch re-words it)
+    assert result.error.code == "stopped-answering"
+    assert result.error.facts["name"] == "m"
+    assert result.error.facts["reasonCode"] == "process-ended"
+    assert result.error.facts["reasonFacts"]["exit_code"] == -9
+    assert str(result.error).startswith("Instrument m stopped answering: ")
+    # its line in the log has the same key and facts, in the file and in the live events
+    stored = saving.saved(rig, result)
+    last = [x for x in stored.log() if x["level"] == "error"][-1]
+    assert last["key"] == "stopped-answering"
+    assert last["args"]["reasonCode"] == "process-ended"
+    assert last["message"] == str(result.error)
+    final = [d for d in live(rig.events)["stopped-answering"]][-1]
+    assert final["args"] == last["args"]
+
+
+@linux_only
 def test_an_instrument_not_made_safe_is_logged_with_its_problem(make, tmp_path):
     rig = make(saving.crashes.bench(tmp_path))
     (tmp_path / "m").mkdir()

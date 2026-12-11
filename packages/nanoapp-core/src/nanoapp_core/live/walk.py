@@ -39,11 +39,11 @@ if TYPE_CHECKING:
 
 
 def _why(error: BaseException) -> str:
-    """Why a step or a zero failed, as a sentence; a `Coded` one (the worker's, or the cause an
-    instrument was lost for) keeps its code and facts for the app to word."""
+    """Why a step or a zero failed, as a sentence; a `Coded` one (the driver's words, the worker's,
+    or the cause an instrument was lost for) keeps its code and facts for the app to word."""
     told = getattr(error, "message", None)
-    if told:
-        return told
+    if told:  # the driver's own words: the app labels them as the plugin's
+        return Coded(told, "driver-said", detail=told)
     if isinstance(error, InstrumentLost) and isinstance(error.reason, Coded):
         return error.reason
     return said(error) or type(error).__name__

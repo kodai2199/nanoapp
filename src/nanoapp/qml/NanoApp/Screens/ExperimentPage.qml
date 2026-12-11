@@ -27,6 +27,11 @@ FocusScope {
     readonly property string message: root.refused === null ? "" : root.refused.queue
         ? ExperimentWords.queueRefusal(root.refused.action, root.refused.code, root.refused.detail, root.parameters)
         : ExperimentWords.pageRefusal(root.refused.action, root.refused.code, root.refused.detail, root.parameters)
+    // The red message says what the line under Start already says (the same cause, as the line has it): once is enough.
+    // The line stays: it has the way out ("Go to the bench"), and it goes when the cause does.
+    readonly property bool saysItTwice: root.refused !== null && !root.refused.queue && pageInfo.noteShown
+        && root.message === ExperimentWords.couldNotStart(pageInfo.line.text)
+    onSaysItTwiceChanged: if (root.saysItTwice) root.refused = null
     // What the last export wrote, said quietly under the result line until a run begins.
     property string exportNote
     // What the run's buttons show: set once, in `onGoingChanged`, after the focus is read there.

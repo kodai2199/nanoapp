@@ -1660,10 +1660,6 @@
         <translation>Plugin non ancora preparato (solo la prima volta)</translation>
     </message>
     <message>
-        <source>Needs %1: no channel chosen</source>
-        <translation>Serve %1: nessun canale scelto</translation>
-    </message>
-    <message>
         <source>%1 needs this kind of instrument: %2 (not %3)</source>
         <translation>%1 richiede questo tipo di strumento: %2 (non %3)</translation>
     </message>
@@ -2253,6 +2249,14 @@
     <message>
         <source>This experiment cannot be opened: its plugin is damaged</source>
         <translation>Questo esperimento non si può aprire: il suo plugin è danneggiato</translation>
+    </message>
+    <message>
+        <source>%1 needs a channel</source>
+        <translation>Serve un canale per %1</translation>
+    </message>
+    <message>
+        <source>The instrument for %1 lacks what the experiment needs: %2</source>
+        <translation>Allo strumento per %1 manca quanto serve all’esperimento: %2</translation>
     </message>
     <message>
         <source>Last run</source>

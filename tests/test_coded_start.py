@@ -42,8 +42,20 @@ WORDED = [
     (
         "missing-role",
         ("gate", "DCSource"),
-        "Needs gate: no channel chosen",
-        "Serve gate: nessun canale scelto",
+        "gate needs a channel",
+        "Serve un canale per gate",
+    ),
+    (
+        "wrong-kind",
+        ("src", "Source meter", "Source meter", ["level", "set_level"]),
+        "The instrument for src lacks what the experiment needs: level, set_level",
+        "Allo strumento per src manca quanto serve all’esperimento: level, set_level",
+    ),
+    (
+        "wrong-kind",
+        ("src", "Source meter", ["Voltmeter", "Lock-in"]),
+        "src needs this kind of instrument: Source meter (not Voltmeter, Lock-in)",
+        "src richiede questo tipo di strumento: Source meter (non Voltmeter, Lock-in)",
     ),
     (
         "unknown-channel",

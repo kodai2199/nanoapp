@@ -35,7 +35,7 @@ FocusScope {
     readonly property bool noDriver: Bench.active && Bench.drivers.length === 0
         && Bench.instruments.length === 0
     // A message that is not a field's: the last refusal.
-    property alias message: refusal.message
+    readonly property string message: refusal.message
     // The bound roles that work without limits.
     readonly property var unlimited: Bench.roles.filter(entry => entry.channel !== "" && entry.accepted)
     readonly property var reasons: BenchWords.waitingTexts(Bench.waiting, Bench.instruments, Bench.roles, Bench.lists)
@@ -316,7 +316,7 @@ FocusScope {
             const sentence = Messages.bench(code, detail)
             if (popups.refuse(action, code, detail, sentence))
                 return
-            refusal.show(action, code, detail, sentence)
+            refusal.show(action, code, detail)
         }
     }
 
@@ -374,7 +374,7 @@ FocusScope {
                     notSafe: root.notSafe
                     notSafeBanner: root.notSafeBanner
                     noDriver: root.noDriver
-                    onMessageClosed: root.message = ""
+                    onMessageClosed: refusal.dismiss()
                     Layout.fillWidth: true
                 }
                 BenchInstruments {
@@ -404,7 +404,7 @@ FocusScope {
         id: popups
         anchors.fill: parent
         onInstrumentAdded: name => {
-            root.message = ""
+            refusal.dismiss()
             Qt.callLater(() => root.focusInstrument(name))
         }
         onInstrumentChanged: name => Qt.callLater(() => name !== "" ? root.focusInstrument(name) : root.focusMain())

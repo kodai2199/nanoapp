@@ -67,6 +67,15 @@ def _kind_label(kind: str, language: str, labels: Mapping[str, Any] | None) -> s
     )
 
 
+def _kinds_label(
+    kinds: object, language: str, labels: Mapping[str, Any] | None
+) -> str | list[str]:
+    """One kind in words, or each of a list of kinds (the ones a channel plays)."""
+    if isinstance(kinds, list):
+        return [_kind_label(str(k), language, labels) for k in kinds]
+    return _kind_label(str(kinds), language, labels)
+
+
 def blocker_detail(
     blocker: Blocker, language: str = "en", labels: Mapping[str, Any] | None = None
 ) -> Any:
@@ -76,7 +85,8 @@ def blocker_detail(
     if blocker.code == "wrong-kind":
         detail = [
             detail[0],
-            *(_kind_label(str(k), language, labels) for k in detail[1:]),
+            *(_kinds_label(k, language, labels) for k in detail[1:3]),
+            *detail[3:],  # the methods the driver lacks, as they are
         ]
     return detail
 

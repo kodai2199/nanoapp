@@ -71,7 +71,7 @@ def test_a_card_says_the_name_the_plugin_the_roles_and_one_status_line(
         "Needs a probe (Source meter)",
     ]
     assert screen.status(0) == "Ready"
-    assert screen.status(1) == "Needs probe: no channel chosen"
+    assert screen.status(1) == "probe needs a channel"
     for index in range(3):
         assert len(items_named(screen.card(index).item(), "experimentStatus")) == 1
 
@@ -405,7 +405,7 @@ def test_the_prepare_link_prepares_without_moving_the_focus(
 @pytest.mark.parametrize(
     ("code", "detail", "text"),
     [
-        ("missing-role", ("drain", "SourceMeter"), "Needs drain: no channel chosen"),
+        ("missing-role", ("drain", "SourceMeter"), "drain needs a channel"),
         (
             "wrong-kind",
             ("gate", "SourceMeter", "Raw"),

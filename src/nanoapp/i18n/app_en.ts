@@ -1660,10 +1660,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Needs %1: no channel chosen</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1 needs this kind of instrument: %2 (not %3)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2252,6 +2248,14 @@
     </message>
     <message>
         <source>This experiment cannot be opened: its plugin is damaged</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 needs a channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The instrument for %1 lacks what the experiment needs: %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -74,6 +74,33 @@ def refused_in_both(keys: Keys, name: str, english: str, italian: str) -> None:
     assert english in message(keys), f"{name}: back in English: {message(keys)!r}"
 
 
+def wait_line(keys: Keys, name: str, code: str, words: str) -> None:
+    try:
+        keys.wait(
+            lambda: str(keys.prop("startLine", "text")) == words,
+            f"{name}: the line in {code}",
+            10_000,
+        )
+    except BaseException as exc:
+        raise AssertionError(
+            f"{name} {code}: line {keys.prop('startLine', 'text')!r} message {message(keys)!r}"
+        ) from exc
+
+
+def noted_in_both(keys: Keys, name: str, english: str, italian: str) -> None:
+    """The cause is on the line under Start, in both languages, and the red message does not say it again."""
+    language = keys.bridges.language
+    for code, words in (("en", english), ("it", italian), ("en", english)):
+        assert language.setLanguage(code)
+        wait_line(keys, name, code, words)
+        keys.shown.settle()
+        assert message(keys) == "", (
+            f"{name}: the message says it again: {message(keys)!r}"
+        )
+        if code == "it":
+            shoot(keys, f"{name}-it")
+
+
 def test_the_refusals_of_a_start_read_in_the_apps_language(
     start_app: Start,
     tmp_path: Path,
@@ -98,7 +125,9 @@ def test_the_refusals_of_a_start_read_in_the_apps_language(
     until(lambda: not run.canStart, what="the form sees the gate unbound")
     clear(keys)
     run.start()
-    refused_in_both(keys, "role-unbound", "Needs gate: no channel chosen", "Serve gate")
+    noted_in_both(
+        keys, "role-unbound", "gate needs a channel", "Serve un canale per gate"
+    )
 
     # a channel with no limits
     bench.bind("gate", "smu1:a")
@@ -107,8 +136,9 @@ def test_the_refusals_of_a_start_read_in_the_apps_language(
     until(lambda: not run.canStart, what="the form sees the missing limit")
     clear(keys)
     run.start()
-    keys.wait(lambda: message(keys) != "", "a message")
-    refused_in_both(keys, "no-limits", message(keys), "Non è stato possibile")
+    noted_in_both(
+        keys, "no-limits", "gate has incomplete limits", "gate ha limiti incompleti"
+    )
 
     bench.setLimit("gate", "max_voltage", "10")
     until(lambda: run.canStart, what="the limit back")
@@ -118,8 +148,9 @@ def test_the_refusals_of_a_start_read_in_the_apps_language(
     until(lambda: bench.instruments[0]["state"] != "connected", what="disconnected")
     clear(keys)
     run.start()
-    keys.wait(lambda: message(keys) != "", "a message")
-    refused_in_both(keys, "not-connected", message(keys), "Non è stato possibile")
+    noted_in_both(
+        keys, "not-connected", "smu1 is not connected", "Nessuna connessione con smu1"
+    )
     bench.connectInstrument("smu1")
     until(lambda: bench.instruments[0]["state"] == "connected", what="connected")
     until(lambda: run.canStart, what="startable again", timeout=60)

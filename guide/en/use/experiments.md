@@ -35,7 +35,7 @@ does: **Open**{.ui} or **Prepare**{.ui}, with the experiment's name. A card that
 
     | Message | What happened | What to do |
     |---|---|---|
-    | **Needs gate: no channel chosen** | No channel has been given to the role. | **Go to the bench**{.ui} and choose a channel for the role. |
+    | **gate needs a channel** | No channel has been given to the role. | **Go to the bench**{.ui} and choose a channel for the role. |
     | **gate needs this kind of instrument: Source meter (not Lock-in)** | The channel of the role belongs to another kind of instrument than the experiment asks for. If both kinds are the same, the instrument's driver lacks a function the experiment uses. | Choose on the bench a channel of the right kind, or another instrument. |
     | **smu1 is not connected** | The instrument of the role is not connected. | Connect it on the bench. |
     | **gate has no limits** or **gate has incomplete limits** | The channel of the role has no safety limits, or not all three. | Set the three limits on the bench, or accept working without limits. |

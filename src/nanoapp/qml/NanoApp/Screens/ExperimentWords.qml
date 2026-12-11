@@ -79,9 +79,16 @@ QtObject {
         case "preparing":
             return qsTr("Plugin not prepared yet (first time only)")
         case "missing-role":
-            return qsTr("Needs %1: no channel chosen").arg(detail[0])
-        case "wrong-kind":
-            return qsTr("%1 needs this kind of instrument: %2 (not %3)").arg(detail[0]).arg(detail[1]).arg(detail[2])
+            return qsTr("%1 needs a channel").arg(detail[0])
+        case "wrong-kind": {
+            // the right kind, without methods the experiment calls (a list: a refusal's last item is its sentence), or
+            // not one the channel plays (the kinds it does play: a list from a refusal, one name from a blocker)
+            const lacking = typeof detail[3] === "object" ? Array.from(detail[3]) : []
+            if (lacking.length > 0)
+                return qsTr("The instrument for %1 lacks what the experiment needs: %2").arg(detail[0]).arg(lacking.join(", "))
+            const played = typeof detail[2] === "object" ? Array.from(detail[2]).join(", ") : detail[2]
+            return qsTr("%1 needs this kind of instrument: %2 (not %3)").arg(detail[0]).arg(detail[1]).arg(played)
+        }
         case "not-connected":
             return qsTr("%1 is not connected").arg(detail[1])
         case "limits-incomplete":
@@ -407,7 +414,7 @@ QtObject {
     function pickRefusal(code, detail) {
         switch (code) {
         case "not-on-bench":
-            return qsTr("%1 is not on the bench").arg(channelText(Array.isArray(detail) ? detail[0] : detail))
+            return qsTr("%1 is not on the bench").arg(channelText(listOf(detail)[0]))
         case "full":
             return qsTr("That instrument has its channel already")
         case "not-optional":
@@ -478,6 +485,10 @@ QtObject {
         return [text]
     }
 
+    // The start refused, with its cause: what the red message says (and the line under Start, when it is the same).
+    function couldNotStart(cause) {
+        return qsTr("Could not start: %1").arg(cause)
+    }
     // A refusal of the page, as one sentence; `action` the slot refused, `detail` the text `Run.refused` gave.
     function pageRefusal(action, code, detail, parameters) {
         // a Stop, Pause or Resume that finds the run over (it ended as the key was pressed): nothing to say
@@ -491,7 +502,7 @@ QtObject {
             case "internal":
                 return qsTr("Could not start: something went wrong inside NanoApp")
             default:
-                return qsTr("Could not start: %1").arg(startLine({ code: code, detail: list }, parameters))
+                return couldNotStart(startLine({ code: code, detail: list }, parameters))
             }
         }
         if (["export", "showFolder", "copyDetails"].includes(action) && code !== "locked")  // lint-ok: actions, not shown

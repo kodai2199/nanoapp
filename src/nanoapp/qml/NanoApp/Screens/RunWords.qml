@@ -349,9 +349,11 @@ QtObject {
     // (`facts.detail` is what a refusal knows), else `sentence`, what the record says (a record from before
     // the code, or a code nobody worded).
     function reasonText(code, facts, sentence) {
-        if ((code ?? "") === "" || !Array.isArray(facts?.detail))
+        // `facts.detail` comes through the bridge as a Qt list inside a Qt map: array-like, but `Array.isArray` says no
+        if ((code ?? "") === "" || typeof facts?.detail?.length !== "number")
             return sentence ?? ""
-        return ExperimentWords.blocker({ code: code, detail: facts.detail.concat([sentence ?? ""]) }, false)
+        const detail = Array.from(facts.detail)
+        return ExperimentWords.blocker({ code: code, detail: detail.concat([sentence ?? ""]) }, false)
     }
 
     // A core log line in the app's language: the words of its `key` and `args` (the line's facts), else `text`, the

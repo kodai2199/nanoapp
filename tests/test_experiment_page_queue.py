@@ -277,7 +277,7 @@ def test_adding_works_after_a_run(experiments_screen: Make) -> None:
         ("no-experiment", "", "No experiment is open"),
         ("no-bench", "", "The bench is not open"),
         ("field", ["vds"], "Drain voltage Vds is not valid"),
-        ("missing-role", ["gate"], "Needs gate: no channel chosen"),
+        ("missing-role", ["gate"], "gate needs a channel"),
         ("no-limits", ["gate"], "gate has no limits"),
         ("refused", ["The gate is out of range"], "The gate is out of range"),
         ("leaving", "", "the project is being left"),
@@ -966,7 +966,7 @@ def test_clear_does_not_ask_when_one_entry_waits(experiments_screen: Make) -> No
             "run",
             "missing-role",
             ["gate"],
-            "Could not run the queue: Needs gate: no channel chosen",
+            "Could not run the queue: gate needs a channel",
         ),
         ("run", "no-bench", "", "The bench is not open"),
         (
@@ -1212,7 +1212,7 @@ def test_the_series_dialog_opens_with_nothing_left_of_the_last_time(
         ("step-zero", [], "The step cannot be zero"),
         ("below-min", [0.0, 0.001, "V"], "0 V is below the lowest value, 0.001 V"),
         ("not-a-number", ["abc"], "\u201cabc\u201d is not a number"),
-        ("missing-role", ["gate"], "Needs gate: no channel chosen"),
+        ("missing-role", ["gate"], "gate needs a channel"),
         ("leaving", "", "the project is being left"),
     ],
 )

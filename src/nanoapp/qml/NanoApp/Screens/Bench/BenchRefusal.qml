@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import NanoApp.Bridge
+import NanoApp.Screens
 
 // The last refusal the banner shows: what was asked, why not, and the bench as it was then; it goes when its
 // cause is gone. Not drawn: the screen reads `message` and hands it to the banners.
@@ -8,19 +9,25 @@ Item {
     id: root
 
     // A message that is not a field's: the last refusal.
-    property string message
+    // Kept as the refusal's code and facts: `message` is worded again when the language changes.
+    property bool shown: false
+    readonly property string message: root.shown ? Messages.bench(root.code, root.detail) : ""
     property string action
     property string code
     property string detail
     property string world
 
-    // `sentence` is the refusal for `action`, `code` and `detail`, as the screen tells it.
-    function show(action, code, detail, sentence) {
+    // The refusal of `action`, with its `code` and `detail`.
+    function show(action, code, detail) {
         root.action = action
         root.code = code
         root.detail = detail
         root.world = root.worldNow()
-        root.message = sentence
+        root.shown = true
+    }
+
+    function dismiss() {
+        root.shown = false
     }
 
     // What a refusal can name: instruments and their states, channels and limits (not the readings).
@@ -45,8 +52,8 @@ Item {
     }
 
     function check() {
-        if (root.message !== "" && root.causeGone())
-            root.message = ""
+        if (root.shown && root.causeGone())
+            root.shown = false
     }
 
     Connections {
@@ -55,9 +62,9 @@ Item {
         function onInstrumentsChanged() { root.check() }
         function onZeroingChanged() { root.check() }
         function onDone(action) {
-            if (root.message !== "" && action === root.action)
-                root.message = ""
+            if (root.shown && action === root.action)
+                root.shown = false
         }
-        function onActiveChanged() { root.message = "" }
+        function onActiveChanged() { root.shown = false }
     }
 }

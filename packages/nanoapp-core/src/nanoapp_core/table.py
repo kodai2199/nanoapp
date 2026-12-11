@@ -24,6 +24,7 @@ from nanoapp_core.record import (
     read_log,
 )
 from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.plugins import Coded
 
 POINTS = "points.parquet"
 _RECORD_KEY = b"nanoapp.run"
@@ -133,10 +134,16 @@ def numbers(data: pa.Table, column: str, power: int = 0) -> list[float | None]:
     ValueError when the column is missing or does not hold numbers.
     """
     if column not in data.column_names:
-        raise ValueError(f"no column '{column}'")
+        raise ValueError(Coded(f"no column '{column}'", "no-column", column=column))
     array = data.column(column)
     if not (pa.types.is_floating(array.type) or pa.types.is_integer(array.type)):
-        raise ValueError(f"column '{column}' holds text, not numbers")
+        raise ValueError(
+            Coded(
+                f"column '{column}' holds text, not numbers",
+                "text-column",
+                column=column,
+            )
+        )
     values = pc.cast(array, pa.float64())
     if power > 0:
         values = pc.multiply(values, float(10**power))

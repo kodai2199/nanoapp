@@ -44,6 +44,11 @@ FocusScope {
     property string lastStamp
     // What the last action said: a refusal, or what was exported (and the folder "Show" shows).
     property string message
+    // A refusal of the Analyse form kept as data (null: none), so its words follow the language; it shows
+    // in place of `message` until another message comes.
+    property var saidMessage: null
+    readonly property string messageText: root.saidMessage !== null ? AnalyseWords.say(root.saidMessage) : root.message
+    onMessageChanged: if (root.message !== "") root.saidMessage = null
     property bool messageIsDone: false
     property string messageFolder
     // An export asked from a row of the list: the run is opened, exported, and left again.
@@ -229,14 +234,17 @@ FocusScope {
 
         AppMessage {
             objectName: "runsMessage"
-            visible: root.message !== ""
+            visible: root.messageText !== ""
             tone: root.messageIsDone ? "success" : "error"
-            text: root.message
+            text: root.messageText
             closeLabel: qsTr("Close")
             actionLabel: root.messageIsDone && root.messageFolder !== "" ? qsTr("Show") : ""
             actionButton.objectName: "messageShow"
             onAction: Runs.show(root.messageFolder)
-            onClosed: root.message = ""
+            onClosed: {
+                root.message = ""
+                root.saidMessage = null
+            }
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space3
         }
@@ -406,7 +414,13 @@ FocusScope {
     RunsDialogs {
         id: dialogs
         onNotice: text => {
+            root.saidMessage = null
             root.message = text
+            root.messageIsDone = false
+        }
+        onAnalysisRefused: said => {
+            root.message = ""
+            root.saidMessage = said
             root.messageIsDone = false
         }
         onCompareRequested: root.askCompare()

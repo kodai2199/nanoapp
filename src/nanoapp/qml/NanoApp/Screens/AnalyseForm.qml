@@ -24,7 +24,9 @@ AppDialog {
     property var values: ({})
     property var mapping: ({})
     property var checked: ({ ok: false, problems: ({}) })
-    property string error
+    // What the last refusal or failure said, as data (null: nothing): the words are made of it in the language of the day.
+    property var said: null
+    readonly property string error: AnalyseWords.say(root.said)
 
     readonly property var columns: root.form.columns ?? []
     readonly property var samples: root.form.samples ?? []
@@ -43,7 +45,7 @@ AppDialog {
     // result's; the sample fields stay as remembered); false when it was refused (`error` says why).
     // `back` is the item that had focus before the sheet that chose this analysis.
     function show(ref: string, folders: var, back: var, keyboard: bool, given: var): bool {
-        root.error = ""
+        root.said = null
         const found = Analyses.formFor(ref, folders)
         if (found.ref === undefined)
             return false
@@ -127,7 +129,7 @@ AppDialog {
     function go(): void {
         if (!root.ready)
             return
-        root.error = ""
+        root.said = null
         Analyses.start(root.ref, root.runIds, root.values, root.mapping)
     }
 
@@ -142,11 +144,14 @@ AppDialog {
     }
 
     // The form's words again, from the same analysis in the language now chosen: what was typed and
-    // picked stays (`values` and `mapping` are not touched).
+    // picked stays (`values` and `mapping` are not touched). What was said stays too, as the same
+    // cause: asking again is not a new refusal (a run gone since would say another cause).
     function relabel(): void {
         if (!root.opened || root.ref === "")
             return
+        const kept = root.said
         const found = Analyses.formFor(root.ref, root.runIds)
+        root.said = kept
         if (found.ref !== undefined)
             root.form = found
     }
@@ -166,13 +171,13 @@ AppDialog {
         target: Analyses
         function onRefused(action, code, detail) {
             if (action === "formFor" || action === "check" || action === "start")
-                root.error = AnalyseWords.refusal(action, code, detail)
+                root.said = { kind: "refusal", action: action, code: code, detail: detail }
         }
         function onFinished(folder, state, error) {
             if (!root.opened)
                 return
             if (folder === "" && error !== "")
-                root.error = AnalyseWords.failure(error)
+                root.said = { kind: "failure", error: error }
             else
                 root.close()
         }
@@ -260,8 +265,14 @@ AppDialog {
         }
     }
 
+    // what was said is brought into view when the form scrolls
+    onSaidChanged: if (root.said !== null) Qt.callLater(() => root.reveal(errorLine))
+
     AppLabel {
+        id: errorLine
         objectName: "analyseFormError"
+        // the layout puts it in place after it appears: look again where it lands
+        onYChanged: if (visible) Qt.callLater(() => root.reveal(errorLine))
         visible: root.error !== ""
         text: root.error
         role: "detail"

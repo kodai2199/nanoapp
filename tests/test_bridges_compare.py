@@ -327,3 +327,16 @@ def test_the_legend_names_each_sample_s_value_in_sample_order(compare) -> None:
         "Channel length = S1: 10 \u00b5m \u00b7 S2: 20 \u00b5m \u00b7 S10: 30 \u00b5m",
         "Channel length = 10 \u00b5m",
     ]
+
+
+def test_a_run_still_recording_is_refused_with_the_core_code_and_the_run(
+    compare,
+) -> None:
+    bridge, one = compare
+    live = compare_run(one.project / "live", "Live")
+    path = live / "run.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["state"] = "running"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    refused, _ = opened(bridge, live, compare_run(one.project / "b", "B"))
+    assert refused == [("compare", "still-recording", "Live")]

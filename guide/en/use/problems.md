@@ -8,6 +8,7 @@
 - [The bench is not ready](#bench-problems): an instrument does not answer, a channel or a limit is refused, outputs are not at
   zero.
 - [A run does not start or failed](#run-problems): a refusal, a parameter, a series, a run that stopped, the queue, the runs list.
+- [An analysis or a comparison is refused](#analysis-problems): a run still recording, a missing column, a plugin that is gone or that failed.
 - [A plugin does not show or work](#plugin-problems): no experiment in the list, a plugin that cannot be opened or prepared.
 - [An update failed](#update-problems).
 - [Other problems](#other-problems): the data folder, the settings files, names.
@@ -202,6 +203,27 @@ free space of the data folder, see [The data folder](settings.md#data-folder).
     | "A run is going: it cannot be changed until it ends." | That run is being measured. | Wait for it to end. |
     | "Name and Sample are one line of at most 80 characters." | A line break, or more than 80 characters. | Shorten them. |
     | "The run is already in that project." / "That project is not there any more." | One of the runs is already in the chosen project, so nothing moved; or the project was removed or renamed meanwhile. | Choose another project in **Move to project…**{.ui}. |
+
+### An analysis or a comparison is refused {#analysis-problems}
+
+The sheet of **Analyse…**{.ui} says it on a line under its list, the form of an analysis on a line under its fields, and a
+comparison on a line under its buttons. It names the run, the column or the analysis it is about, in the language of the
+window. A refusal changes nothing: fix the cause, then ask again. When an analysis starts and then fails, the form says
+*The analysis failed.* and then, apart and in quotes, what the plugin itself said (*The plugin says: “…”*): that part is
+the plugin author's, in whatever language they wrote it, and is the place to look for the cause.
+
+??? note "Details: the messages"
+    | Message | What happened | What to do |
+    |---|---|---|
+    | "“%1” is still being recorded; analyse it once it has finished." / "Could not compare the runs: run %1 is still being recorded; compare it once it has finished." | Run %1 is still being measured, so its table is not complete. | Wait for the run to end, then ask again. |
+    | "“%1” needs at least %n run(s)." / "“%1” takes at most %n run(s)." | Analysis %1 was given fewer or more runs than it accepts. | Select the right number of runs. |
+    | "“%1” needs a column in %2 for “%3” in every run." | An input of the analysis, %3, finds no column in unit %2 in one of the runs. | Choose runs that measured it, or pick another column in the form. |
+    | "“%1” has no column “%2”." / "In “%1” the column “%2” is in %3, but the analysis needs %4." / "In “%1” the column “%2” holds text, not numbers." | The column picked in the form is not in run %1, is in another unit, or is not a number column. | Pick another column in the form. |
+    | "The analysis has no input “%1”; its inputs are: %2." / "No column was chosen for “%1”." | The analysis was asked about an input it does not declare, or an input was left without a column. | Pick a column for every input. If the plugin was changed meanwhile, open the form again. |
+    | "A run could not be read. The reader says: “…”" / "A run was written by a version of NanoApp that this one cannot read." / "“…” is not there any more." | The record or the table of a run is damaged, comes from another development version, or the folder was moved. | Look at the run in [The runs list](#saving); leave it out of the selection. |
+    | "There is no plugin named “%1”. Plugins found: …" (and the other lines about the plugin) | The plugin that made the analysis is not installed, or cannot be used. | See [A plugin does not show or work](#plugin-problems). |
+    | "An analysis is running: wait for it to end." | One analysis at a time. | Wait, or press **Stop**{.ui} in its form. |
+    | "The analysis failed. The plugin says: “…”" | The analysis ran and raised an error. | Read the quoted text; send it to whoever wrote the plugin. The failed result is kept with its log. |
 
 ## A plugin does not show or work {#plugin-problems}
 

@@ -95,7 +95,8 @@ FocusScope {
     // The roles with their limits worded as the bench words them (never the record's keys).
     readonly property var roles: (root.run.roles ?? []).map(item => Object.assign({}, item, { role: BenchWords.roleNameOf(Bench.roles, item.role), limits: BenchWords.limitsLine(item.limitItems ?? []) }))
     // What the result line says: how it ended, and the points, the time and whether it was safe.
-    readonly property string resultText: failed ? qsTr("Failed: %1").arg(run.error ?? "") : RunWords.ending(run.ending)
+    // An analysis that raised says it as the plugin's own text, quoted apart (the core's own reasons stay as the record says them).
+    readonly property string resultText: failed ? (root.analysis && root.run.errorByPlugin === true ? AnalyseWords.failure(run.error ?? "") : qsTr("Failed: %1").arg(run.error ?? "")) : RunWords.ending(run.ending)
     readonly property string resultDetail: {
         const parts = [RunWords.pointsText(run.points ?? 0)]
         if ((run.duration ?? "") !== "")

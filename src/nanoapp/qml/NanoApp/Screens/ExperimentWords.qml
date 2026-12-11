@@ -103,6 +103,13 @@ QtObject {
                 : qsTr("%1 is kept on: zero it on the bench").arg(RunWords.keptName(detail[0]))
         case "bench-busy":
             return qsTr("The bench is busy")
+        case "worker-exited": {
+            // the record's reason: the exit code, then the process's last lines (empty when it said none)
+            const ended = qsTr("The experiment's process ended unexpectedly (exit code %1).").arg(detail[0])
+            return detail[1] ? ended + " " + qsTr("Its last lines: %1").arg(detail[1]) : ended
+        }
+        case "worker-overdue":
+            return qsTr("The experiment did not stop within %1 s and its process was killed.").arg(detail[0])
         case "unknown-experiment":
             return qsTr("This experiment is not there any more")
         case "closed":

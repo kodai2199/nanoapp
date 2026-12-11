@@ -1684,6 +1684,18 @@
         <translation>Il banco di misura è occupato</translation>
     </message>
     <message>
+        <source>The experiment&apos;s process ended unexpectedly (exit code %1).</source>
+        <translation>Il processo dell’esperimento si è interrotto all’improvviso (codice di uscita %1).</translation>
+    </message>
+    <message>
+        <source>Its last lines: %1</source>
+        <translation>Le sue ultime righe: %1</translation>
+    </message>
+    <message>
+        <source>The experiment did not stop within %1 s and its process was killed.</source>
+        <translation>L’esperimento non si è fermato entro %1 s e il suo processo è stato terminato.</translation>
+    </message>
+    <message>
         <source>This experiment is not there any more</source>
         <translation>Questo esperimento non c’è più</translation>
     </message>
@@ -2252,7 +2264,7 @@
     </message>
     <message>
         <source>%1 needs a channel</source>
-        <translation>Serve un canale per %1</translation>
+        <translation>Per %1 serve un canale</translation>
     </message>
     <message>
         <source>The instrument for %1 lacks what the experiment needs: %2</source>

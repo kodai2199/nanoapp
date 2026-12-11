@@ -1684,6 +1684,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The experiment&apos;s process ended unexpectedly (exit code %1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its last lines: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The experiment did not stop within %1 s and its process was killed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This experiment is not there any more</source>
         <translation type="unfinished"></translation>
     </message>

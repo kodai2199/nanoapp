@@ -37,8 +37,8 @@ QtObject {
     readonly property bool noteShown: root.blocked && !root.going && !(root.elsewhere && root.lineBlocker.code === "run-active")
     // The same, said as the refusal says it: a role with no channel is "needs a channel", not "not valid".
     readonly property var lineWords: root.lineBlocker.code === "field"
-        && ["not-picked", "no-bench-channel"].includes(Run.problems[root.lineBlocker.detail[0]]?.code)
-        ? ({ code: "missing-role", detail: [root.lineBlocker.detail[0]] }) : root.lineBlocker
+        && ["not-picked", "no-bench-channel"].includes(Run.problems[root.lineBlocker.detail[0]]?.code) // lint-ok: codes, not shown
+        ? ({ code: "missing-role", detail: [root.lineBlocker.detail[0]] }) : root.lineBlocker // lint-ok: codes, not shown
     readonly property var line: root.blocked ? ({ text: ExperimentWords.startLine(root.lineWords, root.parameters, ExperimentWords.finished(Run.busy, Run.state)),
         action: ExperimentWords.startAction(root.lineWords, ExperimentWords.finished(Run.busy, Run.state)) }) : ({ text: "", action: "" })
     // This form already waits in the queue (just added, or an earlier one with the same parameters),

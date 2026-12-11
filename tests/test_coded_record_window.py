@@ -24,6 +24,7 @@ SENTENCE = "Instrument smu1 is not on this bench."
 FACTS = {"detail": ["smu1"]}
 ENGLISH = "smu1 is not on this bench"
 ITALIAN = "smu1 non è su questo banco di misura"
+CRASH = "The experiment's process ended unexpectedly (exit code 3)."
 
 
 def written(project: Path) -> None:
@@ -54,6 +55,16 @@ def written(project: Path) -> None:
         error_code="wrong-kind",
         error_facts={"detail": ["gate", "SourceMeter", "SourceMeter", ["level"]]},
         name="Wk",
+        log=(),
+    )
+    make_record_run(
+        project / "r-crashed",
+        started=stamp(20),
+        state="failed",
+        error=CRASH,
+        error_code="worker-exited",
+        error_facts={"detail": ["3", ""]},
+        name="Cr",
         log=(),
     )
 
@@ -165,3 +176,12 @@ def test_copy_details_carries_the_reason_once_in_both_kinds_of_record(
         assert copied.count(reason) == 1, copied
         screen.key(Qt.Key.Key_Escape)
         screen.wait(lambda: not screen.items("runView"), "back to the list")
+
+
+def test_a_crashed_worker_is_worded_from_its_code(runs_screen: Make) -> None:
+    screen = opened(runs_screen, "r-crashed")
+    assert screen.prop("runResult", "text") == f"Failed: {CRASH}"
+    say(screen, "it")
+    assert screen.prop("runResult", "text") == (
+        "Fallita: Il processo dell’esperimento si è interrotto all’improvviso (codice di uscita 3)."
+    )

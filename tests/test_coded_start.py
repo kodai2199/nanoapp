@@ -43,7 +43,7 @@ WORDED = [
         "missing-role",
         ("gate", "DCSource"),
         "gate needs a channel",
-        "Serve un canale per gate",
+        "Per gate serve un canale",
     ),
     (
         "wrong-kind",

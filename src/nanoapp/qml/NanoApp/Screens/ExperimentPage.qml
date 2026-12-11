@@ -31,7 +31,8 @@ FocusScope {
     // The line stays: it has the way out ("Go to the bench"), and it goes when the cause does.
     readonly property bool saysItTwice: root.refused !== null && !root.refused.queue && pageInfo.noteShown
         && root.message === ExperimentWords.couldNotStart(pageInfo.line.text)
-    onSaysItTwiceChanged: if (root.saysItTwice) root.refused = null
+    // Dropped after the change settles: clearing it inside would be a binding loop.
+    onSaysItTwiceChanged: if (root.saysItTwice) Qt.callLater(() => { if (root.saysItTwice) root.refused = null })
     // What the last export wrote, said quietly under the result line until a run begins.
     property string exportNote
     // What the run's buttons show: set once, in `onGoingChanged`, after the focus is read there.

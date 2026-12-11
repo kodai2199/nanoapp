@@ -126,7 +126,7 @@ def test_the_refusals_of_a_start_read_in_the_apps_language(
     clear(keys)
     run.start()
     noted_in_both(
-        keys, "role-unbound", "gate needs a channel", "Serve un canale per gate"
+        keys, "role-unbound", "gate needs a channel", "Per gate serve un canale"
     )
 
     # a channel with no limits

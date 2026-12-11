@@ -362,3 +362,21 @@ def test_a_bench_that_does_not_give_the_role_refuses_with_the_blockers_code(
     with pytest.raises(Refused) as caught:
         _bench_targets(item, bench_)
     assert (caught.value.code, caught.value.detail) == (code, detail)
+
+
+def test_the_experiments_own_refusal_is_quoted_without_the_sdks_prefix():
+    from nanoapp_core.runner import _wrapped
+    from nanoapp_sdk.transport.protocol import RemoteError
+
+    problems = RemoteError(
+        "ParameterError", "the form has problems: vg: too high; vd: negative"
+    )
+    wrapped = _wrapped(problems, "sentence")
+    assert (wrapped.code, wrapped.detail) == (
+        "experiment-refused",
+        ("vg: too high; vd: negative",),
+    )
+    assert str(wrapped) == "sentence"
+    # what the author's own code said stays as it was
+    own = _wrapped(RemoteError("RuntimeError", "the form has problems: mine"), "s")
+    assert own.detail == ("the form has problems: mine",)

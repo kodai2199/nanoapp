@@ -1129,7 +1129,7 @@ class Runner:
                 f"The role '{name}' needs a {kind}, but instrument {instrument} "
                 f"(driver {driver}) plays: {', '.join(miss.detail) or 'nothing'}.",
                 "wrong-kind",
-                (name, kind, ", ".join(miss.detail)),
+                (name, kind, list(miss.detail)),
             )
 
     def _without_limits(
@@ -2611,11 +2611,20 @@ def _not_found(exc: PluginNotFound) -> Refused:
     return Refused(str(exc), exc.code or "plugin-unusable", (dict(exc.facts),))
 
 
+# how the SDK begins its message when the experiment's check finds problems in the form
+_FORM_PROBLEMS = "the form has problems: "
+
+
 def _wrapped(exc: BaseException, text: str) -> Refused:
     """The refusal a start error that is no `Refused` becomes: the experiment's own refusal
     (`experiment-refused`: its message) or a failed build (the cause, uv's words)."""
     if isinstance(exc, RemoteError):
-        return Refused(text, "experiment-refused", (str(exc.message),))
+        said = str(exc.message)
+        if (
+            exc.type == "ParameterError"
+        ):  # the SDK's own lead-in is not the experiment's words
+            said = said.removeprefix(_FORM_PROBLEMS)
+        return Refused(text, "experiment-refused", (said,))
     if isinstance(exc, EnvironmentProblem):
         cause = "build-timeout" if exc.timeout is not None else str(exc.cause)
         return Refused(text, cause, (str(exc.detail),))

@@ -369,6 +369,40 @@ def test_a_limit_the_driver_refuses_leaves_a_failed_record(make, tmp_path):
     assert filemeter.voltages(tmp_path / "m") == []
 
 
+def test_a_refused_start_records_its_code_and_facts_with_its_sentence(make, tmp_path):
+    rig = make(bench_data(tmp_path, limits={"max_voltage": 10, "bogus": 1}))
+    with pytest.raises(Refused):
+        rig.runner.start(exp("sweep"), save=target(tmp_path))
+    run = table.open_run(rig.runner.run_folder())
+    assert run.record["error_code"] == "instrument-refused-run"
+    assert run.record["error_facts"]["detail"][0] == "m"
+    assert "bogus" in run.record["error_facts"]["detail"][1]
+    assert "bogus" in run.record["error"]  # the sentence stays for the CLI and the logs
+    # the log line is worded by the app from the same code and facts
+    (line,) = [x for x in run.log() if x["level"] == "error"]
+    assert line["key"] == "run-error"
+    assert line["args"] == {
+        "code": "instrument-refused-run",
+        "facts": run.record["error_facts"],
+    }
+
+
+def test_a_start_that_never_began_records_its_code_too(make, tmp_path):
+    rig = make(bench_data(tmp_path, connect_timeout=0.3))
+    (tmp_path / "m").mkdir()
+    filemeter.set_flags(tmp_path / "m", hang=["connect"])
+    with pytest.raises(Refused):
+        rig.runner.start(exp("sweep"), save=target(tmp_path))
+    run = table.open_run(rig.runner.run_folder())
+    assert run.record["error_code"] == "instrument-not-connected"
+    assert run.record["error_facts"]["detail"][0] == "m"
+    (line,) = [x for x in run.log() if x["level"] == "error"]
+    assert (
+        line["key"] == "run-error"
+        and line["args"]["code"] == "instrument-not-connected"
+    )
+
+
 @posix_only
 @pytest.mark.skipif(
     sys.platform != "win32" and os.geteuid() == 0, reason="root ignores file modes"

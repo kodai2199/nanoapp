@@ -204,6 +204,12 @@ def test_a_run_that_lost_an_instrument_ends_with_its_code_and_facts(make, tmp_pa
     assert last["message"] == str(result.error)
     final = [d for d in live(rig.events)["stopped-answering"]][-1]
     assert final["args"] == last["args"]
+    # and the record's own reason has them too, so the Runs screen words it
+    assert stored.record["error"] == str(result.error)
+    assert stored.record["error_code"] == "stopped-answering"
+    assert stored.record["error_facts"]["name"] == "m"
+    assert stored.record["error_facts"]["reasonCode"] == "process-ended"
+    assert stored.record["error_facts"]["reasonFacts"]["exit_code"] == -9
 
 
 @linux_only

@@ -184,7 +184,7 @@ AppContentHeader {
         }
         RowLayout {
             objectName: "startLineRow"
-            visible: root.info.blocked && !root.info.going && !(root.info.elsewhere && root.info.lineBlocker.code === "run-active")
+            visible: root.info.noteShown
             spacing: Theme.space2
             Layout.alignment: Qt.AlignRight
             Layout.maximumWidth: Theme.cardMinWidth

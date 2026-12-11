@@ -469,7 +469,7 @@ BLOCKERS = [
     (
         "missing-role",
         ("drain", "SourceMeter"),
-        "Needs drain: no channel chosen",
+        "drain needs a channel",
         "Go to the bench",
     ),
     ("not-connected", ("gate", "smu1"), "smu1 is not connected", "Go to the bench"),

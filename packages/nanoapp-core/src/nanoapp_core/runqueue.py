@@ -561,6 +561,16 @@ class RunQueue:
             if any(b.code == "run-active" for b in error.blockers):
                 return "busy"
             return _refusal(error.blockers, error.problems)
+        except Refused as error:
+            if (
+                error.code
+            ):  # the runner's own refusal: its code and facts, the sentence last
+                return "refused", (
+                    (),
+                    {"": ("start-refused", (error.code, error.detail, str(error)))},
+                )
+            sentence = f"{type(error).__name__}: {error}"
+            return "refused", ((), {"": ("error", (sentence,))})
         except Exception as error:
             sentence = f"{type(error).__name__}: {error}"
             return "refused", ((), {"": ("error", (sentence,))})

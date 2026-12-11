@@ -244,9 +244,14 @@ def _not_safe_why(not_safe: list, lines: list[dict]) -> list[dict]:
     return [kept.get(str(text), {"code": "", "facts": {}}) for text in not_safe]
 
 
-def _error_details(error: str, lines: list[dict]) -> str:
-    """Where and what, and the last log lines: the text behind "Details"."""
-    parts = [error]
+# the log lines that tell the run's reason (a lost instrument's own, or the coded error of any run)
+_REASON_KEYS = ("run-error", "stopped-answering")
+
+
+def _error_details(error: str, lines: list[dict], worded: bool = False) -> str:
+    """Where and what, and the last log lines: the text behind "Details". A reason the app
+    words itself (`worded`) is not told here, nor again in the lines: the screen puts it first."""
+    parts = [] if worded else [error]
     where = next(
         (
             str(line["where"])
@@ -260,6 +265,7 @@ def _error_details(error: str, lines: list[dict]) -> str:
     parts.extend(
         f"{line.get('time', '')} {line.get('level', '')} {line.get('source', '')}: {line.get('message', '')}"
         for line in lines[-LOG_TAIL:]
+        if not (worded and line.get("key") in _REASON_KEYS)
     )
     return "\n".join(parts)
 
@@ -390,6 +396,10 @@ def _read_opened(
             }
         )
     error = _first_line(str(record.get("error") or ""))
+    # why it failed in code and facts: the screen words them (a record without them shows `error`)
+    reason = str(record.get("error_code") or "")
+    facts = record.get("error_facts")
+    facts = dict(facts) if isinstance(facts, dict) else {}
     not_safe = list(found.not_safe)
     safe = found.safe
     shown = [
@@ -425,9 +435,12 @@ def _read_opened(
         "notSafe": not_safe,
         "notSafeWhy": _not_safe_why(not_safe, lines),
         "error": error,
-        "errorDetail": _error_details(str(record.get("error") or ""), lines)
+        "errorDetail": _error_details(
+            str(record.get("error") or ""), lines, bool(reason)
+        )
         if error
         else "",
+        **({"reasonCode": reason, "reasonFacts": facts} if reason else {}),
         # the error is the plugin's own text (its log line says so), not the core's: set only then
         **(
             {"errorByPlugin": True}

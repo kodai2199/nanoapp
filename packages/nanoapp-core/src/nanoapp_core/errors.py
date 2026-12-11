@@ -45,6 +45,23 @@ class Blocker:
 class Refused(Exception):
     """A request that was not carried out; the message is one plain sentence.
 
+    A refusal of a start (or of a step after it) carries a stable `code` and a `detail` tuple
+    of its facts, so the app words it in its own language and the sentence stays for the
+    command line and the logs. Where a `Blocker` says the same thing it has the same code and
+    detail: wrong-shape (role, shape), list-too-short (role, have, min), list-too-long (role,
+    have, max), missing-role (role, kind), wrong-kind (role, kind, bound kinds[, methods
+    lacking]), kept (role, channel, value, unit), no-limits (channels). The others: borrowed (),
+    instrument-in-run (instrument), instrument-missing (instrument), instrument-absent (label,
+    instrument), instrument-not-connected (instrument, state, reason), instrument-refused-run
+    (instrument, what it said), unknown-channel (role, channel, instrument, channels),
+    role-driver (role, instrument, the lookup's facts), a plugin lookup's own code
+    (plugin-unusable, no-plugin, no-entry, many-entries: its facts), parameter (what the check
+    said), picks (fields), interrupted-unsafe (), still-unsafe (the first failure),
+    experiment-refused (what the experiment said), a failed build's cause (lock-outdated,
+    lock-missing, uv-missing, build-failed, build-timeout: what uv said), save-folder
+    (project, why), save-record (why), save-inputs (folder, why), record-closed (),
+    notes-not-written (), no-run ().
+
     `code` and `detail` are set where the refusal has a stable form (see `BenchRefused`).
     A start that failed after an instrument's run began carries how that run ended:
     `run_result` is its result (`safe`, `not_safe`), or None when the run was still being

@@ -101,6 +101,8 @@ def record_of(
     safe: bool | None = True,
     not_safe: tuple = (),
     error: str | None = None,
+    error_code: str | None = None,
+    error_facts: dict | None = None,
     simulated: bool = False,
     no_limits: tuple = (),
     plots: tuple = (("vg", "i"),),
@@ -147,6 +149,11 @@ def record_of(
         "safe": safe,
         "not_safe": list(not_safe),
         "error": error,
+        **(
+            {"error_code": error_code, "error_facts": error_facts or {}}
+            if error_code
+            else {}
+        ),
         "no_limits": {"instruments": list(no_limits), "text": "x"}
         if no_limits
         else None,

@@ -42,7 +42,7 @@ def test_a_form_that_cannot_run_says_why_and_is_not_queued(
     assert other.run.blocker["code"] == "run-active"
     assert other.run.ownBlocker["code"] == "missing-role"
     assert screen.items("startLineRow")
-    assert screen.texts("startLine") == ["Needs probe: no channel chosen"]
+    assert screen.texts("startLine") == ["probe needs a channel"]
     assert not any(h.property("visible") for h in screen.items("startWaitLine"))
     assert not screen.one("queueNextButton").property("enabled")
     screen.shown.key(Qt.Key.Key_Return, CTRL)

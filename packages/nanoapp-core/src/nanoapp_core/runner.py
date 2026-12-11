@@ -1987,14 +1987,20 @@ class Runner:
         tail = run.worker.stderr_tail()[-_STDERR_LINES:] if run.worker else []
         facts = run.facts()
         if facts is not None and facts.overdue:
-            text = (
+            text = Coded(
                 f"The experiment did not stop within {self._settings.stop_grace:g} s "
-                f"and its process was killed."
+                f"and its process was killed.",
+                "worker-overdue",
+                detail=[f"{self._settings.stop_grace:g}"],
             )
         else:
-            text = f"The experiment's process ended unexpectedly (exit code {code})."
+            sentence = (
+                f"The experiment's process ended unexpectedly (exit code {code})."
+            )
+            lines = " / ".join(tail)
             if tail:
-                text += " Its last lines: " + " / ".join(tail)
+                sentence += " Its last lines: " + lines
+            text = Coded(sentence, "worker-exited", detail=[str(code), lines])
         self._actor.send(WorkerExited(run.id, code, text))
 
     def _notice_state(

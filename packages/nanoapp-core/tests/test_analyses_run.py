@@ -280,6 +280,12 @@ def test_nothing_is_asked_of_any_instrument_and_the_runs_are_left_as_they_were(
 def test_the_events_say_the_run_started_and_ended(rig, runs):
     r = rig()
     result = run_to_the_end(r, MEAN, list(runs))
+    # the result is known before the last events are delivered: wait for the ending's own
+    assert r.wait_for(
+        lambda events: any(
+            e.kind == "run" and e.data["state"] == "done" for e in events
+        )
+    )
     states = [e.data["state"] for e in r.events if e.kind == "run"]
     assert "running" in states and states[-1] == "done"
     assert all(e.run == result.run for e in r.events if e.kind in ("run", "points"))

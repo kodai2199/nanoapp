@@ -163,16 +163,16 @@ def _bad_plugins(n: int) -> tuple[Any, ...]:
             1,
             ("1 plugin needs its manifest synced", "1 plugin found twice"),
             (
-                "1 plugin ha il manifesto da sincronizzare",
-                "1 plugin è presente due volte",
+                "1\u00a0plugin ha il manifesto da sincronizzare",
+                "1\u00a0plugin è presente due volte",
             ),
         ),
         (
             2,
             ("2 plugins need their manifest synced", "2 plugins found twice"),
             (
-                "2 plugin hanno il manifesto da sincronizzare",
-                "2 plugin sono presenti due volte",
+                "2\u00a0plugin hanno il manifesto da sincronizzare",
+                "2\u00a0plugin sono presenti due volte",
             ),
         ),
     ],

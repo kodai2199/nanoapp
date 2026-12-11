@@ -249,8 +249,9 @@ QtObject {
             return qsTr("a run it read is gone")
         case "nothing-shared":
             return qsTr("these runs have no plot in common")
-        case "refused":
-            return detail
+        case "still-recording":
+            return detail !== "" ? qsTr("run %1 is still being recorded; compare it once it has finished").arg(detail)
+                : qsTr("a run is still being recorded; compare it once it has finished")
         case "busy":
             return qsTr("it is being written")
         default:

@@ -29,7 +29,7 @@ larghezza del canale e capacità dell’ossido.
 
 Selezionare una o più misure, oppure aprirne una, e premere <kbd>Shift A</kbd>; in alternativa scegliere **Analizza…**{.ui}
 nel menu della misura o nella misura aperta. (Il tasto <kbd>A</kbd> da solo serve invece a passare da
-**Questo progetto**{.ui} a **Tutti i progetti**{.ui}.) Una misura ancora in corso non viene accettata.
+**Questo progetto**{.ui} a **Tutti i progetti**{.ui}.) Una misura ancora in corso non viene accettata (si veda [Un’analisi o un confronto viene rifiutato](problems.md#analysis-problems)).
 
 Si apre un elenco con il campo **Cerca tra le analisi**{.ui} già pronto per scrivere:
 
@@ -77,7 +77,7 @@ queste è nel cestino o non si trova più, il collegamento appare attenuato e po
 più recenti, seguiti da `e altre 3`.
 
 Se l’analisi non va a buon fine o viene fermata, il risultato viene conservato comunque, con l’esito corrispondente
-(**Fallita**{.ui} o **Fermata**{.ui}), e il registro ne spiega il motivo.
+(**Fallita**{.ui} o **Fermata**{.ui}), e il registro ne spiega il motivo; il modulo riporta a parte le parole del plugin.
 
 ## Confrontare le misure {#compare}
 

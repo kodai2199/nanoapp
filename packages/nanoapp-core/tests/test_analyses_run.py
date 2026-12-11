@@ -593,3 +593,18 @@ def test_start_has_a_timeout_of_its_own(rig, monkeypatch, runs):
     )
     run_to_the_end(r, MEAN, list(runs))
     assert asked["start"] == 77.0
+
+
+def test_a_failed_analysis_names_its_file_and_line_without_the_path(rig, runs):
+    r = rig()
+    result = run_to_the_end(r, "means:means:breaks", list(runs))
+    assert result.state is RunState.FAILED
+    assert "means.py, line " in result.error
+    assert "/" not in result.error and "\\" not in result.error
+
+
+def test_a_crashed_analysis_says_analysis_not_experiment(rig, runs):
+    r = rig()
+    result = run_to_the_end(r, "means:means:crashes", list(runs))
+    assert "The analysis's process ended unexpectedly" in result.error
+    assert "experiment" not in result.error

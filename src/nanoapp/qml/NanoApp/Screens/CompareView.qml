@@ -23,9 +23,13 @@ FocusScope {
     readonly property alias cards: cards
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     readonly property int pad: Theme.space2
-    // what the last export or refusal said, and whether there is a folder to show
-    property string note
-    property bool noteIsDone: false
+    // what the last export or refusal said (`told`: {done, action, code, detail}, null for nothing; the
+    // words are derived so a language switch re-words them), and whether there is a folder to show
+    property var told: null
+    readonly property string note: root.told === null ? ""
+        : root.told.done ? RunWords.done(root.told.action, root.told.detail)
+        : RunWords.refusal(root.told.action, root.told.code, root.told.detail)
+    readonly property bool noteIsDone: root.told !== null && root.told.done
     property bool exported: false
     signal back
 
@@ -43,7 +47,7 @@ FocusScope {
     }
 
     function open() {
-        root.note = ""
+        root.told = null
         root.exported = false
         if (root.runIds.length > 0)
             Compare.open(root.runIds)
@@ -78,13 +82,11 @@ FocusScope {
     Connections {
         target: Compare
         function onRefused(action, code, detail) {
-            root.note = RunWords.refusal(action, code, detail)
-            root.noteIsDone = false
+            root.told = { done: false, action: action, code: code, detail: detail }
         }
         function onDone(action, detail) {
             if (action === "exportPng" || action === "exportCsv") {
-                root.note = RunWords.done(action, detail)
-                root.noteIsDone = true
+                root.told = { done: true, action: action, code: "", detail: detail }
                 root.exported = true
             }
         }
@@ -150,20 +152,21 @@ FocusScope {
                 enabled: root.exported
                 onClicked: Compare.show("")
             }
-            AppLabel {
-                objectName: "compareNote"
-                text: root.note
-                visible: root.note !== ""
-                role: "detail"
-                color: root.noteIsDone ? Theme.textSecondary : Theme.danger
-                elide: Text.ElideMiddle
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-            }
             Item {
-                visible: root.note === ""
                 Layout.fillWidth: true
             }
+        }
+        // on a line of its own and wrapped, so a long sentence is read whole and the buttons keep their room
+        AppLabel {
+            objectName: "compareNote"
+            text: root.note
+            visible: root.note !== ""
+            role: "detail"
+            color: root.noteIsDone ? Theme.textSecondary : Theme.danger
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.bottomMargin: Theme.space3
         }
         AppScroller {
             id: body

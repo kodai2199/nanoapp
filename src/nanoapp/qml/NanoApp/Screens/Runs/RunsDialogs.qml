@@ -21,6 +21,8 @@ Item {
     readonly property string goingReason: qsTr("A run is going")
 
     signal notice(string text)
+    // The form of an analysis was refused: what it said (`AnalyseForm.said`), as data, for the screen to word.
+    signal analysisRefused(var said)
     signal compareRequested
     signal exportChosen(string kind, string folder)
     signal analysisOpened(string folder)
@@ -155,9 +157,8 @@ Item {
     Connections {
         target: Runs
         function onAnalysisWanted(ref, folders, values) {
-            if (!analyseForm.show(ref, folders, null, false, values)) {
-                root.notice(analyseForm.error)
-            }
+            if (!analyseForm.show(ref, folders, null, false, values))
+                root.analysisRefused(analyseForm.said)
         }
     }
 
@@ -213,7 +214,7 @@ Item {
             if (analyseForm.show(item.ref, analyseSheet.runIds, back, keyboard, {}))
                 analyseSheet.close()
             else
-                analyseSheet.error = analyseForm.error
+                analyseSheet.said = analyseForm.said
         }
     }
     AnalyseForm {

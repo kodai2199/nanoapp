@@ -9,6 +9,7 @@ holds plain data, never the bridge or a QObject.
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 from collections.abc import Mapping, Sequence
@@ -22,7 +23,7 @@ from nanoapp_core.datafolder import is_run
 from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.experiments import check_parameter_specs
 from nanoapp_core.plugins import Plugin
-from nanoapp_core.record import read_record
+from nanoapp_core.record import RecordFormatError, read_record
 from nanoapp_core.runner import Runner
 from nanoapp_core.settings import plugin_folders
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
@@ -42,14 +43,50 @@ log = logging.getLogger("nanoapp.analyses")
 JOIN_WAIT = 10.0  # seconds closing the app waits for an analysis to stop
 # The problem of a sample field of one sample among several: "<field>@<sample>".
 SEPARATOR = "@"
+# What makes an analysis not fit the runs, or not exist: told as `not-fit`, the reason in its facts.
+NOT_FIT = frozenset(
+    {
+        "few-runs",
+        "many-runs",
+        "column",
+        "no-runs",
+        "plugin-unusable",
+        "no-plugin",
+        "no-entry",
+        "many-entries",
+    }
+)
+
+
+def _told(error: Refused) -> tuple[str, str]:
+    """The `(code, detail)` a refusal of the core is told as: its code with the facts as JSON
+    (the system's own reason as it is for `os-error`); with no code, `("", the sentence)`."""
+    facts = error.detail
+    if not error.code or not isinstance(facts, Mapping):
+        return "", one_line(error)
+    if error.code == "os-error":
+        return "os-error", one_line(facts.get("reason", ""))
+    if (
+        error.code == "not-a-run"
+    ):  # one cause, one wording: the run's name, never its folder
+        return "not-found", json.dumps({"run": _name_of(facts.get("folder", ""))})
+    return error.code, json.dumps(dict(facts))
+
+
+def _name_of(folder: object) -> str:
+    """The name a run folder is known by (the app never says a path)."""
+    return Path(str(folder)).name
 
 
 def _unfit(error: Refused) -> NoReturn:
-    """The core refuses in a sentence when an analysis does not fit the runs; a refusal made
-    here (it has a code) is left as it is."""
-    if error.code:
-        raise error
-    refuse("not-fit", one_line(error))
+    """The core refuses in a code with its facts (see `_told`), or in a sentence only
+    (``not-fit``: the sentence is the detail)."""
+    if error.code and not isinstance(error.detail, Mapping):
+        raise error  # made here: a code with a plain detail
+    code, detail = _told(error)
+    if code in NOT_FIT:  # the reason rides in the facts: the code stays `not-fit`
+        refuse("not-fit", json.dumps({"code": code, **json.loads(detail)}))
+    refuse(code or "not-fit", detail)
 
 
 def _folders(context: AppContext) -> list[Path]:
@@ -228,32 +265,46 @@ class Analyses(Bridge):
         return plugins_module.find(_folders(self._context))
 
     def _records(self, run_ids: Sequence[Any]) -> list[dict[str, Any]]:
-        """The records of `run_ids`; refused `not-found` for one that is not a run (any more)."""
+        """The records of `run_ids`; refused, in code and facts (see `_told`), for one that is
+        not a run (any more: `not-found`), is in another format (`record-format`) or cannot be
+        read (`unreadable`)."""
         records = []
         for text in run_ids:
             folder = Path(str(text))
+            gone = Refused("Not a run.", "not-found", {"run": _name_of(folder)})
             if not is_run(folder):
-                refuse("not-found", str(text))
+                raise gone
             try:
                 records.append(read_record(folder).raw)
-            except FileNotFoundError as error:
-                refuse("not-found", one_line(error))
+            except FileNotFoundError:
+                raise gone from None
+            except RecordFormatError as error:
+                raise Refused(
+                    str(error), "record-format", {"found": error.found}
+                ) from None
+            except (OSError, ValueError) as error:
+                raise Refused(
+                    str(error), "unreadable", {"reason": one_line(error)}
+                ) from None
         return records
 
     @action("offer", "QVariantList", result="QVariantList", nothing=[])
     def offer(self, runIds: list) -> list:
         """The installed analyses for `runIds`: those that fit first, then those that do not."""
-        records = self._records(runIds)
-        if not records:
-            return []
-        found = self._plugins()
-        owner = self._user_folder()
-        language = self._context.language
-        fits = analyses.offers(found, records, user_folder=owner)
-        rest = analyses.unfit(found, records, user_folder=owner)
-        return [_offer_map(o, language) for o in fits] + [
-            _unfit_map(u, language) for u in rest
-        ]
+        try:
+            records = self._records(runIds)
+            if not records:
+                return []
+            found = self._plugins()
+            owner = self._user_folder()
+            language = self._context.language
+            fits = analyses.offers(found, records, user_folder=owner)
+            rest = analyses.unfit(found, records, user_folder=owner)
+            return [_offer_map(o, language) for o in fits] + [
+                _unfit_map(u, language) for u in rest
+            ]
+        except Refused as error:
+            _unfit(error)
 
     # the form
 
@@ -465,7 +516,8 @@ class Analyses(Bridge):
         if isinstance(error, StoppedBeforeStart):
             refuse("stopped")
         if isinstance(error, Refused):
-            refuse("refused", one_line(error))
+            code, detail = _told(error)
+            refuse(code or "refused", detail)
         if isinstance(error, OSError):
             raise error
         log.error("The analysis job broke: %s", error)

@@ -190,7 +190,81 @@
         </translation>
     </message>
     <message>
+        <source>“%1” is still being recorded; analyse it once it has finished.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No run was given to analyse.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>“%1” needs at least %n run(s).</source>
+        <translation>
+            <numerusform>“%1” needs at least %n run.</numerusform>
+            <numerusform>“%1” needs at least %n runs.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>“%1” takes at most %n run(s).</source>
+        <translation>
+            <numerusform>“%1” takes at most %n run.</numerusform>
+            <numerusform>“%1” takes at most %n runs.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>“%1” needs a column in %2 for “%3” in every run.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>“%1” needs a column without unit for “%2” in every run.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The analysis has no input “%1”; its inputs are: %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No column was chosen for “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In “%1” the column “%2” is in %3, but the analysis needs %4.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no unit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>“%1” has no column “%2”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In “%1” the column “%2” holds text, not numbers.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The column “%1” is not in the table.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A run was written by a version of NanoApp that this one cannot read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A run could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The reader</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>One of the runs is not there any more.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>“%1” is not there any more.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -230,7 +304,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The analysis failed: %1</source>
+        <source>The analysis failed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plugin</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4924,6 +5002,14 @@
     </message>
     <message>
         <source>these runs have no plot in common</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>run %1 is still being recorded; compare it once it has finished</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>a run is still being recorded; compare it once it has finished</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

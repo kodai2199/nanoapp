@@ -97,7 +97,8 @@ FocusScope {
     // What the result line says: how it ended, and the points, the time and whether it was safe.
     // Why it failed, in the app's language (the code and facts the run came with), else as the core says it.
     readonly property string reason: RunWords.reasonText(run.reasonCode, run.reasonFacts, run.error ?? "")
-    readonly property string resultText: failed ? qsTr("Failed: %1").arg(root.reason) : RunWords.ending(run.ending)
+    // An analysis that raised says it as the plugin's own text, quoted apart (the core's own reasons stay as the record says them).
+    readonly property string resultText: failed ? (root.analysis && root.run.errorByPlugin === true ? AnalyseWords.failure(run.error ?? "") : qsTr("Failed: %1").arg(root.reason)) : RunWords.ending(run.ending)
     readonly property string resultDetail: {
         const parts = [RunWords.pointsText(run.points ?? 0)]
         if ((run.duration ?? "") !== "")

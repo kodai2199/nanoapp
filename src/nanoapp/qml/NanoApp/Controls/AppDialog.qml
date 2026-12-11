@@ -42,6 +42,17 @@ Popup {
                             parent ? parent.width - Theme.space6 * 2 : 0)
     implicitHeight: contentHeight + topPadding + bottomPadding
 
+    // Scrolls the body just far enough for `item` (inside the content) to show whole, so a line that
+    // appears below the fold (an error) is not left unread.
+    function reveal(item: var): void {
+        const top = item.mapToItem(contentColumn, 0, 0).y
+        const bottom = top + item.height
+        if (bottom > body.contentY + body.height)
+            body.contentY = Math.max(0, Math.min(body.contentHeight - body.height, bottom - body.height))
+        else if (top < body.contentY)
+            body.contentY = Math.max(0, top)
+    }
+
     // The item is a control that shows its keyboard ring (not every focus item has `visualFocus`).
     function hasRing(item: var): bool {
         return item?.visualFocus === true

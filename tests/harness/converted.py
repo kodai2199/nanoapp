@@ -44,6 +44,11 @@ PAGE = [
     "test_experiment_page_params.py",
     "test_experiment_page_roles.py",
     "test_experiment_page.py",
+    "test_experiment_page_queue.py",
+    "test_experiment_page_queue_blockers.py",
+    "test_experiment_page_confirm.py",
+    "test_experiment_page_queue_geometry.py",
+    "test_experiment_page_queue_real.py",
 ]
 
 # module -> (screen class, path prefix); "" matches any class or any path

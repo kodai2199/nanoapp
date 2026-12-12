@@ -15,6 +15,7 @@ AppDialog {
     // objectName of the error line; empty: no line, the fields show `error` themselves.
     property string errorName
     readonly property alias errorLabel: errorLabel
+    readonly property alias cancelButton: cancelButton
     readonly property alias submitButton: submitButton
     property string cancelText
     property string cancelName
@@ -54,6 +55,7 @@ AppDialog {
 
     buttons: [
         AppButton {
+            id: cancelButton
             objectName: root.cancelName
             text: root.cancelText
             onClicked: root.close()

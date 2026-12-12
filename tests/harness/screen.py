@@ -260,18 +260,17 @@ class Screen:
         item = self.shown.focus_item()
         return None if item is None else address_of(item)
 
-    def has_focus(self, path: str) -> bool:
-        """Whether the item at `path` (see `handle`) is the one with the focus now."""
-        found = self.handle(path)
-        item = self.shown.focus_item()
-        return (
-            item is not None and found.exists() and found.address() == address_of(item)
-        )
-
     def focus_name(self) -> str:
         """The objectName of the item with the focus ("" when none or unnamed)."""
         item = self.shown.focus_item()
         return "" if item is None else checked(item, "the focus").objectName()
+
+    def has_focus(self, where: str | Handle) -> bool:
+        """The focus is on the item at `where` (a path, see `handle`, or a handle) or inside
+        it; an item that is not there has none."""
+        found = self.handle(where) if isinstance(where, str) else where
+        focused = self.shown.focus_item()
+        return focused is not None and found.exists() and found.contains(focused)
 
     def focus_property(self, prop: str) -> Any:
         """A property of the item with the focus."""

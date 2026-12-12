@@ -1,4 +1,4 @@
-"""Helpers for the analyses tests (loaded by path, like ``roles_rig``): plugins made of
+"""Helpers for the analyses tests: plugins made of
 manifest blocks, and stored runs written the way the runner writes them."""
 
 from __future__ import annotations
@@ -12,9 +12,9 @@ from nanoapp_core import plugins, table
 from nanoapp_core.record import RecordWriter
 from nanoapp_sdk.tooling import manifest
 
-HERE = Path(__file__).resolve().parent
-TEST_PLUGINS = HERE / "plugins"
-REAL_PLUGINS = HERE.parents[2] / "plugins"
+TESTS = Path(__file__).resolve().parents[1]
+TEST_PLUGINS = TESTS / "plugins"
+REAL_PLUGINS = TESTS.parents[2] / "plugins"
 ENV = {"offline": True, "python": sys.executable}
 EXPERIMENT = "transfer-curve:transfer_curve:transfer_curve"
 WAIT = 20.0

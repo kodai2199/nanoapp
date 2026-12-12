@@ -3,7 +3,6 @@ the slot back, and callbacks on the actor's own lanes can stop, pause and resume
 waiting on the actor (which would deadlock) but cannot ask it.
 """
 
-import importlib.util
 import threading
 from pathlib import Path
 
@@ -13,21 +12,11 @@ from nanoapp_core import actor as actor_module, runner as runner_module
 from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import Phase, RunState, StopRequested
 
+from core_support.runner import SLOW, bench_data, exp
+
 HERE = Path(__file__).resolve().parent
 
 
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-helpers = load("test_runner_helpers_slot", HERE / "test_runner.py")
-make = helpers.make  # fixture: Rig over real workers
-bench_data = helpers.bench_data
-exp = helpers.exp
-SLOW = helpers.SLOW
 PARAMS = {"stop": 1, "step": 0.5}
 
 

@@ -1,40 +1,25 @@
-"""What the live bench's tests share: a rig over file source meters, hooks for time, helpers.
+"""What the live bench's tests share: a rig over file source meters, hooks for time, helpers."""
 
-Loaded by path from each `test_live_*.py` (the tests run in importlib mode), and cached in
-`sys.modules` so every file sees one copy.
-"""
-
-import importlib.util
 import json
 import os
 import signal
 import sys
 import threading
 import time
-import uuid
 from pathlib import Path
 
-import pytest
+from core_support import filemeter
 from nanoapp_core import bench, plugins
 from nanoapp_core.live import LiveBench
 
-HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]
-PLUGINS = HERE / "plugins"
+TESTS = Path(__file__).resolve().parents[1]
+REPO = TESTS.parents[2]
+PLUGINS = TESTS / "plugins"
+FOLDERS = [REPO / "plugins", PLUGINS]
 ENV = {"offline": True, "python": sys.executable}
 WAIT = 20.0
 READ = 0.05  # the reading tick the rigs use
 STEP = 0.0123  # the step delay the walks use (not the tick's READ)
-
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-filemeter = load("filemeter_live", HERE / "filemeter.py")
 
 
 def all_plugins():
@@ -204,20 +189,6 @@ def alive(pid):
 def kill(pid):
     """End a process without giving it a say: SIGKILL, or TerminateProcess on Windows."""
     os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
-
-
-@pytest.fixture
-def token(monkeypatch):
-    """Marks every process a test starts; none may be left when it ends."""
-    value = f"NANOAPP_LIVE_TEST_{uuid.uuid4().hex}"
-    monkeypatch.setenv(value, "1")
-    yield value
-    deadline = time.monotonic() + 15
-    left = processes_with(value)
-    while left and time.monotonic() < deadline:
-        time.sleep(0.1)
-        left = processes_with(value)
-    assert not left, f"processes left running: {left}"
 
 
 class Waits:
@@ -439,25 +410,6 @@ class Rig:
         if self.closed is None:
             self.closed = self.live.close(**kwargs)
         return self.closed
-
-
-@pytest.fixture
-def make_rig(tmp_path, token):
-    """Build rigs; each is closed when the test ends, and no worker may be left."""
-    made = []
-
-    def make(**kwargs):
-        rig = Rig(kwargs.pop("tmp_path", tmp_path), **kwargs)
-        made.append(rig)
-        return rig
-
-    yield make
-    for rig in made:
-        try:
-            rig.close(timeout=30.0)
-        except Exception:
-            pass
-        assert rig.live.pids() == [], "a driver worker was left"
 
 
 def read_lines(path):

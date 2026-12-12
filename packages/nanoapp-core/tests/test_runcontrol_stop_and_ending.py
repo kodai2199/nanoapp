@@ -18,28 +18,16 @@ from nanoapp_core.errors import RunRefused, Refused, StoppedBeforeStart
 from nanoapp_core.runstate import RunState
 from nanoapp_core.runner import Runner
 
-HERE = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location(
-    "test_runcontrol_for_review", HERE / "test_runcontrol.py"
-)
-base = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(base)
+from core_support import filemeter
+from core_support import live as support
+from core_support.live import WAIT
+from core_support.runner import exp
+from core_support.lend import until
+from core_support.runcontrol_rig import endless, long_run, tagged
 
-# fixtures and helpers of the base file, under the names pytest looks for
-control = base.control
-make_rig = base.make_rig
-token = base.token
-short_waits = base.short_waits
-until = base.until
-support = base.support
-WAIT = base.WAIT
-ref = base.ref
-tagged = base.tagged
-long_run = base.long_run
+pytestmark = pytest.mark.usefixtures("short_waits")
 
 
-def endless():
-    return long_run(stop=200)  # a run that only a Stop (or the end of 200 steps) ends
 
 
 # 1. a Stop is never lost, whatever the moment
@@ -107,7 +95,7 @@ def test_a_stop_is_never_lost(control, monkeypatch, where):
     b.settled()
     assert b.spy.given == [None]  # nothing began: nothing was set
     assert b.rc.view().state == "idle" and not b.rc.view().busy
-    assert base.filemeter.voltages(b.tmp_path / "m") == []
+    assert filemeter.voltages(b.tmp_path / "m") == []
     assert b.rc.wait(0) is None
 
 
@@ -181,7 +169,7 @@ def test_callbacks_that_raise_are_logged_once_and_change_nothing(control, caplog
     b.rc._on_change, b.rc._on_points, b.rc._on_log = boom, boom, boom
     b.rc.on_ended(boom)
     with caplog.at_level(logging.WARNING, logger="nanoapp.core.runcontrol"):
-        b.rc.start(Request(ref("prints"), {}))
+        b.rc.start(Request(exp("prints"), {}))
         result = b.rc.wait(WAIT)
         b.settled()
     assert result.state is RunState.DONE and b.rc.view().state == "done"

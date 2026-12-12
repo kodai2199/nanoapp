@@ -6,13 +6,9 @@ view that tells the truth. The keep-awake and the sleep watch are fakes; the clo
 variable the tests move.
 """
 
-import dataclasses
-import importlib.util
 import os
-import sys
 import threading
 import time
-from pathlib import Path
 
 import pytest
 
@@ -20,261 +16,27 @@ from nanoapp_core import record, runcontrol
 from nanoapp_core import runner as runner_module
 from nanoapp_core.jsonio import read_json
 from nanoapp_core.errors import BenchRefused, RunRefused, Refused, StoppedBeforeStart
-from nanoapp_core.runcontrol import Request, RunControl
+from nanoapp_core.runcontrol import Request
 from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import SaveTo, Runner, RunSettings
+from nanoapp_core.runner import Runner, RunSettings
 
-HERE = Path(__file__).resolve().parent
+from core_support import filemeter
+from core_support import live as support
+from core_support.crashes import LONG
+from core_support.lend import bench_rig, until
+from core_support.lend_run import two_rig
+from core_support.live import FOLDERS, WAIT, project
+from core_support.runner import SLOW, exp, linux_only
+
+from core_support.runcontrol_rig import Watch, long_run, tagged
+
+pytestmark = pytest.mark.usefixtures("short_waits")
 
 
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-lending = load("test_lend_for_runcontrol", HERE / "test_lend.py")
-support = lending.support
-make_rig = lending.make_rig
-token = lending.token
-until = lending.until
-project = lending.project
-bench_rig = lending.bench_rig
-WAIT = lending.WAIT
-filemeter = support.filemeter
-
-SLOW = {"max_voltage": 30.0, "max_step": 0.1, "step_delay": 0.02}
-LONG = {"stop": 20, "step": 1}
-USER = {"folder": "Giulio", "name": "Giulio"}
-FOLDERS = [support.REPO / "plugins", support.PLUGINS]
 ORDER = ["starting", "running", "paused", "stopping", "making safe"]
-linux_only = pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
-
-
-@pytest.fixture(autouse=True)
-def short_waits(monkeypatch):
-    """A broken ending must fail a test in seconds, not hold it for a minute."""
-    monkeypatch.setattr(runner_module, "_CLOSE_WAIT", 3.0)
-    monkeypatch.setattr(runner_module, "_SETTLE_WAIT", 3.0, raising=False)
-    monkeypatch.setattr(runcontrol, "_SLEEP_CHECK", 0.02)
-
-
-def ref(name):
-    return f"scenarios:scenarios:{name}"
-
-
-def two_rig(make_rig, tmp_path, limits=SLOW, **kwargs):
-    roles = project(gate=("m:a", limits), drain=("n:a", limits))
-    rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles, **kwargs)
-    rig.connected("m", "n")
-    rig.wait_until(
-        lambda v: rig.role("drain").readings[0].value is not None,
-        what="the second reading",
-    )
-    return rig
 
 
 # what stands in for the outside
-
-
-class Clock:
-    def __init__(self):
-        self.now = 0.0
-
-    def __call__(self):
-        return self.now
-
-
-class Hold:
-    def __init__(self, order):
-        self.order, self.released = order, 0
-
-    def release(self):
-        self.released += 1
-        self.order.append("released")
-
-
-class FakeAwake:
-    def __init__(self, order, why=None):
-        self.order, self.why = order, why
-        self.calls, self.holds, self.on_lost = [], [], None
-
-    def __call__(self, reason, *, on_lost=None, **kwargs):
-        self.calls.append(reason)
-        self.on_lost = on_lost
-        if self.why:
-            return None, self.why
-        self.holds.append(Hold(self.order))
-        return self.holds[-1], None
-
-
-class Watch:
-    def __init__(self, *answers):
-        self.answers = list(answers)
-
-    def slept(self):
-        return self.answers.pop(0) if self.answers else None
-
-
-class Spy:
-    """The live bench, as the run control sees it, counting what a run owes it."""
-
-    def __init__(self, live, order):
-        self.live, self.order = live, order
-        self.loans, self.given, self.kwargs, self.reclaims = [], [], [], []
-        self.simulated = frozenset()
-        self.refuse = None
-
-    def view(self):
-        return self.live.view()
-
-    def lend(self, roles, **kwargs):
-        if self.refuse is not None:
-            raise self.refuse
-        loan = self.live.lend(roles, **kwargs)
-        self.loans.append(loan)
-
-        def give_back(result=None, **more):
-            self.given.append(result)
-            self.kwargs.append(more)
-            self.order.append("loan back")
-            return loan.give_back(result, **more)
-
-        return dataclasses.replace(
-            loan, give_back=give_back, simulated=loan.simulated | self.simulated
-        )
-
-    def reclaim(self, reason=""):
-        self.reclaims.append(reason)
-        found = getattr(self.live, "reclaim", None)
-        return found(reason) if found is not None else False
-
-
-class Bundle:
-    def __init__(self, rig, tmp_path, monkeypatch, *, why=None, watch=None, save=None):
-        self.rig, self.tmp_path = rig, tmp_path
-        self.order, self.views = [], []
-        self.points, self.logs = [], []
-        self.layouts = []
-        self.cond = threading.Condition()
-        self.clock = Clock()
-        self.spy = Spy(rig.live, self.order)
-        self.awake = FakeAwake(self.order, why)
-        self.closed = []
-        real = Runner.close
-        order, closed = self.order, self.closed
-
-        def close(runner):
-            closed.append(runner)
-            real(runner)
-            order.append("runner closed")
-
-        monkeypatch.setattr(Runner, "close", close)
-        self.rc = RunControl(
-            self.spy,
-            FOLDERS,
-            save=save or self.save,
-            exports=lambda: ["csv"],
-            on_change=self.on_change,
-            on_points=lambda run, points: self.points.extend(points),
-            on_layout=lambda run, layout: self.layouts.append((run, layout)),
-            on_log=self.on_log,
-            clock=self.clock,
-            keep_awake=self.awake,
-            sleep_watch=watch or Watch(),
-            settings=RunSettings(env=support.ENV),
-        )
-
-    def save(self, request):
-        return SaveTo(
-            self.tmp_path / "data" / "Project",
-            user=USER,
-            project_name="Project",
-            name=request.name,
-            sample=request.sample,
-            notes=request.notes,
-        )
-
-    def on_change(self):
-        view = self.rc.view()
-        with self.cond:
-            self.views.append(view)
-            self.cond.notify_all()
-
-    def on_log(self, run, line):
-        with self.cond:
-            self.logs.append((run, line))
-            self.cond.notify_all()
-
-    def wait_view(self, predicate, what, timeout=WAIT):
-        with self.cond:
-            ok = self.cond.wait_for(
-                lambda: predicate(self.rc.view()), timeout
-            )  # on_change wakes it
-        assert ok, f"timed out waiting for {what}: {self.rc.view()}"
-        return self.rc.view()
-
-    def wait_log(self, text, timeout=WAIT):
-        with self.cond:
-            ok = self.cond.wait_for(
-                lambda: any(text in line["text"] for _, line in self.logs), timeout
-            )
-        assert ok, f"no log line with {text!r} in {self.logs}"
-
-    def states(self):
-        found = []
-        for view in self.views:
-            if not found or found[-1] != view.state:
-                found.append(view.state)
-        return found
-
-    def voltage(self, name="m"):
-        until(
-            lambda: any(volts for _, volts in filemeter.voltages(self.tmp_path / name)),
-            "the experiment to set a voltage",
-        )
-
-    def settled(self, *, held=True):
-        """What every ending owes: once each, in order, and the bench reading again."""
-        self.rc.wait(WAIT)
-        until(lambda: self.order[-1:] == ["runner closed"], "the ending")
-        expected = ["loan back"] + (["released"] if held else []) + ["runner closed"]
-        assert self.order == expected
-        assert len(self.spy.loans) == len(self.spy.given) == 1
-        assert len(self.closed) == 1
-        if held:
-            assert [h.released for h in self.awake.holds] == [1]
-        until(lambda: not self.rig.view().lent, "the loan to end")
-        for role in ("gate", "drain"):
-            self.rig.wait_until(
-                lambda v, role=role: self.rig.role(role).readings[0].value is not None,
-                what=f"the bench read {role} again",
-            )
-
-
-@pytest.fixture
-def control(make_rig, tmp_path, monkeypatch, token):
-    made = []
-
-    def build(rig=None, **kwargs):
-        rig = rig or two_rig(make_rig, tmp_path)
-        bundle = Bundle(rig, tmp_path, monkeypatch, **kwargs)
-        made.append(bundle)
-        return bundle
-
-    yield build
-    for bundle in made:
-        bundle.rc.close()
-
-
-def tagged(**values):
-    values = {"stop": "1", "step": "0,5", **values}
-    return Request(ref("tagged"), values, name="S12", sample="A1", notes="first")
-
-
-def long_run(name="sweep", **values):
-    return Request(ref(name), {**LONG, **values})
 
 
 # 1. a whole run
@@ -308,7 +70,7 @@ def test_a_run_from_start_to_the_loan_back(control):
     assert len(view.exported) == 1 and view.exported[0].suffix == ".csv"
     assert view.exported[0].exists() and view.export_problems == ()
     assert b.awake.calls and "Tagged" in b.awake.calls[0]
-    assert not {o.ref: o for o in b.rc.offers()}[ref("sweep")].blockers
+    assert not {o.ref: o for o in b.rc.offers()}[exp("sweep")].blockers
 
 
 def test_a_change_notice_follows_the_release_and_a_check_in_it_is_not_run_active(
@@ -341,7 +103,7 @@ def test_a_change_notice_follows_the_release_and_a_check_in_it_is_not_run_active
 
 def test_points_and_log_lines_are_delivered_as_they_arrive(control):
     b = control()
-    run = b.rc.start(Request(ref("prints"), {}))
+    run = b.rc.start(Request(exp("prints"), {}))
     b.rc.wait(WAIT)
     b.settled()
     mine = [line for r, line in b.logs if r == run]
@@ -355,7 +117,7 @@ def test_points_and_log_lines_are_delivered_as_they_arrive(control):
 
 def test_on_log_gets_every_line_of_the_saved_log_state_changes_too(control):
     b = control()
-    run = b.rc.start(Request(ref("prints"), {}))
+    run = b.rc.start(Request(exp("prints"), {}))
     b.rc.wait(WAIT)
     b.settled()
     told = [(line["level"], line["text"]) for r, line in b.logs if r == run]
@@ -368,7 +130,7 @@ def test_on_log_gets_every_line_of_the_saved_log_state_changes_too(control):
 def test_on_log_carries_the_key_and_args_of_the_saved_lines(control):
     """The app words a keyed line live as in the saved run: `on_log` passes them on."""
     b = control()
-    run = b.rc.start(Request(ref("prints"), {}))
+    run = b.rc.start(Request(exp("prints"), {}))
     b.rc.wait(WAIT)
     b.settled()
     told = [(line.get("key"), line.get("args")) for r, line in b.logs if r == run]
@@ -380,7 +142,7 @@ def test_on_log_carries_the_key_and_args_of_the_saved_lines(control):
 
 def test_the_outputs_brought_to_zero_are_in_the_saved_log_and_told_to_on_log(control):
     b = control()
-    run = b.rc.start(Request(ref("prints"), {}))
+    run = b.rc.start(Request(exp("prints"), {}))
     b.rc.wait(WAIT)
     b.settled()
     zero = "Outputs brought to zero: gate 0.000 V, drain 0.000 V"
@@ -429,21 +191,21 @@ def test_a_simulated_instrument_is_in_the_view(control):
 def test_the_offers_tell_what_is_going_while_a_run_goes(control):
     b = control()
     before = {o.ref: o for o in b.rc.offers()}
-    assert not before[ref("sweep")].blockers
+    assert not before[exp("sweep")].blockers
     b.rc.start(long_run())
-    codes = [x.code for x in {o.ref: o for o in b.rc.offers()}[ref("sweep")].blockers]
+    codes = [x.code for x in {o.ref: o for o in b.rc.offers()}[exp("sweep")].blockers]
     assert "run-active" in codes
     b.rc.stop()
     b.rc.wait(WAIT)
     b.settled()
-    assert not {o.ref: o for o in b.rc.offers()}[ref("sweep")].blockers
+    assert not {o.ref: o for o in b.rc.offers()}[exp("sweep")].blockers
 
 
 # 2. every ending
 
 
 def end_done(b):
-    b.rc.start(Request(ref("sweep"), {"stop": 1.0, "step": 0.5}))
+    b.rc.start(Request(exp("sweep"), {"stop": 1.0, "step": 0.5}))
     return RunState.DONE
 
 
@@ -464,7 +226,7 @@ def end_stop_paused(b):
 
 
 def end_raises(b):
-    b.rc.start(Request(ref("divides"), {}))
+    b.rc.start(Request(exp("divides"), {}))
     return RunState.FAILED
 
 
@@ -895,7 +657,7 @@ def test_abandon_kills_the_experiment_then_reclaims_while_the_runner_hangs(
         return real_safe(self, run, name)
 
     monkeypatch.setattr(Runner, "_ask_safe", ask_safe)
-    b.rc.start(Request(ref("ignores_stop"), {}))
+    b.rc.start(Request(exp("ignores_stop"), {}))
     b.wait_view(lambda v: v.points >= 1, "the first point")
     runner = b.rc._go.runner
     drivers = b.rig.live.pids()
@@ -929,7 +691,7 @@ def test_abandon_kills_the_experiment_then_reclaims_while_the_runner_hangs(
 def test_an_abandon_does_not_log_a_grace_that_never_ran_out(control):
     b = control()
     b.rc._settings = RunSettings(env=support.ENV, stop_grace=60.0)
-    b.rc.start(Request(ref("ignores_stop"), {}))
+    b.rc.start(Request(exp("ignores_stop"), {}))
     b.wait_view(lambda v: v.points >= 1, "the first point")
     assert b.rc.abandon("no") is True
     assert b.rc.close(WAIT) is True
@@ -939,7 +701,7 @@ def test_an_abandon_does_not_log_a_grace_that_never_ran_out(control):
 def test_abandon_that_cannot_confirm_the_kill_reclaims_nothing(control, monkeypatch):
     b = control()
     b.rc._settings = RunSettings(env=support.ENV, stop_grace=60.0)
-    b.rc.start(Request(ref("ignores_stop"), {}))
+    b.rc.start(Request(exp("ignores_stop"), {}))
     b.wait_view(lambda v: v.points >= 1, "the first point")
     real = Runner.kill_experiment
     monkeypatch.setattr(Runner, "kill_experiment", lambda self: False)
@@ -960,7 +722,7 @@ def _hanging_run(control, monkeypatch):
         return real_safe(self, run, name)
 
     monkeypatch.setattr(Runner, "_ask_safe", ask_safe)
-    b.rc.start(Request(ref("ignores_stop"), {}))
+    b.rc.start(Request(exp("ignores_stop"), {}))
     b.wait_view(lambda v: v.points >= 1, "the first point")
     return b, hang
 
@@ -1050,7 +812,7 @@ def test_a_start_after_the_close_is_refused_with_the_code_closed(control):
     b = control()
     b.rc.close()
     with pytest.raises(RunRefused) as caught:
-        b.rc.start(Request(ref("ignores_stop"), {}))
+        b.rc.start(Request(exp("ignores_stop"), {}))
     assert [x.code for x in caught.value.blockers] == ["closed"]
     assert b.spy.loans == []
 

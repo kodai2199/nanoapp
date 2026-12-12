@@ -5,66 +5,20 @@ refuses what touches the lent instruments with `in-run`, shows the run's reading
 gives everything back. The runner's side is in `test_lend_run.py`.
 """
 
-import importlib.util
-import sys
 import threading
 import time
 from pathlib import Path
 
-import pytest
-from nanoapp_core.errors import BenchRefused
-from nanoapp_core.instruments import Instruments
+
+from core_support import live as support
+from core_support.live import FULL, WAIT, instrument, project
+
+from core_support.lend import BOTH, bench_rig, connected, refusal, until
 
 HERE = Path(__file__).resolve().parent
 
 
-def _load():
-    if "live_support" not in sys.modules:
-        spec = importlib.util.spec_from_file_location(
-            "live_support", HERE / "live_support.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["live_support"] = module
-        spec.loader.exec_module(module)
-    return sys.modules["live_support"]
-
-
-support = _load()
-make_rig = support.make_rig
-token = support.token
-instrument = support.instrument
-project = support.project
-FULL = support.FULL
-WAIT = support.WAIT
-BOTH = ["gate", "drain"]
-
-
 # helpers
-
-
-def until(predicate, what="the condition", timeout=WAIT):
-    """Poll `predicate` until it holds (a deadline, never a fixed wait)."""
-    deadline = time.monotonic() + timeout
-    while not predicate():
-        assert time.monotonic() < deadline, f"timed out waiting for {what}"
-        time.sleep(0.01)
-
-
-def connected(rig, *names):
-    """Wait for `names` to show connected and for their connect operations to end: a loan
-    refuses "busy" an instrument whose operation is still under way, as it is just after."""
-    rig.connected(*names)
-    until(
-        lambda: all(rig.live._walks.agents[n].ops == 0 for n in names),
-        "the connect operations to end",
-    )
-
-
-def refusal(call, *args, **kwargs):
-    """The code `call` is refused with."""
-    with pytest.raises(BenchRefused) as caught:
-        call(*args, **kwargs)
-    return caught.value.code
 
 
 def reads(tmp_path, name="m"):
@@ -75,83 +29,6 @@ def reads(tmp_path, name="m"):
 def log_reads(tmp_path, name="m"):
     (tmp_path / name).mkdir(parents=True, exist_ok=True)
     support.filemeter.set_flags(tmp_path / name, log_reads=True)
-
-
-def bench_rig(make_rig, tmp_path, *, names=("m",), roles=None, used=None, **kwargs):
-    """A live bench on file meters, connected, its readings really ticking."""
-    kwargs.setdefault("waits", support.Waits("real"))
-    if roles is None:
-        roles = project(gate=("m:a", FULL), drain=("m:b", FULL))
-    rig = make_rig(
-        instruments=[instrument(tmp_path, name) for name in names],
-        roles=roles,
-        **kwargs,
-    ).open()
-    connected(rig, *(used or names))  # an instrument no role uses stays off
-    rig.wait_until(
-        lambda v: rig.role("gate").readings[0].value is not None, what="a first reading"
-    )
-    return rig
-
-
-@pytest.fixture
-def lend(make_rig):
-    """`lend(rig, roles)`; every loan still out is given back before the rigs close."""
-    loans = []
-
-    def take(rig, roles, expect="r1", **kwargs):
-        loan = rig.live.lend(roles, **kwargs)
-        if expect:  # the run the notices of these tests name
-            loan.expect(expect)
-        loans.append(loan)
-        return loan
-
-    yield take
-    for loan in loans:
-        loan.give_back(None)
-
-
-@pytest.fixture
-def calls(monkeypatch):
-    """Every `Instruments.connect` and `disconnect` from now on."""
-    made = []
-    for name in ("connect", "disconnect"):
-
-        def wrapper(self, *args, _name=name, _real=getattr(Instruments, name), **kw):
-            made.append(_name)
-            return _real(self, *args, **kw)
-
-        monkeypatch.setattr(Instruments, name, wrapper)
-    return made
-
-
-@pytest.fixture
-def requests(monkeypatch):
-    """Every (instrument, method) sent through `Instruments.request` from now on."""
-    made = []
-    real = Instruments.request
-
-    def request(self, name, method, /, **params):
-        made.append((name, method))
-        return real(self, name, method, **params)
-
-    monkeypatch.setattr(Instruments, "request", request)
-    return made
-
-
-@pytest.fixture
-def bench_traffic(monkeypatch):
-    """Every (instrument, method) the bench's own runs (`bench-N`) send from now on."""
-    made = []
-    real = Instruments.request
-
-    def request(self, name, method, /, **params):
-        if str(params.get("run", "")).startswith("bench-"):
-            made.append((name, method))
-        return real(self, name, method, **params)
-
-    monkeypatch.setattr(Instruments, "request", request)
-    return made
 
 
 def values(view, role):

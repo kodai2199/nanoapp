@@ -1,9 +1,6 @@
 """`python -m nanoapp_core run` with picks, settings, endings and a file (M6.4 R4, R8):
 both test experiments, through the command line on the simulated instruments."""
 
-import importlib.util
-from pathlib import Path
-
 import pytest
 from nanoapp_core import cli
 from nanoapp_core.bench import (
@@ -15,14 +12,11 @@ from nanoapp_core.bench import (
     save_project,
 )
 
-HERE = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("cli_for_picks", HERE / "test_cli.py")
-base = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(base)
-env, token = base.env, base.token
-cli_run = base.cli_run
+from core_support.cli_rig import cli_run, save_args
+from core_support import live
 
-PLUGINS = [base.PLUGINS, base.REPO / "plugins"]
+
+PLUGINS = [live.PLUGINS, live.REPO / "plugins"]
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 PULSES = "pulses:pulses:pulses"
 
@@ -72,7 +66,7 @@ def run(env, cfg, tmp_path, experiment, *args):
         env,
         "run",
         experiment,
-        *base.save_args(tmp_path),
+        *save_args(tmp_path),
         "--settings",
         cfg,
         *plugins,
@@ -96,7 +90,7 @@ def inside(tmp_path, monkeypatch, capsys):
             [
                 "run",
                 experiment,
-                *map(str, base.save_args(tmp_path)),
+                *map(str, save_args(tmp_path)),
                 "--settings",
                 str(cfg),
             ]

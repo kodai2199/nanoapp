@@ -1,6 +1,5 @@
 """A run saved by the runner: record, table and log, however the run ends (M3 step 9)."""
 
-import importlib.util
 import os
 import shutil
 import signal
@@ -13,42 +12,25 @@ import pytest
 from nanoapp_core import table
 from nanoapp_core.record import RECORD_FORMAT, RecordError, RecordWriter
 from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
+
+from core_support import filemeter
+from core_support.crashes import (
+    LONG,
+    ZERO,
+    bench,
+    driver_pid,
+    start_slow,
+    wait_gone,
+)
+from core_support.runner import SLOW, WAIT, bench_data, exp, steps_within
+from core_support.saving import USER, saved, target
 
 HERE = Path(__file__).resolve().parent
 
 
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-helpers = load("test_runner_helpers_saving", HERE / "test_runner.py")
-crashes = load("test_crashes_helpers_saving", HERE / "test_crashes.py")
-filemeter = helpers.filemeter
-exp = helpers.exp
-make = helpers.make  # the fixture: a Rig over real workers
-bench_data = helpers.bench_data
-steps_within = helpers.steps_within
-SLOW = helpers.SLOW
-LONG = crashes.LONG
-ZERO = crashes.ZERO
-WAIT = helpers.WAIT
 linux_only = pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
 posix_only = pytest.mark.skipif(sys.platform == "win32", reason="uses file modes")
-USER = {"folder": "Giulio", "name": "Giulio"}
-
-
-def target(tmp_path, **fields):
-    return SaveTo(
-        tmp_path / "data" / "Graphene FETs",
-        user=USER,
-        project_name="Graphene FETs",
-        **fields,
-    )
 
 
 def slow_rig(make, tmp_path, **instrument):
@@ -68,21 +50,6 @@ def lines(run, source=None, level=None):
 def emitted(rig):
     """Every point as the experiment emitted it, with its ``elapsed``."""
     return [p for e in rig.of_kind("points") for p in e.data["points"]]
-
-
-def saved(rig, result):
-    assert result.folder is not None and rig.runner.run_folder() == result.folder
-    stored = table.open_run(result.folder)
-    assert not stored.interrupted_now
-    assert not (result.folder / "points.jsonl").exists()  # sealed
-    assert stored.record["state"] == result.state.value
-    return stored
-
-
-def start_slow(rig, **kwargs):
-    run = rig.runner.start(exp("sweep"), LONG, **kwargs)
-    rig.wait_for(lambda events: rig.count_points() >= 1)
-    return run
 
 
 # A. a run that is done
@@ -243,7 +210,7 @@ def test_a_killed_experiment_is_saved_as_a_crash(make, tmp_path):
 
 @linux_only
 def test_a_driver_killed_mid_run_is_saved_with_its_recovery(make, tmp_path):
-    rig = make(crashes.bench(tmp_path))
+    rig = make(bench(tmp_path))
     start_slow(rig, save=target(tmp_path))
     (pid,) = set(rig.runner.worker_pids()) - set(rig.experiment_pids())
     os.kill(pid, signal.SIGKILL)
@@ -263,11 +230,11 @@ def test_a_driver_killed_mid_run_is_saved_with_its_recovery(make, tmp_path):
 
 @linux_only
 def test_an_instrument_not_made_safe_is_saved_as_not_safe(make, tmp_path):
-    rig = make(crashes.bench(tmp_path))
+    rig = make(bench(tmp_path))
     (tmp_path / "m").mkdir()
     filemeter.set_flags(tmp_path / "m", fail_connect_from=2)
     start_slow(rig, save=target(tmp_path))
-    os.kill(crashes.driver_pid(rig), signal.SIGKILL)
+    os.kill(driver_pid(rig), signal.SIGKILL)
     result = rig.finish()
     assert result.state is RunState.FAILED and result.safe is False
     run = saved(rig, result)
@@ -283,7 +250,7 @@ def test_a_meter_that_cannot_be_zeroed_is_saved_as_not_safe_on_every_system(
     make, tmp_path
 ):
     """The same record as above, with no process killed (so also on Windows and macOS)."""
-    rig = make(crashes.bench(tmp_path))
+    rig = make(bench(tmp_path))
     directory = tmp_path / "m"
     start_slow(rig, save=target(tmp_path))
     filemeter.set_flags(directory, fail=["set_voltage"])  # the zero fails too
@@ -474,7 +441,7 @@ def test_a_write_that_fails_stops_the_run_safely(make, tmp_path, monkeypatch):
     directory = tmp_path / "m"
     assert filemeter.last(directory) == ZERO
     assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
-    crashes.wait_gone(rig.experiment_pids())
+    wait_gone(rig.experiment_pids())
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows keeps an open folder")
@@ -491,7 +458,7 @@ def test_a_run_folder_removed_mid_run_stops_the_run_safely(make, tmp_path):
     directory = tmp_path / "m"
     assert filemeter.last(directory) == ZERO
     assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
-    crashes.wait_gone(rig.experiment_pids())
+    wait_gone(rig.experiment_pids())
 
 
 # D. no saving asked

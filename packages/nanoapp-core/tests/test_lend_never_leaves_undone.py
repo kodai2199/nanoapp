@@ -3,11 +3,8 @@ believes of the outputs when it ends. Real workers on file meters; events, not s
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 import threading
 import time
-from pathlib import Path
 
 import pytest
 from nanoapp_core.errors import BenchRefused, Refused
@@ -15,72 +12,22 @@ from nanoapp_core.instruments import Instruments
 from nanoapp_core.live.loans import Loans
 from nanoapp_core.runstate import RunResult, RunState
 
-HERE = Path(__file__).resolve().parent
+from core_support import live as support
+from core_support.lend import BOTH, bench_rig, connected, refusal, until
+from core_support.lend_run import back_to_normal, end_driver_killed, two_rig
+from core_support.live import WAIT
+from core_support.runner import SLOW, exp, linux_only
 
+from core_support.loans import NOT_SAFE, notice, tell
 
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
+pytestmark = pytest.mark.usefixtures("short_waits")
 
-
-running = load("test_lend_run_for_review", HERE / "test_lend_run.py")
-lending = running.lending
-support = running.support
-make_rig = running.make_rig
-token = running.token
-lend = running.lend
-borrow = running.borrow
-calls = running.calls
-short_waits = running.short_waits
-two_rig = running.two_rig
-bench_rig = lending.bench_rig
-refusal = lending.refusal
-connected = lending.connected
-until = lending.until
-BOTH = lending.BOTH
-WAIT = lending.WAIT
 
 OK = RunResult("r", RunState.DONE, None, None, True, ())
-NOT_SAFE = RunResult("r", RunState.FAILED, "x", None, False, ("m: boom",))
 
 
 class Boom(BaseException):
     """What a Ctrl+C is to the code: not an `Exception`."""
-
-
-@pytest.fixture
-def loan_holds(monkeypatch):
-    """The holds and releases the loan itself makes (`hold` / `release` of `Instruments`
-    called from the lending code), as (kind, names)."""
-    made = []
-    for kind in ("hold", "release"):
-
-        def spy(self, names, _kind=kind, _real=getattr(Instruments, kind)):
-            names = list(names)
-            frame, callers = sys._getframe(1), set()
-            while frame is not None:
-                callers.add(frame.f_code.co_name)
-                frame = frame.f_back
-            if callers & {"_hold_lent", "_finish_loan"}:
-                made.append((_kind, names))
-            return _real(self, names)
-
-        monkeypatch.setattr(Instruments, kind, spy)
-    return made
-
-
-def tell(rig, params, method="run.readings", name="m"):
-    rig.live.instruments._noticed(name, method, params)
-
-
-def notice(run="r1", channel="a", **fields):
-    return {
-        "run": run,
-        "readings": [{"kind": "SourceMeter", "channel": channel, **fields}],
-    }
 
 
 def not_safe(rig):
@@ -633,7 +580,7 @@ def test_the_holds_overlap_with_the_runners_own(make_rig, tmp_path, borrow, loan
     loan, runner = borrow(rig)
     with ins._lock:
         assert ins._slots["m"].held == 1 and ins._slots["n"].held == 1
-    runner.start(running.exp("sweep"), {"stop": 1.0, "step": 0.5})
+    runner.start(exp("sweep"), {"stop": 1.0, "step": 0.5})
     result = runner.wait(WAIT)
     assert result.state == RunState.DONE
     runner.close()
@@ -657,7 +604,7 @@ def test_search_is_refused_while_lent_and_cancel_is_not(make_rig, tmp_path, lend
     rig.live.cancel_search()
 
 
-@running.linux_only
+@linux_only
 def test_a_driver_killed_in_a_borrowed_run_is_reconnected_by_the_runner_alone(
     make_rig, tmp_path, borrow, monkeypatch
 ):
@@ -671,13 +618,13 @@ def test_a_driver_killed_in_a_borrowed_run_is_reconnected_by_the_runner_alone(
         return real(self, name)
 
     monkeypatch.setattr(Instruments, "reconnect", reconnect)
-    result = running.end_driver_killed(rig, tmp_path, runner, None)
+    result = end_driver_killed(rig, tmp_path, runner, None)
     monkeypatch.undo()
     assert result.state == RunState.FAILED and result.safe
     assert reconnected and all(item == ("m", True, False) for item in reconnected)
     # the loan is still out: the bench's agents did not take the instrument back
     assert rig.view().lent
-    running.back_to_normal(rig, loan, runner, result, same_pids=None)
+    back_to_normal(rig, loan, runner, result, same_pids=None)
 
 
 # 9. a run's acceptance is per role, by the roles' names
@@ -690,14 +637,14 @@ def test_acceptance_names_roles_not_channels_and_a_string_is_not_a_collection(
         make_rig,
         tmp_path,
         names=("m", "n"),
-        roles=support.project(gate="m:a", drain=("n:a", running.SLOW)),
+        roles=support.project(gate="m:a", drain=("n:a", SLOW)),
     )
     rig.connected("m", "n")
     loan, runner = borrow(rig)
     for accepted in (["m:a"], ["m"], "gate", "m:a"):
         with pytest.raises(Refused, match="m:a"):
             runner.start(
-                running.exp("sweep"),
+                exp("sweep"),
                 {"stop": 1.0, "step": 0.5},
                 accept_no_limits=accepted,
             )

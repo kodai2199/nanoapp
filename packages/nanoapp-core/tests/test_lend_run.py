@@ -6,133 +6,34 @@ the bench back (with what the run could not make safe). Each loan is made from a
 over file meters, and the run is a real experiment in a real worker.
 """
 
-import importlib.util
 import json
 import os
-import sys
-from pathlib import Path
 
 import pytest
 
-from nanoapp_core import bench, errors, runner as runner_module
+from nanoapp_core import bench, errors
 from nanoapp_core.runstate import RunResult, RunState
-from nanoapp_core.runner import SaveTo, Runner, RunSettings
+from nanoapp_core.runner import Runner, RunSettings
 from nanoapp_core.errors import Refused
 from nanoapp_sdk.transport.protocol import RemoteError
 
-HERE = Path(__file__).resolve().parent
+from core_support.live import WAIT
+from core_support import filemeter
+from core_support import live as support
+from core_support.lend import BOTH, bench_rig, connected, until
+from core_support.crashes import LONG, ZERO
+from core_support.live import FULL, instrument, project
+from core_support.runner import SLOW, bench_data, exp, linux_only
 
+from core_support.lend_run import (
+    back_to_normal,
+    end_driver_killed,
+    save_to,
+    two_rig,
+    wait_for_voltage,
+)
 
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-lending = load("test_lend_for_run", HERE / "test_lend.py")
-support = lending.support
-make_rig = lending.make_rig
-token = lending.token
-lend = lending.lend
-calls = lending.calls
-requests = lending.requests
-bench_traffic = lending.bench_traffic
-bench_rig = lending.bench_rig
-until = lending.until
-project = lending.project
-instrument = lending.instrument
-FULL = lending.FULL
-BOTH = lending.BOTH
-WAIT = lending.WAIT
-filemeter = support.filemeter
-
-SLOW = {"max_voltage": 30.0, "max_step": 0.1, "step_delay": 0.02}
-LONG = {"stop": 20, "step": 1}
-ZERO = {"a": 0.0, "b": 0.0}
-USER = {"folder": "Giulio", "name": "Giulio"}
-linux_only = pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
-
-
-@pytest.fixture(autouse=True)
-def short_waits(monkeypatch):
-    """A broken ending must fail a test in seconds, not hold it for a minute."""
-    monkeypatch.setattr(runner_module, "_CLOSE_WAIT", 3.0)
-    monkeypatch.setattr(runner_module, "_SETTLE_WAIT", 3.0, raising=False)
-
-
-def exp(name):
-    return f"scenarios:scenarios:{name}"
-
-
-def save_to(tmp_path, name="e"):
-    return SaveTo(
-        tmp_path / "data" / "Project", user=USER, project_name="Project", name=name
-    )
-
-
-def two_rig(make_rig, tmp_path, limits=SLOW, **kwargs):
-    """gate on meter m, drain on meter n: both connected, the bench reading."""
-    roles = project(gate=("m:a", limits), drain=("n:a", limits))
-    rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles, **kwargs)
-    rig.connected("m", "n")
-    rig.wait_until(
-        lambda v: rig.role("drain").readings[0].value is not None,
-        what="the second reading",
-    )
-    return rig
-
-
-@pytest.fixture
-def borrow(make_rig, lend):
-    """`borrow(rig, roles)` lends and builds a runner on the loan; runners are closed
-    (the instruments stay) and every loan given back before the rigs close."""
-    runners = []
-
-    def take(rig, roles=BOTH, **settings):
-        loan = lend(rig, roles, expect=None)
-        runner = Runner(
-            [support.REPO / "plugins", support.PLUGINS],
-            loan.bench,
-            on_event=lambda event: event.run and loan.expect(event.run),
-            instruments=loan.instruments,
-            settings=RunSettings(env=support.ENV, **settings),
-        )
-        runners.append(runner)
-        return loan, runner
-
-    yield take
-    for runner in runners:
-        runner.close()
-
-
-def wait_for_voltage(tmp_path, name="m"):
-    until(
-        lambda: any(volts for _, volts in filemeter.voltages(tmp_path / name)),
-        "the experiment to set a voltage",
-    )
-
-
-def back_to_normal(
-    rig, loan, runner, result, *, same_pids, calls_=None, names=("m", "n")
-):
-    """What every ending owes the bench: the instruments connected, the bench reading."""
-    runner.close()  # a borrowed runner leaves them open
-    for name in names:
-        until(
-            lambda: rig.instrument_view(name).state == "connected", f"{name} connected"
-        )
-    loan.give_back(result)
-    until(lambda: not rig.view().lent, "the loan to end")
-    for role in BOTH:
-        rig.wait_until(
-            lambda v, role=role: rig.role(role).readings[0].value is not None,
-            what=f"the bench to read {role} again",
-        )
-    if same_pids is not None:
-        assert rig.live.pids() == same_pids
-    if calls_ is not None:
-        assert calls_ == []
+pytestmark = pytest.mark.usefixtures("short_waits")
 
 
 # 1. a run through a loan
@@ -228,13 +129,6 @@ def end_experiment_killed(rig, tmp_path, runner, token_):
     found = support.processes_with(token_) or []
     for pid in [p for p in found if p not in drivers and p != os.getpid()]:
         support.kill(pid)
-    return runner.wait(WAIT)
-
-
-def end_driver_killed(rig, tmp_path, runner, token_):
-    runner.start(exp("sweep"), LONG)
-    wait_for_voltage(tmp_path)
-    support.kill(rig.live.pids()[0])
     return runner.wait(WAIT)
 
 
@@ -422,7 +316,7 @@ def test_the_run_record_says_which_instruments_are_simulated(
         simulated=True,
         waits=support.Waits("real"),
     ).open()
-    lending.connected(rig, "sim", "m")
+    connected(rig, "sim", "m")
     loan, runner = borrow(rig)
     assert loan.simulated == frozenset({"sim"})
     runner.start(
@@ -478,10 +372,9 @@ def test_a_borrowing_runner_never_connects_and_names_an_instrument_not_connected
 
 
 def test_a_runner_without_instruments_still_records_simulated(tmp_path, token):
-    runner_tests = load("test_runner_for_lend", HERE / "test_runner.py")
     runner = Runner(
         [support.PLUGINS],
-        bench.parse(runner_tests.bench_data(tmp_path)),
+        bench.parse(bench_data(tmp_path)),
         settings=RunSettings(env=support.ENV),
     )
     try:

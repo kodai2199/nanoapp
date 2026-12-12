@@ -1,137 +1,22 @@
 """M8 4a: an analysis run end to end through a real worker process, no bench."""
 
-import importlib.util
 import json
-import threading
 import time
-from pathlib import Path
 
 import pytest
 
-from nanoapp_core import analyses, instruments, samples, table
-from nanoapp_core import runner as runner_module
-from nanoapp_core.bench import Bench
+from nanoapp_core import analyses, samples, table
 from nanoapp_core.datafolder import DataFolder
 from nanoapp_core.record import Inputs, read_record
-from nanoapp_core.runner import Runner, RunSettings
+from nanoapp_core.runner import RunSettings
 from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
 from nanoapp_core.worker import WorkerProcess
 
+from core_support import analyses as support
+from core_support.analyses import make_run, sweep
 
-def load(name, filename):
-    spec = importlib.util.spec_from_file_location(
-        name, Path(__file__).with_name(filename)
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-support = load("analyses_support", "analyses_support.py")
-rigs = load("roles_rig_for_analyses", "roles_rig.py")
-make_run, sweep = support.make_run, support.sweep
-MEAN = "means:means:mean"
-FET = {"vg": "V", "ids": "A", "elapsed": "s"}
-WAIT = support.WAIT
-
-
-class Rig:
-    """A runner with no bench, its events, and the worker processes it started."""
-
-    def __init__(self, pids):
-        self.events = []
-        self.pids = pids
-        self.cond = threading.Condition()
-        self.runner = Runner(
-            [support.TEST_PLUGINS],
-            Bench({}, {}),
-            on_event=self.on_event,
-            settings=RunSettings(env=support.ENV, stop_grace=2.0),
-        )
-
-    def on_event(self, event):
-        with self.cond:
-            self.events.append(event)
-            self.cond.notify_all()
-
-    def wait_for(self, predicate, timeout=WAIT):
-        with self.cond:
-            return self.cond.wait_for(lambda: predicate(list(self.events)), timeout)
-
-    def points(self):
-        with self.cond:
-            return [
-                p for e in self.events if e.kind == "points" for p in e.data["points"]
-            ]
-
-    def finish(self, timeout=WAIT):
-        result = self.runner.wait(timeout)
-        assert result is not None, "the analysis did not end"
-        return result
-
-
-@pytest.fixture
-def rig(monkeypatch):
-    rigs_made, pids = [], []
-
-    class Recorded(WorkerProcess):
-        def start(self, hello_timeout=20.0):
-            try:
-                return super().start(hello_timeout)
-            finally:
-                if self.pid is not None:
-                    pids.append((self.name, self.pid))
-
-    monkeypatch.setattr(runner_module, "WorkerProcess", Recorded)
-    monkeypatch.setattr(instruments, "WorkerProcess", Recorded)
-
-    def make():
-        found = Rig(pids)
-        rigs_made.append(found)
-        return found
-
-    yield make
-    for each in rigs_made:
-        each.runner.close()
-    deadline = time.monotonic() + WAIT
-    for _, pid in pids:
-        while rigs.alive(pid):
-            assert time.monotonic() < deadline, "a worker process is still running"
-            time.sleep(0.02)
-
-
-@pytest.fixture
-def data(tmp_path):
-    return tmp_path / "data"
-
-
-@pytest.fixture
-def project(data):
-    return data / "giulio" / "Graphene"
-
-
-@pytest.fixture
-def runs(project):
-    a = make_run(
-        project,
-        "run-a",
-        sweep(4, scale=2.0),
-        FET,
-        run="a",
-        name="Sweep A",
-        sample="chip 4",
-    )
-    b = make_run(
-        project,
-        "run-b",
-        sweep(4, scale=4.0),
-        FET,
-        run="b",
-        name="Sweep B",
-        sample="chip 4",
-    )
-    return a, b
+from core_support.analyses_run import FET, MEAN
 
 
 def run_to_the_end(rig, ref, folders, params=None, **kwargs):

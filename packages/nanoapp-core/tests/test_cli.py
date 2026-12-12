@@ -1,7 +1,6 @@
 """``python -m nanoapp_core``: plugins, bench and run, as a user starts them."""
 
 import csv
-import importlib.util
 import json
 import os
 import signal
@@ -9,7 +8,6 @@ import subprocess
 import sys
 import threading
 import time
-import uuid
 from pathlib import Path
 
 import pytest
@@ -26,48 +24,20 @@ from nanoapp_core.record import RUN_FILE
 from nanoapp_core.jsonio import read_json
 from nanoapp_core.runstate import RunState, RunResult
 
-HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]
-PLUGINS = HERE / "plugins"
-WAIT = 120.0
-LIMITS = {"max_voltage": 10, "max_step": 0.5}
-SLOW = {"max_voltage": 30, "max_step": 0.1, "step_delay": 0.02}
+from core_support import filemeter
 
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-filemeter = load("filemeter_cli", HERE / "filemeter.py")
-
-
-support = load("live_support_cli", HERE / "live_support.py")
-
-
-def _processes_with(token):
-    """The pids whose environment holds ``token`` (see ``live_support.processes_with``)."""
-    return support.processes_with(token)
-
-
-@pytest.fixture
-def token():
-    """Marks every process a test starts; none may be left when the test ends."""
-    value = f"NANOAPP_CLI_TEST_{uuid.uuid4().hex}"
-    yield value
-    deadline = time.monotonic() + 10
-    left = _processes_with(value)
-    while left and time.monotonic() < deadline:
-        time.sleep(0.1)
-        left = _processes_with(value)
-    assert not left, f"processes left running: {left}"
-
-
-@pytest.fixture
-def env(token):
-    return {**os.environ, "UV_OFFLINE": "1", token: "1"}
+from core_support.cli_rig import (
+    LIMITS,
+    WAIT,
+    cli_run,
+    common,
+    instrument,
+    save_args,
+    spawn,
+    write_bench,
+)
+from core_support.live import PLUGINS, REPO
+from core_support.runner import SLOW
 
 
 def _sigint_default():
@@ -82,55 +52,6 @@ def _sigint_default():
 
 # `preexec_fn` is refused on Windows; the tests that send SIGINT are POSIX only anyway
 SIGINT_DEFAULT = {"preexec_fn": _sigint_default} if os.name == "posix" else {}
-
-
-def spawn(env, *args, cwd=None, **kwargs):
-    return subprocess.Popen(
-        [sys.executable, "-m", "nanoapp_core", *map(str, args)],
-        env=env,
-        cwd=cwd,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        encoding="utf-8",
-        **kwargs,
-    )
-
-
-def cli_run(env, *args, cwd=None):
-    proc = spawn(env, *args, cwd=cwd)
-    try:
-        out, err = proc.communicate(timeout=WAIT)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        out, err = proc.communicate()
-        pytest.fail(f"the command did not end in time\n{out}\n{err}")
-    return proc.returncode, out, err
-
-
-def toml_text(value):
-    return json.dumps(value)  # a JSON string is a TOML basic string
-
-
-def instrument(tmp_path, name, limits=LIMITS, **keys):
-    address = tmp_path / name
-    keys = {"check_every": 0, "connect_timeout": 5, **keys}
-    lines = [
-        f"[instruments.{name}]",
-        'plugin = "file-source-meter"',
-        f"address = {toml_text(str(address))}",
-        *(f"{key} = {value}" for key, value in keys.items()),
-        f"[instruments.{name}.limits]",
-        *(f"{key} = {value}" for key, value in limits.items()),
-    ]
-    return "\n".join(lines) + "\n"
-
-
-def write_bench(tmp_path, limits=LIMITS, extra=""):
-    roles = '[roles]\ngate = "m:a"\ndrain = "m:b"\n'
-    path = tmp_path / "bench.toml"
-    path.write_text(instrument(tmp_path, "m", limits) + extra + roles, encoding="utf-8")
-    return path
 
 
 def rows(out):
@@ -308,10 +229,6 @@ def test_run_prints_the_header_and_the_rows_and_ends_at_zero_volts(env, tmp_path
     assert "done: 5 points" in err
     assert "run: done" in err
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
-
-
-def common(bench):
-    return ("--bench", bench, "--plugins", PLUGINS)
 
 
 def test_run_set_changes_the_number_of_rows(env, tmp_path):
@@ -806,10 +723,6 @@ def test_the_exit_code_follows_how_the_run_ended(capsys, state, safe, expected):
 # saving, runs, show and export (M3)
 
 SWEEP = "scenarios:scenarios:sweep"
-
-
-def save_args(tmp_path, *more):
-    return ("--data", tmp_path / "data", "--user", "Giulio", "--project", "FETs", *more)
 
 
 def saved_run(env, tmp_path, *more):

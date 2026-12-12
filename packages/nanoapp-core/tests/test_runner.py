@@ -1,228 +1,42 @@
 """One run of an experiment through real worker processes: the runner."""
 
-import importlib.util
 import json
 import os
 import signal
 import subprocess
 import sys
-import threading
 import time
-from pathlib import Path
 
 import pytest
 
-from nanoapp_core import bench, instruments, runner as runner_module
+from nanoapp_core import bench
 from nanoapp_core.runstate import RunState
 from nanoapp_core.runner import Event, Runner, RunSettings
 from nanoapp_core.errors import Refused
-from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk import testing
 
-HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]
-PLUGINS = HERE / "plugins"
-REAL_PLUGINS = REPO / "plugins"
-WAIT = 10.0
-ENV = {"offline": True, "python": sys.executable}
-LIMITS = {"max_voltage": 10, "max_step": 0.5}
-SLOW = {"max_voltage": 30, "max_step": 0.1, "step_delay": 0.02}
-ROLES = {"gate": "m:a", "drain": "m:b", "inst": "m"}
+from core_support import filemeter
+from core_support.modules import load_plugin_file
+from core_support.runner import (
+    ENV,
+    LIMITS,
+    PLUGINS,
+    REAL_PLUGINS,
+    SLOW,
+    WAIT,
+    alive,
+    bench_data,
+    exp,
+    steps_within,
+)
 
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-filemeter = load("filemeter", HERE / "filemeter.py")
-scenarios = load("scenarios_inprocess", PLUGINS / "scenarios" / "scenarios.py")
-file_driver = load(
+scenarios = load_plugin_file(
+    "scenarios_inprocess", PLUGINS / "scenarios" / "scenarios.py"
+)
+file_driver = load_plugin_file(
     "file_source_meter_inprocess",
     PLUGINS / "file-source-meter" / "file_source_meter.py",
 )
-
-
-def alive(pid):
-    if sys.platform == "win32":
-        import ctypes
-
-        kernel = ctypes.windll.kernel32
-        handle = kernel.OpenProcess(0x1000, False, pid)  # query limited information
-        if not handle:
-            return False
-        code = ctypes.c_ulong()
-        kernel.GetExitCodeProcess(handle, ctypes.byref(code))
-        kernel.CloseHandle(handle)
-        return code.value == 259  # STILL_ACTIVE
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
-def bench_data(tmp_path, limits=LIMITS, roles=None, extra=None, **instrument):
-    meter = {
-        "plugin": "file-source-meter",
-        "address": str(tmp_path / "m"),
-        "connect_timeout": 5,
-        "check_every": 0,
-        "limits": limits,
-        **instrument,
-    }
-    return {
-        "instruments": {"m": meter, **(extra or {})},
-        "roles": ROLES if roles is None else roles,
-    }
-
-
-class Rig:
-    """A runner over file meters, recording every event."""
-
-    def __init__(self, data, pids, folders=(PLUGINS,), hook=None, **settings):
-        self.events = []
-        self._hook = hook
-        self.pids = pids
-        self._cond = threading.Condition()
-        self.runner = Runner(
-            list(folders),
-            bench.parse(data),
-            on_event=self._on_event,
-            settings=RunSettings(env={**ENV, **settings.pop("env", {})}, **settings),
-        )
-
-    def _on_event(self, event):
-        with self._cond:
-            self.events.append(event)
-            self._cond.notify_all()
-        if self._hook is not None:
-            self._hook(event)
-
-    def wait_for(self, predicate, timeout=WAIT):
-        with self._cond:
-            return self._cond.wait_for(lambda: predicate(list(self.events)), timeout)
-
-    def wait_event(self, kind, timeout=WAIT, **data):
-        def found(events):
-            return any(matches(e, kind, data) for e in events)
-
-        assert self.wait_for(found, timeout), f"no {kind} event {data}"
-        with self._cond:
-            return next(e for e in self.events if matches(e, kind, data))
-
-    def of_kind(self, kind):
-        with self._cond:
-            return [e for e in self.events if e.kind == kind]
-
-    def points(self):
-        """The points as dev mode gives them: without the ``elapsed`` the SDK adds."""
-        return [
-            {k: v for k, v in p.items() if k != "elapsed"}
-            for e in self.of_kind("points")
-            for p in e.data["points"]
-        ]
-
-    def states(self, run=None):
-        return [
-            e.data["state"] for e in self.of_kind("run") if run is None or e.run == run
-        ]
-
-    def logs(self, source=None):
-        return [
-            e.data["text"]
-            for e in self.of_kind("log")
-            if source is None or e.data["source"] == source
-        ]
-
-    def count_points(self):
-        return len(self.points())
-
-    def wait_final(self, run=None, timeout=WAIT):
-        """Wait until the listener has been given the run's final state: the runner
-        delivers events on its own thread, so a run can be over (`wait()` returns, a
-        failed `start()` raises) before the last event has reached `events`."""
-
-        def final(events):
-            return any(
-                e.kind == "run"
-                and e.data["state"] in ("done", "aborted", "failed")
-                and (run is None or e.run == run)
-                for e in events
-            )
-
-        assert self.wait_for(final, timeout), "the final run event was not delivered"
-
-    def finish(self, timeout=20.0, final_event=True):
-        """The run's result, once its final event has been delivered too (not for a run
-        whose state machine was broken on purpose: it says no final state)."""
-        result = self.runner.wait(timeout)
-        assert result is not None, "the run did not end"
-        if final_event:
-            self.wait_final(result.run)  # in order: all earlier events are in too
-        return result
-
-    def run(self, experiment, params=None, **kwargs):
-        self.runner.start(experiment, params, **kwargs)
-        return self.finish()
-
-    def experiment_pids(self):
-        return [pid for name, pid in self.pids if name == "experiment"]
-
-
-def matches(event, kind, data):
-    return event.kind == kind and all(
-        event.data.get(key) == value for key, value in data.items()
-    )
-
-
-@pytest.fixture
-def make(tmp_path, monkeypatch):
-    rigs, pids = [], []
-
-    class Recorded(WorkerProcess):
-        """Tell the pid of every worker started."""
-
-        def start(self, hello_timeout=20.0):
-            try:
-                return super().start(hello_timeout)
-            finally:
-                if self.pid is not None:
-                    pids.append((self.name, self.pid))
-
-    monkeypatch.setattr(runner_module, "WorkerProcess", Recorded)
-    monkeypatch.setattr(instruments, "WorkerProcess", Recorded)
-
-    def build(data=None, **kwargs):
-        rig = Rig(bench_data(tmp_path) if data is None else data, pids, **kwargs)
-        rigs.append(rig)
-        return rig
-
-    yield build
-    for rig in rigs:
-        rig.runner.close()
-    deadline = time.monotonic() + WAIT
-    for _, pid in pids:
-        while alive(pid):
-            assert time.monotonic() < deadline, "a worker process is still running"
-            time.sleep(0.02)
-
-
-def exp(name):
-    return f"scenarios:scenarios:{name}"
-
-
-def steps_within(voltages, largest):
-    last = {"a": 0.0, "b": 0.0}
-    for channel, volts in voltages:
-        if abs(volts - last[channel]) > largest + 1e-9:
-            return False
-        last[channel] = volts
-    return True
 
 
 # A. The same in one process and through workers
@@ -273,11 +87,11 @@ def test_the_same_in_one_process_and_through_workers(make, tmp_path, name):
 
 
 def test_the_transfer_curve_gives_the_points_of_the_in_process_run(make, tmp_path):
-    sim = load(
+    sim = load_plugin_file(
         "sim_source_meter_inprocess",
         REAL_PLUGINS / "sim-source-meter" / "sim_source_meter.py",
     )
-    curve = load(
+    curve = load_plugin_file(
         "transfer_curve_inprocess",
         REAL_PLUGINS / "transfer-curve" / "transfer_curve.py",
     )

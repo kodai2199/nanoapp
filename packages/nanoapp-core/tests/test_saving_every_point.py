@@ -4,7 +4,6 @@ A real runner saving a real run (the test experiment `ignores_stop` emits one po
 waits); 100,000 more points then arrive through the runner's own point path, in batches as
 the worker sends them. The run is stopped, its folder sealed and read back."""
 
-import importlib.util
 import time
 from pathlib import Path
 
@@ -12,27 +11,18 @@ from nanoapp_core import table
 from nanoapp_core.runstate import RunState
 from nanoapp_core.runner import SaveTo
 
+from core_support.crashes import bench, wait_gone
+from core_support.runner import exp
+
 HERE = Path(__file__).resolve().parent
 
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-helpers = load("test_runner_helpers_every_point", HERE / "test_runner.py")
-crashes = load("test_crashes_helpers_every_point", HERE / "test_crashes.py")
-exp = helpers.exp
-make = helpers.make  # the fixture: a Rig over real workers
 
 POINTS = 100_000
 BATCH = 1_000
 
 
 def test_every_point_of_a_long_run_reaches_the_saved_table_in_order(make, tmp_path):
-    rig = make(crashes.bench(tmp_path))
+    rig = make(bench(tmp_path))
     save = SaveTo(
         tmp_path / "data" / "Graphene FETs",
         user={"folder": "Giulio", "name": "Giulio"},
@@ -56,4 +46,4 @@ def test_every_point_of_a_long_run_reaches_the_saved_table_in_order(make, tmp_pa
     assert len(vg) == POINTS + 1
     assert vg[0] == 0.0 and vg[1] == 1.0 and vg[-1] == float(POINTS)  # first and last
     assert vg == [float(i) for i in range(POINTS + 1)]  # none lost, none out of order
-    crashes.wait_gone(rig.experiment_pids())
+    wait_gone(rig.experiment_pids())

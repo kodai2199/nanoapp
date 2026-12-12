@@ -24,5 +24,8 @@ def test_the_header_offers_the_experiments_while_a_role_only_one_needs_is_unboun
         screen.handle("header").property("subtitle")
         == "Bench ready. Next: choose an experiment."
     )
-    assert screen.handle("roles.need").property("text") == "monitor: only for Output curve."
+    assert (
+        screen.handle("roles.need").property("text")
+        == "monitor: only for Output curve."
+    )
     assert screen.shown.warnings == []

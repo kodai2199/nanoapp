@@ -72,7 +72,7 @@ def test_the_offers_are_read_again_once_the_core_lets_control_go(
 
 
 def card_status(screen: ExperimentsScreen) -> str:
-    names = [str(h.property("text")) for h in screen.items("experimentName")]
+    names = screen.card_texts("nameLabel")
     return screen.status(names.index("Resistance over time"))
 
 
@@ -82,12 +82,19 @@ def test_the_other_page_and_the_list_card_clear_at_once_after_the_release(
     other = other_while_ending(experiments_screen)
     screen = other.screen
     until(
-        lambda: screen.texts("startLine") == ["Finishing the last run: Transfer curve"],
+        lambda: (
+            other.texts_at("header.startLine")
+            == ["Finishing the last run: Transfer curve"]
+        ),
         what="the page to say the last run is finishing",
     )
     let_go(other)
-    until(lambda: screen.texts("startLine") == [], timeout=10, what="the page line")
-    screen.shown.click(screen.one("backButton"))
+    until(
+        lambda: other.texts_at("header.startLine") == [],
+        timeout=10,
+        what="the page line",
+    )
+    screen.shown.click(other.visible("header.backButton"))
     until(lambda: screen.cards() > 0, what="the list")
     until(lambda: card_status(screen) == "Ready", timeout=10, what="the card")
 
@@ -98,13 +105,16 @@ def test_the_line_of_a_run_being_finished_has_no_link_to_that_run(
     other = other_while_ending(experiments_screen)
     screen = other.screen
     until(
-        lambda: screen.texts("startLine") == ["Finishing the last run: Transfer curve"],
+        lambda: (
+            other.texts_at("header.startLine")
+            == ["Finishing the last run: Transfer curve"]
+        ),
         what="the page say last run finishing",
     )
-    assert not any(h.property("visible") for h in screen.items("startAction"))
-    screen.shown.click(screen.one("backButton"))
+    assert other.present("header.startAction") == []
+    screen.shown.click(other.visible("header.backButton"))
     until(lambda: screen.cards() > 0, what="the list")
-    names = [str(h.property("text")) for h in screen.items("experimentName")]
+    names = screen.card_texts("nameLabel")
     assert screen.action(names.index("Resistance over time")) == ""
 
 
@@ -157,13 +167,17 @@ def test_the_list_follows_the_page_when_a_read_was_out_as_the_core_let_go(
         experiments.reload()
         until(entered.is_set, what="the read out")
         let_go(other)
-        until(lambda: screen.texts("startLine") == [], timeout=10, what="the page line")
+        until(
+            lambda: other.texts_at("header.startLine") == [],
+            timeout=10,
+            what="the page line",
+        )
         until(
             lambda: codes(other) == [""],
             timeout=10,
             what="the offers, with the read out",
         )
-        screen.shown.click(screen.one("backButton"))
+        screen.shown.click(other.visible("header.backButton"))
         until(lambda: screen.cards() > 0, what="the list")
         until(lambda: card_status(screen) == "Ready", timeout=10, what="the card")
     finally:

@@ -1,10 +1,14 @@
-"""Setting a voltage by hand, stopping it, outputs to zero, and closing."""
+"""Setting a voltage by hand, stopping it, outputs to zero, the owner dying, and closing."""
 
 import importlib.util
+import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
+from nanoapp_core import bench
 from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.views import NotSafe
 
@@ -55,6 +59,21 @@ def finished(rig, role="gate"):
     return rig.wait_until(
         lambda v: rig.role(role).walk is None, what=f"the walk of {role} to end"
     )
+
+
+def bench_threads():
+    return {
+        t
+        for t in threading.enumerate()
+        if t.name.startswith(("livebench", "instruments-check", "search-"))
+    }
+
+
+def waits_for(predicate, what, timeout=support.WAIT):
+    deadline = time.monotonic() + timeout
+    while not predicate():
+        assert time.monotonic() < deadline, f"timed out waiting for {what}"
+        time.sleep(0.05)
 
 
 def test_from_zero_to_two_volts_in_half_volt_steps_and_nothing_else(make_rig, tmp_path):
@@ -345,3 +364,88 @@ def test_close_ends_a_walk_in_progress_at_zero(make_rig, tmp_path):
     rig.waits.release()
     assert rig.close() == ()
     assert support.filemeter.last(tmp_path / "m1")["a"] == 0.0
+
+
+def test_when_the_owner_is_killed_each_driver_brings_its_channel_to_zero(
+    tmp_path, token
+):
+    cfg, data = tmp_path / "cfg", tmp_path / "data"
+    bench.save_instruments(cfg / "instruments.toml", {"m1": instrument(tmp_path, "m1")})
+    bench.save_project(
+        data / "bench.toml", project(gate=("m1:a", FULL), drain=("m1:b", FULL))
+    )
+    owner = subprocess.Popen(
+        [
+            sys.executable,
+            str(HERE / "live_owner.py"),
+            str(cfg / "instruments.toml"),
+            str(data / "bench.toml"),
+            str(support.PLUGINS),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        stdin=subprocess.DEVNULL,
+    )
+    try:
+        line = owner.stdout.readline()
+        assert line.startswith("READY"), line + owner.stderr.read()
+        pids = [int(p) for p in line.split()[1:]]
+        assert len(pids) == 1 and support.alive(pids[0])
+        assert support.filemeter.last(tmp_path / "m1")["a"] == 2.0
+        support.kill(owner.pid)  # SIGKILL, or TerminateProcess on Windows
+        owner.wait(30)
+        waits_for(
+            lambda: support.filemeter.last(tmp_path / "m1")["a"] == 0.0,
+            "the driver to bring the channel to zero",
+        )
+        waits_for(lambda: not support.alive(pids[0]), "the driver's process to end")
+    finally:
+        owner.kill()
+        owner.wait(30)
+        owner.stdout.close()
+        owner.stderr.close()
+    sent = [v for c, v in support.filemeter.voltages(tmp_path / "m1") if c == "a"]
+    assert sent[-1] == 0.0 and 2.0 in sent
+
+
+def test_after_close_no_thread_and_no_worker_of_the_bench_is_left(make_rig, tmp_path):
+    before = bench_threads()
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
+        roles=project(gate=("m1:a", FULL), drain=("m2:a", FULL)),
+    )
+    rig.open()
+    rig.connected("m1", "m2")
+    rig.live.search()
+    rig.live.set("gate", "1")
+    pids = rig.live.pids()
+    assert len(pids) == 2 and bench_threads() - before
+    rig.close()
+    assert bench_threads() - before == set()
+    waits_for(lambda: not any(support.alive(p) for p in pids), "the workers to end")
+    assert rig.live.pids() == []
+
+
+def test_closing_in_the_middle_of_a_search_leaves_no_search_behind(make_rig, tmp_path):
+    before = bench_threads()
+    rig = make_rig(simulated=True).open()
+    rig.live.search()
+    assert rig.close() == ()
+    assert bench_threads() - before == set()
+    assert not rig.view().search.searching
+
+
+def test_on_change_is_never_called_after_close_returns(make_rig, tmp_path):
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m1")],
+        roles=project(gate=("m1:a", FULL)),
+        waits=support.Waits(ticks="none"),
+    ).open()
+    rig.connected("m1")
+    rig.close()
+    ended = time.monotonic()
+    count = len(rig.changes.calls)
+    time.sleep(0.4)
+    assert len(rig.changes.calls) == count
+    assert all(at <= ended for at, _ in rig.changes.calls)

@@ -9,13 +9,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QMetaObject, QObject, Qt, QUrl
+from PySide6.QtCore import QMetaObject, Qt, QUrl
 
 from tools.fakes import run as run_fake
 from tests.bridges_support import until
 from tests.harness.page import form_offer, open_page, PageScreen
 from tests.harness.experiments import ExperimentsScreen, Make, offer
-from tests.harness.items import checked_object, Handle
+from tests.harness.items import Handle
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -70,11 +70,27 @@ def opened(make: Make, shown: Any = GROUPED) -> tuple[ExperimentsScreen, PageScr
 
 
 def labels(page: PageScreen) -> list[str]:
-    return page.texts("parameterLabel")
+    return page.parameter_texts("label")
+
+
+def groups(page: PageScreen) -> list[Handle]:
+    return page.handle("paramsCard.groupViews").all()
+
+
+def toggles(page: PageScreen) -> list[Handle]:
+    """The shown fold buttons of the groups, in order."""
+    found = [group.part("headingRow.toggle") for group in groups(page)]
+    return [h for h in found if h.shown()]
+
+
+def headings(page: PageScreen) -> list[Handle]:
+    """The shown headings of the groups, in order."""
+    found = [group.part("heading") for group in groups(page)]
+    return [h for h in found if h.shown()]
 
 
 def toggle(page: PageScreen, index: int) -> Any:
-    return page.screen.items("groupToggle")[index]
+    return toggles(page)[index]
 
 
 def drawn(page: PageScreen) -> None:
@@ -85,7 +101,7 @@ def drawn(page: PageScreen) -> None:
 
 def folded(page: PageScreen) -> list[str]:
     """The toggles' texts: what each group offers (`Show more` while folded)."""
-    return page.texts("groupToggle")
+    return [str(h.property("text")) for h in toggles(page)]
 
 
 def toggled(page: PageScreen, texts: list[str]) -> None:
@@ -100,14 +116,13 @@ def test_ungrouped_parameters_come_first_then_each_group_under_its_heading(
     experiments_screen: Make,
 ) -> None:
     _, page = opened(experiments_screen)
-    assert page.texts("groupHeading") == ["Reference", "Timing"]
+    assert [str(h.property("text")) for h in headings(page)] == ["Reference", "Timing"]
     # `value` is hidden by its `when`; Timing is folded
     assert labels(page) == ["Axis", "Start", "Shape", "Frequency", "Harmonic"]
     assert folded(page) == ["Show less", "Show more"]
     # headings sit between their own fields, in order
-    headings = page.screen.items("groupHeading")
     inputs = page.inputs()
-    heading_y = [h.item().mapToScene(h.item().position()).y() for h in headings]
+    heading_y = [h.item().mapToScene(h.item().position()).y() for h in headings(page)]
     input_y = [i.item().mapToScene(i.item().position()).y() for i in inputs]
     assert input_y[2] < heading_y[0] < input_y[3] <= input_y[4] < heading_y[1]
 
@@ -181,7 +196,7 @@ def test_a_problem_in_a_folded_group_unfolds_it(experiments_screen: Make) -> Non
     page.run.setValue("tau", "-1")  # a value typed into a field now out of sight
     until(lambda: "tau" in page.run.problems, what="the problem")
     toggled(page, ["Show less", "Show less"])
-    assert page.texts("errorLine") == ["at least 0 s"]
+    assert page.parameter_texts("errorLine") == ["at least 0 s"]
     # the person folds it again, the problem still there: it stays folded
     screen.click(toggle(page, 1))
     toggled(page, ["Show less", "Show more"])
@@ -189,7 +204,7 @@ def test_a_problem_in_a_folded_group_unfolds_it(experiments_screen: Make) -> Non
     page.run.setValue("wait", "-2")
     until(lambda: "wait" in page.run.problems, what="the second problem")
     toggled(page, ["Show less", "Show less"])
-    assert page.texts("errorLine") == ["at least 0 s", "at least 0 s"]
+    assert page.parameter_texts("errorLine") == ["at least 0 s", "at least 0 s"]
 
 
 def test_a_group_the_person_folded_stays_folded_while_the_wrong_fields_stay_the_same(
@@ -223,7 +238,7 @@ def test_a_field_its_when_hides_is_not_shown_and_the_ones_after_it_close_up(
     assert "value" in page.run.hidden and "start" not in page.run.hidden
     assert "Value" not in labels(page) and "Start" in labels(page)
     # no gap: the cells are the three of the loose fields and the two of Reference
-    assert len(screen.items("runParameter")) == 5
+    assert len([f for f in page.fields() if f.shown()]) == 5
     assert [str(i.property("text")) for i in page.inputs()[1:2]] == ["0"]
 
 
@@ -349,18 +364,30 @@ def file_page(make: Make) -> tuple[ExperimentsScreen, PageScreen]:
     return opened(make, FILES)
 
 
-def dialog_of(screen: ExperimentsScreen) -> Handle:
-    """The file dialog, a QObject below the field (a handle: found afresh on every use)."""
-    return Handle.below(
-        screen.one("fileField"),
-        "the file dialog",
-        lambda root: root.findChild(QObject, "fileDialog"),
-        checked_object,
-    )
+def field(page: PageScreen) -> Handle:
+    """The one file field of the form (a handle: found afresh on every use)."""
+    found = [f.part("fileField") for f in page.fields()]
+    found = [h for h in found if h.exists()]
+    assert len(found) == 1, f"{len(found)} file fields"
+    assert found[0].shown()
+    return found[0]
 
 
-def field(page: PageScreen) -> Any:
-    return page.screen.one("fileField")
+def dialog_of(page: PageScreen) -> Handle:
+    """The file dialog, QObject of the field (a handle: found afresh on every use)."""
+    return field(page).part("dialog")
+
+
+def file_says(page: PageScreen, part: str) -> str:
+    """What the shown `part` of the file field (`fileName`, `fileSize`, `fileChanged`) says."""
+    found = field(page).part(part)
+    assert found.shown(), part
+    return str(found.property("text"))
+
+
+def read_again(page: PageScreen) -> Handle:
+    """The "Read again" button of the file field (it may not be shown)."""
+    return field(page).part("readAgainButton")
 
 
 def test_the_file_field_asks_for_a_file_and_chooses_one_through_its_dialog(
@@ -368,26 +395,26 @@ def test_the_file_field_asks_for_a_file_and_chooses_one_through_its_dialog(
 ) -> None:
     screen, page = file_page(experiments_screen)
     assert page.inputs()[0].property("text") == "Choose\u2026"
-    assert page.text("fileName") == "No file chosen"
+    assert file_says(page, "fileName") == "No file chosen"
     # the dialog's accepted signal, with the file it holds (a file: URL), in place of the dialog
-    dialog = dialog_of(screen)
+    dialog = dialog_of(page)
     assert dialog.setProperty("selectedFile", QUrl.fromLocalFile(str(csv(tmp_path))))
     assert QMetaObject.invokeMethod(dialog.item(), "accepted")
     until(lambda: "table" in page.run.files, what="the file read")
     screen.shown.settle()
     entry = page.run.files["table"]
     assert entry["name"] == "gate-pulses.csv" and entry["size"] == 7
-    assert page.text("fileName") == "gate-pulses.csv"
-    assert page.text("fileSize") == "7 bytes"
-    assert page.texts("errorLine") == []
-    assert screen.items("readAgainButton") == []
+    assert file_says(page, "fileName") == "gate-pulses.csv"
+    assert file_says(page, "fileSize") == "7 bytes"
+    assert page.parameter_texts("errorLine") == []
+    assert not read_again(page).shown()
 
 
 def test_the_file_field_filters_the_dialog_by_the_suffixes(
     experiments_screen: Make,
 ) -> None:
-    screen, _ = file_page(experiments_screen)
-    dialog = dialog_of(screen)
+    _, page = file_page(experiments_screen)
+    dialog = dialog_of(page)
     assert list(dialog.property("nameFilters")) == ["Files (*.csv)"]
 
 
@@ -396,7 +423,7 @@ def test_choose_opens_the_dialog_by_mouse_and_by_key(
     experiments_screen: Make, how: str
 ) -> None:
     screen, page = file_page(experiments_screen)
-    dialog = dialog_of(screen)
+    dialog = dialog_of(page)
     assert dialog.property("visible") is False
     button = page.inputs()[0]
     if how == "mouse":
@@ -425,15 +452,15 @@ def test_a_chosen_file_that_changed_on_disk_says_so_and_can_be_read_again(
     page.run._edit.files.moved(form)
     until(lambda: page.run.files["table"]["changed"] is True, what="changed")
     screen.shown.settle()
-    assert page.text("fileChanged") == "gate-pulses.csv changed on disk"
-    assert screen.one("readAgainButton").property("text") == "Read again"
+    assert file_says(page, "fileChanged") == "gate-pulses.csv changed on disk"
+    assert read_again(page).property("text") == "Read again"
     # the message and the button read one under the other, with no separator between
-    message, button = screen.one("fileChanged"), screen.one("readAgainButton")
+    message, button = field(page).part("fileChanged"), read_again(page)
     assert button.rect_in(message).y() >= message.property("height")
     # a button the way the app draws one (outlined), its box flush with the message's text
     assert button.property("variant") == "plain"
     assert button.rect_in(message).x() == pytest.approx(0)
-    screen.click(screen.one("readAgainButton"))
+    screen.click(read_again(page))
     until(
         lambda: (
             page.run.files["table"]["changed"] is False
@@ -444,7 +471,7 @@ def test_a_chosen_file_that_changed_on_disk_says_so_and_can_be_read_again(
         what="read again",
     )
     screen.shown.settle()
-    assert screen.items("readAgainButton") == [] and screen.items("fileChanged") == []
+    assert not read_again(page).shown() and not field(page).part("fileChanged").shown()
 
 
 def test_read_again_by_keys(experiments_screen: Make, tmp_path: Path) -> None:
@@ -455,7 +482,7 @@ def test_read_again_by_keys(experiments_screen: Make, tmp_path: Path) -> None:
     page.run._edit.files.moved(page.run._form)
     until(lambda: page.run.files["table"]["changed"] is True, what="changed")
     screen.shown.settle()
-    screen.focus_on(screen.one("readAgainButton"))
+    screen.focus_on(read_again(page))
     screen.shown.key(Qt.Key.Key_Return)
     until(lambda: page.run.files["table"]["changed"] is False, what="read again")
 
@@ -491,7 +518,7 @@ def test_every_file_problem_has_its_sentence_under_the_field(
         what="the problem",
     )
     screen.shown.settle()
-    assert page.texts("errorLine") == [sentence]
+    assert page.parameter_texts("errorLine") == [sentence]
 
 
 @pytest.mark.parametrize(
@@ -518,8 +545,8 @@ def test_a_refused_pick_shows_its_reason_and_the_field_asks_again(
     screen.shown.settle()
     # the file before is let go: the field asks again, with the reason under it
     assert "table" not in page.run.files
-    assert page.text("fileName") == "No file chosen"
-    errors = page.texts("errorLine")
+    assert file_says(page, "fileName") == "No file chosen"
+    errors = page.parameter_texts("errorLine")
     assert len(errors) == 1 and errors[0].startswith(sentence)
 
 

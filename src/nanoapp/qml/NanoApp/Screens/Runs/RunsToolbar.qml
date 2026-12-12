@@ -21,6 +21,8 @@ ColumnLayout {
     readonly property alias header: header
     readonly property alias find: find
     readonly property alias exportButton: exportButton
+    readonly property alias compareButton: compareButton
+    readonly property alias mainButton: mainButton
     readonly property alias scopeSwitch: scopeSwitch
 
     signal goTo(string section)
@@ -48,7 +50,6 @@ ColumnLayout {
 
         AppButton {
             id: exportButton
-            objectName: "exportListButton"
             text: qsTr("Export the list")
             iconName: "external-link"
             large: true

@@ -72,7 +72,7 @@ To test a failure, build a fake on `SimSourceMeter`. In `test_a_reading_is_recor
 
 Tests run in real time: `run.sleep` and `step_delay` really wait, and the SDK cannot speed the clock up.
 Pass short values through `params`, as `params={"settle": 0, "points": 5}`, and leave `step_delay` out unless
-the test is about it. The fuller IV curve of [Stop, Pause and time](pacing.md#iv-curve) has a `settle` of 0.02 s, so a test of it passes `settle=0`.
+the test is about it. The output curve of [Stop, Pause and time](pacing.md#sweep) has a `settle` of 0.02 s, so a test of it passes `settle=0`.
 
 `elapsed`, the column NanoApp adds in the app, is not in `result.points`; do not assert on it.
 

@@ -236,7 +236,6 @@ def test_the_build_writes_three_wheel_lines_and_the_wheels_carry_plugins_and_gui
     assert "nanoapp/guide/en/index.html" in files
     for plugin in (
         "fet-analyses",
-        "iv-curve",
         "output-curve",
         "sim-lock-in",
         "sim-source-meter",
@@ -351,7 +350,6 @@ def test_sh_installs_the_built_wheels_and_a_second_run_repairs(
     found = json.loads(seen.stdout)
     assert found["plugins"] == [
         "fet-analyses",
-        "iv-curve",
         "output-curve",
         "sim-lock-in",
         "sim-source-meter",

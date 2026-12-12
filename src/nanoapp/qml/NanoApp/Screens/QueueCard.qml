@@ -15,7 +15,7 @@ AppCard {
     spacing: Theme.space3
     actions: [
         AppTag {
-            objectName: "queueCount"
+            id: countTag
                 text: qsTr("%n waiting", "", Queue.waiting)
                 tone: "neutral"
         }
@@ -32,6 +32,15 @@ AppCard {
     property bool inside: false
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     readonly property alias list: scroller
+    readonly property alias countTag: countTag
+    readonly property alias heldBlock: heldBlock
+    readonly property alias heldText: heldText
+    readonly property alias heldLines: heldLines
+    readonly property alias continueButton: continueButton
+    readonly property alias clearButton: clearButton
+    readonly property alias rows: repeater
+    readonly property alias runQueueButton: runQueueButton
+    readonly property alias clearDialog: clearDialog
     readonly property bool held: Queue.held.code !== undefined
     // The open experiment's declared parameters, for the words of a hold.
     property var parameters: []
@@ -144,13 +153,14 @@ AppCard {
 
     // Why the queue waits, in amber, and the two ways on.
     ColumnLayout {
-        objectName: "queueHeld"
+        id: heldBlock
         visible: root.held
         spacing: Theme.space2
         Layout.fillWidth: true
         Layout.minimumWidth: 0
 
         AppLabel {
+            id: heldText
             objectName: "queueHeldText"
             text: root.held ? ExperimentWords.heldText(Queue.held, root.parameters) : ""
             color: root.held && ExperimentWords.heldTone(Queue.held.code) === "danger" ? Theme.danger : Theme.warning
@@ -160,10 +170,12 @@ AppCard {
         }
         // What a changed summary differs by, line by line (only for `confirm-changed`).
         Repeater {
+            id: heldLines
             model: root.held ? ExperimentWords.changedLines(Queue.held) : []
 
             AppLabel {
                 required property string modelData
+                id: heldLine
                 objectName: "queueHeldLine"
                 text: modelData
                 textFormat: Text.PlainText // plugin's words, not markup
@@ -180,6 +192,7 @@ AppCard {
             Layout.minimumWidth: 0
 
             AppButton {
+                id: continueButton
                 objectName: "continueButton"
                 text: qsTr("Continue")
                 variant: root.held ? ExperimentWords.heldContinueVariant(Queue.held.code) : "plain"
@@ -187,7 +200,6 @@ AppCard {
             }
             AppButton {
                 id: clearButton
-                objectName: "clearQueueButton"
                 text: qsTr("Clear the queue")
                 onClicked: root.askClear()
             }
@@ -196,7 +208,6 @@ AppCard {
 
     AppScroller {
         id: scroller
-        objectName: "queueList"
         visible: root.entries.length > 0
         contentHeight: rows.implicitHeight
         Layout.fillWidth: true
@@ -220,7 +231,9 @@ AppCard {
                     id: slot
                     required property var modelData
                     required property int index
-                    readonly property bool hold: slot.modelData.kind === "hold"
+                    // the row or hold point this slot holds
+            readonly property Item row: slot.item as Item
+            readonly property bool hold: slot.modelData.kind === "hold"
                     sourceComponent: slot.hold ? holdPoint : runRow
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
@@ -229,7 +242,6 @@ AppCard {
                         id: runRow
                         AppQueueRow {
                             id: row
-                            objectName: "queueRow"
                             onMoveRequested: by => Queue.move(slot.modelData.id, by)
                             onRemoveRequested: Queue.remove(slot.modelData.id)
                             onEditRequested: Queue.edit(slot.modelData.id)
@@ -250,7 +262,6 @@ AppCard {
                         id: holdPoint
                         AppQueueHold {
                             id: point
-                            objectName: "queueHold"
                             onMoveRequested: by => Queue.move(slot.modelData.id, by)
                             onRemoveRequested: Queue.remove(slot.modelData.id)
                             activeFocusOnTab: slot.index === root.tabIndex
@@ -263,6 +274,7 @@ AppCard {
         }
     }
     AppButton {
+        id: runQueueButton
         objectName: "runQueueButton"
         visible: !Queue.on && !Run.busy && Queue.waiting > 0
         text: qsTr("Run the queue")
@@ -274,7 +286,6 @@ AppCard {
 
     AppConfirmDialog {
         id: clearDialog
-        objectName: "clearQueueDialog"
         spacing: Theme.space3
     title: qsTr("Clear the queue?")
         message: qsTr("%n run(s) waiting will be dropped.", "", Queue.waiting)

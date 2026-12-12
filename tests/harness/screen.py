@@ -171,6 +171,12 @@ class Screen:
         assert found.shown(), f"{path!r} is not shown"
         return found
 
+    def present(self, path: str) -> list[Handle]:
+        """`[handle]` when the item at `path` (see `handle`) is shown now, else `[]`: what a
+        test about to say "it is there" or "it is gone" reads."""
+        found = self.handle(path)
+        return [found] if found.shown() else []
+
     def field(self, item: Handle) -> Handle:
         """The TextField or ComboBox inside `item`: a handle."""
 
@@ -258,6 +264,13 @@ class Screen:
         """The objectName of the item with the focus ("" when none or unnamed)."""
         item = self.shown.focus_item()
         return "" if item is None else checked(item, "the focus").objectName()
+
+    def has_focus(self, where: str | Handle) -> bool:
+        """The focus is on the item at `where` (a path, see `handle`, or a handle) or inside
+        it; an item that is not there has none."""
+        found = self.handle(where) if isinstance(where, str) else where
+        focused = self.shown.focus_item()
+        return focused is not None and found.exists() and found.contains(focused)
 
     def focus_property(self, prop: str) -> Any:
         """A property of the item with the focus."""

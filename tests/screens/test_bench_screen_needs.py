@@ -15,7 +15,7 @@ def test_the_header_offers_the_experiments_while_a_role_only_one_needs_is_unboun
         roles=(
             bench_fake.role("gate", "smu1:a", needed_by=("Transfer curve",)),
             bench_fake.role("drain", "smu1:b", needed_by=("Transfer curve",)),
-            bench_fake.role("smu", None, needed_by=("IV curve",)),
+            bench_fake.role("monitor", None, needed_by=("Output curve",)),
         )
     )
     screen = ready(bench_screen, view)
@@ -24,5 +24,8 @@ def test_the_header_offers_the_experiments_while_a_role_only_one_needs_is_unboun
         screen.handle("header").property("subtitle")
         == "Bench ready. Next: choose an experiment."
     )
-    assert screen.handle("roles.need").property("text") == "smu: only for IV curve."
+    assert (
+        screen.handle("roles.need").property("text")
+        == "monitor: only for Output curve."
+    )
     assert screen.shown.warnings == []

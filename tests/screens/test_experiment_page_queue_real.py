@@ -11,8 +11,12 @@ from typing import Any
 
 from PySide6.QtCore import Qt
 
+from tests.harness.runs import RunsScreen
+from tests.harness.screen import Screen
+
 from tests.bridges_support import gone, until, worker_token  # noqa: F401
 from tests.bridges.test_bridges_run_real import REF
+from tests.screens.test_experiment_page_queue import slots
 from tests.screens.test_experiment_page_real import (
     Keys,
     focus_card,
@@ -28,6 +32,38 @@ VALUES = "0.5, 1.0, 1.5"
 POINTS = (2, 3, 4)
 
 
+class Page(Screen):
+    """The app on an experiment's page."""
+
+    root_name = "experimentPage"
+
+    def says(self, path: str) -> str:
+        """What the item at `path` says; it must be shown."""
+        return str(self.visible(path).property("text"))
+
+
+class Experiments(Screen):
+    """The app on the Experiments section."""
+
+    root_name = "experimentsScreen"
+
+
+def page_of(keys: Keys) -> Page:
+    return Page(keys.shown)
+
+
+def tab_to(keys: Keys, path: str) -> None:
+    """Tab until the focus is on the item at `path` of the page (or inside it)."""
+    page = page_of(keys)
+    trail = []
+    for _ in range(60):
+        if page.has_focus(path):
+            return
+        keys.key(Qt.Key.Key_Tab)
+        trail.append(keys.shown.focus_name())
+    raise AssertionError(f"Tab never reached {path}; focus {trail}")
+
+
 def open_page(keys: Keys) -> None:
     """The Experiments section, the experiment's card, Enter: its page."""
     run = keys.run
@@ -36,67 +72,85 @@ def open_page(keys: Keys) -> None:
         lambda: keys.shown.bridges.shell.section == "experiments",
         "the Experiments section",
     )
-    keys.wait(lambda: keys.focus_in("experimentGrid"), "the focus on the list")
+    keys.wait(
+        lambda: Experiments(keys.shown).has_focus("grid"), "the focus on the list"
+    )
     focus_card(keys, "Tagged")
     keys.key(Qt.Key.Key_Return)
     keys.wait(lambda: run.experiment.get("ref") == REF, "the page opens")
-    keys.wait(lambda: bool(keys.prop("experimentPage", "visible")), "the page")
+    keys.wait(lambda: bool(page_of(keys).handle("").property("visible")), "the page")
     keys.wait(lambda: run.canStart, "the form checked")
 
 
 def dialog_prop(keys: Keys, name: str, prop: str) -> Any:
     """A property of an object in the dialog's popup layer (not under the window's content)."""
-    return keys.shown.find(name).property(prop)
+    return page_of(keys).handle(name).property(prop)
 
 
 def add_the_series(keys: Keys, values: str = VALUES, wait: bool = False) -> None:
     """Add a series…, the parameter `stop`, the values, "Wait for me between runs" if `wait`, Add."""
-    keys.tab_to("addSeriesButton")
+    tab_to(keys, "form.addSeriesButton")
     keys.key(Qt.Key.Key_Return)
     keys.wait(
-        lambda: bool(dialog_prop(keys, "seriesDialog", "opened")), "the series dialog"
+        lambda: bool(dialog_prop(keys, "dialogs.seriesDialog", "opened")),
+        "the series dialog",
     )
-    keys.wait(lambda: keys.focus_in("seriesValuesInput"), "the focus in the values")
+    keys.wait(
+        lambda: page_of(keys).has_focus("dialogs.seriesDialog.valuesField.field"),
+        "the focus in the values",
+    )
     keys.shown.settle()  # the dialog's own focus is given when it is open
     # the parameter: back to the box, Enter opens its list, Down, Enter picks
     keys.key(Qt.Key.Key_Backtab)
     keys.wait(
-        lambda: keys.focus_in("seriesParameterInput"), "the focus on the parameter"
+        lambda: page_of(keys).has_focus("dialogs.seriesDialog.parameterBox.field"),
+        "the focus on the parameter",
     )
     keys.key(Qt.Key.Key_Return)
     keys.key(Qt.Key.Key_Down)
     keys.key(Qt.Key.Key_Return)
     keys.wait(
-        lambda: dialog_prop(keys, "seriesParameter", "currentValue") == "stop",
+        lambda: (
+            dialog_prop(keys, "dialogs.seriesDialog.parameterBox", "currentValue")
+            == "stop"
+        ),
         "stop chosen",
     )
     keys.key(Qt.Key.Key_Tab)
     keys.wait(
-        lambda: keys.focus_in("seriesValuesInput"), "the focus back in the values"
+        lambda: page_of(keys).has_focus("dialogs.seriesDialog.valuesField.field"),
+        "the focus back in the values",
     )
     keys.type_over(values)
     keys.wait(
-        lambda: str(dialog_prop(keys, "seriesPreview", "text")).startswith(
-            f"That makes {len(values.split(','))} runs"
-        ),
+        lambda: str(
+            dialog_prop(keys, "dialogs.seriesDialog.previewLine", "text")
+        ).startswith(f"That makes {len(values.split(','))} runs"),
         "the preview",
     )
-    assert dialog_prop(keys, "seriesAdd", "enabled")
+    assert dialog_prop(keys, "dialogs.seriesDialog.submitButton", "enabled")
     if wait:  # Tab to the switch, Space, and back to the values for Enter
         keys.key(Qt.Key.Key_Tab)
-        keys.wait(lambda: keys.focus_in("seriesWaitBetween"), "the focus on the switch")
+        keys.wait(
+            lambda: page_of(keys).has_focus("dialogs.seriesDialog.waitSwitch"),
+            "the focus on the switch",
+        )
         keys.key(Qt.Key.Key_Space)
         keys.wait(
-            lambda: dialog_prop(keys, "seriesWaitBetween", "checked") is True,
+            lambda: (
+                dialog_prop(keys, "dialogs.seriesDialog.waitSwitch", "checked") is True
+            ),
             "waiting on",
         )
         keys.key(Qt.Key.Key_Backtab)
         keys.wait(
-            lambda: keys.focus_in("seriesValuesInput"), "the focus back in values"
+            lambda: page_of(keys).has_focus("dialogs.seriesDialog.valuesField.field"),
+            "the focus back in values",
         )
     keys.key(Qt.Key.Key_Return)
     keys.wait(
-        lambda: not dialog_prop(keys, "seriesDialog", "opened"), "the dialog closed"
+        lambda: not dialog_prop(keys, "dialogs.seriesDialog", "opened"),
+        "the dialog closed",
     )
 
 
@@ -129,12 +183,12 @@ def test_a_series_of_three_runs_from_the_queue_on_the_simulated_meter(
         add_the_series(keys)
         keys.wait(lambda: queue.waiting == 3, "three entries in the queue")
         keys.wait(
-            lambda: len(keys.shown_items("queueRow")) == 3, "three rows in the card"
+            lambda: len(slots(page_of(keys), hold=False)) == 3, "three rows in the card"
         )
-        assert keys.text("queueCount") == "3 waiting"
+        assert page_of(keys).says("queueCard.countTag") == "3 waiting"
 
         # the queue goes: Run the queue (the button, Enter)
-        keys.tab_to("runQueueButton")
+        tab_to(keys, "queueCard.runQueueButton")
         keys.key(Qt.Key.Key_Return)
         # A run lasts about a second and the bridge shows the queue as it is when it
         # gets to it, so a busy machine skips the position of a run (or the page's
@@ -146,17 +200,22 @@ def test_a_series_of_three_runs_from_the_queue_on_the_simulated_meter(
         assert positions == sorted(positions) and set(positions) <= {1, 2, 3}
         assert all(t == 3 for p, t in seen if p > 0)
         assert run.state == "done" and run.points == POINTS[-1]
-        assert "· outputs at zero" in keys.text("detail")
+        assert "· outputs at zero" in page_of(keys).says(
+            "plotCard.runResult.detailLabel"
+        )
         assert queue.waiting == 0 and not queue.held
         keys.wait(
-            lambda: keys.shown_items("queueRow") == [], "the queue's card is empty"
+            lambda: slots(page_of(keys), hold=False) == [], "the queue's card is empty"
         )
-        assert keys.shown_items("runQueueButton") == []
+        assert page_of(keys).present("queueCard.runQueueButton") == []
 
         # three records in Runs
         keys.key(Qt.Key.Key_3)
         keys.wait(lambda: shown.bridges.shell.section == "runs", "the Runs section")
-        keys.wait(lambda: len(keys.shown_items("runRow")) == 3, "three records in Runs")
+        keys.wait(
+            lambda: len(RunsScreen(shown, tmp_path).row_items()) == 3,
+            "three records in Runs",
+        )
     finally:
         # also when the body failed: no worker is left behind
         pids |= set(bench._life.live.pids())
@@ -191,17 +250,19 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
         # run, hold, run: two runs wait, one hold sits between them
         keys.wait(lambda: queue.waiting == 2, "two runs in the queue")
         assert [e["kind"] for e in queue.entries] == ["run", "hold", "run"]
-        keys.wait(lambda: len(keys.shown_items("queueHold")) == 1, "a hold in the card")
-        keys.tab_to("runQueueButton")
+        keys.wait(
+            lambda: len(slots(page_of(keys), hold=True)) == 1, "a hold in the card"
+        )
+        tab_to(keys, "queueCard.runQueueButton")
         keys.key(Qt.Key.Key_Return)
         # run 1 goes, then the queue holds at the point
         keys.wait(lambda: queue.held.get("code") == "point", "the queue holds")
         keys.wait(lambda: not run.busy, "run 1 over")
         assert run.state == "done" and run.points == POINTS[0]
-        assert keys.text("queueHeldText") == "Held here, as you asked"
+        assert page_of(keys).says("queueCard.heldText") == "Held here, as you asked"
         assert queue.waiting == 1
         # Continue by key starts run 2, which is the last
-        keys.tab_to("continueButton")
+        tab_to(keys, "queueCard.continueButton")
         keys.key(Qt.Key.Key_Return)
         # (run 2 lasts about a second: a slow machine may look only when it is over,
         # so its being taken from the queue is what is waited for, not its running)
@@ -209,7 +270,7 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
         keys.wait(lambda: not queue.on and not run.busy, "the queue ends")
         assert run.state == "done" and run.points == POINTS[1]
         assert queue.waiting == 0 and not queue.held
-        keys.wait(lambda: keys.shown_items("queueHold") == [], "no hold left")
+        keys.wait(lambda: slots(page_of(keys), hold=True) == [], "no hold left")
     finally:
         pids |= set(bench._life.live.pids())
         shown.bridges.shell.leaveProject()

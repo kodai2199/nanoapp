@@ -19,6 +19,9 @@ AppStatusLine {
 
     objectName: "statusLine"
     readonly property Item entryBox: statusEntries
+    readonly property alias entryRows: entryRepeater
+    readonly property alias runLabel: runLabel
+    readonly property alias awakeLabel: awakeLabel
     readonly property var entries: BenchWords.statusTexts(Bench.statusItems, Bench.roles, Bench.notSafe)
     readonly property bool entriesShown: statusLine.win.inProject && entries.length > 0
     trailingShown: entriesShown || statusLine.notice !== ""
@@ -30,7 +33,6 @@ AppStatusLine {
     // ellipsis, and the ones left of it are not shown: no letter is ever cut in half.
     Item {
         id: statusEntries
-        objectName: "statusEntries"
 
         // What each entry wants, as the entries themselves report it.
         property var naturals: []
@@ -73,6 +75,7 @@ AppStatusLine {
         Layout.preferredWidth: Math.min(implicitWidth, Layout.maximumWidth)
 
         Repeater {
+            id: entryRepeater
             model: statusLine.entries
 
             AppStateDot {
@@ -125,6 +128,7 @@ AppStatusLine {
     }
     // What a run says on every section: its state and, while it goes, how long (it is the Experiments page's too).
     AppLabel {
+        id: runLabel
         objectName: "statusRun"
         visible: statusLine.win.inProject && text !== ""
         text: {
@@ -139,6 +143,7 @@ AppStatusLine {
     }
     // The PC may sleep during the run: said quietly here and on the page.
     AppLabel {
+        id: awakeLabel
         objectName: "statusAwake"
         visible: statusLine.win.inProject && Run.awakeProblem !== ""
         text: Run.awakeProblem

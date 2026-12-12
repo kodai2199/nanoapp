@@ -10,7 +10,6 @@ from typing import Any
 import pytest
 
 from nanoapp.bridges.analyses import NOT_FIT
-from tests.harness.items import items_named
 from tests.harness.runs import Make
 from tests.screens.test_analyse_form_language import open_use_form
 from tests.screens.test_runs_analysis_parameters import card, read_two
@@ -128,8 +127,8 @@ def test_an_error_below_the_fold_of_the_form_is_scrolled_into_view(
 
     def place() -> tuple[float, float, float]:
         """Bottom of the error line, the scroll and the height of the body (items found anew)."""
-        body = next(iter(items_named(screen.root(), "dialogBody")))
-        label = screen.find("analyseFormError")
+        body = screen.handle("analyseForm.body")
+        label = screen.handle("analyseForm.errorLine")
         top = label.mapToItem(body.property("contentItem"), 0, 0).y()
         return top + label.height(), body.property("contentY"), body.height()
 

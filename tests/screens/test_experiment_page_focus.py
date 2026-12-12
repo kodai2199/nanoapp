@@ -63,8 +63,19 @@ def allow(page: PageScreen, gate: threading.Event) -> None:
     page.screen.shown.settle()
 
 
+HANDLES = {
+    "stopButton": "header.stopButton",
+    "pauseButton": "header.pauseButton",
+    "exportButton": "side.exportButton",
+    "addSeriesButton": "form.addSeriesButton",
+    "addToQueueButton": "form.addToQueueButton",
+    "runNotesInput": "details.notesField.field",
+    "experimentsRow": "shell.nav.experimentsRow",
+}
+
+
 def focus(page: PageScreen, name: str) -> None:
-    page.screen.focus_on(page.screen.one(name))
+    page.screen.focus_on(page.visible(HANDLES[name]))
     assert where(page) == name
 
 
@@ -160,9 +171,7 @@ def test_the_gap_between_two_runs_of_the_queue_gives_the_focus_back_to_stop(
     assert page.screen.shown.bridges.queue.on
     focus(page, "stopButton")
     go(page, "done")
-    assert page.screen.items("startButton") == [] or not page.screen.one(
-        "startButton"
-    ).property("visible")
+    assert page.present("header.startButton") == []
     assert where(page) == PARK
     go(page, "running")
     assert where(page) == "stopButton"
@@ -251,7 +260,7 @@ def test_the_page_of_another_experiment_opens_on_its_first_field(
     other = other_page(page)
     settle_late(other)  # the window's rule of the focus: the main item of the page
     assert where(other) == "parameterInput"
-    assert not other.screen.one("experimentPage").property("focusPending")
+    assert not other.visible("").property("focusPending")
 
 
 @pytest.mark.parametrize("button", ["addSeriesButton", "addToQueueButton"])

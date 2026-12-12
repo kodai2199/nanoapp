@@ -43,6 +43,9 @@ Item {
     // A title puts the title and the switch in a header row (else the switch sits at the bottom).
     property string title
     readonly property bool headed: title !== ""
+    readonly property alias titleLabel: logTitle
+    readonly property alias problemsSwitch: problems
+    readonly property alias lineView: view
     readonly property real lineHeight: mono.lineSpacing + Theme.space1
 
     signal copy(string text)
@@ -127,6 +130,7 @@ Item {
         model: shown
         delegate: Rectangle {
             id: line
+            readonly property alias bodyLabel: body
 
             required property var model
             required property int index

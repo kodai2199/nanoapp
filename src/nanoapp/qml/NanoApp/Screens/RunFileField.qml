@@ -19,6 +19,10 @@ ColumnLayout {
     // The button, and the dialog it opens: tests reach them here.
     property alias field: chooser
     property alias dialog: dialog
+    readonly property alias fileName: nameLabel
+    readonly property alias fileSize: sizeLabel
+    readonly property alias fileChanged: changedLabel
+    readonly property alias readAgainButton: readButton
 
     // A file was accepted in the dialog: its URL as given.
     signal chosen(string url)
@@ -45,6 +49,7 @@ ColumnLayout {
             onClicked: dialog.open()
         }
         AppLabel {
+            id: nameLabel
             objectName: "fileName"
             text: root.has ? root.entry.name : qsTr("No file chosen")
             role: root.has ? "body" : "muted"
@@ -53,6 +58,7 @@ ColumnLayout {
             Layout.minimumWidth: 0
         }
         AppLabel {
+            id: sizeLabel
             objectName: "fileSize"
             visible: root.has
             text: root.has ? ExperimentWords.fileSize(root.entry.size ?? 0) : ""
@@ -67,6 +73,7 @@ ColumnLayout {
         Layout.minimumWidth: 0
 
         AppLabel {
+            id: changedLabel
             objectName: "fileChanged"
             text: root.has ? qsTr("%1 changed on disk").arg(root.entry.name) : ""
             role: "small"

@@ -8,6 +8,9 @@ import NanoApp.Theme
 // `removeRequested`); the queue is the caller's.
 AppRow {
     id: root
+    readonly property alias holdLabel: holdLabel
+    readonly property alias removeHoldButton: removeHoldButton
+    readonly property alias keysLine: keysLine
     signal moveRequested(int by)
     signal removeRequested
 
@@ -55,7 +58,7 @@ AppRow {
                 objectName: "holdDashesBefore"
             }
             AppLabel {
-                objectName: "holdLabel"
+                id: holdLabel
                 text: qsTr("Hold here")
                 color: Theme.warning
                 font.weight: Theme.weightBold
@@ -64,7 +67,7 @@ AppRow {
                 objectName: "holdDashesAfter"
             }
             AppIconButton {
-                objectName: "removeHoldButton"
+                id: removeHoldButton
                 label: qsTr("Remove the hold")
                 iconName: "x"
                 implicitHeight: Theme.controlHeightSmall
@@ -72,6 +75,7 @@ AppRow {
             }
         }
         RowLayout {
+            id: keysLine
             objectName: "keysLine"
             visible: root.focusShown
             spacing: Theme.space1

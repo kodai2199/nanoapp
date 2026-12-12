@@ -15,6 +15,13 @@ pytest_plugins = (
 )
 
 
+def running_lines(page: PageScreen) -> list[str]:
+    """The lines of the page that say a run is going (the old "X is running" line, gone)."""
+    paths = ("messageLine", "awakeLine", "header.stateTag", "header.startWaitLine")
+    paths += ("header.startLine", "header.pausedLine", "plotCard.idleLine")
+    return [t for p in paths for t in page.texts_at(p) if "is running" in t]
+
+
 def other_page(page: PageScreen) -> PageScreen:
     return open_page(page.screen, run_fake.RESISTANCE)
 
@@ -26,29 +33,32 @@ def test_another_experiments_page_is_its_own_form_and_the_run_bar_leads_to_the_r
     screen = page.screen
     assert not bar_shown(screen), "the run's own page: no bar"
     other = other_page(page)
-    assert other.text("stateTag") == "Ready to configure"
-    assert screen.items("stopButton") == [] and screen.items("pauseButton") == []
-    assert screen.items("runProgress") == [] and screen.items("runLogCard") == []
-    assert screen.one("runPlotCard").property("idle")
+    assert other.says("header.stateTag") == "Ready to configure"
+    assert other.present("header.stopButton") == []
+    assert other.present("header.pauseButton") == []
+    assert other.present("plotCard.runProgress") == []
+    assert other.present("logCard") == []
+    assert other.visible("plotCard").property("idle")
     screen.shown.wait_until(lambda: bar_shown(screen), "the run bar on the other page")
-    assert "Transfer curve" in str(screen.one("runBarTitle").property("text"))
-    assert screen.one("runBarShow").property("visible")
-    assert screen.one("runBarStop").property("visible")
-    assert screen.items("otherRunLine") == [] and screen.items("otherRunShow") == []
+    assert "Transfer curve" in other.says("shell.runBar.titleLabel")
+    assert other.visible("shell.runBar.showButton")
+    assert other.visible("shell.runBar.stopButton")
+    # the run is named and reached from the bar alone: no line on the page says it is running
+    assert not running_lines(other)
     # the run itself is untouched
     assert page.run.busy and page.run.state == "running"
     assert [p["feed"].count for p in page.run.plots] == [47, 47]
-    screen.shown.click(screen.one("runBarShow"))
+    screen.shown.click(other.visible("shell.runBar.showButton"))
     screen.shown.wait_until(
         lambda: page.run.experiment.get("ref") == run_fake.REF, "the run's page"
     )
     screen.shown.settle()
-    assert page.text("stateTag") == "Running"
+    assert page.says("header.stateTag") == "Running"
     screen.shown.wait_until(
         lambda: not bar_shown(screen), "the bar goes on the run's page"
     )
-    assert screen.one("stopButton")
-    assert not screen.one("runPlotCard").property("idle")
+    assert page.visible("header.stopButton")
+    assert not page.visible("plotCard").property("idle")
     assert [p["feed"].count for p in page.run.plots] == [47, 47]  # kept, not rebuilt
 
 
@@ -57,8 +67,9 @@ def test_the_result_of_a_run_is_not_shown_on_another_experiments_page(
 ) -> None:
     page = open_run(experiments_screen, "done")
     screen = page.screen
-    assert screen.items("runResult")
+    assert page.present("plotCard.runResult")
     other = other_page(page)
-    assert other.text("stateTag") == "Ready to configure"
-    assert screen.items("runResult") == [] and screen.items("exportButton") == []
+    assert other.says("header.stateTag") == "Ready to configure"
+    assert other.present("plotCard.runResult") == []
+    assert other.present("side.exportButton") == []
     assert not bar_shown(screen)  # nothing runs: no bar

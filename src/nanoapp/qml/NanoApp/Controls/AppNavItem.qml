@@ -13,6 +13,7 @@ AppRow {
     property string trailingText
     // A run goes: a dot beside the title says so.
     property bool running: false
+    readonly property alias runningDot: runningDotMark
     property var keys: []
     // 34 high instead of 44, for the quiet actions ("New user", "Settings").
     property bool small: false
@@ -86,7 +87,7 @@ AppRow {
             Layout.alignment: Qt.AlignVCenter
         }
         Rectangle {
-            objectName: "runningDot"
+            id: runningDotMark
             visible: root.running
             implicitWidth: Theme.stateDotSize
             implicitHeight: Theme.stateDotSize

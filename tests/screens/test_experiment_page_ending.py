@@ -22,15 +22,17 @@ pytest_plugins = (
 
 
 def tag_of(page: PageScreen) -> tuple[str, str]:
-    one = page.screen.one("stateTag")
+    one = page.visible("header.stateTag")
     return str(one.property("text")), str(one.property("tone"))
 
 
 def status_entries(page: PageScreen) -> dict[str, str]:
     """The status line's instruments and roles: text -> status."""
+    rows = page.handle("shell.statusLine.entryRows").all()
     return {
         str(i.property("text")): str(i.property("status"))
-        for i in page.screen.items("statusEntry")
+        for i in rows
+        if i.exists() and i.shown()
     }
 
 
@@ -114,7 +116,7 @@ def test_while_a_run_stops_the_progress_line_has_no_estimate(
     experiments_screen: Make, state: str
 ) -> None:
     page = open_run(experiments_screen, state)
-    bar = page.screen.one("runProgress")
+    bar = page.visible("plotCard.runProgress")
     assert str(bar.property("leftText")) == "47 of 81 points"
     assert str(bar.property("middleText")) == "00:38 elapsed"
     assert str(bar.property("rightText")) == ""
@@ -125,5 +127,5 @@ def test_while_a_run_goes_the_progress_line_keeps_its_estimate(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
-    bar = page.screen.one("runProgress")
+    bar = page.visible("plotCard.runProgress")
     assert str(bar.property("rightText")) == "about 00:26 left"

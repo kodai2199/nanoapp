@@ -8,9 +8,15 @@ from typing import Any
 
 import pytest
 
-from tests.harness.items import Handle, items_named
 from tests.harness.runs import Make, RunsScreen
-from tests.screens.test_runs_analysis_parameters import LABELS, card, read_two
+from tests.screens.test_runs_analysis_parameters import (
+    LABELS,
+    card,
+    form_cards,
+    form_cells,
+    headings,
+    read_two,
+)
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -21,36 +27,17 @@ pytest_plugins = (
 
 
 def open_use_form(screen: RunsScreen) -> Any:
-    screen.shown.click(screen.one("useButton"))
-    form = screen.find("analyseForm")
+    screen.shown.click(screen.visible("view.useButton"))
+    form = screen.handle("analyseForm")
     screen.wait(lambda: form.property("opened"), "the form")
     return form
-
-
-def named(screen: RunsScreen, form: Any, name: str) -> list[Any]:
-    """The visible items called `name` that sit inside the form (the result page behind it has its own
-    Parameters card)."""
-    content = form.property("contentItem")
-
-    def inside(item: Any) -> bool:
-        while item is not None:
-            if item == content:
-                return True
-            item = item.parentItem()
-        return False
-
-    return items_named(screen.root(), name, where=inside)
 
 
 def words(screen: RunsScreen, form: Any) -> dict[str, Any]:
     return {
         "title": form.property("title"),
-        "labels": [
-            str(i.property("text")) for i in named(screen, form, "parameterLabel")
-        ],
-        "headings": [
-            str(i.property("text")) for i in named(screen, form, "groupHeading")
-        ],
+        "labels": [str(c.part("label").property("text")) for c in form_cells(screen)],
+        "headings": [t for card in form_cards(screen) for t in headings(card)],
     }
 
 
@@ -79,9 +66,7 @@ def test_the_open_analysis_form_follows_a_language_switch_and_keeps_what_was_typ
     form = open_use_form(screen)
     assert words(screen, form)["title"] == "Threshold voltage"
     # settings first (two), then the first sample's fields: the third is S1's channel length
-    length = Handle.below(
-        form, "S1's channel length", lambda _: named(screen, form, "runParameter")[2]
-    )
+    length = form_cells(screen)[2]
     screen.type_into(length, "2e-5")
     typed = form.property("values").toVariant()["channel_length"]
     assert typed["S1"] == "2e-5"

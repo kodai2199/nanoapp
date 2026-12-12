@@ -42,6 +42,33 @@ FocusScope {
     readonly property bool going: root.run.ending === "running"
     readonly property bool overlayOpen: exportMenu.opened
     readonly property alias body: body
+    readonly property alias header: header
+    readonly property alias backButton: backButton
+    readonly property alias parametersCard: parametersCard
+    readonly property alias sourceCard: sourceCard
+    readonly property alias analysesCard: analysesCard
+    readonly property alias instrumentsCard: sourceCard.instruments
+    readonly property alias inputsCard: sourceCard.inputsCard
+    readonly property alias runNotSafe: notSafeBanner
+    readonly property alias endingTag: endingTag
+    readonly property alias tagList: tagList
+    readonly property alias useReason: useReason
+    readonly property alias useButton: useButton
+    readonly property alias exportButton: exportButton
+    readonly property alias showButton: showButton
+    readonly property alias analyseButton: analyseButton
+    readonly property alias editButton: editButton
+    readonly property alias moveButton: moveButton
+    readonly property alias trashButton: trashButton
+    readonly property alias runExportMenu: exportMenu
+    readonly property alias runResult: plotCard.runResult
+    readonly property alias runPlot: plotCard.runPlot
+    readonly property alias plotChooser: plotCard.plotChooser
+    readonly property alias logSwitch: plotCard.logSwitch
+    readonly property alias detailsButton: plotCard.detailsButton
+    readonly property alias copyDetailsButton: plotCard.copyDetailsButton
+    readonly property alias detailsBlock: plotCard.detailsBlock
+    readonly property alias runLog: logCard.view
     readonly property alias details: detailsCard
     readonly property alias plotCard: plotCard
     readonly property alias logCard: logCard
@@ -159,6 +186,7 @@ FocusScope {
         spacing: 0
 
         AppBanner {
+            id: notSafeBanner
             objectName: "runNotSafe"
             visible: root.notSafe
             text: (root.run.notSafe ?? []).length > 0 ? qsTr("NOT safe · %1").arg(root.run.notSafe.map((text, i) => RunWords.notSafeText(root.run.notSafeWhy?.[i]?.code, root.run.notSafeWhy?.[i]?.facts, text)).join("; ")) : qsTr("NOT safe")
@@ -185,11 +213,13 @@ FocusScope {
                 width: parent ? parent.width : 0
 
                 AppTag {
+                    id: endingTag
                     objectName: "endingTag"
                     text: RunWords.ending(root.run.ending ?? "")
                     tone: RunWords.endingTone(root.run.ending ?? "")
                 }
                 Repeater {
+                    id: tagList
                     model: RunWords.tags(root.run.tags ? root.run : { tags: [], ending: "" }, Run.state)
 
                     AppTag {
@@ -201,6 +231,7 @@ FocusScope {
                         }
                         }
                         AppLabel {
+                            id: useReason
                             objectName: "useReason"
                             visible: root.useOff
                             text: root.analysis ? qsTr("A run it read is gone") : qsTr("Not in this project")
@@ -258,6 +289,7 @@ FocusScope {
                     Layout.alignment: Qt.AlignTop
 
                     RunParametersCard {
+            id: parametersCard
                         visible: root.parameters.length > 0 // an analysis without parameters has no card
                         cornerText: qsTr("as they ran")
                         parameters: root.parameters
@@ -273,12 +305,14 @@ FocusScope {
                         onNotesCommitted: text => Runs.setNotes(text)
                     }
                     RunSourceCard {
+            id: sourceCard
                         kind: root.run.kind ?? ""
                         roles: root.roles
                         inputs: root.run.inputs ?? []
                         onInputOpened: folder => Runs.openLinked(folder)
                     }
                     RunAnalysesCard {
+            id: analysesCard
                         analyses: root.run.analyses ?? []
                         onOpenRequested: folder => Runs.openLinked(folder)
                     }
@@ -309,6 +343,7 @@ FocusScope {
                             onClicked: exportMenu.openAt(exportButton, Qt.point(0, exportButton.height))
                         }
                         AppButton {
+                            id: showButton
                             objectName: "showButton"
                             text: qsTr("Show in the file manager")
                             iconName: "folder"
@@ -316,6 +351,7 @@ FocusScope {
                             onClicked: Runs.show("")
                             }
                             AppButton {
+                                id: analyseButton
                                 objectName: "analyseButton"
                                 text: qsTr("Analyse…")
                                 iconName: "chart-line"
@@ -325,6 +361,7 @@ FocusScope {
                                 onClicked: root.analyseRequested()
                             }
                             AppButton {
+                                id: editButton
                                 objectName: "editButton"
                                 text: qsTr("Edit details…")
                                 iconName: "pencil"
@@ -334,6 +371,7 @@ FocusScope {
                                 onClicked: root.editRequested()
                             }
                             AppButton {
+                                id: moveButton
                                 objectName: "moveButton"
                                 text: qsTr("Move to project…")
                                 iconName: "folder"
@@ -342,6 +380,7 @@ FocusScope {
                                 onClicked: root.moveRequested()
                             }
                             AppButton {
+                                id: trashButton
                                 objectName: "trashButton"
                                 text: qsTr("Move to the trash")
                                 iconName: "trash-2"

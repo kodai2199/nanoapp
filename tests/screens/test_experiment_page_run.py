@@ -16,7 +16,7 @@ from tools.fakes import run as run_fake
 from tests.harness.screen import accessible
 from tests.bridges_support import until
 from tests.harness.page import FORM, go, open_page, open_run, PageScreen
-from tests.harness.experiments import ExperimentsScreen, Make
+from tests.harness.experiments import Make
 from tests.harness.screen import ctrl_cap
 from tests.screens.test_experiment_page import inside_window
 
@@ -26,6 +26,7 @@ pytest_plugins = (
     "tests.harness.experiments",
 )
 
+NOTES = "details.notesField.field"
 WORDS = {
     "starting": "Starting",
     "running": "Running",
@@ -35,10 +36,10 @@ WORDS = {
 }
 
 
-def type_in(screen: ExperimentsScreen, name: str, text: str) -> None:
-    screen.focus_on(screen.one(name))
-    screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
-    screen.shown.type(text)
+def type_in(page: PageScreen, path: str, text: str) -> None:
+    page.screen.focus_on(page.visible(path))
+    page.screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    page.screen.shown.type(text)
 
 
 # 1. the locked form and the state in words
@@ -47,7 +48,7 @@ def type_in(screen: ExperimentsScreen, name: str, text: str) -> None:
 @pytest.mark.parametrize("state", list(WORDS))
 def test_the_tag_says_the_state_in_words(experiments_screen: Make, state: str) -> None:
     page = open_run(experiments_screen, state)
-    assert page.text("stateTag") == WORDS[state]
+    assert page.says("header.stateTag") == WORDS[state]
     assert page.run.locked
 
 
@@ -55,21 +56,22 @@ def test_the_tag_follows_the_state_through_a_run(experiments_screen: Make) -> No
     page = open_run(experiments_screen, "running")
     for state in ("paused", "running", "stopping", "making-safe"):
         go(page, state)
-        assert page.text("stateTag") == WORDS[state], state
+        assert page.says("header.stateTag") == WORDS[state], state
 
 
 def test_the_parameters_and_name_and_sample_are_locked_and_the_card_says_so(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
-    screen = page.screen
     inputs = page.inputs()
     assert len(inputs) >= 5
     assert not any(h.property("enabled") for h in inputs)
-    assert not screen.one("runNameInput").property("enabled")
-    assert not screen.one("runSampleInput").property("enabled")
-    assert screen.texts("parametersCorner") == ["Locked while measuring"]
-    assert screen.items("defaultsButton") == []  # nothing to put back in a run
+    assert not page.visible("details.nameField.field").property("enabled")
+    assert not page.visible("details.sampleField.field").property("enabled")
+    assert page.texts_at("paramsCard.parametersCorner") == ["Locked while measuring"]
+    assert (
+        page.present("paramsCard.defaultsButton") == []
+    )  # nothing to put back in a run
 
 
 def test_nothing_typed_in_a_locked_field_reaches_the_bridge(
@@ -87,29 +89,28 @@ def test_nothing_typed_in_a_locked_field_reaches_the_bridge(
 def test_the_notes_stay_editable_and_reach_the_bridge(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen
-    notes = screen.one("runNotesInput")
+    notes = page.visible("details.notesField.field")
     assert notes.property("enabled") and not notes.property("readOnly")
-    type_in(screen, "runNotesInput", "warm start")
+    type_in(page, NOTES, "warm start")
     assert ("set_notes", "warm start") not in page.calls  # kept when the field is left
     screen.shown.key(Qt.Key.Key_Tab)
     until(lambda: ("set_notes", "warm start") in page.calls, what="the notes")
-    assert screen.texts("fieldsCorner") == ["Notes stay editable"]
+    assert page.texts_at("details.fieldsCorner") == ["Notes stay editable"]
 
 
 def test_pause_is_a_plain_button_stop_the_strong_one_and_notes_look_live(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
-    screen = page.screen
-    pause, stop = screen.one("pauseButton"), screen.one("stopButton")
+    pause, stop = page.visible("header.pauseButton"), page.visible("header.stopButton")
     assert pause.property("variant") == "plain" and not pause.property("large")
     assert stop.property("variant") == "danger" and stop.property("large")
-    assert screen.texts("stopHint") == ["Stop: outputs go to zero"]
-    assert screen.one("runNotes").property("lively") is True
-    assert screen.one("runNameField").property("lively") is None
+    assert page.texts_at("header.stopHint") == ["Stop: outputs go to zero"]
+    assert page.visible("details.notesField").property("lively") is True
+    assert page.visible("details.nameField").property("lively") is None
     go(page, "stopped")
-    assert screen.items("stopHint") == []
-    assert screen.one("runNotes").property("lively") is False
+    assert page.present("header.stopHint") == []
+    assert page.visible("details.notesField").property("lively") is False
 
 
 def test_the_form_unlocks_when_the_run_is_over_and_the_card_goes_quiet(
@@ -117,12 +118,11 @@ def test_the_form_unlocks_when_the_run_is_over_and_the_card_goes_quiet(
 ) -> None:
     page = open_run(experiments_screen, "running")
     go(page, "stopped")
-    screen = page.screen
     assert not page.run.locked
     assert all(h.property("enabled") for h in page.inputs())
-    assert screen.items("parametersCorner") == []
-    assert screen.texts("fieldsCorner") == []
-    assert page.text("stateTag") != "Running"
+    assert page.present("paramsCard.parametersCorner") == []
+    assert page.texts_at("details.fieldsCorner") == []
+    assert page.says("header.stateTag") != "Running"
 
 
 # 2. the header's actions and their keys
@@ -141,7 +141,7 @@ def calls(page: PageScreen, name: str) -> int:
 
 
 def on_plot(page: PageScreen) -> None:
-    page.screen.focus_on(page.screen.one("runPlot"))
+    page.screen.focus_on(page.visible("plotCard.runPlot"))
 
 
 @pytest.mark.parametrize("state", list(WORDS))
@@ -149,28 +149,27 @@ def test_start_is_replaced_by_pause_and_stop_and_stop_works_in_every_state(
     experiments_screen: Make, state: str
 ) -> None:
     page = open_run(experiments_screen, state)
-    screen = page.screen
-    assert screen.items("startButton") == []
-    assert screen.items("startLine") == []
-    pause = screen.one("pauseButton")
+    assert page.present("header.startButton") == []
+    assert page.present("header.startLine") == []
+    pause = page.visible("header.pauseButton")
     assert pause.property("text") == ("Resume" if state == "paused" else "Pause")
     assert bool(pause.property("enabled")) is CAN_PAUSE[state]
-    assert screen.one("stopButton").property("text") == "Stop"
-    assert screen.one("stopButton").property("enabled")
+    assert page.visible("header.stopButton").property("text") == "Stop"
+    assert page.visible("header.stopButton").property("enabled")
     assert "Space" in accessible(pause, "Description")
-    assert ctrl_cap(".") in accessible(screen.one("stopButton"), "Description")
+    assert ctrl_cap(".") in accessible(page.visible("header.stopButton"), "Description")
 
 
 def test_the_buttons_reach_pause_resume_and_stop(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen
-    screen.click(screen.one("pauseButton"))
+    screen.click(page.visible("header.pauseButton"))
     until(lambda: calls(page, "pause") == 1, what="pause")
     go(page, "paused")
-    assert screen.one("pauseButton").property("text") == "Resume"
-    screen.click(screen.one("pauseButton"))
+    assert page.visible("header.pauseButton").property("text") == "Resume"
+    screen.click(page.visible("header.pauseButton"))
     until(lambda: calls(page, "resume") == 1, what="resume")
-    screen.click(screen.one("stopButton"))
+    screen.click(page.visible("header.stopButton"))
     until(lambda: calls(page, "stop") == 1, what="stop")
     assert calls(page, "pause") == 1 and calls(page, "resume") == 1
 
@@ -192,11 +191,11 @@ def test_space_pauses_and_resumes_when_no_text_field_has_the_focus(
 def test_a_space_typed_in_the_notes_does_not_pause(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen
-    type_in(screen, "runNotesInput", "a")
+    type_in(page, NOTES, "a")
     screen.shown.key(Qt.Key.Key_Space)
     screen.shown.type("b")
     screen.shown.settle()
-    assert screen.one("runNotesInput").property("text") == "a b"
+    assert page.visible("details.notesField.field").property("text") == "a b"
     assert calls(page, "pause") == 0 and calls(page, "resume") == 0
 
 
@@ -212,10 +211,10 @@ def test_ctrl_full_stop_stops_in_every_state_before_the_ending(
 
 def test_ctrl_full_stop_works_from_the_notes_too(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
-    type_in(page.screen, "runNotesInput", "x")
+    type_in(page, NOTES, "x")
     page.screen.shown.key(Qt.Key.Key_Period, Qt.KeyboardModifier.ControlModifier)
     until(lambda: calls(page, "stop") == 1, what="stop")
-    assert page.screen.one("runNotesInput").property("text") == "x"
+    assert page.visible("details.notesField.field").property("text") == "x"
 
 
 @pytest.mark.parametrize("state", ["starting", "stopping", "making-safe"])
@@ -237,15 +236,18 @@ def test_neither_key_does_anything_before_a_run(experiments_screen: Make) -> Non
     screen.shown.key(Qt.Key.Key_Period, Qt.KeyboardModifier.ControlModifier)
     screen.shown.settle()
     assert [c[0] for c in page.calls if c[0] in ("pause", "resume", "stop")] == []
-    assert screen.one("startButton").property("text") == "Start"
-    assert screen.items("pauseButton") == [] and screen.items("stopButton") == []
+    assert page.visible("header.startButton").property("text") == "Start"
+    assert (
+        page.present("header.pauseButton") == []
+        and page.present("header.stopButton") == []
+    )
 
 
 # 3. the progress above the plot
 
 
 def progress(page: PageScreen) -> tuple[str, str, str]:
-    bar = page.screen.one("runProgress")
+    bar = page.visible("plotCard.runProgress")
     return (
         str(bar.property("leftText")),
         str(bar.property("middleText")),
@@ -258,11 +260,13 @@ def test_the_progress_says_points_elapsed_and_time_left_with_a_bar(
 ) -> None:
     page = open_run(experiments_screen, "running")
     assert progress(page) == ("47 of 81 points", "00:38 elapsed", "about 00:26 left")
-    bar = page.screen.one("runProgress")
+    bar = page.visible("plotCard.runProgress")
     assert bar.property("value") == pytest.approx(47 / 81)
     assert bar.property("barShown")
     top = bar.item().mapToItem(page.screen.root(), 0, 0).y()
-    plot = page.screen.one("runPlot").item().mapToItem(page.screen.root(), 0, 0).y()
+    plot = (
+        page.visible("plotCard.runPlot").item().mapToItem(page.screen.root(), 0, 0).y()
+    )
     assert top < plot  # above the plot
 
 
@@ -287,9 +291,9 @@ def test_without_a_total_there_is_no_bar_and_no_estimate(
 ) -> None:
     page = open_run(experiments_screen, "running-noprogress")
     assert progress(page) == ("47 points", "00:38 elapsed", "")
-    bar = page.screen.one("runProgress")
+    bar = page.visible("plotCard.runProgress")
     assert not bar.property("barShown")
-    assert page.screen.items("bar") == []
+    assert page.present("plotCard.runProgress.track") == []
     page.clock[0] += 3
     page.run._watch.tick()
     until(lambda: progress(page)[1] == "00:41 elapsed", what="the tick")
@@ -301,7 +305,7 @@ def test_a_run_that_starts_says_nothing_it_does_not_know(
 ) -> None:
     page = open_run(experiments_screen, "starting")
     assert progress(page) == ("0 points", "00:00 elapsed", "")
-    assert not page.screen.one("runProgress").property("barShown")
+    assert not page.visible("plotCard.runProgress").property("barShown")
 
 
 @pytest.mark.parametrize("state", ["paused", "stopping", "making-safe"])
@@ -310,20 +314,20 @@ def test_the_progress_stays_while_a_run_is_held_or_ending(
 ) -> None:
     page = open_run(experiments_screen, state)
     assert progress(page)[0] == "47 of 81 points"
-    assert page.screen.one("runProgress").property("barShown")
+    assert page.visible("plotCard.runProgress").property("barShown")
 
 
 def test_there_is_no_progress_before_a_run(experiments_screen: Make) -> None:
     screen = experiments_screen((FORM,), real_open=True)
-    open_page(screen, FORM.ref)
-    assert screen.items("runProgress") == []
+    page = open_page(screen, FORM.ref)
+    assert page.present("plotCard.runProgress") == []
 
 
 # 4. the live plot and the log card
 
 
 def plot_count(page: PageScreen) -> int:
-    return int(page.screen.one("runPlot").property("count"))
+    return int(page.visible("plotCard.runPlot").property("count"))
 
 
 def arrive(page: PageScreen, upto: int) -> None:
@@ -346,20 +350,24 @@ def test_the_plot_card_is_live_with_the_points_the_run_has(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
-    screen = page.screen
-    assert not screen.one("runPlotCard").property("idle")
-    assert screen.items("idleText") == [] and screen.items("idleTitle") == []
+    assert not page.visible("plotCard").property("idle")
+    assert (
+        page.present("plotCard.idleLine") == []
+        and page.present("plotCard.idleTitle") == []
+    )
     assert [p["feed"].count for p in page.run.plots] == [47, 47]
     assert plot_count(page) == 47
-    assert screen.one("runPlot").property("accessibleTitle") == "Ids against Vg"
-    chooser = screen.one("plotChooser")
+    assert (
+        page.visible("plotCard.runPlot").property("accessibleTitle") == "Ids against Vg"
+    )
+    chooser = page.visible("plotCard.plotChooser")
     entries = chooser.property("model").toVariant()
     assert [e["text"] for e in entries] == ["Ids against Vg", "Ig against Vg"]
     assert [e["keys"] for e in entries] == [
         ["Alt 1"],
         ["Alt 2"],
     ]  # the keys that choose
-    switch = screen.one("logSwitch")
+    switch = page.visible("plotCard.logSwitch")
     assert switch.property("keys").toVariant() == ["L"]
 
 
@@ -384,9 +392,11 @@ def test_alt_digits_choose_the_plot_and_the_bridge_follows(
     screen.shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.AltModifier)
     until(lambda: page.run.plot == 1, what="the second plot")
     screen.shown.settle()
-    assert screen.one("runPlot").property("accessibleTitle") == "Ig against Vg"
+    assert (
+        page.visible("plotCard.runPlot").property("accessibleTitle") == "Ig against Vg"
+    )
     assert plot_count(page) == 47
-    assert screen.one("plotChooser").property("currentValue") == 1
+    assert page.visible("plotCard.plotChooser").property("currentValue") == 1
     screen.shown.key(Qt.Key.Key_1, Qt.KeyboardModifier.AltModifier)
     until(lambda: page.run.plot == 0, what="the first plot")
     screen.shown.key(Qt.Key.Key_9, Qt.KeyboardModifier.AltModifier)  # no ninth plot
@@ -396,10 +406,10 @@ def test_alt_digits_choose_the_plot_and_the_bridge_follows(
 
 def test_alt_digits_choose_the_plot_from_a_field_too(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
-    type_in(page.screen, "runNotesInput", "n")
+    type_in(page, NOTES, "n")
     page.screen.shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.AltModifier)
     until(lambda: page.run.plot == 1, what="the second plot")
-    assert page.screen.one("runNotesInput").property("text") == "n"
+    assert page.visible("details.notesField.field").property("text") == "n"
 
 
 def test_the_log_switch_and_l_turn_the_log_axis_on_and_off(
@@ -408,24 +418,26 @@ def test_the_log_switch_and_l_turn_the_log_axis_on_and_off(
     page = open_run(experiments_screen, "running")
     screen = page.screen
     feed = page.run.plots[0]["feed"]
-    assert feed.logY is False and not screen.one("logSwitch").property("checked")
+    assert feed.logY is False and not page.visible("plotCard.logSwitch").property(
+        "checked"
+    )
     on_plot(page)
     screen.shown.key(Qt.Key.Key_L)
     until(lambda: feed.logY is True, what="log axis on")
     screen.shown.settle()
-    assert screen.one("logSwitch").property("checked")
+    assert page.visible("plotCard.logSwitch").property("checked")
     screen.shown.key(Qt.Key.Key_L)
     until(lambda: feed.logY is False, what="log axis off")
-    screen.click(screen.one("logSwitch"))
+    screen.click(page.visible("plotCard.logSwitch"))
     until(lambda: feed.logY is True, what="the switch")
 
 
 def test_a_letter_l_typed_in_the_notes_is_text(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
-    type_in(page.screen, "runNotesInput", "l")
+    type_in(page, NOTES, "l")
     page.screen.shown.settle()
     assert page.run.plots[0]["feed"].logY is False
-    assert page.screen.one("runNotesInput").property("text") == "l"
+    assert page.visible("details.notesField.field").property("text") == "l"
 
 
 def test_the_log_card_shows_the_lines_and_follows_the_end(
@@ -433,9 +445,9 @@ def test_the_log_card_shows_the_lines_and_follows_the_end(
 ) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen
-    log = screen.one("runLog")
+    log = page.visible("logCard.view")
     assert log.property("lineCount") == 4
-    assert screen.items("runLogEmpty") == []
+    assert page.present("logCard.emptyLabel") == []
     for index in range(40):
         say(page, f"Point {index}")
     until(lambda: log.property("lineCount") == 44, what="the lines")
@@ -450,37 +462,35 @@ def test_the_log_card_draws_its_lines_during_a_run_and_when_held(
 ) -> None:
     """The delegates exist (the lines are drawn), not only the count the view reports."""
     page = open_run(experiments_screen, state)
-    screen = page.screen
-    until(lambda: len(screen.items("lineText")) == lines, what="the lines drawn")
-    assert screen.one("runLog").property("lineCount") == lines
-    assert all(item.property("visible") for item in screen.items("lineText"))
+    until(lambda: len(page.log_lines()) == lines, what="the lines drawn")
+    assert page.visible("logCard.view").property("lineCount") == lines
+    assert all(item.property("visible") for item in page.log_lines())
 
 
 def test_the_log_card_has_its_title_and_switch_in_a_header_row_above_the_list(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running", size=(1400, 800))
-    screen = page.screen
-    body = screen.one("experimentBody")
-    title = screen.one("logTitle").rect_in(body)
-    toggle = screen.one("onlyProblems").rect_in(body)
-    lines = screen.one("lines").rect_in(body)
-    card = screen.one("runLogCard").rect_in(body)
-    assert screen.texts("logTitle") == ["Log"]
+    body = page.visible("body")
+    title = page.visible("logCard.view.titleLabel").rect_in(body)
+    toggle = page.visible("logCard.view.problemsSwitch").rect_in(body)
+    lines = page.visible("logCard.view.list").rect_in(body)
+    card = page.visible("logCard").rect_in(body)
+    assert page.texts_at("logCard.view.titleLabel") == ["Log"]
     assert abs(title.center().y() - toggle.center().y()) <= 2  # one row
     assert toggle.bottom() <= lines.top() + 1 and title.right() <= toggle.left()
-    log = screen.one("runLog")
+    log = page.visible("logCard.view")
     assert card.height() >= log.property("lineHeight") * 6  # about six lines at least
 
 
 def test_only_warnings_and_errors_keeps_the_problems(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen
-    log = screen.one("runLog")
+    log = page.visible("logCard.view")
     say(page, "gate is slow", "warning")
     say(page, "smu1 lost", "error")
     until(lambda: log.property("lineCount") == 6, what="the lines")
-    toggle = screen.one("onlyProblems")
+    toggle = page.visible("logCard.view.problemsSwitch")
     assert toggle.property("label") == "Only warnings and errors"
     screen.focus_on(toggle)  # the page scrolls to the focused control
     screen.shown.settle()
@@ -493,8 +503,8 @@ def test_only_warnings_and_errors_keeps_the_problems(experiments_screen: Make) -
 
 def test_there_is_no_log_card_before_a_run(experiments_screen: Make) -> None:
     screen = experiments_screen((FORM,), real_open=True)
-    open_page(screen, FORM.ref)
-    assert screen.items("runLog") == []
+    page = open_page(screen, FORM.ref)
+    assert page.present("logCard.view") == []
 
 
 def test_the_plot_and_the_log_are_kept_when_the_run_is_held(
@@ -502,7 +512,8 @@ def test_the_plot_and_the_log_are_kept_when_the_run_is_held(
 ) -> None:
     page = open_run(experiments_screen, "paused")
     assert (
-        plot_count(page) == 47 and page.screen.one("runLog").property("lineCount") == 5
+        plot_count(page) == 47
+        and page.visible("logCard.view").property("lineCount") == 5
     )
 
 
@@ -528,8 +539,8 @@ def test_the_instruments_card_shows_the_roles_the_run_uses_and_what_they_read(
 ) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen
-    assert screen.texts("roleName") == ["gate", "drain"]
-    assert screen.texts("roleChannel") == ["smu1 · channel a", "smu1 · channel b"]
+    assert page.role_texts("roleName") == ["gate", "drain"]
+    assert page.role_texts("roleChannel") == ["smu1 · channel a", "smu1 · channel b"]
     assert screen.readings() == [
         "set 0.000 V · measured 1.24 pA",
         "set 0.100 V · measured 48.3 nA",
@@ -540,16 +551,15 @@ def test_the_instruments_card_is_compact_two_roles_side_by_side_and_says_in_a_ru
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running", size=(1400, 800))
-    screen = page.screen
-    body = screen.one("experimentBody")
-    roles = [item.rect_in(body) for item in screen.items("runRole")]
+    body = page.visible("body")
+    roles = [item.rect_in(body) for item in page.roles()]
     assert len(roles) == 2
     assert roles[0].top() == roles[1].top() and roles[0].right() <= roles[1].left()
-    card = screen.one("runInstrumentsCard").rect_in(body)
+    card = page.visible("instrumentsCard").rect_in(body)
     assert card.height() <= 150  # a role is a name, a limits line and a readings line
-    assert screen.texts("instrumentsInRun") == ["in a run"]
-    assert screen.texts("instrumentsSimulated") == ["Simulated"]
-    assert screen.texts("roleSimulated") == []
+    assert page.texts_at("instrumentsCard.inRunLabel") == ["in a run"]
+    assert page.texts_at("instrumentsCard.simulatedTag") == ["Simulated"]
+    assert page.role_texts("roleSimulated") == []
 
 
 def test_the_readings_follow_the_bench_while_the_run_goes(
@@ -561,12 +571,12 @@ def test_the_readings_follow_the_bench_while_the_run_goes(
         gate_at(2.5),
         lambda: screen.readings()[0] == "set 2.500 V · measured 1.00 nA",
     )
-    assert screen.texts("roleName") == ["gate", "drain"]
+    assert page.role_texts("roleName") == ["gate", "drain"]
 
 
 def test_a_run_going_says_nothing_about_outputs(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
-    assert page.screen.items("pausedLine") == []
+    assert page.present("header.pausedLine") == []
 
 
 def test_a_held_run_says_where_its_outputs_stay_in_amber(
@@ -577,33 +587,31 @@ def test_a_held_run_says_where_its_outputs_stay_in_amber(
     screen.show(
         gate_at(3.0),
         lambda: (
-            screen.items("pausedLine")
-            and screen.one("pausedLine")
+            page.present("header.pausedLine")
+            and page.visible("header.pausedLine")
             .property("text")
             .startswith("Paused · gate at 3.000 V")
         ),
     )
-    assert page.text("pausedLine") == "Paused · gate at 3.000 V, drain at 0.100 V"
     assert (
-        screen.one("pausedLine").property("color").name() == "#9a5b00"
+        page.says("header.pausedLine") == "Paused · gate at 3.000 V, drain at 0.100 V"
+    )
+    assert (
+        page.visible("header.pausedLine").property("color").name() == "#9a5b00"
     )  # the amber text
 
 
 def test_the_line_goes_when_the_run_is_resumed(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "paused")
     screen = page.screen
-    assert len(screen.items("pausedLine")) == 1
-    screen.click(screen.one("pauseButton"))  # Resume
+    assert len(page.present("header.pausedLine")) == 1
+    screen.click(page.visible("header.pauseButton"))  # Resume
     until(lambda: calls(page, "resume") == 1, what="the resume")
     go(page, "running")
-    assert screen.items("pausedLine") == []
+    assert page.present("header.pausedLine") == []
 
 
 # 6. focus through the state changes, and geometry
-
-
-def focus_name(page: PageScreen) -> str:
-    return page.screen.shown.focus_names()[0]
 
 
 def test_the_focus_in_the_notes_stays_through_every_state_change(
@@ -611,12 +619,14 @@ def test_the_focus_in_the_notes_stays_through_every_state_change(
 ) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen
-    type_in(screen, "runNotesInput", "kept")
-    assert focus_name(page) == "runNotesInput"
+    type_in(page, NOTES, "kept")
+    assert page.has_focus(NOTES)
     for state in ("paused", "running", "stopping", "making-safe"):
         go(page, state)
-        assert focus_name(page) == "runNotesInput", state
-        assert screen.one("runNotesInput").property("text") == "kept", state
+        assert page.has_focus(NOTES), state
+        assert page.visible("details.notesField.field").property("text") == "kept", (
+            state
+        )
     assert screen.shown.focus_item() is not None
 
 
@@ -625,11 +635,11 @@ def test_the_focus_on_a_header_button_is_not_lost_when_the_buttons_change(
 ) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen
-    screen.focus_on(screen.one("pauseButton"))
+    screen.focus_on(page.visible("header.pauseButton"))
     go(page, "paused")  # Pause becomes Resume: the same button
-    assert focus_name(page) == "pauseButton"
+    assert page.has_focus("header.pauseButton")
     go(page, "running")
-    assert focus_name(page) == "pauseButton"
+    assert page.has_focus("header.pauseButton")
     assert screen.shown.focus_item() is not None
 
 
@@ -641,19 +651,19 @@ def test_a_run_going_fits_the_window(
     page = open_run(experiments_screen, state, size=size)
     screen = page.screen
     inside_window(screen)
-    body = screen.one("experimentBody")
-    plot = screen.one("runPlotCard").rect_in(body)
-    instruments = screen.one("runInstrumentsCard").rect_in(body)
-    params = screen.one("runParametersCard").rect_in(body)
+    body = page.visible("body")
+    plot = page.visible("plotCard").rect_in(body)
+    instruments = page.visible("instrumentsCard").rect_in(body)
+    params = page.visible("paramsCard").rect_in(body)
     assert (
         params.right() <= plot.left() + 1 and params.right() <= instruments.left() + 1
     )
     assert plot.bottom() <= instruments.top() + 1  # the right column does not overlap
     for name in ("pauseButton", "stopButton"):
-        button = screen.one(name)
+        button = page.visible(f"header.{name}")
         assert button.property("implicitWidth") <= button.width() + 2
-    screen.focus_on(screen.one("runNotesInput"))
+    screen.focus_on(page.visible("details.notesField.field"))
     screen.shown.settle()
-    notes = screen.one("runNotesInput").rect_in(body)
+    notes = page.visible("details.notesField.field").rect_in(body)
     assert notes.top() >= -1 and notes.bottom() <= body.height() + 1
     inside_window(screen)

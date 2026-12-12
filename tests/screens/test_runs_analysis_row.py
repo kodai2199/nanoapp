@@ -46,14 +46,21 @@ def test_the_list_row_says_what_made_the_record(runs_screen: Make) -> None:
     assert read_record(screen.project / "ana").kind == "analysis"
 
 
+def marks(screen: RunsScreen) -> list:
+    """The shown analysis marks of the drawn rows."""
+    return [
+        m for m in (r.part("analysisMark") for r in screen.row_items()) if m.shown()
+    ]
+
+
 def test_an_analysis_row_carries_the_mark_and_a_run_row_does_not(
     runs_screen: Make,
 ) -> None:
     screen = runs_screen(written)
-    assert len(screen.items("analysisMark")) == 1
+    assert len(marks(screen)) == 1
     screen.runs.filter = "sweep"
     screen.wait(lambda: len(screen.folder_names()) == 2, "the runs only")
-    assert screen.items("analysisMark") == []
+    assert marks(screen) == []
 
 
 def test_search_finds_an_analysis_by_its_name(runs_screen: Make) -> None:

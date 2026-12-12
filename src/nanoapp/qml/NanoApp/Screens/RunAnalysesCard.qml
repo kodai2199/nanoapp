@@ -9,24 +9,28 @@ import NanoApp.Controls
 // `{folder, title, name, when, ending}`. Nothing shows when no analysis read the run.
 AppCard {
     id: root
-    objectName: "runAnalysesCard"
 
     title: qsTr("Analyses of this run")
     property var analyses: []
+    readonly property alias list: analysisList
+    readonly property alias analysesMore: moreLabel
     readonly property int shown: 5
     signal openRequested(string folder)
 
     visible: root.analyses.length > 0
 
     Repeater {
+        id: analysisList
         model: root.analyses.slice(0, root.shown)
 
         // A row wraps when the card is narrow: the name keeps its room (it elides only when alone on its line
         // it is still too long) and the time and the chip go to the next line.
         Flow {
             id: row
+            readonly property alias analysisOpen: nameButton
+            readonly property alias analysisWhen: whenLabel
+            readonly property alias analysisEnding: endingTag
             required property var modelData
-            objectName: "analysisRow"
             spacing: Theme.space2
             Layout.fillWidth: true
             Layout.minimumWidth: 0
@@ -42,14 +46,14 @@ AppCard {
                 onClicked: root.openRequested(row.modelData.folder)
             }
             AppLabel {
-                objectName: "analysisWhen"
+                id: whenLabel
                 text: Format.when(row.modelData.when, Language.language)
                 role: "muted"
                 height: nameButton.height
                 verticalAlignment: Text.AlignVCenter
             }
             AppTag {
-                objectName: "analysisEnding"
+                id: endingTag
                 visible: row.modelData.ending !== "done"
                 text: RunWords.ending(row.modelData.ending)
                 tone: RunWords.endingTone(row.modelData.ending)
@@ -57,6 +61,7 @@ AppCard {
         }
     }
     AppLabel {
+        id: moreLabel
         objectName: "analysesMore"
         visible: root.analyses.length > root.shown
         text: qsTr("and %1 more").arg(root.analyses.length - root.shown)

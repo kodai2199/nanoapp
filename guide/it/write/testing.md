@@ -77,8 +77,8 @@ dall’esperimento. Altri dettagli in [Un driver](driver.md#fake).
 
 I test girano in tempo reale: `run.sleep` e `step_delay` aspettano davvero, e l’SDK non ha modo di accelerare
 l’orologio. Conviene quindi passare valori brevi con `params`, come `params={"settle": 0, "points": 5}`, e non
-toccare `step_delay`, a meno che il test non riguardi proprio quello. Nella curva IV più completa di
-[Ferma, Pausa e tempo](pacing.md#iv-curve) `settle` vale 0,02 s, e un test che la esegue passa quindi `settle=0`.
+toccare `step_delay`, a meno che il test non riguardi proprio quello. Nella curva di uscita di
+[Ferma, Pausa e tempo](pacing.md#sweep) `settle` vale 0,02 s, e un test che la esegue passa quindi `settle=0`.
 
 `elapsed`, la colonna che NanoApp aggiunge nell’app, non compare in `result.points`, quindi nei test non va
 verificata.

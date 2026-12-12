@@ -21,6 +21,16 @@ FocusScope {
     readonly property bool overlayOpen: false
     readonly property alias body: body
     readonly property alias cards: cards
+    // what a test reaches (see `tests/harness/compare.py`): the header and its buttons, the lines said
+    readonly property alias header: header
+    readonly property alias backButton: backButton
+    readonly property alias exportPng: pngButton
+    readonly property alias exportCsv: csvButton
+    readonly property alias showFolder: showButton
+    readonly property alias noteLine: noteLine
+    readonly property alias loadingLine: loadingLine
+    readonly property alias notesLine: notesLine
+    readonly property alias nothingLine: nothingLine
     readonly property Item focused: Window.window ? Window.window.activeFocusItem : null
     readonly property int pad: Theme.space2
     // what the last export or refusal said (`told`: {done, action, code, detail}, null for nothing; the
@@ -98,8 +108,7 @@ FocusScope {
 
         AppContentHeader {
             id: header
-            objectName: "compareHeader"
-            prevItem: root.prevItem
+                    prevItem: root.prevItem
             nextItem: backButton
             linkedCrumbs: [0]
             onCrumbPicked: root.back()
@@ -111,7 +120,6 @@ FocusScope {
 
             AppButton {
                 id: backButton
-                objectName: "backButton"
                 text: qsTr("All runs")
                 iconName: "arrow-left"
                 large: true
@@ -127,7 +135,6 @@ FocusScope {
 
             AppButton {
                 id: pngButton
-                objectName: "exportPngButton"
                 text: qsTr("Export PNG")
                 iconName: "external-link"
                 small: true
@@ -136,7 +143,6 @@ FocusScope {
             }
             AppButton {
                 id: csvButton
-                objectName: "exportCsvButton"
                 text: qsTr("Export CSV")
                 iconName: "external-link"
                 small: true
@@ -145,7 +151,6 @@ FocusScope {
             }
             AppButton {
                 id: showButton
-                objectName: "showFolderButton"
                 text: qsTr("Show folder")
                 iconName: "folder"
                 small: true
@@ -158,7 +163,7 @@ FocusScope {
         }
         // on a line of its own and wrapped, so a long sentence is read whole and the buttons keep their room
         AppLabel {
-            objectName: "compareNote"
+            id: noteLine
             text: root.note
             visible: root.note !== ""
             role: "detail"
@@ -170,7 +175,6 @@ FocusScope {
         }
         AppScroller {
             id: body
-            objectName: "compareBody"
             contentHeight: column.height + column.y * 2
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -185,13 +189,13 @@ FocusScope {
                 spacing: Theme.gridGap
 
                 AppLabel {
-                    objectName: "compareLoading"
+                    id: loadingLine
                     visible: Compare.loading
                     text: qsTr("Reading the runs…")
                     role: "muted"
                 }
                 AppLabel {
-                    objectName: "compareNotes"
+                    id: notesLine
                     visible: Compare.notes.length > 0
                     text: Compare.notes.map(note => RunWords.compareNote(note)).join(" ")
                     role: "muted"
@@ -200,7 +204,7 @@ FocusScope {
                     Layout.minimumWidth: 0
                 }
                 AppLabel {
-                    objectName: "compareNothing"
+                    id: nothingLine
                     visible: !Compare.loading && Compare.count > 0 && Compare.shared === 0
                     text: qsTr("These runs have no plot in common.")
                     role: "muted"

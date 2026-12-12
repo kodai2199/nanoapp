@@ -9,6 +9,8 @@ ColumnLayout {
 
     property string label
     property bool open: true
+    readonly property alias heading: headingLabel
+    readonly property alias toggle: toggleButton
 
     signal foldAsked
 
@@ -28,6 +30,7 @@ ColumnLayout {
         Layout.minimumWidth: 0
 
         AppLabel {
+            id: headingLabel
             objectName: "groupHeading"
             text: root.label
             role: "strong"
@@ -36,6 +39,7 @@ ColumnLayout {
             Layout.minimumWidth: 0
         }
         AppButton {
+            id: toggleButton
             objectName: "groupToggle"
             text: root.open ? qsTr("Show less") : qsTr("Show more")
             Accessible.description: root.label

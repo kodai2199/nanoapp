@@ -16,6 +16,11 @@ AppFormDialog {
     readonly property var numeric: root.parameters.filter(item => item.kind === "number" || item.kind === "integer")
     readonly property var choices: root.numeric.map(item => ({ value: item.name, text: item.label }))
     property string parameter: ""
+    readonly property alias parameterBox: parameterBox
+    readonly property alias valuesField: valuesField
+    readonly property alias waitSwitch: waitSwitch
+    readonly property alias previewLine: previewLine
+    readonly property alias holdingLine: holdingLine
     readonly property var preview: Queue.seriesPreview(root.parameter, valuesField.text)
     readonly property bool good: root.parameter !== "" && root.preview.problem !== undefined
         && root.preview.problem.code === undefined && root.preview.count > 0
@@ -44,8 +49,6 @@ AppFormDialog {
 
     AppComboBox {
         id: parameterBox
-        objectName: "seriesParameter"
-        field.objectName: "seriesParameterInput"
         label: qsTr("Parameter")
         model: root.choices
         currentValue: root.parameter
@@ -54,13 +57,13 @@ AppFormDialog {
     }
     AppTextField {
         id: valuesField
-        objectName: "seriesValues"
         field.objectName: "seriesValuesInput"
         label: qsTr("Values")
         placeholderText: qsTr("0.1, 0.2, 0.5 or 0.1:0.5:0.1")
         Layout.fillWidth: true
     }
     AppSwitch {
+        id: waitSwitch
         objectName: "seriesWaitBetween"
         label: qsTr("Wait for me between runs")
         checked: root.waitBetween
@@ -68,7 +71,7 @@ AppFormDialog {
         Layout.fillWidth: true
     }
     AppLabel {
-        objectName: "seriesPreview"
+        id: previewLine
         text: ExperimentWords.seriesText(root.preview, root.parameters)
         color: root.good ? Theme.textSecondary : valuesField.text === "" ? Theme.textMuted : Theme.danger
         wrap: true
@@ -76,7 +79,7 @@ AppFormDialog {
         Layout.minimumWidth: 0
     }
     AppLabel {
-        objectName: "seriesHolding"
+        id: holdingLine
         visible: root.waitBetween && root.good && root.preview.count > 1
         text: qsTr("%n runs, holding between them", "", root.preview.count)
         color: Theme.warning

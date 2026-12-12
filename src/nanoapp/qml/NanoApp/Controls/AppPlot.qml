@@ -20,6 +20,7 @@ Control {
     // `{label, colour, feed, value, others}` of each curve
     property var curves: []
     property string emptyText
+    readonly property alias emptyLabel: emptyLabel
     // names the folded curve of a family
     property string othersText
     // Name for screen reader; "<y> against <x>" when empty.
@@ -33,6 +34,7 @@ Control {
     // the legend lists one entry a curve: the later parts of a curve drawn there and back have none
     readonly property var legendEntries: curves.filter(entry => entry.legend !== false)
     readonly property bool legendShown: legendEntries.length >= 2
+    readonly property alias legendView: legend
     readonly property int count: {
         let total = 0
         for (const entry of drawn)
@@ -421,7 +423,8 @@ Control {
 
         // empty state
         Text {
-            objectName: "emptyText"
+            id: emptyLabel
+        objectName: "emptyText"
             visible: root.count === 0 && root.emptyText !== ""
             anchors.horizontalCenter: parent.horizontalCenter
             y: root.area.y + root.area.height / 2 - height / 2

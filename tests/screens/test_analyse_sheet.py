@@ -20,8 +20,6 @@ from tests.screens.test_runs_screen_scope_and_moves import (
     choose,
     click_row,
     open_menu,
-    sheet_gone,
-    sheet_open,
 )
 
 pytest_plugins = (
@@ -64,7 +62,19 @@ def analysis(ref: str, name: str, columns: dict | None = None, **fields: Any) ->
 
 
 def sheet(screen: RunsScreen) -> Any:
-    return screen.find("analyseSheet")
+    return screen.handle("analyseSheet")
+
+
+def gone(screen: RunsScreen, path: str = "analyseSheet") -> None:
+    screen.wait(lambda: not screen.handle(path).property("visible"), f"{path} gone")
+
+
+def rows(screen: RunsScreen, kind: str) -> list[Any]:
+    """The rows of `kind` the list draws now (a row holds its content, which knows its kind)."""
+    found = screen.handle("analyseSheet.rows").all()
+    return [
+        r for r in found if r.shown() and r.part("content").property("kind") == kind
+    ]
 
 
 def plain(value: Any) -> Any:
@@ -96,7 +106,7 @@ def ask(screen: RunsScreen, count: int = 1) -> None:
         screen.key(Qt.Key.Key_Down, SHIFT)
     screen.wait(lambda: screen.focus_name() == "runTable", "the focus on the list")
     screen.key(Qt.Key.Key_A, SHIFT)
-    sheet_open(screen, "analyseSheet")
+    screen.open_at("analyseSheet")
 
 
 def current(screen: RunsScreen) -> str:
@@ -133,7 +143,7 @@ def test_shift_a_opens_the_sheet_on_the_selected_runs_with_the_search_field_focu
     screen.key(Qt.Key.Key_Up, None)
     assert current(screen) == "Beta"
     screen.key(Qt.Key.Key_Escape)
-    sheet_gone(screen, "analyseSheet")
+    gone(screen)
     screen.wait(lambda: screen.focus_name() == "runTable", "the focus is back")
 
 
@@ -171,7 +181,7 @@ def test_typing_filters_by_the_start_of_a_word_of_the_name_or_the_plugin(
     screen.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
     screen.shown.type("zzz")
     assert entries(screen) == []
-    empty = screen.find("analyseEmpty")
+    empty = screen.handle("analyseSheet.emptyLine")
     screen.wait(lambda: empty.property("visible"), "the empty line")
     assert "zzz" in empty.property("text")
 
@@ -210,19 +220,18 @@ def test_the_muted_line_counts_the_analyses_that_need_what_the_runs_lack_and_exp
     ask(screen)
     assert kinds(screen) == ["heading", "item", "lack"]
     assert entries(screen)[2]["count"] == 3
-    line = [i for i in screen.items("analyse_lack")]
-    assert len(line) == 1
+    assert len(rows(screen, "lack")) == 1
     for _ in range(2):
         screen.key(Qt.Key.Key_Down)
     assert current(screen) == "lack"
     screen.key(Qt.Key.Key_Return)
     assert labels(screen)[-3:] == ["Pair", "Power", "Resistance"]
-    screen.wait(lambda: len(screen.items("analyse_lacking")) == 3, "the unfit ones")
+    screen.wait(lambda: len(rows(screen, "lacking")) == 3, "the unfit ones")
     screen.key(Qt.Key.Key_Return)  # again: folds
     assert kinds(screen) == ["heading", "item", "lack"]
     # two runs: the one that needs a pair fits now
     screen.key(Qt.Key.Key_Escape)
-    sheet_gone(screen, "analyseSheet")
+    gone(screen)
     ask(screen, 2)
     assert "Pair" in labels(screen) and entries(screen)[-1]["count"] == 2
 
@@ -235,18 +244,18 @@ def test_the_row_menu_offers_analyse_and_an_open_run_asks_it_by_key_and_button(
     click_row(screen, 1)
     open_menu(screen)
     choose(screen, "analyse")
-    sheet_open(screen, "analyseSheet")
+    screen.open_at("analyseSheet")
     assert list(plain(sheet(screen).property("runIds"))) == [screen.rows()[1]["folder"]]
     screen.key(Qt.Key.Key_Escape)
-    sheet_gone(screen, "analyseSheet")
+    gone(screen)
     screen.open_run("r2")
     screen.key(Qt.Key.Key_A, SHIFT)
-    sheet_open(screen, "analyseSheet")
+    screen.open_at("analyseSheet")
     assert list(plain(sheet(screen).property("runIds"))) == [str(screen.project / "r2")]
     screen.key(Qt.Key.Key_Escape)
-    sheet_gone(screen, "analyseSheet")
-    screen.shown.click_at(screen.one("analyseButton"))
-    sheet_open(screen, "analyseSheet")
+    gone(screen)
+    screen.shown.click_at(screen.visible("view.analyseButton"))
+    screen.open_at("analyseSheet")
 
 
 def test_with_three_hundred_analyses_installed_the_sheet_opens_in_under_200_ms(
@@ -274,7 +283,7 @@ def test_with_three_hundred_analyses_installed_the_sheet_opens_in_under_200_ms(
         asked = time.process_time() - started
         screen.shown.settle()
         screen.key(Qt.Key.Key_Escape)
-        sheet_gone(screen, "analyseSheet")
+        gone(screen)
     assert asked < 0.2, f"the sheet took {asked:.3f} s"
     ask(screen)
     assert kinds(screen).count("item") == 7 * 30
@@ -300,7 +309,7 @@ def test_shift_a_held_on_leaves_the_search_field_empty(
     screen.wait(lambda: screen.focus_name() == "runTable", "the focus on list")
     window = screen.shown.window
     QTest.sendKeyEvent(QTest.KeyAction.Press, window, Qt.Key.Key_A, "A", SHIFT)
-    sheet_open(screen, "analyseSheet")
+    screen.open_at("analyseSheet")
     screen.wait(lambda: screen.focus_name() == "analyseSearchInput", "the search field")
     for _ in range(3):
         QGuiApplication.sendEvent(
@@ -308,9 +317,9 @@ def test_shift_a_held_on_leaves_the_search_field_empty(
         )
     QTest.sendKeyEvent(QTest.KeyAction.Release, window, Qt.Key.Key_A, "A", SHIFT)
     screen.shown.settle()
-    assert screen.prop("analyseSearchInput", "text") == ""
+    assert screen.visible("analyseSheet.search.field").property("text") == ""
     screen.shown.type("fit")  # a key pressed afresh is text
-    assert screen.prop("analyseSearchInput", "text") == "fit"
+    assert screen.visible("analyseSheet.search.field").property("text") == "fit"
 
 
 def test_shift_a_opens_the_sheet_with_an_empty_search_field(
@@ -320,7 +329,7 @@ def test_shift_a_opens_the_sheet_with_an_empty_search_field(
     screen = runs_screen(world)
     ask(screen)
     assert screen.focus_name() == "analyseSearchInput"
-    assert screen.prop("analyseSearchInput", "text") == ""
+    assert screen.visible("analyseSheet.search.field").property("text") == ""
     assert sheet(screen).property("query") == ""
 
 

@@ -144,6 +144,7 @@ Control {
 
         Item {
             id: line
+            readonly property alias nameLabel: nameLabel
 
             property var entry
             property int index
@@ -179,7 +180,8 @@ Control {
                 }
 
                 AppLabel {
-                    objectName: root.textName
+                    id: nameLabel
+                objectName: root.textName
                     text: line.entry?.text ?? ""
                     font.weight: line.picked ? Theme.weightBold : Theme.weightRegular
                     elide: Text.ElideRight

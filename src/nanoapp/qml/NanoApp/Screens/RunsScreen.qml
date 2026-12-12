@@ -38,6 +38,20 @@ FocusScope {
     readonly property alias analyseSheet: dialogs.analyseSheet
     readonly property alias analyseForm: dialogs.analyseForm
     readonly property alias scopeSwitch: toolbar.scopeSwitch
+    readonly property alias messageBox: messageBox
+    readonly property alias listPage: listPage
+    readonly property alias header: toolbar.header
+    readonly property alias exportListButton: toolbar.exportButton
+    readonly property alias compareButton: toolbar.compareButton
+    readonly property alias mainButton: toolbar.mainButton
+    readonly property Item columns: runsTable.columns.heads
+    readonly property alias tablePage: runsTable
+    readonly property alias loadingLine: loadingLine
+    readonly property alias noRunsState: noRunsState
+    readonly property alias nothingFoundState: nothingFoundState
+    readonly property alias clearButton: clearButton
+    readonly property alias trashDialog: dialogs.trash
+    readonly property alias listExportMenu: dialogs.exportMenu
     readonly property Item firstItem: root.comparing ? compareView.firstItem : root.opened ? view.firstItem : toolbar.header.firstLink ?? (toolbar.exportButton.enabled ? toolbar.exportButton : toolbar.find)
     readonly property Item lastItem: root.comparing ? compareView.lastItem : root.opened ? view.lastItem : root.showList ? runsTable.table : root.nothingFound ? clearButton : root.noRuns ? experimentsButton : toolbar.find
     // The newest run's stamp, kept while a filter hides it.
@@ -233,13 +247,13 @@ FocusScope {
         height: root.height - Theme.contentPadding
 
         AppMessage {
+            id: messageBox
             objectName: "runsMessage"
             visible: root.messageText !== ""
             tone: root.messageIsDone ? "success" : "error"
             text: root.messageText
             closeLabel: qsTr("Close")
             actionLabel: root.messageIsDone && root.messageFolder !== "" ? qsTr("Show") : ""
-            actionButton.objectName: "messageShow"
             onAction: Runs.show(root.messageFolder)
             onClosed: {
                 root.message = ""
@@ -251,7 +265,6 @@ FocusScope {
         // The list.
         ColumnLayout {
             id: listPage
-            objectName: "runsList"
             visible: !root.opened && !root.comparing
             spacing: 0
             Layout.fillWidth: true
@@ -275,7 +288,7 @@ FocusScope {
                 onTableRequested: root.table.forceActiveFocus(Qt.TabFocusReason)
             }
             AppStateDot {
-                objectName: "loadingLine"
+                id: loadingLine
                 visible: root.loading
                 quiet: true
                 status: "busy"
@@ -283,7 +296,8 @@ FocusScope {
                 Layout.fillWidth: true
             }
             AppEmptyState {
-                objectName: "noRuns"
+                id: noRunsState
+            objectName: "noRuns"
                 visible: root.noRuns
                 iconName: "list"
                 title: qsTr("No runs yet")
@@ -302,7 +316,8 @@ FocusScope {
                 }
             }
             AppEmptyState {
-                objectName: "nothingFound"
+                id: nothingFoundState
+            objectName: "nothingFound"
                 visible: root.nothingFound
                 iconName: "search"
                 title: qsTr("No run matches")

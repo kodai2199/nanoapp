@@ -16,6 +16,10 @@ Rectangle {
     readonly property string runTitle: Run.runName !== "" ? qsTr("%1 · %2").arg(Run.runName).arg(experimentName) : experimentName
     // First and last stop of the bar in the Tab order.
     readonly property Item firstItem: showButton
+    readonly property alias titleLabel: titleLabel
+    readonly property alias progressBar: progressBar
+    readonly property alias showButton: showButton
+    readonly property alias stopButton: stopButton
     readonly property Item lastItem: stopButton
 
     // Show was asked: the window opens the run's page.
@@ -47,6 +51,7 @@ Rectangle {
         spacing: Theme.space4
 
         AppLabel {
+            id: titleLabel
             objectName: "runBarTitle"
             text: {
                 const running = Run.busy ? (Run.state === "paused" ? qsTr("Paused %1") : qsTr("Running %1")).arg(root.runTitle) : ""
@@ -59,6 +64,7 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
         }
         AppLabel {
+            id: progressBar
             objectName: "runBarProgress"
             visible: Run.busy
             text: {

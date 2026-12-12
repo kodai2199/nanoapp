@@ -87,7 +87,7 @@ def test_the_gate_current_is_recorded():
 def test_stop_leaves_both_outputs_at_zero():
     smu, roles = sim_roles()
     result = testing.start(output_curve, roles=roles, stop_after=7).wait()
-    assert result.state == "aborted"
+    assert result.state == "stopped"
     assert smu.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}
 
 

@@ -825,7 +825,7 @@ def test_bad_parameters_are_refused_before_anything_happens(start):
     }  # still free
 
 
-def test_stop_ends_the_run_as_aborted(start):
+def test_stop_ends_the_run_as_stopped(start):
     core = start("exps:spin")
     core.hello()
     seen = threading.Event()
@@ -841,7 +841,7 @@ def test_stop_ends_the_run_as_aborted(start):
     core.notify("run.stop", run=1)
     assert core.wait_notice("run.state") == {
         "run": 1,
-        "state": "aborted",
+        "state": "stopped",
         "error": None,
         "started": True,
     }
@@ -864,10 +864,10 @@ def test_stale_notices_are_ignored(start):
     time.sleep(0.2)
     assert core.count("run.state") == 0
     core.notify("run.stop", run=1)
-    assert core.wait_notice("run.state")["state"] == "aborted"
+    assert core.wait_notice("run.state")["state"] == "stopped"
 
 
-def test_an_aborted_reply_ends_the_run_as_aborted(start):
+def test_an_aborted_reply_ends_the_run_as_stopped(start):
     core = start("exps:sweep")
     core.hello()
 
@@ -875,7 +875,7 @@ def test_an_aborted_reply_ends_the_run_as_aborted(start):
         raise RemoteError("Aborted", "the core stopped it")
 
     core.on_call = answer
-    assert run_to_the_end(core)["state"] == "aborted"
+    assert run_to_the_end(core)["state"] == "stopped"
 
 
 def test_a_limit_error_can_be_caught_by_the_experiment(start):

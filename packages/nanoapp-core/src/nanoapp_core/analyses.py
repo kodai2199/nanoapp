@@ -591,7 +591,7 @@ def prepare(
     mapping: Mapping[str, str] | None = None,
     values: Mapping[str, Mapping[str, object]] | None = None,
 ) -> list[dict]:
-    """The ``inputs`` of the ``start`` an analysis gets (protocol 4), one item per run.
+    """The ``inputs`` of the ``start`` an analysis gets (protocol 5), one item per run.
 
     Each item is ``{"id", "name", "sample", "fields": {name: value}, "parameters": {name:
     value}, "units", "columns": {input column: [floats]}}``. ``fields`` holds the values of

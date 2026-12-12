@@ -69,7 +69,7 @@ def test_a_wrong_parameter_is_refused_before_the_run_starts():
 
 def test_stop_ends_the_run_at_the_next_checkpoint():
     result = testing.start(line, stop_after=2).wait()
-    assert result.state == "aborted"
+    assert result.state == "stopped"
     assert result.error is None
     assert len(result.points) == 2
 
@@ -91,12 +91,12 @@ def test_except_exception_cannot_swallow_a_stop():
             cleaned.append(True)
 
     result = testing.start(hostile, stop_after=3).wait()
-    assert result.state == "aborted"
+    assert result.state == "stopped"
     assert len(result.points) == 3
     assert cleaned == [True]
 
 
-def test_a_run_that_swallows_everything_is_still_reported_as_aborted():
+def test_a_run_that_swallows_everything_is_still_reported_as_stopped():
     @experiment(name="Deaf", columns={"n": ""})
     def deaf(run):
         try:
@@ -105,7 +105,7 @@ def test_a_run_that_swallows_everything_is_still_reported_as_aborted():
         except BaseException:
             return
 
-    assert testing.start(deaf, stop_after=1).wait().state == "aborted"
+    assert testing.start(deaf, stop_after=1).wait().state == "stopped"
 
 
 def line_of(func, text):

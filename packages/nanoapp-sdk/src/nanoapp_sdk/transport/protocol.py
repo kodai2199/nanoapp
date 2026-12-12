@@ -60,8 +60,8 @@ refuses it with an error reply whose ``data`` is ``{"problems": [...]}`` (plus `
 {...}`` for the author's error), and two bindings with one name are refused with
 ``ParameterError``. At the end of input (the core has gone) every binding is made safe,
 ``"keep"`` included, since only the core remembers a keep; the worker says so on standard
-error. The final ``run.state`` notice of an experiment worker also carries ``"started":
-true|false``: whether the experiment function was called (false when the layout was refused
+error. The final ``run.state`` notice of an experiment worker says how the run ended,
+``"state": "done"|"stopped"|"failed"``, and also carries ``"started": true|false``: whether the experiment function was called (false when the layout was refused
 or raised first), so a core can skip making channels safe for a run that never touched them;
 a ``start`` refused by ``check`` or ``layout`` sends no notice at all.
 
@@ -90,7 +90,7 @@ import time
 from collections.abc import Callable
 from typing import Any, BinaryIO
 
-PROTOCOL = 4
+PROTOCOL = 5
 
 
 class ProtocolError(Exception):

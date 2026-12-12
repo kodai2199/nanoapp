@@ -166,8 +166,6 @@ FocusScope {
                             return found !== undefined ? ExperimentWords.roleProblem(found, root.role) : ""
                         }
                         locked: root.locked
-                        property string pickRole: root.role.name
-                        property int pickIndex: root.index
                         property string settingName: setting.modelData.name
                         width: Math.min(settings.width, Math.max(implicitWidth, Theme.compactFieldWidth))
                         onValueEdited: (name, text) => root.settingEdited(name, text)

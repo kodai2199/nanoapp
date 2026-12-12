@@ -28,8 +28,6 @@ AppCard {
         Flow {
             id: row
             readonly property alias analysisOpen: nameButton
-            readonly property alias analysisWhen: whenLabel
-            readonly property alias analysisEnding: endingTag
             required property var modelData
             spacing: Theme.space2
             Layout.fillWidth: true

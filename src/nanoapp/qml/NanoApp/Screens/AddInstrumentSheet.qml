@@ -26,7 +26,6 @@ AppDialog {
     readonly property alias driverNeeds: driverNeeds
     readonly property alias addressField: addressField
     readonly property alias instrumentName: nameField
-    readonly property alias otherLine: addOtherError
     readonly property alias cancelButton: addCancel
     readonly property alias addButton: addConfirm
     property bool nameEdited: false

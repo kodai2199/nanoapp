@@ -37,7 +37,6 @@ FocusScope {
         : holds(grid, focused) ? "grid" : holds(roles.cards, focused) ? "card" : "other"  // lint-ok: a code or a format, not shown
     readonly property Item firstItem: header.firstLink ?? header.afterLinks
     property Item lastItem
-    readonly property int instrumentCount: Bench.instruments.length
     readonly property var current: Bench.instruments[grid.currentIndex]
     readonly property bool noDriver: Bench.active && Bench.drivers.length === 0
         && Bench.instruments.length === 0

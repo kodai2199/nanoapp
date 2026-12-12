@@ -142,8 +142,13 @@ AppRow {
         Item {
             Layout.fillHeight: true
         }
-        RowLayout {
-            spacing: Theme.space2
+        // The way out sits beside the state line when both fit on one line, under it when not: neither is cut.
+        GridLayout {
+            id: foot
+            readonly property bool sideBySide: !action.visible || statusDot.naturalWidth + action.implicitWidth + columnSpacing <= width
+            columns: sideBySide ? 2 : 1
+            columnSpacing: Theme.space2
+            rowSpacing: Theme.space1
             Layout.fillWidth: true
             Layout.minimumHeight: Theme.controlHeightSmall
 
@@ -165,9 +170,7 @@ AppRow {
                 variant: "quiet"
                 small: true
                 focusPolicy: Qt.NoFocus
-                // It keeps its text; the state line gives way (and wraps).
-                Layout.minimumWidth: Math.min(implicitWidth, Math.floor(root.availableWidth / 2))
-                Layout.alignment: Qt.AlignVCenter
+                Layout.alignment: foot.sideBySide ? Qt.AlignVCenter : Qt.AlignRight
                 onClicked: root.actionClicked()
             }
         }

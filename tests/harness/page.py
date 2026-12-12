@@ -12,7 +12,7 @@ from nanoapp_core.experiments import Offer
 from nanoapp_core.errors import Blocker
 from tests.bridges_support import until
 from tests.harness.experiments import ExperimentsScreen, Make, offer
-from tests.harness.items import Handle
+from tests.harness.items import Handle, position
 from tests.harness.screen import Screen
 
 __all__ = [
@@ -88,8 +88,28 @@ class PageScreen(Screen):
     def body(self) -> Handle:
         return self.one("experimentPage")
 
+    def fields(self) -> list[Handle]:
+        """Every parameter field of the card now, the loose ones first, then each group's."""
+        card = self.handle("paramsCard")
+        found = card.part("looseFields").all()
+        for group in card.part("groupViews").all():
+            found += group.part("fields").all()
+        return found
+
     def inputs(self) -> list[Handle]:
-        return self.items("parameterInput")
+        """The shown inputs of the parameter fields, top to bottom, left to right."""
+        return self._shown([f.part("input") for f in self.fields()])
+
+    def parameter_texts(self, part: str) -> list[str]:
+        """What the shown `part` (`label`, `help`, `errorLine`...) of each field says, in order."""
+        found = self._shown([f.part(part) for f in self.fields()])
+        return [str(h.property("text")) for h in found]
+
+    @staticmethod
+    def _shown(found: list[Handle]) -> list[Handle]:
+        return sorted(
+            (h for h in found if h.shown()), key=lambda h: position(h.item())
+        )
 
     def text(self, name: str) -> str:
         return str(self.one(name).property("text"))

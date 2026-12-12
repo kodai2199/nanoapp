@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt
 from tools.fakes import run as run_fake
 from tests.harness.page import open_run, PageScreen, ready_other
 from tests.harness.experiments import Make
-from tests.screens.test_experiment_page_belongs import other_page
+from tests.screens.test_experiment_page_belongs import other_page, running_lines
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -33,24 +33,24 @@ def test_the_page_of_another_experiment_is_free_while_a_run_goes(
     screen = page.screen
     # the running experiment's own page: locked
     assert page.inputs() and not any(h.property("enabled") for h in page.inputs())
-    assert screen.texts("parametersCorner") == ["Locked while measuring"]
+    assert page.texts_at("paramsCard.parametersCorner") == ["Locked while measuring"]
     ready_other(page)
     other = other_page(page)
-    assert screen.items("otherRunLine") == []
+    assert not running_lines(other)
     assert other.inputs() and all(h.property("enabled") for h in other.inputs())
-    assert screen.one("runNameInput").property("enabled")
-    assert screen.one("runSampleInput").property("enabled")
-    assert screen.items("parametersCorner") == []
+    assert other.visible("details.nameField.field").property("enabled")
+    assert other.visible("details.sampleField.field").property("enabled")
+    assert other.present("paramsCard.parametersCorner") == []
     # Start waits, and says why
-    start = screen.one("startButton")
+    start = other.visible("header.startButton")
     assert start.property("visible") and not start.property("enabled")
-    assert screen.texts("startWaitLine") == [
+    assert other.texts_at("header.startWaitLine") == [
         "Starts when Transfer curve ends: add it to the queue"
     ]
-    add = screen.one("queueNextButton")
+    add = other.visible("header.queueNextButton")
     assert add.property("visible") and add.property("enabled")
     assert add.property("text") == "Add to queue"
-    assert screen.one("addSeriesButton").property("enabled")
+    assert other.visible("form.addSeriesButton").property("enabled")
     # an edit is kept for this experiment
     other.run.setValue(other.run.experiment["parameters"][0]["name"], "0.4")
     screen.shown.settle()
@@ -70,7 +70,7 @@ def test_ctrl_enter_on_the_other_page_adds_to_the_queue_instead_of_starting(
     ready_other(page)
     other = other_page(page)
     screen = other.screen
-    hints = screen.one("experimentPage").property("hints").toVariant()
+    hints = other.visible("").property("hints").toVariant()
     assert [str(h["label"]) for h in hints][0] == "add to queue"
     screen.shown.key(Qt.Key.Key_Return, CTRL)
     screen.shown.wait_until(lambda: queue_calls(other, "add"), "the queue asked to add")
@@ -85,12 +85,13 @@ def test_the_running_page_is_still_locked_after_a_visit_and_edits_stay(
     other = other_page(page)
     other.run.setName("next")
     screen.shown.settle()
-    screen.shown.click(screen.one("runBarShow"))
+    screen.shown.click(other.visible("shell.runBar.showButton"))
     screen.shown.wait_until(
         lambda: page.run.experiment.get("ref") == run_fake.REF, "the run's page"
     )
     screen.shown.settle()
     assert not any(h.property("enabled") for h in page.inputs())
-    assert screen.items("startWaitLine") == [] and screen.items("queueNextButton") == []
+    assert page.present("header.startWaitLine") == []
+    assert page.present("header.queueNextButton") == []
     other_page(page)
     assert page.run.name == "next"

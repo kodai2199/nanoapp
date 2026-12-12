@@ -1,4 +1,4 @@
-"""Readings: values and times arrive, nothing is ever set, and failures stay apart."""
+"""Readings: values and times arrive, nothing is set, failures stay apart, a flood is thinned."""
 
 import importlib.util
 import json
@@ -139,3 +139,23 @@ def test_a_driver_that_stops_answering_is_not_responding_and_others_keep_reading
     rig.waits.tick()
     read(rig, "drain", voltage=4.0, current=4e-6)
     assert view.next == "connect"
+
+
+def test_a_flood_of_readings_is_at_most_about_twenty_calls_a_second(make_rig, tmp_path):
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
+        roles=project(gate=("m1:a", FULL), drain=("m2:a", FULL)),
+        waits=support.Waits(ticks="none"),
+    ).open()
+    rig.connected("m1", "m2")
+    rig.wait_until(lambda v: rig.role("gate").readings[0].value is not None)
+    start = time.monotonic()
+    first = len(rig.changes.calls)
+    time.sleep(1.0)
+    calls = rig.changes.calls[first:]
+    took = time.monotonic() - start
+    assert 2 <= len(calls) <= 20 * took + 2, (len(calls), took)
+    gaps = [b[0] - a[0] for a, b in zip(calls, calls[1:])]
+    assert min(gaps) >= 0.04
+    assert any("readings" in parts for _, parts in calls)
+    assert all(isinstance(parts, frozenset) for _, parts in calls)

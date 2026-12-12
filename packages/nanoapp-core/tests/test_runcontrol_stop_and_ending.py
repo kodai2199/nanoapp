@@ -539,3 +539,24 @@ def test_leaving_while_the_exports_are_written_never_waits_past_the_grace_and_lo
     assert not view.exporting and [p.suffix for p in view.exported] == [".csv"]
     assert all(p.exists() for p in view.exported)
     b.settled()
+
+
+def test_a_control_closed_while_the_exports_are_written_ends_its_threads_when_they_finish(
+    control, monkeypatch
+):
+    b = control()
+    monkeypatch.setattr(runcontrol, "_OVER_GRACE", 0.3)
+    gate, begun = slow_exports(monkeypatch)
+    b.rc.start(tagged())
+    assert begun.wait(WAIT)
+    assert b.rc.close(WAIT) is True  # answers within the grace, exports still held
+    assert b.rc._actor.threads()  # the last step is still to come
+    gate.set()
+    until(
+        lambda: (
+            not (
+                b.rc._actor.threads() or b.rc._notifier.threads() or b.rc._io.threads()
+            )
+        ),
+        "the control's threads to end with the last step",
+    )

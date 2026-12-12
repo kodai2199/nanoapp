@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en" data-theme="luxury" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoApp · M8.0.2 Reimagine</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<link rel="stylesheet" href="spec.css">
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
+
+<header class="space-y-5">
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.0.2</span><span class="badge badge-warning">Draft 0.1</span><span class="badge badge-outline">Spec and plan</span><span class="badge badge-outline">Before M8.1</span></div>
+  <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8.0.2 · Reimagine</h1>
+  <p class="text-xl opacity-90 max-w-3xl">One shape, one name and one home for each concept, from the plugin author's declaration to the pixel on screen. Each fact is proven once, at the lowest layer that can prove it. The app becomes more robust and more consistent, and as a result much smaller.</p>
+  <div class="alert alert-warning max-w-4xl"><span>Asked on 12 December. M8.0.1 was meant to shrink the code by about 30%. Instead the <code class="p">*.py</code> and <code class="p">*.qml</code> lines grew 14%, from 214,806 to 245,105, with the same features. The owner estimates about 50k lines is right for what the app does, as an estimate and not a budget. In order, the app must be readable, complete, fast and safe. Squeezing the same logic into fewer, denser lines is not a reduction.</span></div>
+</header>
+
+<section class="space-y-4" id="why"><h2 class="text-2xl font-bold">Why M8.0.1 grew instead of shrinking</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Only per-file caps were set.</b> Every wave improved structure: smaller files, handles, guards, a harness. Nothing measured the total, so splitting a file always added lines.</li>
+    <li><b>New shapes were added without removing the old ones.</b> M8.0.1 built a bridge kit, one manifest model, an actor and an errors module. The second copies stayed: two <code class="p">Refused</code> classes, two of each of <code class="p">ExperimentSpec</code>, <code class="p">DriverSpec</code>, <code class="p">AnalysisSpec</code> and <code class="p">RoleSpec</code>, <code class="p">Shown</code> beside <code class="p">RunView</code>, core's <code class="p">check_parameter_specs</code> beside the SDK's <code class="p">check_values</code>, and <code class="p">AppSettings</code> beside <code class="p">datafolder.Settings</code>.</li>
+    <li><b>Every fix added a test file, a guard or a helper, and none removed one.</b> Tests are 61% of the lines: about 150k for about 96k of source. Screens, bridges and core prove the same facts again and again.</li>
+    <li><b>Dead code is almost absent.</b> Nine audits (12 December) each found well under 1% of their area to be unreachable. The weight is structural: one concept is held in many shapes, and wording, errors and state reach the screen by several mechanisms. Deleting waste alone saves about 5%. The rest needs the redesign below.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="rules"><h2 class="text-2xl font-bold">Seven rules every stage follows</h2>
+  <ol class="list-decimal pl-6 space-y-1 max-w-4xl">
+    <li><b>Readable, complete, fast, safe, then small.</b> A reduction counts only when a concept, a path, a copy or a test goes away. Joining statements, cutting names short, dropping docstrings that explain why, or squeezing lines to look shorter is rejected in review.</li>
+    <li><b>One concept: one shape, one name, one home.</b> The same type travels from the SDK through the protocol, the core and the bridge to QML. Every layer calls it by the same word, and it is declared in one module.</li>
+    <li><b>Replace, then delete, in the same change.</b> The stage that brings the new shape removes every old one and its tests. A stage is not done while a second copy is left.</li>
+    <li><b>Proven once, at the lowest layer.</b>
+      <ul class="list-disc pl-6">
+        <li>Core tests prove logic.</li>
+        <li>Bridge tests prove the mapping: the property, the action, the thread.</li>
+        <li>Screen tests prove the wiring, plus what only the screen can do (keys, focus, layout that matters).</li>
+        <li>Each screen gets one walk through the app.</li>
+      </ul></li>
+    <li><b>Safety is not traded.</b> These stay proven with real workers, whatever else goes:
+      <ul class="list-disc pl-6">
+        <li>an instrument's safe state at the end of a run, on stop, failure and crash;</li>
+        <li>limits;</li>
+        <li>data written atomically, and damaged files set aside;</li>
+        <li>no test writes under a home folder.</li>
+      </ul></li>
+    <li><b>Measured, not guessed.</b> Each stage states its expected net change per area and reports the measured one: lines, files, shapes, suite time. A stage that grows the total says why in its notes.</li>
+    <li><b>No legacy.</b> No aliases, shims, "for old readers" fields or compatibility code. Data formats move by version, and an older file is refused with a clear message, as today.</li>
+  </ol>
+</section>
+
+<section class="space-y-4" id="high"><h2 class="text-2xl font-bold">High level: concepts reimagined</h2>
+  <p class="max-w-4xl">From the cross-layer concept map. "Now" counts the distinct types or dict forms a concept takes between the declaration and the screen.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>#</th><th>Concept</th><th>Now</th><th>Reimagined</th><th>Removes (est.)</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td><b>A run</b></td><td>10+ shapes: <code class="p">RunState</code>, <code class="p">Phase</code>, <code class="p">Cond</code>, <code class="p">Claim</code>, <code class="p">RunStatus</code>, <code class="p">Shown</code>, <code class="p">ViewFacts</code>, <code class="p">RunView</code>, <code class="p">RunResult</code>, <code class="p">Change</code>; the bridge's <code class="p">Run.state</code> and <code class="p">leaving</code>; 28 QML switches. One run is tracked four times (machine, actor, <code class="p">Runner._Run</code>, <code class="p">RunControl._Go</code>). The core says <i>aborted</i> where the UI says <i>stopped</i>.</td><td>One frozen <code class="p">RunSnapshot</code> made by the actor and serialised once. Its state enum values are the words the user reads. The runner and run control keep no shadow of it. The queue's state leaves the machine for <code class="p">RunQueue</code>.</td><td>core 1.5–2.5k, bridge 0.5k, QML 0.3k, tests 5–8k</td></tr>
+      <tr><td>R2</td><td><b>A problem</b> (refusal, blocker, form problem, worker error)</td><td>About 15 shapes. Detail is a tuple in the core, becomes a JSON string in the bridge and is parsed by QML five times. There are 41 core codes, 49 bridge codes and 281 QML <code class="p">case</code> codes.</td><td>One frozen <code class="p">Problem(code, facts)</code> from the SDK's error reply to the QML message. One catalog turns a code into a sentence in both languages. A test checks that every code raised anywhere has an entry in both.</td><td>QML 1.5k, bridge 0.6k, core 0.5k, tests 3–5k</td></tr>
+      <tr><td>R3</td><td><b>A declaration</b> (experiment, driver, analysis, parameter, role, kind)</td><td>Three models: the SDK's spec classes, the <code class="p">manifest_model</code> twins, and dict builders in <code class="p">manifest.py</code>. The core reads parameters as raw dicts and keeps its own copy of the <code class="p">when</code> and convert logic. <code class="p">when</code> and conversion are written three times. The core imports private SDK names. The protocol's 22 message kinds are untyped dicts described in a docstring.</td><td>The author's API builds frozen specs once, and the manifest is their serialisation. Parameters are <code class="p">ParamSpec</code> objects everywhere. One <code class="p">check_values</code> is public in the SDK and used by the SDK, the core, the CLI and the bridge. Protocol messages are small frozen dataclasses shared by the SDK and the core. The author-facing API does not change.</td><td>SDK 1.5–2k, core 0.5k, bridge 0.3k, tests 2–4k</td></tr>
+      <tr><td>R4</td><td><b>State on screen</b></td><td>Five mechanisms: snapshot+notice, one-shot jobs, plain state, streaming feeds, and QTimers re-reading. In numbers: 18 bridges, 121 state properties, 169 actions, 53 signals, about 12 "it worked or not" signals and 21 hand-written <code class="p">release()</code> methods.</td><td>Each domain has one <code class="p">snapshot</code> (a versioned map, diffed in Python), one <code class="p">act(name, args)</code> and one <code class="p">events</code> signal that merges <code class="p">done</code> and <code class="p">refused</code>. Streaming feeds for points and readings stay separate for speed. A bridge's parts reach the bridge directly instead of through lambdas, so most of the release wiring goes.</td><td>bridge 3–4k, QML wiring 1–2k, tests 8–12k</td></tr>
+      <tr><td>R5</td><td><b>A form</b></td><td>The Run bridge's 4.3k lines hold the form, checks, picks, files, confirm and leaving. The core has <code class="p">formcheck</code>, <code class="p">experiments</code> and <code class="p">Request</code>. Roles and picks are checked in three places (CLI, run control, runner).</td><td>A <code class="p">FormModel</code> in the core turns values and picks into a <code class="p">FormState</code>: visible fields, problems, layout, confirm lines, endings and whether the run can start. The app, the queue and the CLI share it, and the bridge only forwards edits. Latest-wins for the author's check is kept.</td><td>bridge 1.5–2k, core 0.8k, tests 3–5k</td></tr>
+      <tr><td>R6</td><td><b>Words</b></td><td>Six wording mechanisms: Qt <code class="p">.ts</code>, the logic in the QML <code class="p">*Words</code> files, Python wording in bridges, core sentences with codes, plugin <code class="p">strings.toml</code>, and inline <code class="p">{en, it}</code> maps. 88 Python call sites translate, and 9 bridges re-word themselves when the language changes.</td><td>Two routes. Static labels stay in QML with <code class="p">qsTr</code>. Every sentence built from facts (problems, states, counts, units) comes from the R2 catalog. For plugins, the author's <code class="p">{en, it}</code> map reaches QML as is and QML picks the language, so the bridges stop re-wording. <code class="p">strings.toml</code> also covers kind labels, and is the plugins' single route. The Italian register guard stays.</td><td>QML 1–2k, bridge 0.5–0.7k, tests 2–3k</td></tr>
+      <tr><td>R7</td><td><b>A plot and a number</b></td><td><code class="p">export.py</code> repeats the app's plot-spec parser, ticks, SI prefix and number text. There are three duration helpers, three number-text helpers and two axis-prefix helpers across the core, the bridge and QML. <code class="p">AppMap</code> and <code class="p">AppPlot</code> each draw their own chart frame.</td><td>The core owns a pure <code class="p">PlotModel</code>: curves, families, map grid, ticks and labels as data. The Qt item and the PNG exporter only paint it. One <code class="p">formatting</code> module serves everything, and the QML has one chart frame.</td><td>core/app 0.8–1.2k, QML 0.1k, tests 1–2k</td></tr>
+      <tr><td>R8</td><td><b>A file we keep</b></td><td>7 atomic writers and 5 routines that set a damaged file aside. There are two settings stores, and both hold <code class="p">language</code>. Five bridges write settings.</td><td>One <code class="p">Store(path, version)</code> does the atomic write, the set-aside and the version refusal. Settings become one document with app, user and project scopes, and one bridge writes them.</td><td>core 0.6–1k, bridge 0.5k, tests 1–2k</td></tr>
+      <tr><td>R9</td><td><b>The live bench</b></td><td><code class="p">live/</code> is ten wired parts (4.8k lines) with forwarders and a lock-order essay. The safe-state walk exists both in the SDK's <code class="p">Kind</code> and in the core's <code class="p">live/walk.py</code> and <code class="p">zero.py</code>.</td><td>About four parts along real seams: instruments, channels and levels, loans to a run, and readings. One walk lives in the SDK and the core calls it; the core may import <code class="p">nanoapp_sdk</code>.</td><td>core 1–1.5k, tests 1–2k</td></tr>
+      <tr><td>R10</td><td><b>One word per concept</b></td><td><i>at_end</i>, <i>ending</i>, <i>zero</i> and <i>keep</i> name one concept. <i>Ending</i> also means how a run ended. <i>Hold</i> still means three things. The core says <i>aborted</i> where the UI says <i>stopped</i>.</td><td>
+        <ul class="list-disc pl-4">
+          <li>The channel's choice at the end of a run is <code class="p">at_end</code>: "zero" or "keep".</li>
+          <li>How a run ended is <code class="p">outcome</code>: done, stopped or failed.</li>
+          <li>A run waiting at a checkpoint is <i>paused</i>.</li>
+          <li>The queue is <i>held</i>.</li>
+          <li>A bench lent to a run is <i>lent</i>.</li>
+        </ul>
+        The same words hold in every layer.</td><td>(clarity; enables R1, R2)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="features"><h2 class="text-2xl font-bold">Features reimagined: the owner decides</h2>
+  <p class="max-w-4xl">These change what the user sees or how the app reaches people. Each row is a proposal with my recommendation. Nothing in this section starts before the owner's answer.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>#</th><th>Proposal</th><th>Why</th><th>Recommendation</th></tr></thead>
+    <tbody>
+      <tr><td>F1</td><td><b>Compare becomes a built-in analysis.</b> Choosing runs and plotting them together is what an analysis does.</td><td>This removes the Compare bridge, <code class="p">compare.py</code>, its plot card and its own export. Comparing gains what analyses already have: stored results, a form and a log.</td><td><span class="badge badge-success badge-sm">yes</span></td></tr>
+      <tr><td>F2</td><td><b>A queue series is a run sequence.</b> M8.1 adds run sequences, and a series is one.</td><td>Without this, M8.1 would build a second mechanism beside the queue's series expansion.</td><td><span class="badge badge-success badge-sm">yes</span>, and M8.1's spec is amended</td></tr>
+      <tr><td>F3</td><td><b>Doctor, Updates and self-test become one "Health" page.</b></td><td>These are three surfaces with their own bridges and checks. They answer one question: is this installation sound and current?</td><td><span class="badge badge-success badge-sm">yes</span></td></tr>
+      <tr><td>F4</td><td><b>The Finder and the Help sheet become one command palette.</b> It lists keys and commands for the current screen and finds users, projects and runs.</td><td>Two places say "what can I do here". The command list exists twice: in the Finder commands and in the Help sheet's keys.</td><td><span class="badge badge-success badge-sm">yes</span></td></tr>
+      <tr><td>F5</td><td><b>The Overview screen goes.</b> Each section's header shows its state and next step, and the side bar already lists the sections.</td><td>Its three cards repeat what the side bar and each screen's header say.</td><td><span class="badge badge-ghost badge-sm">owner's call</span></td></tr>
+      <tr><td>F6</td><td><b>One export: of the selected runs.</b> CSV, Feather or PNG, for one run or many, from the Runs screen and the run view. The run-list export and the compare export join it.</td><td>There are five exporters today, each with its own menu and tests.</td><td><span class="badge badge-success badge-sm">yes</span></td></tr>
+      <tr><td>F7</td><td><b>Release channels.</b> Keep the one-liner, the wheels, one zip per system, Homebrew, winget and the Windows <code class="p">Setup.exe</code>. Drop the AppImage, the AUR, the duplicate per-channel zips, and the <code class="p">.command</code> and <code class="p">install-nanoapp.sh</code> wrappers.</td><td>Today there are 11 build and release paths, and 0.2.0 is 1.7 GB. Every file has 0 downloads except winget's 4. Each channel multiplies the CI jobs and secrets.</td><td><span class="badge badge-ghost badge-sm">owner's call</span> (Homebrew stays, as asked)</td></tr>
+      <tr><td>F8</td><td><b>CI.</b>
+        <ul class="list-disc pl-4">
+          <li>Pull requests and master: the full suite on Linux, plus a fixed subset on Windows and macOS (start, run, stop, safe state, files, paths).</li>
+          <li>The full suite on all three systems nightly and on tags.</li>
+          <li>Packages are built on tags, nightly, or when packaging changes.</li>
+        </ul></td><td>Master CI takes 50–60 minutes and about 4 hours of runner time. The test sharding, <code class="p">durations.json</code> (31.7k lines) and the CI plan and gate scripts exist only to manage that.</td><td><span class="badge badge-ghost badge-sm">owner's call</span>. A bug that only shows on Windows or macOS would surface within a day instead of on the PR.</td></tr>
+      <tr><td>F9</td><td><b>The Runs table is a plain layout.</b> Its columns would no longer be sized from hidden probe rows.</td><td>This removes 350–450 lines of QML and its tests. Columns look different at some widths.</td><td><span class="badge badge-ghost badge-sm">owner's call</span></td></tr>
+      <tr><td>F10</td><td><b>Fewer guide pictures</b>: about 15 instead of 62. The logo generator and the versioned guide build go.</td><td>About 2.3k lines of tooling and every picture to regenerate on any visual change.</td><td><span class="badge badge-success badge-sm">yes</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="low"><h2 class="text-2xl font-bold">Low level: what each area loses</h2>
+  <p class="max-w-4xl">These come from the eight area audits (12 December). Each one is a deletion that needs no design decision.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Area</th><th>Deletions</th></tr></thead>
+    <tbody>
+      <tr><td>Core</td><td>
+        <ul class="list-disc pl-4">
+          <li>The CLI's <code class="p">_refuse_absent</code>, which copies the runner's check.</li>
+          <li><code class="p">Shown</code> copied field by field into <code class="p">RunView</code>.</li>
+          <li><code class="p">runner._Run</code>, which mirrors <code class="p">RunStatus</code>.</li>
+          <li>The one-line getters in <code class="p">live/levels.py</code>.</li>
+          <li>The defensive try/except around ending steps.</li>
+          <li>The second <code class="p">Refused</code> in <code class="p">tidy.py</code>.</li>
+          <li>The <code class="p">protocol as _protocol</code> alias in <code class="p">worker.py</code>.</li>
+          <li>About 20 lines that nothing calls.</li>
+        </ul></td></tr>
+      <tr><td>SDK</td><td>
+        <ul class="list-disc pl-4">
+          <li><code class="p">kinds.from_data</code>, <code class="p">_FromData</code> and <code class="p">_KEYS</code>, which only tests call and which duplicate <code class="p">KindSpec</code>.</li>
+          <li>The validators <code class="p">Kind._spec</code> and <code class="p">_check_shapes</code>.</li>
+          <li><code class="p">form._check_each</code>, which is the same resolver as <code class="p">check_values</code>.</li>
+          <li>The <code class="p">RoleSpec</code> tuple shim.</li>
+          <li>A dead branch in <code class="p">engine.py</code>.</li>
+          <li>The SDK CLI's <code class="p">run</code>, which becomes <code class="p">testing.start</code>.</li>
+          <li><code class="p">engine.bind</code>, the in-process twin of the worker path. <code class="p">testing.run</code> uses the real protocol instead.</li>
+        </ul></td></tr>
+      <tr><td>App Python</td><td>
+        <ul class="list-disc pl-4">
+          <li>The plot-spec parser in <code class="p">plot.py</code>, which copies the core's.</li>
+          <li>55 slots that only forward, replaced by one <code class="p">forward()</code> helper.</li>
+          <li>Five identical <code class="p">Pipe</code> emit methods.</li>
+          <li>Three identical settings setters.</li>
+          <li>Three word matchers.</li>
+          <li><code class="p">sentence</code>, kept "for old readers".</li>
+          <li>The <code class="p">except Exception</code> around <code class="p">view()</code> reads.</li>
+          <li>The 39 hand-written <code class="p">xChanged</code> signals go into the kit.</li>
+        </ul></td></tr>
+      <tr><td>QML</td><td>
+        <ul class="list-disc pl-4">
+          <li><code class="p">Dev/Gallery.qml</code> (1,307 lines, plus 910 lines in each <code class="p">.ts</code> file) leaves the shipped app. Its pictures and tests use the real screens.</li>
+          <li>110 object names nothing reads.</li>
+          <li>About 85 dead aliases and properties.</li>
+          <li>The limit editor copied in two Bench files.</li>
+          <li>The test-only <code class="p">AppActions.problems</code>.</li>
+          <li>Handles that only deleted tests used go with those tests.</li>
+        </ul></td></tr>
+      <tr><td>Tooling</td><td>
+        <ul class="list-disc pl-4">
+          <li>Use <code class="p">paths-ignore</code> and pytest's own markers instead of hand-written CI planning.</li>
+          <li>Cut the 17 <code class="p">ci_*.sh</code> files to the steps that are left.</li>
+          <li>Remove the tests of CI-only scripts that go.</li>
+          <li>Generated files leave the repo, <code class="p">durations.json</code> included if F8 removes sharding.</li>
+        </ul></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="tests"><h2 class="text-2xl font-bold">Tests: proven once</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li><b>Test code is importable.</b> <code class="p">--import-mode=importlib</code> is the reason 28 files carry their own <code class="p">load()</code> helper, and why <code class="p">test_runner.py</code> is loaded under 8 aliases. Shared helpers move into packages, and the tests import them.</li>
+    <li><b>One fake system.</b> <code class="p">tools/fakes</code> and the tests' <code class="p">FakeLive</code>, <code class="p">FakeControl</code> and <code class="p">FakeQueue</code> become one package. The same goes for the six <code class="p">Rig</code> classes, the three <code class="p">FakeAwake</code> copies, and the per-file <code class="p">refused</code> (21 copies), <code class="p">make</code> (17) and <code class="p">sweep</code> (10) helpers.</li>
+    <li><b>Files grown by review round are folded</b> into one file per behaviour, keeping the strongest test of each fact. That covers the "after review", "second look", "mutation found" and "exploratory" files of the <code class="p">lend</code>, <code class="p">live_*</code>, <code class="p">runner_*</code>, <code class="p">runcontrol*</code> and <code class="p">runqueue*</code> families. The stress test keeps the control walk and the queue walk, and the runner-only walk, a subset of them, goes.</li>
+    <li><b>Bridge tests prove the mapping only.</b> Plugins, updates, queue holds and the live bench already have core tests, so the bridge tests that repeat them (about 1.7k lines) go. Three behaviours shared by every bridge are tested once, as one table over all the bridges:
+      <ul class="list-disc pl-6">
+        <li>a released bridge does nothing;</li>
+        <li>jobs run off the GUI thread;</li>
+        <li>the bridge re-words on a language change.</li>
+      </ul></li>
+    <li><b>Screen tests:</b>
+      <ul class="list-disc pl-6">
+        <li>one contract test over the component table, instead of several tests per widget;</li>
+        <li>one state table per screen, covering the frame, focus, hints, and the live switch of language and scheme;</li>
+        <li>one test per source of wording, in English, with the catalog's completeness test covering Italian;</li>
+        <li>flows with real workers only in the per-screen walks;</li>
+        <li><code class="p">test_narrow_window</code>'s 176 hint cases become one per kind of view.</li>
+      </ul></li>
+    <li><b>Rule guards.</b>
+      <ul class="list-disc pl-6">
+        <li>Keep: <code class="p">boundaries</code>, <code class="p">bridge_types</code>, <code class="p">home_guard</code>, <code class="p">one_lock</code>, <code class="p">unused</code>, the guide outputs and snippets, the untranslated and colour checks, and the Italian register guard.</li>
+        <li>Fold: the five handle guards become one; trim <code class="p">spec_facts</code> and <code class="p">retired_names</code>.</li>
+        <li>Drop: <code class="p">test_test_names</code>, <code class="p">test_no_qtgraphs</code>, <code class="p">test_require_draw</code> and <code class="p">test_workspace</code>, plus the translation checks that duplicate <code class="p">translations.py --check</code>.</li>
+      </ul></li>
+    <li><b>Each R stage deletes the tests of the shapes it removes.</b> It adds one table-driven test for the new shape, such as every event sequence giving a snapshot, or every code having a sentence in both languages.</li>
+  </ul>
+</section>
+
+<section class="space-y-4" id="stages"><h2 class="text-2xl font-bold">Stages</h2>
+  <p class="max-w-4xl">There is one branch, <code class="p">m8-0-2-reimagine</code>, and one pull request for the milestone. Agents push sub-branches and never open pull requests. Each sub-branch is reviewed and merged locally. Agents run <code class="p">--quick</code> and the files they touched. Guide pictures are regenerated once, at the end, and CI runs on the milestone's pull request. A wave starts once the wave before it is merged into the branch. Stages within a wave run in parallel when their files do not meet.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Wave</th><th>Stage</th><th>Content</th><th>Needs</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="4">1</td><td><b>N · Names</b></td><td>R10: one word per concept in every layer, record format version up</td><td>—</td></tr>
+      <tr><td><b>O · Deletions</b></td><td>The low-level table, except for what a later R stage replaces anyway</td><td>—</td></tr>
+      <tr><td><b>P · Test foundations</b></td><td>Importable test packages, one fake system, folding the review-round files, the stress-walk subset, the rule guards</td><td>—</td></tr>
+      <tr><td><b>Q · CI and release</b></td><td>F7, F8, F10 as decided</td><td>owner</td></tr>
+      <tr><td rowspan="3">2</td><td><b>S · Problem</b></td><td>R2, plus the problem part of R6 (the catalog)</td><td>N</td></tr>
+      <tr><td><b>T · Declaration</b></td><td>R3 and typed protocol messages</td><td>N</td></tr>
+      <tr><td><b>U · Store</b></td><td>R8</td><td>—</td></tr>
+      <tr><td rowspan="3">3</td><td><b>V · Run</b></td><td>R1, plus the queue out of the machine</td><td>S</td></tr>
+      <tr><td><b>W · Form</b></td><td>R5</td><td>S, T</td></tr>
+      <tr><td><b>X · Plot and numbers</b></td><td>R7</td><td>—</td></tr>
+      <tr><td rowspan="2">4</td><td><b>Y · Live bench</b></td><td>R9</td><td>T</td></tr>
+      <tr><td><b>Z · Snapshots on screen</b></td><td>R4 one domain at a time, smallest first (settings, shell, plugins, experiments, runs, queue, bench, run), plus the rest of R6. Each domain's QML moves to the snapshot in the same change. There is a speed check on the 4 Hz readings and the live plot.</td><td>V, W</td></tr>
+      <tr><td>5</td><td><b>F · Features</b></td><td>F1–F6 and F9 as decided, each a deletion built on the new shapes</td><td>owner, Z</td></tr>
+      <tr><td>6</td><td><b>M · Measure</b></td><td>The numbers below, measured on the branch, and a review against the seven rules</td><td>all</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="space-y-4" id="numbers"><h2 class="text-2xl font-bold">The numbers stage M checks</h2>
+  <p class="max-w-4xl">The shapes and mechanisms are the targets. Lines follow from them, so lines are reported but not set as a budget.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Measure</th><th>12 Dec</th><th>Target</th></tr></thead>
+    <tbody>
+      <tr><td>Shapes of a run, between the core and QML</td><td>10+</td><td>1</td></tr>
+      <tr><td>Shapes of a problem</td><td>~15</td><td>1</td></tr>
+      <tr><td>Models of a declaration</td><td>3</td><td>1</td></tr>
+      <tr><td>Wording mechanisms</td><td>6</td><td>2</td></tr>
+      <tr><td>Ways state reaches QML</td><td>5</td><td>2 (snapshot, stream)</td></tr>
+      <tr><td>Atomic writers / damaged-file routines / settings stores</td><td>7 / 5 / 2</td><td>1 / 1 / 1</td></tr>
+      <tr><td>Plot-spec parsers / number-text and duration helpers</td><td>2 / 3+3</td><td>1 / 1+1</td></tr>
+      <tr><td>Words per concept (at_end, outcome, paused, held, lent, stopped)</td><td>up to 4</td><td>1</td></tr>
+      <tr><td>Test files with their own loader</td><td>28</td><td>0</td></tr>
+      <tr><td><code class="p">except Exception</code> outside the bridge kit / hand-written <code class="p">xChanged</code></td><td>33 / 39</td><td>0 / 0</td></tr>
+      <tr><td>Full suite locally, 8 workers / <code class="p">--quick</code></td><td>~8 min / ~2 min</td><td>&lt; 4 min / &lt; 1 min</td></tr>
+      <tr><td>Master CI / a Linux pull request</td><td>50–60 min / 13–18 min</td><td>&lt; 25 min / &lt; 10 min</td></tr>
+      <tr><td>Lines, <code class="p">*.py</code> + <code class="p">*.qml</code>, by area</td><td>245,105</td><td>reported. The estimate below is not a budget.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
+    <thead><tr><th>Area</th><th>12 Dec</th><th>Low-level deletions</th><th>With R1–R10</th><th>With F1–F10 too</th></tr></thead>
+    <tbody>
+      <tr><td>Core</td><td>25.5k</td><td>~24k</td><td>~18–20k</td><td>~16–18k</td></tr>
+      <tr><td>SDK</td><td>10.5k</td><td>~9.5k</td><td>~7.5–8k</td><td>~7.5–8k</td></tr>
+      <tr><td>App Python</td><td>21.3k</td><td>~19k</td><td>~12–14k</td><td>~10–12k</td></tr>
+      <tr><td>QML</td><td>29.0k</td><td>~27k</td><td>~21–23k</td><td>~18–20k</td></tr>
+      <tr><td>Plugins, tools, scripts</td><td>9.8k</td><td>~8k</td><td>~7k</td><td>~5k</td></tr>
+      <tr><td>Tests</td><td>~150k</td><td>~125k</td><td>~80–90k</td><td>~70–80k</td></tr>
+      <tr><td><b>Total</b></td><td><b>245k</b></td><td><b>~212k</b></td><td><b>~146–162k</b></td><td><b>~127–143k</b></td></tr>
+    </tbody>
+  </table></div>
+  <p class="max-w-4xl"><b>Honest reading:</b> this milestone brings the total down by about 40–48%. That still sits well above the owner's estimate of ~50k. The gap is mostly tests (still about half the lines), together with the breadth of features:
+    <ul class="list-disc pl-6">
+      <li>a declared-form engine;</li>
+      <li>a live bench with limits;</li>
+      <li>queue, series, analyses, compare, finder;</li>
+      <li>two languages;</li>
+      <li>three systems and five channels.</li>
+    </ul>
+  Stage M reports where the remaining lines sit, so the owner can decide whether to go further by removing features rather than by compressing code.</p>
+</section>
+
+<section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
+  <ul class="list-disc pl-6 space-y-1 max-w-4xl">
+    <li>New features. M8.1 (maps, sequences, plugin index) waits for this, and is amended by F2.</li>
+    <li>A new look: components keep theirs, except the layout changes F5 and F9 if accepted.</li>
+    <li>The plugin author's API. Existing plugins keep working unchanged; only their generated manifests are regenerated.</li>
+  </ul>
+</section>
+
+<section class="space-y-2" id="amend"><h2 class="text-2xl font-bold">Versions</h2>
+  <p>0.1 · 12 Dec 2026 · Draft from nine read-only audits of the M8.0.1 branch: core, SDK, app Python, QML, core and SDK tests, screen tests, bridge, rules and packaging tests, tooling, and a cross-layer concept map. Waiting on the owner's answers to F1–F10.</p>
+</section>
+
+</main>
+</body>
+</html>

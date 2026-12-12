@@ -3059,10 +3059,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The settings file %1 cannot be read, so the choice was not saved. Repair or remove that file.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>The system reported a problem: %1. Nothing was changed. Try again, or check the folder.</source>
         <translation type="unfinished"></translation>
     </message>

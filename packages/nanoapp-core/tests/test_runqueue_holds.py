@@ -2,7 +2,6 @@
 holds when it reaches one ("point"), Continue and Run drop it, "Hold after this run" is
 a hold at the top. Real workers: test_runqueue_feeding.py."""
 
-import importlib.util
 import threading
 from pathlib import Path
 
@@ -12,20 +11,7 @@ from nanoapp_core import runqueue
 from nanoapp_core.runqueue import QueueView
 from nanoapp_core.runstate import RunState
 
-HERE = Path(__file__).resolve().parent
-
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-base = _load("test_runqueue_for_holds", HERE / "test_runqueue.py")
-sweep = base.sweep
-fake = base.fake  # fixtures of the list tests: a fake control, and a queue maker
-made = base.made
+from core_support.queue_rig import sweep
 
 
 def kinds(queue):

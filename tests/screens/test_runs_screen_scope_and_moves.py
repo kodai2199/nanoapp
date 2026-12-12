@@ -15,15 +15,15 @@ from PySide6.QtTest import QTest
 
 from nanoapp_core.jsonio import read_json
 from tests.bridges_support import until
-from tests.item_walk import checked
-from tests.runs_screen_support import Make, RunsScreen
+from tests.harness.items import checked
+from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import quick_run, stamp
 from tests.screens.test_runs_screen import cell, header_words, scene_x
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

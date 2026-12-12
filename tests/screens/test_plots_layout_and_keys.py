@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QRectF, QTranslator
-from tests.item_walk import checked, walk
+from tests.harness.items import checked, walk
 from tests.screens.test_app_map import lockin
 from tests.screens.test_controls import QML_DIR
 from tests.screens.test_controls_frame import child_named, elided_texts
@@ -20,8 +20,8 @@ from nanoapp.plot import CurvesFeed
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 MAP = """

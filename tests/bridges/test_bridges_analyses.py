@@ -18,7 +18,7 @@ from nanoapp_core.runner import Runner, RunSettings
 
 from nanoapp.bridges import analyses as analyses_module
 from nanoapp.bridges.analyses import Analyses
-from tests.analyses_core_support import support
+from tests.plugins_support import support
 from tests.bridges_support import until
 from tests.runs_support import Rig
 

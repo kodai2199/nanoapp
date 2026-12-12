@@ -7,14 +7,14 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 
-from tests.runs_screen_support import Make
+from tests.harness.runs import Make
 from tests.runs_support import quick_run, stamp
 from tests.screens.test_runs_screen_scope_and_moves import SHIFT, click_row
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

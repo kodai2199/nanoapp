@@ -12,11 +12,11 @@ from PySide6.QtCore import QObject, QPoint, QPointF, QRectF, Qt, QUrl
 from PySide6.QtQml import QQmlComponent, qmlEngine
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
-from tests.item_walk import walk
+from tests.harness.items import walk
 from tests.screens.test_leaving_screen import going, run_of, shown_sheet
-from tests.experiments_screen_support import Make
+from tests.harness.experiments import Make
 
-pytest_plugins = ("tests.bridges_support", "tests.experiments_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.experiments")
 
 # macOS keeps the system's title bar over our content (traffic lights; specs/title_bar.html):
 # no frame, no window buttons, no drag area of ours; the left of the top band is kept free instead.

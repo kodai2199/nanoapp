@@ -9,7 +9,7 @@ from PySide6.QtTest import QTest
 
 from nanoapp.mapfeed import MapFeed
 from nanoapp.mapitem import colour_at, empty_colour
-from tests.item_walk import walk
+from tests.harness.items import walk
 from tests.screens.test_controls_frame import child_named, values
 
 MAP = """

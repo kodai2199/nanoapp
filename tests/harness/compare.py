@@ -6,9 +6,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from PySide6.QtCore import QPointF
+from nanoapp.bridges.compare import Compare
 from nanoapp_core import table
 from nanoapp_core.record import RecordWriter
 
+from tests.harness.items import walk
+from tests.harness.screen import Screen
 from tests.runs_support import record_of, stamp
 
 COLUMNS = [
@@ -142,3 +146,37 @@ def show_view(
     shown = ShownWindow(window, warnings)
     shown._component = component  # kept alive with the window
     return shown
+
+
+class CompareScreen(Screen):
+    """A CompareView open on two runs (or the ones a test gives)."""
+
+    root_name = "compareView"
+
+    def __init__(self, shown: Any, bridge: Compare, folders: list[Path]) -> None:
+        super().__init__(shown)
+        self.bridge, self.folders = bridge, folders
+
+    def cards(self) -> list[Any]:
+        """The cards, top to bottom."""
+        found = [
+            i
+            for i in walk(self.shown.find("compareBody"), "the cards")
+            if i.objectName() == "comparePlotCard"
+        ]
+        return sorted(found, key=lambda i: i.mapToScene(QPointF(0, 0)).y())
+
+    def inside(self, card: Any, name: str) -> Any:
+        """The item called `name` in `card`."""
+        return next(i for i in walk(card, name) if i.objectName() == name)
+
+    def legend(self, card: Any) -> list[str]:
+        found = [i for i in walk(card, "legend") if i.objectName() == "legendLabel"]
+        found.sort(key=lambda i: i.mapToScene(QPointF(0, 0)).y())
+        return [str(i.property("text")) for i in found]
+
+    def text(self, name: str) -> str:
+        return str(self.shown.find(name).property("text"))
+
+    def visible(self, name: str) -> bool:
+        return bool(self.shown.find(name).property("visible"))

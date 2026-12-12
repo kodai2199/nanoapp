@@ -10,7 +10,7 @@ from typing import Any
 
 from PySide6.QtCore import Qt
 
-from tests.key_support import ctrl_cap
+from tests.harness.screen import ctrl_cap
 from tests.screens.test_screens import Start, ctrl, keys, open_state
 
 pytest_plugins = ("tests.bridges_support",)

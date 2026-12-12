@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from tests.item_walk import checked_object, parent_of
+from tests.harness.items import checked_object, parent_of
 from tests.screens.test_controls import (
     LONG,
     MIN_WIDTH,

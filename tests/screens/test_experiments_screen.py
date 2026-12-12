@@ -14,19 +14,14 @@ from PySide6.QtCore import Qt
 
 from nanoapp_core.errors import Blocker
 from nanoapp_core.plugins import Problem
-from tests.bench_screen_support import TEXT_SLACK
-from tests.experiments_screen_support import (
-    ExperimentsScreen,
-    Make,
-    blocked,
-    offer,
-)
-from tests.item_walk import items_named
+from tests.harness.screen import TEXT_SLACK
+from tests.harness.experiments import blocked, ExperimentsScreen, Make, offer
+from tests.harness.items import items_named
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 TRANSFER = offer("Transfer curve", version="0.3.1")
@@ -367,9 +362,9 @@ def test_tab_goes_from_the_header_action_to_the_list_and_on_to_look_again(
     screen = experiments_screen(LISTED)
     screen.press(Qt.Key.Key_Tab)
     assert screen.shown.focus_names()[0] == "pluginFolderLink"
-    screen.press(Qt.Key.Key_Tab, 2)
+    screen.press(Qt.Key.Key_Tab, Qt.Key.Key_Tab)
     assert screen.shown.focus_names()[0] == "refreshButton"
-    screen.press(Qt.Key.Key_Backtab, 3)
+    screen.press(Qt.Key.Key_Backtab, Qt.Key.Key_Backtab, Qt.Key.Key_Backtab)
     assert screen.shown.focus_names()[0] == "experimentGrid"
     screen.press(
         Qt.Key.Key_Backtab
@@ -750,7 +745,7 @@ def test_no_folder_list_known_gives_no_line_about_folders(
 def test_the_header_does_not_repeat_the_empty_states_sentence(
     experiments_screen: Make,
 ) -> None:
-    from tests.item_walk import walk
+    from tests.harness.items import walk
 
     screen = experiments_screen(())
     assert (

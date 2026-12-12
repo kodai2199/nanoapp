@@ -282,6 +282,13 @@ def test_a_changed_environment_gets_a_new_worker(make, monkeypatch):
     assert check.form(request).ok
     (pid,) = check.pids()
     monkeypatch.setattr(environments, "_fingerprint", lambda folder: "changed")
+    # the plugin's environment is shared by every test: a real `ensure` here would rebuild it
+    # and stamp it "changed", and every other test's check would see it still preparing
+    monkeypatch.setattr(
+        environments,
+        "ensure",
+        lambda name, folder, **kw: environments.python_path(folder),
+    )
     assert check.form(request).ok
     assert check.pids() != [pid] and len(check.pids()) == 1
 

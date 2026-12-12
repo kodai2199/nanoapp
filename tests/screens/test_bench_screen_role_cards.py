@@ -12,17 +12,17 @@ from nanoapp_core.live.views import NotSafe, ZeroView
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 
 from tools.fakes import bench as fake
-from tests.bench_screen_support import Make, Screen, ready
-from tests.item_walk import items_named
+from tests.harness.bench import BenchScreen, Make, ready
+from tests.harness.items import items_named
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
-def texts(screen: Screen, name: str) -> list[str]:
+def texts(screen: BenchScreen, name: str) -> list[str]:
     return [h.property("text") for h in screen.items(name)]
 
 
-def resize(screen: Screen, width: int) -> None:
+def resize(screen: BenchScreen, width: int) -> None:
     window = screen.shown.window
     window.resize(width, 900)
     screen.shown.wait_until(lambda: window.width() == width, "the width")
@@ -94,7 +94,7 @@ def test_c2_a_limit_with_no_label_reads_as_a_name(bench_screen: Make) -> None:
 # C3: the open limits of a member follow its channel
 
 
-def _opened(screen: Screen) -> None:
+def _opened(screen: BenchScreen) -> None:
     screen.shown.click(screen.items("editLimits")[0])
     screen.wait(lambda: len(screen.limits("sources[0]")) == 3, "the limit fields")
 
@@ -136,7 +136,7 @@ def test_c3_taking_a_member_off_does_not_hand_its_editor_on(bench_screen: Make) 
 # C4: the channel rows do not rebuild their hidden labels at each reading
 
 
-def _fit_labels(screen: Screen) -> list[Any]:
+def _fit_labels(screen: BenchScreen) -> list[Any]:
     return items_named(screen.root(), "readingFit", visible=False)
 
 
@@ -354,7 +354,7 @@ def test_a1_a_refused_choice_keeps_the_box_following_the_bench(
 def test_a1_a_driver_that_cannot_be_chosen_leaves_the_model_box_on_the_sheet(
     bench_screen: Make,
 ) -> None:
-    from tests.bench_screen_support import open_add
+    from tests.harness.bench import open_add
 
     base = fake.add_view()
     broken = replace(base.drivers[1], problem="NI-VISA is missing")

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QRectF
 from tests.conftest import ShownApp
-from tests.item_walk import walk
+from tests.harness.items import walk
 from tests.bridges.test_bridges_language import compile_qm
 from tests.screens.test_screens import context, ctrl, keys, open_state, populate
 

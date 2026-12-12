@@ -23,7 +23,7 @@ from nanoapp_core.datafolder import DataFolder
 from tests import runs_support
 from tests.bridges_support import gone, worker_token  # noqa: F401
 from tests.conftest import ShownApp
-from tests.item_walk import checked, items_named
+from tests.harness.items import checked, items_named
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_bench_screen_flow import SLOW, Start, fresh_context
 from tests.screens.test_runs_screen import cell

@@ -239,7 +239,7 @@ AppChannelCard {
 
         // The readings never elide: when they and the "Set to" controls do not fit on one row, the controls
         // go to a second row under them.
-        readonly property bool sideBySide: controls.visible && readingsRow.implicitWidth + controls.implicitWidth + columnSpacing <= width
+        readonly property bool sideBySide: controls.visible && readingsRow.wanted + controls.implicitWidth + columnSpacing <= width
 
         columns: sideBySide ? 2 : 1
         columnSpacing: Theme.space3
@@ -252,9 +252,17 @@ AppChannelCard {
             Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignTop
 
-            RowLayout {
+            // The readings wrap onto a second line when the card is too narrow for them all on one.
+            Flow {
                 id: readingsRow
                 objectName: "readings"
+                // What all the readings want on one line (the flow's own implicit width follows its width).
+                readonly property real wanted: {
+                    let sum = 0
+                    for (let i = 0; i < readingList.count; i++)
+                        sum += (readingList.itemAt(i)?.implicitWidth ?? 0) + (i > 0 ? spacing : 0)
+                    return sum
+                }
                 spacing: Theme.space3
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -275,9 +283,6 @@ AppChannelCard {
                         unit: reading.named ? reading.named.unit : reading.shown && reading.shown.value !== "–" ? reading.shown.unit : ""
                         muted: !(reading.named ?? reading.shown) || (reading.named ?? reading.shown).value === "–"
                     }
-                }
-                Item {
-                    Layout.fillWidth: true
                 }
             }
             AppStateDot {

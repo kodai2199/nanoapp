@@ -42,7 +42,7 @@ AppContentHeader {
     detail: AppStateDot {
         id: statusDot
         objectName: "benchStatus"
-        maxLines: 1
+        maxLines: 3
         status: Bench.opening ? "busy" : root.inRun ? "accent" : Bench.ready && root.unlimited.length === 0 && root.away.length === 0 ? "ok" : "warn"
         text: {
             if (Bench.opening)

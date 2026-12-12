@@ -1009,6 +1009,9 @@ def _draw_steps(
             QGuiApplication.processEvents()
         problems.extend(running.warnings)
         if inspect is not None:  # for the tests that use the live window
+            # A layout is arranged when the window draws: a popup opened since the last draw (a menu)
+            # would be read half laid out, its rows at their own width, and look cut off.
+            window.grabWindow()
             inspect(window, running, lambda: _recorded(benches, seams))
         return _grab_still(window)
     finally:

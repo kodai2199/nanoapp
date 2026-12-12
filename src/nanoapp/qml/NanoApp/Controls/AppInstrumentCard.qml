@@ -32,6 +32,8 @@ AppRow {
     property Component rows
     readonly property alias inRunTag: inRunTag
     readonly property alias actionButton: actionButton
+    readonly property alias statusDot: statusDot
+    readonly property alias statusTip: statusTip
     readonly property QtObject rowsItem: rowsLoader.item
     signal actionClicked
 
@@ -127,6 +129,7 @@ AppRow {
             Layout.minimumHeight: Theme.space5
 
             AppStateDot {
+                id: statusDot
                 objectName: "instrumentStatus"
                 // A full-width card has its state at the right of its first line.
                 parent: root.fullWidth ? headerRow : statusRow
@@ -144,6 +147,7 @@ AppRow {
                     id: statusHover
                 }
                 AppToolTip {
+                    id: statusTip
                     objectName: "instrumentStatusTip"
                     text: [root.statusFull || root.statusText, root.statusNote].filter(part => part !== "").join("\n")
                     visible: statusHover.hovered && root.statusText !== ""

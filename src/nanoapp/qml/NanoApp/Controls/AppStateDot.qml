@@ -19,6 +19,7 @@ RowLayout {
     // The whole text in a tooltip while it is cut (a card with a tooltip of its own turns this off).
     property bool tooltip: true
     readonly property bool truncated: label.truncated
+    readonly property alias hoverTip: hoverTip
     // Which end of a text that does not fit is cut (Text.ElideRight, or Text.ElideLeft: the end of the text stays).
     property int elide: Text.ElideRight
     readonly property color tint: status === "ok" ? Theme.success
@@ -83,6 +84,7 @@ RowLayout {
         id: hover
     }
     AppToolTip {
+        id: hoverTip
         objectName: "stateDotTip"
         text: root.text
         visible: root.tooltip && hover.hovered && root.truncated

@@ -16,6 +16,8 @@ ColumnLayout {
     property var model: []
     property var currentValue
     property alias field: box
+    readonly property alias leadText: leadItem
+    readonly property alias restText: restItem
     // True: Up and Down on the closed box open the list instead of stepping to another choice (so that a
     // stray arrow never commits one): only Enter, or a click, on an item of the open list does.
     property bool arrowsOpen: false
@@ -114,6 +116,7 @@ ColumnLayout {
             spacing: 0
 
             Text {
+                id: leadItem
                 objectName: "choiceLead"
                 text: root.leadOf(box.currentIndex, box.displayText)
                 font: box.font
@@ -125,6 +128,7 @@ ColumnLayout {
                 Layout.maximumWidth: Math.ceil(implicitWidth)
             }
             Text {
+                id: restItem
                 objectName: "choiceRest"
                 visible: text !== ""
                 text: root.restOf(box.currentIndex, box.displayText)

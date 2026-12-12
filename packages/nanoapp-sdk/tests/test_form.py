@@ -1,4 +1,6 @@
-"""M6.4 F5, F6, F9: the form an experiment's check, layout and confirm see."""
+"""M6.4 F5, F6, F9: the form an experiment's check, layout and confirm see; the field at fault; hidden fields."""
+
+import hashlib
 
 import pytest
 
@@ -11,18 +13,23 @@ from nanoapp_sdk import (
     Role,
     Roles,
     Settings,
+    driver,
     experiment,
     kinds,
+    testing,
 )
 from nanoapp_sdk.declare.form import (
     Form,
     Pick,
     PluginError,
     build_form,
+    collect_form,
     run_check,
     run_confirm,
     run_layout,
 )
+from nanoapp_sdk.runtime.control import Control
+from nanoapp_sdk.runtime.engine import execute
 
 
 class DC(kinds.Kind):
@@ -337,3 +344,236 @@ def test_an_exception_in_confirm_is_the_plugins_error():
         run_confirm(spec, build_form(spec, None, ROLES))
     assert caught.value.error.type == "RuntimeError"
     assert caught.value.error.message == "no summary"
+
+
+# --- the field at fault ----------------------------------------------------------------
+
+
+class BoundedSource(Settings):
+    use: str = Param("fixed", choices=("fixed", "inner"))
+    value: float = Param(0.0, unit="V", min=0, max=5, when=("use", "fixed"))
+
+
+def make_rev(check=None):
+    @experiment(name="Rev", columns={"x": "V"}, check=check)
+    def rev(
+        run,
+        gate: DC = Role(at_end=("keep", "zero")),
+        sources: list[DC] = Roles(min=1, max=2, each=BoundedSource),
+        x: float = Param(1.0, max=5),
+        table: File = Param(suffixes=(".csv",), max_kb=5),
+        trim: float = Param(0.0, max=1, when=("x", [2.0])),
+    ):
+        pass
+
+    return rev.__nanoapp__
+
+
+def pick_flat(channel, kind="DC", **more):
+    return {"channel": channel, "kind": kind, **more}
+
+
+FILE = {"name": "a.csv", "data": "MQ==", "sha256": hashlib.sha256(b"1").hexdigest()}
+REV_ROLES = {"gate": pick_flat("R:1"), "sources": [pick_flat("R:2")]}
+
+
+def fields(problems):
+    return [p["field"] for p in problems]
+
+
+def test_the_blame_goes_to_the_parameter_at_fault_not_to_the_first_key():
+    spec = make_rev()
+    _form, problems = collect_form(spec, {"x": 2}, REV_ROLES)  # the file is missing
+    assert fields(problems) == ["table"]
+    with pytest.raises(ParameterError) as caught:
+        build_form(spec, {"x": 2}, REV_ROLES)
+    assert caught.value.field == "table"
+    _form, problems = collect_form(spec, {"x": 9, "table": FILE, "zz": 1}, REV_ROLES)
+    assert fields(problems) == ["zz", "x"]
+
+
+def test_a_hidden_parameter_is_not_checked_and_a_shown_one_is():
+    spec = make_rev()
+    _form, problems = collect_form(spec, {"table": FILE, "trim": 99}, REV_ROLES)
+    assert problems == []  # trim shows only when x is 2.0
+    _form, problems = collect_form(spec, {"table": FILE, "x": 2, "trim": 99}, REV_ROLES)
+    assert fields(problems) == ["trim"]
+
+
+def test_every_parameter_and_role_problem_is_listed_in_order():
+    spec = make_rev()
+    roles = {
+        "gate": pick_flat("R:1", kind="Other"),
+        "sources": [pick_flat("R:2", settings={"value": 9}), "junk", pick_flat("R:3")],
+        "ghost": None,
+    }
+    form, problems = collect_form(spec, {"x": 9}, roles)
+    assert form is None
+    assert fields(problems) == [
+        "x",
+        "table",
+        "ghost",
+        "gate",
+        "sources",
+        "sources[0].value",
+        "sources[1]",
+    ]
+
+
+def test_with_only_role_problems_the_form_is_still_built_without_them():
+    spec = make_rev()
+    roles = {"sources": [pick_flat("R:2"), "junk"]}
+    form, problems = collect_form(spec, {"table": FILE}, roles)
+    assert fields(problems) == ["gate", "sources[1]"]
+    assert form.gate is None and [p.field() for p in form.sources] == ["sources[0]"]
+
+
+def test_a_pick_of_another_kind_is_a_problem_on_that_pick():
+    spec = make_rev()
+    _form, problems = collect_form(
+        spec, {"table": FILE}, {**REV_ROLES, "gate": pick_flat("R:1", kind="Voltmeter")}
+    )
+    assert fields(problems) == ["gate"]
+    assert "Voltmeter" in problems[0]["message"] and "DC" in problems[0]["message"]
+
+
+def test_a_pick_carries_its_ending_its_own_else_the_roles_first():
+    spec = make_rev()
+    roles = {
+        "gate": pick_flat("R:1"),
+        "sources": [pick_flat("R:2", at_end="keep"), pick_flat("R:3")],
+    }
+    form = build_form(spec, {"table": FILE}, roles)
+    assert form.gate.at_end == "keep"  # the role's first ending
+    assert [p.at_end for p in form.sources] == ["keep", "zero"]
+    roles["gate"]["at_end"] = "zero"
+    assert build_form(spec, {"table": FILE}, roles).gate.at_end == "zero"
+
+
+def test_an_ending_the_role_does_not_allow_is_a_problem_on_the_pick():
+    spec = make_rev()
+    roles = {"gate": pick_flat("R:1", at_end="park"), "sources": [pick_flat("R:2")]}
+    _form, problems = collect_form(spec, {"table": FILE}, roles)
+    assert fields(problems) == ["gate"] and "park" in problems[0]["message"]
+
+
+@pytest.mark.parametrize("bad", [["a"], {"a": 1}, 5, None, ("t", 1)])
+def test_a_field_that_is_not_text_is_the_unknown_field_error(bad):
+    def check(form):
+        return [(bad, "message")]
+
+    spec = make_rev(check)
+    form = build_form(spec, {"table": FILE}, REV_ROLES)
+    with pytest.raises(PluginError) as caught:
+        run_check(spec, form)
+    assert "unknown field" in str(caught.value)
+    assert caught.value.error.file.endswith("test_form.py")
+    assert caught.value.error.line == check.__code__.co_firstlineno
+
+
+# --- hidden fields -----------------------------------------------------------------------
+
+
+class StartSource(Settings):
+    use: str = Param("fixed", choices=("fixed", "inner"))
+    start: float = Param(0.0, unit="V", when=("use", "inner"))
+
+
+@driver(name="Rack", channels=("c1",))
+class Rack(DC):
+    def connect(self, address=None):
+        pass
+
+    def set_level(self, channel, volts):
+        pass
+
+    def level(self, channel):
+        return 0.0
+
+
+def make_hid(check):
+    @experiment(name="Hid", columns={"x": "V"}, check=check)
+    def hid(
+        run,
+        sources: list[DC] = Roles(max=2, each=StartSource),
+        mode: str = Param("a", choices=("a", "b")),
+        g: float = Param(1.0, when=("mode", "b")),
+    ):
+        run.emit(x=1.0)
+
+    return hid
+
+
+def test_run_check_drops_a_problem_on_a_hidden_role_setting():
+    def check(form):
+        return {form.sources[0].field("start"): "bad"}
+
+    spec = make_hid(check).__nanoapp__
+    form, problems = collect_form(spec, {}, {"sources": [pick("R:1", use="fixed")]})
+    assert problems == [] and run_check(spec, form) == []
+    shown = {"sources": [pick("R:1", use="inner")]}
+    form, _ = collect_form(spec, {}, shown)
+    assert [p["field"] for p in run_check(spec, form)] == ["sources[0].start"]
+
+
+def test_run_check_drops_a_problem_on_a_hidden_parameter():
+    spec = make_hid(lambda form: {form.field("g"): "bad"}).__nanoapp__
+    form, _ = collect_form(spec, {}, {"sources": []})
+    assert run_check(spec, form) == []
+    form, _ = collect_form(spec, {"mode": "b"}, {"sources": []})
+    assert [p["field"] for p in run_check(spec, form)] == ["g"]
+
+
+def test_a_run_whose_only_problem_is_on_a_hidden_field_starts():
+    def check(form):
+        return {form.sources[0].field("start"): "bad"}
+
+    rack = Rack()
+    result = execute(
+        make_hid(check).__nanoapp__,
+        None,
+        {"sources": [(rack, "c1")]},
+        None,
+        Control(),
+    )
+    assert result.state == "done" and result.problems == []
+
+
+def test_the_layout_is_called_once_per_run_and_its_columns_are_the_runs():
+    calls = []
+
+    def layout(form):
+        calls.append(1)  # not deterministic: a new name each call
+        return Layout({f"c{len(calls)}": "V"})
+
+    @experiment(name="Once", layout=layout, check=lambda form: None)
+    def once(run, out: DC):
+        run.emit(c1=1.0)  # the first call's column: the one checked
+
+    events = []
+    result = execute(
+        once.__nanoapp__,
+        None,
+        {"out": (Rack(), "c1")},
+        None,
+        Control(),
+        on_event=lambda kind, payload: events.append(kind),
+    )
+    assert calls == [1]
+    assert result.state == "done", result.error
+    assert list(result.layout.columns) == ["c1"] and events.count("layout") == 1
+
+
+def test_a_layout_without_a_check_is_also_called_once():
+    calls = []
+
+    def layout(form):
+        calls.append(1)
+        return Layout({"x": "V"})
+
+    @experiment(name="Once", layout=layout)
+    def once(run):
+        run.emit(x=1.0)
+
+    assert testing.run(once).state == "done"
+    assert calls == [1]

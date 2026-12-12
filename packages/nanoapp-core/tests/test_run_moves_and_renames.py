@@ -11,7 +11,7 @@ import pytest
 from nanoapp_core import tidy
 from nanoapp_core.datafolder import DataFolder, Settings
 from nanoapp_core.record import RECORD_FORMAT, RUN_FILE
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 from nanoapp_core.tidy import Refused, edit_run, move_runs, rename_project, trail
 
 
@@ -45,7 +45,7 @@ def _run(project: Path, folder: str, **fields: object) -> Path:
     record.update(fields)
     path = project / folder
     path.mkdir(parents=True)
-    write_json(path / RUN_FILE, record)
+    Store(path / RUN_FILE, None).write(record)
     (path / "points.csv").write_text("vg,id\n0,1\n1,2\n", encoding="utf-8")
     return path
 
@@ -590,14 +590,14 @@ def test_a_move_that_fails_writing_a_record_says_how_many_moved(user, monkeypatc
     source, target = user.folder / "A", user.folder / "B"
     target.mkdir()
     runs = [_run(source, f"r{n}") for n in (1, 2, 3)]
-    real = tidy.write_json
+    real = Store.write
 
-    def write(path, record):
-        if Path(path).parent == runs[2]:
+    def write(self, record):
+        if self.path.parent == runs[2]:
             raise OSError(28, "No space left on device")
-        real(path, record)
+        real(self, record)
 
-    monkeypatch.setattr(tidy, "write_json", write)
+    monkeypatch.setattr(Store, "write", write)
     with pytest.raises(Refused) as caught:
         move_runs(runs, target)
     assert caught.value.code == "os"

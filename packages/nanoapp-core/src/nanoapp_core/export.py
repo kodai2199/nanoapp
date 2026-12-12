@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import bisect
-import contextlib
 import csv
 import logging
 import math
 import os
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple, Protocol
@@ -20,6 +19,7 @@ from nanoapp_sdk.declare.analysis import InputRun
 from nanoapp_core import palette
 from nanoapp_core.names import folder_name, plain_text
 from nanoapp_core.record import EXPORTS_DIR, read_record
+from nanoapp_core.store import Store
 from nanoapp_core.table import StoredRun, append_log, open_run
 
 log = logging.getLogger("nanoapp.core.export")
@@ -82,23 +82,13 @@ def _cell(value: object) -> str:
     return str(value)
 
 
-@contextlib.contextmanager
-def _whole(path: Path) -> Iterator[Path]:
-    """The path to write instead of ``path``: the file takes its name once it is complete, so
-    nobody reading the folder meets it empty or cut short (a failed write leaves nothing)."""
-    part = path.with_name(f".{path.name}.part")
-    try:
-        yield part
-        os.replace(part, path)
-    except BaseException:
-        part.unlink(missing_ok=True)
-        raise
-
-
 def _write_csv(
     path: Path, header: Sequence[str], rows: Sequence[Sequence[object]]
 ) -> None:
-    with _whole(path) as part, open(part, "w", encoding=_ENCODING, newline="") as f:
+    with (
+        Store(path, None).writing() as part,
+        open(part, "w", encoding=_ENCODING, newline="") as f,
+    ):
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow(header)
         writer.writerows([_cell(value) for value in row] for row in rows)
@@ -127,7 +117,7 @@ class _Feather:
     def export(self, run: StoredRun, out: Path) -> list[Path]:
         """``points.feather``: the table as it is, with the units and the record inside."""
         path = free_path(out, "points.feather")
-        with _whole(path) as part:
+        with Store(path, None).writing() as part:
             feather.write_feather(run.table(), part)
         return [path]
 
@@ -785,7 +775,7 @@ def _new_axes():
 
 def _save_figure(figure, path: Path) -> None:
     """``figure`` as a 300 dpi PNG at ``path``, whole or not at all."""
-    with _whole(path) as part:
+    with Store(path, None).writing() as part:
         figure.savefig(part, dpi=_DPI, format="png")
 
 
@@ -843,7 +833,7 @@ class _Png:
                     shown = title
                 axes.set_title(shown)
                 path = free_path(out, name + ".png")
-                with _whole(path) as part:
+                with Store(path, None).writing() as part:
                     figure.savefig(part, dpi=_DPI, format="png")
             except Exception as error:
                 log.warning("Plot %s skipped: it cannot be drawn (%s).", name, error)
@@ -929,6 +919,6 @@ def export_run_list(
         table = pa.Table.from_arrays(
             [_column(values) for values in columns], names=keys
         )
-        with _whole(path) as part:
+        with Store(path, None).writing() as part:
             feather.write_feather(table, part)
     return path

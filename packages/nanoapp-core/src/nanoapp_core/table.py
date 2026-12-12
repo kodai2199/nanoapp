@@ -23,7 +23,7 @@ from nanoapp_core.record import (
     read_journal,
     read_log,
 )
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 from nanoapp_core.plugins import Coded
 
 POINTS = "points.parquet"
@@ -94,16 +94,8 @@ def _seal(folder: Path, record: Mapping) -> tuple[list[str], int]:
     table, warnings = build_table(points, record)
     if torn:
         warnings.insert(0, _TORN)
-    temp = folder / f".{POINTS}.{os.getpid()}.tmp"
-    try:
-        with open(temp, "wb") as f:
-            pq.write_table(table, f)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(temp, folder / POINTS)
-    except BaseException:
-        temp.unlink(missing_ok=True)
-        raise
+    with Store(folder / POINTS, None).writing() as part:
+        pq.write_table(table, part)
     (folder / JOURNAL).unlink(missing_ok=True)
     return warnings, table.num_rows
 
@@ -255,7 +247,7 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
         warnings, rows = _seal(folder, record)
         record.update(state="interrupted", ended=ended, points=rows)
         append_log(folder, [(_INTERRUPTED, "interrupted", {}), *warnings])
-        write_json(path, record)
+        Store(path, None).write(record)
         return StoredRun(folder, record, True)
     if (folder / JOURNAL).exists() and not (folder / POINTS).exists():
         warnings, _ = _seal(folder, record)

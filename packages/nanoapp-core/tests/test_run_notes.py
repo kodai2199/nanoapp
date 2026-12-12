@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core.export import export_run_list
 from nanoapp_core.record import LOG, RECORD_FORMAT, RUN_FILE
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 from nanoapp_core.datafolder import DataFolder, last_parameters, set_notes
 
 
@@ -40,7 +40,7 @@ def record(started="2026-11-28T13:02:13.512+00:00", experiment="Transfer curve",
 
 def put(folder: Path, data: dict) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(folder / RUN_FILE, data)
+    Store(folder / RUN_FILE, None).write(data)
     return folder
 
 

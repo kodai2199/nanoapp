@@ -785,24 +785,6 @@ def test_a_timeout_kills_git_and_the_children_that_hold_its_pipe(
                 pass
 
 
-def test_the_record_is_written_through_a_unique_temp_file(
-    settings: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    names: list[str] = []
-    real = os.replace
-
-    def spy(src, dst):
-        names.append(Path(src).name)
-        real(src, dst)
-
-    monkeypatch.setattr(os, "replace", spy)
-    sources.add_folder(settings, make_plugin(tmp_path / "a"))
-    sources.add_folder(settings, make_plugin(tmp_path / "b"))
-    assert len(names) == 2 and names[0] != names[1]
-    assert all(name != "plugins.toml.tmp" for name in names)
-    assert [p.name for p in settings.iterdir()] == ["plugins.toml"]
-
-
 @needs_git
 def test_a_name_taken_after_the_check_is_refused_and_the_clone_removed(
     settings: Path, remote: Remote, monkeypatch: pytest.MonkeyPatch

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.fakes import run as run_fake
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 from PySide6.QtCore import QCoreApplication
 
 from tests.bridges_support import until
@@ -186,7 +186,7 @@ def _with_roles(project: Any, name: str, rows: list | None) -> Path:
         record["source"]["bench"].pop("roles", None)
     else:
         record["source"]["bench"]["roles"] = rows
-    write_json(folder / "run.json", record)
+    Store(folder / "run.json", None).write(record)
     return folder
 
 

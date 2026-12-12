@@ -8,7 +8,7 @@ import json
 import pytest
 from nanoapp_core import cli, table
 from nanoapp_core.record import RECORD_FORMAT
-from nanoapp_core.jsonio import read_json
+from nanoapp_core.store import read_json
 from nanoapp_core.runner import _input_name
 
 from core_support.cli_rig import (

@@ -20,7 +20,7 @@ from nanoapp_core.record import (
     RecordFormatError,
     read_record,
 )
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 from nanoapp_core.table import open_run
 from nanoapp_core.tidy import Refused, edit_run
 
@@ -79,7 +79,7 @@ def record2(**fields: object) -> dict:
 def put(project: Path, folder: str, record: dict) -> Path:
     path = project / folder
     path.mkdir(parents=True)
-    write_json(path / RUN_FILE, record)
+    Store(path / RUN_FILE, None).write(record)
     points = [{"vg": 0.0, "elapsed": 0.1}, {"vg": 1.0, "elapsed": 0.2}]
     (path / "points.jsonl").write_text(
         "".join(json.dumps(p) + "\n" for p in points), encoding="utf-8"

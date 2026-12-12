@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from nanoapp_core.record import RUN_FILE
-from nanoapp_core.jsonio import write_json
+from nanoapp_core.store import Store
 from tests.bridges_support import Set, until
 
 pytest_plugins = ("tests.bridges_support",)
@@ -37,7 +37,7 @@ def write(bridges: Set, folder: str, **fields: Any) -> None:
         "state": "done",
         **fields,
     }
-    write_json(path / RUN_FILE, record)
+    Store(path / RUN_FILE, None).write(record)
 
 
 def titles(bridges: Set, text: str) -> list[str]:

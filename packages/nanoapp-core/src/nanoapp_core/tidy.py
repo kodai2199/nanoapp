@@ -39,7 +39,7 @@ from nanoapp_core.datafolder import (
     is_run,
 )
 from nanoapp_core.record import RUN_FILE, RecordFormatError, check_format, read_record
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 
 __all__ = [
     "NAME_LIMIT",
@@ -148,7 +148,7 @@ def _read_record(folder: Path) -> dict:
 
 def _write_record(folder: Path, record: Mapping) -> None:
     try:
-        write_json(folder / RUN_FILE, record)
+        Store(folder / RUN_FILE, None).write(record)
     except OSError as error:
         raise Refused(
             "os",
@@ -159,7 +159,7 @@ def _write_record(folder: Path, record: Mapping) -> None:
 
 def _restore(folder: Path, record: Mapping) -> None:
     try:
-        write_json(folder / RUN_FILE, record)
+        Store(folder / RUN_FILE, None).write(record)
     except OSError as error:
         log.error("Record of %s could not be put back: %s", folder, error)
 

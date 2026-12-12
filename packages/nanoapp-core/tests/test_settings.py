@@ -8,14 +8,13 @@ from pathlib import Path
 
 import pytest
 
+from nanoapp_core.store import DAMAGED_SUFFIX
 from nanoapp_core.settings import (
     LOG_FILE,
-    DAMAGED_SUFFIX,
     SETTINGS_FILE,
     AppSettings,
     is_damaged,
     instruments_path,
-    keep_damaged_copy,
     load_settings,
     plugin_folders,
     save_settings,
@@ -403,18 +402,6 @@ def test_saving_over_a_good_file_makes_no_copy(tmp_path: Path) -> None:
     save_settings(tmp_path, AppSettings(language="it"))
     save_settings(tmp_path, AppSettings(language="en"))
     assert not (tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)).exists()
-
-
-def test_keep_damaged_copy_says_where_and_does_nothing_when_all_is_well(
-    tmp_path: Path,
-) -> None:
-    assert keep_damaged_copy(tmp_path) is None
-    (tmp_path / SETTINGS_FILE).write_bytes(b"{")
-    kept = keep_damaged_copy(tmp_path)
-    assert kept == tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)
-    assert kept.read_bytes() == b"{"
-    assert (tmp_path / SETTINGS_FILE).read_bytes() == b"{"  # a copy, not a move
-    assert keep_damaged_copy(tmp_path) == kept  # again: the same copy, untouched
 
 
 def test_simulated_defaults_to_off_is_saved_only_when_on_and_round_trips(

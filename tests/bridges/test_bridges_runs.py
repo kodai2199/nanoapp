@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, Signal
 
 from tests.runs_support import runs_module
 from nanoapp_core.record import RECORD_FORMAT
-from nanoapp_core.jsonio import write_json
+from nanoapp_core.store import Store
 
 from tests.bridges_support import until
 from tests.runs_support import paths, quick_run, stamp
@@ -154,14 +154,13 @@ def test_the_tags_in_their_order(rig) -> None:
 def test_an_old_record_with_nothing_but_a_start_still_lists(rig) -> None:
     project = rig()
     (project.project / "old").mkdir()
-    write_json(
-        project.project / "old" / "run.json",
+    Store(project.project / "old" / "run.json", None).write(
         {
             "format": RECORD_FORMAT,
             "source": {"bench": {}},
             "started": stamp(2),
             "state": "done",
-        },
+        }
     )
     project.reload()
     (row,) = project.runs.rows

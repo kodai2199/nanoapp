@@ -4,13 +4,12 @@ analyses that read it. Records are written the way the runner writes them; one a
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
+from core_support import analyses as support
 from nanoapp_core import analyses
 from nanoapp_core.bench import Bench
 from nanoapp_core.record import Input
@@ -27,16 +26,6 @@ pytest_plugins = (
     "tests.runs_support",
 )
 
-_CORE_TESTS = (
-    Path(__file__).resolve().parents[2] / "packages" / "nanoapp-core" / "tests"
-)
-_spec = importlib.util.spec_from_file_location(
-    "analyses_support", _CORE_TESTS / "analyses_support.py"
-)
-assert _spec is not None and _spec.loader is not None
-support = importlib.util.module_from_spec(_spec)
-sys.modules.setdefault("analyses_support", support)
-_spec.loader.exec_module(support)
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}
 MEAN = "means:means:mean"
 

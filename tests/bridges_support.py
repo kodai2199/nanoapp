@@ -8,7 +8,6 @@ folder into a temporary folder, one that refuses. The real one is never called.
 from __future__ import annotations
 
 import shutil
-import sys
 import threading
 import time
 import uuid
@@ -19,6 +18,7 @@ from typing import Any
 
 import pytest
 import shiboken6
+from core_support import live as core_live
 from nanoapp_core.live.views import BenchView, Reason, SearchView, ZeroView
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.record import RECORD_FORMAT
@@ -386,10 +386,9 @@ def worker_token(monkeypatch: pytest.MonkeyPatch) -> str:
     value = f"NANOAPP_BRIDGE_TEST_{uuid.uuid4().hex}"
     monkeypatch.setenv(value, "1")
     yield value
-    support = core_support()
     deadline = time.monotonic() + 15
     while True:
-        left = support.processes_with(value)
+        left = core_live.processes_with(value)
         if not left or time.monotonic() > deadline:
             break
         time.sleep(0.1)
@@ -418,26 +417,6 @@ def max_gap(until_done: Callable[[], Any], timeout: float = 30.0) -> float:
     return max(b - a for a, b in zip(stamps, stamps[1:]))
 
 
-def core_support() -> Any:
-    """The core's test helpers for the live bench (file source meters, plugins, ENV), by path."""
-    import importlib.util
-
-    name = "live_support"
-    if name not in sys.modules:
-        path = (
-            Path(__file__).resolve().parent.parent
-            / "packages"
-            / "nanoapp-core"
-            / "tests"
-            / "live_support.py"
-        )
-        spec = importlib.util.spec_from_file_location(name, path)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
-
-
 class RealFactory:
     """A live_factory making the core's `LiveBench` with the test plugins, an offline
     environment and `fixed` options (read_every, wait, clock ...); keeps what it made."""
@@ -450,11 +429,10 @@ class RealFactory:
     def __call__(self, **kwargs: Any) -> Any:
         from nanoapp_core.live import LiveBench
 
-        support = core_support()
         options = {
             **kwargs,
-            "plugins": support.all_plugins(),
-            "env": support.ENV,
+            "plugins": core_live.all_plugins(),
+            "env": core_live.ENV,
             "read_every": 0.05,
             **self.fixed,
         }
@@ -473,10 +451,9 @@ def real_factory(**fixed: Any) -> RealFactory:
 
 def gone(pids: list[int], timeout: float = 30.0) -> bool:
     """Whether every process in `pids` has ended (waits for it a little)."""
-    support = core_support()
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if not any(support.alive(pid) for pid in pids):
+        if not any(core_live.alive(pid) for pid in pids):
             return True
         time.sleep(0.05)
-    return not any(support.alive(pid) for pid in pids)
+    return not any(core_live.alive(pid) for pid in pids)

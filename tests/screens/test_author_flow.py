@@ -17,12 +17,13 @@ from typing import Any
 
 from PySide6.QtCore import Qt
 
+from core_support import live as core_live
 from nanoapp.bridges import AppContext
 from nanoapp_core import environments
 from nanoapp_core.names import plain_text
 from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import RunSettings
-from tests.bridges_support import core_support, gone, until, worker_token  # noqa: F401
+from tests.bridges_support import gone, until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
 from tests.screens.test_bench_screen_flow import SLOW, Start, fresh_context
 from tests.screens.test_whole_flow import Whole
@@ -52,11 +53,10 @@ def author_context(root: Path) -> tuple[AppContext, Path]:
     )
     context = fresh_context(root)
     context.app_root = root / "app"
-    support = core_support()
 
     def control(live: Any, folders: Any, **kwargs: Any) -> RunControl:
         return RunControl(
-            live, folders, settings=RunSettings(env=support.ENV), **kwargs
+            live, folders, settings=RunSettings(env=core_live.ENV), **kwargs
         )
 
     context.control_factory = control
@@ -93,7 +93,7 @@ def author_changes(copy: Path) -> None:
 def sync_in_own_environment(copy: Path) -> None:
     """`python -m nanoapp_sdk sync` with the copy's own interpreter (built offline here)."""
     python = environments.ensure(
-        "transfer-curve", copy, python=core_support().ENV["python"], offline=True
+        "transfer-curve", copy, python=core_live.ENV["python"], offline=True
     )
     done = subprocess.run(
         [str(python), "-m", "nanoapp_sdk", "sync"],
@@ -107,7 +107,7 @@ def sync_in_own_environment(copy: Path) -> None:
     # sync rewrote pyproject.toml, which the environment's stamp hashes: the author's
     # next `uv run` (here, the same offline build) makes the environment current again.
     environments.ensure(
-        "transfer-curve", copy, python=core_support().ENV["python"], offline=True
+        "transfer-curve", copy, python=core_live.ENV["python"], offline=True
     )
 
 

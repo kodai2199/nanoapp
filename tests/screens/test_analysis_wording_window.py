@@ -17,7 +17,7 @@ from PySide6.QtCore import Qt
 from nanoapp.bridges import analyses as analyses_module
 from nanoapp_core.bench import Bench as CoreBench
 from nanoapp_core.runner import Runner, RunSettings
-from tests.plugins_support import support
+from core_support import analyses as support
 from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_runs_analysis_parameters import analysis_run

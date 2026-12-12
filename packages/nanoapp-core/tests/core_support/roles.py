@@ -9,7 +9,7 @@ import threading
 from pathlib import Path
 
 from core_support.runner import Rig
-from nanoapp_core import bench
+from nanoapp_core import bench, plugins
 from nanoapp_core.runner import Runner, RunSettings
 
 TESTS = Path(__file__).resolve().parents[1]
@@ -17,6 +17,7 @@ REAL_PLUGINS = TESTS.parents[2] / "plugins"
 TEST_PLUGINS = TESTS / "plugins"
 ENV = {"offline": True, "python": sys.executable}
 WAIT = 20.0
+LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
 
 
 class BenchRig(Rig):
@@ -39,3 +40,17 @@ class BenchRig(Rig):
 def compose(instrument_list, project):
     """The bench for `{name: Instrument}` and `{role: ProjectRole}`."""
     return bench.compose(instrument_list, bench.ProjectBench(project)).bench
+
+
+def lockin(**keys):
+    keys = {"check_every": 0.0, "connect_timeout": 5.0, **keys}
+    return bench.Instrument("lockin1", "sim-lock-in", "SIM830::1", {}, {}, **keys)
+
+
+def found(*folders, only=None):
+    return [p for p in plugins.find(list(folders)) if only is None or p.name in only]
+
+
+def lockin_plugins():
+    """The test and first-party plugins the lock-in sweep needs."""
+    return found(TEST_PLUGINS, REAL_PLUGINS, only=("lockin-sweep", "sim-lock-in"))

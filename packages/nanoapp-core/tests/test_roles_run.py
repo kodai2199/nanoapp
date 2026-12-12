@@ -2,22 +2,10 @@
 
 import copy
 
-from nanoapp_core import bench, plugins
+from nanoapp_core import bench
 from nanoapp_sdk.tooling import manifest
 
-from core_support.roles import REAL_PLUGINS, TEST_PLUGINS
-
-
-LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
-
-
-def lockin(**keys):
-    keys = {"check_every": 0.0, "connect_timeout": 5.0, **keys}
-    return bench.Instrument("lockin1", "sim-lock-in", "SIM830::1", {}, {}, **keys)
-
-
-def found(*folders, only=None):
-    return [p for p in plugins.find(list(folders)) if only is None or p.name in only]
+from core_support.roles import LIMITS, REAL_PLUGINS, TEST_PLUGINS, found, lockin
 
 
 def test_a_list_role_is_one_view_per_channel_and_an_optional_one_is_not_missing(

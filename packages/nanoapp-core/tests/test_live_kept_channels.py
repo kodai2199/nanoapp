@@ -3,98 +3,32 @@ kept, renames, zero, the kept blocker by picks, kinds with a zero of their own, 
 
 import dataclasses
 import functools
-import importlib.util
 import threading
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from nanoapp_core import bench, errors, experiments, plugins
+from nanoapp_core import errors, experiments, plugins
 from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.channels import Channels
-from nanoapp_core.runstate import RunResult, RunState
 
-HERE = Path(__file__).resolve().parent
-
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-rig = _load("fix3_live_kept_rig", HERE / "kept_rig.py")
-roles_rig = _load("fix3_live_roles_rig", HERE / "test_roles_run.py")
-make_rig, token, run = rig.make_rig, rig.token, rig.run
-until, exp, BOTH, filemeter = rig.until, rig.exp, rig.BOTH, rig.filemeter
+from core_support import live
+from core_support.kept import exp
+from core_support.lend import BOTH, until
+from core_support.lend_run import two_rig
+from core_support.live_kept import finish, lock_rig, result
+from core_support.roles import REAL_PLUGINS, TEST_PLUGINS
 
 
 def kept_gate(make_rig, tmp_path, run, level=0.5):
     """A bench gate (m:a) kept at `level` by a finished run."""
-    bench_ = rig.two_rig(make_rig, tmp_path)
+    bench_ = two_rig(make_rig, tmp_path)
     out = run(bench_, BOTH, exp("keeps_gate"), {"level": level})
     assert bench_.role("gate").kept == (level, "V")
     return bench_, out
 
 
-def result(kept, *, safe=True):
-    return RunResult(
-        run="r1",
-        state=RunState.DONE,
-        error=None,
-        error_detail=None,
-        safe=safe,
-        not_safe=(),
-        kept=kept,
-    )
-
-
-def finish(rig_, loan, outcome):
-    loan.give_back(outcome)
-    until(lambda: not rig_.view().lent, "the loan to end")
-
-
-# a list of three channels on the sim lock-in, and its keep-only reference
-
-
-def lock_rig(make_rig):
-    roles = bench.ProjectBench(
-        {
-            "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 1000.0}),
-            "sources": bench.ProjectRole(
-                channels=tuple(
-                    bench.ProjectChannel(f"lockin1:aux{n}", roles_rig.LIMITS)
-                    for n in (1, 2, 3)
-                )
-            ),
-        }
-    )
-    bench_ = make_rig(
-        instruments=[roles_rig.lockin()],
-        roles=roles,
-        simulated=True,
-        plugins_=roles_rig.found(
-            roles_rig.HERE / "plugins",
-            roles_rig.REAL_PLUGINS,
-            only=("lockin-sweep", "sim-lock-in"),
-        ),
-    ).open()
-    bench_.connected("lockin1")
-    # The state turns "connected" a moment before the connect operation is counted out,
-    # and a lend meanwhile is refused "busy": wait for it to end (slow on Windows).
-    agent = bench_.live._walks.agents["lockin1"]
-
-    def settled():
-        with bench_.live._lock:
-            return not agent.ops
-
-    until(settled, "the connect to end")
-    return bench_
-
-
 def sweep_entry():
-    found = plugins.find([roles_rig.HERE / "plugins", roles_rig.REAL_PLUGINS])
+    found = plugins.find([TEST_PLUGINS, REAL_PLUGINS])
     (item,) = [
         e
         for p in found
@@ -194,9 +128,7 @@ def test_renaming_the_instrument_keeps_the_channel_kept(make_rig, tmp_path, run)
     (kept,) = bench_.live.kept()
     assert (kept.instrument, kept.channel, kept.value) == ("mm", "a", 0.5)
     assert kept.run == out.result.run
-    found = experiments.offers(
-        [rig.support.PLUGINS], bench_.view(), prepared=lambda _: True
-    )
+    found = experiments.offers([live.PLUGINS], bench_.view(), prepared=lambda _: True)
     (offer,) = [o for o in found if o.ref == exp("uses_drain")]
     assert errors.Blocker("kept", ("gate", "mm:a", 0.5, "V")) in offer.blockers
 
@@ -244,9 +176,7 @@ def test_a_single_kept_role_the_request_leaves_out_still_blocks(
     make_rig, tmp_path, run
 ):
     bench_, _ = kept_gate(make_rig, tmp_path, run)
-    found = experiments.offers(
-        [rig.support.PLUGINS], bench_.view(), prepared=lambda _: True
-    )
+    found = experiments.offers([live.PLUGINS], bench_.view(), prepared=lambda _: True)
     (offer,) = [o for o in found if o.ref == exp("uses_drain")]
     assert [b.detail for b in offer.blockers if b.code == "kept"] == [
         ("gate", "m:a", 0.5, "V")
@@ -264,7 +194,7 @@ def test_zero_walks_to_the_kinds_own_zero(make_rig, tmp_path, monkeypatch):
             return dataclasses.replace(_real(self, *args), zero=0.25)
 
         monkeypatch.setattr(Channels, name, own_zero)
-    bench_ = rig.two_rig(make_rig, tmp_path)
+    bench_ = two_rig(make_rig, tmp_path)
     assert bench_.role("gate").zero == 0.25
     bench_.live.set("gate", "1.0")
     bench_.wait_until(lambda v: bench_.role("gate").output == 1.0, what="the set")
@@ -350,7 +280,7 @@ def test_a_never_started_result_changes_only_the_roles_of_the_instruments_it_mad
 def test_a_run_not_safe_for_one_instrument_still_holds_the_channels_of_another(
     make_rig, tmp_path
 ):
-    bench_ = rig.two_rig(make_rig, tmp_path)
+    bench_ = two_rig(make_rig, tmp_path)
     loan = bench_.live.lend(["gate", "drain"])
     outcome = dataclasses.replace(
         result({"gate": {"value": 0.5, "unit": "V"}}, safe=False),

@@ -83,7 +83,7 @@ def test_leaving_the_field_still_confirms_and_hides_the_button(
 
 def test_a_list_channel_row_has_the_button_too(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    screen.shown.click(screen.items("editLimits")[0])
+    screen.shown.click(screen.each("editLimits")[0])
     screen.wait(lambda: len(screen.limits("sources[0]")) == 3, "the limit fields")
     screen.type_into(screen.limits("sources[0]")[0], "4")
     (row,) = [r for r in screen.items("memberRow") if _shown(r)]

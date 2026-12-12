@@ -56,7 +56,7 @@ def test_an_instrument_shows_once_with_its_channels_their_kinds_and_roles(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    assert len(screen.items("instrumentCard")) == 1
+    assert len(screen.instrument_cards()) == 1
     assert texts(screen, "channelName") == [
         "ref",
         "aux1",
@@ -74,9 +74,9 @@ def test_an_instrument_shows_once_with_its_channels_their_kinds_and_roles(
     # a free channel shows no tag
     assert texts(screen, "channelRole") == ["Lock-in", "Sources 1", "Sources 2"]
     # the row that holds the Zero button keeps its columns where the others have them
-    first, *others = screen.items("channelRole")
+    first, *others = screen.row_parts("roleLabel")
     assert all(abs(other.rect_in(first).x()) < 0.5 for other in others)
-    kinds_at = [h.rect_in(first).x() for h in screen.items("channelKinds")]
+    kinds_at = [h.rect_in(first).x() for h in screen.row_parts("kindsLabel")]
     assert max(kinds_at) - min(kinds_at) < 0.5
     assert "X 1.20 mV" in texts(screen, "channelReading")[0]
     assert texts(screen, "keptLine") == [
@@ -111,19 +111,23 @@ def test_a_list_role_says_its_range_its_kind_and_its_channels_in_order(
     assert texts(screen, "memberPlace") == ["1", "2"]
     assert texts(screen, "memberChannel") == ["lockin1 · aux1", "lockin1 · aux2"]
     # the members are rows of the one card, not cards of their own
-    assert [h.property("title") for h in screen.items("channelCard")] == ["Lock-in"]
+    assert [h.property("title") for h in screen.shown_in("roles.roleCards")] == [
+        "Lock-in"
+    ]
     assert texts(screen, "memberLimits") == ["5 V · 0.1 V · 0.05 s"] * 2
     # the limit fields open on Limits, the same fields a one-channel card has
     assert screen.limits("sources[0]") == []
-    screen.shown.click(screen.items("editLimits")[0])
+    screen.shown.click(screen.each("editLimits")[0])
     screen.wait(lambda: len(screen.limits("sources[0]")) == 3, "the limit fields")
 
 
 def test_an_empty_list_role_has_its_box_and_no_card(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_empty_view())
     assert screen.one("benchList").property("title") == "Sources"
-    assert [h.property("title") for h in screen.items("channelCard")] == ["Lock-in"]
-    assert screen.items("memberChannel") == []
+    assert [h.property("title") for h in screen.shown_in("roles.roleCards")] == [
+        "Lock-in"
+    ]
+    assert screen.each("memberChannel") == []
     assert texts(screen, "listEmpty") == ["No channel yet."]
 
 
@@ -170,7 +174,7 @@ def test_a_full_list_cannot_take_more(bench_screen: Make) -> None:
 
 def test_the_x_takes_a_channel_out_of_its_list(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    buttons = screen.items("removeChannel")
+    buttons = screen.each("removeChannel")
     assert len(buttons) == 2
     screen.shown.click(buttons[1])
     screen.wait(
@@ -182,14 +186,14 @@ def test_alt_down_and_alt_up_move_a_channel_and_the_ends_stay(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    screen.focus_on(screen.items("removeChannel")[0].item())
+    screen.focus_on(screen.each("removeChannel")[0].item())
     screen.key(Qt.Key.Key_Up, Qt.KeyboardModifier.AltModifier)
     assert not [c for c in screen.live.calls if c[0] == "move_channel"]
     screen.key(Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier)
     screen.wait(
         lambda: ("move_channel", "sources", 0, 1) in screen.live.calls, "the move call"
     )
-    screen.focus_on(screen.items("removeChannel")[1].item())
+    screen.focus_on(screen.each("removeChannel")[1].item())
     screen.key(Qt.Key.Key_Up, Qt.KeyboardModifier.AltModifier)
     screen.wait(
         lambda: ("move_channel", "sources", 1, 0) in screen.live.calls,
@@ -252,21 +256,21 @@ def test_the_list_shape_problems_are_worded(bench_screen: Make) -> None:
 def test_a_kept_channel_says_so_and_zero_walks_it_back(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
     assert texts(screen, "keptLine") == ["kept on at 0.500 V"]
-    assert len(screen.items("zeroKept")) == 1
-    screen.shown.click(screen.items("zeroKept")[0])
+    assert len(screen.row_parts("zeroKept")) == 1
+    screen.shown.click(screen.row_parts("zeroKept")[0])
     screen.wait(lambda: ("stop", "sources[0]") in screen.live.calls, "the stop call")
 
 
 def test_zero_on_a_kept_channel_is_reached_by_keys(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    screen.focus_on(screen.items("zeroKept")[0].item())
+    screen.focus_on(screen.row_parts("zeroKept")[0].item())
     screen.key(Qt.Key.Key_Return)
     screen.wait(lambda: ("stop", "sources[0]") in screen.live.calls, "the stop call")
 
 
 def test_a_channel_that_is_not_kept_has_no_zero_button(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    assert screen.items("zeroKept") == [] and screen.items("keptLine") == []
+    assert screen.row_parts("zeroKept") == [] and screen.items("keptLine") == []
 
 
 # no kind named in QML
@@ -301,7 +305,7 @@ def test_the_first_row_takes_the_focus_once_and_later_rows_do_not(
     assert screen.focus_name() == "addressInput"
     screen.show(
         replace(searching, search=SearchView(True, (_found("SIM::5"),), ())),
-        lambda: len(screen.items("foundRow")) == 1,
+        lambda: len(screen.shown_in("popups.addSheet.found")) == 1,
     )
     screen.wait(
         lambda: screen.focus_name() == "foundRow", "the first row has the focus"
@@ -310,7 +314,7 @@ def test_the_first_row_takes_the_focus_once_and_later_rows_do_not(
         replace(
             searching, search=SearchView(True, (_found("SIM::1"), _found("SIM::5")), ())
         ),
-        lambda: len(screen.items("foundRow")) == 2,
+        lambda: len(screen.shown_in("popups.addSheet.found")) == 2,
     )
     # SIM::1 sorts before the focused SIM::5: the focus stays with SIM::5
     assert screen.focus_name() == "foundRow"
@@ -321,10 +325,10 @@ def test_typing_an_address_keeps_the_focus_when_rows_arrive(bench_screen: Make) 
     searching = replace(fake.add_view(), search=SearchView(True, (), ()))
     screen = ready(bench_screen, searching)
     open_add(screen)
-    screen.type_into(screen.one("addressInput"), "GPIB0::8")
+    screen.type_into(screen.visible("popups.addSheet.addressField.field"), "GPIB0::8")
     screen.show(
         replace(searching, search=SearchView(True, (_found("SIM::5"),), ())),
-        lambda: len(screen.items("foundRow")) == 1,
+        lambda: len(screen.shown_in("popups.addSheet.found")) == 1,
     )
     assert screen.focus_name() == "addressInput"
 
@@ -351,9 +355,9 @@ def test_the_instrument_with_kinds_is_one_full_width_card_holding_its_rows(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    (card,) = screen.items("instrumentCard")
+    (card,) = screen.instrument_cards()
     assert card.property("fullWidth") is True
-    rows = screen.items("channelRow")
+    rows = screen.rows()
     assert len(rows) == 9
     inside = card.rect_in(card)
     assert all(row.rect_in(card).y() > 0 for row in rows)
@@ -379,7 +383,7 @@ def test_the_roles_line_is_silent_when_every_role_has_its_channel(
 ) -> None:
     for view in (fake.lists_view(), fake.lockin_form_view()):
         screen = ready(bench_screen, view, project=f"p{len(view.roles)}")
-        assert screen.items("rolesNeed") == []
+        assert not screen.handle("roles.need").shown()
     screen = ready(bench_screen, fake.lists_empty_view(), project="empty")
     assert texts(screen, "rolesNeed") == [
         "Lock-in sweep needs Sources: choose its channel."
@@ -401,14 +405,14 @@ def test_a_kept_member_says_so_in_its_row_and_its_zero_walks_it_back(
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
     assert texts(screen, "memberKept") == ["kept on at 0.500 V"]
-    assert len(screen.items("memberZero")) == 1
-    screen.shown.click(screen.items("memberZero")[0])
+    assert len(screen.each("zeroButton")) == 1
+    screen.shown.click(screen.each("zeroButton")[0])
     screen.wait(lambda: ("stop", "sources[0]") in screen.live.calls, "the stop call")
 
 
 def test_the_arrow_buttons_move_a_member(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    screen.shown.click(screen.items("moveDown")[0])
+    screen.shown.click(screen.each("moveDown")[0])
     screen.wait(
         lambda: ("move_channel", "sources", 0, 1) in screen.live.calls, "the move call"
     )
@@ -418,7 +422,7 @@ def test_the_kinds_field_labels_word_readings_and_limits(bench_screen: Make) -> 
     screen = ready(bench_screen, fake.lists_view())
     (field,) = screen.limits("lockin")
     assert field.property("label") == "Maximum frequency"
-    screen.shown.click(screen.items("editLimits")[0])
+    screen.shown.click(screen.each("editLimits")[0])
     screen.wait(lambda: len(screen.limits("sources[0]")) == 3, "the limit fields")
     assert [f.property("label") for f in screen.limits("sources[0]")] == [
         "Maximum level",
@@ -441,6 +445,6 @@ def test_a_channels_kinds_are_whole_when_the_card_has_room(bench_screen: Make) -
     )
     view = fake.lists_view()
     screen = ready(bench_screen, replace(view, instruments=(*view.instruments, meter)))
-    kinds = screen.items("channelKinds")
+    kinds = screen.row_parts("kindsLabel")
     assert "Source meter · Raw" in [h.property("text") for h in kinds]
     assert [h.property("text") for h in kinds if h.property("truncated")] == []

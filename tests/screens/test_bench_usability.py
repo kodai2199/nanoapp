@@ -223,7 +223,7 @@ def test_the_roles_say_which_experiment_needs_them_and_the_picker_is_a_channel(
 ) -> None:
     screen = ready(bench_screen)
     # every role has its channel: nothing is missing, so nothing is said
-    assert screen.items("rolesNeed") == []
+    assert not screen.handle("roles.need").shown()
     screen.show(
         bench_fake.view(
             roles=(
@@ -231,7 +231,7 @@ def test_the_roles_say_which_experiment_needs_them_and_the_picker_is_a_channel(
                 bench_fake.role("drain", None, needed_by=("Transfer curve",)),
             )
         ),
-        lambda: len(screen.items("rolesNeed")) == 1,
+        lambda: screen.handle("roles.need").shown(),
         "the line names both",
     )
     assert (
@@ -239,7 +239,7 @@ def test_the_roles_say_which_experiment_needs_them_and_the_picker_is_a_channel(
         == "Transfer curve needs gate and drain: choose the channel for each."
     )
     assert screen.card("gate").property("subtitle") == "Used by Transfer curve"
-    assert [c.property("label") for c in screen.items("channelChoice")] == [
+    assert [c.property("label") for c in screen.each("choice")] == [
         "Channel",
         "Channel",
     ]
@@ -266,13 +266,13 @@ def test_the_roles_say_which_experiment_needs_them_and_the_picker_is_a_channel(
 
 def test_the_roles_line_goes_with_the_roles(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.empty_view())
-    assert screen.items("rolesNeed") == []
+    assert not screen.handle("roles.need").shown()
 
 
 # --- U10: limits -------------------------------------------------------------------------------
 def test_the_limits_have_a_caption_and_plain_labels(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    captions = [c.property("text") for c in screen.items("limitsCaption")]
+    captions = [c.property("text") for c in screen.each("limitsCaption")]
     assert (
         captions
         == ["Safety limits: NanoApp refuses an experiment that asks for more."] * 2
@@ -290,12 +290,15 @@ def test_the_sheet_calls_the_list_model_and_explains_the_address(
 ) -> None:
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
-    assert screen.one("driverChoice").property("label") == "Model"
-    assert accessible(screen.one("driverChoice").item(), "Name") == "Model"
-    assert [x.property("text") for x in screen.items("searchedLine")] == [
-        "GPIB and USB instruments cannot be searched: type the address"
-    ]
-    field = screen.one("addressField")
+    assert screen.visible("popups.addSheet.driverChoice").property("label") == "Model"
+    assert (
+        accessible(screen.visible("popups.addSheet.driverChoice").item(), "Name")
+        == "Model"
+    )
+    assert [
+        x.property("text") for x in screen.shown_in("popups.addSheet.searched")
+    ] == ["GPIB and USB instruments cannot be searched: type the address"]
+    field = screen.visible("popups.addSheet.addressField")
     assert field.property("placeholderText") == "GPIB0::24::INSTR"
 
 

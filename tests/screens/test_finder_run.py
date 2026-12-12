@@ -14,18 +14,18 @@ from nanoapp.bridges import run as run_module
 from tests.runs_support import runs_module
 from nanoapp.bridges._text import in_language
 from tests.bridges_support import until
-from tests.experiment_page_support import go, open_page, open_run
-from tests.key_support import ctrl_cap
-from tests.runs_screen_support import Make as RunsMake
+from tests.harness.page import go, open_page, open_run
+from tests.harness.screen import ctrl_cap
+from tests.harness.runs import Make as RunsMake
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_experiment_page_belongs import other_page
 from tests.screens.test_bench_screen_drivers import TOKEN, check_packed, hint_boxes
-from tests.experiments_screen_support import ExperimentsScreen, Make
+from tests.harness.experiments import ExperimentsScreen, Make
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.experiments_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.experiments",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

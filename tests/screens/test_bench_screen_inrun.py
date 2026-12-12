@@ -10,11 +10,11 @@ from typing import Any
 from nanoapp_core.live.views import Reason
 
 from tools.fakes import bench as bench_fake
-from tests.bench_screen_support import Make, Screen, ready
+from tests.harness.bench import BenchScreen, Make, ready
 from tests.bridges_support import until
-from tests.item_walk import items_named
+from tests.harness.items import items_named
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 CONTROLS = (
     "channelChoice",
@@ -33,7 +33,7 @@ def running(view: Any) -> Any:
     return replace(view, lent=True, ready=False, waiting=(Reason("in-run"),))
 
 
-def enabled(screen: Screen) -> dict[str, list[bool]]:
+def enabled(screen: BenchScreen) -> dict[str, list[bool]]:
     return {
         name: [bool(h.property("enabled")) for h in screen.items(name)]
         for name in CONTROLS

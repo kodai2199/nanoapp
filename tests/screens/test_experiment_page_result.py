@@ -16,14 +16,14 @@ from PySide6.QtCore import Qt
 from tools.fakes import run as run_fake
 from nanoapp.bridges import run as run_module
 from tests.bridges_support import until
-from tests.experiment_page_support import PageScreen, go, open_run
-from tests.experiments_screen_support import ExperimentsScreen, Make
+from tests.harness.page import go, open_run, PageScreen
+from tests.harness.experiments import ExperimentsScreen, Make
 from tests.screens.test_experiment_page import inside_window, type_over
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 

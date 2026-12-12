@@ -9,14 +9,14 @@ from typing import Any
 from PySide6.QtCore import Qt
 
 from tools.fakes import run as run_fake
-from tests.experiment_page_support import PageScreen, open_run, ready_other
-from tests.experiments_screen_support import Make
+from tests.harness.page import open_run, PageScreen, ready_other
+from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_belongs import other_page
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 CTRL = Qt.KeyboardModifier.ControlModifier

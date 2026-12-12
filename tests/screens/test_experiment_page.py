@@ -9,18 +9,18 @@ import pytest
 from PySide6.QtCore import Qt
 
 from tools.fakes import run as run_fake
-from tests.bench_screen_support import accessible
+from tests.harness.screen import accessible
 from tests.bridges_support import until
 from tools.fakes import bench as bench_fake
 from nanoapp_core.errors import Blocker, RunRefused
 
-from tests.experiment_page_support import FORM, PageScreen, form_offer, open_page
-from tests.experiments_screen_support import ExperimentsScreen, Make, offer
+from tests.harness.page import FORM, form_offer, open_page, PageScreen
+from tests.harness.experiments import ExperimentsScreen, Make, offer
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 OTHER = offer("Resistance over time", roles=(("probe", "SourceMeter"),))
@@ -355,7 +355,7 @@ def test_each_role_the_experiment_needs_shows_its_channel_limits_readings_and_ta
     assert screen.texts("roleLimits") == [
         "Maximum voltage 1 V · Largest jump 0.1 V · Wait between steps 0.01 s"
     ]
-    assert screen.texts("roleReadings") == [
+    assert screen.readings() == [
         "set 0.000 V · measured 1.24 pA",
         "set 0.100 V · measured 48.3 nA",
     ]
@@ -377,7 +377,7 @@ def test_the_readings_follow_the_bench_without_rebuilding_the_card(
         bench_fake.STATES["accepted"](),
         lambda: screen.texts("roleNoLimits") == ["No limits, accepted"],
     )
-    assert screen.texts("roleReadings")[0] == "set 0.000 V · measured 1.24 pA"
+    assert screen.readings()[0] == "set 0.000 V · measured 1.24 pA"
 
 
 def test_a_role_with_nothing_behind_it_says_so_and_leads_to_the_bench(
@@ -387,7 +387,7 @@ def test_a_role_with_nothing_behind_it_says_so_and_leads_to_the_bench(
     open_page(screen, OTHER.ref)
     assert screen.texts("roleName") == ["probe"]
     assert screen.texts("roleProblem") == ["no channel chosen"]
-    assert screen.texts("roleChannel") == [] and screen.texts("roleReadings") == []
+    assert screen.texts("roleChannel") == [] and screen.readings() == []
     assert screen.one("roleBench").property("text") == "Go to the bench"
     screen.click(screen.one("roleBench"))
     screen.shown.wait_until(lambda: screen.section() == "bench", "the bench")
@@ -771,7 +771,7 @@ def long_offer(blockers: tuple[Blocker, ...] = ()) -> Any:
 
 def inside_window(screen: ExperimentsScreen) -> None:
     """No text of the page sticks out of the window, none is clipped without eliding."""
-    from tests.item_walk import walk
+    from tests.harness.items import walk
 
     width = screen.shown.window.width()
     page = screen.root()
@@ -811,7 +811,7 @@ def inside_window(screen: ExperimentsScreen) -> None:
 def test_long_labels_and_a_60_character_name_overlap_and_clip_nothing(
     experiments_screen: Make, size: tuple[int, int]
 ) -> None:
-    from tests.item_walk import items_named
+    from tests.harness.items import items_named
 
     shaky = long_offer(
         (

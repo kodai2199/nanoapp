@@ -17,7 +17,7 @@ from nanoapp_core.record import RUN_FILE
 from nanoapp_core.jsonio import read_json, write_json
 
 from tests.bridges_support import Set, until
-from tests.compare_support import compare_run
+from tests.harness.compare import compare_run
 from tests.runs_support import Held, Rig
 from tests.bridges.test_analysis_names_app import (
     DECLARED,

@@ -9,32 +9,33 @@ from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
 from nanoapp_core.errors import BenchRefused
-from tests.bench_screen_support import Make, Screen, accessible, open_add, ready
+from tests.harness.bench import BenchScreen, Make, open_add, ready
+from tests.harness.screen import accessible
 from tests.bridges_support import until
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
-def calls(screen: Screen, name: str) -> list[tuple[Any, ...]]:
+def calls(screen: BenchScreen, name: str) -> list[tuple[Any, ...]]:
     return [c for c in screen.live.calls if c[0] == name]
 
 
-def text_of(screen: Screen, name: str) -> str:
+def text_of(screen: BenchScreen, name: str) -> str:
     return screen.find(name).property("text")
 
 
-def errors(screen: Screen) -> dict[str, str]:
+def errors(screen: BenchScreen) -> dict[str, str]:
     return {
         "name": text_of_prop(screen, "instrumentName"),
         "address": text_of_prop(screen, "addressField"),
     }
 
 
-def text_of_prop(screen: Screen, name: str) -> str:
+def text_of_prop(screen: BenchScreen, name: str) -> str:
     return screen.find(name).property("errorText")
 
 
-def adds_instruments(screen: Screen) -> None:
+def adds_instruments(screen: BenchScreen) -> None:
     """Make the fake core take an added instrument into its view."""
     live = screen.live
     add = live.add_instrument
@@ -237,7 +238,7 @@ def test_the_dashed_card_the_main_action_and_the_finder_open_the_sheet(
 # --- the instrument's menu and what it does ---------------------------------------------------------
 
 
-def open_menu(screen: Screen, name: str) -> Any:
+def open_menu(screen: BenchScreen, name: str) -> Any:
     grid = screen.one("instrumentGrid")
     names = [c.property("name") for c in screen.items("instrumentCard")]
     grid.setProperty("currentIndex", names.index(name))
@@ -246,7 +247,7 @@ def open_menu(screen: Screen, name: str) -> Any:
     return screen.open_sheet("instrumentMenu")
 
 
-def pick(screen: Screen, steps: int) -> None:
+def pick(screen: BenchScreen, steps: int) -> None:
     for _ in range(steps):
         screen.key(Qt.Key.Key_Down)
     screen.key(Qt.Key.Key_Return)

@@ -10,14 +10,14 @@ from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
 from tools.fakes import run as run_fake
-from tests.experiment_page_support import FORM, PageScreen, open_page
-from tests.experiments_screen_support import ExperimentsScreen, Make, offer
-from tests.item_walk import Handle, items_named
+from tests.harness.page import FORM, open_page, PageScreen
+from tests.harness.experiments import ExperimentsScreen, Make, offer
+from tests.harness.items import Handle, items_named
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 
@@ -493,6 +493,6 @@ def test_the_instruments_card_words_a_reading_channel_with_the_kinds_labels(
 ) -> None:
     screen, _ = lockin(experiments_screen)
     names = screen.texts("roleName")
-    lines = dict(zip(names, screen.texts("roleReadings"), strict=True))
+    lines = dict(zip(names, screen.readings(), strict=True))
     assert lines["Lock-in"] == "X 1.20 mV · Y 300 µV · R 1.20 mV · Phase 14.0 deg"
     assert lines["Sources 1"] == "set 0.500 V"  # a channel that is set keeps its words

@@ -4,7 +4,7 @@ import hashlib
 import pytest
 
 from nanoapp_core import experiments
-from tests.entry_support import experiment_entry
+from tests.harness.entries import experiment_entry
 
 CSV = b"0.0\n1.0\n"
 

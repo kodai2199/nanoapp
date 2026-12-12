@@ -10,13 +10,13 @@ from nanoapp_core.live.views import Reason
 from PySide6.QtCore import Qt
 
 from tests.bridges_support import until
-from tests.experiment_page_support import go, open_run
-from tests.experiments_screen_support import Make
+from tests.harness.page import go, open_run
+from tests.harness.experiments import Make
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 SECTIONS = ["experiments", "bench", "runs"]

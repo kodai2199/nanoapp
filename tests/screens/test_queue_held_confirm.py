@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from tests.experiments_screen_support import Make
+from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_queue import (
     core_says,
     form_page,
@@ -19,8 +19,8 @@ from tests.screens.test_experiment_page_queue import (
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 

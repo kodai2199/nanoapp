@@ -13,11 +13,12 @@ from nanoapp_core.search import Found
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as fake
-from tests.bench_screen_support import Make, accessible, open_add, ready
-from tests.item_walk import walk
+from tests.harness.bench import Make, open_add, ready
+from tests.harness.screen import accessible
+from tests.harness.items import walk
 from tests.screens.test_guide_walk import on_a_role_card
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 QML = Path(__file__).resolve().parents[2] / "src" / "nanoapp" / "qml"
 

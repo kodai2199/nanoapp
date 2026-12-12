@@ -11,16 +11,16 @@ from nanoapp_core import palette
 from PySide6.QtCore import QPointF
 from nanoapp.plot import BuiltPlot, CurvesFeed, LineSpec, plot_spec
 
-from tests.compare_support import BACK, compare_run
-from tests.item_walk import walk
+from tests.harness.compare import BACK, compare_run
+from tests.harness.items import walk
 from tests.runs_support import Rig, rig  # noqa: F401  (a fixture)
 from tests.screens.test_plot_curves import PLOT, give
 
 pytestmark = pytest.mark.usefixtures("qapp")
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 NAMES = {"vg": "Vg", "ids": "Ids", "ig": "Ig"}
 UNITS = {"vg": "V", "ids": "A", "ig": "A"}

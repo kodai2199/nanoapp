@@ -12,7 +12,7 @@ from typing import Any
 from PySide6.QtCore import Qt
 
 from tests.bridges_support import gone, worker_token  # noqa: F401
-from tests.item_walk import walk
+from tests.harness.items import walk
 from tests.screens.test_bench_screen_flow import SLOW, Flow, Start, fresh_context
 
 pytest_plugins = ("tests.bridges_support",)

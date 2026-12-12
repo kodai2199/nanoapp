@@ -1,4 +1,4 @@
-"""The helpers that find items (`tests/item_walk.py`): a handle survives a rebuild of the screen,
+"""The helpers that find items (`tests/harness/items.py`): a handle survives a rebuild of the screen,
 a wrapper kept from before is refused, and a walk fails on what it cannot trust."""
 
 from __future__ import annotations
@@ -11,10 +11,10 @@ from PySide6.QtCore import QObject
 from PySide6.QtQuick import QQuickItem
 
 from tools.fakes import bench as bench_fake
-from tests.bench_screen_support import Make, ready
-from tests.item_walk import Handle, Missing, address_of, checked, walk, within
+from tests.harness.bench import Make, ready
+from tests.harness.items import address_of, checked, Handle, Missing, walk, within
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 Failed = pytest.fail.Exception
 

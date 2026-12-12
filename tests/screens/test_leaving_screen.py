@@ -19,11 +19,11 @@ from PySide6.QtTest import QTest
 from tools.fakes import run as run_fake
 from nanoapp_core.runcontrol import LeftBehind
 from tests.bridges_support import until
-from tests.experiments_screen_support import ExperimentsScreen, Make
-from tests.item_walk import walk
+from tests.harness.experiments import ExperimentsScreen, Make
+from tests.harness.items import walk
 from tests.screens.test_moving_around import mouse_back
 
-pytest_plugins = ("tests.bridges_support", "tests.experiments_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.experiments")
 
 SHEET = "leavingSheet"
 TITLE = "Transfer curve"

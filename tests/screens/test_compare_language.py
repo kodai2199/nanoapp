@@ -6,14 +6,14 @@ from __future__ import annotations
 from pathlib import Path
 
 from tests.bridges_support import until
-from tests.compare_support import compare_run
-from tests.runs_screen_support import Make
+from tests.harness.compare import compare_run
+from tests.harness.runs import Make
 from tests.bridges.test_bridges_compare import ANALYSIS, _made_by
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

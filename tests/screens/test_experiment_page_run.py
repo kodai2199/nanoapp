@@ -13,17 +13,17 @@ from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
 from tools.fakes import run as run_fake
-from tests.bench_screen_support import accessible
+from tests.harness.screen import accessible
 from tests.bridges_support import until
-from tests.experiment_page_support import FORM, PageScreen, go, open_page, open_run
-from tests.experiments_screen_support import ExperimentsScreen, Make
-from tests.key_support import ctrl_cap
+from tests.harness.page import FORM, go, open_page, open_run, PageScreen
+from tests.harness.experiments import ExperimentsScreen, Make
+from tests.harness.screen import ctrl_cap
 from tests.screens.test_experiment_page import inside_window
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 WORDS = {
@@ -530,7 +530,7 @@ def test_the_instruments_card_shows_the_roles_the_run_uses_and_what_they_read(
     screen = page.screen
     assert screen.texts("roleName") == ["gate", "drain"]
     assert screen.texts("roleChannel") == ["smu1 · channel a", "smu1 · channel b"]
-    assert screen.texts("roleReadings") == [
+    assert screen.readings() == [
         "set 0.000 V · measured 1.24 pA",
         "set 0.100 V · measured 48.3 nA",
     ]
@@ -559,7 +559,7 @@ def test_the_readings_follow_the_bench_while_the_run_goes(
     screen = page.screen
     screen.show(
         gate_at(2.5),
-        lambda: screen.texts("roleReadings")[0] == "set 2.500 V · measured 1.00 nA",
+        lambda: screen.readings()[0] == "set 2.500 V · measured 1.00 nA",
     )
     assert screen.texts("roleName") == ["gate", "drain"]
 

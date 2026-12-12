@@ -10,11 +10,12 @@ import pytest
 from PySide6.QtCore import QRectF, Qt
 
 from tools.fakes import bench as bench_fake
-from tests.bench_screen_support import Make, Screen, overflows, ready
+from tests.harness.bench import BenchScreen, Make, ready
+from tests.harness.screen import overflows
 from tests.bridges_support import until
-from tests.item_walk import ancestors, walk
+from tests.harness.items import ancestors, walk
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 LONG = "N" * 60
 
@@ -73,7 +74,7 @@ def _unseen(item: Any) -> bool:
     )
 
 
-def problems(screen: Screen) -> list[str]:
+def problems(screen: BenchScreen) -> list[str]:
     """What is wrong with the visible texts: painted outside the window, outside the column, or cut."""
     window = screen.shown.window
     body = screen.find("benchBody")

@@ -356,7 +356,7 @@ def test_an_export_from_a_row_says_what_was_written_and_leaves_the_list_as_it_wa
     )
     screen.shown.click(screen.visible("messageBox.actionButton"))
     screen.wait(lambda: shown_folders, "Show asked the file manager")
-    assert screen.focus_name() in ("runTable", "messageShow")
+    assert screen.has_focus("list") or screen.has_focus("messageBox.actionButton")
 
 
 def test_the_list_is_exported_from_its_button(runs_screen: Make) -> None:

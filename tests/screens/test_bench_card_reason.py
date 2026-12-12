@@ -11,12 +11,13 @@ from tools.fakes import bench as bench_fake
 from nanoapp_core.plugins import Problem
 from PySide6.QtCore import Qt
 
-from tests.bench_screen_support import TEXT_SLACK, Make, Screen, ready
+from tests.harness.screen import TEXT_SLACK
+from tests.harness.bench import BenchScreen, Make, ready
 from tests.bridges_support import until
 from tests.screens.test_bench_screen_instruments import menu_texts, open_menu
 from tests.bridges.test_bridges_plugin_problem_texts import failed_build, language
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 LOCK = (
     "Its lock file is out of date. Run “uv lock” in its folder, then prepare it again."
@@ -193,12 +194,12 @@ def bench_of(kinds: list[Kind]) -> Any:
     return replace(bench_fake.add_view(), instruments=tuple(named))
 
 
-def card_parts(screen: Screen, name: str) -> tuple[Any, Any, Any]:
+def card_parts(screen: BenchScreen, name: str) -> tuple[Any, Any, Any]:
     card = screen.instrument(name)
     return card, card.named_below("instrumentStatus"), card
 
 
-def narrow(screen: Screen, small: bool) -> None:
+def narrow(screen: BenchScreen, small: bool) -> None:
     if small:
         window = screen.shown.window
         window.resize(960, 600)
@@ -206,7 +207,7 @@ def narrow(screen: Screen, small: bool) -> None:
         screen.shown.settle()
 
 
-def check_each(screen: Screen, wanted: int, kinds: list[Kind]) -> None:
+def check_each(screen: BenchScreen, wanted: int, kinds: list[Kind]) -> None:
     for kind in kinds:
         card, status, _ = card_parts(screen, kind.name)
         text = card.property("statusText")

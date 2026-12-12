@@ -11,14 +11,14 @@ import pytest
 from PySide6.QtCore import QObject, QPointF, Qt
 
 from tests.bridges_support import until
-from tests.item_walk import checked, walk
-from tests.runs_screen_support import Make, RunsScreen, write_runs
+from tests.harness.items import checked, walk
+from tests.harness.runs import Make, RunsScreen, write_runs
 from tests.runs_support import Held, make_record_run, quick_run, stamp
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

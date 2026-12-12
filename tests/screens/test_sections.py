@@ -6,15 +6,16 @@ import pytest
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
-from tests.bench_screen_support import Make as BenchMake
-from tests.bench_screen_support import accessible, ready
-from tests.key_support import ctrl_cap
-from tests.runs_screen_support import Make, RunsScreen, write_runs
+from tests.harness.bench import Make as BenchMake
+from tests.harness.screen import accessible
+from tests.harness.bench import ready
+from tests.harness.screen import ctrl_cap
+from tests.harness.runs import Make, RunsScreen, write_runs
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
 )
 
 SCREENS = {

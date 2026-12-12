@@ -9,15 +9,15 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 
-from tests.item_walk import checked, walk
-from tests.runs_screen_support import Make, RunsScreen
+from tests.harness.items import checked, walk
+from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_analysis_wording_window import edit_record
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

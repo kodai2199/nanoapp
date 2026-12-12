@@ -297,7 +297,7 @@ def test_no_selectable_row_leaves_nothing_chosen(
 
 
 def _walk_named(shown: Any, name: str) -> list[Any]:
-    from tests.item_walk import walk
+    from tests.harness.items import walk
 
     found = [
         i for i in walk(shown.window.contentItem(), "rows") if i.objectName() == name
@@ -308,7 +308,7 @@ def _walk_named(shown: Any, name: str) -> list[Any]:
 
 
 def _rows(shown: Any) -> list[Any]:
-    from tests.item_walk import walk
+    from tests.harness.items import walk
 
     found = [
         i

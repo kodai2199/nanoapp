@@ -15,13 +15,13 @@ from PySide6.QtCore import QObject, Qt
 
 from tools.fakes import run as run_fake
 from tests.bridges_support import until
-from tests.experiment_page_support import PageScreen, open_run
-from tests.experiments_screen_support import Make
+from tests.harness.page import open_run, PageScreen
+from tests.harness.experiments import Make
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 CTRL = Qt.KeyboardModifier.ControlModifier
@@ -122,10 +122,10 @@ def test_the_buttons_sit_under_the_parameters_in_their_column(
     fields = screen.one("runParametersCard")
     add = screen.one("addToQueueButton")
     series = screen.one("addSeriesButton")
-    left = fields.rect_in(page.root())
-    assert add.rect_in(page.root()).top() >= left.bottom() - 1
-    assert series.rect_in(page.root()).left() >= left.left() - 1
-    assert series.rect_in(page.root()).right() <= left.right() + 1
+    left = fields.rect_in(page.body())
+    assert add.rect_in(page.body()).top() >= left.bottom() - 1
+    assert series.rect_in(page.body()).left() >= left.left() - 1
+    assert series.rect_in(page.body()).right() <= left.right() + 1
 
 
 def test_the_card_lists_the_entries_with_what_differs_and_next_on_the_first(
@@ -156,8 +156,8 @@ def test_the_card_is_below_the_form_and_inside_the_column(
     page = form_page(experiments_screen, "queue-idle")
     screen = page.screen
     draw(page)
-    fields = screen.one("runDetailsCard").rect_in(page.root())
-    card = screen.one("queueCard").rect_in(page.root())
+    fields = screen.one("runDetailsCard").rect_in(page.body())
+    card = screen.one("queueCard").rect_in(page.body())
     assert card.top() >= fields.bottom() - 1
     assert card.left() == pytest.approx(fields.left(), abs=1)
     assert card.right() == pytest.approx(fields.right(), abs=1)

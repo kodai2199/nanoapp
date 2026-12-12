@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from nanoapp import fonts
-from tests.item_walk import walk
+from tests.harness.items import walk
 
 SHIPPED_DIR = fonts.FONT_DIR  # `folder` below replaces `fonts.FONT_DIR`
 

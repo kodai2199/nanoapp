@@ -13,9 +13,9 @@ from PySide6.QtCore import Qt
 
 from tools.fakes import run as run_fake
 from tests.bridges_support import until
-from tests.experiments_screen_support import Make
-from tests.experiment_page_support import open_run
-from tests.item_walk import items_named
+from tests.harness.experiments import Make
+from tests.harness.page import open_run
+from tests.harness.items import items_named
 from tests.screens.test_experiment_page_queue import (
     draw,
     focus_row,
@@ -26,8 +26,8 @@ from tests.screens.test_experiment_page_queue import (
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 FIRST = [line["en"] for line in run_fake.TRANSFER_LINES]

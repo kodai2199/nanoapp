@@ -9,18 +9,18 @@ import pytest
 from PySide6.QtCore import Qt
 
 from tools.fakes import run as run_fake
-from tests.bench_screen_support import accessible
+from tests.harness.screen import accessible
 from tests.bridges_support import until
 from tools.fakes import bench as bench_fake
 from nanoapp_core.errors import Blocker, RunRefused
 
-from tests.experiment_page_support import FORM, PageScreen, form_offer, open_page
-from tests.experiments_screen_support import ExperimentsScreen, Make, offer
+from tests.harness.page import FORM, form_offer, open_page, PageScreen
+from tests.harness.experiments import ExperimentsScreen, Make, offer
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 OTHER = offer("Resistance over time", roles=(("probe", "SourceMeter"),))
@@ -771,7 +771,7 @@ def long_offer(blockers: tuple[Blocker, ...] = ()) -> Any:
 
 def inside_window(screen: ExperimentsScreen) -> None:
     """No text of the page sticks out of the window, none is clipped without eliding."""
-    from tests.item_walk import walk
+    from tests.harness.items import walk
 
     width = screen.shown.window.width()
     page = screen.root()
@@ -811,7 +811,7 @@ def inside_window(screen: ExperimentsScreen) -> None:
 def test_long_labels_and_a_60_character_name_overlap_and_clip_nothing(
     experiments_screen: Make, size: tuple[int, int]
 ) -> None:
-    from tests.item_walk import items_named
+    from tests.harness.items import items_named
 
     shaky = long_offer(
         (

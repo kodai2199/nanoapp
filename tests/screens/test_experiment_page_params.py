@@ -13,14 +13,14 @@ from PySide6.QtCore import QMetaObject, QObject, Qt, QUrl
 
 from tools.fakes import run as run_fake
 from tests.bridges_support import until
-from tests.experiment_page_support import PageScreen, form_offer, open_page
-from tests.experiments_screen_support import ExperimentsScreen, Make, offer
-from tests.item_walk import Handle, checked_object
+from tests.harness.page import form_offer, open_page, PageScreen
+from tests.harness.experiments import ExperimentsScreen, Make, offer
+from tests.harness.items import checked_object, Handle
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 

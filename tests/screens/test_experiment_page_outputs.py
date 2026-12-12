@@ -9,13 +9,13 @@ from nanoapp_core.live.views import ReadingView
 
 from tools.fakes import bench as bench_fake
 from tools.fakes import run as run_fake
-from tests.experiment_page_support import open_page, open_run
-from tests.experiments_screen_support import Make
+from tests.harness.page import open_page, open_run
+from tests.harness.experiments import Make
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 

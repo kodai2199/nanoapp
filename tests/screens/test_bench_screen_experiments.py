@@ -5,9 +5,9 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
-from tests.bench_screen_support import Make, ready
+from tests.harness.bench import Make, ready
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
 def test_a_ready_bench_offers_the_experiments_as_its_main_action(

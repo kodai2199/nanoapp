@@ -8,9 +8,11 @@ is faked where a test needs it to be.
 
 from __future__ import annotations
 
+import importlib.util
 import re
 import shutil
 import subprocess
+import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -201,3 +203,25 @@ def use(rs: RunSet, experiment: str, *, queued: bool = False) -> None:
         rs.controls.control.show(
             busy=True, state="running", request=request, run="r1", started=1.0
         )
+
+
+# --- the core's analyses test helpers (plugins made of manifest blocks, stored runs), loaded by path ---
+
+CORE_TESTS = (
+    Path(__file__).resolve().parent.parent / "packages" / "nanoapp-core" / "tests"
+)
+
+
+def _load() -> Any:
+    name = "analyses_support"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(
+            name, CORE_TESTS / "analyses_support.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    return sys.modules[name]
+
+
+support = _load()

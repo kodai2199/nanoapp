@@ -8,13 +8,13 @@ from pathlib import Path
 
 from nanoapp_core.record import read_record
 
-from tests.runs_screen_support import Make, RunsScreen
+from tests.harness.runs import Make, RunsScreen
 from tests.screens.test_run_source_card import analysis_of, run_of
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

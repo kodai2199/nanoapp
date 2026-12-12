@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core.datafolder import DataFolder
 from tests.conftest import ShownApp
-from tests.item_walk import checked, walk
+from tests.harness.items import checked, walk
 from tests.screens.test_screens import (
     Start,
     box,

@@ -11,15 +11,15 @@ from typing import Any
 import pytest
 from PySide6.QtCore import QPointF, QRectF
 
-from tests.experiment_page_support import PageScreen, open_run
-from tests.experiments_screen_support import Make
-from tests.item_walk import ancestors, walk
+from tests.harness.page import open_run, PageScreen
+from tests.harness.experiments import Make
+from tests.harness.items import ancestors, walk
 from tests.screens.test_experiment_page import inside_window
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 SIZES = [(960, 640), (1120, 700), (1400, 800)]
@@ -49,7 +49,7 @@ def scene_rect(item: Any) -> QRectF:
 def button_names(page: PageScreen) -> list[str]:
     return [
         item.objectName()
-        for item in walk(page.root().item(), "the page")
+        for item in walk(page.body().item(), "the page")
         if item.isVisible() and BUTTON_NAME.search(item.objectName())
     ]
 
@@ -57,7 +57,7 @@ def button_names(page: PageScreen) -> list[str]:
 def cut_buttons(page: PageScreen) -> list[Any]:
     """The page's buttons and links that cut their text or are narrower than it."""
     bad: list[Any] = []
-    for item in walk(page.root().item(), "the page"):
+    for item in walk(page.body().item(), "the page"):
         if (
             not item.isVisible()
             or item.property("contentWidth") is not None

@@ -8,14 +8,14 @@ from typing import Any
 
 import pytest
 
-from tests.item_walk import Handle, items_named
-from tests.runs_screen_support import Make, RunsScreen
+from tests.harness.items import Handle, items_named
+from tests.harness.runs import Make, RunsScreen
 from tests.screens.test_runs_analysis_parameters import LABELS, card, read_two
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

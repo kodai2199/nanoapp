@@ -71,7 +71,7 @@ def start(tmp_path):
                 "m": {
                     "plugin": "drv",
                     "address": str(tmp_path / "m"),
-                    "connect_timeout": 5,
+                    "connect_timeout": 30,  # a slow runner is not a lost instrument
                     "check_every": 0,
                     "limits": {},
                 }

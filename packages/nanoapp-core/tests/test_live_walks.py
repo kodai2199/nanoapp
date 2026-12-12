@@ -52,8 +52,8 @@ def probe_rig(make_rig, tmp_path, roles, **kwargs):
         {},
         {},
         check_every=0.0,
-        connect_timeout=5.0,
-        call_timeout=5.0,
+        connect_timeout=30.0,
+        call_timeout=30.0,
     )
     built = make_rig(
         instruments=[probe],

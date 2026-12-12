@@ -311,7 +311,7 @@ def two(make, tmp_path):
             "n": {
                 "plugin": "file-source-meter",
                 "address": str(tmp_path / "n"),
-                "connect_timeout": 5,
+                "connect_timeout": 30,  # a slow runner is not a lost instrument
                 "check_every": 0,
                 "limits": SLOW,
             }

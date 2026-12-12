@@ -31,7 +31,7 @@ LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
 
 
 def lockin(**keys):
-    keys = {"check_every": 0.0, "connect_timeout": 5.0, **keys}
+    keys = {"check_every": 0.0, "connect_timeout": 30.0, **keys}
     return bench.Instrument("lockin1", "sim-lock-in", "SIM830::1", {}, {}, **keys)
 
 

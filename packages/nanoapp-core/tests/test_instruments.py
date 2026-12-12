@@ -776,7 +776,7 @@ def test_a_driver_to_prepare_goes_through_preparing(make, monkeypatch):
 
     monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: False)
     monkeypatch.setattr(environments, "ensure", slow)
-    rig = make()
+    rig = make({"m": {"connect_timeout": WAIT}})  # a late connect is not what is tested
     thread = threading.Thread(target=rig.instruments.connect, args=("m",), daemon=True)
     thread.start()
     assert rig.wait_for("m", State.PREPARING)

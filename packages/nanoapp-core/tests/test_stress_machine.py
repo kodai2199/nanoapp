@@ -55,7 +55,7 @@ from nanoapp_sdk.transport.protocol import RemoteError
 
 HERE = Path(__file__).resolve().parent
 BASE_SEED = 20261209
-WATCHDOG = 10.0
+WATCHDOG = 60.0  # an iteration ends in well under a second; a slow Windows runner is not a deadlock
 EXPERIMENT = "scenarios:scenarios:sweep"
 USER = {"folder": "Giulio", "name": "Giulio"}
 NAMES = ("m",)

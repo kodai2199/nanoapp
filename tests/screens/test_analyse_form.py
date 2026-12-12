@@ -13,8 +13,12 @@ from PySide6.QtCore import Qt
 from nanoapp.bridges import analyses as analyses_module
 from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import quick_run, stamp
-from tests.screens.test_analyse_sheet import ask, install, plain, sheet  # noqa: F401
-from tests.screens.test_runs_screen_scope_and_moves import sheet_gone, sheet_open
+from tests.screens.test_analyse_sheet import ask, gone, install, plain, sheet  # noqa: F401
+from tests.screens.test_runs_analysis_parameters import (
+    form_cards,
+    form_cells,
+    headings,
+)
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -98,22 +102,31 @@ def started(monkeypatch: pytest.MonkeyPatch) -> Started:
 
 
 def form(screen: RunsScreen) -> Any:
-    return screen.find("analyseForm")
+    return screen.handle("analyseForm")
 
 
 def open_form(screen: RunsScreen, count: int = 1) -> None:
     ask(screen, count)
     screen.key(Qt.Key.Key_Return)
-    sheet_open(screen, "analyseForm")
-    sheet_gone(screen, "analyseSheet")
+    screen.open_at("analyseForm")
+    gone(screen, "analyseSheet")
+
+
+def sample_cards(screen: RunsScreen) -> list[Any]:
+    """The sample cards the form draws now, in sample order."""
+    return [c for c in screen.handle("analyseForm.sampleCards").all() if c.shown()]
+
+
+def picker(screen: RunsScreen, column: str) -> Any:
+    """The dropdown that picks the column for input `column`."""
+    return screen.handle("analyseForm.pickers").where(column=column).part("box.field")
 
 
 def fields(screen: RunsScreen) -> dict[str, list[Any]]:
     """The parameter fields by label, handles (a label twice: once for each sample)."""
     found: dict[str, list[Any]] = {}
-    labels = [h.property("text") for h in screen.items("parameterLabel")]
-    for label, item in zip(labels, screen.items("runParameter"), strict=True):
-        found.setdefault(label, []).append(item)
+    for cell in form_cells(screen):
+        found.setdefault(cell.part("label").property("text"), []).append(cell)
     return found
 
 
@@ -122,7 +135,7 @@ def fill(screen: RunsScreen, label: str, text: str, index: int = 0) -> None:
 
 
 def start_enabled(screen: RunsScreen) -> bool:
-    return bool(screen.find("analyseFormStart").property("enabled"))
+    return bool(screen.handle("analyseForm.startButton").property("enabled"))
 
 
 def test_enter_opens_the_form_with_the_columns_picked_and_start_waits_for_what_is_needed(
@@ -132,16 +145,16 @@ def test_enter_opens_the_form_with_the_columns_picked_and_start_waits_for_what_i
     open_form(screen)
     assert form(screen).property("title") == "Conductance"
     # the columns are picked, the optional one may be left out
-    assert screen.find("analyseColumn_vg").property("currentText") == "vg"
-    assert screen.find("analyseColumn_i").property("currentText") == "i"
-    assert screen.find("analyseColumn_elapsed").property("currentText") in (
+    assert picker(screen, "vg").property("currentText") == "vg"
+    assert picker(screen, "i").property("currentText") == "i"
+    assert picker(screen, "elapsed").property("currentText") in (
         "elapsed",
         "None",
     )
     # the setting and the sample field are empty: Start waits
     assert sorted(fields(screen)) == ["length", "width"]
     assert not start_enabled(screen)
-    assert screen.find("analyseSample").property("title") == "Sample chip 4"
+    assert sample_cards(screen)[0].property("title") == "Sample chip 4"
     fill(screen, "width", "1e-6")
     assert not start_enabled(screen)
     fill(screen, "length", "2e-6")
@@ -149,7 +162,7 @@ def test_enter_opens_the_form_with_the_columns_picked_and_start_waits_for_what_i
     fill(screen, "length", "abc")
     screen.wait(lambda: not start_enabled(screen), "Start disabled again")
     screen.key(Qt.Key.Key_Escape)
-    sheet_gone(screen, "analyseForm")
+    gone(screen, "analyseForm")
     screen.wait(lambda: screen.focus_name() == "runTable", "the focus is back")
 
 
@@ -161,7 +174,7 @@ def test_an_optional_column_can_be_left_out_in_its_dropdown_and_start_stays_allo
     fill_all(screen, {"width": "1e-6", "length": "2e-6"})
     screen.wait(lambda: start_enabled(screen), "Start enabled")
     assert plain(form(screen).property("mapping"))["elapsed"] == "elapsed"
-    box = screen.find("analyseColumn_elapsed")
+    box = picker(screen, "elapsed")
     screen.focus_on(box.item())
     screen.key(Qt.Key.Key_Up)
     screen.wait(
@@ -187,7 +200,7 @@ def test_start_runs_the_analysis_with_the_form_and_the_result_opens_in_the_run_v
     fill(screen, "width", "1e-6")
     fill(screen, "length", "3e-6")
     screen.wait(lambda: start_enabled(screen), "Start enabled")
-    screen.shown.click(screen.find("analyseFormStart").item())
+    screen.shown.click(screen.handle("analyseForm.startButton").item())
     screen.wait(lambda: screen.is_opened(), "the result opened")
     assert screen.runs.opened["folder"] == started.folder
     ref, folders, params, chosen, per_sample = started.calls[0]
@@ -196,7 +209,7 @@ def test_start_runs_the_analysis_with_the_form_and_the_result_opens_in_the_run_v
     assert chosen["vg"] == "vg" and chosen["i"] == "i"
     assert params == {"width": 1e-6}  # a sample field goes with its sample
     assert [v["length"] for v in per_sample.values()] == [3e-6]
-    sheet_gone(screen, "analyseForm")
+    gone(screen, "analyseForm")
 
 
 def test_runs_of_several_samples_get_one_card_each_and_a_value_for_each(
@@ -205,7 +218,7 @@ def test_runs_of_several_samples_get_one_card_each_and_a_value_for_each(
     screen = runs_screen(apart)
     started.folder = screen.rows()[0]["folder"]
     open_form(screen, 3)
-    cards = screen.items("analyseSample")
+    cards = sample_cards(screen)
     assert len(cards) == 3
     assert sorted(c.property("title") for c in cards) == ["chip 1", "chip 2", "chip 3"]
     assert {k: len(v) for k, v in fields(screen).items()} == {"width": 1, "length": 3}
@@ -217,7 +230,7 @@ def test_runs_of_several_samples_get_one_card_each_and_a_value_for_each(
     screen.wait(lambda: start_enabled(screen), "Start enabled")
     values = plain(form(screen).property("values"))
     assert sorted(values["length"].values()) == ["1e-6", "2e-6", "3e-6"]
-    screen.shown.click(screen.find("analyseFormStart").item())
+    screen.shown.click(screen.handle("analyseForm.startButton").item())
     screen.wait(lambda: bool(started.calls), "the analysis asked")
     per_sample = started.calls[0][4]
     assert sorted(per_sample) == ["chip 1", "chip 2", "chip 3"]
@@ -264,21 +277,20 @@ def test_the_sample_cards_draw_the_device_fields_and_their_values_reach_the_requ
         "en": ["Channel length", "Channel width", "Oxide capacitance"],
         "it": ["Lunghezza del canale", "Larghezza del canale", "Capacità dell'ossido"],
     }[code]
-    cards = screen.items("analyseSample")
+    cards = sample_cards(screen)
     assert len(cards) == (3 if several else 1)
     found = fields(screen)
     assert sorted(found) == sorted(labels)
     assert all(len(items) == len(cards) for items in found.values())
     heading = {"en": "Device", "it": "Dispositivo"}[code]
-    assert [h.property("text") for h in screen.items("groupHeading")] == [
-        heading
-    ] * len(cards)
+    drawn = [text for card in form_cards(screen) for text in headings(card)]
+    assert drawn == [heading] * len(cards)
     for label, number in zip(labels, ("2e-5", "1e-4", "3e-8")):
         for at in range(len(cards)):
             assert found[label][at].property("visible")
             fill(screen, label, number, at)
     screen.wait(lambda: start_enabled(screen), "Start enabled")
-    screen.shown.click(screen.find("analyseFormStart").item())
+    screen.shown.click(screen.handle("analyseForm.startButton").item())
     screen.wait(lambda: bool(started.calls), "the analysis asked")
     per_sample = started.calls[0][4]
     want = {"channel_length": 2e-5, "channel_width": 1e-4, "oxide_capacitance": 3e-8}

@@ -74,7 +74,7 @@ def ask(screen: RunsScreen) -> None:
 
 def pick(screen: RunsScreen, name: str) -> None:
     """Choose the analysis called `name` in the sheet, with the keyboard."""
-    sheet = screen.find("analyseSheet")
+    sheet = screen.handle("analyseSheet")
     screen.wait(lambda: sheet.property("opened"), "the sheet")
 
     def entries() -> list[dict]:
@@ -93,11 +93,11 @@ def pick(screen: RunsScreen, name: str) -> None:
 
 
 def form_of(screen: RunsScreen) -> Any:
-    return screen.find("analyseForm")
+    return screen.handle("analyseForm")
 
 
 def start_form(screen: RunsScreen) -> None:
-    button = screen.find("analyseFormStart")
+    button = screen.handle("analyseForm.startButton")
     screen.wait(lambda: bool(button.property("enabled")), "Start enabled")
     screen.shown.click(button.item())
 
@@ -133,7 +133,7 @@ def language(screen: RunsScreen, code: str) -> None:
 
 
 def sheet_said(screen: RunsScreen) -> str:
-    sheet = screen.find("analyseSheet")
+    sheet = screen.handle("analyseSheet")
     screen.wait(lambda: sheet.property("opened"), "the sheet")
     return str(sheet.property("error"))
 
@@ -257,9 +257,9 @@ def test_the_notice_after_use_is_reworded_when_the_language_changes(
     language(screen, "en")
     screen.settle_list()
     screen.open_run("ana")
-    screen.wait(lambda: screen.items("runView"), "the run view")
-    screen.shown.click(screen.one("useButton"))
-    note = screen.find("runsMessage")
+    screen.wait(lambda: screen.present("view"), "the run view")
+    screen.shown.click(screen.visible("view.useButton"))
+    note = screen.handle("messageBox")
     screen.wait(
         lambda: str(note.property("text")).startswith("There is no plugin"),
         "the notice",
@@ -297,8 +297,8 @@ def open_failed(runs_screen: Make, error: str, source: str) -> tuple[RunsScreen,
     language(screen, "en")
     screen.settle_list()
     screen.open_run("ana")
-    screen.wait(lambda: screen.items("runView"), "the run view")
-    return screen, screen.find("runView")
+    screen.wait(lambda: screen.present("view"), "the run view")
+    return screen, screen.handle("view")
 
 
 def test_a_failed_analysis_quotes_what_the_plugin_said(runs_screen: Make) -> None:

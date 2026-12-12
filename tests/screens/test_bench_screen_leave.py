@@ -11,6 +11,7 @@ from tools.fakes import bench as bench_fake
 from tests.harness.bench import BenchScreen, Make
 from tests.bridges_support import until
 from tests.harness.items import walk
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
@@ -164,9 +165,8 @@ def test_a_worker_that_ended_is_worded_in_the_language_on_the_leaving_sheet(
     bench_screen: Make,
 ) -> None:
     from nanoapp_core.live.views import NotSafe
-    from nanoapp_core.plugins import Coded
 
-    why = Coded("the process ended", "died-waiting", method="set", exit_code=3, tail="")
+    why = Problem("died-waiting", {"method": "set", "exit_code": 3, "tail": ""})
     screen, gate = gated(bench_screen)
     screen.live.zero_not_safe = (NotSafe("drain", "smu1:b", why),)
     stuck(screen, gate)
@@ -191,13 +191,8 @@ def test_what_a_driver_said_on_the_leaving_sheet_is_labelled_the_plugin_s(
     bench_screen: Make,
 ) -> None:
     from nanoapp_core.live.views import NotSafe
-    from nanoapp_core.plugins import Coded
 
-    said = Coded(
-        "relay stuck closed on channel a",
-        "driver-said",
-        detail="relay stuck closed on channel a",
-    )
+    said = Problem("driver-said", {"detail": "relay stuck closed on channel a"})
     screen, gate = gated(bench_screen)
     screen.live.zero_not_safe = (NotSafe("drain", "smu1:b", said),)
     stuck(screen, gate)

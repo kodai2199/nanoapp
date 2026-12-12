@@ -1,9 +1,10 @@
 """The bench bridge: what goes with the code of a refused limit or value (for the screen's words)."""
 
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 
 from tests.bridges_support import FakeFactory, Set
 from tests.bridges.test_bridges_bench_actions import with_view
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -14,10 +15,10 @@ def test_a_refused_limit_keeps_its_detail_until_it_is_accepted(
     live = with_view(bench_set, fake_live)
     bench = bench_set.bench
     assert bench.errorDetail("gate", "max_step") == ""
-    live.refuse["set_limit"] = BenchRefused("invalid", "negative")
+    live.refuse["set_limit"] = Refused(Problem("invalid", {"detail": "negative"}))
     bench.setLimit("gate", "max_step", "-1")
     assert bench.errorDetail("gate", "max_step") == "negative"
-    live.refuse["set_limit"] = BenchRefused("below-output", 2.0)
+    live.refuse["set_limit"] = Refused(Problem("below-output", {"value": 2.0}))
     bench.setLimit("gate", "max_voltage", "1")
     assert bench.errorDetail("gate", "max_voltage") == "2"
     assert bench.errorDetail("gate", "max_step") == "negative"
@@ -31,7 +32,7 @@ def test_a_refused_value_keeps_its_detail_under_the_role(
 ) -> None:
     live = with_view(bench_set, fake_live)
     bench = bench_set.bench
-    live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
+    live.refuse["set"] = Refused(Problem("beyond-limit", {"value": 25.0}))
     bench.setValue("gate", "30")
     assert bench.errorDetail("gate", "") == "25"
     assert bench.errorDetail("drain", "") == ""
@@ -52,7 +53,7 @@ def test_dropping_a_refused_value_forgets_it_without_calling_the_bench(
 ) -> None:
     live = with_view(bench_set, fake_live)
     bench = bench_set.bench
-    live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
+    live.refuse["set"] = Refused(Problem("beyond-limit", {"value": 25.0}))
     bench.setValue("gate", "30")
     shown = next(r for r in bench.roles if r["name"] == "gate")
     assert (shown["setText"], shown["setError"]) == ("30", "beyond-limit")

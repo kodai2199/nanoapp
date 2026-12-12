@@ -8,7 +8,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.live.views import LimitView, NotSafe, WalkView, ZeroView
 
 from nanoapp.bridges.bench.convert import convert
@@ -16,6 +16,7 @@ from tests.bridges_support import FakeFactory, Set, enter_project, settle, until
 from tools.fakes.bench import FakeLive, blank_view
 from tests.bridges.test_bridges_bench_actions import SLOTS
 from tests.bridges.test_bridges_bench_view import instrument, role
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -248,7 +249,7 @@ def test_discarding_a_limit_forgets_its_edit_and_asks_the_core_nothing(
     live = started(bench_set, fake_live)
     bench = bench_set.bench
     told, finished = seen(bench.refused), seen(bench.done)
-    live.refuse["set_limit"] = BenchRefused("invalid", "negative")
+    live.refuse["set_limit"] = Refused(Problem("invalid", {"detail": "negative"}))
     bench.setLimit("gate", "max_voltage", "-1")
     bench.setLimit("gate", "max_step", "abc")
     calls, changes = list(live.calls), seen(bench.rolesChanged)
@@ -287,7 +288,7 @@ def test_done_says_which_action_the_core_accepted_and_never_with_refused(
     getattr(bench, slot)(*args)
     assert finished == [(slot,)] and told == []
     finished.clear()
-    live.refuse[method] = BenchRefused("busy", "gate")
+    live.refuse[method] = Refused(Problem("busy", {"name": "gate"}))
     getattr(bench, slot)(*args)
     assert finished == []
     if slot in ("setLimit", "setValue"):
@@ -606,7 +607,7 @@ def test_an_address_in_use_is_refused_with_the_other_instruments_name(
     live = started(bench_set, fake_live)
     bench = bench_set.bench
     told, finished = seen(bench.refused), seen(bench.done)
-    live.refuse[method] = BenchRefused("address-in-use", "smu1")
+    live.refuse[method] = Refused(Problem("address-in-use", {"instrument": "smu1"}))
     getattr(bench, slot)(*args)
     assert told == [(slot, "address-in-use", "smu1")] and finished == []
     assert live.called(method) == [args]

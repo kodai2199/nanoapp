@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.live.views import (
     KeptChannel,
     ListView,
@@ -24,6 +24,7 @@ from nanoapp.formatting import DASH
 from tests.bridges_support import FakeFactory, Set, enter_project, until
 from tools.fakes.bench import FakeLive, blank_view
 from tests.bridges.test_bridges_bench_view import instrument, role
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -327,7 +328,7 @@ def test_a_changed_list_forgets_the_text_typed_in_its_fields(
     still shows would then sit under another channel."""
     live = live_with(bench_set, fake_live)
     bench = bench_set.bench
-    live.refuse["set_limit"] = BenchRefused("invalid", "not-a-number")
+    live.refuse["set_limit"] = Refused(Problem("invalid", {"detail": "not-a-number"}))
     bench.setLimit("sources[1]", "max_step", "abc")
     bench.setLimit("lockin", "max_frequency", "abc")
     assert bench.roles[2]["limits"][1]["text"] == "abc"

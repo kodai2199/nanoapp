@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import bench, errors, experiments
-from nanoapp_core.errors import BenchRefused
 from nanoapp_core.runner import kept_text
 from nanoapp_core.runstate import RunState
 

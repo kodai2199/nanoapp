@@ -5,10 +5,11 @@ queue at its blocker instead of refusing the add."""
 import dataclasses
 
 import pytest
-from nanoapp_core.errors import Blocker, RunRefused
+from nanoapp_core.errors import RunRefused
 from nanoapp_core.runqueue import RunQueue
 
 from core_support import queue_requests
+from nanoapp_sdk.problem import Problem
 
 
 class Control(queue_requests.Control):
@@ -52,7 +53,7 @@ def test_the_sweep_declares_confirm_in_its_manifest():
 
 
 def test_without_confirm_an_entry_is_added_unasked_and_holds_at_its_blocker(plain):
-    missing = Blocker("missing-role", ("sources",))
+    missing = Problem("missing-role", {"role": "sources"})
     plain.blockers = (missing,)
     queue = _queue(plain)
     try:

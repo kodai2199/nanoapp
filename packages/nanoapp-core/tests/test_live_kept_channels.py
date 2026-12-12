@@ -14,7 +14,7 @@ import time
 import traceback
 from types import SimpleNamespace
 from nanoapp_core import errors, experiments, plugins
-from nanoapp_core.errors import BenchRefused, RunRefused
+from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.live.channels import Channels
 from core_support import live
 from core_support.kept import exp
@@ -26,6 +26,7 @@ from nanoapp_core.runcontrol import Pick
 from nanoapp_core.runstate import RunState
 from core_support.live import WAIT
 from core_support.runcontrol_rig import tagged
+from nanoapp_sdk.problem import Problem
 
 
 def kept_gate(make_rig, tmp_path, run, level=0.5):
@@ -522,18 +523,18 @@ def test_a_zero_walk_that_failed_but_whose_safe_succeeded_clears_the_kept_channe
     "refusal, code, detail",
     [
         (
-            BenchRefused("output-not-zero", ("gate", 0.3)),
+            Refused(Problem("output-not-zero", {"role": "gate", "value": 0.3})),
             "output-not-zero",
             ("gate", 0.3),
         ),
         (
-            BenchRefused("output-not-zero", ("gate", None)),
+            Refused(Problem("output-not-zero", {"role": "gate", "value": None})),
             "output-not-zero",
             ("gate", None),
         ),
-        (BenchRefused("not-bound", "drain"), "not-bound", ("drain",)),
-        (BenchRefused("closed"), "closed", ()),
-        (BenchRefused("lent"), "bench-busy", ()),
+        (Refused(Problem("not-bound", {"role": "drain"})), "not-bound", ("drain",)),
+        (Refused(Problem("closed")), "closed", ()),
+        (Refused(Problem("lent")), "bench-busy", ()),
     ],
 )
 def test_every_refused_lend_is_a_blocker_with_the_refusals_own_detail(

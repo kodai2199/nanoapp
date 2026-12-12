@@ -10,7 +10,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.formcheck import ConfirmResult
 from nanoapp_core.live.views import KeptChannel
 from PySide6.QtCore import Qt
@@ -41,6 +41,7 @@ from tests.screens.test_leaving_screen import (
     way_escape,
 )
 from tests.screens.test_queue_summary import FIRST, more, queue_page, shown
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -264,9 +265,7 @@ def test_the_result_line_names_a_kept_role_by_its_label(
 
 def test_a_kept_refusal_is_worded_from_its_parts(bench_screen: BenchMake) -> None:
     screen = ready(bench_screen, bench_fake.lists_view())
-    screen.live.refuse["remove_channel"] = BenchRefused(
-        "kept", ("sources[0]", "lockin1:aux1", 0.5, "V")
-    )
+    screen.live.refuse["remove_channel"] = Refused(Problem("kept", {"role": "sources[0]", "channel": "lockin1:aux1", "value": 0.5, "unit": "V"}))
     seen: list[Any] = []
     screen.bench.refused.connect(lambda action, code, info: seen.append((code, info)))
     screen.shown.click(screen.items("removeChannel")[0])

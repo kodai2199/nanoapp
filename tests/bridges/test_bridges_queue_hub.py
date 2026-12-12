@@ -4,7 +4,7 @@
 import threading
 from types import SimpleNamespace
 
-from nanoapp_core.errors import Blocker
+
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
 
@@ -14,6 +14,7 @@ from tools.fakes.run import FORM_REF
 from tests.run_support import open_project
 from tests.bridges.test_bridges_bench_notifier import reaches_qobject
 from tests.bridges.test_bridges_queue import dones, refusals
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
@@ -277,7 +278,7 @@ def test_a_stop_in_the_gap_between_two_runs_holds_the_real_queue_as_stopped(
         run.setName(name)
         queue.add()
     until(lambda: queue.waiting == 2, what="two entries")
-    control.blockers = (Blocker("run-active", ("a",)),)  # the last run is still ending
+    control.blockers = (Problem("run-active", {"experiment": "a"}),)  # the last run is still ending
     control.stop = lambda: False  # type: ignore[method-assign]  # nothing to stop
     seen = refusals(run)
     queue.run()

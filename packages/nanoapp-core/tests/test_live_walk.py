@@ -19,7 +19,6 @@ from core_support.live import (
     step_limits,
 )
 from core_support.lend import refused
-from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.walk import Walks
 
 

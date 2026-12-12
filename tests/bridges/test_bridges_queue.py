@@ -5,7 +5,7 @@ import threading
 from typing import Any
 
 import pytest
-from nanoapp_core.errors import Blocker, RunRefused
+from nanoapp_core.errors import RunRefused
 from nanoapp.bridges.queue import Queue
 from nanoapp_core.runcontrol import Request
 
@@ -13,6 +13,7 @@ from tests.bridges_support import settle, until
 from tests.queue_support import QueueSet, ready
 from tools.fakes.run import FORM_REF, make_entry
 from tools.fakes.run import make_offer
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
@@ -150,7 +151,7 @@ def test_a_whole_value_reads_without_a_point_and_the_label_falls_back_to_the_nam
 def test_each_hold_reason_reads_as_a_map(queue_set: QueueSet) -> None:
     ready(queue_set)
     q = queue_set.queue
-    blocker = Blocker("no-limits", ("drain",))
+    blocker = Problem("no-limits", {"role": "drain"})
     cases = [
         (("stopped", ()), {"code": "stopped"}),
         (("point", ()), {"code": "point"}),
@@ -177,7 +178,7 @@ def test_each_hold_reason_reads_as_a_map(queue_set: QueueSet) -> None:
             {"code": "not-safe", "notSafe": ["drain", "gate"]},
         ),
         (
-            ("not-safe", ((Blocker("not-safe", ("drain",)),), {})),
+            ("not-safe", ((Problem("not-safe", {"role": "drain"}),), {})),
             {
                 "code": "not-safe",
                 "blockers": [{"code": "not-safe", "detail": ["drain"]}],
@@ -309,12 +310,12 @@ def test_nothing_is_added_while_leaving(queue_set: QueueSet) -> None:
     ("error", "code", "detail"),
     [
         (
-            RunRefused("no", (Blocker("no-limits", ("drain",)),)),
+            RunRefused("no", (Problem("no-limits", {"role": "drain"}),)),
             "no-limits",
             ["drain"],
         ),
         (
-            RunRefused("no", (Blocker("unknown-experiment", (FORM_REF,)),)),
+            RunRefused("no", (Problem("unknown-experiment", {"experiment": FORM_REF}),)),
             "unknown-experiment",
             [FORM_REF],
         ),
@@ -468,9 +469,9 @@ def test_a_form_that_cannot_run_is_not_added_but_a_run_going_does_not_refuse(
     run = queue_set.rs.run
     seen = refusals(queue_set.queue)
     control.blockers = (
-        Blocker("run-active", ("Sweep",)),
-        Blocker("bench-busy", ()),
-        Blocker("missing-role", ("probe", "SourceMeter")),
+        Problem("run-active", {"experiment": "Sweep"}),
+        Problem("bench-busy"),
+        Problem("missing-role", {"role": "probe", "kind": "SourceMeter"}),
     )
     run.setName("a")
     until(lambda: run.ownBlocker.get("code"), what="the form's own blocker")
@@ -483,7 +484,7 @@ def test_a_form_that_cannot_run_is_not_added_but_a_run_going_does_not_refuse(
         ("addSeries", "missing-role", ["probe", "SourceMeter"]),
     ]
     assert queue_set.fake.called("add") == []
-    control.blockers = (Blocker("run-active", ("Sweep",)), Blocker("bench-busy", ()))
+    control.blockers = (Problem("run-active", {"experiment": "Sweep"}), Problem("bench-busy"))
     run.setName("b")
     until(lambda: run.ownBlocker == {}, what="nothing of the form's own in the way")
     assert run.blocker["code"] == "run-active"
@@ -498,8 +499,8 @@ def test_outputs_a_run_moves_do_not_keep_a_form_out_of_the_queue(
     control = ready(queue_set)
     run = queue_set.rs.run
     control.blockers = (
-        Blocker("run-active", ("Sweep",)),
-        Blocker("output-not-zero", ("gate", 5.5)),
+        Problem("run-active", {"experiment": "Sweep"}),
+        Problem("output-not-zero", {"role": "gate", "value": 5.5}),
     )
     run.setName("c")
     until(lambda: run.blocker.get("code") == "run-active", what="the check")
@@ -508,6 +509,6 @@ def test_outputs_a_run_moves_do_not_keep_a_form_out_of_the_queue(
     queue_set.queue.add()
     until(lambda: done, what="the entry added")
     # with no run going the same output is the form's own reason
-    control.blockers = (Blocker("output-not-zero", ("gate", 5.5)),)
+    control.blockers = (Problem("output-not-zero", {"role": "gate", "value": 5.5}),)
     run.setName("d")
     until(lambda: run.ownBlocker.get("code") == "output-not-zero", what="its own")

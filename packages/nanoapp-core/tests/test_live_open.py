@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 from nanoapp_core import bench
 from nanoapp_core.plugins import current_system
-from nanoapp_core.errors import BenchRefused
 from nanoapp_sdk.tooling.manifest import RoleSpec
 
 from core_support import live as support

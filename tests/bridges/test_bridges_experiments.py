@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import environments
-from nanoapp_core.errors import Blocker
+
 
 from nanoapp.bridges.experiments import _offer_map, blocker_detail
 
@@ -18,6 +18,7 @@ from tests.run_support import (
     record_run,
 )
 from tools.fakes.run import make_offer
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -63,8 +64,8 @@ def test_blockers_are_codes_with_a_list_of_details_and_the_first_one_leads(
         [
             make_offer(
                 blockers=(
-                    Blocker("missing-role", ("gate", "SourceMeter")),
-                    Blocker("no-limits", ("drain",)),
+                    Problem("missing-role", {"role": "gate", "kind": "SourceMeter"}),
+                    Problem("no-limits", {"role": "drain"}),
                 )
             ),
             make_offer(name="Broken", plugin="bad", problem="Cannot read it."),
@@ -313,7 +314,7 @@ def test_a_role_of_a_plugin_kind_has_the_label_its_driver_declares(
             make_offer(
                 roles=(("sources", "DCSource"), ("gate", "SourceMeter")),
                 kind_labels={"DCSource": DC},
-                blockers=(Blocker("wrong-kind", ("sources", "Voltmeter", "DCSource")),),
+                blockers=(Problem("wrong-kind", {"role": "sources", "kind": "Voltmeter", "bound": "DCSource"}),),
             )
         ],
     )
@@ -329,7 +330,7 @@ def test_a_plugin_kind_is_labelled_in_italian_and_a_stranger_shows_its_name() ->
     )
     roles = _offer_map(offer, {}, "it")["roles"]
     assert [r["kindLabel"] for r in roles] == ["Sorgente DC", "Odd"]
-    blocker = Blocker("wrong-kind", ("sources", "Odd", "DCSource"))
+    blocker = Problem("wrong-kind", {"role": "sources", "kind": "Odd", "bound": "DCSource"})
     assert blocker_detail(blocker, "it", offer.kind_labels) == [
         "sources",
         "Odd",

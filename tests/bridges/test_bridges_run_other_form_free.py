@@ -1,13 +1,14 @@
 """While a run goes, another experiment's form is free: the next measurement is set up there,
 and goes to the queue to follow the run (Start itself waits for the run's end)."""
 
-from nanoapp_core.errors import Blocker, RunRefused
+from nanoapp_core.errors import RunRefused
 from tests.bridges_support import settle, until
 from tests.queue_support import QueueSet, ready
 from tests.run_support import collect_pairs
 from tools.fakes.run import FakeControl, make_offer
 from tests.bridges.test_bridges_run_belongs import OTHER, show
 from tests.bridges.test_bridges_run_run import REF, going
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
@@ -23,7 +24,7 @@ def running(qs: QueueSet) -> FakeControl:
     going(control, qs.rs)
     show(qs.rs, OTHER)
     until(lambda: qs.rs.run.folderName, what="the other form's check")
-    control.blockers = (Blocker("run-active", ("Transfer curve",)),)
+    control.blockers = (Problem("run-active", {"experiment": "Transfer curve"}),)
     qs.rs.run.setSample("")  # a check that sees the bench busy
     until(lambda: qs.rs.run.blocker.get("code") == "run-active", what="the blocker")
     return control
@@ -70,7 +71,7 @@ def test_the_start_of_another_experiment_is_refused_while_a_run_goes(
     control = running(queue_set)
     run = queue_set.rs.run
     control.refuse["start"] = RunRefused(
-        "busy", (Blocker("run-active", ("Transfer curve",)),)
+        "busy", (Problem("run-active", {"experiment": "Transfer curve"}),)
     )
     seen = collect_pairs(run.refused, 3)
     assert not run.canStart and run.blocker["code"] == "run-active"

@@ -1,0 +1,110 @@
+"""The catalog says every code in both languages, and its fill-in does what the sentences need."""
+
+import string
+import tomllib
+from pathlib import Path
+
+import pytest
+from nanoapp_core import problems
+from nanoapp_core.problems import CODES, LANGUAGES, reason_text, sentence, words
+from nanoapp_sdk.problem import Problem
+
+CATALOG = tomllib.loads(
+    Path(problems.__file__).with_name("problems.toml").read_text(encoding="utf-8")
+)
+
+
+def templates(entry: dict, language: str) -> dict[str, str]:
+    """The sentences of one language of an entry, by variant ("" for a plain one)."""
+    text = entry[language]
+    return {"": text} if isinstance(text, str) else dict(text)
+
+
+def fields_of(template: str) -> list[tuple[str, str]]:
+    return [
+        (name, spec)
+        for _, name, spec, _ in string.Formatter().parse(template)
+        if name is not None
+    ]
+
+
+def dummy(spec: str) -> object:
+    if spec.endswith("f"):
+        return 1.5
+    return ["a", "b"] if spec in ("list", "lines") else "x"
+
+
+@pytest.mark.parametrize("code", sorted(CODES))
+def test_an_entry_has_both_languages_with_the_same_facts(code: str) -> None:
+    entry = CATALOG[code]
+    assert set(entry) <= {"by", *LANGUAGES}
+    assert all(language in entry for language in LANGUAGES)
+    en, it = (templates(entry, language) for language in LANGUAGES)
+    assert en.keys() == it.keys()
+    assert ("by" in entry) == (set(en) != {""})
+    for variant in en:
+        assert {n for n, _ in fields_of(en[variant])} == {
+            n for n, _ in fields_of(it[variant])
+        }, f"{code} {variant}: the two languages use other facts"
+
+
+@pytest.mark.parametrize("code", sorted(CODES))
+def test_every_variant_of_an_entry_can_be_said(code: str) -> None:
+    entry = CATALOG[code]
+    for language in LANGUAGES:
+        for template in templates(entry, language).values():
+            facts = {name: dummy(spec) for name, spec in fields_of(template)}
+            said = string.Formatter().vformat(template, (), facts)
+            assert said and "{" not in said
+
+
+def test_a_sentence_fills_in_its_facts_in_each_language() -> None:
+    problem = Problem("list-too-short", {"role": "sources", "have": 1, "min": 2})
+    assert words(problem) == {
+        "en": "sources needs at least 2 channels; the bench gives 1",
+        "it": "sources richiede almeno 2 canali; il banco di misura ne dà 1",
+    }
+    assert sentence(problem) == words(problem)["en"]
+
+
+def test_a_list_of_names_is_said_with_and() -> None:
+    problem = Problem("role-kind-conflict", {"role": "gate", "kinds": ["a", "b", "c"]})
+    assert words(problem)["en"].endswith("a, b and c.")
+    assert words(problem)["it"].endswith("a, b e c.")
+
+
+def test_a_variant_is_picked_by_its_fact() -> None:
+    kept = Problem(
+        "kept", {"role": "gate", "channel": "smu:a", "value": 1.25, "unit": "V"}
+    )
+    assert sentence(kept) == "gate kept on at 1.250 V: zero it on the bench"
+    unknown = Problem("kept", {"role": "gate", "channel": "smu:a", "value": None})
+    assert sentence(unknown) == "gate is kept on: zero it on the bench"
+    assert sentence(Problem("run-active")) == "A run is going"
+    assert sentence(Problem("run-active", {"experiment": "iv"})) == "A run is going: iv"
+
+
+def test_a_problem_inside_a_fact_is_said_in_the_language_asked() -> None:
+    cause = Problem("manifest", {"detail": "bad"}).to_json()
+    problem = Problem("plugin-unusable", {"plugin": "p", "cause": cause})
+    assert words(problem)["en"] == (
+        "The plugin p cannot be used: Its manifest cannot be read: bad"
+    )
+    assert words(problem)["it"].startswith("Il plugin p non si può usare: Il manifesto")
+
+
+def test_the_authors_words_are_said_in_the_language_asked() -> None:
+    problem = Problem(
+        "driver-said", {"detail": {"en": "No cable", "it": "Manca il cavo"}}
+    )
+    assert words(problem) == {"en": "No cable", "it": "Manca il cavo"}
+
+
+def test_a_code_the_catalog_lacks_is_an_error() -> None:
+    with pytest.raises(KeyError):
+        sentence(Problem("no-such-code"))
+
+
+def test_a_reason_is_a_problem_or_the_text_it_already_is() -> None:
+    assert reason_text("Interrupted before the run.") == "Interrupted before the run."
+    assert reason_text(Problem("zeroing")) == sentence(Problem("zeroing"))

@@ -29,6 +29,7 @@ from nanoapp_core.worker import (
     WorkerTimeout,
     worker_command,
 )
+from nanoapp_sdk.problem import Problem
 
 __all__ = [
     "ConfirmResult",
@@ -43,7 +44,7 @@ _CALL_TIMEOUT = (
     8.0  # longest one `form` or `confirm` waits (the SDK's own limit is 5 s)
 )
 _HELLO_TIMEOUT = 20.0
-_CLOSED = plugins.Coded("the form check is closed", "form-check-closed")
+_CLOSED = Problem("form-check-closed")
 _AT_ENDS = ("zero", "keep")
 
 

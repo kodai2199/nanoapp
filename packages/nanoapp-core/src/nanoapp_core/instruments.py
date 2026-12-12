@@ -19,7 +19,8 @@ from nanoapp_sdk.transport.protocol import RemoteError
 from nanoapp_core import environments, plugins
 from nanoapp_core.bench import Bench, Instrument
 from nanoapp_core.environments import EnvironmentProblem
-from nanoapp_core.plugins import Coded, Plugin, PluginEntry, PluginNotFound
+from nanoapp_core.errors import ProblemError
+from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
 from nanoapp_core.service import Service
 from nanoapp_core.worker import (
     WorkerDied,
@@ -29,6 +30,8 @@ from nanoapp_core.worker import (
     said,
     worker_command,
 )
+from nanoapp_core.problems import sentence
+from nanoapp_sdk.problem import Problem
 
 __all__ = [
     "InstrumentBusy",
@@ -60,12 +63,11 @@ class State(enum.Enum):
 class Status:
     """The state of one instrument, with the reason and the identity it reported.
 
-    A `reason` that is a `plugins.Coded` (a plugin that cannot be found or built) carries its `code`
-    and `facts` for a window to word; any other is a plain sentence."""
+    The `reason` is a `Problem` for a window to word."""
 
     name: str
     state: State
-    reason: str | None = None
+    reason: Problem | None = None
     identity: str | None = None
     driver: str = ""
     address: str = ""
@@ -73,9 +75,9 @@ class Status:
 
 class InstrumentLost(Exception):
     """The instrument is not connected, or stopped answering; `name` says which. `reason` is why
-    (a `plugins.Coded` when it has a code and facts, else a sentence), or None."""
+    (a `Problem`), or None."""
 
-    def __init__(self, name: str, message: str, reason: str | None = None):
+    def __init__(self, name: str, message: str, reason: Problem | None = None):
         super().__init__(message)
         self.name = name
         self.reason = reason
@@ -111,8 +113,8 @@ def _connection_key(instrument: Instrument) -> tuple:
     )
 
 
-class _Failed(Exception):
-    """A connect attempt failed; the message is the plain reason."""
+class _Failed(ProblemError):
+    """A connect attempt failed; `problem` is the reason."""
 
 
 class _Cancelled(Exception):
@@ -537,11 +539,7 @@ class Instruments:
                 )
             except WorkerTimeout:
                 raise _Failed(
-                    Coded(
-                        f"no answer within {instrument.connect_timeout:g} s",
-                        "connect-timeout",
-                        seconds=instrument.connect_timeout,
-                    )
+                    Problem("connect-timeout", {"seconds": instrument.connect_timeout})
                 ) from None
             self._open_or_fail(attempt)
         except _Cancelled:
@@ -550,12 +548,9 @@ class Instruments:
             if exc.cause == "cancelled":
                 return self._stopped(slot, conn)
             return self._failed(slot, conn, plugins.environment_problem(exc))
-        except PluginNotFound as exc:
-            return self._failed(
-                slot, conn, plugins.Problem(str(exc), exc.code, **exc.facts)
-            )
         except (
             _Failed,
+            PluginNotFound,
             WorkerDied,
             WorkerRefused,
             WorkerTimeout,
@@ -563,18 +558,13 @@ class Instruments:
             return self._failed(slot, conn, said(exc))
         except RemoteError as exc:  # the driver's own words
             return self._failed(
-                slot, conn, Coded(str(exc), "driver-said", detail=exc.message)
+                slot, conn, Problem("driver-said", {"detail": exc.message})
             )
         except Exception as exc:
             return self._failed(
                 slot,
                 conn,
-                Coded(
-                    f"{type(exc).__name__}: {exc}",
-                    "unexpected",
-                    type=type(exc).__name__,
-                    detail=str(exc),
-                ),
+                Problem("unexpected", {"type": type(exc).__name__, "detail": str(exc)}),
             )
         identity = answer.get("identity") if isinstance(answer, dict) else None
         with self._lock:
@@ -591,7 +581,7 @@ class Instruments:
 
     def _open_or_fail(self, attempt: _Attempt) -> None:
         if self._closed:
-            raise _Failed(Coded("the instruments are being closed", "closing"))
+            raise _Failed(Problem("closing"))
         if attempt.cancelled:
             raise _Cancelled()
 
@@ -605,7 +595,7 @@ class Instruments:
         self._change(slot, State.NOT_CONNECTED)
         return self._peek(slot)
 
-    def _failed(self, slot: _Slot, conn: _Conn | None, reason: str) -> Status:
+    def _failed(self, slot: _Slot, conn: _Conn | None, reason: Problem) -> Status:
         if conn is not None:
             conn.closing = True
             conn.worker.kill()
@@ -649,7 +639,9 @@ class Instruments:
                 reason = said(exc)
                 self._lost(slot, conn, reason)
                 raise InstrumentLost(
-                    name, f"Instrument {name} stopped answering: {reason}", reason
+                    name,
+                    f"Instrument {name} stopped answering: {sentence(reason)}",
+                    reason,
                 ) from exc
             with self._lock:
                 slot.next_check = time.monotonic() + slot.instrument.check_every
@@ -680,11 +672,11 @@ class Instruments:
     def _not_connected(self, slot: _Slot) -> str:
         status = self._peek(slot)
         text = f"Instrument {status.name} is not connected ({status.state.value}"
-        return text + (f": {status.reason})" if status.reason else ")")
+        return text + (f": {sentence(status.reason)})" if status.reason else ")")
 
     # losing
 
-    def _lost(self, slot: _Slot, conn: _Conn, reason: str) -> None:
+    def _lost(self, slot: _Slot, conn: _Conn, reason: Problem) -> None:
         """The worker stopped answering: kill it, then NOT_RESPONDING."""
         with self._lock:
             if slot.conn is not conn or conn.closing:
@@ -703,15 +695,9 @@ class Instruments:
             if slot.status.state is not State.CONNECTED:
                 return
             conn.closing = True
-        text = f"the worker process ended (exit code {code})"
         tail = conn.worker.stderr_tail()
-        if tail:
-            text += f"; it last wrote: {tail[-1]}"
-        reason = Coded(
-            text,
-            "process-ended",
-            exit_code=code,
-            last=tail[-1] if tail else "",
+        reason = Problem(
+            "process-ended", {"exit_code": code, "last": tail[-1] if tail else ""}
         )
         self._change(slot, State.NOT_RESPONDING, reason)
 
@@ -816,11 +802,7 @@ class Instruments:
                 self._lost(
                     slot,
                     conn,
-                    Coded(
-                        f"no answer to identify within {limit:g} s",
-                        "identify-timeout",
-                        seconds=limit,
-                    ),
+                    Problem("identify-timeout", {"seconds": limit}),
                 )
             except WorkerDied as exc:
                 self._lost(slot, conn, said(exc))
@@ -828,11 +810,7 @@ class Instruments:
                 self._lost(
                     slot,
                     conn,
-                    Coded(
-                        f"identify failed: {exc.message}",
-                        "identify-failed",
-                        detail=exc.message,
-                    ),
+                    Problem("identify-failed", {"detail": exc.message}),
                 )
             else:
                 with self._lock:

@@ -8,7 +8,6 @@ import time
 
 import pytest
 from nanoapp_core import bench, environments
-from nanoapp_core.errors import BenchRefused
 
 from core_support import live as support
 from core_support.live import FULL, files, instrument, project

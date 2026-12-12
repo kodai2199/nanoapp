@@ -12,7 +12,7 @@ import pytest
 
 from nanoapp_core import runcontrol
 from nanoapp_core import runner as runner_module
-from nanoapp_core.errors import Blocker
+
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.actor import LaneEffectors, Ticket

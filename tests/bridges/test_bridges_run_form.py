@@ -4,7 +4,7 @@ import json
 import threading
 
 import pytest
-from nanoapp_core.errors import Blocker, RunRefused, Refused
+from nanoapp_core.errors import Refused, RunRefused
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
@@ -16,6 +16,7 @@ from tests.run_support import (
     record_run,
 )
 from tools.fakes.run import make_offer, make_view
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -209,7 +210,7 @@ def test_a_wrong_field_leads_the_blocker_before_a_bench_blocker(
 ) -> None:
     form(run_set)
     control = run_set.controls.control
-    control.blockers = (Blocker("no-limits", ("drain",)),)
+    control.blockers = (Problem("no-limits", {"role": "drain"}),)
     run_set.run.setName("x")
     until(
         lambda: run_set.run.blocker.get("code") == "no-limits", what="the bench blocker"
@@ -365,7 +366,7 @@ def test_a_refused_start_is_a_code_with_structured_detail(run_set: RunSet) -> No
     seen = collect_pairs(run_set.run.refused, 3)
     cases = [
         (
-            RunRefused("no", (Blocker("missing-role", ("gate", "SourceMeter")),)),
+            RunRefused("no", (Problem("missing-role", {"role": "gate", "kind": "SourceMeter"}),)),
             ("start", "missing-role", '["gate", "SourceMeter"]'),
         ),
         (RunRefused("no", (), {"n": ("not-integer", ())}), ("start", "field", '["n"]')),

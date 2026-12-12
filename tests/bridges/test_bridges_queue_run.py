@@ -3,12 +3,13 @@
 import threading
 
 import pytest
-from nanoapp_core.errors import Blocker, RunRefused
+from nanoapp_core.errors import RunRefused
 
 from tests.bridges_support import settle, until
 from tests.queue_support import QueueSet, ready
 from tools.fakes.run import FORM_REF, make_entry
 from tests.bridges.test_bridges_queue import dones, refusals
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
@@ -116,7 +117,7 @@ def test_add_series_adds_one_entry_per_value_off_the_window_thread(
             [-2.0, -1.0, "V"],
         ),
         (RunRefused("no", problems={"n": ("not-an-integer", (2.5,))}), "field", ["n"]),
-        (RunRefused("no", (Blocker("no-limits", ("drain",)),)), "no-limits", ["drain"]),
+        (RunRefused("no", (Problem("no-limits", {"role": "drain"}),)), "no-limits", ["drain"]),
         (RunRefused("The sentence."), "refused", "The sentence."),
         (RuntimeError("boom"), "internal", "boom"),
     ],

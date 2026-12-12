@@ -23,6 +23,7 @@ from tests.run_support import (
     open_project,
 )
 from tools.fakes.run import make_offer
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -448,10 +449,10 @@ def test_the_layouts_columns_are_what_the_run_writes(run_set: RunSet) -> None:
 
 
 def test_a_kept_blocker_keeps_its_detail(run_set: RunSet) -> None:
-    from nanoapp_core.errors import Blocker
+    
 
     control = open_lockin(run_set)
-    control.blockers = (Blocker("kept", ("sources[0]", "smu1:a", 0.5, "V")),)
+    control.blockers = (Problem("kept", {"role": "sources[0]", "channel": "smu1:a", "value": 0.5, "unit": "V"}),)
     run_set.run.setName("x")
     until(lambda: run_set.run.blocker, what="the blocker")
     assert run_set.run.blocker == {

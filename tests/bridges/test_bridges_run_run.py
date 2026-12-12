@@ -14,6 +14,7 @@ from nanoapp_core.runcontrol import Request
 from tests.bridges_support import settle, until
 from tests.run_support import RunSet, collect_pairs, project_folder, open_project
 from tools.fakes.run import FakeControl, make_offer, make_view
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -189,17 +190,10 @@ def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again
 def test_a_run_that_failed_with_a_code_gives_it_beside_the_sentence(
     run_set: RunSet,
 ) -> None:
-    from nanoapp_core.plugins import Coded
 
     control = ready(run_set)
     going(control, run_set)
-    lost = Coded(
-        "Instrument smu stopped answering: it ended",
-        "stopped-answering",
-        name="smu",
-        reasonCode="died-waiting",
-        reasonFacts={"method": "call", "exit_code": 3, "tail": ""},
-    )
+    lost = Problem("stopped-answering", {"name": "smu", "reasonCode": "died-waiting", "reasonFacts": {"method": "call", "exit_code": 3, "tail": ""}})
     control.show(
         state="failed",
         busy=False,

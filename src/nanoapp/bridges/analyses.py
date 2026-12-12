@@ -37,6 +37,7 @@ from nanoapp.bridges.run.fields import _groups, _parameter, _text, _typed
 from nanoapp.bridges.runs.common import outcome_of
 from nanoapp.bridges.runs.wording import _local
 from nanoapp.bridges.shell import Shell
+from nanoapp_sdk.problem import Problem
 
 log = logging.getLogger("nanoapp.analyses")
 
@@ -271,7 +272,7 @@ class Analyses(Bridge):
         records = []
         for text in run_ids:
             folder = Path(str(text))
-            gone = Refused("Not a run.", "not-found", {"run": _name_of(folder)})
+            gone = Refused(Problem("not-found", {"name": {"run": _name_of(folder)}}))
             if not is_run(folder):
                 raise gone
             try:

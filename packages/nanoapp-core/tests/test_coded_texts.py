@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core import environments
 from nanoapp_core.environments import EnvironmentProblem, ensure
+from nanoapp_sdk.problem import Problem
 
 
 def _plugin_folder(root: Path, *, lock: bool) -> Path:
@@ -80,12 +81,9 @@ def test_a_timeout_says_how_long(tmp_path: Path, monkeypatch) -> None:
 def test_a_plugin_warning_reaches_the_log_with_its_key_and_facts() -> None:
     from types import SimpleNamespace
 
-    from nanoapp_core.plugins import Coded
     from nanoapp_core.runner import Runner
 
-    warning = Coded(
-        "demo is not declared for linux", "not-declared", plugin="demo", system="linux"
-    )
+    warning = Problem("not-declared", {"plugin": "demo", "system": "linux"})
     told: list[tuple] = []
     stub = SimpleNamespace(
         plugins=[SimpleNamespace(name="demo", warnings=(warning, "plain"))],
@@ -107,10 +105,9 @@ def test_a_plugin_warning_reaches_the_log_with_its_key_and_facts() -> None:
 def test_a_step_that_failed_keeps_the_code_of_a_worker_error() -> None:
     from nanoapp_core.instruments import InstrumentLost
     from nanoapp_core.live.walk import _why
-    from nanoapp_core.plugins import Coded
     from nanoapp_core.worker import WorkerDied
 
-    died = Coded("it ended", "died-waiting", method="set")
+    died = Problem("died-waiting", {"method": "set"})
     assert _why(WorkerDied(died)).code == "died-waiting"
     lost = InstrumentLost("smu1", "Instrument smu1 stopped answering: it ended", died)
     assert _why(lost).code == "died-waiting"  # the cause, not the sentence around it

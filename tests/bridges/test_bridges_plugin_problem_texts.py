@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from tools.fakes import bench as bench_fake
 from nanoapp_core.environments import EnvironmentProblem
-from nanoapp_core.plugins import Coded, Problem, environment_problem
+from nanoapp_core.plugins import Problem, environment_problem
 from nanoapp_core.search import Searched
 
 from nanoapp.bridges.base import environment_refusal
@@ -19,6 +19,7 @@ from tests.harness.bench import BenchScreen, Make, open_add, ready
 from tests.bridges_support import until
 from tests.screens.test_core_texts_app import open_plugins, switch, why
 from tests.screens.test_settings_pages import Pages, row
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -179,14 +180,8 @@ def test_a_driver_that_could_not_be_prepared_is_worded_on_the_sheet(
 def test_a_problem_the_model_list_already_says_is_not_said_again(
     bench_screen: Make,
 ) -> None:
-    manifest = Problem("English.", "manifest", detail="entries must be a list")
-    wrong = Problem(
-        "ghost is not for linux; it is for windows.",
-        "wrong-system",
-        plugin="ghost",
-        system="linux",
-        systems=["windows"],
-    )
+    manifest = Problem("manifest", {"detail": "entries must be a list"})
+    wrong = Problem("wrong-system", {"plugin": "ghost", "system": "linux", "systems": ["windows"]})
     view = sheet_view(
         Searched("broken", "broken", "failed", manifest),
         Searched("ghost", "ghost", "unsupported-system", wrong),
@@ -222,24 +217,19 @@ def test_a_search_that_ran_out_of_time_or_could_not_start_is_worded_on_the_sheet
             "d-slow",
             "d-slow",
             "failed",
-            Coded("no answer in 8 s", "search-timeout", seconds=8),
+            Problem("search-timeout", {"seconds": 8}),
         ),
         Searched(
             "d-stuck",
             "d-stuck",
             "failed",
-            Coded("no start in 20 s", "start-timeout", seconds=20),
+            Problem("start-timeout", {"seconds": 20}),
         ),
         Searched(
             "d-dead",
             "d-dead",
             "failed",
-            Coded(
-                "ended",
-                "exited-early",
-                exit_code=1,
-                tail="ImportError: no module named visa",
-            ),
+            Problem("exited-early", {"exit_code": 1, "tail": "ImportError: no module named visa"}),
         ),
     )
     screen = ready(bench_screen, view)

@@ -2,8 +2,9 @@
 
 import threading
 
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.live.views import NotSafe
+from nanoapp_sdk.problem import Problem
 
 
 class Lifecycle:
@@ -56,7 +57,7 @@ class Lifecycle:
             or not self._opened
             or not self._open_done.is_set()
         ):
-            raise BenchRefused("closed")
+            raise Refused(Problem("closed"))
 
     def claim_close(self, *, in_run: bool) -> str:
         """Take the closing: "done" (it has an answer), "waiting" (another is closing) or
@@ -65,7 +66,7 @@ class Lifecycle:
             if self._result is not None:
                 return "done"
             if in_run and not self._closing:
-                raise BenchRefused("in-run")  # the caller ends the run first
+                raise Refused(Problem("in-run"))  # the caller ends the run first
             waiter = self._closing
             self._closing = True
         return "waiting" if waiter else "claimed"

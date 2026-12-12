@@ -14,13 +14,14 @@ from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_r
 from nanoapp_core.runcontrol import Pick, Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_sdk.tooling.manifest import RoleSpec
-from nanoapp_core.errors import Blocker, RunRefused
+from nanoapp_core.errors import RunRefused
 
 from core_support import live
 from core_support.cli_rig import LOCK_IN_LIMITS, lock_in_bench, save_args
 from core_support.queue_requests import Control, REF, lockin_sweep_spec, request
 from core_support.roles import ENV, REAL_PLUGINS, SWEEP, TEST_PLUGINS, sweep
 from core_support.runner import alive
+from nanoapp_sdk.problem import Problem
 
 
 FOLDERS = [TEST_PLUGINS, REAL_PLUGINS]
@@ -373,9 +374,9 @@ def test_the_run_command_refuses_them_as_one_error_line(tmp_path, monkeypatch, c
 
 
 def test_a_kept_channel_reads_plainly_in_a_reason():
-    kept = Blocker("kept", ("gate", "m:a", 0.5, "V"))
+    kept = Problem("kept", {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"})
     assert runqueue._blocker_text(kept) == "kept:gate:m:a at 0.5 V"
-    assert runqueue._blocker_text(Blocker("not-safe", ("g", "a"))) == "not-safe:g:a"
+    assert runqueue._blocker_text(Problem("not-safe", {"role": "g", "channel": "a"})) == "not-safe:g:a"
 
 
 # F4: a list item bound to an instrument this PC lacks

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from nanoapp_core.errors import BenchRefused
 
 from tests.harness.bench import Make, ready
 from tests.bridges_support import until

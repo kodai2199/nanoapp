@@ -9,11 +9,12 @@ from typing import Any
 
 import pytest
 
-from nanoapp_core.errors import Blocker, RunRefused
+from nanoapp_core.errors import RunRefused
 from tests.bridges_support import until
 from tests.harness.page import form_offer, open_page, open_run, PageScreen
 from tests.harness.experiments import ExperimentsScreen, Make
 from tests.screens.test_experiment_page import OTHER, under_start
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -125,7 +126,7 @@ BLOCKERS = [
 def test_the_line_under_start_names_the_kept_channel_and_offers_the_bench(
     experiments_screen: Make, detail_: tuple, text: str
 ) -> None:
-    screen, page = opened(experiments_screen, (Blocker("kept", detail_),))
+    screen, page = opened(experiments_screen, (Problem("kept", {"role": detail_}),))
     until(lambda: page.run.blocker.get("code") == "kept", what="the blocker")
     screen.shown.settle()
     assert under_start(screen) == (text, "Go to the bench")
@@ -134,7 +135,7 @@ def test_the_line_under_start_names_the_kept_channel_and_offers_the_bench(
 
 def test_the_way_out_goes_to_the_bench(experiments_screen: Make) -> None:
     screen, page = opened(
-        experiments_screen, (Blocker("kept", ("aux1", "lockin1:aux1", 0.5, "V")),)
+        experiments_screen, (Problem("kept", {"role": "aux1", "channel": "lockin1:aux1", "value": 0.5, "unit": "V"}),)
     )
     until(lambda: page.run.blocker.get("code") == "kept", what="the blocker")
     screen.shown.settle()
@@ -152,7 +153,7 @@ def test_a_start_the_core_refuses_for_a_kept_channel_says_so(
     control = screen.seams.controls[-1]
 
     def refuse(request: Any) -> str:
-        raise RunRefused("kept", (Blocker("kept", ("aux1", "lockin1:aux1", 0.5, "V")),))
+        raise RunRefused("kept", (Problem("kept", {"role": "aux1", "channel": "lockin1:aux1", "value": 0.5, "unit": "V"}),))
 
     control.start = refuse
     screen.click(screen.one("startButton"))

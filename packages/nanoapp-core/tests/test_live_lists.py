@@ -6,7 +6,6 @@ import threading
 
 import pytest
 from nanoapp_core import bench
-from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.channels import Channels
 from nanoapp_core.live.registry import Registry
 from nanoapp_core.live.views import NotSafe, Reason, RoleView

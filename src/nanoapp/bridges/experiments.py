@@ -13,7 +13,7 @@ from typing import Any
 
 from nanoapp_core import environments
 from nanoapp_core.datafolder import last_parameters
-from nanoapp_core.errors import Blocker, Refused
+from nanoapp_core.errors import Refused
 from nanoapp_core.experiments import Offer, sdk_kind_label
 from nanoapp_core.names import plain_text
 from nanoapp_core.settings import plugin_folders

@@ -18,11 +18,12 @@ from nanoapp_sdk.kinds import by_name
 from nanoapp_sdk.tooling.manifest import KindSpec, ManifestError
 
 from nanoapp_core import environments, plugins
-from nanoapp_core.errors import Blocker
+
 from nanoapp_core.instruments import State
 from nanoapp_core.live.views import BenchView
 from nanoapp_core.numtext import parse_number
 from nanoapp_core.plugins import PluginEntry
+from nanoapp_sdk.problem import Problem
 
 __all__ = [
     "Offer",
@@ -73,7 +74,7 @@ class Offer:
     columns: Mapping[str, str]
     plots: tuple
     in_name: tuple[str, ...]
-    blockers: tuple[Blocker, ...]
+    blockers: tuple[Problem, ...]
     problem: str | None = None
     # column name -> the label people read, as written (a text or one per language); only those
     # that have one
@@ -184,7 +185,7 @@ def blockers(
     running: str | None = None,
     prepared: Callable[[str], bool] | None = None,
     roles: Mapping[str, object] | None = None,
-) -> tuple[Blocker, ...]:
+) -> tuple[Problem, ...]:
     """Everything in the way of starting `entry`, the first reason first.
 
     Every fact comes from a field of `view`. `prepared` None skips the environment check
@@ -193,14 +194,16 @@ def blockers(
     channel blocks unless the request would use it; `None`, or a role it does not name,
     means every bench channel of the role.
     """
-    found: list[Blocker] = []
+    found: list[Problem] = []
     if running is not None or getattr(view, "lent", False):
-        found.append(Blocker("run-active", (running or "",)))
+        found.append(Problem("run-active", {"experiment": running or ""}))
     if view is not None:
         for item in view.zero.not_safe:
-            found.append(Blocker("not-safe", (item.role, item.channel)))
+            found.append(
+                Problem("not-safe", {"role": item.role, "channel": item.channel})
+            )
     if prepared is not None and not prepared(entry.plugin):
-        found.append(Blocker("preparing", (entry.plugin,)))
+        found.append(Problem("preparing", {"plugin": entry.plugin}))
     seen: dict[str, list] = {}
     for item in view.roles if view is not None else ():
         seen.setdefault(item.role or item.name, []).append(item)
@@ -215,13 +218,23 @@ def blockers(
                 and item.channel is not None
                 and item.channel not in used
             ):
-                found.append(Blocker("kept", (item.name, item.channel, *item.kept)))
+                found.append(
+                    Problem(
+                        "kept",
+                        {
+                            "role": item.name,
+                            "channel": item.channel,
+                            "value": item.kept[0],
+                            "unit": item.kept[1],
+                        },
+                    )
+                )
     if view is not None and (
         view.zero.state == "running"
         or view.paused
         or any(role.walk is not None for role in view.roles)
     ):
-        found.append(Blocker("bench-busy"))
+        found.append(Problem("bench-busy"))
     return tuple(sorted(found, key=lambda item: _ORDER.index(item.code)))
 
 
@@ -244,23 +257,33 @@ def _used_channels(entry: PluginEntry, view: BenchView, roles) -> set[str]:
     return used
 
 
-def _role_blockers(wanted, views: list, view: BenchView | None) -> list[Blocker]:
+def _role_blockers(wanted, views: list, view: BenchView | None) -> list[Problem]:
     """What stops one declared role: its shape against the bench's, then each pick."""
     name, kind = wanted.name, wanted.kind
     listed = [item for item in views if item.index is not None]
     single = [item for item in views if item.index is None]
     if wanted.shape == "list":
         if any(item.channel is not None or item.missing for item in single):
-            return [Blocker("wrong-shape", (name, "list"))]
+            return [Problem("wrong-shape", {"role": name, "shape": "list"})]
         picks = listed
         found = []
         if len(picks) < wanted.min:
-            found.append(Blocker("list-too-short", (name, len(picks), wanted.min)))
+            found.append(
+                Problem(
+                    "list-too-short",
+                    {"role": name, "have": len(picks), "min": wanted.min},
+                )
+            )
         if wanted.max is not None and len(picks) > wanted.max:
-            found.append(Blocker("list-too-long", (name, len(picks), wanted.max)))
+            found.append(
+                Problem(
+                    "list-too-long",
+                    {"role": name, "have": len(picks), "max": wanted.max},
+                )
+            )
     else:
         if listed:
-            return [Blocker("wrong-shape", (name, wanted.shape))]
+            return [Problem("wrong-shape", {"role": name, "shape": wanted.shape})]
         picks = single
         found = []
         if not picks or picks[0].channel is None and picks[0].missing is None:
@@ -268,41 +291,48 @@ def _role_blockers(wanted, views: list, view: BenchView | None) -> list[Blocker]
             return (
                 []
                 if wanted.shape == "optional"
-                else [Blocker("missing-role", (name, kind))]
+                else [Problem("missing-role", {"role": name, "kind": kind})]
             )
     for role in picks:
         found.extend(_pick_blockers(wanted, role, view))
     return found
 
 
-def _pick_blockers(wanted, role, view: BenchView | None) -> list[Blocker]:
+def _pick_blockers(wanted, role, view: BenchView | None) -> list[Problem]:
     """What stops one channel playing a role: kind, methods, connection, limits, output."""
     name, kind = role.name, wanted.kind
     if role.channel is None:
-        return [Blocker("missing-role", (name, kind))]
+        return [Problem("missing-role", {"role": name, "kind": kind})]
     if role.kind != kind:
-        return [Blocker("wrong-kind", (name, kind, role.kind))]
+        return [Problem("wrong-kind", {"role": name, "kind": kind, "bound": role.kind})]
     lacking = (
         ()
         if role.kind_methods is None
         else tuple(m for m in wanted.methods if m not in role.kind_methods)
     )
     if lacking:
-        return [Blocker("wrong-kind", (name, kind, role.kind, lacking))]
+        return [
+            Problem(
+                "wrong-kind",
+                {"role": name, "kind": kind, "bound": role.kind, "lacking": lacking},
+            )
+        ]
     found = []
     instrument = _instrument_of(role)
     if role.missing is not None:
-        found.append(Blocker("not-connected", (name, role.missing[1])))
+        found.append(
+            Problem("not-connected", {"role": name, "instrument": role.missing[1]})
+        )
     elif _state_of(view, instrument) != State.CONNECTED.value:
-        found.append(Blocker("not-connected", (name, instrument)))
+        found.append(Problem("not-connected", {"role": name, "instrument": instrument}))
     if not role.accepted:
         if role.limits_state == "incomplete":
-            found.append(Blocker("limits-incomplete", (name,)))
+            found.append(Problem("limits-incomplete", {"role": name}))
         elif role.limits_state == "none":
-            found.append(Blocker("no-limits", (name,)))
+            found.append(Problem("no-limits", {"role": name}))
     taken = role.kept is not None or role.keep_only  # a kept channel is taken over
     if role.output is not None and role.output != role.zero and not taken:
-        found.append(Blocker("output-not-zero", (name, role.output)))
+        found.append(Problem("output-not-zero", {"role": name, "value": role.output}))
     return found
 
 

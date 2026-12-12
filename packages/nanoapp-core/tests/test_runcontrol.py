@@ -15,7 +15,7 @@ import pytest
 from nanoapp_core import record, runcontrol
 from nanoapp_core import runner as runner_module
 from nanoapp_core.jsonio import read_json
-from nanoapp_core.errors import BenchRefused, RunRefused, Refused, StoppedBeforeStart
+from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runstate import RunState
 from nanoapp_core.runner import Runner, RunSettings
@@ -29,6 +29,7 @@ from core_support.live import FOLDERS, WAIT, project
 from core_support.runner import SLOW, exp, linux_only
 
 from core_support.runcontrol_rig import Watch, long_run, tagged
+from nanoapp_sdk.problem import Problem
 
 pytestmark = pytest.mark.usefixtures("short_waits")
 
@@ -378,7 +379,7 @@ def test_instruments_that_may_not_be_safe_are_told_to_the_loan(control, monkeypa
 
 def test_a_lend_the_bench_refuses_is_a_refusal_with_nothing_to_give_back(control):
     b = control()
-    b.spy.refuse = BenchRefused("busy", "paused")
+    b.spy.refuse = Refused(Problem("paused"))
     with pytest.raises(RunRefused) as caught:
         b.rc.start(tagged())
     assert [x.code for x in caught.value.blockers] == ["bench-busy"]

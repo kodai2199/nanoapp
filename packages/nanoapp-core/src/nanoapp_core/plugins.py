@@ -16,6 +16,8 @@ from pathlib import Path
 
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.languages import APP_LANGUAGES, DEFAULT_LANGUAGE
+from nanoapp_core.errors import ProblemError
+from nanoapp_sdk.problem import Problem
 
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.tooling.manifest import (
@@ -26,13 +28,11 @@ from nanoapp_sdk.tooling.manifest import (
 )
 
 __all__ = [
-    "Note",
     "ExperimentSpec",  # the types the app reads an entry by: it imports the core only
     "RoleSpec",
     "PluginEntry",
     "Plugin",
     "PluginNotFound",
-    "Problem",
     "current_system",
     "find",
     "resolve",
@@ -81,40 +81,15 @@ class PluginEntry:
         return isinstance(self.spec, DriverSpec) and self.spec.discover
 
 
-class Coded(str):
-    """An English sentence plus what it is made of: a stable `code` and `facts`, so the app can
-    say it in its own language. The sentence stays for the command line, the logs and anything
-    that only reads text."""
-
-    code: str
-    facts: Mapping[str, object]
-
-    def __new__(cls, text: str, code: str, **facts: object) -> Coded:
-        coded = super().__new__(cls, text)
-        coded.code = code
-        coded.facts = facts
-        return coded
-
-    def __getnewargs_ex__(self):
-        return (str(self), self.code), dict(self.facts)
-
-
-class Note(Coded):
-    """A note about a plugin: `code` is ``plugin-missing``, ``analysis-missing`` or ``language``.
-    Not a warning: nothing is wrong with the plugin, a suggestion or a text just goes unused."""
-
-
-class Problem(Coded):
-    """Why a plugin cannot be used: `code` is ``manifest`` (`detail`: the manifest reader's own
-    sentence), ``not-generated`` (`ref`, `file`, `folder`), ``duplicate`` (`name`, `other`: the
-    folder that has the name already), ``wrong-system`` (`plugin`, `system`, `systems`) or
-    ``environment`` (`plugin`, `cause`, `detail`: see `environment_problem`)."""
-
-
 @dataclass(frozen=True)
 class Plugin:
-    """A plugin folder. ``problem`` is a `Problem` (a plain sentence with a code) when it cannot
-    be used."""
+    """A plugin folder. ``problem`` says why it cannot be used, when it cannot: ``manifest``
+    (`detail`: the manifest reader's own sentence), ``not-generated`` (`ref`, `file`, `folder`),
+    ``duplicate`` (`name`, `other`: the folder that has the name already), ``wrong-system``
+    (`plugin`, `system`, `systems`) or ``environment`` (`plugin`, `cause`, `detail`: see
+    `environment_problem`). ``notes`` are not warnings: nothing is wrong with the plugin, a
+    suggestion or a text just goes unused (``plugin-missing``, ``analysis-missing``,
+    ``language``)."""
 
     name: str
     version: str
@@ -124,7 +99,9 @@ class Plugin:
     requires: tuple[Mapping[str, object], ...]
     problem: Problem | None
     warnings: tuple[str, ...]
-    notes: tuple[Note, ...] = ()  # what `find` found out about the suggested analyses
+    notes: tuple[
+        Problem, ...
+    ] = ()  # what `find` found out about the suggested analyses
 
     @property
     def analyses(self) -> tuple[AnalysisSpec, ...]:
@@ -133,16 +110,11 @@ class Plugin:
         return tuple(entry.spec for entry in self.entries if entry.kind == "analysis")
 
 
-class PluginNotFound(LookupError):
-    """A reference names no usable plugin or entry. The message says what exists; `code` and
-    `facts` say it for the app: ``plugin-unusable`` (`plugin`), ``no-plugin`` (`plugin`, `found`:
+class PluginNotFound(ProblemError, LookupError):
+    """A reference names no usable plugin or entry. The message says what exists; `problem`
+    says it for the app: ``plugin-unusable`` (`plugin`), ``no-plugin`` (`plugin`, `found`:
     the names), ``no-entry`` (`plugin`, `kind`, `entry`, `have`: the refs) or ``many-entries``
     (`plugin`, `kind`, `refs`)."""
-
-    def __init__(self, message: str, code: str = "", **facts: object) -> None:
-        super().__init__(message)
-        self.code = code
-        self.facts = facts
 
 
 def environment_problem(error: EnvironmentProblem) -> Problem:
@@ -151,11 +123,7 @@ def environment_problem(error: EnvironmentProblem) -> Problem:
     when the build ran out of time; the sentence is the error's own English."""
     cause = "build-timeout" if error.timeout is not None else error.cause
     return Problem(
-        str(error),
-        "environment",
-        plugin=error.plugin,
-        cause=cause,
-        detail=error.detail,
+        "environment", {"plugin": error.plugin, "cause": cause, "detail": error.detail}
     )
 
 
@@ -163,13 +131,9 @@ def wrong_system(plugin: Plugin, system: str) -> Problem | None:
     """Why `plugin` is not for `system` (``wrong-system``: `plugin`, `system`, `systems`), or None."""
     if system in plugin.systems:
         return None
-    works = ", ".join(plugin.systems) or "no system"
     return Problem(
-        f"{plugin.name} is not for {system}; it is for {works}.",
         "wrong-system",
-        plugin=plugin.name,
-        system=system,
-        systems=list(plugin.systems),
+        {"plugin": plugin.name, "system": system, "systems": list(plugin.systems)},
     )
 
 
@@ -209,11 +173,7 @@ def find(folders: Iterable[Path], system: str | None = None) -> list[Plugin]:
                     plugin,
                     entries=(),
                     problem=Problem(
-                        f"{plugin.name} is already provided by {other.folder}; "
-                        f"this folder is ignored",
-                        "duplicate",
-                        name=plugin.name,
-                        other=str(other.folder),
+                        "duplicate", {"name": plugin.name, "other": str(other.folder)}
                     ),
                 )
             else:
@@ -295,38 +255,34 @@ def _note(
     key: tuple[str, ...],
     names: list[str],
     experiments: list[str],
-) -> Note:
+) -> Problem:
     """The note for a missing plugin (`key` is its name) or a missing analysis (`key` is the
     plugin and the name), and the experiments that suggest it."""
     owner = key[0]
-    where = f"(in {', '.join(experiments)})"
     if len(key) == 1:
         # a plugin that offers analyses and is spelled almost alike is the likely slip
         near = difflib.get_close_matches(
             owner, [name for name, found in offered.items() if found], n=1
         )
-        hint = f"; the nearest is '{near[0]}'" if near else ""
-        wanted = ", ".join(f"'{owner}:{name}'" for name in names)
-        return Note(
-            f"the plugin '{owner}' is not installed{hint}; skipped suggestions: "
-            f"{wanted} {where}",
+        return Problem(
             "plugin-missing",
-            plugin=owner,
-            analyses=names,
-            experiments=experiments,
-            nearest=near[0] if near else "",
+            {
+                "plugin": owner,
+                "analyses": names,
+                "experiments": experiments,
+                "nearest": near[0] if near else "",
+            },
         )
     name = key[1]
     close = difflib.get_close_matches(name, offered[owner], n=1)
-    hint = f"; the nearest is '{owner}:{close[0]}'" if close else ""
-    return Note(
-        f"the plugin '{owner}' has no analysis '{name}'{hint}; skipped suggestion: "
-        f"'{owner}:{name}' {where}",
+    return Problem(
         "analysis-missing",
-        plugin=owner,
-        analysis=name,
-        experiments=experiments,
-        nearest=close[0] if close else "",
+        {
+            "plugin": owner,
+            "analysis": name,
+            "experiments": experiments,
+            "nearest": close[0] if close else "",
+        },
     )
 
 
@@ -342,17 +298,13 @@ def resolve(plugins: Sequence[Plugin], ref: str, kind: str) -> PluginEntry:
         broken = next((p for p in plugins if p.name == name), None)
         if broken is not None:
             raise PluginNotFound(
-                f"The plugin {name} cannot be used: {broken.problem}",
-                "plugin-unusable",
-                plugin=name,
+                Problem(
+                    "plugin-unusable",
+                    {"plugin": name, "cause": broken.problem.to_json()},
+                )
             )
         known = sorted({p.name for p in plugins})
-        raise PluginNotFound(
-            f"There is no plugin named {name}. Plugins found: {', '.join(known) or 'none'}.",
-            "no-plugin",
-            plugin=name,
-            found=known,
-        )
+        raise PluginNotFound(Problem("no-plugin", {"plugin": name, "found": known}))
     matching = [
         entry
         for entry in plugin.entries
@@ -361,24 +313,22 @@ def resolve(plugins: Sequence[Plugin], ref: str, kind: str) -> PluginEntry:
     if len(matching) == 1:
         return matching[0]
     if not matching:
-        wanted = f" '{entry_ref}'" if entry_ref else ""
-        have = ", ".join(f"{e.ref} ({e.kind})" for e in plugin.entries) or "none"
         raise PluginNotFound(
-            f"The plugin {name} has no {kind} entry{wanted}. Its entries: {have}.",
-            "no-entry",
-            plugin=name,
-            kind=kind,
-            entry=entry_ref,
-            have=[entry.ref for entry in plugin.entries],
+            Problem(
+                "no-entry",
+                {
+                    "plugin": name,
+                    "kind": kind,
+                    "entry": entry_ref,
+                    "have": [entry.ref for entry in plugin.entries],
+                },
+            )
         )
-    refs = ", ".join(entry.ref for entry in matching)
     raise PluginNotFound(
-        f"The plugin {name} has several {kind} entries; name one as "
-        f"{name}:<module>:<object>. They are: {refs}.",
-        "many-entries",
-        plugin=name,
-        kind=kind,
-        refs=[entry.ref for entry in matching],
+        Problem(
+            "many-entries",
+            {"plugin": name, "kind": kind, "refs": [entry.ref for entry in matching]},
+        )
     )
 
 
@@ -428,21 +378,14 @@ def _read(folder: Path, system: str) -> Plugin:
             (),
             (),
             (),
-            Problem(str(error), "manifest", detail=str(error)),
+            Problem("manifest", {"detail": str(error)}),
             (),
         )
     name = found.name or folder.name
     systems = found.systems
     warnings = ()
     if system not in systems:
-        warnings = (
-            Coded(
-                f"{name} is not declared for {system}; it may not work here",
-                "not-declared",
-                plugin=name,
-                system=system,
-            ),
-        )
+        warnings = (Problem("not-declared", {"plugin": name, "system": system}),)
 
     def unusable(problem: Problem) -> Plugin:
         return Plugin(
@@ -455,12 +398,12 @@ def _read(folder: Path, system: str) -> Plugin:
         if spec is None:
             return unusable(
                 Problem(
-                    f"{folder / 'pyproject.toml'}: {ref} is not in the generated part. "
-                    + _SYNC.format(folder=folder),
                     "not-generated",
-                    ref=ref,
-                    file=str(folder / "pyproject.toml"),
-                    folder=str(folder),
+                    {
+                        "ref": ref,
+                        "file": str(folder / "pyproject.toml"),
+                        "folder": str(folder),
+                    },
                 )
             )
         entries.append(PluginEntry(name, ref, spec))
@@ -489,7 +432,7 @@ def _languages_of(data: object) -> set[str]:
     return set()
 
 
-def _language_notes(name: str, entries: list[PluginEntry]) -> tuple[Note, ...]:
+def _language_notes(name: str, entries: list[PluginEntry]) -> tuple[Problem, ...]:
     """A note when the plugin has texts in a language the app has no translation for."""
     codes: set[str] = set()
     for entry in entries:
@@ -497,14 +440,9 @@ def _language_notes(name: str, entries: list[PluginEntry]) -> tuple[Note, ...]:
     unknown = sorted(codes - set(APP_LANGUAGES))
     if not unknown:
         return ()
-    shown = ", ".join(f"'{code}'" for code in unknown)
     return (
-        Note(
-            f"the plugin '{name}' has texts in {shown}, but the app is in "
-            f"{', '.join(APP_LANGUAGES)}; those texts are never shown",
+        Problem(
             "language",
-            plugin=name,
-            languages=unknown,
-            app=list(APP_LANGUAGES),
+            {"plugin": name, "languages": unknown, "app": list(APP_LANGUAGES)},
         ),
     )

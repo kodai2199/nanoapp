@@ -17,7 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from nanoapp_core import runcontrol
-from nanoapp_core.errors import BenchRefused, RunRefused, StoppedBeforeStart
+from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState, RunResult
@@ -30,6 +30,7 @@ from core_support.queue_rig import FakeControl, sweep
 from core_support import live as support
 from core_support.runcontrol_rig import endless, tagged
 from core_support.runner import exp
+from nanoapp_sdk.problem import Problem
 
 HERE = Path(__file__).resolve().parent
 
@@ -106,7 +107,7 @@ def test_a_start_refused_before_the_loan_is_followed_by_a_listener_call(control)
     def lend(roles, **kwargs):
         inside.set()
         assert release.wait(WAIT)
-        raise BenchRefused("busy", "x")
+        raise Refused(Problem("busy", {"name": "x"}))
 
     b.spy.lend = lend
     b.rc.on_ended(told.append)
@@ -289,7 +290,7 @@ def test_a_run_call_while_a_start_that_fails_before_the_loan_is_in_flight_is_not
     def lend(roles, **kwargs):
         inside.set()
         assert release.wait(WAIT)
-        raise BenchRefused("busy", "x")
+        raise Refused(Problem("busy", {"name": "x"}))
 
     b.spy.lend = lend
     queue = RunQueue(b.rc, keep_awake=NOAWAKE)

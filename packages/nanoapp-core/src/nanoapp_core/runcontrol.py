@@ -33,13 +33,7 @@ from nanoapp_core import (
     plugins,
 )
 from nanoapp_core.actor import Actor, Lane
-from nanoapp_core.errors import (
-    BenchRefused,
-    Blocker,
-    Refused,
-    RunRefused,
-    StoppedBeforeStart,
-)
+from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.experiments import Offer
 from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
 from nanoapp_core.live.views import Loan
@@ -71,6 +65,7 @@ from nanoapp_core.runstate import (
     Unshown,
     holds,
 )
+from nanoapp_sdk.problem import Problem
 
 _logger = logging.getLogger("nanoapp.core.runcontrol")
 
@@ -509,7 +504,7 @@ class RunControl:
 
     def check(
         self, request: Request
-    ) -> tuple[Mapping[str, object], Mapping[str, tuple], tuple[Blocker, ...]]:
+    ) -> tuple[Mapping[str, object], Mapping[str, tuple], tuple[Problem, ...]]:
         """`(converted values, parameter problems, blockers)`: the one check, the same
         `start` makes (and the form and, later, the queue)."""
         running = self._running_name()
@@ -626,11 +621,12 @@ class RunControl:
             except Refused as error:
                 if error.code == "closed":
                     raise RunRefused(
-                        "The run control closed.", (Blocker("closed", ()),)
+                        "The run control closed.", (Problem("project-closing"),)
                     ) from None
                 name = self._running_name() or ""
                 raise RunRefused(
-                    "A run is already going.", (Blocker("run-active", (name,)),)
+                    "A run is already going.",
+                    (Problem("run-active", {"experiment": name}),),
                 ) from None
             self._hold_go(
                 go
@@ -686,7 +682,7 @@ class RunControl:
         go.title = names.plain_text(entry.name) or entry.ref
         try:
             loan = self._live.lend(self._lend_names(entry, request))
-        except BenchRefused as error:
+        except Refused as error:
             code = {"lent": "bench-busy", "busy": "bench-busy"}.get(
                 error.code, error.code
             )
@@ -697,7 +693,7 @@ class RunControl:
                 detail = tuple(error.detail)
             else:
                 detail = (error.detail,)
-            blocker = Blocker(code, detail)
+            blocker = Problem(code, detail)
             raise RunRefused(
                 f"The bench cannot lend the instruments: {error}", (blocker,)
             ) from None
@@ -1138,7 +1134,7 @@ class RunControl:
         go = self._go
         runner = None if go is None else go.runner
         if runner is None or go.over.is_set():  # type: ignore[union-attr]
-            raise Refused(f"Cannot {action}: no run active.", "no-run")
+            raise Refused(Problem("no-run", {"action": action}))
         return runner
 
     def set_notes(self, notes: str) -> None:
@@ -1797,7 +1793,11 @@ class RunControl:
     def _check(self, request: Request, running: str | None):
         found = self._find(request.experiment)
         if found is None:
-            return {}, {}, (Blocker("unknown-experiment", (request.experiment,)),)
+            return (
+                {},
+                {},
+                (Problem("unknown-experiment", {"experiment": request.experiment}),),
+            )
         plugin, entry = found
         converted, problems = experiments.check_parameters(entry, request.values)
         if request.roles is not None:
@@ -1833,14 +1833,14 @@ class RunControl:
             # a loan this control did not make: no ending of ours will follow, so it is
             # never "a run going" (a caller told that waits for an ending that never comes)
             kept = [b for b in blockers if b.code not in ("run-active", "bench-busy")]
-            kept.append(Blocker("bench-busy"))
+            kept.append(Problem("bench-busy"))
             blockers = tuple(
                 sorted(kept, key=lambda item: experiments._ORDER.index(item.code))
             )
         return converted, problems, blockers
 
 
-def _sentence(blockers: Iterable[Blocker], problems: Mapping[str, tuple]) -> str:
+def _sentence(blockers: Iterable[Problem], problems: Mapping[str, tuple]) -> str:
     found = [item.code for item in blockers]
     found += [f"{name}: {problem[0]}" for name, problem in problems.items()]
     return "The run cannot start: " + "; ".join(found) + "."

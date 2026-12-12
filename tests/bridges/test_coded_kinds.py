@@ -3,22 +3,23 @@ each kind a channel plays, named in the app's language (not one text of a Python
 
 from __future__ import annotations
 
-from nanoapp_core.errors import Blocker
+
 
 from nanoapp.bridges.experiments import blocker_detail
+from nanoapp_sdk.problem import Problem
 
 DC = {"en": "DC source", "it": "Sorgente DC"}
 
 
 def test_a_wrong_kind_keeps_its_methods_and_names_each_kind_played() -> None:
-    lacking = Blocker("wrong-kind", ("src", "DCSource", "DCSource", ("level",)))
+    lacking = Problem("wrong-kind", {"role": "src", "kind": "DCSource", "bound": "DCSource", "lacking": ("level",)})
     assert blocker_detail(lacking, "it", {"DCSource": DC}) == [
         "src",
         "Sorgente DC",
         "Sorgente DC",
         ["level"],
     ]
-    played = Blocker("wrong-kind", ("src", "DCSource", ["Voltmeter", "DCSource"]))
+    played = Problem("wrong-kind", {"role": "src", "kind": "DCSource", "bound": ["Voltmeter", "DCSource"]})
     assert blocker_detail(played, "it", {"DCSource": DC}) == [
         "src",
         "Sorgente DC",

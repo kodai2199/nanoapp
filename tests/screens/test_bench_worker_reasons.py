@@ -23,6 +23,7 @@ from tests.screens.test_bench_card_reason import (
 )
 from tests.screens.test_bench_screen_instruments import menu_texts, open_menu
 from tests.bridges.test_bridges_plugin_problem_texts import language
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.harness.bench", "tests.screens.test_bench_card_reason")
 
@@ -35,11 +36,7 @@ KINDS = [
     Kind(
         "driver-said",
         lost(
-            Coded(
-                "nothing answers at SIM::0",
-                "driver-said",
-                detail="nothing answers at SIM::0",
-            )
+            Problem("driver-said", {"detail": "nothing answers at SIM::0"})
         ),
         (
             "Not reachable: The plugin says: “nothing answers at SIM::0”",
@@ -50,7 +47,7 @@ KINDS = [
     ),
     Kind(
         "connect-timeout",
-        lost(Coded("no answer within 5 s", "connect-timeout", seconds=5)),
+        lost(Problem("connect-timeout", {"seconds": 5})),
         (
             "Not reachable: Nothing answered within 5 s.",
             "Non raggiungibile: Nessuna risposta entro 5 s.",
@@ -63,7 +60,7 @@ KINDS = [
     Kind(
         "process-ended",
         lost(
-            Coded("ended", "process-ended", exit_code=1, last="boom"),
+            Problem("process-ended", {"exit_code": 1, "last": "boom"}),
             "not responding",
         ),
         (
@@ -76,17 +73,11 @@ KINDS = [
     Kind(
         "died-with-a-traceback",
         lost(
-            Coded(
-                "ended",
-                "died-waiting",
-                method="call",
-                exit_code=3,
-                tail=[
+            Problem("died-waiting", {"method": "call", "exit_code": 3, "tail": [
                     "Traceback (most recent call last):",
                     '  File "x.py", line 3',
                     "RuntimeError: boom",
-                ],
-            )
+                ]})
         ),
         (
             'Not reachable: The plugin’s process ended while it was asked “call” (exit code 3). The process says: “Traceback (most recent call last): / File "x.py", line 3 / RuntimeError: boom”',
@@ -97,13 +88,7 @@ KINDS = [
     Kind(
         "manifest-differs",
         lost(
-            Coded(
-                "differs",
-                "manifest-differs",
-                name="sim",
-                fields=["roles"],
-                folder="/p/sim",
-            )
+            Problem("manifest-differs", {"name": "sim", "fields": ["roles"], "folder": "/p/sim"})
         ),
         (
             "Not reachable: The manifest of “sim” no longer matches its code (differs in: roles). Run “python -m nanoapp_sdk sync” in /p/sim.",
@@ -179,7 +164,7 @@ def test_a_long_tooltip_does_not_hold_back_the_next_card_s(
     trace = "\n".join(f'  File "/a/b/c{i}.py", line {i}, in main' for i in range(12))
     crash = Kind(
         "crash",
-        lost(Coded("ended", "process-ended", exit_code=1, last=trace)),
+        lost(Problem("process-ended", {"exit_code": 1, "last": trace})),
         ("", ""),
         None,
     )
@@ -225,7 +210,7 @@ def test_every_reason_has_a_whole_text_in_the_tooltip_and_the_menu(
     codes = _core_codes()
     assert len(codes) >= 18
     kinds = [
-        Kind(f"c{i}", lost(Coded(f"english {code}", code)), ("", ""), None)
+        Kind(f"c{i}", lost(Problem(code)), ("", ""), None)
         for i, code in enumerate(codes)
     ]
     screen = ready(bench_screen, bench_of(kinds))

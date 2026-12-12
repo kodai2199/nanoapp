@@ -12,11 +12,12 @@ from typing import Any
 import pytest
 from PySide6.QtCore import Qt
 
-from nanoapp_core.errors import Blocker
+
 from nanoapp_core.plugins import Problem
 from tests.harness.screen import TEXT_SLACK
 from tests.harness.experiments import blocked, ExperimentsScreen, Make, offer
 from tests.harness.items import walk
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -29,7 +30,7 @@ RESISTANCE = offer(
     "Resistance over time",
     version="0.2.0",
     roles=(("probe", "SourceMeter"),),
-    blockers=(Blocker("missing-role", ("probe", "SourceMeter")),),
+    blockers=(Problem("missing-role", {"role": "probe", "kind": "SourceMeter"}),),
 )
 BROKEN = offer(
     "old-tools",
@@ -441,7 +442,7 @@ def test_loading_says_so_until_the_offers_arrive(experiments_screen: Make) -> No
 # Preparing.
 
 NOT_PREPARED = offer(
-    "Fresh plugin", blockers=(Blocker("preparing", ("fresh-plugin",)),)
+    "Fresh plugin", blockers=(Problem("preparing", {"plugin": "fresh-plugin"}),)
 )
 
 
@@ -564,8 +565,8 @@ def test_only_the_first_blocker_is_said(experiments_screen: Make) -> None:
     many = offer(
         "Many",
         blockers=(
-            Blocker("not-connected", ("gate", "smu1")),
-            Blocker("no-limits", ("gate",)),
+            Problem("not-connected", {"role": "gate", "instrument": "smu1"}),
+            Problem("no-limits", {"role": "gate"}),
         ),
     )
     screen = experiments_screen((many,))

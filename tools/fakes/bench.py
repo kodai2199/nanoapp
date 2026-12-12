@@ -31,8 +31,8 @@ from nanoapp_core.live.views import (
     WalkView,
     ZeroView,
 )
-from nanoapp_core.plugins import Coded
 from nanoapp_core.search import DriverInfo, Found, Searched
+from nanoapp_sdk.problem import Problem
 
 READ_AT = time.mktime(datetime(2026, 5, 21, 13, 2, 14).timetuple())
 ACTIONS = (
@@ -496,7 +496,7 @@ def stuck_notes() -> tuple[NotSafe, ...]:
 
 def problem_view() -> BenchView:
     return view(
-        problems=(Problem("damaged-bench", ("/data/Anna/bench.toml.damaged",)),)
+        problems=(Problem(("/data/Anna/bench.toml.damaged",)),)
     )
 
 
@@ -606,7 +606,7 @@ def not_safe_view() -> BenchView:
     """smu1 was lost while gate was at 2 V: gate is not safe, its last value stays on screen."""
     lost = instrument(
         state="not responding",
-        reason=Coded("no answer within 3 s", "connect-timeout", seconds=3.0),
+        reason=Problem("connect-timeout", {"seconds": 3.0}),
         channels=(),
     )
     return view(

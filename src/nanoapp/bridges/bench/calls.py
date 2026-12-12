@@ -6,7 +6,6 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from nanoapp_core.errors import BenchRefused
 
 from nanoapp.bridges.base import reason
 from nanoapp.bridges.bench.relay import _nothing

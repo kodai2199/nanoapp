@@ -20,6 +20,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
+from nanoapp_sdk.problem import Problem
+
+from nanoapp_core.problems import reason_text
+
 
 class RunState(enum.Enum):
     STARTING = "starting"
@@ -49,7 +53,7 @@ class Change:
     run: str
     old: RunState | None
     new: RunState
-    error: str | None = (
+    error: Problem | str | None = (
         None  # on the change to MAKING_SAFE and on the final one, if the body failed
     )
     safe: bool | None = None  # None until the final change
@@ -62,7 +66,7 @@ class Change:
 class RunResult:
     run: str
     state: RunState
-    error: str | None
+    error: Problem | str | None
     error_detail: Mapping | None
     safe: bool
     not_safe: tuple[str, ...]
@@ -121,7 +125,7 @@ class Claim:
     """Who ended the body, and how: the one claim a run has."""
 
     outcome: str  # "done", "stopped", "failed" or "crashed"
-    error: str | None = None
+    error: Problem | str | None = None
     detail: Mapping | None = None
     abandon: bool = (
         False  # the experiment is killed before the instruments are made safe
@@ -151,9 +155,9 @@ class RunStatus:
     grace_armed: bool = False
     claim: Claim | None = None
     outcome: RunState | None = None  # the final state, once the body ended
-    error: str | None = None
+    error: Problem | str | None = None
     overdue: bool = False  # the experiment ignored Stop and was killed
-    lost: str | None = (
+    lost: Problem | str | None = (
         None  # an instrument was lost (the first one's text, kept as given)
     )
     routed: frozenset[str] = frozenset()  # instruments an instrument call was sent to
@@ -193,7 +197,7 @@ class Shown:
     remaining: float | None = None
     safe: bool | None = None
     not_safe: tuple[str, ...] = ()
-    error: str | None = None
+    error: Problem | str | None = None
     error_detail: Mapping | None = None
     layout: Mapping | None = None
     awake: str | None = None  # None: held awake, else why not
@@ -433,7 +437,7 @@ class Wait(Event):
 class WorkerReportedEnd(Event):
     run: str
     state: str  # what the experiment said: "done", "stopped" or "failed"
-    error: str | None = None
+    error: Problem | str | None = None
     detail: Mapping | None = None
     started: bool = True
 
@@ -442,7 +446,7 @@ class WorkerReportedEnd(Event):
 class WorkerExited(Event):
     run: str
     code: int | None
-    text: str  # what to say about it
+    text: Problem | str  # what to say about it
 
 
 @dataclass(frozen=True)
@@ -453,7 +457,7 @@ class GraceOver(Event):
 @dataclass(frozen=True)
 class InstrumentLost(Event):
     run: str
-    why: str  # a `plugins.Coded` from the runner: its code and facts reach the ending
+    why: Problem | str  # from the runner: a problem's code and facts reach the ending
 
 
 @dataclass(frozen=True)
@@ -472,7 +476,7 @@ class Observed(Event):
 class BodyEnded(Event):
     run: str
     outcome: str  # "done", "stopped", "failed" or "crashed"
-    error: str | None = None
+    error: Problem | str | None = None
     ticket: object = None
 
 
@@ -634,8 +638,7 @@ class EntryOutcome(Event):
 class Denied:
     """A refusal as plain data: the answer's value; `ask` turns it into `errors.Refused`."""
 
-    code: str
-    text: str
+    problem: Problem
 
 
 @dataclass(frozen=True)
@@ -782,16 +785,18 @@ def _answer(event: Event, value: object) -> tuple[Effect, ...]:
     return () if ticket is None else (Reply(ticket, value),)
 
 
-def _deny(machine: Machine, event: Event, code: str, text: str) -> Out:
-    return machine, _answer(event, Denied(code, text))
+def _deny(machine: Machine, event: Event, problem: Problem) -> Out:
+    return machine, _answer(event, Denied(problem))
 
 
 def _quiet(machine: Machine, event: Event, value: object = None) -> Out:
     return machine, _answer(event, value)
 
 
-def _cannot(run: RunStatus, action: str) -> str:
-    return f"{run.id}: cannot {action} while {run.state.value}"
+def _cannot(run: RunStatus, action: str) -> Problem:
+    return Problem(
+        "wrong-state", {"run": run.id, "action": action, "state": run.state.value}
+    )
 
 
 def _change(run: RunStatus, new: RunState, **fields) -> Notify:
@@ -838,14 +843,9 @@ def _close_if_free(machine: Machine) -> Out:
 def _start_requested(machine: Machine, event: StartRequested) -> Out:
     slot = machine.slot
     if slot.closing or slot.closed:
-        return _deny(machine, event, "closed", "The runner is closed.")
+        return _deny(machine, event, Problem("project-closing"))
     if slot.phase is Phase.MAKING_SAFE:
-        return _deny(
-            _put(machine, contended=True),
-            event,
-            "ending",
-            "The previous run is still being brought to its safe state; one run at a time.",
-        )
+        return _deny(_put(machine, contended=True), event, Problem("ending"))
     free = slot.phase is Phase.IDLE and not slot.starting
     if free or (slot.phase is Phase.RELEASING and event.by_listener):
         new = _put(
@@ -861,9 +861,7 @@ def _start_requested(machine: Machine, event: StartRequested) -> Out:
         )
         return new, _answer(event, True)
     busy = _put(machine, contended=True)  # owed a `Freed` whatever the phase
-    return _deny(
-        busy, event, "run-active", "A run is already active; one run at a time."
-    )
+    return _deny(busy, event, Problem("run-active"))
 
 
 @_handles(StartEntered, IGNORE, CHECKING=ROW)
@@ -888,7 +886,7 @@ def _end_body(
     machine: Machine,
     run: RunStatus,
     outcome: str,
-    error: str | None,
+    error: Problem | str | None,
     claim: Claim | None,
     event: Event,
     **facts,
@@ -1005,7 +1003,7 @@ def _worker_up(machine: Machine, event: WorkerUp) -> Out:
             effects.append(ArmGrace(run.id))
         new = _put(machine, run=moved)
         return new, tuple(effects) + _answer(event, True)
-    return _deny(machine, event, "wrong-state", _cannot(run, "start"))
+    return _deny(machine, event, _cannot(run, "start"))
 
 
 @_handles(StopRequested, ROW)
@@ -1031,8 +1029,8 @@ def _toggle(event: type[Event], action: str, source: Phase, target: Phase, metho
             effects = (_change(run, moved.state), Signal(run.id, method))
             return _put(machine, phase=target, run=moved), effects + _answer(ev, True)
         if slot.phase in (Phase.IDLE, Phase.CHECKING, Phase.RELEASING):
-            return _deny(machine, ev, "no-run", f"Cannot {action}: no run is active.")
-        return _deny(machine, ev, "wrong-state", _cannot(run, action))
+            return _deny(machine, ev, Problem("no-run", {"action": action}))
+        return _deny(machine, ev, _cannot(run, action))
 
     return handler
 
@@ -1053,7 +1051,9 @@ def _call_routed(machine: Machine, event: CallRouted) -> Out:
     run = _current(machine, event)
     if run is None or machine.slot.phase not in _LIVE_PHASES:
         why = "ending" if machine.slot.phase is Phase.MAKING_SAFE else "not active"
-        return _deny(machine, event, "stale-run", f"run {event.run!r} is {why}")
+        return _deny(
+            machine, event, Problem("stale-run", {"run": event.run, "why": why})
+        )
     if event.instrument in run.routed:
         return _quiet(machine, event, True)
     moved = replace(run, routed=run.routed | {event.instrument})
@@ -1097,7 +1097,11 @@ def _worker_exited(machine: Machine, event: WorkerExited) -> Out:
         return _quiet(
             machine, event
         )  # a start that did not get so far reports its own error
-    detail = {"type": "WorkerDied", "message": event.text, "exit_code": event.code}
+    detail = {
+        "type": "WorkerDied",
+        "message": reason_text(event.text),
+        "exit_code": event.code,
+    }
     claim = Claim("crashed", event.text, detail)
     return _end_body(machine, run, "crashed", event.text, claim, event)
 
@@ -1186,8 +1190,8 @@ def _body_ended(machine: Machine, event: BodyEnded) -> Out:
 def _deny_ending(machine: Machine, event: Event, action: str) -> Out:
     run = machine.slot.run
     if run is None:
-        return _deny(machine, event, "no-run", f"Cannot {action}: no run is active.")
-    return _deny(machine, event, "wrong-state", _cannot(run, action))
+        return _deny(machine, event, Problem("no-run", {"action": action}))
+    return _deny(machine, event, _cannot(run, action))
 
 
 @_handles(MadeSafe, REFUSE, MAKING_SAFE=ROW)
@@ -1475,7 +1479,7 @@ def _q_index(queue: QueueState, entry_id: int) -> int | None:
 
 
 def _unknown(machine: Machine, event: Event, entry_id: int) -> Out:
-    return _deny(machine, event, "unknown-entry", str(entry_id))
+    return _deny(machine, event, Problem("unknown-entry", {"entry": str(entry_id)}))
 
 
 def _q_answer(machine: Machine, effects, event: Event, *, stop: bool = False) -> Out:

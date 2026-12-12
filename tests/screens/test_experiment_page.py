@@ -12,11 +12,12 @@ from tools.fakes import run as run_fake
 from tests.harness.screen import accessible
 from tests.bridges_support import until
 from tools.fakes import bench as bench_fake
-from nanoapp_core.errors import Blocker, RunRefused
+from nanoapp_core.errors import RunRefused
 
 from tests.harness.page import FORM, form_offer, open_page, PageScreen
 from tests.harness.experiments import ExperimentsScreen, Make, offer
 from tests.harness.items import Handle
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -589,7 +590,7 @@ def test_a_wrong_field_is_the_line_by_its_label(
 
 def test_the_line_changes_when_the_blocker_does(experiments_screen: Make) -> None:
     screen, page = opened_form(
-        experiments_screen, form_offer(blockers=(Blocker("no-limits", ("gate",)),))
+        experiments_screen, form_offer(blockers=(Problem("no-limits", {"role": "gate"}),))
     )
     until(lambda: page.run.blocker.get("code") == "no-limits", what="the blocker")
     screen.shown.settle()
@@ -607,7 +608,7 @@ def test_the_line_changes_when_the_blocker_does(experiments_screen: Make) -> Non
 def test_outputs_to_zero_calls_the_benchs_zero(experiments_screen: Make) -> None:
     screen, page = opened_form(
         experiments_screen,
-        form_offer(blockers=(Blocker("output-not-zero", ("gate", 2.0)),)),
+        form_offer(blockers=(Problem("output-not-zero", {"role": "gate", "value": 2.0}),)),
     )
     until(lambda: page.run.blocker.get("code") == "output-not-zero", what="the blocker")
     screen.shown.settle()
@@ -617,7 +618,7 @@ def test_outputs_to_zero_calls_the_benchs_zero(experiments_screen: Make) -> None
 
 def test_go_to_the_bench_goes_to_the_bench(experiments_screen: Make) -> None:
     screen, page = opened_form(
-        experiments_screen, form_offer(blockers=(Blocker("no-limits", ("gate",)),))
+        experiments_screen, form_offer(blockers=(Problem("no-limits", {"role": "gate"}),))
     )
     until(lambda: page.run.blocker.get("code") == "no-limits", what="the blocker")
     screen.shown.settle()
@@ -628,7 +629,7 @@ def test_go_to_the_bench_goes_to_the_bench(experiments_screen: Make) -> None:
 def test_a_run_going_leads_to_that_runs_page_and_preparing_builds_the_plugin(
     experiments_screen: Make,
 ) -> None:
-    going = form_offer(blockers=(Blocker("run-active", ("Resistance over time",)),))
+    going = form_offer(blockers=(Problem("run-active", {"experiment": "Resistance over time"}),))
     screen, page = opened_form(experiments_screen, going)
     until(lambda: page.run.blocker.get("code") == "run-active", what="the blocker")
     screen.shown.settle()
@@ -640,7 +641,7 @@ def test_a_run_going_leads_to_that_runs_page_and_preparing_builds_the_plugin(
 def test_preparing_asks_the_bridge_to_prepare(experiments_screen: Make) -> None:
     screen, page = opened_form(
         experiments_screen,
-        form_offer(blockers=(Blocker("preparing", ("transfer-curve",)),)),
+        form_offer(blockers=(Problem("preparing", {"plugin": "transfer-curve"}),)),
     )
     until(lambda: page.run.blocker.get("code") == "preparing", what="the blocker")
     screen.shown.settle()
@@ -652,7 +653,7 @@ def test_a_refusal_of_the_core_is_shown_as_a_message(
     experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def refuse(self: Any, request: Any) -> str:
-        raise RunRefused("no", (Blocker("no-limits", ("gate",)),))
+        raise RunRefused("no", (Problem("no-limits", {"role": "gate"}),))
 
     monkeypatch.setattr(run_fake.StillControl, "start", refuse)
     screen, page = opened_form(experiments_screen)
@@ -731,7 +732,7 @@ def test_shift_tab_goes_the_other_way_and_a_blocked_start_is_skipped(
     experiments_screen: Make,
 ) -> None:
     screen, page = opened_form(
-        experiments_screen, form_offer(blockers=(Blocker("no-limits", ("gate",)),))
+        experiments_screen, form_offer(blockers=(Problem("no-limits", {"role": "gate"}),))
     )
     until(lambda: page.run.blocker.get("code") == "no-limits", what="the blocker")
     screen.shown.settle()
@@ -862,10 +863,7 @@ def test_long_labels_and_a_60_character_name_overlap_and_clip_nothing(
 
     shaky = long_offer(
         (
-            Blocker(
-                "not-connected",
-                ("a long role name 1", "SIM::instrument-with-a-long-address-0001"),
-            ),
+            Problem("not-connected", {"role": "a long role name 1", "instrument": "SIM::instrument-with-a-long-address-0001"}),
         )
     )
     screen = experiments_screen((shaky, OTHER), real_open=True, size=size)

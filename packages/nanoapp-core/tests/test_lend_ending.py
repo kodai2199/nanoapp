@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import threading
 import pytest
-from nanoapp_core.errors import BenchRefused, Refused
+from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import Instruments
 from nanoapp_core.live.loans import Loans
 from nanoapp_core.runstate import RunResult, RunState

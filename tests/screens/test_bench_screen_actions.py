@@ -9,10 +9,11 @@ import pytest
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from tests.harness.bench import BenchScreen, Make, ready
 from tests.harness.screen import accessible
 from tests.bridges_support import until
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
@@ -108,7 +109,7 @@ def test_a_refused_value_shows_in_the_set_to_field_and_esc_restores(
 ) -> None:
     screen = ready(bench_screen)
     gate_set = screen.card("gate").part("setField")
-    screen.live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
+    screen.live.refuse["set"] = Refused(Problem("beyond-limit", {"value": 25.0}))
     screen.type_into(gate_set, "30")
     screen.key(Qt.Key.Key_Return)
     until(
@@ -153,7 +154,7 @@ def test_esc_after_a_refused_value_restores_the_text_and_drops_the_refusal(
 ) -> None:
     screen = ready(bench_screen)
     gate_set = screen.card("gate").part("setField")
-    screen.live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
+    screen.live.refuse["set"] = Refused(Problem("beyond-limit", {"value": 25.0}))
     screen.type_into(gate_set, "30")
     screen.key(Qt.Key.Key_Return)
     until(lambda: gate_set.property("errorText") != "", what="the refusal")
@@ -360,7 +361,7 @@ def test_a_too_early_refusal_keeps_the_dialog_open_with_its_words(
     screen, clock = warned(bench_screen)
     open_warning(screen)
     tick(screen, clock, 0.0)
-    screen.live.refuse["accept"] = BenchRefused("too-early", 3.5)
+    screen.live.refuse["accept"] = Refused(Problem("too-early", {"seconds": 3.5}))
     screen.shown.click(screen.visible("popups.warning.confirmButton"))
     until(lambda: ("accept", "gate") in screen.live.calls, what="the call")
     dialog = screen.handle("popups.warning")

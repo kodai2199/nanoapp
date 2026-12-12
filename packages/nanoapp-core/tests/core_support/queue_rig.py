@@ -5,9 +5,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from nanoapp_core.experiments import Offer, check_parameters
 from tests.harness.entries import experiment_entry
-from nanoapp_core.errors import Blocker
+
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runstate import RunState, RunResult
+from nanoapp_sdk.problem import Problem
 
 SWEEP = "p:sweep"
 
@@ -77,7 +78,7 @@ class FakeControl:
 
     def check(self, request):
         if request.experiment not in PARAMETERS:
-            return {}, {}, (Blocker("unknown-experiment", (request.experiment,)),)
+            return {}, {}, (Problem("unknown-experiment", {"experiment": request.experiment}),)
         entry = experiment_entry(*PARAMETERS[request.experiment])
         converted, problems = check_parameters(entry, request.values)
         return converted, problems, tuple(self.blockers)

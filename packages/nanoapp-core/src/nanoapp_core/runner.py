@@ -32,7 +32,9 @@ from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.formcheck import Chosen, Pick, check_roles
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
-from nanoapp_core.plugins import Coded, Plugin, PluginNotFound
+from nanoapp_core.errors import ProblemError
+from nanoapp_core.plugins import Plugin, PluginNotFound, environment_problem
+from nanoapp_core.problems import reason_text, sentence
 from nanoapp_core.record import (
     INPUTS_DIR,
     Input,
@@ -86,8 +88,10 @@ from nanoapp_core.worker import (
     WorkerProcess,
     WorkerRefused,
     WorkerTimeout,
+    said,
     worker_command,
 )
+from nanoapp_sdk.problem import Problem
 
 __all__ = [
     "Event",
@@ -144,10 +148,7 @@ class SaveTo:
 def _picks_refused(problems: Sequence[Mapping]) -> Refused:
     """The refusal of a request whose picks do not fit, with its problems."""
     error = Refused(
-        "The picks do not fit: "
-        + "; ".join(f"{p['field'] or 'request'}: {p['message']}" for p in problems),
-        "picks",
-        (", ".join(str(p["field"] or "") for p in problems),),
+        Problem("picks", {"fields": ", ".join(str(p["field"] or "") for p in problems)})
     )
     error.problems = tuple(problems)
     return error
@@ -220,45 +221,28 @@ def _bench_targets(item, bench) -> list[tuple[str, tuple[str, str | None]]]:
     name = item.name
     if item.shape == "list":
         if name in bench.roles:
-            raise Refused(
-                f"The role '{name}' is a list of channels in this experiment; the "
-                f"bench gives it one channel.",
-                "wrong-shape",
-                (name, "list"),
-            )
+            raise Refused(Problem("wrong-shape", {"role": name, "shape": "list"}))
         found = bench.lists.get(name, ())
         if len(found) < item.min:
             raise Refused(
-                f"The role '{name}' needs at least {item.min} channels; the bench "
-                f"gives {len(found)}.",
-                "list-too-short",
-                (name, len(found), item.min),
+                Problem(
+                    "list-too-short",
+                    {"role": name, "have": len(found), "min": item.min},
+                )
             )
         if item.max is not None and len(found) > item.max:
             raise Refused(
-                f"The role '{name}' takes at most {item.max} channels; the bench "
-                f"gives {len(found)}.",
-                "list-too-long",
-                (name, len(found), item.max),
+                Problem(
+                    "list-too-long", {"role": name, "have": len(found), "max": item.max}
+                )
             )
         return [(f"{name}[{i}]", target) for i, target in enumerate(found)]
     if name in bench.lists:
-        raise Refused(
-            f"The role '{name}' is one channel in this experiment; the bench gives "
-            f"it a list of channels.",
-            "wrong-shape",
-            (name, item.shape),
-        )
+        raise Refused(Problem("wrong-shape", {"role": name, "shape": item.shape}))
     if name not in bench.roles:
         if item.shape == "optional":
             return []
-        have = ", ".join([*bench.roles, *bench.lists]) or "none"
-        raise Refused(
-            f"The experiment needs the role '{name}', which the bench does "
-            f"not have. The bench roles: {have}.",
-            "missing-role",
-            (name, item.kind),
-        )
+        raise Refused(Problem("missing-role", {"role": name, "kind": item.kind}))
     return [(name, bench.roles[name])]
 
 
@@ -285,20 +269,10 @@ def _offered(item, bench) -> list[tuple[str, str | None]]:
     name = item.name
     if item.shape == "list":
         if name in bench.roles:
-            raise Refused(
-                f"The role '{name}' is a list of channels in the experiment; "
-                f"the bench gives it one channel.",
-                "wrong-shape",
-                (name, "list"),
-            )
+            raise Refused(Problem("wrong-shape", {"role": name, "shape": "list"}))
         return list(bench.lists.get(name, ()))
     if name in bench.lists:
-        raise Refused(
-            f"The role '{name}' is one channel in the experiment; the bench gives "
-            f"it a list of channels.",
-            "wrong-shape",
-            (name, item.shape),
-        )
+        raise Refused(Problem("wrong-shape", {"role": name, "shape": item.shape}))
     return [bench.roles[name]] if name in bench.roles else []
 
 
@@ -766,19 +740,15 @@ class Runner:
 
     def connect(self, name: str) -> Status:
         if self._borrowed:
-            raise Refused(_BORROWED, "borrowed")
+            raise Refused(Problem("borrowed"))
         return self._instruments.connect(name)
 
     def disconnect(self, name: str) -> None:
         if self._borrowed:
-            raise Refused(_BORROWED, "borrowed")
+            raise Refused(Problem("borrowed"))
         run = self._run
         if run is not None and not run.finished.is_set() and name in run.used:
-            raise Refused(
-                f"Instrument {name} is in use by the active run.",
-                "instrument-in-run",
-                (name,),
-            )
+            raise Refused(Problem("instrument-in-run", {"instrument": name}))
         self._instruments.disconnect(name)
 
     # start
@@ -905,11 +875,7 @@ class Runner:
                 except KeyboardInterrupt:
                     ctx["again"] = True
             if outcome is None:  # interrupted over and over: nothing more can be said
-                error = Refused(
-                    "Interrupted again and again while the run was being ended: the "
-                    "instruments may NOT be at their safe state.",
-                    "interrupted-unsafe",
-                )
+                error = Refused(Problem("interrupted-unsafe"))
                 error.not_safe_unknown = True
                 raise error from None
             if isinstance(outcome, str):
@@ -924,28 +890,28 @@ class Runner:
         bound = {_channel_text(i, c): name for name, (i, c) in roles.items()}
         for text, (value, unit) in kept.items():
             if text not in bound:
-                shown = (
-                    "at an unknown value" if value is None else f"at {value:.3f} {unit}"
-                )
                 role = self._bench_role(text)
-                error = Refused(
-                    f"{text} is kept on {shown}: zero it on the bench, or run an "
-                    f"experiment that uses it.",
-                    "kept",
-                    (role or text, text, value, unit),
+                raise Refused(
+                    Problem(
+                        "kept",
+                        {
+                            "role": role or text,
+                            "channel": text,
+                            "value": value,
+                            "unit": unit,
+                        },
+                    )
                 )
-                error.kept = (self._bench_role(text), text, value, unit)
-                raise error
         return tuple(name for text, name in bound.items() if text in kept)
 
     def _refuse_absent(self, label: str) -> None:
         """Refuse a run that uses a list item bound to an instrument this PC lacks."""
         if label in self._bench.absent:
             raise Refused(
-                f"{label} is bound to {self._bench.absent[label]}, "
-                f"which this PC does not have.",
-                "instrument-absent",
-                (label, self._bench.absent[label]),
+                Problem(
+                    "instrument-absent",
+                    {"label": label, "instrument": self._bench.absent[label]},
+                )
             )
 
     def _bench_role(self, text: str) -> str | None:
@@ -976,7 +942,7 @@ class Runner:
         try:
             values = check_values(entry.spec.parameters, dict(params or {}))
         except ParameterError as exc:
-            raise Refused(str(exc), "parameter", (str(exc),)) from None
+            raise Refused(Problem("parameter", {"detail": str(exc)})) from None
         bench = self._bench
         roles: dict[str, tuple[str, str | None]] = {}
         chosen: dict[str, Chosen] = {}
@@ -1049,12 +1015,7 @@ class Runner:
             if target[1] is not None and name not in accepted
         )
         if missing:
-            raise Refused(
-                f"No limits are set for {', '.join(missing)}; the user must "
-                f"accept a run without limits, or the bench must set them.",
-                "no-limits",
-                (", ".join(missing),),
-            )
+            raise Refused(Problem("no-limits", {"role": ", ".join(missing)}))
         used = [
             name for name in bench.instruments if name in {i for i, _ in roles.values()}
         ]
@@ -1070,7 +1031,7 @@ class Runner:
         try:
             values = check_values(entry.spec.parameters, dict(params or {}))
         except ParameterError as exc:
-            raise Refused(str(exc), "parameter", (str(exc),)) from None
+            raise Refused(Problem("parameter", {"detail": str(exc)})) from None
         return entry, {}, [], values, {}
 
     def _allowed_at_ends(self, item, channel: str) -> tuple[str, ...]:
@@ -1110,26 +1071,33 @@ class Runner:
         if miss is not None:
             if miss.code == "unknown-channel":
                 raise Refused(
-                    f"The role '{name}' points at channel '{channel}' of "
-                    f"instrument {instrument}, which has channels: "
-                    f"{', '.join(miss.detail) or 'none'}.",
-                    "unknown-channel",
-                    (name, channel, instrument, list(miss.detail)),
+                    Problem(
+                        "unknown-channel",
+                        {
+                            "role": name,
+                            "channel": channel,
+                            "instrument": instrument,
+                            "channels": list(miss.detail),
+                        },
+                    )
                 )
             if miss.code == "missing-methods":
                 raise Refused(
-                    f"The role '{name}' needs a {kind} with "
-                    f"{', '.join(item.methods)}; instrument {instrument} "
-                    f"(driver {driver}) plays {kind} without: "
-                    f"{', '.join(miss.detail)}.",
-                    "wrong-kind",
-                    (name, kind, kind, list(miss.detail)),
+                    Problem(
+                        "wrong-kind",
+                        {
+                            "role": name,
+                            "kind": kind,
+                            "bound": kind,
+                            "lacking": list(miss.detail),
+                        },
+                    )
                 )
             raise Refused(
-                f"The role '{name}' needs a {kind}, but instrument {instrument} "
-                f"(driver {driver}) plays: {', '.join(miss.detail) or 'nothing'}.",
-                "wrong-kind",
-                (name, kind, list(miss.detail)),
+                Problem(
+                    "wrong-kind",
+                    {"role": name, "kind": kind, "bound": list(miss.detail)},
+                )
             )
 
     def _without_limits(
@@ -1170,18 +1138,20 @@ class Runner:
                     status = self._instruments.status(name)
                 except KeyError:
                     raise Refused(
-                        f"Instrument {name} is not on this bench.",
-                        "instrument-missing",
-                        (name,),
+                        Problem("instrument-missing", {"instrument": name})
                     ) from None
             else:
                 status = self._instruments.connect(name)
             if status.state is not State.CONNECTED:
-                why = f": {status.reason}" if status.reason else ""
                 raise Refused(
-                    f"Instrument {name} is not connected ({status.state.value}){why}",
-                    "instrument-not-connected",
-                    (name, status.state.value, str(status.reason or "")),
+                    Problem(
+                        "instrument-not-connected",
+                        {
+                            "instrument": name,
+                            "state": status.state.value,
+                            "reason": sentence(status.reason) if status.reason else "",
+                        },
+                    )
                 )
 
     def _begin(self, run: _Run, entry, values) -> _Run:
@@ -1232,9 +1202,10 @@ class Runner:
             except RemoteError as exc:
                 run.beginning = None  # it answered: it did not begin
                 raise Refused(
-                    f"Instrument {name} refused the run: {exc.message}",
-                    "instrument-refused-run",
-                    (name, str(exc.message)),
+                    Problem(
+                        "instrument-refused-run",
+                        {"instrument": name, "said": str(exc.message)},
+                    )
                 ) from None
             run.begun.append(name)
             run.beginning = None
@@ -1512,10 +1483,10 @@ class Runner:
             folder = names.unique_folder(save.project, folder_name)
         except OSError as exc:
             raise Refused(
-                f"The run cannot be saved: could not make a folder in "
-                f"{save.project}: {exc.strerror or exc}.",
-                "save-folder",
-                (str(save.project), str(exc.strerror or exc)),
+                Problem(
+                    "save-folder",
+                    {"project": str(save.project), "why": str(exc.strerror or exc)},
+                )
             ) from None
         run.folder = folder
         try:
@@ -1529,15 +1500,13 @@ class Runner:
             run.folder = None
             run.writer = None
             if isinstance(exc, RecordError):
-                raise Refused(
-                    f"The run cannot be saved: {exc}.", "save-record", (str(exc),)
-                ) from None
+                raise Refused(Problem("save-record", {"why": str(exc)})) from None
             if isinstance(exc, OSError):
                 raise Refused(
-                    f"The run cannot be saved: could not write the input files in "
-                    f"{folder}: {exc.strerror or exc}.",
-                    "save-inputs",
-                    (str(folder), str(exc.strerror or exc)),
+                    Problem(
+                        "save-inputs",
+                        {"folder": str(folder), "why": str(exc.strerror or exc)},
+                    )
                 ) from None
             raise
         self._folder = folder
@@ -1625,9 +1594,7 @@ class Runner:
                 source=bench_changed(run.writer.record, instruments=run.instrument_rows)
             )
         except RecordError as exc:
-            raise Refused(
-                f"The run cannot be saved: {exc}.", "save-record", (str(exc),)
-            ) from None
+            raise Refused(Problem("save-record", {"why": str(exc)})) from None
 
     def _simulated(self, name: str) -> bool:
         """Whether the driver of instrument `name` is a simulated one (its manifest says)."""
@@ -1760,9 +1727,9 @@ class Runner:
             extra.update(key=key, args=dict(args or {}))
         self._emit("log", run.id, source=source, text=text, level=level, **extra)
 
-    def _log_unstarted(self, run: _Run, reason: str) -> None:
+    def _log_unstarted(self, run: _Run, reason: Problem | str) -> None:
         """The log of a start that failed before the run had a state machine."""
-        self._core_line(run, "error", str(reason), **_error_key(reason))
+        self._core_line(run, "error", reason_text(reason), **_error_key(reason))
         self._core_line(
             run, "info", "State: failed", key="state", args={"state": "failed"}
         )
@@ -1771,7 +1738,7 @@ class Runner:
         self,
         run: _Run,
         state: str,
-        error: str | None,
+        error: Problem | str | None,
         safe: bool,
         not_safe: Sequence[str],
     ) -> None:
@@ -1783,7 +1750,7 @@ class Runner:
         self,
         run: _Run,
         state: str,
-        error: str | None,
+        error: Problem | str | None,
         safe: bool,
         not_safe: Sequence[str],
     ) -> None:
@@ -1811,7 +1778,7 @@ class Runner:
             state=state,
             ended=now_iso(),
             **closing,
-            error=None if error is None else str(error),
+            error=None if error is None else reason_text(error),
             **_error_coded(error),
             ran=not run.unstarted(),
             **({"problems": [dict(p) for p in run.problems]} if run.problems else {}),
@@ -1888,7 +1855,7 @@ class Runner:
     def _current(self, action: str) -> _Run:
         run = self._run
         if run is None or run.finished.is_set():
-            raise Refused(f"Cannot {action}: no run is active.", "no-run")
+            raise Refused(Problem("no-run", {"action": action}))
         return run
 
     def pause(self) -> None:
@@ -1915,20 +1882,14 @@ class Runner:
         """On the io lane."""
         writer = run.writer
         if writer is None or run.record_closed:
-            raise Refused(
-                "The run is not saved, or its record is already closed.",
-                "record-closed",
-            )
+            raise Refused(Problem("record-closed"))
         try:
             writer.update(notes=text)
         except RecordError as exc:
             self._save_failed(run, exc)
         else:
             if writer.failed is not None or writer.record.get("notes") != text:
-                raise Refused(
-                    "The notes could not be written: the record is closed.",
-                    "notes-not-written",
-                )
+                raise Refused(Problem("notes-not-written"))
 
     def log(self, text: str, *, level: str = "info") -> None:
         """Add a line from the core to the log of the run that is going (and its events).
@@ -1993,19 +1954,15 @@ class Runner:
         tail = run.worker.stderr_tail()[-_STDERR_LINES:] if run.worker else []
         facts = run.facts()
         if facts is not None and facts.overdue:
-            text = Coded(
-                f"The experiment did not stop within {self._settings.stop_grace:g} s "
-                f"and its process was killed.",
-                "worker-overdue",
-                detail=[f"{self._settings.stop_grace:g}"],
+            text = Problem(
+                "worker-overdue", {"seconds": f"{self._settings.stop_grace:g}"}
             )
         else:
             noun = "analysis" if run.inputs is not None else "experiment"
-            sentence = f"The {noun}'s process ended unexpectedly (exit code {code})."
-            lines = " / ".join(tail)
-            if tail:
-                sentence += " Its last lines: " + lines
-            text = Coded(sentence, "worker-exited", detail=[str(code), lines, noun])
+            text = Problem(
+                "worker-exited",
+                {"exit_code": str(code), "last": " / ".join(tail), "noun": noun},
+            )
         self._actor.send(WorkerExited(run.id, code, text))
 
     def _notice_state(
@@ -2339,10 +2296,10 @@ class Runner:
 
     def _driver_said(
         self, run: _Run, name: str, text: str, said: object, **facts: object
-    ) -> Coded:
-        """A `safe` failure that is the driver's own words: the sentence as a `Coded`
-        (`driver-said`, the words in `detail`) so the app labels them as the plugin's, and a
-        log line carrying the same code and facts, which is what a saved run keeps."""
+    ) -> Problem:
+        """A `safe` failure that is the driver's own words: a `driver-said` problem (the words
+        in `detail`) so the app labels them as the plugin's, and a log line carrying the same
+        code and facts, which is what a saved run keeps."""
         facts = {"detail": str(said), **facts}
         self._emit(
             "log",
@@ -2357,29 +2314,29 @@ class Runner:
                 "problemFacts": facts,
             },
         )
-        return Coded(text, "driver-said", **facts)
+        return Problem("driver-said", {**facts})
 
-    def _note_lost(self, run: _Run, name: str, exc: InstrumentLost) -> Coded:
+    def _note_lost(self, run: _Run, name: str, exc: InstrumentLost) -> Problem:
         """Remember (once) that `name` is lost in this run, and say so. Returns why the run
-        fails: the sentence as a `Coded` (`stopped-answering`, with the facts of the log line),
-        so the app words it in its own language."""
+        fails: a `stopped-answering` problem, with the facts of the log line, so the app words
+        it in its own language."""
         status = self._instruments.status(name)
         reason = status.reason if status.state is State.NOT_RESPONDING else None
-        reason = reason or exc.reason or str(exc)
+        reason = reason or exc.reason or said(exc)
         facts = {
             "name": name,
-            "reason": str(reason),
-            "reasonCode": getattr(reason, "code", ""),
-            "reasonFacts": dict(getattr(reason, "facts", {})),
+            "reason": sentence(reason),
+            "reasonCode": reason.code,
+            "reasonFacts": dict(reason.facts),
         }
-        lost = Coded(str(exc), "stopped-answering", **facts)
+        lost = Problem("stopped-answering", {**facts})
         if run.lost_names.setdefault(name, reason) is not reason:
             return lost  # said already
         self._emit(
             "log",
             run.id,
             source="core",
-            text=f"{name} stopped answering: {reason}",
+            text=f"{name} stopped answering: {sentence(reason)}",
             key="stopped-answering",
             args=facts,
         )
@@ -2394,7 +2351,7 @@ class Runner:
             problem = f"{type(exc).__name__}: {exc}"
         status = self._instruments.status(name)
         if problem is None and status.state is not State.CONNECTED:
-            problem = status.reason or status.state.value
+            problem = sentence(status.reason) if status.reason else status.state.value
         texts: list[str] = []
         if problem is None:
             self._emit(
@@ -2600,13 +2557,8 @@ def _carry(error: BaseException, result: RunResult | None) -> None:
         pass
 
 
-def _still_unsafe(reason: str) -> Refused:
-    error = Refused(
-        f"{reason} The run is still being brought to its safe state and the instruments "
-        f"may NOT be safe.",
-        "still-unsafe",
-        (reason,),
-    )
+def _still_unsafe(reason: Problem | str) -> Refused:
+    error = Refused(Problem("still-unsafe", {"reason": reason_text(reason)}))
     error.not_safe_unknown = True
     return error
 
@@ -2667,8 +2619,8 @@ def _unsaved(exc: RecordError) -> str:
 
 
 def _not_found(exc: PluginNotFound) -> Refused:
-    """The refusal of a plugin lookup: the lookup's own code and facts, which the app words."""
-    return Refused(str(exc), exc.code or "plugin-unusable", (dict(exc.facts),))
+    """The refusal of a plugin lookup: the lookup's own problem, which the app words."""
+    return Refused(exc.problem)
 
 
 # how the SDK begins its message when the experiment's check finds problems in the form
@@ -2684,10 +2636,9 @@ def _wrapped(exc: BaseException, text: str) -> Refused:
             exc.type == "ParameterError"
         ):  # the SDK's own lead-in is not the experiment's words
             said = said.removeprefix(_FORM_PROBLEMS)
-        return Refused(text, "experiment-refused", (said,))
+        return Refused(Problem("experiment-refused", {"said": said}))
     if isinstance(exc, EnvironmentProblem):
-        cause = "build-timeout" if exc.timeout is not None else str(exc.cause)
-        return Refused(text, cause, (str(exc.detail),))
+        return Refused(environment_problem(exc))
     return Refused(text)
 
 
@@ -2705,27 +2656,21 @@ def _refusal(exc: BaseException) -> str | None:
     return None
 
 
-def _reason(exc: BaseException, known: str | None) -> str | None:
-    """The sentence of a refusal as a `Coded` when it has a code and facts (a refusal's code
-    and `detail`; a worker or instrument error's own), else the sentence."""
+def _reason(exc: BaseException, known: str | None) -> Problem | str | None:
+    """The refusal as its problem when it has one (a refusal's, a worker's or a lookup's own),
+    else the sentence."""
     if known is None:
         return None
-    if isinstance(exc, Refused) and exc.code:
-        detail = exc.detail
-        items = list(detail) if isinstance(detail, (tuple, list)) else [detail]
-        return Coded(known, exc.code, detail=[i for i in items if i != ""])
-    for item in exc.args[:1]:
-        if isinstance(item, Coded):
-            return item
+    if isinstance(exc, (Refused, ProblemError)) and exc.problem is not None:
+        return exc.problem
     return known
 
 
 def _error_coded(error: object) -> dict[str, object]:
     """The keys of a record's ending that say why in code and facts, when the reason has them."""
-    code = getattr(error, "code", None)
-    if not isinstance(code, str) or not code:
+    if not isinstance(error, Problem):
         return {}
-    return {"error_code": code, "error_facts": _plain(getattr(error, "facts", {}))}
+    return {"error_code": error.code, "error_facts": _plain(error.facts)}
 
 
 def _error_key(error: object) -> dict[str, object]:

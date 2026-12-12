@@ -17,7 +17,6 @@ from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.names import plain_text
 from nanoapp_core.plugins import (
     Plugin,
-    Coded,
     PluginEntry,
     current_system,
     environment_problem,
@@ -31,11 +30,12 @@ from nanoapp_core.worker import (
     said,
     worker_command,
 )
+from nanoapp_sdk.problem import Problem
 
 __all__ = ["DriverInfo", "Found", "Search", "Searched", "drivers"]
 
 _STOP_GRACE = 1.0
-_CANCELLED = Coded("the search was cancelled", "cancelled")
+_CANCELLED = Problem("cancelled")
 _CANNOT_SEARCH = "This driver cannot search; add the instrument by its address."
 
 
@@ -349,26 +349,18 @@ class Search:
                 worker.kill()
                 return (
                     "failed",
-                    Coded(
-                        f"the worker did not start within {self._hello_timeout:g} s",
-                        "start-timeout",
-                        seconds=self._hello_timeout,
-                    ),
+                    Problem("start-timeout", {"seconds": self._hello_timeout}),
                 )
             if self._cancelled:
                 return "failed", _CANCELLED
             answer = worker.request("discover", timeout=self._timeout)
         except WorkerTimeout:
             worker.kill()
-            return "timeout", Coded(
-                f"no answer within {self._timeout:g} s",
-                "search-timeout",
-                seconds=self._timeout,
-            )
+            return "timeout", Problem("search-timeout", {"seconds": self._timeout})
         except RemoteError as exc:
             if exc.type == "NotSupported":
                 return "cannot-search", exc.message
-            return "failed", Coded(exc.message, "driver-said", detail=exc.message)
+            return "failed", Problem("driver-said", {"detail": exc.message})
         except (WorkerDied, WorkerRefused) as exc:
             return "failed", said(exc)
         items = answer.get("found", []) if isinstance(answer, dict) else []

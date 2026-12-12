@@ -26,7 +26,7 @@ from tools.fakes import run as run_fake
 from nanoapp.bridges import experiments as experiments_module
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.experiments import Offer
-from nanoapp_core.errors import Blocker
+
 from nanoapp_core.datafolder import DataFolder
 from tests.harness.bench import BenchScreen, enter, make_context
 from tests.bridges_support import FakeFactory, until

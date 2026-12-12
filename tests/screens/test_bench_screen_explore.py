@@ -12,7 +12,7 @@ import threading
 from typing import Any
 
 import pytest
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.live.views import LimitView, NotSafe, Reason, ZeroView
 from PySide6.QtCore import Qt
 
@@ -29,6 +29,7 @@ from tests.screens.test_bench_screen_leave import (
     sheet,
     stuck,
 )
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
@@ -221,7 +222,7 @@ def test_the_add_sheet_says_in_place_that_the_address_is_taken(
 ) -> None:
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
-    screen.live.refuse["add_instrument"] = BenchRefused("address-in-use", "smu1")
+    screen.live.refuse["add_instrument"] = Refused(Problem("address-in-use", {"instrument": "smu1"}))
     screen.type_into(screen.visible("popups.addSheet.addressField"), "SIM::1")
     screen.key(Qt.Key.Key_Return)
     until(
@@ -249,7 +250,7 @@ def test_the_change_address_dialog_says_in_place_that_the_address_is_taken(
     open_menu(screen, "smu1")
     pick(screen, 2)
     dialog = screen.open_at("popups.dialogs.address")
-    screen.live.refuse["set_address"] = BenchRefused("address-in-use", "smu2")
+    screen.live.refuse["set_address"] = Refused(Problem("address-in-use", {"instrument": "smu2"}))
     screen.type_into(dialog.part("field"), "SIM::2", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: dialog.property("error") != "", what="the refusal")
@@ -363,7 +364,7 @@ def test_an_unreachable_instrument_is_not_reachable_everywhere(
 
 
 def refuse_connect(screen: BenchScreen) -> None:
-    screen.live.refuse["connect"] = BenchRefused("not-found", "smu1")
+    screen.live.refuse["connect"] = Refused(Problem("not-found", {"name": "smu1"}))
     screen.bench.connectInstrument("smu1")
     until(lambda: banner(screen), what="the banner")
     screen.shown.settle()
@@ -420,7 +421,7 @@ def test_the_banner_goes_when_the_instrument_it_names_is_connected(
     screen = ready(
         bench_screen, bench_fake.view(instruments=(down,), ready=False, next="connect")
     )
-    screen.live.refuse["bind"] = BenchRefused("not-connected", "smu1")
+    screen.live.refuse["bind"] = Refused(Problem("not-connected", {"role": "smu1"}))
     screen.bench.bind("gate", "smu1:a")
     until(lambda: banner(screen), what="the banner")
     screen.show(bench_fake.view())
@@ -486,7 +487,7 @@ def test_the_set_field_is_empty_after_outputs_to_zero(bench_screen: Make) -> Non
 
 def test_a_refused_set_keeps_its_text_with_the_reason(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    screen.live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
+    screen.live.refuse["set"] = Refused(Problem("beyond-limit", {"value": 25.0}))
     screen.type_into(set_field(screen), "30")
     screen.key(Qt.Key.Key_Return)
     until(lambda: set_field(screen).property("errorText") != "", what="the refusal")
@@ -500,7 +501,7 @@ def test_esc_in_a_limit_field_with_a_refused_edit_restores_the_saved_value(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    screen.live.refuse["set_limit"] = BenchRefused("invalid", "negative")
+    screen.live.refuse["set_limit"] = Refused(Problem("invalid", {"detail": "negative"}))
     field = screen.limits("gate")[0]
     screen.type_into(field, "-1")
     screen.key(Qt.Key.Key_Return)

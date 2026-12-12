@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from nanoapp_core.errors import Blocker, RunRefused
+from nanoapp_core.errors import RunRefused
 from tests.bridges_support import enter_project, until
 from tests.queue_support import QueueSet, ready
 from tests.run_support import RunSet, collect_pairs
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
@@ -86,7 +87,7 @@ def test_a_refusal_because_the_control_is_closed_reaches_the_window_as_a_code(
     control = ready(queue_set)
     refused = collect_pairs(queue_set.rs.run.refused, 2)
     control.refuse["start"] = RunRefused(
-        "The run control closed.", (Blocker("closed", ()),)
+        "The run control closed.", (Problem("project-closing"),)
     )
     queue_set.rs.run.start()
     until(lambda: refused, what="the refusal")
@@ -96,7 +97,7 @@ def test_a_refusal_because_the_control_is_closed_reaches_the_window_as_a_code(
 def test_the_queue_refuses_with_the_same_code(queue_set: QueueSet) -> None:
     ready(queue_set)
     refused = collect_pairs(queue_set.queue.refused, 2)
-    queue_set.fake.refuse = {"add": RunRefused("x", (Blocker("closed", ()),))}
+    queue_set.fake.refuse = {"add": RunRefused("x", (Problem("project-closing"),))}
     queue_set.queue.add()
     until(lambda: refused, what="the refusal")
     assert refused == [("add", "closed")]

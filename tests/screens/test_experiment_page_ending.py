@@ -10,9 +10,10 @@ from typing import Any
 import pytest
 
 from tools.fakes import run as run_fake
-from nanoapp_core.errors import Blocker
+
 from tests.harness.page import open_run, PageScreen
 from tests.harness.experiments import Make
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -44,7 +45,7 @@ def stopped_not_safe() -> run_fake.Scene:
         elapsed=39.0,
         safe=False,
         not_safe=(run_fake.UNSAFE,),
-        blockers=(Blocker("not-safe", ("gate", "smu1:a")),),
+        blockers=(Problem("not-safe", {"role": "gate", "channel": "smu1:a"}),),
         bench="notsafe",
     )
 

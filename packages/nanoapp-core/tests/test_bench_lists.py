@@ -3,10 +3,11 @@
 import pytest
 
 from nanoapp_core import bench, plugins
-from nanoapp_core.errors import Blocker
+
 from nanoapp_core.experiments import blockers
 
 from core_support.bench_views import make, role, view
+from nanoapp_sdk.problem import Problem
 
 LIST = """\
 format = 2
@@ -204,13 +205,13 @@ def test_every_channel_of_a_list_is_checked_and_named_by_index(tmp_path):
     entry = entry_with(tmp_path, [LIST_ROLE])
     roles = [item("src", 0), item("src", 1, limits_state="none")]
     found = blockers(entry, view(roles=roles), prepared=lambda _: True)
-    assert found == (Blocker("no-limits", ("src[1]",)),)
+    assert found == (Problem("no-limits", {"role": "src[1]"}),)
 
 
 def test_a_list_too_short_or_too_long(tmp_path):
     short = entry_with(tmp_path, [{**LIST_ROLE, "min": 2}])
     (found,) = blockers(short, view(roles=[item("src", 0)]), prepared=lambda _: True)
-    assert found == Blocker("list-too-short", ("src", 1, 2))
+    assert found == Problem("list-too-short", {"role": "src", "have": 1, "min": 2})
     assert codes(short, view(roles=[])) == ["list-too-short"]
 
 
@@ -218,7 +219,7 @@ def test_a_list_too_long(tmp_path):
     entry = entry_with(tmp_path, [{**LIST_ROLE, "max": 1}])
     roles = [item("src", 0), item("src", 1)]
     (found,) = blockers(entry, view(roles=roles), prepared=lambda _: True)
-    assert found == Blocker("list-too-long", ("src", 2, 1))
+    assert found == Problem("list-too-long", {"role": "src", "have": 2, "max": 1})
 
 
 def test_a_list_of_none_is_fine_when_min_is_zero(tmp_path):
@@ -230,12 +231,12 @@ def test_a_list_of_none_is_fine_when_min_is_zero(tmp_path):
 def test_the_wrong_shape_is_a_blocker(tmp_path):
     listed = entry_with(tmp_path, [LIST_ROLE])
     (found,) = blockers(listed, view(roles=[role(name="src")]), prepared=lambda _: True)
-    assert found == Blocker("wrong-shape", ("src", "list"))
+    assert found == Problem("wrong-shape", {"role": "src", "shape": "list"})
     tmp = tmp_path / "other"
     tmp.mkdir()
     single = entry_with(tmp, [{**ONE, "name": "gate"}])
     (found,) = blockers(single, view(roles=[item("gate", 0)]), prepared=lambda _: True)
-    assert found == Blocker("wrong-shape", ("gate", "one"))
+    assert found == Problem("wrong-shape", {"role": "gate", "shape": "one"})
 
 
 # 1 and 4: bench lists

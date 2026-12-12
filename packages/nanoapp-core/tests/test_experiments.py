@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 from nanoapp_core import plugins
-from nanoapp_core.errors import Blocker
+
 from nanoapp_core.experiments import blockers, check_parameters, offers
 from nanoapp_core.live.views import (
     NotSafe,
@@ -16,6 +16,7 @@ from nanoapp_sdk.declare.params import ParameterError, check_values
 from nanoapp_sdk.tooling import manifest
 
 from core_support.bench_views import declare, instrument, make, role, view
+from nanoapp_sdk.problem import Problem
 
 PARAMETERS = [
     {
@@ -54,26 +55,26 @@ def test_a_ready_bench_leaves_nothing_in_the_way(entry) -> None:
 
 def test_no_bench_means_every_role_is_missing(entry) -> None:
     assert blockers(entry, None, prepared=lambda _: True) == (
-        Blocker("missing-role", ("gate", "SourceMeter")),
+        Problem("missing-role", {"role": "gate", "kind": "SourceMeter"}),
     )
 
 
 def test_a_run_going_comes_first(entry) -> None:
     v = view(roles=[role(channel=None)])
     found = blockers(entry, v, running="Transfer curve", prepared=lambda _: False)
-    assert found[0] == Blocker("run-active", ("Transfer curve",))
+    assert found[0] == Problem("run-active", {"experiment": "Transfer curve"})
     assert [b.code for b in found] == ["run-active", "preparing", "missing-role"]
 
 
 def test_not_safe_names_the_role_and_channel(entry) -> None:
     zero = ZeroView("failed", (NotSafe("gate", "smu1 channel a", "lost", 2.0),))
     found = blockers(entry, view(zero=zero), prepared=lambda _: True)
-    assert found == (Blocker("not-safe", ("gate", "smu1 channel a")),)
+    assert found == (Problem("not-safe", {"role": "gate", "channel": "smu1 channel a"}),)
 
 
 def test_a_plugin_not_prepared_is_preparing(entry) -> None:
     found = blockers(entry, view(), prepared=lambda name: name != "demo")
-    assert found == (Blocker("preparing", ("demo",)),)
+    assert found == (Problem("preparing", {"plugin": "demo"}),)
 
 
 def test_a_role_with_no_channel_is_missing(entry) -> None:
@@ -83,21 +84,21 @@ def test_a_role_with_no_channel_is_missing(entry) -> None:
 
 def test_a_role_of_another_kind_is_wrong_kind(entry) -> None:
     found = blockers(entry, view(roles=[role(kind="Gate")]), prepared=lambda _: True)
-    assert found == (Blocker("wrong-kind", ("gate", "SourceMeter", "Gate")),)
+    assert found == (Problem("wrong-kind", {"role": "gate", "kind": "SourceMeter", "bound": "Gate"}),)
 
 
 @pytest.mark.parametrize("state", ["not connected", "connecting", "not reachable"])
 def test_an_instrument_not_connected_blocks(entry, state) -> None:
     v = view(instruments=[instrument(state=state)])
     assert blockers(entry, v, prepared=lambda _: True) == (
-        Blocker("not-connected", ("gate", "smu1")),
+        Problem("not-connected", {"role": "gate", "instrument": "smu1"}),
     )
 
 
 def test_a_channel_missing_on_this_pc_is_not_connected(entry) -> None:
     v = view(roles=[role(missing=("not-on-this-pc", "smu9"))], instruments=[])
     assert blockers(entry, v, prepared=lambda _: True) == (
-        Blocker("not-connected", ("gate", "smu9")),
+        Problem("not-connected", {"role": "gate", "instrument": "smu9"}),
     )
 
 
@@ -117,7 +118,7 @@ def test_a_role_accepted_without_limits_does_not_block(entry) -> None:
 
 def test_an_output_away_from_zero_blocks_with_its_value(entry) -> None:
     found = blockers(entry, view(roles=[role(output=2.0)]), prepared=lambda _: True)
-    assert found == (Blocker("output-not-zero", ("gate", 2.0)),)
+    assert found == (Problem("output-not-zero", {"role": "gate", "value": 2.0}),)
     assert codes(entry, view(roles=[role(output=0.0)])) == []
 
 
@@ -139,15 +140,15 @@ def test_a_walk_on_a_role_the_experiment_does_not_use_still_makes_the_bench_busy
 def test_a_not_safe_item_of_a_role_the_experiment_does_not_use_blocks(entry) -> None:
     zero = ZeroView("failed", (NotSafe("spare", "smu1 channel b", "lost", 2.0),))
     found = blockers(entry, view(zero=zero), prepared=lambda _: True)
-    assert found == (Blocker("not-safe", ("spare", "smu1 channel b")),)
+    assert found == (Problem("not-safe", {"role": "spare", "channel": "smu1 channel b"}),)
 
 
 def test_a_lent_bench_is_run_active_with_the_name_given_or_empty(entry) -> None:
     lent = view(lent=True)
     found = blockers(entry, lent, running="Transfer curve", prepared=lambda _: True)
-    assert found == (Blocker("run-active", ("Transfer curve",)),)
+    assert found == (Problem("run-active", {"experiment": "Transfer curve"}),)
     found = blockers(entry, lent, prepared=lambda _: True)
-    assert found == (Blocker("run-active", ("",)),)
+    assert found == (Problem("run-active", {"experiment": ""}),)
     assert codes(entry, view(lent=False)) == []
 
 
@@ -260,7 +261,7 @@ def test_a_plugin_that_cannot_be_read_is_offered_with_its_problem(tmp_path) -> N
 def test_a_plugin_without_a_built_environment_is_preparing(tmp_path) -> None:
     make(tmp_path, "demo", [declare("m:one", "One", [])])
     (offer,) = offers([tmp_path], view())
-    assert offer.blockers == (Blocker("preparing", ("demo",)),)
+    assert offer.blockers == (Problem("preparing", {"plugin": "demo"}),)
 
 
 def test_a_driver_plugin_gives_no_offer(tmp_path) -> None:

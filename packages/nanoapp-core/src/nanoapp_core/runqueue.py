@@ -22,7 +22,7 @@ from nanoapp_sdk.declare.form import _check_each
 
 from nanoapp_core import awake
 from nanoapp_core.actor import Actor, Effectors, LaneEffectors
-from nanoapp_core.errors import Blocker, Refused, RunRefused, StoppedBeforeStart
+from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.numtext import parse_number
 from nanoapp_core.runcontrol import Request, RunControl
@@ -49,6 +49,7 @@ from nanoapp_core.runstate import (
     QTake,
     Reply,
 )
+from nanoapp_sdk.problem import Problem
 
 __all__ = ["QueueEntry", "QueueView", "RunQueue"]
 
@@ -86,7 +87,7 @@ class QueueView:
     structured, never text to parse: "stopped" (), "failed" (sentence,), "point" (): the
     queue reached a hold point;
     "refused" and a "not-safe" found at a turn's check: `(blockers, problems)` exactly as
-    `RunControl.check` returns them (`blockers` a tuple of `Blocker`, `problems` a
+    `RunControl.check` returns them (`blockers` a tuple of `Problem`, `problems` a
     mapping parameter -> `(code, detail)`); a start that raised something unexpected is
     "refused" with `((), {"": ("error", (sentence,))})`; a run that ended not safe:
     "not-safe" `result.not_safe`."""
@@ -839,7 +840,7 @@ def _unconfirmed(why: str, problems: Mapping[str, tuple]) -> RunRefused:
     )
 
 
-def _blocker_text(blocker: Blocker) -> str:
+def _blocker_text(blocker: Problem) -> str:
     """`code:detail...`; a kept channel reads `kept:role:channel at value unit`."""
     if blocker.code == "kept" and len(blocker.detail) == 4:
         role, channel, value, unit = blocker.detail
@@ -848,7 +849,7 @@ def _blocker_text(blocker: Blocker) -> str:
 
 
 def _codes(
-    blockers: tuple[Blocker, ...] | list[Blocker], problems: Mapping[str, tuple]
+    blockers: tuple[Problem, ...] | list[Problem], problems: Mapping[str, tuple]
 ) -> list[str]:
     found = [_blocker_text(b) for b in blockers]
     found += [f"{name}:{problem[0]}" for name, problem in problems.items()]
@@ -861,4 +862,4 @@ def _refusal(blockers, problems) -> tuple[str, tuple]:
 
 
 def _closed() -> RunRefused:
-    return RunRefused("The queue is closed.", (Blocker("closed", ()),))
+    return RunRefused("The queue is closed.", (Problem("project-closing"),))

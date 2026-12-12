@@ -27,12 +27,13 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core import names
-from nanoapp_core.errors import Blocker, RunRefused
+from nanoapp_core.errors import RunRefused
 from nanoapp_core.experiments import Offer
 from nanoapp_core.formcheck import ConfirmResult, FormResult
 from nanoapp_core.runcontrol import LeftBehind, Request, RunView
 from nanoapp_core.runqueue import QueueEntry, QueueView, RunQueue
 from nanoapp_core.plugins import ExperimentSpec
+from nanoapp_sdk.problem import Problem
 
 STARTED = time.mktime(datetime(2026, 5, 21, 14, 2, 13).timetuple())
 REF = "transfer-curve:transfer_curve:transfer_curve"
@@ -112,7 +113,7 @@ def resistance_offer() -> Offer:
         columns={"t": "s", "r": "ohm"},
         plots=(("t", "r"),),
         in_name=(),
-        blockers=(Blocker("missing-role", ("probe", "SourceMeter")),),
+        blockers=(Problem("missing-role", {"role": "probe", "kind": "SourceMeter"}),),
     )  # fmt: skip
 
 
@@ -598,7 +599,7 @@ def _form(blockers: tuple[Blocker, ...] = (), vds: float = 0.1, **more: Any) -> 
 def _going(state: str = "running", count: int = 47, **more: Any) -> Scene:
     """A run on the transfer curve (`state`, `count` points); the core says run-active meanwhile."""
     changes = more.pop("view", {})
-    blockers = (Blocker("run-active", ("Transfer curve",)),)
+    blockers = (Problem("run-active", {"experiment": "Transfer curve"}),)
     view = run_view(state, points=count, **changes)
     return Scene(
         _listed(transfer_offer(blockers), blockers),
@@ -675,8 +676,8 @@ def _lost() -> Scene:
     """smu2 stopped answering during the run; the outputs were made safe."""
     error = "smu2 stopped answering: nothing answers at SIM::7"
     blockers = (
-        Blocker("not-connected", ("drain", "smu2")),
-        Blocker("no-limits", ("gate",)),
+        Problem("not-connected", {"role": "drain", "instrument": "smu2"}),
+        Problem("no-limits", {"role": "gate"}),
     )
     return _ended(
         "failed", 46, line(38, error, "error"), line(39, "State: failed"),
@@ -693,7 +694,7 @@ def _notsafe() -> Scene:
         line(39, f"NOT safe: {UNSAFE}", "error"), line(39, "State: failed"),
         error=error, safe=False, not_safe=(UNSAFE,), elapsed=39.0,
         error_detail={"type": "InstrumentLost", "message": error},
-        blockers=(Blocker("not-safe", ("gate", "smu1:a")),), bench="notsafe",
+        blockers=(Problem("not-safe", {"role": "gate", "channel": "smu1:a"}),), bench="notsafe",
     )  # fmt: skip
 
 
@@ -756,7 +757,7 @@ def _held(scene: Scene, held: tuple[str, tuple], **view: Any) -> Scene:
 
 
 def _refused_at_turn() -> Scene:
-    block = Blocker("output-not-zero", ("gate", 2.0))
+    block = Problem("output-not-zero", {"role": "gate", "value": 2.0})
     ended = _ended(
         "done", TOTAL, done=TOTAL, elapsed=64.0, blockers=(block,), bench="away"
     )
@@ -808,7 +809,7 @@ def output_curve(count: int) -> tuple[dict[str, float], ...]:
 
 def _family(count: int = 3 * OUTPUT_SWEEP + 7) -> Scene:
     """A run whose plot is a family: three curves done, the fourth under way."""
-    blockers = (Blocker("run-active", ("Output characteristic",)),)
+    blockers = (Problem("run-active", {"experiment": "Output characteristic"}),)
     rows = output_curve(count)
     last = rows[-1]
     view = run_view(
@@ -889,7 +890,7 @@ def map_curve(count: int) -> tuple[dict[str, float], ...]:
 
 def _mapped(first: str, count: int = 7 * len(MAP_GATES) + 14) -> Scene:
     """A lock-in sweep part way through its maps: seven rows done, the eighth half drawn."""
-    blockers = (Blocker("run-active", ("Lock-in sweep",)),)
+    blockers = (Problem("run-active", {"experiment": "Lock-in sweep"}),)
     rows = map_curve(count)
     last = rows[-1]
     view = run_view(
@@ -920,7 +921,7 @@ STATES: dict[str, Callable[[], Scene]] = {
     "none": lambda: Scene(()),
     "list": lambda: Scene(_listed(transfer_offer())),
     "preparing": lambda: Scene(
-        (transfer_offer((Blocker("preparing", ("transfer-curve",)),)),)
+        (transfer_offer((Problem("preparing", {"plugin": "transfer-curve"}),)),)
     ),
     "form": lambda: _form(),
     "lockin-form": lambda: Scene(
@@ -938,9 +939,9 @@ STATES: dict[str, Callable[[], Scene]] = {
         file={"name": "gate-pulses.csv", "path": "/data/Anna/gate-pulses.csv"},
     ),
     "form-wrong": lambda: _form(vds=2.0),
-    "form-blocked": lambda: _form((Blocker("no-limits", ("gate",)),), bench="warning"),
+    "form-blocked": lambda: _form((Problem("no-limits", {"role": "gate"}),), bench="warning"),
     "form-away": lambda: _form(
-        (Blocker("output-not-zero", ("gate", 2.0)),), bench="away"
+        (Problem("output-not-zero", {"role": "gate", "value": 2.0}),), bench="away"
     ),
     "starting": lambda: _going(
         "starting",
@@ -1132,7 +1133,7 @@ class FakeControl:
     def start(self, request: Request) -> str:
         self._do("start", request)
         if self.closed:
-            raise RunRefused("The run control closed.", (Blocker("closed", ()),))
+            raise RunRefused("The run control closed.", (Problem("project-closing"),))
         if self.start_gate is not None:
             assert self.start_gate.wait(30)
         return "r1"
@@ -1235,7 +1236,7 @@ class StillControl(FakeControl):
     def check(self, request: Request) -> tuple[dict, dict, tuple[Blocker, ...]]:
         found = self._find(request.experiment)
         if found is None:
-            return dict(request.values), {}, (Blocker("unknown-experiment", ()),)
+            return dict(request.values), {}, (Problem("unknown-experiment"),)
         specs = {str(s["name"]): s for s in found.parameters}
         problems = {}
         for name, value in request.values.items():

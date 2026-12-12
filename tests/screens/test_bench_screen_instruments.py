@@ -8,10 +8,11 @@ from typing import Any
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from tests.harness.bench import BenchScreen, Make, open_add, ready
 from tests.harness.screen import accessible
 from tests.bridges_support import until
+from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
@@ -193,7 +194,7 @@ def test_each_refusal_shows_under_the_field_it_concerns_and_the_sheet_stays(
 def test_an_unknown_driver_is_refused_under_the_driver_box(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
-    screen.live.refuse["add_instrument"] = BenchRefused("unknown-driver", "x")
+    screen.live.refuse["add_instrument"] = Refused(Problem("unknown-driver", {"driver": "x"}))
     screen.type_into(screen.visible("popups.addSheet.instrumentName"), "x")
     screen.key(Qt.Key.Key_Return)
     sheet = screen.handle("popups.addSheet")
@@ -349,7 +350,7 @@ def test_rename_asks_in_a_small_dialog_and_refuses_in_place(bench_screen: Make) 
     dialog = screen.open_at("popups.dialogs.rename")
     assert dialog.property("title") == "Rename smu1"
     assert dialog.property("value") == "smu1"
-    screen.live.refuse["rename_instrument"] = BenchRefused("exists", "smu9")
+    screen.live.refuse["rename_instrument"] = Refused(Problem("exists", {"name": "smu9"}))
     screen.type_into(dialog.part("field"), "smu9", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: calls(screen, "rename_instrument") != [], what="Rename")
@@ -376,7 +377,7 @@ def test_change_address_asks_in_a_small_dialog_and_refuses_in_place(
     dialog = screen.open_at("popups.dialogs.address")
     assert dialog.property("title") == "Change the address of smu1"
     assert dialog.property("value") == "SIM::1"
-    screen.live.refuse["set_address"] = BenchRefused("empty-address", None)
+    screen.live.refuse["set_address"] = Refused(Problem("empty-address"))
     screen.type_into(dialog.part("field"), "", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: calls(screen, "set_address") != [], what="Change address")
@@ -462,7 +463,7 @@ def test_remove_from_the_menu_asks_too(bench_screen: Make) -> None:
 
 def test_a_refused_removal_is_a_message_not_a_crash(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    screen.live.refuse["remove_instrument"] = BenchRefused("not-found", "smu1")
+    screen.live.refuse["remove_instrument"] = Refused(Problem("not-found", {"name": "smu1"}))
     screen.focus_on(screen.handle("instruments.grid"))
     screen.key(Qt.Key.Key_Delete)
     screen.open_at("popups.dialogs.remove")

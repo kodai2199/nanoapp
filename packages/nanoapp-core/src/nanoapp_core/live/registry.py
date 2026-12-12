@@ -10,14 +10,12 @@ from nanoapp_sdk.tooling.manifest import DriverSpec
 
 from nanoapp_core import bench, plugins
 from nanoapp_core.bench import BenchError, Instrument
-from nanoapp_core.errors import BenchRefused
+from nanoapp_core.errors import Refused
 from nanoapp_core.live.limits import (
     _NAME,
 )
-from nanoapp_core.live.views import (
-    Problem,
-)
 from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
+from nanoapp_sdk.problem import Problem
 
 
 class Registry:
@@ -123,15 +121,15 @@ class Registry:
     def instrument(self, name: str) -> Instrument:
         item = self._file.get(name) if isinstance(name, str) else None
         if item is None or self.hidden(item):
-            raise BenchRefused("not-found", name)
+            raise Refused(Problem("not-found", {"name": name}))
         return item
 
     def check_name(self, new: str, *, besides: str | None = None) -> str:
         text = new.strip() if isinstance(new, str) else ""
         if not text:
-            raise BenchRefused("empty-name")
+            raise Refused(Problem("empty-name"))
         if not _NAME.fullmatch(text):
-            raise BenchRefused("bad-name", text)
+            raise Refused(Problem("bad-name", {"name": text}))
         taken = {}
         for name, item in self._file.items():
             if name == besides:
@@ -140,7 +138,7 @@ class Registry:
             for alias in item.aliases:
                 taken[alias.casefold()] = name
         if text.casefold() in taken:
-            raise BenchRefused("exists", text)
+            raise Refused(Problem("exists", {"name": text}))
         return text
 
     def _save(self, before: dict[str, Instrument]) -> None:
@@ -148,7 +146,7 @@ class Registry:
             bench.save_instruments(self._instruments_path, self._file)
         except (BenchError, OSError) as error:
             self._file = before
-            raise BenchRefused("not-saved", str(error)) from None
+            raise Refused(Problem("not-saved", {"detail": str(error)})) from None
 
     def declares(self, entry: PluginEntry | None) -> DriverSpec | None:
         """What a driver entry declares, or None (no driver)."""
@@ -167,4 +165,4 @@ class Registry:
                 os.replace(path, moved)
             except OSError:
                 moved = None
-        self._problems.append(Problem(code, (str(moved) if moved else "",)))
+        self._problems.append(Problem(code, {"moved": str(moved) if moved else ""}))

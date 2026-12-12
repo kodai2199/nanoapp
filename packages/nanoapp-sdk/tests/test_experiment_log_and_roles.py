@@ -223,15 +223,13 @@ def test_annotated_gets_a_clear_message():
     assert "Annotated" in message and "'gate'" in message and "Role(" in message
 
 
-# --- 8: a role equals a pair only when it is one -------------------------------------------
+# --- 8: a role equals another only when every field does -------------------------------------------
 
 
-def test_only_a_one_role_equals_a_name_kind_pair():
+def test_a_role_differs_from_one_of_another_shape():
     one = RoleSpec(name="a", kind=kinds.SourceMeter, shape="one")
     optional = RoleSpec(name="a", kind=kinds.SourceMeter, shape="optional")
     listed = RoleSpec(name="a", kind=kinds.SourceMeter, shape="list", max=2)
-    assert one == ("a", kinds.SourceMeter)
-    assert optional != ("a", kinds.SourceMeter)
-    assert listed != ("a", kinds.SourceMeter)
-    assert tuple(optional) == ("a", kinds.SourceMeter)
     assert one != optional
+    assert one != listed
+    assert one == RoleSpec(name="a", kind=kinds.SourceMeter, shape="one")

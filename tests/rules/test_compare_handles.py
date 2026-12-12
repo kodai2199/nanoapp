@@ -9,14 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness import screen as harness
+from tests.harness.converted import CHECKED, COMPARE
 
 SCREENS = Path(__file__).resolve().parents[1] / "screens"
-MODULES = [
-    SCREENS / "test_compare_view.py",
-    SCREENS / "test_compare_problems_app.py",
-    SCREENS / "test_compare_language.py",
-]
+MODULES = [SCREENS / name for name in COMPARE]
 BY_NAME = {"find", "one", "items", "prop", "inside"}
 
 
@@ -44,11 +40,6 @@ def test_a_compare_test_module_looks_up_no_object_name(module: Path) -> None:
     assert lookups(module) == []
 
 
-def test_the_compare_test_modules_fall_back_to_no_object_name() -> None:
-    harness.FALLBACKS.clear()
-    code = pytest.main(
-        ["-q", "-p", "no:cacheprovider", "-p", "no:xdist", *map(str, MODULES)]
-    )
-    assert code == 0, "a Compare module the guard runs fails"
-    found = sorted(harness.FALLBACKS)
-    assert found == [], f"paths with no declared property: {found}"
+def test_the_compare_modules_are_checked_for_object_name_fallbacks() -> None:
+    """The runtime half is the autouse fixture `no_object_name_fallback` (`tests/conftest.py`)."""
+    assert all(name in CHECKED for name in COMPARE), "a listed module is not checked"

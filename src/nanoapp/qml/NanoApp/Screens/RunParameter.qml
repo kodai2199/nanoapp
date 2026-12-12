@@ -27,6 +27,10 @@ ColumnLayout {
     readonly property alias unit: unitLine
     readonly property alias help: helpLine
     readonly property alias errorLine: errorLine
+    // the control that takes the value: its text field, box or button when it has one, else itself
+    readonly property var made: fieldLoader.item
+    readonly property Item input: made ? (made.field ?? made) : null
+    readonly property Item fileField: item.param.kind === "file" ? made : null
     readonly property string current: String(item.held ?? "")
     // a read-only card's unit: the one beside the value it shows (none after a dash or a text of
     // each sample's values, which carries its own)

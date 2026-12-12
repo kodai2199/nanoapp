@@ -52,6 +52,13 @@ FocusScope {
     // the endings the pick's channel allows, the first its default
     readonly property var endings: root.role.offered.find(item => item.channel === root.channel)?.endings ?? []
     readonly property alias channelBox: channelBox
+    readonly property alias roleLabel: roleLabel
+    readonly property alias removeButton: removeButton
+    readonly property alias settingViews: settingsRepeater
+    readonly property alias endingBox: endingBox
+    readonly property alias endingChoice: endingChoice
+    readonly property alias keptLine: keptLine
+    readonly property alias problemLine: problemLine
 
     signal channelChosen(string channel)
     signal removeRequested
@@ -101,6 +108,7 @@ FocusScope {
             spacing: Theme.space2
 
             AppLabel {
+                id: roleLabel
                 objectName: "roleLabel"
                 visible: !root.listed
                 text: root.role.label
@@ -124,6 +132,7 @@ FocusScope {
                     onActivated: value => root.channelChosen(String(value))
                 }
                 AppIconButton {
+                    id: removeButton
                     objectName: "pickRemove"
                     visible: root.listed
                     enabled: !root.locked
@@ -166,6 +175,7 @@ FocusScope {
                     }
                 }
                 ColumnLayout {
+                    id: endingBox
                     objectName: "pickEndingBox"
                     visible: root.endings.length > 1
                     spacing: Theme.space1
@@ -175,6 +185,7 @@ FocusScope {
                         role: "muted"
                     }
                     AppSegmented {
+                        id: endingChoice
                         objectName: "pickEnding"
                         enabled: !root.locked
                         label: ExperimentWords.atEnd()
@@ -185,6 +196,7 @@ FocusScope {
                 }
             }
             AppLabel {
+                id: keptLine
                 objectName: "pickKept"
                 visible: root.kept !== null
                 text: root.kept !== null ? ExperimentWords.keptAt(root.kept) : ""
@@ -196,6 +208,7 @@ FocusScope {
                 Layout.minimumWidth: 0
             }
             AppLabel {
+                id: problemLine
                 objectName: "pickProblem"
                 visible: root.problem !== undefined
                 text: root.problem !== undefined ? ExperimentWords.roleProblem(root.problem, root.role) : ""

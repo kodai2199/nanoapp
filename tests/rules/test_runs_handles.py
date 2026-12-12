@@ -9,19 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness import screen as harness
+from tests.harness.converted import CHECKED, RUNS
 
 SCREENS = Path(__file__).resolve().parents[1] / "screens"
-CONVERTED = [
-    "test_runs_screen.py",
-    "test_run_subtitle_app.py",
-    "test_runs_compare_key.py",
-    "test_runs_screen_scope_and_moves.py",
-    "test_run_source_card.py",
-    "test_coded_record_window.py",
-    "test_runs_analysis_row.py",
-    "test_runs_window_keys_and_compare.py",
-]
+CONVERTED = RUNS
 BY_NAME = {"one", "items", "find", "prop", "named_below", "wait_shown", "open_sheet"}
 
 
@@ -45,18 +36,6 @@ def test_a_converted_runs_test_looks_up_no_object_name(name: str) -> None:
     assert _by_name_calls(SCREENS / name) == []
 
 
-def test_a_runs_test_module_falls_back_to_no_object_name() -> None:
-    harness.FALLBACKS.clear()
-    code = pytest.main(
-        [
-            "-q",
-            "-p",
-            "no:cacheprovider",
-            "-p",
-            "no:xdist",
-            *[str(SCREENS / n) for n in CONVERTED],
-        ]
-    )
-    assert code == 0, "the Runs module the guard runs fails"
-    found = sorted(path for kind, path in harness.FALLBACKS if kind == "RunsScreen")
-    assert found == [], f"RunsScreen paths with no declared property: {found}"
+def test_the_runs_modules_are_checked_for_object_name_fallbacks() -> None:
+    """The runtime half is the autouse fixture `no_object_name_fallback` (`tests/conftest.py`)."""
+    assert all(name in CHECKED for name in CONVERTED), "a listed module is not checked"

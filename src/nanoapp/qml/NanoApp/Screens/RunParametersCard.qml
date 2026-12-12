@@ -44,6 +44,8 @@ property string ref
     property var folds: ({})
     readonly property alias looseFields: looseFields
     readonly property alias groupViews: groupViews
+    readonly property alias defaultsButton: defaultsButton
+    readonly property alias parametersCorner: corner
     readonly property int columns: width - Theme.space4 * 2 >= Theme.space7 * 5 ? 2 : 1
     // The names a `when` hides: their fields stay made (focus and caret are not lost when another
     // field swaps them) but are not visible, so the layout leaves no gap.
@@ -103,6 +105,7 @@ property string ref
             Layout.minimumWidth: 0
         }
         AppButton {
+            id: defaultsButton
             objectName: "defaultsButton"
             visible: root.editable && !root.locked
             text: qsTr("Defaults")
@@ -149,6 +152,7 @@ property string ref
             readonly property bool open: root.isOpen(section.modelData.group)
             readonly property alias fields: memberFields
             readonly property alias heading: groupHeading.heading
+            readonly property alias headingRow: groupHeading
 
             // a group whose fields a `when` all hides is not drawn
             visible: section.modelData.members.some(p => !root.hiddenNames.includes(p.name))

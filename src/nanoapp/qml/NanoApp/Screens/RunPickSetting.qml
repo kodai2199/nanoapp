@@ -20,6 +20,11 @@ ColumnLayout {
     readonly property string current: String(item.held ?? "")
     // the most options a choice draws as a segmented row
     readonly property int segments: 4
+    readonly property alias label: settingLabel
+    readonly property alias problemLine: problemLine
+    // the control that takes the value: its text field or box when it has one, else itself
+    readonly property var made: fieldLoader.item
+    readonly property Item input: made ? (made.field ?? made) : null
 
     signal valueEdited(string name, string text)
     signal switchEdited(string name, bool on)
@@ -29,6 +34,7 @@ ColumnLayout {
     Layout.alignment: Qt.AlignTop
 
     AppLabel {
+        id: settingLabel
         objectName: "pickSettingLabel"
         // a switch carries its label itself; the line stays so a switch levels with the fields beside it
         readonly property bool blank: item.spec.kind === "switch"
@@ -39,6 +45,7 @@ ColumnLayout {
         Layout.minimumWidth: 0
     }
     Loader {
+        id: fieldLoader
         sourceComponent: item.spec.kind === "choice" ? (item.spec.choices.length <= item.segments ? segmentedField : choiceField)
             : item.spec.kind === "switch" ? switchField
             : item.spec.kind === "text" ? textField : numberField
@@ -46,6 +53,7 @@ ColumnLayout {
         Layout.minimumWidth: 0
     }
     AppLabel {
+        id: problemLine
         objectName: "pickSettingProblem"
         visible: item.problem !== "" && item.spec.kind !== "number" && item.spec.kind !== "integer" && item.spec.kind !== "text"
         text: item.problem

@@ -24,6 +24,19 @@ AppContentHeader {
     readonly property alias startButton: startButton
     readonly property alias stopButton: stopButton
     readonly property alias goingRow: goingRow
+    readonly property alias stateTag: stateTag
+    readonly property alias startWaitLine: startWaitLine
+    readonly property alias queueNextButton: queueNextButton
+    readonly property alias holdRow: holdRow
+    readonly property alias holdsAfterLine: holdsAfterLine
+    readonly property alias holdAfterButton: holdAfterButton
+    readonly property alias undoHoldButton: undoHoldButton
+    readonly property alias pauseButton: pauseButton
+    readonly property alias stopHint: stopHint
+    readonly property alias pausedLine: pausedLine
+    readonly property alias startLineRow: startLineRow
+    readonly property alias startLine: startLine
+    readonly property alias startAction: lineAction
     signal backRequested
     signal startRequested
     signal startReadyRequested
@@ -39,6 +52,7 @@ AppContentHeader {
     subtitle: root.info.mine && Run.runName !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.runName).arg(Shell.userName).arg(root.projectName)
         : qsTr("%1 · %2").arg(Shell.userName).arg(root.projectName)
     beside: AppTag {
+        id: stateTag
         objectName: "stateTag"
         text: root.info.stateText
         tone: root.info.going ? RunWords.goingTone(Run.state) : root.info.ended ? (root.info.notSafe ? "danger" : RunWords.endingTone(root.info.outcome)) : "accent"
@@ -66,6 +80,7 @@ AppContentHeader {
         }
         // Another experiment runs: Start waits for its end, and this is the way on.
         AppLabel {
+            id: startWaitLine
             objectName: "startWaitLine"
             visible: root.info.elsewhere && root.info.queueable
             text: root.info.queuedHere ? qsTr("Queued: starts when %1 ends").arg(Run.runExperiment)
@@ -99,6 +114,7 @@ AppContentHeader {
             Layout.minimumWidth: implicitWidth // the buttons stay whole
 
             RowLayout {
+                id: holdRow
                 objectName: "holdRow"
                 visible: root.info.holdAfterShown || root.info.holdsAfterShown
                 spacing: Theme.space2
@@ -106,6 +122,7 @@ AppContentHeader {
                 Layout.minimumWidth: implicitWidth
                 
                 AppLabel {
+                    id: holdsAfterLine
                     objectName: "holdsAfterLine"
                     visible: root.info.holdsAfterShown
                     text: Queue.position > 0 ? qsTr("Holds after run %1 of %2").arg(Queue.position).arg(Queue.total) : qsTr("Holds after this run")
@@ -161,6 +178,7 @@ AppContentHeader {
             }
         }
         AppLabel {
+            id: stopHint
             objectName: "stopHint"
             visible: root.showGoing
             text: qsTr("Stop: outputs go to zero")
@@ -172,6 +190,7 @@ AppContentHeader {
             Layout.minimumWidth: 0
         }
         AppLabel {
+            id: pausedLine
             objectName: "pausedLine"
             visible: root.info.runState === "paused" && root.heldRoles.length > 0
             text: RunWords.pausedText(root.heldRoles)
@@ -183,6 +202,7 @@ AppContentHeader {
             Layout.minimumWidth: 0
         }
         RowLayout {
+            id: startLineRow
             objectName: "startLineRow"
             visible: root.info.noteShown
             spacing: Theme.space2
@@ -190,6 +210,7 @@ AppContentHeader {
             Layout.maximumWidth: Theme.cardMinWidth
 
             AppLabel {
+                id: startLine
                 objectName: "startLine"
                 text: root.info.line.text
                 color: Theme.danger

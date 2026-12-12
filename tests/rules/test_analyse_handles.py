@@ -10,17 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness import screen as harness
+from tests.harness.converted import ANALYSE, CHECKED
 
 SCREENS = Path(__file__).resolve().parents[1] / "screens"
-CONVERTED = [
-    "test_analyse_form.py",
-    "test_analyse_form_language.py",
-    "test_analyse_sheet.py",
-    "test_analysis_problems_app.py",
-    "test_analysis_wording_window.py",
-    "test_runs_analysis_parameters.py",
-]
+CONVERTED = ANALYSE
 BY_NAME = {"one", "items", "find", "prop", "named_below", "wait_shown", "open_sheet"}
 
 
@@ -44,23 +37,6 @@ def test_a_converted_analyse_test_looks_up_no_object_name(name: str) -> None:
     assert _by_name_calls(SCREENS / name) == []
 
 
-def test_the_analyse_test_modules_fall_back_to_no_object_name() -> None:
-    harness.FALLBACKS.clear()
-    code = pytest.main(
-        [
-            "-q",
-            "-p",
-            "no:cacheprovider",
-            "-p",
-            "no:xdist",
-            str(SCREENS / "test_analyse_form.py"),
-            str(SCREENS / "test_analyse_sheet.py"),
-        ]
-    )
-    assert code == 0, "the Analyse modules the guard runs fail"
-    found = sorted(
-        path
-        for kind, path in harness.FALLBACKS
-        if kind == "RunsScreen" and path.startswith("analyse")
-    )
-    assert found == [], f"Analyse paths with no declared property: {found}"
+def test_the_analyse_modules_are_checked_for_object_name_fallbacks() -> None:
+    """The runtime half is the autouse fixture `no_object_name_fallback` (`tests/conftest.py`)."""
+    assert all(name in CHECKED for name in CONVERTED), "a listed module is not checked"

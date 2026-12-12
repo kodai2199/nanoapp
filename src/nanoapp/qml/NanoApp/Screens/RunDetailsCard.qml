@@ -31,6 +31,9 @@ AppCard {
     readonly property alias notesSaved: savedLabel
     readonly property alias nameField: nameField
     readonly property alias sampleField: sampleField
+    readonly property alias detailsTitle: titleLabel
+    readonly property alias fieldsCorner: corner
+    readonly property alias folderNoteLine: folderNoteLabel
     signal nameEdited(string text)
     signal sampleEdited(string text)
     signal notesCommitted(string text)
@@ -197,6 +200,7 @@ AppCard {
             Layout.minimumWidth: 0
         }
         AppLabel {
+            id: folderNoteLabel
             objectName: "runFolderNote"
             visible: root.folderNote !== ""
             text: root.folderNote

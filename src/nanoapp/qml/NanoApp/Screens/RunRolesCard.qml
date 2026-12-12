@@ -12,6 +12,7 @@ import NanoApp.Controls
 AppCard {
     id: root
     objectName: "runRolesCard"
+    readonly property alias blocks: blocks
 
     spacing: Theme.space4
     title: qsTr("Channels")
@@ -65,6 +66,7 @@ AppCard {
     visible: root.wanted
 
     Repeater {
+        id: blocks
         model: root.roles
 
         ColumnLayout {
@@ -73,7 +75,13 @@ AppCard {
             required property var modelData
 
             readonly property var role: block.modelData
-            readonly property bool listed: block.role.shape === "list"
+            readonly property string roleName: block.role.name
+        readonly property alias heading: headingLabel
+        readonly property alias pickRows: rowViews
+        readonly property alias listProblem: listProblemLabel
+        readonly property alias addButton: add
+        readonly property alias addReason: addReason
+        readonly property bool listed: block.role.shape === "list"
             readonly property var mine: root.picksOf(block.role)
             readonly property var problem: block.listed ? root.problems[block.role.name] : undefined
             // a list has room while below its largest count (no largest: always)
@@ -87,6 +95,7 @@ AppCard {
             Layout.minimumWidth: 0
 
             AppLabel {
+                id: headingLabel
                 objectName: "roleHeading"
                 visible: block.listed
                 text: ExperimentWords.listHeading(block.role)
@@ -95,6 +104,7 @@ AppCard {
                 Layout.minimumWidth: 0
             }
             Repeater {
+                id: rowViews
                 // one row for each pick of a list; one row, picked or not, for a role of one channel
                 model: block.listed ? block.mine.length : 1
 
@@ -125,6 +135,7 @@ AppCard {
                 }
             }
             AppLabel {
+                id: listProblemLabel
                 objectName: "listProblem"
                 visible: block.problem !== undefined && block.problem.code !== "not-on-bench"
                 text: block.problem !== undefined ? ExperimentWords.roleProblem(block.problem, block.role) : ""
@@ -151,6 +162,7 @@ AppCard {
                 }
             }
             AppLabel {
+                id: addReason
                 objectName: "pickAddReason"
                 visible: block.below && !block.room && !root.locked
                 text: ExperimentWords.noFreeChannel()

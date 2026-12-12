@@ -47,6 +47,12 @@ AppCard {
     readonly property alias copyDetailsButton: copyDetailsButton
     readonly property alias detailsBlock: detailsBlock
     readonly property alias detailsText: detailsText
+    readonly property alias idleTitle: idleTitleLabel
+    readonly property alias idleLine: idleNote
+    readonly property alias runProgress: progressBar
+    readonly property alias exportNoteLine: noteLabel
+    readonly property alias exportNoteShow: noteShow
+    readonly property alias factRows: factRows
     readonly property var chosen: plots[Math.min(currentPlot, plots.length - 1)] ?? null
     readonly property bool isMap: chosen !== null && chosen.kind === "map"
     signal copyDetails
@@ -146,6 +152,7 @@ AppCard {
             Layout.maximumWidth: header.wrapped ? root.width - Theme.space3 * 2 : root.width - Theme.space3 * 2 - header.columnSpacing - header.sideWidth
         }
         AppLabel {
+            id: idleTitleLabel
             objectName: "idleTitle"
             visible: root.idle && root.plots.length <= 1
             text: root.chosen ? root.titleOf(root.chosen) : ""
@@ -215,6 +222,7 @@ AppCard {
         Layout.fillWidth: true
     }
     AppProgress {
+        id: progressBar
         objectName: "runProgress"
         visible: root.going
         leftText: root.progressLeft
@@ -263,6 +271,7 @@ AppCard {
         Layout.bottomMargin: Theme.space3
 
         AppLabel {
+            id: noteLabel
             objectName: "exportNote"
             text: root.noteText
             role: "detail"
@@ -272,6 +281,7 @@ AppCard {
             Layout.minimumWidth: 0
         }
         AppButton {
+            id: noteShow
             objectName: "exportNoteShow"
             text: root.noteAction
             variant: "quiet"
@@ -323,19 +333,24 @@ AppCard {
                 onCountChanged: factList.measure()
             }
             Repeater {
+                id: factRows
                 model: root.detailFacts
                 Row {
                     id: fact
+                    readonly property alias factName: factNameLabel
+                    readonly property alias factValue: factValueLabel
                     required property var modelData
                     width: factList.width
                     spacing: Theme.space3
                     AppLabel {
+                        id: factNameLabel
                         objectName: "detailFactName"
                         width: factList.labelWidth
                         text: RunWords.factLabel(fact.modelData.code)
                         role: "muted"
                     }
                     Text {
+                        id: factValueLabel
                         objectName: "detailFactValue"
                         width: fact.width - factList.labelWidth - fact.spacing
                         text: RunWords.factValue(fact.modelData.code, fact.modelData.value)

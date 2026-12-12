@@ -16,6 +16,11 @@ AppFormDialog {
     readonly property var numeric: root.parameters.filter(item => item.kind === "number" || item.kind === "integer")
     readonly property var choices: root.numeric.map(item => ({ value: item.name, text: item.label }))
     property string parameter: ""
+    readonly property alias parameterBox: parameterBox
+    readonly property alias valuesField: valuesField
+    readonly property alias waitSwitch: waitSwitch
+    readonly property alias previewLine: previewLine
+    readonly property alias holdingLine: holdingLine
     readonly property var preview: Queue.seriesPreview(root.parameter, valuesField.text)
     readonly property bool good: root.parameter !== "" && root.preview.problem !== undefined
         && root.preview.problem.code === undefined && root.preview.count > 0
@@ -61,6 +66,7 @@ AppFormDialog {
         Layout.fillWidth: true
     }
     AppSwitch {
+        id: waitSwitch
         objectName: "seriesWaitBetween"
         label: qsTr("Wait for me between runs")
         checked: root.waitBetween
@@ -68,6 +74,7 @@ AppFormDialog {
         Layout.fillWidth: true
     }
     AppLabel {
+        id: previewLine
         objectName: "seriesPreview"
         text: ExperimentWords.seriesText(root.preview, root.parameters)
         color: root.good ? Theme.textSecondary : valuesField.text === "" ? Theme.textMuted : Theme.danger
@@ -76,6 +83,7 @@ AppFormDialog {
         Layout.minimumWidth: 0
     }
     AppLabel {
+        id: holdingLine
         objectName: "seriesHolding"
         visible: root.waitBetween && root.good && root.preview.count > 1
         text: qsTr("%n runs, holding between them", "", root.preview.count)

@@ -12,19 +12,14 @@ import pytest
 from nanoapp_core import experiments
 from nanoapp_core.errors import BenchRefused, RunRefused
 from nanoapp_core.live.channels import Channels
-from nanoapp_core.runcontrol import Pick, Request
+from nanoapp_core.runcontrol import Pick
 from nanoapp_core.runstate import RunState
 
 from core_support.lend import until
 from core_support.live import WAIT
 from core_support.live_kept import finish, hold_third, lock_rig, result
+from core_support.roles import SWEEP, sweep
 from core_support.runcontrol_rig import tagged
-
-SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
-
-
-def sweep(roles, **values):
-    return Request(SWEEP, {"tau": 0.01, **values}, roles=roles)
 
 
 def run_through_control(b, request):

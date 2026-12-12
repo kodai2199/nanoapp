@@ -10,6 +10,7 @@ from pathlib import Path
 
 from core_support.runner import RunnerRig
 from nanoapp_core import bench, plugins
+from nanoapp_core.runcontrol import Request
 from nanoapp_core.runner import Runner, RunSettings
 
 TESTS = Path(__file__).resolve().parents[1]
@@ -17,6 +18,7 @@ REAL_PLUGINS = TESTS.parents[2] / "plugins"
 TEST_PLUGINS = TESTS / "plugins"
 ENV = {"offline": True, "python": sys.executable}
 WAIT = 20.0
+SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
 
 
@@ -54,3 +56,8 @@ def found(*folders, only=None):
 def lockin_plugins():
     """The test and first-party plugins the lock-in sweep needs."""
     return found(TEST_PLUGINS, REAL_PLUGINS, only=("lockin-sweep", "sim-lock-in"))
+
+
+def sweep(roles=None, **values):
+    """A request for the lock-in sweep, quick enough for a test."""
+    return Request(SWEEP, {"tau": 0.01, **values}, roles=roles)

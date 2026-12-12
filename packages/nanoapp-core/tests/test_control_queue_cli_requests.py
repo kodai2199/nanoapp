@@ -19,12 +19,11 @@ from nanoapp_core.errors import Blocker, RunRefused
 from core_support import live
 from core_support.cli_rig import LOCK_IN_LIMITS, lock_in_bench, save_args
 from core_support.queue_requests import Control, REF, lockin_sweep_spec, request
-from core_support.roles import ENV, REAL_PLUGINS, TEST_PLUGINS
+from core_support.roles import ENV, REAL_PLUGINS, SWEEP, TEST_PLUGINS, sweep
 from core_support.runner import alive
 
 
 FOLDERS = [TEST_PLUGINS, REAL_PLUGINS]
-SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 KEEPS = "keeps:keeps:keeps_gate"
 SRC = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
 OFFERED = {
@@ -54,10 +53,6 @@ def make():
     while any(alive(pid) for pid in pids) and time.monotonic() < deadline:
         time.sleep(0.05)
     assert not [pid for pid in pids if alive(pid)], "a form worker was left"
-
-
-def sweep(roles=None, **values):
-    return Request(SWEEP, {"tau": 0.01, **values}, roles=roles)
 
 
 # 1: one slow start blocks nothing else

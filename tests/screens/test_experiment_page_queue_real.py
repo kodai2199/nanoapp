@@ -154,7 +154,9 @@ def test_a_series_of_three_runs_from_the_queue_on_the_simulated_meter(
         assert keys.shown_items("runQueueButton") == []
 
         # three records in Runs
-        keys.key(Qt.Key.Key_3)
+        # Ctrl+3 works from anywhere, a field included: a plain 3 is a digit typed when the
+        # focus, as the runs end, rests in a parameter's field (it did on the CI runner)
+        keys.ctrl(Qt.Key.Key_3)
         keys.wait(lambda: shown.bridges.shell.section == "runs", "the Runs section")
         keys.wait(lambda: len(keys.shown_items("runRow")) == 3, "three records in Runs")
     finally:

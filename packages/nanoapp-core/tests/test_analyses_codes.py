@@ -1,9 +1,7 @@
 """Why an analysis cannot run: each reason carries a stable `code` and its `facts`, so the app
 words it in its own language; the English sentence stays for the command line."""
 
-import importlib.util
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -12,12 +10,9 @@ from nanoapp_core import analyses, table
 from nanoapp_core.errors import Refused
 from nanoapp_core.plugins import Coded
 
-_spec = importlib.util.spec_from_file_location(
-    "analyses_support", Path(__file__).with_name("analyses_support.py")
-)
-support = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(support)
-block, plugin_of, make_run = support.analysis_block, support.plugin_of, support.make_run
+from core_support import analyses as support
+from core_support.analyses import analysis_block as block, make_run, plugin_of
+
 
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}
 

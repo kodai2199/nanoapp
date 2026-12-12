@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from nanoapp_core import plugins, table
-from nanoapp_core.record import RecordWriter
+from nanoapp_core.record import RECORD_FORMAT, RecordWriter
 from nanoapp_sdk.tooling import manifest
 
 TESTS = Path(__file__).resolve().parents[1]
@@ -93,7 +93,7 @@ def record_of(
     """A record dict as far as `offers` reads one: its columns and who made it (plugin, entry)."""
     plugin, entry = experiment
     record = {
-        "format": 3,
+        "format": RECORD_FORMAT,
         "run": f"r{next(_counter)}",
         "made_by": {"kind": "experiment", "plugin": plugin, "entry": entry},
         "columns": [{"name": n, "unit": u} for n, u in columns.items()],

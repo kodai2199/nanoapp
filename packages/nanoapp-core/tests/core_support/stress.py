@@ -193,7 +193,7 @@ class FakeWorkerProcess:
             if not self._go.wait(0.005):
                 continue  # paused
             if self._stop_asked and not script.ignore_stop:
-                self._report("aborted")
+                self._report("stopped")
                 return
             done += 1
             self._notice("run.points", points=[{"vg": done, "vd": 0.1, "i": 0.0}])

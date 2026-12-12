@@ -172,4 +172,4 @@ def test_ctrl_c_stops_a_slow_analysis(env, runs):
         proc.communicate()
     assert proc.returncode == 130, err
     assert "stopped:" in err
-    assert read_record(result_folder(out)).raw["state"] == "aborted"
+    assert read_record(result_folder(out)).raw["state"] == "stopped"

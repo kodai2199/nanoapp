@@ -58,7 +58,7 @@ def test_a_run_stopped_by_the_user_leaves_the_kept_channel_on(make_rig, tmp_path
     bench = two_rig(make_rig, tmp_path)
     out = run(bench, BOTH, exp("keeps_then_holds"), meanwhile=stop_when_set(tmp_path))
     assert out.result is not None, out.refused
-    assert out.result.state is RunState.ABORTED and out.result.safe
+    assert out.result.state is RunState.STOPPED and out.result.safe
     assert out.result.kept == HELD and gate_at(tmp_path) == 0.5
     assert bench.role("gate").kept == (0.5, "V")
 
@@ -220,7 +220,7 @@ def test_an_instrument_lost_while_making_safe_fails_the_run(make_rig, tmp_path, 
 def test_an_instrument_lost_while_making_safe_fails_a_stopped_run(
     make_rig, tmp_path, run
 ):
-    """The same after a user Stop: FAILED, not ABORTED. The other kept channel stays on."""
+    """The same after a user Stop: FAILED, not STOPPED. The other kept channel stays on."""
     bench = two_rig(make_rig, tmp_path)
     out = run(
         bench,
@@ -234,7 +234,7 @@ def test_an_instrument_lost_while_making_safe_fails_a_stopped_run(
 @pytest.mark.parametrize(
     "experiment, state",
     [
-        ("keeps_both_then_holds", RunState.ABORTED),
+        ("keeps_both_then_holds", RunState.STOPPED),
         ("keeps_both_then_ends", RunState.DONE),
     ],
 )
@@ -253,7 +253,7 @@ def test_a_stop_while_making_safe_does_not_fail_the_run(
 
     monkeypatch.setattr(Runner, "_ask_safe", stopping)
     bench = two_rig(make_rig, tmp_path)
-    meanwhile = stop_when_set(tmp_path) if state is RunState.ABORTED else None
+    meanwhile = stop_when_set(tmp_path) if state is RunState.STOPPED else None
     out = run(bench, BOTH, exp(experiment), meanwhile=meanwhile)
     assert out.result.state is state and out.result.safe
     assert stops and not any(stops)

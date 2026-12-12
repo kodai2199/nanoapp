@@ -28,16 +28,16 @@ class RunState(enum.Enum):
     STOPPING = "stopping"
     MAKING_SAFE = "making safe"
     DONE = "done"
-    ABORTED = "aborted"
+    STOPPED = "stopped"
     FAILED = "failed"
 
 
-FINAL = frozenset({RunState.DONE, RunState.ABORTED, RunState.FAILED})
+FINAL = frozenset({RunState.DONE, RunState.STOPPED, RunState.FAILED})
 
 _LIVE = (RunState.STARTING, RunState.RUNNING, RunState.PAUSED, RunState.STOPPING)
 _OUTCOMES = {
     "done": RunState.DONE,
-    "aborted": RunState.ABORTED,
+    "stopped": RunState.STOPPED,
     "failed": RunState.FAILED,
 }
 
@@ -85,7 +85,7 @@ class RunResult:
 
 
 class Phase(enum.Enum):
-    """Where the slot is. The run's own `RunState` is finer (it keeps DONE, ABORTED, FAILED)."""
+    """Where the slot is. The run's own `RunState` is finer (it keeps DONE, STOPPED, FAILED)."""
 
     IDLE = "idle"  # no run is going; a last one may be on show
     CHECKING = "checking"  # a start is in its checks; the run does not exist yet
@@ -120,7 +120,7 @@ class Cond(enum.Enum):
 class Claim:
     """Who ended the body, and how: the one claim a run has."""
 
-    outcome: str  # "done", "aborted", "failed" or "crashed"
+    outcome: str  # "done", "stopped", "failed" or "crashed"
     error: str | None = None
     detail: Mapping | None = None
     abandon: bool = (
@@ -432,7 +432,7 @@ class Wait(Event):
 @dataclass(frozen=True)
 class WorkerReportedEnd(Event):
     run: str
-    state: str  # what the experiment said: "done", "aborted" or "failed"
+    state: str  # what the experiment said: "done", "stopped" or "failed"
     error: str | None = None
     detail: Mapping | None = None
     started: bool = True
@@ -471,7 +471,7 @@ class Observed(Event):
 @dataclass(frozen=True)
 class BodyEnded(Event):
     run: str
-    outcome: str  # "done", "aborted", "failed" or "crashed"
+    outcome: str  # "done", "stopped", "failed" or "crashed"
     error: str | None = None
     ticket: object = None
 
@@ -895,7 +895,7 @@ def _end_body(
 ) -> Out:
     """The body is over: MAKING_SAFE, with `Finish` when somebody claimed the ending."""
     if outcome == "crashed":
-        final = RunState.ABORTED if run.stop_asked else RunState.FAILED
+        final = RunState.STOPPED if run.stop_asked else RunState.FAILED
     else:
         final = _OUTCOMES[outcome]
     moved = replace(
@@ -944,7 +944,7 @@ def _start_failed(machine: Machine, event: StartFailed) -> Out:
         return new, effects + _answer(event, True)
     run = slot.run
     if slot.phase in _LIVE_PHASES and event.armed and event.run in (None, run.id):
-        outcome = "aborted" if event.kind in ("stopped", "interrupted") else "failed"
+        outcome = "stopped" if event.kind in ("stopped", "interrupted") else "failed"
         claim = Claim(outcome, event.reason, None, abandon=True)
         return _end_body(machine, run, outcome, event.reason, claim, event)
     return _quiet(machine, event)
@@ -1414,7 +1414,7 @@ def _hold_for(result: RunResult | None) -> tuple[str, tuple] | None:
         return "not-safe", tuple(result.not_safe)
     if result.state is RunState.DONE:
         return None
-    if result.state is RunState.ABORTED:
+    if result.state is RunState.STOPPED:
         return "stopped", ()
     return "failed", (str(result.error or "The run failed."),)
 

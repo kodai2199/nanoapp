@@ -137,7 +137,7 @@ def test_stop_during_a_slow_run(make, tmp_path):
     assert rig.runner.stop() is True
     result = rig.finish()
     directory = tmp_path / "m"
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     assert filemeter.last(directory) == {"a": 0.0, "b": 0.0}
     assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
     assert 1 <= len(rig.points()) < 21
@@ -156,7 +156,7 @@ def test_a_run_that_swallows_errors_still_stops(make, tmp_path):
     rig.wait_event("points")
     assert rig.runner.stop() is True
     result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
 
 
@@ -200,7 +200,7 @@ def test_stop_while_paused(make, tmp_path):
     rig.wait_event("held", held=True)
     assert rig.runner.stop() is True
     result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
 
 
@@ -234,7 +234,7 @@ def test_an_experiment_that_ignores_stop_is_killed(make, tmp_path):
     assert rig.runner.stop() is True
     result = rig.finish(WAIT)
     assert time.monotonic() - started < 8
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
     (pid,) = rig.experiment_pids()
     deadline = time.monotonic() + WAIT
@@ -458,7 +458,7 @@ def test_a_notice_of_another_run_makes_no_event(make):
     assert "foreign" not in rig.logs()
     assert rig.points() == [{"vg": 0.0}]
     assert rig.runner.stop() is True
-    assert rig.finish().state is RunState.ABORTED
+    assert rig.finish().state is RunState.STOPPED
 
 
 def test_callbacks_that_raise_change_nothing(make, tmp_path):
@@ -489,7 +489,7 @@ def test_stop_may_be_called_from_an_event(make, tmp_path):
     holder.append(rig)
     rig.runner.start(exp("sweep"), {"stop": 20, "step": 1})
     result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
 
 
 def test_close_ends_an_active_run_safely_and_twice_is_fine(make, tmp_path):
@@ -498,7 +498,7 @@ def test_close_ends_an_active_run_safely_and_twice_is_fine(make, tmp_path):
     rig.wait_for(lambda events: rig.count_points() >= 1)
     rig.runner.close()
     rig.runner.close()
-    assert rig.states()[-1] == "aborted"
+    assert rig.states()[-1] == "stopped"
     assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
     with pytest.raises(Refused):
         rig.runner.start(exp("sweep"))

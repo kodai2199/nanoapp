@@ -184,7 +184,7 @@ def test_close_merges_ending_and_counts_points(tmp_path):
 
 def test_close_keeps_a_given_ended(tmp_path):
     w = RecordWriter(tmp_path, BASE)
-    rec = w.close(state="aborted", ended="2026-01-01T00:00:00.000+00:00")
+    rec = w.close(state="stopped", ended="2026-01-01T00:00:00.000+00:00")
     assert rec["ended"] == "2026-01-01T00:00:00.000+00:00"
 
 

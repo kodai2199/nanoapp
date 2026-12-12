@@ -94,11 +94,11 @@ def test_a_ctrl_c_inside_the_claim_cannot_leave_a_run_without_a_finisher(
     set_on_main(monkeypatch, attr)  # the second lands inside the claim
     runner.start(exp("sweep"), LONG, save=save_to(tmp_path))
     result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe and not result.not_safe
+    assert result.state is RunState.STOPPED and result.safe and not result.not_safe
     assert filemeter.last(directory) == ZERO
     assert calls == ONCE
     assert_no_experiment(rig)
-    assert table.open_run(result.folder).record["state"] == "aborted"
+    assert table.open_run(result.folder).record["state"] == "stopped"
 
 
 # 2. a run stays the current run until its finisher has ended
@@ -240,7 +240,7 @@ def test_an_error_in_any_step_of_the_ending_does_not_skip_safe_or_the_close(
     # the ending reached its last step: `finished` was set
     assert fired, "the injected error was never reached"
     assert calls == ONCE
-    assert result.state in (state, RunState.ABORTED)
+    assert result.state in (state, RunState.STOPPED)
     assert result.safe and not result.not_safe
     assert "injected" in (result.error or "") or step in ("made_safe", "close_record")
     assert filemeter.last(tmp_path / "m") == ZERO
@@ -305,7 +305,7 @@ def test_a_stop_during_a_slow_environment_build_still_stops_the_experiment(
     monkeypatch.setattr(runner_module.Runner, "_signal", lambda self, run, method: None)
     runner.start(exp("ignores_stop"))
     result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     assert "did not stop within" in (result.error or "")
     assert_no_experiment(rig)
 
@@ -328,7 +328,7 @@ def test_a_crash_of_an_experiment_that_was_not_stopped_is_not_blamed_on_the_grac
     monkeypatch.setattr(runner_module.environments, "ensure", ensure)
     runner.start(exp("sweep"), LONG)
     result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     assert "did not stop within" not in (result.error or "")
 
 
@@ -399,7 +399,7 @@ def test_close_during_a_run_ends_two_instruments_safe_exactly_once(make, tmp_pat
     rig, calls = two_long(make, tmp_path)
     rig.runner.close()
     result = rig.runner.wait(0.1)
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     assert calls == ENDS
     assert filemeter.last(tmp_path / "m") == ZERO
     assert filemeter.last(tmp_path / "n") == ZERO
@@ -421,7 +421,7 @@ def test_two_stops_from_two_threads_stop_once(make, tmp_path):
         thread.join(WAIT)
     result = rig.finish()
     assert sorted(answers) == [False, True]
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     assert calls == ENDS
 
 
@@ -445,7 +445,7 @@ def test_a_stop_racing_the_normal_end_still_ends_once_and_safe(make, tmp_path):
     finally:
         done.set()
         thread.join(WAIT)
-    assert result.state in (RunState.DONE, RunState.ABORTED) and result.safe
+    assert result.state in (RunState.DONE, RunState.STOPPED) and result.safe
     assert calls == ONCE
     assert filemeter.last(tmp_path / "m") == ZERO
     assert table.open_run(result.folder).record["state"] == result.state.value

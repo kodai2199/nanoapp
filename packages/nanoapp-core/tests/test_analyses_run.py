@@ -7,7 +7,7 @@ import pytest
 
 from nanoapp_core import analyses, samples, table
 from nanoapp_core.datafolder import DataFolder
-from nanoapp_core.record import Inputs, read_record
+from nanoapp_core.record import RECORD_FORMAT, Inputs, read_record
 from nanoapp_core.runner import RunSettings
 from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
@@ -39,7 +39,11 @@ def test_the_analysis_runs_and_leaves_a_record_whose_source_is_the_runs(
 
     record = read_record(folder)
     raw = record.raw
-    assert raw["format"] == 3 and raw["state"] == "done" and raw["error"] is None
+    assert (
+        raw["format"] == RECORD_FORMAT
+        and raw["state"] == "done"
+        and raw["error"] is None
+    )
     assert raw["made_by"]["kind"] == "analysis"
     assert (raw["made_by"]["plugin"], raw["made_by"]["entry"]) == (
         "means",
@@ -205,15 +209,15 @@ def test_an_analysis_whose_process_dies_ends_failed_and_leaves_no_worker(rig, ru
     # the fixture checks that no worker process is left
 
 
-def test_stop_ends_a_slow_analysis_aborted_with_what_it_had(rig, runs):
+def test_stop_ends_a_slow_analysis_stopped_with_what_it_had(rig, runs):
     r = rig()
     analyses.run_analysis(r.runner, "means:means:slow", list(runs))
     assert r.wait_for(lambda events: any(e.kind == "points" for e in events))
     assert r.runner.stop() is True
     result = r.finish()
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     stored = table.open_run(result.folder)
-    assert stored.record["state"] == "aborted"
+    assert stored.record["state"] == "stopped"
     assert 1 <= stored.table().num_rows < 10_000
     assert r.runner.stop() is False
 
@@ -224,7 +228,7 @@ def test_closing_the_runner_stops_a_running_analysis_and_leaves_no_worker(rig, r
     assert r.wait_for(lambda events: any(e.kind == "points" for e in events))
     r.runner.close()
     result = r.runner.wait(0)
-    assert result is not None and result.state is RunState.ABORTED
+    assert result is not None and result.state is RunState.STOPPED
 
 
 def test_a_second_analysis_while_one_runs_is_refused(rig, runs):

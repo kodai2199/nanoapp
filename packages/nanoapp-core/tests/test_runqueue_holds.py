@@ -202,7 +202,7 @@ def test_run_with_a_hold_at_the_top_removes_it_and_starts(fake, made, how):
         assert kinds(queue) == ["hold", "run"]
     else:
         queue.run()
-        fake.end(RunState.FAILED if how == "failed" else RunState.ABORTED, "x")
+        fake.end(RunState.FAILED if how == "failed" else RunState.STOPPED, "x")
         assert queue.view().held is not None
         queue.hold_after(True)
         assert kinds(queue) == ["hold", "run"]

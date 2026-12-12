@@ -94,7 +94,7 @@ def test_stop_from_a_callback_on_the_lane_stops_the_run(make, tmp_path, monkeypa
     result = rig.finish()
     assert lane.errors == [] and lane.answers == [True]
     assert lane.threads[0] is not threading.main_thread()
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
 
 
 def test_pause_and_resume_from_callbacks_on_the_lane_do_not_raise(

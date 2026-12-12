@@ -55,7 +55,7 @@ PROGRAM = "python -m nanoapp_core"
 _DEFAULT_PLUGINS = "plugins"
 _EXIT_USAGE = 2
 _EXIT_NOT_SAFE = 3
-_EXIT_ABORTED = 130
+_EXIT_STOPPED = 130
 
 
 def main(argv=None) -> int:
@@ -139,7 +139,7 @@ def main(argv=None) -> int:
         print(f"error: {_one_line(error)}", file=sys.stderr)
         return _EXIT_USAGE if isinstance(error, _Usage) else 1
     except KeyboardInterrupt:
-        return _EXIT_ABORTED
+        return _EXIT_STOPPED
 
 
 def _parser() -> _Parser:
@@ -730,7 +730,7 @@ def _run(
                         file=sys.stderr,
                         flush=True,
                     )
-                    return _EXIT_ABORTED
+                    return _EXIT_STOPPED
                 result = _wait(runner)
             except KeyboardInterrupt:  # the third Ctrl+C: the user gave up waiting
                 gave_up = True
@@ -740,7 +740,7 @@ def _run(
                     file=sys.stderr,
                     flush=True,
                 )
-                return _EXIT_ABORTED
+                return _EXIT_STOPPED
         runner.close()  # also delivers the events still queued, rows included
         printer.show_header()
         code = _report(result, printer.rows)
@@ -836,7 +836,7 @@ def _start_refused(error: Refused) -> int:
     """Say how a start that was refused ended, and what is known of the instruments."""
     if isinstance(error, StoppedBeforeStart):
         print("stopped before the run started", file=sys.stderr, flush=True)
-        return _EXIT_ABORTED
+        return _EXIT_STOPPED
     print(f"error: {_one_line(error)}", file=sys.stderr, flush=True)
     result = error.run_result
     if error.not_safe_unknown:
@@ -883,7 +883,7 @@ def _report(result: RunResult, rows: int) -> int:
     state = result.state
     if state is RunState.DONE:
         text = f"done: {rows} points"
-    elif state is RunState.ABORTED:
+    elif state is RunState.STOPPED:
         text = f"stopped: {rows} points"
         if safe:
             text += "; the instruments are at their safe state"
@@ -898,7 +898,7 @@ def _report(result: RunResult, rows: int) -> int:
         return _EXIT_NOT_SAFE
     if state is RunState.DONE:
         return 0
-    return _EXIT_ABORTED if state is RunState.ABORTED else 1
+    return _EXIT_STOPPED if state is RunState.STOPPED else 1
 
 
 # analyse
@@ -944,7 +944,7 @@ def _analyse(folders, analysis, run_folders, assignments, maps, name) -> int:
                     file=sys.stderr,
                     flush=True,
                 )
-                return _EXIT_ABORTED
+                return _EXIT_STOPPED
             result = _wait(runner)
         runner.close()  # also delivers events still queued, rows included
         printer.show_header()

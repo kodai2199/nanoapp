@@ -174,7 +174,7 @@ def test_elapsed_stops_at_the_ending_and_remaining_comes_from_the_rate(control):
     ended = b.rc.view().elapsed
     assert ended == 7.0
     b.clock.now = 500.0
-    assert b.rc.view().elapsed == ended and b.rc.view().state == "aborted"
+    assert b.rc.view().elapsed == ended and b.rc.view().state == "stopped"
     b.settled()
 
 
@@ -213,7 +213,7 @@ def end_stop(b):
     b.rc.start(long_run())
     b.voltage()
     assert b.rc.stop()
-    return RunState.ABORTED
+    return RunState.STOPPED
 
 
 def end_stop_paused(b):
@@ -222,7 +222,7 @@ def end_stop_paused(b):
     b.rc.pause()
     b.wait_view(lambda v: v.state == "paused", "paused")
     assert b.rc.stop()
-    return RunState.ABORTED
+    return RunState.STOPPED
 
 
 def end_raises(b):
@@ -234,7 +234,7 @@ def end_close(b):
     b.rc.start(long_run())
     b.voltage()
     b.rc.close()
-    return RunState.ABORTED
+    return RunState.STOPPED
 
 
 def end_experiment_killed(b):
@@ -451,7 +451,7 @@ def test_a_hold_lost_in_the_middle_is_said_and_the_run_goes_on(control):
     assert "the helper ended" in view.awake and view.state in ("running", "paused")
     assert b.rc.stop()
     result = b.rc.wait(WAIT)
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     b.settled()
     assert sum("the helper ended" in line for line in lines_of(result.folder)) == 1
 
@@ -463,7 +463,7 @@ def test_a_sleep_is_one_warning_line_in_the_run_and_changes_nothing(control):
     assert b.rc.view().state == "running" and b.rc.view().awake is None
     assert b.rc.stop()
     result = b.rc.wait(WAIT)
-    assert result.state is RunState.ABORTED
+    assert result.state is RunState.STOPPED
     b.settled()
     mine = [m for m in lines_of(result.folder) if "slept" in m]
     assert mine == ["This PC slept for 12 min during this run"]
@@ -491,7 +491,7 @@ def test_notes_are_changed_during_a_run_and_after_it(control):
         lambda: read_json(folder / "run.json")["notes"] == "after",
         "the notes on disk",
     )
-    assert read_json(folder / "run.json")["state"] == "aborted"
+    assert read_json(folder / "run.json")["state"] == "stopped"
 
 
 def test_notes_with_no_run_are_refused(control):
@@ -635,7 +635,7 @@ def test_close_during_a_run_ends_it_safely_and_is_idempotent(control):
     b.rc.close()
     b.rc.close()
     result = b.rc.wait(0)
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     b.settled()
     with pytest.raises(RunRefused):
         b.rc.start(tagged())

@@ -1560,7 +1560,7 @@ class RunControl:
             else:
                 go.rate.resume()
             facts["remaining"] = go.rate.remaining()
-            if state in ("done", "aborted", "failed"):
+            if state in ("done", "stopped", "failed"):
                 facts["t_end"] = (
                     shown.t_end if shown.t_end is not None else self._clock()
                 )

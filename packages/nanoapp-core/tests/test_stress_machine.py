@@ -683,7 +683,7 @@ def test_a_listener_start_that_took_the_slot_keeps_the_control_open_for_its_endi
     settled(one)
 
 
-def test_an_aborted_start_that_is_the_last_step_winds_up_after_a_late_close(
+def test_a_stopped_start_that_is_the_last_step_winds_up_after_a_late_close(
     tmp_path, monkeypatch
 ):
     """Review of the queue: a start refused after it took the slot (nothing lent) frees the

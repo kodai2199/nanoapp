@@ -15,7 +15,7 @@ from typing import IO
 
 from nanoapp_core.jsonio import read_json, write_json
 
-RECORD_FORMAT = 3
+RECORD_FORMAT = 4
 SETTINGS_FORMAT = 1  # settings.json files, which are not records
 RUN_FILE = "run.json"
 JOURNAL = "points.jsonl"
@@ -196,9 +196,9 @@ def bench_changed(record: Mapping, **fields: object) -> dict:
 
 @dataclass(frozen=True)
 class Record:
-    """A run's record, in format 3. The common part is read the same
+    """A run's record, in format 4. The common part is read the same
     way for every kind; `source` is a `BenchSnapshot` or an `Inputs` and only the few places that
-    show it should ask. `raw` is the format-3 dict, to write back or to read other keys."""
+    show it should ask. `raw` is the format-4 dict, to write back or to read other keys."""
 
     raw: dict
     source: BenchSnapshot | Inputs
@@ -275,14 +275,14 @@ def check_format(data: Mapping) -> None:
 
 def read_record(source: Path | str | Mapping) -> Record:
     """The record in a run folder, or an already read `run.json` dict.
-    ValueError if it is not a JSON object; RecordFormatError if its format is not 3."""
+    ValueError if it is not a JSON object; RecordFormatError if its format is not 4."""
     data = source if isinstance(source, Mapping) else read_json(Path(source) / RUN_FILE)
     if not isinstance(data, Mapping):
         raise ValueError("not a JSON object")
     check_format(data)
     raw = dict(data)
     block = raw.get("source")
-    # format 3 carries one source block, in full: the bench, or the runs an analysis read
+    # format 4 carries one source block, in full: the bench, or the runs an analysis read
     if (
         not isinstance(block, Mapping)
         or ("bench" in block) == ("inputs" in block)

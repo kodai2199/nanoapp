@@ -167,7 +167,7 @@ def test_a_stop_arriving_while_the_start_answers_busy_holds_stopped():
     q.add(sweep(vds=0.1))
     q.add(sweep(vds=0.2))
     q.run()
-    c.trigger = RunState.ABORTED
+    c.trigger = RunState.STOPPED
     q.run()
     view = q.view()
     assert view.held == ("stopped", ()) and not view.on

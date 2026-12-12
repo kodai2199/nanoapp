@@ -75,11 +75,11 @@ TABLE = {
         "made_safe": S.DONE,  # with the body's outcome "done" and nothing unsafe
     },
     S.DONE: {a: RAISES for a in ACTIONS} | {"stop": NOOP},
-    S.ABORTED: {a: RAISES for a in ACTIONS} | {"stop": NOOP},
+    S.STOPPED: {a: RAISES for a in ACTIONS} | {"stop": NOOP},
     S.FAILED: {a: RAISES for a in ACTIONS} | {"stop": NOOP},
 }
 
-FINAL_OF = {"done": S.DONE, "aborted": S.ABORTED, "failed": S.FAILED}
+FINAL_OF = {"done": S.DONE, "stopped": S.STOPPED, "failed": S.FAILED}
 TICKET = object()
 
 
@@ -151,9 +151,9 @@ def drive(m: Drive, target: RunState) -> None:
 
 def machine_in(state: RunState) -> tuple[Drive, list[Change]]:
     m, changes = make()
-    if state is S.ABORTED:
+    if state is S.STOPPED:
         m.started()
-        m.body_ended("aborted")
+        m.body_ended("stopped")
         m.made_safe()
     elif state is S.FAILED:
         m.started()
@@ -227,7 +227,7 @@ def test_unknown_outcome_is_a_value_error():
 
 
 @pytest.mark.parametrize("stopped", [False, True])
-@pytest.mark.parametrize("outcome", ["done", "aborted", "failed", "crashed"])
+@pytest.mark.parametrize("outcome", ["done", "stopped", "failed", "crashed"])
 def test_outcomes_with_and_without_stop(outcome, stopped):
     m, changes = make()
     m.started()
@@ -238,7 +238,7 @@ def test_outcomes_with_and_without_stop(outcome, stopped):
     assert changes[-1].error == "err"
     m.made_safe()
     if outcome == "crashed":
-        expected = S.ABORTED if stopped else S.FAILED
+        expected = S.STOPPED if stopped else S.FAILED
     else:
         expected = FINAL_OF[outcome]
     final = changes[-1]
@@ -250,7 +250,7 @@ def test_outcomes_with_and_without_stop(outcome, stopped):
     assert m.state in FINAL
 
 
-@pytest.mark.parametrize("outcome", ["done", "aborted", "failed", "crashed"])
+@pytest.mark.parametrize("outcome", ["done", "stopped", "failed", "crashed"])
 def test_not_safe_forces_failed(outcome):
     m, changes = make()
     m.started()
@@ -291,7 +291,7 @@ def test_story_pause_resume_stop_while_paused():
     m.resume()
     m.pause()
     assert m.stop() is True
-    m.body_ended("aborted")
+    m.body_ended("stopped")
     m.made_safe()
     assert [(c.old, c.new) for c in changes] == [
         (None, S.STARTING),
@@ -301,7 +301,7 @@ def test_story_pause_resume_stop_while_paused():
         (S.RUNNING, S.PAUSED),
         (S.PAUSED, S.STOPPING),
         (S.STOPPING, S.MAKING_SAFE),
-        (S.MAKING_SAFE, S.ABORTED),
+        (S.MAKING_SAFE, S.STOPPED),
     ]
     assert changes[-1].safe is True
 
@@ -317,7 +317,7 @@ def test_story_crash_while_stopping():
         Change("r1", S.STARTING, S.RUNNING),
         Change("r1", S.RUNNING, S.STOPPING),
         Change("r1", S.STOPPING, S.MAKING_SAFE, error="Traceback"),
-        Change("r1", S.MAKING_SAFE, S.ABORTED, error="Traceback", safe=True),
+        Change("r1", S.MAKING_SAFE, S.STOPPED, error="Traceback", safe=True),
     ]
 
 
@@ -340,11 +340,11 @@ def test_the_same_event_twice_changes_once():
     assert m.state is S.STOPPING
 
 
-@pytest.mark.parametrize("stopped, final", [(True, S.ABORTED), (False, S.FAILED)])
+@pytest.mark.parametrize("stopped, final", [(True, S.STOPPED), (False, S.FAILED)])
 def test_a_crash_after_stop_ends_the_run_stopped_and_a_crash_alone_failed(
     stopped, final
 ):
-    """What decides whether kept channels stay on (they do only after DONE or ABORTED)."""
+    """What decides whether kept channels stay on (they do only after DONE or STOPPED)."""
     m, _ = make()
     m.started()
     if stopped:

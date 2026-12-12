@@ -1,8 +1,8 @@
 """A Stop or a Ctrl+C that comes while start() is still running ends the run safely.
 
 Every moment after the instruments' run began counts, including the ones before start() has
-returned: the experiment may already be setting voltages. The run then ends "aborted", with the
-outputs back at zero and the record closed as aborted. Before anything began, nothing is touched.
+returned: the experiment may already be setting voltages. The run then ends "stopped", with the
+outputs back at zero and the record closed as stopped. Before anything began, nothing is touched.
 """
 
 import threading
@@ -66,7 +66,7 @@ def interrupt(runner, how):
 
 @pytest.mark.parametrize("where", ["ensure", "started"])
 @pytest.mark.parametrize("how", ["stop", "ctrl_c", "both"])
-def test_a_stop_while_start_runs_ends_aborted_at_zero_volts(
+def test_a_stop_while_start_runs_ends_stopped_at_zero_volts(
     make, tmp_path, monkeypatch, where, how
 ):
     # "ensure": the instruments began, the experiment's process is not there yet.
@@ -100,14 +100,14 @@ def test_a_stop_while_start_runs_ends_aborted_at_zero_volts(
     runner.start(exp("sweep"), {"stop": 20, "step": 1}, save=save)
     result = rig.finish()
 
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     assert not result.not_safe
     assert filemeter.last(directory) == {"a": 0.0, "b": 0.0}
     assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
-    assert rig.states()[-1] == "aborted"
+    assert rig.states()[-1] == "stopped"
     assert result.folder is not None
     stored = table.open_run(result.folder)
-    assert stored.record["state"] == "aborted"
+    assert stored.record["state"] == "stopped"
     assert not stored.interrupted_now
     # exactly one safe path: every call once, in order, and the experiment's process is gone
     # an experiment that never started has nothing to make safe: only its `run.end`
@@ -181,10 +181,10 @@ def test_a_second_ctrl_c_inside_the_safe_path_still_ends_safe(
         exp("sweep"), {"stop": 20, "step": 1}, save=save
     )  # the run exists: no raise
     result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe and not result.not_safe
+    assert result.state is RunState.STOPPED and result.safe and not result.not_safe
     assert filemeter.last(directory) == ZERO
     assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
-    assert table.open_run(result.folder).record["state"] == "aborted"
+    assert table.open_run(result.folder).record["state"] == "stopped"
     assert runner._starting is False
 
 
@@ -211,7 +211,7 @@ def test_a_ctrl_c_just_after_begin_returns_ends_safe_and_a_second_is_held(
     interrupt_in(monkeypatch, *site)
     runner.start(exp("sweep"), {"stop": 20, "step": 1})
     result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     assert filemeter.last(directory) == ZERO
     assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
     assert runner._starting is False
@@ -243,7 +243,7 @@ def test_a_ctrl_c_between_two_begins_makes_only_the_first_safe(
     fail_limits_of_n(monkeypatch, tmp_path, rig.runner, KeyboardInterrupt())
     rig.runner.start(exp("sweep"))  # the run exists (m began): Ctrl+C is Stop
     result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     assert not result.not_safe
     assert calls == [("m", "run.begin"), ("m", "run.end")]  # never started: no `safe`
     assert filemeter.voltages(tmp_path / "n") == []
@@ -309,7 +309,7 @@ def test_a_ctrl_c_during_the_second_begin_ends_both_runs_without_safe_or_blame(
     )
     rig.runner.start(exp("sweep"))
     result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe and not result.not_safe
+    assert result.state is RunState.STOPPED and result.safe and not result.not_safe
     assert calls == [
         ("m", "run.begin"),
         ("n", "run.begin"),
@@ -447,6 +447,6 @@ def test_a_stop_during_the_checks_ends_the_start_before_anything_is_touched(
     assert [pid for pid_name, pid in rig.pids if pid_name == "experiment"] == []
     assert runner._starting is False and runner._run is None
     assert runner.stop() is False  # and a Stop with nothing to stop says so
-    assert table.open_run(runner.run_folder()).record["state"] == "aborted"
+    assert table.open_run(runner.run_folder()).record["state"] == "stopped"
     monkeypatch.undo()
     assert rig.run(exp("sweep")).state is RunState.DONE  # the flag does not outlive it

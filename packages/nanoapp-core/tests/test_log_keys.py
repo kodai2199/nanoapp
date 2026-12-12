@@ -243,7 +243,7 @@ def test_an_experiment_killed_after_the_grace_logs_the_overdue_key(make, tmp_pat
     rig.wait_event("points")
     assert rig.runner.stop() is True
     result = rig.finish(WAIT)
-    assert result.state is RunState.ABORTED
+    assert result.state is RunState.STOPPED
     stored = saved(rig, result)
     (line,) = of_run(stored)["stop-overdue"]
     assert line["args"] == {"seconds": 0.5}

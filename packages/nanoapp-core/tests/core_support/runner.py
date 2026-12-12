@@ -129,7 +129,7 @@ class RunnerRig:
         def final(events):
             return any(
                 e.kind == "run"
-                and e.data["state"] in ("done", "aborted", "failed")
+                and e.data["state"] in ("done", "stopped", "failed")
                 and (run is None or e.run == run)
                 for e in events
             )

@@ -82,7 +82,7 @@ def test_a_stop_is_never_lost(control, monkeypatch, where):
     if where in ("before-start", "after-start"):
         b.rc.start(endless())
         result = b.rc.wait(WAIT)
-        assert result is not None and result.state is RunState.ABORTED and result.safe
+        assert result is not None and result.state is RunState.STOPPED and result.safe
         b.settled()
         assert b.spy.given == [result]
         return
@@ -103,7 +103,7 @@ def test_the_loan_is_back_before_a_slow_on_change_is_asked(control):
     gate = threading.Event()
 
     def slow():
-        if b.rc.view().state in ("done", "aborted", "failed"):
+        if b.rc.view().state in ("done", "stopped", "failed"):
             gate.wait(WAIT)
 
     b.rc._on_change = slow
@@ -230,10 +230,10 @@ def test_an_exception_after_runner_start_stops_the_run_and_the_runner_ends_it(
     with pytest.raises(RuntimeError):
         b.rc.start(endless())
     result = b.rc.wait(WAIT)
-    assert result is not None and result.state is RunState.ABORTED and result.safe
+    assert result is not None and result.state is RunState.STOPPED and result.safe
     b.settled()
     assert b.spy.given == [result]  # the real result, never "nothing began"
-    assert b.rc.view().state == "aborted"
+    assert b.rc.view().state == "stopped"
 
 
 def test_a_finishing_thread_that_cannot_start_is_replaced_by_the_caller(
@@ -248,7 +248,7 @@ def test_a_finishing_thread_that_cannot_start_is_replaced_by_the_caller(
     with pytest.raises(RuntimeError):
         b.rc.start(endless())
     result = b.rc.wait(0)  # the caller waited for the ending itself
-    assert result is not None and result.state is RunState.ABORTED
+    assert result is not None and result.state is RunState.STOPPED
     b.settled()
     assert b.spy.given == [result]
 
@@ -320,7 +320,7 @@ def test_begin_close_returns_at_once_and_close_waits_only_as_long_as_it_is_told(
         b.rc.start(tagged())
     stuck.set()
     assert b.rc.close(WAIT) is True and b.rc.close() is True
-    assert b.rc.view().state == "aborted" and not b.rc.view().busy
+    assert b.rc.view().state == "stopped" and not b.rc.view().busy
     assert b.spy.reclaims == []
     b.settled()
 
@@ -405,7 +405,7 @@ def test_the_runners_notes_are_refused_when_the_record_cannot_take_them(control)
     b.rc.start(endless())
     b.voltage()
     runner = b.rc._go.runner
-    runner._run.writer.close(state="aborted")  # the record closes behind its back
+    runner._run.writer.close(state="stopped")  # the record closes behind its back
     with pytest.raises(Refused):
         runner.set_notes("would be lost")
     assert b.rc.stop()

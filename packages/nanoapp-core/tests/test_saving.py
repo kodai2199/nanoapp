@@ -154,17 +154,18 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
 # B. every other ending
 
 
-def test_a_stopped_run_is_saved_as_aborted(make, tmp_path):
+def test_a_stopped_run_is_saved_as_stopped(make, tmp_path):
     rig = slow_rig(make, tmp_path)
     start_slow(rig, save=target(tmp_path))
     assert rig.runner.stop() is True
     result = rig.finish()
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     run = saved(rig, result)
     assert run.record["source"]["bench"]["safe"] is True and run.record["error"] is None
+    assert run.record["state"] == "stopped" and run.record["format"] == RECORD_FORMAT
     assert run.table().to_pylist() == emitted(rig)
     assert 1 <= run.record["points"] < 21
-    assert "State: stopping" in lines(run) and "State: aborted" in lines(run)
+    assert "State: stopping" in lines(run) and "State: stopped" in lines(run)
     assert filemeter.last(tmp_path / "m") == ZERO
 
 

@@ -377,7 +377,7 @@ def test_events_after_the_final_state_change_nothing_and_points_come_from_the_re
     control._show(go)
     heard = []
     control._on_points = lambda run, points: heard.append(len(points))
-    result = RunResult("r", RunState.ABORTED, None, None, True, (), tmp_path)
+    result = RunResult("r", RunState.STOPPED, None, None, True, (), tmp_path)
 
     def tell(kind, **data):
         control._on_event(go, Event(kind, "r", data))
@@ -386,13 +386,13 @@ def test_events_after_the_final_state_change_nothing_and_points_come_from_the_re
     assert control.view().points == 3
     control._end(go, result, None)
     view = control.view()
-    assert (view.state, view.points, view.busy) == ("aborted", 7, False)
+    assert (view.state, view.points, view.busy) == ("stopped", 7, False)
     tell("run", state="making safe", safe=False, not_safe=["x"])
     tell("points", points=[{}, {}])
     tell("progress", done=1, total=2)
     after = control.view()
     assert (after.state, after.points, after.safe, after.done) == (
-        "aborted",
+        "stopped",
         7,
         True,
         None,

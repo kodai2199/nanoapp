@@ -145,6 +145,15 @@ def walk(
     raise AssertionError("unreachable")
 
 
+def elided_texts(root: Any) -> list[str]:
+    """The text of every visible item below `root` that is cut short (`truncated`), sorted."""
+    return sorted(
+        item.property("text")
+        for item in walk(root)
+        if item.isVisible() and item.property("truncated") is True
+    )
+
+
 def position(item: Any) -> tuple[float, float]:
     """Where `item` is on the scene: row (rounded) then column, to sort top to bottom."""
     point = item.mapToScene(item.boundingRect().topLeft())

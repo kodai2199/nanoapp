@@ -5,10 +5,10 @@ import threading
 
 import pytest
 from nanoapp_core import environments
-from nanoapp_core.errors import BenchRefused
 
 from core_support import live as support
 from core_support.live import FULL, instrument, project
+from core_support.lend import refused
 
 
 BOTH = {"gate": ("m1:a", FULL), "drain": ("m1:b", FULL)}
@@ -16,12 +16,6 @@ BOTH = {"gate": ("m1:a", FULL), "drain": ("m1:b", FULL)}
 
 def codes(view):
     return [(r.code, r.detail) for r in view.waiting]
-
-
-def refused(call, *args):
-    with pytest.raises(BenchRefused) as caught:
-        call(*args)
-    return caught.value.code, caught.value.detail
 
 
 def test_no_driver_plugin_at_all(make_rig):

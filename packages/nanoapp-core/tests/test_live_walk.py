@@ -6,21 +6,14 @@ import threading
 import time
 from pathlib import Path
 
-import pytest
 from nanoapp_core import bench
-from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.views import NotSafe
 
 from core_support import live as support
 from core_support.live import FULL, instrument, project
+from core_support.lend import refused
 
 HERE = Path(__file__).resolve().parent
-
-
-def refused(call, *args):
-    with pytest.raises(BenchRefused) as caught:
-        call(*args)
-    return caught.value.code, caught.value.detail
 
 
 def volts(rig, name="m1", channel="a"):

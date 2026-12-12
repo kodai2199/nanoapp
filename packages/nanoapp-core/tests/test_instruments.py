@@ -59,7 +59,7 @@ def late(status):
     )
 
 
-class Rig:
+class InstrumentsRig:
     """Instruments over a bench of file source meters, recording what they report."""
 
     def __init__(self, tmp_path, specs, **kwargs):
@@ -173,7 +173,7 @@ def make(tmp_path, monkeypatch):
     monkeypatch.setattr(instruments, "WorkerProcess", Recorded)
 
     def build(specs=None, **kwargs):
-        rig = Rig(tmp_path, specs or {"m": {}}, **kwargs)
+        rig = InstrumentsRig(tmp_path, specs or {"m": {}}, **kwargs)
         rigs.append(rig)
         return rig
 

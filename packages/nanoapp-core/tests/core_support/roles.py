@@ -8,7 +8,7 @@ import sys
 import threading
 from pathlib import Path
 
-from core_support.runner import Rig
+from core_support.runner import RunnerRig
 from nanoapp_core import bench, plugins
 from nanoapp_core.runner import Runner, RunSettings
 
@@ -20,7 +20,7 @@ WAIT = 20.0
 LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
 
 
-class BenchRig(Rig):
+class BenchRig(RunnerRig):
     """A runner over a bench that is already composed."""
 
     def __init__(self, built, pids, folders, protocols=None, **settings):

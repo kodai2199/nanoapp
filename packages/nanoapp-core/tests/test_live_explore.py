@@ -3,22 +3,9 @@ zero will still take, and one address for one instrument."""
 
 import pytest
 from nanoapp_core import bench
-from nanoapp_core.errors import BenchRefused
 
-from core_support.live import instrument, project
-
-
-def refused(call, *args):
-    with pytest.raises(BenchRefused) as caught:
-        call(*args)
-    return caught.value.code, caught.value.detail
-
-
-def files(rig):
-    return tuple(
-        p.read_bytes() if p.exists() else None
-        for p in (rig.instruments_path, rig.bench_path)
-    )
+from core_support.live import files, instrument, project
+from core_support.lend import refused
 
 
 def slow(delay=4.0):

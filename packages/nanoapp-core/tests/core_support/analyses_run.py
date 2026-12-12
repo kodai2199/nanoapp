@@ -12,7 +12,7 @@ MEAN = "means:means:mean"
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}
 
 
-class Rig:
+class AnalysisRig:
     """A runner with no bench, its events, and the worker processes it started."""
 
     def __init__(self, pids):

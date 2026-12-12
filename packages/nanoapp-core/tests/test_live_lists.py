@@ -31,7 +31,7 @@ def saved(rig):
     ]
 
 
-def refused(code, call, *args):
+def refused_with(code, call, *args):
     with pytest.raises(BenchRefused) as caught:
         call(*args)
     assert caught.value.code == code, caught.value
@@ -81,16 +81,16 @@ def test_adding_a_channel_that_cannot_be_added_is_refused_and_changes_nothing(
 ):
     rig = lock_rig(make_rig)
     before = saved(rig)
-    refused(code, rig.live.add_channel, role, channel)
+    refused_with(code, rig.live.add_channel, role, channel)
     assert saved(rig) == before and len(names(rig)) == 3
 
 
 def test_a_channel_cannot_be_added_to_a_list_that_is_on_loan(make_rig):
     rig = lock_rig(make_rig)
     loan = rig.live.lend(["lockin", "sources[0]"])
-    refused("in-run", rig.live.add_channel, "sources", "lockin1:aux4")
-    refused("in-run", rig.live.remove_channel, "sources", 1)
-    refused("in-run", rig.live.move_channel, "sources", 0, 1)
+    refused_with("in-run", rig.live.add_channel, "sources", "lockin1:aux4")
+    refused_with("in-run", rig.live.remove_channel, "sources", 1)
+    refused_with("in-run", rig.live.move_channel, "sources", 0, 1)
     finish(rig, loan, None)
     rig.live.add_channel("sources", "lockin1:aux4")
     assert len(names(rig)) == 4
@@ -99,9 +99,9 @@ def test_a_channel_cannot_be_added_to_a_list_that_is_on_loan(make_rig):
 def test_a_channel_is_not_added_while_a_list_role_walks(make_rig, monkeypatch):
     rig = lock_rig(make_rig)
     monkeypatch.setattr(rig.live._walks, "walking", lambda role: role == "sources[1]")
-    refused("busy", rig.live.add_channel, "sources", "lockin1:aux4")
-    refused("busy", rig.live.remove_channel, "sources", 2)
-    refused("busy", rig.live.move_channel, "sources", 0, 2)
+    refused_with("busy", rig.live.add_channel, "sources", "lockin1:aux4")
+    refused_with("busy", rig.live.remove_channel, "sources", 2)
+    refused_with("busy", rig.live.move_channel, "sources", 0, 2)
     assert len(names(rig)) == 3
 
 
@@ -112,8 +112,8 @@ def test_a_list_that_was_never_filled_takes_its_first_channel(make_rig):
     assert names(rig) == ["sources"]  # the empty list is one entry, no index
     assert saved(rig) == []
     assert bench.load_project(rig.bench_path).roles["sources"].is_list
-    refused("not-found", rig.live.bind, "sources", "lockin1:aux1")
-    refused("not-found", rig.live.set_limit, "sources", "max_level", "1")
+    refused_with("not-found", rig.live.bind, "sources", "lockin1:aux1")
+    refused_with("not-found", rig.live.set_limit, "sources", "max_level", "1")
     rig.live.add_channel("sources", "lockin1:aux2")
     assert names(rig) == ["sources[0]"] and channels(rig) == ["lockin1:aux2"]
 
@@ -138,9 +138,9 @@ def test_a_channel_is_removed_and_the_others_keep_their_limits(make_rig):
         .limits["max_level"]
         == 3.5
     )
-    refused("not-found", rig.live.remove_channel, "sources", 5)
-    refused("not-found", rig.live.remove_channel, "sources", -1)
-    refused("not-found", rig.live.remove_channel, "lockin", 0)
+    refused_with("not-found", rig.live.remove_channel, "sources", 5)
+    refused_with("not-found", rig.live.remove_channel, "sources", -1)
+    refused_with("not-found", rig.live.remove_channel, "lockin", 0)
 
 
 def test_a_channel_away_from_zero_is_not_removed_and_the_others_keep_their_output(
@@ -150,19 +150,19 @@ def test_a_channel_away_from_zero_is_not_removed_and_the_others_keep_their_outpu
     rig.live.set("sources[1]", "0.3")
     until(lambda: rig.role("sources[1]").output == 0.3, "the set")
     until(lambda: rig.role("sources[1]").walk is None, "the walk to end")
-    error = refused("output-not-zero", rig.live.remove_channel, "sources", 1)
+    error = refused_with("output-not-zero", rig.live.remove_channel, "sources", 1)
     assert error.detail[0] == "sources[1]"
     rig.live.remove_channel("sources", 0)  # the output follows its channel
     assert rig.role("sources[0]").channel == "lockin1:aux2"
     assert rig.role("sources[0]").output == 0.3
     assert rig.role("sources[1]").output != 0.3
-    refused("output-not-zero", rig.live.remove_channel, "sources", 0)
+    refused_with("output-not-zero", rig.live.remove_channel, "sources", 0)
 
 
 def test_a_kept_channel_is_not_removed_and_its_hold_follows_it(make_rig):
     rig = lock_rig(make_rig)
     hold_third(rig)
-    error = refused("kept", rig.live.remove_channel, "sources", 2)
+    error = refused_with("kept", rig.live.remove_channel, "sources", 2)
     assert error.detail[0] == "sources[2]"
     rig.live.remove_channel("sources", 0)
     assert rig.role("sources[1]").kept == (0.7, "V")
@@ -188,9 +188,9 @@ def test_a_channel_is_moved_and_the_order_is_saved(make_rig):
     assert saved(rig) == ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
     rig.live.move_channel("sources", 1, 1)  # nowhere: nothing changes
     assert saved(rig) == ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
-    refused("not-found", rig.live.move_channel, "sources", 0, 3)
-    refused("not-found", rig.live.move_channel, "sources", 3, 0)
-    refused("not-found", rig.live.move_channel, "lockin", 0, 1)
+    refused_with("not-found", rig.live.move_channel, "sources", 0, 3)
+    refused_with("not-found", rig.live.move_channel, "sources", 3, 0)
+    refused_with("not-found", rig.live.move_channel, "lockin", 0, 1)
 
 
 def test_a_move_carries_the_output_and_the_hold_with_the_channel(make_rig):
@@ -223,7 +223,7 @@ def test_a_limit_is_set_per_channel_of_a_list_and_saved(make_rig):
         "max_level"
         not in bench.load_project(rig.bench_path).roles["sources"].channels[1].limits
     )
-    refused("not-found", rig.live.set_limit, "sources[7]", "max_level", "1")
+    refused_with("not-found", rig.live.set_limit, "sources[7]", "max_level", "1")
 
 
 def test_a_failed_save_leaves_the_list_as_it_was(make_rig, monkeypatch):
@@ -233,9 +233,9 @@ def test_a_failed_save_leaves_the_list_as_it_was(make_rig, monkeypatch):
         raise OSError("disk full")
 
     monkeypatch.setattr(bench, "save_project", fail)
-    refused("not-saved", rig.live.add_channel, "sources", "lockin1:aux4")
-    refused("not-saved", rig.live.remove_channel, "sources", 0)
-    refused("not-saved", rig.live.move_channel, "sources", 0, 1)
+    refused_with("not-saved", rig.live.add_channel, "sources", "lockin1:aux4")
+    refused_with("not-saved", rig.live.remove_channel, "sources", 0)
+    refused_with("not-saved", rig.live.move_channel, "sources", 0, 1)
     assert channels(rig) == ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
 
 
@@ -334,7 +334,7 @@ def test_b1_removing_the_single_channel_is_checked_like_any_list_removal(make_ri
     rig.live.set("sources[0]", "0.3")
     until(lambda: rig.role("sources[0]").output == 0.3, "the set")
     until(lambda: rig.role("sources[0]").walk is None, "the walk to end")
-    error = refused("output-not-zero", rig.live.remove_channel, "sources", 0)
+    error = refused_with("output-not-zero", rig.live.remove_channel, "sources", 0)
     assert error.detail[0] == "sources[0]"
     # still the file as it was: nothing was saved
     assert bench.load_project(rig.bench_path).roles["sources"].channel == "lockin1:aux1"

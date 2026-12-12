@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 import pytest
 from nanoapp_core import bench, experiments
-from nanoapp_core.errors import BenchRefused
 from nanoapp_sdk.tooling.manifest import RoleSpec
 
 from tests.harness.entries import experiment_entry
@@ -15,15 +14,10 @@ from tests.harness.entries import experiment_entry
 from core_support import filemeter
 from core_support import live as support
 from core_support.lend_run import two_rig
+from core_support.lend import refusal
 
 
 STEP_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
-
-
-def refusal(call, *args):
-    with pytest.raises(BenchRefused) as caught:
-        call(*args)
-    return caught.value.code
 
 
 def sent(tmp_path):

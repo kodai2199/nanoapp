@@ -11,21 +11,8 @@ from nanoapp_core import bench, environments
 from nanoapp_core.errors import BenchRefused
 
 from core_support import live as support
-from core_support.live import FULL, instrument, project
-
-
-def refused(call, *args):
-    with pytest.raises(BenchRefused) as caught:
-        call(*args)
-    return caught.value.code, caught.value.detail
-
-
-def files(rig):
-    """What the two files hold, as bytes (None where a file is not there)."""
-    return tuple(
-        p.read_bytes() if p.exists() else None
-        for p in (rig.instruments_path, rig.bench_path)
-    )
+from core_support.live import FULL, files, instrument, project
+from core_support.lend import refused
 
 
 def two_meters(make_rig, tmp_path, **kwargs):

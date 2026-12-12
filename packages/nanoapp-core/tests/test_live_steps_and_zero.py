@@ -11,15 +11,10 @@ from nanoapp_core.live.walk import Walks
 
 from core_support import live as support
 from core_support.live import FULL, instrument, project
+from core_support.lend import refused
 
 
 SLOW = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 1.0}
-
-
-def refused(call, *args):
-    with pytest.raises(BenchRefused) as caught:
-        call(*args)
-    return caught.value.code, caught.value.detail
 
 
 def volts(rig, name="m1", channel="a"):

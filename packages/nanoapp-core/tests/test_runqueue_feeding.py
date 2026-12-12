@@ -28,7 +28,7 @@ from core_support.runner import exp
 
 
 QUICK = {"stop": 1.0, "step": 0.5}
-RUNS_WAIT = 3 * WAIT  # for whole runs to end, see `Rig.over`
+RUNS_WAIT = 3 * WAIT  # for whole runs to end, see `QueueOverControlRig.over`
 
 
 @pytest.fixture(autouse=True)
@@ -38,7 +38,7 @@ def short_waits(monkeypatch):
     monkeypatch.setattr(runcontrol, "_SLEEP_CHECK", 0.02)
 
 
-class Rig:
+class QueueOverControlRig:
     """A real control on the bench plus a queue on it, and what both told."""
 
     def __init__(self, bundle):
@@ -129,7 +129,7 @@ def rig(make_rig, tmp_path, monkeypatch, token):
         )
         if hook is not None:
             hook(bundle)  # listens to the control before the queue does
-        built = Rig(bundle)
+        built = QueueOverControlRig(bundle)
         made.append(built)
         return built
 

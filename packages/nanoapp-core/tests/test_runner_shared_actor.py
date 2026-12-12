@@ -27,7 +27,7 @@ WAIT = 20.0
 PARAMS = {"stop": 1, "step": 0.5}
 
 
-class Rig:
+class SharedActorRig:
     """One shared actor, and Runners made one after the other on it, as the control does."""
 
     def __init__(self, tmp_path: Path):
@@ -81,7 +81,7 @@ class Rig:
 
 @pytest.fixture
 def rig(tmp_path):
-    rig = Rig(tmp_path)
+    rig = SharedActorRig(tmp_path)
     yield rig
     for made in (
         rig.runners

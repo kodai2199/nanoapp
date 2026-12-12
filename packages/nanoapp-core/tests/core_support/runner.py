@@ -60,7 +60,7 @@ def bench_data(tmp_path, limits=LIMITS, roles=None, extra=None, **instrument):
     }
 
 
-class Rig:
+class RunnerRig:
     """A runner over file meters, recording every event."""
 
     def __init__(self, data, pids, folders=(PLUGINS,), hook=None, **settings):

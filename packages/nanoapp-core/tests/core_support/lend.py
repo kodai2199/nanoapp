@@ -36,6 +36,13 @@ def refusal(call, *args, **kwargs):
     return caught.value.code
 
 
+def refused(call, *args):
+    """The code and the detail `call` is refused with."""
+    with pytest.raises(BenchRefused) as caught:
+        call(*args)
+    return caught.value.code, caught.value.detail
+
+
 def bench_rig(make_rig, tmp_path, *, names=("m",), roles=None, used=None, **kwargs):
     """A live bench on file meters, connected, its readings really ticking."""
     kwargs.setdefault("waits", support.Waits("real"))

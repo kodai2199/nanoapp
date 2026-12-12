@@ -330,7 +330,7 @@ def project(**roles):
 FULL = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": STEP}
 
 
-class Rig:
+class LiveBenchRig:
     """A LiveBench over files in a temporary folder, with its hooks."""
 
     def __init__(
@@ -415,3 +415,11 @@ class Rig:
 def read_lines(path):
     text = Path(path).read_text(encoding="utf-8") if Path(path).exists() else ""
     return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+
+def files(rig):
+    """What the two files hold, as bytes (None where a file is not there)."""
+    return tuple(
+        p.read_bytes() if p.exists() else None
+        for p in (rig.instruments_path, rig.bench_path)
+    )

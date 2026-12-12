@@ -10,7 +10,7 @@ import pytest
 from core_support import live as support
 from core_support.analyses import make_run, sweep
 from core_support.analyses_run import FET
-from core_support.analyses_run import Rig as AnalysisRig
+from core_support.analyses_run import AnalysisRig
 from core_support.kept import Outcome
 from core_support.lend import BOTH, until
 from core_support.lend_run import two_rig
@@ -18,7 +18,7 @@ from core_support.live import FOLDERS, processes_with
 from core_support.roles import BenchRig
 from core_support.queue_rig import FakeControl
 from core_support.runcontrol_rig import Bundle
-from core_support.runner import WAIT, Rig, alive, bench_data
+from core_support.runner import WAIT, RunnerRig, alive, bench_data
 from nanoapp_core import instruments
 from nanoapp_core import runcontrol
 from nanoapp_core import runner as runner_module
@@ -47,7 +47,7 @@ def make(tmp_path, monkeypatch):
     monkeypatch.setattr(instruments, "WorkerProcess", Recorded)
 
     def build(data=None, **kwargs):
-        rig = Rig(bench_data(tmp_path) if data is None else data, pids, **kwargs)
+        rig = RunnerRig(bench_data(tmp_path) if data is None else data, pids, **kwargs)
         rigs.append(rig)
         return rig
 
@@ -81,7 +81,7 @@ def make_rig(tmp_path, token):
     made = []
 
     def make(**kwargs):
-        rig = support.Rig(kwargs.pop("tmp_path", tmp_path), **kwargs)
+        rig = support.LiveBenchRig(kwargs.pop("tmp_path", tmp_path), **kwargs)
         made.append(rig)
         return rig
 

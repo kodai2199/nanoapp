@@ -1,22 +1,16 @@
 """A run whose experiment never started (M6.4 R10): no `safe` call, no zero line, a channel
 kept before it stays kept, and a start the worker refused carries its problems."""
 
-import importlib.util
-from pathlib import Path
-
 from nanoapp_core.runstate import RunState
 
-_spec = importlib.util.spec_from_file_location(
-    "kept_rig", Path(__file__).with_name("kept_rig.py")
-)
-rig = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(rig)
-make_rig, token, run, requests = rig.make_rig, rig.token, rig.run, rig.requests
-exp, BOTH, filemeter = rig.exp, rig.BOTH, rig.filemeter
+from core_support import filemeter
+from core_support.kept import exp
+from core_support.lend import BOTH
+from core_support.lend_run import two_rig
 
 
 def kept_bench(make_rig, tmp_path, run):
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     run(bench, BOTH, exp("keeps_gate"), {"level": 0.5})
     assert bench.role("gate").kept == (0.5, "V")
     return bench
@@ -63,7 +57,7 @@ def test_a_run_whose_experiment_never_ran_makes_nothing_safe(
 def test_a_run_that_started_still_makes_its_channels_safe(
     make_rig, tmp_path, run, requests
 ):
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     first = len(requests)
     out = run(bench, BOTH, exp("uses_gate"))
     assert out.result.started and out.result.state is RunState.DONE

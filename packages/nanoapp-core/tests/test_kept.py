@@ -4,7 +4,6 @@ on a zero or a set by hand. Real workers on file meters; the experiments are in
 `plugins/keeps`."""
 
 import dataclasses
-import importlib.util
 import subprocess
 import sys
 from pathlib import Path
@@ -15,26 +14,23 @@ from nanoapp_core.errors import BenchRefused
 from nanoapp_core.runner import kept_text
 from nanoapp_core.runstate import RunState
 
-_spec = importlib.util.spec_from_file_location(
-    "kept_rig", Path(__file__).with_name("kept_rig.py")
-)
-rig = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(rig)
-make_rig, token, run = rig.make_rig, rig.token, rig.run
-until, exp, BOTH, WAIT = rig.until, rig.exp, rig.BOTH, rig.WAIT
-filemeter = rig.filemeter
+from core_support import live as support
+from core_support import filemeter
+from core_support.kept import exp
+from core_support.lend import BOTH, until
+from core_support.lend_run import two_rig
 
 
 def kept_gate(make_rig, tmp_path, run, level=0.5):
     """A bench with the gate (m:a) kept at `level` by a finished run."""
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     out = run(bench, BOTH, exp("keeps_gate"), {"level": level})
     assert out.result.state is RunState.DONE and out.result.safe
     return bench, out
 
 
 def blockers_of(view, name):
-    found = experiments.offers([rig.support.PLUGINS], view, prepared=lambda _: True)
+    found = experiments.offers([support.PLUGINS], view, prepared=lambda _: True)
     (offer,) = [o for o in found if o.ref == exp(name)]
     return offer.blockers
 
@@ -45,8 +41,8 @@ def test_a_keep_ending_leaves_the_channel_kept(make_rig, tmp_path, run):
     assert out.result.started and out.result.started_kept == ()
     assert kept_text("gate", 0.5, "V") == "gate kept on at 0.500 V"
     assert "gate kept on at 0.500 V" in out.logs()
-    assert rig.filemeter.last(tmp_path / "m")["a"] == 0.5  # not brought to zero
-    assert rig.filemeter.last(tmp_path / "n")["a"] == 0.0  # the drain was
+    assert filemeter.last(tmp_path / "m")["a"] == 0.5  # not brought to zero
+    assert filemeter.last(tmp_path / "n")["a"] == 0.0  # the drain was
     gate, drain = bench.role("gate"), bench.role("drain")
     assert gate.kept == (0.5, "V") and gate.output == 0.5 and not gate.keep_only
     assert drain.kept is None and drain.output == 0.0
@@ -136,7 +132,7 @@ def test_set_by_hand_clears_it(make_rig, tmp_path, run):
 
 
 def test_a_kind_that_only_holds_never_blocks(make_rig, tmp_path, run):
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     view = bench.view()
     only = dataclasses.replace(
         bench.role("gate"), kept=(1000.0, "Hz"), keep_only=True, output=1000.0
@@ -153,7 +149,6 @@ def test_a_kind_that_only_holds_never_blocks(make_rig, tmp_path, run):
 
 
 def test_when_the_owner_is_killed_a_kept_channel_is_brought_to_zero(tmp_path, token):
-    support = rig.support
     cfg, data = tmp_path / "cfg", tmp_path / "data"
     bench.save_instruments(
         cfg / "instruments.toml", {"m1": support.instrument(tmp_path, "m1")}

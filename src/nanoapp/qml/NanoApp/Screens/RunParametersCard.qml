@@ -42,6 +42,8 @@ property string ref
     // A group's fold is view state, kept per experiment while the app runs: `"<ref>\n<group>"` -> open.
     // A group not in it is as declared.
     property var folds: ({})
+    readonly property alias looseFields: looseFields
+    readonly property alias groupViews: groupViews
     readonly property int columns: width - Theme.space4 * 2 >= Theme.space7 * 5 ? 2 : 1
     // The names a `when` hides: their fields stay made (focus and caret are not lost when another
     // field swaps them) but are not visible, so the layout leaves no gap.
@@ -131,11 +133,13 @@ property string ref
         visible: root.loose.some(p => !root.hiddenNames.includes(p.name))
 
         Repeater {
+            id: looseFields
             model: root.loose
             delegate: paramDelegate
         }
     }
     Repeater {
+        id: groupViews
         model: root.sections
 
         ColumnLayout {
@@ -143,16 +147,18 @@ property string ref
 
             required property var modelData
             readonly property bool open: root.isOpen(section.modelData.group)
+            readonly property alias fields: memberFields
+            readonly property alias heading: groupHeading.heading
 
             // a group whose fields a `when` all hides is not drawn
             visible: section.modelData.members.some(p => !root.hiddenNames.includes(p.name))
 
-            objectName: "runGroup"
             spacing: Theme.space3
             Layout.fillWidth: true
             Layout.minimumWidth: 0
 
             RunGroupHeading {
+            id: groupHeading
                 label: section.modelData.group.label
                 open: section.open
                 onFoldAsked: root.fold(section.modelData.group)
@@ -166,6 +172,7 @@ property string ref
                 Layout.fillWidth: true
 
                 Repeater {
+                    id: memberFields
                     model: section.modelData.members
                     delegate: paramDelegate
                 }

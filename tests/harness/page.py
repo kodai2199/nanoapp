@@ -102,7 +102,10 @@ class PageScreen(Screen):
 
     def parameter_parts(self, part: str) -> list[Handle]:
         """The shown `part` (`label`, `help`, `errorLine`...) of each field, in order."""
-        return self._shown([f.part(part) for f in self.fields()])
+        found = [f.part(part) for f in self.fields()]
+        if part == "errorLine":  # a text or number field draws its own as well
+            found += [f.part("made.errorLine") for f in self.fields()]
+        return self._shown(found)
 
     def parameter_texts(self, part: str) -> list[str]:
         """What the shown `part` of each field says, in order."""

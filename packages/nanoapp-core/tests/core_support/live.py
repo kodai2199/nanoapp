@@ -423,3 +423,31 @@ def files(rig):
         p.read_bytes() if p.exists() else None
         for p in (rig.instruments_path, rig.bench_path)
     )
+
+
+def volts(rig, name="m1", channel="a"):
+    """The voltages one channel of the fake meter was sent, in order."""
+    return [v for c, v in rig.voltages(name) if c == channel]
+
+
+def bench_on_m1(make_rig, tmp_path, roles=None, **kwargs):
+    """An open bench on one fake meter `m1`, connected; `gate` and `drain` on its two
+    channels unless `roles` says otherwise."""
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m1")],
+        roles=roles or project(gate=("m1:a", FULL), drain=("m1:b", FULL)),
+        **kwargs,
+    ).open()
+    rig.connected("m1")
+    return rig
+
+
+def finished(rig, role="gate"):
+    """Wait until the walk of `role` ends."""
+    return rig.wait_until(
+        lambda v: rig.role(role).walk is None, what=f"the walk of {role} to end"
+    )
+
+
+def step_limits(step=0.5, delay=0.0, top=10.0):
+    return {"max_voltage": top, "max_step": step, "step_delay": delay}

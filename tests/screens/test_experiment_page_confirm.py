@@ -25,7 +25,7 @@ pytest_plugins = (
     "tests.harness.experiments",
 )
 
-DIALOG = "beforeRunDialog"
+DIALOG = "dialogs.beforeRunDialog"
 LINES = [
     "Applies 412 gate values from gate-pulses.csv",
     "Takes about 3 min",
@@ -52,7 +52,13 @@ def pulses(make: Make) -> PageScreen:
 
 
 def dialog(page: PageScreen) -> Any:
-    return page.screen.find(DIALOG)
+    return page.handle(DIALOG)
+
+
+def line_texts(page: PageScreen) -> list[str]:
+    """What the dialog's lines say, as many as show."""
+    view = page.handle(f"{DIALOG}.lines")
+    return [str(h.property("text")) for h in view.all() if h.shown()]
 
 
 def is_open(page: PageScreen) -> bool:
@@ -61,14 +67,14 @@ def is_open(page: PageScreen) -> bool:
 
 def open_dialog(page: PageScreen) -> Any:
     """Start pressed by mouse: the dialog opens with the lines in."""
-    page.screen.click(page.screen.one("startButton"))
+    page.screen.click(page.visible("header.startButton"))
     return wait_for_lines(page)
 
 
 def wait_for_lines(page: PageScreen) -> Any:
     shown = page.screen.shown
     shown.wait_until(lambda: is_open(page), "the dialog open")
-    shown.wait_until(lambda: len(page.screen.items("confirmLine")) == 3, "the lines")
+    shown.wait_until(lambda: len(line_texts(page)) == 3, "the lines")
     shown.settle()
     return dialog(page)
 
@@ -85,7 +91,7 @@ def ctrl_enter(page: PageScreen) -> None:
 
 def message(page: PageScreen) -> str:
     """The page's message, or "" while it is not shown (it comes with the refusal, not before)."""
-    shown = page.screen.items("experimentMessage")
+    shown = page.present("messageLine")
     return str(shown[0].property("text")) if shown else ""
 
 
@@ -96,18 +102,24 @@ def test_start_asks_and_shows_the_sample_and_the_lines(
     experiments_screen: Make,
 ) -> None:
     page = pulses(experiments_screen)
-    screen = page.screen
     assert not is_open(page)
     open_dialog(page)
     assert dialog(page).property("title") == "Before this run"
-    assert page.text("confirmSample") == "Sample: S12"
-    assert screen.texts("confirmLine") == LINES
-    assert screen.items("confirmBusy") == []
+    assert page.says("dialogs.beforeRunDialog.sampleLine") == "Sample: S12"
+    assert line_texts(page) == LINES
+    assert page.present("dialogs.beforeRunDialog.busyRow") == []
     assert page.run.confirming and confirms(page) == 1
     assert starts(page) == 0  # asking is not starting
-    assert screen.one("confirmCancel").property("text") == "Cancel"
-    assert screen.one("confirmStart").property("text") == "Start"
-    assert screen.one("confirmStart").property("enabled") is True
+    assert (
+        page.visible("dialogs.beforeRunDialog.cancelButton").property("text")
+        == "Cancel"
+    )
+    assert (
+        page.visible("dialogs.beforeRunDialog.startButton").property("text") == "Start"
+    )
+    assert (
+        page.visible("dialogs.beforeRunDialog.startButton").property("enabled") is True
+    )
 
 
 def test_the_start_button_carries_the_ctrl_enter_key_cap(
@@ -115,14 +127,14 @@ def test_the_start_button_carries_the_ctrl_enter_key_cap(
 ) -> None:
     page = pulses(experiments_screen)
     open_dialog(page)
-    keys = page.screen.one("confirmStart").property("keys")
+    keys = page.visible("dialogs.beforeRunDialog.startButton").property("keys")
     assert keys.toVariant() == [ctrl_cap("↵")]
 
 
 def test_focus_starts_on_cancel_never_on_start(experiments_screen: Make) -> None:
     page = pulses(experiments_screen)
     open_dialog(page)
-    assert page.screen.focus_name() == "confirmCancel"
+    assert page.has_focus("dialogs.beforeRunDialog.cancelButton")
 
 
 def test_the_sample_line_is_left_out_without_a_sample(experiments_screen: Make) -> None:
@@ -130,7 +142,7 @@ def test_the_sample_line_is_left_out_without_a_sample(experiments_screen: Make) 
     page.run.setSample("")
     until(lambda: page.run.sample == "", what="no sample")
     open_dialog(page)
-    assert page.screen.items("confirmSample") == []
+    assert page.present("dialogs.beforeRunDialog.sampleLine") == []
 
 
 # --- keys (R11) ---------------------------------------------------------------------------------
@@ -149,7 +161,7 @@ def test_enter_alone_never_starts(experiments_screen: Make) -> None:
 def test_enter_on_the_start_button_does_not_start(experiments_screen: Make) -> None:
     page = pulses(experiments_screen)
     open_dialog(page)
-    page.screen.focus_on(page.screen.one("confirmStart"))
+    page.screen.focus_on(page.visible("dialogs.beforeRunDialog.startButton"))
     page.screen.shown.key(Qt.Key.Key_Return)
     page.screen.shown.key(Qt.Key.Key_Enter)
     page.screen.shown.settle()
@@ -183,7 +195,7 @@ def test_ctrl_enter_on_the_page_asks_first_and_does_not_start(
     experiments_screen: Make,
 ) -> None:
     page = pulses(experiments_screen)
-    page.screen.focus_on(page.screen.one("backButton"))
+    page.screen.focus_on(page.visible("header.backButton"))
     ctrl_enter(page)
     wait_for_lines(page)
     assert starts(page) == 0 and confirms(page) == 1
@@ -200,7 +212,7 @@ def test_escape_cancels_and_starts_nothing(experiments_screen: Make) -> None:
     page.screen.shown.settle()
     assert starts(page) == 0
     assert (
-        page.screen.one("startButton").property("enabled") is True
+        page.visible("header.startButton").property("enabled") is True
     )  # Start can ask again
 
 
@@ -210,7 +222,7 @@ def test_escape_cancels_and_starts_nothing(experiments_screen: Make) -> None:
 def test_cancel_by_mouse_starts_nothing_and_closes(experiments_screen: Make) -> None:
     page = pulses(experiments_screen)
     open_dialog(page)
-    page.screen.click(page.screen.one("confirmCancel"))
+    page.screen.click(page.visible("dialogs.beforeRunDialog.cancelButton"))
     closed(page)
     assert page.run.confirming is False and starts(page) == 0
 
@@ -218,7 +230,7 @@ def test_cancel_by_mouse_starts_nothing_and_closes(experiments_screen: Make) -> 
 def test_start_by_mouse_starts(experiments_screen: Make) -> None:
     page = pulses(experiments_screen)
     open_dialog(page)
-    page.screen.click(page.screen.one("confirmStart"))
+    page.screen.click(page.visible("dialogs.beforeRunDialog.startButton"))
     until(lambda: starts(page) == 1, what="the start")
     closed(page)
 
@@ -228,10 +240,10 @@ def test_asking_again_after_cancel_shows_the_lines_again(
 ) -> None:
     page = pulses(experiments_screen)
     open_dialog(page)
-    page.screen.click(page.screen.one("confirmCancel"))
+    page.screen.click(page.visible("dialogs.beforeRunDialog.cancelButton"))
     closed(page)
     open_dialog(page)
-    assert page.screen.texts("confirmLine") == LINES and confirms(page) == 2
+    assert line_texts(page) == LINES and confirms(page) == 2
 
 
 # --- the lines are not in yet -------------------------------------------------------------------
@@ -249,21 +261,23 @@ def test_the_dialog_is_busy_until_the_lines_come(experiments_screen: Make) -> No
 
     control.confirm = slow
     try:
-        page.screen.click(page.screen.one("startButton"))
+        page.screen.click(page.visible("header.startButton"))
         shown = page.screen.shown
         shown.wait_until(lambda: is_open(page), "the dialog open")
         shown.settle()
-        assert len(page.screen.items("confirmBusy")) == 1
-        assert page.screen.items("confirmLine") == []
-        assert page.screen.one("confirmStart").property("busy") is True
+        assert len(page.present("dialogs.beforeRunDialog.busyRow")) == 1
+        assert line_texts(page) == []
+        assert (
+            page.visible("dialogs.beforeRunDialog.startButton").property("busy") is True
+        )
         ctrl_enter(page)  # nothing to confirm yet
         shown.settle()
         assert starts(page) == 0 and page.run.confirming
     finally:
         gate.set()
     wait_for_lines(page)
-    assert page.screen.items("confirmBusy") == []
-    assert page.screen.one("confirmStart").property("busy") is False
+    assert page.present("dialogs.beforeRunDialog.busyRow") == []
+    assert page.visible("dialogs.beforeRunDialog.startButton").property("busy") is False
     ctrl_enter(page)
     until(lambda: starts(page) == 1, what="the start")
 
@@ -282,7 +296,7 @@ def test_cancel_while_the_lines_are_not_in_drops_the_answer(
 
     control.confirm = slow
     try:
-        page.screen.click(page.screen.one("startButton"))
+        page.screen.click(page.visible("header.startButton"))
         page.screen.shown.wait_until(lambda: is_open(page), "the dialog open")
         page.screen.key(Qt.Key.Key_Escape)
         closed(page)
@@ -354,13 +368,13 @@ def test_a_summary_that_fails_closes_the_dialog_and_says_why(
 ) -> None:
     page = pulses(experiments_screen)
     refuse(page, result)
-    page.screen.click(page.screen.one("startButton"))
+    page.screen.click(page.visible("header.startButton"))
     page.screen.shown.wait_until(lambda: message(page) != "", "the message")
     assert message(page) == text
     assert not page.run.confirming and starts(page) == 0
     page.screen.shown.settle()
     assert not dialog(page).property("opened")
-    assert page.screen.one("startButton").property("enabled") is True
+    assert page.visible("header.startButton").property("enabled") is True
 
 
 def test_asking_while_a_question_is_open_is_said_in_words(

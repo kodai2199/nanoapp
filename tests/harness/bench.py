@@ -146,6 +146,67 @@ class BenchScreen(Screen):
     def instrument_cards(self) -> list[Handle]:
         return [h for h in self.handle("instruments.cards").all() if h.shown()]
 
+    def parts(self, name: str) -> list[Handle]:
+        """The shown parts called `name` on the Bench, top to bottom: card and member parts
+        (`each`), row parts, and the list blocks' lines. `keptLine` and `memberKept` are a
+        reading line that holds a kept value, `channelReading` and `memberReading` one that
+        does not."""
+        rows = {
+            "channelName": "nameLabel",
+            "channelKinds": "kindsLabel",
+            "channelRole": "roleLabel",
+            "channelReadingTip": "readingTip",
+            "zeroKept": "zeroKept",
+        }
+        blocks = {
+            "listUsedBy": "usedBy",
+            "listShort": "shortLine",
+            "listEmpty": "emptyLine",
+        }
+        if name in rows:
+            return self.row_parts(rows[name])
+        if name in blocks:
+            return [
+                h.part(blocks[name])
+                for h in self.shown_in("roles.listBlocks")
+                if h.part(blocks[name]).shown()
+            ]
+        if name in ("keptLine", "channelReading"):
+            return self._reading_lines(self.rows(), "readingLabel", name == "keptLine")
+        if name in ("memberKept", "memberReading"):
+            members = [h for h in self._holders() if h.part("memberReading").exists()]
+            return self._reading_lines(members, "memberReading", name == "memberKept")
+        single = {
+            "zeroButton": "header.zeroButton",
+            "mainButton": "header.mainButton",
+            "rolesNeed": "roles.need",
+            "benchMessage": "banners.messageBanner",
+        }
+        if name in single:
+            return [h for h in [self.handle(single[name])] if h.shown()]
+        if name == "benchProblem":
+            return self.shown_in("banners.problems")
+        if name == "instrumentCard":
+            return self.instrument_cards()
+        if name == "actionButton":
+            cards = self.instrument_cards()
+            return [h.part(name) for h in cards if h.part(name).shown()]
+        if name == "memberZero":
+            name = "zeroButton"
+        if name == "channelChoice":
+            name = "choice"
+        return self.each(name)
+
+    @staticmethod
+    def _reading_lines(holders: list[Handle], part: str, kept: bool) -> list[Handle]:
+        """The shown `part` of each row or member that does (`kept`) or does not hold a kept
+        value."""
+        return [
+            h.part(part)
+            for h in holders
+            if bool(h.property("holdsKept")) == kept and h.part(part).shown()
+        ]
+
     def instrument_tags(self) -> list[Handle]:
         """The "in a run" tag of every shown instrument card."""
         return [

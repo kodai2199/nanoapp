@@ -22,6 +22,9 @@ AppChannelCard {
     readonly property bool choosing: addBox.field.popup.visible
     readonly property bool full: block.max >= 0 && block.count >= block.max
     readonly property alias members: members
+    readonly property alias usedBy: listUsedBy
+    readonly property alias shortLine: listShort
+    readonly property alias emptyLine: listEmpty
     // The channels whose limit fields are open, by channel: a member's editor belongs to its channel, not to its place.
     property var openChannels: ({})
 
@@ -99,6 +102,7 @@ AppChannelCard {
     }
 
     AppLabel {
+        id: listUsedBy
         objectName: "listUsedBy"
         visible: root.block.neededBy.length > 0
         text: qsTr("Used by %1").arg(BenchWords.list(root.block.neededBy))
@@ -107,6 +111,7 @@ AppChannelCard {
         Layout.topMargin: -Theme.space2
     }
     AppLabel {
+        id: listShort
         objectName: "listShort"
         visible: root.block.count > 0 && root.block.count < root.block.min
         text: qsTr("At least %1 needed.").arg(root.block.min)
@@ -141,6 +146,7 @@ AppChannelCard {
         }
     }
     AppLabel {
+        id: listEmpty
         objectName: "listEmpty"
         visible: root.block.count === 0
         text: qsTr("No channel yet.")

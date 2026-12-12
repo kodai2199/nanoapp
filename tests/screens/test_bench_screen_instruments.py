@@ -355,7 +355,7 @@ def test_rename_asks_in_a_small_dialog_and_refuses_in_place(bench_screen: Make) 
     assert dialog.property("title") == "Rename smu1"
     assert dialog.property("value") == "smu1"
     screen.live.refuse["rename_instrument"] = BenchRefused("exists", "smu9")
-    screen.type_into(screen.find("instrumentFieldInput"), "smu9", replace=True)
+    screen.type_into(dialog.part("field"), "smu9", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: calls(screen, "rename_instrument") != [], what="Rename")
     assert calls(screen, "rename_instrument")[0][1:] == ("smu1", "smu9")
@@ -366,7 +366,7 @@ def test_rename_asks_in_a_small_dialog_and_refuses_in_place(bench_screen: Make) 
     )
     assert not screen.handle("banners.messageBanner").shown()
     del screen.live.refuse["rename_instrument"]
-    screen.type_into(screen.find("instrumentFieldInput"), "smu8", replace=True)
+    screen.type_into(dialog.part("field"), "smu8", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: not dialog.property("opened"), what="the dialog closing")
     assert calls(screen, "rename_instrument")[-1][1:] == ("smu1", "smu8")
@@ -382,13 +382,13 @@ def test_change_address_asks_in_a_small_dialog_and_refuses_in_place(
     assert dialog.property("title") == "Change the address of smu1"
     assert dialog.property("value") == "SIM::1"
     screen.live.refuse["set_address"] = BenchRefused("empty-address", None)
-    screen.type_into(screen.find("instrumentFieldInput"), "", replace=True)
+    screen.type_into(dialog.part("field"), "", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: calls(screen, "set_address") != [], what="Change address")
     assert dialog.property("opened") is True
     assert dialog.property("error") == "Type an address first."
     del screen.live.refuse["set_address"]
-    screen.type_into(screen.find("instrumentFieldInput"), "SIM::3", replace=True)
+    screen.type_into(dialog.part("field"), "SIM::3", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: not dialog.property("opened"), what="the dialog closing")
     assert calls(screen, "set_address")[-1][1:] == ("smu1", "SIM::3")
@@ -447,7 +447,7 @@ def test_confirming_removes_the_instrument_and_the_focus_stays_usable(
     screen.focus_on(screen.handle("instruments.grid"))
     screen.key(Qt.Key.Key_Delete)
     dialog = screen.open_at("popups.dialogs.remove")
-    screen.shown.click(screen.one("confirmButton"))
+    screen.shown.click(screen.visible("popups.dialogs.remove.confirmButton"))
     until(lambda: calls(screen, "remove_instrument") != [], what="Remove")
     assert calls(screen, "remove_instrument")[0][1:] == ("smu1",)
     until(lambda: not dialog.property("opened"), what="the dialog closing")
@@ -471,7 +471,7 @@ def test_a_refused_removal_is_a_message_not_a_crash(bench_screen: Make) -> None:
     screen.focus_on(screen.handle("instruments.grid"))
     screen.key(Qt.Key.Key_Delete)
     screen.open_at("popups.dialogs.remove")
-    screen.shown.click(screen.one("confirmButton"))
+    screen.shown.click(screen.visible("popups.dialogs.remove.confirmButton"))
     until(lambda: screen.handle("banners.messageBanner").shown(), what="the message")
     assert (
         screen.handle("banners.messageBanner").property("text")

@@ -35,7 +35,7 @@ def running(view: Any) -> Any:
 
 def enabled(screen: BenchScreen) -> dict[str, list[bool]]:
     return {
-        name: [bool(h.property("enabled")) for h in screen.items(name)]
+        name: [bool(h.property("enabled")) for h in screen.parts(name)]
         for name in CONTROLS
     }
 

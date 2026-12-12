@@ -99,7 +99,7 @@ def problems(screen: BenchScreen) -> list[str]:
     # whole cards stay inside the body horizontally
     left = body.mapToScene(body.boundingRect().topLeft()).x()
     for name in ("instrumentCard", "channelCard", "addInstrumentCard"):
-        for card in screen.items(name):
+        for card in screen.parts(name):
             rect = card.mapRectToScene(QRectF(0, 0, card.width(), card.height()))
             if rect.left() < left - 1 or rect.right() > left + body.width() + 1:
                 found.append(f"{name} outside the body: {rect}")

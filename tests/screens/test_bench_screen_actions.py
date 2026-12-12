@@ -269,7 +269,7 @@ def test_the_warning_asks_in_words_with_cancel_focused(bench_screen: Make) -> No
     )
     assert "smu1 · a" in dialog.property("message")
     assert screen.shown.focus_item().property("text") == "Cancel"
-    confirm = screen.one("confirmButton")
+    confirm = screen.visible("popups.warning.confirmButton")
     assert confirm.property("text") == "Available in 7 s"
     assert confirm.property("enabled") is False
 
@@ -279,7 +279,7 @@ def test_the_confirm_cannot_be_triggered_before_the_bridge_says_zero(
 ) -> None:
     screen, clock = warned(bench_screen)
     open_warning(screen)
-    confirm = screen.one("confirmButton")
+    confirm = screen.visible("popups.warning.confirmButton")
     dialog = screen.handle("popups.warning")
     screen.shown.click(confirm)
     for _ in range(
@@ -305,9 +305,12 @@ def test_the_confirm_works_once_the_bridge_says_zero_and_the_acceptance_shows(
     screen, clock = warned(bench_screen)
     open_warning(screen)
     tick(screen, clock, 2.0)
-    assert screen.one("confirmButton").property("text") == "Available in 2 s"
+    assert (
+        screen.visible("popups.warning.confirmButton").property("text")
+        == "Available in 2 s"
+    )
     tick(screen, clock, 0.0)
-    confirm = screen.one("confirmButton")
+    confirm = screen.visible("popups.warning.confirmButton")
     assert confirm.property("enabled") is True
     assert confirm.property("text") == "Work without limits"
     screen.shown.click(confirm)
@@ -360,7 +363,7 @@ def test_a_too_early_refusal_keeps_the_dialog_open_with_its_words(
     open_warning(screen)
     tick(screen, clock, 0.0)
     screen.live.refuse["accept"] = BenchRefused("too-early", 3.5)
-    screen.shown.click(screen.one("confirmButton"))
+    screen.shown.click(screen.visible("popups.warning.confirmButton"))
     until(lambda: ("accept", "gate") in screen.live.calls, what="the call")
     dialog = screen.handle("popups.warning")
     until(lambda: dialog.property("opened") is True, what="still open")

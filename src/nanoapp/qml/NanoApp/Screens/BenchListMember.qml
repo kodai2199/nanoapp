@@ -35,6 +35,7 @@ ColumnLayout {
     readonly property alias removeButton: removeButton
     readonly property alias removeChannel: removeButton
     readonly property alias memberChannel: memberChannel
+    readonly property alias memberPlace: memberPlace
     readonly property alias memberLimits: summary
     readonly property alias memberReading: memberReading
     readonly property alias moveUp: upButton
@@ -125,6 +126,7 @@ ColumnLayout {
         Layout.preferredHeight: Theme.controlHeight + Theme.space1
 
         AppLabel {
+            id: memberPlace
             objectName: "memberPlace"
             text: String(root.place + 1)
             role: "detail"

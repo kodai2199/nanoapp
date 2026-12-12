@@ -14,7 +14,7 @@ pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
 def texts(screen: Any, name: str) -> list[str]:
-    return [h.property("text") for h in screen.items(name)]
+    return [h.property("text") for h in screen.parts(name)]
 
 
 def holding_view(keep_only: bool) -> Any:

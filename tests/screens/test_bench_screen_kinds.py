@@ -24,7 +24,7 @@ QML = Path(__file__).resolve().parents[2] / "src" / "nanoapp" / "qml"
 
 
 def texts(screen, name: str) -> list[str]:
-    return [h.property("text") for h in screen.items(name)]
+    return [h.property("text") for h in screen.parts(name)]
 
 
 def open_box(screen) -> None:
@@ -270,7 +270,7 @@ def test_zero_on_a_kept_channel_is_reached_by_keys(bench_screen: Make) -> None:
 
 def test_a_channel_that_is_not_kept_has_no_zero_button(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    assert screen.row_parts("zeroKept") == [] and screen.items("keptLine") == []
+    assert screen.row_parts("zeroKept") == [] and screen.parts("keptLine") == []
 
 
 # no kind named in QML
@@ -364,7 +364,7 @@ def test_the_instrument_with_kinds_is_one_full_width_card_holding_its_rows(
     assert all(row.rect_in(card).bottom() <= inside.bottom() for row in rows)
     # the five columns line up across rows: the same x for each column's first cell
     for name in ("channelName", "channelKinds"):
-        xs = {round(h.rect_in(card).x()) for h in screen.items(name)}
+        xs = {round(h.rect_in(card).x()) for h in screen.parts(name)}
         assert len(xs) == 1, name
     # the card, the rows and the add card are all in the grid, nothing floats below
     assert screen.items("channelRowsTitle") == []

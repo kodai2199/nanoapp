@@ -19,7 +19,7 @@ pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
 def texts(screen: BenchScreen, name: str) -> list[str]:
-    return [h.property("text") for h in screen.items(name)]
+    return [h.property("text") for h in screen.parts(name)]
 
 
 def resize(screen: BenchScreen, width: int) -> None:
@@ -262,8 +262,8 @@ def test_c10_the_toggle_says_what_it_does(bench_screen: Make) -> None:
 def test_c10_the_readings_of_all_rows_end_at_the_same_edge(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
     (card,) = screen.shown_in("roles.listBlocks")
-    kept = screen.items("memberKept")
-    plain = screen.items("memberReading")
+    kept = screen.parts("memberKept")
+    plain = screen.parts("memberReading")
     assert len(kept) == 1 and len(plain) == 1
     a = kept[0].rect_in(card)
     b = plain[0].rect_in(card)

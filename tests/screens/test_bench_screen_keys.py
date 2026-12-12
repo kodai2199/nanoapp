@@ -435,7 +435,7 @@ def test_typing_in_a_field_triggers_no_list_shortcut(
         screen.key(Qt.Key.Key_Down)
         screen.key(Qt.Key.Key_Return)
         screen.open_at("popups.dialogs.rename")
-        field = screen.find("instrumentFieldInput")
+        field = screen.handle("popups.dialogs.rename.field")
         screen.type_into(field, "")
         inner = screen.field(field)
     before = calls(screen)

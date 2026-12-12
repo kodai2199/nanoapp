@@ -240,7 +240,7 @@ def test_the_change_address_dialog_says_in_place_that_the_address_is_taken(
     pick(screen, 2)
     dialog = screen.open_at("popups.dialogs.address")
     screen.live.refuse["set_address"] = BenchRefused("address-in-use", "smu2")
-    screen.type_into(screen.find("instrumentFieldInput"), "SIM::2", replace=True)
+    screen.type_into(dialog.part("field"), "SIM::2", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: dialog.property("error") != "", what="the refusal")
     assert dialog.property("error") == "smu2 is already at this address."

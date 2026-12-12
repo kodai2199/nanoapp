@@ -31,6 +31,7 @@ AppRow {
     property bool fullWidth: false
     property Component rows
     readonly property alias inRunTag: inRunTag
+    readonly property alias actionButton: actionButton
     readonly property QtObject rowsItem: rowsLoader.item
     signal actionClicked
 
@@ -192,6 +193,7 @@ AppRow {
                 }
             }
             AppButton {
+                id: actionButton
                 objectName: "actionButton"
                 visible: root.actionText !== ""
                 text: root.actionText

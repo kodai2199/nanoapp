@@ -364,6 +364,10 @@ def test_the_instrument_with_kinds_is_one_full_width_card_holding_its_rows(
     for name in ("nameLabel", "kindsLabel"):
         xs = {round(h.rect_in(card).x()) for h in screen.row_parts(name)}
         assert len(xs) == 1, name
+    # the card, the rows and the add card are all in the grid, nothing floats below
+    grid = screen.handle("instruments.grid")
+    assert grid.contains(card) and grid.contains(screen.visible("instruments.tile"))
+    assert all(grid.contains(row) for row in rows)
 
 
 def test_the_readings_are_si_and_whole(bench_screen: Make) -> None:

@@ -10,18 +10,14 @@ from PySide6.QtCore import Qt
 from tools.fakes import bench as fake
 from tests.harness.bench import Make, ready
 from tests.bridges_support import until
-from tests.harness.items import Handle, walk
+from tests.harness.items import Handle
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
 def _shown(inside: Handle) -> int:
-    """How many Confirm limits buttons show inside `inside`."""
-    return sum(
-        1
-        for item in walk(inside.item(), "Confirm limits")
-        if item.objectName() == "confirmLimits" and item.isVisible()
-    )
+    """How many Confirm limits buttons are shown inside `inside` (a role card or a member row)."""
+    return int(inside.part("confirmLimits").shown())
 
 
 def _bench_takes(screen, role: str, limit: str, value: float) -> None:
@@ -86,8 +82,8 @@ def test_a_list_channel_row_has_the_button_too(bench_screen: Make) -> None:
     screen.shown.click(screen.each("editLimits")[0])
     screen.wait(lambda: len(screen.limits("sources[0]")) == 3, "the limit fields")
     screen.type_into(screen.limits("sources[0]")[0], "4")
-    (confirm,) = screen.each("confirmLimits")
-    screen.shown.click(confirm)
+    (row,) = [r for r in screen.list_block().part("members").all() if _shown(r)]
+    screen.shown.click(row.part("confirmLimits"))
     until(
         lambda: (
             screen.live.called("set_limit")[-1:] == [("sources[0]", "max_level", "4")]
@@ -95,4 +91,4 @@ def test_a_list_channel_row_has_the_button_too(bench_screen: Make) -> None:
         what="the limit sent",
     )
     _bench_takes(screen, "sources[0]", "max_level", 4.0)
-    until(lambda: screen.each("confirmLimits") == [], what="the button gone")
+    until(lambda: _shown(row) == 0, what="the button gone")

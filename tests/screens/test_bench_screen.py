@@ -217,8 +217,8 @@ def test_an_instrument_that_cannot_be_reached_says_why_whole(
     assert card.property("statusText") == reason
     assert card.property("actionText") == "Try again"
     assert reason in accessible(card, "Description")
-    dot = card.with_text(reason, objectName="instrumentStatus")
-    tip = dot.object_below("instrumentStatusTip")
+    dot = card.part("statusDot")
+    tip = card.part("statusTip")
     assert tip.property("text") == reason
     assert tip.property("visible") is False
     screen.shown.hover(dot)
@@ -234,7 +234,7 @@ def test_a_long_instrument_name_elides_before_the_menu_button(
     view = bench_fake.view(instruments=(bench_fake.instrument(name=name),))
     screen = ready(bench_screen, view)
     card = screen.instrument(name)
-    more = card.named_below("moreButton")
+    more = card.part("moreButton")
     label = card.with_text(name, role="card")
     assert label.rect_in(card).right() <= more.rect_in(card).left()
 

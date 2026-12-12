@@ -150,7 +150,7 @@ def test_a_long_instrument_name_stays_left_of_the_menu_button(
     screen.shown.window.resize(960, 600)
     screen.shown.settle()
     card = screen.instrument("A" * 60)
-    more = card.named_below("moreButton")
+    more = card.part("moreButton")
     label = card.with_text("A" * 60, role="card")
     assert label.rect_in(card).right() <= more.rect_in(card).left() + 1
 

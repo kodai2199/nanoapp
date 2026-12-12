@@ -196,7 +196,7 @@ def bench_of(kinds: list[Kind]) -> Any:
 
 def card_parts(screen: BenchScreen, name: str) -> tuple[Any, Any, Any]:
     card = screen.instrument(name)
-    return card, card.named_below("instrumentStatus"), card
+    return card, card.part("statusDot"), card
 
 
 def narrow(screen: BenchScreen, small: bool) -> None:
@@ -248,7 +248,7 @@ def test_the_whole_sentence_is_in_the_tooltip_and_in_the_instruments_menu(
         language(screen, "it")
     for kind in KINDS:
         card, status, _ = card_parts(screen, kind.name)
-        tip = status.object_below("instrumentStatusTip")
+        tip = card.part("statusTip")
         assert str(tip.property("text")).split("\n")[0] == kind.full[wanted], kind.name
         assert kind.full[wanted] in str(card.property("statusFull")), kind.name
     for kind in KINDS[:3] + KINDS[5:6] + KINDS[7:8]:

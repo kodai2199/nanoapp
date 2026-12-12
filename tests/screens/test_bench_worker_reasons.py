@@ -141,7 +141,7 @@ def test_the_whole_sentence_is_in_the_tooltip_and_the_menu(
         language(screen, "it")
     for kind in KINDS:
         card, status, _ = card_parts(screen, kind.name)
-        tip = status.object_below("instrumentStatusTip")
+        tip = card.part("statusTip")
         assert str(tip.property("text")).split("\n")[0] == kind.full[wanted], kind.name
         menu = open_menu(screen, kind.name)
         assert kind.full[wanted] in menu_texts(menu), kind.name
@@ -158,8 +158,8 @@ def test_each_card_tooltip_opens_on_hover_with_its_whole_text(
     if lang == "it":
         language(screen, "it")
     for kind in KINDS:
-        _, status, _ = card_parts(screen, kind.name)
-        tip = status.object_below("instrumentStatusTip")
+        card, status, _ = card_parts(screen, kind.name)
+        tip = card.part("statusTip")
         assert tip.property("text"), kind.name
         screen.shown.scroll_into_view(
             status.item()
@@ -189,8 +189,8 @@ def test_a_long_tooltip_does_not_hold_back_the_next_card_s(
     kinds = [crash, *same, *[replace(k, name=f"{k.name}-2") for k in same]]
     screen = ready(bench_screen, bench_of(kinds))
     for kind in kinds:
-        _, status, _ = card_parts(screen, kind.name)
-        tip = status.object_below("instrumentStatusTip")
+        card, status, _ = card_parts(screen, kind.name)
+        tip = card.part("statusTip")
         screen.shown.scroll_into_view(status.item())
         screen.shown.hover(status)
         screen.shown.wait_until(
@@ -241,7 +241,7 @@ def test_every_reason_has_a_whole_text_in_the_tooltip_and_the_menu(
         assert f"english {code}" not in full, (
             f"{code}: not worded, the core's sentence shows"
         )
-        tip = card.named_below("instrumentStatus").object_below("instrumentStatusTip")
+        tip = card.part("statusTip")
         assert str(tip.property("text")).split("\n")[0] == full, code
         menu = open_menu(screen, kind.name)
         assert full in menu_texts(menu), code

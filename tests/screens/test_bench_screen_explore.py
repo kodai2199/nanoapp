@@ -341,12 +341,10 @@ def test_a_silent_instrument_is_not_responding_everywhere_with_its_reason_whole(
     assert entry.startswith("smu1 not responding")
     card = screen.instrument("smu1")
     assert card.property("statusText") == f"Not responding: {REASON}"
-    assert REASON in card.object_below("instrumentStatusTip").property("text")
+    assert REASON in card.part("statusTip").property("text")
     assert REASON in accessible(card, "Description")
     header = screen.handle("header.status")
-    assert header.object_below("stateDotTip").property("text") == header.property(
-        "text"
-    )
+    assert header.part("hoverTip").property("text") == header.property("text")
 
 
 def test_an_unreachable_instrument_is_not_reachable_everywhere(
@@ -589,8 +587,8 @@ def test_a_forty_character_name_elides_in_the_middle_and_keeps_the_channel_whole
         screen.shown.wait_until(
             lambda: box.exists() and box.property("displayText") != "", f"{role}'s box"
         )
-        lead = screen.card(role).named_below("choiceLead")
-        rest = screen.card(role).named_below("choiceRest")
+        lead = box.part("leadText")
+        rest = box.part("restText")
         assert lead.property("text").startswith("n")
         assert lead.property("truncated") is True
         assert WORDS[language][:-1] + letter in rest.property("text")

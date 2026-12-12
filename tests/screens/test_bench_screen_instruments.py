@@ -293,7 +293,7 @@ def test_the_menu_opens_by_the_menu_key_shift_f10_and_a_right_click(
         screen.key(Qt.Key.Key_Escape)
         until(lambda: not menu.property("opened"), what="the menu closing")
         screen.focus_on(grid)
-    button = screen.instrument("smu1").named_below("moreButton")
+    button = screen.instrument("smu1").part("moreButton")
     screen.shown.click(button)
     screen.open_at("popups.dialogs.menu")
 

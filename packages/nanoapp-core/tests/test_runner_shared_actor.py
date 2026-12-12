@@ -5,7 +5,6 @@ The experiment's worker and the instruments are the stress rig's fakes."""
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 
 import pytest
@@ -15,18 +14,15 @@ from nanoapp_core import runstate as rs
 from nanoapp_core.actor import Actor
 from nanoapp_core.runner import Runner, RunSettings, _RunEffects
 
-HERE = Path(__file__).resolve().parent
+from core_support.runner import ENV, PLUGINS, SLOW, bench_data
+from core_support.stress import (
+    EXPERIMENT,
+    FakeInstruments,
+    FakeWorkerProcess,
+    Script,
+)
 
 
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-stress = load("test_stress_machine_rig_shared", HERE / "test_stress_machine.py")
-helpers = stress.helpers
 WAIT = 20.0
 PARAMS = {"stop": 1, "step": 0.5}
 
@@ -38,24 +34,24 @@ class Rig:
         self.tmp_path = tmp_path
         self.effects = _RunEffects()
         self.actor = Actor(rs.Machine(), self.effects, "control")
-        self.instruments = stress.FakeInstruments()
+        self.instruments = FakeInstruments()
         self.workers: list = []
         self.events: list = []
         self.runners: list[Runner] = []
 
     def factory(self, name, command, cwd, **callbacks):
-        script = stress.Script(finish_after=2)
-        return stress.FakeWorkerProcess(
+        script = Script(finish_after=2)
+        return FakeWorkerProcess(
             name, command, cwd, script=script, registry=self.workers, **callbacks
         )
 
     def runner(self, **more) -> Runner:
         made = Runner(
-            [helpers.PLUGINS],
-            bench.parse(helpers.bench_data(self.tmp_path, limits=helpers.SLOW)),
+            [PLUGINS],
+            bench.parse(bench_data(self.tmp_path, limits=SLOW)),
             on_event=self.events.append,
             settings=RunSettings(
-                env=helpers.ENV, hello_timeout=0.3, stop_grace=0.05, start_timeout=5.0
+                env=ENV, hello_timeout=0.3, stop_grace=0.05, start_timeout=5.0
             ),
             instruments=self.instruments,
             worker_factory=self.factory,
@@ -67,7 +63,7 @@ class Rig:
     def start(self, runner: Runner) -> str:
         """What the control does around `Runner.start`: take the slot, start."""
         self.actor.ask(rs.StartRequested())
-        return runner.start(stress.EXPERIMENT, PARAMS)
+        return runner.start(EXPERIMENT, PARAMS)
 
     def run_once(self, runner: Runner) -> str:
         run_id = self.start(runner)
@@ -175,7 +171,7 @@ def test_steps_without_an_actor_are_a_mistake(rig):
 def test_a_standalone_runner_still_frees_its_own_slot(rig):
     runner = rig.runner()
     try:
-        runner.start(stress.EXPERIMENT, PARAMS)
+        runner.start(EXPERIMENT, PARAMS)
         assert runner.wait(WAIT).state is rs.RunState.DONE
         assert runner._actor.wait(rs.Cond.OVER, WAIT)
         assert runner._actor.snapshot().slot.releasing == ()

@@ -595,16 +595,8 @@
         <translation>Canale di %1</translation>
     </message>
     <message>
-        <source>Confirm limits</source>
-        <translation>Conferma i limiti</translation>
-    </message>
-    <message>
         <source>Safety limits: NanoApp refuses an experiment that asks for more.</source>
         <translation>Limiti di sicurezza: NanoApp rifiuta un esperimento che ne chiede di più.</translation>
-    </message>
-    <message>
-        <source>Work without limits…</source>
-        <translation>Lavora senza limiti…</translation>
     </message>
     <message>
         <source>going to %1 %2</source>
@@ -655,6 +647,13 @@
     <message>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
+    </message>
+</context>
+<context>
+    <name>BenchConfirmLimits</name>
+    <message>
+        <source>Confirm limits</source>
+        <translation>Conferma i limiti</translation>
     </message>
 </context>
 <context>
@@ -744,14 +743,6 @@
     <message>
         <source>Take %1 off</source>
         <translation>Togli %1</translation>
-    </message>
-    <message>
-        <source>Confirm limits</source>
-        <translation>Conferma i limiti</translation>
-    </message>
-    <message>
-        <source>Work without limits…</source>
-        <translation>Lavora senza limiti…</translation>
     </message>
 </context>
 <context>
@@ -853,6 +844,13 @@
     <message>
         <source>overview</source>
         <translation>panoramica</translation>
+    </message>
+</context>
+<context>
+    <name>BenchWarnButton</name>
+    <message>
+        <source>Work without limits…</source>
+        <translation>Lavora senza limiti…</translation>
     </message>
 </context>
 <context>

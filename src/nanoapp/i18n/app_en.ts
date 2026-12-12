@@ -595,15 +595,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Confirm limits</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Safety limits: NanoApp refuses an experiment that asks for more.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Work without limits…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -654,6 +646,13 @@
     <name>BenchChecklist</name>
     <message>
         <source>%1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BenchConfirmLimits</name>
+    <message>
+        <source>Confirm limits</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -743,14 +742,6 @@
     </message>
     <message>
         <source>Take %1 off</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Confirm limits</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Work without limits…</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -852,6 +843,13 @@
     </message>
     <message>
         <source>overview</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>BenchWarnButton</name>
+    <message>
+        <source>Work without limits…</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

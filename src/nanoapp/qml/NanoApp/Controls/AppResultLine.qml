@@ -13,6 +13,8 @@ GridLayout {
     property string detail
     property bool actionsBelow: false
     default property alias actions: slot.data
+    readonly property alias verdictLabel: verdict
+    readonly property alias detailLabel: detailText
     readonly property color toneColor: tone === "done" ? Theme.success
         : tone === "stopped" ? Theme.warning : Theme.danger
     readonly property string iconName: tone === "done" ? "check"
@@ -62,6 +64,7 @@ GridLayout {
             text: "· " + root.detail
         }
         AppLabel {
+            id: detailText
             objectName: "detail"
             visible: root.detail !== ""
             // a detail that wraps onto a row of its own starts there without the separator

@@ -89,7 +89,7 @@ ROLE_PARTS = ("roleName", "roleChannel", "roleLimits", "roleSimulated", "roleNoL
 
 PARAMETER_PARTS = {
     "parameterLabel": "label",
-    "parameterValue": "value",
+    "parameterValue": "valueLine",
     "parameterUnit": "unit",
 }
 

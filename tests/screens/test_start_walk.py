@@ -11,9 +11,8 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 
 from tests.bridges_support import gone, until, worker_token  # noqa: F401
+from tests.harness.keys import SLOW, Keys
 from tests.screens.test_experiment_page_real import (
-    SLOW,
-    Keys,
     Start,
     focus_card,
     make_context,
@@ -33,15 +32,15 @@ def shoot(keys: Keys, name: str) -> None:
 
 
 def message(keys: Keys) -> str:
-    return str(keys.prop("experimentMessage", "text") or "")
+    return keys.said("messageLine")
 
 
 def clear(keys: Keys) -> None:
     """Close the page's message, so the next one is the one provoked."""
     from PySide6.QtCore import QMetaObject
 
-    for item in keys.shown_items("experimentMessage"):
-        QMetaObject.invokeMethod(item, "closed")  # what its close button does
+    for found in keys.present("messageLine"):
+        QMetaObject.invokeMethod(found.item(), "closed")  # what its close button does
     keys.wait(lambda: message(keys) == "", "the message closed", 10_000)
 
 
@@ -49,11 +48,11 @@ def open_page(keys: Keys) -> None:
     shown = keys.shown
     keys.key(Qt.Key.Key_2)
     keys.wait(lambda: shown.bridges.shell.section == "experiments", "Experiments")
-    keys.wait(lambda: keys.focus_in("experimentGrid"), "the list")
+    keys.wait(lambda: keys.focus_in("shell.experiments.grid"), "the list")
     focus_card(keys, "Tagged")
     keys.key(Qt.Key.Key_Return)
     keys.wait(lambda: keys.run.experiment.get("ref") == REF, "the page opens")
-    keys.wait(lambda: keys.prop("experimentPage", "visible"), "the page")
+    keys.wait(lambda: keys.page_shown(), "the page")
     keys.wait(lambda: keys.run.canStart, "the form checked")
 
 
@@ -77,13 +76,13 @@ def refused_in_both(keys: Keys, name: str, english: str, italian: str) -> None:
 def wait_line(keys: Keys, name: str, code: str, words: str) -> None:
     try:
         keys.wait(
-            lambda: str(keys.prop("startLine", "text")) == words,
+            lambda: keys.said("header.startLine") == words,
             f"{name}: the line in {code}",
             10_000,
         )
     except BaseException as exc:
         raise AssertionError(
-            f"{name} {code}: line {keys.prop('startLine', 'text')!r} message {message(keys)!r}"
+            f"{name} {code}: line {keys.said('header.startLine')!r} message {message(keys)!r}"
         ) from exc
 
 

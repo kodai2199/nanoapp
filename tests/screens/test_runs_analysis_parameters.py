@@ -254,7 +254,7 @@ def test_the_card_reads_each_sample_s_value_of_a_differing_field(
         read_two(project, DIFFERING)
 
     screen = card(runs_screen(made))
-    shown = texts(screen, "value")
+    shown = texts(screen, "valueLine")
     assert shown[2].startswith("S1: ") and " \u00b7 S2: " in shown[2]
     # the length's unit is in its text: the width's and the capacitance's stand apart
     assert texts(screen, "unit") == ["mm", "nF/m2"]
@@ -321,7 +321,7 @@ def test_the_card_writes_booleans_as_yes_and_no_in_the_apps_language(
     screen = runs_screen(made)
     assert screen.shown.bridges.language.setLanguage("it")
     screen = card(screen)
-    shown = texts(screen, "value")
+    shown = texts(screen, "valueLine")
     assert shown[3:5] == ["s\u00ec", "no"]
     assert "true" not in shown and "false" not in shown
     assert texts(screen, "unit") == ["V", "\u00b5m"]
@@ -333,7 +333,7 @@ def test_the_card_writes_booleans_as_yes_and_no_in_english(
     def made(project: Path) -> None:
         read_two(project, TYPED)
 
-    shown = texts(card(runs_screen(made)), "value")
+    shown = texts(card(runs_screen(made)), "valueLine")
     assert shown == ["5", "0.0002", "0.00000001", "yes", "no", "10"]
 
 
@@ -355,10 +355,10 @@ def test_the_card_reads_the_labels_values_and_groups_in_english(
 ) -> None:
     screen = card(runs_screen(written))
     assert texts(screen, "label") == LABELS["en"]
-    assert texts(screen, "value") == ["5", "Auto", "–", "1", "10"]
+    assert texts(screen, "valueLine") == ["5", "Auto", "–", "1", "10"]
     assert texts(screen, "unit") == ["mm", "nF/m2"]
     assert headings(screen.handle("view.parametersCard")) == ["Device"]
-    assert "undefined" not in " ".join(texts(screen, "value"))
+    assert "undefined" not in " ".join(texts(screen, "valueLine"))
 
 
 def test_the_card_reads_the_labels_in_italian(runs_screen: Make) -> None:
@@ -366,9 +366,9 @@ def test_the_card_reads_the_labels_in_italian(runs_screen: Make) -> None:
     assert screen.shown.bridges.language.setLanguage("it")
     screen = card(screen)
     assert texts(screen, "label") == LABELS["it"]
-    assert texts(screen, "value")[2] == "–"
+    assert texts(screen, "valueLine")[2] == "–"
     assert headings(screen.handle("view.parametersCard")) == ["Dispositivo"]
-    assert "undefined" not in " ".join(texts(screen, "value"))
+    assert "undefined" not in " ".join(texts(screen, "valueLine"))
 
 
 # --- Use these parameters on an analysis result ---------------------------------------------------
@@ -521,7 +521,9 @@ def test_the_card_shows_every_sample_s_value_in_full_at_the_smallest_window(
     window.resize(960, 600)
     screen.shown.wait_until(lambda: window.width() == 960, "the minimum width")
     screen = card(screen)
-    value = next(v for v in parts(screen, "value") if "S3" in str(v.property("text")))
+    value = next(
+        v for v in parts(screen, "valueLine") if "S3" in str(v.property("text"))
+    )
     text = str(value.property("text"))
     assert text.count("\u00b5m") == 3
     assert value.property("truncated") is not True

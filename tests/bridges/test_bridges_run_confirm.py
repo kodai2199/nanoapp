@@ -12,13 +12,8 @@ from tools.fakes import run as run_fake
 from nanoapp_core.formcheck import ConfirmResult
 from nanoapp_core.runcontrol import Request
 from tests.bridges_support import until
-from tests.run_support import (
-    RunSet,
-    collect_pairs,
-    make_offer,
-    open_lockin,
-    open_project,
-)
+from tests.run_support import RunSet, collect_pairs, open_lockin, open_project
+from tools.fakes.run import make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 

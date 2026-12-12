@@ -14,7 +14,8 @@ from nanoapp.bridges.bench.bridge import RUN_WAIT
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 from tests.bridges_support import FakeFactory, until
-from tests.queue_support import FakeQueues, make_entry
+from tests.queue_support import FakeQueues
+from tools.fakes.run import make_entry
 from tests.run_support import FakeControls
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")

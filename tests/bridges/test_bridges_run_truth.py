@@ -12,7 +12,8 @@ from nanoapp.bridges.run import view as view_module
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
-from tests.run_support import FakeControl, RunSet, make_view, open_project
+from tests.run_support import RunSet, open_project
+from tools.fakes.run import FakeControl, make_view
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 

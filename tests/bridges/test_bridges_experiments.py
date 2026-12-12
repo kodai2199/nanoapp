@@ -14,10 +14,10 @@ from tests.run_support import (
     RunSet,
     collect_pairs,
     project_folder,
-    make_offer,
     open_project,
     record_run,
 )
+from tools.fakes.run import make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 

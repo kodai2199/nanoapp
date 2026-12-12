@@ -12,13 +12,8 @@ from nanoapp_core.jsonio import read_json, write_json
 from PySide6.QtCore import QCoreApplication
 
 from tests.bridges_support import until
-from tests.run_support import (
-    FakeControl,
-    RunSet,
-    make_offer,
-    open_lockin,
-    open_project,
-)
+from tests.run_support import RunSet, open_lockin, open_project
+from tools.fakes.run import FakeControl, make_offer
 from tests.runs_support import quick_run
 
 pytest_plugins = ("tests.bridges_support", "tests.runs_support", "tests.run_support")

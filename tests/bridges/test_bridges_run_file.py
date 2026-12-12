@@ -12,13 +12,8 @@ from typing import Any
 from nanoapp_core.runcontrol import Request
 from PySide6.QtCore import QUrl
 from tests.bridges_support import until
-from tests.run_support import (
-    PARAMETERS,
-    RunSet,
-    collect_pairs,
-    make_offer,
-    open_project,
-)
+from tests.run_support import RunSet, collect_pairs, open_project
+from tools.fakes.run import FORM_PARAMETERS, make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -34,7 +29,7 @@ TABLE = {
 
 def opened(rs: RunSet) -> Any:
     """The experiment with a file parameter `table` open; its control."""
-    offer = make_offer(parameters=(*PARAMETERS, TABLE))
+    offer = make_offer(parameters=(*FORM_PARAMETERS, TABLE))
     rs.controls.setup = lambda control: setattr(control, "offer_list", [offer])
     control = open_project(rs)
     rs.experiments.open(REF)

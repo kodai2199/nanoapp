@@ -109,7 +109,7 @@ def test_the_menu_of_an_entry_without_a_summary_has_no_show_more(
     page = queue_page(experiments_screen)
     still = page.screen.seams.queues[-1]
     first, second, third = still.scene.queue.entries
-    view = run_fake.queue_view(
+    view = run_fake.make_queue_view(
         **{
             **still.scene.queue.__dict__,
             "entries": (first, replace(second, confirmation=()), third),
@@ -126,7 +126,7 @@ def test_the_summary_follows_the_queue(experiments_screen: Make) -> None:
     still = page.screen.seams.queues[-1]
     first, second, third = still.scene.queue.entries
     # the first run goes: the second now opens the series
-    view = run_fake.queue_view(
+    view = run_fake.make_queue_view(
         **{**still.scene.queue.__dict__, "entries": (second, third)}
     )
     still.scene = replace(still.scene, queue=view)

@@ -6,13 +6,19 @@ data from `nanoapp_core` (`Offer`, `RunView`, `QueueView`), each one a view the 
 (`tests/core/test_run_fake.py`). A state is a `Scene`; `seams(name)` turns one into what the context takes
 (`control_factory`, `queue_factory`) and names the `tools.fakes.bench` state that goes with it.
 
-The `leaving-*` states (a run or entries waiting while the project is left) are states of the `Run`
+`FakeControl` and `FakeQueue` are the other kind: bridge tests drive them (`show`, `end`, gates, refusals)
+and read what the bridge asked. `StillControl` and `StillQueue` are the frozen kind: they only replay
+a scene, and `StillControl` is a `FakeControl` that keeps its recording and its listeners.
+
+`leaving-*` states (a run or entries waiting while the project is left) are states of the `Run`
 bridge, not of a control: the scene says what the sheet should be (`leaving`), and `Seams.drive(run)`
 asks the question the way a way out does, once the run and the queue were read.
 """
 
 import hashlib
+import itertools
 import math
+import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
@@ -21,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core import names
-from nanoapp_core.errors import Blocker
+from nanoapp_core.errors import Blocker, RunRefused
 from nanoapp_core.experiments import Offer
 from nanoapp_core.formcheck import ConfirmResult, FormResult
 from nanoapp_core.runcontrol import LeftBehind, Request, RunView
@@ -34,6 +40,7 @@ RESISTANCE = "resistance-time:resistance:resistance"
 LOCKIN = "lockin-sweep:lockin_sweep:lockin_sweep"
 PULSES = "gate-pulses:gate_pulses:gate_pulses"
 RUN = "r12"
+FORM_REF = "plug:mod:exp"  # the ref of `make_offer()`
 TOTAL = 81
 FOLDER = Path(
     "/data/Anna/Transfer curves/2026-05-21_140213_transfer-curve_S12_vds=0.1V"
@@ -365,6 +372,49 @@ def pulses_offer() -> Offer:
     )
 
 
+FORM_PARAMETERS = (
+    {
+        "name": "vds",
+        "type": "float",
+        "unit": "V",
+        "default": 0.1,
+        "min": -1.0,
+        "max": 1.0,
+    },
+    {"name": "n", "type": "int", "default": 3},
+    {"name": "mode", "type": "str", "choices": ["a", "b"], "default": "a"},
+    {"name": "fast", "type": "bool", "default": False},
+    {"name": "tag", "type": "str", "default": ""},
+)
+
+
+def make_offer(
+    name: str = "Transfer curve",
+    plugin: str = "plug",
+    entry: str = "mod:exp",
+    blockers: tuple = (),
+    problem: str | None = None,
+    parameters: tuple = FORM_PARAMETERS,
+    **more: Any,
+) -> Offer:
+    fields: dict[str, Any] = {
+        "ref": f"{plugin}:{entry}",
+        "name": name,
+        "plugin": plugin,
+        "version": "1.0",
+        "folder": Path("/plugins") / plugin,
+        "roles": (("gate", "SourceMeter"), ("drain", "SourceMeter")),
+        "parameters": parameters,
+        "columns": {"vg": "V", "ids": "A"},
+        "plots": (["vg", "ids"],),
+        "in_name": ("vds",),
+        "blockers": blockers,
+        "problem": problem,
+    }
+    fields.update(more)
+    return Offer(**fields)
+
+
 def curve(count: int) -> tuple[dict[str, float], ...]:
     """The first `count` points of the mockups' sweep: Vg from -20 V by 0.5 V, 81 of them."""
     rows = []
@@ -399,13 +449,33 @@ def log_of(count: int, *after: dict) -> tuple[dict[str, str], ...]:
     return tuple(head + point_lines(count) + list(after))
 
 
-def idle_view() -> RunView:
-    return RunView(
-        state="idle", run=None, experiment="", title="", request=None, folder=None,
-        points=0, done=None, total=None, started=None, elapsed=0.0, remaining=None,
-        safe=None, not_safe=(), error=None, error_detail=None, no_limits=(),
-        simulated=False, exported=(), export_problems=(), awake=None, busy=False,
-    )  # fmt: skip
+def make_view(**changes: Any) -> RunView:
+    base: dict[str, Any] = {
+        "state": "idle",
+        "run": None,
+        "experiment": "",
+        "title": "",
+        "request": None,
+        "folder": None,
+        "points": 0,
+        "done": None,
+        "total": None,
+        "started": None,
+        "elapsed": 0.0,
+        "remaining": None,
+        "safe": None,
+        "not_safe": (),
+        "error": None,
+        "error_detail": None,
+        "no_limits": (),
+        "simulated": False,
+        "exported": (),
+        "export_problems": (),
+        "awake": None,
+        "busy": False,
+    }
+    base.update(changes)
+    return RunView(**base)
 
 
 def run_view(state: str = "running", **changes: Any) -> RunView:
@@ -455,12 +525,26 @@ def entries(*values: float, first: int = 1) -> tuple[QueueEntry, ...]:
     )
 
 
-def hold(entry_id: int) -> QueueEntry:
+def make_entry(
+    entry_id: int, vds: object = 0.1, ref: str = FORM_REF, **more: Any
+) -> QueueEntry:
+    """An entry as the core builds it: one parameter differs."""
+    fields: dict[str, Any] = {
+        "id": entry_id,
+        "request": Request(ref, {"vds": vds}, f"run {entry_id}", "S", ""),
+        "title": "Transfer curve",
+        "differs": (("vds", vds, "V"),),
+    }
+    fields.update(more)
+    return QueueEntry(**fields)
+
+
+def make_hold(entry_id: int) -> QueueEntry:
     """A hold point (`Hold here`) among the entries."""
     return QueueEntry(entry_id, None, "", (), "hold")
 
 
-def queue_view(**changes: Any) -> QueueView:
+def make_queue_view(**changes: Any) -> QueueView:
     base: dict[str, Any] = {
         "entries": (),
         "on": False,
@@ -482,10 +566,10 @@ class Scene:
     experiment (`opened`, a ref or "") a screen test opens to see its page."""
 
     offers: tuple[Offer, ...]
-    view: RunView = field(default_factory=idle_view)
+    view: RunView = field(default_factory=make_view)
     points: tuple[dict[str, float], ...] = ()
     log: tuple[dict[str, str], ...] = ()
-    queue: QueueView = field(default_factory=queue_view)
+    queue: QueueView = field(default_factory=make_queue_view)
     bench: str = "ready"
     opened: str = ""
     leaving: str = (
@@ -635,7 +719,7 @@ def _queued(scene: Scene, **view: Any) -> Scene:
         "total": 5,
     }
     changes.update(view)
-    return replace(scene, queue=queue_view(**changes))
+    return replace(scene, queue=make_queue_view(**changes))
 
 
 TRANSFER_LINES = (
@@ -659,7 +743,7 @@ def _confirmed() -> Scene:
     first, second, third = entries(0.2, 0.5, 1.0)
     return replace(
         Scene(_listed(transfer_offer()), opened=REF),
-        queue=queue_view(entries=(
+        queue=make_queue_view(entries=(
             replace(first, confirmation=TRANSFER_LINES),
             replace(second, confirmation=TRANSFER_LINES_SECOND),
             replace(third, confirmation=TRANSFER_LINES_LONG),
@@ -891,7 +975,7 @@ STATES: dict[str, Callable[[], Scene]] = {
     "queue-confirm": _confirmed,
     "queue-idle": lambda: replace(
         Scene(_listed(transfer_offer()), opened=REF),
-        queue=queue_view(entries=entries(0.2, 0.5, 1.0)),
+        queue=make_queue_view(entries=entries(0.2, 0.5, 1.0)),
     ),
     "queue-held-stopped": lambda: _held(_stopped(), ("stopped", ())),
     "queue-held-failed": lambda: _held(_failed(), ("failed", (RAISED,))),
@@ -900,12 +984,17 @@ STATES: dict[str, Callable[[], Scene]] = {
     "queue-held-point": lambda: _held(  # the hold stays first, shown, until Continue
         _done(),
         ("point", ()),
-        entries=(hold(10), *entries(0.2, 0.5, 1.0)),
+        entries=(make_hold(10), *entries(0.2, 0.5, 1.0)),
         hold_after=True,
     ),
     "queue-holds": lambda: _queued(
         _going(),
-        entries=(hold(10), *entries(0.2, 0.5), hold(11), *entries(1.0, first=3)),
+        entries=(
+            make_hold(10),
+            *entries(0.2, 0.5),
+            make_hold(11),
+            *entries(1.0, first=3),
+        ),
         hold_after=True,
     ),
     "leaving-run": lambda: replace(_going(), leaving="asking"),
@@ -923,7 +1012,7 @@ STATES: dict[str, Callable[[], Scene]] = {
     "leaving-queue": lambda: replace(
         Scene(
             _listed(transfer_offer()),
-            queue=queue_view(entries=entries(0.2, 0.5, 1.0)),
+            queue=make_queue_view(entries=entries(0.2, 0.5, 1.0)),
             opened=REF,
         ),
         leaving="asking",
@@ -957,7 +1046,161 @@ def _problem(spec: Mapping[str, Any], value: object) -> tuple[str, tuple] | None
     return None
 
 
-class StillControl:
+class FakeControl:
+    """A `RunControl` that does what a test says. Calls land in `calls` as `(name, *args)`."""
+
+    def __init__(self, live: Any, folders: Any, **kwargs: Any) -> None:
+        self.live, self.folders, self.kwargs = live, folders, kwargs
+        self.calls: list[tuple[Any, ...]] = []
+        self.offer_list: list[Offer] = [make_offer()]
+        self.problems: dict[str, tuple] = {}
+        self.blockers: tuple[Blocker, ...] = ()
+        self.current = make_view()
+        self.refuse: dict[str, Exception] = {}
+        self.start_gate: threading.Event | None = None
+        self.close_result = True
+        self.close_gate: threading.Event | None = None
+        self.closed = (
+            False  # `begin_close` or `abandon` was called: like the core, no start
+        )
+        self.left = LeftBehind()
+        self.order: list[str] = []
+        self.threads: dict[str, str] = {}
+        self.closed_with: list[float | None] = []
+        self.ended_listeners: list[Callable[[Any], None]] = []
+        self.free_listeners: list[Callable[[], None]] = []
+        # the form's answer (step 6a): the manifest blocks `declared` gives, the plugin's own problems
+        # (`{"field", "message"}`), its layout and error; `form_hook` replaces the whole answer
+        self.specs: dict[str, ExperimentSpec] = {}
+        self.plugin_problems: list[dict[str, Any]] = []
+        self.layout: dict[str, Any] | None = None
+        self.form_error: dict[str, Any] | None = None
+        self.form_hook: Callable[[Request], FormResult] | None = None
+        # confirm's answer (step 6e2): the lines it gives (text or per language), `confirm_hook`
+        # replaces it, `confirm_gate` holds the answer back
+        self.confirm_lines: tuple = ("Will apply 3 points",)
+        self.confirm_hook: Callable[[Request], ConfirmResult] | None = None
+        self.confirm_gate: threading.Event | None = None
+
+    def _do(self, name: str, *args: Any) -> None:
+        self.threads[name] = threading.current_thread().name
+        self.calls.append((name, *args))
+        if name in self.refuse:
+            raise self.refuse[name]
+
+    def called(self, name: str) -> list[tuple[Any, ...]]:
+        return [call[1:] for call in self.calls if call[0] == name]
+
+    def offers(self) -> list[Offer]:
+        self._do("offers")
+        return list(self.offer_list)
+
+    def check(self, request: Request) -> tuple[Any, Any, Any]:
+        self._do("check", request)
+        return dict(request.values), dict(self.problems), tuple(self.blockers)
+
+    def spec(self, ref: str) -> ExperimentSpec | None:
+        return self.specs.get(ref)
+
+    def form(self, request: Request) -> FormResult:
+        self._do("form", request)
+        if self.form_hook is not None:
+            return self.form_hook(request)
+        core = [
+            {"field": name, "message": code, "code": code, "detail": detail}
+            for name, (code, detail) in self.problems.items()
+        ]
+        return FormResult(
+            tuple(core) or tuple(self.plugin_problems),
+            self.layout,
+            self.form_error,
+            request,
+        )
+
+    def confirm(self, request: Request) -> ConfirmResult:
+        self._do("confirm", request)
+        if self.confirm_gate is not None:
+            assert self.confirm_gate.wait(30)
+        if self.confirm_hook is not None:
+            return self.confirm_hook(request)
+        return ConfirmResult(tuple(self.confirm_lines), request=request)
+
+    def folder_name(self, request: Request) -> str:
+        self._do("folder_name", request)
+        return f"run-{request.name or 'x'}"
+
+    def start(self, request: Request) -> str:
+        self._do("start", request)
+        if self.closed:
+            raise RunRefused("The run control closed.", (Blocker("closed", ()),))
+        if self.start_gate is not None:
+            assert self.start_gate.wait(30)
+        return "r1"
+
+    def pause(self) -> None:
+        self._do("pause")
+
+    def resume(self) -> None:
+        self._do("resume")
+
+    def stop(self) -> bool:
+        self._do("stop")
+        self.order.append("control stop")
+        return True
+
+    def set_notes(self, notes: str) -> None:
+        self._do("set_notes", notes)
+
+    def view(self) -> RunView:
+        return self.current
+
+    def begin_close(self) -> None:
+        self._do("begin_close")
+        self.closed = True
+        self.order.append("control begin_close")
+
+    def close(self, timeout: float | None = None) -> bool:
+        self._do("close", timeout)
+        self.closed = True  # `close` is `begin_close` and a wait
+        self.closed_with.append(timeout)
+        if self.close_gate is not None:
+            self.close_gate.wait(30 if timeout is None else timeout)
+        self.order.append("control closed")
+        return self.close_result
+
+    def abandon(self, reason: str = "", *, force: bool = False) -> bool:
+        self._do("abandon", *((reason, "force") if force else (reason,)))
+        self.closed = True
+        self.order.append("control abandoned")
+        return True
+
+    def left_behind(self) -> LeftBehind:
+        return self.left
+
+    def on_ended(self, listener: Callable[[Any], None]) -> Callable[[], None]:
+        """As the core's: `listener(result)` when a run ends; answers how to remove it."""
+        self.ended_listeners.append(listener)
+        return lambda: self.ended_listeners.remove(listener)
+
+    def on_free(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """As the core's: `listener()` once a run's ending let the control go."""
+        self.free_listeners.append(listener)
+        return lambda: self.free_listeners.remove(listener)
+
+    def end(self, result: Any) -> None:
+        """A run ended: tell the listeners, then the free listeners, on the calling thread."""
+        for listener in list(self.ended_listeners):
+            listener(result)
+        for listener in list(self.free_listeners):
+            listener()
+
+    def show(self, **changes: Any) -> None:
+        """Make the view what `changes` say and tell the bridge, as the core does."""
+        self.current = make_view(**changes)
+        self.kwargs["on_change"]()
+
+
+class StillControl(FakeControl):
     """A `RunControl` that shows one scene and does nothing when asked (its calls are recorded).
 
     Until `replay()` the control shows no run (idle): the bridges read the offers when a project opens
@@ -977,18 +1220,16 @@ class StillControl:
         on_log: Callable[[str | None, dict], None] | None = None,
         **kwargs: Any,
     ) -> None:
-        self.scene, self.live, self.folders, self.kwargs = scene, live, folders, kwargs
+        super().__init__(live, folders, **kwargs)
+        self.scene = scene
         self.on_change, self.on_points, self.on_log = on_change, on_points, on_log
-        self.calls: list[tuple[Any, ...]] = []
-        self.closed = False
         self.begun = False
-        self._listeners: list[Callable[[Any], None]] = []
 
     def _find(self, ref: str) -> Offer | None:
         return next((o for o in self.scene.offers if o.ref == ref), None)
 
     def offers(self) -> list[Offer]:
-        self.calls.append(("offers",))
+        self._do("offers")
         return list(self.scene.offers)
 
     def check(self, request: Request) -> tuple[dict, dict, tuple[Blocker, ...]]:
@@ -1037,7 +1278,7 @@ class StillControl:
 
     def confirm(self, request: Request) -> ConfirmResult:
         """What Before this run shows: the scene's lines."""
-        self.calls.append(("confirm", request))
+        self._do("confirm", request)
         return ConfirmResult(tuple(self.scene.confirm), request=request)
 
     def folder_name(self, request: Request) -> str:
@@ -1053,37 +1294,14 @@ class StillControl:
         )
 
     def view(self) -> RunView:
-        return self.scene.view if self.begun else idle_view()
+        return self.scene.view if self.begun else make_view()
 
     def start(self, request: Request) -> str:
-        self.calls.append(("start", request))
+        self._do("start", request)
         return RUN
 
-    def stop(self) -> bool:
-        self.calls.append(("stop",))
-        return True
-
-    def pause(self) -> None:
-        self.calls.append(("pause",))
-
-    def resume(self) -> None:
-        self.calls.append(("resume",))
-
-    def set_notes(self, notes: str) -> None:
-        self.calls.append(("set_notes", notes))
-
-    def begin_close(self) -> None:
-        self.calls.append(("begin_close",))
-
-    def close(self, timeout: float | None = None) -> bool:
-        self.calls.append(("close", timeout))
-        self.closed = True
-        return True
-
     def abandon(self, reason: str = "", force: bool = False) -> bool:
-        self.calls.append(
-            ("abandon", reason, "force") if force else ("abandon", reason)
-        )
+        self._do("abandon", *((reason, "force") if force else (reason,)))
         return force or not self.scene.wont_end
 
     def left_behind(self) -> LeftBehind:
@@ -1091,14 +1309,6 @@ class StillControl:
         return LeftBehind(
             workers=(4242,), instruments=("smu1",), not_safe=("gate 3.000 V",)
         )
-
-    def on_ended(self, listener: Callable[[Any], None]) -> Callable[[], None]:
-        self._listeners.append(listener)
-        return lambda: self._listeners.remove(listener)
-
-    def on_free(self, listener: Callable[[], None]) -> Callable[[], None]:
-        """As the core's; a replayed run never takes the control, so it is never called."""
-        return lambda: None
 
     def replay(self) -> None:
         self.begun = True
@@ -1112,6 +1322,175 @@ class StillControl:
         if self.on_log is not None:
             for text in self.scene.log:
                 self.on_log(run, dict(text))
+
+
+class FakeQueue:
+    """A `RunQueue` that says what it was asked. Calls land in `calls` as `(name, *args)`."""
+
+    def __init__(
+        self, control: Any, on_change: Callable[[], None] | None = None
+    ) -> None:
+        self.control = control
+        self.on_change = on_change
+        self.calls: list[tuple[Any, ...]] = []
+        self.threads: dict[str, str] = {}
+        self.refuse: dict[str, Exception] = {}
+        self.current = make_queue_view()
+        self.series: tuple[tuple, tuple | None] = ((1.0, 2.0, 3.0), None)
+        self.order: list[str] = []
+        self.gate: threading.Event | None = None  # `add` and `run` wait for it when set
+        self._ids = itertools.count(1)
+
+    def _do(self, name: str, *args: Any) -> None:
+        self.threads[name] = threading.current_thread().name
+        self.calls.append((name, *args))
+        if name in self.refuse:
+            raise self.refuse[name]
+
+    def called(self, name: str) -> list[tuple[Any, ...]]:
+        return [call[1:] for call in self.calls if call[0] == name]
+
+    def _changed(self) -> None:
+        if self.on_change is not None:
+            self.on_change()
+
+    def _entries(self) -> list[QueueEntry]:
+        return list(self.current.entries)
+
+    def _index(self, entry_id: int) -> int | None:
+        return next(
+            (i for i, e in enumerate(self.current.entries) if e.id == entry_id), None
+        )
+
+    def _kept(self) -> dict[str, Any]:
+        """The view's fields but `waiting`, which follows the entries."""
+        return {k: v for k, v in self.current.__dict__.items() if k != "waiting"}
+
+    def _put(self, entries: list[QueueEntry], **more: Any) -> None:
+        self.current = make_queue_view(
+            **{**self._kept(), **more, "entries": tuple(entries)}
+        )
+
+    def add(self, request: Request) -> QueueEntry:
+        self._do("add", request)
+        if self.gate is not None:
+            assert self.gate.wait(30)
+        value = request.values.get("vds")
+        entry = make_entry(next(self._ids), value, request.experiment, request=request)
+        self._put([*self._entries(), entry])
+        self._changed()
+        return entry
+
+    def series_values(self, request: Request, parameter: str, text: str) -> tuple:
+        self._do("series_values", request, parameter, text)
+        return self.series
+
+    def add_series(
+        self,
+        request: Request,
+        parameter: str,
+        text: str,
+        *,
+        wait_between: bool = False,
+    ) -> tuple[QueueEntry, ...]:
+        self._do("add_series", request, parameter, text, wait_between)
+        entries = tuple(
+            make_entry(next(self._ids), value, request.experiment)
+            for value in self.series[0]
+        )
+        mixed: list[QueueEntry] = []
+        for entry in entries:
+            if wait_between and mixed:
+                mixed.append(make_hold(next(self._ids)))
+            mixed.append(entry)
+        self._put([*self._entries(), *mixed])
+        self._changed()
+        return entries
+
+    def add_hold(self, before: int) -> QueueEntry:
+        self._do("add_hold", before)
+        index = self._index(before)
+        entries = self._entries()
+        if index is None or entries[index].kind != "run":
+            raise KeyError(before)
+        if index and entries[index - 1].kind == "hold":
+            return entries[index - 1]
+        hold = make_hold(next(self._ids))
+        entries.insert(index, hold)
+        self._put(entries)
+        self._changed()
+        return hold
+
+    def move(self, entry_id: int, by: int) -> None:
+        self._do("move", entry_id, by)
+        index = self._index(entry_id)
+        if index is None:
+            raise KeyError(entry_id)
+        entries = self._entries()
+        entries.insert(max(0, min(len(entries) - 1, index + by)), entries.pop(index))
+        self._put(entries)
+        self._changed()
+
+    def remove(self, entry_id: int) -> None:
+        self._do("remove", entry_id)
+        index = self._index(entry_id)
+        if index is None:
+            raise KeyError(entry_id)
+        entries = self._entries()
+        del entries[index]
+        self._put(entries)
+        self._changed()
+
+    def take(self, entry_id: int) -> Request:
+        self._do("take", entry_id)
+        index = self._index(entry_id)
+        if index is None:
+            raise KeyError(entry_id)
+        entries = self._entries()
+        entry = entries.pop(index)
+        self._put(entries)
+        self._changed()
+        return entry.request
+
+    def clear(self) -> None:
+        self._do("clear")
+        self.order.append("queue cleared")
+        self._put([], held=None, on=False, position=None, total=None)
+        self._changed()
+
+    def run(self) -> None:
+        self._do("run")
+        if self.gate is not None:
+            assert self.gate.wait(30)
+        count = len(self.current.entries)
+        self._put(self._entries(), on=True, held=None, position=1, total=count)
+        self._changed()
+
+    def stop(self) -> bool:
+        self._do("stop")
+        return False
+
+    def hold_after(self, on: bool) -> None:
+        self._do("hold_after", on)
+        self._put(self._entries(), hold_after=on)
+        self._changed()
+
+    def proceed(self) -> None:
+        self._do("proceed")
+        self._put(self._entries(), held=None, on=True)
+        self._changed()
+
+    def view(self) -> QueueView:
+        return self.current
+
+    def close(self) -> None:
+        self._do("close")
+        self.order.append("queue closed")
+
+    def show(self, **changes: Any) -> None:
+        """Change the view and tell the bridge, as the core does (the calling thread)."""
+        self.current = make_queue_view(**{**self._kept(), **changes})
+        self._changed()
 
 
 class StillQueue:
@@ -1128,7 +1507,7 @@ class StillQueue:
         self.begun = False
 
     def view(self) -> QueueView:
-        return self.scene.queue if self.begun else queue_view()
+        return self.scene.queue if self.begun else make_queue_view()
 
     def add(self, request: Request) -> QueueEntry:
         self.calls.append(("add", request))
@@ -1158,7 +1537,7 @@ class StillQueue:
 
     def add_hold(self, before: int) -> QueueEntry:
         self._record("add_hold", before)
-        return hold(0)
+        return make_hold(0)
 
     def take(self, entry_id: int) -> Request:
         self.calls.append(("take", entry_id))

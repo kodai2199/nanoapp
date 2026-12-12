@@ -12,7 +12,7 @@ from nanoapp.bridges import register
 from nanoapp.bridges.plugins import Plugins
 from tests.bridges_support import until
 from tests.plugins_support import PluginsSet, make_plugin, use
-from tests.queue_support import make_queue_view
+from tools.fakes.run import make_queue_view
 from tests.run_support import open_project
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.plugins_support")

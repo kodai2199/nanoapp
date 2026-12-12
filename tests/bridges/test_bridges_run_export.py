@@ -10,13 +10,8 @@ from nanoapp.bridges import run as run_module
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import until
-from tests.run_support import (
-    FakeControl,
-    RunSet,
-    collect_pairs,
-    project_folder,
-    open_project,
-)
+from tests.run_support import RunSet, collect_pairs, project_folder, open_project
+from tools.fakes.run import FakeControl
 from tests.runs_support import make_record_run
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")

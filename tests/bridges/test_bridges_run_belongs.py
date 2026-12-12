@@ -4,7 +4,8 @@ import threading
 
 from nanoapp_core.runcontrol import Request
 from tests.bridges_support import settle, until
-from tests.run_support import FakeControl, RunSet, make_offer, open_project
+from tests.run_support import RunSet, open_project
+from tools.fakes.run import FakeControl, make_offer
 from tests.bridges.test_bridges_run_run import REF, going
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")

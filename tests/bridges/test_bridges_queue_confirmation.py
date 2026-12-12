@@ -15,8 +15,9 @@ from nanoapp_core.errors import RunRefused
 from nanoapp_sdk.tooling.manifest import ExperimentSpec
 
 from tests.bridges_support import until
-from tests.queue_support import REF, QueueSet, make_entry, ready
-from tests.run_support import make_offer
+from tests.queue_support import QueueSet, ready
+from tools.fakes.run import FORM_REF, make_entry
+from tools.fakes.run import make_offer
 from tests.bridges.test_bridges_queue import dones, refusals
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
@@ -69,7 +70,7 @@ def test_a_confirmation_line_keeps_a_number_and_its_unit_together(
 
 
 def test_a_hold_has_no_confirmation(queue_set: QueueSet) -> None:
-    from tests.queue_support import make_hold
+    from tools.fakes.run import make_hold
 
     ready(queue_set)
     queue_set.fake.show(entries=(make_hold(9), make_entry(1)))
@@ -159,11 +160,11 @@ GATE_DIFFERS = (("gate", ("k1:a",), None), ("gate[0].level", 2.0, "V"))
 
 
 def _declare(qs: QueueSet, *offers: Any) -> None:
-    """The control offers `offers`; `REF` declares a gate role with a setting."""
+    """The control offers `offers`; `FORM_REF` declares a gate role with a setting."""
 
     def setup(control: Any) -> None:
         control.offer_list = list(offers)
-        control.specs[REF] = GATE_SPEC
+        control.specs[FORM_REF] = GATE_SPEC
 
     qs.rs.controls.setup = setup
 
@@ -236,7 +237,7 @@ def test_a_choice_in_a_row_reads_as_its_label(queue_set: QueueSet) -> None:
 
     def setup(control: Any) -> None:
         control.offer_list = [make_offer(parameters=(mode,))]
-        control.specs[REF] = spec
+        control.specs[FORM_REF] = spec
 
     queue_set.rs.controls.setup = setup
     ready(queue_set)
@@ -362,7 +363,7 @@ def test_busy_goes_down_after_a_refusal(queue_set: QueueSet) -> None:
 
 def _form_with_roles() -> tuple[dict, dict, set]:
     experiment: dict[str, Any] = {
-        "ref": REF,
+        "ref": FORM_REF,
         "parameters": [
             {"name": "vds", "label": "Drain", "kind": "number", "unit": "V"},
             {"name": "n", "label": "Count", "kind": "integer", "unit": ""},
@@ -465,7 +466,7 @@ def test_a_series_over_a_roles_setting_is_previewed_and_added(
 ) -> None:
     ready(queue_set)
     request = Request(
-        REF,
+        FORM_REF,
         {"vds": "0.1"},
         "r",
         "",
@@ -512,7 +513,7 @@ def test_edit_gives_the_form_the_whole_request_picks_included(
 ) -> None:
     ready(queue_set)
     request = Request(
-        REF,
+        FORM_REF,
         {"vds": "0.7"},
         "later",
         "S",
@@ -530,7 +531,7 @@ def test_edit_gives_the_form_the_whole_request_picks_included(
     queue_set.queue.edit(entry_id)
     assert filled == [request]
     assert filled[0].roles == {"gate": Pick("k:a", {"level": 2.0}, "keep")}
-    assert ("edit", REF) in seen
+    assert ("edit", FORM_REF) in seen
     until(lambda: queue_set.queue.waiting == 0, what="the entry taken")
 
 

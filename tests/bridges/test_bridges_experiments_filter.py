@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 from nanoapp.bridges.experiments import _haystack
 from tests.bridges_support import until
-from tests.run_support import RunSet, make_offer, open_project
+from tests.run_support import RunSet, open_project
+from tools.fakes.run import make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 

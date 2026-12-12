@@ -4,7 +4,8 @@ and goes to the queue to follow the run (Start itself waits for the run's end)."
 from nanoapp_core.errors import Blocker, RunRefused
 from tests.bridges_support import settle, until
 from tests.queue_support import QueueSet, ready
-from tests.run_support import FakeControl, collect_pairs, make_offer
+from tests.run_support import collect_pairs
+from tools.fakes.run import FakeControl, make_offer
 from tests.bridges.test_bridges_run_belongs import OTHER, show
 from tests.bridges.test_bridges_run_run import REF, going
 

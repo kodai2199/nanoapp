@@ -22,8 +22,10 @@ from PySide6.QtGui import QCloseEvent
 
 from nanoapp import app
 from tests.bridges_support import make_project, settle, until
-from tests.queue_support import FakeQueue, QueueSet, make_entry, ready
-from tests.run_support import FakeControl, collect_pairs
+from tests.queue_support import QueueSet, ready
+from tools.fakes.run import FakeQueue, make_entry
+from tests.run_support import collect_pairs
+from tools.fakes.run import FakeControl
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 

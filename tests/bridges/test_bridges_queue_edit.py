@@ -7,7 +7,8 @@ from typing import Any
 
 from nanoapp_core.runcontrol import Request
 from tests.bridges_support import until
-from tests.queue_support import REF, QueueSet, make_entry, ready
+from tests.queue_support import QueueSet, ready
+from tools.fakes.run import FORM_REF, make_entry
 from tests.bridges.test_bridges_queue import refusals
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
@@ -15,7 +16,7 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_sup
 
 def _going(queue_set: QueueSet) -> None:
     control = ready(queue_set)
-    control.show(state="running", busy=True, run="r1", started=1.0, experiment=REF)
+    control.show(state="running", busy=True, run="r1", started=1.0, experiment=FORM_REF)
     until(lambda: queue_set.rs.run.locked, what="the run")
 
 
@@ -23,7 +24,7 @@ def test_edit_while_a_run_goes_is_refused_locked_before_the_entry_is_taken(
     queue_set: QueueSet,
 ) -> None:
     _going(queue_set)
-    request = Request(REF, {"vds": "0.7"}, "later", "", "")
+    request = Request(FORM_REF, {"vds": "0.7"}, "later", "", "")
     queue_set.fake.show(entries=(make_entry(1, request=request),))
     until(lambda: queue_set.queue.waiting == 1, what="the view")
     before = dict(queue_set.rs.run.values)
@@ -39,7 +40,7 @@ def test_fill_form_leaves_a_locked_form_alone(queue_set: QueueSet) -> None:
     _going(queue_set)
     run = queue_set.rs.run
     before = (dict(run.values), run.name, run.sample, run.notes)
-    assert run.fill_form(Request(REF, {"vds": "0.9"}, "x", "y", "z")) == "locked"
+    assert run.fill_form(Request(FORM_REF, {"vds": "0.9"}, "x", "y", "z")) == "locked"
     assert (dict(run.values), run.name, run.sample, run.notes) == before
 
 
@@ -50,7 +51,7 @@ def test_a_fill_that_fails_puts_the_entry_back_in_its_place(
     queue_set.fake._ids = itertools.count(
         100
     )  # ids that do not meet the shown entries'
-    request = Request(REF, {"vds": "0.7"}, "second", "", "")
+    request = Request(FORM_REF, {"vds": "0.7"}, "second", "", "")
     queue_set.fake.show(
         entries=(make_entry(1), make_entry(2, request=request), make_entry(3))
     )
@@ -58,7 +59,7 @@ def test_a_fill_that_fails_puts_the_entry_back_in_its_place(
     monkeypatch.setattr(queue_set.rs.run, "fill_form", lambda request: "not-found")
     seen = refusals(queue_set.queue)
     queue_set.queue.edit(2)
-    assert seen == [("edit", "not-found", [REF])]
+    assert seen == [("edit", "not-found", [FORM_REF])]
     until(
         lambda: queue_set.fake.current.entries[1].request is request,
         what="the entry moved to its place",  # the core cannot insert: add, then move

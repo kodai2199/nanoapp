@@ -14,7 +14,8 @@ from nanoapp.bridges.run.fields import _experiment_map
 from nanoapp.mapfeed import MapFeed
 from nanoapp.plot import BuiltPlot, CurvesFeed, LineSpec, PlotFeed, plot_spec
 from tests.bridges_support import until
-from tests.run_support import FakeControl, RunSet, make_offer, open_project
+from tests.run_support import RunSet, open_project
+from tools.fakes.run import FakeControl, make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.runs_support")
 

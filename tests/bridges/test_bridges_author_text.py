@@ -7,7 +7,8 @@ from nanoapp.bridges import AppContext, register
 from nanoapp.bridges._text import column_label, in_language
 
 from tests.bridges_support import FakeFactory, Set, enter_project, until
-from tests.run_support import FakeControls, make_offer
+from tests.run_support import FakeControls
+from tools.fakes.run import make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 

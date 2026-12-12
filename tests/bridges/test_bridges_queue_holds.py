@@ -4,7 +4,8 @@ runs, `addHold` / `removeHold`, a series that waits between its runs, the `point
 from __future__ import annotations
 
 from tests.bridges_support import until
-from tests.queue_support import QueueSet, make_entry, make_hold, ready
+from tests.queue_support import QueueSet, ready
+from tools.fakes.run import make_entry, make_hold
 from tests.bridges.test_bridges_queue import dones, refusals
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")

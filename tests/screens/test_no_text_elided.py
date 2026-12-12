@@ -36,44 +36,6 @@ MEANT_TO_ELIDE_PREFIXES = (
     "3\xa0progetti · ultimo aperto",
 )
 
-# Cut when this check was restored (the gallery's was lost with it): each is a label, a button or a
-# menu entry that does not fit its room at the default size. Not decided by this test: a text is
-# taken off this list when its room is made, and the list is empty when they all are.
-CUT_WHEN_RESTORED = {
-    # readings of the bench lists picture: the item says "truncated" while its text is narrower than it
-    "1.20",
-    "14.0",
-    "300",
-    # Italian, the "keep on" button of the kept-result sheet
-    "Lascia acceso",
-    # Italian, Experiments screen: the reason an experiment cannot start and the button to the bench
-    "Per probe serve un canale",
-    "Vai al banco di misura",
-    # the menu of a selected run, both languages
-    "Edit details…",
-    "Export as CSV",
-    "Export as Feather",
-    "Export as PNG",
-    "Show in the file manager",
-    "Esporta come Feather",
-    "Mostra nel gestore file",
-    "Use these parameters",
-    "Export CSV",
-    "Export Feather",
-    "Export PNG",
-    # the status line and the bench's reasons, long ones
-    "Simulated source meter · Connected",
-    "Simulated source meter · Connesso",
-    "Simulated source meter · Not responding: no answer",
-    "Simulated source meter · Non risponde: no answer",
-    "Not ready · no instrument · gate: smu1 is simulated, turned off in Settings",
-    "Non pronto · nessuno strumento · gate: smu1 è uno strumento simulato: gli strumenti simulati sono disattivati nelle Impostazioni",
-}
-
-
-def allowed(text: str) -> bool:
-    return text in CUT_WHEN_RESTORED or text.startswith(MEANT_TO_ELIDE_PREFIXES)
-
 
 @pytest.mark.parametrize("language", ["en", "it"])
 @pytest.mark.parametrize("name", APP_VIEWS)
@@ -93,5 +55,5 @@ def test_no_text_is_elided_at_the_default_size(
     )
     assert not problems, problems
     assert seen, "the picture was never inspected"
-    cut = [text for text in found if not allowed(text)]
+    cut = [text for text in found if not text.startswith(MEANT_TO_ELIDE_PREFIXES)]
     assert cut == [], f"{name} {language}: text cut off: {cut}"

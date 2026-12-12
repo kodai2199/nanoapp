@@ -33,6 +33,7 @@ Control {
     // the legend lists one entry a curve: the later parts of a curve drawn there and back have none
     readonly property var legendEntries: curves.filter(entry => entry.legend !== false)
     readonly property bool legendShown: legendEntries.length >= 2
+    readonly property alias legendView: legend
     readonly property int count: {
         let total = 0
         for (const entry of drawn)

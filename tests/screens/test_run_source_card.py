@@ -78,13 +78,30 @@ def no_trash(monkeypatch: pytest.MonkeyPatch, *folders: Path) -> None:
     monkeypatch.setattr(analyses, "system_trash", lambda: list(folders))
 
 
+LISTS = {
+    "inputOpen": "view.inputsCard.list",
+    "inputName": "view.inputsCard.list",
+    "inputWhen": "view.inputsCard.list",
+    "inputState": "view.inputsCard.list",
+    "analysisOpen": "view.analysesCard.list",
+}
+
+
+def parts(screen: RunsScreen, name: str) -> list:
+    """The shown `name` parts of the rows of the card's list, top to bottom."""
+    if name == "analysesMore":
+        return screen.present("view.analysesCard.analysesMore")
+    rows = screen.handle(LISTS[name]).all()
+    return [p for p in (row.part(name) for row in rows) if p.shown()]
+
+
 def texts(screen: RunsScreen, name: str) -> list[str]:
-    return [str(item.property("text")) for item in screen.items(name)]
+    return [str(item.property("text")) for item in parts(screen, name)]
 
 
 def opened(screen: RunsScreen, folder: str) -> RunsScreen:
     screen.open_run(folder)
-    screen.wait(lambda: screen.items("runView"), "the run view")
+    screen.wait(lambda: screen.present("view"), "the run view")
     screen.wait(
         lambda: screen.runs.opened.get("folder", "").endswith(folder), "the run"
     )
@@ -103,9 +120,9 @@ def test_a_run_shows_its_instruments_and_no_input_runs(
         lambda p: make_record_run(p / "r", name="S1", started=stamp(0))
     )
     opened(screen, "r")
-    assert len(screen.items("runInstrumentsCard")) == 1
-    assert screen.items("runInputsCard") == []
-    assert screen.items("runAnalysesCard") == []
+    assert len(screen.present("view.instrumentsCard")) == 1
+    assert screen.present("view.inputsCard") == []
+    assert screen.present("view.analysesCard") == []
     assert (
         screen.runs.opened["kind"] == "experiment"
         and screen.runs.opened["inputs"] == []
@@ -132,12 +149,12 @@ def test_an_analysis_shows_input_runs_in_place_of_instruments(
 ) -> None:
     no_trash(monkeypatch)
     screen = opened(runs_screen(written), "ana")
-    assert screen.items("runInstrumentsCard") == []
-    assert len(screen.items("runInputsCard")) == 1
+    assert screen.present("view.instrumentsCard") == []
+    assert len(screen.present("view.inputsCard")) == 1
     assert texts(screen, "inputOpen") == ["Sweep A", "Sweep B"]
-    assert len(screen.items("inputWhen")) == 2
-    assert screen.items("inputState") == []  # both found
-    assert screen.items("inputName") == []
+    assert len(parts(screen, "inputWhen")) == 2
+    assert parts(screen, "inputState") == []  # both found
+    assert parts(screen, "inputName") == []
 
 
 def test_a_found_input_opens_its_run_and_that_run_lists_the_analysis(
@@ -145,16 +162,16 @@ def test_a_found_input_opens_its_run_and_that_run_lists_the_analysis(
 ) -> None:
     no_trash(monkeypatch)
     screen = opened(runs_screen(written), "ana")
-    screen.shown.click(screen.items("inputOpen")[0])
+    screen.shown.click(parts(screen, "inputOpen")[0])
     screen.wait(lambda: screen.runs.opened.get("name") == "Sweep A", "the input run")
-    screen.wait(lambda: screen.items("runAnalysesCard"), "its analyses")
+    screen.wait(lambda: screen.present("view.analysesCard"), "its analyses")
     assert texts(screen, "analysisOpen") == ["Mean · 2 runs"]
-    assert len(screen.items("runInstrumentsCard")) == 1
-    screen.shown.click(screen.items("analysisOpen")[0])
+    assert len(screen.present("view.instrumentsCard")) == 1
+    screen.shown.click(parts(screen, "analysisOpen")[0])
     screen.wait(
         lambda: screen.runs.opened.get("name") == "Mean · 2 runs", "the analysis"
     )
-    screen.wait(lambda: screen.items("runInputsCard"), "its inputs")
+    screen.wait(lambda: screen.present("view.inputsCard"), "its inputs")
 
 
 def test_a_trashed_and_a_lost_input_are_shown_muted_and_do_not_open(
@@ -201,7 +218,7 @@ def test_the_analyses_of_a_run_are_listed_newest_first_a_few_and_a_count(
 
     screen = runs_screen(prepare)
     opened(screen, "run-a")
-    screen.wait(lambda: screen.items("runAnalysesCard"), "the analyses")
+    screen.wait(lambda: screen.present("view.analysesCard"), "the analyses")
     assert texts(screen, "analysisOpen") == [f"Mean {n}" for n in (6, 5, 4, 3, 2)]
     assert texts(screen, "analysesMore") == ["and 2 more"]
 
@@ -214,7 +231,7 @@ def test_a_run_nobody_read_has_no_analyses_card(
         lambda p: (run_of(p, "run-a", "a", "A"), run_of(p, "run-b", "b", "B"))
     )
     opened(screen, "run-a")
-    assert screen.items("runAnalysesCard") == []
+    assert screen.present("view.analysesCard") == []
 
 
 # --- an analysis that really ran -----------------------------------------------------------------
@@ -258,9 +275,9 @@ def test_an_analysis_the_runner_made_shows_its_inputs_and_is_listed_by_them(
     )
     opened(screen, folder.name)
     assert texts(screen, "inputOpen") == ["Sweep A", "Sweep B"]
-    screen.shown.click(screen.items("inputOpen")[1])
+    screen.shown.click(parts(screen, "inputOpen")[1])
     screen.wait(lambda: screen.runs.opened.get("name") == "Sweep B", "the run read")
-    screen.wait(lambda: screen.items("runAnalysesCard"), "its analyses")
+    screen.wait(lambda: screen.present("view.analysesCard"), "its analyses")
     assert texts(screen, "analysisOpen") == ["Mean current · 2 runs"]
 
 
@@ -305,8 +322,8 @@ def test_long_analysis_names_elide_in_the_middle_so_their_ends_tell_them_apart(
     screen = runs_screen(prepare)
     screen.shown.window.resize(960, 600)
     opened(screen, "run-a")
-    screen.wait(lambda: screen.items("runAnalysesCard"), "the analyses")
-    buttons = screen.items("analysisOpen")
+    screen.wait(lambda: screen.present("view.analysesCard"), "the analyses")
+    buttons = parts(screen, "analysisOpen")
     assert len(buttons) == 2
     for button in buttons:
         assert int(button.property("elide")) == 2  # Text.ElideMiddle

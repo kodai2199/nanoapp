@@ -92,7 +92,7 @@ def written(project: Path) -> None:
 
 
 def log_words(screen: RunsScreen) -> str:
-    log = screen.one("runLog").item()
+    log = screen.visible("view.runLog").item()
     return " | ".join(
         str(item.property("text"))
         for item in walk(checked(log, "the log"))
@@ -103,7 +103,7 @@ def log_words(screen: RunsScreen) -> str:
 def opened(runs_screen: Make, folder: str = "r-refused") -> RunsScreen:
     screen = runs_screen(written)
     screen.open_run(folder)
-    screen.wait(lambda: screen.items("runResult"), "the result line")
+    screen.wait(lambda: screen.present("view.runResult"), "the result line")
     screen.shown.settle()
     return screen
 
@@ -114,21 +114,21 @@ def say(screen: RunsScreen, code: str) -> None:
 
 
 def details(screen: RunsScreen) -> str:
-    if not screen.items("detailsBlock"):
-        screen.shown.click(screen.one("detailsButton"))
-        screen.wait(lambda: screen.items("detailsBlock"), "the details block")
-    return str(screen.prop("detailsText", "text"))
+    if not screen.present("view.detailsBlock"):
+        screen.shown.click(screen.visible("view.detailsButton"))
+        screen.wait(lambda: screen.present("view.detailsBlock"), "the details block")
+    return str(screen.visible("view.plotCard.detailsText").property("text"))
 
 
 def test_the_result_line_words_the_reason_and_follows_the_language(
     runs_screen: Make,
 ) -> None:
     screen = opened(runs_screen)
-    assert screen.prop("runResult", "text") == f"Failed: {ENGLISH}"
+    assert screen.visible("view.runResult").property("text") == f"Failed: {ENGLISH}"
     say(screen, "it")
-    assert screen.prop("runResult", "text") == f"Fallita: {ITALIAN}"
+    assert screen.visible("view.runResult").property("text") == f"Fallita: {ITALIAN}"
     say(screen, "en")
-    assert screen.prop("runResult", "text") == f"Failed: {ENGLISH}"
+    assert screen.visible("view.runResult").property("text") == f"Failed: {ENGLISH}"
 
 
 def test_the_details_open_with_the_worded_reason_and_never_the_english_sentence(
@@ -159,12 +159,12 @@ def test_a_missing_method_names_the_methods_not_the_kind_twice(
 ) -> None:
     screen = opened(runs_screen, "r-wrong-kind")
     assert (
-        screen.prop("runResult", "text")
+        screen.visible("view.runResult").property("text")
         == "Failed: The instrument for gate lacks what the experiment needs: level"
     )
     say(screen, "it")
     assert (
-        screen.prop("runResult", "text")
+        screen.visible("view.runResult").property("text")
         == "Fallita: Allo strumento per gate manca quanto serve all’esperimento: level"
     )
 
@@ -186,9 +186,9 @@ def test_copy_details_carries_the_reason_once_in_both_kinds_of_record(
     screen = runs_screen(written_both)
     for folder, reason in (("r-refused", ENGLISH), ("r-old", "it broke")):
         screen.open_run(folder)
-        screen.wait(lambda: screen.items("runResult"), "the result line")
+        screen.wait(lambda: screen.present("view.runResult"), "the result line")
         QGuiApplication.clipboard().setText("before")
-        screen.shown.click(screen.one("copyDetailsButton"))
+        screen.shown.click(screen.visible("view.copyDetailsButton"))
         screen.wait(
             lambda: QGuiApplication.clipboard().text() != "before",
             "the clipboard written",
@@ -197,14 +197,14 @@ def test_copy_details_carries_the_reason_once_in_both_kinds_of_record(
         assert copied.startswith(reason)
         assert copied.count(reason) == 1, copied
         screen.key(Qt.Key.Key_Escape)
-        screen.wait(lambda: not screen.items("runView"), "back to the list")
+        screen.wait(lambda: not screen.present("view"), "back to the list")
 
 
 def test_a_crashed_worker_is_worded_from_its_code(runs_screen: Make) -> None:
     screen = opened(runs_screen, "r-crashed")
-    assert screen.prop("runResult", "text") == f"Failed: {CRASH}"
+    assert screen.visible("view.runResult").property("text") == f"Failed: {CRASH}"
     say(screen, "it")
-    assert screen.prop("runResult", "text") == (
+    assert screen.visible("view.runResult").property("text") == (
         "Fallita: Il processo dell’esperimento si è interrotto all’improvviso (codice di uscita 3)."
     )
 
@@ -233,10 +233,10 @@ def test_a_crashed_analysis_is_worded_from_its_code(runs_screen: Make) -> None:
 
     screen = runs_screen(written_analysis)
     screen.open_run("ana")
-    screen.wait(lambda: screen.items("runResult"), "the result line")
-    assert screen.prop("runResult", "text") == f"Failed: {sentence}"
+    screen.wait(lambda: screen.present("view.runResult"), "the result line")
+    assert screen.visible("view.runResult").property("text") == f"Failed: {sentence}"
     say(screen, "it")
-    assert screen.prop("runResult", "text") == (
+    assert screen.visible("view.runResult").property("text") == (
         "Fallita: Il processo dell’analisi si è interrotto all’improvviso (codice di uscita 3)."
     )
 
@@ -245,11 +245,13 @@ def test_an_instrument_lost_mid_run_reads_in_the_app_language_on_its_record(
     runs_screen: Make,
 ) -> None:
     screen = opened(runs_screen, "r-lost")
-    assert screen.prop("runResult", "text").startswith(
-        "Failed: smu1 stopped answering: "
+    assert (
+        screen.visible("view.runResult")
+        .property("text")
+        .startswith("Failed: smu1 stopped answering: ")
     )
     say(screen, "it")
-    assert screen.prop("runResult", "text") == (
+    assert screen.visible("view.runResult").property("text") == (
         "Fallita: Strumento smu1 non risponde più: Il processo del plugin è terminato (codice di uscita -9)."
     )
     text = details(screen)
@@ -257,6 +259,8 @@ def test_an_instrument_lost_mid_run_reads_in_the_app_language_on_its_record(
     assert LOST not in text
     assert "stopped answering" not in log_words(screen)
     say(screen, "en")
-    assert screen.prop("runResult", "text").startswith(
-        "Failed: smu1 stopped answering: "
+    assert (
+        screen.visible("view.runResult")
+        .property("text")
+        .startswith("Failed: smu1 stopped answering: ")
     )

@@ -16,6 +16,10 @@ CONVERTED = [
     "test_runs_screen.py",
     "test_run_subtitle_app.py",
     "test_runs_compare_key.py",
+    "test_runs_screen_scope_and_moves.py",
+    "test_run_source_card.py",
+    "test_coded_record_window.py",
+    "test_runs_analysis_row.py",
 ]
 BY_NAME = {"one", "items", "find", "prop", "named_below", "wait_shown", "open_sheet"}
 
@@ -43,7 +47,14 @@ def test_a_converted_runs_test_looks_up_no_object_name(name: str) -> None:
 def test_a_runs_test_module_falls_back_to_no_object_name() -> None:
     harness.FALLBACKS.clear()
     code = pytest.main(
-        ["-q", "-p", "no:cacheprovider", "-p", "no:xdist", str(SCREENS / CONVERTED[0])]
+        [
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            "-p",
+            "no:xdist",
+            *[str(SCREENS / n) for n in CONVERTED],
+        ]
     )
     assert code == 0, "the Runs module the guard runs fails"
     found = sorted(path for kind, path in harness.FALLBACKS if kind == "RunsScreen")

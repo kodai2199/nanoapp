@@ -51,7 +51,7 @@ def two_chosen(screen: RunsScreen) -> None:
 
 
 def comparing(screen: RunsScreen) -> bool:
-    return bool(screen.find("compareView").property("visible"))
+    return bool(screen.handle("compareView").property("visible"))
 
 
 def test_esc_does_not_close_the_form_while_the_analysis_runs_and_stop_is_still_there(
@@ -144,21 +144,21 @@ def test_the_compare_button_and_the_menu_entry_need_two_runs_and_open_the_compar
 ) -> None:
     screen = runs_screen(world)
     click_row(screen, 0)
-    assert not screen.find("compareButton").property("enabled")
+    assert not screen.handle("compareButton").property("enabled")
     open_menu(screen)
     assert menu_entries(screen)["compare"].get("off") is True
     screen.key(Qt.Key.Key_Escape)
-    screen.wait(lambda: not screen.find("runMenu").property("opened"), "menu closed")
+    screen.wait(lambda: not screen.handle("rowMenu").property("opened"), "menu closed")
     screen.key(Qt.Key.Key_Down, SHIFT)
     screen.wait(lambda: len(screen.runs.selection) == 2, "two chosen")
-    assert screen.find("compareButton").property("enabled")
+    assert screen.handle("compareButton").property("enabled")
     open_menu(screen)
     assert menu_entries(screen)["compare"].get("off") is not True
     choose(screen, "compare")
     screen.wait(lambda: comparing(screen), "the comparison by the menu")
     screen.key(Qt.Key.Key_Escape)
     screen.wait(lambda: not comparing(screen), "the list again")
-    screen.shown.click(screen.find("compareButton").item())
+    screen.shown.click(screen.handle("compareButton").item())
     screen.wait(lambda: comparing(screen), "the comparison by the button")
 
 
@@ -179,7 +179,7 @@ def test_a_run_going_is_refused_by_compare_with_the_reason(runs_screen: Make) ->
     screen.key(Qt.Key.Key_C)
     screen.shown.settle()
     assert not comparing(screen)
-    assert screen.find("runsMessage").property("text") == "A run is going"
+    assert screen.handle("messageBox").property("text") == "A run is going"
 
 
 def test_a_result_saved_in_another_project_opens_and_closes_a_comparison_under_it(

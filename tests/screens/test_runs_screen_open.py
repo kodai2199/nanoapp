@@ -77,14 +77,27 @@ def written(project: Path) -> None:
 def opened(runs_screen: Make, folder: str = "r-done") -> RunsScreen:
     screen = runs_screen(written)
     screen.open_run(folder)
-    screen.wait(lambda: screen.items("runView"), "the run view")
-    screen.wait(lambda: screen.items("runResult"), "the result line")
+    screen.wait(lambda: screen.present("view"), "the run view")
+    screen.wait(lambda: screen.present("view.runResult"), "the result line")
     screen.shown.settle()
     return screen
 
 
+ROLE_PARTS = ("roleName", "roleChannel", "roleLimits", "roleSimulated", "roleNoLimits")
+
+
 def texts(screen: RunsScreen, name: str) -> list[str]:
     """The `text` of every visible item called `name`, top to bottom, left to right."""
+    if name == "runTag":
+        tags = screen.handle("view.tagList").all()
+        return [str(t.property("text")) for t in tags if t.shown()]
+    if name in ROLE_PARTS:
+        roles = screen.handle("view.instrumentsCard.list").all()
+        found = [row.part(name) for row in roles]
+        return [str(p.property("text")) for p in found if p.shown()]
+    if name == "instrumentsSimulated":
+        tag = screen.handle("view.instrumentsCard.simulatedTag")
+        return [str(tag.property("text"))] if tag.shown() else []
     return [str(item.property("text")) for item in screen.items(name)]
 
 
@@ -111,7 +124,7 @@ def test_the_parameters_card_says_each_label_value_and_unit_as_they_ran(
     assert texts(screen, "parameterValue") == ["0.1", "0", "2"]
     assert texts(screen, "parameterUnit") == ["V", "V", "V"]
     assert screen.prop("parametersCorner", "text") == "as they ran"
-    assert screen.prop("runParametersCard", "title") == "Parameters"
+    assert screen.visible("view.parametersCard").property("title") == "Parameters"
     # read-only: no field to type in
     assert screen.items("parameterInput") == []
 
@@ -120,15 +133,18 @@ def test_the_run_card_says_name_sample_notes_and_the_folder_name(
     runs_screen: Make,
 ) -> None:
     screen = opened(runs_screen)
-    assert screen.prop("runName", "text") == "S12"
-    assert screen.prop("runSample", "text") == "chip 4"
-    assert screen.prop("runNotes", "text") == "first line\nsecond line"
-    assert screen.prop("runFolder", "text") == "r-done"
-    assert screen.items("notesSaved") == []
+    assert screen.visible("view.details.runName").property("text") == "S12"
+    assert screen.visible("view.details.runSample").property("text") == "chip 4"
+    assert (
+        screen.visible("view.details.notesField").property("text")
+        == "first line\nsecond line"
+    )
+    assert screen.visible("view.details.runFolder").property("text") == "r-done"
+    assert screen.present("view.details.notesSaved") == []
     # name and sample are not fields on an opened run
-    assert screen.items("runNameField") == []
-    assert screen.items("runSampleField") == []
-    notes = screen.one("runNotes").named_below("runNotesInput")
+    assert screen.present("view.details.nameField") == []
+    assert screen.present("view.details.sampleField") == []
+    notes = screen.visible("view.details.notesField").part("field")
     assert notes.property("readOnly") is False
 
 
@@ -195,24 +211,24 @@ def test_a_run_of_an_experiment_that_is_gone_shows_names_and_still_worded_limits
 
 def test_a_run_without_the_oddities_shows_no_such_tags(runs_screen: Make) -> None:
     screen = opened(runs_screen, "r-stopped")
-    assert screen.items("roleSimulated") == []
-    assert screen.items("roleNoLimits") == []
-    assert screen.items("instrumentsSimulated") == []
+    assert texts(screen, "roleSimulated") == []
+    assert texts(screen, "roleNoLimits") == []
+    assert texts(screen, "instrumentsSimulated") == []
     assert texts(screen, "roleLimits") == ["Maximum voltage 10 V · Largest jump 0.5 V"]
-    assert screen.prop("runName", "text") == "St"
+    assert screen.visible("view.details.runName").property("text") == "St"
 
 
 def test_the_header_names_the_run_its_ending_and_its_tags(runs_screen: Make) -> None:
     screen = opened(runs_screen)
-    header = screen.one("runHeader")
+    header = screen.visible("view.header")
     assert [c for c in header.property("crumbs").toVariant()] == ["Runs", "S12"]
     assert header.property("title") == "Transfer curve"
     assert header.property("subtitle").startswith("Run S12 · ")
-    assert screen.prop("endingTag", "text") == "Done"
+    assert screen.visible("view.endingTag").property("text") == "Done"
     assert texts(screen, "runTag") == ["Simulated", "No limits"]
-    assert screen.prop("runView", "visible") is True
-    assert screen.items("runList") == []
-    assert screen.items("runNotSafe") == []
+    assert screen.visible("view").property("visible") is True
+    assert screen.present("list") == []
+    assert screen.present("view.runNotSafe") == []
 
 
 # --- the plot, the log, the result line ----------------------------------------------------------
@@ -220,28 +236,35 @@ def test_the_header_names_the_run_its_ending_and_its_tags(runs_screen: Make) -> 
 
 def test_the_plot_is_drawn_from_the_saved_points(runs_screen: Make) -> None:
     screen = opened(runs_screen)
-    assert screen.prop("runPlot", "count") == 5
-    assert screen.prop("runPlot", "accessibleTitle") == "i against vg"
-    assert screen.items("emptyText") == []
-    assert screen.prop("runResult", "text") == "Done"
-    assert screen.prop("runResult", "detail") == "5 points · 01:04 · safe"
-    assert screen.prop("runResult", "tone") == "done"
+    assert screen.visible("view.runPlot").property("count") == 5
+    assert screen.visible("view.runPlot").property("accessibleTitle") == "i against vg"
+    assert screen.present("view.runPlot.emptyLabel") == []
+    assert screen.visible("view.runResult").property("text") == "Done"
+    assert (
+        screen.visible("view.runResult").property("detail") == "5 points · 01:04 · safe"
+    )
+    assert screen.visible("view.runResult").property("tone") == "done"
 
 
 def test_alt_digits_choose_a_plot_from_anywhere_in_the_run_view(
     runs_screen: Make,
 ) -> None:
     screen = opened(runs_screen)
-    screen.one("backButton").forceActiveFocus(Qt.FocusReason.TabFocusReason)
+    screen.visible("view.backButton").forceActiveFocus(Qt.FocusReason.TabFocusReason)
     screen.wait(lambda: screen.focus_name() == "backButton", "the back button")
     screen.shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.AltModifier)
     screen.wait(
-        lambda: screen.prop("runPlot", "accessibleTitle") == "elapsed against vg",
+        lambda: (
+            screen.visible("view.runPlot").property("accessibleTitle")
+            == "elapsed against vg"
+        ),
         "second plot",
     )
     screen.shown.key(Qt.Key.Key_1, Qt.KeyboardModifier.AltModifier)
     screen.wait(
-        lambda: screen.prop("runPlot", "accessibleTitle") == "i against vg",
+        lambda: (
+            screen.visible("view.runPlot").property("accessibleTitle") == "i against vg"
+        ),
         "first plot",
     )
 
@@ -250,32 +273,53 @@ def test_with_several_plots_a_chooser_picks_one_and_the_log_switch_follows_it(
     runs_screen: Make,
 ) -> None:
     screen = opened(runs_screen)
-    assert screen.prop("plotChooser", "visible") is True
-    assert [e["text"] for e in screen.prop("plotChooser", "model").toVariant()] == [
+    assert screen.visible("view.plotChooser").property("visible") is True
+    assert [
+        e["text"]
+        for e in screen.visible("view.plotChooser").property("model").toVariant()
+    ] == [
         "i against vg",
         "elapsed against vg",
     ]
     screen.shown.key(Qt.Key.Key_2, Qt.KeyboardModifier.AltModifier)
     # Alt+2 is the card's own key once the focus is inside the page: else click the segment
-    if screen.prop("runPlot", "accessibleTitle") != "elapsed against vg":
-        screen.shown.click(screen.one("plotChooser").with_text("elapsed against vg"))
+    if (
+        screen.visible("view.runPlot").property("accessibleTitle")
+        != "elapsed against vg"
+    ):
+        screen.shown.click(
+            screen.visible("view.plotChooser").with_text("elapsed against vg")
+        )
     screen.wait(
-        lambda: screen.prop("runPlot", "accessibleTitle") == "elapsed against vg",
+        lambda: (
+            screen.visible("view.runPlot").property("accessibleTitle")
+            == "elapsed against vg"
+        ),
         "second plot",
     )
-    assert screen.prop("runPlot", "count") == 5
-    screen.shown.click(screen.one("logSwitch"))
-    screen.wait(lambda: screen.prop("logSwitch", "checked") is True, "log axis on")
+    assert screen.visible("view.runPlot").property("count") == 5
+    screen.shown.click(screen.visible("view.logSwitch"))
+    screen.wait(
+        lambda: screen.visible("view.logSwitch").property("checked") is True,
+        "log axis on",
+    )
     assert screen.runs.plots[1]["feed"].logY is True
     assert screen.runs.plots[0]["feed"].logY is False
-    screen.shown.click(screen.one("plotChooser").with_text("i against vg"))
+    screen.shown.click(screen.visible("view.plotChooser").with_text("i against vg"))
     screen.wait(
-        lambda: screen.prop("runPlot", "accessibleTitle") == "i against vg",
+        lambda: (
+            screen.visible("view.runPlot").property("accessibleTitle") == "i against vg"
+        ),
         "first plot",
     )
-    assert screen.prop("logSwitch", "checked") is False
-    screen.shown.click(screen.one("plotChooser").with_text("elapsed against vg"))
-    screen.wait(lambda: screen.prop("logSwitch", "checked") is True, "still log on")
+    assert screen.visible("view.logSwitch").property("checked") is False
+    screen.shown.click(
+        screen.visible("view.plotChooser").with_text("elapsed against vg")
+    )
+    screen.wait(
+        lambda: screen.visible("view.logSwitch").property("checked") is True,
+        "still log on",
+    )
 
 
 @pytest.mark.parametrize("code", ["en", "it"])
@@ -290,7 +334,9 @@ def test_the_plot_chooser_names_are_not_elided_at_the_minimum_size(
     screen.shown.settle()
     labels = [
         item
-        for item in walk(checked(screen.one("plotChooser").item(), "the chooser"))
+        for item in walk(
+            checked(screen.visible("view.plotChooser").item(), "the chooser")
+        )
         if isinstance(item.property("text"), str)
         and item.property("text")
         not in ("", "Alt", "Alt 1", "Alt 2", "1", "2")  # key caps
@@ -306,9 +352,9 @@ def test_one_plot_has_no_chooser(runs_screen: Make) -> None:
 
     screen = runs_screen(prepare)
     screen.open_run("solo")
-    screen.wait(lambda: screen.items("runPlot"), "the plot")
-    assert screen.items("plotChooser") == []
-    assert screen.items("logSwitch") != []
+    screen.wait(lambda: screen.present("view.runPlot"), "the plot")
+    assert screen.present("view.plotChooser") == []
+    assert screen.present("view.logSwitch") != []
 
 
 def test_a_run_without_points_says_so_instead_of_drawing(runs_screen: Make) -> None:
@@ -317,23 +363,26 @@ def test_a_run_without_points_says_so_instead_of_drawing(runs_screen: Make) -> N
 
     screen = runs_screen(prepare)
     screen.open_run("none")
-    screen.wait(lambda: screen.items("runResult"), "the result")
-    assert screen.prop("runResult", "detail").startswith("0 points")
-    screen.wait(lambda: screen.items("emptyText"), "the empty plot")
-    assert screen.prop("emptyText", "text") == "No points were saved"
+    screen.wait(lambda: screen.present("view.runResult"), "the result")
+    assert screen.visible("view.runResult").property("detail").startswith("0 points")
+    screen.wait(lambda: screen.present("view.runPlot.emptyLabel"), "the empty plot")
+    assert (
+        screen.visible("view.runPlot.emptyLabel").property("text")
+        == "No points were saved"
+    )
 
 
 def test_the_log_card_shows_the_lines_the_run_wrote(runs_screen: Make) -> None:
     screen = opened(runs_screen)
-    assert screen.prop("runLog", "lineCount") == 3
-    assert screen.items("runLogEmpty") == []
+    assert screen.visible("view.runLog").property("lineCount") == 3
+    assert screen.present("view.logCard.emptyLabel") == []
 
 
 def test_the_log_shows_a_clock_time_not_the_whole_stamp(runs_screen: Make) -> None:
     screen = opened(runs_screen)
     stamps = [
         str(item.property("text"))
-        for item in walk(checked(screen.one("runLog").item(), "the log"))
+        for item in walk(checked(screen.visible("view.runLog").item(), "the log"))
         if re.fullmatch(r"[0-9T:.+\- ]+", str(item.property("text") or "")) is not None
         and item.property("text") != ""
     ]
@@ -348,38 +397,40 @@ def test_a_run_with_no_log_says_the_log_is_empty(runs_screen: Make) -> None:
 
     screen = runs_screen(prepare)
     screen.open_run("mute")
-    screen.wait(lambda: screen.items("runLogEmpty"), "the empty log")
-    assert screen.prop("runLogEmpty", "text") == "The log is empty"
+    screen.wait(lambda: screen.present("view.logCard.emptyLabel"), "the empty log")
+    assert (
+        screen.visible("view.logCard.emptyLabel").property("text") == "The log is empty"
+    )
 
 
 def test_a_stopped_run_says_stopped(runs_screen: Make) -> None:
     screen = opened(runs_screen, "r-stopped")
-    assert screen.prop("runResult", "text") == "Stopped"
-    assert screen.prop("runResult", "tone") == "stopped"
-    assert screen.prop("endingTag", "text") == "Stopped"
-    assert screen.items("detailsButton") == []
-    assert screen.items("runNotSafe") == []
+    assert screen.visible("view.runResult").property("text") == "Stopped"
+    assert screen.visible("view.runResult").property("tone") == "stopped"
+    assert screen.visible("view.endingTag").property("text") == "Stopped"
+    assert screen.present("view.detailsButton") == []
+    assert screen.present("view.runNotSafe") == []
 
 
 def test_a_failed_run_says_why_and_opens_its_details(runs_screen: Make) -> None:
     screen = opened(runs_screen, "r-failed")
-    assert screen.prop("runResult", "text") == "Failed: it broke"
-    assert screen.prop("runResult", "tone") == "failed"
-    assert screen.prop("endingTag", "text") == "Failed"
-    assert screen.items("detailsBlock") == []
-    screen.shown.click(screen.one("detailsButton"))
-    screen.wait(lambda: screen.items("detailsBlock"), "the details block")
-    detail = screen.prop("detailsText", "text")
+    assert screen.visible("view.runResult").property("text") == "Failed: it broke"
+    assert screen.visible("view.runResult").property("tone") == "failed"
+    assert screen.visible("view.endingTag").property("text") == "Failed"
+    assert screen.present("view.detailsBlock") == []
+    screen.shown.click(screen.visible("view.detailsButton"))
+    screen.wait(lambda: screen.present("view.detailsBlock"), "the details block")
+    detail = screen.visible("view.plotCard.detailsText").property("text")
     assert detail.startswith("it broke")
     assert "plugin: it broke" in detail
-    screen.shown.click(screen.one("detailsButton"))
-    screen.wait(lambda: not screen.items("detailsBlock"), "the block closes")
+    screen.shown.click(screen.visible("view.detailsButton"))
+    screen.wait(lambda: not screen.present("view.detailsBlock"), "the block closes")
 
 
 def test_copy_details_puts_the_detail_text_on_the_clipboard(runs_screen: Make) -> None:
     screen = opened(runs_screen, "r-failed")
     set_clipboard("before")
-    screen.shown.click(screen.one("copyDetailsButton"))
+    screen.shown.click(screen.visible("view.copyDetailsButton"))
     screen.wait(lambda: clipboard() != "before", "the clipboard written")
     assert clipboard() == screen.runs.opened["errorDetail"]
     assert clipboard().startswith("it broke")
@@ -390,9 +441,11 @@ def test_a_run_that_is_not_safe_has_the_red_banner_and_says_so_in_the_result(
     runs_screen: Make,
 ) -> None:
     screen = opened(runs_screen, "r-unsafe")
-    assert screen.prop("runNotSafe", "text") == "NOT safe · gate; drain"
-    assert screen.prop("runResult", "tone") == "notsafe"
-    assert screen.prop("runResult", "detail").endswith("NOT safe")
+    assert (
+        screen.visible("view.runNotSafe").property("text") == "NOT safe · gate; drain"
+    )
+    assert screen.visible("view.runResult").property("tone") == "notsafe"
+    assert screen.visible("view.runResult").property("detail").endswith("NOT safe")
     assert "NOT safe" in texts(screen, "runTag")
 
 
@@ -429,13 +482,13 @@ def test_what_a_driver_said_when_a_run_could_not_be_made_safe_is_the_plugin_s_in
 
     screen = runs_screen(written_said)
     screen.open_run("r-said")
-    screen.wait(lambda: screen.items("runResult"), "the result line")
+    screen.wait(lambda: screen.present("view.runResult"), "the result line")
     screen.shown.settle()
-    assert screen.prop("runNotSafe", "text") == (
+    assert screen.visible("view.runNotSafe").property("text") == (
         f"NOT safe · gate (keithley:a): The plugin says: \u201c{said}\u201d; drain: plain sentence"
     )
     language(screen, "it")
-    shown = screen.prop("runNotSafe", "text")
+    shown = screen.visible("view.runNotSafe").property("text")
     assert f"gate (keithley:a): Il plugin riporta: \u201c{said}\u201d" in shown
     assert shown.endswith("; drain: plain sentence")
     assert "The plugin says" not in shown and "NOT safe" not in shown
@@ -445,10 +498,10 @@ def test_an_interrupted_run_says_interrupted_in_the_result_line(
     runs_screen: Make,
 ) -> None:
     screen = opened(runs_screen, "r-cut")
-    assert screen.prop("runResult", "text") == "Interrupted"
-    assert screen.prop("endingTag", "text") == "Interrupted"
-    assert screen.prop("runResult", "tone") == "stopped"
-    assert screen.items("runNotSafe") == []
+    assert screen.visible("view.runResult").property("text") == "Interrupted"
+    assert screen.visible("view.endingTag").property("text") == "Interrupted"
+    assert screen.visible("view.runResult").property("tone") == "stopped"
+    assert screen.present("view.runNotSafe") == []
 
 
 def test_every_ending_is_one_word_in_the_header_the_result_and_the_list(
@@ -463,12 +516,13 @@ def test_every_ending_is_one_word_in_the_header_the_result_and_the_list(
         ("r-cut", "Interrupted"),
     ):
         screen.open_run(folder)
-        screen.wait(lambda: screen.items("endingTag"), "the tag")
+        screen.wait(lambda: screen.present("view.endingTag"), "the tag")
         screen.wait(
-            lambda word=word: screen.prop("endingTag", "text") == word, f"{word}"
+            lambda word=word: screen.visible("view.endingTag").property("text") == word,
+            f"{word}",
         )
-        by_folder[folder] = screen.prop("endingTag", "text")
-        result = screen.prop("runResult", "text")
+        by_folder[folder] = screen.visible("view.endingTag").property("text")
+        result = screen.visible("view.runResult").property("text")
         assert result == word or result.startswith(f"{word}:"), (folder, result)
         screen.key(Qt.Key.Key_Escape)
         screen.wait(lambda: not screen.is_opened(), "back to the list")
@@ -485,7 +539,7 @@ def test_every_ending_is_one_word_in_the_header_the_result_and_the_list(
 
 
 def notes_field(screen: RunsScreen) -> Any:
-    return screen.one("runNotes").named_below("runNotesInput")
+    return screen.visible("view.details.notesField").part("field")
 
 
 def retype_notes(screen: RunsScreen, text: str) -> None:
@@ -505,17 +559,17 @@ def test_notes_are_saved_when_the_field_loses_the_focus_and_saying_so_quietly(
 ) -> None:
     screen = opened(runs_screen)
     retype_notes(screen, "kept")
-    assert screen.items("notesSaved") == []
+    assert screen.present("view.details.notesSaved") == []
     assert (
         saved_notes(screen) == "first line\nsecond line"
     )  # nothing before the field is left
     screen.key(Qt.Key.Key_Tab)
-    screen.wait(lambda: screen.items("notesSaved"), "the Saved line")
-    assert screen.prop("notesSaved", "text") == "Saved"
+    screen.wait(lambda: screen.present("view.details.notesSaved"), "the Saved line")
+    assert screen.visible("view.details.notesSaved").property("text") == "Saved"
     assert saved_notes(screen) == "kept"
     assert screen.runs.opened["notes"] == "kept"
-    assert screen.prop("runNotes", "text") == "kept"
-    assert screen.items("runsMessage") == []  # quietly: no message, no dialog
+    assert screen.visible("view.details.notesField").property("text") == "kept"
+    assert screen.present("messageBox") == []  # quietly: no message, no dialog
     assert screen.focus_name() != ""
     assert screen.is_opened()
 
@@ -526,10 +580,12 @@ def test_ctrl_enter_saves_the_notes_and_keeps_the_focus_in_the_field(
     screen = opened(runs_screen)
     retype_notes(screen, "by key")
     screen.key(Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
-    screen.wait(lambda: screen.items("notesSaved"), "the Saved line")
+    screen.wait(lambda: screen.present("view.details.notesSaved"), "the Saved line")
     assert saved_notes(screen) == "by key"
     assert screen.focus_name() == "runNotesInput"
-    assert screen.prop("runNotes", "text") == "by key"  # no stray new line either
+    assert (
+        screen.visible("view.details.notesField").property("text") == "by key"
+    )  # no stray new line either
 
 
 def test_leaving_the_notes_unchanged_saves_nothing(runs_screen: Make) -> None:
@@ -537,20 +593,20 @@ def test_leaving_the_notes_unchanged_saves_nothing(runs_screen: Make) -> None:
     screen.focus_on(notes_field(screen))
     screen.key(Qt.Key.Key_Tab)
     screen.shown.settle()
-    assert screen.items("notesSaved") == []
+    assert screen.present("view.details.notesSaved") == []
 
 
 def test_the_saved_line_goes_when_another_run_is_opened(runs_screen: Make) -> None:
     screen = opened(runs_screen)
     retype_notes(screen, "kept")
     screen.key(Qt.Key.Key_Tab)
-    screen.wait(lambda: screen.items("notesSaved"), "the Saved line")
+    screen.wait(lambda: screen.present("view.details.notesSaved"), "the Saved line")
     screen.key(Qt.Key.Key_Escape)
     screen.wait(lambda: not screen.is_opened(), "back to the list")
     screen.open_run("r-stopped")
-    screen.wait(lambda: screen.items("runResult"), "the other run")
-    assert screen.items("notesSaved") == []
-    assert screen.prop("runNotes", "text") == ""
+    screen.wait(lambda: screen.present("view.runResult"), "the other run")
+    assert screen.present("view.details.notesSaved") == []
+    assert screen.visible("view.details.notesField").property("text") == ""
 
 
 def test_esc_with_notes_typed_saves_them_and_goes_back(runs_screen: Make) -> None:
@@ -571,10 +627,14 @@ def test_a_refused_save_says_what_was_refused_and_the_focus_stays(
     )  # the record is spoiled
     retype_notes(screen, "lost")
     screen.key(Qt.Key.Key_Tab)
-    screen.wait(lambda: screen.items("runsMessage"), "the refusal")
-    assert screen.prop("runsMessage", "text").startswith("Could not save the notes")
-    assert screen.prop("runsMessage", "tone") == "error"
-    assert screen.items("notesSaved") == []
+    screen.wait(lambda: screen.present("messageBox"), "the refusal")
+    assert (
+        screen.visible("messageBox")
+        .property("text")
+        .startswith("Could not save the notes")
+    )
+    assert screen.visible("messageBox").property("tone") == "error"
+    assert screen.present("view.details.notesSaved") == []
     assert screen.focus_name() != ""
     assert screen.shown.focus_names().count("runView") == 1
 
@@ -598,7 +658,7 @@ def test_use_these_values_asks_for_the_values_of_the_run(runs_screen: Make) -> N
     screen = opened(runs_screen)
     wanted: list[tuple] = []
     screen.runs.parametersWanted.connect(lambda *a: wanted.append(a))
-    screen.shown.click(screen.one("useButton"))
+    screen.shown.click(screen.visible("view.useButton"))
     screen.wait(lambda: wanted, "the values asked for")
     experiment, values, sample, _picks = wanted[0]
     assert experiment == "scenarios:scenarios:tagged"
@@ -609,14 +669,19 @@ def test_use_these_values_asks_for_the_values_of_the_run(runs_screen: Make) -> N
 
 def test_export_writes_the_chosen_format_and_says_so(runs_screen: Make) -> None:
     screen = opened(runs_screen)
-    screen.shown.click(screen.one("exportButton"))
-    screen.wait(lambda: screen.find("runExportMenu").property("opened"), "the menu")
-    ids = [i["id"] for i in screen.find("runExportMenu").property("items").toVariant()]
+    screen.shown.click(screen.visible("view.exportButton"))
+    screen.wait(
+        lambda: screen.handle("view.runExportMenu").property("opened"), "the menu"
+    )
+    ids = [
+        i["id"]
+        for i in screen.handle("view.runExportMenu").property("items").toVariant()
+    ]
     assert ids == ["csv", "feather", "png"]
     choose(screen, "runExportMenu", "csv")
-    screen.wait(lambda: screen.items("runsMessage"), "the export done")
-    assert screen.prop("runsMessage", "text").startswith("Exported: ")
-    assert screen.prop("runsMessage", "tone") == "success"
+    screen.wait(lambda: screen.present("messageBox"), "the export done")
+    assert screen.visible("messageBox").property("text").startswith("Exported: ")
+    assert screen.visible("messageBox").property("tone") == "success"
     assert list((screen.project / "r-done").rglob("*.csv"))
     screen.wait(lambda: screen.focus_name() == "exportButton", "the focus is back")
     assert screen.is_opened()
@@ -627,10 +692,13 @@ def test_ctrl_e_opens_the_export_menu_and_esc_closes_only_the_menu(
 ) -> None:
     screen = opened(runs_screen)
     screen.key(Qt.Key.Key_E, Qt.KeyboardModifier.ControlModifier)
-    screen.wait(lambda: screen.find("runExportMenu").property("opened"), "the menu")
+    screen.wait(
+        lambda: screen.handle("view.runExportMenu").property("opened"), "the menu"
+    )
     screen.key(Qt.Key.Key_Escape)
     screen.wait(
-        lambda: not screen.find("runExportMenu").property("opened"), "the menu closed"
+        lambda: not screen.handle("view.runExportMenu").property("opened"),
+        "the menu closed",
     )
     assert screen.is_opened()
     assert "runView" in screen.shown.focus_names()
@@ -640,11 +708,11 @@ def test_show_in_the_file_manager_names_the_folder_of_the_run(
     runs_screen: Make, shown_folders: list[Path]
 ) -> None:
     screen = opened(runs_screen)
-    screen.shown.click(screen.one("showButton"))
+    screen.shown.click(screen.visible("view.showButton"))
     screen.wait(lambda: shown_folders, "the file manager asked")
     assert shown_folders == [screen.project / "r-done"]
     assert screen.focus_name() == "showButton"
-    assert screen.items("runsMessage") == []
+    assert screen.present("messageBox") == []
 
 
 # --- Esc, focus, Tab -----------------------------------------------------------------------------
@@ -662,7 +730,7 @@ def test_esc_from_anywhere_in_the_page_goes_back_to_the_same_row(
         screen.key(Qt.Key.Key_Return)
         screen.wait(screen.is_opened, "opened")
         assert screen.runs.opened["folderName"] == "r-failed"
-        screen.wait(lambda: screen.items("runResult"), "the page")
+        screen.wait(lambda: screen.present("view.runResult"), "the page")
         screen.wait(lambda: screen.focus_name() == "useButton", "the page focused")
         if names[0] != "useButton":
             screen.focus_on(screen.find(names[0]))
@@ -732,10 +800,10 @@ def test_the_focus_stays_in_the_page_after_each_action(
         screen.shown.settle()
         assert screen.focus_name() == name, name
         assert "runView" in screen.shown.focus_names()
-    screen.shown.click(screen.one("logSwitch"))
+    screen.shown.click(screen.visible("view.logSwitch"))
     screen.shown.settle()
     assert "runView" in screen.shown.focus_names()
-    screen.shown.click(screen.one("useButton"))
+    screen.shown.click(screen.visible("view.useButton"))
     assert screen.focus_name() == "useButton"
     screen.key(Qt.Key.Key_Return)  # Enter on the focused button asks again, focus kept
     assert screen.focus_name() == "useButton"
@@ -744,7 +812,7 @@ def test_the_focus_stays_in_the_page_after_each_action(
 
 def test_the_all_runs_button_goes_back_like_esc(runs_screen: Make) -> None:
     screen = opened(runs_screen)
-    screen.shown.click(screen.one("backButton"))
+    screen.shown.click(screen.visible("view.backButton"))
     screen.wait(lambda: not screen.is_opened(), "back to the list")
     screen.wait(lambda: screen.focus_name() == "runTable", "the list focused")
     assert screen.current() == 4  # r-done is the oldest of the five
@@ -754,7 +822,7 @@ def test_the_all_runs_button_goes_back_like_esc(runs_screen: Make) -> None:
 
 
 def language(screen: RunsScreen, code: str) -> None:
-    screen.find("languageSwitch").activated.emit(code)
+    screen.handle("shell.nav.languageSwitch").activated.emit(code)
     until(lambda: screen.shown.bridges.language.language == code, what=code)
     screen.shown.settle()
 
@@ -764,32 +832,34 @@ def test_the_language_switch_with_a_run_open_keeps_the_run_the_focus_and_what_wa
 ) -> None:
     screen = opened(runs_screen)
     english = {
-        "subtitle": screen.prop("runHeader", "subtitle"),
-        "result": screen.prop("runResult", "detail"),
-        "back": screen.prop("backButton", "text"),
+        "subtitle": screen.visible("view.header").property("subtitle"),
+        "result": screen.visible("view.runResult").property("detail"),
+        "back": screen.visible("view.backButton").property("text"),
     }
     retype_notes(screen, "draft")
     focus = screen.focus_id()
     assert screen.focus_name() == "runNotesInput"
     language(screen, "it")
     # the date is written the way the language writes it (no translation needed for that)
-    assert screen.prop("runHeader", "subtitle") != english["subtitle"]
+    assert screen.visible("view.header").property("subtitle") != english["subtitle"]
     assert screen.is_opened()
     assert screen.runs.opened["folderName"] == "r-done"
     assert screen.focus_id() == focus
-    assert screen.prop("runNotes", "text") == "draft"  # the draft is not thrown away
+    assert (
+        screen.visible("view.details.notesField").property("text") == "draft"
+    )  # the draft is not thrown away
     assert texts(screen, "parameterLabel") == [
         "vds",
         "start",
         "stop",
     ]  # data, not words
-    assert screen.prop("runName", "text") == "S12"
+    assert screen.visible("view.details.runName").property("text") == "S12"
     language(screen, "en")
-    assert screen.prop("runHeader", "subtitle") == english["subtitle"]
-    assert screen.prop("runResult", "detail") == english["result"]
-    assert screen.prop("backButton", "text") == english["back"]
+    assert screen.visible("view.header").property("subtitle") == english["subtitle"]
+    assert screen.visible("view.runResult").property("detail") == english["result"]
+    assert screen.visible("view.backButton").property("text") == english["back"]
     assert screen.focus_id() == focus
-    assert screen.prop("runNotes", "text") == "draft"
+    assert screen.visible("view.details.notesField").property("text") == "draft"
     screen.key(Qt.Key.Key_Tab)  # leaving the field still saves the draft
     screen.wait(lambda: saved_notes(screen) == "draft", "the draft saved")
     assert screen.shown.warnings == []
@@ -799,11 +869,11 @@ def test_the_words_of_the_endings_follow_the_language(runs_screen: Make) -> None
     screen = opened(runs_screen, "r-failed")
     language(screen, "it")
     # whatever the Italian word is, it is one word in the tag, the result line and the list
-    word = screen.prop("endingTag", "text")
+    word = screen.visible("view.endingTag").property("text")
     assert word != ""
     language(screen, "en")
-    assert screen.prop("endingTag", "text") == "Failed"
-    assert screen.prop("runResult", "text") == "Failed: it broke"
+    assert screen.visible("view.endingTag").property("text") == "Failed"
+    assert screen.visible("view.runResult").property("text") == "Failed: it broke"
 
 
 # --- geometry: nothing overlaps or clips ---------------------------------------------------------
@@ -989,10 +1059,10 @@ def test_long_names_and_labels_overlap_and_clip_nothing_at_every_size_and_langua
         language(screen, code)
     for folder in ("u" * 60, "f" * 60, "d" * 60):
         screen.open_run(folder)
-        screen.wait(lambda: screen.items("runResult"), "the page")
+        screen.wait(lambda: screen.present("view.runResult"), "the page")
         if folder == "f" * 60:
-            screen.shown.click(screen.one("detailsButton"))
-            screen.wait(lambda: screen.items("detailsBlock"), "the details")
+            screen.shown.click(screen.visible("view.detailsButton"))
+            screen.wait(lambda: screen.present("view.detailsBlock"), "the details")
         screen.shown.settle()
         screen.shown.window.grabWindow()
         screen.shown.settle()
@@ -1009,13 +1079,13 @@ def test_the_cards_use_the_width_in_two_columns_and_keep_inside_the_body(
     screen = runs_screen(long_runs)
     resize(screen, SIZES[size])
     screen.open_run("d" * 60)
-    screen.wait(lambda: screen.items("runResult"), "the page")
+    screen.wait(lambda: screen.present("view.runResult"), "the page")
     screen.shown.window.grabWindow()
-    body = screen.find("runBody")
-    inside = body.rect_in(screen.find("runBody"))
-    left = screen.find("runParametersCard").rect_in(screen.find("runBody"))
-    right = screen.find("runPlotCard").rect_in(screen.find("runBody"))
-    log = screen.find("runLogCard").rect_in(screen.find("runBody"))
+    body = screen.handle("view.body")
+    inside = body.rect_in(screen.handle("view.body"))
+    left = screen.handle("view.parametersCard").rect_in(screen.handle("view.body"))
+    right = screen.handle("view.plotCard").rect_in(screen.handle("view.body"))
+    log = screen.handle("view.logCard").rect_in(screen.handle("view.body"))
     assert left.right() <= right.left()  # two columns, side by side
     assert left.left() >= inside.left() and right.right() <= inside.right() + SLACK
     assert log.right() <= inside.right() + SLACK
@@ -1028,14 +1098,14 @@ def test_a_focused_control_is_always_scrolled_into_the_body_at_the_smallest_size
     screen = runs_screen(long_runs)
     resize(screen, SIZES["minimum"])
     screen.open_run("f" * 60)
-    screen.wait(lambda: screen.items("runResult"), "the page")
+    screen.wait(lambda: screen.present("view.runResult"), "the page")
     for _ in range(12):
         screen.key(Qt.Key.Key_Tab)
         if "runBody" not in screen.shown.focus_names():
             continue
         item = checked(screen.shown.focus_item(), "the focus")
         rect = rect_of(item)
-        view = rect_of(checked(screen.find("runBody").item(), "the body"))
+        view = rect_of(checked(screen.handle("view.body").item(), "the body"))
         name = screen.focus_name()
         assert rect.top() >= view.top() - 2 or rect.height() > view.height(), name
         assert rect.bottom() <= view.bottom() + 2 or rect.height() > view.height(), name

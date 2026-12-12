@@ -53,7 +53,7 @@ def names(screen: ExperimentsScreen) -> tuple[str, str, str]:
 def choose(screen: ExperimentsScreen, title: str) -> None:
     """Ctrl+F, the words, Enter: as a person picks a command."""
     screen.ctrl(Qt.Key.Key_F)
-    screen.open_sheet("finder")
+    screen.open_at("shell.finder")
     screen.shown.type(title)
     screen.key(Qt.Key.Key_Return)
 
@@ -287,7 +287,7 @@ def test_a_run_opened_in_runs_offers_its_exports_and_the_list_does_not(
     screen = runs_screen(_one_run)
     assert not [t for t in commands(screen) if t.startswith("Export")]
     screen.open_run("r-done")
-    screen.wait(lambda: screen.items("runResult"), "the result line")
+    screen.wait(lambda: screen.present("view.runResult"), "the result line")
     until(
         lambda: (
             {"Export as CSV", "Export as Feather", "Export as PNG"}
@@ -304,12 +304,12 @@ def test_a_run_opened_in_runs_offers_its_exports_and_the_list_does_not(
 
 
 def hints(screen: ExperimentsScreen) -> list[str]:
-    found = screen.find("statusLine").property("hints").toVariant()
+    found = screen.handle("shell.statusLine").property("hints").toVariant()
     return [h["label"] for h in found]
 
 
 def hint_keys(screen: ExperimentsScreen, label: str) -> list[str]:
-    found = screen.find("statusLine").property("hints").toVariant()
+    found = screen.handle("shell.statusLine").property("hints").toVariant()
     return [k for h in found if h["label"] == label for k in h["keys"]]
 
 
@@ -384,8 +384,8 @@ def test_in_a_run_the_hints_are_packed_left_and_the_state_sits_at_the_right(
     assert len(boxes) == 3 and abs(boxes[0][0] - TOKEN) <= 1, boxes
     gaps = [b[0] - a[1] for a, b in zip(boxes, boxes[1:], strict=False)]
     assert all(abs(gap - TOKEN) <= 1 for gap in gaps), (gaps, boxes)
-    run = screen.one("statusRun")
-    entries = screen.one("statusEntries")
+    run = screen.visible("shell.statusLine.runLabel")
+    entries = screen.visible("shell.statusLine.entryBox")
     run_box = run.mapToScene(run.boundingRect().topLeft()).x()
     entries_right = entries.mapToScene(entries.boundingRect().topRight()).x()
     assert run_box >= entries_right, "the instruments first, then the run's state"
@@ -395,4 +395,4 @@ def test_in_a_run_the_hints_are_packed_left_and_the_state_sits_at_the_right(
 def test_the_run_state_is_said_after_the_instruments(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
     assert page.screen.entries(), "the status line has instruments"
-    assert page.screen.prop("statusRun", "text") != ""
+    assert page.screen.visible("shell.statusLine.runLabel").property("text") != ""

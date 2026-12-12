@@ -37,6 +37,19 @@ def write_json(path: Path, data: Mapping) -> None:
         raise
 
 
+def rename(old: Path, new: Path) -> None:
+    """``os.rename``, tried again for a moment when it is refused for permission: on Windows a folder
+    cannot be renamed while a reader (the app's own listing, a scanner) still holds a file in it."""
+    for attempt in range(_REPLACE_TRIES):
+        try:
+            os.rename(old, new)
+            return
+        except PermissionError:
+            if attempt == _REPLACE_TRIES - 1:
+                raise
+            time.sleep(_REPLACE_PAUSE)
+
+
 def read_json(path: Path) -> dict:
     """Read a JSON file written by ``write_json``; raises OSError, or ValueError for bad content."""
     with open(path, encoding="utf-8") as f:

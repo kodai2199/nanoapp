@@ -135,11 +135,14 @@ class Screen:
         recorded in the module-level `FALLBACKS`. The guard test of 3b checks that `FALLBACKS`
         is empty, so no fallback outlives it.
         """
-        parts = path.split(".")
+        parts = path.split(".") if path else []
         label = f"{path!r} on {type(self).__name__}"
 
         def find() -> Any:
-            if self.root_name:
+            if parts and parts[0] == "shell":
+                # the app's chrome (status line, side bar, finder ...): not a screen's part
+                current = self.shown.window
+            elif self.root_name:
                 current = object_named(self.shown.window, self.root_name)
             else:
                 current = self.root()
@@ -159,6 +162,13 @@ class Screen:
             return chain[-1]
 
         found = Handle(label, find, checked_object)
+        return found
+
+    def visible(self, path: str) -> Handle:
+        """The item at `path` (see `handle`), which must be shown now: the visible one a test
+        is about to act on or read."""
+        found = self.handle(path)
+        assert found.shown(), f"{path!r} is not shown"
         return found
 
     def field(self, item: Handle) -> Handle:

@@ -60,11 +60,11 @@ def test_the_sheet_searches_when_it_opens_and_lists_what_is_found(
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
     assert calls(screen, "search") != []
-    rows = screen.items("foundRow")
+    rows = screen.shown_in("popups.addSheet.found")
     assert [accessible(r, "Name") for r in rows] == ["SIM::1", "SIM::2"]
     assert [r.property("enabled") for r in rows] == [False, True]
     assert "already here" in accessible(rows[0], "Description")
-    lines = [x.property("text") for x in screen.items("searchedLine")]
+    lines = [x.property("text") for x in screen.shown_in("popups.addSheet.searched")]
     assert lines == ["GPIB and USB instruments cannot be searched: type the address"]
     assert screen.items("searchingLine") == []
 
@@ -81,7 +81,7 @@ def test_search_again_searches_again(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
     before = len(calls(screen, "search"))
-    screen.shown.click(screen.one("searchAgain"))
+    screen.shown.click(screen.visible("popups.addSheet.searchAgain"))
     until(lambda: len(calls(screen, "search")) == before + 1, what="a second search")
 
 
@@ -90,11 +90,14 @@ def test_choosing_a_found_row_fills_the_fields_and_selects_the_row(
 ) -> None:
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
-    row = screen.items("foundRow")[1]
+    row = screen.shown_in("popups.addSheet.found")[1]
     assert screen.shown.selection_ring(row) is None
     screen.shown.click(row)
     assert screen.prop("addressField", "text") == "SIM::2"
-    assert screen.find("driverChoice").property("currentValue") == "sim-source-meter"
+    assert (
+        screen.handle("popups.addSheet.driverChoice").property("currentValue")
+        == "sim-source-meter"
+    )
     suggested = screen.bench.suggestName("sim-source-meter")
     assert screen.prop("instrumentName", "text") == suggested != ""
     assert screen.shown.selection_ring(row) is not None
@@ -105,16 +108,16 @@ def test_editing_the_address_or_the_driver_by_hand_clears_the_selection(
 ) -> None:
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
-    row = screen.items("foundRow")[1]
+    row = screen.shown_in("popups.addSheet.found")[1]
     screen.shown.click(row)
     assert screen.shown.selection_ring(row) is not None
-    screen.type_into(screen.one("addressField"), "x", replace=False)
+    screen.type_into(screen.visible("popups.addSheet.addressField"), "x", replace=False)
     assert screen.prop("addressField", "text") == "SIM::2x"
     assert screen.shown.selection_ring(row) is None
     screen.shown.click(row)
     assert screen.shown.selection_ring(row) is not None
     # a different driver chosen by hand: the row no longer describes what Add would send
-    box = screen.field(screen.one("driverChoice"))
+    box = screen.field(screen.visible("popups.addSheet.driverChoice"))
     screen.focus_on(box)
     screen.key(
         Qt.Key.Key_Down
@@ -128,8 +131,8 @@ def test_a_name_edited_by_hand_is_not_overwritten_by_the_suggestion(
 ) -> None:
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
-    screen.type_into(screen.one("instrumentName"), "mine")
-    screen.shown.click(screen.items("foundRow")[1])
+    screen.type_into(screen.visible("popups.addSheet.instrumentName"), "mine")
+    screen.shown.click(screen.shown_in("popups.addSheet.found")[1])
     assert screen.prop("instrumentName", "text") == "mine"
 
 
@@ -139,8 +142,8 @@ def test_add_sends_the_three_fields_closes_the_sheet_and_focuses_the_new_card(
     screen = ready(bench_screen, bench_fake.add_view())
     adds_instruments(screen)
     open_add(screen)
-    screen.shown.click(screen.items("foundRow")[1])
-    screen.type_into(screen.one("instrumentName"), "smu7")
+    screen.shown.click(screen.shown_in("popups.addSheet.found")[1])
+    screen.type_into(screen.visible("popups.addSheet.instrumentName"), "smu7")
     screen.key(Qt.Key.Key_Return)
     until(lambda: calls(screen, "add_instrument") != [], what="the add call")
     assert calls(screen, "add_instrument")[0][1:] == (
@@ -153,7 +156,7 @@ def test_add_sends_the_three_fields_closes_the_sheet_and_focuses_the_new_card(
     until(
         lambda: screen.shown.focus_name() == "instrumentGrid", what="the grid focused"
     )
-    assert [c.property("name") for c in screen.items("instrumentCard")] == [
+    assert [c.property("name") for c in screen.instrument_cards()] == [
         "smu1",
         "smu7",
     ]
@@ -175,10 +178,10 @@ def test_each_refusal_shows_under_the_field_it_concerns_and_the_sheet_stays(
 ) -> None:
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
-    screen.type_into(screen.one("instrumentName"), "x")
+    screen.type_into(screen.visible("popups.addSheet.instrumentName"), "x")
     for code, detail, field, words in REFUSALS:
         screen.live.refuse["add_instrument"] = BenchRefused(code, detail)
-        screen.type_into(screen.one("instrumentName"), "x")
+        screen.type_into(screen.visible("popups.addSheet.instrumentName"), "x")
         screen.key(Qt.Key.Key_Return)
         sheet = screen.handle("popups.addSheet")
         assert sheet.property("opened") is True, code
@@ -196,7 +199,7 @@ def test_an_unknown_driver_is_refused_under_the_driver_box(bench_screen: Make) -
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
     screen.live.refuse["add_instrument"] = BenchRefused("unknown-driver", "x")
-    screen.type_into(screen.one("instrumentName"), "x")
+    screen.type_into(screen.visible("popups.addSheet.instrumentName"), "x")
     screen.key(Qt.Key.Key_Return)
     sheet = screen.handle("popups.addSheet")
     assert sheet.property("opened") is True
@@ -240,7 +243,7 @@ def test_the_dashed_card_the_main_action_and_the_finder_open_the_sheet(
 
 def open_menu(screen: BenchScreen, name: str) -> Any:
     grid = screen.handle("instruments.grid")
-    names = [c.property("name") for c in screen.items("instrumentCard")]
+    names = [c.property("name") for c in screen.instrument_cards()]
     grid.setProperty("currentIndex", names.index(name))
     screen.focus_on(grid)
     screen.key(Qt.Key.Key_Menu)
@@ -448,7 +451,7 @@ def test_confirming_removes_the_instrument_and_the_focus_stays_usable(
     until(lambda: calls(screen, "remove_instrument") != [], what="Remove")
     assert calls(screen, "remove_instrument")[0][1:] == ("smu1",)
     until(lambda: not dialog.property("opened"), what="the dialog closing")
-    until(lambda: screen.items("instrumentCard") == [], what="no card")
+    until(lambda: screen.instrument_cards() == [], what="no card")
     item = screen.shown.focus_item()
     assert item is not None and item.isVisible() and item.isEnabled()
 

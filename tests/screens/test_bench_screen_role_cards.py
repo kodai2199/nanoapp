@@ -95,7 +95,7 @@ def test_c2_a_limit_with_no_label_reads_as_a_name(bench_screen: Make) -> None:
 
 
 def _opened(screen: BenchScreen) -> None:
-    screen.shown.click(screen.items("editLimits")[0])
+    screen.shown.click(screen.each("editLimits")[0])
     screen.wait(lambda: len(screen.limits("sources[0]")) == 3, "the limit fields")
 
 
@@ -128,7 +128,7 @@ def test_c3_taking_a_member_off_does_not_hand_its_editor_on(bench_screen: Make) 
         roles=(base.roles[0], replace(second, name="sources[0]", index=0)),
         lists=(replace(base.lists[0], count=1),),
     )
-    screen.show(only, lambda: len(screen.items("memberChannel")) == 1, "one member")
+    screen.show(only, lambda: len(screen.each("memberChannel")) == 1, "one member")
     assert screen.limits("sources[0]") == []
     assert texts(screen, "editLimits") == ["Edit limits"]
 
@@ -180,9 +180,9 @@ def test_c5_long_kind_labels_elide_and_never_reach_the_reading(
     )
     screen = ready(bench_screen, replace(base, instruments=(labelled,)))
     resize(screen, 960)
-    (card,) = screen.items("instrumentCard")
+    (card,) = screen.instrument_cards()
     checked = 0
-    for row in screen.items("channelRow"):
+    for row in screen.rows():
         kinds = row.named_below("channelKinds")
         for name in ("channelReading", "keptLine"):
             if not items_named(row.item(), name):
@@ -201,7 +201,7 @@ def test_c6_the_add_tile_after_a_full_width_card_is_full_width_and_short(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    (card,) = screen.items("instrumentCard")
+    (card,) = screen.instrument_cards()
     (tile,) = screen.items("addInstrumentCard")
     assert card.property("fullWidth") is True
     assert abs(tile.item().width() - card.item().width()) < 1
@@ -214,7 +214,7 @@ def test_c6_the_add_tile_after_half_width_cards_stays_a_card(
 ) -> None:
     screen = ready(bench_screen, fake.view())
     (tile,) = screen.items("addInstrumentCard")
-    card = screen.items("instrumentCard")[0]
+    card = screen.instrument_cards()[0]
     assert abs(tile.item().height() - card.item().height()) < 1
 
 
@@ -243,7 +243,10 @@ def test_c9_the_lists_keep_their_declaration_order(bench_screen: Make) -> None:
         replace(one, role="alpha", label="Alpha", count=0),
     )
     screen = ready(bench_screen, replace(base, lists=two))
-    assert [h.property("title") for h in screen.items("benchList")] == ["Zeta", "Alpha"]
+    assert [h.property("title") for h in screen.shown_in("roles.listBlocks")] == [
+        "Zeta",
+        "Alpha",
+    ]
 
 
 # C10: the member rows
@@ -252,13 +255,13 @@ def test_c9_the_lists_keep_their_declaration_order(bench_screen: Make) -> None:
 def test_c10_the_toggle_says_what_it_does(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
     assert texts(screen, "editLimits") == ["Edit limits", "Edit limits"]
-    screen.shown.click(screen.items("editLimits")[0])
+    screen.shown.click(screen.each("editLimits")[0])
     screen.wait(lambda: texts(screen, "editLimits")[0] == "Done", "Done")
 
 
 def test_c10_the_readings_of_all_rows_end_at_the_same_edge(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    (card,) = screen.items("benchList")
+    (card,) = screen.shown_in("roles.listBlocks")
     kept = screen.items("memberKept")
     plain = screen.items("memberReading")
     assert len(kept) == 1 and len(plain) == 1
@@ -289,11 +292,7 @@ def test_c11_cut_readings_say_how_many_are_left_and_the_tooltip_has_them_all(
     assert match, shown
     kept = shown[: match.start()].count(" · ") + 1
     assert kept + int(match.group(1)) == 8
-    tip = (
-        screen.items("channelReadingTip")[0]
-        if screen.items("channelReadingTip")
-        else None
-    )
+    tip = screen.row_parts("readingTip")[0] if screen.row_parts("readingTip") else None
     assert tip is None or tip.property("text").count("\n") == 7
 
 
@@ -360,13 +359,13 @@ def test_a1_a_driver_that_cannot_be_chosen_leaves_the_model_box_on_the_sheet(
     broken = replace(base.drivers[1], problem="NI-VISA is missing")
     screen = ready(bench_screen, replace(base, drivers=(base.drivers[0], broken)))
     open_add(screen)
-    box = screen.find("driverChoice")
+    box = screen.handle("popups.addSheet.driverChoice")
     shown = box.property("currentValue")
     box.activated.emit("visa-raw")
     screen.shown.settle()
     assert box.property("currentValue") == shown
     # a row found afterwards still moves the box: its binding was not cut
-    screen.shown.click(screen.items("foundRow")[1])
+    screen.shown.click(screen.shown_in("popups.addSheet.found")[1])
     screen.wait(
         lambda: box.property("currentValue") == "sim-source-meter", "the box follows"
     )

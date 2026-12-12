@@ -89,7 +89,7 @@ def test_alt_left_leaves_the_same_way(bench_screen: Make) -> None:
 def test_the_all_projects_row_leaves_the_same_way(bench_screen: Make) -> None:
     screen, gate = gated(bench_screen)
     screen.to_overview()
-    screen.shown.click(screen.find("backRow"))
+    screen.shown.click(screen.handle("shell.nav.backRow"))
     screen.open_at("popups.zeroing")
     assert at_the_projects(screen) is False
     gate.set()

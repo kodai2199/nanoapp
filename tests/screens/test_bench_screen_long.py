@@ -227,7 +227,7 @@ def test_the_header_status_in_italian_has_real_plurals(bench_screen: Make) -> No
         screen.handle("header.status").property("text")
         == "Not ready · 2 instruments not reachable"
     )
-    screen.find("languageSwitch").activated.emit("it")
+    screen.handle("shell.nav.languageSwitch").activated.emit("it")
     until(lambda: screen.shown.bridges.language.language == "it", what="Italian")
     screen.shown.settle()
     assert (
@@ -248,7 +248,7 @@ def test_the_simulated_switch_lines_up_with_the_other_settings(
     bench_screen: Make, language: str
 ) -> None:
     screen = ready(bench_screen, bench_fake.view())
-    screen.find("languageSwitch").activated.emit(language)
+    screen.handle("shell.nav.languageSwitch").activated.emit(language)
     until(
         lambda: screen.shown.bridges.language.language == language, what="the language"
     )

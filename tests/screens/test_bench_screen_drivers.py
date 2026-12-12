@@ -26,7 +26,7 @@ TOKEN = (
 
 
 def language(screen: BenchScreen, code: str) -> None:
-    screen.find("languageSwitch").activated.emit(code)
+    screen.handle("shell.nav.languageSwitch").activated.emit(code)
     until(lambda: screen.shown.bridges.language.language == code, what=code)
     screen.shown.settle()
 
@@ -37,7 +37,7 @@ def live_line(screen: BenchScreen, role: str) -> str:
 
 def row_tags(screen: BenchScreen, index: int) -> list[str]:
     """The texts of the visible tags of the `index`-th found row (plain data, found just now)."""
-    row = screen.items("foundRow")[index]
+    row = screen.shown_in("popups.addSheet.found")[index]
     return [t.property("text") for t in items_named(row.item(), "foundTag")]
 
 
@@ -46,7 +46,7 @@ def row_tags(screen: BenchScreen, index: int) -> list[str]:
 
 def choose_driver(screen: BenchScreen, driver: str) -> None:
     """Choose `driver` in the sheet's box with the keyboard, as a user does (Down through the list)."""
-    box = screen.field(screen.one("driverChoice"))
+    box = screen.field(screen.visible("popups.addSheet.driverChoice"))
     screen.focus_on(box)
 
     def chosen() -> Any:
@@ -363,14 +363,14 @@ def test_the_found_rows_and_the_driver_choices_of_the_add_sheet_carry_the_tag(
     screen = ready(bench_screen, view)
     open_add(screen)
     assert [row_tags(screen, i) for i in range(2)] == [["Simulated"], []]
-    model = screen.find("driverChoice").property("model").toVariant()
+    model = screen.handle("popups.addSheet.driverChoice").property("model").toVariant()
     assert [m["text"] for m in model] == [
         "Simulated source meter · Simulated",
         "VISA instrument",
     ]
     language(screen, "it")
     assert row_tags(screen, 0) == ["Simulato"]
-    model = screen.find("driverChoice").property("model").toVariant()
+    model = screen.handle("popups.addSheet.driverChoice").property("model").toVariant()
     assert model[0]["text"] == "Simulated source meter · Simulato"
 
 
@@ -409,7 +409,7 @@ def test_incomplete_limits_show_the_amber_tag_and_offer_to_work_without_them(
     assert gate.property("tag") == "Limits incomplete"
     assert gate.property("tagTone") == "warning"
     assert drain.property("tag") == "Limits set"
-    buttons = [b for b in screen.items("warnButton")]
+    buttons = [b for b in screen.each("warnButton")]
     assert [b.property("text") for b in buttons] == ["Work without limits…"]
     assert gate.contains(buttons[0])
     fields = screen.limits("gate")
@@ -436,7 +436,7 @@ def test_incomplete_limits_show_the_amber_tag_and_offer_to_work_without_them(
 def hint_boxes(screen: BenchScreen) -> list[tuple[float, float]]:
     """(left, right) of each hint of the status line, left to right."""
     boxes = []
-    for item in screen.items("statusHint"):
+    for item in screen.shown_in("shell.statusLine.hintViews"):
         point = item.mapToScene(item.boundingRect().topLeft())
         boxes.append((point.x(), point.x() + item.width()))
     return sorted(boxes)
@@ -479,7 +479,7 @@ def test_the_hints_are_packed_at_the_left_a_token_apart_in_every_state_and_langu
     if grids:
         screen.focus_on(grids[0])
         check_packed(screen, f"{state} {code} grid")
-    boxes = screen.items("channelChoice")
+    boxes = screen.each("choice")
     if boxes:
         screen.focus_on(screen.field(boxes[0]))
         check_packed(screen, f"{state} {code} card")

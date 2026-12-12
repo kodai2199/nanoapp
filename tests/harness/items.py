@@ -343,6 +343,10 @@ class Handle:
         what = ", ".join(f"{k}={v!r}" for k, v in match.items())
         return Handle.below(self, f"delegate with {what}", pick)
 
+    def all(self) -> list[Handle]:
+        """A handle for every delegate of this view now (see `at`)."""
+        return [self.at(i) for i in range(self.count())]
+
     def count(self) -> int:
         """How many delegates this view has now (its model's rows, not only the visible)."""
         return int(self.property("count"))

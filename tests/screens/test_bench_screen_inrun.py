@@ -52,21 +52,21 @@ def test_every_control_is_disabled_in_a_run_and_enabled_after(
     screen = ready(bench_screen, bench_with_a_gap())
     before = enabled(screen)
     assert all(before[name] for name in CONTROLS), before  # each is on screen
-    assert not screen.items("inRunLine")
-    screen.show(running(bench_with_a_gap()), lambda: screen.items("inRunLine"), "words")
+    assert not screen.in_run_lines()
+    screen.show(running(bench_with_a_gap()), lambda: screen.in_run_lines(), "words")
     during = enabled(screen)
     for name in CONTROLS:
         assert during[name] and not any(during[name]), (name, during[name])
-    assert len(screen.items("inRunLine")) == 2  # one per channel card
-    assert screen.items("inRunLine")[0].property("text") == "In a run"
-    screen.show(bench_with_a_gap(), lambda: not screen.items("inRunLine"), "no words")
+    assert len(screen.in_run_lines()) == 2  # one per channel card
+    assert screen.in_run_lines()[0].property("text") == "In a run"
+    screen.show(bench_with_a_gap(), lambda: not screen.in_run_lines(), "no words")
     assert enabled(screen) == before
 
 
 def test_the_readings_stay_live_in_a_run(bench_screen: Make) -> None:
     screen = ready(bench_screen)
     base = bench_fake.view()
-    screen.show(running(base), lambda: screen.items("inRunLine"))
+    screen.show(running(base), lambda: screen.in_run_lines())
     gate = base.roles[0]
     readings = tuple(replace(r, value=0.5) for r in gate.readings)
     screen.show(
@@ -94,13 +94,13 @@ def test_focus_goes_to_the_main_item_only_if_it_sat_on_a_disabled_control(
     # sat on the grid, which stays usable: nothing moves
     screen.show(bench_fake.view())
     screen.focus_on(screen.handle("instruments.grid"))
-    screen.show(running(bench_fake.view()), lambda: screen.items("inRunLine"))
+    screen.show(running(bench_fake.view()), lambda: screen.in_run_lines())
     assert screen.focus_name() == "instrumentGrid"
 
 
 def test_a_keyboard_enter_on_the_grid_asks_nothing_in_a_run(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    screen.show(running(bench_fake.view()), lambda: screen.items("inRunLine"))
+    screen.show(running(bench_fake.view()), lambda: screen.in_run_lines())
     screen.focus_on(screen.handle("instruments.grid"))
     before = len(screen.live.calls)
     from PySide6.QtCore import Qt
@@ -123,11 +123,11 @@ def test_the_header_line_says_in_a_run_in_the_run_tone_and_goes_back(
     )
     assert before[1].startswith("Ready · ")
     for lent in (running(bench_fake.view()), replace(bench_fake.view(), lent=True)):
-        screen.show(lent, lambda: screen.items("inRunLine"))
+        screen.show(lent, lambda: screen.in_run_lines())
         text = screen.handle("header.status").property("text")
         assert text == before[1].replace("Ready", "In a run", 1), text
         assert screen.handle("header.status").property("status") == "accent"
-        screen.show(bench_fake.view(), lambda: not screen.items("inRunLine"))
+        screen.show(bench_fake.view(), lambda: not screen.in_run_lines())
         assert (
             screen.handle("header.status").property("status"),
             screen.handle("header.status").property("text"),
@@ -138,8 +138,8 @@ def test_a_locked_card_wears_an_in_a_run_tag_in_its_header_and_no_bare_line(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_with_a_gap())
-    assert not screen.items("inRunTag")
-    screen.show(running(bench_with_a_gap()), lambda: screen.items("inRunLine"))
+    assert not screen.instrument_tags()
+    screen.show(running(bench_with_a_gap()), lambda: screen.in_run_lines())
     for role in ("gate", "drain"):
         card = screen.card(role)
         tag = card.named_below("inRunLine")
@@ -151,12 +151,12 @@ def test_a_locked_card_wears_an_in_a_run_tag_in_its_header_and_no_bare_line(
             picker.item().mapToScene(picker.item().boundingRect().topLeft()).y()
         )
         assert picker.property("label") == "Channel"
-    shown = screen.items("instrumentCard")
-    tags = screen.items("inRunTag")
+    shown = screen.instrument_cards()
+    tags = screen.instrument_tags()
     assert len(tags) == len(shown)
     assert all(t.property("text") == "In a run" for t in tags)
-    screen.show(bench_with_a_gap(), lambda: not screen.items("inRunLine"))
-    assert not screen.items("inRunTag")
+    screen.show(bench_with_a_gap(), lambda: not screen.in_run_lines())
+    assert not screen.instrument_tags()
 
 
 def test_the_in_a_run_tags_and_line_fit_in_italian_at_the_smallest_width(
@@ -165,9 +165,9 @@ def test_the_in_a_run_tags_and_line_fit_in_italian_at_the_smallest_width(
     from tests.screens.test_bench_screen_long import problems
 
     screen = ready(bench_screen, bench_with_a_gap())
-    screen.find("languageSwitch").activated.emit("it")
+    screen.handle("shell.nav.languageSwitch").activated.emit("it")
     until(lambda: screen.shown.bridges.language.language == "it", what="Italian")
-    screen.show(running(bench_with_a_gap()), lambda: screen.items("inRunLine"))
+    screen.show(running(bench_with_a_gap()), lambda: screen.in_run_lines())
     window = screen.shown.window
     window.resize(960, 600)
     screen.shown.wait_until(lambda: window.width() == 960, "the minimum width")

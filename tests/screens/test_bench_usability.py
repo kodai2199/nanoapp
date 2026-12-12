@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from tests.harness.items import walk
+from tests.harness.items import Handle, walk
 
 SCHEMES = ["light", "dark"]
 
@@ -53,7 +53,7 @@ def test_a_linked_crumb_is_in_the_accent_tone_and_the_last_one_is_not(
 from nanoapp_core.live.views import Reason  # noqa: E402
 
 from tools.fakes import bench as bench_fake  # noqa: E402
-from tests.harness.bench import Make, open_add, ready  # noqa: E402
+from tests.harness.bench import BenchScreen, Make, open_add, ready  # noqa: E402
 from tests.harness.screen import accessible  # noqa: E402
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
@@ -128,12 +128,12 @@ def test_the_checklist_lists_three_steps_and_goes_when_all_are_done(
 ) -> None:
     screen = ready(bench_screen, no_limits_view())
     assert screen.handle("checklist").property("visible")
-    assert [screen.find(n).property("text") for n in CHECKS] == [
+    assert [step(screen, n).property("text") for n in CHECKS] == [
         "1 Instruments",
         "2 Roles",
         "3 Safety limits",
     ]
-    assert [screen.find(n).property("iconName") for n in CHECKS] == [
+    assert [step(screen, n).property("iconName") for n in CHECKS] == [
         "check",
         "check",
         "",
@@ -158,6 +158,13 @@ def test_the_checklist_is_not_shown_on_an_empty_bench_where_the_steps_say_it(
 
 
 CHECKS = ["checkInstruments", "checkRoles", "checkLimits"]
+
+
+def step(screen: BenchScreen, name: str) -> Handle:
+    """The checklist button of step `name` ("checkRoles" is the step "roles")."""
+    return screen.handle("checklist.steps").where(
+        step=name.removeprefix("check").lower()
+    )
 
 
 @pytest.mark.parametrize("how", ["mouse", "keys"])
@@ -187,7 +194,8 @@ def test_each_step_of_the_checklist_moves_the_focus_to_where_it_is_done(
             waiting=(Reason("no-channel"),),
         ),
     )
-    item = screen.one(button)
+    assert step(screen, button).shown()
+    item = step(screen, button)
     if how == "mouse":
         screen.shown.click(item.item())
     else:

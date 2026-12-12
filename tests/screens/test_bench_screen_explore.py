@@ -40,7 +40,7 @@ def calls(screen: BenchScreen, name: str) -> list[tuple[Any, ...]]:
 
 
 def switch(screen: BenchScreen, language: str) -> None:
-    screen.find("languageSwitch").activated.emit(language)
+    screen.handle("shell.nav.languageSwitch").activated.emit(language)
     until(lambda: screen.shown.bridges.language.language == language, what="language")
     screen.shown.settle()
 
@@ -177,10 +177,10 @@ def test_outputs_to_zero_on_the_bench_shows_the_estimate_while_it_runs(
 
 def test_a_walking_channel_says_how_long_it_still_takes(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.walking_view())
-    lines = [x.property("text") for x in screen.items("liveLine")]
+    lines = [x.property("text") for x in screen.each("liveLine")]
     assert lines[0] == "going to 2 V · about 4 s"
     screen.show(bench_fake.away_view())
-    assert [x.property("text") for x in screen.items("liveLine")][0] == "set to 2.000 V"
+    assert [x.property("text") for x in screen.each("liveLine")][0] == "set to 2.000 V"
 
 
 def test_the_new_words_of_the_sheet_and_the_banner_are_in_italian(
@@ -212,20 +212,24 @@ def test_the_add_sheet_says_in_place_that_the_address_is_taken(
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
     screen.live.refuse["add_instrument"] = BenchRefused("address-in-use", "smu1")
-    screen.type_into(screen.one("addressField"), "SIM::1")
+    screen.type_into(screen.visible("popups.addSheet.addressField"), "SIM::1")
     screen.key(Qt.Key.Key_Return)
     until(
-        lambda: screen.find("addressField").property("errorText") != "",
+        lambda: (
+            screen.handle("popups.addSheet.addressField").property("errorText") != ""
+        ),
         what="the refusal in the sheet",
     )
     assert (
-        screen.find("addressField").property("errorText")
+        screen.handle("popups.addSheet.addressField").property("errorText")
         == "smu1 is already at this address."
     )
     assert screen.handle("popups.addSheet").property("opened") is True
     assert not screen.handle("banners.messageBanner").shown()
-    screen.type_into(screen.one("addressField"), "SIM::7")  # typing clears it
-    assert screen.find("addressField").property("errorText") == ""
+    screen.type_into(
+        screen.visible("popups.addSheet.addressField"), "SIM::7"
+    )  # typing clears it
+    assert screen.handle("popups.addSheet.addressField").property("errorText") == ""
 
 
 def test_the_change_address_dialog_says_in_place_that_the_address_is_taken(
@@ -450,7 +454,7 @@ def test_the_set_field_is_empty_after_a_stop(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.walking_view())
     screen.type_into(set_field(screen), "3")
     assert set_field(screen).property("text") == "3"
-    screen.shown.click(screen.items("setButton")[0])  # Stop
+    screen.shown.click(screen.each("setButton")[0])  # Stop
     until(lambda: ("stop", "gate") in screen.live.calls, what="Stop")
     assert set_field(screen).property("text") == ""
 
@@ -604,7 +608,7 @@ def test_the_readings_never_elide_and_the_controls_wrap_under_them(
     bench_screen: Make, width: int, language: str, scheme: str
 ) -> None:
     screen = ready(bench_screen)
-    screen.find("schemeSwitch").activated.emit(scheme)
+    screen.handle("shell.nav.schemeSwitch").activated.emit(scheme)
     switch(screen, language)
     window = screen.shown.window
     window.resize(width, 700)
@@ -635,7 +639,7 @@ def test_the_readings_never_elide_and_the_controls_wrap_under_them(
 
 def in_the_bench(screen: BenchScreen) -> bool:
     item = screen.shown.focus_item()
-    return item is not None and screen.find("benchScreen").contains(item)
+    return item is not None and screen.handle("").contains(item)
 
 
 def test_turning_simulated_instruments_off_closes_the_add_sheet_first(

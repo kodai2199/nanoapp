@@ -146,7 +146,7 @@ def test_the_ready_bench_shows_its_instruments_channels_and_limits(
     assert card.property("tag") == "Simulated"
     assert card.property("statusText") == "Connected"
     assert card.property("description") == "Simulated source meter"
-    assert [c.property("title") for c in screen.items("channelCard")] == [
+    assert [c.property("title") for c in screen.shown_in("roles.roleCards")] == [
         "gate",
         "drain",
     ]
@@ -165,12 +165,12 @@ def test_the_ready_bench_shows_its_instruments_channels_and_limits(
     ]
     assert [f.property("unit") for f in screen.limits("gate")] == ["V", "V", "s"]
     assert drain.property("tag") == "Limits set"
-    assert [x.property("text") for x in screen.items("liveLine")] == [
+    assert [x.property("text") for x in screen.each("liveLine")] == [
         "live · 13:02:14",
         "live · 13:02:14",
     ]
-    assert screen.items("warnButton") == []
-    assert [b.property("text") for b in screen.items("setButton")] == ["Set", "Set"]
+    assert screen.each("warnButton") == []
+    assert [b.property("text") for b in screen.each("setButton")] == ["Set", "Set"]
 
 
 def test_the_three_limit_fields_of_a_card_are_a_third_each(bench_screen: Make) -> None:
@@ -191,7 +191,7 @@ def test_a_role_without_limits_says_so_and_offers_to_work_without(
     assert gate.property("tag") == "No limits" and gate.property("tagTone") == "warning"
     assert [f.property("text") for f in screen.limits("gate")] == ["", "", ""]
     assert all(f.property("warn") is True for f in screen.limits("gate"))
-    assert len(screen.items("warnButton")) == 1
+    assert len(screen.each("warnButton")) == 1
     assert screen.prop("warnButton", "text") == "Work without limits…"
 
 
@@ -200,7 +200,7 @@ def test_an_accepted_role_shows_it_on_its_card_and_in_the_status_line(
 ) -> None:
     screen = ready(bench_screen, bench_fake.accepted_view())
     assert screen.card("gate").property("tag") == "No limits, accepted"
-    assert screen.items("warnButton") == []
+    assert screen.each("warnButton") == []
     assert all(f.property("warn") is False for f in screen.limits("gate"))
     assert ("warn", "gate: no limits, accepted") in screen.entries()
 
@@ -241,7 +241,7 @@ def test_the_body_without_an_instrument_shows_the_steps_and_the_dashed_card(
 ) -> None:
     screen = ready(bench_screen, bench_fake.empty_view())
     assert screen.handle("banners.steps").shown()
-    assert screen.items("channelCard") == [] and screen.items("instrumentCard") == []
+    assert screen.shown_in("roles.roleCards") == [] and screen.instrument_cards() == []
     assert screen.handle("instruments.tile").shown()
     assert screen.handle("header.mainButton").property("text") == "Add instrument"
 
@@ -272,7 +272,7 @@ def test_a_role_bound_to_an_instrument_this_pc_lacks_says_so(
 ) -> None:
     screen = ready(bench_screen, bench_fake.missing_view())
     assert screen.prop("missingLine", "text") == "smu9 is not on this PC"
-    assert screen.items("warnButton") == []
+    assert screen.each("warnButton") == []
     assert screen.card("drain").property("tag") == ""
 
 
@@ -289,11 +289,11 @@ def test_a_walking_role_says_where_it_goes_and_offers_to_stop(
 ) -> None:
     screen = ready(bench_screen, bench_fake.walking_view())
     gate = screen.card("gate")
-    lines = [x.property("text") for x in screen.items("liveLine")]
+    lines = [x.property("text") for x in screen.each("liveLine")]
     assert lines[0] == "going to 2 V · about 4 s"
-    buttons = [b.property("text") for b in screen.items("setButton")]
+    buttons = [b.property("text") for b in screen.each("setButton")]
     assert buttons == ["Stop", "Set"]
-    screen.shown.click(screen.items("setButton")[0])
+    screen.shown.click(screen.each("setButton")[0])
     until(lambda: ("stop", "gate") in screen.live.calls, what="Stop")
     assert gate is not None
 
@@ -314,7 +314,7 @@ def test_the_bench_that_is_opening_shows_a_quiet_line_and_no_cards(
         assert screen.handle("header.status").property("status") == "busy"
         assert screen.handle("banners.openingLine").shown()
         assert (
-            screen.items("instrumentCard") == [] and screen.items("channelCard") == []
+            screen.instrument_cards() == [] and screen.shown_in("roles.roleCards") == []
         )
         assert not screen.handle("header.mainButton").shown()
         assert screen.shown.warnings == []
@@ -420,7 +420,7 @@ def test_the_frame_is_the_same_with_every_overlay_open(bench_screen: Make) -> No
         app.wait_until(
             lambda sheet=sheet: not app.find(sheet).property("opened"), sheet
         )
-    screen.shown.click(screen.items("warnButton")[0])
+    screen.shown.click(screen.each("warnButton")[0])
     screen.open_at("popups.warning")
     check("noLimitsDialog")
     screen.key(Qt.Key.Key_Escape)
@@ -450,10 +450,12 @@ def test_a_refusal_in_the_add_sheet_shows_nowhere_else_and_nothing_stays_after_t
     screen.ctrl(Qt.Key.Key_I)
     screen.open_at("popups.addSheet")
     screen.live.refuse["add_instrument"] = BenchRefused("exists", "smu1")
-    screen.type_into(screen.one("instrumentName"), "smu1")
+    screen.type_into(screen.visible("popups.addSheet.instrumentName"), "smu1")
     screen.key(Qt.Key.Key_Return)
     until(
-        lambda: screen.find("instrumentName").property("errorText") != "",
+        lambda: (
+            screen.handle("popups.addSheet.instrumentName").property("errorText") != ""
+        ),
         what="the refusal in the sheet",
     )
     screen.shown.settle()
@@ -463,7 +465,7 @@ def test_a_refusal_in_the_add_sheet_shows_nowhere_else_and_nothing_stays_after_t
     assert screen.handle("body").property("visible")
     # The name is corrected and the add works: the sheet closes, nothing stale is left.
     del screen.live.refuse["add_instrument"]
-    screen.type_into(screen.one("instrumentName"), "smu7")
+    screen.type_into(screen.visible("popups.addSheet.instrumentName"), "smu7")
     screen.key(Qt.Key.Key_Return)
     until(
         lambda: not screen.handle("popups.addSheet").property("opened"),
@@ -483,7 +485,7 @@ def test_a_banner_that_is_there_goes_away_when_an_add_works(
     until(lambda: screen.handle("banners.messageBanner").shown(), what="the banner")
     screen.ctrl(Qt.Key.Key_I)
     screen.open_at("popups.addSheet")
-    screen.type_into(screen.one("instrumentName"), "smu7")
+    screen.type_into(screen.visible("popups.addSheet.instrumentName"), "smu7")
     screen.key(Qt.Key.Key_Return)
     until(
         lambda: not screen.handle("banners.messageBanner").shown(),
@@ -581,7 +583,7 @@ def test_a_simulated_instrument_turned_off_says_so_in_the_header_and_the_card(
 def test_a_refused_warning_shows_its_reason_and_no_dialog(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.warning_view())
     screen.live.refuse["warn"] = BenchRefused("busy", "gate")
-    screen.shown.click(screen.items("warnButton")[0])
+    screen.shown.click(screen.each("warnButton")[0])
     until(lambda: screen.handle("banners.messageBanner").shown(), what="the reason")
     screen.shown.settle()
     assert screen.handle("popups.warning").property("opened") is False
@@ -603,7 +605,7 @@ def test_arrows_on_the_closed_channel_box_open_the_list_and_bind_nothing(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    box = screen.field(screen.items("channelChoice")[0])
+    box = screen.field(screen.each("choice")[0])
     screen.focus_on(box)
     for key in (Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Down):
         screen.key(key)
@@ -628,7 +630,7 @@ def test_arrows_on_the_closed_channel_box_open_the_list_and_bind_nothing(
 
 def test_only_enter_on_an_item_of_the_open_list_binds(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    box = screen.field(screen.items("channelChoice")[0])
+    box = screen.field(screen.each("choice")[0])
     screen.focus_on(box)
     screen.key(Qt.Key.Key_Down)  # opens
     screen.shown.settle()
@@ -680,7 +682,7 @@ def test_the_limit_labels_do_not_elide_and_the_long_form_stays_as_description(
 ) -> None:
 
     screen = ready(bench_screen)
-    screen.find("languageSwitch").activated.emit(language)
+    screen.handle("shell.nav.languageSwitch").activated.emit(language)
     until(lambda: screen.shown.bridges.language.language == language, what="language")
     screen.shown.settle()
     for role in ("gate", "drain"):
@@ -765,7 +767,7 @@ def test_roles_appearing_disappearing_and_changing_order_keep_each_typed_text(
     assert _texts_of(screen, "source") == ("0.3", "9")
     screen.shown.settle()
     screen.shown.settle()
-    assert [c.property("title") for c in screen.items("channelCard")] == [
+    assert [c.property("title") for c in screen.shown_in("roles.roleCards")] == [
         "drain",
         "source",
     ]
@@ -781,7 +783,7 @@ def test_the_readings_and_the_set_to_row_never_elide_at_the_default_width(
     bench_screen: Make, language: str
 ) -> None:
     screen = ready(bench_screen)
-    screen.find("languageSwitch").activated.emit(language)
+    screen.handle("shell.nav.languageSwitch").activated.emit(language)
     until(lambda: screen.shown.bridges.language.language == language, what="language")
     screen.shown.settle()
     for role in ("gate", "drain"):
@@ -801,7 +803,7 @@ MIN_WIDTH = 960  # Theme.windowMinWidth
 
 
 def language(screen: BenchScreen, code: str) -> None:
-    screen.find("languageSwitch").activated.emit(code)
+    screen.handle("shell.nav.languageSwitch").activated.emit(code)
     until(lambda: screen.shown.bridges.language.language == code, what=code)
     screen.shown.settle()
 
@@ -816,7 +818,7 @@ def test_search_for_instruments_searches_even_when_the_sheet_is_already_open(
     screen.ctrl(Qt.Key.Key_I)
     screen.open_at("popups.addSheet")
     until(lambda: searches(screen) == 1, what="the search of the opening")
-    screen.find("benchScreen").invoke("searchInstruments")
+    screen.handle("").invoke("searchInstruments")
     until(lambda: searches(screen) == 2, what="a fresh search")
     assert screen.handle("popups.addSheet").property("opened")
     assert screen.shown.warnings == []
@@ -827,7 +829,7 @@ def test_search_for_instruments_opens_the_sheet_and_searches_once(
 ) -> None:
     screen = ready(bench_screen)
     assert searches(screen) == 0
-    screen.find("benchScreen").invoke("searchInstruments")
+    screen.handle("").invoke("searchInstruments")
     screen.open_at("popups.addSheet")
     until(lambda: searches(screen) == 1, what="the search")
     screen.shown.settle()
@@ -871,7 +873,7 @@ class Strip(NamedTuple):
 
 def entry_boxes(screen: BenchScreen) -> Strip:
     """The container of the entries and the entries shown in it, left to right."""
-    box = screen.one("statusEntries").item()
+    box = screen.visible("shell.statusLine.entryBox").item()
     shown = []
     for child in box.childItems():
         child = checked(child, "an entry of the status line")
@@ -942,7 +944,7 @@ def test_the_status_entries_elide_from_the_left_and_never_cut_a_glyph(
                 assert label.content <= label.width + 2
     for before, after in zip(strip.entries, strip.entries[1:], strict=False):
         assert after.left >= before.right, "entries do not overlap"
-    hints = screen.items("statusHint")
+    hints = screen.shown_in("shell.statusLine.hintViews")
     if hints and strip.entries:
         last = max(h.mapToScene(h.boundingRect().topRight()).x() for h in hints)
         assert strip.left >= last - 1, "the entries do not reach the keys"
@@ -980,7 +982,7 @@ def test_the_preparing_timer_runs_only_while_preparing_and_the_screen_is_shown(
 ) -> None:
     screen = ready(bench_screen, bench_fake.preparing_view())
     timer = screen.find("preparingTimer")
-    bench = screen.find("benchScreen")
+    bench = screen.handle("")
     assert timer.property("running") is True
     bench.setProperty("visible", False)  # the user is somewhere else
     screen.shown.settle()
@@ -997,11 +999,11 @@ def test_the_screen_hidden_stops_the_timer_even_if_something_is_preparing(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.preparing_view())
-    bench = screen.find("benchScreen")
+    bench = screen.handle("")
     bench.setProperty("visible", False)
     screen.shown.settle()
     timer = screen.find("preparingTimer")
-    assert screen.find("benchScreen").property("preparing") is True
+    assert screen.handle("").property("preparing") is True
     assert timer.property("running") is False
 
 

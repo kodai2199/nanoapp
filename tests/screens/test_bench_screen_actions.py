@@ -116,7 +116,7 @@ def test_a_refused_value_shows_in_the_set_to_field_and_esc_restores(
         what="the words",
     )
     assert gate_set.property("text") == "30"
-    assert screen.items("setField")[1].property("errorText") == ""
+    assert screen.each("setField")[1].property("errorText") == ""
     del screen.live.refuse["set"]
     screen.type_into(gate_set, "2")
     screen.key(Qt.Key.Key_Return)
@@ -169,7 +169,7 @@ def test_the_set_button_does_what_enter_does(bench_screen: Make) -> None:
     screen = ready(bench_screen)
     gate_set = screen.card("gate").named_below("setField")
     screen.type_into(gate_set, "1.5")
-    screen.shown.click(screen.items("setButton")[0])
+    screen.shown.click(screen.each("setButton")[0])
     until(lambda: ("set", "gate", "1.5") in screen.live.calls, what="the set call")
 
 
@@ -253,7 +253,7 @@ def tick(screen: BenchScreen, clock: Clock, left: float) -> None:
 
 
 def open_warning(screen: BenchScreen) -> Any:
-    screen.shown.click(screen.items("warnButton")[0])
+    screen.shown.click(screen.each("warnButton")[0])
     dialog = screen.open_at("popups.warning")
     until(lambda: dialog.property("remaining") == 7, what="seven seconds")
     return dialog
@@ -321,7 +321,7 @@ def test_the_confirm_works_once_the_bridge_says_zero_and_the_acceptance_shows(
         what="the tag",
     )
     assert ("warn", "gate: no limits, accepted") in screen.entries()
-    assert screen.items("warnButton") == []
+    assert screen.each("warnButton") == []
 
 
 def test_cancel_closes_the_warning_and_cancels_it(bench_screen: Make) -> None:
@@ -338,7 +338,7 @@ def test_set_limits_cancels_the_warning_and_puts_the_focus_in_the_first_limit(
 ) -> None:
     screen, _ = warned(bench_screen)
     open_warning(screen)
-    screen.shown.click(screen.one("alternateButton"))
+    screen.shown.click(screen.visible("popups.warning.alternateButton"))
     until(lambda: ("cancel_warning", "gate") in screen.live.calls, what="the cancel")
     first = screen.field(screen.limits("gate")[0])
     until(
@@ -375,19 +375,16 @@ def test_a_channel_taken_by_another_role_shows_as_taken_and_cannot_be_chosen(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    texts = [
-        c["text"]
-        for c in screen.items("channelChoice")[0].property("model").toVariant()
-    ]
+    texts = [c["text"] for c in screen.each("choice")[0].property("model").toVariant()]
     assert texts == [
         "None",
         "smu1 · channel a · Simulated",
         "smu1 · channel b (drain) · Simulated",
     ]
-    box = screen.field(screen.items("channelChoice")[0])
+    box = screen.field(screen.each("choice")[0])
     screen.focus_on(box)
     screen.key(Qt.Key.Key_End)  # the channel drain holds
-    assert screen.field(screen.items("channelChoice")[0]).property("currentIndex") == 1
+    assert screen.field(screen.each("choice")[0]).property("currentIndex") == 1
     assert not [c for c in screen.live.calls if c[0] == "bind"]
 
 
@@ -422,7 +419,7 @@ def test_choosing_a_free_channel_binds_it_and_a_taken_one_does_not(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, free_drain())
-    box = screen.field(screen.items("channelChoice")[1])
+    box = screen.field(screen.each("choice")[1])
     screen.focus_on(box)
     screen.key(Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier)  # opens the list
     screen.shown.settle()
@@ -436,14 +433,14 @@ def test_choosing_a_free_channel_binds_it_and_a_taken_one_does_not(
 
 def test_the_taken_channel_is_shown_but_cannot_be_clicked(bench_screen: Make) -> None:
     screen = ready(bench_screen, free_drain())
-    model = screen.items("channelChoice")[1].property("model").toVariant()
+    model = screen.each("choice")[1].property("model").toVariant()
     assert [bool(m.get("taken")) for m in model] == [False, True, False]
     assert model[1]["text"] == "smu1 · channel a (gate) · Simulated"
 
 
 def test_choosing_none_unbinds(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    box = screen.field(screen.items("channelChoice")[0])
+    box = screen.field(screen.each("choice")[0])
     screen.focus_on(box)
     screen.key(Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier)  # opens the list
     screen.key(Qt.Key.Key_Up)

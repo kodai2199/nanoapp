@@ -292,7 +292,7 @@ def test_the_record_of_a_run_that_started_says_it_ran(make_rig, tmp_path, run):
 # -- absent list items -------------------------------------------------------------------
 
 
-# -- 4: endings against the driver ------------------------------------------------------
+# -- 4: at_end against the driver ------------------------------------------------------
 
 
 def _zero_only_driver(tmp_path):
@@ -316,7 +316,7 @@ def _zero_only_driver(tmp_path):
     return tmp_path / "plugins"
 
 
-def test_an_ending_the_bound_driver_does_not_allow_refuses_the_start(rig_for, tmp_path):
+def test_an_at_end_the_bound_driver_does_not_allow_refuses_the_start(rig_for, tmp_path):
     folder = _zero_only_driver(tmp_path)
     meter = bench.Instrument("x", "drv-zero", "SIM::1", {}, {}, check_every=0.0)
     built = compose(

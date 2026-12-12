@@ -514,11 +514,11 @@ def test_b5_a_not_safe_channel_carries_the_unit_of_its_kind(make_rig):
     assert NotSafe("a", "b", "lost").unit == ""
 
 
-def test_a_role_view_carries_the_endings_its_kind_declares(make_rig):
+def test_a_role_view_carries_the_at_ends_its_kind_declares(make_rig):
     rig = lock_rig(make_rig)
-    assert rig.role("sources[1]").endings == ("zero", "keep")
-    assert rig.role("lockin").endings == ("keep",)
-    assert rig.role("meter").endings == ("keep",)
+    assert rig.role("sources[1]").at_ends == ("zero", "keep")
+    assert rig.role("lockin").at_ends == ("keep",)
+    assert rig.role("meter").at_ends == ("keep",)
 
 
 def test_c8_a_list_below_its_minimum_is_a_reason_the_bench_is_not_ready(

@@ -1,4 +1,4 @@
-"""`python -m nanoapp_core run` with picks, settings, endings and a file (M6.4 R4, R8):
+"""`python -m nanoapp_core run` with picks, settings, at_end and a file (M6.4 R4, R8):
 both test experiments, through the command line on the simulated instruments."""
 
 import pytest
@@ -85,7 +85,7 @@ def test_a_run_picks_channels_in_order_with_settings_and_prints_the_layouts_colu
     assert {p[1] for p in points} == {"0.5"}
 
 
-def test_an_ending_the_role_does_not_allow_is_one_error_line(env, tmp_path):
+def test_an_at_end_the_role_does_not_allow_is_one_error_line(env, tmp_path):
     code, out, err = run(
         env,
         lock_in_bench(tmp_path),
@@ -95,7 +95,7 @@ def test_an_ending_the_role_does_not_allow_is_one_error_line(env, tmp_path):
         "tau=0.01",
         "--pick",
         "sources=lockin1:aux1",
-        "--end",
+        "--at-end",
         "sources[0]=sideways",
     )
     assert code == 1 and err.startswith("error: ") and len(err.splitlines()) == 1

@@ -399,7 +399,7 @@ class Viewing:
             keep_only=self._channels.keep_only(info.name),
             zero=kind.zero,
             kind_label=kind.label,
-            endings=tuple(kind.at_end or ()),
+            at_ends=tuple(kind.at_end or ()),
             field_labels=dict(kind.field_labels),
             label=self._channels.labels.get(info.role or info.name),
         )

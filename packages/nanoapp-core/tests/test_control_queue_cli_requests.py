@@ -1,7 +1,7 @@
 """Review fixes of the form, run control, queue and CLI (M6.4 steps 3-4, F3): a slow worker
 start blocks nothing else, what shows between queue entries, an add refused when its summary
 fails, a layout that stays through a typo, a cached plugin discovery, requests carried back
-with their answers, pick problem codes, endings of the driver's kind, and the CLI's
+with their answers, pick problem codes, at_end values of the driver's kind, and the CLI's
 empty and indexless picks."""
 
 import threading
@@ -154,7 +154,7 @@ def test_form_and_confirm_carry_the_request_they_answer(make):
     assert FormResult().request is None and ConfirmResult().request is None
 
 
-# 7, 8: pick problem codes, endings of the driver's kind
+# 7, 8: pick problem codes, at_end values of the driver's kind
 
 
 def _role(**keys):
@@ -173,8 +173,8 @@ def test_pick_problems_carry_a_stable_code():
     assert _codes(one, ["a:1", "a:2"], (Pick("a:1"),)) == ["too-few"]
     many = tuple(Pick(f"a:{i}") for i in range(4))
     assert "too-many" in _codes(one, [p.channel for p in many], many)
-    ending = _role(shape="list")
-    assert _codes(ending, ["a:1"], (Pick("a:1", at_end="sideways"),)) == ["bad-ending"]
+    decl = _role(shape="list")
+    assert _codes(decl, ["a:1"], (Pick("a:1", at_end="sideways"),)) == ["bad-at-end"]
     _, problems = check_roles([_role()], {"s": ["a:1"]}, {"s": 3})
     assert problems[0]["code"] == "not-a-pick" and problems[0]["field"] == "s"
     _, problems = check_roles([_role()], {}, {"x": None})
@@ -191,18 +191,18 @@ def test_setting_problems_carry_the_codes_of_the_parameters():
     assert _codes(_role(), ["a:1"], Pick("a:1", {"nope": 1})) == ["no-settings"]
 
 
-def test_an_ending_must_be_allowed_by_the_role_and_by_the_drivers_kind():
+def test_an_at_end_must_be_allowed_by_the_role_and_by_the_drivers_kind():
     decl = _role(at_end=("zero", "keep"))
     pick = Pick("a:1", at_end="keep")
-    assert _codes(decl, ["a:1"], pick, endings=lambda role, ch: ("zero", "keep")) == []
-    assert _codes(decl, ["a:1"], pick, endings=lambda role, ch: ("zero",)) == [
-        "bad-ending"
+    assert _codes(decl, ["a:1"], pick, at_ends=lambda role, ch: ("zero", "keep")) == []
+    assert _codes(decl, ["a:1"], pick, at_ends=lambda role, ch: ("zero",)) == [
+        "bad-at-end"
     ]
     chosen, _ = check_roles(
         [decl],
         {"s": ["a:1"]},
         {"s": Pick("a:1", at_end="zero")},
-        endings=lambda role, ch: ("zero",),
+        at_ends=lambda role, ch: ("zero",),
     )
     assert chosen[0].at_end == "zero"
 
@@ -251,7 +251,7 @@ def _shown(entry):
     return {name: value for name, value, _ in entry.differs}
 
 
-def test_what_differs_between_entries_includes_picks_settings_and_endings(queue):
+def test_what_differs_between_entries_includes_picks_settings_and_at_end(queue):
     queue.add(request("fixed", "fixed", tau=0.01))
     other = queue.add(
         Request(
@@ -322,9 +322,9 @@ def test_an_add_whose_summary_fails_is_refused_with_the_reason(control, queue, s
 # 10: the CLI's empty and indexless picks
 
 
-def _roles(*picks, settings=(), endings=()):
+def _roles(*picks, settings=(), at_ends=()):
     entry = SimpleNamespace(spec=lockin_sweep_spec())
-    return cli._roles_of(entry, None, list(picks), list(settings), list(endings))
+    return cli._roles_of(entry, None, list(picks), list(settings), list(at_ends))
 
 
 def test_an_empty_pick_leaves_an_optional_role_empty_and_is_refused_for_a_one_role():
@@ -337,11 +337,11 @@ def test_an_empty_pick_leaves_an_optional_role_empty_and_is_refused_for_a_one_ro
 @pytest.mark.parametrize(
     "extra",
     [
-        {"endings": ["sources=keep"]},
+        {"at_ends": ["sources=keep"]},
         {"settings": ["sources.value=0.5"]},
     ],
 )
-def test_an_ending_or_setting_on_a_list_role_needs_an_index(extra):
+def test_an_at_end_or_setting_on_a_list_role_needs_an_index(extra):
     with pytest.raises(cli._CliError, match=r"give an index: sources\[0\]"):
         _roles("sources=lockin1:aux1,lockin1:aux2", **extra)
 
@@ -351,7 +351,7 @@ def test_the_run_command_refuses_them_as_one_error_line(tmp_path, monkeypatch, c
     cfg = lock_in_bench(tmp_path)
     plugins_args = [str(arg) for p in live.FOLDERS for arg in ("--plugins", p)]
     for args, wanted in (
-        (["--end", "sources=keep"], "give an index: sources[0]"),
+        (["--at-end", "sources=keep"], "give an index: sources[0]"),
         (["--pick", "lockin="], "lockin"),
     ):
         code = cli.main(

@@ -108,7 +108,7 @@ class Request:
 
     `roles` are the form's picks: a role's `Pick` (a list role: a tuple of them in run order;
     an optional role: None or a `Pick`); None takes every bench channel of a list role and the
-    bench channel of any other, with default settings and endings. A file parameter's value is
+    bench channel of any other, with default settings and at_end values. A file parameter's value is
     `{"name", "data": bytes, "sha256"}` (a `path` may come with it and is ignored).
     """
 
@@ -163,7 +163,7 @@ class RunView:
     exporting: bool = False
     layout: Mapping | None = None  # {"columns", "plots"}, once the run's layout ran
     kept: tuple[tuple[str, str, float | None, str], ...] = ()
-    kept_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
+    keep_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
 
 
 @dataclass(frozen=True)
@@ -468,7 +468,7 @@ class RunControl:
         self._forms = FormCheck(
             self._folders,
             offered=self._offered_channels,
-            endings=self._endings_of,
+            at_ends=self._at_ends_of,
             env=self._settings.env,
         )
         # `_go` is written only by the start that holds the slot (the model says which:
@@ -834,7 +834,7 @@ class RunControl:
             {"ended": False},
             ended=True,
             kept=kept,
-            kept_zeroed=tuple(getattr(told, "kept_zeroed", ()) or ()),
+            keep_zeroed=tuple(getattr(told, "keep_zeroed", ()) or ()),
         )
         if not claimed and self._has(go):
             return  # the one ending was claimed already
@@ -1218,7 +1218,7 @@ class RunControl:
             shown.safe, shown.not_safe, shown.error, shown.error_detail,
             shown.no_limits, shown.simulated, shown.exported, shown.export_problems,
             shown.awake, shown.busy, shown.exporting, copy.deepcopy(shown.layout),
-            shown.kept, shown.kept_zeroed,
+            shown.kept, shown.keep_zeroed,
         )  # fmt: skip
 
     def _facts(self, go: _Go) -> Shown:
@@ -1741,8 +1741,8 @@ class RunControl:
                 channels.append(item.channel)
         return found
 
-    def _endings_of(self, role, channel: str) -> tuple[str, ...]:
-        """The endings the driver bound to `channel` declares for the role's kind."""
+    def _at_ends_of(self, role, channel: str) -> tuple[str, ...]:
+        """The at_end values the driver bound to `channel` declares for the role's kind."""
         view = self._live.view()
         instrument = channel.partition(":")[0]
         try:
@@ -1805,7 +1805,7 @@ class RunControl:
                 entry.spec.roles,
                 self._offered_channels(),
                 request.roles,
-                endings=self._endings_of,
+                at_ends=self._at_ends_of,
             )
             for item in found:
                 problems.setdefault(

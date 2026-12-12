@@ -1,5 +1,5 @@
 """What a saved run records since M6.4 (F4, F6-F9, R5, R7, R14): a layout's columns and
-plots, the files in `inputs/` and their hash, each role's settings, ending and what it was
+plots, the files in `inputs/` and their hash, each role's settings, at_end and what it was
 left holding, the bindings taken over kept, the confirmed lines, a start that never ran."""
 
 import hashlib
@@ -80,7 +80,7 @@ def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, co
         "sources[0].points=3",
         "--setting",
         "sources[1].value=0.5",
-        "--end",
+        "--at-end",
         "sources[1]=keep",
     )
     record = read(folder)

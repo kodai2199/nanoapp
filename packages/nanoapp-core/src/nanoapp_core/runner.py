@@ -158,14 +158,14 @@ def _binding_kinds(entry, roles: Mapping[str, object]) -> dict[str, str]:
     return {name: item.kind for item, names in _picks(entry, roles) for name in names}
 
 
-def _ending(run, name: str) -> dict:
+def _at_end_of(run, name: str) -> dict:
     """The `at_end` a `run.begin` binding carries: the role's, else its kind's first."""
     kind_decl = run.kind_decls.get(name)
     return {} if kind_decl is None or kind_decl[1] is None else {"at_end": kind_decl[1]}
 
 
 def _brought_to_zero(run: _Run) -> list[tuple[str, KindSpec, str]]:
-    """`(argument, kind declaration, ending)` of each setting the safe state brought to zero:
+    """`(argument, kind declaration, at_end)` of each setting the safe state brought to zero:
     the roles that end at zero, and those that end by keeping the channel on when the run did
     not keep it (a failed run's safe state zeroes it). A lost instrument counts: starting it
     again (`_recover`) zeroed its outputs."""
@@ -456,9 +456,9 @@ class _Run:
         self.routed: set[str] = (
             set()
         )  # instruments the runner sent a call of this run to
-        # experiment argument -> (the bound driver's declaration of the kind, its ending)
+        # experiment argument -> (the bound driver's declaration of the kind, its at_end)
         self.kind_decls: dict[str, tuple[KindSpec, str | None]] = {}
-        # binding name -> the request's pick, settings and ending checked (empty: defaults)
+        # binding name -> the request's pick, settings and at_end checked (empty: defaults)
         self.picks: dict[str, Chosen] = {}
         # the lines the user confirmed (the request's `confirmation`), as written
         self.confirmation: tuple[object, ...] = ()
@@ -798,8 +798,8 @@ class Runner:
 
         `roles` are the request's picks: a role's `Pick` (a list role: a tuple of them, in
         run order; an optional role: None or a `Pick`), each of a channel the bench gives that
-        role, with the role's settings and ending. None: every bench channel of a list role,
-        the bench channel of any other, default settings and endings. A pick that does not
+        role, with the role's settings and at_end. None: every bench channel of a list role,
+        the bench channel of any other, default settings and at_end values. A pick that does not
         fit refuses the start (`Refused.problems`).
 
         From the first instrument's `run.begin` on, whatever ends the start (an error, a
@@ -996,7 +996,7 @@ class Runner:
                     for name, targets in offered.items()
                 },
                 picked,
-                endings=self._allowed_endings,
+                at_ends=self._allowed_at_ends,
             )
             if problems:
                 raise _picks_refused(problems)
@@ -1028,13 +1028,13 @@ class Runner:
             for pick in found:
                 if pick.at_end is None:
                     continue
-                allowed = self._allowed_endings(by_name[pick.role], pick.channel)
+                allowed = self._allowed_at_ends(by_name[pick.role], pick.channel)
                 if pick.at_end not in allowed:
                     problems.append(
                         {
                             "field": pick.binding,
                             "message": f"'{pick.binding}': cannot end {pick.at_end!r}; "
-                            f"endings are: {', '.join(allowed) or 'none'}",
+                            f"choose from: {', '.join(allowed) or 'none'}",
                         }
                     )
             if problems:
@@ -1073,8 +1073,8 @@ class Runner:
             raise Refused(str(exc), "parameter", (str(exc),)) from None
         return entry, {}, [], values, {}
 
-    def _allowed_endings(self, item, channel: str) -> tuple[str, ...]:
-        """The endings the driver bound to `channel` declares for the role's kind."""
+    def _allowed_at_ends(self, item, channel: str) -> tuple[str, ...]:
+        """The at_end values the driver bound to `channel` declares for the role's kind."""
         try:
             driver = self._bench.instruments[channel.partition(":")[0]].driver
             offer = plugins.resolve(self.plugins, driver, "driver").spec
@@ -1218,7 +1218,7 @@ class Runner:
                         if channel is not None
                         else {}
                     ),
-                    **_ending(run, argument),
+                    **_at_end_of(run, argument),
                 }
                 for argument, (instrument, channel) in roles.items()
                 if instrument == name
@@ -1576,7 +1576,7 @@ class Runner:
 
     def _record_roles(self, entry, run: _Run, kinds: Mapping[str, str]) -> list[dict]:
         """One row per binding: where it is, its settings (hidden ones left out) and its
-        ending; `kept` comes at the end."""
+        at_end; `kept` comes at the end."""
         try:
             decls = self._kind_decls(entry, run.roles, run.picks)
         except Exception:  # the checks passed: only a stale bench gets here
@@ -1592,9 +1592,9 @@ class Runner:
             else:
                 settings, _ = _check_each(items[argument].settings, {})
             kind_decl = decls.get(argument)
-            ending = kind_decl[1] if kind_decl is not None else None
+            at_end = kind_decl[1] if kind_decl is not None else None
             if chosen is not None and chosen.at_end is not None:
-                ending = chosen.at_end
+                at_end = chosen.at_end
             rows.append(
                 {
                     "name": argument,
@@ -1602,7 +1602,7 @@ class Runner:
                     "instrument": owner,
                     "channel": channel,
                     "settings": settings,
-                    "at_end": ending,
+                    "at_end": at_end,
                     "limit_units": dict(kind_decl[0].limit_units) if kind_decl else {},
                     "kept": None,
                 }
@@ -2164,10 +2164,10 @@ class Runner:
                 not_safe=unsafe,
                 folder=run.folder,
                 kept=dict(run.kept_channels),
-                kept_zeroed=tuple(
+                keep_zeroed=tuple(
                     argument
-                    for argument, _decl, ending in _brought_to_zero(run)
-                    if ending == "keep" and safe
+                    for argument, _decl, at_end in _brought_to_zero(run)
+                    if at_end == "keep" and safe
                 ),
                 started_kept=run.started_kept,
                 problems=run.problems,
@@ -2217,7 +2217,7 @@ class Runner:
     ) -> dict[str, tuple[KindSpec, str | None]]:
         """Each role's kind as its bound driver declares it, and how the role ends.
 
-        The ending is the role's own `at_end` or else the kind's first one; None when the
+        The at_end is the role's own `at_end` or else the kind's first one; None when the
         driver does not declare the kind.
         """
         found = {}
@@ -2230,12 +2230,12 @@ class Runner:
                 if decl is None:
                     continue
                 pick = (picks or {}).get(name)
-                ending = pick.at_end if pick is not None else None
-                if ending is None and item.at_end:
-                    ending = item.at_end[0]
-                if ending is None and decl.at_end:
-                    ending = decl.at_end[0]
-                found[name] = (decl, ending)
+                at_end = pick.at_end if pick is not None else None
+                if at_end is None and item.at_end:
+                    at_end = item.at_end[0]
+                if at_end is None and decl.at_end:
+                    at_end = decl.at_end[0]
+                found[name] = (decl, at_end)
         return found
 
     def _log_zero(self, run: _Run) -> None:
@@ -2243,12 +2243,12 @@ class Runner:
         brought = _brought_to_zero(run)
         zeroed = [
             f"{argument} {decl.zero:.3f} {decl.setting[1]}"
-            for argument, decl, _ending in brought
+            for argument, decl, _at_end in brought
         ]
         if zeroed:
             outputs = [
                 {"name": argument, "value": decl.zero, "unit": decl.setting[1]}
-                for argument, decl, _ending in brought
+                for argument, decl, _at_end in brought
             ]
             self._core_line(
                 run,

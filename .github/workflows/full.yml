@@ -1,0 +1,542 @@
+name: Full CI and release
+
+# The slow checks, kept out of pull requests (ci.yml): the full suite on Windows, Linux and macOS, the SDK and the
+# plugins on their own Pythons, and the packages (wheels, zip, installers, the package-manager checks). They run
+# every night, on a tag, and on a manual run. A tag then publishes the release, but only after all of them pass.
+on:
+  push:
+    tags: ["v*", "sdk-v*"]
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Run release jobs without publishing anything
+        type: boolean
+        default: true
+
+concurrency:
+  group: full-${{ github.ref }}
+  # Never cancelled: a release must not be cut short, and a nightly that overlaps the next is rare.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+
+  # The whole suite, in one job per system: no shards. It takes about an hour and a half on Windows, well inside
+  # the six hours a job may run. On Linux it measures coverage and holds the floor in pyproject.toml.
+  # scripts/once_more.py runs up to five failed tests once more: one that passes is a warning ("Flaky test") and a
+  # line in the job summary, not a failed job. The seconds of each test are kept as an artifact: download them and
+  # run `scripts/durations.py merge` to refresh tests/durations.json (what `--quick` reads).
+  tests:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'ubuntu-latest' && 120 || 180 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      # A window that never appears fails a screen test; without this it would skip.
+      NANOAPP_REQUIRE_DRAW: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with: { python: "3.14", qt: true, sync: true }
+      # -rs lists the skipped tests with their reason, so a screen test that cannot draw shows up.
+      # --tb=short: a long traceback prints the arguments; printing a deleted Qt object crashes the worker.
+      # Six files drive real plugin processes through the window and run alone after this one: under load their
+      # timing is not what the tests are about.
+      - name: Tests
+        env:
+          NANOAPP_TEST_DURATIONS: durations-${{ runner.os }}-full.json
+        run: >
+          uv run python scripts/once_more.py -- -rs -n auto --dist loadgroup --tb=short
+          ${{ runner.os == 'Linux' && '--cov --cov-report= --cov-fail-under=0' || '' }}
+          --ignore=tests/screens/test_experiment_page_real.py
+          --ignore=tests/screens/test_experiment_page_queue_real.py
+          --ignore=tests/screens/test_whole_flow.py
+          --ignore=tests/screens/test_author_flow.py
+          --ignore=tests/screens/test_last_weeks_runs_flow.py
+          --ignore=tests/screens/test_guide_walk.py
+      - name: Keep the tests' durations
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: durations-${{ runner.os }}
+          path: durations-${{ runner.os }}-full.json
+          if-no-files-found: warn
+          retention-days: 30
+      # -v names each test as it starts; one still running after 4 minutes prints every thread's stack (pytest's
+      # faulthandler), so a hang says where before the job's time runs out.
+      - name: Tests with real plugin processes
+        run: >
+          uv run python scripts/once_more.py -- -rs -v --tb=short -o faulthandler_timeout=240
+          ${{ runner.os == 'Linux' && '--cov --cov-append --cov-report= --cov-fail-under=0' || '' }}
+          tests/screens/test_experiment_page_real.py
+          tests/screens/test_experiment_page_queue_real.py
+          tests/screens/test_whole_flow.py
+          tests/screens/test_author_flow.py
+          tests/screens/test_last_weeks_runs_flow.py
+          tests/screens/test_guide_walk.py
+      - name: Coverage
+        if: runner.os == 'Linux'
+        run: |
+          uv run coverage report --skip-covered --sort=cover --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
+          uv run coverage report --skip-covered --sort=cover
+      - name: The app loads its window
+        run: uv run nanoapp --check
+      # Informative: a slow runner must not fail the build.
+      - name: Call time across processes
+        continue-on-error: true
+        run: uv run python packages/nanoapp-core/tests/call_time.py
+
+  # The SDK alone, outside the workspace (which needs Python 3.14): the plugin author's Pythons.
+  sdk:
+    name: SDK (Python ${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: windows-latest
+            python: "3.11"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Python version
+        run: uv run --no-project --python ${{ matrix.python }} python -V
+      - name: SDK tests
+        run: >
+          uv run --no-project --python ${{ matrix.python }}
+          --with pytest --with-editable packages/nanoapp-sdk
+          pytest packages/nanoapp-sdk/tests
+
+  plugin:
+    name: Plugin (Python ${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest, macos-latest], python: ["3.11", "3.14"] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      # Every plugin (the guide's example too) is tested as its author would: in its own environment, from its own
+      # lock file, with nothing of the app installed, and its manifest must match its code.
+      - name: Plugins
+        shell: bash
+        run: bash scripts/ci_plugins.sh ${{ matrix.python }}
+
+  # Packaging jobs (package, install, zip, installers, packages-check): what the release ships, built and checked
+  # on each system. The guide is built before the wheel, and the wheel must hold what the installed app shows
+  # offline: the build output is gitignored, so nothing else would tell us it was left out.
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with: { python: "3.14", sync: true }
+      # The release job runs this same script: plugins and SDK staged in, the guide built, then the
+      # app, core and SDK wheels and install-requirements.txt (here with file:// URLs).
+      - name: Build the release files
+        run: uv run python scripts/build_release.py --out release-files
+      - name: The release files are three wheels and their requirements
+        run: |
+          ls -l release-files
+          grep -E '^nanoapp @ file:///.*/nanoapp-[^/]*\.whl#sha256=[0-9a-f]{64}$' release-files/install-requirements.txt
+          grep -E '^nanoapp-core @ file:///.*/nanoapp_core-[^/]*\.whl#sha256=[0-9a-f]{64}$' release-files/install-requirements.txt
+          grep -E '^nanoapp-sdk @ file:///.*/nanoapp_sdk-[^/]*\.whl#sha256=[0-9a-f]{64}$' release-files/install-requirements.txt
+      - name: Wheel holds the guide, the plugins, the SDK and the licence
+        run: bash scripts/ci_wheel_check.sh
+
+  # The commit installed the way a user installs a release: the real script, on each system, in folders of its own
+  # (R1, R2), a real update from the base commit, and one made to fail (R9).
+  install:
+    name: Install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest, macos-latest] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The base commit is needed too.
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with: { qt: true, utf8: true }
+      - name: The commit, the base, and where things go
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/ci_install_env.sh
+      - name: Constraints and wheels of this commit and of its base
+        shell: bash
+        run: bash scripts/ci_install_build.sh
+      - name: Install on a machine without uv, repair, base, update, release download
+        shell: bash
+        run: bash scripts/ci_install_checks.sh
+
+  # The self-contained zip of each system (D12, R12): built here, unzipped, MOVED to another folder and run with the
+  # network cut; then the app's own screen tests run on the zip's Python, so a Qt part trimmed by mistake shows. The
+  # zip is uploaded once for the release job and the package-manager checks. On Windows the app has no venv (a
+  # venv's python.exe reads an absolute `home`, so a move breaks it): the wheels go into the bundled Python and
+  # `NanoApp.exe` finds it in its own folder (scripts/build_zip.py).
+  zip:
+    name: Zip (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest, macos-latest] } }
+    env:
+      NANOAPP_REQUIRE_DRAW: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with: { python: "3.14", qt: true, utf8: true, sync: true }
+      - name: Build the zip
+        shell: bash
+        run: |
+          uv run python scripts/build_zip.py --out zip-out
+          ls -l zip-out/*.zip
+      - name: Keep the zip
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "ship-zip-${{ matrix.os }}", path: zip-out/NanoApp-*.zip, if-no-files-found: error, retention-days: 7 }
+      # Unzipped, moved, the network cut (a namespace on Linux, offline mode and dead proxies elsewhere):
+      # starts and self-tests, uses the shipped plugins and their prepared environments, runs a transfer
+      # curve on the simulated source meter, writes nothing into its folder.
+      - name: Unzip, move, run offline
+        shell: bash
+        env:
+          NANOAPP_ZIP_TEST: "1"
+        run: |
+          mkdir -p "$RUNNER_TEMP/kept"
+          export NANOAPP_ZIP_FILE="$(ls "$PWD"/zip-out/NanoApp-*.zip)"
+          export NANOAPP_ZIP_KEEP="$RUNNER_TEMP/kept"
+          uv run pytest tests/packaging/test_zip.py -q -p no:cacheprovider
+      - name: Screen tests on the zip's own environment
+        shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: bash scripts/ci_zip_screen.sh
+
+  # The installers a person double-clicks (D11, R11): made from the commit's scripts with the app's version written
+  # in, run unattended on each system against the wheels built from the commit (NANOAPP_REQUIREMENTS), in tool
+  # folders of their own. Each must leave `nanoapp --version` working. The Windows one is IExpress's: its window
+  # is not seen, so a failure shows as a missing app, and the installer's exit code is printed.
+  installers:
+    name: Installer (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest, macos-latest] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with: { python: "3.14", qt: true, utf8: true }
+      - name: Folders, wheels, constraints and the installers
+        shell: bash
+        run: bash scripts/ci_installers_build.sh
+      - name: Keep the installers
+        if: matrix.os != 'macos-latest'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "ship-installer-${{ runner.os }}", path: installers/*, if-no-files-found: error, retention-days: 7 }
+      - name: Run the installer unattended (macOS, Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          NANOAPP_REQUIREMENTS: ${{ runner.temp }}/wheels/install-requirements.txt
+          NANOAPP_CONSTRAINTS: ${{ runner.temp }}/constraints.txt
+          NANOAPP_NO_START: "1"
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            "./installers/Install NanoApp.command"
+          else
+            ./installers/install-nanoapp.sh
+          fi
+      - name: Run the installer unattended (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          NANOAPP_REQUIREMENTS: ${{ runner.temp }}\wheels\install-requirements.txt
+          NANOAPP_CONSTRAINTS: ${{ runner.temp }}\constraints.txt
+          NANOAPP_NO_START: "1"
+        run: |
+          $setup = Join-Path $PWD 'installers\NanoApp-Setup.exe'
+          $done = Start-Process -FilePath $setup -ArgumentList '/Q' -Wait -PassThru
+          "NanoApp-Setup.exe exit code: $($done.ExitCode)"
+      - name: The installed app answers --version
+        shell: bash
+        run: |
+          version=$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)
+          uv tool list || true
+          ls -l "$UV_TOOL_BIN_DIR"
+          out=$("$UV_TOOL_BIN_DIR/nanoapp" --version)
+          echo "$out"
+          [ "$out" = "NanoApp $version" ]
+      - name: Take the icon away again
+        if: always() && runner.os != 'Windows'
+        shell: bash
+        run: '"$UV_TOOL_BIN_DIR/nanoapp" --shortcuts remove || true'
+
+  # The package managers take the system's one release zip (R13, D13, D14, D16): the template is filled for the
+  # local file and the package manager installs it. macOS: Homebrew from a throw-away local tap (it refuses a loose
+  # formula file). Linux: makepkg and pacman in an Arch container. Windows: winget validates the manifests and
+  # installs them, the zip served from a local HTTP server (winget takes no file:// installer). The Homebrew
+  # formula and the PKGBUILD write `kind` into install.toml; winget cannot, so the app tells it by the folder.
+  packages-check:
+    name: Packages (${{ matrix.os }})
+    needs: [zip]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest, macos-latest] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with: { python: "3.14", cache: false, qt: true, utf8: true }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: "ship-zip-${{ matrix.os }}", path: zips }
+      - name: makepkg, then install the package and run it (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: bash scripts/ci_aur_check.sh
+      - name: Build the AppImage and run it twice (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          NANOAPP_REQUIRE_DRAW: "1"
+        run: bash scripts/ci_appimage_check.sh
+      - name: Keep the AppImage (Linux)
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: ship-appimage-linux, path: appimage/NanoApp-*-x86_64.AppImage, if-no-files-found: error, retention-days: 7 }
+      - name: Homebrew installs the formula (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: bash scripts/ci_brew_check.sh
+      - name: winget validates and installs the manifests (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 15
+        shell: pwsh
+        run: ./scripts/ci_winget_check.ps1
+
+  # The release of a tag vX.Y.Z on master: notes, the locked versions the scripts install with, the scripts, and
+  # each system's zip. The files go to the taps (D13, D14, D16). The release is made atomically: a draft, its
+  # assets uploaded and checked as the installers fetch them, then published. A tag with a suffix (v0.8.0-rc1) is
+  # published as a pre-release, never "latest", and the package managers are not told. A tag whose commit is not
+  # on origin/master is refused. A manual run is a dry run unless asked otherwise: everything runs but publishing.
+  release:
+    name: Release
+    needs: [tests, sdk, plugin, package, install, zip, installers, packages-check]
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      publish: ${{ steps.kind.outputs.publish }}
+      stable: ${{ steps.kind.outputs.stable }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the tag's commit is shown to be on origin/master, which needs its history
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with: { python: "3.14", cache: false }
+      - name: The tag, its kind and its commit
+        id: kind
+        shell: bash
+        run: bash scripts/ci_release_tag.sh
+      - name: The locked versions, the wheels and their requirements
+        run: bash scripts/ci_release_build.sh
+      # What CI built and checked on each system, and the release carries: the zips (once each, the ones the
+      # package managers download too), the installers and the Linux AppImage.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: ship-*, path: release-files, merge-multiple: true }
+      - name: Package manager files
+        run: bash scripts/ci_package_files.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: package-files, path: package-files, include-hidden-files: true, if-no-files-found: error, retention-days: 7 }
+      - name: The release's files are all there
+        shell: bash
+        run: bash scripts/ci_release_files.sh
+      - name: The release, drafted, filled, checked, then published
+        if: env.PUBLISH == 'true'
+        shell: bash
+        env:
+          STABLE: ${{ steps.kind.outputs.stable }}
+        run: bash scripts/ci_release_publish.sh
+      - name: Dry run, nothing published
+        if: env.PUBLISH != 'true'
+        run: |
+          echo "Would create release $GITHUB_REF_NAME with these files:"
+          ls -l release-files
+
+  # The package managers link to the release's assets, so they are told after the release is published,
+  # and only for a stable release. They run in the `release` environment (Giulio restricts it to tags),
+  # which holds their secrets. Each skips with a notice when its secret is not set (Giulio sets them once).
+  release-homebrew:
+    name: Release Homebrew tap
+    needs: [release]
+    if: needs.release.outputs.publish == 'true' && needs.release.outputs.stable == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    env:
+      PUBLISH: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: package-files, path: package-files }
+      - name: Homebrew tap (kodai2199/homebrew-nanoapp)
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: bash scripts/ci_publish_homebrew.sh
+
+  release-aur:
+    name: Release AUR
+    needs: [release]
+    if: needs.release.outputs.publish == 'true' && needs.release.outputs.stable == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    env:
+      PUBLISH: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: package-files, path: package-files }
+      - name: AUR (nanoapp-bin)
+        env:
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+        run: bash scripts/ci_publish_aur.sh
+
+  # winget (D16): wingetcreate runs on Windows only, so its own job, after the release is published. It
+  # opens a pull request in microsoft/winget-pkgs for the manifests `release` filled; skipped with a notice
+  # without the WINGET_TOKEN secret (a classic token with public_repo scope, from the account that owns the
+  # fork). Not run for a pre-release. wingetcreate is a pinned release, checked against its published
+  # sha256. The token goes on its command line: on v0.1.0, with it only in WINGET_CREATE_GITHUB_TOKEN,
+  # `submit` ran unauthenticated and hit the API rate limit. GitHub masks the secret in the log.
+  release-winget:
+    name: Release winget
+    needs: [release]
+    if: needs.release.outputs.publish == 'true' && needs.release.outputs.stable == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    environment: release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: package-files, path: package-files }
+      - name: Submit to winget-pkgs
+        shell: pwsh
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { Write-Host '::notice::winget not submitted: no WINGET_TOKEN secret'; exit 0 }
+          $version = 'v1.28.1.0'
+          $sha256 = '63d980ba79e97042395bd6eb5992c2db9e01e9e7a8a22958a95c288f27310413'
+          Invoke-WebRequest "https://github.com/microsoft/winget-create/releases/download/$version/wingetcreate.exe" -OutFile wingetcreate.exe
+          if ((Get-FileHash wingetcreate.exe -Algorithm SHA256).Hash -ne $sha256) { throw 'wingetcreate.exe does not match its pinned sha256' }
+          .\wingetcreate.exe submit --token $env:WINGET_CREATE_GITHUB_TOKEN package-files\winget
+          if ($LASTEXITCODE -ne 0) { throw "wingetcreate submit failed ($LASTEXITCODE)" }
+
+  # The SDK alone, on tag sdk-vX.Y.Z (or sdk-vX.Y.Z-suffix, a pre-release: PyPI takes that version as it
+  # is): built with no right to publish, then PyPI through trusted publishing (no token stored) from its own
+  # job in the `pypi` environment, then its release, which is never the "latest" one, so the install script
+  # keeps finding the app's. A dry run never enters the pypi environment.
+  build-sdk:
+    name: Build SDK
+    needs: [tests, sdk, plugin, package, install]
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/sdk-v')) || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      publish: ${{ steps.kind.outputs.publish }}
+      stable: ${{ steps.kind.outputs.stable }}
+    env:
+      PUBLISH: ${{ startsWith(github.ref, 'refs/tags/sdk-v') && (github.event_name == 'push' || inputs.dry_run == false) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { cache: false }
+      - name: The tag, its kind and its commit
+        id: kind
+        shell: bash
+        run: bash scripts/ci_sdk_tag.sh
+      - name: Build the SDK
+        run: |
+          uv build packages/nanoapp-sdk --out-dir dist
+          ls -l dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: sdk-dist, path: dist/*, if-no-files-found: error, retention-days: 7 }
+      - name: Dry run, nothing published
+        if: env.PUBLISH != 'true'
+        run: echo "Would publish these to PyPI and create release $GITHUB_REF_NAME (not latest)."
+
+  publish-sdk:
+    name: Publish SDK to PyPI
+    needs: [build-sdk]
+    if: needs.build-sdk.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: sdk-dist, path: dist }
+      # a re-run after a failed release job finds the files on PyPI already
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with: { skip-existing: true }
+
+  release-sdk:
+    name: Release SDK
+    needs: [build-sdk, publish-sdk]
+    if: needs.build-sdk.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      STABLE: ${{ needs.build-sdk.outputs.stable }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: sdk-dist, path: dist }
+      - name: The release, drafted, filled, checked, then published
+        shell: bash
+        run: bash scripts/ci_sdk_release.sh
+
+  # A failed nightly run opens an issue titled each failed job, or comments on one open already.
+  report:
+    name: Report failure
+    needs: [tests, sdk, plugin, package, install, zip, installers, packages-check]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NEEDS_JSON: ${{ toJSON(needs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 scripts/ci_issue.py

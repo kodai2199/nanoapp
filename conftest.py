@@ -208,32 +208,17 @@ def pytest_addoption(parser) -> None:
 
 
 def pytest_collection_modifyitems(config, items) -> None:
-    """``--quick`` keeps the tests that took at most a second in CI, and the new ones.
-
-    ``NANOAPP_TEST_SHARD=k/n`` keeps the k-th of n shares of the tests (CI runs the shares on
-    separate machines). The shares are balanced by the seconds each test took on this system
-    (`tests/durations.json`, refreshed from CI with `scripts/shares.py merge`); a test with no
-    recorded time counts as the median one. The choice depends on the ids only, never on the order."""
-    shard = os.environ.get("NANOAPP_TEST_SHARD", "")
-    fast = config.getoption("quick", False)
-    if not shard and not fast:
+    """``--quick`` keeps the tests that took at most a second in CI on this system
+    (`tests/durations.json`, refreshed from CI with `scripts/durations.py merge`), and the new ones."""
+    if not config.getoption("quick", False):
         return
-    from scripts.shares import quick, share
+    from scripts.durations import quick
 
     try:
         recorded = json.loads((_ROOT / "tests" / "durations.json").read_text("utf-8"))
     except (OSError, ValueError):
         recorded = {}
-    here = recorded.get(sys.platform, {})
-    ids = [item.nodeid for item in items]
-    mine = set(ids)
-    if fast:
-        mine = quick(ids, here)
-    if shard:
-        k, n = (int(part) for part in shard.split("/"))
-        if not 1 <= k <= n:
-            raise ValueError(f"NANOAPP_TEST_SHARD={shard!r}: k must be 1 to n")
-        mine &= share(ids, k, n, here)
+    mine = quick([item.nodeid for item in items], recorded.get(sys.platform, {}))
     kept, left = [], []
     for item in items:
         (kept if item.nodeid in mine else left).append(item)

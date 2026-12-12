@@ -56,7 +56,7 @@ from nanoapp.bridges import shell
 REPO = Path(__file__).resolve().parent.parent.parent
 SPECS = REPO / "specs"
 DOCUMENTS = ("tech_stack", "roadmap", "constitution")
-CI = REPO / ".github" / "workflows" / "ci.yml"
+CI = REPO / ".github" / "workflows" / "full.yml"
 THEME = REPO / "src/nanoapp/qml/NanoApp/Theme/Theme.qml"
 CORE = REPO / "packages" / "nanoapp-core" / "src" / "nanoapp_core"
 
@@ -106,34 +106,27 @@ def _text(path: Path) -> str:
 
 
 def _ci_job(name: str) -> str:
-    """The text of one top-level job of ci.yml."""
+    """The text of one top-level job of full.yml."""
     found = re.search(
         rf"^  {re.escape(name)}:\n(.*?)(?=^  [\w-]+:\n|\Z)", _text(CI), re.M | re.S
     )
-    assert found, f"ci.yml has no job {name}"
+    assert found, f"full.yml has no job {name}"
     return found[0]
 
 
-def _ci_test_limits() -> tuple[int, int, int, int]:
-    """(timeout, macOS timeout, shards, macOS shards) of the `test-shares` job."""
-    job = _ci_job("test-shares")
-    timeout = re.search(
-        r"timeout-minutes: \$\{\{ matrix\.os == 'macos-latest' && (\d+) \|\| (\d+) \}\}",
-        job,
+def _ci_test_timeout() -> int:
+    """The `tests` job's timeout on Windows and macOS."""
+    found = re.search(
+        r"timeout-minutes: \$\{\{ matrix\.os == 'ubuntu-latest' && (\d+) \|\| (\d+) \}\}",
+        _ci_job("tests"),
     )
-    shards = re.search(
-        r"matrix\.shard \}\}/\$\{\{ matrix\.os == 'macos-latest' && (\d+) \|\| (\d+) \}\}",
-        job,
-    )
-    assert timeout and shards, (
-        "the test-shares job no longer states its timeout and shards that way"
-    )
-    return int(timeout[2]), int(timeout[1]), int(shards[2]), int(shards[1])
+    assert found, "the tests job no longer states its timeout the same way"
+    return int(found[2])
 
 
 def _ci_pythons(job: str) -> list[str]:
     found = re.search(r"python: \[([^\]]*)\]", _ci_job(job))
-    assert found, f"ci.yml job {job} has no python list"
+    assert found, f"full.yml job {job} has no python list"
     return re.findall(r"\d+\.\d+", found[1])
 
 
@@ -397,30 +390,23 @@ FACTS: dict[str, Callable[[], Found]] = {
     ),
     # CI.
     "ci-test-timeout": lambda: _fact(
-        _ci_test_limits()[0], ".github/workflows/ci.yml test-shares timeout-minutes"
-    ),
-    "ci-test-timeout-macos": lambda: _fact(
-        _ci_test_limits()[1], ".github/workflows/ci.yml test-shares timeout-minutes"
-    ),
-    "ci-shards": lambda: _fact(
-        _ci_test_limits()[2], ".github/workflows/ci.yml test-shares shards"
-    ),
-    "ci-shards-macos": lambda: _fact(
-        _ci_test_limits()[3], ".github/workflows/ci.yml test-shares shards"
+        _ci_test_timeout(), ".github/workflows/full.yml tests timeout-minutes"
     ),
     "ci-sdk-python-min": lambda: _fact(
-        min(_ci_pythons("sdk"), key=_version_key), ".github/workflows/ci.yml sdk python"
+        min(_ci_pythons("sdk"), key=_version_key),
+        ".github/workflows/full.yml sdk python",
     ),
     "ci-sdk-python-max": lambda: _fact(
-        max(_ci_pythons("sdk"), key=_version_key), ".github/workflows/ci.yml sdk python"
+        max(_ci_pythons("sdk"), key=_version_key),
+        ".github/workflows/full.yml sdk python",
     ),
     "ci-plugin-python-min": lambda: _fact(
         min(_ci_pythons("plugin"), key=_version_key),
-        ".github/workflows/ci.yml plugin python",
+        ".github/workflows/full.yml plugin python",
     ),
     "ci-plugin-python-max": lambda: _fact(
         max(_ci_pythons("plugin"), key=_version_key),
-        ".github/workflows/ci.yml plugin python",
+        ".github/workflows/full.yml plugin python",
     ),
     # The look.
     "theme-text-sizes": lambda: _theme_all(

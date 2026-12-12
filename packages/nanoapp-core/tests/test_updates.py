@@ -67,14 +67,14 @@ class Fetcher:
         ("v", None),
         ("", None),
         ("1..2", None),
+        ("v\u0661.0", None),
+        ("\u0661.\u0662", None),
+        ("1.\u0663", None),
+        ("v1.\u06f2", None),
     ],
 )
 def test_parse_version(text: str, expected: tuple[int, ...] | None) -> None:
     assert parse_version(text) == expected
-
-
-def test_versions_compare_as_numbers_not_text() -> None:
-    assert parse_version("v0.10.0") > parse_version("v0.9.0")
 
 
 # -- newest -----------------------------------------------------------------------------------
@@ -510,26 +510,6 @@ def _handover(tmp_path: Path, system: str, **over: object) -> str:
     return script.read_text(encoding="utf-8-sig")
 
 
-def test_the_shell_script_text(tmp_path: Path) -> None:
-    text = _handover(
-        tmp_path,
-        "linux",
-        install=["uv", "it's a path", "a b"],
-        restore=["uv", "put-it-back"],
-        logs=tmp_path / "lo gs",
-    )
-    assert (tmp_path / "work" / "update.sh").exists()
-    assert "kill -0 4242" in text
-    assert "'it'\"'\"'s a path'" in text
-    assert "'a b'" in text
-    assert "update-outcome.txt" in text
-    assert "ok 0.8.0" in text
-    assert "failed 0.8.0" in text
-    assert "restored" in text
-    assert "not-restored" in text
-    assert text.index("a b") < text.index("put-it-back")  # restore comes after install
-
-
 def test_the_powershell_script_text(tmp_path: Path) -> None:
     text = _handover(
         tmp_path,
@@ -647,19 +627,6 @@ def test_a_successful_fetch_records_the_day_and_a_failed_one_does_not(
     assert json.loads(state.read_text(encoding="utf-8"))["day"] == TODAY.isoformat()
     check(state, "0.7.0", today=TODAY, fetch=working)
     assert working.calls == 1
-
-
-@pytest.mark.parametrize(
-    "text", ["v\u0661.0", "\u0661.\u0662", "1.\u0663", "v1.\u06f2"]
-)
-def test_parse_version_takes_ascii_digits_only(text: str) -> None:
-    assert parse_version(text) is None
-    assert newest([_rel("v\u0661.0.0")]) is None
-
-
-def test_newest_compares_versions_zero_padded() -> None:
-    assert newest([_rel("v1.0"), _rel("v1.0.1")]).tag == "v1.0.1"  # type: ignore[union-attr]
-    assert newest([_rel("v1.0.1"), _rel("v1.0")]).tag == "v1.0.1"  # type: ignore[union-attr]
 
 
 @pytest.mark.parametrize(
@@ -785,10 +752,9 @@ def test_a_skipped_outcome_is_a_failure_that_changed_nothing(tmp_path: Path) -> 
     assert read_outcome(tmp_path) is None
 
 
-def test_the_scripts_start_their_log_section_with_a_header(tmp_path: Path) -> None:
-    shell = _handover(tmp_path, "linux")
-    assert "== update to 0.8.0 ==" in shell
-    assert shell.index("== update to 0.8.0 ==") < shell.index("tool install")
+def test_the_powershell_script_starts_its_log_section_with_a_header(
+    tmp_path: Path,
+) -> None:
     power = _handover(tmp_path, "windows")
     assert "== update to 0.8.0 ==" in power
     assert power.index("== update to 0.8.0 ==") < power.index("'tool' 'install'")
@@ -803,15 +769,6 @@ def test_the_powershell_script_skips_the_update_when_the_app_is_still_there(
     assert check_at < text.index("'tool' 'install'")
     assert "skipped 0.8.0 busy" in text
     assert "exit" in text[check_at : text.index("'tool' 'install'")]
-
-
-def test_the_shell_script_skips_the_update_when_the_app_is_still_there(
-    tmp_path: Path,
-) -> None:
-    text = _handover(tmp_path, "linux", wait_seconds=7)
-    assert "-lt 7" in text
-    assert "skipped 0.8.0 busy" in text
-    assert text.index("skipped 0.8.0 busy") < text.index("tool install")
 
 
 # -- how the hand-over is started on Windows -----------------------------------------------

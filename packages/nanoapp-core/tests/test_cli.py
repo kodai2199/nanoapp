@@ -1039,12 +1039,13 @@ def test_the_example_files_run_the_transfer_curve_on_the_simulated_source_meter(
 
 
 def test_a_failed_export_is_printed_and_logged_and_leaves_the_exit_code(env, tmp_path):
-    from nanoapp_core.datafolder import Settings, DataFolder
+    from nanoapp_core.datafolder import DataFolder
+    from nanoapp_core.settings import UserSettings
 
     datafolder = DataFolder(tmp_path / "data")
     user = datafolder.create_user("Giulio")
     datafolder.save_settings(
-        user, Settings("Giulio", export_after_run=("bogus", "csv"))
+        user, UserSettings("Giulio", export_after_run=("bogus", "csv"))
     )
     folder, out, err = saved_run(env, tmp_path)
     assert "Export to bogus failed" in err

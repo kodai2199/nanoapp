@@ -33,7 +33,6 @@ from nanoapp_core import names
 from nanoapp_core.datafolder import (
     DataFolder,
     RunSummary,
-    SettingsDamaged,
     User,
     _resolved,
     is_run,
@@ -475,7 +474,7 @@ def rename_project(
         settings = dataclasses.replace(user.settings, last_project=new_folder_name)
         try:
             user = data.save_settings(user, settings)
-        except (SettingsDamaged, OSError) as error:
+        except OSError as error:
             log.warning("last_project of %s not saved: %s", user.folder, error)
             user = dataclasses.replace(user, settings=settings)
     return user, target

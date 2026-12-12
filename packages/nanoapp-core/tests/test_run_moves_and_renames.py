@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core import tidy
-from nanoapp_core.datafolder import DataFolder, Settings
+from nanoapp_core.datafolder import DataFolder
+from nanoapp_core.settings import UserSettings
 from nanoapp_core.record import RECORD_FORMAT, RUN_FILE
 from nanoapp_core.store import Store, read_json
 from nanoapp_core.tidy import Refused, edit_run, move_runs, rename_project, trail
@@ -234,7 +235,9 @@ def test_a_renamed_project_takes_its_runs_and_last_project_follows(data, user):
     project = user.folder / "Graphene"
     _run(project, "r1")
     (project / "bench.toml").write_text("", encoding="utf-8")
-    user = data.save_settings(user, Settings(name="Giulio", last_project="Graphene"))
+    user = data.save_settings(
+        user, UserSettings(name="Giulio", last_project="Graphene")
+    )
     when = "2026-12-01T15:00:00.000+00:00"
     user, folder = rename_project(
         data, user, "Graphene", "Graphene FETs", now=_clock(when)
@@ -545,7 +548,7 @@ def test_the_same_name_changes_nothing(data, user):
 def test_last_project_naming_another_project_is_left_alone(data, user):
     _run(user.folder / "A", "r1")
     (user.folder / "B").mkdir()
-    user = data.save_settings(user, Settings(name="Giulio", last_project="B"))
+    user = data.save_settings(user, UserSettings(name="Giulio", last_project="B"))
     user, _folder = rename_project(data, user, "A", "C")
     assert user.settings.last_project == "B"
     assert data.user("Giulio").settings.last_project == "B"
@@ -621,7 +624,7 @@ def test_a_failed_settings_save_still_returns_the_new_last_project(
     data, user, monkeypatch
 ):
     _run(user.folder / "A", "r1")
-    user = data.save_settings(user, Settings(name="Giulio", last_project="A"))
+    user = data.save_settings(user, UserSettings(name="Giulio", last_project="A"))
 
     def refuse(*_args, **_kwargs):
         raise OSError(30, "Read-only file system")

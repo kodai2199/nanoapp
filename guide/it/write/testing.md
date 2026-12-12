@@ -1,7 +1,7 @@
 # Test
 
 !!! abstract "In breve"
-    Un esperimento si può far girare in un test senza l’app, senza Qt e senza strumenti: `testing.run` gli collega
+    Un esperimento si può far girare in un test senza l’app, senza Qt e senza strumenti: `testing.start` gli collega
     strumenti simulati e restituisce i punti raccolti. Le funzioni del modulo si provano invece con `testing.check`,
     `testing.layout` e `testing.confirm`. Il comando `python -m nanoapp_sdk sync | check | run`, infine, tiene il
     manifest allineato al codice e permette di provare un esperimento dal terminale.
@@ -18,7 +18,8 @@ Basta mettere `test_iv_curve.py` nella cartella del plugin: `pytest` esegue tutt
 
 La funzione di supporto `sweep` collega il ruolo `smu` al canale `c` del source meter simulato, dove c’è un diodo, e
 quindi i test vedono la curva di un diodo; sul canale `a`, quello predefinito, si leggerebbe solo rumore.
-`testing.run` esegue l’esperimento dall’inizio alla fine nel thread chiamante e restituisce un `testing.Result`:
+`testing.start(...)` esegue l’esperimento in un altro thread e restituisce subito un oggetto di controllo; `.wait()` attende
+la fine della misura e restituisce un `testing.Result`:
 
 | Campo | Contenuto |
 |---|---|
@@ -32,7 +33,7 @@ quindi i test vedono la curva di un diodo; sul canale `a`, quello predefinito, s
     funzione di layout e `problems` quello che ha trovato `check`. `started` vale `False` quando `check` ha rifiutato
     la misura prima che venisse toccato alcuno strumento.
 
-Gli argomenti di `testing.run` sono questi:
+Gli argomenti di `testing.start` sono questi:
 
 - `params={"points": 9}` cambia i parametri indicati per nome. Un valore che il modulo rifiuterebbe solleva
   `ParameterError` prima che la misura parta; `test_a_parameter_out_of_limits_is_refused` mostra come verificarlo.
@@ -42,11 +43,13 @@ Gli argomenti di `testing.run` sono questi:
   al punto di controllo successivo con stato `"aborted"`, anche se il quinto `emit` era l’ultima cosa che doveva
   fare; se invece i punti sono meno di cinque, Ferma non viene mai premuto e lo stato è `"done"`. Lo usa
   `test_stop_leaves_the_output_at_zero`.
+- `runs=[...]` passa a un’analisi le misure che legge (si veda [Scrivere un’analisi](analysis.md#test)).
 - `at_end={"smu": "zero"}` stabilisce in che stato la misura lascia un ruolo, `"zero"` o `"keep"`; per un singolo
   elemento di un elenco si scrive `"sources[1]"`.
 
-`testing.start` accetta gli stessi argomenti, ma esegue la misura in un altro thread e restituisce un oggetto con cui
-controllarla: `pause()`, `resume()`, `stop()`, `wait()` e `points`.
+L’oggetto restituito ha anche `pause()`, `resume()`, `stop()` e `points`, i punti raccolti finora. `wait(timeout=5)`
+restituisce `None` se la misura non è finita entro quel numero di secondi. Una richiesta che il modulo rifiuterebbe
+solleva `ParameterError` da `testing.start`, prima che il thread parta.
 
 ## Strumenti finti {#fakes}
 
@@ -94,7 +97,7 @@ misura:
 | `testing.layout(experiment, params=..., roles=...)` | Il `Layout` che la funzione `layout` produce per quei parametri, oppure `None`. |
 | `testing.confirm(experiment, params=..., roles=...)` | Le righe prodotte dalla funzione `confirm`; un elenco vuoto se la funzione non c’è. |
 
-I ruoli si collegano come per `run`, con in più, come terzo elemento, le impostazioni del canale:
+I ruoli si collegano come per `testing.start`, con in più, come terzo elemento, le impostazioni del canale:
 `(driver, "a", {"use": "inner"})`. Se una di queste funzioni restituisce qualcosa di inutilizzabile,
 `testing.FormError` indica quale, in che file e a che riga.
 
@@ -145,7 +148,7 @@ esperimento. `run` accetta queste opzioni:
   cartelle.
 
 Ctrl+C equivale a Ferma. Il codice di uscita è 0 se la misura arriva in fondo, 1 se fallisce e 130 se viene fermata.
-`run` non usa mai un driver scritto dall’autore del plugin: per provarne uno si chiama `testing.run` da un test o da
+`run` non usa mai un driver scritto dall’autore del plugin: per provarne uno si chiama `testing.start` da un test o da
 uno script. Per le analisi si veda [Scrivere un’analisi](analysis.md#test).
 
 ## L’SDK da una copia del repository {#sdk-checkout}

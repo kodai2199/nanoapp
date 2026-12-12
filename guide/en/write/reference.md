@@ -66,8 +66,7 @@ positional call to an instrument's methods.
 
 | Name | What it is |
 |---|---|
-| `testing.run(experiment, *, params, roles, limits, stop_after, at_end, runs)` | Runs to the end on the calling thread and returns a `Result`. `runs=[...]` gives an analysis its input runs. |
-| `testing.start(experiment, ...)` | The same on another thread; returns a handle with `pause()`, `resume()`, `stop()`, `wait()`, `points`. |
+| `testing.start(experiment, *, params, roles, limits, stop_after, at_end, runs)` | Runs on another thread and returns a handle: `wait(timeout=None)` returns the `Result` (None if not over in time), `pause()`, `resume()`, `stop()`, `points`. `runs=[...]` gives an analysis its input runs. |
 | `testing.Result` | `state`, `points`, `times`, `log`, `error`, `progress`, `kept`, `layout`, `problems`, `started`. |
 | `testing.SimSourceMeter(seed=0, noise=1e-9)` | A three-channel simulated source meter: a transistor on `a` (gate) and `b` (drain), a diode on `c`. Build on it to make a fake. |
 | `testing.check`, `testing.layout`, `testing.confirm` | Call your form functions without a run; `testing.FormError` when one returns something unusable. |

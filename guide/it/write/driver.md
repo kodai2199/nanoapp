@@ -205,11 +205,11 @@ In una copia bastano il nome, l’etichetta e i metodi chiamati.
 
 I test non aprono mai uno strumento reale: una sessione vera può accendere un’uscita vera, e fallisce su qualunque
 computer a cui lo strumento non è collegato. La pagina [Test](testing.md) descrive il source meter simulato, gli
-strumenti finti costruiti a partire da esso e gli argomenti di `testing.run` (`roles`, `limits`).
+strumenti finti costruiti a partire da esso e gli argomenti di `testing.start` (`roles`, `limits`).
 
-Per eseguire un proprio driver si crea l’oggetto, si chiama `connect` direttamente e si passa a `testing.run` una
+Per eseguire un proprio driver si crea l’oggetto, si chiama `connect` direttamente e si passa a `testing.start` una
 coppia di oggetto e canale per ciascun ruolo, ad esempio `roles={"smu": (meter, "a")}`, dove il secondo elemento è
-uno dei `channels` del driver. `testing.run` usa l’oggetto così com’è e non chiama né `connect` né `disconnect`.
+uno dei `channels` del driver. `testing.start` usa l’oggetto così com’è e non chiama né `connect` né `disconnect`.
 Alla classe si fornisce un piccolo collegamento finto (una porta seriale, una sessione VISA) che risponde come lo
 strumento: l’esempio in `help(nanoapp_sdk.driver)` fa esattamente questo.
 

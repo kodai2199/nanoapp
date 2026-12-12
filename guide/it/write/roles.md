@@ -61,10 +61,10 @@ riceve mai meno di `min` né più di `max`.
 
 `python -m nanoapp_sdk run` collega i ruoli al source meter simulato dell’SDK; per un ruolo a elenco si scrive
 `--role sources=a,b` oppure un `--role` per ogni canale. In questo modo, però, si raggiungono solo i ruoli di tipo source
-meter (e `kinds.Raw`). Per un lock-in o per qualsiasi altro tipo si passa invece da `testing.run(experiment, roles={...})`,
+meter (e `kinds.Raw`). Per un lock-in o per qualsiasi altro tipo si passa invece da `testing.start(experiment, roles={...}).wait()`,
 fornendo un oggetto driver come il lock-in simulato di `plugins/sim-lock-in`. A un ruolo a elenco si passa un elenco di
 coppie `(driver, canale)`, a cui un terzo elemento aggiunge le impostazioni; i dettagli sono nella pagina sui
-[test](testing.md). Se `roles` manca, `testing.run` collega solo i ruoli source meter e `Raw` e rifiuta tutti gli altri
+[test](testing.md). Se `roles` manca, `testing.start` collega solo i ruoli source meter e `Raw` e rifiuta tutti gli altri
 tipi.
 
 ## Impostazioni per ogni canale {#settings}
@@ -135,7 +135,7 @@ comunque più sicuro di una tensione inattesa. Nell’esperimento non va scritto
 la conclusione scelta quando la funzione termina, fallisce o viene fermata, e il codice non imposta mai da sé lo stato di
 canale lasciato acceso.
 
-In un test la conclusione si sceglie con `testing.run(..., at_end={...})`, e `result.kept` elenca i canali rimasti
+In un test la conclusione si sceglie con `testing.start(..., at_end={...}).wait()`, e `result.kept` elenca i canali rimasti
 accesi (si veda la pagina sui [test](testing.md)).
 
 Avanti: [il modulo](form.md).

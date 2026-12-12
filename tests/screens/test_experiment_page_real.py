@@ -67,7 +67,7 @@ def focus_card(keys: Keys, name: str) -> None:
 
     def index() -> Any:
         keys.shown.settle()  # the key has been handled
-        return keys.prop("shell.experiments.grid", "currentIndex")
+        return keys.reading("shell.experiments.grid", "currentIndex")
 
     assert index() == 0
     keys.key(Qt.Key.Key_Down)  # a row down is as many cards as a row holds
@@ -78,7 +78,7 @@ def focus_card(keys: Keys, name: str) -> None:
         keys.key(Qt.Key.Key_Down)
     for _ in range(target % columns):
         keys.key(Qt.Key.Key_Right)
-    assert index() == target and name in keys.text("shell.experiments.mainButton")
+    assert index() == target and name in keys.said("shell.experiments.mainButton")
 
 
 def test_a_real_run_by_keys_from_the_list_to_a_stop(
@@ -110,16 +110,16 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     keys.wait(lambda: run.experiment.get("ref") == REF, "the page opens")
     keys.wait(lambda: keys.page_shown(), "the page")
     keys.wait(lambda: run.canStart, "the form checked")
-    assert keys.text("header.stateTag") == "Ready to configure"
+    assert keys.said("header.stateTag") == "Ready to configure"
 
     # a short run (the defaults: 0 to 2 V in 0.5 V steps, five points)
     keys.ctrl(Qt.Key.Key_Return)
     keys.wait(
-        lambda: run.state == "done" and keys.text("header.stateTag") == "Done", "Done"
+        lambda: run.state == "done" and keys.said("header.stateTag") == "Done", "Done"
     )
     keys.wait(lambda: keys.points() == 5, "the plot's points")
-    assert run.points == 5 and keys.text("plotCard.runResult.verdictLabel") == "Done"
-    detail = keys.text("plotCard.runResult.detailLabel")
+    assert run.points == 5 and keys.said("plotCard.runResult.verdictLabel") == "Done"
+    detail = keys.said("plotCard.runResult.detailLabel")
     # The line's "· " lead shows only when the detail fits beside the verdict, and
     # the longer "Exporting…" tail (automatic export still running) can push it
     # under: read the words, not the layout.
@@ -131,7 +131,7 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     first = run.folder
 
     # Start again, unchanged: once the form is checked again, Tab to the button, Enter
-    keys.wait(lambda: keys.prop("header.startButton", "enabled"), "Start on")
+    keys.wait(lambda: keys.reading("header.startButton", "enabled"), "Start on")
     keys.tab_to("header.startButton")
     keys.key(Qt.Key.Key_Return)
     keys.wait(
@@ -140,8 +140,8 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     keys.wait(lambda: keys.points() == 5 and not run.busy, "its points")
     keys.wait(
         lambda: (
-            keys.text("header.stateTag") == "Done"
-            and keys.prop("header.startButton", "enabled")
+            keys.said("header.stateTag") == "Done"
+            and keys.reading("header.startButton", "enabled")
         ),
         "Done again",
     )
@@ -155,13 +155,13 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     keys.wait(lambda: run.canStart, "the new values checked")
     keys.ctrl(Qt.Key.Key_Return)
     keys.wait(lambda: run.state == "running" and run.points > 0, "points")
-    assert keys.prop("header.stopButton", "visible")
+    assert keys.reading("header.stopButton", "visible")
 
     # Space pauses and resumes: off a text field
     keys.tab_to("header.pauseButton")
     keys.key(Qt.Key.Key_Space)
     keys.wait(lambda: run.state == "paused", "paused")
-    assert keys.text("header.stateTag") == "Paused"
+    assert keys.said("header.stateTag") == "Paused"
     held = run.points
     keys.key(Qt.Key.Key_Space)
     keys.wait(lambda: run.state == "running" and run.points > held, "resumed")
@@ -169,10 +169,10 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     # Ctrl+. stops it
     keys.ctrl(Qt.Key.Key_Period)
     keys.wait(lambda: run.state == "aborted" and not run.busy, "Stopped")
-    keys.wait(lambda: keys.text("header.stateTag") == "Stopped", "Stopped on the page")
-    detail = keys.text("plotCard.runResult.detailLabel")
+    keys.wait(lambda: keys.said("header.stateTag") == "Stopped", "Stopped on the page")
+    detail = keys.said("plotCard.runResult.detailLabel")
     assert (
-        keys.text("plotCard.runResult.verdictLabel") == "Stopped"
+        keys.said("plotCard.runResult.verdictLabel") == "Stopped"
         and "points" in detail
         and "· outputs at zero" in detail
     )

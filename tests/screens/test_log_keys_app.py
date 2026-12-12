@@ -196,10 +196,10 @@ def test_a_keyed_live_line_reads_in_italian_and_is_copied_so(
     say_keyed(page, "smu is at its safe state", "safe", {"name": "smu"})
     until(lambda: page.run.log.rowCount() == before + 1, what="the line")
     screen.wait(
-        lambda: screen.texts("lineText")[-1] == "core: Strumento smu in sicurezza",
+        lambda: page.log_texts()[-1] == "core: Strumento smu in sicurezza",
         "the line in Italian",
     )
-    screen.focus_on(screen.one("lines"))
+    screen.focus_on(page.visible("logCard.view.list"))
     screen.shown.key(Qt.Key.Key_Up)
     QGuiApplication.clipboard().setText("before")
     screen.shown.key(Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
@@ -209,7 +209,7 @@ def test_a_keyed_live_line_reads_in_italian_and_is_copied_so(
     )
     screen.shown.bridges.language.setLanguage("en")
     screen.wait(
-        lambda: screen.texts("lineText")[-1] == "core: smu is at its safe state",
+        lambda: page.log_texts()[-1] == "core: smu is at its safe state",
         "the line in English",
     )
 
@@ -223,7 +223,7 @@ def test_an_unkeyed_live_line_shows_as_written_in_italian(
     before = page.run.log.rowCount()
     page.screen.seams.controls[-1].on_log(run_fake.RUN, hub_line("Point 41"))
     until(lambda: page.run.log.rowCount() == before + 1, what="the line")
-    screen.wait(lambda: screen.texts("lineText")[-1] == "core: Point 41", "the line")
+    screen.wait(lambda: page.log_texts()[-1] == "core: Point 41", "the line")
 
 
 # e. what a worker and a plugin say, in the live log
@@ -288,6 +288,6 @@ def test_a_worker_or_plugin_line_reads_in_the_language_across_a_switch(
         screen.shown.bridges.language.setLanguage(language)
         want = [line[3][0 if language == "en" else 1] for line in WORKER_LINES]
         screen.wait(
-            lambda want=want: screen.texts("lineText")[-len(want) :] == want,
+            lambda want=want: page.log_texts()[-len(want) :] == want,
             f"the lines in {language}",
         )

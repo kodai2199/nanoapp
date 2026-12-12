@@ -55,8 +55,8 @@ def test_saved_as_is_the_runs_folder_from_start_to_after_the_end(
     shown.bridges.experiments.open(REF)
     keys.wait(lambda: keys.page_shown(), "the page")
     fill(SimpleNamespace(run=run), **LONG)  # type: ignore[arg-type]
-    keys.wait(lambda: keys.text("details.runFolder") != "", "the preview")
-    assert START_STAMP in keys.text("details.runFolder"), (
+    keys.wait(lambda: keys.said("details.runFolder") != "", "the preview")
+    assert START_STAMP in keys.said("details.runFolder"), (
         "no clock time before the start"
     )
     asked = time.monotonic()
@@ -68,7 +68,7 @@ def test_saved_as_is_the_runs_folder_from_start_to_after_the_end(
     assert folder.is_dir() and folder.parent.parent.parent == tmp_path / "data"
     name = folder.name
     keys.wait(
-        lambda: keys.text("details.runFolder") == name, "the run's folder name drawn"
+        lambda: keys.said("details.runFolder") == name, "the run's folder name drawn"
     )
 
     # every drawn text and every change of it, while the bench moves and readings come
@@ -80,23 +80,23 @@ def test_saved_as_is_the_runs_folder_from_start_to_after_the_end(
         shown.wait_until(lambda: run.points > 0, "points", 5000)
         shown.settle()
         assert run.state == "running", "the run outlasts the watch"
-        seen.add(keys.text("details.runFolder"))
+        seen.add(keys.said("details.runFolder"))
         bench_moves(shown)
     assert seen == {name} and changes == []
 
     run.stop()
     keys.wait(lambda: run.state == "aborted" and not run.busy, "Stopped", SLOW)
-    keys.wait(lambda: keys.text("header.stateTag") == "Stopped", "Stopped on page")
+    keys.wait(lambda: keys.said("header.stateTag") == "Stopped", "Stopped on page")
     shown.settle()
-    assert keys.text("details.runFolder") == name and changes == []
+    assert keys.said("details.runFolder") == name and changes == []
     assert [p.name for p in folder.parent.iterdir() if p.is_dir()] == [name]
 
     # typing in the form leaves the run: the name a next run would get
     run.setName("again")
     keys.wait(
-        lambda: "again" in keys.text("details.runFolder"), "the preview of the next run"
+        lambda: "again" in keys.said("details.runFolder"), "the preview of the next run"
     )
-    assert keys.text("details.runFolder") != name
+    assert keys.said("details.runFolder") != name
 
     shown.bridges.shell.leaveProject()
     until(lambda: not bench.active, what="left")
@@ -156,8 +156,8 @@ def test_the_form_never_promises_a_time_the_start_then_does_not_keep(
     shown.bridges.experiments.open(REF)
     keys.wait(lambda: keys.page_shown(), "the page")
     fill(SimpleNamespace(run=run), **LONG)  # type: ignore[arg-type]
-    keys.wait(lambda: keys.text("details.runFolder") != "", "the preview")
-    assert START_STAMP in keys.text("details.runFolder")
+    keys.wait(lambda: keys.said("details.runFolder") != "", "the preview")
+    assert START_STAMP in keys.said("details.runFolder")
 
     clock.at += timedelta(minutes=7)  # the preview is minutes old at the start
     run.start()
@@ -165,12 +165,12 @@ def test_the_form_never_promises_a_time_the_start_then_does_not_keep(
     folder = Path(run.folder)
     assert folder.is_dir() and folder.name.startswith("2026-05-21_140913")
     keys.wait(
-        lambda: keys.text("details.runFolder") == folder.name, "the run's folder drawn"
+        lambda: keys.said("details.runFolder") == folder.name, "the run's folder drawn"
     )
     shown.settle()
     for name in names:  # before the run's folder: the placeholder; after: the folder
         assert name in ("", folder.name) or START_STAMP in name, names
-    assert keys.text("details.runFolder") == folder.name
+    assert keys.said("details.runFolder") == folder.name
 
     run.stop()
     keys.wait(lambda: run.state == "aborted" and not run.busy, "Stopped", SLOW)

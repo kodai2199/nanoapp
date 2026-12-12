@@ -121,6 +121,10 @@ class PageScreen(Screen):
         found = [row.part("bodyLabel") for row in rows if row.exists()]
         return [line for line in found if line.shown()]
 
+    def log_texts(self) -> list[str]:
+        """What the log card's drawn lines say, top to bottom."""
+        return [str(line.property("text")) for line in self.log_lines()]
+
     def fact_texts(self, part: str) -> list[str]:
         """What `part` of each fact line in the failure details says, top to bottom."""
         rows = self.handle("plotCard.factRows").all()

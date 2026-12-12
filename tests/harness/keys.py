@@ -41,11 +41,11 @@ class Keys(Screen):
     def page_shown(self) -> bool:
         return self.handle("").shown()
 
-    def text(self, path: str) -> str:
+    def said(self, path: str) -> str:
         """What the shown item `path` says ("" when it is not shown)."""
         return "".join(str(found.property("text")) for found in self.present(path))
 
-    def prop(self, path: str, prop: str) -> Any:
+    def reading(self, path: str, prop: str) -> Any:
         found = self.present(path)
         return found[0].property(prop) if found else None
 

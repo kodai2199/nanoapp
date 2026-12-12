@@ -107,7 +107,7 @@ QtObject {
         return qsTr("%n point(s) saved", "", count)
     }
 
-    // A held run's outputs stay where they are: "Paused · gate at 3.000 V, drain at 0.100 V" (`rows`: role, value, unit).
+    // A paused run's outputs stay where they are: "Paused · gate at 3.000 V, drain at 0.100 V" (`rows`: role, value, unit).
     function pausedText(rows) {
         return qsTr("Paused · %1").arg(rows.map(row => qsTr("%1 at %2 %3").arg(row.role).arg(row.value).arg(row.unit)).join(", "))
     }

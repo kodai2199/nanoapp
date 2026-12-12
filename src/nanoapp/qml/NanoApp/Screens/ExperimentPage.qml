@@ -74,8 +74,8 @@ FocusScope {
     // The window's keys, to name them in `keys`.
     property var windowActions
 
-    // Where outputs held run stay: roles it uses, first reading number.
-    readonly property var heldRoles: roles.held
+    // Where the outputs of a paused run stay: roles it uses, first reading number.
+    readonly property var pausedRoles: roles.pausedRoles
     signal back
     signal goTo(string section)
     signal enterSidebar
@@ -367,7 +367,7 @@ FocusScope {
             info: pageInfo
             experiment: root.experiment
             showGoing: root.showGoing
-            heldRoles: root.heldRoles
+            pausedRoles: root.pausedRoles
             projectName: root.projectName
             pageWidth: root.width
             Layout.fillWidth: true

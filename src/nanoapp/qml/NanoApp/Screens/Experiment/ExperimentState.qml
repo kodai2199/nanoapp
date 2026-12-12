@@ -26,7 +26,7 @@ QtObject {
     readonly property string outcome: root.ended ? RunWords.outcome(root.result.state) : ""
     readonly property bool failed: root.outcome === "failed"
     readonly property bool notSafe: root.ended && (root.result.safe === false || (root.result.notSafe ?? []).length > 0)
-    // Pause holds a run at its next checkpoint: only one that runs, or one that is held (Resume).
+    // Pause stops a run at its next checkpoint: only one that runs, or one that is paused (Resume).
     readonly property bool canPause: root.runState === "running" || root.runState === "paused"
     // What is wrong with this form itself (a run going elsewhere passes): it cannot be queued either.
     readonly property bool queueable: Run.ownBlocker.code === undefined

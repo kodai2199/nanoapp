@@ -12,6 +12,9 @@ import NanoApp.Bridge
 AppDialog {
     id: root
     objectName: "zeroingSheet"
+    readonly property alias stayButton: stayButton
+    readonly property alias retryButton: retry
+    readonly property alias leaveButton: leave
 
     readonly property bool stuck: Bench.stuck && !Bench.closing
     // With no channel kept on there is nothing to bring to zero: no sheet to flash and block clicks.
@@ -159,6 +162,7 @@ AppDialog {
             onClicked: Bench.leave()  // asked again: the zero is really tried again
         },
         AppButton {
+            id: leave
             objectName: "leaveAnywayButton"
             visible: root.stuck || (root.waiting && root.late)
             text: qsTr("Leave anyway")

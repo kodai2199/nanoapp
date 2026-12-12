@@ -12,6 +12,12 @@ import NanoApp.Screens
 FocusScope {
     id: root
     objectName: "benchScreen"
+    readonly property alias header: header
+    readonly property alias checklist: checklist
+    readonly property alias banners: banners
+    readonly property alias instruments: instruments
+    readonly property alias roles: roles
+    readonly property alias popups: popups
 
     // Tab order across the frame: where Tab goes from the last stop, and where Shift+Tab goes from the first.
     property Item prevItem
@@ -347,6 +353,7 @@ FocusScope {
         }
 
         BenchChecklist {
+            id: checklist
             inRun: root.inRun
             onStepPicked: name => root.goToStep(name)
             Layout.fillWidth: true
@@ -370,6 +377,7 @@ FocusScope {
                 spacing: Theme.space3
 
                 BenchBanners {
+                id: banners
                     message: root.message
                     notSafe: root.notSafe
                     notSafeBanner: root.notSafeBanner

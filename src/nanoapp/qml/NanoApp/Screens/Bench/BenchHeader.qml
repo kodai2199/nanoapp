@@ -9,6 +9,8 @@ import NanoApp.Screens
 // main button. Reads `Bench`; what a click means goes out as a signal and the screen decides.
 AppContentHeader {
     id: root
+    readonly property alias status: statusDot
+    readonly property alias zeroReason: zeroReason
     objectName: "benchHeader"
 
     // A run has the instruments: the zero button is off then.
@@ -38,6 +40,7 @@ AppContentHeader {
     subtitle: BenchWords.nextText(Bench.todo, Bench.roles)
 
     detail: AppStateDot {
+        id: statusDot
         objectName: "benchStatus"
         maxLines: 1
         status: Bench.opening ? "busy" : root.inRun ? "accent" : Bench.ready && root.unlimited.length === 0 && root.away.length === 0 ? "ok" : "warn"
@@ -63,6 +66,7 @@ AppContentHeader {
             id: zeroHover
         }
         AppToolTip {
+            id: zeroReason
             objectName: "zeroReason"
             text: BenchWords.zeroReason(root.inRun)
             visible: zeroHover.hovered && !zeroButton.enabled && !Bench.zeroing

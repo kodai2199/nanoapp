@@ -10,6 +10,14 @@ import NanoApp.Screens
 // opening line, the empty states (no driver, a bench with no instrument yet). The screen holds the refusal.
 ColumnLayout {
     id: root
+    readonly property Item problems: problemRepeater
+    readonly property alias messageBanner: messageBanner
+    readonly property alias notSafeMessage: notSafeMessage
+    readonly property alias openingLine: openingLine
+    readonly property alias noDriverState: noDriverState
+    readonly property alias refreshButton: refreshButton
+    readonly property alias showSimulated: showSimulated
+    readonly property alias steps: firstSteps
 
     // The last refusal's sentence; "" when none.
     required property string message
@@ -28,6 +36,7 @@ ColumnLayout {
     spacing: Theme.space3
 
     Repeater {
+        id: problemRepeater
         model: Bench.problems
 
         AppMessage {
@@ -40,6 +49,7 @@ ColumnLayout {
         }
     }
     AppMessage {
+        id: messageBanner
         objectName: "benchMessage"
         visible: root.message !== ""
         tone: "error"
@@ -49,6 +59,7 @@ ColumnLayout {
         Layout.fillWidth: true
     }
     AppMessage {
+        id: notSafeMessage
         objectName: "notSafeMessage"
         visible: root.notSafe.length > 0
         tone: "error"
@@ -60,6 +71,7 @@ ColumnLayout {
     }
 
     AppStateDot {
+        id: openingLine
         objectName: "openingLine"
         visible: Bench.opening
         quiet: true
@@ -69,6 +81,7 @@ ColumnLayout {
     }
 
     AppEmptyState {
+        id: noDriverState
         objectName: "noDriver"
         visible: root.noDriver
         iconName: "info"
@@ -79,11 +92,13 @@ ColumnLayout {
         Layout.preferredHeight: implicitHeight + Theme.space6
 
         AppButton {
+            id: refreshButton
             objectName: "refreshButton"
             text: qsTr("Refresh")
             onClicked: Bench.reload()
         }
         AppButton {
+            id: showSimulated
             objectName: "showSimulated"
             visible: !Settings.showSimulated
             text: qsTr("Show simulated instruments")
@@ -92,6 +107,7 @@ ColumnLayout {
     }
 
     AppSteps {
+        id: firstSteps
         objectName: "benchSteps"
         visible: Bench.active && !root.noDriver && Bench.instruments.length === 0
         Layout.fillWidth: true

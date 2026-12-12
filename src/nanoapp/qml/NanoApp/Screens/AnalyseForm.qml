@@ -298,7 +298,6 @@ AppDialog {
         },
         AppButton {
             id: startButton
-            objectName: "analyseFormStart"
             text: Analyses.running ? qsTr("Analysing…") : qsTr("Start")
             variant: "accent"
             enabled: root.ready

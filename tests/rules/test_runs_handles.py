@@ -20,6 +20,7 @@ CONVERTED = [
     "test_run_source_card.py",
     "test_coded_record_window.py",
     "test_runs_analysis_row.py",
+    "test_runs_window_keys_and_compare.py",
 ]
 BY_NAME = {"one", "items", "find", "prop", "named_below", "wait_shown", "open_sheet"}
 

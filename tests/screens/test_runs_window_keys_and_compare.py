@@ -77,7 +77,7 @@ def test_esc_does_not_close_the_form_while_the_analysis_runs_and_stop_is_still_t
     fill(screen, "width", "1e-6")
     fill(screen, "length", "2e-6")
     screen.wait(lambda: start_enabled(screen), "Start enabled")
-    screen.shown.click(screen.find("analyseFormStart").item())
+    screen.shown.click(screen.handle("analyseForm.startButton"))
     screen.wait(lambda: bool(screen.shown.bridges.analyses.running), "running")
     screen.key(Qt.Key.Key_Escape)
     screen.shown.settle()
@@ -109,8 +109,8 @@ def test_a_refused_offer_says_why_instead_of_no_analysis(
     shutil.rmtree(screen.rows()[0]["folder"])
     ask(screen)
     screen.wait(lambda: sheet(screen).property("error") != "", "the refusal")
-    assert screen.find("analyseError").property("visible")
-    assert not screen.find("analyseEmpty").property("visible")
+    assert screen.handle("analyseSheet.errorLine").property("visible")
+    assert not screen.handle("analyseSheet.emptyLine").property("visible")
 
 
 def test_a_choice_the_form_refuses_leaves_the_sheet_open_with_the_reason(
@@ -124,7 +124,7 @@ def test_a_choice_the_form_refuses_leaves_the_sheet_open_with_the_reason(
     screen.key(Qt.Key.Key_Return)
     screen.wait(lambda: sheet(screen).property("error") != "", "the reason")
     assert sheet(screen).property("opened")
-    assert screen.find("analyseError").property("visible")
+    assert screen.handle("analyseSheet.errorLine").property("visible")
 
 
 def test_leaving_the_comparison_lets_the_bridge_go_of_it(runs_screen: Make) -> None:

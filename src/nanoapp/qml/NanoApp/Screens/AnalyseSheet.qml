@@ -309,7 +309,6 @@ AppDialog {
 
     AppLabel {
         id: emptyLine
-        objectName: "analyseEmpty"
         visible: root.entries.length === 0 && root.error === ""
         text: root.offers.length === 0 ? qsTr("No analysis is installed.")
             : qsTr("No analysis matches “%1”.").arg(root.query)
@@ -320,7 +319,6 @@ AppDialog {
 
     AppLabel {
         id: errorLine
-        objectName: "analyseError"
         visible: root.error !== ""
         text: root.error
         role: "detail"

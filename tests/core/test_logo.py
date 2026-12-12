@@ -1,8 +1,6 @@
 """The logo's single source (`logo.json`) and what `nanoapp.logo` makes from it."""
 
 import json
-import subprocess
-import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -10,8 +8,6 @@ import pytest
 
 from nanoapp import logo
 
-REPO = Path(__file__).resolve().parent.parent.parent
-SCRIPT = REPO / "scripts" / "logo.py"
 STROKE = [
     (0, 4),
     (0, 3),
@@ -125,14 +121,13 @@ def test_the_qml_singleton_holds_the_values() -> None:
 
 
 def test_the_generated_files_are_current() -> None:
-    done = subprocess.run(
-        [sys.executable, str(SCRIPT), "--check"],
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
-    assert done.returncode == 0, done.stdout + done.stderr
+    """The SVGs and LogoSpec.qml in the tree are what `logo.json` makes (the generator that
+    writes them lives on the branch `logo-generator`)."""
+    for path, text in logo.outputs(logo.load()).items():
+        on_disk = path.read_bytes().replace(
+            b"\r\n", b"\n"
+        )  # a checkout may convert endings
+        assert on_disk == text.encode("utf-8"), f"{path.name} is out of date"
 
 
 def test_intro_is_always_or_first(tmp_path: Path) -> None:

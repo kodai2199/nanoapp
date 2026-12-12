@@ -1,7 +1,8 @@
 """Each way the queue holds, for real: core's `RunQueue` and `RunControl` on the simulated
 source meter and the test plugins, through the bridges, off-screen (M6 step 10 Y1).
 
-One test per hold: `stopped`, `point`, `refused`, `failed`. After each: the outputs at zero, no
+One test per hold that ends a run: `stopped`, `failed`. (`point` and `refused` need no worker:
+the core's `test_runqueue_holds` and `test_runqueue_feeding` prove them.) After each: the outputs at zero, no
 worker left, and the records on disk say what happened. `not-safe` cannot happen on the simulated
 meter (its driver always reconnects); it runs on the core's file source meter instead (below)."""
 
@@ -28,7 +29,6 @@ pytest_plugins = (
 )
 
 DIVIDES = "scenarios:scenarios:divides"
-NEEDS_STAGE = "scenarios:scenarios:needs_stage"
 LONG = {"start": "0", "stop": "5", "step": "0.001"}
 SHORT = {"start": "0", "stop": "1", "step": "0.5"}
 
@@ -105,74 +105,6 @@ def test_stopped_holds_the_next_run_back_and_continue_runs_it(
     states = [(r["state"], r["source"]["bench"]["safe"]) for r in records(run)]
     assert states == [("aborted", True), ("done", True)]
     at_zero(bench)
-    finish(qs, pids)
-
-
-def test_a_hold_point_holds_the_real_queue_and_continue_goes_on(
-    real_queue_set: QueueSet, worker_token: str
-) -> None:
-    qs = real_queue_set
-    rs, queue, run = qs.rs, qs.queue, qs.rs.run
-    bench = rig(rs)
-    pids = list(rs.base.context.live_factory.live.pids())
-    line_up(qs, REF, **SHORT)
-    line_up(qs, REF, **SHORT)
-    ended: list[str] = []
-    run.ended.connect(ended.append)
-    second = queue.entries[1]["id"]
-    queue.addHold(second)
-    until(lambda: len(queue.entries) == 3, what="the hold point")
-    assert queue.waiting == 2  # a hold point is no run
-    assert [e["kind"] for e in queue.entries] == ["run", "hold", "run"]
-    queue.run()
-    until(lambda: queue.held == {"code": "point"}, timeout=60, what="the hold")
-    until(lambda: not run.busy, what="the run over")
-    assert ended == ["done"] and not queue.on and queue.waiting == 1
-    at_zero(bench)
-    (first,) = records(run)  # the second run waits
-    assert (first["state"], first["source"]["bench"]["safe"]) == ("done", True)
-    queue.proceed()
-    until(lambda: ended == ["done", "done"], timeout=60, what="the second run")
-    until(lambda: not queue.on and not queue.held, what="the queue over")
-    assert queue.waiting == 0
-    assert [(r["state"], r["source"]["bench"]["safe"]) for r in records(run)] == [
-        ("done", True)
-    ] * 2
-    at_zero(bench)
-    finish(qs, pids)
-
-
-def test_refused_holds_an_entry_the_bench_cannot_take_with_its_blocker(
-    real_queue_set: QueueSet, worker_token: str
-) -> None:
-    qs = real_queue_set
-    rs, queue, run = qs.rs, qs.queue, qs.rs.run
-    bench = rig(rs)
-    pids = list(rs.base.context.live_factory.live.pids())
-    line_up(qs, REF, **SHORT)
-    line_up(qs, NEEDS_STAGE)  # lines up: the core only refuses it at its turn
-    ended: list[str] = []
-    run.ended.connect(ended.append)
-    queue.run()
-    until(lambda: queue.held.get("code") == "refused", timeout=60, what="the hold")
-    until(lambda: not run.busy, what="the run over")
-    held = queue.held
-    assert [b["code"] for b in held["blockers"]] == ["missing-role"]
-    assert "stage" in held["blockers"][0]["detail"] and held["problems"] == {}
-    assert ended == ["done"] and not queue.on and queue.waiting == 1
-    at_zero(bench)
-    assert [(r["state"], r["source"]["bench"]["safe"]) for r in records(run)] == [
-        ("done", True)
-    ]
-
-    # Continue looks at the bench again: still refused, and nothing is dropped
-    queue.proceed()
-    until(lambda: not queue.on and queue.held.get("code") == "refused", what="again")
-    assert queue.waiting == 1 and ended == ["done"]
-    (entry,) = queue.entries
-    queue.remove(entry["id"])
-    until(lambda: queue.waiting == 0, what="the entry removed")
-    assert len(records(run)) == 1
     finish(qs, pids)
 
 

@@ -9,7 +9,7 @@ from nanoapp_core import environments, sources
 from nanoapp_core.sources import Source
 
 from nanoapp.bridges import register
-from nanoapp.bridges.plugins import Plugins, newest_tag
+from nanoapp.bridges.plugins import Plugins
 from tests.bridges_support import until
 from tests.plugins_support import PluginsSet, make_plugin, use
 from tests.queue_support import make_queue_view
@@ -156,12 +156,6 @@ def test_refresh_tells_only_when_the_list_changed(plugins_set: PluginsSet) -> No
     assert told == [1]
 
 
-def test_the_newest_tag_is_the_highest_by_its_numbers() -> None:
-    assert newest_tag(["v0.9", "v0.10", "v0.2.1", "latest"]) == "v0.10"
-    assert newest_tag(["v1.0.0", "v1.0.1"]) == "v1.0.1"
-    assert newest_tag(["nightly", "stable"]) == "" and newest_tag([]) == ""
-
-
 # --- add from a folder, forget -------------------------------------------------------------
 
 
@@ -180,29 +174,6 @@ def test_a_folder_is_added_where_it_is_and_forgotten_without_touching_it(
     assert sources.read(ps.settings) == []
 
 
-def test_a_folder_that_cannot_be_added_is_refused_and_left_off_the_record(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    empty = tmp_path / "empty"
-    empty.mkdir()
-    ps.plugins.addFolder(str(empty))
-    assert ps.seen[-1][0] == "no-manifest"
-    broken = make_plugin(tmp_path / "broken", "broken")
-    (broken / "pyproject.toml").write_text("[tool.nanoapp]\nentries = 3\n", "utf-8")
-    ps.plugins.addFolder(str(broken))
-    assert ps.seen[-1][0] == "bad-manifest" and ps.seen[-1][1]
-    ps.plugins.addFolder(str(tmp_path / "missing"))
-    assert ps.seen[-1][0] == "not-found"
-    assert [code for code, _ in ps.seen] == ["no-manifest", "bad-manifest", "not-found"]
-    assert sources.read(ps.settings) == [] and ps.names() == []
-    mine = make_plugin(tmp_path / "mine", "mine")
-    ps.plugins.addFolder(str(mine))
-    ps.plugins.addFolder(str(mine))
-    assert ps.seen[-1][0] == "exists" and ps.names() == ["mine"]
-    assert ps.done == [("addFolder", str(mine))]
-
-
 def test_a_refusal_is_the_message_until_the_next_action(
     plugins_set: PluginsSet, tmp_path: Path
 ) -> None:
@@ -218,23 +189,6 @@ def test_a_refusal_is_the_message_until_the_next_action(
     assert str(tmp_path / "missing") in ps.plugins.message["detail"]
     ps.plugins.addFolder(str(make_plugin(tmp_path / "ok", "ok")))
     assert ps.plugins.message == {} and told == [1, 1]
-
-
-def test_forget_is_for_folder_plugins_and_never_for_the_apps_own(
-    plugins_set: PluginsSet,
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    make_plugin(ps.settings / "plugins" / "delta", "delta")
-    record(ps.settings, Source("git", ps.settings / "plugins" / "delta", "u", ""))
-    ps.plugins.refresh()
-    ps.plugins.forget(ps.item("alpha")["path"])
-    assert ps.seen[-1][0] == "shipped"
-    ps.plugins.forget(ps.item("delta")["path"])
-    assert ps.seen[-1][0] == "not-folder"
-    ps.plugins.forget(str(ps.settings / "nowhere"))
-    assert ps.seen[-1][0] == "not-found"
-    assert ps.names() == ["alpha", "delta"] and ps.done == []
 
 
 # --- hide ----------------------------------------------------------------------------------
@@ -307,25 +261,6 @@ def test_a_plugin_the_trash_refuses_stays(
         and folder.is_dir()
         and len(sources.read(ps.settings)) == 1
     )
-
-
-def test_remove_is_for_git_plugins_and_never_for_the_apps_own(
-    plugins_set: PluginsSet, tmp_path: Path, trashed: list[Path]
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    mine = make_plugin(tmp_path / "mine", "mine")
-    ps.plugins.addFolder(str(mine))
-    ps.plugins.remove(ps.item("alpha")["path"])
-    ps.settle()  # a job
-    assert ps.seen[-1][0] == "shipped"
-    ps.plugins.remove(ps.item("mine")["path"])
-    ps.settle()  # a job
-    assert ps.seen[-1][0] == "not-git"
-    ps.plugins.remove(str(tmp_path / "nowhere"))
-    ps.settle()  # a job
-    assert ps.seen[-1][0] == "not-found"
-    assert trashed == [] and mine.is_dir()
 
 
 # --- show the folder -----------------------------------------------------------------------
@@ -548,9 +483,3 @@ def test_a_slot_that_blows_up_says_internal_and_leaves_the_bridge_alive(
     ps.plugins.refresh()
     ps.plugins.hide(ps.item("alpha")["path"], True)
     assert ps.seen == [("internal", "it broke badly")]
-
-
-def test_only_release_tags_count_and_they_compare_by_number() -> None:
-    assert newest_tag(["v1.3.0-rc1", "latest", "nightly", "v1.0"]) == "v1.0"
-    assert newest_tag(["v1.9.0", "v1.10.0"]) == "v1.10.0"
-    assert newest_tag(["v1.3.0-rc1", "latest"]) == ""

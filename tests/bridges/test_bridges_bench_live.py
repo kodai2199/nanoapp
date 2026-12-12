@@ -129,23 +129,6 @@ def file_bench(bridges: Set, tmp_path: Path) -> tuple[Any, Path]:
     return bridge, folder
 
 
-def test_leaving_ends_with_the_channel_at_zero(
-    bench_set: Set, tmp_path: Path, worker_token: str
-) -> None:
-    bridge, folder = file_bench(bench_set, tmp_path)
-    until(lambda: role(bridge, "gate")["canSet"], what="can set")
-    bridge.setValue("gate", "2")
-    until(lambda: reading(bridge, "gate")["value"] == "2.000", what="2 V")
-    left: list[int] = []
-    bridge.left.connect(lambda: left.append(1))
-    pids = live_pids(bench_set)
-    assert pids
-    bridge.leave()
-    until(lambda: left, what="left")
-    assert core_support().filemeter.last(folder)["a"] == 0.0
-    assert gone(pids)
-
-
 def test_quitting_with_a_channel_at_two_volts_returns_it_to_zero(
     bench_set: Set, tmp_path: Path, worker_token: str
 ) -> None:

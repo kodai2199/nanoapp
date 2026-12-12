@@ -16,7 +16,10 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
+
+import pytest
 
 # A process started by a test run (a pytest-xdist worker, a nested pytest) inherits HOME already
 # pointed at the first run's fake folder: the real one is what that run recorded.
@@ -162,6 +165,37 @@ def pytest_configure(config) -> None:
             )
         except Exception:  # noqa: BLE001
             pass
+
+
+# Threads that are meant to outlive a test, by name prefix, with the reason. None today.
+_PROCESS_LIFETIME_THREADS: dict[str, str] = {}
+_JOIN_GRACE = 3.0  # seconds, shared by all the threads of one test
+
+
+@pytest.fixture(autouse=True)
+def _no_app_thread_outlives_the_test():
+    """A test leaves no `nanoapp-*` thread behind: what it made, it closed.
+
+    A thread a test left running stays for the rest of its pytest-xdist worker and can fail an
+    unrelated test later. Threads still alive when the test's fixtures have closed get a short
+    join (the owner's close has already asked them to end); those still alive after it fail the
+    test, by name.
+    """
+    before = {t.ident for t in threading.enumerate()}
+    yield
+    new = [
+        t
+        for t in threading.enumerate()
+        if t.ident not in before
+        and t.name.startswith("nanoapp-")
+        and not t.name.startswith(tuple(_PROCESS_LIFETIME_THREADS))
+    ]
+    deadline = time.monotonic() + _JOIN_GRACE
+    for thread in new:
+        thread.join(max(0.0, deadline - time.monotonic()))
+    alive = sorted(t.name for t in new if t.is_alive())
+    if alive:
+        pytest.fail(f"threads still alive after the test closed everything: {alive}")
 
 
 def pytest_addoption(parser) -> None:

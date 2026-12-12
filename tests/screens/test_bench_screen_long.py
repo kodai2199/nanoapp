@@ -77,7 +77,7 @@ def _unseen(item: Any) -> bool:
 def problems(screen: BenchScreen) -> list[str]:
     """What is wrong with the visible texts: painted outside the window, outside the column, or cut."""
     window = screen.shown.window
-    body = screen.find("benchBody")
+    body = screen.handle("body")
     found = []
     for item in walk(window.contentItem(), "the visible texts", prune=_unseen):
         width, height = item.width(), item.height()
@@ -98,8 +98,13 @@ def problems(screen: BenchScreen) -> list[str]:
                 found.append(f"{name!r}: text wider than its item")
     # whole cards stay inside the body horizontally
     left = body.mapToScene(body.boundingRect().topLeft()).x()
-    for name in ("instrumentCard", "channelCard", "addInstrumentCard"):
-        for card in screen.items(name):
+    cards = {
+        "instrumentCard": screen.instrument_cards(),
+        "channelCard": screen.shown_in("roles.roleCards"),
+        "addInstrumentCard": screen.shown_at("instruments.tile"),
+    }
+    for name, found_cards in cards.items():
+        for card in found_cards:
             rect = card.mapRectToScene(QRectF(0, 0, card.width(), card.height()))
             if rect.left() < left - 1 or rect.right() > left + body.width() + 1:
                 found.append(f"{name} outside the body: {rect}")
@@ -131,8 +136,8 @@ def test_a_widened_font_paints_nothing_outside(
     screen.shown.settle()
     assert problems(screen) == [], state
     # the frame never leaves the window
-    for name in ("sidebar", "benchHeader", "statusLine"):
-        item = screen.find(name)
+    for name in ("shell.nav", "header", "shell.statusLine"):
+        item = screen.handle(name)
         rect = item.mapRectToScene(QRectF(0, 0, item.width(), item.height()))
         assert 0 <= rect.left() and rect.right() <= window.width() + 1, name
         assert 0 <= rect.top() and rect.bottom() <= window.height() + 1, name
@@ -156,16 +161,16 @@ def test_overlays_with_long_names_stay_inside_the_window(bench_screen: Make) -> 
     window.resize(960, 600)
     screen.shown.settle()
     screen.ctrl(Qt.Key.Key_I)
-    screen.open_sheet("addInstrumentSheet")
+    screen.open_at("popups.addSheet")
     assert problems(screen) == []
     screen.key(Qt.Key.Key_Escape)
     until(
-        lambda: not screen.find("addInstrumentSheet").property("visible"),
+        lambda: not screen.handle("popups.addSheet").property("visible"),
         what="closing",
     )
-    screen.focus_on(screen.find("instrumentGrid"))
+    screen.focus_on(screen.handle("instruments.grid"))
     screen.key(Qt.Key.Key_Delete)
-    screen.open_sheet("removeInstrumentDialog")
+    screen.open_at("popups.dialogs.remove")
     assert problems(screen) == []
     assert screen.shown.warnings == []
 
@@ -183,19 +188,23 @@ def test_scheme_and_language_switch_live_without_losing_the_focus(
     target = shown.focus_item()
     name = shown.focus_name()
     for scheme in ("dark", "light"):
-        shown.find("schemeSwitch").activated.emit(scheme)
+        screen.handle("shell.nav.schemeSwitch").activated.emit(scheme)
         until(lambda scheme=scheme: shown.bridges.shell.scheme == scheme, what=scheme)
         shown.settle()
         assert shown.focus_item() == target, (state, scheme, name)
-    shown.find("languageSwitch").activated.emit("it")
+    screen.handle("shell.nav.languageSwitch").activated.emit("it")
     until(lambda: shown.bridges.language.language == "it", what="Italian")
     shown.settle()
     assert shown.focus_item() == target, (state, "it")
-    assert screen.prop("zeroButton", "text") == "Tutte le uscite a 0 V"
-    assert not screen.prop("benchStatus", "text").startswith(
-        ("Ready", "Not ready", "Opening")
+    assert (
+        screen.handle("header.zeroButton").property("text") == "Tutte le uscite a 0 V"
     )
-    shown.find("languageSwitch").activated.emit("en")
+    assert (
+        not screen.handle("header.status")
+        .property("text")
+        .startswith(("Ready", "Not ready", "Opening"))
+    )
+    screen.handle("shell.nav.languageSwitch").activated.emit("en")
     until(lambda: shown.bridges.language.language == "en", what="English")
     assert shown.focus_item() == target
     assert shown.warnings == []
@@ -213,25 +222,30 @@ def test_the_header_status_in_italian_has_real_plurals(bench_screen: Make) -> No
         ),
     )
     screen = ready(bench_screen, base)
-    assert screen.prop("benchStatus", "text").startswith(
-        "Not ready · 1 instrument not reachable"
+    assert (
+        screen.handle("header.status")
+        .property("text")
+        .startswith("Not ready · 1 instrument not reachable")
     )
     screen.show(two)
     assert (
-        screen.prop("benchStatus", "text") == "Not ready · 2 instruments not reachable"
+        screen.handle("header.status").property("text")
+        == "Not ready · 2 instruments not reachable"
     )
-    screen.find("languageSwitch").activated.emit("it")
+    screen.handle("shell.nav.languageSwitch").activated.emit("it")
     until(lambda: screen.shown.bridges.language.language == "it", what="Italian")
     screen.shown.settle()
     assert (
-        screen.prop("benchStatus", "text")
+        screen.handle("header.status").property("text")
         == "Non pronto · 2\xa0strumenti non raggiungibili"
     )
     screen.show(base)
-    assert screen.prop("benchStatus", "text").startswith(
-        "Non pronto · 1\xa0strumento non raggiungibile"
+    assert (
+        screen.handle("header.status")
+        .property("text")
+        .startswith("Non pronto · 1\xa0strumento non raggiungibile")
     )
-    assert "instrument(s)" not in screen.prop("benchStatus", "text")
+    assert "instrument(s)" not in screen.handle("header.status").property("text")
 
 
 @pytest.mark.parametrize("language", ["en", "it"])
@@ -239,16 +253,16 @@ def test_the_simulated_switch_lines_up_with_the_other_settings(
     bench_screen: Make, language: str
 ) -> None:
     screen = ready(bench_screen, bench_fake.view())
-    screen.find("languageSwitch").activated.emit(language)
+    screen.handle("shell.nav.languageSwitch").activated.emit(language)
     until(
         lambda: screen.shown.bridges.language.language == language, what="the language"
     )
     screen.ctrl(Qt.Key.Key_Comma)
-    screen.open_sheet("settingsSheet")
+    screen.open_at("shell.settings")
     screen.shown.settle()
 
     def right(name: str) -> float:
-        item = screen.find(name)
+        item = screen.handle(f"shell.settings.general.{name}")
         return item.mapRectToScene(QRectF(0, 0, item.width(), item.height())).right()
 
-    assert abs(right("settingsSimulated") - right("settingsAppearance")) <= 1
+    assert abs(right("simulated") - right("appearance")) <= 1

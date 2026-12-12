@@ -14,7 +14,6 @@ from PySide6.QtCore import Qt
 from tests.harness.bench import BenchScreen, Make, open_add, ready, searches
 from tests.harness.screen import accessible
 from tests.bridges_support import until
-from tests.harness.items import items_named
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
@@ -26,19 +25,20 @@ TOKEN = (
 
 
 def language(screen: BenchScreen, code: str) -> None:
-    screen.find("languageSwitch").activated.emit(code)
+    screen.handle("shell.nav.languageSwitch").activated.emit(code)
     until(lambda: screen.shown.bridges.language.language == code, what=code)
     screen.shown.settle()
 
 
 def live_line(screen: BenchScreen, role: str) -> str:
-    return screen.card(role).named_below("liveLine").property("text")
+    return screen.card(role).part("liveLine").property("text")
 
 
 def row_tags(screen: BenchScreen, index: int) -> list[str]:
     """The texts of the visible tags of the `index`-th found row (plain data, found just now)."""
-    row = screen.items("foundRow")[index]
-    return [t.property("text") for t in items_named(row.item(), "foundTag")]
+    row = screen.shown_in("popups.addSheet.found")[index]
+    tag = row.part("simulatedTag")
+    return [tag.property("text")] if tag.shown() else []
 
 
 # --- what a driver needs -----------------------------------------------------------------------------
@@ -46,11 +46,11 @@ def row_tags(screen: BenchScreen, index: int) -> list[str]:
 
 def choose_driver(screen: BenchScreen, driver: str) -> None:
     """Choose `driver` in the sheet's box with the keyboard, as a user does (Down through the list)."""
-    box = screen.field(screen.one("driverChoice"))
+    box = screen.field(screen.visible("popups.addSheet.driverChoice"))
     screen.focus_on(box)
 
     def chosen() -> Any:
-        return screen.find("addInstrumentSheet").property("driver")
+        return screen.handle("popups.addSheet").property("driver")
 
     for key in (Qt.Key.Key_Down, Qt.Key.Key_Up):  # down the list, then back up it
         for _ in range(len(screen.bench.drivers)):
@@ -66,14 +66,19 @@ def test_a_driver_chosen_in_the_add_sheet_says_what_it_needs(
     screen = ready(bench_screen, bench_fake.needs_view())
     sheet = open_add(screen)
     assert sheet.property("driver") == "visa-raw"
-    assert screen.prop("driverNeeds", "text") == f"Needs {NEED}"
+    assert (
+        screen.handle("popups.addSheet.driverNeeds").property("text") == f"Needs {NEED}"
+    )
     choose_driver(screen, "sim-source-meter")  # a driver that needs nothing
     screen.shown.settle()
-    assert screen.items("driverNeeds") == []
+    assert not screen.handle("popups.addSheet.driverNeeds").shown()
     choose_driver(screen, "visa-raw")
     screen.shown.settle()
     language(screen, "it")
-    assert screen.prop("driverNeeds", "text") == f"Richiede {NEED}"
+    assert (
+        screen.handle("popups.addSheet.driverNeeds").property("text")
+        == f"Richiede {NEED}"
+    )
     assert screen.shown.warnings == []
 
 
@@ -117,7 +122,7 @@ def test_a_preparing_driver_shows_the_elapsed_time_and_the_timer_runs_only_then(
     now = [1000.0]
     screen = ready(bench_screen, bench_fake.preparing_view(), clock=lambda: now[0])
     card = screen.instrument("smu1")
-    timer = screen.find("preparingTimer")
+    timer = screen.handle("preparingTimer")
     assert timer.property("running") is True
     assert card.property("statusText") == "Preparing (first time only) · 0:00"
     now[0] = 1042.0
@@ -170,7 +175,7 @@ def test_look_again_reads_the_plugin_folders_again(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.nodriver_view(), simulated=False)
     assert len(screen.fake.made) == 1
     first = screen.live
-    screen.shown.click(screen.one("refreshButton"))
+    screen.shown.click(screen.handle("banners.refreshButton"))
     until(
         lambda: len(screen.fake.made) == 2 and screen.bench.active, what="a new bench"
     )
@@ -181,11 +186,11 @@ def test_look_again_reads_the_plugin_folders_again(bench_screen: Make) -> None:
 
 def test_look_again_is_there_only_when_there_is_no_driver(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.empty_view())
-    assert screen.items("refreshButton") == []
+    assert not screen.handle("banners.refreshButton").shown()
     screen.show(bench_fake.nodriver_view())
-    assert len(screen.items("refreshButton")) == 1
+    assert screen.handle("banners.refreshButton").shown()
     language(screen, "it")
-    assert screen.prop("refreshButton", "text") == "Aggiorna"
+    assert screen.handle("banners.refreshButton").property("text") == "Aggiorna"
 
 
 COMMANDS = [
@@ -200,7 +205,7 @@ COMMANDS = [
 def run_command(screen: BenchScreen, title: str) -> None:
     """Run a command of the finder as a person does: open it, type the title, Enter."""
     screen.ctrl(Qt.Key.Key_F)
-    screen.open_sheet("finder")
+    screen.open_at("shell.finder")
     screen.shown.type(title)
     screen.shown.settle()
     screen.key(Qt.Key.Key_Return)
@@ -225,9 +230,9 @@ def test_the_finder_commands_that_act_on_the_instruments_reach_the_bench(
 
 def test_the_finder_command_add_instrument_opens_the_sheet(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.attention_view())
-    assert screen.find("addInstrumentSheet").property("opened") is False
+    assert screen.handle("popups.addSheet").property("opened") is False
     run_command(screen, "Add instrument")
-    screen.open_sheet("addInstrumentSheet")
+    screen.open_at("popups.addSheet")
     assert screen.shown.warnings == []
 
 
@@ -237,7 +242,7 @@ def test_the_finder_command_search_opens_the_sheet_and_searches(
     screen = ready(bench_screen, bench_fake.attention_view())
     assert searches(screen) == 0
     run_command(screen, "Search for instruments")
-    screen.open_sheet("addInstrumentSheet")
+    screen.open_at("popups.addSheet")
     until(lambda: searches(screen) >= 1, what="the search")
 
 
@@ -311,12 +316,12 @@ def test_a_walking_channel_says_where_it_goes_not_set_to(bench_screen: Make) -> 
 
 def test_the_zero_button_follows_the_bridge(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    assert screen.prop("zeroButton", "enabled") is True
+    assert screen.handle("header.zeroButton").property("enabled") is True
     base = bench_fake.view()
     gone = replace(base.instruments[0], state="not reachable", channels=())
     screen.show(replace(base, instruments=(gone,), ready=False, next="connect"))
     assert screen.shown.bridges.bench.canZero is False
-    assert screen.prop("zeroButton", "enabled") is False
+    assert screen.handle("header.zeroButton").property("enabled") is False
 
 
 # --- the Simulated tag everywhere ------------------------------------------------------------------
@@ -363,14 +368,14 @@ def test_the_found_rows_and_the_driver_choices_of_the_add_sheet_carry_the_tag(
     screen = ready(bench_screen, view)
     open_add(screen)
     assert [row_tags(screen, i) for i in range(2)] == [["Simulated"], []]
-    model = screen.find("driverChoice").property("model").toVariant()
+    model = screen.handle("popups.addSheet.driverChoice").property("model").toVariant()
     assert [m["text"] for m in model] == [
         "Simulated source meter · Simulated",
         "VISA instrument",
     ]
     language(screen, "it")
     assert row_tags(screen, 0) == ["Simulato"]
-    model = screen.find("driverChoice").property("model").toVariant()
+    model = screen.handle("popups.addSheet.driverChoice").property("model").toVariant()
     assert model[0]["text"] == "Simulated source meter · Simulato"
 
 
@@ -409,7 +414,7 @@ def test_incomplete_limits_show_the_amber_tag_and_offer_to_work_without_them(
     assert gate.property("tag") == "Limits incomplete"
     assert gate.property("tagTone") == "warning"
     assert drain.property("tag") == "Limits set"
-    buttons = [b for b in screen.items("warnButton")]
+    buttons = [b for b in screen.each("warnButton")]
     assert [b.property("text") for b in buttons] == ["Work without limits…"]
     assert gate.contains(buttons[0])
     fields = screen.limits("gate")
@@ -418,9 +423,12 @@ def test_incomplete_limits_show_the_amber_tag_and_offer_to_work_without_them(
         True,
         True,
     ]  # the missing ones are marked
-    assert screen.prop("benchStatus", "text") == "Not ready · gate: limits incomplete"
+    assert (
+        screen.handle("header.status").property("text")
+        == "Not ready · gate: limits incomplete"
+    )
     screen.shown.click(buttons[0])
-    screen.open_sheet("noLimitsDialog")
+    screen.open_at("popups.warning")
     assert ("warn", "gate") in screen.live.calls
     language(screen, "it")
     assert screen.card("gate").property("tag") == "Limiti incompleti"
@@ -433,7 +441,7 @@ def test_incomplete_limits_show_the_amber_tag_and_offer_to_work_without_them(
 def hint_boxes(screen: BenchScreen) -> list[tuple[float, float]]:
     """(left, right) of each hint of the status line, left to right."""
     boxes = []
-    for item in screen.items("statusHint"):
+    for item in screen.shown_in("shell.statusLine.hintViews"):
         point = item.mapToScene(item.boundingRect().topLeft())
         boxes.append((point.x(), point.x() + item.width()))
     return sorted(boxes)
@@ -452,9 +460,9 @@ def check_packed(screen: BenchScreen, where: str) -> None:
     assert abs(boxes[0][0] - TOKEN) <= 1, (where, boxes)
     gaps = [b[0] - a[1] for a, b in zip(boxes, boxes[1:], strict=False)]
     assert all(abs(gap - TOKEN) <= 1 for gap in gaps), (where, gaps, boxes)
-    entries = screen.items("statusEntries")
-    if entries:  # the right side stays right-aligned
-        right = entries[0].mapToScene(entries[0].boundingRect().topRight()).x()
+    entries = screen.handle("shell.statusLine.entryBox")
+    if entries.shown():  # the right side stays right-aligned
+        right = entries.item().mapToScene(entries.item().boundingRect().topRight()).x()
         assert abs(right - (screen.shown.window.width() - TOKEN)) <= 1, (where, right)
         assert right >= boxes[-1][1] + TOKEN - 1, (where, "the hints reach the entries")
 
@@ -472,11 +480,11 @@ def test_the_hints_are_packed_at_the_left_a_token_apart_in_every_state_and_langu
     screen = ready(bench_screen, bench_fake.STATES[state]())
     language(screen, code)
     check_packed(screen, f"{state} {code} none")
-    grids = screen.items("instrumentGrid")
-    if grids:
-        screen.focus_on(grids[0])
+    grid = screen.handle("grid")
+    if grid.shown():
+        screen.focus_on(grid.item())
         check_packed(screen, f"{state} {code} grid")
-    boxes = screen.items("channelChoice")
+    boxes = screen.each("choice")
     if boxes:
         screen.focus_on(screen.field(boxes[0]))
         check_packed(screen, f"{state} {code} card")
@@ -490,7 +498,7 @@ def test_the_gap_between_two_hints_is_the_same_in_both_languages(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    screen.focus_on(screen.one("instrumentGrid"))
+    screen.focus_on(screen.handle("instruments.grid"))
     gaps = {}
     for code in ("en", "it"):
         language(screen, code)

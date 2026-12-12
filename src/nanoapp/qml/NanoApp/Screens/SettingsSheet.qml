@@ -11,6 +11,8 @@ AppDialog {
     id: root
     objectName: "settingsSheet"
 
+    readonly property alias general: general
+
     // A refusal or a failure of the data folder, as a sentence.
     property string message
     // The page shown: "general", "data", "plugins", "doctor" or "updates".

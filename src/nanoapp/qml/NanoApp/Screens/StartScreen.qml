@@ -23,6 +23,7 @@ FocusScope {
     readonly property bool nothingFound: !root.welcome && !root.noProjects && root.rows.length === 0
     readonly property bool showGrid: !root.welcome && !root.noProjects && root.rows.length > 0
     readonly property alias grid: grid
+    readonly property alias startMessage: startMessage
     readonly property alias findField: find
     readonly property var current: root.rows[grid.currentIndex]
     // The project the selection follows by name, so that a refresh does not move it.
@@ -269,6 +270,7 @@ FocusScope {
             Layout.bottomMargin: Theme.space3
         }
         AppMessage {
+            id: startMessage
             objectName: "startMessage"
             visible: root.message !== ""
             tone: "error"

@@ -18,6 +18,7 @@ AppStatusLine {
     property string noticeProject
 
     objectName: "statusLine"
+    readonly property Item entryBox: statusEntries
     readonly property var entries: BenchWords.statusTexts(Bench.statusItems, Bench.roles, Bench.notSafe)
     readonly property bool entriesShown: statusLine.win.inProject && entries.length > 0
     trailingShown: entriesShown || statusLine.notice !== ""

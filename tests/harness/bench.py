@@ -16,7 +16,7 @@ from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 from tests.bridges_support import FakeFactory, FakeLive, until
 from tests.conftest import ShownApp
-from tests.harness.items import Handle
+from tests.harness.items import Handle, position
 from tests.harness.screen import Screen
 
 pytest_plugins = ("tests.bridges_support",)
@@ -89,25 +89,122 @@ class BenchScreen(Screen):
         if until_ is not None:
             self.wait(until_, what, timeout=30_000)
 
-    def _card(self, kind: str, key: str, value: str, what: str) -> Handle:
-        """One card `kind` whose `key` is `value`; the card may still be on its way, so wait."""
-        card = Handle.named(self.root, kind, 0, (key, value), unique=True)
-        self.wait(card.exists, f"no card {what!r}", timeout=30_000)
+    def card(self, role: str) -> Handle:
+        """The role card titled `role`; it may still be on its way, so wait."""
+        card = self.handle("roles.roleCards").where(title=role)
+        self.wait(card.exists, f"no card {role!r}", timeout=30_000)
         return card
 
-    def card(self, role: str) -> Handle:
-        return self._card("channelCard", "title", role, role)
-
     def instrument(self, name: str) -> Handle:
-        return self._card("instrumentCard", "name", name, name)
+        """The instrument card called `name`; it may still be on its way, so wait."""
+        card = self.handle("instruments.cards").where(name=name)
+        self.wait(card.exists, f"no card {name!r}", timeout=30_000)
+        return card
 
     def limits(self, role: str) -> list[Handle]:
-        """The limit fields of the role's card, left to right."""
-        return self.items("limitField", ("role", role))
+        """The limit fields of the role's card (or list members), left to right."""
+        return [h for h in self.each("limitField") if h.property("role") == role]
+
+    # The parts a test reads on every card, list member and instrument row at once: the
+    # names are the properties the QML declares, the same on a card and on a member.
+    def _holders(self) -> list[Handle]:
+        found = self.handle("roles.roleCards").all()
+        for block in self.handle("roles.listBlocks").all():
+            found += block.part("members").all()
+        return found
+
+    def each(self, part: str) -> list[Handle]:
+        """The shown `part` of every role card and list member that has it, top to bottom;
+        `limitField` is the delegates of the `limits` view (`limitRow` on a member)."""
+        found = []
+        for holder in self._holders():
+            if part == "limitField":
+                view = holder.part("limits")
+                if not view.exists():
+                    view = holder.part("limitRow")
+                found += [h for h in view.all() if h.shown()]
+            elif holder.part(part).shown():
+                found.append(holder.part(part))
+        return sorted(found, key=lambda h: position(h.item()))
+
+    def shown_in(self, view: str) -> list[Handle]:
+        """The shown delegates of the view at `view` (see `Screen.handle`), in model order."""
+        return [h for h in self.handle(view).all() if h.shown()]
+
+    def in_run_lines(self) -> list[Handle]:
+        """The "in a run" badge of every shown role card and list block."""
+        found = []
+        for view in ("roles.roleCards", "roles.listBlocks"):
+            found += [h.part("badgeTag") for h in self.shown_in(view)]
+        return [h for h in found if h.shown()]
+
+    def row_parts(self, part: str) -> list[Handle]:
+        """The shown `part` of every channel row (`nameLabel`, `kindsLabel`, `roleLabel`,
+        `readingLabel`, `readingTip`, `zeroKept`), top to bottom."""
+        return [h.part(part) for h in self.rows() if h.part(part).shown()]
+
+    def instrument_cards(self) -> list[Handle]:
+        return [h for h in self.handle("instruments.cards").all() if h.shown()]
+
+    def list_block(self) -> Handle:
+        """The one shown list block (a role that takes a list of channels)."""
+        (block,) = self.shown_in("roles.listBlocks")
+        return block
+
+    def block_parts(self, part: str) -> list[Handle]:
+        """The shown `part` of each list block (`usedBy`, `shortLine`, `emptyLine`)."""
+        return [
+            h.part(part)
+            for h in self.shown_in("roles.listBlocks")
+            if h.part(part).shown()
+        ]
+
+    def shown_at(self, path: str) -> list[Handle]:
+        """The handle at `path` when it is shown, else nothing: for a line that comes
+        and goes (the message, the roles' need)."""
+        found = self.handle(path)
+        return [found] if found.shown() else []
+
+    def row_readings(self, kept: bool) -> list[Handle]:
+        """The shown reading line of each channel row that does (`kept`) or does not
+        hold a kept value."""
+        return self._reading_lines(self.rows(), "readingLabel", kept)
+
+    def member_readings(self, kept: bool) -> list[Handle]:
+        """The same for each list member's reading."""
+        members = [h for h in self._holders() if h.part("memberReading").exists()]
+        return self._reading_lines(members, "memberReading", kept)
+
+    @staticmethod
+    def _reading_lines(holders: list[Handle], part: str, kept: bool) -> list[Handle]:
+        """The shown `part` of each holder that does (`kept`) or does not hold a kept
+        value."""
+        return [
+            h.part(part)
+            for h in holders
+            if bool(h.property("holdsKept")) == kept and h.part(part).shown()
+        ]
+
+    def instrument_tags(self) -> list[Handle]:
+        """The "in a run" tag of every shown instrument card."""
+        return [
+            h.part("inRunTag")
+            for h in self.instrument_cards()
+            if h.part("inRunTag").shown()
+        ]
+
+    def rows(self) -> list[Handle]:
+        """The shown channel rows of every instrument card, top to bottom."""
+        found = []
+        for card in self.instrument_cards():
+            lines = card.part("rowsItem.lines")
+            if lines.exists():
+                found += [h for h in lines.all() if h.shown()]
+        return found
 
     def entries(self) -> list[tuple[str, str]]:
         """The right side of the status line: (status, text)."""
-        found = self.find("statusLine").property("entries").toVariant()
+        found = self.handle("shell.statusLine").property("entries").toVariant()
         return [(e["status"], e["text"]) for e in found]
 
     def to_overview(self) -> None:
@@ -126,6 +223,11 @@ class BenchScreen(Screen):
 Make = Callable[..., BenchScreen]
 
 
+def texts(handles: list[Handle]) -> list[str]:
+    """The `text` of each handle."""
+    return [h.property("text") for h in handles]
+
+
 def ready(make: Make, view: Any = None, **kwargs: Any) -> BenchScreen:
     """A screen on `view` (the ready bench when None), once the bench is open and settled."""
     screen = make(view if view is not None else bench_fake.view(), **kwargs)
@@ -142,7 +244,7 @@ def searches(screen: BenchScreen) -> int:
 def open_add(screen: BenchScreen) -> Handle:
     """Open the add-instrument sheet by its shortcut."""
     screen.ctrl(Qt.Key.Key_I)
-    return screen.open_sheet("addInstrumentSheet")
+    return screen.open_at("popups.addSheet")
 
 
 @pytest.fixture
@@ -170,7 +272,7 @@ def bench_screen(
         enter(shown, project, person)
         screen = BenchScreen(shown, fake)
         screen.wait(
-            lambda: screen.find("benchScreen").property("visible"),
+            lambda: screen.handle("").property("visible"),
             "the bench screen",
             timeout=30_000,
         )

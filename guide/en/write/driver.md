@@ -133,8 +133,8 @@ Every attribute is optional except `methods`:
 - `limits` and `limit_units`: the safety limits the kind understands and the unit of each, so the bench
   can draw the limits form.
 - `setting`: what can be set by hand, as `(name, unit, method)`; the bench shows a field for it.
-- `at_end`: the endings a run may give the channel, the first being the default: `"zero"`, `"keep"` or
-  both. Default `("zero",)`. See [Roles and settings](roles.md#endings).
+- `at_end`: the values a run may give the channel, the first being the default: `"zero"`, `"keep"` or
+  both. Default `("zero",)`. See [Roles and settings](roles.md#at-end).
 
 A kind with a `setting` also describes its safe state as data:
 
@@ -148,7 +148,7 @@ A kind with a `setting` also describes its safe state as data:
 
 The safe state is data so that the experiment cannot weaken it: it cannot change what the kind says.
 
-A kind that only reads is much shorter. The lock-in's lists its readings and allows only the ending
+A kind that only reads is much shorter. The lock-in's lists its readings and allows only the value
 `"keep"`:
 
 ```python
@@ -187,7 +187,7 @@ The app matches by name and by the methods the experiment names:
 
 - A driver plays the role if it has a kind of that name on the channel and every method the copy lists.
 - If a method is missing, the driver does not play the kind, and the form says which method is missing.
-- Limits, endings and the walk come from the driver's own kind, never from the copy; the experiment
+- Limits, `at_end` and the walk come from the driver's own kind, never from the copy; the experiment
   cannot weaken them.
 
 Name, label and the methods called are enough in a copy.

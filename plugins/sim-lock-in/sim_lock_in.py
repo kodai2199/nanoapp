@@ -5,7 +5,7 @@ oscillator), four DC outputs (``aux1`` to ``aux4``) and four voltmeter inputs (`
 ``in4``). Each channel plays its own kinds: ``ref`` is a ``LockIn`` and a
 ``FrequencySource`` at once, ``aux1``..``aux4`` are ``DCSource`` and ``in1``..``in4`` are
 ``Voltmeter``. The four kinds are declared here, with the methods an experiment calls and
-the limits and endings that go with them; an experiment in another plugin declares its own
+the limits and at_end values that go with them; an experiment in another plugin declares its own
 copy of the ones it uses, by name.
 
 The model is simple and the same for a seed (``SIM830::<n>`` seeds from ``n``), with a

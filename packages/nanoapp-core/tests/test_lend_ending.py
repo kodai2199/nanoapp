@@ -1,24 +1,23 @@
-"""Lending, settled after review: what a loan must never leave undone, and what the bench
-believes of the outputs when it ends. Real workers on file meters; events, not sleeps."""
+"""Lending, how a loan ends: it never leaves anything undone, the bench believes only
+the outputs it ends, and each ending is recorded once. Real workers on file
+meters; events, not sleeps. Races are held on a seam (`Loans._record_end`),
+never won by luck."""
 
 from __future__ import annotations
 
 import threading
-import time
-
 import pytest
 from nanoapp_core.errors import BenchRefused, Refused
 from nanoapp_core.instruments import Instruments
 from nanoapp_core.live.loans import Loans
 from nanoapp_core.runstate import RunResult, RunState
-
 from core_support import live as support
 from core_support.lend import BOTH, bench_rig, connected, refusal, until
 from core_support.lend_run import back_to_normal, end_driver_killed, two_rig
 from core_support.live import WAIT
 from core_support.runner import SLOW, exp, linux_only
-
 from core_support.loans import NOT_SAFE, notice, tell
+
 
 pytestmark = pytest.mark.usefixtures("short_waits")
 
@@ -358,63 +357,6 @@ def test_a_failure_while_resuming_still_releases_the_holds(
     assert not rig.view().lent
 
 
-def test_two_give_backs_at_once_end_it_once(
-    make_rig, tmp_path, monkeypatch, loan_holds
-):
-    rig = bench_rig(make_rig, tmp_path)
-    loan = rig.live.lend(BOTH)
-    loan.expect("r1")
-    noted = []
-    real = Loans._note_not_safe
-
-    def note(self, *args):
-        noted.append(args)
-        return real(self, *args)
-
-    monkeypatch.setattr(Loans, "_note_not_safe", note)
-    barrier = threading.Barrier(2)
-
-    def give():
-        barrier.wait(WAIT)
-        loan.give_back(NOT_SAFE)
-
-    threads = [threading.Thread(target=give) for _ in range(2)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(WAIT)
-    assert len(noted) == 1
-    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
-    assert not rig.view().lent
-
-
-def test_a_give_back_racing_close_lets_close_through_once_it_ends(
-    make_rig, tmp_path, loan_holds
-):
-    rig = bench_rig(make_rig, tmp_path)
-    loan = rig.live.lend(BOTH)
-    loan.expect("r1")
-    gate = threading.Event()
-
-    def give():
-        gate.wait(WAIT)
-        loan.give_back(None)
-
-    thread = threading.Thread(target=give)
-    thread.start()
-    gate.set()
-    result = None
-    deadline = time.monotonic() + WAIT
-    while result is None:
-        try:
-            result = rig.live.close(timeout=30.0)
-        except BenchRefused as error:
-            assert error.code == "in-run" and time.monotonic() < deadline
-            time.sleep(0.005)
-    thread.join(WAIT)
-    assert isinstance(result, tuple) and loan_holds.count(("release", ["m"])) == 1
-
-
 # 4. a result that is not there, and instruments not known to be safe
 
 
@@ -682,3 +624,145 @@ def test_a_not_safe_role_blocks_detach_pause_and_bind_until_zero(make_rig, tmp_p
     rig.live.zero()
     rig.wait_until(lambda v: v.zero.state == "idle" and not v.zero.not_safe)
     rig.live.bind("gate", None)  # the zero reached it: free again
+
+
+class Seam:
+    """Holds the first call of `Loans._record_end` until `release` is set."""
+
+    def __init__(self, monkeypatch):
+        self.inside, self.release = threading.Event(), threading.Event()
+        self.calls = []
+        real = Loans._record_end
+        seam = self
+
+        def record(bench, loan, result, unknown, reclaimed):
+            seam.calls.append((result, reclaimed))
+            if len(seam.calls) == 1:
+                seam.inside.set()
+                assert seam.release.wait(WAIT)
+            return real(bench, loan, result, unknown, reclaimed)
+
+        monkeypatch.setattr(Loans, "_record_end", record)
+
+
+def test_a_notice_of_a_run_the_loan_does_not_expect_is_ignored(make_rig, tmp_path):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    tell(rig, notice(run="r1", set={"voltage": 5.0}))  # nobody named a run yet
+    assert rig.role("gate").output is None
+    loan.expect("r1")
+    tell(rig, notice(run="r-other", set={"voltage": 9.0}, read={"voltage": 9.0}))
+    assert rig.role("gate").output is None  # a forged, or a late, run
+    tell(rig, notice(run="r1", set={"voltage": 1.0}))
+    assert rig.role("gate").output == 1.0
+    tell(rig, notice(run="r-other", set={"voltage": 9.0}))
+    assert rig.role("gate").output == 1.0
+    loan.give_back(None)
+
+
+def test_the_first_run_named_stays_the_run_of_the_loan(make_rig, tmp_path):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    loan.expect("r1")
+    loan.expect("r2")  # a later name changes nothing
+    tell(rig, notice(run="r2", set={"voltage": 9.0}))
+    assert rig.role("gate").output is None
+    tell(rig, notice(run="r1", set={"voltage": 2.0}))
+    assert rig.role("gate").output == 2.0
+    loan.give_back(None)
+
+
+def test_nothing_is_expected_or_taken_after_the_loan_ended(make_rig, tmp_path):
+    rig = bench_rig(make_rig, tmp_path)
+    for end in ("give_back", "reclaim"):
+        loan = rig.live.lend(BOTH)
+        loan.expect("r1")
+        if end == "give_back":
+            loan.give_back(None)
+        else:
+            assert rig.live.reclaim("gone") is True
+        loan.expect("r1")  # harmless
+        rig.live.zero()  # the loan ended with no result: lent again only once at zero
+        rig.wait_until(lambda v: v.zero.state == "idle" and not v.zero.not_safe)
+        again = rig.live.lend(BOTH)  # the next loan has its own expectation
+        tell(rig, notice(run="r1", set={"voltage": 4.0}))
+        assert rig.role("gate").output == 0.0  # the zero's, not the 4 V
+        again.give_back(None)
+
+
+def test_a_give_back_that_won_the_race_is_not_a_reclaim(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    seam = Seam(monkeypatch)
+    thread = threading.Thread(target=loan.give_back, args=(NOT_SAFE,))
+    thread.start()
+    assert seam.inside.wait(WAIT)  # give_back owns the ending, not yet recorded
+    assert rig.live.reclaim("too late") is False
+    seam.release.set()
+    thread.join(WAIT)
+    assert [reclaimed for _, reclaimed in seam.calls] == [None]  # one record: its
+    assert (
+        not rig.live._levels.has_lost_reasons()
+    )  # no "run that did not end" on a run that did
+    assert not rig.view().lent
+
+
+def test_a_reclaim_that_won_the_race_leaves_a_later_give_back_nothing(
+    make_rig, tmp_path, monkeypatch
+):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    seam = Seam(monkeypatch)
+    answers = []
+    thread = threading.Thread(
+        target=lambda: answers.append(rig.live.reclaim("it hung"))
+    )
+    thread.start()
+    assert seam.inside.wait(WAIT)
+    loan.give_back(None)  # returns at once: the reclaim owns the ending
+    seam.release.set()
+    thread.join(WAIT)
+    assert answers == [True]
+    assert [reclaimed for _, reclaimed in seam.calls] == ["it hung"]
+    assert not rig.view().lent
+
+
+def test_two_give_backs_end_it_once_even_when_the_first_is_slow(
+    make_rig, tmp_path, monkeypatch, loan_holds
+):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    seam = Seam(monkeypatch)
+    first = threading.Thread(target=loan.give_back, args=(NOT_SAFE,))
+    first.start()
+    assert seam.inside.wait(WAIT)
+    second = threading.Thread(target=loan.give_back, args=(NOT_SAFE,))
+    second.start()
+    second.join(WAIT)
+    assert not second.is_alive()  # it did not wait for, or repeat, the first
+    assert len(seam.calls) == 1
+    seam.release.set()
+    first.join(WAIT)
+    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert not rig.view().lent
+
+
+def test_a_close_meeting_a_give_back_in_the_middle_is_refused_then_goes_through(
+    make_rig, tmp_path, monkeypatch, loan_holds
+):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.lend(BOTH)
+    seam = Seam(monkeypatch)
+    thread = threading.Thread(target=loan.give_back, args=(None,))
+    thread.start()
+    assert seam.inside.wait(WAIT)
+    with pytest.raises(BenchRefused) as caught:
+        rig.live.close(timeout=30.0)  # the ending is half done: the loan is still out
+    assert caught.value.code == "in-run"
+    seam.release.set()
+    thread.join(WAIT)
+    result = rig.live.close(timeout=30.0)
+    assert isinstance(result, tuple)
+    assert loan_holds.count(("release", ["m"])) == 1

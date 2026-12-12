@@ -35,7 +35,7 @@ def test_the_banner_is_worded_again_when_the_language_changes(
     switch(screen, "it")
     assert (
         screen.handle("banners.messageBanner").property("text").startswith(italian[:20])
-    ), screen.prop("benchMessage", "text")
+    ), screen.handle("banners.messageBanner").property("text")
     assert english not in screen.handle("banners.messageBanner").property("text")
     switch(screen, "en")
     assert screen.handle("banners.messageBanner").property("text") == english

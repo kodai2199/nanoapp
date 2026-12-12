@@ -14,7 +14,6 @@ from PySide6.QtCore import Qt
 from tests.harness.bench import BenchScreen, Make, open_add, ready, searches
 from tests.harness.screen import accessible
 from tests.bridges_support import until
-from tests.harness.items import items_named
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
@@ -32,13 +31,14 @@ def language(screen: BenchScreen, code: str) -> None:
 
 
 def live_line(screen: BenchScreen, role: str) -> str:
-    return screen.card(role).named_below("liveLine").property("text")
+    return screen.card(role).part("liveLine").property("text")
 
 
 def row_tags(screen: BenchScreen, index: int) -> list[str]:
     """The texts of the visible tags of the `index`-th found row (plain data, found just now)."""
     row = screen.shown_in("popups.addSheet.found")[index]
-    return [t.property("text") for t in items_named(row.item(), "foundTag")]
+    tag = row.part("simulatedTag")
+    return [tag.property("text")] if tag.shown() else []
 
 
 # --- what a driver needs -----------------------------------------------------------------------------
@@ -66,14 +66,19 @@ def test_a_driver_chosen_in_the_add_sheet_says_what_it_needs(
     screen = ready(bench_screen, bench_fake.needs_view())
     sheet = open_add(screen)
     assert sheet.property("driver") == "visa-raw"
-    assert screen.prop("driverNeeds", "text") == f"Needs {NEED}"
+    assert (
+        screen.handle("popups.addSheet.driverNeeds").property("text") == f"Needs {NEED}"
+    )
     choose_driver(screen, "sim-source-meter")  # a driver that needs nothing
     screen.shown.settle()
-    assert screen.items("driverNeeds") == []
+    assert not screen.handle("popups.addSheet.driverNeeds").shown()
     choose_driver(screen, "visa-raw")
     screen.shown.settle()
     language(screen, "it")
-    assert screen.prop("driverNeeds", "text") == f"Richiede {NEED}"
+    assert (
+        screen.handle("popups.addSheet.driverNeeds").property("text")
+        == f"Richiede {NEED}"
+    )
     assert screen.shown.warnings == []
 
 
@@ -117,7 +122,7 @@ def test_a_preparing_driver_shows_the_elapsed_time_and_the_timer_runs_only_then(
     now = [1000.0]
     screen = ready(bench_screen, bench_fake.preparing_view(), clock=lambda: now[0])
     card = screen.instrument("smu1")
-    timer = screen.find("preparingTimer")
+    timer = screen.handle("preparingTimer")
     assert timer.property("running") is True
     assert card.property("statusText") == "Preparing (first time only) · 0:00"
     now[0] = 1042.0
@@ -200,7 +205,7 @@ COMMANDS = [
 def run_command(screen: BenchScreen, title: str) -> None:
     """Run a command of the finder as a person does: open it, type the title, Enter."""
     screen.ctrl(Qt.Key.Key_F)
-    screen.open_sheet("finder")
+    screen.open_at("shell.finder")
     screen.shown.type(title)
     screen.shown.settle()
     screen.key(Qt.Key.Key_Return)
@@ -455,9 +460,9 @@ def check_packed(screen: BenchScreen, where: str) -> None:
     assert abs(boxes[0][0] - TOKEN) <= 1, (where, boxes)
     gaps = [b[0] - a[1] for a, b in zip(boxes, boxes[1:], strict=False)]
     assert all(abs(gap - TOKEN) <= 1 for gap in gaps), (where, gaps, boxes)
-    entries = screen.items("statusEntries")
-    if entries:  # the right side stays right-aligned
-        right = entries[0].mapToScene(entries[0].boundingRect().topRight()).x()
+    entries = screen.handle("shell.statusLine.entryBox")
+    if entries.shown():  # the right side stays right-aligned
+        right = entries.item().mapToScene(entries.item().boundingRect().topRight()).x()
         assert abs(right - (screen.shown.window.width() - TOKEN)) <= 1, (where, right)
         assert right >= boxes[-1][1] + TOKEN - 1, (where, "the hints reach the entries")
 
@@ -475,9 +480,9 @@ def test_the_hints_are_packed_at_the_left_a_token_apart_in_every_state_and_langu
     screen = ready(bench_screen, bench_fake.STATES[state]())
     language(screen, code)
     check_packed(screen, f"{state} {code} none")
-    grids = screen.items("instrumentGrid")
-    if grids:
-        screen.focus_on(grids[0])
+    grid = screen.handle("grid")
+    if grid.shown():
+        screen.focus_on(grid.item())
         check_packed(screen, f"{state} {code} grid")
     boxes = screen.each("choice")
     if boxes:

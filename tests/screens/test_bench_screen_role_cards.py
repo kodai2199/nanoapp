@@ -12,14 +12,9 @@ from nanoapp_core.live.views import NotSafe, ZeroView
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 
 from tools.fakes import bench as fake
-from tests.harness.bench import BenchScreen, Make, ready
-from tests.harness.items import items_named
+from tests.harness.bench import BenchScreen, Make, ready, texts
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
-
-
-def texts(screen: BenchScreen, name: str) -> list[str]:
-    return [h.property("text") for h in screen.parts(name)]
 
 
 def resize(screen: BenchScreen, width: int) -> None:
@@ -45,8 +40,8 @@ def test_c1_the_lock_in_card_names_its_readings_and_scales_them(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, unlabelled())
-    card = screen.card("Lock-in").item()
-    shown = items_named(card, "reading")
+    card = screen.card("Lock-in")
+    shown = [h for h in card.part("readings").all() if h.shown()]
     assert [i.property("label") for i in shown] == ["x", "y", "r", "phase"]
     assert [(i.property("value"), i.property("unit")) for i in shown] == [
         ("1.20", "mV"),
@@ -58,19 +53,19 @@ def test_c1_the_lock_in_card_names_its_readings_and_scales_them(
 
 def test_c1_a_card_with_a_setting_keeps_set_and_measured(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    card = screen.card("gate").item()
-    labels = [i.property("label") for i in items_named(card, "reading")]
+    card = screen.card("gate")
+    labels = [h.property("label") for h in card.part("readings").all() if h.shown()]
     assert labels == ["set", "measured"]
 
 
 def test_c1_a_channel_with_nothing_to_set_has_no_set_row(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
     card = screen.card("Lock-in")
-    assert not card.named_below("setField", visible=False).property("visible")
-    assert not card.named_below("setButton", visible=False).property("visible")
+    assert not card.part("setField").property("visible")
+    assert not card.part("setButton").property("visible")
     # a channel that can be set keeps its row
     gate = ready(bench_screen, project="p2").card("gate")
-    assert gate.named_below("setField").property("visible")
+    assert gate.part("setField").property("visible")
 
 
 # C2: the kind line and the names of limits
@@ -80,9 +75,9 @@ def test_c2_the_kind_line_is_left_out_when_it_repeats_the_title(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    assert texts(screen, "kindLine") == []
+    assert texts(screen.each("kindLine")) == []
     other = ready(bench_screen, fake.view(), project="p2")
-    assert texts(other, "kindLine") == ["SourceMeter", "SourceMeter"]
+    assert texts(other.each("kindLine")) == ["SourceMeter", "SourceMeter"]
 
 
 def test_c2_a_limit_with_no_label_reads_as_a_name(bench_screen: Make) -> None:
@@ -130,14 +125,15 @@ def test_c3_taking_a_member_off_does_not_hand_its_editor_on(bench_screen: Make) 
     )
     screen.show(only, lambda: len(screen.each("memberChannel")) == 1, "one member")
     assert screen.limits("sources[0]") == []
-    assert texts(screen, "editLimits") == ["Edit limits"]
+    assert texts(screen.each("editLimits")) == ["Edit limits"]
 
 
 # C4: the channel rows do not rebuild their hidden labels at each reading
 
 
 def _fit_labels(screen: BenchScreen) -> list[Any]:
-    return items_named(screen.root(), "readingFit", visible=False)
+    """The hidden labels each channel row measures its readings with."""
+    return [h for row in screen.rows() for h in row.part("fitLabels").all()]
 
 
 def test_c4_a_new_reading_rebuilds_nothing(bench_screen: Make) -> None:
@@ -183,13 +179,10 @@ def test_c5_long_kind_labels_elide_and_never_reach_the_reading(
     (card,) = screen.instrument_cards()
     checked = 0
     for row in screen.rows():
-        kinds = row.named_below("channelKinds")
-        for name in ("channelReading", "keptLine"):
-            if not items_named(row.item(), name):
-                continue
-            reading = row.named_below(name)
-            assert kinds.rect_in(card).right() <= reading.rect_in(card).left() + 0.5
-            checked += 1
+        kinds = row.part("kindsLabel")
+        reading = row.part("readingLabel")
+        assert kinds.rect_in(card).right() <= reading.rect_in(card).left() + 0.5
+        checked += 1
         assert kinds.item().width() < kinds.item().implicitWidth()  # elided
     assert checked >= 2
 
@@ -202,7 +195,7 @@ def test_c6_the_add_tile_after_a_full_width_card_is_full_width_and_short(
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
     (card,) = screen.instrument_cards()
-    (tile,) = screen.items("addInstrumentCard")
+    tile = screen.visible("instruments.tile")
     assert card.property("fullWidth") is True
     assert abs(tile.item().width() - card.item().width()) < 1
     assert tile.item().height() < card.item().height() / 3
@@ -213,7 +206,7 @@ def test_c6_the_add_tile_after_half_width_cards_stays_a_card(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, fake.view())
-    (tile,) = screen.items("addInstrumentCard")
+    tile = screen.visible("instruments.tile")
     card = screen.instrument_cards()[0]
     assert abs(tile.item().height() - card.item().height()) < 1
 
@@ -229,7 +222,7 @@ def test_c8_a_list_below_its_minimum_is_not_ready_and_the_action_agrees(
     assert status.startswith("Not ready") and "Sources" in status
     assert screen.handle("header.mainButton").property("text") == "Choose channel"
     ok = ready(bench_screen, fake.lists_view(), project="p2")
-    assert ok.prop("benchStatus", "text").startswith("Ready")
+    assert ok.handle("header.status").property("text").startswith("Ready")
 
 
 # C9: list roles come in the order they were declared
@@ -254,16 +247,16 @@ def test_c9_the_lists_keep_their_declaration_order(bench_screen: Make) -> None:
 
 def test_c10_the_toggle_says_what_it_does(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    assert texts(screen, "editLimits") == ["Edit limits", "Edit limits"]
+    assert texts(screen.each("editLimits")) == ["Edit limits", "Edit limits"]
     screen.shown.click(screen.each("editLimits")[0])
-    screen.wait(lambda: texts(screen, "editLimits")[0] == "Done", "Done")
+    screen.wait(lambda: texts(screen.each("editLimits"))[0] == "Done", "Done")
 
 
 def test_c10_the_readings_of_all_rows_end_at_the_same_edge(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
     (card,) = screen.shown_in("roles.listBlocks")
-    kept = screen.parts("memberKept")
-    plain = screen.parts("memberReading")
+    kept = screen.member_readings(True)
+    plain = screen.member_readings(False)
     assert len(kept) == 1 and len(plain) == 1
     a = kept[0].rect_in(card)
     b = plain[0].rect_in(card)
@@ -287,7 +280,7 @@ def test_c11_cut_readings_say_how_many_are_left_and_the_tooltip_has_them_all(
         replace(base, roles=(replace(lockin, readings=many), *base.roles[1:])),
     )
     resize(screen, 960)
-    shown = texts(screen, "channelReading")[0]
+    shown = texts(screen.row_readings(False))[0]
     match = re.search(r" \+(\d+)$", shown)
     assert match, shown
     kept = shown[: match.start()].count(" · ") + 1
@@ -319,8 +312,9 @@ def test_b9_the_banner_names_a_list_role_by_its_declared_label(
     )
     screen = ready(bench_screen, stuck)
     screen.key(Qt.Key.Key_2)  # the other sections carry the banner
-    screen.wait(lambda: len(screen.items("notSafeBanner")) == 1, "the banner")
-    assert "Supply 1" in screen.prop("notSafeBanner", "text")
+    banner = screen.handle("shell.notSafeBanner")
+    screen.wait(banner.shown, "the banner")
+    assert "Supply 1" in banner.property("text")
 
 
 # A1 follow-up: a refused channel choice leaves the box on what the bench holds, and bound to it
@@ -332,7 +326,7 @@ def test_a1_a_refused_choice_keeps_the_box_following_the_bench(
     base = fake.view()
     screen = ready(bench_screen, base)
     card = screen.card("gate")
-    box = card.named_below("channelChoice")
+    box = card.part("choice")
     assert box.property("currentValue") == "smu1:a"
     # a channel another role holds, with no free one after it: refused, nothing is bound
     box.item().activated.emit("smu1:b")
@@ -343,9 +337,7 @@ def test_a1_a_refused_choice_keeps_the_box_following_the_bench(
     gate = base.roles[0]
     screen.show(
         replace(base, roles=(replace(gate, channel=None), *base.roles[1:])),
-        lambda: (
-            card.named_below("channelChoice").property("currentValue") in (None, "")
-        ),
+        lambda: card.part("choice").property("currentValue") in (None, ""),
         "the box follows the bench",
     )
 

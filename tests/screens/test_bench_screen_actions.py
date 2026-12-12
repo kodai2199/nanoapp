@@ -107,7 +107,7 @@ def test_a_refused_value_shows_in_the_set_to_field_and_esc_restores(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    gate_set = screen.card("gate").named_below("setField")
+    gate_set = screen.card("gate").part("setField")
     screen.live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
     screen.type_into(gate_set, "30")
     screen.key(Qt.Key.Key_Return)
@@ -128,7 +128,7 @@ def test_esc_in_set_to_restores_what_was_there_before_the_edit_and_a_second_esc_
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    gate_set = screen.card("gate").named_below("setField")
+    gate_set = screen.card("gate").part("setField")
     screen.type_into(gate_set, "5")
     screen.key(Qt.Key.Key_Return)
     until(lambda: ("set", "gate", "5") in screen.live.calls, what="the set call")
@@ -152,7 +152,7 @@ def test_esc_after_a_refused_value_restores_the_text_and_drops_the_refusal(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    gate_set = screen.card("gate").named_below("setField")
+    gate_set = screen.card("gate").part("setField")
     screen.live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
     screen.type_into(gate_set, "30")
     screen.key(Qt.Key.Key_Return)
@@ -167,7 +167,7 @@ def test_esc_after_a_refused_value_restores_the_text_and_drops_the_refusal(
 
 def test_the_set_button_does_what_enter_does(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    gate_set = screen.card("gate").named_below("setField")
+    gate_set = screen.card("gate").part("setField")
     screen.type_into(gate_set, "1.5")
     screen.shown.click(screen.each("setButton")[0])
     until(lambda: ("set", "gate", "1.5") in screen.live.calls, what="the set call")
@@ -177,17 +177,15 @@ def test_set_to_is_off_with_its_reason_in_words_when_the_channel_cannot_be_set(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.attention_view())
-    drain_set = screen.card("drain").named_below("setField")
+    drain_set = screen.card("drain").part("setField")
     assert drain_set.property("enabled") is False
-    assert screen.card("drain").named_below("setButton").property("enabled") is False
+    assert screen.card("drain").part("setButton").property("enabled") is False
     why = "smu2 is not connected"
 
     assert why in accessible(drain_set, "Description")
-    assert why in accessible(
-        screen.card("drain").named_below("setButton"), "Description"
-    )
+    assert why in accessible(screen.card("drain").part("setButton"), "Description")
     # gate is connected but has no limits: off too, for its own reason
-    gate_set = screen.card("gate").named_below("setField")
+    gate_set = screen.card("gate").part("setField")
     assert gate_set.property("enabled") is False
     assert "gate has no limits" in accessible(gate_set, "Description")
 

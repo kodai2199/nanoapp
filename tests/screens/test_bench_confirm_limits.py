@@ -51,7 +51,7 @@ def test_a_typed_limit_shows_the_button_and_a_click_sends_it_once(
     field = screen.limits("gate")[0]
     screen.type_into(field, "30")
     assert _shown(card) == 1
-    button = card.named_below("confirmLimits")
+    button = card.part("confirmLimits")
     assert button.property("text") == "Confirm limits"
     assert _shown(screen.card("drain")) == 0
     sent = len(screen.live.called("set_limit"))
@@ -86,8 +86,8 @@ def test_a_list_channel_row_has_the_button_too(bench_screen: Make) -> None:
     screen.shown.click(screen.each("editLimits")[0])
     screen.wait(lambda: len(screen.limits("sources[0]")) == 3, "the limit fields")
     screen.type_into(screen.limits("sources[0]")[0], "4")
-    (row,) = [r for r in screen.items("memberRow") if _shown(r)]
-    screen.shown.click(row.named_below("confirmLimits"))
+    (confirm,) = screen.each("confirmLimits")
+    screen.shown.click(confirm)
     until(
         lambda: (
             screen.live.called("set_limit")[-1:] == [("sources[0]", "max_level", "4")]
@@ -95,4 +95,4 @@ def test_a_list_channel_row_has_the_button_too(bench_screen: Make) -> None:
         what="the limit sent",
     )
     _bench_takes(screen, "sources[0]", "max_level", 4.0)
-    until(lambda: _shown(row) == 0, what="the button gone")
+    until(lambda: screen.each("confirmLimits") == [], what="the button gone")

@@ -15,13 +15,14 @@ SCHEMES = ["light", "dark"]
 
 CRUMBS = """
     AppContentHeader {
-        objectName: "head"
+        id: head
         width: 600
         crumbs: ["Alice", "Curves", "Runs"]
         linkedCrumbs: [0, 1]
         title: "Bench"
     }
     property color accentColour: Theme.accent
+    property Item headItem: head
 """
 
 
@@ -37,7 +38,7 @@ def test_a_linked_crumb_is_in_the_accent_tone_and_the_last_one_is_not(
     QTest.mouseMove(shown.window, QPoint(300, 400))
     shown.settle()
     accent = shown.window.property("accentColour")
-    head = shown.find("head")
+    head = shown.window.property("headItem")
     colours = {
         i.property("text"): i.property("color")
         for i in walk(head)
@@ -235,7 +236,7 @@ def test_the_roles_say_which_experiment_needs_them_and_the_picker_is_a_channel(
         "the line names both",
     )
     assert (
-        screen.prop("rolesNeed", "text")
+        screen.handle("roles.need").property("text")
         == "Transfer curve needs gate and drain: choose the channel for each."
     )
     assert screen.card("gate").property("subtitle") == "Used by Transfer curve"
@@ -252,10 +253,10 @@ def test_the_roles_say_which_experiment_needs_them_and_the_picker_is_a_channel(
                 bench_fake.role("drain", "smu1:b", needed_by=("Transfer curve",)),
             )
         ),
-        lambda: "Output curve" in str(screen.prop("rolesNeed", "text")),
+        lambda: "Output curve" in str(screen.handle("roles.need").property("text")),
     )
     assert (
-        screen.prop("rolesNeed", "text")
+        screen.handle("roles.need").property("text")
         == "Transfer curve and Output curve need gate: choose its channel."
     )
     assert screen.card("gate").property("subtitle") == (
@@ -342,9 +343,7 @@ def test_each_channel_labels_what_is_set_and_what_is_measured(
     screen = ready(bench_screen)
     card = screen.card("gate")
     labels = [
-        t.property("text")
-        for t in screen.items("readingLabel")
-        if card.item().isAncestorOf(t.item())
+        t.property("label") for t in card.part("readings").all() if t.property("label")
     ]
     assert labels == ["set", "measured"]
 
@@ -367,10 +366,14 @@ def test_the_header_buttons_keep_their_whole_text(
     screen.shown.wait_until(lambda: window.width() == width, "the width")
     screen.shown.settle()
     window.grabWindow()
-    shown = [b for b in ("zeroButton", "mainButton") if screen.items(b)]
+    shown = [
+        p
+        for p in ("header.zeroButton", "header.mainButton")
+        if screen.handle(p).shown()
+    ]
     assert shown
     for name in shown:
-        button = screen.one(name)
+        button = screen.visible(name)
         assert button.width() >= button.property("implicitWidth") - 1, name
         right = button.item().mapToScene(button.item().boundingRect().topRight()).x()
         assert right <= width, name

@@ -50,7 +50,7 @@ def banner(screen: BenchScreen) -> bool:
 
 
 def set_field(screen: BenchScreen, role: str = "gate") -> Handle:
-    return screen.card(role).named_below("setField")
+    return screen.card(role).part("setField")
 
 
 # --- A.3: zeroing can be left, and says how long it takes ----------------------------------------------
@@ -73,7 +73,7 @@ def zeroing(make: Make, seconds: float = 12.0) -> tuple[BenchScreen, threading.E
     screen.live.fire("zero")  # what the core says when a zero begins
     until(lambda: screen.bench.zeroing, what="the zero in the view")
     screen.open_at("popups.zeroing")
-    screen.wait(lambda: screen.items("zeroEstimate") != [], "the estimate")
+    screen.wait(screen.handle("popups.zeroing.zeroEstimate").shown, "the estimate")
     return screen, gate
 
 
@@ -83,14 +83,19 @@ def test_the_zeroing_sheet_says_how_long_and_offers_stay_at_once(
     screen, gate = zeroing(bench_screen)
     try:
         assert screen.bench.zeroRemaining == 12
-        assert screen.prop("zeroEstimate", "text") == "about 12 s"
+        assert (
+            screen.handle("popups.zeroing.zeroEstimate").property("text")
+            == "about 12 s"
+        )
         assert screen.handle("popups.zeroing.stayButton").property("text") == "Stay"
         assert not screen.handle(
             "popups.zeroing.leaveButton"
         ).shown()  # not before 10 s
         assert not screen.handle("popups.zeroing.retryButton").shown()
         assert screen.handle("popups.zeroing").property("lateAfter") == 10000
-        assert "keep going to zero" in screen.prop("waitingExplanation", "text")
+        assert "keep going to zero" in screen.handle(
+            "popups.zeroing.waitingExplanation"
+        ).property("text")
         until(
             lambda: screen.focus_name() == "stayButton",
             what="the focus on Stay",
@@ -120,7 +125,9 @@ def test_leave_anyway_comes_after_the_wait_and_leaves_the_project(
         assert (
             screen.handle("popups.zeroing.leaveButton").property("variant") == "danger"
         )
-        assert "taking long" in screen.prop("waitingExplanation", "text")
+        assert "taking long" in screen.handle(
+            "popups.zeroing.waitingExplanation"
+        ).property("text")
         screen.shown.click(screen.handle("popups.zeroing.leaveButton"))
         until(lambda: at_the_projects(screen), what="the projects")
         until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
@@ -189,7 +196,10 @@ def test_the_new_words_of_the_sheet_and_the_banner_are_in_italian(
     screen, gate = zeroing(bench_screen)
     try:
         switch(screen, "it")
-        assert screen.prop("zeroEstimate", "text") == "circa 12 s"
+        assert (
+            screen.handle("popups.zeroing.zeroEstimate").property("text")
+            == "circa 12 s"
+        )
         assert screen.handle("popups.zeroing.stayButton").property("text") == "Resta"
         screen.shown.click(screen.handle("popups.zeroing.stayButton"))
         until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
@@ -575,7 +585,7 @@ def test_a_forty_character_name_elides_in_the_middle_and_keeps_the_channel_whole
         bench_fake.view(instruments=(bench_fake.instrument(name=name),), roles=roles)
     )
     for role, letter in (("gate", "a"), ("drain", "b")):
-        box = screen.card(role).named_below("channelChoiceBox")
+        box = screen.card(role).part("choice")
         screen.shown.wait_until(
             lambda: box.exists() and box.property("displayText") != "", f"{role}'s box"
         )
@@ -594,7 +604,7 @@ def readings_state(card: Handle) -> list[tuple[str, bool, bool]]:
     """Each visible text of the readings: (text, cut, fits); plain data."""
     return [
         (t.property("text"), t.property("truncated") is True, fits(t))
-        for t in walk(card.named_below("readings").item(), "the readings of a card")
+        for t in walk(card.part("readingsRow").item(), "the readings of a card")
         if t.isVisible()
         and isinstance(t.property("text"), str)
         and t.property("implicitWidth") is not None
@@ -622,9 +632,9 @@ def test_the_readings_never_elide_and_the_controls_wrap_under_them(
         assert shown, role
         for text, cut, whole in shown:
             assert not cut and whole, (role, text, width)
-        readings = card.named_below("readings").rect_in(card)
-        controls = card.named_below("setField").rect_in(card)
-        button = card.named_below("setButton").rect_in(card)
+        readings = card.part("readingsRow").rect_in(card)
+        controls = card.part("setField").rect_in(card)
+        button = card.part("setButton").rect_in(card)
         beside = controls.left() >= readings.right() - 1
         under = controls.top() >= readings.bottom() - 1
         assert beside or under, (role, width, "the controls cover the readings")
@@ -706,6 +716,6 @@ def test_a_close_that_failed_says_which_reason_in_words_on_the_next_screen(
     screen.to_overview()
     screen.key(Qt.Key.Key_Escape)
     until(lambda: at_the_projects(screen), what="the projects")
-    until(lambda: screen.items("startMessage") != [], what="the message")
-    assert screen.prop("startMessage", "text") == words
+    until(screen.handle("shell.start.startMessage").shown, what="the message")
+    assert screen.handle("shell.start.startMessage").property("text") == words
     assert screen.shown.warnings == []

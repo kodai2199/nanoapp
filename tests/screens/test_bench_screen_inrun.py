@@ -12,12 +12,11 @@ from nanoapp_core.live.views import Reason
 from tools.fakes import bench as bench_fake
 from tests.harness.bench import BenchScreen, Make, ready
 from tests.bridges_support import until
-from tests.harness.items import items_named
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 CONTROLS = (
-    "channelChoice",
+    "choice",
     "limitField",
     "warnButton",
     "setField",
@@ -33,9 +32,22 @@ def running(view: Any) -> Any:
     return replace(view, lent=True, ready=False, waiting=(Reason("in-run"),))
 
 
+def controls(screen: BenchScreen, name: str) -> list[Any]:
+    """The shown controls called `name`: the instrument cards, their action buttons, the header's
+    zero button, or that part of each role card and list member."""
+    if name == "instrumentCard":
+        return screen.instrument_cards()
+    if name == "actionButton":
+        cards = screen.instrument_cards()
+        return [h.part(name) for h in cards if h.part(name).shown()]
+    if name == "zeroButton":
+        return screen.shown_at("header.zeroButton")
+    return screen.each(name)
+
+
 def enabled(screen: BenchScreen) -> dict[str, list[bool]]:
     return {
-        name: [bool(h.property("enabled")) for h in screen.parts(name)]
+        name: [bool(h.property("enabled")) for h in controls(screen, name)]
         for name in CONTROLS
     }
 
@@ -74,10 +86,7 @@ def test_the_readings_stay_live_in_a_run(bench_screen: Make) -> None:
     )
 
     def values() -> list[str]:
-        return [
-            t.property("value")
-            for t in items_named(screen.card("gate").item(), "reading")
-        ]
+        return [t.property("value") for t in screen.card("gate").part("readings").all()]
 
     screen.wait(lambda: any(v.startswith("0.5") for v in values()), "the new reading")
 
@@ -86,7 +95,7 @@ def test_focus_goes_to_the_main_item_only_if_it_sat_on_a_disabled_control(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    screen.focus_on(screen.field(screen.card("gate").named_below("setField")))
+    screen.focus_on(screen.field(screen.card("gate").part("setField")))
     assert screen.focus_name() != "instrumentGrid"
     screen.show(
         running(bench_fake.view()), lambda: screen.focus_name() == "instrumentGrid"
@@ -142,11 +151,11 @@ def test_a_locked_card_wears_an_in_a_run_tag_in_its_header_and_no_bare_line(
     screen.show(running(bench_with_a_gap()), lambda: screen.in_run_lines())
     for role in ("gate", "drain"):
         card = screen.card(role)
-        tag = card.named_below("inRunLine")
+        tag = card.part("badgeTag")
         assert tag.property("text") == "In a run"
         assert tag.property("tone") == "neutral"
         # in the header row, beside the card title: above the title's bottom, not above the picker
-        picker = card.named_below("channelChoice")
+        picker = card.part("choice")
         assert tag.item().mapToScene(tag.item().boundingRect().bottomLeft()).y() <= (
             picker.item().mapToScene(picker.item().boundingRect().topLeft()).y()
         )

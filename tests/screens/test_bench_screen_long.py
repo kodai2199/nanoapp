@@ -98,8 +98,13 @@ def problems(screen: BenchScreen) -> list[str]:
                 found.append(f"{name!r}: text wider than its item")
     # whole cards stay inside the body horizontally
     left = body.mapToScene(body.boundingRect().topLeft()).x()
-    for name in ("instrumentCard", "channelCard", "addInstrumentCard"):
-        for card in screen.parts(name):
+    cards = {
+        "instrumentCard": screen.instrument_cards(),
+        "channelCard": screen.shown_in("roles.roleCards"),
+        "addInstrumentCard": screen.shown_at("instruments.tile"),
+    }
+    for name, found_cards in cards.items():
+        for card in found_cards:
             rect = card.mapRectToScene(QRectF(0, 0, card.width(), card.height()))
             if rect.left() < left - 1 or rect.right() > left + body.width() + 1:
                 found.append(f"{name} outside the body: {rect}")
@@ -131,8 +136,8 @@ def test_a_widened_font_paints_nothing_outside(
     screen.shown.settle()
     assert problems(screen) == [], state
     # the frame never leaves the window
-    for name in ("sidebar", "benchHeader", "statusLine"):
-        item = screen.find(name)
+    for name in ("shell.nav", "header", "shell.statusLine"):
+        item = screen.handle(name)
         rect = item.mapRectToScene(QRectF(0, 0, item.width(), item.height()))
         assert 0 <= rect.left() and rect.right() <= window.width() + 1, name
         assert 0 <= rect.top() and rect.bottom() <= window.height() + 1, name
@@ -183,11 +188,11 @@ def test_scheme_and_language_switch_live_without_losing_the_focus(
     target = shown.focus_item()
     name = shown.focus_name()
     for scheme in ("dark", "light"):
-        shown.find("schemeSwitch").activated.emit(scheme)
+        screen.handle("shell.nav.schemeSwitch").activated.emit(scheme)
         until(lambda scheme=scheme: shown.bridges.shell.scheme == scheme, what=scheme)
         shown.settle()
         assert shown.focus_item() == target, (state, scheme, name)
-    shown.find("languageSwitch").activated.emit("it")
+    screen.handle("shell.nav.languageSwitch").activated.emit("it")
     until(lambda: shown.bridges.language.language == "it", what="Italian")
     shown.settle()
     assert shown.focus_item() == target, (state, "it")
@@ -199,7 +204,7 @@ def test_scheme_and_language_switch_live_without_losing_the_focus(
         .property("text")
         .startswith(("Ready", "Not ready", "Opening"))
     )
-    shown.find("languageSwitch").activated.emit("en")
+    screen.handle("shell.nav.languageSwitch").activated.emit("en")
     until(lambda: shown.bridges.language.language == "en", what="English")
     assert shown.focus_item() == target
     assert shown.warnings == []
@@ -253,11 +258,11 @@ def test_the_simulated_switch_lines_up_with_the_other_settings(
         lambda: screen.shown.bridges.language.language == language, what="the language"
     )
     screen.ctrl(Qt.Key.Key_Comma)
-    screen.open_sheet("settingsSheet")
+    screen.open_at("shell.settings")
     screen.shown.settle()
 
     def right(name: str) -> float:
-        item = screen.find(name)
+        item = screen.handle(f"shell.settings.general.{name}")
         return item.mapRectToScene(QRectF(0, 0, item.width(), item.height())).right()
 
-    assert abs(right("settingsSimulated") - right("settingsAppearance")) <= 1
+    assert abs(right("simulated") - right("appearance")) <= 1

@@ -37,7 +37,9 @@ def sheet(screen: BenchScreen) -> Any:
 
 def rows(screen: BenchScreen) -> list[str]:
     """The text of each channel the sheet lists."""
-    return [text for r in screen.items("zeroingRow") for text in _dots(r)]
+    return [
+        text for r in screen.shown_in("popups.zeroing.zeroingRows") for text in _dots(r)
+    ]
 
 
 def _dots(handle: Any) -> list[str]:
@@ -67,7 +69,7 @@ def test_esc_shows_the_sheet_while_the_outputs_go_to_zero_and_nothing_dismisses_
         screen.key(key)
     assert sheet(screen).property("opened") is True
     assert screen.shown.bridges.shell.project != ""
-    assert screen.prop("statusLine", "hints").toVariant() == []
+    assert screen.handle("shell.statusLine").property("hints").toVariant() == []
     gate.set()
     until(lambda: at_the_projects(screen), what="the projects")
     until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
@@ -106,7 +108,7 @@ def test_the_finder_choosing_another_project_goes_through_the_same_path(
     made = data_folder.project_folder(user, "other")
     bridges.projects.refresh()
     screen.ctrl(Qt.Key.Key_F)
-    screen.open_sheet("finder")
+    screen.open_at("shell.finder")
     screen.shown.type("other")
     screen.key(Qt.Key.Key_Return)
     screen.open_at("popups.zeroing")
@@ -231,7 +233,9 @@ def test_a_stuck_zero_turns_the_sheet_red_lists_the_channels_and_offers_three_wa
     assert [r["role"] for r in screen.bench.notSafe] == ["gate", "drain"]
     # Still open and connected: nothing was closed or released.
     assert screen.bench.active and count(screen, "close") == 0
-    assert "still connected" in screen.prop("stuckExplanation", "text")
+    assert "still connected" in screen.handle(
+        "popups.zeroing.stuckExplanation"
+    ).property("text")
     assert screen.handle("popups.zeroing.retryButton").property("text") == "Try again"
     assert screen.handle("popups.zeroing.stayButton").property("text") == "Stay"
     assert (
@@ -314,8 +318,8 @@ def test_a_close_that_fails_after_a_clean_zero_leaves_and_says_so_on_the_next_sc
     screen.to_overview()
     screen.key(Qt.Key.Key_Escape)
     until(lambda: at_the_projects(screen), what="the projects")
-    until(lambda: screen.items("startMessage") != [], what="the message")
-    text = screen.prop("startMessage", "text")
+    until(screen.handle("shell.start.startMessage").shown, what="the message")
+    text = screen.handle("shell.start.startMessage").property("text")
     assert "Check the instruments" in text and "gate smu1:a" in text
     assert "drain smu1:b" in text
     assert screen.shown.warnings == []

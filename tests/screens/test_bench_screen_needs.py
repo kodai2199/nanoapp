@@ -24,5 +24,5 @@ def test_the_header_offers_the_experiments_while_a_role_only_one_needs_is_unboun
         screen.handle("header").property("subtitle")
         == "Bench ready. Next: choose an experiment."
     )
-    assert screen.prop("rolesNeed", "text") == "smu: only for IV curve."
+    assert screen.handle("roles.need").property("text") == "smu: only for IV curve."
     assert screen.shown.warnings == []

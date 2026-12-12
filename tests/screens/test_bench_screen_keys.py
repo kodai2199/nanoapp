@@ -19,14 +19,14 @@ from tests.harness.screen import ctrl_cap
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 OVERLAYS = (
-    "addInstrumentSheet",
-    "noLimitsDialog",
-    "removeInstrumentDialog",
-    "renameDialog",
-    "addressDialog",
-    "instrumentMenu",
-    "finder",
-    "settingsSheet",
+    "popups.addSheet",
+    "popups.warning",
+    "popups.dialogs.remove",
+    "popups.dialogs.rename",
+    "popups.dialogs.address",
+    "popups.dialogs.menu",
+    "shell.finder",
+    "shell.settings",
 )
 
 
@@ -43,7 +43,7 @@ def hint_keys(screen: BenchScreen) -> dict[str, list[str]]:
 
 
 def opened(screen: BenchScreen) -> list[str]:
-    return [n for n in OVERLAYS if screen.find(n).property("opened")]
+    return [n for n in OVERLAYS if screen.handle(n).property("opened")]
 
 
 def calls(screen: BenchScreen) -> list[tuple[Any, ...]]:
@@ -54,7 +54,8 @@ def settle_closed(screen: BenchScreen) -> None:
     # An overlay that is still fading in takes no key yet: wait for it to be open or gone.
     until(
         lambda: all(
-            screen.find(n).property("opened") or not screen.find(n).property("visible")
+            screen.handle(n).property("opened")
+            or not screen.handle(n).property("visible")
             for n in OVERLAYS
         ),
         what="the overlays settled",
@@ -66,7 +67,7 @@ def settle_closed(screen: BenchScreen) -> None:
         screen.shown.wait_until(lambda: True, "x")
         screen.shown.settle()
     until(
-        lambda: not any(screen.find(n).property("visible") for n in OVERLAYS),
+        lambda: not any(screen.handle(n).property("visible") for n in OVERLAYS),
         what="the overlays closed",
     )
     until(lambda: screen.shown.focus_item() is not None, what="a focus")
@@ -136,9 +137,9 @@ def press_hint(screen: BenchScreen, label: str, section: str) -> None:
         screen.open_at("popups.addSheet")
     elif label == "find":
         screen.ctrl(Qt.Key.Key_F)
-        screen.open_sheet("finder")
+        screen.open_at("shell.finder")
     elif label == "move":
-        grid = shown.find("instrumentGrid")
+        grid = screen.handle("grid")
         before = grid.property("currentIndex")
         screen.key(Qt.Key.Key_Right)
         if grid.property("count") > 1:  # a lone dashed card has nowhere to go
@@ -273,26 +274,26 @@ def open_overlay(screen: BenchScreen, name: str) -> None:
     screen.show(bench_fake.warning_view())
     grid = screen.handle("instruments.grid")
     screen.focus_on(grid)
-    if name == "addInstrumentSheet":
+    if name == "popups.addSheet":
         screen.ctrl(Qt.Key.Key_I)
-    elif name == "finder":
+    elif name == "shell.finder":
         screen.ctrl(Qt.Key.Key_F)
-    elif name == "settingsSheet":
+    elif name == "shell.settings":
         screen.ctrl(Qt.Key.Key_Comma)
-    elif name == "removeInstrumentDialog":
+    elif name == "popups.dialogs.remove":
         screen.key(Qt.Key.Key_Delete)
-    elif name == "instrumentMenu":
+    elif name == "popups.dialogs.menu":
         screen.key(Qt.Key.Key_Menu)
-    elif name == "noLimitsDialog":
+    elif name == "popups.warning":
         screen.shown.click(screen.each("warnButton")[0])
-    elif name in ("renameDialog", "addressDialog"):
+    elif name in ("popups.dialogs.rename", "popups.dialogs.address"):
         screen.key(Qt.Key.Key_Menu)
         screen.open_at("popups.dialogs.menu")
         screen.key(Qt.Key.Key_Down)
-        if name == "addressDialog":
+        if name == "popups.dialogs.address":
             screen.key(Qt.Key.Key_Down)
         screen.key(Qt.Key.Key_Return)
-    screen.open_sheet(name)
+    screen.open_at(name)
 
 
 @pytest.mark.parametrize("overlay", OVERLAYS)
@@ -312,9 +313,9 @@ def test_with_an_overlay_open_no_key_acts_behind_it(
         (Qt.Key.Key_F10, Qt.KeyboardModifier.ShiftModifier),
         (Qt.Key.Key_Left, Qt.KeyboardModifier.AltModifier),
     ):
-        if overlay == "instrumentMenu" and key == Qt.Key.Key_Menu:
+        if overlay == "popups.dialogs.menu" and key == Qt.Key.Key_Menu:
             continue
-        if not screen.find(overlay).property("opened"):
+        if not screen.handle(overlay).property("opened"):
             open_overlay(screen, overlay)
         screen.key(key, modifier)
         others = [n for n in opened(screen) if n != overlay]
@@ -336,7 +337,7 @@ def test_esc_closes_what_is_open_and_only_that(
     screen = ready(bench_screen, bench_fake.warning_view())
     open_overlay(screen, overlay)
     screen.key(Qt.Key.Key_Escape)
-    until(lambda: not screen.find(overlay).property("visible"), what="closing")
+    until(lambda: not screen.handle(overlay).property("visible"), what="closing")
     assert screen.shown.bridges.shell.project != ""
     until(lambda: usable(screen), what="a usable focus")
 
@@ -425,7 +426,11 @@ def test_typing_in_a_field_triggers_no_list_shortcut(
     elif which in ("address", "name"):
         screen.ctrl(Qt.Key.Key_I)
         screen.open_at("popups.addSheet")
-        field = screen.one("addressField" if which == "address" else "instrumentName")
+        field = screen.visible(
+            "popups.addSheet.addressField"
+            if which == "address"
+            else "popups.addSheet.instrumentName"
+        )
         screen.type_into(field, "")
         inner = screen.field(field)
     else:
@@ -465,7 +470,7 @@ def test_typing_a_letter_in_the_grid_starts_the_finder_with_it(
     screen = ready(bench_screen)
     screen.focus_on(screen.handle("instruments.grid"))
     screen.shown.type("s")
-    screen.open_sheet("finder")
+    screen.open_at("shell.finder")
     assert replace is not None and QObject is not None
 
 
@@ -478,10 +483,10 @@ def focus_card_item(screen: BenchScreen, kind: str) -> None:
     gate = screen.card("gate")
 
     def inside(name: str) -> Any:
-        return gate.named_below(name)
+        return screen.limits("gate")[0] if name == "limitField" else gate.part(name)
 
     items = {
-        "box": lambda: screen.field(inside("channelChoice")),
+        "box": lambda: screen.field(inside("choice")),
         "limit": lambda: screen.field(inside("limitField")),
         "set field": lambda: screen.field(inside("setField")),
         "warn": lambda: inside("warnButton"),
@@ -520,7 +525,8 @@ def test_the_hints_of_a_channel_card_are_true_for_the_focused_item(
     elif kind in ("limit", "set field"):
         gate = screen.card("gate")
         name = "limitField" if kind == "limit" else "setField"
-        screen.type_into(gate.named_below(name), "21")
+        field = screen.limits("gate")[0] if kind == "limit" else gate.part(name)
+        screen.type_into(field, "21")
         screen.key(Qt.Key.Key_Return)
         want = (
             ("set_limit", "gate", "max_voltage", "21")
@@ -543,16 +549,16 @@ def test_the_hints_of_a_channel_card_are_true_for_the_focused_item(
 
 def sheet_item(screen: BenchScreen, kind: str) -> Any:
     names = {
-        "found": "foundRow",
         "search again": "searchAgain",
         "address": "addressField",
         "name": "instrumentName",
-        "cancel": "addCancel",
-        "add": "addConfirm",
+        "cancel": "cancelButton",
+        "add": "addButton",
         "driver": "driverChoice",
     }
-    rows = screen.items(names[kind])
-    return rows[-1] if kind == "found" else rows[0]
+    if kind == "found":
+        return screen.shown_in("popups.addSheet.found")[-1]
+    return screen.visible(f"popups.addSheet.{names[kind]}")
 
 
 SHEET_HINTS = {
@@ -622,7 +628,7 @@ def test_ctrl_and_a_digit_change_the_section_from_a_limit_field(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    field = screen.field(screen.card("gate").named_below("limitField"))
+    field = screen.field(screen.limits("gate")[0])
     screen.focus_on(field)
     screen.key(Qt.Key.Key_2)  # plain: the digit is text
     assert screen.shown.bridges.shell.section == "bench"

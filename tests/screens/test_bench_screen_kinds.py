@@ -13,7 +13,7 @@ from nanoapp_core.search import Found
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as fake
-from tests.harness.bench import Make, open_add, ready
+from tests.harness.bench import Make, open_add, ready, texts
 from tests.harness.screen import accessible
 from tests.harness.items import walk
 from tests.screens.test_guide_walk import on_a_role_card
@@ -23,15 +23,11 @@ pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 QML = Path(__file__).resolve().parents[2] / "src" / "nanoapp" / "qml"
 
 
-def texts(screen, name: str) -> list[str]:
-    return [h.property("text") for h in screen.parts(name)]
-
-
 def open_box(screen) -> None:
     """Focus the box that adds a channel to the list and open its list with Enter."""
-    screen.focus_on(screen.find("listAddBox"))
+    screen.focus_on(screen.list_block().part("addBox.field"))
     screen.key(Qt.Key.Key_Return)
-    screen.wait(lambda: screen.one("benchList").property("choosing"), "the open list")
+    screen.wait(lambda: screen.list_block().property("choosing"), "the open list")
 
 
 # the guide walk finds a role's card by the role's name, which the instrument's row shows too
@@ -57,7 +53,7 @@ def test_an_instrument_shows_once_with_its_channels_their_kinds_and_roles(
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
     assert len(screen.instrument_cards()) == 1
-    assert texts(screen, "channelName") == [
+    assert texts(screen.row_parts("nameLabel")) == [
         "ref",
         "aux1",
         "aux2",
@@ -68,30 +64,32 @@ def test_an_instrument_shows_once_with_its_channels_their_kinds_and_roles(
         "in3",
         "in4",
     ]
-    kinds = texts(screen, "channelKinds")
+    kinds = texts(screen.row_parts("kindsLabel"))
     assert kinds[0] == "Lock-in · Frequency source"
     assert kinds[1] == "DC source" and kinds[5] == "Voltmeter"
     # a free channel shows no tag
-    assert texts(screen, "channelRole") == ["Lock-in", "Sources 1", "Sources 2"]
+    assert texts(screen.row_parts("roleLabel")) == ["Lock-in", "Sources 1", "Sources 2"]
     # the row that holds the Zero button keeps its columns where the others have them
     first, *others = screen.row_parts("roleLabel")
     assert all(abs(other.rect_in(first).x()) < 0.5 for other in others)
     kinds_at = [h.rect_in(first).x() for h in screen.row_parts("kindsLabel")]
     assert max(kinds_at) - min(kinds_at) < 0.5
-    assert "X 1.20 mV" in texts(screen, "channelReading")[0]
-    assert texts(screen, "keptLine") == [
+    assert "X 1.20 mV" in texts(screen.row_readings(False))[0]
+    assert texts(screen.row_readings(True)) == [
         "kept on at 0.500 V"
     ]  # aux1 is kept on: it says so where a reading would be
-    assert "Level 0.000 V" in texts(screen, "channelReading")[1]
+    assert "Level 0.000 V" in texts(screen.row_readings(False))[1]
 
 
 def test_a_card_says_its_kind_in_the_drivers_words_and_the_kind_name_when_none(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    assert texts(screen, "kindLine") == []  # the Lock-in card's title says it already
+    assert (
+        texts(screen.each("kindLine")) == []
+    )  # the Lock-in card's title says it already
     # a kind the driver gives no label for shows under its own name, from the bridge
-    assert texts(ready(bench_screen, fake.view(), project="p2"), "kindLine") == [
+    assert texts(ready(bench_screen, fake.view(), project="p2").each("kindLine")) == [
         "SourceMeter",
         "SourceMeter",
     ]
@@ -104,17 +102,17 @@ def test_a_list_role_says_its_range_its_kind_and_its_channels_in_order(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    card = screen.one("benchList")
+    card = screen.list_block()
     assert card.property("title") == "Sources"
     assert card.property("subtitle") == "DC source · 1 to 6"
-    assert texts(screen, "listUsedBy") == ["Used by Lock-in sweep"]
-    assert texts(screen, "memberPlace") == ["1", "2"]
-    assert texts(screen, "memberChannel") == ["lockin1 · aux1", "lockin1 · aux2"]
+    assert texts(screen.block_parts("usedBy")) == ["Used by Lock-in sweep"]
+    assert texts(screen.each("memberPlace")) == ["1", "2"]
+    assert texts(screen.each("memberChannel")) == ["lockin1 · aux1", "lockin1 · aux2"]
     # the members are rows of the one card, not cards of their own
     assert [h.property("title") for h in screen.shown_in("roles.roleCards")] == [
         "Lock-in"
     ]
-    assert texts(screen, "memberLimits") == ["5 V · 0.1 V · 0.05 s"] * 2
+    assert texts(screen.each("memberLimits")) == ["5 V · 0.1 V · 0.05 s"] * 2
     # the limit fields open on Limits, the same fields a one-channel card has
     assert screen.limits("sources[0]") == []
     screen.shown.click(screen.each("editLimits")[0])
@@ -123,12 +121,12 @@ def test_a_list_role_says_its_range_its_kind_and_its_channels_in_order(
 
 def test_an_empty_list_role_has_its_box_and_no_card(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_empty_view())
-    assert screen.one("benchList").property("title") == "Sources"
+    assert screen.list_block().property("title") == "Sources"
     assert [h.property("title") for h in screen.shown_in("roles.roleCards")] == [
         "Lock-in"
     ]
     assert screen.each("memberChannel") == []
-    assert texts(screen, "listEmpty") == ["No channel yet."]
+    assert texts(screen.block_parts("emptyLine")) == ["No channel yet."]
 
 
 def test_adding_a_channel_by_keys_asks_the_bench_for_that_channel(
@@ -148,8 +146,8 @@ def test_adding_a_channel_by_mouse_asks_the_bench_for_that_channel(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    screen.shown.click(screen.find("listAddBox"))
-    screen.wait(lambda: screen.one("benchList").property("choosing"), "the open list")
+    screen.shown.click(screen.list_block().part("addBox.field"))
+    screen.wait(lambda: screen.list_block().property("choosing"), "the open list")
     screen.key(Qt.Key.Key_Down)
     screen.key(Qt.Key.Key_Down)
     screen.key(Qt.Key.Key_Return)
@@ -167,7 +165,7 @@ def test_a_full_list_cannot_take_more(bench_screen: Make) -> None:
     )
     screen.show(
         full,
-        lambda: not screen.find("listAdd").property("enabled"),
+        lambda: not screen.list_block().part("addBox").property("enabled"),
         "the box turns off",
     )
 
@@ -244,7 +242,7 @@ def test_the_list_shape_problems_are_worded(bench_screen: Make) -> None:
         Problem("role-shape-conflict", ("lockin",)),
     )
     screen = ready(bench_screen, replace(fake.lists_view(), problems=problems))
-    assert texts(screen, "benchProblem") == [
+    assert texts(screen.shown_in("banners.problems")) == [
         "Experiments disagree on how many channels sources takes (1 to 6). Change one of them.",
         "lockin is one channel in one experiment and a list in another. Change one of them.",
     ]
@@ -255,7 +253,7 @@ def test_the_list_shape_problems_are_worded(bench_screen: Make) -> None:
 
 def test_a_kept_channel_says_so_and_zero_walks_it_back(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    assert texts(screen, "keptLine") == ["kept on at 0.500 V"]
+    assert texts(screen.row_readings(True)) == ["kept on at 0.500 V"]
     assert len(screen.row_parts("zeroKept")) == 1
     screen.shown.click(screen.row_parts("zeroKept")[0])
     screen.wait(lambda: ("stop", "sources[0]") in screen.live.calls, "the stop call")
@@ -270,7 +268,7 @@ def test_zero_on_a_kept_channel_is_reached_by_keys(bench_screen: Make) -> None:
 
 def test_a_channel_that_is_not_kept_has_no_zero_button(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    assert screen.row_parts("zeroKept") == [] and screen.parts("keptLine") == []
+    assert screen.row_parts("zeroKept") == [] and screen.row_readings(True) == []
 
 
 # no kind named in QML
@@ -343,7 +341,7 @@ def test_the_range_is_worded_for_every_shape(bench_screen: Make) -> None:
         shaped = replace(base, lists=(replace(base.lists[0], min=low, max=high),))
         screen.show(
             shaped,
-            lambda t=title: screen.one("benchList").property("subtitle") == t,
+            lambda t=title: screen.list_block().property("subtitle") == t,
             title,
         )
 
@@ -363,19 +361,17 @@ def test_the_instrument_with_kinds_is_one_full_width_card_holding_its_rows(
     assert all(row.rect_in(card).y() > 0 for row in rows)
     assert all(row.rect_in(card).bottom() <= inside.bottom() for row in rows)
     # the five columns line up across rows: the same x for each column's first cell
-    for name in ("channelName", "channelKinds"):
-        xs = {round(h.rect_in(card).x()) for h in screen.parts(name)}
+    for name in ("nameLabel", "kindsLabel"):
+        xs = {round(h.rect_in(card).x()) for h in screen.row_parts(name)}
         assert len(xs) == 1, name
-    # the card, the rows and the add card are all in the grid, nothing floats below
-    assert screen.items("channelRowsTitle") == []
 
 
 def test_the_readings_are_si_and_whole(bench_screen: Make) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    assert texts(screen, "channelReading")[0] == (
+    assert texts(screen.row_readings(False))[0] == (
         "X 1.20 mV · Y 300 µV · R 1.20 mV · Phase 14.0 deg"
     )
-    assert texts(screen, "keptLine") == ["kept on at 0.500 V"]
+    assert texts(screen.row_readings(True)) == ["kept on at 0.500 V"]
 
 
 def test_the_roles_line_is_silent_when_every_role_has_its_channel(
@@ -385,7 +381,7 @@ def test_the_roles_line_is_silent_when_every_role_has_its_channel(
         screen = ready(bench_screen, view, project=f"p{len(view.roles)}")
         assert not screen.handle("roles.need").shown()
     screen = ready(bench_screen, fake.lists_empty_view(), project="empty")
-    assert texts(screen, "rolesNeed") == [
+    assert texts(screen.shown_at("roles.need")) == [
         "Lock-in sweep needs Sources: choose its channel."
     ]
 
@@ -404,7 +400,7 @@ def test_a_kept_member_says_so_in_its_row_and_its_zero_walks_it_back(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
-    assert texts(screen, "memberKept") == ["kept on at 0.500 V"]
+    assert texts(screen.member_readings(True)) == ["kept on at 0.500 V"]
     assert len(screen.each("zeroButton")) == 1
     screen.shown.click(screen.each("zeroButton")[0])
     screen.wait(lambda: ("stop", "sources[0]") in screen.live.calls, "the stop call")

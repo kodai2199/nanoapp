@@ -8,13 +8,9 @@ from dataclasses import replace
 from typing import Any
 
 from tools.fakes import bench as fake
-from tests.harness.bench import Make, ready
+from tests.harness.bench import Make, ready, texts
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
-
-
-def texts(screen: Any, name: str) -> list[str]:
-    return [h.property("text") for h in screen.parts(name)]
 
 
 def holding_view(keep_only: bool) -> Any:
@@ -49,11 +45,13 @@ def test_a_kept_keep_only_channel_is_neither_away_nor_zeroed(
     sources = next(r for r in screen.bench.roles if r["name"] == "sources[0]")
     assert sources["away"] is False and sources["keepOnly"] is True
     # still said to be kept, but nothing walks it back
-    assert texts(screen, "keptLine") == ["kept on at 0.500 V"]
+    assert texts(screen.row_readings(True)) == ["kept on at 0.500 V"]
     assert screen.row_parts("zeroKept") == [] and screen.each("zeroButton") == []
     status = screen.handle("header.status").property("text")
     assert "at 0.500 V" not in status and "kept" not in status.replace("Kept", "")
-    assert not any("not at zero" in str(t) for t in texts(screen, "benchMessage"))
+    assert not any(
+        "not at zero" in str(t) for t in texts(screen.shown_at("banners.messageBanner"))
+    )
 
 
 def test_zero_all_has_nothing_to_do_when_every_bound_channel_only_holds(

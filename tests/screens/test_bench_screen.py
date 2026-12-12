@@ -125,7 +125,10 @@ def test_each_state_shows_its_header_main_action_and_status_line(
     assert screen.handle("header.zeroButton").property("enabled") is zero
     assert screen.entries() == entries
     if not entries:
-        assert screen.prop("statusLine", "stateText") == "No instruments in use"
+        assert (
+            screen.handle("shell.statusLine").property("stateText")
+            == "No instruments in use"
+        )
     assert screen.shown.warnings == []
 
 
@@ -192,7 +195,7 @@ def test_a_role_without_limits_says_so_and_offers_to_work_without(
     assert [f.property("text") for f in screen.limits("gate")] == ["", "", ""]
     assert all(f.property("warn") is True for f in screen.limits("gate"))
     assert len(screen.each("warnButton")) == 1
-    assert screen.prop("warnButton", "text") == "Work without limits…"
+    assert screen.each("warnButton")[0].property("text") == "Work without limits…"
 
 
 def test_an_accepted_role_shows_it_on_its_card_and_in_the_status_line(
@@ -271,7 +274,7 @@ def test_a_role_bound_to_an_instrument_this_pc_lacks_says_so(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.missing_view())
-    assert screen.prop("missingLine", "text") == "smu9 is not on this PC"
+    assert screen.each("missingLine")[0].property("text") == "smu9 is not on this PC"
     assert screen.each("warnButton") == []
     assert screen.card("drain").property("tag") == ""
 
@@ -280,7 +283,7 @@ def test_a_damaged_file_is_shown_first_with_where_its_copy_is(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.problem_view())
-    text = screen.prop("benchProblem", "text")
+    text = screen.shown_in("banners.problems")[0].property("text")
     assert "bench.toml.damaged" in text and "could not be read" in text
 
 
@@ -367,11 +370,10 @@ def test_a_zero_that_failed_lists_the_channels_with_try_again(
 
 
 def frame(screen: BenchScreen) -> tuple:
-    app = screen.shown
     return (
-        box(app.find("sidebar")),
-        box(app.find("benchHeader")),
-        box(app.find("statusLine")),
+        box(screen.handle("shell.nav")),
+        box(screen.handle("header")),
+        box(screen.handle("shell.statusLine")),
     )
 
 
@@ -409,16 +411,16 @@ def test_the_frame_is_the_same_with_every_overlay_open(bench_screen: Make) -> No
         assert frame(screen) == reference, label
 
     for sheet, opener in (
-        ("addInstrumentSheet", lambda: screen.ctrl(Qt.Key.Key_I)),
-        ("settingsSheet", lambda: screen.ctrl(Qt.Key.Key_Comma)),
-        ("finder", lambda: screen.ctrl(Qt.Key.Key_F)),
+        ("popups.addSheet", lambda: screen.ctrl(Qt.Key.Key_I)),
+        ("shell.settings", lambda: screen.ctrl(Qt.Key.Key_Comma)),
+        ("shell.finder", lambda: screen.ctrl(Qt.Key.Key_F)),
     ):
         opener()
-        screen.open_sheet(sheet)
+        screen.open_at(sheet)
         check(sheet)
         screen.key(Qt.Key.Key_Escape)
         app.wait_until(
-            lambda sheet=sheet: not app.find(sheet).property("opened"), sheet
+            lambda sheet=sheet: not screen.handle(sheet).property("opened"), sheet
         )
     screen.shown.click(screen.each("warnButton")[0])
     screen.open_at("popups.warning")
@@ -426,8 +428,10 @@ def test_the_frame_is_the_same_with_every_overlay_open(bench_screen: Make) -> No
     screen.key(Qt.Key.Key_Escape)
     # not visible, not just not opened: a dialog gives the focus back to its opener when it has
     # finished closing, and that must come before the test moves the focus itself
-    app.wait_until(lambda: not app.find("noLimitsDialog").property("visible"), "closed")
-    screen.focus_on(screen.items("instrumentGrid")[0])
+    app.wait_until(
+        lambda: not screen.handle("popups.warning").property("visible"), "closed"
+    )
+    screen.focus_on(screen.handle("grid"))
     screen.key(Qt.Key.Key_Menu)
     screen.open_at("popups.dialogs.menu")
     check("instrumentMenu")
@@ -572,7 +576,7 @@ def test_a_simulated_instrument_turned_off_says_so_in_the_header_and_the_card(
         what="the header",
     )
     assert (
-        screen.prop("missingLine", "text")
+        screen.each("missingLine")[0].property("text")
         == "smu1 is simulated, turned off in Settings"
     )
 
@@ -704,7 +708,7 @@ def test_esc_during_a_walk_of_the_focused_channel_stops_it(bench_screen: Make) -
     gate = screen.card("gate")
     assert gate.property("title") == "gate"
     for kind in ("limitField", "setField", "setButton"):
-        item = gate.named_below(kind)
+        item = screen.limits("gate")[0] if kind == "limitField" else gate.part(kind)
         screen.focus_on(screen.field(item) if kind != "setButton" else item)
         before = len(screen.live.called("stop"))
         screen.key(Qt.Key.Key_Escape)
@@ -715,9 +719,7 @@ def test_esc_during_a_walk_of_the_focused_channel_stops_it(bench_screen: Make) -
         assert screen.live.called("stop")[-1] == ("gate",)
         assert screen.shown.bridges.shell.project != ""
     # a card that is not walking: Esc does not stop anything, it leaves the project as usual
-    drain = screen.card("drain")
-    field = drain.named_below("limitField")
-    screen.focus_on(screen.field(field))
+    screen.focus_on(screen.field(screen.limits("drain")[0]))
     stops = len(screen.live.called("stop"))
     screen.to_overview()  # Esc stops nothing, and goes to the overview
     screen.key(Qt.Key.Key_Escape)
@@ -731,7 +733,7 @@ def test_esc_during_a_walk_of_the_focused_channel_stops_it(bench_screen: Make) -
 def _texts_of(screen: BenchScreen, role: str) -> tuple[str, str]:
     card = screen.card(role)
     limit = screen.limits(role)[2]
-    set_to = card.named_below("setField")
+    set_to = card.part("setField")
     return limit.property("text"), set_to.property("text")
 
 
@@ -746,7 +748,7 @@ def test_roles_appearing_disappearing_and_changing_order_keep_each_typed_text(
     def type_in(role: str, delay: str, value: str) -> None:
         screen.type_into(screen.limits(role)[2], delay)
         card = screen.card(role)
-        field = card.named_below("setField")
+        field = card.part("setField")
         screen.type_into(field, value)
 
     type_in("drain", "0.5", "7")
@@ -789,13 +791,13 @@ def test_the_readings_and_the_set_to_row_never_elide_at_the_default_width(
     for role in ("gate", "drain"):
         card = screen.card(role)
         screen.shown.wait_until(
-            lambda: card.named_below("setField").exists(),
+            lambda: card.part("setField").exists(),
             f"the set field of {role} after the language change",
         )
         for shown in _texts(card):
             if shown.measured:
                 assert shown.fits, (role, shown.text)
-        placeholder = card.named_below("setField")
+        placeholder = card.part("setField")
         assert placeholder.property("width") > 0
 
 
@@ -925,7 +927,7 @@ def test_the_status_entries_elide_from_the_left_and_never_cut_a_glyph(
     assert any("gate" in text for text in texts)
     strip = entry_boxes(screen)
     assert strip.entries, "something stays visible"
-    assert strip.right <= screen.prop("statusLine", "width") + 1
+    assert strip.right <= screen.handle("shell.statusLine").property("width") + 1
     assert strip.left >= 0
     for (
         entry
@@ -981,7 +983,7 @@ def test_the_preparing_timer_runs_only_while_preparing_and_the_screen_is_shown(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.preparing_view())
-    timer = screen.find("preparingTimer")
+    timer = screen.handle("preparingTimer")
     bench = screen.handle("")
     assert timer.property("running") is True
     bench.setProperty("visible", False)  # the user is somewhere else
@@ -1002,7 +1004,7 @@ def test_the_screen_hidden_stops_the_timer_even_if_something_is_preparing(
     bench = screen.handle("")
     bench.setProperty("visible", False)
     screen.shown.settle()
-    timer = screen.find("preparingTimer")
+    timer = screen.handle("preparingTimer")
     assert screen.handle("").property("preparing") is True
     assert timer.property("running") is False
 

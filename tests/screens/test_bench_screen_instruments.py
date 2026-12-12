@@ -20,21 +20,6 @@ def calls(screen: BenchScreen, name: str) -> list[tuple[Any, ...]]:
     return [c for c in screen.live.calls if c[0] == name]
 
 
-def text_of(screen: BenchScreen, name: str) -> str:
-    return screen.find(name).property("text")
-
-
-def errors(screen: BenchScreen) -> dict[str, str]:
-    return {
-        "name": text_of_prop(screen, "instrumentName"),
-        "address": text_of_prop(screen, "addressField"),
-    }
-
-
-def text_of_prop(screen: BenchScreen, name: str) -> str:
-    return screen.find(name).property("errorText")
-
-
 def adds_instruments(screen: BenchScreen) -> None:
     """Make the fake core take an added instrument into its view."""
     live = screen.live
@@ -66,15 +51,15 @@ def test_the_sheet_searches_when_it_opens_and_lists_what_is_found(
     assert "already here" in accessible(rows[0], "Description")
     lines = [x.property("text") for x in screen.shown_in("popups.addSheet.searched")]
     assert lines == ["GPIB and USB instruments cannot be searched: type the address"]
-    assert screen.items("searchingLine") == []
+    assert not screen.handle("popups.addSheet.searchingLine").shown()
 
 
 def test_the_sheet_shows_a_busy_line_while_searching(bench_screen: Make) -> None:
     searching = replace(bench_fake.add_view().search, searching=True)
     screen = ready(bench_screen, replace(bench_fake.add_view(), search=searching))
     open_add(screen)
-    assert len(screen.items("searchingLine")) == 1
-    assert screen.prop("searchAgain", "enabled") is False
+    assert screen.handle("popups.addSheet.searchingLine").shown()
+    assert screen.handle("popups.addSheet.searchAgain").property("enabled") is False
 
 
 def test_search_again_searches_again(bench_screen: Make) -> None:
@@ -93,13 +78,17 @@ def test_choosing_a_found_row_fills_the_fields_and_selects_the_row(
     row = screen.shown_in("popups.addSheet.found")[1]
     assert screen.shown.selection_ring(row) is None
     screen.shown.click(row)
-    assert screen.prop("addressField", "text") == "SIM::2"
+    assert screen.handle("popups.addSheet.addressField").property("text") == "SIM::2"
     assert (
         screen.handle("popups.addSheet.driverChoice").property("currentValue")
         == "sim-source-meter"
     )
     suggested = screen.bench.suggestName("sim-source-meter")
-    assert screen.prop("instrumentName", "text") == suggested != ""
+    assert (
+        screen.handle("popups.addSheet.instrumentName").property("text")
+        == suggested
+        != ""
+    )
     assert screen.shown.selection_ring(row) is not None
 
 
@@ -112,7 +101,7 @@ def test_editing_the_address_or_the_driver_by_hand_clears_the_selection(
     screen.shown.click(row)
     assert screen.shown.selection_ring(row) is not None
     screen.type_into(screen.visible("popups.addSheet.addressField"), "x", replace=False)
-    assert screen.prop("addressField", "text") == "SIM::2x"
+    assert screen.handle("popups.addSheet.addressField").property("text") == "SIM::2x"
     assert screen.shown.selection_ring(row) is None
     screen.shown.click(row)
     assert screen.shown.selection_ring(row) is not None
@@ -133,7 +122,7 @@ def test_a_name_edited_by_hand_is_not_overwritten_by_the_suggestion(
     open_add(screen)
     screen.type_into(screen.visible("popups.addSheet.instrumentName"), "mine")
     screen.shown.click(screen.shown_in("popups.addSheet.found")[1])
-    assert screen.prop("instrumentName", "text") == "mine"
+    assert screen.handle("popups.addSheet.instrumentName").property("text") == "mine"
 
 
 def test_add_sends_the_three_fields_closes_the_sheet_and_focuses_the_new_card(
@@ -185,12 +174,18 @@ def test_each_refusal_shows_under_the_field_it_concerns_and_the_sheet_stays(
         screen.key(Qt.Key.Key_Return)
         sheet = screen.handle("popups.addSheet")
         assert sheet.property("opened") is True, code
-        assert screen.find(field).property("errorText") == words, code
+        assert (
+            screen.handle(f"popups.addSheet.{field}").property("errorText") == words
+        ), code
         other = "addressField" if field == "instrumentName" else "instrumentName"
-        assert screen.find(other).property("errorText") == "", code
+        assert screen.handle(f"popups.addSheet.{other}").property("errorText") == "", (
+            code
+        )
         # typing in the field takes its refusal away
-        screen.type_into(screen.one(field), "y", replace=False)
-        assert screen.find(field).property("errorText") == "", code
+        screen.type_into(screen.visible(f"popups.addSheet.{field}"), "y", replace=False)
+        assert screen.handle(f"popups.addSheet.{field}").property("errorText") == "", (
+            code
+        )
         assert not screen.handle("banners.messageBanner").shown()
     assert screen.shown.warnings == []
 
@@ -232,7 +227,7 @@ def test_the_dashed_card_the_main_action_and_the_finder_open_the_sheet(
     screen.key(Qt.Key.Key_Escape)
     until(lambda: not sheet.property("visible"), what="closing")
     screen.ctrl(Qt.Key.Key_F)
-    screen.open_sheet("finder")
+    screen.open_at("shell.finder")
     screen.shown.type("Add instrument")
     screen.key(Qt.Key.Key_Return)
     screen.open_at("popups.addSheet")

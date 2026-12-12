@@ -13,6 +13,9 @@ AppSidebar {
     readonly property alias languageSwitch: languageSwitch
     readonly property alias schemeSwitch: schemeSwitch
     readonly property alias backRow: backRow
+    readonly property alias benchRow: benchRow
+    readonly property alias experimentsRow: experimentsRow
+    readonly property alias runsRow: runsRow
 
     name: qsTr("NanoApp")
     property bool inProject: false

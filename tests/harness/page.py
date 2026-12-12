@@ -12,7 +12,7 @@ from nanoapp_core.experiments import Offer
 from nanoapp_core.errors import Blocker
 from tests.bridges_support import until
 from tests.harness.experiments import ExperimentsScreen, Make, offer
-from tests.harness.items import Handle, position
+from tests.harness.items import Handle, address_of, position
 from tests.harness.screen import Screen
 
 __all__ = [
@@ -90,30 +90,37 @@ class PageScreen(Screen):
 
     def fields(self) -> list[Handle]:
         """Every parameter field of the card now, the loose ones first, then each group's."""
-        card = self.handle("paramsCard")
-        found = card.part("looseFields").all()
-        for group in card.part("groupViews").all():
-            found += group.part("fields").all()
-        return found
+        return card_fields(self, "paramsCard")
 
     def inputs(self) -> list[Handle]:
         """The shown inputs of the parameter fields, top to bottom, left to right."""
-        return self._shown([f.part("input") for f in self.fields()])
+        return shown_in_order([f.part("input") for f in self.fields()])
+
+    def input_focused(self) -> bool:
+        """Whether the focus is on one of the parameter inputs."""
+        item = self.shown.focus_item()
+        return item is not None and any(
+            h.address() == address_of(item) for h in self.inputs()
+        )
+
+    def role_parts(self, part: str) -> list[Handle]:
+        """The shown `part` (`roleName`, `roleLimits`...) of each role of the instruments card."""
+        found = [d.part(part) for d in self.handle("instrumentsCard.list").all()]
+        return shown_in_order(found)
+
+    def role_texts(self, part: str) -> list[str]:
+        return [str(h.property("text")) for h in self.role_parts(part)]
 
     def parameter_parts(self, part: str) -> list[Handle]:
         """The shown `part` (`label`, `help`, `errorLine`...) of each field, in order."""
         found = [f.part(part) for f in self.fields()]
         if part == "errorLine":  # a text or number field draws its own as well
             found += [f.part("made.errorLine") for f in self.fields()]
-        return self._shown(found)
+        return shown_in_order(found)
 
     def parameter_texts(self, part: str) -> list[str]:
         """What the shown `part` of each field says, in order."""
         return [str(h.property("text")) for h in self.parameter_parts(part)]
-
-    @staticmethod
-    def _shown(found: list[Handle]) -> list[Handle]:
-        return sorted((h for h in found if h.shown()), key=lambda h: position(h.item()))
 
     def text(self, name: str) -> str:
         return str(self.one(name).property("text"))
@@ -128,6 +135,20 @@ class PageScreen(Screen):
     def texts_at(self, path: str) -> list[str]:
         """What the item at `path` says, `[]` when it is not shown (a line that comes and goes)."""
         return [str(found.property("text")) for found in self.present(path)]
+
+
+def card_fields(screen: Screen, card: str) -> list[Handle]:
+    """Every parameter field of the card at `card` (the page's `paramsCard`, a run's
+    `view.parametersCard`): the loose ones first, then each group's."""
+    found = screen.handle(f"{card}.looseFields").all()
+    for group in screen.handle(f"{card}.groupViews").all():
+        found += group.part("fields").all()
+    return found
+
+
+def shown_in_order(found: list[Handle]) -> list[Handle]:
+    """The handles of `found` that are shown, top to bottom, left to right."""
+    return sorted((h for h in found if h.shown()), key=lambda h: position(h.item()))
 
 
 def page(screen: ExperimentsScreen) -> PageScreen:

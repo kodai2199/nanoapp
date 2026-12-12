@@ -16,6 +16,7 @@ from PySide6.QtCore import QRectF, Qt
 
 import nanoapp.bridges.experiments as experiments_module
 
+from tests.harness.page import card_fields, shown_in_order
 from tests.harness.screen import overflows
 from tests.bridges_support import until
 from tests.harness.items import address_of, checked, walk
@@ -86,6 +87,13 @@ def opened(runs_screen: Make, folder: str = "r-done") -> RunsScreen:
 ROLE_PARTS = ("roleName", "roleChannel", "roleLimits", "roleSimulated", "roleNoLimits")
 
 
+PARAMETER_PARTS = {
+    "parameterLabel": "label",
+    "parameterValue": "value",
+    "parameterUnit": "unit",
+}
+
+
 def texts(screen: RunsScreen, name: str) -> list[str]:
     """The `text` of every visible item called `name`, top to bottom, left to right."""
     if name == "runTag":
@@ -98,7 +106,11 @@ def texts(screen: RunsScreen, name: str) -> list[str]:
     if name == "instrumentsSimulated":
         tag = screen.handle("view.instrumentsCard.simulatedTag")
         return [str(tag.property("text"))] if tag.shown() else []
-    return [str(item.property("text")) for item in screen.items(name)]
+    if name in PARAMETER_PARTS:
+        fields = card_fields(screen, "view.parametersCard")
+        found = shown_in_order([f.part(PARAMETER_PARTS[name]) for f in fields])
+        return [str(p.property("text")) for p in found]
+    raise AssertionError(f"no handle for {name!r}")
 
 
 def clipboard() -> str:
@@ -123,10 +135,14 @@ def test_the_parameters_card_says_each_label_value_and_unit_as_they_ran(
     assert texts(screen, "parameterLabel") == ["vds", "start", "stop"]
     assert texts(screen, "parameterValue") == ["0.1", "0", "2"]
     assert texts(screen, "parameterUnit") == ["V", "V", "V"]
-    assert screen.prop("parametersCorner", "text") == "as they ran"
+    assert (
+        screen.visible("view.parametersCard.parametersCorner").property("text")
+        == "as they ran"
+    )
     assert screen.visible("view.parametersCard").property("title") == "Parameters"
     # read-only: no field to type in
-    assert screen.items("parameterInput") == []
+    fields = card_fields(screen, "view.parametersCard")
+    assert shown_in_order([f.part("input") for f in fields]) == []
 
 
 def test_the_run_card_says_name_sample_notes_and_the_folder_name(
@@ -643,9 +659,9 @@ def test_a_refused_save_says_what_was_refused_and_the_focus_stays(
 
 
 def choose(screen: RunsScreen, menu: str, item_id: str) -> None:
-    items = screen.find(menu).property("items").toVariant()
+    items = screen.handle(menu).property("items").toVariant()
     for _ in range(len(items) + 1):
-        index = screen.find(menu).property("currentIndex")
+        index = screen.handle(menu).property("currentIndex")
         if 0 <= index < len(items) and items[index].get("id") == item_id:
             break
         screen.key(Qt.Key.Key_Down)
@@ -678,7 +694,7 @@ def test_export_writes_the_chosen_format_and_says_so(runs_screen: Make) -> None:
         for i in screen.handle("view.runExportMenu").property("items").toVariant()
     ]
     assert ids == ["csv", "feather", "png"]
-    choose(screen, "runExportMenu", "csv")
+    choose(screen, "view.runExportMenu", "csv")
     screen.wait(lambda: screen.present("messageBox"), "the export done")
     assert screen.visible("messageBox").property("text").startswith("Exported: ")
     assert screen.visible("messageBox").property("tone") == "success"
@@ -715,6 +731,13 @@ def test_show_in_the_file_manager_names_the_folder_of_the_run(
     assert screen.present("messageBox") == []
 
 
+FOCUSED = {
+    "runNotesInput": "view.details.notesField.field",
+    "lines": "view.runLog.lineView",
+    "showButton": "view.showButton",
+}
+
+
 # --- Esc, focus, Tab -----------------------------------------------------------------------------
 
 
@@ -733,7 +756,7 @@ def test_esc_from_anywhere_in_the_page_goes_back_to_the_same_row(
         screen.wait(lambda: screen.present("view.runResult"), "the page")
         screen.wait(lambda: screen.focus_name() == "useButton", "the page focused")
         if names[0] != "useButton":
-            screen.focus_on(screen.find(names[0]))
+            screen.focus_on(screen.visible(FOCUSED[names[0]]))
         assert screen.focus_name() == names[0]
         screen.key(Qt.Key.Key_Escape)
         screen.wait(lambda: not screen.is_opened(), "back to the list")
@@ -796,7 +819,7 @@ def test_the_focus_stays_in_the_page_after_each_action(
 ) -> None:
     screen = opened(runs_screen, "r-failed")
     for name in ("detailsButton", "detailsButton", "copyDetailsButton", "showButton"):
-        screen.shown.click(screen.one(name))
+        screen.shown.click(screen.visible(f"view.{name}"))
         screen.shown.settle()
         assert screen.focus_name() == name, name
         assert "runView" in screen.shown.focus_names()

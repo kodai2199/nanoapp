@@ -17,6 +17,18 @@ AppDialog {
     property string driver
     // The driver box's list is open.
     readonly property bool choosing: driverChoice.field.popup.visible
+    // Handles for a test: the found rows, the searched lines, and each part of the form.
+    readonly property Item found: foundList
+    readonly property Item searched: searchedList
+    readonly property alias searchingLine: searchingLine
+    readonly property alias searchAgain: searchAgain
+    readonly property alias driverChoice: driverChoice
+    readonly property alias driverNeeds: driverNeeds
+    readonly property alias addressField: addressField
+    readonly property alias instrumentName: nameField
+    readonly property alias otherLine: addOtherError
+    readonly property alias cancelButton: addCancel
+    readonly property alias addButton: addConfirm
     property bool nameEdited: false
     // The name of the instrument that was added: the screen puts the focus on its card.
     signal added(string name)
@@ -209,6 +221,7 @@ AppDialog {
         }
     }
     AppStateDot {
+        id: searchingLine
         objectName: "searchingLine"
         visible: Bench.searching
         quiet: true
@@ -217,6 +230,7 @@ AppDialog {
         Layout.fillWidth: true
     }
     Repeater {
+        id: searchedList
         model: Bench.searching ? [] : Bench.searched.filter(item => item.outcome !== "found")
 
         AppLabel {
@@ -231,6 +245,7 @@ AppDialog {
         }
     }
     AppButton {
+        id: searchAgain
         objectName: "searchAgain"
         text: qsTr("Search again")
         small: true
@@ -274,6 +289,7 @@ AppDialog {
             }
         }
         AppLabel {
+            id: driverNeeds
             objectName: "driverNeeds"
             visible: text !== ""
             text: root.chosen ? BenchWords.needsText(root.chosen.needs) : ""
@@ -315,6 +331,7 @@ AppDialog {
         field.onTextEdited: root.nameEdited = true
     }
     AppLabel {
+        id: addOtherError
         objectName: "addOtherError"
         visible: root.otherError !== ""
         text: root.otherError
@@ -326,11 +343,13 @@ AppDialog {
 
     buttons: [
         AppButton {
+            id: addCancel
             objectName: "addCancel"
             text: qsTr("Cancel")
             onClicked: root.close()
         },
         AppButton {
+            id: addConfirm
             objectName: "addConfirm"
             text: qsTr("Add")
             variant: "accent"

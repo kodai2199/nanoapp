@@ -24,6 +24,15 @@ AppChannelCard {
     readonly property alias setField: setField
     readonly property alias setButton: setButton
     readonly property alias warnButton: warnButton
+    readonly property alias missingLine: missingLine
+    readonly property alias kindLine: kindLine
+    readonly property alias memberChannel: memberChannel
+    readonly property alias removeChannel: removeChannel
+    readonly property Item limits: limitRow
+    readonly property alias confirmLimits: confirmLimits
+    readonly property alias limitsCaption: limitsCaption
+    readonly property alias liveLine: liveLine
+    readonly property Item readings: readingList
     readonly property BenchLimitField firstLimit: limitRow.count > 0 ? limitRow.itemAt(0) as BenchLimitField : null
     // The channel has nothing to set (a lock-in's reading): its readings are named and scaled, and there is no Set row.
     // A limit typed and not yet handed to the bench: the Confirm limits button shows.
@@ -135,6 +144,7 @@ AppChannelCard {
     badgeName: "inRunLine" // lint-ok: an object name, not shown
 
     AppLabel {
+        id: missingLine
         objectName: "missingLine"
         visible: root.entry.missingCode !== ""
         text: BenchWords.missingText(root.entry)
@@ -144,6 +154,7 @@ AppChannelCard {
         Layout.minimumWidth: 0
     }
     AppLabel {
+        id: kindLine
         objectName: "kindLine"
         text: root.entry.kindLabel
         // The title says it already for a role named after its kind.
@@ -158,6 +169,7 @@ AppChannelCard {
         Layout.fillWidth: true
 
         AppLabel {
+            id: memberChannel
             objectName: "memberChannel"
             text: BenchWords.channelName(root.entry.channel)
             role: "strong"
@@ -165,6 +177,7 @@ AppChannelCard {
             Layout.minimumWidth: 0
         }
         AppIconButton {
+            id: removeChannel
             objectName: "removeChannel"
             iconName: "x"
             label: qsTr("Take %1 off").arg(BenchWords.roleName(root.entry))
@@ -233,6 +246,7 @@ AppChannelCard {
         }
     }
     AppButton {
+        id: confirmLimits
         objectName: "confirmLimits"
         // Leaving a field or Enter confirms it too; the button says so to a mouse. It takes no focus, so the
         // field keeps it and is sent once, by the click.
@@ -249,6 +263,7 @@ AppChannelCard {
         }
     }
     AppLabel {
+        id: limitsCaption
         objectName: "limitsCaption"
         visible: root.entry.limits.length > 0 && root.entry.limitsState !== "not-needed"
         text: qsTr("Safety limits: NanoApp refuses an experiment that asks for more.")
@@ -303,6 +318,7 @@ AppChannelCard {
                 Layout.minimumWidth: 0
 
                 Repeater {
+                    id: readingList
                     model: root.readOnly ? root.entry.readingsSi.length : Math.max(2, root.entry.readings.length)
 
                     AppReading {
@@ -323,6 +339,7 @@ AppChannelCard {
                 }
             }
             AppStateDot {
+                id: liveLine
                 objectName: "liveLine"
                 quiet: true
                 status: root.entry.walking ? "busy" : root.live ? "ok" : "idle"

@@ -292,10 +292,6 @@ QtObject {
         return qsTr("Safety limits")
     }
 
-    function stepName(step) {
-        return "check" + step.charAt(0).toUpperCase() + step.slice(1) // lint-ok: an item's name, not shown
-    }
-
     // Why an instrument is not reachable or not responding, in the app's language: the core's `reason` with
     // its `reasonCode` and `reasonFacts` (a plugin that cannot be found or built), worded as Settings words them.
     function reasonText(item) {

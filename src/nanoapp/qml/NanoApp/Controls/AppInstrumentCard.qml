@@ -30,6 +30,8 @@ AppRow {
     // header, as the card's own height decides; false: the compact card.
     property bool fullWidth: false
     property Component rows
+    readonly property alias inRunTag: inRunTag
+    readonly property QtObject rowsItem: rowsLoader.item
     signal actionClicked
 
     implicitHeight: fullWidth ? implicitContentHeight + topPadding + bottomPadding : Theme.instrumentCardHeight
@@ -85,6 +87,7 @@ AppRow {
                 Layout.alignment: Qt.AlignVCenter
             }
             AppTag {
+                id: inRunTag
                 objectName: "inRunTag"
                 visible: root.badge !== ""
                 text: root.badge
@@ -209,6 +212,7 @@ AppRow {
             Layout.preferredHeight: Theme.borderWidth
         }
         Loader {
+            id: rowsLoader
             objectName: "instrumentRows"
             active: root.fullWidth && root.rows !== null
             visible: active

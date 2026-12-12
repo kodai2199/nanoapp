@@ -18,6 +18,7 @@ ColumnLayout {
     readonly property var entry: Bench.roles.find(item => item.role === root.listRole && item.index === root.place) ?? blank
     readonly property var blank: ({ name: "", role: "", index: -1, label: "", channel: "", limits: [], limitsState: "", missingCode: "", accepted: false, kept: null, readings: [], readingsSi: [], readAt: "" })
     readonly property bool member: root.entry.name !== ""
+    readonly property bool holdsKept: !!root.entry.kept
     readonly property int count: Bench.lists[root.listRole]?.count ?? 0
     // The limit fields: open when they need doing as the row arrives (none, incomplete, refused), or when asked; they
     // then stay until Done, so the field being typed in never goes when its limits become complete.
@@ -32,6 +33,15 @@ ColumnLayout {
     readonly property alias limitRow: limitRow
     readonly property alias zeroButton: zeroButton
     readonly property alias removeButton: removeButton
+    readonly property alias removeChannel: removeButton
+    readonly property alias memberChannel: memberChannel
+    readonly property alias memberLimits: summary
+    readonly property alias memberReading: memberReading
+    readonly property alias moveUp: upButton
+    readonly property alias moveDown: downButton
+    readonly property alias editLimits: editButton
+    readonly property alias confirmLimits: confirmLimits
+    readonly property alias warnButton: warnButton
 
     // Alt+Up and Alt+Down moved it to place `to`.
     signal moved(string role, int to)
@@ -123,6 +133,7 @@ ColumnLayout {
             Layout.alignment: Qt.AlignVCenter
         }
         AppLabel {
+            id: memberChannel
             objectName: "memberChannel"
             text: BenchWords.channelName(root.entry.channel)
             role: "strong"
@@ -132,7 +143,6 @@ ColumnLayout {
         }
         AppLabel {
             id: summary
-
             objectName: "memberLimits"
             text: BenchWords.limitsSummary(root.entry)
             role: "detail"
@@ -150,6 +160,7 @@ ColumnLayout {
             }
         }
         AppLabel {
+            id: memberReading
             objectName: root.entry.kept ? "memberKept" : "memberReading"
             text: root.entry.kept ? BenchWords.keptText(root.entry.kept) : (BenchWords.readingsSi(root.entry.readingsSi)[0] ?? "")
             color: root.entry.kept ? Theme.warning : Theme.textSecondary
@@ -263,6 +274,7 @@ ColumnLayout {
             }
         }
         AppButton {
+            id: confirmLimits
             objectName: "confirmLimits"
             // Leaving a field or Enter confirms it too; the button says so to a mouse. It takes no focus, so the
             // field keeps it and is sent once, by the click.

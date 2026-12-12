@@ -9,6 +9,7 @@ Rectangle {
     id: root
 
     property var hints: []
+    readonly property Item hintViews: hintList
     property string stateText
     // True when the slot holds something: an item of the slot cannot tell, as it is not shown while the slot is hidden.
     property bool trailingShown: false
@@ -67,6 +68,7 @@ Rectangle {
             Layout.maximumWidth: Infinity
 
             Repeater {
+                id: hintList
                 model: root.hints
 
                 RowLayout {

@@ -14,6 +14,9 @@ ColumnLayout {
     // A run has the instruments: the cards are off then.
     required property bool inRun
     readonly property alias cards: cards
+    readonly property Item roleCards: cardRepeater
+    readonly property Item listBlocks: listRepeater
+    readonly property alias need: rolesNeed
     // A channel box's list is open: its keys are the only ones that act.
     readonly property bool choosing: {
         for (let i = 0; i < cardRepeater.count; i++) {

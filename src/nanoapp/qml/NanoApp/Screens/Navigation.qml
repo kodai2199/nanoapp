@@ -10,6 +10,9 @@ import NanoApp.Bridge
 AppSidebar {
     id: root
     objectName: "sidebar"
+    readonly property alias languageSwitch: languageSwitch
+    readonly property alias schemeSwitch: schemeSwitch
+    readonly property alias backRow: backRow
 
     name: qsTr("NanoApp")
     property bool inProject: false
@@ -295,6 +298,7 @@ AppSidebar {
             spacing: Theme.space2
 
             AppSegmented {
+                id: languageSwitch
                 objectName: "languageSwitch"
                 label: qsTr("Language")
                 currentValue: Language.language

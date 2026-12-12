@@ -21,6 +21,7 @@ ColumnLayout {
     readonly property real kindsWidth: widest("kindsWidth") // lint-ok: a property name, not shown
     readonly property real roleWidth: widest("roleWidth") // lint-ok: a property name, not shown
     readonly property real actionWidth: measure.implicitWidth
+    readonly property Item lines: rowRepeater
 
     // Rounded up: the layout gives whole pixels, and a label 0.2 px short of its text elides it.
     function widest(name: string): real {
@@ -59,11 +60,18 @@ ColumnLayout {
         ColumnLayout {
             id: line
 
+            readonly property alias nameLabel: channelId
+            readonly property alias kindsLabel: kinds
+            readonly property alias roleLabel: roleTag
+            readonly property alias readingLabel: reading
+            readonly property alias readingTip: readingTip
+            readonly property alias zeroKept: zeroKept
             required property var modelData
             required property int index
             readonly property string value: root.instrument.name + ":" + modelData.name
             readonly property var bound: Bench.roles.find(entry => entry.channel === line.value)
             readonly property var kept: line.bound && line.bound.kept ? line.bound.kept : null
+            readonly property bool holdsKept: !!line.kept
             readonly property var parts: line.bound ? BenchWords.readingsSi(line.bound.readingsSi) : []
             // The longest start of the readings that fits the column, whole readings only, saying how many it leaves
             // out ("x 1.20 mV · y 300 µV +2"); all of them are in the tooltip.
@@ -179,6 +187,7 @@ ColumnLayout {
                         id: readingHover
                     }
                     AppToolTip {
+                        id: readingTip
                         objectName: "channelReadingTip"
                         text: line.parts.join("\n")
                         visible: readingHover.hovered && !line.kept && line.fitting < line.parts.length

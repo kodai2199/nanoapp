@@ -16,6 +16,12 @@ AppDialog {
     objectName: "beforeRunDialog"
 
     // The lines are not in yet: the plugin's worker is still making them (an empty answer is an answer).
+    readonly property alias sampleLine: sampleLine
+    readonly property alias busyRow: busyRow
+    readonly property alias noneLine: noneLine
+    readonly property alias lines: lines
+    readonly property alias cancelButton: cancelButton
+    readonly property alias startButton: startButton
     readonly property bool waiting: Run.confirming && !Run.confirmReady
 
     title: qsTr("Before this run")
@@ -54,6 +60,7 @@ AppDialog {
     }
 
     AppLabel {
+        id: sampleLine
         objectName: "confirmSample"
         visible: Run.sample !== ""
         text: qsTr("Sample: %1").arg(Run.sample)
@@ -63,6 +70,7 @@ AppDialog {
         Layout.minimumWidth: 0
     }
     RowLayout {
+        id: busyRow
         objectName: "confirmBusy"
         visible: root.waiting
         spacing: Theme.space3
@@ -80,6 +88,7 @@ AppDialog {
         }
     }
     AppLabel {
+        id: noneLine
         objectName: "confirmNone"
         visible: Run.confirming && Run.confirmReady && Run.confirmation.length === 0
         text: ExperimentWords.nothingToConfirm()
@@ -89,6 +98,7 @@ AppDialog {
         Layout.minimumWidth: 0
     }
     Repeater {
+        id: lines
         model: Run.confirmation
 
         AppLabel {
@@ -112,6 +122,7 @@ AppDialog {
             onClicked: Run.cancelConfirm()
         },
         AppButton {
+            id: startButton
             objectName: "confirmStart"
             text: qsTr("Start")
             variant: "accent"

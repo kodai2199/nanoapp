@@ -53,6 +53,8 @@ ColumnLayout {
     readonly property alias exportButton: exportButton
     readonly property alias showButton: showButton
     readonly property alias openInRunsButton: openInRunsButton
+    readonly property alias instrumentsCard: instrumentsCard
+    readonly property alias logCard: logCard
     signal exportRequested
     signal openInRunsRequested
     signal benchRequested

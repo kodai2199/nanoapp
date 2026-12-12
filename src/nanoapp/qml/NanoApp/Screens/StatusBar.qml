@@ -20,6 +20,7 @@ AppStatusLine {
     objectName: "statusLine"
     readonly property Item entryBox: statusEntries
     readonly property alias runLabel: runLabel
+    readonly property alias awakeLabel: awakeLabel
     readonly property var entries: BenchWords.statusTexts(Bench.statusItems, Bench.roles, Bench.notSafe)
     readonly property bool entriesShown: statusLine.win.inProject && entries.length > 0
     trailingShown: entriesShown || statusLine.notice !== ""
@@ -140,6 +141,7 @@ AppStatusLine {
     }
     // The PC may sleep during the run: said quietly here and on the page.
     AppLabel {
+        id: awakeLabel
         objectName: "statusAwake"
         visible: statusLine.win.inProject && Run.awakeProblem !== ""
         text: Run.awakeProblem

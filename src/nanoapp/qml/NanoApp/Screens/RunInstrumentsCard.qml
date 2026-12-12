@@ -16,6 +16,7 @@ AppCard {
     title: qsTr("Instruments")
     actions: [
         AppLabel {
+            id: inRunLabel
             objectName: "instrumentsInRun"
             visible: root.inRun
             text: qsTr("in a run")
@@ -33,6 +34,7 @@ AppCard {
     readonly property alias simulatedTag: simulatedTag
     readonly property alias noInstruments: noInstrumentsLabel
     readonly property alias list: rolesList
+    readonly property alias inRunLabel: inRunLabel
     // A run goes: the card says so quietly, in its corner.
     property bool inRun: false
     // Any role simulated: one tag in the card's corner.
@@ -76,6 +78,9 @@ AppCard {
                 readonly property alias roleLimits: limitsLabel
                 readonly property alias roleSimulated: simulatedLabel
                 readonly property alias roleNoLimits: noLimitsLabel
+                readonly property alias roleReadings: readingsLabel
+                readonly property alias roleProblem: problemLabel
+                readonly property alias roleBench: benchLink
 
                 required property var modelData
 
@@ -122,6 +127,7 @@ AppCard {
                     Layout.minimumWidth: 0
                 }
                 AppLabel {
+                    id: readingsLabel
                     objectName: "roleReadings"
                     visible: (item.modelData.readings ?? "") !== ""
                     // StyledText: each number in bold (`readingsRich`), the words around it as they are.
@@ -140,6 +146,7 @@ AppCard {
                     Layout.fillWidth: true
 
                     AppLabel {
+                        id: problemLabel
                         objectName: "roleProblem"
                         text: item.modelData.problem ?? ""
                         color: Theme.warning
@@ -148,6 +155,7 @@ AppCard {
                         Layout.minimumWidth: 0
                     }
                     AppButton {
+                        id: benchLink
                         objectName: "roleBench"
                         text: qsTr("Go to the bench")
                         small: true

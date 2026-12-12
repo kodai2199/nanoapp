@@ -19,6 +19,15 @@ AppRow {
     property bool summaryOpen: false
     // a hold point sits right above this run: H and the menu take it away instead of putting one
     property bool holdAbove: false
+    readonly property alias positionLabel: position
+    readonly property alias experimentLabel: experimentLabel
+    readonly property alias parametersLabel: parametersText
+    readonly property alias tagLabel: tag
+    readonly property alias summary: summaryBlock
+    readonly property alias summaryLines: summaryLines
+    readonly property alias summaryMore: summaryMore
+    readonly property alias keysLine: keysLine
+    readonly property alias editLink: editLink
 
     signal moveRequested(int by)
     signal removeRequested
@@ -133,6 +142,7 @@ AppRow {
             }
         }
         ColumnLayout {
+            id: summaryBlock
             objectName: "summary"
             visible: root.confirmation.length > 0
             spacing: Theme.space1
@@ -141,6 +151,7 @@ AppRow {
             Layout.leftMargin: position.Layout.preferredWidth + first.columnSpacing
 
             Repeater {
+                id: summaryLines
                 model: root.summaryOpen ? root.confirmation : root.confirmation.slice(0, 1)
 
                 AppLabel {
@@ -158,6 +169,7 @@ AppRow {
             }
             // A button: a Tab stop, with a name for a screen reader; Space and Enter act.
             AppButton {
+                id: summaryMore
                 objectName: "summaryMore"
                 visible: root.confirmation.length > 1
                 text: root.summaryOpen ? qsTr("Show less") : qsTr("Show more")
@@ -169,6 +181,7 @@ AppRow {
             }
         }
         Flow {
+            id: keysLine
             objectName: "keysLine"
             visible: root.focusShown
             spacing: Theme.space1 * 2
@@ -210,6 +223,7 @@ AppRow {
             }
         }
         AppLabel {
+            id: editLink
             objectName: "editLink"
             text: qsTr("Edit")
             role: "detail"

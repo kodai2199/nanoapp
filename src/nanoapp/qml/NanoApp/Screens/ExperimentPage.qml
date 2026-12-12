@@ -52,6 +52,17 @@ FocusScope {
     readonly property string projectName: Shell.project.split("/").join(" / ")
     readonly property bool overlayOpen: dialogs.overlayOpen
     readonly property alias body: body
+    readonly property alias header: header
+    readonly property alias form: form
+    readonly property alias side: side
+    readonly property alias messageLine: messageLine
+    readonly property alias awakeLine: awakeLine
+    readonly property alias paramsCard: form.paramsCard
+    readonly property alias rolesCard: form.rolesCard
+    readonly property alias queueCard: form.queueCard
+    readonly property alias instrumentsCard: side.instrumentsCard
+    readonly property alias logCard: side.logCard
+    readonly property alias dialogs: dialogs
     readonly property alias details: form.detailsCard
     readonly property alias plotCard: side.plotCard
     readonly property var focused: Window.window ? Window.window.activeFocusItem : null
@@ -368,6 +379,7 @@ FocusScope {
             onActionRequested: action => root.act(action)
         }
         AppMessage {
+            id: messageLine
             objectName: "experimentMessage"
             visible: root.message !== ""
             tone: "error"
@@ -378,6 +390,7 @@ FocusScope {
             Layout.bottomMargin: Theme.space3
         }
         AppLabel {
+            id: awakeLine
             objectName: "awakeLine"
             visible: pageInfo.mine && Run.awakeProblem !== ""
             text: Run.awakeProblem

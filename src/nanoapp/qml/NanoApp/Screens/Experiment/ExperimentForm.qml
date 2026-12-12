@@ -30,6 +30,12 @@ ColumnLayout {
     readonly property alias paramsCard: paramsCard
     readonly property alias detailsCard: detailsCard
     readonly property alias addToQueueButton: addToQueueButton
+    readonly property alias addSeriesButton: addSeriesButton
+    readonly property alias writesLine: writesLine
+    readonly property alias moreRunsTitle: moreRunsTitle
+    readonly property alias addToQueueNote: addToQueueNote
+    readonly property alias addSeriesNote: addSeriesNote
+    readonly property alias queueCard: queueCard
     signal startRequested
     signal addToQueueRequested
     signal seriesRequested
@@ -71,6 +77,7 @@ ColumnLayout {
     }
     // What the run writes: the columns of its layout.
     AppLabel {
+        id: writesLine
         objectName: "writesLine"
         visible: Run.columns.length > 0
         text: ExperimentWords.writes(Run.columns)
@@ -88,6 +95,7 @@ ColumnLayout {
         Layout.minimumWidth: 0
 
         AppLabel {
+            id: moreRunsTitle
             objectName: "moreRunsTitle"
             text: qsTr("More than one run?")
             role: "muted"
@@ -114,6 +122,7 @@ ColumnLayout {
                     onClicked: root.addToQueueRequested()
                 }
                 AppLabel {
+                    id: addToQueueNote
                     objectName: "addToQueueNote"
                     text: Queue.on ? qsTr("Adds to the running queue") : qsTr("Run several, one after the other")
                     role: "detail"
@@ -133,6 +142,7 @@ ColumnLayout {
                     onClicked: root.seriesRequested()
                 }
                 AppLabel {
+                    id: addSeriesNote
                     objectName: "addSeriesNote"
                     text: qsTr("One run for each value of a parameter")
                     role: "detail"

@@ -12,6 +12,7 @@ Item {
 
     readonly property alias rowMenu: rowMenu
     readonly property alias exportMenu: exportMenu
+    readonly property alias trash: trash
     readonly property alias editSheet: editSheet
     readonly property alias moveSheet: moveSheet
     readonly property alias analyseSheet: analyseSheet
@@ -171,7 +172,6 @@ Item {
 
     AppMenu {
         id: exportMenu
-        objectName: "listExportMenu"
         items: [
             { id: "csv", text: qsTr("Export as CSV"), iconName: "external-link" },  // lint-ok: the id csv of a menu entry, not shown
             { id: "feather", text: qsTr("Export as Feather"), iconName: "external-link" }  // lint-ok: the id feather of a menu entry, not shown

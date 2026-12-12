@@ -11,13 +11,13 @@ import NanoApp.Screens
 // goes out as a signal; the screen decides.
 Rectangle {
     id: root
-    objectName: "runsTable"
 
     required property bool all
     required property int selectedCount
     required property Item nextItem
     readonly property alias table: table
     readonly property alias list: list
+    readonly property alias columns: columns
     readonly property var current: Runs.rows[list.currentIndex]
     // The list's selection follows through changes of the list (by folder).
     property string currentFolder

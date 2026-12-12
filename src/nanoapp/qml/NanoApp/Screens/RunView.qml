@@ -42,6 +42,8 @@ FocusScope {
     readonly property bool going: root.run.ending === "running"
     readonly property bool overlayOpen: exportMenu.opened
     readonly property alias body: body
+    readonly property alias header: header
+    readonly property alias backButton: backButton
     readonly property alias details: detailsCard
     readonly property alias plotCard: plotCard
     readonly property alias logCard: logCard

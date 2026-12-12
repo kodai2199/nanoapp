@@ -26,7 +26,7 @@ not pass a current checks every reading, logs and `break`s. The output still goe
 call. A long wait is one all the way through: `run.sleep(settle)` ends early on Stop, and paused time
 does not count. Use `run.sleep`, never `time.sleep`.
 
-- **Pause** holds the experiment at the next checkpoint until **Resume**{.ui}.
+- **Pause** suspends the experiment at the next checkpoint until **Resume**{.ui}.
 - **Stop** raises `Aborted` at the next checkpoint and the channel returns to 0 V. `Aborted` is not an
   ordinary error: `except Exception` does not catch it, and it should not be caught. Clean up in
   `finally`.

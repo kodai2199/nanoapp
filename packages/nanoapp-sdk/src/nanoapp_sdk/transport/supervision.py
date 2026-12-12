@@ -27,7 +27,9 @@ from nanoapp_sdk.tooling.manifest import describe
 from nanoapp_sdk.tooling.strings import translated
 
 ALIVE_EVERY = 0.2  # fewest seconds between two ``run.alive`` notices
-_PAUSED_BEAT = 0.25  # while paused, how often the watcher looks (a little over ALIVE_EVERY)
+_PAUSED_BEAT = (
+    0.25  # while paused, how often the watcher looks (a little over ALIVE_EVERY)
+)
 
 
 class Busy(Exception):
@@ -192,7 +194,9 @@ class _Watcher(threading.Thread):
     def run(self) -> None:
         paused = False
         while not self._over.is_set():
-            now = self._control.wait_paused_change(paused, _PAUSED_BEAT if paused else None)
+            now = self._control.wait_paused_change(
+                paused, _PAUSED_BEAT if paused else None
+            )
             if self._over.is_set():
                 break
             if now != paused:

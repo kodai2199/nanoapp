@@ -352,7 +352,7 @@ def test_a_run_whose_request_is_not_known_holds_every_plugin(
     assert ps.seen == [("in-use", "alpha")]
 
 
-def test_an_instrument_a_run_holds_keeps_the_plugin_of_its_driver(
+def test_an_instrument_lent_to_a_run_keeps_the_plugin_of_its_driver(
     plugins_set: PluginsSet,
 ) -> None:
     from dataclasses import replace
@@ -365,11 +365,11 @@ def test_an_instrument_a_run_holds_keeps_the_plugin_of_its_driver(
     open_project(ps.rs)
     hub = ps.rs.base.bench.hub
     live = ps.rs.live.live
-    held = replace(_instrument("smu1", "simmeter:sim:Meter"), in_use=True)
-    live.current = blank_view(instruments=(held,))
+    lent = replace(_instrument("smu1", "simmeter:sim:Meter"), in_use=True)
+    live.current = blank_view(instruments=(lent,))
     use(ps.rs, "other:mod:exp")
     assert hub.uses_plugin("simmeter") is True
-    live.current = blank_view(instruments=(replace(held, in_use=False),))
+    live.current = blank_view(instruments=(replace(lent, in_use=False),))
     assert hub.uses_plugin("simmeter") is False
 
 

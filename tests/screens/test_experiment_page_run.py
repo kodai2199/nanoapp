@@ -309,7 +309,7 @@ def test_a_run_that_starts_says_nothing_it_does_not_know(
 
 
 @pytest.mark.parametrize("state", ["paused", "stopping", "making-safe"])
-def test_the_progress_stays_while_a_run_is_held_or_ending(
+def test_the_progress_stays_while_a_run_is_paused_or_ending(
     experiments_screen: Make, state: str
 ) -> None:
     page = open_run(experiments_screen, state)
@@ -457,7 +457,7 @@ def test_the_log_card_shows_the_lines_and_follows_the_end(
 
 
 @pytest.mark.parametrize(("state", "lines"), [("running", 4), ("paused", 5)])
-def test_the_log_card_draws_its_lines_during_a_run_and_when_held(
+def test_the_log_card_draws_its_lines_during_a_run_and_when_paused(
     experiments_screen: Make, state: str, lines: int
 ) -> None:
     """The delegates exist (the lines are drawn), not only the count the view reports."""
@@ -507,7 +507,7 @@ def test_there_is_no_log_card_before_a_run(experiments_screen: Make) -> None:
     assert page.present("logCard.view") == []
 
 
-def test_the_plot_and_the_log_are_kept_when_the_run_is_held(
+def test_the_plot_and_the_log_are_kept_when_the_run_is_paused(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "paused")
@@ -517,7 +517,7 @@ def test_the_plot_and_the_log_are_kept_when_the_run_is_held(
     )
 
 
-# 5. the instruments card during a run, and the held run's outputs
+# 5. the instruments card during a run, and the paused run's outputs
 
 
 def gate_at(volts: float) -> object:
@@ -579,7 +579,7 @@ def test_a_run_going_says_nothing_about_outputs(experiments_screen: Make) -> Non
     assert page.present("header.pausedLine") == []
 
 
-def test_a_held_run_says_where_its_outputs_stay_in_amber(
+def test_a_paused_run_says_where_its_outputs_stay_in_amber(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "paused", bench="accepted")

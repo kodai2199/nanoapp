@@ -714,7 +714,7 @@ def dc_choices(name: str, owners: dict[str, str]) -> tuple[Choice, ...]:
 
 
 def lockin_ref(**changes: Any) -> RoleView:
-    """The reference: a lock-in kind that only holds, so it never blocks anything."""
+    """The reference: a lock-in kind that only keeps, so it never blocks anything."""
     base = RoleView(
         name="lockin",
         kind="LockIn",

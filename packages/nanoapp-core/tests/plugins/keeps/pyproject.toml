@@ -15,9 +15,9 @@ nanoapp-sdk = { path = "../../../../nanoapp-sdk", editable = true }
 [tool.nanoapp]
 entries = [
   "keeps:keeps_gate",
-  "keeps:keeps_then_holds",
+  "keeps:keeps_then_waits",
   "keeps:keeps_then_calls",
-  "keeps:keeps_both_then_holds",
+  "keeps:keeps_both_then_waits",
   "keeps:keeps_both_then_ends",
   "keeps:keeps_then_fails",
   "keeps:keeps_then_instrument_error",
@@ -50,7 +50,7 @@ parameters = [
 ]
 
 [[tool.nanoapp.declared]]
-entry = "keeps:keeps_then_holds"
+entry = "keeps:keeps_then_waits"
 kind = "experiment"
 format = 2
 name = "Keeps the gate, then waits"
@@ -84,7 +84,7 @@ parameters = [
 ]
 
 [[tool.nanoapp.declared]]
-entry = "keeps:keeps_both_then_holds"
+entry = "keeps:keeps_both_then_waits"
 kind = "experiment"
 format = 2
 name = "Keeps both channels, waits"

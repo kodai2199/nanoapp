@@ -593,7 +593,9 @@ def test_pause_stops_a_ramp_and_resume_finishes_it_unchanged(meter):
     wait_for_steps(path, 2)
     mark = core.mark()
     core.notify("run.pause", run=1)
-    assert core.wait_notice("run.paused", mark, lambda p: p["paused"] is True)["run"] == 1
+    assert (
+        core.wait_notice("run.paused", mark, lambda p: p["paused"] is True)["run"] == 1
+    )
     paused_at = len(volts(path))
     alive = core.mark()
     time.sleep(0.2)

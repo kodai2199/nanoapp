@@ -26,7 +26,7 @@ def detail(page: PageScreen) -> str:
     return str(page.screen.one("detail").property("text")).removeprefix("· ")
 
 
-def hold(page: PageScreen, kept: tuple, safe: bool | None = True) -> None:
+def tell_kept(page: PageScreen, kept: tuple, safe: bool | None = True) -> None:
     """The control tells the finished run again, now with `kept`."""
     control = page.screen.seams.controls[-1]
     view = replace(control.scene.view, kept=kept, safe=safe)
@@ -63,7 +63,7 @@ def test_a_run_that_left_nothing_kept_says_outputs_at_zero(
     assert "outputs at zero" in detail(page) and "kept" not in detail(page)
 
 
-HELD_LINES = [
+KEPT_LINES = [
     (
         (("gate", "smu1:a", 1.2, "V"), ("drain", "smu1:b", 0.05, "V")),
         "gate kept on at 1.200 V, drain kept on at 0.050 V",
@@ -80,12 +80,12 @@ HELD_LINES = [
 ]
 
 
-@pytest.mark.parametrize(("kept", "text"), HELD_LINES)
+@pytest.mark.parametrize(("kept", "text"), KEPT_LINES)
 def test_each_kept_channel_is_worded_as_the_bench_words_a_reading(
     experiments_screen: Make, kept: tuple, text: str
 ) -> None:
     page = open_run(experiments_screen, "done-kept")
-    hold(page, kept)
+    tell_kept(page, kept)
     assert text in detail(page)
 
 
@@ -93,7 +93,7 @@ def test_a_run_that_is_not_safe_does_not_call_its_kept_channel_safe(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "done-kept")
-    hold(page, (("gate", "smu1:a", 1.2, "V"),), safe=False)
+    tell_kept(page, (("gate", "smu1:a", 1.2, "V"),), safe=False)
     assert "NOT safe" in detail(page)
 
 

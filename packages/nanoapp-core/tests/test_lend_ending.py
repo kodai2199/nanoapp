@@ -516,7 +516,9 @@ def test_the_bench_marks_the_lent_instruments_as_lent_from_the_declare_to_the_en
     assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
 
 
-def test_the_lent_marks_overlap_with_the_runners_own(make_rig, tmp_path, borrow, loan_lends):
+def test_the_lent_marks_overlap_with_the_runners_own(
+    make_rig, tmp_path, borrow, loan_lends
+):
     rig = two_rig(make_rig, tmp_path)
     ins = rig.live.instruments
     loan, runner = borrow(rig)

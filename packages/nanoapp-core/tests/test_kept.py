@@ -80,7 +80,9 @@ def test_a_start_that_uses_it_takes_it_over_and_ends_at_zero(make_rig, tmp_path,
     assert out.result.state is RunState.DONE and out.result.safe
     assert out.result.started_kept == ("gate",) and out.result.kept == {}
     assert filemeter.last(tmp_path / "m")["a"] == 0.0
-    bench.wait_until(lambda v: bench.role("gate").kept is None, what="the kept channel to end")
+    bench.wait_until(
+        lambda v: bench.role("gate").kept is None, what="the kept channel to end"
+    )
     assert bench.role("gate").output == 0.0 and bench.live.kept() == []
 
 

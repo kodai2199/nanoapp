@@ -33,7 +33,7 @@ from tests.screens.test_experiment_page_confirm import (
     pulses,
     starts,
 )
-from tests.screens.test_kept_result import detail, hold
+from tests.screens.test_kept_result import detail, tell_kept
 from tests.screens.test_leaving_screen import (
     going,
     shown_sheet,
@@ -245,7 +245,7 @@ def test_the_result_line_names_a_kept_role_by_its_label(
     experiments_screen: Make, kept_on_lists: str
 ) -> None:
     page = open_run(experiments_screen, kept_on_lists)
-    hold(
+    tell_kept(
         page,
         (
             ("lockin", "lockin1:ref", 1.0, "V"),

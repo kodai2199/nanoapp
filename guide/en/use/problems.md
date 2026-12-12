@@ -71,7 +71,7 @@ limits. Nothing is changed and nothing is retried: repeat the action when the be
     | Message | What happened | What to do |
     |---|---|---|
     | "Outputs are going to zero. Try again in a moment." | A zero is under way (**All outputs to 0 V**{.ui}, or the one NanoApp makes when leaving a project), stepping the channels down to 0 V, and the action needs those channels. | Wait until **All outputs to 0 V**{.ui} no longer shows the time left, then repeat. |
-    | "A run goes: wait for it to end." / "A run is using %1: wait for it to end." | The running experiment holds the bench's instruments, or %1, and no one else may touch them until it gives them back. | Wait for the run to end, or stop it. |
+    | "A run goes: wait for it to end." / "A run is using %1: wait for it to end." | The bench's instruments, or %1, are lent to the running experiment, and no one else may touch them until it gives them back. | Wait for the run to end, or stop it. |
     | "The bench is not open." | The bench is still opening or already closing, or opening it failed ("The bench could not be opened" says why). | Wait a moment; if it does not open, fix the reason and open the project again. |
     | "Nothing was changed: the file could not be written (%1)." / "The system reported a problem: %1. Nothing was changed." | Saving the change to the instruments list or to the project's bench file failed for the reason %1, and NanoApp undid the change. | Free some space or fix the permissions of the [data folder](settings.md#data-folder), then repeat. |
 

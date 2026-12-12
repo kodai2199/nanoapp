@@ -57,9 +57,9 @@ checked before the run starts, so the code never sees fewer than `min` or more t
 
 `python -m nanoapp_sdk run` wires roles on the SDK's simulated source meter, with `--role sources=a,b`
 or one `--role` per channel for a list role. That reaches source-meter roles (and `kinds.Raw`) only. A lock-in or any other kind goes through
-`testing.run(experiment, roles={...})` with a driver object, such as the simulated lock-in of
+`testing.start(experiment, roles={...}).wait()` with a driver object, such as the simulated lock-in of
 `plugins/sim-lock-in`; a list role takes a list of `(driver, channel)` pairs, a third item adding the
-settings ([Testing](testing.md)). Without `roles`, `testing.run` binds only source-meter and `Raw`
+settings ([Testing](testing.md)). Without `roles`, `testing.start` binds only source-meter and `Raw`
 roles, and refuses any other kind.
 
 ## Settings for each channel {#settings}
@@ -127,7 +127,7 @@ A lock-in measurement often needs the gate to stay on between two runs, and a re
 surprise voltage. Nothing of this is written in the experiment: the SDK applies the ending when the
 function returns, fails or is stopped, and the code never sets the kept-on state itself.
 
-`testing.run(..., at_end={...})` chooses the ending in a test and `result.kept` lists the channels left
+`testing.start(..., at_end={...}).wait()` chooses the ending in a test and `result.kept` lists the channels left
 on ([Testing](testing.md)).
 
 Next: [the form](form.md).

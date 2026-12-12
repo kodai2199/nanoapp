@@ -75,11 +75,11 @@ def test_the_manifest_declares_the_kinds_and_the_channels():
 
 def test_the_reads_follow_the_model_and_the_walk_obeys_max_step():
     sim = lock_in(noise=0)
-    result = testing.run(
+    result = testing.start(
         tiny,
         roles={"src": (sim, "aux1"), "lock": (sim, "ref")},
         limits={"max_step": 0.25},
-    )
+    ).wait()
     assert result.state == "done", result.error
     assert [p["level"] for p in result.points] == [0.0, 0.5, 1.0]
     for point in result.points:
@@ -97,22 +97,22 @@ def test_the_walk_goes_in_steps_of_max_step():
         seen.append(volts),
         original(channel, volts),
     )
-    testing.run(
+    testing.start(
         tiny,
         roles={"src": (sim, "aux1"), "lock": (sim, "ref")},
         limits={"max_step": 0.25},
-    )
+    ).wait()
     assert len(seen) > 5
     assert max(abs(b - a) for a, b in zip(seen, seen[1:])) <= 0.25 + 1e-9
 
 
 def test_frequency_and_harmonic_enter_the_model():
     sim = lock_in(noise=0)
-    result = testing.run(
+    result = testing.start(
         tiny,
         params={"frequency": 10_000.0, "harmonic": 2},
         roles={"src": (sim, "aux1"), "lock": (sim, "ref")},
-    )
+    ).wait()
     last = result.points[-1]
     for key, value in expected(1.0, 10_000.0, 2).items():
         assert last[key] == pytest.approx(value, abs=1e-12)
@@ -122,7 +122,9 @@ def test_frequency_and_harmonic_enter_the_model():
 def test_the_same_seed_gives_the_same_numbers_and_another_does_not():
     def numbers(seed):
         sim = lock_in(seed)
-        result = testing.run(tiny, roles={"src": (sim, "aux2"), "lock": (sim, "ref")})
+        result = testing.start(
+            tiny, roles={"src": (sim, "aux2"), "lock": (sim, "ref")}
+        ).wait()
         return [p["r"] for p in result.points]
 
     assert numbers(2) == numbers(2)
@@ -131,25 +133,29 @@ def test_the_same_seed_gives_the_same_numbers_and_another_does_not():
 
 def test_an_input_reads_its_output_with_a_gain_and_an_offset():
     sim = lock_in(noise=0)
-    result = testing.run(meter, roles={"src": (sim, "aux2"), "volts": (sim, "in2")})
+    result = testing.start(
+        meter, roles={"src": (sim, "aux2"), "volts": (sim, "in2")}
+    ).wait()
     assert result.points[0]["v"] == pytest.approx(0.98 * 0.5 + 1e-3)
 
 
 def test_each_channel_plays_only_its_own_kinds():
     sim = lock_in()
     with pytest.raises(ParameterError, match="in1"):
-        testing.run(meter, roles={"src": (sim, "in1"), "volts": (sim, "in2")})
+        testing.start(meter, roles={"src": (sim, "in1"), "volts": (sim, "in2")}).wait()
     with pytest.raises(ParameterError, match="aux2"):
-        testing.run(meter, roles={"src": (sim, "aux1"), "volts": (sim, "aux2")})
+        testing.start(
+            meter, roles={"src": (sim, "aux1"), "volts": (sim, "aux2")}
+        ).wait()
 
 
 def test_a_dc_source_kept_is_reported_and_left_where_it_is():
     sim = lock_in(noise=0)
-    result = testing.run(
+    result = testing.start(
         meter,
         roles={"src": (sim, "aux1"), "volts": (sim, "in1")},
         at_end={"src": "keep"},
-    )
+    ).wait()
     assert result.kept == {"src": {"value": 0.5, "unit": "V"}}
     assert sim.level("aux1") == 0.5
 
@@ -157,19 +163,19 @@ def test_a_dc_source_kept_is_reported_and_left_where_it_is():
 def test_a_lock_in_is_only_ever_kept():
     sim = lock_in(noise=0)
     roles = {"src": (sim, "aux1"), "lock": (sim, "ref")}
-    result = testing.run(tiny, roles=roles)
+    result = testing.start(tiny, roles=roles).wait()
     assert "lock" not in result.kept and "src" not in result.kept
     with pytest.raises(ParameterError, match="lock"):
-        testing.run(tiny, roles=roles, at_end={"lock": "zero"})
+        testing.start(tiny, roles=roles, at_end={"lock": "zero"}).wait()
 
 
 def test_a_limit_stops_a_level_before_the_driver():
     sim = lock_in()
-    result = testing.run(
+    result = testing.start(
         meter,
         roles={"src": (sim, "aux1"), "volts": (sim, "in1")},
         limits={"max_level": 0.1},
-    )
+    ).wait()
     assert result.state == "failed" and "max_level" in result.error.message
     assert sim.level("aux1") == 0.0
 

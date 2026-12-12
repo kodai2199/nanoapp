@@ -176,7 +176,7 @@ def test_a_file_parameter_in_an_experiment_declaration():
 
     assert pulses.__nanoapp__.parameters[0]["type"] == "file"
     with pytest.raises(ParameterError, match="needs a file"):
-        testing.run(pulses)
+        testing.start(pulses).wait()
 
 
 # Review fixes ---------------------------------------------------------------

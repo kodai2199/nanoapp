@@ -180,7 +180,7 @@ def driver(*, name: str, channels, simulated: bool = False):
           ...
         ConnectionError: nothing answers at PRETEND::9
 
-    To try a driver in an experiment, see ``testing.run``: there your object is used as
+    To try a driver in an experiment, see ``testing.start``: there your object is used as
     you give it, so call ``connect`` yourself first.
     """
 

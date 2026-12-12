@@ -1,7 +1,7 @@
 # Testing
 
 !!! abstract "At a glance"
-    An experiment runs in a test with no app, no Qt and no instrument: `testing.run` binds simulated
+    An experiment runs in a test with no app, no Qt and no instrument: `testing.start` binds simulated
     instruments and returns the points. `testing.check`, `testing.layout` and `testing.confirm` test the
     form functions. `python -m nanoapp_sdk sync | check | run` keeps the manifest honest and tries an
     experiment from a terminal.
@@ -16,8 +16,9 @@ Put `test_iv_curve.py` in the plugin folder; `pytest` runs every `test_` functio
 ```
 
 The helper `sweep` wires the role `smu` to channel `c` of the simulated source meter, a diode, so the
-tests see a diode curve; the default channel `a` gives only noise. `testing.run` runs the experiment from
-start to end on the calling thread and returns a `testing.Result`:
+tests see a diode curve; the default channel `a` gives only noise. `testing.start(...)` runs the experiment on
+another thread and returns a handle at once; `.wait()` blocks until the run is over and returns a
+`testing.Result`:
 
 | Field | Holds |
 |---|---|
@@ -31,7 +32,7 @@ start to end on the calling thread and returns a `testing.Result`:
     returned; `problems` is what `check` found; `started` is `False` when `check` refused the run before
     any instrument was touched.
 
-What `testing.run` takes:
+What `testing.start` takes:
 
 - `params={"points": 9}` changes parameters by name. A value the form would refuse raises `ParameterError`
   before the run starts; `test_a_parameter_out_of_limits_is_refused` shows how to expect it.
@@ -40,11 +41,13 @@ What `testing.run` takes:
 - `stop_after=5` presses Stop right after the fifth `run.emit`; that point is kept. The run ends at its next
   checkpoint with state `"aborted"`, even if the fifth `emit` was the last thing it did. With fewer than five
   points Stop is never pressed and the state is `"done"`. `test_stop_leaves_the_output_at_zero` uses it.
+- `runs=[...]` gives an analysis the runs it reads (see [Writing an analysis](analysis.md#test)).
 - `at_end={"smu": "zero"}` sets how the run leaves a role, `"zero"` or `"keep"`; for one item of a list,
   `"sources[1]"`.
 
-`testing.start` takes the same arguments, runs on another thread and returns a handle: `pause()`,
-`resume()`, `stop()`, `wait()` and `points`.
+The handle also has `pause()`, `resume()`, `stop()` and `points`, the points so far. `wait(timeout=5)` returns
+`None` when the run is not over after that many seconds. A request the form would refuse raises
+`ParameterError` from `testing.start`, before the thread starts.
 
 ## Fakes: bind simulated instruments {#fakes}
 
@@ -86,7 +89,7 @@ Three helpers call the functions of [the form](form.md) and [the layout](layout.
 | `testing.layout(experiment, params=..., roles=...)` | The `Layout` your `layout` gives for these parameters, or `None`. |
 | `testing.confirm(experiment, params=..., roles=...)` | The lines of your `confirm`; empty without one. |
 
-Roles bind as for `run`, with the settings of a channel as a third item: `(driver, "a", {"use": "inner"})`.
+Roles bind as for `testing.start`, with the settings of a channel as a third item: `(driver, "a", {"use": "inner"})`.
 When one of your functions returns something unusable, `testing.FormError` names the function, its file and line.
 
 ## Check the manifest in CI {#check}
@@ -131,7 +134,7 @@ environment). A problem it cannot get past prints one line starting `error:`, no
   `--field FOLDER NAME=VALUE` gives the sample field (`remember="sample"`) of one of those folders; repeat it.
 
 Ctrl+C is Stop. Exit code 0 when done, 1 on failure, 130 when stopped. `run` never uses your own driver: to
-try one, call `testing.run` from a test or script. Analyses: [Writing an analysis](analysis.md#test).
+try one, call `testing.start` from a test or script. Analyses: [Writing an analysis](analysis.md#test).
 
 ## The SDK from a checkout {#sdk-checkout}
 

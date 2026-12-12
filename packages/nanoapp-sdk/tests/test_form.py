@@ -575,5 +575,5 @@ def test_a_layout_without_a_check_is_also_called_once():
     def once(run):
         run.emit(x=1.0)
 
-    assert testing.run(once).state == "done"
+    assert testing.start(once).wait().state == "done"
     assert calls == [1]

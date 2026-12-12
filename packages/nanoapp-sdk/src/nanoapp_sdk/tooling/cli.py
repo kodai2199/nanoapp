@@ -6,16 +6,13 @@ import argparse
 import csv
 import json
 import sys
-import threading
 from pathlib import Path
 
 from nanoapp_sdk import kinds
-from nanoapp_sdk.runtime.control import Control
-from nanoapp_sdk.runtime.engine import Result, _run_error, bind, execute
 from nanoapp_sdk.declare.analysis import input_sets
 from nanoapp_sdk.declare.form import layout_parts
-from nanoapp_sdk.declare.params import check_values
 from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk import testing
 from nanoapp_sdk.testing import SimSourceMeter, _with_defaults
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.tooling.manifest import ManifestError
@@ -50,7 +47,7 @@ def main(argv=None, folder=None) -> int:
                         giving a run its sample field;
                         Ctrl+C is Stop. To run one against
                         your own driver, call
-                        ``testing.run(experiment, roles={...})`` from a test or script
+                        ``testing.start(experiment, roles={...}).wait()`` from a test or script
 
     ``folder`` defaults to the current folder. A command that cannot do its job prints
     one plain message to the error stream, with no traceback, and returns 1.
@@ -98,8 +95,8 @@ def _parser() -> argparse.ArgumentParser:
             "Run an experiment of this plugin on the SDK's simulated instruments "
             "(testing.SimSourceMeter), never on your own driver. To try an experiment "
             "against your driver, write a test or a short script that calls "
-            "testing.run(experiment, roles={'gate': (driver_object, 'channel')}) "
-            "after driver_object.connect(address); see help(nanoapp_sdk.testing.run). "
+            "testing.start(experiment, roles={'gate': (driver_object, 'channel')}).wait() "
+            "after driver_object.connect(address); see help(nanoapp_sdk.testing.start). "
             "Ctrl+C is Stop. With --runs FOLDER... it runs an analysis instead, on the "
             "run.json and points.csv of those run folders (columns mapped by name). The SDK "
             "cannot read Parquet: export a stored run's points to CSV into its folder, or use "
@@ -190,8 +187,8 @@ def _pick(loaded: dict, entry, wanted="experiment") -> tuple:
         if not experiments:
             raise _CliError(
                 "this plugin has no experiment to run; to try a driver in an "
-                "experiment, call testing.run(experiment, roles={...}) from a test "
-                "or script (see help(nanoapp_sdk.testing.run))"
+                "experiment, call testing.start(experiment, roles={...}).wait() from a test "
+                "or script (see help(nanoapp_sdk.testing.start))"
             )
         if len(experiments) > 1:
             raise _CliError(
@@ -394,16 +391,6 @@ def _cell(value) -> str:
     return str(value)
 
 
-def _wait(ended: threading.Event) -> None:
-    """Block until the run has ended; Ctrl+C can interrupt it on every system.
-
-    An event, not ``Thread.join``: on Python 3.11 ``is_alive`` turns False after a
-    ``join`` that Ctrl+C interrupted, although the thread still runs.
-    """
-    while not ended.wait(0.1):
-        pass
-
-
 def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> int:
     entry, experiment = _pick(
         manifest.load(folder), entry, "analysis" if runs else "experiment"
@@ -418,9 +405,6 @@ def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> in
         inputs = _read_runs(spec, runs, input_fields)
     else:
         roles = _with_defaults(spec, _roles(spec, wirings))
-    check_values(spec.parameters, params)  # refused before anything starts
-    bind(spec, roles, None)
-
     show_progress = sys.stderr.isatty()
     shown = {"columns": dict(spec.columns), "widths": []}
 
@@ -446,34 +430,21 @@ def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> in
         elif kind == "progress" and show_progress:
             print(f"[{payload[0]}/{payload[1]}]", file=sys.stderr, flush=True)
 
-    if spec.layout is None:
-        header(spec.columns)
-    control = Control()
-    outcome = []
-    ended = threading.Event()
+    def before():
+        if spec.layout is None:
+            header(spec.columns)
 
-    def work():
-        try:
-            outcome.append(
-                execute(
-                    spec, params, roles, None, control, on_event=on_event, inputs=inputs
-                )
-            )
-        except BaseException as exc:  # a fault of the SDK itself, not of the author
-            outcome.append(Result(state="failed", error=_run_error(exc)))
-        finally:
-            control.finish()
-            ended.set()
-
-    thread = threading.Thread(target=work, daemon=True)
+    # refused (ParameterError) before the header or anything else is printed
+    handle = testing._launch(
+        spec, params, roles, None, None, None, inputs, on_event, before
+    )
     try:
-        thread.start()
-        _wait(ended)
+        result = handle.wait()
     except KeyboardInterrupt:
-        control.request_stop()
+        handle.stop()
         while True:
             try:
-                _wait(ended)
+                result = handle.wait()
                 break
             except KeyboardInterrupt:
                 print(
@@ -482,7 +453,6 @@ def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> in
                     flush=True,
                 )
 
-    result = outcome[0]
     count = len(result.points)
     if result.state == "aborted":
         print(

@@ -12,10 +12,10 @@ def sim_roles():
 
 
 def test_three_gate_voltages_give_three_drain_sweeps_in_order():
-    result = testing.run(
+    result = testing.start(
         output_curve,
         params={"gate_voltages": "0, 10, 20", "vds_step": 10.0, "vds_stop": 20},
-    )
+    ).wait()
     assert result.state == "done"
     assert [(p["vg"], p["vds"]) for p in result.points] == [
         (vg, vds) for vg in (0.0, 10.0, 20.0) for vds in (0.0, 10.0, 20.0)
@@ -36,7 +36,9 @@ def test_a_bad_gate_list_is_refused_readably_before_any_instrument_is_touched():
         ("0, nan", "not a finite number"),
         (", ".join(["1"] * 51), "at most 50"),
     ]:
-        result = testing.run(output_curve, params={"gate_voltages": text}, roles=roles)
+        result = testing.start(
+            output_curve, params={"gate_voltages": text}, roles=roles
+        ).wait()
         assert result.state == "failed" and result.started is False
         assert result.points == []
         assert [p["field"] for p in result.problems] == ["gate_voltages"]
@@ -58,11 +60,11 @@ def test_the_italian_refusals_do_not_address_the_user():
 
 def test_every_gate_voltage_shows_saturation_on_the_simulated_transistor():
     smu, roles = sim_roles()
-    result = testing.run(
+    result = testing.start(
         output_curve,
         params={"gate_voltages": "8, 12, 16", "vds_stop": 30, "vds_step": 1.0},
         roles=roles,
-    )
+    ).wait()
     for vg in (8.0, 12.0, 16.0):
         ids = [p["ids"] for p in result.points if p["vg"] == vg]
         assert len(ids) == 31
@@ -74,17 +76,17 @@ def test_every_gate_voltage_shows_saturation_on_the_simulated_transistor():
 
 def test_the_gate_current_is_recorded():
     smu, roles = sim_roles()
-    result = testing.run(
+    result = testing.start(
         output_curve,
         params={"gate_voltages": "10", "vds_stop": 1, "vds_step": 1},
         roles=roles,
-    )
+    ).wait()
     assert [p["ig"] for p in result.points] == [smu.FET.gate_leak * 10] * 2
 
 
 def test_stop_leaves_both_outputs_at_zero():
     smu, roles = sim_roles()
-    result = testing.run(output_curve, roles=roles, stop_after=7)
+    result = testing.start(output_curve, roles=roles, stop_after=7).wait()
     assert result.state == "aborted"
     assert smu.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}
 

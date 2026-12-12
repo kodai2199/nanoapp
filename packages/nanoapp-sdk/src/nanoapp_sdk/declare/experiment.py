@@ -233,17 +233,7 @@ class RoleSpec:
     and ``max`` bound a list (a list's ``max`` is ``None`` for no bound, and they stay
     ``0`` and ``None`` for the other shapes). ``settings`` holds the plain-data
     parameters of ``each`` (``()`` for none), ``at_end`` the endings the run may give
-    (never empty). It unpacks and compares as ``(name, kind)``, as the roles were before.
-
-    Example:
-
-    >>> from nanoapp_sdk import experiment, kinds
-    >>> @experiment(name="One", columns={"v": "V"})
-    ... def one(run, gate: kinds.SourceMeter):
-    ...     pass
-    >>> name, kind = one.__nanoapp__.roles[0]
-    >>> name, kind.__name__
-    ('gate', 'SourceMeter')
+    (never empty).
     """
 
     name: str
@@ -256,25 +246,11 @@ class RoleSpec:
     label: str | dict | None = None
     help: str | dict | None = None
 
-    def __iter__(self):
-        yield self.name
-        yield self.kind
-
-    def __len__(self):
-        return 2
-
-    def __getitem__(self, index):
-        return (self.name, self.kind)[index]
-
     def __eq__(self, other):
         if isinstance(other, RoleSpec):
             return all(
                 getattr(self, f) == getattr(other, f) for f in self.__dataclass_fields__
             )
-        if isinstance(
-            other, tuple
-        ):  # the pair of roles before shapes: a "one" role only
-            return self.shape == "one" and (self.name, self.kind) == other
         return NotImplemented
 
     def __hash__(self):
@@ -487,7 +463,7 @@ def experiment(
     ...         run.progress(done, settle)
     >>> gate_sweep.__nanoapp__.name
     'Gate sweep'
-    >>> result = testing.run(gate_sweep)
+    >>> result = testing.start(gate_sweep).wait()
     >>> [point["vg"] for point in result.points]
     [0.0, 0.5, 1.0]
     >>> result.log, result.progress

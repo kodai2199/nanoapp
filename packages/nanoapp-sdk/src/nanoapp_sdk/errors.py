@@ -33,7 +33,7 @@ class LimitError(Exception):
         >>> @experiment(name="Too high", columns={"v": "V"})
         ... def too_high(run, out: kinds.SourceMeter):
         ...     out.set_voltage(30.0)
-        >>> result = testing.run(too_high, limits={"max_voltage": 20.0})
+        >>> result = testing.start(too_high, limits={"max_voltage": 20.0}).wait()
         >>> result.state, result.error.type
         ('failed', 'LimitError')
     """
@@ -68,7 +68,7 @@ class ParameterError(ValueError):
         ... def line(run, step: float = Param(0.5)):
         ...     run.emit(x=step)
         >>> try:
-        ...     testing.run(line, params={"step": "fast"})
+        ...     testing.start(line, params={"step": "fast"}).wait()
         ... except ParameterError:
         ...     print("refused before the run started")
         refused before the run started

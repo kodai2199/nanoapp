@@ -55,7 +55,9 @@ def go(
 
 
 def run_go(meter, limits=None, **params):
-    return testing.run(go, roles={"out": (meter, "a")}, limits=limits, params=params)
+    return testing.start(
+        go, roles={"out": (meter, "a")}, limits=limits, params=params
+    ).wait()
 
 
 # --- limits (F7) -----------------------------------------------------------------------
@@ -127,9 +129,9 @@ def test_exactly_the_limit_is_allowed_and_an_author_may_catch_a_limit_error():
                 continue
             run.emit(v=volts)
 
-    result = testing.run(
+    result = testing.start(
         careful, roles={"out": (Recorder(), "a")}, limits={"max_voltage": 5.0}
-    )
+    ).wait()
     assert result.state == "done"
     assert result.points == [{"v": 1.0}, {"v": 2.0}]
 
@@ -177,9 +179,9 @@ def pair(
 
 
 def run_pair(meter, **kwargs):
-    return testing.run(
+    return testing.start(
         pair, roles={"gate": (meter, "a"), "drain": (meter, "b")}, **kwargs
-    )
+    ).wait()
 
 
 def test_limits_can_differ_from_one_instrument_to_the_next():
@@ -240,7 +242,7 @@ def test_an_instrument_that_was_only_read_is_made_safe_too():
         run.emit(v=out.measure_voltage())
 
     meter = Recorder(start={"a": 4.0})
-    testing.run(look, roles={"out": (meter, "a")}, limits={"max_step": 1.0})
+    testing.start(look, roles={"out": (meter, "a")}, limits={"max_step": 1.0}).wait()
     assert meter.sent_to("a") == [3.0, 2.0, 1.0, 0.0]
 
 
@@ -273,9 +275,9 @@ def test_voltage_changes_alone_are_not_data():
         out.set_voltage(-10.0)
 
     meter = Recorder()
-    result = testing.run(
+    result = testing.start(
         ramp_only, roles={"out": (meter, "a")}, limits={"max_step": 1.0}
-    )
+    ).wait()
     assert result.state == "done"
     assert result.points == []
     assert len(meter.sent) > 30
@@ -304,7 +306,9 @@ def test_a_second_driver_runs_the_same_experiment_unchanged():
 
     recorder, other = Recorder(), Other()
     first = run_pair(recorder)
-    second = testing.run(pair, roles={"gate": (other, "1"), "drain": (other, "2")})
+    second = testing.start(
+        pair, roles={"gate": (other, "1"), "drain": (other, "2")}
+    ).wait()
     assert first.state == second.state == "done"
     assert first.points == [{"i": 0.5e-6}] * 3
     assert second.points == [{"i": 1e-6}] * 3
@@ -322,7 +326,7 @@ class Single(Recorder):
 
 def test_a_one_channel_driver_needs_no_channel_name():
     meter = Single()
-    assert testing.run(go, roles={"out": meter}).state == "done"
+    assert testing.start(go, roles={"out": meter}).wait().state == "done"
     assert meter.sent == [("only", 20.0), ("only", 0.0)]
 
 
@@ -365,7 +369,7 @@ def test_an_unknown_method_or_a_keyword_argument_fails_the_run_with_a_clear_mess
     def old_habit(run, out: kinds.SourceMeter):
         out.ramp_to(5.0)
 
-    result = testing.run(old_habit, roles={"out": (Recorder(), "a")})
+    result = testing.start(old_habit, roles={"out": (Recorder(), "a")}).wait()
     assert (result.state, result.error.type) == ("failed", "AttributeError")
     assert "ramp_to" in result.error.message and "set_voltage" in result.error.message
 
@@ -373,7 +377,7 @@ def test_an_unknown_method_or_a_keyword_argument_fails_the_run_with_a_clear_mess
     def keyword(run, out: kinds.SourceMeter):
         out.set_voltage(volts=5.0)
 
-    result = testing.run(keyword, roles={"out": (Recorder(), "a")})
+    result = testing.start(keyword, roles={"out": (Recorder(), "a")}).wait()
     assert (result.state, result.error.type) == ("failed", "TypeError")
 
 
@@ -383,7 +387,7 @@ def test_a_voltage_that_is_not_a_number_fails_the_run_and_sends_nothing():
         out.set_voltage("5")
 
     meter = Recorder()
-    result = testing.run(text, roles={"out": (meter, "a")})
+    result = testing.start(text, roles={"out": (meter, "a")}).wait()
     assert (result.state, result.error.type) == ("failed", "TypeError")
     assert "5" not in [volts for _, volts in meter.sent]
 
@@ -412,7 +416,7 @@ def ask(run, inst: kinds.Raw):
 
 def test_raw_commands_reach_the_instrument_as_they_are_and_are_logged():
     talker = Talker()
-    result = testing.run(ask, roles={"inst": talker})
+    result = testing.start(ask, roles={"inst": talker}).wait()
     assert result.state == "done"
     assert result.points == [{"idn": "ACME,Model 1,0001,1.0"}]
     assert talker.written == ["OUTP ON"]
@@ -422,7 +426,7 @@ def test_raw_commands_reach_the_instrument_as_they_are_and_are_logged():
 
 def test_raw_needs_a_driver_with_write_and_query():
     with pytest.raises(ParameterError, match="inst"):
-        testing.run(ask, roles={"inst": Recorder()})
+        testing.start(ask, roles={"inst": Recorder()}).wait()
 
 
 def test_raw_and_a_source_meter_role_can_share_one_instrument():
@@ -432,7 +436,7 @@ def test_raw_and_a_source_meter_role_can_share_one_instrument():
         run.emit(idn=inst.query("*IDN?"))
 
     talker = Talker()
-    result = testing.run(both, roles={"inst": talker, "out": (talker, "b")})
+    result = testing.start(both, roles={"inst": talker, "out": (talker, "b")}).wait()
     assert result.state == "done"
     assert talker.sent == [("b", 1.0), ("b", 0.0)]
 
@@ -488,22 +492,24 @@ def warm_up(run, stage: Heater, target: float = Param(300.0, unit="K")):
 
 def test_a_new_role_gets_ports_limits_and_a_safe_state():
     stage = FakeStage()
-    result = testing.run(
+    result = testing.start(
         warm_up, roles={"stage": stage}, limits={"max_temperature": 320.0}
-    )
+    ).wait()
     assert result.state == "done"
     assert result.points == [{"t": 300.0}]
     assert result.log == ["heating to 300.0 K"]
     assert stage.on is False
-    hot = testing.run(
+    hot = testing.start(
         warm_up,
         roles={"stage": (FakeStage(), "stage")},
         limits={"max_temperature": 320.0},
         params={"target": 400.0},
-    )
+    ).wait()
     assert (hot.state, hot.error.type) == ("failed", "LimitError")
     with pytest.raises(ParameterError, match="max_step"):
-        testing.run(warm_up, roles={"stage": FakeStage()}, limits={"max_step": 1.0})
+        testing.start(
+            warm_up, roles={"stage": FakeStage()}, limits={"max_step": 1.0}
+        ).wait()
 
 
 def sdk_kinds():
@@ -591,9 +597,9 @@ def up_twice(run, out: kinds.SourceMeter):
 
 def test_the_walk_starts_from_the_last_voltage_set_not_from_a_new_measurement():
     meter = Stubborn()
-    result = testing.run(
+    result = testing.start(
         up_twice, roles={"out": (meter, "a")}, limits={"max_step": 0.5}
-    )
+    ).wait()
     assert result.state == "done"
     assert meter.sent_to("a")[:4] == [0.5, 1.0, 1.5, 2.0]
     assert meter.sent_to("a")[-1] == 0.0

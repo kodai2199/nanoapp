@@ -196,10 +196,10 @@ Name, label and the methods called are enough in a copy.
 
 Tests never open a real instrument: a real session can switch a real output on and fails on every
 computer without the instrument. [Testing](testing.md) covers the simulated source meter and fakes
-built on it, the `testing.run` arguments (`roles`, `limits`).
+built on it, the `testing.start` arguments (`roles`, `limits`).
 
-To run a driver of your own, build the object, call `connect` yourself and hand `testing.run` a pair
-of object and channel for each role, for example `roles={"smu": (meter, "a")}`. `testing.run` uses the
+To run a driver of your own, build the object, call `connect` yourself and hand `testing.start` a pair
+of object and channel for each role, for example `roles={"smu": (meter, "a")}`. `testing.start` uses the
 object as it is and calls neither `connect` nor `disconnect`. The second item is one of the driver's
 `channels`. Give the class a small fake of the link (a serial port, a VISA session) that answers like the
 instrument; the example in `help(nanoapp_sdk.driver)` does exactly that.

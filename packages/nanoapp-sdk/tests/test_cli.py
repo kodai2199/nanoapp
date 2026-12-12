@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from nanoapp_sdk.tooling import cli
+from nanoapp_sdk import testing
 
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.tooling.cli import main
@@ -241,7 +241,10 @@ def test_run_in_a_plugin_without_an_experiment_says_how_to_try_a_driver(
     assert main(["run"], folder=folder) == 1
     err = capsys.readouterr().err
     assert err.startswith("error: this plugin has no experiment to run")
-    assert "testing.run(experiment, roles={...})" in err and len(err.splitlines()) == 1
+    assert (
+        "testing.start(experiment, roles={...}).wait()" in err
+        and len(err.splitlines()) == 1
+    )
 
 
 def test_run_help_says_it_uses_simulated_instruments_and_where_to_bind_a_driver(
@@ -250,7 +253,7 @@ def test_run_help_says_it_uses_simulated_instruments_and_where_to_bind_a_driver(
     assert main(["run", "--help"]) == 0
     out = " ".join(capsys.readouterr().out.split())
     assert "simulated instruments" in out and "never on your own driver" in out
-    assert "testing.run(experiment, roles=" in out
+    assert "testing.start(experiment, roles=" in out
 
 
 def test_run_refuses_a_driver(tmp_path, capsys):
@@ -371,16 +374,16 @@ def test_run_help_mentions_role(capsys):
 
 def interrupt_times(monkeypatch, times):
     """Make the main thread's wait raise KeyboardInterrupt ``times`` times, then work."""
-    real = cli._wait
+    real = testing._Handle.wait
     left = [times]
 
-    def wait(ended):
+    def wait(handle, timeout=None):
         if left[0]:
             left[0] -= 1
             raise KeyboardInterrupt
-        real(ended)
+        return real(handle, timeout)
 
-    monkeypatch.setattr(cli, "_wait", wait)
+    monkeypatch.setattr(testing._Handle, "wait", wait)
 
 
 def test_ctrl_c_stops_the_run_and_exits_130(tmp_path, capsys, monkeypatch):

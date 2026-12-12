@@ -63,18 +63,16 @@ def test_a_required_role_is_one_with_no_options():
     assert role.at_end == ("zero", "keep")
 
 
-def test_a_role_still_unpacks_and_compares_as_name_and_kind():
+def test_a_role_is_read_by_name_and_kind():
     @experiment(name="A", columns={"x": ""})
     def one(run, gate: kinds.SourceMeter, meter: Volt | None = None):
         pass
 
     roles = one.__nanoapp__.roles
-    name, kind = roles[0]
-    assert (name, kind) == ("gate", kinds.SourceMeter)
-    assert (roles[1][0], roles[1][1]) == ("meter", Volt)
-    assert roles[0] == ("gate", kinds.SourceMeter)
-    assert [n for n, _ in roles] == ["gate", "meter"]
-    assert dict(roles) == {"gate": kinds.SourceMeter, "meter": Volt}
+    assert [(r.name, r.kind) for r in roles] == [
+        ("gate", kinds.SourceMeter),
+        ("meter", Volt),
+    ]
     assert len({roles[0], roles[0]}) == 1
 
 

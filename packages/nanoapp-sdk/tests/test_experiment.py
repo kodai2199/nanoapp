@@ -42,7 +42,10 @@ def test_the_function_is_returned_unchanged_and_carries_its_declaration():
     assert spec.kind == "experiment"
     assert spec.name == "Transfer curve"
     assert spec.func is transfer_curve
-    assert spec.roles == (("gate", kinds.SourceMeter), ("drain", kinds.SourceMeter))
+    assert [(r.name, r.kind) for r in spec.roles] == [
+        ("gate", kinds.SourceMeter),
+        ("drain", kinds.SourceMeter),
+    ]
     assert spec.columns == {"vg": "V", "vds": "V", "ids": "A"}
     assert list(spec.columns) == ["vg", "vds", "ids"]
     assert spec.plots == (("vg", "ids"),)
@@ -82,7 +85,9 @@ def test_a_kind_written_outside_the_sdk_is_accepted():
     def warm_up(run, stage: Thermometer):
         pass
 
-    assert warm_up.__nanoapp__.roles == (("stage", Thermometer),)
+    assert [(r.name, r.kind) for r in warm_up.__nanoapp__.roles] == [
+        ("stage", Thermometer)
+    ]
 
 
 def refused(build):
@@ -191,7 +196,7 @@ def test_annotations_written_as_text_are_understood():
         namespace,
     )
     spec = namespace["late"].__nanoapp__
-    assert spec.roles == (("gate", kinds.SourceMeter),)
+    assert [(r.name, r.kind) for r in spec.roles] == [("gate", kinds.SourceMeter)]
     assert spec.parameters == (
         {"name": "n", "type": "int", "default": 2, "label": "N"},
     )

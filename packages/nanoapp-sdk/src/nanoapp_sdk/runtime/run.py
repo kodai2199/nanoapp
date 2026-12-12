@@ -37,12 +37,12 @@ class Run:
             >>> @experiment(name="Pair", columns={"x": "V", "y": "A"})
             ... def pair(run):
             ...     run.emit(x=1.0, y=2e-6)
-            >>> testing.run(pair).points
+            >>> testing.start(pair).wait().points
             [{'x': 1.0, 'y': 2e-06}]
             >>> @experiment(name="Short", columns={"x": "V", "y": "A"})
             ... def short(run):
             ...     run.emit(x=1.0)
-            >>> testing.run(short).error.type
+            >>> testing.start(short).wait().error.type
             'ValueError'
         """
         self._control.checkpoint()
@@ -94,7 +94,7 @@ class Run:
             ... def ramp(run):
             ...     for x in run.sweep(0, 0.3, 0.1):
             ...         run.emit(x=x)
-            >>> [point["x"] for point in testing.run(ramp).points]
+            >>> [point["x"] for point in testing.start(ramp).wait().points]
             [0.0, 0.1, 0.2, 0.3]
         """
         self._control.checkpoint()
@@ -119,7 +119,7 @@ class Run:
             ... def settle(run):
             ...     run.sleep(0)
             ...     run.emit(n=1)
-            >>> testing.run(settle).state
+            >>> testing.start(settle).wait().state
             'done'
         """
         self._control.sleep(seconds)
@@ -134,7 +134,7 @@ class Run:
             >>> @experiment(name="Count", columns={"n": ""})
             ... def count(run):
             ...     run.progress(3, 10)
-            >>> testing.run(count).progress
+            >>> testing.start(count).wait().progress
             (3, 10)
         """
         self._control.checkpoint()
@@ -150,7 +150,7 @@ class Run:
             >>> @experiment(name="Talk", columns={"n": ""})
             ... def talk(run):
             ...     run.log("warming up")
-            >>> testing.run(talk).log
+            >>> testing.start(talk).wait().log
             ['warming up']
         """
         self._control.checkpoint()
@@ -168,7 +168,7 @@ class Run:
             ...     run.emit(n=0)
             ...     run.check()
             ...     run.log("never reached")
-            >>> result = testing.run(spin, stop_after=1)
+            >>> result = testing.start(spin, stop_after=1).wait()
             >>> result.state, result.log
             ('aborted', [])
         """

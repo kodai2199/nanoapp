@@ -3,38 +3,21 @@ a set that fails leaves the level unknown, a walk starts from the kind's own `le
 kind that only holds is never walked to zero, a kind's own zero decides the blocker.
 Real workers: file meters (`plugins/file-source-meter`) and `plugins/kindprobe`."""
 
-import importlib.util
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from nanoapp_core import bench, experiments
-from nanoapp_core.errors import BenchRefused
 from nanoapp_sdk.tooling.manifest import RoleSpec
 
 from tests.harness.entries import experiment_entry
 
-HERE = Path(__file__).resolve().parent
+from core_support import filemeter
+from core_support import live as support
+from core_support.lend_run import two_rig
+from core_support.lend import refusal
 
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-rig = _load("live_walks_kept_rig", HERE / "kept_rig.py")
-make_rig, token = rig.make_rig, rig.token
-until, filemeter, support = rig.until, rig.filemeter, rig.support
 
 STEP_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
-
-
-def refusal(call, *args):
-    with pytest.raises(BenchRefused) as caught:
-        call(*args)
-    return caught.value.code
 
 
 def sent(tmp_path):
@@ -76,7 +59,7 @@ def zero_ended(view):
 def test_a_set_that_fails_after_the_instrument_applied_it_leaves_the_channel_not_safe(
     make_rig, tmp_path
 ):
-    bench_ = rig.two_rig(make_rig, tmp_path)
+    bench_ = two_rig(make_rig, tmp_path)
     filemeter.set_flags(tmp_path / "m", fail_after=["set_voltage"])
     bench_.live.set("gate", "0.3")
     view = bench_.wait_until(
@@ -94,7 +77,7 @@ def test_a_set_that_fails_after_the_instrument_applied_it_leaves_the_channel_not
 def test_a_channel_whose_set_failed_cannot_be_detached_until_zero_reaches_it(
     make_rig, tmp_path
 ):
-    bench_ = rig.two_rig(make_rig, tmp_path)
+    bench_ = two_rig(make_rig, tmp_path)
     filemeter.set_flags(tmp_path / "m", fail_after=["set_voltage"])
     bench_.live.set("gate", "0.3")
     bench_.wait_until(
@@ -114,7 +97,7 @@ def test_a_channel_whose_set_failed_cannot_be_detached_until_zero_reaches_it(
 def test_a_walk_that_fails_before_any_set_does_not_mark_the_channel_lost(
     make_rig, tmp_path
 ):
-    bench_ = rig.two_rig(make_rig, tmp_path)
+    bench_ = two_rig(make_rig, tmp_path)
     filemeter.set_flags(
         tmp_path / "m", fail=["measure_voltage"]
     )  # the start's read-back
@@ -139,7 +122,7 @@ def lose_gate(bench_, tmp_path):
 def test_stop_brings_a_channel_whose_level_is_not_known_back_to_zero(
     make_rig, tmp_path
 ):
-    bench_ = rig.two_rig(make_rig, tmp_path)
+    bench_ = two_rig(make_rig, tmp_path)
     lose_gate(bench_, tmp_path)
     bench_.live.stop("gate")
     view = bench_.wait_until(
@@ -153,7 +136,7 @@ def test_stop_brings_a_channel_whose_level_is_not_known_back_to_zero(
 def test_a_limit_cannot_be_removed_or_lowered_on_a_channel_whose_level_is_not_known(
     make_rig, tmp_path
 ):
-    bench_ = rig.two_rig(make_rig, tmp_path)
+    bench_ = two_rig(make_rig, tmp_path)
     lose_gate(bench_, tmp_path)
     assert refusal(bench_.live.set_limit, "gate", "max_voltage", None) == (
         "output-not-zero"

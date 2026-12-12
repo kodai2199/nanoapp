@@ -1,11 +1,12 @@
 """The project's bench.toml with list roles: format 2, compose, writing back."""
 
-import importlib.util
-from pathlib import Path
-
 import pytest
 
-from nanoapp_core import bench
+from nanoapp_core import bench, plugins
+from nanoapp_core.errors import Blocker
+from nanoapp_core.experiments import blockers
+
+from core_support.bench_views import make, role, view
 
 LIST = """\
 format = 2
@@ -142,17 +143,6 @@ def _write(tmp_path, text):
 
 
 # blockers per role shape (R4)
-
-from nanoapp_core import plugins  # noqa: E402
-from nanoapp_core.experiments import blockers  # noqa: E402
-from nanoapp_core.errors import Blocker  # noqa: E402
-
-_spec = importlib.util.spec_from_file_location(
-    "experiments_helpers", Path(__file__).with_name("test_experiments.py")
-)
-_helpers = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_helpers)
-make, role, view = _helpers.make, _helpers.role, _helpers.view
 
 
 def entry_with(tmp_path, roles):

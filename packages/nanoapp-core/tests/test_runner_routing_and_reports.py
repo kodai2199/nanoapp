@@ -4,10 +4,8 @@ notice, the author's error of a refused start, and the words and shapes of what 
 
 import base64
 import hashlib
-import importlib.util
 import json
 import threading
-from pathlib import Path
 
 import pytest
 from nanoapp_core import bench, environments, plugins
@@ -20,33 +18,24 @@ from nanoapp_core.runstate import RunState
 from nanoapp_core.worker import WorkerDied, WorkerProcess, WorkerRefused, WorkerTimeout
 from nanoapp_sdk.transport.protocol import RemoteError
 
-HERE = Path(__file__).resolve().parent
+from core_support import filemeter
+from core_support.kept import exp
+from core_support.lend import BOTH
+from core_support.lend_run import two_rig
+from core_support.roles import REAL_PLUGINS, TEST_PLUGINS, compose
 
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-kept = _load("fix3_kept_rig", HERE / "kept_rig.py")
-rigs = _load("fix3_roles_rig", HERE / "roles_rig.py")
-make_rig, token, run, requests = kept.make_rig, kept.token, kept.run, kept.requests
-rig_for = rigs.rig_for
-exp, BOTH, filemeter = kept.exp, kept.BOTH, kept.filemeter
 
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 PULSES = "pulses:pulses:pulses"
 GATE_ONLY = "keeps:keeps:uses_gate"
-FOLDERS = (rigs.TEST_PLUGINS, rigs.REAL_PLUGINS)
+FOLDERS = (TEST_PLUGINS, REAL_PLUGINS)
 LIM = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 0.0}
 SRC_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
 
 
 def kept_bench(make_rig, tmp_path, run):
     """A bench whose gate a first run left kept at 0.5 V."""
-    bench_ = kept.two_rig(make_rig, tmp_path)
+    bench_ = two_rig(make_rig, tmp_path)
     run(bench_, BOTH, exp("keeps_gate"), {"level": 0.5})
     assert bench_.role("gate").kept == (0.5, "V")
     return bench_
@@ -275,7 +264,7 @@ def test_a_never_started_run_that_made_nothing_safe_changes_no_hold(
 def test_the_result_and_the_record_say_a_run_that_never_started_did_not_run(
     make_rig, tmp_path, run, monkeypatch
 ):
-    bench_ = kept.two_rig(make_rig, tmp_path)
+    bench_ = two_rig(make_rig, tmp_path)
     _env_fails(monkeypatch)
     out = run(bench_, BOTH, exp("uses_gate"))
     assert out.refused is not None and out.result.started is False
@@ -285,7 +274,7 @@ def test_the_result_and_the_record_say_a_run_that_never_started_did_not_run(
 
 
 def test_the_record_of_a_run_that_started_says_it_ran(make_rig, tmp_path, run):
-    bench_ = kept.two_rig(make_rig, tmp_path)
+    bench_ = two_rig(make_rig, tmp_path)
     out = run(bench_, BOTH, exp("uses_gate"))
     assert out.result.started is True
     (record,) = (tmp_path / "data" / "Project").glob("*/run.json")
@@ -309,7 +298,7 @@ def test_each_pick_of_a_list_role_reaches_its_own_channel(rig_for):
         ),
     }
     rig = rig_for(
-        rigs.compose({"lockin1": instrument}, roles), FOLDERS, env={"offline": False}
+        compose({"lockin1": instrument}, roles), FOLDERS, env={"offline": False}
     )
     result = rig.run(
         SWEEP,
@@ -344,7 +333,7 @@ def _ghost_rig(rig_for):
             )
         ),
     }
-    built = rigs.compose({"lockin1": instrument}, roles)
+    built = compose({"lockin1": instrument}, roles)
     assert built.absent == {"sources[1]": "ghost"}
     return rig_for(built, FOLDERS, env={"offline": False})
 
@@ -376,9 +365,7 @@ def _zero_only_driver(tmp_path):
 
     from nanoapp_sdk.tooling import manifest
 
-    (base,) = [
-        p for p in plugins.find([rigs.REAL_PLUGINS]) if p.name == "sim-source-meter"
-    ]
+    (base,) = [p for p in plugins.find([REAL_PLUGINS]) if p.name == "sim-source-meter"]
     block = next(e.spec for e in base.entries if e.kind == "driver").to_data()
     block["entry"] = "drv_zero:Drv"
     for kind in block["kinds"]:
@@ -397,7 +384,7 @@ def _zero_only_driver(tmp_path):
 def test_an_ending_the_bound_driver_does_not_allow_refuses_the_start(rig_for, tmp_path):
     folder = _zero_only_driver(tmp_path)
     meter = bench.Instrument("x", "drv-zero", "SIM::1", {}, {}, check_every=0.0)
-    built = rigs.compose(
+    built = compose(
         {"x": meter},
         {"gate": bench.ProjectRole("x:a", LIM), "drain": bench.ProjectRole("x:b", LIM)},
     )
@@ -425,7 +412,7 @@ def _file(name, data=b"0.0\n1.0\n"):
 
 def _pulses_rig(rig_for):
     smu = bench.Instrument("sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0)
-    built = rigs.compose(
+    built = compose(
         {"sim": smu},
         {
             "gate": bench.ProjectRole("sim:a", LIM),
@@ -505,8 +492,8 @@ def _fake_run():
             events.append(event)
 
     runner = Runner(
-        [HERE / "plugins"],
-        rigs.compose({}, {}),
+        [TEST_PLUGINS],
+        compose({}, {}),
         on_event=on_event,
         settings=RunSettings(),
     )
@@ -559,7 +546,7 @@ def test_only_the_first_layout_before_any_point_is_accepted():
 
 
 def test_a_start_the_plugin_refuses_keeps_the_authors_error(make_rig, tmp_path, run):
-    bench_ = kept.two_rig(make_rig, tmp_path)
+    bench_ = two_rig(make_rig, tmp_path)
     out = run(bench_, BOTH, exp("check_raises"))
     detail = out.result.error_detail
     assert detail["type"] == "ValueError"
@@ -569,7 +556,7 @@ def test_a_start_the_plugin_refuses_keeps_the_authors_error(make_rig, tmp_path, 
 
 
 def test_the_problems_of_a_refused_start_are_field_and_message(make_rig, tmp_path, run):
-    bench_ = kept.two_rig(make_rig, tmp_path)
+    bench_ = two_rig(make_rig, tmp_path)
     out = run(bench_, BOTH, exp("refused"))
     assert out.result.problems == (
         {"field": "level", "message": "this form is never right"},
@@ -594,7 +581,7 @@ def test_a_call_for_an_unknown_role_says_role_not_instrument():
 
 def test_a_kept_channel_no_role_uses_is_refused_with_its_detail(rig_for):
     sim = bench.Instrument("sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0)
-    built = rigs.compose(
+    built = compose(
         {"sim": sim},
         {
             "gate": bench.ProjectRole("sim:a", LIM),

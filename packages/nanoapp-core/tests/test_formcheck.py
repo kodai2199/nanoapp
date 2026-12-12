@@ -3,26 +3,19 @@ problems on the right fields, the layout's columns, an author's check that raise
 the worker reuse and no process left behind. Real test plugins."""
 
 import hashlib
-import importlib.util
 import os
 import signal
 import time
-from pathlib import Path
 
 import pytest
 from nanoapp_core import environments, formcheck
 from nanoapp_core.formcheck import FormCheck
 from nanoapp_core.runcontrol import Pick, Request
 
-HERE = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("roles_rig", HERE / "roles_rig.py")
-rigs = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(rigs)
-rig_for = rigs.rig_for
-alive = rigs.alive
+from core_support.roles import ENV, REAL_PLUGINS, TEST_PLUGINS, sweep
+from core_support.runner import alive
 
-FOLDERS = [rigs.TEST_PLUGINS, rigs.REAL_PLUGINS]
-SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
+FOLDERS = [TEST_PLUGINS, REAL_PLUGINS]
 PULSES = "pulses:pulses:pulses"
 SRC = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
 OFFERED = {"lockin": ["lockin1:ref"], "sources": SRC, "meter": []}
@@ -41,7 +34,7 @@ def make():
         check = FormCheck(
             FOLDERS,
             offered=offered_of(offered or OFFERED),
-            env=rigs.ENV,
+            env=ENV,
             **keys,
         )
         made.append(check)
@@ -56,10 +49,6 @@ def make():
     while any(alive(pid) for pid in pids) and time.monotonic() < deadline:
         time.sleep(0.05)
     assert not [pid for pid in pids if alive(pid)], "a form worker was left"
-
-
-def sweep(roles=None, **values):
-    return Request(SWEEP, {"tau": 0.01, **values}, roles=roles)
 
 
 def csv(data=b"0.0\n1.0\n2.0\n", name="v.csv"):

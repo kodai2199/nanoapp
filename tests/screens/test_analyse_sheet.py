@@ -12,7 +12,7 @@ import pytest
 from PySide6.QtCore import Q_ARG, QMetaObject, Qt
 
 from nanoapp.bridges import analyses as analyses_module
-from tests.plugins_support import support
+from core_support import analyses as support
 from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import quick_run, stamp
 from tests.screens.test_runs_screen_scope_and_moves import (

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from core_support import live as core_live
 from nanoapp_core.live.views import (
     Choice,
     InstrumentView,
@@ -25,7 +26,6 @@ from nanoapp.bridges.bench.convert import convert
 from tests.bridges_support import (
     FakeFactory,
     Set,
-    core_support,
     enter_project,
     real_factory,
     settle,
@@ -389,7 +389,7 @@ def test_a_seeded_project_takes_the_limits_of_the_bench_it_came_from(
     (tmp_path / "m1").mkdir()
     bench_module.save_instruments(
         instruments_path(bench_set.context.folders.settings),
-        {"m1": core_support().instrument(tmp_path, "m1")},
+        {"m1": core_live.instrument(tmp_path, "m1")},
     )
     bench_set.context.live_factory = real_factory()
     bridge = bench_set.bench
@@ -426,7 +426,6 @@ def test_no_reading_arrives_once_the_project_is_left(
     from nanoapp_core.live import LiveBench
     from nanoapp_core.settings import instruments_path
 
-    support = core_support()
     calls: list[float] = []
     late: list[
         Any
@@ -445,7 +444,7 @@ def test_no_reading_arrives_once_the_project_is_left(
     (tmp_path / "m1").mkdir()
     bench_module.save_instruments(
         instruments_path(bench_set.context.folders.settings),
-        {"m1": support.instrument(tmp_path, "m1")},
+        {"m1": core_live.instrument(tmp_path, "m1")},
     )
     factory = real_factory()
     factory.make = make

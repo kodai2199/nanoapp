@@ -4,35 +4,26 @@ fails, a layout that stays through a typo, a cached plugin discovery, requests c
 with their answers, pick problem codes, endings of the driver's kind, and the CLI's
 empty and indexless picks."""
 
-import importlib.util
 import threading
 import time
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from nanoapp_core import cli, formcheck, plugins, runqueue
 from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
 from nanoapp_core.runcontrol import Pick, Request
+from nanoapp_core.runqueue import RunQueue
 from nanoapp_sdk.tooling.manifest import RoleSpec
-from nanoapp_core.errors import RunRefused
+from nanoapp_core.errors import Blocker, RunRefused
 
-HERE = Path(__file__).resolve().parent
-
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+from core_support import live
+from core_support.cli_rig import LOCK_IN_LIMITS, lock_in_bench, save_args
+from core_support.queue_requests import Control, REF, lockin_sweep_spec, request
+from core_support.roles import ENV, REAL_PLUGINS, SWEEP, TEST_PLUGINS, sweep
+from core_support.runner import alive
 
 
-rigs = _load("roles_rig_fix3", HERE / "roles_rig.py")
-m64 = _load("queue_m64_fix3", HERE / "test_runqueue_requests.py")
-alive = rigs.alive
-
-FOLDERS = [rigs.TEST_PLUGINS, rigs.REAL_PLUGINS]
-SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
+FOLDERS = [TEST_PLUGINS, REAL_PLUGINS]
 KEEPS = "keeps:keeps:keeps_gate"
 SRC = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
 OFFERED = {
@@ -49,7 +40,7 @@ def make():
     made = []
 
     def build(**keys):
-        check = FormCheck(FOLDERS, offered=lambda: OFFERED, env=rigs.ENV, **keys)
+        check = FormCheck(FOLDERS, offered=lambda: OFFERED, env=ENV, **keys)
         made.append(check)
         return check
 
@@ -62,10 +53,6 @@ def make():
     while any(alive(pid) for pid in pids) and time.monotonic() < deadline:
         time.sleep(0.05)
     assert not [pid for pid in pids if alive(pid)], "a form worker was left"
-
-
-def sweep(roles=None, **values):
-    return Request(SWEEP, {"tau": 0.01, **values}, roles=roles)
 
 
 # 1: one slow start blocks nothing else
@@ -228,7 +215,7 @@ def test_plugin_discovery_is_cached_until_a_manifest_file_changes(
 ):
     folder = tmp_path / "root" / "keeps"
     folder.mkdir(parents=True)
-    source = rigs.TEST_PLUGINS / "keeps" / "pyproject.toml"
+    source = TEST_PLUGINS / "keeps" / "pyproject.toml"
     (folder / "pyproject.toml").write_bytes(source.read_bytes())
     reads = []
     real = plugins._read
@@ -250,12 +237,12 @@ def test_plugin_discovery_is_cached_until_a_manifest_file_changes(
 
 @pytest.fixture
 def control():
-    return m64.Control()
+    return Control()
 
 
 @pytest.fixture
 def queue(control):
-    built = m64.base.RunQueue(control)
+    built = RunQueue(control)
     yield built
     built.close()
 
@@ -265,10 +252,10 @@ def _shown(entry):
 
 
 def test_what_differs_between_entries_includes_picks_settings_and_endings(queue):
-    queue.add(m64.request("fixed", "fixed", tau=0.01))
+    queue.add(request("fixed", "fixed", tau=0.01))
     other = queue.add(
         Request(
-            m64.REF,
+            REF,
             {"tau": 0.01},
             roles={
                 "sources": (
@@ -283,9 +270,9 @@ def test_what_differs_between_entries_includes_picks_settings_and_endings(queue)
     assert shown["sources[0].value"] == 0.5
     assert shown["sources[0].at_end"] == "keep"
     assert "tau" not in shown
-    same = queue.add(m64.request("fixed", "fixed", tau=0.01))
+    same = queue.add(request("fixed", "fixed", tau=0.01))
     assert "sources" in _shown(same)  # the order of the picks came back
-    twin = queue.add(m64.request("fixed", "fixed", tau=0.01))
+    twin = queue.add(request("fixed", "fixed", tau=0.01))
     assert "sources" not in _shown(twin)
 
 
@@ -324,21 +311,19 @@ def test_an_add_whose_summary_fails_is_refused_with_the_reason(control, queue, s
     control.confirm = confirm
     steer(control)
     with pytest.raises(RunRefused) as refused:
-        queue.add(m64.request("fixed"))
+        queue.add(request("fixed"))
     assert str(refused.value) and refused.value.problems
     assert queue.view().entries == ()
     with pytest.raises(RunRefused):
-        queue.add_series(m64.request("fixed"), "sources[0].value", "0:1:0.5")
+        queue.add_series(request("fixed"), "sources[0].value", "0:1:0.5")
     assert queue.view().entries == () and len(control.confirmed) == 2  # one each
 
 
 # 10: the CLI's empty and indexless picks
 
-picks_base = _load("cli_picks_fix3", HERE / "test_cli_picks.py")
-
 
 def _roles(*picks, settings=(), endings=()):
-    entry = SimpleNamespace(spec=m64._spec())
+    entry = SimpleNamespace(spec=lockin_sweep_spec())
     return cli._roles_of(entry, None, list(picks), list(settings), list(endings))
 
 
@@ -363,8 +348,8 @@ def test_an_ending_or_setting_on_a_list_role_needs_an_index(extra):
 
 def test_the_run_command_refuses_them_as_one_error_line(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("UV_OFFLINE", "1")
-    cfg = picks_base.lock_in_bench(tmp_path)
-    plugins_args = [str(arg) for p in picks_base.PLUGINS for arg in ("--plugins", p)]
+    cfg = lock_in_bench(tmp_path)
+    plugins_args = [str(arg) for p in live.FOLDERS for arg in ("--plugins", p)]
     for args, wanted in (
         (["--end", "sources=keep"], "give an index: sources[0]"),
         (["--pick", "lockin="], "lockin"),
@@ -373,7 +358,7 @@ def test_the_run_command_refuses_them_as_one_error_line(tmp_path, monkeypatch, c
             [
                 "run",
                 SWEEP,
-                *map(str, picks_base.base.save_args(tmp_path)),
+                *map(str, save_args(tmp_path)),
                 "--settings",
                 str(cfg),
                 *plugins_args,
@@ -388,9 +373,9 @@ def test_the_run_command_refuses_them_as_one_error_line(tmp_path, monkeypatch, c
 
 
 def test_a_kept_channel_reads_plainly_in_a_reason():
-    kept = m64.Blocker("kept", ("gate", "m:a", 0.5, "V"))
+    kept = Blocker("kept", ("gate", "m:a", 0.5, "V"))
     assert runqueue._blocker_text(kept) == "kept:gate:m:a at 0.5 V"
-    assert runqueue._blocker_text(m64.Blocker("not-safe", ("g", "a"))) == "not-safe:g:a"
+    assert runqueue._blocker_text(Blocker("not-safe", ("g", "a"))) == "not-safe:g:a"
 
 
 # F4: a list item bound to an instrument this PC lacks
@@ -406,7 +391,7 @@ def _ghost_bench(tmp_path):
         save_project,
     )
 
-    limits = picks_base.LIMITS
+    limits = LOCK_IN_LIMITS
     instruments = {
         "lockin1": Instrument(
             "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
@@ -434,14 +419,14 @@ def test_a_run_that_uses_a_missing_list_item_is_refused_and_one_that_skips_it_is
 ):
     monkeypatch.setenv("UV_OFFLINE", "1")
     cfg = _ghost_bench(tmp_path)
-    plugins_args = [str(a) for p in picks_base.PLUGINS for a in ("--plugins", p)]
+    plugins_args = [str(a) for p in live.FOLDERS for a in ("--plugins", p)]
 
     def run(*extra):
         code = cli.main(
             [
                 "run",
                 SWEEP,
-                *map(str, picks_base.base.save_args(tmp_path)),
+                *map(str, save_args(tmp_path)),
                 "--settings",
                 str(cfg),
                 *plugins_args,

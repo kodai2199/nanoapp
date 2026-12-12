@@ -7,13 +7,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from core_support import filemeter, live as core_live
 
 from nanoapp_core import bench, environments
 
 from tests.bridges_support import (
     FakeFactory,
     Set,
-    core_support,
     enter_project,
     max_gap,
     real_factory,
@@ -94,13 +94,12 @@ def states(bridges: Set) -> dict[str, str]:
 
 def file_meters(bridges: Set, tmp_path: Path, **keys: Any) -> list[Path]:
     """Two file source meters in this PC's instruments file; returns their folders."""
-    support = core_support()
     folders = []
     items = {}
     for name in ("m1", "m2"):
         (tmp_path / name).mkdir()
         folders.append(tmp_path / name)
-        items[name] = support.instrument(
+        items[name] = core_live.instrument(
             tmp_path, name, **(keys if name == "m1" else {})
         )
     from nanoapp_core.settings import instruments_path
@@ -112,10 +111,9 @@ def file_meters(bridges: Set, tmp_path: Path, **keys: Any) -> list[Path]:
 def test_the_loop_ticks_while_a_driver_never_answers_its_connect(
     bench_set: Set, tmp_path: Path, worker_token: str
 ) -> None:
-    support = core_support()
     bench_set.context.live_factory = real_factory()
     folders = file_meters(bench_set, tmp_path, connect_timeout=60.0)
-    support.filemeter.set_flags(folders[0], hang=["connect"])
+    filemeter.set_flags(folders[0], hang=["connect"])
     baseline = quiet_gap()
     enter_project(bench_set)
     bridge = bench_set.bench
@@ -142,14 +140,13 @@ def test_the_loop_ticks_while_a_driver_never_answers_its_connect(
 def test_the_loop_ticks_while_an_environment_builds(
     bench_set: Set, tmp_path: Path, worker_token: str, monkeypatch: Any
 ) -> None:
-    support = core_support()
     real = environments.ensure
     gate, started = threading.Event(), threading.Event()
 
     def slow(plugin: str, folder: Any, **kwargs: Any) -> Any:
         if plugin == "sim-source-meter":
             started.set()
-            assert gate.wait(support.WAIT * 2)
+            assert gate.wait(core_live.WAIT * 2)
         return real(plugin, folder, **kwargs)
 
     monkeypatch.setattr(
@@ -177,7 +174,7 @@ def test_the_loop_ticks_while_an_environment_builds(
         )
     )
     check(gap, baseline)
-    assert started.wait(support.WAIT)
+    assert started.wait(core_live.WAIT)
     gate.set()
     until(lambda: states(bench_set).get("sim1") == "connected", what="sim1")
     del folders

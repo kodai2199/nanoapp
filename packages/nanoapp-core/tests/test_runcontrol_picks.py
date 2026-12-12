@@ -2,23 +2,17 @@
 only the picked channels, the ending a pick names, the take-over of a kept channel, and the
 worker's form and confirm. Real workers on file meters."""
 
-import importlib.util
-from pathlib import Path
-
 import pytest
 from nanoapp_core.runcontrol import Pick, Request
 from nanoapp_core.errors import RunRefused
 from nanoapp_core.runstate import RunState
 
-HERE = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location(
-    "runcontrol_for_picks", HERE / "test_runcontrol.py"
-)
-base = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(base)
-make_rig, token, control = base.make_rig, base.token, base.control
-short_waits = base.short_waits
-WAIT = base.WAIT
+from core_support.lend import until
+from core_support.live import WAIT
+from core_support.runner import alive
+
+
+pytestmark = pytest.mark.usefixtures("short_waits")
 
 
 def keeps(name, roles=None, **values):
@@ -46,7 +40,7 @@ def test_a_run_with_picks_ends_as_the_pick_says_and_the_next_one_takes_over(cont
     result = b.rc.wait(WAIT)
     assert result.state is RunState.DONE and result.safe
     assert result.kept == {"gate": {"value": 0.5, "unit": "V"}}
-    base.until(lambda: not b.rig.view().lent, "the loan to end")
+    until(lambda: not b.rig.view().lent, "the loan to end")
     # the gate is kept: a run that uses it takes it over, and lends only what it picks
     again = keeps("uses_gate", {"gate": Pick("m:a")}, level=0.2)
     assert [x.code for x in b.rc.check(again)[2]] == []
@@ -80,6 +74,4 @@ def test_the_form_and_confirm_go_through_the_experiments_worker_and_close_ends_i
     b.rc.close(5)
     assert b.rc._forms.pids() == []
     for each in pids:
-        base.until(
-            lambda each=each: not base.support.alive(each), "a form worker to end"
-        )
+        until(lambda each=each: not alive(each), "a form worker to end")

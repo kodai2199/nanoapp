@@ -1,4 +1,4 @@
-"""The plugins `analyses_support` makes are found wherever the tests run."""
+"""The plugins `core_support.analyses` makes are found wherever the tests run."""
 
 import subprocess
 import sys
@@ -33,7 +33,7 @@ def test_a_plugin_with_a_name_in_a_language_is_found_under_any_locale(tmp_path):
             sys.executable,
             "-c",
             textwrap.dedent(SCRIPT),
-            str(HERE / "analyses_support.py"),
+            str(HERE / "core_support" / "analyses.py"),
             str(tmp_path),
         ],
         env=env,

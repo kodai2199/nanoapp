@@ -71,7 +71,7 @@ def lab(install: Callable[..., None]) -> None:  # noqa: F811
 
 
 def analysis_block(*args: Any, **kwargs: Any) -> dict:
-    from tests.plugins_support import support
+    from core_support import analyses as support
 
     return support.analysis_block(*args, **kwargs)
 

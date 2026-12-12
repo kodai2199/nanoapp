@@ -2,10 +2,8 @@
 a call after `close()` builds nothing, `plugins.find` sees a same-size rewrite, a malformed
 confirmation answer is a refusal, the CLI names the roles for an unknown one."""
 
-import importlib.util
 import os
 import threading
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -13,18 +11,14 @@ from nanoapp_core import cli, environments, formcheck, plugins
 from nanoapp_core.bench import Bench
 from nanoapp_core.plugins import Plugin
 from nanoapp_core.runcontrol import Request
+from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.errors import RunRefused
 from nanoapp_sdk.tooling.manifest import RoleSpec
 from tests.harness.entries import experiment_entry
 
-HERE = Path(__file__).resolve().parent
-WAIT = 10.0
+from core_support.queue_requests import Control, request
 
-_spec = importlib.util.spec_from_file_location(
-    "fix4_queue_base", HERE / "test_runqueue_requests.py"
-)
-m64 = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(m64)
+WAIT = 10.0
 
 
 def fake_plugin(folder, name="p", refs=("m:a", "m:b")):
@@ -188,12 +182,12 @@ def test_find_does_not_parse_again_when_nothing_changed(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("answer", [object(), SimpleNamespace(lines=5)])
 def test_a_malformed_confirmation_is_a_refusal(answer):
-    control = m64.Control()
+    control = Control()
     control.confirm = lambda request: answer
-    queue = m64.base.RunQueue(control)
+    queue = RunQueue(control)
     try:
         with pytest.raises(RunRefused) as refused:
-            queue.add(m64.request("fixed"))
+            queue.add(request("fixed"))
     finally:
         queue.close()
     assert refused.value.problems[""][0] == "confirm-error"
@@ -201,12 +195,12 @@ def test_a_malformed_confirmation_is_a_refusal(answer):
 
 
 def test_a_confirmation_with_a_malformed_problem_is_a_refusal():
-    control = m64.Control()
+    control = Control()
     control.confirm = lambda request: SimpleNamespace(lines=(), problems=["oops"])
-    queue = m64.base.RunQueue(control)
+    queue = RunQueue(control)
     try:
         with pytest.raises(RunRefused) as refused:
-            queue.add(m64.request("fixed"))
+            queue.add(request("fixed"))
     finally:
         queue.close()
     assert refused.value.problems[""][0] == "confirm-error"

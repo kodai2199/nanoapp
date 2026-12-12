@@ -4,10 +4,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+from core_support import live as core_live
 from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import RunSettings
 
-from tests.bridges_support import core_support, enter_project, gone, real_factory, until
+from tests.bridges_support import enter_project, gone, real_factory, until
 from tests.run_support import RunSet, collect_pairs
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -18,11 +19,10 @@ LIMITS = {"max_voltage": "10", "max_step": "0.5", "step_delay": "0.01"}
 
 def real_control(live: Any, folders: Any, **kwargs: Any) -> RunControl:
     """The core's control on the test plugins, with an offline environment."""
-    support = core_support()
     return RunControl(
         live,
-        [support.REPO / "plugins", support.PLUGINS],
-        settings=RunSettings(env=support.ENV),
+        [core_live.REPO / "plugins", core_live.PLUGINS],
+        settings=RunSettings(env=core_live.ENV),
         **kwargs,
     )
 

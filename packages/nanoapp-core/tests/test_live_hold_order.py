@@ -3,40 +3,23 @@ the pick named, the two locks keep one order, a kept binding that cannot be matc
 not believed at zero, a hand set keeps the hold until it takes its first step, a zero
 that `safe` finished clears the hold, and a refused lend carries its own detail."""
 
-import importlib.util
 import logging
 import threading
 import time
 import traceback
-from pathlib import Path
 
 import pytest
 from nanoapp_core import experiments
 from nanoapp_core.errors import BenchRefused, RunRefused
 from nanoapp_core.live.channels import Channels
-from nanoapp_core.runcontrol import Pick, Request
+from nanoapp_core.runcontrol import Pick
 from nanoapp_core.runstate import RunState
 
-HERE = Path(__file__).resolve().parent
-
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-fix3 = _load("fix4_live_fix3", HERE / "test_live_kept_channels.py")
-base = _load("fix4_live_runcontrol", HERE / "test_runcontrol.py")
-make_rig, token, until = fix3.make_rig, fix3.token, fix3.until
-control, short_waits = base.control, base.short_waits
-WAIT = base.WAIT
-SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
-
-
-def sweep(roles, **values):
-    return Request(SWEEP, {"tau": 0.01, **values}, roles=roles)
+from core_support.lend import until
+from core_support.live import WAIT
+from core_support.live_kept import finish, hold_third, lock_rig, result
+from core_support.roles import SWEEP, sweep
+from core_support.runcontrol_rig import tagged
 
 
 def run_through_control(b, request):
@@ -52,7 +35,7 @@ def run_through_control(b, request):
 def test_a_hold_on_the_third_channel_picked_first_lands_on_the_third_channel(
     make_rig, control
 ):
-    rig = fix3.lock_rig(make_rig)
+    rig = lock_rig(make_rig)
     b = control(rig)
     request = sweep(
         {
@@ -94,7 +77,7 @@ def test_a_hold_on_the_third_channel_picked_first_lands_on_the_third_channel(
 def test_the_lent_roles_follow_the_picks_and_single_and_optional_roles_are_unchanged(
     make_rig, control
 ):
-    b = control(fix3.lock_rig(make_rig))
+    b = control(lock_rig(make_rig))
     _, entry = b.rc._find(SWEEP)
     picked = (Pick("lockin1:aux3"), Pick("lockin1:aux1"))
     names = b.rc._lend_names(entry, sweep({"sources": picked}))
@@ -115,7 +98,7 @@ def test_the_lent_roles_follow_the_picks_and_single_and_optional_roles_are_uncha
 
 
 def test_a_zero_beginning_does_not_deadlock_a_view_that_rebuilds(make_rig):
-    rig = fix3.lock_rig(make_rig)
+    rig = lock_rig(make_rig)
     live = rig.live
     original = Channels.kind_for
     in_begin, go = threading.Event(), threading.Event()
@@ -152,7 +135,7 @@ def test_a_zero_beginning_does_not_deadlock_a_view_that_rebuilds(make_rig):
 
 
 def test_zero_against_view_from_another_thread_ends_in_bounded_time(make_rig):
-    rig = fix3.lock_rig(make_rig)
+    rig = lock_rig(make_rig)
     live = rig.live
     stop = threading.Event()
     errors = []
@@ -188,10 +171,10 @@ def test_zero_against_view_from_another_thread_ends_in_bounded_time(make_rig):
 def test_a_kept_binding_that_cannot_be_matched_marks_the_lent_roles_lost(
     make_rig, caplog
 ):
-    rig = fix3.lock_rig(make_rig)
+    rig = lock_rig(make_rig)
     loan = rig.live.lend(["sources[1]", "sources[2]"])
     with caplog.at_level(logging.WARNING, logger="nanoapp.core.live"):
-        fix3.finish(rig, loan, fix3.result({"sources[9]": {"value": 0.7, "unit": "V"}}))
+        finish(rig, loan, result({"sources[9]": {"value": 0.7, "unit": "V"}}))
     assert rig.live.kept() == []
     lost = sorted(n.role for n in rig.view().zero.not_safe)
     assert lost == ["sources[1]", "sources[2]"]
@@ -199,13 +182,6 @@ def test_a_kept_binding_that_cannot_be_matched_marks_the_lent_roles_lost(
 
 
 # 4: a hand set keeps the hold until it takes its first step
-
-
-def _hold_third(rig, value=0.7):
-    """A finished run says it left aux3 kept at `value` (the instrument is not moved)."""
-    loan = rig.live.lend(["sources[2]"])
-    fix3.finish(rig, loan, fix3.result({"sources[0]": {"value": value, "unit": "V"}}))
-    assert rig.role("sources[2]").kept == (value, "V")
 
 
 def _fail_sets(monkeypatch, live):
@@ -222,8 +198,8 @@ def _fail_sets(monkeypatch, live):
 
 
 def test_a_set_whose_first_step_fails_keeps_the_hold(make_rig, monkeypatch):
-    rig = fix3.lock_rig(make_rig)
-    _hold_third(rig)
+    rig = lock_rig(make_rig)
+    hold_third(rig)
     broken = _fail_sets(monkeypatch, rig.live)
     agent = rig.live._walks.agents["lockin1"]
     rig.live.set("sources[2]", "0.1")
@@ -243,8 +219,8 @@ def test_a_set_whose_first_step_fails_keeps_the_hold(make_rig, monkeypatch):
 def test_a_zero_walk_that_failed_but_whose_safe_succeeded_clears_the_hold(
     make_rig, monkeypatch
 ):
-    rig = fix3.lock_rig(make_rig)
-    _hold_third(rig)
+    rig = lock_rig(make_rig)
+    hold_third(rig)
     _fail_sets(monkeypatch, rig.live)
     rig.live._walks.agents["lockin1"].last_set["sources[2]"] = (
         0.7  # the run left it there
@@ -287,7 +263,7 @@ def test_every_refused_lend_is_a_blocker_with_the_refusals_own_detail(
     b = control()
     b.spy.refuse = refusal
     with pytest.raises(RunRefused) as caught:
-        b.rc.start(base.tagged())
+        b.rc.start(tagged())
     (blocker,) = caught.value.blockers
     assert (blocker.code, blocker.detail) == (code, detail)
     assert b.spy.loans == []

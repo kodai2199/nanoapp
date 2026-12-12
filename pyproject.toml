@@ -43,7 +43,7 @@ nanoapp-sdk = { workspace = true }
 [tool.pytest.ini_options]
 testpaths = ["tests", "packages"]
 addopts = ["--import-mode=importlib"]
-pythonpath = ["."]
+pythonpath = [".", "packages/nanoapp-core/tests", "packages/nanoapp-sdk/tests"]
 # A test still going after ten minutes is hung: every thread's stack goes to the log, so a CI job that
 # times out says where (the test goes on; nothing is killed).
 faulthandler_timeout = 600

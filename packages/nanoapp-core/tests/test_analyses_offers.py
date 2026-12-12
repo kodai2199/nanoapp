@@ -1,23 +1,14 @@
 """M8 4a: which analyses fit some runs, decided from manifests and records alone."""
 
-import importlib.util
 import time
-from pathlib import Path
 
 import pytest
 
 from nanoapp_core import analyses, errors, samples
 
-_spec = importlib.util.spec_from_file_location(
-    "analyses_support", Path(__file__).with_name("analyses_support.py")
-)
-support = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(support)
-block, plugin_of, record_of = (
-    support.analysis_block,
-    support.plugin_of,
-    support.record_of,
-)
+from core_support import analyses as support
+from core_support.analyses import analysis_block as block, plugin_of, record_of
+
 
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}
 

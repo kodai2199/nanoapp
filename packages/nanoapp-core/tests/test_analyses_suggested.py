@@ -1,15 +1,11 @@
 """H2b: an experiment suggests analyses by id; one nobody offers is a note, never a problem."""
 
-import importlib.util
 from pathlib import Path
 
 from nanoapp_core import analyses, plugins
 
-_spec = importlib.util.spec_from_file_location(
-    "analyses_support", Path(__file__).with_name("analyses_support.py")
-)
-support = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(support)
+from core_support import analyses as support
+
 
 RUNS = [support.record_of({"vg": "V"})]
 

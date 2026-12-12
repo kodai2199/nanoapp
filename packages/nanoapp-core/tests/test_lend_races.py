@@ -4,8 +4,6 @@ one of `give_back` and `reclaim` records the ending. Races are kept on a seam
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 import threading
 from pathlib import Path
 
@@ -13,29 +11,13 @@ import pytest
 from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.loans import Loans
 
+from core_support.live import WAIT
+from core_support.lend import BOTH, bench_rig
+from core_support.loans import NOT_SAFE, notice, tell
+
+pytestmark = pytest.mark.usefixtures("short_waits")
+
 HERE = Path(__file__).resolve().parent
-
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-review = _load("test_lend_review_for_fixes", HERE / "test_lend_never_leaves_undone.py")
-make_rig = review.make_rig
-token = review.token
-lend = review.lend
-short_waits = review.short_waits
-loan_holds = review.loan_holds
-bench_rig = review.bench_rig
-tell = review.tell
-notice = review.notice
-BOTH = review.BOTH
-WAIT = review.WAIT
-NOT_SAFE = review.NOT_SAFE
 
 
 class Seam:

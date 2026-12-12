@@ -5,10 +5,7 @@ returned: the experiment may already be setting voltages. The run then ends "abo
 outputs back at zero and the record closed as aborted. Before anything began, nothing is touched.
 """
 
-import importlib.util
 import threading
-import time
-from pathlib import Path
 
 import pytest
 
@@ -20,96 +17,20 @@ from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk.transport.protocol import RemoteError
 
-HERE = Path(__file__).resolve().parent
+from core_support import filemeter
+from core_support.crashes import ZERO
+from core_support.saving import USER
+from core_support.runner import SLOW, WAIT, bench_data, exp, steps_within
 
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-helpers = load("test_runner_helpers_early_stop", HERE / "test_runner.py")
-filemeter = helpers.filemeter
-exp = helpers.exp
-make = helpers.make  # the fixture: a Rig over real workers
-bench_data = helpers.bench_data
-SLOW = helpers.SLOW
-WAIT = helpers.WAIT
-USER = {"folder": "Giulio", "name": "Giulio"}
-
-
-def wait_for_voltage(directory):
-    """Wait until the experiment has put a voltage other than zero on the meter."""
-    deadline = time.monotonic() + WAIT
-    while not any(volts for _, volts in filemeter.voltages(directory)):
-        assert time.monotonic() < deadline, "the experiment set no voltage"
-        time.sleep(0.01)
-
-
-LIFE = ("run.begin", "safe", "run.end")
-ZERO = {"a": 0.0, "b": 0.0}
-
-
-def watch(runner, before=None, after=None):
-    """Record every (instrument, method) of an instrument's run's life; `before(name,
-    method)` and `after(name, method)` may raise (a Ctrl+C, an error) around the real call."""
-    calls = []
-    real = runner._instruments.request
-
-    def request(name, method, /, **params):
-        if method in LIFE:
-            calls.append((name, method))
-        if before is not None:
-            before(name, method)
-        reply = real(name, method, **params)
-        if after is not None:
-            after(name, method)
-        return reply
-
-    runner._instruments.request = request
-    return calls
-
-
-def once(function):
-    """Call `function` the first time only, and only on the main thread (where Ctrl+C lands)."""
-    done = []
-
-    def run(*args, **kwargs):
-        if not done and threading.current_thread() is threading.main_thread():
-            done.append(1)
-            function()
-
-    return run
-
-
-def assert_no_experiment(rig):
-    """The experiment's process is gone (the drivers' stay: the instruments stay connected)."""
-    deadline = time.monotonic() + WAIT
-    while any(helpers.alive(pid) for pid in rig.experiment_pids()):
-        assert time.monotonic() < deadline, "the experiment's process still runs"
-        time.sleep(0.02)
-
-
-def raise_ctrl_c():
-    raise KeyboardInterrupt
-
-
-def patch_send(monkeypatch, kind, before=None, after=None):
-    """Run `before` / `after` around the sending of an event of class `kind` to a runner's actor
-    (the seam where the run's state machine was once patched)."""
-    real = Actor.send
-
-    def send(self, event):
-        mine = isinstance(event, kind)
-        if mine and before is not None:
-            before(self, event)
-        real(self, event)
-        if mine and after is not None:
-            after(self, event)
-
-    monkeypatch.setattr(Actor, "send", send)
+from core_support.early_stop import (
+    assert_no_experiment,
+    once,
+    patch_send,
+    raise_ctrl_c,
+    two,
+    wait_for_voltage,
+    watch,
+)
 
 
 def site_id(site):
@@ -182,7 +103,7 @@ def test_a_stop_while_start_runs_ends_aborted_at_zero_volts(
     assert result.state is RunState.ABORTED and result.safe
     assert not result.not_safe
     assert filemeter.last(directory) == {"a": 0.0, "b": 0.0}
-    assert helpers.steps_within(filemeter.voltages(directory), SLOW["max_step"])
+    assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
     assert rig.states()[-1] == "aborted"
     assert result.folder is not None
     stored = table.open_run(result.folder)
@@ -298,26 +219,6 @@ def test_a_ctrl_c_just_after_begin_returns_ends_safe_and_a_second_is_held(
 
 # Two instruments: the interrupt or the failure lands after the first began and before the
 # second. Only the one that began is made safe; the other is not touched.
-
-TWO = {"gate": "m:a", "drain": "n:a", "inst": "m"}
-
-
-def two(make, tmp_path):
-    data = helpers.bench_data(
-        tmp_path,
-        limits=SLOW,
-        roles=TWO,
-        extra={
-            "n": {
-                "plugin": "file-source-meter",
-                "address": str(tmp_path / "n"),
-                "connect_timeout": 5,
-                "check_every": 0,
-                "limits": SLOW,
-            }
-        },
-    )
-    return make(data)
 
 
 def fail_limits_of_n(monkeypatch, tmp_path, runner, error):

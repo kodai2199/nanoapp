@@ -1,21 +1,16 @@
 """M8 4a: the inputs an analysis is given, read from the runs' Parquet tables in SI units."""
 
-import importlib.util
 import json
 import math
 import time
-from pathlib import Path
 
 import pytest
 
 from nanoapp_core import analyses
 
-_spec = importlib.util.spec_from_file_location(
-    "analyses_support", Path(__file__).with_name("analyses_support.py")
-)
-support = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(support)
-block, plugin_of, make_run = support.analysis_block, support.plugin_of, support.make_run
+from core_support import analyses as support
+from core_support.analyses import analysis_block as block, make_run, plugin_of
+
 
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}
 

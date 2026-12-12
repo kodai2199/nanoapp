@@ -12,8 +12,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from core_support import filemeter
 from tests.bridges_support import (
-    core_support,
     enter_project,
     gone,
     real_factory,
@@ -182,7 +182,7 @@ def test_not_safe_holds_when_the_meter_cannot_be_zeroed_and_says_so(
     run.ended.connect(ended.append)
     queue.run()
     until(lambda: run.state == "running" and run.points > 0, timeout=60, what="points")
-    meter = core_support().filemeter
+    meter = filemeter
     meter.set_flags(directory, fail=["set_voltage"])  # nothing can be set now, zero too
     until(lambda: queue.held.get("code") == "not-safe", timeout=60, what="the hold")
     until(lambda: not run.busy, what="the run over")

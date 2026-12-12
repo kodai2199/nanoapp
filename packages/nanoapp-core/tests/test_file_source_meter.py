@@ -1,23 +1,14 @@
-import importlib.util
 import threading
-from pathlib import Path
 
 import pytest
 from nanoapp_sdk import Param, experiment, kinds, testing
 
-HERE = Path(__file__).resolve().parent
+from core_support import filemeter
+from core_support.modules import load_plugin_file
+from core_support.roles import TEST_PLUGINS
 
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-filemeter = load("filemeter", HERE / "filemeter.py")
-FileSourceMeter = load(
-    "file_source_meter", HERE / "plugins" / "file-source-meter" / "file_source_meter.py"
+FileSourceMeter = load_plugin_file(
+    "file_source_meter", TEST_PLUGINS / "file-source-meter" / "file_source_meter.py"
 ).FileSourceMeter
 
 

@@ -1,23 +1,15 @@
 """An experiment and a driver from different plugins, with list and optional roles (R1, R4)."""
 
-import importlib.util
-from pathlib import Path
-
 from nanoapp_core import bench
 from nanoapp_core.runstate import RunState
 from nanoapp_sdk.transport.protocol import PROTOCOL
 
-_spec = importlib.util.spec_from_file_location(
-    "roles_rig", Path(__file__).with_name("roles_rig.py")
-)
-rigs = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(rigs)
-rig_for = rigs.rig_for
+from core_support.roles import REAL_PLUGINS, TEST_PLUGINS, compose
 
 REF_LIMITS = {"max_frequency": 102000.0}
 SRC_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
-FOLDERS = (rigs.TEST_PLUGINS, rigs.REAL_PLUGINS)
+FOLDERS = (TEST_PLUGINS, REAL_PLUGINS)
 
 
 def lockin_bench(sources=("lockin1:aux1", "lockin1:aux2"), meter=None):
@@ -32,7 +24,7 @@ def lockin_bench(sources=("lockin1:aux1", "lockin1:aux2"), meter=None):
     }
     if meter is not None:
         roles["meter"] = bench.ProjectRole(meter)
-    return rigs.compose({"lockin1": instrument}, roles)
+    return compose({"lockin1": instrument}, roles)
 
 
 def run(rig_for, built, **kwargs):

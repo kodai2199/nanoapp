@@ -3,24 +3,19 @@ user leaves it where it is; a run that fails brings it to zero, like any other c
 an instrument that cannot be reached is reported not safe. Real workers on file meters; the
 experiments are in `plugins/keeps`."""
 
-import importlib.util
 import os
 import signal
 import sys
-from pathlib import Path
 
 import pytest
 
 from nanoapp_core.runstate import RunState
 
-_spec = importlib.util.spec_from_file_location(
-    "kept_rig", Path(__file__).with_name("kept_rig.py")
-)
-rig = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(rig)
-make_rig, token, run = rig.make_rig, rig.token, rig.run
-until, exp, BOTH = rig.until, rig.exp, rig.BOTH
-filemeter = rig.filemeter
+from core_support import filemeter
+from core_support.kept import exp
+from core_support.lend import BOTH, until
+from core_support.lend_run import two_rig
+
 linux_only = pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
 HELD = {"gate": {"value": 0.5, "unit": "V"}}
 
@@ -53,14 +48,14 @@ def kill_the_driver(bench, tmp_path):
 
 
 def test_a_run_that_finishes_leaves_the_kept_channel_on(make_rig, tmp_path, run):
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     out = run(bench, BOTH, exp("keeps_gate"), {"level": 0.5})
     assert out.result.state is RunState.DONE and out.result.safe
     assert out.result.kept == HELD and gate_at(tmp_path) == 0.5
 
 
 def test_a_run_stopped_by_the_user_leaves_the_kept_channel_on(make_rig, tmp_path, run):
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     out = run(bench, BOTH, exp("keeps_then_holds"), meanwhile=stop_when_set(tmp_path))
     assert out.result is not None, out.refused
     assert out.result.state is RunState.ABORTED and out.result.safe
@@ -74,7 +69,7 @@ def test_a_run_stopped_by_the_user_leaves_the_kept_channel_on(make_rig, tmp_path
 def test_a_failed_run_brings_the_kept_channel_to_zero(
     make_rig, tmp_path, run, experiment
 ):
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     out = run(bench, BOTH, exp(experiment))
     assert out.result.state is RunState.FAILED and out.result.safe
     assert out.result.kept == {}
@@ -87,7 +82,7 @@ def test_a_failed_run_brings_the_kept_channel_to_zero(
 def test_a_failed_run_names_the_kept_channel_it_brought_to_zero(
     make_rig, tmp_path, run
 ):
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     out = run(bench, BOTH, exp("keeps_then_fails"))
     assert out.result.state is RunState.FAILED and out.result.safe
     assert out.result.kept_zeroed == ("gate",)
@@ -98,7 +93,7 @@ def test_a_failed_run_names_the_kept_channel_it_brought_to_zero(
 
 
 def test_a_run_that_keeps_the_channel_names_no_zeroed_one(make_rig, tmp_path, run):
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     out = run(bench, BOTH, exp("keeps_gate"), {"level": 0.5})
     assert out.result.state is RunState.DONE and out.result.kept == HELD
     assert out.result.kept_zeroed == ()
@@ -109,7 +104,7 @@ def test_a_run_that_keeps_the_channel_names_no_zeroed_one(make_rig, tmp_path, ru
 def test_a_lost_instrument_is_started_again_and_its_kept_channel_zeroed(
     make_rig, tmp_path, run
 ):
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     out = run(
         bench,
         BOTH,
@@ -130,7 +125,7 @@ def test_a_lost_instrument_is_started_again_and_its_kept_channel_zeroed(
 def test_an_instrument_that_cannot_be_reached_is_reported_not_safe(
     make_rig, tmp_path, run
 ):
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     filemeter.set_flags(tmp_path / "m", fail_connect_from=2)
     out = run(
         bench,
@@ -211,7 +206,7 @@ def check_the_loss_while_making_safe(out, tmp_path):
 def test_an_instrument_lost_while_making_safe_fails_the_run(make_rig, tmp_path, run):
     """Its driver died after the experiment's last call: found by `safe`, the run is told
     of the loss and ends FAILED (not DONE)."""
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     out = run(
         bench,
         BOTH,
@@ -226,7 +221,7 @@ def test_an_instrument_lost_while_making_safe_fails_a_stopped_run(
     make_rig, tmp_path, run
 ):
     """The same after a user Stop: FAILED, not ABORTED. The other kept channel stays on."""
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     out = run(
         bench,
         BOTH,
@@ -257,7 +252,7 @@ def test_a_stop_while_making_safe_does_not_fail_the_run(
         return ask(self, run, name)
 
     monkeypatch.setattr(Runner, "_ask_safe", stopping)
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     meanwhile = stop_when_set(tmp_path) if state is RunState.ABORTED else None
     out = run(bench, BOTH, exp(experiment), meanwhile=meanwhile)
     assert out.result.state is state and out.result.safe
@@ -273,7 +268,7 @@ def test_a_failed_run_still_says_the_channel_it_asked_before_the_loss_is_kept_on
     the run ends FAILED. The gate is still on, and the result says kept on (true); the
     drain, started again after the verdict, is zeroed and named so."""
     lose_b_after_a(monkeypatch)
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     out = run(
         bench,
         BOTH,
@@ -299,7 +294,7 @@ def test_a_worker_that_dies_records_its_code_so_the_app_words_it(
 ):
     from nanoapp_core import table
 
-    bench = rig.two_rig(make_rig, tmp_path)
+    bench = two_rig(make_rig, tmp_path)
     out = run(bench, BOTH, exp("keeps_then_dies"))
     record = table.open_run(out.result.folder).record
     assert record["state"] == "failed"

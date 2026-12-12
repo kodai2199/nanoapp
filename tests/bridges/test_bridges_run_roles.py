@@ -8,11 +8,12 @@ import threading
 from typing import Any
 
 from tools.fakes import run as run_fake
+from core_support import live as core_live
 from nanoapp_core.formcheck import FormResult, Pick, check_roles
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runner import RunSettings
 
-from tests.bridges_support import core_support, enter_project, until
+from tests.bridges_support import enter_project, until
 from tests.run_support import (
     LOCKIN_BENCH,
     RunSet,
@@ -597,11 +598,10 @@ def test_the_bench_moving_gives_an_untouched_form_the_new_channels(
 def test_the_form_on_the_real_core_and_the_lockin_sweep_plugin(
     run_set: RunSet,
 ) -> None:
-    support = core_support()
     run_set.base.context.control_factory = lambda live, folders, **kwargs: RunControl(
         live,
-        [support.PLUGINS],
-        settings=RunSettings(env=support.ENV),
+        [core_live.PLUGINS],
+        settings=RunSettings(env=core_live.ENV),
         **kwargs,
     )
     enter_project(run_set.base)

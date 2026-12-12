@@ -1,21 +1,15 @@
 """M8 4a: the links between a run and the analyses of it, both ways, through renames and moves."""
 
-import importlib.util
 import json
 import time
-from pathlib import Path
 
 import pytest
 
 from nanoapp_core import analyses, tidy
 from nanoapp_core.record import Input
 
-_spec = importlib.util.spec_from_file_location(
-    "analyses_support", Path(__file__).with_name("analyses_support.py")
-)
-support = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(support)
-make_run, sweep = support.make_run, support.sweep
+from core_support.analyses import make_run, sweep
+
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}
 
 

@@ -1,51 +1,18 @@
 """The live bench's actions: instruments, channels, limits, pausing, and never blocking."""
 
-import importlib.util
 import os
 import subprocess
 import sys
 import threading
 import time
-from pathlib import Path
 
 import pytest
 from nanoapp_core import bench, environments
 from nanoapp_core.errors import BenchRefused
 
-HERE = Path(__file__).resolve().parent
-
-
-def _load():
-    if "live_support" not in sys.modules:
-        spec = importlib.util.spec_from_file_location(
-            "live_support", HERE / "live_support.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["live_support"] = module
-        spec.loader.exec_module(module)
-    return sys.modules["live_support"]
-
-
-support = _load()
-make_rig = support.make_rig
-token = support.token
-instrument = support.instrument
-project = support.project
-FULL = support.FULL
-
-
-def refused(call, *args):
-    with pytest.raises(BenchRefused) as caught:
-        call(*args)
-    return caught.value.code, caught.value.detail
-
-
-def files(rig):
-    """What the two files hold, as bytes (None where a file is not there)."""
-    return tuple(
-        p.read_bytes() if p.exists() else None
-        for p in (rig.instruments_path, rig.bench_path)
-    )
+from core_support import live as support
+from core_support.live import FULL, files, instrument, project
+from core_support.lend import refused
 
 
 def two_meters(make_rig, tmp_path, **kwargs):

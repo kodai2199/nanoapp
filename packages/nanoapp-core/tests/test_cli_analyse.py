@@ -1,12 +1,9 @@
 """``python -m nanoapp_core analyse``: an analysis on stored runs, started from the command line."""
 
-import importlib.util
 import os
 import signal
 import subprocess
 import sys
-import time
-import uuid
 from pathlib import Path
 
 import pytest
@@ -14,40 +11,13 @@ import pytest
 from nanoapp_core.record import Inputs, read_record
 from nanoapp_core.runstate import RunResult  # noqa: F401  (the CLI's own exit codes are asserted)
 
-
-def load(name, filename):
-    spec = importlib.util.spec_from_file_location(
-        name, Path(__file__).with_name(filename)
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+from core_support import analyses as support
+from core_support.analyses import make_run, sweep
 
 
-support = load("analyses_support_cli", "analyses_support.py")
-live = load("live_support_cli_analyse", "live_support.py")
-make_run, sweep = support.make_run, support.sweep
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}
 WAIT = 120.0
 MEAN = "means:means:mean"
-
-
-@pytest.fixture
-def token():
-    """Marks the processes of one test so none is left behind."""
-    value = f"NANOAPP_CLI_TEST_{uuid.uuid4().hex}"
-    yield value
-    deadline = time.monotonic() + 10
-    left = live.processes_with(value)
-    while left and time.monotonic() < deadline:
-        time.sleep(0.1)
-        left = live.processes_with(value)
-    assert not left, f"processes left running: {left}"
-
-
-@pytest.fixture
-def env(token):
-    return {**os.environ, "UV_OFFLINE": "1", token: "1"}
 
 
 def _sigint_default():

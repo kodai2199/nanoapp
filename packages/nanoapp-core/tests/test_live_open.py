@@ -1,8 +1,6 @@
 """The live bench opening: the files, the seed, damaged files, roles, simulated off."""
 
 import dataclasses
-import importlib.util
-import sys
 from pathlib import Path
 
 import pytest
@@ -11,25 +9,8 @@ from nanoapp_core.plugins import current_system
 from nanoapp_core.errors import BenchRefused
 from nanoapp_sdk.tooling.manifest import RoleSpec
 
-HERE = Path(__file__).resolve().parent
-
-
-def _load():
-    if "live_support" not in sys.modules:
-        spec = importlib.util.spec_from_file_location(
-            "live_support", HERE / "live_support.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["live_support"] = module
-        spec.loader.exec_module(module)
-    return sys.modules["live_support"]
-
-
-support = _load()
-make_rig = support.make_rig
-token = support.token
-instrument = support.instrument
-project = support.project
+from core_support import live as support
+from core_support.live import instrument, project
 
 
 def test_empty_files_give_an_empty_usable_bench(make_rig):

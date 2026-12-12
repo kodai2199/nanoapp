@@ -2,7 +2,6 @@
 
 import collections
 import dataclasses
-import importlib.util
 import os
 import signal
 import sys
@@ -23,21 +22,13 @@ from nanoapp_core.instruments import (
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk.transport.protocol import RemoteError
 
+from core_support import filemeter
+
 HERE = Path(__file__).resolve().parent
 PLUGINS = HERE / "plugins"
 WAIT = 5.0
 ENV = {"offline": True, "python": sys.executable}
 DEFAULTS = {"connect_timeout": 0.5, "check_every": 0.1}
-
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-filemeter = load("filemeter", HERE / "filemeter.py")
 
 
 def alive(pid):
@@ -68,7 +59,7 @@ def late(status):
     )
 
 
-class Rig:
+class InstrumentsRig:
     """Instruments over a bench of file source meters, recording what they report."""
 
     def __init__(self, tmp_path, specs, **kwargs):
@@ -182,7 +173,7 @@ def make(tmp_path, monkeypatch):
     monkeypatch.setattr(instruments, "WorkerProcess", Recorded)
 
     def build(specs=None, **kwargs):
-        rig = Rig(tmp_path, specs or {"m": {}}, **kwargs)
+        rig = InstrumentsRig(tmp_path, specs or {"m": {}}, **kwargs)
         rigs.append(rig)
         return rig
 

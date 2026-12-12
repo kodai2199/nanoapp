@@ -1,21 +1,13 @@
 """Review fixes of M6.4 step 6, batch C, in the core: the kept channel comes from what the
 run bound (C1), the layout is not shared mutably (C5)."""
 
-import importlib.util
-from pathlib import Path
 from types import SimpleNamespace
 
 from nanoapp_core.runcontrol import Pick, Request, RunControl
 from nanoapp_core.runstate import RunResult, RunState
 
-HERE = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location(
-    "runcontrol_for_fix6c", HERE / "test_runcontrol.py"
-)
-base = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(base)
-make_rig, token, control = base.make_rig, base.token, base.control
-WAIT = base.WAIT
+from core_support.lend import until
+from core_support.live import WAIT
 
 
 def holds(name, roles=None, **values):
@@ -66,7 +58,7 @@ def test_a_listener_or_a_view_cannot_change_the_layout_others_see(control):
     b = control()
     b.rc.start(holds("laid_out"))
     assert b.rc.wait(WAIT).state is RunState.DONE
-    base.until(lambda: b.layouts, "the layout")
+    until(lambda: b.layouts, "the layout")
     ((_, given),) = b.layouts
     kept = b.rc.view().layout
     assert kept == given and kept is not given

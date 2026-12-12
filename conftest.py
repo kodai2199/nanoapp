@@ -146,7 +146,7 @@ def pytest_configure(config) -> None:
     would time out (their waits are seconds) or end with a worker still starting. Only the main
     process does it (a pytest-xdist worker has `workerinput`); a failure here is left for the
     tests that need the environment to report. The arguments are those of the core's test helpers
-    (`live_support.ENV`), so the stamp is the one the tests find.
+    (`core_support.live.ENV`), so the stamp is the one the tests find.
     """
     if hasattr(config, "workerinput"):
         return

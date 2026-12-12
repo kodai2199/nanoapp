@@ -6,9 +6,7 @@ reason and `proceed` goes on. The PC's hold is a fake and the bench reads zero i
 between, counted on the fake meter.
 """
 
-import importlib.util
 import threading
-from pathlib import Path
 
 import pytest
 
@@ -21,29 +19,16 @@ from nanoapp_core.actor import LaneEffectors, Ticket
 from nanoapp_core.runstate import Reply, RunState
 from nanoapp_core.runner import Runner
 
-HERE = Path(__file__).resolve().parent
+from core_support import filemeter
+from core_support.lend import until
+from core_support.lend_run import two_rig
+from core_support.live import WAIT
+from core_support.runcontrol_rig import Bundle, FakeAwake, long_run, tagged
+from core_support.runner import exp
 
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-rc_tests = _load("test_runcontrol_for_runqueue", HERE / "test_runcontrol.py")
-make_rig = rc_tests.make_rig
-token = rc_tests.token
-until = rc_tests.until
-WAIT = rc_tests.WAIT
-ref = rc_tests.ref
-tagged = rc_tests.tagged
-long_run = rc_tests.long_run
-two_rig = rc_tests.two_rig
-filemeter = rc_tests.filemeter
 
 QUICK = {"stop": 1.0, "step": 0.5}
-RUNS_WAIT = 3 * WAIT  # for whole runs to end, see `Rig.over`
+RUNS_WAIT = 3 * WAIT  # for whole runs to end, see `QueueOverControlRig.over`
 
 
 @pytest.fixture(autouse=True)
@@ -53,13 +38,13 @@ def short_waits(monkeypatch):
     monkeypatch.setattr(runcontrol, "_SLEEP_CHECK", 0.02)
 
 
-class Rig:
+class QueueOverControlRig:
     """A real control on the bench plus a queue on it, and what both told."""
 
     def __init__(self, bundle):
         self.b = bundle
         self.order = []  # the queue's own hold, apart from the run's
-        self.awake = rc_tests.FakeAwake(self.order)
+        self.awake = FakeAwake(self.order)
         self.seen = []  # (on, position, total, held reason, waiting, holds, released)
         self.q = RunQueue(bundle.rc, on_change=self.on_change, keep_awake=self.awake)
 
@@ -139,12 +124,12 @@ def rig(make_rig, tmp_path, monkeypatch, token):
     made = []
 
     def build(bench=None, hook=None, **kwargs):
-        bundle = rc_tests.Bundle(
+        bundle = Bundle(
             bench or two_rig(make_rig, tmp_path), tmp_path, monkeypatch, **kwargs
         )
         if hook is not None:
             hook(bundle)  # listens to the control before the queue does
-        built = Rig(bundle)
+        built = QueueOverControlRig(bundle)
         made.append(built)
         return built
 
@@ -247,7 +232,7 @@ def test_a_run_that_was_stopped_holds_the_queue_and_continue_goes_on(rig):
 
 def test_a_run_that_failed_holds_the_queue_with_its_sentence(rig):
     r = rig()
-    r.q.add(Request(ref("divides"), {}))
+    r.q.add(Request(exp("divides"), {}))
     waiting = r.q.add(tagged())
     r.q.run()
     view = r.held("failed")

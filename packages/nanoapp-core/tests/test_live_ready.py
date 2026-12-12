@@ -1,47 +1,21 @@
 """Ready, what is next, what is waited for, and the 10-second rule."""
 
 import dataclasses
-import importlib.util
-import sys
 import threading
-from pathlib import Path
 
 import pytest
 from nanoapp_core import environments
-from nanoapp_core.errors import BenchRefused
 
-HERE = Path(__file__).resolve().parent
+from core_support import live as support
+from core_support.live import FULL, instrument, project
+from core_support.lend import refused
 
-
-def _load():
-    if "live_support" not in sys.modules:
-        spec = importlib.util.spec_from_file_location(
-            "live_support", HERE / "live_support.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["live_support"] = module
-        spec.loader.exec_module(module)
-    return sys.modules["live_support"]
-
-
-support = _load()
-make_rig = support.make_rig
-token = support.token
-instrument = support.instrument
-project = support.project
-FULL = support.FULL
 
 BOTH = {"gate": ("m1:a", FULL), "drain": ("m1:b", FULL)}
 
 
 def codes(view):
     return [(r.code, r.detail) for r in view.waiting]
-
-
-def refused(call, *args):
-    with pytest.raises(BenchRefused) as caught:
-        call(*args)
-    return caught.value.code, caught.value.detail
 
 
 def test_no_driver_plugin_at_all(make_rig):

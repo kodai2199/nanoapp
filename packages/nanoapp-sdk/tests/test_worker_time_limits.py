@@ -432,10 +432,10 @@ def test_form_and_confirm_are_answered_while_a_run_is_in_progress(plugin):
     assert core.wait_notice("run.state")["state"] == "done"
 
 
-# -- the port knows its ending, the last state says the function started -------------
+# -- the port knows its at_end, the last state says the function started -------------
 
 
-def test_a_port_carries_the_chosen_ending_and_the_state_says_it_started(plugin):
+def test_a_port_carries_the_chosen_at_end_and_the_state_says_it_started(plugin):
     core = plugin("ends")
     roles = {"out": dict(pick("A:1"), at_end="keep")}
     core.request("start", run=1, params={}, roles=roles)

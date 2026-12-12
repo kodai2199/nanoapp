@@ -31,7 +31,7 @@ __all__ = [
 
 FORMAT = 2  # the format of the blocks written and the only one read
 SHAPES = ("one", "optional", "list")
-_ENDINGS = ("zero", "keep")
+_AT_ENDS = ("zero", "keep")
 
 
 class ManifestError(ValueError):
@@ -60,9 +60,9 @@ def _strings(value: object, what: str) -> tuple[str, ...]:
     return tuple(value)
 
 
-def _endings(value: object, where: str) -> tuple[str, ...]:
+def _at_ends(value: object, where: str) -> tuple[str, ...]:
     ends = _strings(value, f"{where} at_end")
-    if any(end not in _ENDINGS for end in ends):
+    if any(end not in _AT_ENDS for end in ends):
         raise _fail(f'{where} at_end may only list "zero" and "keep"')
     return ends
 
@@ -180,7 +180,7 @@ class KindSpec:
             bound=_text(data.get("bound"), f"{where} bound"),
             zero=float(zero),
             safe=_text(data.get("safe"), f"{where} safe"),
-            at_end=_endings(data.get("at_end", ()), where),
+            at_end=_at_ends(data.get("at_end", ()), where),
             whole_instrument=_flag(data, "whole_instrument", where),
             by_methods=_flag(data, "by_methods", where),
         )
@@ -388,7 +388,7 @@ class RoleSpec:
             shape=shape,
             min=low,
             max=high,
-            at_end=None if at_end is None else _endings(at_end, where),
+            at_end=None if at_end is None else _at_ends(at_end, where),
             settings=_tables(item.get("settings", ()), f"{where} settings"),
             label=item.get("label"),
             help=item.get("help"),

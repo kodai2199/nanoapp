@@ -242,8 +242,8 @@ def bind(spec, roles: dict, limits: dict | None, at_end: dict | None = None):
     value or a ``max_step`` of zero is refused with ``ParameterError``.
 
     ``at_end`` maps a role argument (or one item, ``"sources[1]"``) to ``"zero"`` or
-    ``"keep"``; the rest end as the role's first ending says. An ending the role does not
-    allow is refused.
+    ``"keep"``; the rest take the role's first value. A value the role does not allow is
+    refused.
 
     The result is a list of ``Binding``, one per instrument, in the experiment's order.
     """
@@ -267,7 +267,7 @@ def bind(spec, roles: dict, limits: dict | None, at_end: dict | None = None):
 
     _check_distinct(bindings)
     _set_limits(bindings, arguments, limits)
-    _set_endings(spec, bindings, at_end)
+    _set_at_ends(spec, bindings, at_end)
     return bindings
 
 
@@ -436,7 +436,7 @@ def _set_limits(bindings, arguments, limits):
                 )
 
 
-def _set_endings(spec, bindings, at_end):
+def _set_at_ends(spec, bindings, at_end):
     ends = dict(at_end or {})
     roles = {role.name: role for role in spec.roles}
     names = {binding.argument for binding in bindings}
@@ -710,7 +710,7 @@ def execute(
 
     The outcome: "stopped" if Stop was requested before the function ended (however it
     ended), "failed" with a ``RunError`` if it raised, else "done". Then the control is
-    disarmed and every binding is left as its ending says. ``Kind.make_safe`` is called for
+    disarmed and every binding is left as its at_end says. ``Kind.make_safe`` is called for
     each one that ends "zero", each on its own: a failure there adds the log line ``safe
     state failed: <argument>: <message>`` and does not stop the others; a run that was
     "done" becomes "failed" with that error. A binding that ends "keep" is left as it is,

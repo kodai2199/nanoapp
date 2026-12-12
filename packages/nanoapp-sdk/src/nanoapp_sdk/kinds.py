@@ -85,7 +85,7 @@ class Kind:
         A driver method (one of ``methods``) called to make the channel safe, after
         the walk to ``zero``.
     ``at_end``
-        The endings a run may give the channel, the first the default: ``"zero"``
+        The values a run may give the channel, the first the default: ``"zero"``
         (walk to ``zero`` and call ``safe``) or ``"keep"`` (leave it). Never empty.
 
     ``call`` and ``make_safe`` receive a *link*, the SDK's line to one bound channel:
@@ -456,11 +456,11 @@ class Kind:
             refuse("zero", f"must be a finite number; got {zero!r}")
         ends = cls.at_end
         if not isinstance(ends, (tuple, list)) or not ends:
-            refuse("at_end", 'must list the endings, for example ("zero", "keep")')
+            refuse("at_end", 'must list the values, for example ("zero", "keep")')
         if any(end not in ("zero", "keep") for end in ends):
             refuse("at_end", f'may only list "zero" and "keep"; got {tuple(ends)!r}')
         if len(set(ends)) != len(ends):
-            refuse("at_end", f"has a repeated ending; got {tuple(ends)!r}")
+            refuse("at_end", f"has a repeated value; got {tuple(ends)!r}")
 
         for field in ("whole_instrument", "by_methods"):
             if not isinstance(getattr(cls, field), bool):
@@ -699,7 +699,7 @@ def from_data(data: dict) -> type[Kind]:
         or not ends
         or any(end not in ("zero", "keep") for end in ends)
     ):
-        bad("at_end", 'must list the endings, "zero" or "keep"', ends)
+        bad("at_end", 'must list the values, "zero" or "keep"', ends)
     space["at_end"] = tuple(ends)
     if "label" in data:
         space["label"] = data["label"]

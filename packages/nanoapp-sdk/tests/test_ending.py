@@ -109,7 +109,7 @@ def refused(build):
 # --- the engine (testing.start) ---------------------------------------------------------------
 
 
-def test_the_default_ending_is_the_roles_first_and_zero_walks_back():
+def test_the_default_at_end_is_the_roles_first_and_zero_walks_back():
     rack = Rack()
     result = testing.start(two, roles={"sources": [(rack, "c1"), (rack, "c2")]}).wait()
     assert result.state == "done" and rack.levels == {"c1": 0.0, "c2": 0.0}
@@ -117,7 +117,7 @@ def test_the_default_ending_is_the_roles_first_and_zero_walks_back():
     assert result.kept == {}
 
 
-def test_a_role_whose_first_ending_is_keep_leaves_the_channel_and_reports_it():
+def test_a_role_whose_first_at_end_is_keep_leaves_the_channel_and_reports_it():
     rack = Rack()
     result = testing.start(kept, roles={"out": (rack, "c1")}).wait()
     assert result.state == "done"
@@ -143,7 +143,7 @@ def test_at_end_chooses_per_role_or_per_item():
     assert rack.levels["c1"] == 0.0 and result.kept == {}
 
 
-def test_an_ending_the_role_does_not_allow_is_refused_naming_the_item():
+def test_an_at_end_the_role_does_not_allow_is_refused_naming_the_item():
     rack = Rack()
     text = refused(
         lambda: testing.start(
@@ -265,7 +265,7 @@ def test_a_reply_without_a_keep_has_no_kept_key():
     assert made._safe({"run": 1}) == {"results": {"a": None}}
 
 
-def test_the_default_ending_of_a_binding_is_the_kinds_first():
+def test_the_default_at_end_of_a_binding_is_the_kinds_first():
     made = worker(Gen)
     made._begin({"run": 1, "bindings": [item("g", kind="Sine", channel="g")]})
     call(made, "g", "set_frequency", 50.0)

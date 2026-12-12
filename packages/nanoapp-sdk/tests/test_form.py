@@ -437,20 +437,20 @@ def test_a_pick_of_another_kind_is_a_problem_on_that_pick():
     assert "Voltmeter" in problems[0]["message"] and "DC" in problems[0]["message"]
 
 
-def test_a_pick_carries_its_ending_its_own_else_the_roles_first():
+def test_a_pick_carries_its_at_end_its_own_else_the_roles_first():
     spec = make_rev()
     roles = {
         "gate": pick_flat("R:1"),
         "sources": [pick_flat("R:2", at_end="keep"), pick_flat("R:3")],
     }
     form = build_form(spec, {"table": FILE}, roles)
-    assert form.gate.at_end == "keep"  # the role's first ending
+    assert form.gate.at_end == "keep"  # the role's first at_end
     assert [p.at_end for p in form.sources] == ["keep", "zero"]
     roles["gate"]["at_end"] = "zero"
     assert build_form(spec, {"table": FILE}, roles).gate.at_end == "zero"
 
 
-def test_an_ending_the_role_does_not_allow_is_a_problem_on_the_pick():
+def test_an_at_end_the_role_does_not_allow_is_a_problem_on_the_pick():
     spec = make_rev()
     roles = {"gate": pick_flat("R:1", at_end="park"), "sources": [pick_flat("R:2")]}
     _form, problems = collect_form(spec, {"table": FILE}, roles)

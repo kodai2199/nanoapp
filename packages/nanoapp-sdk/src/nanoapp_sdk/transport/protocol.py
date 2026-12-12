@@ -54,7 +54,7 @@ fault, or it fails for the problems listed). ``confirm`` answers ``{"lines": [..
 ``{"lines": [], "problems": [{"field", "message"}]}`` (``form``'s shape) when parameters or
 picks do not fit, or ``{"lines": [], "error": {...}}`` when the author's code fails or
 overruns; a pick's ``"at_end"`` reaches it as ``pick.at_end`` (the pick's own, else the
-role's first ending). ``start`` runs ``check`` (and ``layout`` when declared) first, under the
+role's first at_end value). ``start`` runs ``check`` (and ``layout`` when declared) first, under the
 same limit and before any instrument call; a problem, the author's error or an overrun
 refuses it with an error reply whose ``data`` is ``{"problems": [...]}`` (plus ``"error":
 {...}`` for the author's error), and two bindings with one name are refused with

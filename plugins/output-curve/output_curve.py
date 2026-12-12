@@ -106,6 +106,7 @@ def output_curve(
         label="Settling time",
     ),
 ):
+    # --8<-- [start:sweeps]
     for vg in parse_gate_voltages(gate_voltages):
         gate.set_voltage(vg)
         run.sleep(settle)
@@ -115,3 +116,4 @@ def output_curve(
             run.emit(
                 vds=vds, vg=vg, ids=drain.measure_current(), ig=gate.measure_current()
             )
+    # --8<-- [end:sweeps]

@@ -35,7 +35,7 @@ for its state. The line gives the source, then the version, and the systems when
 
 | Source | Meaning |
 |---|---|
-| **With NanoApp**{.ui} | Ships with the app: the transfer curve, the output curve, the I-V curve, the FET analyses, the simulated source meter and the simulated lock-in. Read-only, updated with the app. Can be hidden, not removed. |
+| **With NanoApp**{.ui} | Ships with the app: the transfer curve, the output curve, the FET analyses, the simulated source meter and the simulated lock-in. Read-only, updated with the app. Can be hidden, not removed. |
 | **Git**{.ui} | Added from a Git address. NanoApp keeps a copy in the plugins folder and shows the tag or branch. |
 | **Folder**{.ui} | Added from a folder, used where it is, so its author can edit it in place. The row shows the path. |
 | **Your plugins folder**{.ui} | Put by hand in the `plugins` folder of NanoApp's settings folder. |

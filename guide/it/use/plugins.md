@@ -38,7 +38,7 @@ indica meno di tre, i sistemi per cui è fatto.
 
 | Origine | Significato |
 |---|---|
-| **Incluso in NanoApp**{.ui} | Fornito con l’app: la curva di trasferimento, la curva di uscita, la curva I-V, le analisi FET, il source meter simulato e il lock-in simulato. È in sola lettura e si aggiorna insieme all’app; si può nascondere, ma non rimuovere. |
+| **Incluso in NanoApp**{.ui} | Fornito con l’app: la curva di trasferimento, la curva di uscita, le analisi FET, il source meter simulato e il lock-in simulato. È in sola lettura e si aggiorna insieme all’app; si può nascondere, ma non rimuovere. |
 | **Git**{.ui} | Aggiunto da un indirizzo Git. NanoApp ne conserva una copia nella cartella dei plugin e ne mostra il tag o il ramo. |
 | **Cartella**{.ui} | Aggiunto da una cartella e usato lì dove si trova, così chi lo scrive può modificarlo direttamente. La riga ne mostra il percorso. |
 | **Cartella dei plugin dell’utente**{.ui} | Copiato a mano nella cartella `plugins` dentro la cartella delle impostazioni di NanoApp. |

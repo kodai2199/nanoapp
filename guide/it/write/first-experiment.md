@@ -94,8 +94,7 @@ per nome. Ogni valore può essere un numero, un testo o un booleano.
 verticale. Le altre disposizioni, assi logaritmici compresi, sono descritte in
 [Colonne e grafici dai parametri](layout.md).
 
-Un’attesa tra i punti, una barra di avanzamento, righe di registro e un limite di corrente danno una curva IV
-più completa: [Ferma, Pausa e tempo](pacing.md#iv-curve).
+L’attesa tra i punti e il modo in cui agiscono Ferma e Pausa: [Ferma, Pausa e tempo](pacing.md#sweep).
 
 ## Manifest, esecuzione e app {#sync-run}
 

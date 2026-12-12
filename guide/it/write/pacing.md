@@ -1,26 +1,25 @@
 # Ferma, Pausa e tempo
 
 Che cosa succede quando l’utente preme **Ferma**{.ui} o **Pausa**{.ui}, e come si cadenzano le letture nel tempo. Gli
-esempi usano la curva IV più completa qui sotto, che aggiunge a quella del [primo esperimento](first-experiment.md)
-un’attesa dopo ogni tensione, una barra di avanzamento, una riga di registro e un limite di corrente.
+esempi usano la curva di uscita, un plugin che si installa con l’app: una scansione di drain per ogni tensione di
+gate, con un’attesa dopo ogni cambio di tensione.
 
-## La curva IV più completa {#iv-curve}
+## Una scansione con un’attesa {#sweep}
 
 ```python
---8<-- "plugins/iv-curve/iv_curve.py:imports"
-
-
---8<-- "plugins/iv-curve/iv_curve.py:experiment"
+--8<-- "plugins/output-curve/output_curve.py:sweeps"
 ```
 
-Quattro cose sono nuove, tutte nel ciclo e in due parametri in più:
+Nel ciclo ci sono due cose da vedere:
 
 - `run.sleep(settle)` aspetta che lo strumento si assesti dopo ogni cambio di tensione. È un punto di controllo
   ([più avanti](#checkpoints)).
-- `run.progress(n + 1, points)` dice all’app a che punto è la misura.
-- `run.log(...)` scrive una riga nel registro della misura.
-- `limit` è una corrente che la scansione non deve superare: il source meter non limita da sé la corrente, quindi
-  il ciclo controlla ogni lettura, la registra nel registro e si ferma con `break`. L’uscita torna comunque a 0 V.
+- `run.sweep(...)` fornisce le tensioni e dice all’app a che punto è la misura; un ciclo scritto a mano chiama
+  `run.progress(done, total)` ([Letture a intervalli di tempo](#time)).
+
+`run.log(...)` scrive una riga nel registro della misura. Il source meter non limita da sé la corrente: un ciclo che
+non deve superare una certa corrente controlla ogni lettura, la registra nel registro e si ferma con `break`.
+L’uscita torna comunque a 0 V.
 
 ## Quando agiscono Ferma e Pausa {#checkpoints}
 
@@ -39,18 +38,18 @@ preme Ferma, e il tempo passato in pausa non viene conteggiato. Per questo si us
 Se un ciclo non contiene né chiamate a `run` né chiamate a uno strumento, al suo interno serve un `run.check()`;
 altrimenti Ferma deve aspettare che il ciclo finisca.
 
-Senza l’app, Ctrl+C equivale a Ferma. Per provarlo, nella cartella della curva IV più completa, basta `settle=1`, che
+Senza l’app, Ctrl+C equivale a Ferma. Per provarlo, nella cartella della curva di uscita, basta `settle=1`, che
 lascia un secondo tra un punto e l’altro:
 
 ```sh
-uv run python -m nanoapp_sdk run --role smu=c --set settle=1
+uv run python -m nanoapp_sdk run --role gate=a --role drain=b --set settle=1
 ```
 
 ```text
-       v (V)         i (A)
-          -1   9.41705e-10
-       -0.95  -1.39659e-09
-        -0.9  -6.79724e-10
+     vds (V)        vg (V)       ids (A)        ig (A)
+           0             0             0             0
+         0.5             0   9.93203e-12             0
+           1             0   9.89837e-12             0
 stopped: 3 points; the instruments are at their safe state
 ```
 
@@ -68,8 +67,8 @@ Un esperimento che, invece di fare lo sweep di un valore, legge ogni pochi secon
 numero di punti e di un’attesa. Il numero di punti è la durata divisa per l’intervallo, più uno, perché c’è una
 lettura a 0 s e una alla fine. Va calcolato con `round` e non con `int` (`0.3 / 0.1` vale `2.9999999999999996`), e
 all’intervallo si dà un `min` nel suo `Param`, in modo che non possa valere zero. Con `run.progress(done, total)` si
-comunica all’app a che punto è la misura: `run.sweep` lo fa da sé, mentre un ciclo scritto a mano deve chiamarlo,
-come fa la curva IV più completa. Ecco un frammento in cui `duration` e `interval` sono parametri in secondi, `smu` è un ruolo
+comunica all’app a che punto è la misura: `run.sweep` lo fa da sé, mentre un ciclo scritto a mano deve chiamarlo.
+Ecco un frammento in cui `duration` e `interval` sono parametri in secondi, `smu` è un ruolo
 di tipo source meter e `i` l’unica colonna:
 
 ```python

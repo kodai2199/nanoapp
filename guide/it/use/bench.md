@@ -114,8 +114,7 @@ Il canale si sceglie nell’elenco **Canale**{.ui} del ruolo, che propone solo i
 ruolo (`smu1 · canale a · Simulato`). Con **Nessuno**{.ui} il ruolo resta senza canale; un esperimento per cui quel ruolo è
 facoltativo parte comunque.
 
-Per la curva di trasferimento si assegna `gate` a `smu1 · canale a` e `drain` a `smu1 · canale b`; per la curva IV, `smu` va
-sul canale `c`, quello del diodo. Ogni canale può svolgere un solo ruolo: se è già preso, nell’elenco riporta il nome
+Per la curva di trasferimento si assegna `gate` a `smu1 · canale a` e `drain` a `smu1 · canale b`. La curva di uscita usa gli stessi due ruoli. Ogni canale può svolgere un solo ruolo: se è già preso, nell’elenco riporta il nome
 dell’altro ruolo e i tasti freccia lo saltano.
 
 Finché l’uscita del canale non è a zero, o si sta ancora muovendo, il ruolo non può cambiare canale: prima bisogna portarla a

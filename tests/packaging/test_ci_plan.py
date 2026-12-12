@@ -84,7 +84,7 @@ def test_the_label_runs_every_system() -> None:
     "path",
     [
         "pyproject.toml",
-        "plugins/iv-curve/uv.lock",
+        "plugins/output-curve/uv.lock",
         "uv.lock",
         "scripts/guide.py",
         "install.sh",
@@ -96,7 +96,7 @@ def test_packaging_files_run_the_packaging_jobs(path: str) -> None:
 
 def test_a_new_or_removed_shipped_file_runs_the_packaging_jobs() -> None:
     assert pr("src/nanoapp/newmodule.py", status="A")["packaging"] == "true"
-    assert pr("plugins/iv-curve/src/old.py", status="D")["packaging"] == "true"
+    assert pr("plugins/output-curve/src/old.py", status="D")["packaging"] == "true"
     assert (
         pr("tests/test_new.py", "packages/nanoapp-sdk/tests/test_new.py", status="A")[
             "packaging"

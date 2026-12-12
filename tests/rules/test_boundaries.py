@@ -194,7 +194,7 @@ def test_the_app_never_imports_tools() -> None:
 def test_the_plugins_staged_in_the_app_are_not_the_apps_own_code(
     tmp_path: Path,
 ) -> None:
-    for name in ("plugins/iv-curve", "packages/nanoapp-sdk/src/nanoapp_sdk"):
+    for name in ("plugins/output-curve", "packages/nanoapp-sdk/src/nanoapp_sdk"):
         staged = tmp_path / name
         staged.mkdir(parents=True)
         (staged / "staged.py").write_text(

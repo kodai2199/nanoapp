@@ -1,7 +1,7 @@
 # Esperimenti
 
 Un esperimento è un tipo di misura, come la curva di trasferimento: arriva con un plugin e mette a disposizione un modulo da
-compilare e un grafico. Insieme a NanoApp arrivano la curva di trasferimento, la curva IV e un source meter simulato; come si
+compilare e un grafico. Insieme a NanoApp arrivano la curva di trasferimento, la curva di uscita e un source meter simulato; come si
 aggiungono, si aggiornano o si nascondono i plugin è spiegato in [I plugin nelle Impostazioni](plugins.md).
 
 !!! abstract "In breve"

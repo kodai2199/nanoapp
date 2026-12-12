@@ -76,9 +76,9 @@ def test_the_simulated_meter_from_nothing_to_a_walk_and_a_clean_leave(
         what="the connection",
     )
     assert not bridge.ready and {w["code"] for w in bridge.waiting} == {"no-limits"}
-    # another plugin's role (the IV curve's smu) stays unbound and does not hold the next step
+    # gate and drain are needed by every experiment, so neither is "only for" one
     only = {r["name"]: r["onlyFor"] for r in bridge.roles}
-    assert only["smu"] == ["IV curve"] and only["gate"] == only["drain"] == []
+    assert only["gate"] == only["drain"] == []
     set_limits(bridge, "gate", "drain")
     until(lambda: bridge.ready, what="ready")
     assert bridge.todo["code"] == "experiments"

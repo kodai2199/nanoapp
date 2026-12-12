@@ -21,7 +21,7 @@ flowchart TB
     subgraph PL["plugins/ · each its own project and environment"]
       P1["transfer-curve"]:::plugin
       P2["sim-source-meter"]:::plugin
-      P3["iv-curve and others"]:::plugin
+      P3["output-curve and others"]:::plugin
     end
     UV ~~~ PL
   end

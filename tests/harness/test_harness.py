@@ -22,6 +22,8 @@ TINY = """
         objectName: "tiny"
         anchors.fill: parent
         readonly property alias form: formItem
+        readonly property Item cards: cardRepeater
+        readonly property Item rows: rowList
         property string seen: ""
         focus: true
         Keys.onPressed: (event) => seen += event.key + ","
@@ -36,6 +38,20 @@ TINY = """
             Item { objectName: "hidden"; width: 20; height: 10; y: 30 }
         }
         Item { objectName: "extra"; width: 20; height: 10; y: 40 }
+        Repeater {
+            id: cardRepeater
+            model: 3
+            Item {
+                required property int index
+                property string title: "card " + index
+                width: 5; height: 5; visible: index !== 2
+            }
+        }
+        ListView {
+            id: rowList
+            width: 50; height: 50; model: 2
+            delegate: Item { required property int index; property int n: index * 10; width: 5; height: 5 }
+        }
     }
 """
 
@@ -108,3 +124,39 @@ def test_a_wait_that_runs_out_says_what_it_waited_for(tiny: Tiny) -> None:
     with pytest.raises(Failed, match="timeout after 50 ms: the thing that never comes"):
         tiny.wait(lambda: False, "the thing that never comes", timeout=50)
     tiny.wait(lambda: True, "what is already so")
+
+
+def test_a_repeater_delegate_is_reached_by_index(tiny: Tiny) -> None:
+    cards = tiny.handle("cards")
+    assert cards.count() == 3
+    assert cards.at(1).property("title") == "card 1"
+    assert not cards.at(5).exists()
+    assert tiny.handle("cards").at(0) != tiny.handle("cards").at(1)
+
+
+def test_a_delegate_is_found_by_a_property_match(tiny: Tiny) -> None:
+    cards = tiny.handle("cards")
+    assert cards.where(title="card 2").property("index") == 2
+    assert not cards.where(title="card 9").exists()
+    assert cards.where(title="card 2") == cards.at(2)
+
+
+def test_a_list_view_gives_its_delegates_the_same_way(tiny: Tiny) -> None:
+    rows = tiny.handle("rows")
+    assert rows.count() == 2
+    assert rows.at(1).property("n") == 10
+    assert rows.where(n=0) == rows.at(0)
+
+
+def test_shown_says_there_and_visible(tiny: Tiny) -> None:
+    cards = tiny.handle("cards")
+    assert cards.at(0).shown()
+    assert not cards.at(2).shown()  # there, but hidden
+    assert not cards.at(7).shown()  # not there
+
+
+def test_a_part_is_reached_by_its_declared_path(tiny: Tiny) -> None:
+    form = tiny.handle("form")
+    assert form.part("nameField").property("y") == 0
+    assert tiny.handle("form").part("addButton") == tiny.handle("form.addButton")
+    assert not form.part("nowhere").exists()

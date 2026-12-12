@@ -17,13 +17,13 @@ from nanoapp_core.record import Input
 from nanoapp_core.runner import Runner, RunSettings
 
 from tests.bridges_support import until
-from tests.runs_screen_support import Make, RunsScreen
+from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import Rig, make_record_run, rig, stamp  # noqa: F401  (a fixture)
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

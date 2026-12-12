@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.item_walk import walk
+from tests.harness.items import walk
 from tests.screens.test_theme import TOKENS
 from tests.screens.test_controls import (
     LONG,

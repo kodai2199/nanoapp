@@ -13,13 +13,13 @@ from PySide6.QtCore import QMetaObject
 
 from nanoapp.bridges.run import check as check_module
 from tests.bridges_support import until
-from tests.experiment_page_support import PageScreen, go, open_run
-from tests.experiments_screen_support import Make
+from tests.harness.page import go, open_run, PageScreen
+from tests.harness.experiments import Make
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 PARK = "exportButton"  # the first result action: where the focus waits

@@ -8,11 +8,11 @@ from dataclasses import replace
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as fake
-from tests.bench_screen_support import Make, ready
+from tests.harness.bench import Make, ready
 from tests.bridges_support import until
-from tests.item_walk import Handle, walk
+from tests.harness.items import Handle, walk
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
 def _shown(inside: Handle) -> int:

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tests.item_walk import address_of, walk, within
+from tests.harness.items import address_of, walk, within
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 QML_DIR = ROOT / "src" / "nanoapp" / "qml" / "NanoApp"

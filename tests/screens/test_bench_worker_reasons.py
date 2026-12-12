@@ -12,7 +12,7 @@ import pytest
 from nanoapp_core.plugins import Coded
 from PySide6.QtCore import Qt
 
-from tests.bench_screen_support import Make, ready
+from tests.harness.bench import Make, ready
 from tests.bridges_support import until
 from tests.screens.test_bench_card_reason import (
     Kind,
@@ -24,7 +24,7 @@ from tests.screens.test_bench_card_reason import (
 from tests.screens.test_bench_screen_instruments import menu_texts, open_menu
 from tests.bridges.test_bridges_plugin_problem_texts import language
 
-pytest_plugins = ("tests.bench_screen_support", "tests.screens.test_bench_card_reason")
+pytest_plugins = ("tests.harness.bench", "tests.screens.test_bench_card_reason")
 
 
 def lost(why: Coded, state: str = "not reachable") -> dict:

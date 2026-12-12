@@ -19,8 +19,8 @@ from nanoapp_core.settings import AppSettings
 from nanoapp_core.datafolder import DataFolder
 from tests.bridges_support import make_run
 from tests.conftest import ShownApp
-from tests.item_walk import walk
-from tests.key_support import ctrl_cap
+from tests.harness.items import walk
+from tests.harness.screen import ctrl_cap
 
 pytest_plugins = ("tests.bridges_support",)
 

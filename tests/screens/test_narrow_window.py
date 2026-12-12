@@ -18,16 +18,16 @@ from PySide6.QtQml import QQmlEngine, QQmlExpression
 
 from tools.fakes import bench as bench_fake
 from tools import shots
-from tests.bench_screen_support import Make as BenchMake
-from tests.bench_screen_support import ready
-from tests.item_walk import checked, items_named
-from tests.runs_screen_support import Make, RunsScreen, write_runs
+from tests.harness.bench import Make as BenchMake
+from tests.harness.bench import ready
+from tests.harness.items import checked, items_named
+from tests.harness.runs import Make, RunsScreen, write_runs
 from tests.runs_support import quick_run, stamp
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

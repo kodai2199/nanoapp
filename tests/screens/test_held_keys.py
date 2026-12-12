@@ -14,8 +14,8 @@ from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QGuiApplication, QKeyEvent
 
 from tests.bridges_support import until
-from tests.experiment_page_support import open_run
-from tests.experiments_screen_support import ExperimentsScreen, Make
+from tests.harness.page import open_run
+from tests.harness.experiments import ExperimentsScreen, Make
 from tests.screens.test_controls import ACTIVATION
 from tests.screens.test_experiment_page import opened_form, starts
 from tests.screens.test_experiment_page_queue import form_page, queue_calls, visible_one
@@ -32,8 +32,8 @@ from tests.screens.test_leaving_screen import (
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 CTRL = Qt.KeyboardModifier.ControlModifier

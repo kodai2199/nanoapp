@@ -18,11 +18,11 @@ from PySide6.QtQml import QQmlEngine, QQmlExpression
 
 from tools.fakes import bench as bench_fake
 from tools.fakes import run as run_fake
-from tests.bench_screen_support import Make as BenchMake
-from tests.bench_screen_support import ready
+from tests.harness.bench import Make as BenchMake
+from tests.harness.bench import ready
 from tests.bridges_support import until
-from tests.experiment_page_support import open_run
-from tests.experiments_screen_support import Make
+from tests.harness.page import open_run
+from tests.harness.experiments import Make
 from tests.run_support import RunSet
 from tests.bridges.test_bridges_run_confirm import asked
 from tests.bridges.test_bridges_run_confirm import ready as lockin_ready
@@ -44,8 +44,8 @@ from tests.screens.test_queue_summary import FIRST, more, queue_page, shown
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
     "tests.run_support",
 )
 
@@ -303,7 +303,7 @@ def test_show_more_is_a_button_with_a_name_and_keys(experiments_screen: Make) ->
     screen = page.screen
     button = more(page, 1)
     assert button.item().property("focusPolicy") == Qt.FocusPolicy.StrongFocus
-    from tests.bench_screen_support import accessible
+    from tests.harness.screen import accessible
 
     assert accessible(button, "Name") == "Show more"
     screen.focus_on(button.item())

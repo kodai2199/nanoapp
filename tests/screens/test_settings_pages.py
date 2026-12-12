@@ -25,7 +25,7 @@ from nanoapp.bridges import settings as settings_module
 from nanoapp.bridges.plugins import Plugins
 from tests.bridges_support import until
 from tests.conftest import ShownApp
-from tests.item_walk import walk
+from tests.harness.items import walk
 from tests.plugins_support import Remote, fake_ensure, make_plugin, needs_git
 from tests.bridges.test_bridges_updates import Handover, Net
 from tests.screens.test_screens import context, ctrl, keys, open_state, populate

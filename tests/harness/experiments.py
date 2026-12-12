@@ -6,7 +6,7 @@ named `last` (the list's "last used"), starts the app, opens the project and sho
 bridges were asked is read from Python-side seams, never by patching a slot: `opened` (the
 `Experiments.on_open` hook), `builds` (the plugins whose environment was asked for; a build waits on
 `release` or on being cancelled) and the control's recorded calls. Items are found by `Screen`
-(see `tests/bench_screen_support.py`): handles, never a wrapper held across an event-loop turn.
+(see `tests/harness/screen.py`): handles, never a wrapper held across an event-loop turn.
 """
 
 from __future__ import annotations
@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
 from tools.fakes import run as run_fake
@@ -29,10 +28,10 @@ from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.experiments import Offer
 from nanoapp_core.errors import Blocker
 from nanoapp_core.datafolder import DataFolder
-from tests.bench_screen_support import Screen, enter, make_context
+from tests.harness.bench import BenchScreen, enter, make_context
 from tests.bridges_support import FakeFactory, FakeLive, until
 from tests.conftest import ShownApp
-from tests.item_walk import Handle, items_named
+from tests.harness.items import Handle, items_named
 from tests.runs_support import quick_run
 
 pytest_plugins = ("tests.bridges_support",)
@@ -78,8 +77,10 @@ def blocked(code: str, *detail: Any, name: str | None = None) -> Offer:
     return offer(name or f"Blocked by {code}", blockers=(Blocker(code, detail),))
 
 
-class ExperimentsScreen(Screen):
+class ExperimentsScreen(BenchScreen):
     """The app in a project, on the Experiments section."""
+
+    root_name = "experimentsScreen"
 
     def __init__(
         self,
@@ -111,9 +112,6 @@ class ExperimentsScreen(Screen):
         self.seams.scene = replace(self.seams.scene, offers=offers)
         for control in self.seams.controls:
             control.scene = self.seams.scene
-
-    def section(self) -> str:
-        return self.shown.bridges.shell.section
 
     def card(self, index: int) -> Handle:
         return Handle.named(self.root, "experimentCard", index)
@@ -157,7 +155,7 @@ class ExperimentsScreen(Screen):
     def to_list(self) -> None:
         """Take the focus into the list the way a person does: Tab from the side bar."""
         self.find("experimentGrid").forceActiveFocus()
-        self.shown.settle()
+        self.settle()
 
     def columns(self) -> int:
         return int(self.one("experimentGrid").property("columns"))
@@ -170,10 +168,6 @@ class ExperimentsScreen(Screen):
     def inside(self) -> bool:
         """The focus is on this screen."""
         return "experimentsScreen" in self.shown.focus_names()
-
-    def press(self, key: Qt.Key, times: int = 1) -> None:
-        for _ in range(times):
-            self.key(key)
 
 
 Make = Callable[..., ExperimentsScreen]
@@ -258,9 +252,7 @@ def experiments_screen(
             shown, fake, seams, tuple(scene.offers), opened, builds, release
         )
         enter(shown, PROJECT, PERSON)
-        shown.wait_until(
-            lambda: shown.find("benchScreen").property("visible"), "the bench screen"
-        )
+        screen.wait_shown("benchScreen", "the bench screen")
         experiments = shown.bridges.experiments
         previous = (
             experiments.on_open
@@ -278,12 +270,8 @@ def experiments_screen(
                 what="the offers",
             )
         if section is not None:
-            key = {"bench": Qt.Key.Key_1, "experiments": Qt.Key.Key_2}[section]
-            shown.key(key)
-            shown.wait_until(
-                lambda: shown.bridges.shell.section == section, "the section"
-            )
-        shown.settle()
+            screen.open_section(section)
+        screen.settle()
         made.append(screen)
         return screen
 

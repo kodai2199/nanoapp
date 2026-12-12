@@ -3,7 +3,7 @@ and says how long it takes, one address per instrument, the words the window owe
 their cause, fields that empty, restore, never hide a bound channel or a reading, a reopened bench closes
 its sheets.
 
-Items are found through the `Screen` handles; nothing here keeps a wrapper across a wait, key or click.
+Items are found through the `BenchScreen` handles; nothing here keeps a wrapper across a wait, key or click.
 """
 
 from __future__ import annotations
@@ -17,9 +17,10 @@ from nanoapp_core.live.views import LimitView, NotSafe, Reason, ZeroView
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
-from tests.bench_screen_support import Make, Screen, accessible, fits, open_add, ready
+from tests.harness.bench import BenchScreen, Make, open_add, ready
+from tests.harness.screen import accessible, fits
 from tests.bridges_support import until
-from tests.item_walk import Handle, walk
+from tests.harness.items import Handle, walk
 from tests.screens.test_bench_screen_instruments import open_menu, pick
 from tests.screens.test_bench_screen_leave import (
     at_the_projects,
@@ -29,33 +30,33 @@ from tests.screens.test_bench_screen_leave import (
     stuck,
 )
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 MIN_WIDTH = 960  # Theme.windowMinWidth
 
 
-def calls(screen: Screen, name: str) -> list[tuple[Any, ...]]:
+def calls(screen: BenchScreen, name: str) -> list[tuple[Any, ...]]:
     return [c for c in screen.live.calls if c[0] == name]
 
 
-def switch(screen: Screen, language: str) -> None:
+def switch(screen: BenchScreen, language: str) -> None:
     screen.find("languageSwitch").activated.emit(language)
     until(lambda: screen.shown.bridges.language.language == language, what="language")
     screen.shown.settle()
 
 
-def banner(screen: Screen) -> bool:
+def banner(screen: BenchScreen) -> bool:
     return screen.items("benchMessage") != []
 
 
-def set_field(screen: Screen, role: str = "gate") -> Handle:
+def set_field(screen: BenchScreen, role: str = "gate") -> Handle:
     return screen.card(role).named_below("setField")
 
 
 # --- A.3: zeroing can be left, and says how long it takes ----------------------------------------------
 
 
-def zeroing(make: Make, seconds: float = 12.0) -> tuple[Screen, threading.Event]:
+def zeroing(make: Make, seconds: float = 12.0) -> tuple[BenchScreen, threading.Event]:
     gate = threading.Event()
 
     def setup(live: Any) -> None:
@@ -139,7 +140,7 @@ def test_stay_goes_back_to_the_bench_where_the_zero_goes_on(
         gate.set()
 
 
-def count_close(screen: Screen) -> int:
+def count_close(screen: BenchScreen) -> int:
     return len(calls(screen, "close"))
 
 
@@ -317,7 +318,7 @@ def test_an_unreachable_instrument_is_not_reachable_everywhere(
 # --- C4: the refusal banner ----------------------------------------------------------------------------
 
 
-def refuse_connect(screen: Screen) -> None:
+def refuse_connect(screen: BenchScreen) -> None:
     screen.live.refuse["connect"] = BenchRefused("not-found", "smu1")
     screen.bench.connectInstrument("smu1")
     until(lambda: banner(screen), what="the banner")
@@ -602,7 +603,7 @@ def test_the_readings_never_elide_and_the_controls_wrap_under_them(
 # --- D5: a reopened bench closes its sheets ----------------------------------------------------------------
 
 
-def in_the_bench(screen: Screen) -> bool:
+def in_the_bench(screen: BenchScreen) -> bool:
     item = screen.shown.focus_item()
     return item is not None and screen.find("benchScreen").contains(item)
 

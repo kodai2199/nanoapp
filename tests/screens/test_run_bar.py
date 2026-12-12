@@ -10,16 +10,16 @@ from PySide6.QtCore import Qt
 
 import pytest
 
-from tests.experiments_screen_support import ExperimentsScreen, Make
+from tests.harness.experiments import ExperimentsScreen, Make
 from tools.fakes import run as run_fake
-from tests.experiment_page_support import go, open_page, open_run
+from tests.harness.page import go, open_page, open_run
 from tests.screens.test_leaving_screen import ends
 from tests.screens.test_screens import box
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 BAR = "runBar"

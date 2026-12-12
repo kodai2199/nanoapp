@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from nanoapp_core import experiments
 from nanoapp_sdk.tooling.manifest import RoleSpec
-from tests.entry_support import experiment_entry
+from tests.harness.entries import experiment_entry
 from nanoapp.bridges.run.check import _CHECKED_ROLE_KEYS
 
 # Each attribute the core's check may read from a role, and the keys of the bridge's role map

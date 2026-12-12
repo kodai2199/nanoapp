@@ -5,11 +5,11 @@ from __future__ import annotations
 import pytest
 from nanoapp_core.errors import BenchRefused
 
-from tests.bench_screen_support import Make, ready
+from tests.harness.bench import Make, ready
 from tests.bridges_support import until
 from tests.screens.test_bench_screen_explore import banner, switch
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
 @pytest.mark.parametrize(

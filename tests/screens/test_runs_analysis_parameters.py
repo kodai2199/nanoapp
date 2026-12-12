@@ -20,13 +20,13 @@ from nanoapp_core.record import Input
 from PySide6.QtCore import QPointF, QRectF
 
 from tests.bridges_support import until
-from tests.runs_screen_support import Make, RunsScreen
+from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import Rig, make_record_run, stamp
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

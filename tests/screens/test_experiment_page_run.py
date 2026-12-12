@@ -13,17 +13,17 @@ from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
 from tools.fakes import run as run_fake
-from tests.bench_screen_support import accessible
+from tests.harness.screen import accessible
 from tests.bridges_support import until
-from tests.experiment_page_support import FORM, PageScreen, go, open_page, open_run
-from tests.experiments_screen_support import ExperimentsScreen, Make
-from tests.key_support import ctrl_cap
+from tests.harness.page import FORM, go, open_page, open_run, PageScreen
+from tests.harness.experiments import ExperimentsScreen, Make
+from tests.harness.screen import ctrl_cap
 from tests.screens.test_experiment_page import inside_window
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 WORDS = {

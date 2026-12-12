@@ -15,7 +15,7 @@ from nanoapp_core.plugins import Plugin
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.errors import RunRefused
 from nanoapp_sdk.tooling.manifest import RoleSpec
-from tests.entry_support import experiment_entry
+from tests.harness.entries import experiment_entry
 
 HERE = Path(__file__).resolve().parent
 WAIT = 10.0

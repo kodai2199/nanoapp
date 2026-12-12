@@ -9,45 +9,13 @@ from typing import Any
 
 import pytest
 from nanoapp.bridges.compare import Compare
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import Qt
 
 from tests.bridges_support import until
-from tests.compare_support import compare_run, show_view
-from tests.item_walk import walk
+from tests.harness.compare import CompareScreen as View, compare_run, show_view
 from tests.runs_support import Rig, rig, shown_folders  # noqa: F401  (fixtures)
 
 pytest_plugins = ("tests.bridges_support",)
-
-
-class View:
-    """A CompareView open on two runs (or the ones a test gives)."""
-
-    def __init__(self, shown: Any, bridge: Compare, folders: list[Path]) -> None:
-        self.shown, self.bridge, self.folders = shown, bridge, folders
-
-    def cards(self) -> list[Any]:
-        """The cards, top to bottom."""
-        found = [
-            i
-            for i in walk(self.shown.find("compareBody"), "the cards")
-            if i.objectName() == "comparePlotCard"
-        ]
-        return sorted(found, key=lambda i: i.mapToScene(QPointF(0, 0)).y())
-
-    def inside(self, card: Any, name: str) -> Any:
-        """The item called `name` in `card`."""
-        return next(i for i in walk(card, name) if i.objectName() == name)
-
-    def legend(self, card: Any) -> list[str]:
-        found = [i for i in walk(card, "legend") if i.objectName() == "legendLabel"]
-        found.sort(key=lambda i: i.mapToScene(QPointF(0, 0)).y())
-        return [str(i.property("text")) for i in found]
-
-    def text(self, name: str) -> str:
-        return str(self.shown.find(name).property("text"))
-
-    def visible(self, name: str) -> bool:
-        return bool(self.shown.find(name).property("visible"))
 
 
 @pytest.fixture

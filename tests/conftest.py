@@ -197,7 +197,7 @@ class ShownWindow:
     def wait_images(self) -> None:
         """Wait until no Image of the window is still loading."""
 
-        from tests.item_walk import walk
+        from tests.harness.items import walk
 
         def loading() -> bool:
             for item in walk(self.window.contentItem(), "the images"):
@@ -286,7 +286,7 @@ class ShownWindow:
         """The object named `name`: by object tree first, then by walking the visual items."""
         from PySide6.QtCore import QObject
 
-        from tests.item_walk import checked_object, walk
+        from tests.harness.items import checked_object, walk
 
         found = self.window.findChild(QObject, name)
         if found is None:
@@ -303,7 +303,7 @@ class ShownWindow:
 
     def focus_names(self) -> list[str]:
         """The objectNames from the focused item upwards (focus rings left out)."""
-        from tests.item_walk import ancestors
+        from tests.harness.items import ancestors
 
         focused = self.focus_item()
         if focused is None:
@@ -379,7 +379,7 @@ class ShownWindow:
     @staticmethod
     def selection_ring(item: Any) -> Any:
         """The visible soft ring (selection look of a card or row with the keyboard on it), or None."""
-        from tests.item_walk import Handle, walk
+        from tests.harness.items import Handle, walk
 
         if isinstance(item, Handle):
             item = item.item()  # a wrapper for this call only
@@ -396,7 +396,7 @@ class ShownWindow:
     @staticmethod
     def ring(item: Any) -> Any:
         """The visible focus ring of `item` or of one of its descendants, or None."""
-        from tests.item_walk import Handle, walk
+        from tests.harness.items import Handle, walk
 
         if isinstance(item, Handle):
             item = item.item()  # a wrapper for this call only
@@ -479,7 +479,7 @@ class ShownApp(ShownWindow):
 
     def rows(self, list_name: str) -> list[Any]:
         """The row items a list shows, top to bottom."""
-        from tests.item_walk import walk
+        from tests.harness.items import walk
 
         found = []
         for item in walk(self.find(list_name), f"the rows of {list_name}"):

@@ -7,13 +7,13 @@ from typing import Any
 from PySide6.QtCore import Qt
 
 from tests.bridges_support import until
-from tests.experiment_page_support import open_run
-from tests.experiments_screen_support import Make
+from tests.harness.page import open_run
+from tests.harness.experiments import Make
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 

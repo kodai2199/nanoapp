@@ -13,20 +13,20 @@ from tools.fakes import run as run_fake
 from nanoapp.bridges.run import lines as log_module
 
 from tests.bridges_support import until
-from tests.experiment_page_support import open_run
-from tests.experiments_screen_support import Make as ExperimentsMake
+from tests.harness.page import open_run
+from tests.harness.experiments import Make as ExperimentsMake
 from tests.run_support import RunSet
-from tests.runs_screen_support import Make, RunsScreen
+from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import make_record_run, stamp
 from tests.bridges.test_bridges_run_run import going, ready
 
 pytest_plugins = (
     "tests.bridges_support",
     "tests.run_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
-    "tests.experiments_screen_support",
+    "tests.harness.experiments",
 )
 
 ZEROED = {

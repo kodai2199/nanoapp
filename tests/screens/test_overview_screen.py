@@ -1,7 +1,7 @@
 """The project's Overview (M6.5, O2, O3, O4 and O6): its three cards on the fakes, the checklist of a new
 project, the header's next step, "Use these parameters" landing on Start, the way NOT safe is answered, the layout by
 width and the keys between cards. Off-screen, real window; the control, the queue and the bench are the
-fakes of `tests/experiments_screen_support.py`, never a real instrument."""
+fakes of `tests/harness/experiments.py`, never a real instrument."""
 
 from __future__ import annotations
 
@@ -13,14 +13,14 @@ from PySide6.QtCore import Qt
 from PySide6.QtQml import QQmlEngine, QQmlExpression
 
 from tests.bridges_support import until
-from tests.experiments_screen_support import ExperimentsScreen, Make
-from tests.experiment_page_support import open_run, page
+from tests.harness.experiments import ExperimentsScreen, Make
+from tests.harness.page import open_run, page
 from tests.runs_support import quick_run
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 TRANSFER = "Transfer curve"
@@ -247,7 +247,7 @@ def test_a_run_ending_leaves_the_checklist_without_a_reload(
     data_folder = shown.context.data_folder
     user = data_folder.users()[0]
     quick_run(data_folder.project_folder(user, "g") / "run1", experiment=TRANSFER)
-    from tests.experiment_page_support import go
+    from tests.harness.page import go
 
     go(found, "done")
     shown.wait_until(lambda: shown.bridges.runs.runCount == 1, "the run counted")

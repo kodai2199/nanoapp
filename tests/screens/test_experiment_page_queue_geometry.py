@@ -10,8 +10,8 @@ from typing import Any
 import pytest
 from PySide6.QtCore import QRectF, Qt
 
-from tests.experiment_page_support import PageScreen, form_offer, open_page, open_run
-from tests.experiments_screen_support import Make
+from tests.harness.page import form_offer, open_page, open_run, PageScreen
+from tests.harness.experiments import Make
 from tests.screens.test_experiment_page import OTHER, inside_window
 from tests.screens.test_experiment_page_layout import LANGUAGES, speak
 from tests.screens.test_experiment_page_queue import (
@@ -23,8 +23,8 @@ from tests.screens.test_experiment_page_queue import (
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 SIZES = [(960, 600), (1120, 700), (1400, 800)]

@@ -25,6 +25,23 @@ pytest_plugins = (
 SIZES = [(960, 640), (1120, 700), (1400, 800)]
 LANGUAGES = ["en", "it"]
 STATES = ["form", "running", "done", "failed", "notsafe", "queue", "queue-holds"]
+# the header's actions and the page's cards: the name a failure shows -> the handle path
+ACTIONS = {
+    "startButton": "header.startButton",
+    "pauseButton": "header.pauseButton",
+    "stopButton": "header.stopButton",
+    "startLineRow": "header.startLineRow",
+    "holdRow": "header.holdRow",
+}
+CARDS = {
+    "runParametersCard": "paramsCard",
+    "runDetailsCard": "details",
+    "queueActions": "form.queueActions",
+    "queueCard": "queueCard",
+    "runPlotCard": "plotCard",
+    "runInstrumentsCard": "instrumentsCard",
+    "runLogCard": "logCard",
+}
 BUTTON_NAME = re.compile(r"(Button|Action)$")
 
 
@@ -37,7 +54,7 @@ def draw(page: PageScreen) -> None:
 def speak(page: PageScreen, language: str) -> None:
     shown = page.screen.shown
     if shown.bridges.language.language != language:
-        shown.find("languageSwitch").activated.emit(language)
+        page.handle("shell.nav.languageSwitch").activated.emit(language)
         shown.wait_until(lambda: shown.bridges.language.language == language, language)
     draw(page)
 
@@ -118,19 +135,13 @@ def test_the_frame_keeps_every_part_in_the_window_and_apart(
     inside_window(screen)
     assert cut_buttons(page) == []
     # the header's actions stay in the header, clear of the title row and of each other
-    header = scene_rect(screen.one("experimentHeader").item())
+    header = scene_rect(page.visible("header").item())
     window = QRectF(0, 0, size[0], size[1])
     assert window.adjusted(-1, -1, 1, 1).contains(header), (header, window)
     actions = {
-        name: scene_rect(screen.one(name).item())
-        for name in (
-            "startButton",
-            "pauseButton",
-            "stopButton",
-            "startLineRow",
-            "holdRow",
-        )
-        if screen.items(name)
+        name: scene_rect(page.visible(path).item())
+        for name, path in ACTIONS.items()
+        if page.present(path)
     }
     assert actions
     assert overlapping(actions) == [], actions
@@ -138,21 +149,13 @@ def test_the_frame_keeps_every_part_in_the_window_and_apart(
         assert header.adjusted(-1, -1, 1, 1).contains(rect), (name, rect, header)
     # the two columns: the left one's cards and the right one's, none on another
     cards = {
-        name: scene_rect(screen.one(name).item())
-        for name in (
-            "runParametersCard",
-            "runDetailsCard",
-            "queueActions",
-            "queueCard",
-            "runPlotCard",
-            "runInstrumentsCard",
-            "runLogCard",
-        )
-        if screen.items(name)
+        name: scene_rect(page.visible(path).item())
+        for name, path in CARDS.items()
+        if page.present(path)
     }
     assert {"runParametersCard", "runDetailsCard", "runPlotCard"} <= cards.keys()
     assert overlapping(cards) == [], cards
-    body = scene_rect(screen.one("experimentBody").item())
+    body = scene_rect(page.visible("body").item())
     for name, rect in cards.items():
         assert rect.left() >= body.left() - 1 and rect.right() <= body.right() + 1, (
             name,
@@ -161,8 +164,8 @@ def test_the_frame_keeps_every_part_in_the_window_and_apart(
         )
     left = {n: r for n, r in cards.items() if n != "runPlotCard"}
     # Name and Sample side by side in the left column (they fit one row)
-    name_box = screen.one("runNameField").item()
-    sample_box = screen.one("runSampleField").item()
+    name_box = page.visible("details.nameField").item()
+    sample_box = page.visible("details.sampleField").item()
     assert scene_rect(name_box).top() == pytest.approx(
         scene_rect(sample_box).top(), abs=1
     )
@@ -176,11 +179,10 @@ def test_the_margins_are_the_benchs(
 ) -> None:
     page = open_run(experiments_screen, state, size=size)
     draw(page)
-    screen = page.screen
-    mine = screen.one("experimentHeader").item()
-    bench = screen.find("benchHeader").item()
-    mine_page = screen.one("experimentPage").item()
-    bench_screen = screen.find("benchScreen").item()
+    mine = page.visible("header").item()
+    bench = page.handle("shell.bench.header").item()
+    mine_page = page.visible("").item()
+    bench_screen = page.handle("shell.bench").item()
     here = mine.mapToScene(QPointF(0, 0)) - mine_page.mapToScene(QPointF(0, 0))
     there = bench.mapToScene(QPointF(0, 0)) - bench_screen.mapToScene(QPointF(0, 0))
     assert here.x() == pytest.approx(there.x(), abs=1), (here, there)
@@ -199,20 +201,19 @@ def test_the_body_scrolls_to_its_last_item_above_the_status_line(
 ) -> None:
     page = open_run(experiments_screen, state, size=size)
     draw(page)
-    screen = page.screen
-    body = screen.one("experimentBody").item()
-    status = scene_rect(screen.find("statusLine").item())
+    body = page.visible("body").item()
+    status = scene_rect(page.handle("shell.statusLine").item())
     assert scene_rect(body).bottom() <= status.top() + 1, (scene_rect(body), status)
     body.setProperty(
         "contentY", max(0.0, body.property("contentHeight") - body.height())
     )
     draw(page)
     shown = [
-        name
+        CARDS[name]
         for name in ("queueCard", "queueActions", "runInstrumentsCard", "runLogCard")
-        if screen.items(name)
+        if page.present(CARDS[name])
     ]
-    lowest = max(scene_rect(screen.one(name).item()).bottom() for name in shown)
+    lowest = max(scene_rect(page.visible(path).item()).bottom() for path in shown)
     # the last item is in view, with a margin under it before the status line
     assert lowest <= status.top() - 4, (lowest, status.top())
     assert lowest >= scene_rect(body).bottom() - body.height() / 2
@@ -226,7 +227,7 @@ def test_the_corner_words_of_the_cards_are_not_cut_in_a_run(
     page = open_run(experiments_screen, "running", size=size)
     speak(page, language)
     draw(page)
-    corners = page.screen.items("parametersCorner")
+    corners = page.present("paramsCard.parametersCorner")
     assert len(corners) == 1
     assert corners[0].property("truncated") is False, corners[0].property("text")
 
@@ -238,11 +239,11 @@ def test_the_title_of_the_details_card_is_never_cut_by_its_note(
 ) -> None:
     page = open_run(experiments_screen, "running", size=size)
     speak(page, language)
-    title = page.screen.one("runDetailsTitle")
+    title = page.visible("details.detailsTitle")
     assert title.property("truncated") is False, title.property("text")
-    note = page.screen.one("fieldsCorner")
+    note = page.visible("details.fieldsCorner")
     assert note.property("truncated") is False, note.property("text")
-    card = scene_rect(page.screen.one("runDetailsCard").item())
+    card = scene_rect(page.visible("details").item())
     assert card.adjusted(-1, -1, 1, 1).contains(scene_rect(note.item()))
 
 
@@ -253,7 +254,7 @@ def test_the_progress_line_wraps_and_cuts_nothing_above_the_plot(
 ) -> None:
     page = open_run(experiments_screen, "running", size=size)
     speak(page, language)
-    bar = page.screen.one("runProgress").item()
+    bar = page.visible("plotCard.runProgress").item()
     area = scene_rect(bar)
     for name in ("leftText", "middleText", "rightText"):
         label = next(i for i in walk(bar, name) if i.objectName() == name)
@@ -269,9 +270,7 @@ def test_a_field_label_of_the_form_is_never_cut_and_takes_two_lines_at_most(
     page = open_run(experiments_screen, "form", size=size)
     speak(page, language)
     labels = [
-        item
-        for item in page.screen.items("parameterLabel")
-        if item.property("text").strip()
+        item for item in page.parameter_parts("label") if item.property("text").strip()
     ]
     assert len(labels) >= 5
     for label in labels:

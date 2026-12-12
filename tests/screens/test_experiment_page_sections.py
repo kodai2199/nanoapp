@@ -80,7 +80,11 @@ def test_the_experiments_entry_wears_a_dot_while_a_run_goes(
     page = open_run(experiments_screen, state)
     for section in SECTIONS:
         to(page.screen, section)
-        dots = [d for row in ROWS for d in page.screen.present(f"shell.nav.{row}.runningDot")]
+        dots = [
+            d
+            for row in ROWS
+            for d in page.screen.present(f"shell.nav.{row}.runningDot")
+        ]
         assert len(dots) == int(dot), section
 
 
@@ -99,7 +103,11 @@ def test_a_trip_to_bench_and_runs_and_back_loses_nothing(
         to(screen, section)
     assert screen.section() == "experiments"
     assert page.visible("details.notesField.field").property("text") == "kept"
-    assert page.visible("plotCard.runPlot").property("feed").property("count") == points > 0
+    assert (
+        page.visible("plotCard.runPlot").property("feed").property("count")
+        == points
+        > 0
+    )
     assert dict(page.run.values) == values
     assert page.run.busy and page.says("header.stateTag") == "Running"
     assert len(page.present("header.stopButton")) == 1
@@ -113,11 +121,17 @@ def test_the_bench_names_a_run_that_goes_in_its_words(experiments_screen: Make) 
     live.fire()
     to(screen, "bench")
     until(
-        lambda: "a run goes" in str(screen.visible("shell.bench.header.status").property("text")),
+        lambda: (
+            "a run goes"
+            in str(screen.visible("shell.bench.header.status").property("text"))
+        ),
         what="the reason",
     )
     screen.shown.bridges.bench.refused.emit("setValue", "in-run", "gate")
-    until(lambda: screen.present("shell.bench.banners.messageBanner") != [], what="the refusal")
+    until(
+        lambda: screen.present("shell.bench.banners.messageBanner") != [],
+        what="the refusal",
+    )
     text = str(screen.visible("shell.bench.banners.messageBanner").property("text"))
     assert text == "A run is using gate: wait for it to end."
     assert "in-run" not in text
@@ -130,6 +144,9 @@ def test_the_bench_words_a_reload_refused_in_run_like_its_other_refusals(
     screen = page.screen
     to(screen, "bench")
     screen.shown.bridges.bench.refused.emit("reload", "in-run", "")
-    until(lambda: screen.present("shell.bench.banners.messageBanner") != [], what="the refusal")
+    until(
+        lambda: screen.present("shell.bench.banners.messageBanner") != [],
+        what="the refusal",
+    )
     text = str(screen.visible("shell.bench.banners.messageBanner").property("text"))
     assert text == "A run goes: wait for it to end."

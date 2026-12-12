@@ -100,16 +100,17 @@ class PageScreen(Screen):
         """The shown inputs of the parameter fields, top to bottom, left to right."""
         return self._shown([f.part("input") for f in self.fields()])
 
+    def parameter_parts(self, part: str) -> list[Handle]:
+        """The shown `part` (`label`, `help`, `errorLine`...) of each field, in order."""
+        return self._shown([f.part(part) for f in self.fields()])
+
     def parameter_texts(self, part: str) -> list[str]:
-        """What the shown `part` (`label`, `help`, `errorLine`...) of each field says, in order."""
-        found = self._shown([f.part(part) for f in self.fields()])
-        return [str(h.property("text")) for h in found]
+        """What the shown `part` of each field says, in order."""
+        return [str(h.property("text")) for h in self.parameter_parts(part)]
 
     @staticmethod
     def _shown(found: list[Handle]) -> list[Handle]:
-        return sorted(
-            (h for h in found if h.shown()), key=lambda h: position(h.item())
-        )
+        return sorted((h for h in found if h.shown()), key=lambda h: position(h.item()))
 
     def text(self, name: str) -> str:
         return str(self.one(name).property("text"))

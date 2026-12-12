@@ -39,6 +39,7 @@ PAGE = [
     "test_experiment_page_free_during_run.py",
     "test_experiment_page_sections.py",
     "test_experiment_page_focus.py",
+    "test_experiment_page_layout.py",
 ]
 
 # module -> (screen class, path prefix); "" matches any class or any path

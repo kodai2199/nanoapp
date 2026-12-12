@@ -27,6 +27,7 @@ from tests.harness.items import (
     items_named,
     object_named,
     walk,
+    within,
 )
 
 # The (screen class, path) of every `Screen.handle` that had to fall back to an objectName because
@@ -264,6 +265,11 @@ class Screen:
         """The objectName of the item with the focus ("" when none or unnamed)."""
         item = self.shown.focus_item()
         return "" if item is None else checked(item, "the focus").objectName()
+
+    def has_focus(self, path: str) -> bool:
+        """Whether the focus is on item `path` (see `handle`) or inside it."""
+        item = self.shown.focus_item()
+        return item is not None and within(item, self.handle(path).item())
 
     def focus_property(self, prop: str) -> Any:
         """A property of the item with the focus."""

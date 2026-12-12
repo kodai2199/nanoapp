@@ -35,6 +35,8 @@ COMPARE = [
 PAGE = [
     "test_experiment_page_bold_readings.py",
     "test_experiment_run_end_offers.py",
+    "test_experiment_page_run.py",
+    "test_experiment_page_result.py",
 ]
 
 # module -> (screen class, path prefix); "" matches any class or any path

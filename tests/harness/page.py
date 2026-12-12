@@ -105,6 +105,28 @@ class PageScreen(Screen):
         """What the item at `path` says, `[]` when it is not shown (a line that comes and goes)."""
         return [str(found.property("text")) for found in self.present(path)]
 
+    def roles(self) -> list[Handle]:
+        """The instruments card's role rows now shown, top to bottom."""
+        rows = self.handle("instrumentsCard.list").all()
+        return [row for row in rows if row.exists() and row.shown()]
+
+    def role_texts(self, part: str) -> list[str]:
+        """What `part` of each shown role row says (a row without it shown: skipped)."""
+        found = [row.part(part) for row in self.roles()]
+        return [str(h.property("text")) for h in found if h.shown()]
+
+    def log_lines(self) -> list[Handle]:
+        """The log card's line texts now drawn (a view draws only the lines on screen)."""
+        rows = self.handle("logCard.view.list").all()
+        found = [row.part("bodyLabel") for row in rows if row.exists()]
+        return [line for line in found if line.shown()]
+
+    def fact_texts(self, part: str) -> list[str]:
+        """What `part` of each fact line in the failure details says, top to bottom."""
+        rows = self.handle("plotCard.factRows").all()
+        found = [row.part(part) for row in rows if row.exists()]
+        return [str(h.property("text")) for h in found if h.shown()]
+
 
 def page(screen: ExperimentsScreen) -> PageScreen:
     return PageScreen(screen)

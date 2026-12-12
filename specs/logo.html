@@ -61,8 +61,8 @@ written.</li>
 (position, radius, opacity, stroke index or −1) and writes SVG text and the QML singleton text.
 The random generator is the module's own (a fixed integer hash), so the output is the same on every
 system and Python.</li>
-<li><code>scripts/logo.py</code> writes the outputs; <code>--check</code> changes nothing and exits 1 if
-any is out of date (a CI step next to the translations and bridge types):
+<li><code>scripts/logo.py</code>, kept on the branch <code>logo-generator</code> (M8.0.2 F10), writes the outputs; the test
+<code>test_the_generated_files_are_current</code> fails if any is out of date:
 <ul>
 <li><code>src/nanoapp/qml/NanoApp/Theme/LogoSpec.qml</code>, a <code>pragma Singleton</code> holding
 the dots and colours and timings as values (QML computes no noise).</li>
@@ -118,7 +118,7 @@ shots and the gallery never see it.</p>
 <section class="space-y-3">
 <h2>Requirements</h2>
 <ol>
-<li>R1. Every logo value is in <code>logo.json</code>; <code>scripts/logo.py --check</code> passes in CI.</li>
+<li>R1. Every logo value is in <code>logo.json</code>; <code>test_the_generated_files_are_current</code> passes.</li>
 <li>R2. <code>logo.py</code> imports the standard library only and gives identical bytes on every system.</li>
 <li>R3. <code>AppMark</code> and <code>AppBusy</code> keep their names and properties; every place that
 uses them is unchanged.</li>

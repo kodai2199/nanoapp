@@ -235,6 +235,26 @@ def test_read_install_falls_back_to_the_parent(tmp_path: Path) -> None:
     assert read_install(prefix) == Install("brew")  # the prefix's own file wins
 
 
+@pytest.mark.parametrize(
+    "folder", ["WinGet/Packages/kodai2199.NanoApp_x", "winget/packages/a/b"]
+)
+def test_read_install_a_zip_in_winget_packages_is_winget(
+    tmp_path: Path, folder: str
+) -> None:
+    package = tmp_path / folder
+    (package / "python").mkdir(parents=True)
+    (package / "install.toml").write_text('kind = "zip"\n', encoding="utf-8")
+    assert read_install(package / "python") == Install("winget")
+
+
+def test_read_install_a_zip_elsewhere_stays_a_zip(tmp_path: Path) -> None:
+    (tmp_path / "WinGet" / "NanoApp").mkdir(parents=True)
+    (tmp_path / "WinGet" / "NanoApp" / "install.toml").write_text(
+        'kind = "zip"\n', encoding="utf-8"
+    )
+    assert read_install(tmp_path / "WinGet" / "NanoApp") == Install("zip")
+
+
 @pytest.mark.parametrize("content", ['kind = "snap"\n', "kind = 3\n", "= broken", ""])
 def test_read_install_unknown_or_broken_is_tool(tmp_path: Path, content: str) -> None:
     (tmp_path / "install.toml").write_text(content, encoding="utf-8")

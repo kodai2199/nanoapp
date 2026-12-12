@@ -1,46 +1,22 @@
-"""Duration-balanced shares of the test suite for CI (tests/durations.json).
+"""How long each test took in CI (tests/durations.json), for `pytest --quick`.
 
-python scripts/shares.py merge DIR [--into tests/durations.json]
+    python scripts/durations.py merge DIR [--into tests/durations.json]
 
-CI splits the tests into shares that run on separate machines (root `conftest.py`, NANOAPP_TEST_SHARD=k/n).
-Each share job records every test's seconds (NANOAPP_TEST_DURATIONS) in `durations-<RunnerOS>-<share>.json`
+The full CI run records every test's seconds (NANOAPP_TEST_DURATIONS) in `durations-<RunnerOS>-<name>.json`
 and uploads it as an artifact; `merge` reads those files, found anywhere under DIR (an artifact download
 nests one folder each), and writes them as {platform: {nodeid: seconds}} where the platform is a
-`sys.platform` value. `share` then deals the tests out longest first, so the shares take about the same time.
+`sys.platform` value. `quick` then picks the tests `--quick` keeps.
 Standard library only, and it parses on Python 3.11: the root `conftest.py` imports it, and the SDK's test run
 loads that on 3.11.
 """
 
 import argparse
 import json
-import statistics
 import sys
 from pathlib import Path
 
 PLATFORMS = {"Linux": "linux", "Windows": "win32", "macOS": "darwin"}
 DEFAULT_INTO = Path(__file__).resolve().parent.parent / "tests" / "durations.json"
-
-
-def share(nodeids: list[str], k: int, n: int, durations: dict[str, float]) -> set[str]:
-    """The k-th (from 1) of n shares of `nodeids`, balanced by `durations`.
-
-    Longest first, each test goes to the share with the least total so far (ties to the lowest
-    index). A test with no recorded duration counts as the median of the recorded ones among
-    `nodeids` (1.0 when none is). The result does not depend on the order of `nodeids`.
-    """
-    if not 1 <= k <= n:
-        raise ValueError(f"share {k} of {n}: k must be 1 to n")
-    known = [durations[nodeid] for nodeid in nodeids if nodeid in durations]
-    guess = statistics.median(known) if known else 1.0
-    weighted = sorted((-durations.get(nodeid, guess), nodeid) for nodeid in nodeids)
-    totals = [0.0] * n
-    kept: set[str] = set()
-    for minus, nodeid in weighted:
-        i = min(range(n), key=lambda j: (totals[j], j))
-        totals[i] -= minus
-        if i == k - 1:
-            kept.add(nodeid)
-    return kept
 
 
 def quick(

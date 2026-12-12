@@ -3,7 +3,7 @@
 set -eo pipefail
 work="$RUNNER_TEMP/aur"
 mkdir -p "$work/pkg"
-cp kind-zips/*.zip "$work/"
+cp zips/*.zip "$work/"
 name=$(basename "$work"/*.zip)
 uv run --no-project python scripts/package_manifests.py aur --zip "$work/$name" --url "file:///work/$name" --out "$work/pkg"
 cat "$work/pkg/PKGBUILD"

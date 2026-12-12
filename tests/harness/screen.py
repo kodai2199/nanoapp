@@ -171,6 +171,12 @@ class Screen:
         assert found.shown(), f"{path!r} is not shown"
         return found
 
+    def present(self, path: str) -> list[Handle]:
+        """`[handle]` when the item at `path` (see `handle`) is shown now, else `[]`: what a
+        test about to say "it is there" or "it is gone" reads."""
+        found = self.handle(path)
+        return [found] if found.shown() else []
+
     def field(self, item: Handle) -> Handle:
         """The TextField or ComboBox inside `item`: a handle."""
 

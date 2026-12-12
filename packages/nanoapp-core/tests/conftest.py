@@ -16,6 +16,7 @@ from core_support.lend import BOTH, until
 from core_support.lend_run import two_rig
 from core_support.live import FOLDERS, processes_with
 from core_support.roles import BenchRig
+from core_support.queue_rig import FakeControl
 from core_support.runcontrol_rig import Bundle
 from core_support.runner import WAIT, Rig, alive, bench_data
 from nanoapp_core import instruments
@@ -24,6 +25,7 @@ from nanoapp_core import runner as runner_module
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import Instruments
 from nanoapp_core.runner import RunSettings, Runner, SaveTo
+from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.worker import WorkerProcess
 
 

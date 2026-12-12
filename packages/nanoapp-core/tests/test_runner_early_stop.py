@@ -6,8 +6,6 @@ outputs back at zero and the record closed as aborted. Before anything began, no
 """
 
 import threading
-import time
-from pathlib import Path
 
 import pytest
 
@@ -22,11 +20,9 @@ from nanoapp_sdk.transport.protocol import RemoteError
 from core_support import filemeter
 from core_support.crashes import ZERO
 from core_support.saving import USER
-from core_support.runner import SLOW, WAIT, alive, bench_data, exp, steps_within
+from core_support.runner import SLOW, WAIT, bench_data, exp, steps_within
 
 from core_support.early_stop import (
-    LIFE,
-    TWO,
     assert_no_experiment,
     once,
     patch_send,

@@ -5,10 +5,8 @@ events, never fixed sleeps. The rig and the bundle are those of test_runcontrol.
 """
 
 import dataclasses
-import importlib.util
 import logging
 import threading
-from pathlib import Path
 
 import pytest
 
@@ -23,11 +21,9 @@ from core_support import live as support
 from core_support.live import WAIT
 from core_support.runner import exp
 from core_support.lend import until
-from core_support.runcontrol_rig import endless, long_run, tagged
+from core_support.runcontrol_rig import endless, tagged
 
 pytestmark = pytest.mark.usefixtures("short_waits")
-
-
 
 
 # 1. a Stop is never lost, whatever the moment

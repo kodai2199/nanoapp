@@ -9,9 +9,7 @@ control and real workers where a rule needs them. Events and seams, never fixed 
 from __future__ import annotations
 
 import dataclasses
-import importlib.util
 import logging
-import sys
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -25,37 +23,17 @@ from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState, RunResult
 from nanoapp_core.runner import Runner, RunSettings
 
+from core_support.analyses import WAIT
+from core_support.lend import until
+from core_support.loans import notice, tell
+from core_support.queue_rig import FakeControl, sweep
+from core_support import live as support
+from core_support.runcontrol_rig import endless, tagged
+from core_support.runner import exp
+
 HERE = Path(__file__).resolve().parent
 
 
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-review = _load(
-    "test_runcontrol_review_for_queue_review",
-    HERE / "test_runcontrol_stop_and_ending.py",
-)
-queue_tests = _load("test_runqueue_for_queue_review", HERE / "test_runqueue.py")
-lend_review = _load(
-    "test_lend_review_for_queue_review", HERE / "test_lend_never_leaves_undone.py"
-)
-control = review.control
-make_rig = review.make_rig
-token = review.token
-short_waits = review.short_waits
-until = review.until
-WAIT = review.WAIT
-tagged = review.tagged
-endless = review.endless
-ref = review.ref
-support = review.base.support
-FakeControl = queue_tests.FakeControl
-sweep = queue_tests.sweep
 NOAWAKE = lambda *a, **k: (None, None)  # noqa: E731
 
 
@@ -484,8 +462,8 @@ def test_abandon_calls_the_ending_listeners_and_a_queue_on_holds_not_safe(
 
     b.rc.on_ended(listener)
     queue = RunQueue(b.rc, keep_awake=NOAWAKE)
-    queue.add(Request(ref("ignores_stop"), {}))
-    queue.add(Request(ref("ignores_stop"), {}))
+    queue.add(Request(exp("ignores_stop"), {}))
+    queue.add(Request(exp("ignores_stop"), {}))
     b.rc._settings = RunSettings(env=support.ENV, stop_grace=60.0)
     release, real = threading.Event(), Runner._ask_safe
 
@@ -546,9 +524,7 @@ def test_the_control_names_its_run_to_the_loan_and_a_forged_run_shows_nothing(co
     b.spy.lend = lend
     run = b.rc.start(endless())
     assert set(seen) == {run}
-    lend_review.tell(
-        b.rig, lend_review.notice(run="forged", set={"voltage": 9.0}), name="m"
-    )
+    tell(b.rig, notice(run="forged", set={"voltage": 9.0}), name="m")
     assert b.rig.role("gate").output != 9.0
     wait_stopped(b)
     b.settled()

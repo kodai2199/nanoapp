@@ -2,77 +2,14 @@
 user confirmed, a series may run over a pick's setting, and a kept channel holds the queue
 like any blocker. On fake control; the real settings come from the lockin-sweep manifest."""
 
-import importlib.util
-from pathlib import Path
-
 import pytest
-from nanoapp_core import plugins
-from nanoapp_core.experiments import Offer
 from nanoapp_core.errors import Blocker, RunRefused
-from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request, RunControl
-from nanoapp_core.runqueue import _hidden
+from nanoapp_core.runqueue import RunQueue, _hidden
 
-HERE = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location(
-    "queue_m64_base", HERE / "test_runqueue.py"
-)
-base = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(base)
-made, fake = base.made, base.fake
+from core_support.queue_rig import sweep
 
-REF = "lockin-sweep:lockin_sweep:lockin_sweep"
-FOLDERS = [HERE / "plugins", HERE.parents[2] / "plugins"]
-
-
-def _spec():
-    for plugin in plugins.find(FOLDERS):
-        for entry in plugin.entries:
-            if entry.kind == "experiment" and f"{plugin.name}:{entry.ref}" == REF:
-                return entry.spec
-    raise AssertionError("lockin-sweep not found")
-
-
-class Control(base.FakeControl):
-    """The fake control with the sweep's real manifest and a `confirm` the test steers."""
-
-    def __init__(self):
-        super().__init__()
-        self.confirmed = []
-        self.lines = ("Sources go to 1 V",)
-        self.confirm_raises = None
-
-    def spec(self, ref):
-        return _spec() if ref == REF else None
-
-    def offers(self):
-        spec = _spec()
-        return [
-            Offer(
-                REF,
-                "Sweep",
-                "lockin-sweep",
-                "1",
-                Path("."),
-                (),
-                spec.parameters,
-                {},
-                (),
-                (),
-                (),
-            )
-        ]
-
-    def check(self, request):
-        if request.experiment != REF:
-            return super().check(request)
-        return {}, {}, tuple(self.blockers)
-
-    def confirm(self, request):
-        self.confirmed.append(request)
-        if self.confirm_raises is not None:
-            raise self.confirm_raises
-        return type("Confirmed", (), {"lines": self.lines})()
+from core_support.queue_requests import Control, FOLDERS, REF, request
 
 
 @pytest.fixture
@@ -82,22 +19,9 @@ def control():
 
 @pytest.fixture
 def queue(control):
-    built = base.RunQueue(control)
+    built = RunQueue(control)
     yield built
     built.close()
-
-
-def picks(*uses):
-    """sources picked on aux1, aux2, ...: `uses` each pick's `use`."""
-    return {
-        "sources": tuple(
-            Pick(f"lockin1:aux{i + 1}", {"use": use}) for i, use in enumerate(uses)
-        )
-    }
-
-
-def request(*uses, **values):
-    return Request(REF, values, "n", "s", "notes", picks(*uses))
 
 
 def test_an_entry_keeps_the_request_whole_and_the_lines_confirmed_at_the_add(
@@ -148,7 +72,7 @@ class ValueControl(Control):
 
 def test_a_series_whose_last_value_is_refused_adds_nothing_and_names_it():
     control = ValueControl()
-    queue = base.RunQueue(control)
+    queue = RunQueue(control)
     try:
         with pytest.raises(RunRefused, match=r"= 1\.0") as refused:
             queue.add_series(request("fixed"), "sources[0].value", "0:1:0.5")
@@ -160,7 +84,7 @@ def test_a_series_whose_last_value_is_refused_adds_nothing_and_names_it():
 
 def test_a_series_stores_each_runs_own_confirmation_lines():
     control = ValueControl()
-    queue = base.RunQueue(control)
+    queue = RunQueue(control)
     try:
         entries = queue.add_series(request("fixed"), "sources[0].value", "0:0.5:0.25")
         assert [e.confirmation for e in entries] == [
@@ -182,7 +106,7 @@ def test_a_series_whose_confirm_refuses_one_value_adds_nothing():
                 raise RuntimeError("worker gone")
             return super().confirm(request)
 
-    queue = base.RunQueue(Picky())
+    queue = RunQueue(Picky())
     try:
         with pytest.raises(RunRefused, match="worker gone"):
             queue.add_series(request("fixed"), "sources[0].value", "0:0.5:0.25")
@@ -271,7 +195,7 @@ def test_a_parameter_its_when_hides_is_refused_and_a_shown_one_is_not():
 
 def test_the_series_over_a_parameter_still_works_as_before(fake, made):
     queue = made()
-    entries = queue.add_series(base.sweep(), "vds", "0.1; 0.2")
+    entries = queue.add_series(sweep(), "vds", "0.1; 0.2")
     assert [e.request.values["vds"] for e in entries] == [0.1, 0.2]
     assert all(e.confirmation == () for e in entries)  # this control cannot confirm
 

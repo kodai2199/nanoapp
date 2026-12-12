@@ -45,7 +45,9 @@ def test_the_address_number_is_the_seed():
 def test_a_sweep_runs_with_the_driver_on_both_roles():
     meter = SimSourceMeter()
     meter.connect("SIM::1")
-    result = testing.run(sweep, roles={"gate": (meter, "a"), "drain": (meter, "b")})
+    result = testing.start(
+        sweep, roles={"gate": (meter, "a"), "drain": (meter, "b")}
+    ).wait()
     assert result.state == "done"
     assert len(result.points) == 11
     assert meter.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}

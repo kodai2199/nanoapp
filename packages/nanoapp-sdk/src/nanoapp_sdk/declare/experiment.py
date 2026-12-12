@@ -463,7 +463,7 @@ def experiment(
     ...         run.progress(done, settle)
     >>> gate_sweep.__nanoapp__.name
     'Gate sweep'
-    >>> result = testing.run(gate_sweep)
+    >>> result = testing.start(gate_sweep).wait()
     >>> [point["vg"] for point in result.points]
     [0.0, 0.5, 1.0]
     >>> result.log, result.progress

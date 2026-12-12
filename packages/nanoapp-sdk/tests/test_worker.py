@@ -755,7 +755,11 @@ def reference(folder, params=None):
         def measure_current(self, channel):
             return 0.0
 
-    return testing.run(module.sweep, params=params, roles={"out": (Fake(), "a")}).points
+    return (
+        testing.start(module.sweep, params=params, roles={"out": (Fake(), "a")})
+        .wait()
+        .points
+    )
 
 
 def without_time(point):

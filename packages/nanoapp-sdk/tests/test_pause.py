@@ -77,7 +77,9 @@ def test_a_paused_run_makes_no_call_records_no_point_and_holds_its_outputs():
     handle.resume()
     result = handle.wait(timeout=LONG)
     assert result.state == "done"
-    unpaused = testing.run(staircase, roles={"out": (Gate(blocking=False), "a")})
+    unpaused = testing.start(
+        staircase, roles={"out": (Gate(blocking=False), "a")}
+    ).wait()
     assert result.points == unpaused.points
     assert len(result.points) == 6
     assert meter.volts["a"] == 0.0

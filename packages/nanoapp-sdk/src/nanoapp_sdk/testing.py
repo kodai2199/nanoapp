@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import random
 import threading
+import time
 
 from nanoapp_sdk import kinds as _kinds
 from nanoapp_sdk.runtime.control import Control
@@ -31,12 +32,11 @@ __all__ = [
     "check_plugin",
     "confirm",
     "layout",
-    "run",
     "start",
 ]
 
 
-def run(
+def start(
     experiment,
     *,
     params=None,
@@ -46,13 +46,19 @@ def run(
     at_end=None,
     runs=None,
 ):
-    """Run an experiment to its end and return the result.
+    """Start an experiment or an analysis on another thread and return a handle at once.
 
-    The result has ``state`` ("done", "aborted" or "failed"), ``points`` (a list of
-    dicts), ``times`` (for each point, its seconds since the run began), ``log`` (a list
-    of lines), ``progress`` and, on failure, ``error`` with the author's own ``file`` and
-    ``line``. The experiment's ``check`` runs first: its problems (``result.problems``) or
-    its error fail the run with ``result.started`` False, and no instrument is touched.
+    ``handle.wait(timeout=None)`` blocks until the run is over and returns the result, or
+    returns None if the run is not over after ``timeout`` seconds: ``testing.start(...).wait()``
+    is a run to its end. The result has ``state`` ("done", "aborted" or "failed"), ``points``
+    (a list of dicts), ``times`` (for each point, its seconds since the run began), ``log``
+    (a list of lines), ``progress`` and, on failure, ``error`` with the author's own ``file``
+    and ``line``. The experiment's ``check`` runs first: its problems (``result.problems``)
+    or its error fail the run with ``result.started`` False, and no instrument is touched.
+
+    ``handle.pause(timeout=None)`` asks for Pause and returns True once the run holds
+    (False if it ended or the timeout passed first). ``handle.resume()``,
+    ``handle.stop()``. ``handle.points`` is a copy of the points so far.
 
     ``params`` changes parameters by name. ``roles`` binds instruments:
     ``{"gate": (smu, "a")}``. A role argument left out is bound by default: source-meter
@@ -62,14 +68,15 @@ def run(
     meter, is refused with ``ParameterError`` asking for ``roles``. ``limits`` is passed
     with this run only. ``stop_after=N`` presses Stop after N points. ``at_end`` maps a role
     argument (or one item of a list, ``"sources[1]"``) to ``"zero"`` or ``"keep"``: how the run
-    leaves it (see ``result.kept``).
+    leaves it (see ``result.kept``). A refused parameter, binding or limit raises
+    ``ParameterError`` here, on the calling thread, before the thread starts.
 
     An analysis (``@analysis``) is run on ``runs=[...]``: each item a dict ``{"name", "columns":
     {column: [numbers]}, "parameters": {...}, "sample": ..., "fields": {...}}`` (columns named as
     the analysis names them, in SI units; all but ``columns`` optional) or the result of an
-    earlier ``testing.run`` of an experiment, whose points become the columns (so the
+    earlier run of an experiment, whose points become the columns (so the
     experiment's column names must be the analysis's). ``params`` are its parameters, and
-    ``result`` is the same object as for an experiment. ``fields`` are the values of the
+    the result is the same object as for an experiment. ``fields`` are the values of the
     analysis's ``remember="sample"`` parameters for that run: the function is called once
     per set of runs with the same ``fields`` (and all the rows go to the one result).
 
@@ -78,15 +85,14 @@ def run(
     ... def peak(run, runs=Runs(ids="A")):
     ...     for r in runs:
     ...         run.emit(peak=max(r["ids"]))
-    >>> testing.run(peak, runs=[{"columns": {"ids": [1e-6, 3e-6, 2e-6]}}]).points
+    >>> testing.start(peak, runs=[{"columns": {"ids": [1e-6, 3e-6, 2e-6]}}]).wait().points
     [{'peak': 3e-06}]
 
     Drivers are used as given: ``connect`` and ``disconnect`` are not called, and
     NanoApp's worker is not involved. For your own driver, build it and call
     ``connect`` yourself before the run (``meter = MyMeter(); meter.connect("ADDR")``),
     or it has no link yet. In ``roles={"out": (meter, "main")}`` the second item is one
-    of the names in the driver's ``channels=``. A refused parameter, binding or limit
-    raises ``ParameterError`` before anything runs.
+    of the names in the driver's ``channels=``.
 
     Testing a driver under limits: a walk in steps, a refused voltage, and the safe
     state (0 V) at the end, on the ready-made simulator in place of your driver:
@@ -99,7 +105,7 @@ def run(
         >>> meter = testing.SimSourceMeter(noise=0)
         >>> meter.connect("ADDR")
         >>> limits = {"max_step": 1.0, "max_voltage": 5.0}
-        >>> result = testing.run(up, roles={"out": (meter, "a")}, limits=limits)
+        >>> result = testing.start(up, roles={"out": (meter, "a")}, limits=limits).wait()
         >>> result.state, meter.history
         ('failed', [('a', 1.0), ('a', 2.0), ('a', 1.0), ('a', 0.0)])
 
@@ -110,61 +116,53 @@ def run(
         ... def line(run):
         ...     for x in run.sweep(0, 1, 0.5):
         ...         run.emit(x=x, y=2 * x)
-        >>> result = testing.run(line)
+        >>> handle = testing.start(line)
+        >>> result = handle.wait(timeout=20)
         >>> result.state
         'done'
         >>> result.points[-1]
         {'x': 1.0, 'y': 2.0}
         >>> result.progress
         (3, 3)
-    """
-    spec = _spec_of(experiment, runs is not None)
-    if isinstance(spec, AnalysisSpec):
-        return execute(
-            spec,
-            params,
-            {},
-            limits,
-            Control(),
-            stop_after=stop_after,
-            inputs=_input_runs(spec, runs),
-        )
-    roles = _with_defaults(spec, roles)
-    return execute(
-        spec, params, roles, limits, Control(), stop_after=stop_after, at_end=at_end
-    )
-
-
-def start(
-    experiment, *, params=None, roles=None, limits=None, stop_after=None, at_end=None
-):
-    """Start an experiment on another thread and return a handle at once.
-
-    ``handle.pause(timeout=None)`` asks for Pause and returns True once the run holds
-    (False if it ended or the timeout passed first). ``handle.resume()``,
-    ``handle.stop()``. ``handle.wait(timeout=None)`` returns the result, or None if the
-    run is not over after ``timeout`` seconds. ``handle.points`` is a copy of the points
-    so far. A refused parameter, binding or limit raises ``ParameterError`` here, on
-    the calling thread, before the thread starts.
-
-    Example:
-
-        >>> from nanoapp_sdk import experiment, testing
-        >>> @experiment(name="Line", columns={"x": "V"})
-        ... def line(run):
-        ...     for x in run.sweep(0, 1, 0.5):
-        ...         run.emit(x=x)
-        >>> handle = testing.start(line)
-        >>> handle.wait(timeout=20).state
-        'done'
         >>> len(handle.points)
         3
     """
-    spec = _spec_of(experiment)
+    spec = _spec_of(experiment, runs is not None)
+    if isinstance(spec, AnalysisSpec):
+        return _launch(
+            spec, params, {}, limits, stop_after, None, inputs=_input_runs(spec, runs)
+        )
     roles = _with_defaults(spec, roles)
-    check_values(spec.parameters, params)
-    bind(spec, roles, limits, at_end)
-    return _Handle(spec, params, roles, limits, stop_after, at_end)
+    return _launch(spec, params, roles, limits, stop_after, at_end)
+
+
+def _launch(
+    spec,
+    params,
+    roles,
+    limits,
+    stop_after,
+    at_end,
+    inputs=None,
+    on_event=None,
+    before=None,
+):
+    """Check a run's request, then start it on a thread; the one way a run is started.
+
+    The request is refused with ``ParameterError`` before anything starts. ``before()``,
+    if given, is called once it is accepted and ahead of the thread (the command line prints
+    its header there), and ``on_event(kind, payload)`` hears each point, progress, log and
+    layout as it happens (see ``engine.execute``).
+    """
+    if inputs is None:
+        check_values(spec.parameters, params)
+        bind(spec, roles, limits, at_end)
+    else:
+        for fields, _runs in inputs:
+            check_values(spec.parameters, {**(params or {}), **fields})
+    if before is not None:
+        before()
+    return _Handle(spec, params, roles, limits, stop_after, at_end, inputs, on_event)
 
 
 def _form_of(experiment, params, roles):
@@ -219,7 +217,7 @@ def _as_raised(call, spec, form, what):
 def check(experiment, *, params=None, roles=None):
     """The problems the experiment's ``check`` finds: ``[{"field", "message"}]``, in order.
 
-    ``params`` and ``roles`` are as for ``run``: a driver, ``(driver, channel)``,
+    ``params`` and ``roles`` are as for ``start``: a driver, ``(driver, channel)``,
     ``(driver, channel, settings)``, a list of those for a list role, None for an optional
     one. ``check`` sees the channel as ``"{driver name}:{channel}"``. An empty list says the
     form is acceptable; so does an experiment without ``check``. An exception raised by
@@ -285,10 +283,14 @@ def confirm(experiment, *, params=None, roles=None):
 class _Handle:
     """A run on another thread. See ``start``."""
 
-    def __init__(self, spec, params, roles, limits, stop_after, at_end=None):
+    def __init__(
+        self, spec, params, roles, limits, stop_after, at_end, inputs, on_event
+    ):
         self._control = Control()
         self._points = []
         self._result = None
+        self._ended = threading.Event()
+        self._heard = on_event
 
         def work():
             try:
@@ -301,18 +303,21 @@ class _Handle:
                     stop_after=stop_after,
                     on_event=self._on_event,
                     at_end=at_end,
+                    inputs=inputs,
                 )
             except BaseException as exc:  # a fault of the SDK itself, not of the author
                 self._result = Result(state="failed", error=_run_error(exc))
             finally:
                 self._control.finish()
+                self._ended.set()
 
-        self._thread = threading.Thread(target=work, daemon=True)
-        self._thread.start()
+        threading.Thread(target=work, daemon=True).start()
 
     def _on_event(self, kind, payload):
         if kind == "point":
             self._points.append(payload)
+        if self._heard is not None:
+            self._heard(kind, payload)
 
     def pause(self, timeout=None):
         self._control.request_pause()
@@ -325,8 +330,19 @@ class _Handle:
         self._control.request_stop()
 
     def wait(self, timeout=None):
-        self._thread.join(timeout)
-        return None if self._thread.is_alive() else self._result
+        """The result once the run is over; None if it is not over after ``timeout`` seconds.
+
+        An event waited on in short turns, not ``Thread.join``: Ctrl+C can interrupt it on
+        every system, and on Python 3.11 ``is_alive`` turns False after a ``join`` that
+        Ctrl+C interrupted, although the thread still runs.
+        """
+        end = None if timeout is None else time.monotonic() + timeout
+        while not self._ended.is_set():
+            left = None if end is None else end - time.monotonic()
+            if left is not None and left <= 0:
+                return None
+            self._ended.wait(0.1 if left is None else min(0.1, left))
+        return self._result
 
     @property
     def points(self):
@@ -338,7 +354,7 @@ def _spec_of(experiment, with_runs=False):
     if isinstance(spec, AnalysisSpec):
         if not with_runs:
             raise ParameterError(
-                "an analysis needs the runs it reads: testing.run(analysis, runs=[...])"
+                "an analysis needs the runs it reads: testing.start(analysis, runs=[...])"
             )
         return spec
     if not isinstance(spec, ExperimentSpec):
@@ -351,14 +367,14 @@ def _spec_of(experiment, with_runs=False):
 
 
 def _input_runs(spec, runs):
-    """The ``input_sets`` of the ``runs`` of ``testing.run`` (see ``run``)."""
+    """The ``input_sets`` of the ``runs`` of ``start``."""
     if not isinstance(runs, (list, tuple)):
         raise ParameterError(
-            "an analysis needs runs=[...]: dicts with 'columns', or results of testing.run"
+            "an analysis needs runs=[...]: dicts with 'columns', or results of a run"
         )
     inputs = []
     for number, item in enumerate(runs):
-        if hasattr(item, "points"):  # the result of an experiment's testing.run
+        if hasattr(item, "points"):  # the result of an experiment's run
             item = {
                 "columns": {
                     key: [point[key] for point in item.points]
@@ -367,7 +383,7 @@ def _input_runs(spec, runs):
             }
         if not isinstance(item, dict):
             raise ParameterError(
-                f"runs[{number}] must be a dict or a testing.run result; got {item!r}"
+                f"runs[{number}] must be a dict or a run's result; got {item!r}"
             )
         inputs.append(
             {

@@ -3,7 +3,7 @@
 The app core starts one worker per driver and experiment plugin, with the
 plugin folder as working directory, and talks to it over stdin and stdout
 with ``protocol.Channel``. The author's code is the one of milestone M1: the same ``run``
-object, roles, limits, Stop and Pause, whether a run is in one process (``testing.run``)
+object, roles, limits, Stop and Pause, whether a run is in one process (``testing.start``)
 or spread over workers. Private: not part of the plugin API.
 
 The notices a worker sends are listed beside the code that sends them; the requests and

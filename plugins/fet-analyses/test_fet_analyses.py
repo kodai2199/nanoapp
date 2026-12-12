@@ -51,7 +51,7 @@ def transfer(vds, polarity=1, noise=1e-9, step=0.25):
     """The transfer curve itself, sweep back and two cycles, on the simulated meter."""
     smu = testing.SimSourceMeter(seed=int(abs(vds)), noise=noise)
     smu.FET = FetModel(polarity=polarity)
-    result = testing.run(
+    result = testing.start(
         sibling("transfer-curve", "transfer_curve").transfer_curve,
         params={
             "vds": polarity * vds,
@@ -61,7 +61,7 @@ def transfer(vds, polarity=1, noise=1e-9, step=0.25):
             "settle": 0,
         },
         roles={"gate": (smu, "a"), "drain": (smu, "b")},
-    )
+    ).wait()
     return recorded(result, f"Vds {polarity * vds} V", polarity * vds)
 
 
@@ -69,7 +69,7 @@ def output_curve(vgs, polarity=1, noise=1e-9, step=0.5):
     """The output curve itself: one drain sweep per gate voltage."""
     smu = testing.SimSourceMeter(noise=noise)
     smu.FET = FetModel(polarity=polarity)
-    result = testing.run(
+    result = testing.start(
         sibling("output-curve", "output_curve").output_curve,
         params={
             "gate_voltages": ", ".join(str(polarity * g) for g in vgs),
@@ -79,7 +79,7 @@ def output_curve(vgs, polarity=1, noise=1e-9, step=0.5):
             "settle": 0,
         },
         roles={"gate": (smu, "a"), "drain": (smu, "b")},
-    )
+    ).wait()
     return recorded(result, "Output")
 
 
@@ -110,7 +110,7 @@ def sweeps(request):
 
 def test_threshold_gives_a_row_per_run_and_segment_with_directions_and_cycles(sweeps):
     pol, m, runs = sweeps
-    result = testing.run(threshold_voltage, runs=runs, params=geometry(m))
+    result = testing.start(threshold_voltage, runs=runs, params=geometry(m)).wait()
     rows = rows_of(result)
     assert len(rows) == 4 * len(VDS)
     assert [r["run"] for r in rows] == [r["name"] for r in runs for _ in range(4)]
@@ -125,7 +125,9 @@ def test_threshold_gives_a_row_per_run_and_segment_with_directions_and_cycles(sw
 # --8<-- [start:test]
 def test_threshold_ss_on_off_and_mobility_find_the_models_values(sweeps):
     pol, m, runs = sweeps
-    rows = rows_of(testing.run(threshold_voltage, runs=runs, params=geometry(m)))
+    rows = rows_of(
+        testing.start(threshold_voltage, runs=runs, params=geometry(m)).wait()
+    )
     for r in rows:
         truth = pol * (m.vth_forward if r["direction"] == "forward" else m.vth_backward)
         assert abs(r["vth"] - truth) < 0.1, r
@@ -145,7 +147,9 @@ def test_threshold_ss_on_off_and_mobility_find_the_models_values(sweeps):
 
 def test_dvth_is_backward_minus_forward_of_the_same_cycle_and_empty_otherwise(sweeps):
     pol, m, runs = sweeps
-    rows = rows_of(testing.run(threshold_voltage, runs=runs, params=geometry(m)))
+    rows = rows_of(
+        testing.start(threshold_voltage, runs=runs, params=geometry(m)).wait()
+    )
     for number in range(len(VDS)):
         fwd1, bwd1, fwd2, bwd2 = rows[4 * number : 4 * number + 4]
         for fwd, bwd in ((fwd1, bwd1), (fwd2, bwd2)):
@@ -160,13 +164,15 @@ def test_the_threshold_is_found_with_the_models_noise_too():
     # The simulated meter's default noise is on: its currents differ from the exact ones.
     exact = transfer(1, noise=0)["columns"]["ids"]
     assert runs[0]["columns"]["ids"] != exact
-    rows = rows_of(testing.run(threshold_voltage, runs=runs, params=geometry(m)))
+    rows = rows_of(
+        testing.start(threshold_voltage, runs=runs, params=geometry(m)).wait()
+    )
     assert all(abs(r["dvth"] - 1.5) < 0.1 for r in rows if r["direction"] == "backward")
 
 
 def test_without_geometry_mobility_is_nan_and_the_log_says_so(sweeps):
     pol, m, runs = sweeps
-    result = testing.run(threshold_voltage, runs=runs[:2])
+    result = testing.start(threshold_voltage, runs=runs[:2]).wait()
     rows = rows_of(result)
     assert all(math.isnan(r["mu_lin"]) and math.isnan(r["mu_sat"]) for r in rows)
     assert all(abs(r["vth"]) > 0 for r in rows)
@@ -179,17 +185,21 @@ def test_a_given_regime_is_obeyed_and_a_missing_vds_reads_saturation():
     m = FetModel()
     run = transfer(1)
     forced = rows_of(
-        testing.run(threshold_voltage, runs=[run], params={"regime": "saturation"})
+        testing.start(
+            threshold_voltage, runs=[run], params={"regime": "saturation"}
+        ).wait()
     )
     assert {r["regime"] for r in forced} == {"saturation"}
     bare = {"name": "no vds", "columns": {k: run["columns"][k] for k in ("vg", "ids")}}
-    result = testing.run(threshold_voltage, runs=[bare], params=geometry(m))
+    result = testing.start(threshold_voltage, runs=[bare], params=geometry(m)).wait()
     rows = rows_of(result)
     assert {r["regime"] for r in rows} == {"saturation"}
     assert all(math.isnan(r["vds"]) and math.isnan(r["mu_lin"]) for r in rows)
     assert any("no drain voltage" in line for line in result.log)
     linear = rows_of(
-        testing.run(threshold_voltage, runs=[bare], params={"regime": "linear"})
+        testing.start(
+            threshold_voltage, runs=[bare], params={"regime": "linear"}
+        ).wait()
     )
     assert all(math.isnan(r["vth"]) and r["vext"] == r["vext"] for r in linear)
 
@@ -198,7 +208,7 @@ def test_transconductance_gives_a_row_per_point_and_the_mobility_curve(sweeps):
     pol, m, _ = sweeps
     # Noise-free: one point's gm rests on five points, so noise would move it by a few percent.
     runs = [transfer(1, pol, noise=0), transfer(5, pol, noise=0)]
-    result = testing.run(transconductance, runs=runs, params=geometry(m))
+    result = testing.start(transconductance, runs=runs, params=geometry(m)).wait()
     rows = rows_of(result)
     assert len(rows) == 2 * len(runs[0]["columns"]["vg"])
     first = rows[: len(rows) // 2]
@@ -212,7 +222,7 @@ def test_transconductance_gives_a_row_per_point_and_the_mobility_curve(sweeps):
 
 
 def test_transconductance_leaves_mobility_nan_without_geometry():
-    result = testing.run(transconductance, runs=[transfer(1)])
+    result = testing.start(transconductance, runs=[transfer(1)]).wait()
     rows = rows_of(result)
     assert all(math.isnan(r["mu"]) for r in rows)
     assert any(r["gm"] > 0 for r in rows)
@@ -224,7 +234,9 @@ def test_transconductance_leaves_mobility_nan_without_geometry():
 def test_output_resistance_per_gate_voltage_matches_the_linear_region(pol, noise):
     m = FetModel(polarity=pol)
     gates = (10, 15, 20)
-    result = testing.run(output_resistance, runs=[output_curve(gates, pol, noise)])
+    result = testing.start(
+        output_resistance, runs=[output_curve(gates, pol, noise)]
+    ).wait()
     rows = rows_of(result)
     assert [r["vg"] for r in rows] == [pol * g for g in gates]
     # The gate is stepped away from zero: rising for n-type, falling (so the backward
@@ -251,7 +263,9 @@ def test_output_resistance_range_is_a_fraction_of_the_drain_sweep():
     spec = output_resistance.__nanoapp__
     (field,) = [p for p in spec.parameters if p["name"] == "range"]
     assert (field["default"], field["min"], field["max"]) == (0.1, 0.01, 0.5)
-    narrow = rows_of(testing.run(output_resistance, runs=[run], params={"range": 0.03}))
+    narrow = rows_of(
+        testing.start(output_resistance, runs=[run], params={"range": 0.03}).wait()
+    )
     assert narrow[0]["ron"] == pytest.approx(1 / (FetModel().k * (20 - 2.5)), rel=0.1)
     assert spec.plots[0].log_y
 
@@ -259,7 +273,7 @@ def test_output_resistance_range_is_a_fraction_of_the_drain_sweep():
 def test_gate_leakage_is_the_largest_gate_current_and_the_ratio_at_the_largest_drain_current():
     m = FetModel()
     runs = [transfer(v, noise=0) for v in (1, 20)]
-    result = testing.run(gate_leakage, runs=runs)
+    result = testing.start(gate_leakage, runs=runs).wait()
     rows = rows_of(result)
     assert [r["vds"] for r in rows] == [1.0, 20.0]
     for r, v in zip(rows, (1, 20)):
@@ -270,7 +284,7 @@ def test_gate_leakage_is_the_largest_gate_current_and_the_ratio_at_the_largest_d
 
 def test_gate_leakage_ratio_is_nan_when_no_gate_current_flows():
     run = {"columns": {"vg": [0.0, 1.0], "ids": [0.0, 1e-6], "ig": [0.0, 0.0]}}
-    (row,) = rows_of(testing.run(gate_leakage, runs=[run]))
+    (row,) = rows_of(testing.start(gate_leakage, runs=[run]).wait())
     assert row["ig_max"] == 0 and math.isnan(row["ratio"]) and math.isnan(row["vds"])
 
 
@@ -311,7 +325,7 @@ def test_gate_leakage_uses_the_points_that_have_numbers():
             "ig": [1e-12, math.nan, 5e-12, 2e-12],
         }
     }
-    (row,) = rows_of(testing.run(gate_leakage, runs=[run]))
+    (row,) = rows_of(testing.start(gate_leakage, runs=[run]).wait())
     assert row["ig_max"] == pytest.approx(5e-12)
     assert row["ratio"] == pytest.approx(
         4e-6 / 2e-12
@@ -326,7 +340,7 @@ def test_output_resistance_skips_a_gate_voltage_that_is_a_gap():
             "vg": [5.0, 5.0, 5.0, math.nan, math.nan, math.nan],
         }
     }
-    rows = rows_of(testing.run(output_resistance, runs=[run]))
+    rows = rows_of(testing.start(output_resistance, runs=[run]).wait())
     assert [r["vg"] for r in rows] == [5.0]
 
 
@@ -335,8 +349,8 @@ def test_a_gap_in_the_gate_voltage_makes_no_extra_segment_rows(sweeps):
     cols = {k: list(v) for k, v in clean["columns"].items()}
     cols["vg"][3] = math.nan
     gap = {**clean, "columns": cols}
-    base = rows_of(testing.run(threshold_voltage, runs=[clean]))
-    holed = rows_of(testing.run(threshold_voltage, runs=[gap]))
+    base = rows_of(testing.start(threshold_voltage, runs=[clean]).wait())
+    holed = rows_of(testing.start(threshold_voltage, runs=[gap]).wait())
     assert [(r["direction"], r["cycle"]) for r in holed] == [
         (r["direction"], r["cycle"]) for r in base
     ]

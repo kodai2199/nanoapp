@@ -1,4 +1,4 @@
-"""M8 1b: running an analysis: input run objects, ``testing.run``, the analysis worker, the CLI.
+"""M8 1b: running an analysis: input run objects, ``testing.start``, the analysis worker, the CLI.
 
 The worker tests start a real worker on a temp plugin and play the app core over pipes; every
 wait is on an event (5 s at most).
@@ -144,7 +144,7 @@ def test_segments_slice_every_column_and_a_flat_run_is_one_segment():
     assert run_of([]).segments("vg") == []
 
 
-# --- testing.run --------------------------------------------------------------
+# --- testing.start --------------------------------------------------------------
 
 
 @analysis(name="Peak", columns={"run": "", "dir": "", "peak": "A", "vds": "V"})
@@ -171,7 +171,7 @@ def sets_analysis(
 
 
 def test_testing_run_takes_dict_runs():
-    result = testing.run(
+    result = testing.start(
         peak,
         runs=[
             {
@@ -182,7 +182,7 @@ def test_testing_run_takes_dict_runs():
             {"columns": {"vg": [0, 1], "ids": [4e-6, 5e-6], "vds": [0.1, 0.1]}},
         ],
         params={"top": 2},
-    )
+    ).wait()
     assert result.state == "done", result.error
     assert result.points == [
         {"run": "A", "dir": "forward", "peak": 6e-6, "vds": 0.2},
@@ -193,18 +193,18 @@ def test_testing_run_takes_dict_runs():
 
 def test_testing_run_refuses_runs_that_miss_a_column_or_break_the_bounds():
     with pytest.raises(ParameterError, match="no column for 'ids'"):
-        testing.run(peak, runs=[{"columns": {"vg": [0, 1]}}])
+        testing.start(peak, runs=[{"columns": {"vg": [0, 1]}}]).wait()
     with pytest.raises(ParameterError, match="at least 1"):
-        testing.run(peak, runs=[])
+        testing.start(peak, runs=[]).wait()
     with pytest.raises(ParameterError, match="differ in length"):
-        testing.run(peak, runs=[{"columns": {"vg": [0, 1], "ids": [1.0]}}])
+        testing.start(peak, runs=[{"columns": {"vg": [0, 1], "ids": [1.0]}}]).wait()
 
 
 def test_an_experiment_and_an_analysis_are_not_mixed_up():
     with pytest.raises(ParameterError, match="runs=\\["):
-        testing.run(peak)
+        testing.start(peak).wait()
     with pytest.raises(TypeError, match="runs= is for an @analysis"):
-        testing.run(sweep_there_and_back, runs=[{"columns": {}}])
+        testing.start(sweep_there_and_back, runs=[{"columns": {}}]).wait()
 
 
 @experiment(name="There and back", columns={"vg": "V", "ids": "A"})
@@ -217,9 +217,9 @@ def sweep_there_and_back(run, gate: kinds.SourceMeter, drain: kinds.SourceMeter)
 
 
 def test_testing_run_chains_from_an_experiment_run():
-    measured = testing.run(sweep_there_and_back)
+    measured = testing.start(sweep_there_and_back).wait()
     assert measured.state == "done"
-    result = testing.run(peak, runs=[measured])
+    result = testing.start(peak, runs=[measured]).wait()
     assert result.state == "done", result.error
     assert [p["dir"] for p in result.points] == ["forward", "backward"]
 
@@ -229,7 +229,7 @@ def test_an_error_in_the_analysis_fails_the_run_with_its_own_line():
     def bad(run, runs=Runs(vg="V")):
         raise RuntimeError("no good")
 
-    result = testing.run(bad, runs=[{"columns": {"vg": [0.0]}}])
+    result = testing.start(bad, runs=[{"columns": {"vg": [0.0]}}]).wait()
     assert result.state == "failed" and result.error.type == "RuntimeError"
     assert result.error.file.endswith("test_analysis_run.py")
 
@@ -685,7 +685,7 @@ def test_a_field_value_that_does_not_fit_refuses_the_start(start):
 
 
 def test_testing_run_splits_by_the_fields_of_each_run():
-    result = testing.run(
+    result = testing.start(
         sets_analysis,
         runs=[
             {
@@ -709,7 +709,7 @@ def test_testing_run_splits_by_the_fields_of_each_run():
                 "fields": {"length": 2.0},
             },
         ],
-    )
+    ).wait()
     assert result.state == "done", result.error
     assert [(p["run"], p["length"]) for p in result.points] == [
         ("A1", 1.0),
@@ -719,7 +719,7 @@ def test_testing_run_splits_by_the_fields_of_each_run():
     ]
     assert result.log == ["call with 2 runs", "call with 2 runs"]
     with pytest.raises(ParameterError, match="sample B has 1 run with its own length"):
-        testing.run(
+        testing.start(
             sets_analysis,
             runs=[
                 {"columns": {"vg": [0], "ids": [1.0]}, "fields": {"length": 1.0}},
@@ -730,7 +730,7 @@ def test_testing_run_splits_by_the_fields_of_each_run():
                     "fields": {"length": 2.0},
                 },
             ],
-        )
+        ).wait()
 
 
 def test_cli_run_takes_the_sample_field_of_each_run(tmp_path, capsys, monkeypatch):

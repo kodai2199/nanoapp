@@ -214,7 +214,7 @@ class Param:
         ...     run.emit(x=level)
         >>> offset.__nanoapp__.parameters[0]["unit"]
         'V'
-        >>> testing.run(offset, params={"level": 0.5}).points
+        >>> testing.start(offset, params={"level": 0.5}).wait().points
         [{'x': 0.5}]
     """
 

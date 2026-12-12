@@ -236,9 +236,9 @@ def in_process(directory, name, params, limits):
         limits = None
     else:
         roles = {"gate": (meter, "a"), "drain": (meter, "b")}
-    return testing.run(
+    return testing.start(
         getattr(scenarios, name), params=params, roles=roles, limits=limits
-    )
+    ).wait()
 
 
 @pytest.mark.parametrize(
@@ -285,12 +285,12 @@ def test_the_transfer_curve_gives_the_points_of_the_in_process_run(make, tmp_pat
     params = {"vg_start": -4, "vg_stop": 4, "step": 1, "settle": 0.0}
     meter = sim.SimSourceMeter()
     meter.connect("SIM::1")
-    local = testing.run(
+    local = testing.start(
         curve.transfer_curve,
         params=params,
         roles={"gate": (meter, "a"), "drain": (meter, "b")},
         limits=limits,
-    )
+    ).wait()
     data = {
         "instruments": {
             "sim": {

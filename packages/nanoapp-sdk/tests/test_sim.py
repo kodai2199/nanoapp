@@ -28,7 +28,7 @@ def transfer_curve(
 
 
 def test_the_sweep_covers_the_range():
-    result = testing.run(transfer_curve, params={"step": 1.0})
+    result = testing.start(transfer_curve, params={"step": 1.0}).wait()
     assert result.state == "done"
     assert len(result.points) == 41
     assert result.points[0]["vg"] == -20.0
@@ -37,20 +37,20 @@ def test_the_sweep_covers_the_range():
 
 def test_stop_leaves_both_outputs_at_zero():
     smu = testing.SimSourceMeter()
-    result = testing.run(
+    result = testing.start(
         transfer_curve, roles={"gate": (smu, "a"), "drain": (smu, "b")}, stop_after=5
-    )
+    ).wait()
     assert result.state == "aborted"
     assert smu.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}
 
 
 def curve(**kwargs):
     smu = testing.SimSourceMeter(**kwargs)
-    result = testing.run(
+    result = testing.start(
         transfer_curve,
         roles={"gate": (smu, "a"), "drain": (smu, "b")},
         params={"step": 2.0},
-    )
+    ).wait()
     assert result.state == "done"
     return [point["ids"] for point in result.points]
 
@@ -85,12 +85,12 @@ def test_it_starts_at_zero_and_remembers_every_voltage_it_was_asked_for():
 
 def test_the_history_shows_that_nothing_jumped():
     smu = testing.SimSourceMeter()
-    testing.run(
+    testing.start(
         transfer_curve,
         roles={"gate": (smu, "a"), "drain": (smu, "b")},
         limits={"max_step": 1.0},
         params={"step": 5.0},
-    )
+    ).wait()
     gate = [volts for channel, volts in smu.history if channel == "a"]
     assert max(abs(b - a) for a, b in zip([0.0, *gate], gate)) <= 1.0 + 1e-9
     assert -20.0 in gate and 20.0 in gate and gate[-1] == 0.0
@@ -115,7 +115,7 @@ def ask(run, inst: kinds.Raw, out: kinds.SourceMeter):
 
 
 def test_kinds_left_out_are_bound_to_one_simulated_source_meter():
-    result = testing.run(ask)
+    result = testing.start(ask).wait()
     assert result.state == "done"
     assert result.points[0]["idn"].startswith("NanoApp,SimSourceMeter")
     assert result.log == ["raw query: *IDN?"]
@@ -123,9 +123,9 @@ def test_kinds_left_out_are_bound_to_one_simulated_source_meter():
 
 def test_a_role_given_and_a_role_left_out_can_be_mixed():
     smu = testing.SimSourceMeter(noise=0)
-    result = testing.run(
+    result = testing.start(
         transfer_curve, roles={"drain": (smu, "b")}, params={"step": 10.0}
-    )
+    ).wait()
     assert result.state == "done"
     assert [channel for channel, _ in smu.history] == ["b", "b"]
 
@@ -138,7 +138,7 @@ def test_what_the_simulator_cannot_stand_in_for_is_refused_by_name():
         pass
 
     with pytest.raises(ParameterError, match="bulk") as refused:
-        testing.run(three)
+        testing.start(three).wait()
     assert "'c'" in str(refused.value) and "--role bulk=c" in str(refused.value)
 
     class Thermometer(kinds.Kind):
@@ -149,7 +149,7 @@ def test_what_the_simulator_cannot_stand_in_for_is_refused_by_name():
         pass
 
     with pytest.raises(ParameterError, match="stage"):
-        testing.run(cold)
+        testing.start(cold).wait()
 
 
 # --- channel c: a diode ----------------------------------------------------------------

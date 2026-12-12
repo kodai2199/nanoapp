@@ -146,7 +146,7 @@ def test_an_exception_in_check_is_raised_as_it_is():
 
 def test_run_takes_the_same_shapes_and_has_layout_and_kept(smu):
     roles = {"sources": [(smu, "a", {"value": 1.0}), (smu, "b")]}
-    result = testing.run(full, roles=roles)
+    result = testing.start(full, roles=roles).wait()
     assert result.state == "done", result.error
     assert list(result.layout.columns) == ["v0", "v1", "i"]
     assert result.kept == {}

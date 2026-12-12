@@ -131,11 +131,11 @@ def test_a_method_in_hang_does_not_return(tmp_path):
 
 def test_a_sweep_ends_at_zero_in_steps_within_the_limit(tmp_path):
     meter = connected(tmp_path)
-    result = testing.run(
+    result = testing.start(
         sweep,
         roles={"gate": (meter, "a"), "drain": (meter, "b")},
         limits={"max_step": 0.5},
-    )
+    ).wait()
     assert result.state == "done"
     assert filemeter.last(tmp_path) == {"a": 0.0, "b": 0.0}
     seen = {"a": 0.0, "b": 0.0}

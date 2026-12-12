@@ -112,7 +112,7 @@ class Kind:
         >>> @experiment(name="Cold", columns={"t": "K"})
         ... def cold(run, stage: Thermometer):
         ...     run.emit(t=stage.read_temperature())
-        >>> testing.run(cold, roles={"stage": Toy()}).points
+        >>> testing.start(cold, roles={"stage": Toy()}).wait().points
         [{'t': 4.2}]
     """
 
@@ -507,7 +507,7 @@ class SourceMeter(Kind):
         ... def up(run, out: kinds.SourceMeter):
         ...     out.set_voltage(2.0)
         >>> meter = testing.SimSourceMeter(noise=0)
-        >>> result = testing.run(up, roles={"out": (meter, "a")}, limits={"max_step": 1.0})
+        >>> result = testing.start(up, roles={"out": (meter, "a")}, limits={"max_step": 1.0}).wait()
         >>> meter.history
         [('a', 1.0), ('a', 2.0), ('a', 1.0), ('a', 0.0)]
     """
@@ -540,7 +540,7 @@ class Raw(Kind):
         >>> @experiment(name="Who", columns={"idn": ""})
         ... def who(run, inst: kinds.Raw):
         ...     run.emit(idn=inst.query("*IDN?"))
-        >>> result = testing.run(who)
+        >>> result = testing.start(who).wait()
         >>> result.points[0]["idn"].split(",")[:2]
         ['NanoApp', 'SimSourceMeter']
         >>> result.log

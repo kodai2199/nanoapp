@@ -134,7 +134,7 @@ def test_a_log_axis_on_a_text_or_bool_value_is_refused(value):
     def log(run):
         run.emit(x=1.0, y=value)
 
-    result = testing.run(log)
+    result = testing.start(log).wait()
     assert result.state == "failed"
     assert result.error.type == "TypeError"
     assert "'y'" in result.error.message and "log" in result.error.message
@@ -149,7 +149,7 @@ def test_a_log_axis_on_numbers_runs_and_a_text_column_off_the_log_axes_too():
     def log(run):
         run.emit(x=1.0, y=2e-9, t="free text")
 
-    assert testing.run(log).state == "done"
+    assert testing.start(log).wait().state == "done"
 
 
 @pytest.mark.parametrize(
@@ -171,7 +171,7 @@ def test_a_dynamic_layout_refuses_text_on_a_log_axis_like_a_static_declaration(p
     def static(run):
         run.emit(x=1.0, a=2.0, b="text")
 
-    dyn, stat = testing.run(dynamic), testing.run(static)
+    dyn, stat = testing.start(dynamic).wait(), testing.start(static).wait()
     assert stat.state == "failed" and stat.error.type == "TypeError"
     assert dyn.state == "failed" and dyn.error.type == "TypeError"
     assert dyn.error.message == stat.error.message

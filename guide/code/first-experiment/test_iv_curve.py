@@ -9,7 +9,7 @@ from nanoapp_sdk.errors import ParameterError
 def sweep(**params):
     # The simulated source meter's channel c is a diode: the IV curve of something real.
     smu = testing.SimSourceMeter(noise=0)
-    result = testing.run(iv_curve, roles={"smu": (smu, "c")}, params=params)
+    result = testing.start(iv_curve, roles={"smu": (smu, "c")}, params=params).wait()
     return result, smu
 
 
@@ -33,7 +33,7 @@ def test_the_curve_of_a_diode_is_small_below_zero_and_steep_above():
 
 def test_stop_leaves_the_output_at_zero():
     smu = testing.SimSourceMeter()
-    result = testing.run(iv_curve, roles={"smu": (smu, "c")}, stop_after=5)
+    result = testing.start(iv_curve, roles={"smu": (smu, "c")}, stop_after=5).wait()
     assert result.state == "aborted"
     assert len(result.points) == 5
     assert smu.voltages["c"] == 0.0
@@ -41,7 +41,7 @@ def test_stop_leaves_the_output_at_zero():
 
 def test_a_parameter_out_of_limits_is_refused():
     with pytest.raises(ParameterError):
-        testing.run(iv_curve, params={"points": 1})
+        testing.start(iv_curve, params={"points": 1}).wait()
 
 
 def test_a_reading_is_recorded_as_the_meter_gave_it():
@@ -50,7 +50,7 @@ def test_a_reading_is_recorded_as_the_meter_gave_it():
             return 1.0
 
     smu = Over()
-    result = testing.run(iv_curve, roles={"smu": (smu, "c")})
+    result = testing.start(iv_curve, roles={"smu": (smu, "c")}).wait()
     assert result.state == "done"
     assert {point["i"] for point in result.points} == {1.0}
     assert smu.voltages["c"] == 0.0

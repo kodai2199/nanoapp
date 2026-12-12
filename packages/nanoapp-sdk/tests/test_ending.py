@@ -106,12 +106,12 @@ def refused(build):
     return str(caught.value)
 
 
-# --- the engine (testing.run) ---------------------------------------------------------------
+# --- the engine (testing.start) ---------------------------------------------------------------
 
 
 def test_the_default_ending_is_the_roles_first_and_zero_walks_back():
     rack = Rack()
-    result = testing.run(two, roles={"sources": [(rack, "c1"), (rack, "c2")]})
+    result = testing.start(two, roles={"sources": [(rack, "c1"), (rack, "c2")]}).wait()
     assert result.state == "done" and rack.levels == {"c1": 0.0, "c2": 0.0}
     assert rack.parked == ["c1", "c2"]
     assert result.kept == {}
@@ -119,7 +119,7 @@ def test_the_default_ending_is_the_roles_first_and_zero_walks_back():
 
 def test_a_role_whose_first_ending_is_hold_leaves_the_channel_and_reports_it():
     rack = Rack()
-    result = testing.run(kept, roles={"out": (rack, "c1")})
+    result = testing.start(kept, roles={"out": (rack, "c1")}).wait()
     assert result.state == "done"
     assert rack.levels["c1"] == 1.5 and rack.parked == []
     assert result.kept == {"out": {"value": 1.5, "unit": "V"}}
@@ -128,27 +128,29 @@ def test_a_role_whose_first_ending_is_hold_leaves_the_channel_and_reports_it():
 def test_at_end_chooses_per_role_or_per_item():
     rack = Rack()
     roles = {"sources": [(rack, "c1"), (rack, "c2")]}
-    result = testing.run(two, roles=roles, at_end={"sources[1]": "keep"})
+    result = testing.start(two, roles=roles, at_end={"sources[1]": "keep"}).wait()
     assert rack.levels == {"c1": 0.0, "c2": 2.0}
     assert result.kept == {"sources[1]": {"value": 2.0, "unit": "V"}}
     rack = Rack()
     roles = {"sources": [(rack, "c1"), (rack, "c2")]}
-    result = testing.run(two, roles=roles, at_end={"sources": "keep"})
+    result = testing.start(two, roles=roles, at_end={"sources": "keep"}).wait()
     assert rack.levels == {"c1": 1.0, "c2": 2.0}
     assert sorted(result.kept) == ["sources[0]", "sources[1]"]
     rack = Rack()
-    result = testing.run(kept, roles={"out": (rack, "c1")}, at_end={"out": "zero"})
+    result = testing.start(
+        kept, roles={"out": (rack, "c1")}, at_end={"out": "zero"}
+    ).wait()
     assert rack.levels["c1"] == 0.0 and result.kept == {}
 
 
 def test_an_ending_the_role_does_not_allow_is_refused_naming_the_item():
     rack = Rack()
     text = refused(
-        lambda: testing.run(
+        lambda: testing.start(
             kept,
             roles={"out": (rack, "c1")},
             at_end={"out": "park"},
-        )
+        ).wait()
     )
     assert "out" in text and "park" in text
 
@@ -157,13 +159,15 @@ def test_an_ending_the_role_does_not_allow_is_refused_naming_the_item():
         pass
 
     text = refused(
-        lambda: testing.run(zeroed, roles={"out": (rack, "c1")}, at_end={"out": "keep"})
+        lambda: testing.start(
+            zeroed, roles={"out": (rack, "c1")}, at_end={"out": "keep"}
+        ).wait()
     )
     assert "'out'" in text and "keep" in text
     assert "ghost" in refused(
-        lambda: testing.run(
+        lambda: testing.start(
             two, roles={"sources": [(rack, "c1")]}, at_end={"ghost": "keep"}
-        )
+        ).wait()
     )
 
 
@@ -175,7 +179,7 @@ def test_a_kept_channel_never_set_is_read_with_the_kinds_level():
     def look(run, out: DC = Role(at_end=("keep",))):
         run.emit(n=1)
 
-    result = testing.run(look, roles={"out": (rack, "c1")})
+    result = testing.start(look, roles={"out": (rack, "c1")}).wait()
     assert result.kept == {"out": {"value": 0.75, "unit": "V"}}
     assert rack.reads == ["c1"]
 
@@ -187,7 +191,7 @@ def test_a_keep_only_kind_reports_what_the_run_set_and_otherwise_its_read_back()
     def tone(run, out: Sine):
         out.set_frequency(1000.0)
 
-    result = testing.run(tone, roles={"out": (gen, "g")})
+    result = testing.start(tone, roles={"out": (gen, "g")}).wait()
     assert result.kept == {"out": {"value": 1000.0, "unit": "Hz"}}
     assert gen.frequency == 1000.0
 
@@ -195,7 +199,7 @@ def test_a_keep_only_kind_reports_what_the_run_set_and_otherwise_its_read_back()
     def silent(run, out: Sine):
         pass
 
-    result = testing.run(silent, roles={"out": (Gen(), "g")})
+    result = testing.start(silent, roles={"out": (Gen(), "g")}).wait()
     assert result.kept == {"out": {"value": 0.0, "unit": "Hz"}}
 
 
@@ -204,7 +208,7 @@ def test_a_keep_only_kind_with_no_setting_reports_nothing_kept():
     def blink(run, out: Beacon):
         out.flash()
 
-    result = testing.run(blink, roles={"out": (Lamp(), "l")})
+    result = testing.start(blink, roles={"out": (Lamp(), "l")}).wait()
     assert result.kept == {}
 
 

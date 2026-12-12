@@ -94,16 +94,8 @@ def _seal(folder: Path, record: Mapping) -> tuple[list[str], int]:
     table, warnings = build_table(points, record)
     if torn:
         warnings.insert(0, _TORN)
-    temp = folder / f".{POINTS}.{os.getpid()}.tmp"
-    try:
-        with open(temp, "wb") as f:
-            pq.write_table(table, f)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(temp, folder / POINTS)
-    except BaseException:
-        temp.unlink(missing_ok=True)
-        raise
+    with Store(folder / POINTS, None).writing() as part:
+        pq.write_table(table, part)
     (folder / JOURNAL).unlink(missing_ok=True)
     return warnings, table.num_rows
 

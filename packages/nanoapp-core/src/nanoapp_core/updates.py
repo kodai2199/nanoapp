@@ -142,7 +142,7 @@ def _read_state(state_file: Path) -> dict:
 
 
 def _write_state(state_file: Path, state: dict) -> None:
-    """Atomic (see ``write_json``). A folder that cannot be written is ignored."""
+    """Atomic (see ``Store.write``). A folder that cannot be written is ignored."""
     try:
         state_file.parent.mkdir(parents=True, exist_ok=True)
         Store(state_file, None).write(state)

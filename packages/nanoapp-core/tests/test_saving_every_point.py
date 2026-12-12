@@ -39,7 +39,7 @@ def test_every_point_of_a_long_run_reaches_the_saved_table_in_order(make, tmp_pa
     assert time.monotonic() - began < 60
     rig.runner.stop()
     result = rig.finish(60.0)
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     stored = table.open_run(result.folder)
     assert not stored.interrupted_now and stored.record["points"] == POINTS + 1
     vg = stored.table().column("vg").to_pylist()

@@ -46,7 +46,7 @@ class RunError:
 class Result:
     """How a run ended."""
 
-    state: str = "done"  # "done", "aborted" or "failed"
+    state: str = "done"  # "done", "stopped" or "failed"
     points: list = field(default_factory=list)
     times: list = field(default_factory=list)  # seconds since the run began, per point
     log: list = field(default_factory=list)
@@ -529,7 +529,7 @@ def play(
     except Exception as exc:
         error = _run_error(exc)
     if control.stop_requested:
-        result.state = "aborted"
+        result.state = "stopped"
     elif error is not None:
         result.state, result.error = "failed", error
     return result.started
@@ -708,7 +708,7 @@ def execute(
     how it was set up. An unknown method is an ``AttributeError`` naming the kind and
     listing its methods.
 
-    The ending: "aborted" if Stop was requested before the function ended (however it
+    The outcome: "stopped" if Stop was requested before the function ended (however it
     ended), "failed" with a ``RunError`` if it raised, else "done". Then the control is
     disarmed and every binding is left as its ending says. ``Kind.make_safe`` is called for
     each one that ends "zero", each on its own: a failure there adds the log line ``safe

@@ -100,7 +100,7 @@ def test_stop_during_the_return_leg_ends_cleanly_at_zero():
         roles=roles,
         stop_after=12,
     ).wait()
-    assert result.state == "aborted"
+    assert result.state == "stopped"
     assert len(result.points) == 12
     assert result.points[-1]["vg"] < result.points[8]["vg"]  # it was on the way back
     assert smu.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}
@@ -109,7 +109,7 @@ def test_stop_during_the_return_leg_ends_cleanly_at_zero():
 def test_stop_leaves_both_outputs_at_zero():
     smu, roles = sim_roles()
     result = testing.start(transfer_curve, roles=roles, stop_after=5).wait()
-    assert result.state == "aborted"
+    assert result.state == "stopped"
     assert smu.voltages == {"a": 0.0, "b": 0.0, "c": 0.0}
 
 

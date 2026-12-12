@@ -653,7 +653,7 @@ def _done_kept() -> Scene:
 
 def _stopped() -> Scene:
     return _ended(
-        "aborted", 47, line(38.5, "Stopped by the person"), line(39, "State: aborted"),
+        "stopped", 47, line(38.5, "Stopped by the person"), line(39, "State: stopped"),
         elapsed=39.0,
     )  # fmt: skip
 

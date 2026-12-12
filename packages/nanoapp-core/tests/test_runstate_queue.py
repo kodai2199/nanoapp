@@ -78,7 +78,7 @@ def test_an_ending_done_starts_the_next_and_the_last_switches_the_queue_off():
 
 def test_a_run_that_ended_badly_holds_the_queue_with_its_reason():
     for ending, held in [
-        (result(RunState.ABORTED), ("stopped", ())),
+        (result(RunState.STOPPED), ("stopped", ())),
         (result(RunState.FAILED), ("failed", ("The run failed.",))),
         (result(safe=False), ("not-safe", ("smu: on",))),
     ]:
@@ -96,7 +96,7 @@ def test_a_run_that_ended_badly_holds_the_queue_with_its_reason():
 def test_a_stopped_last_run_holds_nothing():
     machine, first, _ = step(filled(1), rs.QRun())
     machine, _, _ = step(machine, rs.EntryOutcome(first.item.id, "started"))
-    machine, _, _ = step(machine, rs.Ended("r", result(RunState.ABORTED)))
+    machine, _, _ = step(machine, rs.Ended("r", result(RunState.STOPPED)))
     assert machine.queue.held is None and not machine.queue.on
 
 
@@ -253,7 +253,7 @@ def _events(rng: random.Random, machine: Machine):
         lambda: rs.QFreed(),
         lambda: rs.Ended(
             "r",
-            rng.choice([None, result(), result(RunState.ABORTED), result(safe=False)]),
+            rng.choice([None, result(), result(RunState.STOPPED), result(safe=False)]),
         ),
         lambda: rs.EntryOutcome(
             feeding.id if feeding else 99, rng.choice(kinds), detail

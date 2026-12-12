@@ -225,7 +225,7 @@ def test_a_run_that_was_stopped_holds_the_queue_and_continue_goes_on(rig):
     assert [h.released for h in r.awake.holds] == [1]  # held only while it fed
     r.proceed()
     r.over(2)
-    assert [x.state for x in r.b.spy.given] == [RunState.ABORTED, RunState.DONE]
+    assert [x.state for x in r.b.spy.given] == [RunState.STOPPED, RunState.DONE]
     assert len(r.awake.calls) == 2 and [h.released for h in r.awake.holds] == [1, 1]
     assert r.q.view().held is None
 
@@ -482,7 +482,7 @@ def test_close_during_a_run_drops_the_queue_and_leaves_the_run_to_the_control(ri
     assert r.b.rc.stop()
     result = r.b.rc.wait(WAIT)
     until(lambda: r.b.order[-1:] == ["runner closed"], "the ending")
-    assert result.state is RunState.ABORTED and len(r.b.spy.loans) == 1
+    assert result.state is RunState.STOPPED and len(r.b.spy.loans) == 1
     assert r.q.view().held is None and not r.q.view().on
 
 

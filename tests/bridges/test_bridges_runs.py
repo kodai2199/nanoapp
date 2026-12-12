@@ -74,7 +74,7 @@ def test_a_row_has_every_field(rig) -> None:
         ],
         "points": 0,
         "duration": "01:04",
-        "ending": "done",
+        "outcome": "done",
         "tags": [],
         "notes": "first line",
         "notesAll": "first line\nsecond line",
@@ -103,12 +103,12 @@ def test_the_parameters_of_the_name_come_first_else_the_first_two(rig) -> None:
     assert by["unlisted"] == "vds = 0.1 V, start = 0 V"
 
 
-def test_every_ending(rig) -> None:
+def test_every_outcome(rig) -> None:
     project = rig()
     for index, (name, state) in enumerate(
         [
             ("done", "done"),
-            ("stopped", "aborted"),
+            ("stopped", "stopped"),
             ("failed", "failed"),
             ("interrupted", "interrupted"),
             ("left", "running"),
@@ -117,7 +117,7 @@ def test_every_ending(rig) -> None:
     ):
         project.run(name, started=stamp(index), state=state)
     project.reload()
-    by = {Path(row["folder"]).name: row["ending"] for row in project.runs.rows}
+    by = {Path(row["folder"]).name: row["outcome"] for row in project.runs.rows}
     # a run left `running` by an app that ended is interrupted; only a run that is going is running
     assert by == {
         "done": "done",
@@ -129,7 +129,7 @@ def test_every_ending(rig) -> None:
     }
     project.active.add(project.project / "left")
     project.reload()
-    by = {Path(row["folder"]).name: row["ending"] for row in project.runs.rows}
+    by = {Path(row["folder"]).name: row["outcome"] for row in project.runs.rows}
     assert by["left"] == "running"
 
 
@@ -165,7 +165,7 @@ def test_an_old_record_with_nothing_but_a_start_still_lists(rig) -> None:
     )
     project.reload()
     (row,) = project.runs.rows
-    assert row["ending"] == "done" and row["tags"] == [] and row["parameters"] == ""
+    assert row["outcome"] == "done" and row["tags"] == [] and row["parameters"] == ""
     assert row["duration"] == "" and row["points"] == 0
 
 

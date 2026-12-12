@@ -66,7 +66,7 @@ def test_adding_works_while_on_and_while_kept(fake, made):
     queue.run()
     assert queue.view().on
     queue.add(sweep(vds="0.3"))
-    fake.end(RunState.ABORTED)
+    fake.end(RunState.STOPPED)
     assert queue.view().held == ("stopped", ())
     queue.add(sweep(vds="0.4"))
     assert len(queue.view().entries) == 2
@@ -457,11 +457,11 @@ def test_starting_is_true_exactly_while_an_entry_is_being_checked(fake, made):
 @pytest.mark.parametrize(
     "state, error, safe, held",
     [
-        (RunState.ABORTED, None, True, ("stopped", ())),
+        (RunState.STOPPED, None, True, ("stopped", ())),
         (RunState.FAILED, "It broke.", True, ("failed", ("It broke.",))),
         (RunState.FAILED, None, True, ("failed", ("The run failed.",))),
         (RunState.FAILED, "x", False, ("not-safe", ("n: could not be zeroed",))),
-        (RunState.ABORTED, None, False, ("not-safe", ("n: could not be zeroed",))),
+        (RunState.STOPPED, None, False, ("not-safe", ("n: could not be zeroed",))),
         (RunState.DONE, None, False, ("not-safe", ("n: could not be zeroed",))),
     ],
 )

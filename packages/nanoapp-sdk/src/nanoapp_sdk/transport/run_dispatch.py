@@ -158,7 +158,7 @@ def _raise_again(error: RemoteError, control):
     """Raise in the experiment the exception that the other side answered with."""
     name, message = error.type, error.message
     if name == "Aborted":
-        control.request_stop()  # the run ends as "aborted"
+        control.request_stop()  # the run ends as "stopped"
         raise Aborted() from None
     known = {"LimitError": LimitError, "ParameterError": ParameterError}
     kind = known.get(name) or getattr(builtins, name, None)

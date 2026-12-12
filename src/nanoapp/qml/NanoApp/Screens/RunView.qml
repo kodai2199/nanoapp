@@ -13,7 +13,7 @@ FocusScope {
     objectName: "runView"
 
     readonly property var run: Runs.opened
-    readonly property bool failed: run.ending === "failed"
+    readonly property bool failed: run.outcome === "failed"
     readonly property bool notSafe: (run.tags ?? []).includes("not-safe")
     // Notes were saved: said quietly until they change again.
     property bool saved: false
@@ -39,7 +39,7 @@ FocusScope {
     readonly property bool inputsGone: root.analysis && ((root.run.inputs ?? []).length === 0 || (root.run.inputs ?? []).some(item => item.state !== "found"))
     readonly property bool useOff: root.analysis ? root.inputsGone : root.elsewhere && root.offer === null
     // A run that is going is not changed (the bridge says so as well).
-    readonly property bool going: root.run.ending === "running"
+    readonly property bool going: root.run.outcome === "running"
     readonly property bool overlayOpen: exportMenu.opened
     readonly property alias body: body
     readonly property alias header: header
@@ -50,7 +50,7 @@ FocusScope {
     readonly property alias instrumentsCard: sourceCard.instruments
     readonly property alias inputsCard: sourceCard.inputsCard
     readonly property alias runNotSafe: notSafeBanner
-    readonly property alias endingTag: endingTag
+    readonly property alias outcomeTag: outcomeTag
     readonly property alias tagList: tagList
     readonly property alias useReason: useReason
     readonly property alias useButton: useButton
@@ -131,7 +131,7 @@ FocusScope {
         ? [root.reason, root.run.errorDetail ?? ""].filter(part => part !== "").join("\n")
         : (root.run.errorDetail ?? "")
     // An analysis that raised says it as the plugin's own text, quoted apart (the core's own reasons stay as the record says them).
-    readonly property string resultText: failed ? (root.analysis && root.run.errorByPlugin === true ? AnalyseWords.failure(run.error ?? "") : qsTr("Failed: %1").arg(root.reason)) : RunWords.ending(run.ending)
+    readonly property string resultText: failed ? (root.analysis && root.run.errorByPlugin === true ? AnalyseWords.failure(run.error ?? "") : qsTr("Failed: %1").arg(root.reason)) : RunWords.outcomeText(run.outcome)
     readonly property string resultDetail: {
         const parts = [RunWords.pointsText(run.points ?? 0)]
         if ((run.duration ?? "") !== "")
@@ -213,14 +213,14 @@ FocusScope {
                 width: parent ? parent.width : 0
 
                 AppTag {
-                    id: endingTag
-                    objectName: "endingTag"
-                    text: RunWords.ending(root.run.ending ?? "")
-                    tone: RunWords.endingTone(root.run.ending ?? "")
+                    id: outcomeTag
+                    objectName: "outcomeTag"
+                    text: RunWords.outcomeText(root.run.outcome ?? "")
+                    tone: RunWords.outcomeTone(root.run.outcome ?? "")
                 }
                 Repeater {
                     id: tagList
-                    model: RunWords.tags(root.run.tags ? root.run : { tags: [], ending: "" }, Run.state)
+                    model: RunWords.tags(root.run.tags ? root.run : { tags: [], outcome: "" }, Run.state)
 
                     AppTag {
                         required property var modelData
@@ -327,7 +327,7 @@ FocusScope {
                     RunPlotCard {
                         id: plotCard
                         plots: Runs.plots
-                        resultTone: root.notSafe ? "notsafe" : RunWords.resultTone(root.run.ending ?? "")  // lint-ok: a code or a format, not shown
+                        resultTone: root.notSafe ? "notsafe" : RunWords.resultTone(root.run.outcome ?? "")  // lint-ok: a code or a format, not shown
                         resultText: root.resultText
                         resultDetail: root.resultDetail
                         details: root.failed ? root.detailsText : ""

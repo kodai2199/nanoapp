@@ -3,10 +3,10 @@ import QtQuick.Layouts
 import NanoApp.Theme
 
 // One row of the Runs list: when, experiment, name, sample, the parameters (tabular digits), points, duration and
-// how it ended. The words are the caller's. `ending` is "done", "stopped", "failed", "interrupted" or "notsafe"
-// (`endingText` its word); `tags` are `{text, tone}` more tags after it ("Simulated", "No limits"). The
+// how it ended. The words are the caller's. `outcome` is "done", "stopped", "failed", "interrupted" or "notsafe"
+// (`outcomeText` its word); `tags` are `{text, tone}` more tags after it ("Simulated", "No limits"). The
 // fixed columns keep their width, so rows line up with a header; the name, the project, the experiment and
-// the parameters share the rest and elide, the tags never do: the ending column is as wide as its tags need
+// the parameters share the rest and elide, the tags never do: the outcome column is as wide as its tags need
 // (up to a share of the row) and a tag that does not fit beside the others wraps under them, the row growing.
 // A number is never cut: the duration and points columns are as wide as their longest value (the points
 // column hides, header and cells, when that does not fit). A header is never cut: a shown column is at least
@@ -15,7 +15,7 @@ import NanoApp.Theme
 // parameters give way first, then the points, then the date goes short ("7 mag 12:05"), then the experiment
 // elides its values and, last, hides with its header; the project of the list of all projects never hides.
 // Names and projects are cut in the middle, or so that the part where they differ from the most alike other
-// stays (`nameKeep`, `projectKeep`); sample, duration and ending keep their width. The gap after the date is
+// stays (`nameKeep`, `projectKeep`); sample, duration and outcome keep their width. The gap after the date is
 // never under the standard one.
 AppRow {
     id: root
@@ -33,8 +33,8 @@ AppRow {
     property string parameters
     property string points
     property string duration
-    property string ending
-    property string endingText
+    property string outcome
+    property string outcomeText
     readonly property alias analysisMark: analysisMark
     readonly property alias nameCell: nameLabel
     readonly property alias sampleCell: sampleLabel
@@ -92,11 +92,11 @@ AppRow {
     // header word is cut. The screen reads it of its probe row and tells every row.
     property real columnGap: Math.max(Theme.space1, Math.min(Theme.space2,
         Math.floor((fixedRoom - widthsLeast - (parametersOn ? parametersMinWidth : 0)) / gapCount)))
-    // What the ending and the experiment columns want: the screen sets the widest of its rows (so all
-    // rows line up with the header); alone, a row asks for its own. `endingSingle` is the widest single
+    // What the outcome and the experiment columns want: the screen sets the widest of its rows (so all
+    // rows line up with the header); alone, a row asks for its own. `outcomeSingle` is the widest single
     // tag: the column is never narrower, a tag is never cut.
-    property real endingNeed: cell.need
-    property real endingSingle: cell.widest
+    property real outcomeNeed: cell.need
+    property real outcomeSingle: cell.widest
     property real experimentNeed: experimentLabel.implicitWidth + (analysis ? markWidth : 0)
     // The parameters keep at least their header word, and a little more so that they never vanish.
     readonly property real parametersFloor: !parametersOn ? 0 : showProject ? parametersMinWidth : Math.max(parametersMinWidth, Theme.space7 * 2)
@@ -124,7 +124,7 @@ AppRow {
 
     // What the columns that stay ask for at least (gaps apart; the date's own gap counted at its widest).
     function leastOf(whenW, pointsIn, projectIn, experimentW) {
-        return whenW + whenPad + nameLeast + sampleWidth + (pointsIn ? pointsWidth : 0) + durationWidth + endingSingle
+        return whenW + whenPad + nameLeast + sampleWidth + (pointsIn ? pointsWidth : 0) + durationWidth + outcomeSingle
             + experimentW + (projectIn ? projectMinWidth : 0)
     }
     // Gaps between columns shown (the Parameters spot counts, filled or not).
@@ -165,9 +165,9 @@ AppRow {
     // Left once the fixed columns, the gaps, the parameters' least and every column's least are paid.
     readonly property real spare: Math.max(0, fixedRoom - whenWidth - whenMargin - nameLeast - sampleWidth
         - (pointsOn ? pointsWidth : 0) - durationWidth - columnGap * gapCount - parametersFloor - projectLeast
-        - endingSingle - experimentFloor)
+        - outcomeSingle - experimentFloor)
     // The name and the project share what lies above their least (each up to its widest, the name up to
-    // `nameCap`; one that does not want its half leaves it to the other); then the ending and the
+    // `nameCap`; one that does not want its half leaves it to the other); then the outcome and the
     // experiment share the rest, the parameters getting what remains.
     readonly property real nameMore: Math.max(0, Math.min(nameNeed, nameCap) - nameLeast)
     readonly property real projectMore: hasProject ? Math.max(0, projectWidth - projectMinWidth) : 0
@@ -175,17 +175,17 @@ AppRow {
     readonly property real nameColumn: Math.ceil(nameLeast + nameExtra)
     readonly property real projectExtra: Math.min(projectMore, Math.max(0, spare - nameExtra))
     readonly property real projectColumn: hasProject ? Math.ceil(projectMinWidth + projectExtra) : 0
-    // What the ending and the experiment share (their least included).
-    readonly property real room: spare - nameExtra - projectExtra + endingSingle + experimentFloor
-    readonly property real endingColumn: Math.ceil(Math.max(endingSingle,
-        Math.min(endingNeed, room * endingShare, room - experimentFloor)))
-    readonly property real endingShare: 0.5
+    // What the outcome and the experiment share (their least included).
+    readonly property real room: spare - nameExtra - projectExtra + outcomeSingle + experimentFloor
+    readonly property real outcomeColumn: Math.ceil(Math.max(outcomeSingle,
+        Math.min(outcomeNeed, room * outcomeShare, room - experimentFloor)))
+    readonly property real outcomeShare: 0.5
     readonly property real experimentColumn: !experimentOn ? 0
-        : Math.ceil(Math.max(experimentFloor, Math.min(experimentNeed, room - endingColumn)))
+        : Math.ceil(Math.max(experimentFloor, Math.min(experimentNeed, room - outcomeColumn)))
     // The least width of the two columns that share the rest: the header sets them to its words.
     property int experimentMinWidth: 0
     property int parametersMinWidth: 0
-    readonly property var wordsOf: [whenLong !== "" ? whenLong : when, experiment, showProject ? projectName : "", runName, sample, parameters, points, duration, endingText]
+    readonly property var wordsOf: [whenLong !== "" ? whenLong : when, experiment, showProject ? projectName : "", runName, sample, parameters, points, duration, outcomeText]
         .concat(tags.map(tag => tag.text)).filter(word => word !== "")
 
     implicitHeight: Math.max(Theme.controlHeightLarge, cell.implicitHeight + Theme.space2 * 2)
@@ -369,33 +369,33 @@ AppRow {
         Item {
             id: cell
 
-            objectName: "ending"
+            objectName: "outcome"
             readonly property real need: tagsFlow.need
             readonly property real widest: tagsFlow.widest
             implicitHeight: Math.max(Theme.tagHeight, tagsFlow.implicitHeight)
-            Layout.preferredWidth: root.endingColumn
-            Layout.maximumWidth: root.endingColumn
+            Layout.preferredWidth: root.outcomeColumn
+            Layout.maximumWidth: root.outcomeColumn
             Layout.alignment: Qt.AlignVCenter
 
             // The tags in a line; those that do not fit wrap under (a tag is never cut).
-            Ending {
+            Outcome {
                 id: tagsFlow
 
                 width: parent.width
-                ending: root.ending
-                endingText: root.endingText
+                outcome: root.outcome
+                outcomeText: root.outcomeText
                 tags: root.tags
             }
         }
     }
 
-    // The ending and the tags after it. `need` is their width in one line; a `probe` is one the screen
+    // The outcome and the tags after it. `need` is their width in one line; a `probe` is one the screen
     // measures (not a row's own: no object name).
-    component Ending: Flow {
+    component Outcome: Flow {
         id: line
 
-        property string ending
-        property string endingText
+        property string outcome
+        property string outcomeText
         property var tags: []
         property bool probe: false
         readonly property real need: {
@@ -425,7 +425,7 @@ AppRow {
         spacing: Theme.space2
 
         Row {
-            visible: line.ending === "done"
+            visible: line.outcome === "done"
             spacing: Theme.space1
             height: Theme.tagHeight
 
@@ -437,7 +437,7 @@ AppRow {
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: line.endingText
+                text: line.outcomeText
                 color: Theme.success
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.textBody
@@ -445,10 +445,10 @@ AppRow {
             }
         }
         AppTag {
-            objectName: line.probe ? "" : "endingTag"
-            visible: line.ending !== "done" && line.ending !== ""
-            text: line.endingText
-            tone: line.ending === "stopped" || line.ending === "interrupted" ? "warning" : "danger"
+            objectName: line.probe ? "" : "outcomeTag"
+            visible: line.outcome !== "done" && line.outcome !== ""
+            text: line.outcomeText
+            tone: line.outcome === "stopped" || line.outcome === "interrupted" ? "warning" : "danger"
         }
         Repeater {
             model: line.tags

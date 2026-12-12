@@ -87,7 +87,7 @@ def test_the_readings_of_a_real_run_reach_the_view(make_rig, tmp_path, borrow):
     assert rig.view().lent
     assert runner.stop()
     result = runner.wait(WAIT)
-    assert result.state is RunState.ABORTED and result.safe
+    assert result.state is RunState.STOPPED and result.safe
     rig.wait_until(  # the last notice, after safe: everything at zero
         lambda v: rig.role("gate").output == 0.0 and rig.role("drain").output == 0.0,
         what="the outputs back at zero in the view",
@@ -136,9 +136,9 @@ def end_experiment_killed(rig, tmp_path, runner, token_):
     "ending, state",
     [
         (end_done, RunState.DONE),
-        (end_stop, RunState.ABORTED),
+        (end_stop, RunState.STOPPED),
         (end_error, RunState.FAILED),
-        (end_close, RunState.ABORTED),
+        (end_close, RunState.STOPPED),
         pytest.param(end_experiment_killed, RunState.FAILED, marks=linux_only),
         pytest.param(end_driver_killed, RunState.FAILED, marks=linux_only),
     ],

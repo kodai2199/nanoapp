@@ -170,7 +170,7 @@ class Run:
             ...     run.log("never reached")
             >>> result = testing.start(spin, stop_after=1).wait()
             >>> result.state, result.log
-            ('aborted', [])
+            ('stopped', [])
         """
         self._control.checkpoint()
 

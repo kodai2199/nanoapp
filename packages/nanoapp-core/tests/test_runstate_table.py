@@ -240,7 +240,7 @@ def pool(rng: random.Random, machine: Machine, serial: int) -> rs.Event:
         lambda: rs.Wait(rng.choice(list(rs.Cond)), TICKET),
         lambda: rs.WorkerReportedEnd(
             run,
-            rng.choice(["done", "aborted", "failed", "odd"]),
+            rng.choice(["done", "stopped", "failed", "odd"]),
             None,
             None,
             rng.random() < 0.9,
@@ -252,7 +252,7 @@ def pool(rng: random.Random, machine: Machine, serial: int) -> rs.Event:
             run, rng.choice(["points", "progress", "folder", "layout"]), (1, 2)
         ),
         lambda: rs.BodyEnded(
-            run, rng.choice(["done", "aborted", "failed", "crashed"]), None, TICKET
+            run, rng.choice(["done", "stopped", "failed", "crashed"]), None, TICKET
         ),
         lambda: rs.MadeSafe(run, rng.choice([(), ("smu: output on",)]), TICKET),
         lambda: rs.RecordClosed(run, steps=rng.choice([(), rs.RELEASE_STEPS])),
@@ -493,13 +493,13 @@ def test_stop_with_the_worker_up_but_start_not_returned_arms_the_grace_once():
     assert machine.slot.phase is Phase.STOPPING
 
 
-def test_stop_once_points_flow_ends_aborted():
-    """Phase "first_point": a running experiment, stopped, ends "aborted"."""
+def test_stop_once_points_flow_ends_stopped():
+    """Phase "first_point": a running experiment, stopped, ends "stopped"."""
     machine, _ = apply(in_phase(Phase.RUNNING), rs.Observed("r1", "points", 1))
     machine, _ = stop(machine)
-    machine, effects = apply(machine, rs.BodyEnded("r1", "aborted"), rs.MadeSafe("r1"))
+    machine, effects = apply(machine, rs.BodyEnded("r1", "stopped"), rs.MadeSafe("r1"))
     final = [e.payload for e in effects if isinstance(e, rs.Notify)][-1]
-    assert final.new is RunState.ABORTED and final.safe is True
+    assert final.new is RunState.STOPPED and final.safe is True
 
 
 def test_stop_while_made_safe_changes_nothing_and_the_run_ends_as_it_was_ending():

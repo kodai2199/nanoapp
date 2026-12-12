@@ -265,7 +265,7 @@ def test_run_names_the_authors_file_and_line_when_the_experiment_fails(env, tmp_
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C is a signal here")
-def test_run_stopped_with_ctrl_c_ends_aborted_at_zero_volts(env, tmp_path):
+def test_run_stopped_with_ctrl_c_ends_stopped_at_zero_volts(env, tmp_path):
     path = write_bench(tmp_path, limits=SLOW)
     proc = spawn(
         env,
@@ -449,7 +449,7 @@ LONG_SWEEP = ["scenarios:scenarios:sweep", "--set", "stop=30", "--set", "step=1"
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Ctrl+C is a signal here")
 @pytest.mark.parametrize("where", ["ensure", "started", "twice"])
-def test_a_ctrl_c_while_the_run_starts_ends_aborted_at_zero_volts(env, tmp_path, where):
+def test_a_ctrl_c_while_the_run_starts_ends_stopped_at_zero_volts(env, tmp_path, where):
     proc = child(env, tmp_path, EARLY_CTRL_C, where, *LONG_SWEEP)
     out, err = finish(proc)
     assert proc.returncode == 130, err
@@ -700,10 +700,10 @@ def test_the_example_bench_runs_the_transfer_curve(env):
     [
         (RunState.DONE, True, 0),
         (RunState.FAILED, True, 1),
-        (RunState.ABORTED, True, 130),
+        (RunState.STOPPED, True, 130),
         (RunState.DONE, False, 3),
         (RunState.FAILED, False, 3),
-        (RunState.ABORTED, False, 3),
+        (RunState.STOPPED, False, 3),
     ],
 )
 def test_the_exit_code_follows_how_the_run_ended(capsys, state, safe, expected):

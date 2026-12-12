@@ -104,19 +104,19 @@ UNSTARTED = ("before_folder", "folder_made")
 
 
 def assert_unstarted(runner, phase, calls=()):
-    """start() raised StoppedBeforeStart: nothing began; the folder says "aborted"."""
+    """start() raised StoppedBeforeStart: nothing began; the folder says "stopped"."""
     assert list(calls) == []  # no instrument was asked anything
     assert runner._starting is False and runner.stop() is False
-    # the record is made whenever the Stop came while start() ran: it is then closed aborted
+    # the record is made whenever the Stop came while start() ran: it is then closed stopped
     folder = runner.run_folder()
     assert folder is not None, phase
-    assert read_record(folder).raw["state"] == "aborted"
+    assert read_record(folder).raw["state"] == "stopped"
     assert not table.open_run(folder).interrupted_now
 
 
 def assert_ended_cleanly(result, fired):
     assert fired, "the phase was never reached"
-    assert result.state in (RunState.ABORTED, RunState.DONE), result
+    assert result.state in (RunState.STOPPED, RunState.DONE), result
     assert result.error is None, result.error
     assert result.safe and not result.not_safe
     assert result.folder is not None
@@ -153,7 +153,7 @@ def test_a_stop_at_every_phase_ends_an_experiment(make, tmp_path, monkeypatch, p
 
     assert_ended_cleanly(result, fired)
     if phase != "making_safe":
-        assert result.state is RunState.ABORTED
+        assert result.state is RunState.STOPPED
     assert rig.states()[-1] == result.state.value
     assert filemeter.last(tmp_path / "m") in (ZERO, None)
     # whatever began is made safe once and ended once; nothing is touched before it began
@@ -183,7 +183,7 @@ def test_a_stop_at_every_phase_ends_an_analysis(rig, runs, monkeypatch, phase):
 
     assert_ended_cleanly(result, fired)
     if phase != "making_safe":
-        assert result.state is RunState.ABORTED
+        assert result.state is RunState.STOPPED
     assert r.runner.stop() is False
     assert r.runner._starting is False
     # the fixture checks that no worker process is left

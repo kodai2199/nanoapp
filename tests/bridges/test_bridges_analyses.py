@@ -373,7 +373,7 @@ def test_a_stop_asked_while_the_runs_are_read_is_not_lost(
     lab.bridge.stop()  # the runner has no run yet: the first stop finds nothing
     go.set()
     folder, state, _ = lab.wait_finished()
-    assert state == "aborted" and read_record(Path(folder)).raw["state"] == "aborted"
+    assert state == "stopped" and read_record(Path(folder)).raw["state"] == "stopped"
 
 
 def _first_point(lab: Lab) -> bool:
@@ -405,8 +405,8 @@ def test_a_stop_once_the_record_exists_but_before_the_run_goes_ends_it_as_stoppe
     until(lambda: lab.finished or lab.refused, 30, "the end")
     assert not lab.refused, lab.refused
     folder, state, error = lab.finished[0]
-    assert state == "aborted" and error == ""
-    assert read_record(Path(folder)).raw["state"] == "aborted"
+    assert state == "stopped" and error == ""
+    assert read_record(Path(folder)).raw["state"] == "stopped"
     until(lambda: not lab.bridge.running, what="the end")
     lab.bridge.start(MEAN, [one], {}, MAPPING)  # the bridge is free again
     assert lab.wait_finished(2)[1] == "done"
@@ -422,7 +422,7 @@ def test_one_analysis_runs_at_a_time_and_stop_ends_it_as_stopped(lab: Lab) -> No
     until(lambda: _first_point(lab), what="the analysis going")
     lab.bridge.stop()
     folder, state, _ = lab.wait_finished()
-    assert state == "aborted" and read_record(Path(folder)).raw["state"] == "aborted"
+    assert state == "stopped" and read_record(Path(folder)).raw["state"] == "stopped"
 
 
 def test_a_crashing_analysis_ends_failed_with_a_record_and_a_reason(lab: Lab) -> None:
@@ -446,7 +446,7 @@ def test_the_links_follow_a_rename_and_say_trashed_or_not_found(
     result, _, _ = lab.wait_finished()
     found = lab.bridge.analysesOf(one)
     assert [row["folder"] for row in found] == [result]
-    assert found[0]["analysis"] == "Mean current" and found[0]["ending"] == "done"
+    assert found[0]["analysis"] == "Mean current" and found[0]["outcome"] == "done"
     assert [row["folder"] for row in lab.bridge.analysesOf(two)] == [result]
     assert lab.bridge.analysesOf(result) == []
     inputs = lab.bridge.inputsOf(result)

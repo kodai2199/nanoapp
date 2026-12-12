@@ -48,7 +48,7 @@ def test_an_opened_run_tells_what_the_record_and_the_table_hold(rig) -> None:
         "sample": "chip 4",
         "notes": "warm sample",
         "when": stamp(0),
-        "ending": "done",
+        "outcome": "done",
         "tags": [],
         "points": 5,
         "duration": "01:04",
@@ -187,7 +187,7 @@ def test_an_error_has_a_sentence_and_details_with_the_last_log_lines(rig) -> Non
         ),
     )
     opened = project.runs.opened
-    assert opened["ending"] == "failed" and opened["safe"] is False
+    assert opened["outcome"] == "failed" and opened["safe"] is False
     assert opened["error"] == "The experiment raised ZeroDivisionError"
     assert opened["notSafe"] == ["m: could not be made safe"] and opened["tags"] == [
         "not-safe"
@@ -326,18 +326,18 @@ def test_an_interrupted_run_is_completed_when_opened_and_says_so(rig) -> None:
     project = rig()
     folder = project.real("cut", state="running", points=3, ended=None)
     project.reload()
-    assert project.runs.rows[0]["ending"] == "interrupted"
+    assert project.runs.rows[0]["outcome"] == "interrupted"
     assert read_json(folder / "run.json")["state"] == "running"
     assert project.open(folder) == []
     opened = project.runs.opened
-    assert opened["interrupted"] is True and opened["ending"] == "interrupted"
+    assert opened["interrupted"] is True and opened["outcome"] == "interrupted"
     assert opened["points"] == 3 and project.runs.plots[0]["feed"].count == 3
     assert read_json(folder / "run.json")["state"] == "interrupted"
     until(
         lambda: not project.runs.loading and project.runs.rows[0]["points"] == 3,
         what="its row",
     )
-    assert project.runs.rows[0]["ending"] == "interrupted"
+    assert project.runs.rows[0]["outcome"] == "interrupted"
 
 
 def test_a_run_that_is_going_is_opened_as_it_is(rig) -> None:
@@ -345,10 +345,10 @@ def test_a_run_that_is_going_is_opened_as_it_is(rig) -> None:
     folder = project.real("going", state="running", points=2, ended=None)
     project.active.add(folder)
     project.reload()
-    assert project.runs.rows[0]["ending"] == "running"
+    assert project.runs.rows[0]["outcome"] == "running"
     assert project.open(folder) == []
     assert (
-        project.runs.opened["ending"] == "running"
+        project.runs.opened["outcome"] == "running"
         and project.runs.opened["interrupted"] is False
     )
     assert read_json(folder / "run.json")["state"] == "running"  # nothing was completed

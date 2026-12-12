@@ -30,7 +30,7 @@ def write(bridges: Set, folder: str, **fields: Any) -> None:
     path = project / folder
     path.mkdir(parents=True, exist_ok=True)
     record = {
-        "format": 3,
+        "format": 4,
         "source": {"bench": {}},
         "run": folder,
         "started": "2026-05-01T10:00:00+02:00",

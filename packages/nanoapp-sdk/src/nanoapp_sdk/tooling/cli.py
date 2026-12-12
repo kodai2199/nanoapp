@@ -454,7 +454,7 @@ def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> in
                 )
 
     count = len(result.points)
-    if result.state == "aborted":
+    if result.state == "stopped":
         print(
             f"stopped: {count} points"
             + ("" if runs else "; the instruments are at their safe state"),

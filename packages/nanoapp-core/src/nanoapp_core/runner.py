@@ -809,7 +809,7 @@ class Runner:
         the experiment accepted it never started: no `safe` (but for an instrument it
         routed a call to), only `run.end`, and `RunResult.started` is False. A start that fails that way
         raises with the run's result (`Refused.run_result`); one that is stopped by a
-        KeyboardInterrupt returns the id and the run ends "aborted". `stop()` from another
+        KeyboardInterrupt returns the id and the run ends "stopped". `stop()` from another
         thread during the checks ends the start with `StoppedBeforeStart`.
 
         A KeyboardInterrupt that lands inside this method is handled on a best-effort basis:
@@ -1318,12 +1318,12 @@ class Runner:
             error.__suppress_context__ = True
         if pending is not None and pending.armed():
             if interrupted:
-                self._claim(pending, "aborted", None)
+                self._claim(pending, "stopped", None)
                 self._start_over(False, ctx)
                 self._note_held(pending, ctx)
                 return pending.id
             reason = _reason(error, known) or str(exc) or type(exc).__name__
-            self._claim(pending, "aborted" if stopped else "failed", reason)
+            self._claim(pending, "stopped" if stopped else "failed", reason)
             if pending.finished.wait(_SETTLE_WAIT):
                 self._start_over(True, ctx)
                 self._note_held(pending, ctx)  # the instruments are safe: Ctrl+C spent
@@ -1338,7 +1338,7 @@ class Runner:
             reason = _reason(error, known) or str(exc) or type(exc).__name__
         if pending is not None:
             self._abandon(
-                pending, "aborted" if interrupted or stopped else "failed", reason
+                pending, "stopped" if interrupted or stopped else "failed", reason
             )
         self._start_over(True, ctx)
         if ctx.get("again") and not interrupted:
@@ -1720,7 +1720,7 @@ class Runner:
         self._core_line(
             run, "info", f"State: {state}", key="state", args={"state": state}
         )
-        if state not in ("done", "aborted", "failed") or not data.get("error"):
+        if state not in ("done", "stopped", "failed") or not data.get("error"):
             return
         if data["error"] == run.save_error:
             return  # already logged when the write failed
@@ -2015,7 +2015,7 @@ class Runner:
         detail = error if isinstance(error, Mapping) else None
         if started is False:  # the worker says it never got as far as starting
             run.never_started = True
-        if state not in ("done", "aborted", "failed"):
+        if state not in ("done", "stopped", "failed"):
             state = "failed"
             detail = {
                 "type": "ProtocolError",
@@ -2035,7 +2035,7 @@ class Runner:
         """A start that did not complete, once an instrument may have begun: the model claims
         the ending (the experiment is killed before the instruments are made safe).
         Safe to call again, and again after an interrupt: the model claims once."""
-        kind = "stopped" if outcome == "aborted" else "failed"
+        kind = "stopped" if outcome == "stopped" else "failed"
         self._actor.send(StartFailed(run.id, kind, reason, True))  # type: ignore[arg-type]
 
     def _release(self, run: _Run) -> None:
@@ -2295,8 +2295,8 @@ class Runner:
         return self._recover(run, name)
 
     def _ends_failed(self, run: _Run) -> bool:
-        """Whether `run` ends failed: FAILED until its body ended DONE or ABORTED (a run the
-        user stopped stays ABORTED even if the process then crashed), and always when an
+        """Whether `run` ends failed: FAILED until its body ended DONE or STOPPED (a run the
+        user stopped stays STOPPED even if the process then crashed), and always when an
         instrument was lost."""
         status = self._actor.snapshot().slot.run
         if status is None or status.id != run.id:
@@ -2305,7 +2305,7 @@ class Runner:
             return True
         if status.lost:  # the machine ends a run with a lost instrument FAILED
             return True
-        return status.outcome not in (RunState.DONE, RunState.ABORTED)
+        return status.outcome not in (RunState.DONE, RunState.STOPPED)
 
     def _ask_safe(self, run: _Run, name: str) -> list[str]:
         """One `safe` call; the texts of the roles that did not reach it."""

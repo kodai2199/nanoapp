@@ -34,7 +34,7 @@ from nanoapp.bridges.base import Bridge, action, one_line, refuse, state
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.experiments import _plain
 from nanoapp.bridges.run.fields import _groups, _parameter, _text, _typed
-from nanoapp.bridges.runs.common import ENDINGS
+from nanoapp.bridges.runs.common import outcome_of
 from nanoapp.bridges.runs.wording import _local
 from nanoapp.bridges.shell import Shell
 
@@ -139,11 +139,11 @@ def _work(
             )
         except StoppedBeforeStart:
             # The Stop came once the run's folder was made: the core closed its record as
-            # aborted, so it ends as a run does (with its folder), not as a refusal.
+            # stopped, so it ends as a run does (with its folder), not as a refusal.
             folder = runner.run_folder()
             if folder is None:
                 raise
-            return str(folder), "aborted", ""
+            return str(folder), "stopped", ""
         if stopped.is_set():  # asked while the runs were read: the runner has one now
             runner.stop()
         result = None
@@ -535,7 +535,7 @@ class Analyses(Bridge):
                 "name": found.name,
                 "analysis": in_language(found.experiment, language),
                 "when": _local(found.started),
-                "ending": ENDINGS.get(found.state, "failed"),
+                "outcome": outcome_of(found.state),
             }
             for found in analyses.analyses_of(runId, within=self._user_folder())
         ]

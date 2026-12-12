@@ -115,8 +115,8 @@ def test_a_real_run_going_is_shown_read_only_by_runs_and_ends_done(
     assert (folder / "run.json").read_bytes() == record
     run_set.run.stop()
     until(lambda: ended, timeout=60, what="the ending")
-    assert ended == ["aborted"]
-    assert read_json(folder / "run.json")["state"] == "aborted"
+    assert ended == ["stopped"]
+    assert read_json(folder / "run.json")["state"] == "stopped"
     assert run_set.base.context.active_runs() == []
     run_set.base.shell.leaveProject()
     until(lambda: not run_set.base.bench.active, what="left")

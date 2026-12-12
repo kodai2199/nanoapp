@@ -71,7 +71,7 @@ def seen(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, list[Any]
 
 # 1. the result line
 
-ENDINGS = {
+OUTCOMES = {
     "done": (
         "Done",
         "Done",
@@ -100,18 +100,18 @@ ENDINGS = {
 }
 
 
-@pytest.mark.parametrize("state", list(ENDINGS))
+@pytest.mark.parametrize("state", list(OUTCOMES))
 def test_the_result_line_and_the_tag_say_how_the_run_ended(
     experiments_screen: Make, state: str
 ) -> None:
-    tag, words, rest = ENDINGS[state]
+    tag, words, rest = OUTCOMES[state]
     page = open_run(experiments_screen, state)
     assert page.says("header.stateTag") == tag
     assert verdict(page) == words
     assert detail(page) == rest.removeprefix("· ")
 
 
-@pytest.mark.parametrize("state", list(ENDINGS))
+@pytest.mark.parametrize("state", list(OUTCOMES))
 def test_the_form_unlocks_and_the_plot_stays_when_the_run_is_over(
     experiments_screen: Make, state: str
 ) -> None:

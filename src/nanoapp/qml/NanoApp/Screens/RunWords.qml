@@ -2,10 +2,10 @@ pragma Singleton
 import QtQuick
 import NanoApp.Bridge
 
-// The words of the runs: what the Runs bridge says in codes (an ending, a tag, a refusal), as the words people
+// The words of the runs: what the Runs bridge says in codes (an outcome, a tag, a refusal), as the words people
 // read. One word per state, wherever it is shown. `logText` words a core log line from its key.
 QtObject {
-    function ending(code) {
+    function outcomeText(code) {
         switch (code) {
         case "done":
             return qsTr("Done")
@@ -23,8 +23,8 @@ QtObject {
     }
 
     // The tag of a run that ended with an output still live: "Failed · NOT safe".
-    function endingNotSafe(code) {
-        return qsTr("%1 · NOT safe").arg(ending(code))
+    function outcomeNotSafe(code) {
+        return qsTr("%1 · NOT safe").arg(outcomeText(code))
     }
 
     // A run that goes, in one word: what the header's tag and the status line say (the bridge's `state`).
@@ -45,9 +45,9 @@ QtObject {
         }
     }
 
-    // The ending a run's last `state` says (the core's "aborted" is "stopped"): what `ending` takes.
+    // The outcome a run's last `state` says: "" while the run is not over.
     function outcome(state) {
-        return state === "done" ? "done" : state === "aborted" ? "stopped" : state === "failed" ? "failed" : ""  // lint-ok: codes, not shown
+        return ["done", "stopped", "failed"].includes(state) ? state : ""  // lint-ok: codes, not shown
     }
 
     // What the window title starts with while a run or the queue goes ("" otherwise): the queue holds,
@@ -98,7 +98,7 @@ QtObject {
         return qsTr("saved as %1").arg(text)
     }
 
-    // What an ending says of the outputs: they are at zero, are not, or nobody wrote it down.
+    // What an outcome says of the outputs: they are at zero, are not, or nobody wrote it down.
     function outputsText(safe) {
         return safe === true ? qsTr("outputs at zero") : safe === false ? qsTr("NOT safe") : qsTr("safety not recorded")
     }
@@ -115,13 +115,13 @@ QtObject {
         return code === "running" || code === "starting" ? "accent" : "warning"  // lint-ok: a name or a tone code, not shown
     }
 
-    // The tone of the tag that carries an ending (AppRunRow and AppResultLine pick their own from the code).
-    function endingTone(code) {
+    // The tone of the tag that carries an outcome (AppRunRow and AppResultLine pick their own from the code).
+    function outcomeTone(code) {
         return code === "done" ? "success" : code === "stopped" || code === "interrupted" ? "warning"  // lint-ok: a name or a tone code, not shown
             : code === "running" ? "accent" : "danger"  // lint-ok: a name or a tone code, not shown
     }
 
-    // The tone AppResultLine draws an ending in.
+    // The tone AppResultLine draws an outcome in.
     function resultTone(code) {
         return code === "done" ? "done" : code === "failed" ? "failed" : "stopped"  // lint-ok: a name or a tone code, not shown
     }
@@ -144,13 +144,13 @@ QtObject {
     }
 
     // The tags of a row or of an opened run, as AppRunRow takes them: NOT safe first, a run that is going
-    // as a tag of its own (its ending has no word yet); `state` is `Run.state`: a paused run says "Paused".
+    // as a tag of its own (its outcome has no word yet); `state` is `Run.state`: a paused run says "Paused".
     function tags(item, state) {
         const found = []
         for (const code of item.tags)
             found.push({ text: tag(code), tone: tagTone(code) })
-        if (item.ending === "running")
-            found.push({ text: state === "paused" ? going("paused") : ending("running"), tone: "accent" })  // lint-ok: a name or a tone code, not shown
+        if (item.outcome === "running")
+            found.push({ text: state === "paused" ? going("paused") : outcomeText("running"), tone: "accent" })  // lint-ok: a name or a tone code, not shown
         return found
     }
 
@@ -381,7 +381,7 @@ QtObject {
         const facts = args ?? {}
         switch (key ?? "") {
         case "state": {
-            const word = ending(outcome(facts.state)) || going(facts.state)
+            const word = outcomeText(outcome(facts.state)) || going(facts.state)
             return word !== "" ? qsTr("State: %1").arg(word.charAt(0).toLowerCase() + word.slice(1)) : text
         }
         case "outputs-zeroed":

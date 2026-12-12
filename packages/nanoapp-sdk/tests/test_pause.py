@@ -89,7 +89,7 @@ def test_stop_works_while_paused():
     meter, handle = held_at_three()
     handle.stop()
     result = handle.wait(timeout=LONG)
-    assert result.state == "aborted"
+    assert result.state == "stopped"
     assert len(result.points) == 2
     assert meter.volts["a"] == 0.0
 
@@ -157,7 +157,7 @@ def test_stop_cuts_a_wait_short():
     wait_for(lambda: len(handle.points) == 1)
     handle.stop()
     result = handle.wait(timeout=LONG)
-    assert result.state == "aborted"
+    assert result.state == "stopped"
     assert result.points == [{"n": 0}]
 
 
@@ -172,7 +172,7 @@ def test_stop_acts_in_the_middle_of_a_walk():
     handle.stop()
     meter.go.set()
     result = handle.wait(timeout=LONG)
-    assert result.state == "aborted"
+    assert result.state == "stopped"
     assert max(meter.sent_to("a")) == 3.0  # the walk went no further
     assert meter.sent_to("a")[-4:] == [3.0, 2.0, 1.0, 0.0]  # and came back in steps
 

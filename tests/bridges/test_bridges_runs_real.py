@@ -84,7 +84,9 @@ def test_a_run_the_core_made_is_listed_and_opened_with_its_table_plots_and_log(
     project.reload()
     (row,) = project.runs.rows
     assert (
-        row["ending"] == "done" and row["points"] == 3 and row["experiment"] == "Tagged"
+        row["outcome"] == "done"
+        and row["points"] == 3
+        and row["experiment"] == "Tagged"
     )
     assert (
         row["name"] == "S12" and row["sample"] == "chip 4" and row["notes"] == "first"
@@ -104,7 +106,7 @@ def test_a_run_the_core_made_is_listed_and_opened_with_its_table_plots_and_log(
     assert project.open(folder) == []
     opened = project.runs.opened
     assert (
-        opened["ending"] == "done" and opened["points"] == 3 and opened["safe"] is True
+        opened["outcome"] == "done" and opened["points"] == 3 and opened["safe"] is True
     )
     assert opened["title"] == "Tagged" and opened["notes"] == "first\nsecond"
     assert [p["name"] for p in opened["parameters"]] == [

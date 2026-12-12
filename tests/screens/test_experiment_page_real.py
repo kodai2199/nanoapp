@@ -168,7 +168,7 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
 
     # Ctrl+. stops it
     keys.ctrl(Qt.Key.Key_Period)
-    keys.wait(lambda: run.state == "aborted" and not run.busy, "Stopped")
+    keys.wait(lambda: run.state == "stopped" and not run.busy, "Stopped")
     keys.wait(lambda: keys.said("header.stateTag") == "Stopped", "Stopped on the page")
     detail = keys.said("plotCard.runResult.detailLabel")
     assert (

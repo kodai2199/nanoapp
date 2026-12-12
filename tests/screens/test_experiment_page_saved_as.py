@@ -85,7 +85,7 @@ def test_saved_as_is_the_runs_folder_from_start_to_after_the_end(
     assert seen == {name} and changes == []
 
     run.stop()
-    keys.wait(lambda: run.state == "aborted" and not run.busy, "Stopped", SLOW)
+    keys.wait(lambda: run.state == "stopped" and not run.busy, "Stopped", SLOW)
     keys.wait(lambda: keys.said("header.stateTag") == "Stopped", "Stopped on page")
     shown.settle()
     assert keys.said("details.runFolder") == name and changes == []
@@ -173,6 +173,6 @@ def test_the_form_never_promises_a_time_the_start_then_does_not_keep(
     assert keys.said("details.runFolder") == folder.name
 
     run.stop()
-    keys.wait(lambda: run.state == "aborted" and not run.busy, "Stopped", SLOW)
+    keys.wait(lambda: run.state == "stopped" and not run.busy, "Stopped", SLOW)
     shown.bridges.shell.leaveProject()
     until(lambda: not bench.active, what="left")

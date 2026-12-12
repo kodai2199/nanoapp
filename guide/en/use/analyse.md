@@ -66,7 +66,7 @@ Its page is any run's (see [Open a run](runs.md#open)): plots, table, **Log**{.u
 muted, tagged **In the trash**{.ui} or **Not found**{.ui}. The runs it read show **Analyses of this run**{.ui}: the newest five
 as links, then `and 3 more`.
 
-If the analysis fails or is stopped, the result is kept with that ending (**Failed**{.ui} or **Stopped**{.ui}) and the log
+If the analysis fails or is stopped, the result is kept with that outcome (**Failed**{.ui} or **Stopped**{.ui}) and the log
 says why, and the form quotes the plugin's own words apart.
 
 ## Compare runs {#compare}

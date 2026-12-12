@@ -10,7 +10,7 @@ QtObject {
 
     required property var win
 
-    readonly property bool runsOpened: Shell.section === "runs" && Runs.opened.folder !== undefined && Runs.opened.ending !== "running"
+    readonly property bool runsOpened: Shell.section === "runs" && Runs.opened.folder !== undefined && Runs.opened.outcome !== "running"
 
     // Commands of a run and the queue, only while they can act (the finder lists them as they are).
     readonly property var runCommands: {

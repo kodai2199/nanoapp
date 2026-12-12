@@ -21,7 +21,7 @@ from nanoapp.bridges.run.plots import RunPlots
 
 log = logging.getLogger("nanoapp.run")
 
-FINAL = ("done", "aborted", "failed")
+FINAL = ("done", "stopped", "failed")
 
 
 def _reason_code(error: object) -> dict[str, Any]:
@@ -452,5 +452,5 @@ class RunView:
         self.tick_timer.stop()
         self._check.fail()
         self._publish(busy=False, locked=False)
-        if self._get("state") not in ("idle", "done", "aborted", "failed"):
+        if self._get("state") not in ("idle", "done", "stopped", "failed"):
             self._publish(state="idle")

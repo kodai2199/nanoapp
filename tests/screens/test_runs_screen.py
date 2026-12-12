@@ -27,7 +27,7 @@ pytest_plugins = (
 def mixed(project: Path) -> None:
     """Seven runs, the oldest `a-done`, the newest `g-nolimits` (so the list reads g .. a)."""
     quick_run(project / "a-done", started=stamp(0), name="S1")
-    quick_run(project / "b-stopped", started=stamp(5), state="aborted", name="S2")
+    quick_run(project / "b-stopped", started=stamp(5), state="stopped", name="S2")
     quick_run(
         project / "c-failed", started=stamp(10), state="failed", error="boom", name="S3"
     )
@@ -50,8 +50,8 @@ def row_texts(screen: RunsScreen) -> list[dict]:
         found.append(
             {
                 "name": row.property("runName"),
-                "ending": row.property("ending"),
-                "word": row.property("endingText"),
+                "outcome": row.property("outcome"),
+                "word": row.property("outcomeText"),
                 "tags": [t["text"] for t in row.property("tags").toVariant()],
                 "selected": row.property("selected"),
             }
@@ -605,12 +605,12 @@ def test_the_ending_takes_what_its_tags_need_and_no_tag_is_ever_cut(
                 "sample",
                 "parameters",
                 "points",
-                "ending",
+                "outcome",
             ):
                 xs = {round(scene_x(cell(row, name))) for row in rows}
                 assert len(xs) == 1, (where, name, xs)
             for row in rows:
-                ending = cell(row, "ending")
+                ending = cell(row, "outcome")
                 # no tag is wider than its cell nor outside it: the ones that do not fit wrap under
                 for tag in walk(checked(ending, "the ending")):
                     if tag.objectName() == "" and isinstance(tag.property("tone"), str):
@@ -630,7 +630,7 @@ def test_the_ending_takes_what_its_tags_need_and_no_tag_is_ever_cut(
                 )  # nothing runs out of the window
             # the widest row: ending and both tags are drawn, the ending column is not wider than a share
             widest = rows[-1] if rows[-1].property("tags").toVariant() else rows[0]
-            ending = cell(widest, "ending")
+            ending = cell(widest, "outcome")
             assert ending.width() <= widest.width() * 0.4 + 1, where
             # the experiment is the last to elide: the parameters are at their least first, and from 1120
             # a name of ordinary length is shown in full (only the long one is cut, at its share)
@@ -669,7 +669,7 @@ def test_the_running_runs_chip_says_paused_while_the_run_is_paused(
     screen.settle_list()
 
     def chip() -> list[str]:
-        row = next(r for r in row_texts(screen) if r["ending"] == "")
+        row = next(r for r in row_texts(screen) if r["outcome"] == "")
         return row["tags"]
 
     screen.wait(lambda: chip() == [going], f"the {going!r} chip")

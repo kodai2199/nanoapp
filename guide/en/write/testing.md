@@ -22,7 +22,7 @@ another thread and returns a handle at once; `.wait()` blocks until the run is o
 
 | Field | Holds |
 |---|---|
-| `state` | `"done"`, `"aborted"` (Stop was pressed) or `"failed"` (the code raised). |
+| `state` | `"done"`, `"stopped"` (Stop was pressed) or `"failed"` (the code raised). |
 | `points` | One dictionary per point, keyed by column. |
 | `log`, `progress`, `times` | The `run.log` lines, the last `(done, total)`, the seconds of each point since the start. |
 | `error` | `None`, or after a failure `type`, `message`, `file`, `line` (the innermost line outside the SDK, usually yours) and `traceback`. |
@@ -39,7 +39,7 @@ What `testing.start` takes:
 - `roles={"smu": (meter, "c")}` binds a role to a pair of object and channel name.
 - `limits={...}` sets `max_voltage`, `max_step` and `step_delay` for this run only.
 - `stop_after=5` presses Stop right after the fifth `run.emit`; that point is kept. The run ends at its next
-  checkpoint with state `"aborted"`, even if the fifth `emit` was the last thing it did. With fewer than five
+  checkpoint with state `"stopped"`, even if the fifth `emit` was the last thing it did. With fewer than five
   points Stop is never pressed and the state is `"done"`. `test_stop_leaves_the_output_at_zero` uses it.
 - `runs=[...]` gives an analysis the runs it reads (see [Writing an analysis](analysis.md#test)).
 - `at_end={"smu": "zero"}` sets how the run leaves a role, `"zero"` or `"keep"`; for one item of a list,

@@ -224,7 +224,7 @@ def test_wrong_limits_are_refused_before_anything_is_sent(limits, word):
     ("kwargs", "state"),
     [
         ({}, "done"),
-        ({"stop_after": 1}, "aborted"),
+        ({"stop_after": 1}, "stopped"),
         ({"params": {"fail": True}}, "failed"),
     ],
 )

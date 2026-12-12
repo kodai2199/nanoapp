@@ -38,9 +38,9 @@ def status_entries(page: PageScreen) -> dict[str, str]:
 
 def stopped_not_safe() -> run_fake.Scene:
     return run_fake._ended(  # noqa: SLF001
-        "aborted",
+        "stopped",
         47,
-        run_fake.line(39, "State: aborted"),
+        run_fake.line(39, "State: stopped"),
         elapsed=39.0,
         safe=False,
         not_safe=(run_fake.UNSAFE,),

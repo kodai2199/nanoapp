@@ -1,4 +1,4 @@
-"""Record format 3: the common fields and one source block; any other format is refused (M8 R5)."""
+"""Record format 4: the common fields and one source block; any other format is refused (M8 R5)."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ BENCH = {
 def record2(**fields: object) -> dict:
     """A run.json as the runner writes it."""
     record: dict = {
-        "format": 3,
+        "format": RECORD_FORMAT,
         "run": "r1",
         "name": "S12",
         "sample": "chip 4",
@@ -94,11 +94,11 @@ def snapshot(folder: Path) -> dict[str, bytes]:
 # --- reading -------------------------------------------------------------------
 
 
-def test_a_format_3_record_reads_with_its_bench() -> None:
+def test_a_format_4_record_reads_with_its_bench() -> None:
     data = record2()
     record = read_record(data)
     assert isinstance(record, Record) and record.kind == "experiment"
-    assert RECORD_FORMAT == 3 and record.raw == data
+    assert RECORD_FORMAT == 4 and record.raw == data
     assert record.made_by == data["made_by"]
     assert record.source == BenchSnapshot(
         roles=BENCH["roles"],
@@ -117,10 +117,12 @@ def test_a_format_3_record_reads_with_its_bench() -> None:
     )
 
 
-def test_a_format_3_record_with_a_bench_that_says_little_reads_with_an_empty_bench() -> (
+def test_a_format_4_record_with_a_bench_that_says_little_reads_with_an_empty_bench() -> (
     None
 ):
-    record = read_record({"format": 3, "started": STARTED, "source": {"bench": {}}})
+    record = read_record(
+        {"format": RECORD_FORMAT, "started": STARTED, "source": {"bench": {}}}
+    )
     assert record.kind == "experiment" and record.made_by == {}
     assert record.source == BenchSnapshot()
     assert (record.simulated, record.safe, record.not_safe, record.unlimited) == (
@@ -152,10 +154,10 @@ def test_a_format_3_record_with_a_bench_that_says_little_reads_with_an_empty_ben
         "unknown-key",
     ],
 )
-def test_a_format_3_record_without_one_complete_source_block_is_refused(
+def test_a_format_4_record_without_one_complete_source_block_is_refused(
     source: object,
 ) -> None:
-    data = {"format": 3, "started": STARTED}
+    data = {"format": RECORD_FORMAT, "started": STARTED}
     if source is not None:
         data["source"] = source
     with pytest.raises(RecordFormatError, match="another development version"):
@@ -186,8 +188,8 @@ def test_reading_a_folder_or_a_dict_gives_the_same(tmp_path: Path) -> None:
 # --- other formats are refused ---------------------------------------------------
 
 
-@pytest.mark.parametrize("found", [1, 0, None, "3", True, 4, 99])
-def test_a_record_that_is_not_format_3_is_refused(found: object) -> None:
+@pytest.mark.parametrize("found", [1, 3, 0, None, "4", True, 5, 99])
+def test_a_record_that_is_not_format_4_is_refused(found: object) -> None:
     data = record2()
     if found is None:
         del data["format"]
@@ -211,7 +213,9 @@ def test_a_run_of_another_format_is_not_opened_listed_tidied_or_read_for_values(
     tmp_path: Path,
 ) -> None:
     user = tmp_path / "Giulio"
-    old = put(user / "Graphene", "old", record2(format=1))
+    old = put(
+        user / "Graphene", "old", record2(format=3, state="aborted")
+    )  # as 0.2.0 wrote it
     put(user / "Graphene", "new", record2())
     before = snapshot(old)
     with pytest.raises(RecordFormatError, match="another development version"):
@@ -237,7 +241,7 @@ def test_tidy_keeps_every_value_and_the_format(tmp_path: Path) -> None:
     new = edit_run(folder, name="S12", sample="chip 4", notes="second try", active=())
     assert new == folder  # the name did not change
     after = read_json(folder / RUN_FILE)
-    assert after["format"] == 3 and after["notes"] == "second try"
+    assert after["format"] == 4 and after["notes"] == "second try"
     assert after["source"] == before["source"] and after["made_by"] == before["made_by"]
     for key in ("changes", "notes"):
         before.pop(key, None)
@@ -253,7 +257,7 @@ def test_tidy_renaming_a_run_keeps_the_source_and_who_made_it(tmp_path: Path) ->
     after = read_json(renamed / RUN_FILE)
     assert after["name"] == "renamed"
     assert (after["format"], after["source"], after["made_by"]) == (
-        3,
+        RECORD_FORMAT,
         before["source"],
         before["made_by"],
     )
@@ -295,7 +299,7 @@ def test_listing_an_analysis_record_asks_nothing_of_a_bench(tmp_path: Path) -> N
     )
 
 
-def test_reopening_a_format_3_run_rewrites_nothing(tmp_path: Path) -> None:
+def test_reopening_a_format_4_run_rewrites_nothing(tmp_path: Path) -> None:
     folder = put(tmp_path, "r", record2())
     run_json = (folder / RUN_FILE).read_bytes()
     stored = open_run(folder)
@@ -304,10 +308,10 @@ def test_reopening_a_format_3_run_rewrites_nothing(tmp_path: Path) -> None:
     assert (folder / RUN_FILE).read_bytes() == run_json
 
 
-def test_an_interrupted_run_is_completed_and_stays_format_3(tmp_path: Path) -> None:
+def test_an_interrupted_run_is_completed_and_stays_format_4(tmp_path: Path) -> None:
     folder = put(tmp_path, "r", record2(state="running", ended=None))
     assert open_run(folder).interrupted_now is True
-    assert read_json(folder / RUN_FILE)["format"] == 3
+    assert read_json(folder / RUN_FILE)["format"] == 4
     assert read_record(folder).source.safe is False
 
 

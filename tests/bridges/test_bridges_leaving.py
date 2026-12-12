@@ -73,7 +73,7 @@ class Leave:
 
     def ends(self) -> None:
         """The run ended (stopped)."""
-        self.control.show(busy=False, state="aborted", title=TITLE, started=1.0)
+        self.control.show(busy=False, state="stopped", title=TITLE, started=1.0)
 
     def waiting(self, count: int = 3) -> None:
         self.fake.show(

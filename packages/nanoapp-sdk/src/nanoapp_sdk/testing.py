@@ -50,7 +50,7 @@ def start(
 
     ``handle.wait(timeout=None)`` blocks until the run is over and returns the result, or
     returns None if the run is not over after ``timeout`` seconds: ``testing.start(...).wait()``
-    is a run to its end. The result has ``state`` ("done", "aborted" or "failed"), ``points``
+    is a run to its end. The result has ``state`` ("done", "stopped" or "failed"), ``points``
     (a list of dicts), ``times`` (for each point, its seconds since the run began), ``log``
     (a list of lines), ``progress`` and, on failure, ``error`` with the author's own ``file``
     and ``line``. The experiment's ``check`` runs first: its problems (``result.problems``)

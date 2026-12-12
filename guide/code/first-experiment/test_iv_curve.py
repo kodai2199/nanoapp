@@ -34,7 +34,7 @@ def test_the_curve_of_a_diode_is_small_below_zero_and_steep_above():
 def test_stop_leaves_the_output_at_zero():
     smu = testing.SimSourceMeter()
     result = testing.start(iv_curve, roles={"smu": (smu, "c")}, stop_after=5).wait()
-    assert result.state == "aborted"
+    assert result.state == "stopped"
     assert len(result.points) == 5
     assert smu.voltages["c"] == 0.0
 

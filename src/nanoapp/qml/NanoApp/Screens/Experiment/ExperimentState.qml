@@ -51,7 +51,7 @@ QtObject {
     readonly property bool holdsAfterShown: Queue.on && root.going && Queue.holdAfter
     // One tag: the state of the run, and which run of the queue it is while the queue goes.
     readonly property string stateText: {
-        const state = root.going ? RunWords.going(Run.state) : root.ended ? (root.notSafe ? RunWords.endingNotSafe(root.outcome) : RunWords.ending(root.outcome)) : qsTr("Ready to configure")
+        const state = root.going ? RunWords.going(Run.state) : root.ended ? (root.notSafe ? RunWords.outcomeNotSafe(root.outcome) : RunWords.outcomeText(root.outcome)) : qsTr("Ready to configure")
         return root.mine && (Queue.on || Queue.held.code === "point") && Queue.position > 0 ? qsTr("%1 · %2").arg(state).arg(ExperimentWords.queuePosition(Queue.position, Queue.total)) : state
     }
 }

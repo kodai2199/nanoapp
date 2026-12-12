@@ -88,7 +88,6 @@ AppRow {
         }
         Rectangle {
             id: runningDotMark
-            objectName: "runningDot"
             visible: root.running
             implicitWidth: Theme.stateDotSize
             implicitHeight: Theme.stateDotSize

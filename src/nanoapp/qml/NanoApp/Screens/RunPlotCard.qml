@@ -53,6 +53,7 @@ AppCard {
     readonly property alias exportNoteLine: noteLabel
     readonly property alias exportNoteShow: noteShow
     readonly property alias factRows: factRows
+    readonly property alias factList: factList
     readonly property var chosen: plots[Math.min(currentPlot, plots.length - 1)] ?? null
     readonly property bool isMap: chosen !== null && chosen.kind === "map"
     signal copyDetails

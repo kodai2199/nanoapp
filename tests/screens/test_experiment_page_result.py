@@ -17,7 +17,7 @@ from tools.fakes import run as run_fake
 from nanoapp.bridges import run as run_module
 from tests.bridges_support import until
 from tests.harness.page import go, open_run, PageScreen
-from tests.harness.experiments import ExperimentsScreen, Make
+from tests.harness.experiments import Make
 from tests.screens.test_experiment_page import inside_window, type_over
 
 pytest_plugins = (
@@ -26,24 +26,28 @@ pytest_plugins = (
     "tests.harness.experiments",
 )
 
+NOTES = "details.notesField.field"
+
 
 def verdict(page: PageScreen) -> str:
-    return str(page.screen.one("verdict").property("text"))
+    return str(page.visible("plotCard.runResult.verdictLabel").property("text"))
 
 
 def detail(page: PageScreen) -> str:
     # the separator shows only while the detail sits beside the verdict, so the width decides: without it
-    return str(page.screen.one("detail").property("text")).removeprefix("· ")
+    return str(
+        page.visible("plotCard.runResult.detailLabel").property("text")
+    ).removeprefix("· ")
 
 
 def calls(page: PageScreen, name: str) -> int:
     return len([c for c in page.calls if c[0] == name])
 
 
-def type_in(screen: ExperimentsScreen, name: str, text: str) -> None:
-    screen.focus_on(screen.one(name))
-    screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
-    screen.shown.type(text)
+def type_in(page: PageScreen, path: str, text: str) -> None:
+    page.screen.focus_on(page.visible(path))
+    page.screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    page.screen.shown.type(text)
 
 
 @pytest.fixture
@@ -102,7 +106,7 @@ def test_the_result_line_and_the_tag_say_how_the_run_ended(
 ) -> None:
     tag, words, rest = ENDINGS[state]
     page = open_run(experiments_screen, state)
-    assert page.text("stateTag") == tag
+    assert page.says("header.stateTag") == tag
     assert verdict(page) == words
     assert detail(page) == rest.removeprefix("· ")
 
@@ -112,15 +116,14 @@ def test_the_form_unlocks_and_the_plot_stays_when_the_run_is_over(
     experiments_screen: Make, state: str
 ) -> None:
     page = open_run(experiments_screen, state)
-    screen = page.screen
     assert not page.run.locked and not page.run.busy
     assert all(h.property("enabled") for h in page.inputs())
-    assert screen.one("runNameInput").property("enabled")
-    assert screen.items("startLine") == [] or state == "lost"
-    plot = screen.one("runPlot")
+    assert page.visible("details.nameField.field").property("enabled")
+    assert page.present("header.startLine") == [] or state == "lost"
+    plot = page.visible("plotCard.runPlot")
     assert plot.property("visible") and plot.property("feed").property("count") > 0
-    assert screen.items("runProgress") == []
-    assert len(screen.items("runResult")) == 1
+    assert page.present("plotCard.runProgress") == []
+    assert len(page.present("plotCard.runResult")) == 1
 
 
 def test_a_failure_has_details_and_copy_details(
@@ -128,17 +131,17 @@ def test_a_failure_has_details_and_copy_details(
 ) -> None:
     page = open_run(experiments_screen, "failed")
     screen = page.screen
-    assert screen.items("detailsBlock") == []
-    screen.click(screen.one("detailsButton"))
-    block = screen.one("detailsBlock")
+    assert page.present("plotCard.detailsBlock") == []
+    screen.click(page.visible("plotCard.detailsButton"))
+    block = page.visible("plotCard.detailsBlock")
     assert block.property("visible")
     assert "ZeroDivisionError" in page.run.result["errorDetail"]
     # the error itself is only here, never in the headline
-    assert "division by zero" in str(screen.one("runPlotCard").property("details"))
+    assert "division by zero" in str(page.visible("plotCard").property("details"))
     assert "division" not in verdict(page)
     # one labelled line per fact, the experiment's file and line among them
-    names = [i.property("text") for i in screen.items("detailFactName")]
-    values = [i.property("text") for i in screen.items("detailFactValue")]
+    names = page.fact_texts("factName")
+    values = page.fact_texts("factValue")
     assert names == ["Error", "Message", "File", "Line"], names
     assert values == [
         "ZeroDivisionError",
@@ -146,19 +149,19 @@ def test_a_failure_has_details_and_copy_details(
         "transfer_curve.py",
         "12",
     ]
-    assert screen.items("detailsText") == []
-    screen.click(screen.one("copyDetailsButton"))
+    assert page.present("plotCard.detailsText") == []
+    screen.click(page.visible("plotCard.copyDetailsButton"))
     until(lambda: len(seen["copy"]) == 1, what="the details on the clipboard")
     assert run_fake.RAISED in seen["copy"][0] and "ZeroDivisionError" in seen["copy"][0]
-    screen.click(screen.one("detailsButton"))
-    assert screen.items("detailsBlock") == []
+    screen.click(page.visible("plotCard.detailsButton"))
+    assert page.present("plotCard.detailsBlock") == []
 
 
 @pytest.mark.parametrize("state", ["done", "stopped"])
 def test_only_a_failure_has_details(experiments_screen: Make, state: str) -> None:
     page = open_run(experiments_screen, state)
-    assert page.screen.items("detailsButton") == []
-    assert page.screen.items("copyDetailsButton") == []
+    assert page.present("plotCard.detailsButton") == []
+    assert page.present("plotCard.copyDetailsButton") == []
 
 
 def test_the_export_problems_are_told_instead_of_the_files(
@@ -215,9 +218,9 @@ def test_the_state_tag_is_back_to_ready_words_after_a_new_run_begins(
 ) -> None:
     page = open_run(experiments_screen, "done")
     go(page, "running")
-    assert page.text("stateTag") == "Running"
-    assert page.screen.items("runResult") == [] or not page.screen.one(
-        "runResult"
+    assert page.says("header.stateTag") == "Running"
+    assert page.present("plotCard.runResult") == [] or not page.visible(
+        "plotCard.runResult"
     ).property("visible")
 
 
@@ -225,20 +228,21 @@ def test_the_awake_warning_is_said_quietly_on_the_page_and_in_the_status_line(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "awake")
-    screen = page.screen
     sentence = page.run.awakeProblem
     assert sentence.startswith("The PC could not be kept awake")
-    assert screen.texts("awakeLine") == [sentence]
-    assert screen.one("statusAwake").property("text") == sentence
-    assert page.text("stateTag") == "Running"  # a warning, not a state of the run
+    assert page.texts_at("awakeLine") == [sentence]
+    assert page.visible("shell.statusLine.awakeLabel").property("text") == sentence
+    assert (
+        page.says("header.stateTag") == "Running"
+    )  # a warning, not a state of the run
 
 
 def test_nothing_is_said_about_sleep_when_the_pc_is_held_awake(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
-    assert page.screen.items("awakeLine") == []
-    assert page.screen.items("statusAwake") == []
+    assert page.present("awakeLine") == []
+    assert page.present("shell.statusLine.awakeLabel") == []
 
 
 # 2. the actions
@@ -253,9 +257,9 @@ def test_after_a_run_the_button_is_start_and_runs_the_form_as_it_shows(
 ) -> None:
     page = open_run(experiments_screen, "done")
     screen = page.screen
-    button = screen.one("startButton")
+    button = page.visible("header.startButton")
     assert button.property("text") == "Start" and button.property("enabled")
-    assert screen.items("runAgainButton") == []
+    assert "again" not in page.says("header.startButton").lower()
     shown = dict(page.run.values), page.run.name, page.run.sample, page.run.notes
     screen.focus_on(button)
     screen.shown.key(Qt.Key.Key_Return)
@@ -274,7 +278,7 @@ def test_after_a_run_a_changed_value_is_what_start_runs_and_what_the_form_keeps(
     type_over(page, 0, "0.7")
     until(lambda: page.run.values["vds"] == "0.7", what="the value typed")
     until(lambda: page.run.canStart, what="the form checked")
-    button = screen.one("startButton")
+    button = page.visible("header.startButton")
     if by == "click":
         screen.click(button)
     elif by == "enter":
@@ -290,8 +294,7 @@ def test_after_a_run_a_changed_value_is_what_start_runs_and_what_the_form_keeps(
 
 def test_there_is_no_run_again_on_the_page(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "done")
-    assert page.screen.items("runAgainButton") == []
-    assert page.texts("startButton") == ["Start"]
+    assert page.texts_at("header.startButton") == ["Start"]
 
 
 def test_start_is_not_started_by_a_plain_enter_in_a_field(
@@ -309,17 +312,16 @@ def test_the_actions_are_beside_the_result_in_every_ending(
     experiments_screen: Make, state: str
 ) -> None:
     page = open_run(experiments_screen, state)
-    screen = page.screen
     words = {
         "exportButton": "Export as…",
         "showButton": "Show in the file manager",
         "openInRunsButton": "Open in Runs",
     }
     for name, text in words.items():
-        assert screen.one(name).property("text") == text, name
-    result = screen.one("runResult")
+        assert page.visible(f"side.{name}").property("text") == text, name
+    result = page.visible("plotCard.runResult")
     for name in words:
-        assert result.contains(screen.one(name).item()), name
+        assert result.contains(page.visible(f"side.{name}").item()), name
 
 
 EXPORTS = [("csv", []), ("feather", [Qt.Key.Key_Down]), ("png", [Qt.Key.Key_Down] * 2)]
@@ -335,17 +337,19 @@ def test_export_offers_csv_feather_and_png_and_reaches_the_bridge(
     page = open_run(experiments_screen, "done")
     screen = page.screen
     assert not page.run.busy
-    screen.click(screen.one("exportButton"))
+    screen.click(page.visible("side.exportButton"))
     screen.shown.wait_until(
-        lambda: screen.find("pageExportMenu").property("opened"), "the menu"
+        lambda: page.handle("dialogs.exportMenu").property("opened"), "the menu"
     )
     for key in downs:
         screen.shown.key(key)
     screen.shown.key(Qt.Key.Key_Return)
     until(lambda: seen["export"] == [kind], what=f"the {kind} export")
-    until(lambda: screen.items("exportNote") != [], what="the export said")
-    assert "exports." + kind in str(screen.one("exportNote").property("text"))
-    assert screen.one("exportNoteShow").property("text") == "Show"
+    until(lambda: page.present("plotCard.exportNoteLine") != [], what="the export said")
+    assert "exports." + kind in str(
+        page.visible("plotCard.exportNoteLine").property("text")
+    )
+    assert page.visible("plotCard.exportNoteShow").property("text") == "Show"
 
 
 def test_ctrl_e_opens_the_export_menu_and_a_finished_export_can_be_shown(
@@ -353,15 +357,15 @@ def test_ctrl_e_opens_the_export_menu_and_a_finished_export_can_be_shown(
 ) -> None:
     page = open_run(experiments_screen, "done")
     screen = page.screen
-    screen.focus_on(screen.one("startButton"))
+    screen.focus_on(page.visible("header.startButton"))
     screen.shown.key(Qt.Key.Key_E, Qt.KeyboardModifier.ControlModifier)
     screen.shown.wait_until(
-        lambda: screen.find("pageExportMenu").property("opened"), "the menu"
+        lambda: page.handle("dialogs.exportMenu").property("opened"), "the menu"
     )
     screen.shown.key(Qt.Key.Key_Return)
     until(lambda: len(seen["export"]) == 1, what="the export")
-    until(lambda: screen.items("exportNoteShow") != [], what="the Show action")
-    screen.click(screen.one("exportNoteShow"))
+    until(lambda: page.present("plotCard.exportNoteShow") != [], what="the Show action")
+    screen.click(page.visible("plotCard.exportNoteShow"))
     until(lambda: seen["show"] == [run_fake.FOLDER], what="the folder shown")
 
 
@@ -369,14 +373,14 @@ def test_the_menu_is_only_there_after_a_run(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
     page.screen.shown.key(Qt.Key.Key_E, Qt.KeyboardModifier.ControlModifier)
     page.screen.shown.settle()
-    assert not page.screen.find("pageExportMenu").property("opened")
+    assert not page.handle("dialogs.exportMenu").property("opened")
 
 
 def test_show_in_the_file_manager_reaches_the_bridge(
     experiments_screen: Make, seen: dict[str, list[Any]]
 ) -> None:
     page = open_run(experiments_screen, "done")
-    page.screen.click(page.screen.one("showButton"))
+    page.screen.click(page.visible("side.showButton"))
     until(lambda: seen["show"] == [run_fake.FOLDER], what="the folder shown")
 
 
@@ -387,7 +391,7 @@ def test_open_in_runs_goes_to_the_section_and_opens_that_run(
     screen = page.screen
     asked: list[tuple[str, str, str]] = []
     screen.shown.bridges.runs.refused.connect(lambda *a: asked.append(tuple(a)))
-    screen.click(screen.one("openInRunsButton"))
+    screen.click(page.visible("side.openInRunsButton"))
     until(lambda: screen.section() == "runs", what="the Runs section")
     # the fake's folder is not on disk: the Runs bridge says so, naming the folder it was asked for
     until(
@@ -398,11 +402,9 @@ def test_open_in_runs_goes_to_the_section_and_opens_that_run(
 def test_a_refused_action_is_said_in_words(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "done")
     screen = page.screen
-    screen.click(screen.one("showButton"))  # the fake's folder is not on disk
-    screen.shown.wait_until(
-        lambda: screen.items("experimentMessage") != [], "the refusal"
-    )
-    text = str(screen.one("experimentMessage").property("text"))
+    screen.click(page.visible("side.showButton"))  # the fake's folder is not on disk
+    screen.shown.wait_until(lambda: page.present("messageLine") != [], "the refusal")
+    text = str(page.visible("messageLine").property("text"))
     assert text.startswith("Could not show it in the file manager")
 
 
@@ -414,23 +416,25 @@ def test_a_not_safe_ending_says_so_and_the_banner_is_on_every_section(
 ) -> None:
     page = open_run(experiments_screen, "notsafe")
     screen = page.screen
-    assert page.text("stateTag") == "Failed · NOT safe"
+    assert page.says("header.stateTag") == "Failed · NOT safe"
     assert detail(page) == "NOT safe · 46 points saved"
     assert verdict(page) == "Stopped by an error"
     for section in ("experiments", "runs"):
         screen.shown.bridges.shell.setSection(section)
         screen.shown.settle()
-        banner = screen.one("notSafeBanner")
+        banner = page.visible("shell.notSafeBanner")
         assert banner.property("visible")
         assert "gate at 2.000 V" in str(banner.property("text"))
-        assert screen.one("notSafeBannerAction").property("text") in (
+        assert page.visible("shell.notSafeBanner.actionButton").property("text") in (
             "All outputs to 0 V",
             "Try again",
         )
     screen.shown.bridges.shell.setSection("bench")
     screen.shown.settle()
-    assert screen.one("notSafeMessage").property("visible")
-    assert screen.one("notSafeAction").property("text") in (
+    assert page.visible("shell.bench.banners.notSafeMessage").property("visible")
+    assert page.visible("shell.bench.banners.notSafeMessage.actionButton").property(
+        "text"
+    ) in (
         "All outputs to 0 V",
         "Try again",
     )
@@ -442,7 +446,7 @@ def test_the_banner_action_brings_the_outputs_to_zero_from_the_page(
     page = open_run(experiments_screen, "notsafe")
     screen = page.screen
     before = len([c for c in screen.fake.live.calls if c[0] == "zero"])
-    screen.click(screen.one("notSafeBannerAction"))
+    screen.click(page.visible("shell.notSafeBanner.actionButton"))
     until(
         lambda: len([c for c in screen.fake.live.calls if c[0] == "zero"]) > before,
         what="Bench.zero",
@@ -453,12 +457,12 @@ def test_start_is_off_with_its_reason_while_the_bench_is_not_safe(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "notsafe")
-    screen = page.screen
-    assert not screen.one("startButton").property("enabled")
+    assert not page.visible("header.startButton").property("enabled")
     assert (
-        screen.one("startLine").property("text") == "NOT safe: gate may still be live"
+        page.visible("header.startLine").property("text")
+        == "NOT safe: gate may still be live"
     )
-    assert screen.one("startAction").property("text") == "Go to the bench"
+    assert page.visible("header.startAction").property("text") == "Go to the bench"
     assert calls(page, "start") == 0 and not page.run.busy
 
 
@@ -467,8 +471,8 @@ def test_lost_is_a_failure_with_the_outputs_safe_and_no_red_banner(
 ) -> None:
     page = open_run(experiments_screen, "lost")
     assert "outputs at zero" in detail(page)
-    assert page.screen.items("notSafeBanner") == [] or not page.screen.one(
-        "notSafeBanner"
+    assert page.present("shell.notSafeBanner") == [] or not page.visible(
+        "shell.notSafeBanner"
     ).property("visible")
 
 
@@ -476,22 +480,21 @@ def test_the_focus_stays_in_the_notes_when_the_run_ends(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
-    screen = page.screen
-    type_in(screen, "runNotesInput", "kept")
+    type_in(page, NOTES, "kept")
     go(page, "done")
-    assert screen.shown.focus_names()[0] == "runNotesInput"
-    assert screen.one("runNotesInput").property("text") == "kept"
+    assert page.has_focus(NOTES)
+    assert page.visible("details.notesField.field").property("text") == "kept"
 
 
 def test_the_focus_on_stop_goes_to_start_when_the_run_ends(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "running")
-    page.screen.focus_on(page.screen.one("stopButton"))
+    page.screen.focus_on(page.visible("header.stopButton"))
     go(page, "done")
     # the form's check runs off the window's thread: Start is there once it says yes
     page.screen.shown.wait_until(
-        lambda: page.screen.shown.focus_names()[0] == "startButton",
+        lambda: page.has_focus("header.startButton"),
         "the focus on Start",
     )
 
@@ -509,33 +512,39 @@ def test_an_ending_fits_the_window(
     page = open_run(experiments_screen, state, size=size)
     screen = page.screen
     if state == "failed":
-        screen.click(screen.one("detailsButton"))
-        assert screen.one("detailsBlock").property("visible")
+        screen.click(page.visible("plotCard.detailsButton"))
+        assert page.visible("plotCard.detailsBlock").property("visible")
     inside_window(screen)
-    body = screen.one("experimentBody")
-    result = screen.one("runResult")
-    card = screen.one("runPlotCard")
+    body = page.visible("body")
+    result = page.visible("plotCard.runResult")
+    card = page.visible("plotCard")
     assert card.contains(result.item())
-    for name in ("exportButton", "showButton", "openInRunsButton", "copyDetailsButton"):
-        found = screen.items(name)
+    for path in (
+        "side.exportButton",
+        "side.showButton",
+        "side.openInRunsButton",
+        "plotCard.copyDetailsButton",
+    ):
+        name = path.split(".")[1]
+        found = page.present(path)
         if not found:
             assert name == "copyDetailsButton" and state != "failed"
             continue
-        button = screen.one(name)
+        button = page.visible(path)
         assert button.property("implicitWidth") <= button.width() + 2, name
         assert result.contains(button.item()), name
     if state == "failed":
-        block = screen.one("detailsBlock").rect_in(body)
+        block = page.visible("plotCard.detailsBlock").rect_in(body)
         assert block.left() >= -1 and block.right() <= body.width() + 1
-    plot = screen.one("runPlot")
+    plot = page.visible("plotCard.runPlot")
     assert plot.property("height") > 0
-    params = screen.one("runParametersCard").rect_in(body)
+    params = page.visible("paramsCard").rect_in(body)
     assert params.right() <= card.rect_in(body).left() + 1
-    for name in ("startButton", "stateTag"):
-        assert screen.one(name).property("visible"), name
-    screen.focus_on(screen.one("runNotesInput"))
+    for path in ("header.startButton", "header.stateTag"):
+        assert page.visible(path).property("visible"), path
+    screen.focus_on(page.visible("details.notesField.field"))
     screen.shown.settle()
-    notes = screen.one("runNotesInput").rect_in(body)
+    notes = page.visible("details.notesField.field").rect_in(body)
     assert notes.top() >= -1 and notes.bottom() <= body.height() + 1
     inside_window(screen)
 
@@ -545,10 +554,10 @@ def test_a_fact_time_is_shown_as_a_clock_and_a_new_code_as_it_is(
 ) -> None:
     page = open_run(experiments_screen, "failed")
     screen = page.screen
-    screen.click(screen.one("detailsButton"))
-    block = screen.one("detailFacts")
+    screen.click(page.visible("plotCard.detailsButton"))
+    block = page.visible("plotCard.factList")
     block.setProperty("visible", True)
-    card = screen.one("runPlotCard")
+    card = page.visible("plotCard")
     card.setProperty(
         "detailFacts",
         [
@@ -558,14 +567,14 @@ def test_a_fact_time_is_shown_as_a_clock_and_a_new_code_as_it_is(
     )
 
     def names() -> list[str]:
-        return [i.property("text") for i in screen.items("detailFactName")]
+        return page.fact_texts("factName")
 
     # `items` sorts by place on screen: until the column has laid its rows out they share one
     # place and come back in the walk's order, so wait for the layout, not for two event turns
     screen.shown.wait_until(
         lambda: names() == ["Time", "odd_code"], "the facts laid out in order"
     )
-    values = [i.property("text") for i in screen.items("detailFactValue")]
+    values = page.fact_texts("factValue")
     assert re.fullmatch(r"\d\d:\d\d:\d\d", values[0]), values
     assert values[1] == "x"
 
@@ -617,9 +626,9 @@ def test_the_result_line_wraps_the_kept_and_zeroed_part_instead_of_cutting_it(
     control.on_change()
     screen.shown.wait_until(lambda: detail(page) == line, f"the line in {code}")
     inside_window(screen)
-    label = screen.one("detail")
+    label = page.visible("plotCard.runResult.detailLabel")
     assert not label.property("truncated"), label.property("text")
     # all of it is laid out: the label is as tall as its text, and sits in the result line
     assert label.height() + 1 >= label.property("contentHeight"), size
     assert label.property("contentWidth") <= label.width() + 1, size
-    assert screen.one("runResult").contains(label.item()), size
+    assert page.visible("plotCard.runResult").contains(label.item()), size

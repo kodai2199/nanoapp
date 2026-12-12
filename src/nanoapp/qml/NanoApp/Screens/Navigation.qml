@@ -13,6 +13,7 @@ AppSidebar {
     readonly property alias languageSwitch: languageSwitch
     readonly property alias schemeSwitch: schemeSwitch
     readonly property alias backRow: backRow
+    readonly property alias sectionsLabel: sectionsLabel
     readonly property alias benchRow: benchRow
     readonly property alias experimentsRow: experimentsRow
     readonly property alias runsRow: runsRow
@@ -217,6 +218,7 @@ AppSidebar {
         onActivated: root.back()
     }
     AppNavLabel {
+        id: sectionsLabel
         objectName: "sectionsLabel"
         visible: root.inProject
         text: qsTr("In this project")

@@ -201,7 +201,7 @@ def test_a_series_of_three_runs_from_the_queue_on_the_simulated_meter(
         assert all(t == 3 for p, t in seen if p > 0)
         assert run.state == "done" and run.points == POINTS[-1]
         assert "· outputs at zero" in page_of(keys).says(
-            "plotCard.runResult.detailLine"
+            "plotCard.runResult.detailLabel"
         )
         assert queue.waiting == 0 and not queue.held
         keys.wait(

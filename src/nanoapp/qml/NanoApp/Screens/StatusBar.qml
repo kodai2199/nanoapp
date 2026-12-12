@@ -19,6 +19,7 @@ AppStatusLine {
 
     objectName: "statusLine"
     readonly property Item entryBox: statusEntries
+    readonly property alias entryRows: entryRepeater
     readonly property alias runLabel: runLabel
     readonly property alias awakeLabel: awakeLabel
     readonly property var entries: BenchWords.statusTexts(Bench.statusItems, Bench.roles, Bench.notSafe)
@@ -74,6 +75,7 @@ AppStatusLine {
         Layout.preferredWidth: Math.min(implicitWidth, Layout.maximumWidth)
 
         Repeater {
+            id: entryRepeater
             model: statusLine.entries
 
             AppStateDot {

@@ -17,12 +17,11 @@ from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 from tests.bridges_support import enter_project, gone, real_factory, until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
-from tests.harness.items import items_named
+from tests.harness.keys import Keys
 from tests.bridges.test_bridges_run_real import LIMITS, REF, real_control
 
 pytest_plugins = ("tests.bridges_support",)
 
-SLOW = 120_000
 Start = Callable[..., ShownApp]
 
 
@@ -35,64 +34,6 @@ def make_context(tmp_path: Path) -> AppContext:
     made.live_factory = real_factory()
     made.control_factory = real_control
     return made
-
-
-class Keys:
-    def __init__(self, shown: ShownApp) -> None:
-        self.shown = shown
-
-    @property
-    def bridges(self) -> Any:
-        return self.shown.bridges
-
-    @property
-    def run(self) -> Any:
-        return self.shown.bridges.run
-
-    def wait(self, test: Callable[[], Any], what: str, timeout: int = SLOW) -> None:
-        self.shown.wait_until(
-            test,
-            f"{what} (state {self.run.state}; focus {self.shown.focus_names()})",
-            timeout,
-        )
-
-    def shown_items(self, name: str) -> list[Any]:
-        return items_named(
-            self.shown.window.contentItem(), name
-        )  # the visible ones only
-
-    def prop(self, name: str, prop: str) -> Any:
-        found = self.shown_items(name)
-        return found[0].property(prop) if found else None
-
-    def text(self, name: str) -> str:
-        return str(self.prop(name, "text"))
-
-    def key(self, key: Any, modifier: Any = None) -> None:
-        self.shown.key(key, modifier)
-
-    def ctrl(self, key: Any) -> None:
-        self.shown.key(key, Qt.KeyboardModifier.ControlModifier)
-
-    def focus_in(self, name: str) -> bool:
-        return name in self.shown.focus_names()
-
-    def tab_to(self, name: str) -> None:
-        trail = []
-        for _ in range(60):
-            if self.shown.focus_name() == name:
-                return
-            self.key(Qt.Key.Key_Tab)
-            trail.append(self.shown.focus_name())
-        raise AssertionError(f"Tab never reached {name}; focus {trail}")
-
-    def type_over(self, text: str) -> None:
-        self.ctrl(Qt.Key.Key_A)
-        self.shown.type(text)
-
-    def points(self) -> int:
-        feed = self.prop("runPlot", "feed")
-        return int(feed.property("count")) if feed is not None else 0
 
 
 def ready_bench(shown: ShownApp, ctx: AppContext) -> Any:
@@ -126,7 +67,7 @@ def focus_card(keys: Keys, name: str) -> None:
 
     def index() -> Any:
         keys.shown.settle()  # the key has been handled
-        return keys.prop("experimentGrid", "currentIndex")
+        return keys.reading("shell.experiments.grid", "currentIndex")
 
     assert index() == 0
     keys.key(Qt.Key.Key_Down)  # a row down is as many cards as a row holds
@@ -137,7 +78,7 @@ def focus_card(keys: Keys, name: str) -> None:
         keys.key(Qt.Key.Key_Down)
     for _ in range(target % columns):
         keys.key(Qt.Key.Key_Right)
-    assert index() == target and name in keys.text("mainButton")
+    assert index() == target and name in keys.said("shell.experiments.mainButton")
 
 
 def test_a_real_run_by_keys_from_the_list_to_a_stop(
@@ -163,20 +104,22 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     keys.wait(
         lambda: shown.bridges.shell.section == "experiments", "the Experiments section"
     )
-    keys.wait(lambda: keys.focus_in("experimentGrid"), "the focus on the list")
+    keys.wait(lambda: keys.focus_in("shell.experiments.grid"), "the focus on the list")
     focus_card(keys, "Tagged")
     keys.key(Qt.Key.Key_Return)
     keys.wait(lambda: run.experiment.get("ref") == REF, "the page opens")
-    keys.wait(lambda: keys.prop("experimentPage", "visible"), "the page")
+    keys.wait(lambda: keys.page_shown(), "the page")
     keys.wait(lambda: run.canStart, "the form checked")
-    assert keys.text("stateTag") == "Ready to configure"
+    assert keys.said("header.stateTag") == "Ready to configure"
 
     # a short run (the defaults: 0 to 2 V in 0.5 V steps, five points)
     keys.ctrl(Qt.Key.Key_Return)
-    keys.wait(lambda: run.state == "done" and keys.text("stateTag") == "Done", "Done")
+    keys.wait(
+        lambda: run.state == "done" and keys.said("header.stateTag") == "Done", "Done"
+    )
     keys.wait(lambda: keys.points() == 5, "the plot's points")
-    assert run.points == 5 and keys.text("verdict") == "Done"
-    detail = keys.text("detail")
+    assert run.points == 5 and keys.said("plotCard.runResult.verdictLabel") == "Done"
+    detail = keys.said("plotCard.runResult.detailLabel")
     # The line's "· " lead shows only when the detail fits beside the verdict, and
     # the longer "Exporting…" tail (automatic export still running) can push it
     # under: read the words, not the layout.
@@ -188,34 +131,37 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     first = run.folder
 
     # Start again, unchanged: once the form is checked again, Tab to the button, Enter
-    keys.wait(lambda: keys.prop("startButton", "enabled"), "Start on")
-    keys.tab_to("startButton")
+    keys.wait(lambda: keys.reading("header.startButton", "enabled"), "Start on")
+    keys.tab_to("header.startButton")
     keys.key(Qt.Key.Key_Return)
     keys.wait(
         lambda: run.folder != first and run.state == "done", "the second run is done"
     )
     keys.wait(lambda: keys.points() == 5 and not run.busy, "its points")
     keys.wait(
-        lambda: keys.text("stateTag") == "Done" and keys.prop("startButton", "enabled"),
+        lambda: (
+            keys.said("header.stateTag") == "Done"
+            and keys.reading("header.startButton", "enabled")
+        ),
         "Done again",
     )
 
     # a long one: -10 V to 10 V in 1 mV steps, typed from the first field. It must outlast
     # the keys to the Pause button on a slow machine, which the run does not wait for.
-    keys.tab_to("parameterInput")
+    keys.tab_to_input()
     for text in ("-10", "10", "0.001"):
         keys.type_over(text)
         keys.key(Qt.Key.Key_Tab)
     keys.wait(lambda: run.canStart, "the new values checked")
     keys.ctrl(Qt.Key.Key_Return)
     keys.wait(lambda: run.state == "running" and run.points > 0, "points")
-    assert keys.prop("stopButton", "visible")
+    assert keys.reading("header.stopButton", "visible")
 
     # Space pauses and resumes: off a text field
-    keys.tab_to("pauseButton")
+    keys.tab_to("header.pauseButton")
     keys.key(Qt.Key.Key_Space)
     keys.wait(lambda: run.state == "paused", "paused")
-    assert keys.text("stateTag") == "Paused"
+    assert keys.said("header.stateTag") == "Paused"
     held = run.points
     keys.key(Qt.Key.Key_Space)
     keys.wait(lambda: run.state == "running" and run.points > held, "resumed")
@@ -223,10 +169,10 @@ def test_a_real_run_by_keys_from_the_list_to_a_stop(
     # Ctrl+. stops it
     keys.ctrl(Qt.Key.Key_Period)
     keys.wait(lambda: run.state == "aborted" and not run.busy, "Stopped")
-    keys.wait(lambda: keys.text("stateTag") == "Stopped", "Stopped on the page")
-    detail = keys.text("detail")
+    keys.wait(lambda: keys.said("header.stateTag") == "Stopped", "Stopped on the page")
+    detail = keys.said("plotCard.runResult.detailLabel")
     assert (
-        keys.text("verdict") == "Stopped"
+        keys.said("plotCard.runResult.verdictLabel") == "Stopped"
         and "points" in detail
         and "· outputs at zero" in detail
     )

@@ -1,37 +1,18 @@
 """What the safety review found: the time between steps, outputs that are not detached,
 a zero that never sticks, a close that always ends."""
 
-import importlib.util
-import sys
 import threading
 import time
-from pathlib import Path
 
 import pytest
 from nanoapp_core import bench, search
 from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.walk import Walks
 
-HERE = Path(__file__).resolve().parent
+from core_support import live as support
+from core_support.live import FULL, instrument, project
 
 
-def _load():
-    if "live_support" not in sys.modules:
-        spec = importlib.util.spec_from_file_location(
-            "live_support", HERE / "live_support.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["live_support"] = module
-        spec.loader.exec_module(module)
-    return sys.modules["live_support"]
-
-
-support = _load()
-make_rig = support.make_rig
-token = support.token
-instrument = support.instrument
-project = support.project
-FULL = support.FULL
 SLOW = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 1.0}
 
 

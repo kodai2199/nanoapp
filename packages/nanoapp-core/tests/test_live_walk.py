@@ -1,6 +1,5 @@
 """Setting a voltage by hand, stopping it, outputs to zero, the owner dying, and closing."""
 
-import importlib.util
 import subprocess
 import sys
 import threading
@@ -12,27 +11,10 @@ from nanoapp_core import bench
 from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.views import NotSafe
 
+from core_support import live as support
+from core_support.live import FULL, instrument, project
+
 HERE = Path(__file__).resolve().parent
-
-
-def _load():
-    if "live_support" not in sys.modules:
-        spec = importlib.util.spec_from_file_location(
-            "live_support", HERE / "live_support.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["live_support"] = module
-        spec.loader.exec_module(module)
-    return sys.modules["live_support"]
-
-
-support = _load()
-make_rig = support.make_rig
-token = support.token
-instrument = support.instrument
-project = support.project
-FULL = support.FULL
-STEP = support.STEP
 
 
 def refused(call, *args):

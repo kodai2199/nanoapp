@@ -17,6 +17,10 @@ from nanoapp_sdk.tooling.manifest import ManifestError, Spec, spec_from_data
 from nanoapp_core.plugins import Coded
 from nanoapp_core.service import Service
 
+# How long a worker may take to say hello, counted from the spawn: a cold Python on a slow lab PC
+# (the first import of a fresh environment, an antivirus scanning it) takes many seconds, and a
+# worker that is only slow to start must not be told as lost. Only one that never speaks costs it.
+HELLO_TIMEOUT = 60.0
 _TAIL_LINES = 20
 _DRAIN_WAIT = 2.0  # how long the watcher lets the pipes run dry after the process ended
 _REAP_WAIT = 5.0
@@ -141,7 +145,7 @@ class WorkerProcess:
 
     # starting
 
-    def start(self, hello_timeout: float = 20.0) -> Hello:
+    def start(self, hello_timeout: float = HELLO_TIMEOUT) -> Hello:
         """Run the command and wait for the worker's hello.
 
         Raises WorkerDied if the process ends first, WorkerTimeout if no hello comes in time

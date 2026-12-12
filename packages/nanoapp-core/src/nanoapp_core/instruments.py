@@ -22,6 +22,7 @@ from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.plugins import Coded, Plugin, PluginEntry, PluginNotFound
 from nanoapp_core.service import Service
 from nanoapp_core.worker import (
+    HELLO_TIMEOUT,
     WorkerDied,
     WorkerProcess,
     WorkerRefused,
@@ -181,7 +182,7 @@ class Instruments:
         on_change: Callable[[Status], None] | None = None,
         on_notice: Callable[[str, str, dict], None] | None = None,
         on_log: Callable[[str, str], None] | None = None,
-        hello_timeout: float = 20.0,
+        hello_timeout: float = HELLO_TIMEOUT,
         env: Mapping[str, object] | None = None,
     ):
         self._plugins = list(plugins)

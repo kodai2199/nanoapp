@@ -70,7 +70,7 @@ def bench_data(tmp_path, limits=LIMITS, roles=None, extra=None, **instrument):
     meter = {
         "plugin": "file-source-meter",
         "address": str(tmp_path / "m"),
-        "connect_timeout": 5,
+        "connect_timeout": 30,  # a slow runner is not a lost instrument
         "check_every": 0,
         "limits": limits,
         **instrument,

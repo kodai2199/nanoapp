@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core import tidy
+from nanoapp_core import jsonio, tidy
 from nanoapp_core.datafolder import DataFolder, Settings
 from nanoapp_core.record import RECORD_FORMAT, RUN_FILE
 from nanoapp_core.jsonio import read_json, write_json
@@ -460,11 +460,12 @@ def test_a_second_run_that_cannot_move_leaves_the_first_moved_whole(user, monkey
 
     def rename(old, new):
         calls.append(old)
-        if len(calls) == 2:
+        if Path(old) == second:  # for good: a refusal for a moment is tried again
             raise OSError(13, "Permission denied")
         real(old, new)
 
     monkeypatch.setattr(tidy.os, "rename", rename)
+    monkeypatch.setattr(jsonio, "_REPLACE_PAUSE", 0.0)
     with pytest.raises(Refused) as caught:
         move_runs([first, second], target)
     assert caught.value.code == "os"

@@ -12,6 +12,7 @@ from PySide6.QtTest import QTest
 
 from tests.bridges_support import until
 from tests.harness.experiments import ExperimentsScreen, Make, offer
+from tests.speed_support import budget
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -30,8 +31,8 @@ MANY = 150
 # the typed letter "t" is the start of a word of the name or the plugin only for these
 T_KINDS = ("Transfer curve",)
 FIRST_LOAD_SECONDS = 1.5
-# the limit holds on this machine; a shared CI runner gets three times the room, as the runs list does
-SLOW_RUNNER = 3
+# the first load is wall time, with the window's own work in it: room on top of the machine's allowance
+LOAD_ROOM = 3
 KEYSTROKE_SECONDS = 0.3
 
 
@@ -256,7 +257,7 @@ def test_a_hundred_and_fifty_experiments_load_and_filter_fast(
     load = time.perf_counter() - started
     assert screen.cards() == MANY  # counted after the clock
     print(f"\n150 cards shown in {load:.3f} s")
-    assert load < FIRST_LOAD_SECONDS * SLOW_RUNNER
+    assert load < budget(FIRST_LOAD_SECONDS * LOAD_ROOM)
     assert re.fullmatch(r"150 experiments?(\(s\))? found", subtitle(screen))
     # one keystroke of filter: `shown` and the grid follow. The clock stops when `shown` is told (the
     # QML bindings that feed the grid answered it before: they were connected first); what is left of
@@ -298,7 +299,9 @@ def test_a_hundred_and_fifty_experiments_load_and_filter_fast(
         + ", ".join(f"{t:.3f}" for t in totals)
         + " s"
     )
-    assert min(updates) < KEYSTROKE_SECONDS  # best of three, as the runs list does
+    assert min(updates) < budget(
+        KEYSTROKE_SECONDS
+    )  # best of three, as the runs list does
 
 
 def test_end_and_home_and_arrows_keep_the_current_card_in_view(

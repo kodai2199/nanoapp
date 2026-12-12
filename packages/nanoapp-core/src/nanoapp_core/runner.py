@@ -82,6 +82,7 @@ from nanoapp_core.runstate import (
 )
 from nanoapp_core.runstate import InstrumentLost as LostEvent
 from nanoapp_core.worker import (
+    HELLO_TIMEOUT,
     WorkerDied,
     WorkerProcess,
     WorkerRefused,
@@ -117,7 +118,7 @@ class Event:
 
 @dataclass(frozen=True)
 class RunSettings:
-    hello_timeout: float = 20.0
+    hello_timeout: float = HELLO_TIMEOUT
     start_timeout: float = (
         60.0  # the `start` request, which carries an analysis's input runs
     )

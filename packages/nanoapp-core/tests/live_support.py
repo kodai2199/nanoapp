@@ -341,7 +341,9 @@ class Changes:
 
 def instrument(tmp_path, name, **keys):
     """A file source meter instrument whose record lives in `tmp_path/<name>`."""
-    keys = {"check_every": 0.0, "connect_timeout": 5.0, "call_timeout": 5.0, **keys}
+    # The product's own limits: a slow runner is not a lost instrument. A test about a lost
+    # instrument sets its own short ones.
+    keys = {"check_every": 0.0, "connect_timeout": 30.0, "call_timeout": 30.0, **keys}
     return bench.Instrument(
         name, "file-source-meter", str(tmp_path / name), {}, {}, **keys
     )

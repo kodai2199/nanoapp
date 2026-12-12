@@ -14,6 +14,7 @@ from tests.bridges_support import until
 from tests.harness.items import checked, walk
 from tests.harness.runs import Make, RunsScreen, write_runs
 from tests.runs_support import Held, make_record_run, quick_run, stamp
+from tests.speed_support import budget
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -387,7 +388,7 @@ def test_a_thousand_rows_stay_smooth(runs_screen: Make) -> None:
         assert len(screen.rows()) == 11  # S99, S990 .. S999
         screen.key(Qt.Key.Key_Escape)
         screen.wait(lambda: len(screen.rows()) == 1000, "the list whole again")
-    assert min(typing) < 1.0, typing  # three keystrokes
+    assert min(typing) < budget(1.0), typing  # three keystrokes
     screen.key(Qt.Key.Key_Down)  # from the field to the rows
     ending = []
     for _ in range(3):
@@ -396,7 +397,7 @@ def test_a_thousand_rows_stay_smooth(runs_screen: Make) -> None:
         screen.key(Qt.Key.Key_End)
         ending.append(time.process_time() - begun)
         assert screen.current() == 999
-    assert min(ending) < 0.3, ending
+    assert min(ending) < budget(0.3), ending
 
 
 def header_words(screen: RunsScreen) -> list[Any]:

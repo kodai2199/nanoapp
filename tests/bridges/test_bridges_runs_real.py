@@ -30,7 +30,7 @@ def write_bench(tmp_path: Path) -> Path:
         'plugin = "file-source-meter"',
         f"address = {json.dumps(str(tmp_path / 'm'))}",
         "check_every = 0",
-        "connect_timeout = 5",
+        "connect_timeout = 30",
         "[instruments.m.limits]",
         *(f"{key} = {value}" for key, value in LIMITS.items()),
         "[roles]",

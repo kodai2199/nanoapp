@@ -1,7 +1,7 @@
 # Experiments
 
 An experiment is a kind of measurement, for example a transfer curve. It comes in a plugin and has a form to fill in and a plot.
-NanoApp ships the transfer curve and the IV curve, and a simulated source meter; to add, update or hide plugins, see
+NanoApp ships the transfer curve and the output curve, and a simulated source meter; to add, update or hide plugins, see
 [Plugins in Settings](plugins.md).
 
 !!! abstract "At a glance"

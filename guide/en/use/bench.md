@@ -105,8 +105,7 @@ Choose in the **Channel**{.ui} list of each role; it offers the channels on the 
 (`smu1 · channel a · Simulated`). **None**{.ui} empties the role, and an experiment that treats the role as optional runs
 without it.
 
-For the transfer curve: `gate` on `smu1 · channel a`, `drain` on `smu1 · channel b`. For the IV curve: `smu` on
-channel `c`, the diode. A channel serves one role: one taken by another role shows that role's name and the arrow keys
+For the transfer curve: `gate` on `smu1 · channel a`, `drain` on `smu1 · channel b`. The output curve takes the same two roles. A channel serves one role: one taken by another role shows that role's name and the arrow keys
 skip it.
 
 The channel of a role cannot change while its output is away from zero or moving; bring it to zero first (see

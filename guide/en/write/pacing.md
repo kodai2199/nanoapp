@@ -1,26 +1,23 @@
 # Stop, Pause and time
 
-What happens when the user presses **Stop**{.ui} or **Pause**{.ui}, and how to pace readings in time. The examples use the
-fuller IV curve below, which adds to the one of [your first experiment](first-experiment.md) a wait after
-each voltage, a progress bar, a log line and a current limit.
+What happens when the user presses **Stop**{.ui} or **Pause**{.ui}, and how to pace readings in time. The examples use the output curve, a plugin that ships with the app: a drain sweep for each gate voltage, with a
+wait after each voltage change.
 
-## The fuller IV curve {#iv-curve}
+## A sweep with a wait {#sweep}
 
 ```python
---8<-- "plugins/iv-curve/iv_curve.py:imports"
-
-
---8<-- "plugins/iv-curve/iv_curve.py:experiment"
+--8<-- "plugins/output-curve/output_curve.py:sweeps"
 ```
 
-Four things are new, all in the loop and in two more parameters:
+Two things to see in the loop:
 
 - `run.sleep(settle)` waits for the instrument to settle after each voltage change. It is a
   checkpoint ([below](#checkpoints)).
-- `run.progress(n + 1, points)` tells the app how far the run is.
-- `run.log(...)` writes a line in the run's log.
-- `limit` is a current the sweep must not pass: the source meter does not limit the current by
-  itself, so the loop checks every reading, logs it and `break`s. The output still goes back to 0 V.
+- `run.sweep(...)` yields the voltages and tells the app how far the run is; a loop of your own calls
+  `run.progress(done, total)` ([Readings paced in time](#time)).
+
+`run.log(...)` writes a line in the run's log. A source meter does not limit the current itself: a loop that must
+not pass a current checks every reading, logs and `break`s. The output still goes back to 0 V.
 
 ## Stop and Pause checkpoints {#checkpoints}
 
@@ -37,18 +34,18 @@ does not count. Use `run.sleep`, never `time.sleep`.
 A loop with no `run` call and no instrument call needs `run.check()` inside, or Stop waits for the
 loop to end.
 
-Without the app, Ctrl+C is Stop. In the folder of the fuller IV curve, `settle=1` leaves a second between points,
+Without the app, Ctrl+C is Stop. In the folder of the output curve, `settle=1` leaves a second between points,
 enough to try it:
 
 ```sh
-uv run python -m nanoapp_sdk run --role smu=c --set settle=1
+uv run python -m nanoapp_sdk run --role gate=a --role drain=b --set settle=1
 ```
 
 ```text
-       v (V)         i (A)
-          -1   9.41705e-10
-       -0.95  -1.39659e-09
-        -0.9  -6.79724e-10
+     vds (V)        vg (V)       ids (A)        ig (A)
+           0             0             0             0
+         0.5             0   9.93203e-12             0
+           1             0   9.89837e-12             0
 stopped: 3 points; the instruments are at their safe state
 ```
 
@@ -66,7 +63,7 @@ An experiment that reads every few seconds for a while, instead of sweeping a va
 count and a wait. The count is the duration over the interval plus one, because there is a reading at
 0 s and another at the end. Use `round`, not `int` (`0.3 / 0.1` is `2.9999999999999996`), and give the
 interval a `min` in its `Param` so it cannot be zero. `run.progress(done, total)` tells the app how far
-the run is; `run.sweep` does it for you, a loop of your own calls it, as the IV curve does. A fragment,
+the run is; `run.sweep` does it for you, a loop of your own calls it. A fragment,
 assuming `duration` and `interval` are parameters in seconds, `smu` a source-meter role and `i` the
 only column:
 

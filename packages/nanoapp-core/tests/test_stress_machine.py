@@ -1,4 +1,4 @@
-"""Random clients against one Runner, and against one RunControl: whatever order Start, Stop, Pause, Resume, close, a worker
+"""Random clients against one RunControl, and against a run queue over one: whatever order Start, Stop, Pause, Resume, close, a worker
 crash and a lost instrument come in, nothing deadlocks and nothing is left behind.
 
 The Runner is real; the experiment's worker process and the instruments are fakes with the
@@ -61,7 +61,6 @@ from core_support.stress import (
     Script,
 )
 
-HERE = Path(__file__).resolve().parent
 BASE_SEED = 20261209
 WATCHDOG = 10.0
 USER = {"folder": "Giulio", "name": "Giulio"}
@@ -92,191 +91,11 @@ def lingering(before: set) -> list[str]:
 # --- one iteration -----------------------------------------------------------------------------
 
 
-class Iteration:
-    """One seed: a runner, its fakes, and the clients that hammer it."""
-
-    OPS = (
-        ("start", 6),
-        ("stop", 3),
-        ("pause", 2),
-        ("resume", 2),
-        ("crash", 2),
-        ("lose", 1),
-        ("close", 0.4),
-    )
-
-    def __init__(self, seed: int, folder: Path):
-        self.before = set(threading.enumerate())
-        self.seed = seed
-        self.folder = folder
-        self.rng = random.Random(seed)
-        self.workers: list[FakeWorkerProcess] = []
-        self.instruments = FakeInstruments()
-        self.events: list = []
-        self.unexpected: list[str] = []
-        self.local = threading.local()
-        self.counter = 0
-        data = bench_data(folder, limits=SLOW)
-        self.runner = Runner(
-            [PLUGINS],
-            bench.parse(data),
-            on_event=self.events.append,
-            settings=RunSettings(
-                env=ENV, hello_timeout=0.3, stop_grace=0.05, start_timeout=5.0
-            ),
-            instruments=self.instruments,
-            worker_factory=self.factory,
-        )
-
-    def factory(self, name, command, cwd, **callbacks):
-        script = getattr(self.local, "script", None) or Script()
-        return FakeWorkerProcess(
-            name, command, cwd, script=script, registry=self.workers, **callbacks
-        )
-
-    def run(self) -> None:
-        clients = [
-            threading.Thread(
-                target=self.client,
-                args=(random.Random(self.rng.random()), self.rng.randrange(5, 16)),
-                name=f"fake-client-{i}",
-                daemon=True,
-            )
-            for i in range(self.rng.randrange(3, 5))
-        ]
-        for thread in clients:
-            thread.start()
-        for thread in clients:
-            thread.join()
-        self.runner.close()
-
-    def client(self, rng: random.Random, count: int) -> None:
-        ops, weights = zip(*self.OPS)
-        for _ in range(count):
-            for _ in range(rng.randrange(0, 4)):
-                time.sleep(0)
-            if rng.random() < 0.3:
-                time.sleep(rng.uniform(0, 0.01))
-            op = rng.choices(ops, weights)[0]
-            try:
-                self.do(op, rng)
-            except EXPECTED:
-                pass
-            except BaseException as exc:
-                self.unexpected.append(f"{op}: {type(exc).__name__}: {exc}")
-
-    def do(self, op: str, rng: random.Random) -> None:
-        runner = self.runner
-        if op == "start":
-            self.local.script = Script.draw(rng)
-            self.counter += 1
-            save = None
-            if rng.random() < 0.5:
-                save = SaveTo(
-                    self.folder / "data",
-                    user=USER,
-                    project_name="Project",
-                    name=f"run{self.counter}-{rng.randrange(10**6)}",
-                )
-            runner.start(EXPERIMENT, {"stop": 1, "step": 0.5}, save=save)
-        elif op == "stop":
-            runner.stop()
-        elif op == "pause":
-            runner.pause()
-        elif op == "resume":
-            runner.resume()
-        elif op == "crash":
-            alive = [w for w in list(self.workers) if w.alive]
-            if alive:
-                rng.choice(alive).crash()
-        elif op == "lose":
-            self.instruments.lose(rng.choice(NAMES))
-        elif op == "close":
-            runner.close()
-
-    # after the run
-
-    def problems(self) -> list[str]:
-        found = list(self.unexpected) + self.instruments.problems
-        runner = self.runner
-        if runner._actor.snapshot().slot.phase is not Phase.IDLE:
-            found.append(f"the slot is {runner._actor.snapshot().slot.phase}, not IDLE")
-        for worker in self.workers:
-            if worker.alive:
-                found.append(f"a fake worker is still alive ({worker.name})")
-            if not worker.finished():
-                found.append(f"a fake worker's thread is still running ({worker.name})")
-        left = lingering(self.before)
-        if left:
-            found.append(f"threads left behind: {left}")
-        began = {
-            e.run
-            for e in self.events
-            if e.kind == "run" and e.data["state"] == "starting"
-        }
-        final = {
-            e.run
-            for e in self.events
-            if e.kind == "run" and e.data["state"] in ("done", "aborted", "failed")
-        }
-        if began != final:
-            found.append(f"runs without a final state: {sorted(began - final)}")
-        for name, open_runs in self.instruments.open.items():
-            if open_runs:
-                story = [(m, r and r[:4]) for _, m, r in self.instruments.log]
-                found.append(
-                    f"{name}: run.begin without run.end for {sorted(open_runs)}; calls: {story}"
-                )
-        if self.instruments.held:
-            found.append(f"instruments still held: {sorted(self.instruments.held)}")
-        for path in (self.folder / "data").rglob("run.json"):
-            if "ended" not in json.loads(path.read_text()):
-                found.append(f"a record was never closed: {path.parent.name}")
-        return found
-
-    def dump(self, path: Path) -> None:
-        """Where every thread is, and what the machine thinks, for a hang."""
-        names = {t.ident: t.name for t in threading.enumerate()}
-        lines = [f"seed {self.seed}", ""]
-        for ident, frame in sys._current_frames().items():
-            lines.append(f"--- {names.get(ident, ident)}")
-            lines.extend(traceback.format_stack(frame))
-        actor = self.runner._actor
-        lines += [
-            "",
-            f"snapshot: {actor.snapshot()}",
-            f"inbox length: {actor._inbox.qsize()}",
-        ]
-        lines += [f"workers alive: {[w.name for w in self.workers if w.alive]}"]
-        path.write_text("\n".join(lines))
-
-
 def seeds() -> list[int]:
     if os.environ.get("NANOAPP_STRESS_SEED"):
         return [int(n) for n in os.environ["NANOAPP_STRESS_SEED"].split(",")]
     base = int(os.environ.get("NANOAPP_STRESS_BASE", BASE_SEED))
     return [base + i for i in range(int(os.environ.get("NANOAPP_STRESS_N", "300")))]
-
-
-def test_random_clients_never_deadlock_or_leave_anything_behind(tmp_path):
-    for seed in seeds():
-        folder = tmp_path / f"it{seed}"
-        folder.mkdir()
-        one = Iteration(seed, folder)
-        thread = threading.Thread(target=one.run, name="fake-iteration", daemon=True)
-        thread.start()
-        thread.join(WATCHDOG)
-        if thread.is_alive():
-            report = tmp_path / f"stress-{seed}.txt"
-            one.dump(report)
-            pytest.fail(
-                f"deadlock: seed {seed} (replay: NANOAPP_STRESS_SEED={seed}); frames in {report}"
-            )
-        found = one.problems()
-        assert not found, (
-            f"seed {seed} (replay: NANOAPP_STRESS_SEED={seed}): " + "; ".join(found)
-        )
-        shutil.rmtree(folder, ignore_errors=True)
 
 
 def test_a_lost_fake_instrument_takes_no_request_and_holds_no_run():

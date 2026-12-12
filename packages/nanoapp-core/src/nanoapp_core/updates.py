@@ -204,8 +204,18 @@ def dismiss(state_file: Path, version: str) -> None:
 # -- how this install updates (D12-D14, D16) ------------------------------------------------
 
 
+def _in_winget_packages(folder: Path) -> bool:
+    """winget unpacks a portable zip into ``...\\WinGet\\Packages\\<id>_<source>`` and cannot edit
+    the zip's ``install.toml``: the folder's place is how a winget install is told from a plain zip."""
+    names = [part.lower() for part in folder.parts]
+    return any(pair == ("winget", "packages") for pair in zip(names, names[1:]))
+
+
 def read_install(prefix: Path) -> Install:
-    """Read ``install.toml`` in ``prefix`` or its parent; none, broken or unknown means ``tool``."""
+    """Read ``install.toml`` in ``prefix`` or its parent; none, broken or unknown means ``tool``.
+
+    The release has one zip per system, saying ``zip``. Homebrew and the AUR package rewrite the
+    file when they install it; a ``zip`` that sits in winget's package folder is a ``winget``."""
     for folder in (prefix, prefix.parent):
         try:
             data = tomllib.loads((folder / "install.toml").read_text(encoding="utf-8"))
@@ -215,6 +225,8 @@ def read_install(prefix: Path) -> Install:
         if not isinstance(kind, str):
             section = data.get("install")
             kind = section.get("kind") if isinstance(section, dict) else None
+        if kind == "zip" and _in_winget_packages(folder):
+            kind = "winget"
         return Install(kind if kind in _KINDS else "tool")
     return Install("tool")
 

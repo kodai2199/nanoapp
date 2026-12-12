@@ -42,7 +42,7 @@ function Invoke-Winget([string[]] $Arguments) {
   if ($run.ExitCode -ne 0) { throw "winget $($Arguments[0]) failed ($($run.ExitCode))" }
 }
 winget --version
-$zip = (Get-ChildItem kind-zips\*.zip).FullName
+$zip = (Get-ChildItem zips\*.zip).FullName
 $folder = Split-Path $zip
 $port = 8765
 $url = "http://127.0.0.1:$port/" + (Split-Path $zip -Leaf)
@@ -92,6 +92,10 @@ if ($started.ExitCode -ne 0) { throw "nanoapp --version on PATH: exit $($started
 $out = & (Join-Path $package.FullName 'python\python.exe') -m nanoapp --version
 $out
 if ($out -notmatch '^NanoApp ') { throw 'the installed package does not answer --version' }
+# The release's zip says "zip"; winget cannot rewrite it, so the app tells winget by the folder.
+$kind = & (Join-Path $package.FullName 'python\python.exe') -c "import pathlib, sys; from nanoapp_core import updates; print(updates.read_install(pathlib.Path(sys.prefix)).kind)"
+"install kind: $kind"
+if ($kind -ne 'winget') { throw "the installed package says kind $kind, not winget" }
 # What the runs above wrote into the package's folder (it is meant to stay as unpacked), and its
 # read-only files: winget's uninstall stopped on "remove_all: The directory is not empty" in python\.
 $files = @(Get-ChildItem $package.FullName -Recurse -File -Force)

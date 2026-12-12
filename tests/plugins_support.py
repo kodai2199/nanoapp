@@ -24,7 +24,8 @@ from nanoapp.bridges import _hub, experiments
 from nanoapp.bridges.bench import jobs as bench
 from nanoapp.bridges import plugins as plugins_module
 from nanoapp.bridges.plugins import Plugins
-from tests.queue_support import FakeQueue, FakeQueues, make_entry, make_queue_view
+from tests.queue_support import FakeQueues
+from tools.fakes.run import FakeQueue, make_entry, make_queue_view
 from tests.run_support import RunSet
 from tests.bridges_support import collect, until
 

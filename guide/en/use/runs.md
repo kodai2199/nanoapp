@@ -8,8 +8,8 @@
 ![The list of runs](../assets/pictures/runs.png)
 
 One row per run, with the columns **When**{.ui}, **Experiment**{.ui}, **Name**{.ui}, **Sample**{.ui}, **Parameters**{.ui},
-**Points**{.ui}, **Time**{.ui} and **Ending**{.ui}. The ending is **Done**{.ui}, **Stopped**{.ui}, **Failed**{.ui} or
-**Interrupted**{.ui} (the program closed while the run went). A run that is still measuring has an empty **Ending**{.ui}
+**Points**{.ui}, **Time**{.ui} and **Outcome**{.ui}. The outcome is **Done**{.ui}, **Stopped**{.ui}, **Failed**{.ui} or
+**Interrupted**{.ui} (the program closed while the run went). A run that is still measuring has an empty **Outcome**{.ui}
 column and a **Running**{.ui} tag. Other tags may follow: **NOT safe**{.ui} (an output may have stayed
 live), **Simulated**{.ui} (simulated instruments) or **No limits**{.ui} (a role worked without safety limits). A line under
 the title counts the runs and says when the last one was made.

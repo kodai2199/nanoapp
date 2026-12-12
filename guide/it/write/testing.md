@@ -23,7 +23,7 @@ la fine della misura e restituisce un `testing.Result`:
 
 | Campo | Contenuto |
 |---|---|
-| `state` | `"done"`, `"aborted"` (è stato premuto Ferma) oppure `"failed"` (il codice ha sollevato un’eccezione). |
+| `state` | `"done"`, `"stopped"` (è stato premuto Ferma) oppure `"failed"` (il codice ha sollevato un’eccezione). |
 | `points` | Un dizionario per ogni punto, con le colonne come chiavi. |
 | `log`, `progress`, `times` | Le righe scritte con `run.log`, l’ultima coppia `(done, total)` e, per ogni punto, i secondi trascorsi dall’inizio. |
 | `error` | `None`; se la misura fallisce, contiene `type`, `message`, `file`, `line` (la riga più interna fuori dall’SDK, di solito nel codice del plugin) e `traceback`. |
@@ -40,7 +40,7 @@ Gli argomenti di `testing.start` sono questi:
 - `roles={"smu": (meter, "c")}` collega un ruolo a una coppia formata dall’oggetto e dal nome del canale.
 - `limits={...}` imposta `max_voltage`, `max_step` e `step_delay` per questa sola misura.
 - `stop_after=5` preme Ferma subito dopo il quinto `run.emit`, e quel punto viene conservato. La misura si conclude
-  al punto di controllo successivo con stato `"aborted"`, anche se il quinto `emit` era l’ultima cosa che doveva
+  al punto di controllo successivo con stato `"stopped"`, anche se il quinto `emit` era l’ultima cosa che doveva
   fare; se invece i punti sono meno di cinque, Ferma non viene mai premuto e lo stato è `"done"`. Lo usa
   `test_stop_leaves_the_output_at_zero`.
 - `runs=[...]` passa a un’analisi le misure che legge (si veda [Scrivere un’analisi](analysis.md#test)).

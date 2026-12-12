@@ -151,8 +151,8 @@ righe selezionate.
 
 ??? note "Dettagli: le righe di stato nel registro"
     Le righe di stato di NanoApp restano in inglese: "State: starting", "State: running", "State: paused", "State: stopping",
-    "State: making safe" e infine "State: done", "State: aborted" o "State: failed". Una misura fermata compare nel registro
-    come "State: aborted", anche se la sua etichetta dice **Fermata**{.ui}.
+    "State: making safe" e infine "State: done", "State: stopped" o "State: failed". Una misura fermata compare nel registro
+    come "State: stopped"; la sua etichetta dice **Fermata**{.ui}.
 
 ## Se una misura non va a buon fine {#failed}
 

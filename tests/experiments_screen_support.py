@@ -11,6 +11,8 @@ bridges were asked is read from Python-side seams, never by patching a slot: `op
 
 from __future__ import annotations
 
+import html
+import re
 import threading
 from collections.abc import Callable
 from dataclasses import replace
@@ -122,6 +124,13 @@ class ExperimentsScreen(Screen):
     def texts(self, name: str, prop: str = "text") -> list[str]:
         """What the `name` items say, card by card (top to bottom, left to right)."""
         return [str(h.property(prop)) for h in self.items(name)]
+
+    def readings(self) -> list[str]:
+        """What the instruments card's readings lines say, as read (their numbers are in `<b>`)."""
+        return [
+            html.unescape(re.sub(r"</?b>", "", text))
+            for text in self.texts("roleReadings")
+        ]
 
     def part(self, index: int, name: str) -> Handle:
         """The item called `name` inside card `index`."""

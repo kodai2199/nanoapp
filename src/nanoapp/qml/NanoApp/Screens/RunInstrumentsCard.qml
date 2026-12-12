@@ -7,7 +7,7 @@ import NanoApp.Controls
 // The instruments of a run, a block per role, side by side while the width allows: the role, the instrument and
 // channel it used, the limits it was held to (one line of the Bench's words) and its readings. "Simulated" is said
 // once, in the card's corner; a role tags itself only for what differs (simulated among real ones, no limits
-// accepted). `roles`: a list of `{role, instrument, channel, limits, readings, simulated, noLimits, problem}`.
+// accepted). `roles`: a list of `{role, instrument, channel, limits, readings, readingsRich, simulated, noLimits, problem}`.
 AppCard {
     id: root
     objectName: "runInstrumentsCard"
@@ -110,7 +110,10 @@ AppCard {
                 AppLabel {
                     objectName: "roleReadings"
                     visible: (item.modelData.readings ?? "") !== ""
-                    text: item.modelData.readings ?? ""
+                    // StyledText: each number in bold (`readingsRich`), the words around it as they are.
+                    text: item.modelData.readingsRich ?? ""
+                    textFormat: Text.StyledText
+                    Accessible.name: item.modelData.readings ?? ""
                     role: "detail"
                     font.features: Theme.tabularDigits
                     elide: Text.ElideRight

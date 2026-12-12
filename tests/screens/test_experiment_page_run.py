@@ -530,7 +530,7 @@ def test_the_instruments_card_shows_the_roles_the_run_uses_and_what_they_read(
     screen = page.screen
     assert screen.texts("roleName") == ["gate", "drain"]
     assert screen.texts("roleChannel") == ["smu1 · channel a", "smu1 · channel b"]
-    assert screen.texts("roleReadings") == [
+    assert screen.readings() == [
         "set 0.000 V · measured 1.24 pA",
         "set 0.100 V · measured 48.3 nA",
     ]
@@ -559,7 +559,7 @@ def test_the_readings_follow_the_bench_while_the_run_goes(
     screen = page.screen
     screen.show(
         gate_at(2.5),
-        lambda: screen.texts("roleReadings")[0] == "set 2.500 V · measured 1.00 nA",
+        lambda: screen.readings()[0] == "set 2.500 V · measured 1.00 nA",
     )
     assert screen.texts("roleName") == ["gate", "drain"]
 

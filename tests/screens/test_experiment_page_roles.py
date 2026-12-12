@@ -493,6 +493,6 @@ def test_the_instruments_card_words_a_reading_channel_with_the_kinds_labels(
 ) -> None:
     screen, _ = lockin(experiments_screen)
     names = screen.texts("roleName")
-    lines = dict(zip(names, screen.texts("roleReadings"), strict=True))
+    lines = dict(zip(names, screen.readings(), strict=True))
     assert lines["Lock-in"] == "X 1.20 mV · Y 300 µV · R 1.20 mV · Phase 14.0 deg"
     assert lines["Sources 1"] == "set 0.500 V"  # a channel that is set keeps its words

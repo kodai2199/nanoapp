@@ -46,6 +46,29 @@ def _collect_between_tests() -> Iterator[None]:
             gc.enable()
 
 
+@pytest.fixture(autouse=True)
+def no_object_name_fallback(request: pytest.FixtureRequest) -> Iterator[None]:
+    """A test of a module listed in `tests/harness/converted.py` reaches items through declared
+    handles: `Screen.handle` recording an objectName fallback (see `FALLBACKS`) fails it. The
+    guards in `tests/rules` rely on this instead of re-running those modules."""
+    from tests.harness import screen
+    from tests.harness.converted import CHECKED
+
+    scope = CHECKED.get(request.node.path.name)
+    if scope is None:
+        yield
+        return
+    screen.FALLBACKS.clear()
+    yield
+    kind, prefix = scope
+    found = sorted(
+        path
+        for seen, path in screen.FALLBACKS
+        if (not kind or seen == kind) and path.startswith(prefix)
+    )
+    assert found == [], f"{kind or 'screen'} paths with no declared property: {found}"
+
+
 @pytest.fixture(scope="session")
 def qapp() -> Any:
     """The one QGuiApplication of the test process (an existing one is reused)."""

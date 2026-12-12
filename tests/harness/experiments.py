@@ -131,11 +131,17 @@ class ExperimentsScreen(BenchScreen):
         """What the visible items called `name` say (the page's lines, by name)."""
         return [str(h.property(prop)) for h in self.items(name)]
 
+    def reading_lines(self) -> list[Handle]:
+        """The instruments card's readings lines now shown, role by role (top to bottom)."""
+        roles = self.handle("shell.experimentPage.instrumentsCard.list")
+        found = [role.part("roleReadings") for role in roles.all()]
+        return [line for line in found if line.shown()]
+
     def readings(self) -> list[str]:
         """What the instruments card's readings lines say, as read (their numbers are in `<b>`)."""
         return [
-            html.unescape(re.sub(r"</?b>", "", text))
-            for text in self.texts("roleReadings")
+            html.unescape(re.sub(r"</?b>", "", str(line.property("text"))))
+            for line in self.reading_lines()
         ]
 
     def part(self, index: int, name: str) -> Handle:

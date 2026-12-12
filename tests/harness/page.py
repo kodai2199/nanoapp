@@ -97,6 +97,14 @@ class PageScreen(Screen):
     def texts(self, name: str) -> list[str]:
         return self.screen.texts(name)
 
+    def says(self, path: str) -> str:
+        """What the shown item at `path` says."""
+        return str(self.visible(path).property("text"))
+
+    def texts_at(self, path: str) -> list[str]:
+        """What the item at `path` says, `[]` when it is not shown (a line that comes and goes)."""
+        return [str(found.property("text")) for found in self.present(path)]
+
 
 def page(screen: ExperimentsScreen) -> PageScreen:
     return PageScreen(screen)

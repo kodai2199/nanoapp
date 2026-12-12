@@ -31,7 +31,7 @@ NUMBER = re.compile(r"[−-]?\d[\d.,]*")
 
 def switch(screen: ExperimentsScreen, language: str) -> None:
     if language != "en":
-        screen.find("languageSwitch").activated.emit(language)
+        screen.handle("shell.nav.languageSwitch").activated.emit(language)
         screen.wait(
             lambda: screen.shown.bridges.language.language == language, language
         )
@@ -51,17 +51,21 @@ def gate_at(volts: float) -> object:
     return bench_fake.view(roles=(gate, bench_fake.role("drain", "smu1:b")))
 
 
+def raw_readings(screen: ExperimentsScreen) -> list[str]:
+    """What the readings lines say, as drawn (numbers in `<b>`)."""
+    return [str(line.property("text")) for line in screen.reading_lines()]
+
+
 def bold_numbers(screen: ExperimentsScreen) -> list[list[str]]:
     """The text each readings line draws in bold, line by line."""
     return [
-        [html.unescape(m) for m in BOLD.findall(text)]
-        for text in screen.texts("roleReadings")
+        [html.unescape(m) for m in BOLD.findall(text)] for text in raw_readings(screen)
     ]
 
 
 def regular_text(screen: ExperimentsScreen) -> list[str]:
     """What each line draws outside the bold (the numbers replaced by `#`)."""
-    return [html.unescape(BOLD.sub("#", text)) for text in screen.texts("roleReadings")]
+    return [html.unescape(BOLD.sub("#", text)) for text in raw_readings(screen)]
 
 
 def ink(screen: ExperimentsScreen, label: Any) -> int:
@@ -84,9 +88,7 @@ def ink(screen: ExperimentsScreen, label: Any) -> int:
 def assert_drawn_bold(screen: ExperimentsScreen) -> None:
     """Styled text with numbers in `<b>` only, nothing cut, and the numbers really drawn heavier:
     the same line set as plain text leaves less ink. Last thing a test does (it breaks the binding)."""
-    for text, label in zip(
-        screen.texts("roleReadings"), screen.items("roleReadings"), strict=True
-    ):
+    for text, label in zip(raw_readings(screen), screen.reading_lines(), strict=True):
         assert BOLD.findall(text), text
         assert all(NUMBER.fullmatch(html.unescape(n)) for n in BOLD.findall(text))
         assert not label.property("truncated"), text  # no number is cut
@@ -110,9 +112,7 @@ def test_the_set_and_measured_numbers_are_bold_and_a_change_draws_bold_again(
     assert regular_text(screen) == [
         f"{labels[0]} # V · {labels[1]} # {unit}" for unit in units
     ]
-    screen.show(
-        gate_at(2.5), lambda: any("2.500" in t for t in screen.texts("roleReadings"))
-    )
+    screen.show(gate_at(2.5), lambda: any("2.500" in t for t in raw_readings(screen)))
     assert bold_numbers(screen)[0] == ["2.500", "1.00"]
     assert regular_text(screen)[0] == f"{labels[0]} # V · {labels[1]} # nA"
     assert_drawn_bold(screen)

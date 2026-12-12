@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness import screen as harness
+from tests.harness.converted import CHECKED, EXPERIMENTS
 
 SCREENS = Path(__file__).resolve().parents[1] / "screens"
-MODULES = ("test_experiments_screen.py", "test_experiments_screen_filter.py")
+MODULES = tuple(EXPERIMENTS)
 LOOKUPS = {"one", "items", "find", "prop", "named_below", "named"}
 FUNCTIONS = {"items_named", "object_named"}
 
@@ -32,22 +32,6 @@ def test_an_experiments_test_module_looks_up_no_object_name(module: str) -> None
     assert found == [], f"{module} looks items up by name: {found}"
 
 
-def test_the_experiments_modules_fall_back_to_no_object_name() -> None:
-    harness.FALLBACKS.clear()
-    code = pytest.main(
-        [
-            "-q",
-            "-p",
-            "no:cacheprovider",
-            "-p",
-            "no:xdist",
-            "-k",
-            "not hundred and not end_and_home",
-            *(str(SCREENS / module) for module in MODULES),
-        ]
-    )
-    assert code == 0, "the Experiments modules the guard runs fail"
-    found = sorted(
-        path for kind, path in harness.FALLBACKS if kind == "ExperimentsScreen"
-    )
-    assert found == [], f"ExperimentsScreen paths with no declared property: {found}"
+def test_the_experiments_modules_are_checked_for_object_name_fallbacks() -> None:
+    """The runtime half is the autouse fixture `no_object_name_fallback` (`tests/conftest.py`)."""
+    assert all(name in CHECKED for name in MODULES), "a listed module is not checked"

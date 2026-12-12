@@ -6,17 +6,17 @@ import NanoApp.Controls
 
 // One pick of a role in the form: the channel it takes (a box of the channels the bench offers, with "None" first
 // for an optional role), its settings, how it ends ("At the end: Zero | Keep on", only when its channel allows more
-// than one ending), and the problems and the kept value under it. A list role's pick is a row of its own with a
+// than one at_end value), and the problems and the kept value under it. A list role's pick is a row of its own with a
 // remove button; a role of one channel has its label above. Alt+Up and Alt+Down move a pick of a list, Delete
 // removes it. Reads what the form holds, says what the person did through signals; the card wires them to `Run`.
 FocusScope {
     id: root
 
-    // the role's declaration: `{name, label, kind, kindLabel, shape, min, max, settings, endings, offered}`
+    // the role's declaration: `{name, label, kind, kindLabel, shape, min, max, settings, atEnds, offered}`
     required property var role
     // its place among the role's picks (0 for a role of one channel)
     required property int index
-    // `{channel, settings, atEnd, endingDefault}`, or null (an optional role left at None, a role with no channel)
+    // `{channel, settings, atEnd, atEndDefault}`, or null (an optional role left at None, a role with no channel)
     property var pick: null
     // the channels this pick may take: the offered ones no other pick has
     property var choices: []
@@ -49,14 +49,14 @@ FocusScope {
             items.push({ value: root.channel, text: ExperimentWords.channelText(root.channel) })
         return items
     }
-    // the endings the pick's channel allows, the first its default
-    readonly property var endings: root.role.offered.find(item => item.channel === root.channel)?.endings ?? []
+    // the at_end values the pick's channel allows, the first its default
+    readonly property var atEnds: root.role.offered.find(item => item.channel === root.channel)?.atEnds ?? []
     readonly property alias channelBox: channelBox
     readonly property alias roleLabel: roleLabel
     readonly property alias removeButton: removeButton
     readonly property alias settingViews: settingsRepeater
-    readonly property alias endingBox: endingBox
-    readonly property alias endingChoice: endingChoice
+    readonly property alias atEndBox: atEndBox
+    readonly property alias atEndChoice: atEndChoice
     readonly property alias keptLine: keptLine
     readonly property alias problemLine: problemLine
 
@@ -64,7 +64,7 @@ FocusScope {
     signal removeRequested
     signal moveRequested(int by)
     signal settingEdited(string name, var value)
-    signal endingChosen(string ending)
+    signal atEndChosen(string atEnd)
 
     objectName: "pickRow"
     implicitHeight: box.implicitHeight
@@ -143,7 +143,7 @@ FocusScope {
             }
             Flow {
                 id: settings
-                visible: root.pick !== null && (settingsRepeater.count > 0 || root.endings.length > 1)
+                visible: root.pick !== null && (settingsRepeater.count > 0 || root.atEnds.length > 1)
                 spacing: Theme.space3
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0
@@ -173,8 +173,8 @@ FocusScope {
                     }
                 }
                 ColumnLayout {
-                    id: endingBox
-                    visible: root.endings.length > 1
+                    id: atEndBox
+                    visible: root.atEnds.length > 1
                     spacing: Theme.space1
 
                     AppLabel {
@@ -182,13 +182,13 @@ FocusScope {
                         role: "muted"
                     }
                     AppSegmented {
-                        id: endingChoice
-                        objectName: "pickEnding"
+                        id: atEndChoice
+                        objectName: "pickAtEnd"
                         enabled: !root.locked
                         label: ExperimentWords.atEnd()
-                        model: root.endings.map(code => ({ value: code, text: ExperimentWords.ending(code) }))
-                        currentValue: root.pick ? (root.pick.atEnd ?? root.pick.endingDefault) : ""
-                        onActivated: value => root.endingChosen(String(value))
+                        model: root.atEnds.map(code => ({ value: code, text: ExperimentWords.atEndValue(code) }))
+                        currentValue: root.pick ? (root.pick.atEnd ?? root.pick.atEndDefault) : ""
+                        onActivated: value => root.atEndChosen(String(value))
                     }
                 }
             }

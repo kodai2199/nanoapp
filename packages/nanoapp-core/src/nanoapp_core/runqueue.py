@@ -65,7 +65,7 @@ class QueueEntry:
     """One run that waits, or a hold point (`kind` "hold": no request, no title, no
     `differs`). `differs` is `(name, value, unit)` for what differs from the run
     before it (for the first: from the run going or last): parameters, and picks (`role`:
-    the channels in order), their settings (`role[i].setting`) and endings
+    the channels in order), their settings (`role[i].setting`) and at_end values
     (`role[i].at_end`); when nothing does, the experiment's `in_name` parameters."""
 
     id: int
@@ -764,8 +764,8 @@ def _normal(spec: Mapping, value: object) -> object:
 
 def _pick_facts(request: Request, decls: Mapping) -> dict[str, tuple]:
     """What the request picked, as `name -> (value, unit)`: `role` (the channels of a list
-    role in order, or the channel of another), `role[i].setting` and `role[i].at_end` (an
-    ending the pick names); only what the request says."""
+    role in order, or the channel of another), `role[i].setting` and `role[i].at_end` (the
+    at_end the pick names); only what the request says."""
     facts: dict[str, tuple] = {}
     for role, given in (request.roles or {}).items():
         decl = decls.get(role)
@@ -806,7 +806,7 @@ def _differs(
     found = []
     picked: list[
         tuple[str, object, str | None]
-    ] = []  # picks, their settings and endings
+    ] = []  # picks, their settings and at_end values
     if before is not None and before.experiment == request.experiment:
         found = [s for s in parameters if get(request, s) != get(before, s)]
         now = _pick_facts(request, decls or {})

@@ -48,7 +48,7 @@ a link to each run it read. A run that has been read by analyses shows **Analyse
 **Use these parameters**{.ui}, on an open run or a selected row, switches to **Experiments**{.ui} and opens the run's
 experiment with the same values for its parameters and the same sample. File parameters are not restored (the form keeps its
 own file), and neither are the name and the notes. For each role whose channel the bench still has, the channel is restored
-with its settings and its ending; a channel the bench no longer has is dropped, and the form says so until another is chosen.
+with its settings and its At end choice; a channel the bench no longer has is dropped, and the form says so until another is chosen.
 Change what is needed and press **Start**{.ui} there. While a run goes in the form, the form cannot be changed and the button
 is refused.
 

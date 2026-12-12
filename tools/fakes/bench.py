@@ -741,7 +741,7 @@ def lockin_ref(**changes: Any) -> RoleView:
         label="Lock-in",
         field_labels=LOCKIN_FIELD_LABELS,
         keep_only=True,
-        endings=("keep",),
+        at_ends=("keep",),
         kind_label=dict(KIND_LABELS)["LockIn"],
     )
     return replace(base, **changes)
@@ -829,7 +829,7 @@ def voltmeter(**changes: Any) -> RoleView:
         role="meter",
         label="Meter",
         keep_only=True,
-        endings=("keep",),
+        at_ends=("keep",),
         kind_label=dict(KIND_LABELS)["Voltmeter"],
     )
     return replace(base, **changes)

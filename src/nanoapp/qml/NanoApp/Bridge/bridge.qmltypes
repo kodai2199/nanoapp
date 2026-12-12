@@ -751,10 +751,10 @@ Module {
             Parameter { name: "value"; type: "QVariant" }
         }
         Method {
-            name: "setPickEnding"
+            name: "setPickAtEnd"
             Parameter { name: "role"; type: "QString" }
             Parameter { name: "index"; type: "int" }
-            Parameter { name: "ending"; type: "QString" }
+            Parameter { name: "at_end"; type: "QString" }
         }
         Method {
             name: "setValue"

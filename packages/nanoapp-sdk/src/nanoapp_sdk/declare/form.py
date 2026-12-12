@@ -54,7 +54,7 @@ class Pick:
     """One picked channel of a role: ``role``, ``index`` (None for a single role),
     ``channel`` and ``kind`` (text) and ``settings`` (a ``Settings`` object, or None)
     and ``at_end`` ("zero" or "keep": how the run leaves the channel; the pick's own, else
-    its role's first ending).
+    its role's first at_end value).
     """
 
     def __init__(self, role, index, channel, kind, settings, fields=(), at_end="zero"):
@@ -347,14 +347,14 @@ def _pick(spec, role, index, item, add) -> Pick | None:
             f"a {role.kind.__name__}",
         )
         return None
-    ending = item.get("at_end")
+    at_end = item.get("at_end")
     allowed = tuple(role.at_end)
-    if ending is None:
-        ending = allowed[0] if allowed else "zero"
-    elif ending not in allowed:
+    if at_end is None:
+        at_end = allowed[0] if allowed else "zero"
+    elif at_end not in allowed:
         add(
             label,
-            f"'{label}': it cannot end as {ending!r}; its endings are: "
+            f"'{label}': it cannot end as {at_end!r}; its at_end values are: "
             f"{', '.join(allowed) or 'none'}",
         )
         return None
@@ -365,7 +365,7 @@ def _pick(spec, role, index, item, add) -> Pick | None:
         return None
     fields = tuple(s["name"] for s in role.settings)
     return Pick(
-        role.name, index, item["channel"], item["kind"], settings, fields, ending
+        role.name, index, item["channel"], item["kind"], settings, fields, at_end
     )
 
 

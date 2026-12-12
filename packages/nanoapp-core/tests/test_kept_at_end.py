@@ -85,7 +85,7 @@ def test_a_failed_run_names_the_kept_channel_it_brought_to_zero(
     bench = two_rig(make_rig, tmp_path)
     out = run(bench, BOTH, exp("keeps_then_fails"))
     assert out.result.state is RunState.FAILED and out.result.safe
-    assert out.result.kept_zeroed == ("gate",)
+    assert out.result.keep_zeroed == ("gate",)
     assert any(
         text.startswith("Outputs brought to zero:") and "gate 0.000 V" in text
         for text in out.logs()
@@ -96,7 +96,7 @@ def test_a_run_that_keeps_the_channel_names_no_zeroed_one(make_rig, tmp_path, ru
     bench = two_rig(make_rig, tmp_path)
     out = run(bench, BOTH, exp("keeps_gate"), {"level": 0.5})
     assert out.result.state is RunState.DONE and out.result.kept == KEPT
-    assert out.result.kept_zeroed == ()
+    assert out.result.keep_zeroed == ()
     assert not any("gate 0.000 V" in text for text in out.logs())
 
 
@@ -114,7 +114,7 @@ def test_a_lost_instrument_is_started_again_and_its_kept_channel_zeroed(
     assert out.result.state is RunState.FAILED and out.result.safe
     assert out.result.kept == {} and gate_at(tmp_path) == 0.0
     assert not any("kept on" in text for text in out.logs())
-    assert out.result.kept_zeroed == ("gate",)
+    assert out.result.keep_zeroed == ("gate",)
     assert any(
         text.startswith("Outputs brought to zero:") and "gate 0.000 V" in text
         for text in out.logs()
@@ -189,7 +189,7 @@ def check_the_loss_while_making_safe(out, tmp_path):
     assert out.result is not None, out.refused
     assert out.result.state is RunState.FAILED and out.result.safe
     assert set(out.result.kept) == {"gate"} and gate_at(tmp_path) == 0.5
-    assert out.result.kept_zeroed == ("drain",)
+    assert out.result.keep_zeroed == ("drain",)
     assert filemeter.last(tmp_path / "n")["a"] == 0.0
     logs = out.logs()
     assert any("n stopped answering" in text for text in logs), logs
@@ -257,7 +257,7 @@ def test_a_stop_while_making_safe_does_not_fail_the_run(
     out = run(bench, BOTH, exp(experiment), meanwhile=meanwhile)
     assert out.result.state is state and out.result.safe
     assert stops and not any(stops)
-    assert set(out.result.kept) == {"gate", "drain"} and out.result.kept_zeroed == ()
+    assert set(out.result.kept) == {"gate", "drain"} and out.result.keep_zeroed == ()
 
 
 @linux_only
@@ -277,7 +277,7 @@ def test_a_failed_run_still_says_the_channel_it_asked_before_the_loss_is_kept_on
     )
     assert out.result.state is RunState.FAILED
     assert set(out.result.kept) == {"gate"} and gate_at(tmp_path) == 0.5
-    assert out.result.kept_zeroed == ("drain",)
+    assert out.result.keep_zeroed == ("drain",)
     assert filemeter.last(tmp_path / "n")["a"] == 0.0
     logs = out.logs()
     assert any(t.startswith("gate kept on") for t in logs), logs

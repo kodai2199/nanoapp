@@ -35,7 +35,7 @@ def blockers_of(view, name):
     return offer.blockers
 
 
-def test_a_keep_ending_leaves_the_channel_kept(make_rig, tmp_path, run):
+def test_a_keep_at_end_leaves_the_channel_kept(make_rig, tmp_path, run):
     bench, out = kept_gate(make_rig, tmp_path, run)
     assert out.result.kept == {"gate": {"value": 0.5, "unit": "V"}}
     assert out.result.started and out.result.started_kept == ()

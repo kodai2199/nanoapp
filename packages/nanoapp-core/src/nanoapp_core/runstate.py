@@ -71,7 +71,7 @@ class RunResult:
     kept: Mapping[str, Mapping] = field(default_factory=dict)
     started_kept: tuple[str, ...] = ()  # bindings the run took over already kept
     # bindings that end "keep" the channel on, which the safe state brought to zero instead
-    kept_zeroed: tuple[str, ...] = ()
+    keep_zeroed: tuple[str, ...] = ()
     problems: tuple[
         Mapping, ...
     ] = ()  # {"field", "message"}: why the worker refused to start
@@ -179,7 +179,7 @@ class Shown:
     exporting: bool = False  # the exports of the ending are being written
     busy: bool = False  # the loan is out, or the PC held, or the runner open
     kept: tuple[tuple[str, str, float | None, str], ...] = ()
-    kept_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
+    keep_zeroed: tuple[str, ...] = ()  # "keep" roles brought to zero instead
     notes: str = ""
     # what the window shows of the run itself (the control's `RunView`)
     key: int = 0  # whose facts these are: a late writer of an older run is dropped

@@ -105,7 +105,7 @@ def _channels(bench: Sequence[Mapping[str, Any]], role: str) -> list[dict[str, A
         {
             "channel": str(entry["channel"]),
             "keep_only": bool(entry.get("keepOnly")),
-            "endings": tuple(str(e) for e in entry.get("endings") or ()),
+            "at_ends": tuple(str(e) for e in entry.get("atEnds") or ()),
         }
         for entry in bench
         if (entry.get("role") or _base(str(entry.get("name")))) == role
@@ -114,14 +114,14 @@ def _channels(bench: Sequence[Mapping[str, Any]], role: str) -> list[dict[str, A
     ]
 
 
-def _endings(
-    decl: RoleSpec, keep_only: bool, kind_endings: Sequence[str] = ()
+def _at_ends(
+    decl: RoleSpec, keep_only: bool, kind_at_ends: Sequence[str] = ()
 ) -> list[str]:
-    """The endings the role allows that the bench's kind allows; the first is the default."""
+    """The at_end values the role allows that the bench's kind allows; the first is the default."""
     if decl.at_end is not None:
         base = decl.at_end
     else:
-        base = tuple(kind_endings) or ("zero", "keep")
+        base = tuple(kind_at_ends) or ("zero", "keep")
     return [e for e in base if e == "keep" or not keep_only]
 
 
@@ -133,7 +133,7 @@ def _offered(
             "channel": found["channel"],
             "instrument": found["channel"].partition(":")[0],
             "label": found["channel"],
-            "endings": _endings(decl, found["keep_only"], found["endings"]),
+            "atEnds": _at_ends(decl, found["keep_only"], found["at_ends"]),
         }
         for found in _channels(bench, decl.name)
     ]
@@ -144,8 +144,8 @@ def _role_map(
 ) -> dict[str, Any]:
     offered = _offered(decl, bench)
     base = decl.at_end if decl.at_end is not None else ("zero", "keep")
-    endings = (
-        list(dict.fromkeys(e for o in offered for e in o["endings"]))
+    at_ends = (
+        list(dict.fromkeys(e for o in offered for e in o["atEnds"]))
         if offered
         else list(base)
     )
@@ -161,7 +161,7 @@ def _role_map(
         "shape": decl.shape,
         "min": low,
         "max": high,
-        "endings": endings,
+        "atEnds": at_ends,
         "settings": [_parameter(spec, language) for spec in decl.settings],
         "offered": offered,
     }
@@ -283,28 +283,28 @@ class _Form:
 
 @dataclass
 class _Pick:
-    """One channel picked for a role: its settings as typed, and its ending."""
+    """One channel picked for a role: its settings as typed, and its at_end."""
 
     channel: str
     settings: dict[str, object]
-    at_end: str | None  # None: the core chooses, until the person picks an ending
+    at_end: str | None  # None: the core chooses, until the person picks one
 
     def shown(self, default: str = "zero") -> dict[str, Any]:
-        """`default` is the ending the core would use for it (`endingDefault`)."""
+        """`default` is the at_end the core would use for it (`atEndDefault`)."""
         return {
             "channel": self.channel,
             "settings": dict(self.settings),
             "atEnd": self.at_end,
-            "endingDefault": default,
+            "atEndDefault": default,
         }
 
 
-def _ending_default(decl: RoleSpec | None, offered: Mapping[str, Any] | None) -> str:
-    """The ending the core uses for a pick that names none: the role's first declared one, else
+def _at_end_default(decl: RoleSpec | None, offered: Mapping[str, Any] | None) -> str:
+    """The at_end the core uses for a pick that names none: the role's first declared one, else
     the kind's (the first the channel allows), else "zero"."""
-    endings = offered["endings"] if offered is not None else ()
-    if endings:
-        return str(endings[0])
+    at_ends = offered["atEnds"] if offered is not None else ()
+    if at_ends:
+        return str(at_ends[0])
     return str(decl.at_end[0]) if decl is not None and decl.at_end else "zero"
 
 

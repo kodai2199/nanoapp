@@ -168,8 +168,8 @@ class RoleView:
     keep_only: bool = False
     zero: float = 0.0  # the value the kind's declaration calls zero
     kind_label: str | dict | None = None  # the label the bound driver gives the kind
-    # the endings its kind declares, in order (empty: not known)
-    endings: tuple[str, ...] = ()
+    # the at_end values its kind declares, in order (empty: not known)
+    at_ends: tuple[str, ...] = ()
     label: str | dict | None = None  # the label an experiment gives the role
     # the kind's labels for its readings, limits and setting: name -> text or per language
     field_labels: Mapping[str, Any] = field(default_factory=dict)

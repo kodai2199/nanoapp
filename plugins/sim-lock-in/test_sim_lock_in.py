@@ -86,7 +86,7 @@ def test_the_reads_follow_the_model_and_the_walk_obeys_max_step():
         want = expected(point["level"])
         for key, value in want.items():
             assert point[key] == pytest.approx(value, abs=1e-12)
-    assert sim.level("aux1") == 0.0  # zero walked back, as the default ending
+    assert sim.level("aux1") == 0.0  # zero walked back, as the default at_end
 
 
 def test_the_walk_goes_in_steps_of_max_step():

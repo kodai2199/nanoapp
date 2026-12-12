@@ -294,7 +294,7 @@ def test_the_roles() -> None:
         "zero": 0.0,
         "kept": None,
         "keepOnly": False,
-        "endings": [],
+        "atEnds": [],
         "output": {"value": "1.500", "unit": "V"},
         "walkTarget": "2",
         "walkRemaining": 0,

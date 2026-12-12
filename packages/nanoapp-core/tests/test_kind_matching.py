@@ -212,8 +212,8 @@ def _run_of(decls, roles, begun, kept):
     run.begun = list(begun)
     run.live = True  # a run whose experiment started
     run.kind_decls = {
-        arg: (KindSpec(**data) if isinstance(data, dict) else data, ending)
-        for arg, (data, ending) in decls.items()
+        arg: (KindSpec(**data) if isinstance(data, dict) else data, at_end)
+        for arg, (data, at_end) in decls.items()
     }
     run.kept_channels = dict(kept or {})
     return run

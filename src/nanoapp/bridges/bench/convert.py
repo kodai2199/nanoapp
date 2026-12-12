@@ -187,7 +187,7 @@ def _role(
         "zero": role.zero,
         "kept": _kept(role.kept),
         "keepOnly": role.keep_only,
-        "endings": list(role.endings),
+        "atEnds": list(role.at_ends),
         "walkTarget": (short_number(role.walk.target) if role.walk is not None else ""),
     }
 

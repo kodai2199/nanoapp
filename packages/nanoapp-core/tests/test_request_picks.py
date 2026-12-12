@@ -1,5 +1,5 @@
 """The run request's picks (M6.4 F3, F4, R4): which channels, in which order, with which
-settings and endings; the problems come on the fields the SDK names. Then runs on real
+settings and at_end; the problems come on the fields the SDK names. Then runs on real
 workers: lock-in sweep with picks and settings, and `Runner.start(roles=...)`."""
 
 import hashlib
@@ -28,7 +28,7 @@ def _decls():
 
 
 def check(roles, offered=OFFERED, **keys):
-    return check_roles(_decls(), offered, roles, endings=keys.get("endings"))
+    return check_roles(_decls(), offered, roles, at_ends=keys.get("at_ends"))
 
 
 def fields(problems):
@@ -96,26 +96,26 @@ def test_counts_stay_within_min_and_max():
     assert fields(problems) == ["s"] and "at least 2" in problems[0]["message"]
 
 
-def test_the_ending_must_be_one_the_role_or_the_driver_allows():
+def test_the_at_end_must_be_one_the_role_or_the_driver_allows():
     allow = lambda role, channel: ("zero", "keep")  # noqa: E731
     # the role declares none: the driver's kind speaks
-    chosen, problems = check({"sources": (Pick(SRC[0], at_end="keep"),)}, endings=allow)
+    chosen, problems = check({"sources": (Pick(SRC[0], at_end="keep"),)}, at_ends=allow)
     assert problems == [] and chosen[1].at_end == "keep"
     _, problems = check(
-        {"sources": (Pick(SRC[0], at_end="keep"),)}, endings=lambda r, c: ("zero",)
+        {"sources": (Pick(SRC[0], at_end="keep"),)}, at_ends=lambda r, c: ("zero",)
     )
     assert fields(problems) == ["sources[0]"]
-    # the role declares its own endings: they win over the driver's
+    # the role declares its own at_end values: they win over the driver's
     role = RoleSpec("gate", "SourceMeter", (), at_end=("keep",))
     _, problems = check_roles(
-        [role], {"gate": ["m:a"]}, {"gate": Pick("m:a", at_end="zero")}, endings=allow
+        [role], {"gate": ["m:a"]}, {"gate": Pick("m:a", at_end="zero")}, at_ends=allow
     )
     assert fields(problems) == ["gate"]
     _, problems = check_roles(
         [role],
         {"gate": ["m:a"]},
         {"gate": Pick("m:a", at_end="sideways")},
-        endings=allow,
+        at_ends=allow,
     )
     assert fields(problems) == ["gate"]
 
@@ -152,7 +152,7 @@ def test_every_problem_is_listed_and_an_unknown_role_is_one():
 def test_the_payload_is_plain_data_in_the_picks_order():
     chosen, _ = check({"sources": (Pick(SRC[2], {"use": "fixed", "value": 1.0}),)})
     sent = roles_payload(
-        _decls(), chosen, bindings=True, endings={"sources[0]": "zero"}
+        _decls(), chosen, bindings=True, at_ends={"sources[0]": "zero"}
     )
     assert sent["meter"] is None
     assert sent["lockin"] == {
@@ -214,7 +214,7 @@ def test_a_run_with_picks_binds_them_in_order_with_their_settings(rig_for):
     assert {p["aux1"] for p in points} == {0.5}
 
 
-def test_a_run_can_keep_an_ending_the_pick_names(rig_for):
+def test_a_run_can_keep_an_at_end_the_pick_names(rig_for):
     rig, result = run(
         rig_for,
         roles={"sources": (Pick("lockin1:aux2", {"value": 0.5}, at_end="keep"),)},

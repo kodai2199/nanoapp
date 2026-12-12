@@ -105,7 +105,7 @@ A wrong value is explained under its field, and **Start**{.ui} stays off with a 
     | **changed on disk: read it again** | The file changed after it was read. | Press **Read again**{.ui}. |
     | **choose a channel**, **this channel is already used** | A role has no channel, or the same channel is chosen twice. | Choose a different channel for it. |
     | **pick at least 2** / **pick at most 4** | A list role holds fewer or more channels than the experiment accepts. | Add or remove blocks. |
-    | **smu1 · ch1 is not on the bench**, **this channel cannot end that way** | A channel chosen earlier is no longer on the bench; or the experiment does not allow the ending chosen. | Choose the channel again, or another ending. |
+    | **smu1 · ch1 is not on the bench**, **this channel cannot end that way** | A channel chosen earlier is no longer on the bench; or the experiment does not allow the At end choice made. | Choose the channel again, or another At end choice. |
 
     The line under **Start**{.ui} names the first wrong field ("Vds is not valid"); the reason is under the field itself.
 

@@ -596,10 +596,10 @@ def test_a_failed_run_says_the_kept_channel_it_brought_to_zero(
     screen = page.screen
     screen.shown.bridges.language.setLanguage(code)
     control = screen.seams.controls[-1]
-    view = replace(control.scene.view, kept_zeroed=("gate",))
+    view = replace(control.scene.view, keep_zeroed=("gate",))
     control.scene = replace(control.scene, view=view)
     control.on_change()
-    screen.shown.wait_until(lambda: page.run.result.get("keptZeroed") == ["gate"], "it")
+    screen.shown.wait_until(lambda: page.run.result.get("keepZeroed") == ["gate"], "it")
     screen.shown.wait_until(lambda: detail(page) == line, f"the line in {code}")
 
 
@@ -621,7 +621,7 @@ def test_the_result_line_wraps_the_kept_and_zeroed_part_instead_of_cutting_it(
     screen = page.screen
     screen.shown.bridges.language.setLanguage(code)
     control = screen.seams.controls[-1]
-    view = replace(control.scene.view, kept_zeroed=("gate",))
+    view = replace(control.scene.view, keep_zeroed=("gate",))
     control.scene = replace(control.scene, view=view)
     control.on_change()
     screen.shown.wait_until(lambda: detail(page) == line, f"the line in {code}")

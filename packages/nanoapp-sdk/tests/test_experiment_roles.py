@@ -1,4 +1,4 @@
-"""M6.4 F3, F4, F8: optional and list roles, their settings and endings; F10 across the form."""
+"""M6.4 F3, F4, F8: optional and list roles, their settings and at_end; F10 across the form."""
 
 import typing
 
@@ -98,7 +98,7 @@ def test_an_optional_role_by_none_by_optional_and_by_role_options():
     assert a.at_end == ("zero",)
 
 
-def test_a_list_role_carries_bounds_settings_and_ending():
+def test_a_list_role_carries_bounds_settings_and_at_end():
     @experiment(name="A", columns={"x": ""})
     def many(
         run,
@@ -138,7 +138,7 @@ def test_a_required_role_may_take_role_options_and_stays_required():
     assert gate.settings == tuple(Source.describe())
 
 
-def test_an_ending_the_kind_does_not_allow_is_refused():
+def test_an_at_end_the_kind_does_not_allow_is_refused():
     @experiment(name="A", columns={"x": ""})
     def good(run, gate: Sine | None = Role(at_end=("keep",))):
         pass
@@ -155,7 +155,7 @@ def test_an_ending_the_kind_does_not_allow_is_refused():
 
 
 @pytest.mark.parametrize("ends", [(), ("bogus",), ("zero", "zero"), "zero"])
-def test_a_wrong_ending_is_refused(ends):
+def test_a_wrong_at_end_is_refused(ends):
     def build():
         @experiment(name="A", columns={"x": ""})
         def bad(run, gate: DC = Role(at_end=ends)):

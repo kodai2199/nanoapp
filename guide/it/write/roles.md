@@ -48,7 +48,7 @@ per nome:
   superiore;
 - `each` è una classe `Settings` con le impostazioni che accompagnano ogni canale scelto, descritte [più
   avanti](#settings);
-- `at_end` indica che cosa il ruolo ammette a fine misura, come spiegato in [A fine misura](#endings);
+- `at_end` indica che cosa il ruolo ammette a fine misura, come spiegato in [A fine misura](#at-end);
 - `label` e `help` sono i testi del modulo, come per `Param`.
 
 La funzione riceve un elenco con i canali nell’ordine in cui l’utente li ha scelti; se `min` è 0 e non ne è stato scelto
@@ -96,7 +96,7 @@ Le impostazioni stanno sul ruolo, e non in un lungo elenco di parametri, perché
 sé le relative impostazioni e toglierla le fa sparire. Il `check` dell’esperimento legge direttamente
 `source.settings.use`, senza dover associare "sorgente 3" a "start sorgente 3".
 
-## A fine misura: azzerare o lasciare acceso {#endings}
+## A fine misura: azzerare o lasciare acceso {#at-end}
 
 Quando una misura finisce, ogni canale che ha usato torna nel suo stato sicuro: una sorgente DC, ad esempio, scende a
 passi fino a 0 V. Un tipo può però ammettere anche un’altra conclusione, **keep**, che lascia il canale al suo valore
@@ -107,7 +107,7 @@ Il tipo del driver elenca le conclusioni che ammette, e la prima è quella prede
 scelta, e il modulo propone solo le conclusioni ammesse da entrambi:
 
 ```python
---8<-- "packages/nanoapp-core/tests/plugins/keeps/keeps.py:ending"
+--8<-- "packages/nanoapp-core/tests/plugins/keeps/keeps.py:at_end"
 ```
 
 - `at_end=("keep", "zero")` su un ruolo indica che la misura può fare l’una o l’altra cosa e che, se non si sceglie

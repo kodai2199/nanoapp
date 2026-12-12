@@ -66,13 +66,13 @@ def test_annotations_change_only_the_named_facts():
         Machine(),
         rs.StartRequested(),
         rs.ControlBegan(SHOWN),
-        rs.Annotated({"t_end": 9.0, "kept_zeroed": ("gate",), "exporting": True}),
+        rs.Annotated({"t_end": 9.0, "keep_zeroed": ("gate",), "exporting": True}),
         rs.Annotated({"exported": (Path("a.csv"),), "exporting": False}),
     )
     assert machine.slot.shown == dataclasses.replace(
         SHOWN,
         t_end=9.0,
-        kept_zeroed=("gate",),
+        keep_zeroed=("gate",),
         exported=(Path("a.csv"),),
         exporting=False,
     )

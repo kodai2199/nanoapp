@@ -226,7 +226,7 @@ def summary(form):
             "en": f"Sweeps {sweep}: {n} points",
             "it": f"Sweep di {sweep_it}: {n} punti",
         }
-    # The form does not carry the ending chosen for each instrument, so the line says
+    # The form does not carry the at_end chosen for each instrument, so the line says
     # what each kind does by default.
     return [
         what,

@@ -102,7 +102,7 @@ def test_every_differs_row_has_a_kind_and_roles_say_their_channels(
         "role",
         "setting",
         "setting",
-        "ending",
+        "atEnd",
     ]
     assert rows["gate"]["value"] == ["k1:a", "k1:b"]
     assert rows["gate"]["text"] == "k1:a, k1:b"

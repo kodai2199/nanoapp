@@ -1,6 +1,6 @@
 """What an experiment's form says before a start: the request's picks, and the worker's check.
 
-`Pick` is one chosen channel with the role's settings and ending. `check_roles` turns a
+`Pick` is one chosen channel with the role's settings and at_end. `check_roles` turns a
 request's picks into the bindings a run uses, or problems on the fields the SDK names
 (`"sources[1]"`, `"sources[1].start"`, `"gate"`). `FormCheck` keeps one long-lived worker per
 experiment entry and asks it `form` (the author's `check` and `layout`) and `confirm`; the core's own
@@ -44,7 +44,7 @@ _CALL_TIMEOUT = (
 )
 _HELLO_TIMEOUT = 20.0
 _CLOSED = plugins.Coded("the form check is closed", "form-check-closed")
-_ENDINGS = ("zero", "keep")
+_AT_ENDS = ("zero", "keep")
 
 
 @dataclass(frozen=True)
@@ -53,7 +53,7 @@ class Pick:
 
     `channel` is "instrument:channel", or "instrument" for a whole-instrument role, as the
     bench names it. `settings` are the role's settings by name; `at_end` is "zero", "keep" or
-    None (the role's default ending).
+    None (the role's default at_end).
     """
 
     channel: str
@@ -63,7 +63,7 @@ class Pick:
 
 @dataclass(frozen=True)
 class Chosen:
-    """A pick as the run uses it: its binding name, and settings and ending checked."""
+    """A pick as the run uses it: its binding name, and settings and at_end checked."""
 
     binding: str
     role: str
@@ -99,17 +99,17 @@ def check_roles(
     offered: Mapping[str, Sequence[str]],
     roles: Mapping[str, object],
     *,
-    endings: Callable[[RoleSpec, str], Sequence[str]] | None = None,
+    at_ends: Callable[[RoleSpec, str], Sequence[str]] | None = None,
 ) -> tuple[list[Chosen], list[dict]]:
     """`(chosen, problems)`: the request's `roles` against what the bench offers.
 
-    `offered` is each role's bench channels (texts), in bench order; `endings(role, channel)`
-    gives the endings the bound driver's kind allows when the role names none (None: not
+    `offered` is each role's bench channels (texts), in bench order; `at_ends(role, channel)`
+    gives the at_end values the bound driver's kind allows when the role names none (None: not
     checked here). A single role omitted takes the bench channel with defaults, an optional
     one too; a list role omitted takes every bench channel. `problems` is a list of
     `{"field", "message", "code"}`, each on the field the SDK names; `chosen` is every pick
     that fits. A role's `code`: `unknown-role`, `not-a-pick`, `not-on-bench`, `used-twice`,
-    `bad-ending`, `too-few`, `too-many`, `not-a-list`, `not-one`, `not-picked`,
+    `bad-at-end`, `too-few`, `too-many`, `not-a-list`, `not-one`, `not-picked`,
     `no-bench-channel`; a setting's: `bad-settings` (not an object), `no-settings`,
     `unknown-setting`, and the parameter code of the fault (`not-a-number`, `below-min`, ...)
     or `bad-setting`.
@@ -157,25 +157,25 @@ def check_roles(
             )
             return
         bad = False
-        ending = pick.at_end
-        if ending is not None:
+        at_end = pick.at_end
+        if at_end is not None:
             allowed = tuple(role.at_end) if role.at_end is not None else None
-            if endings is not None:  # the driver's kind has its say too
-                kind = tuple(endings(role, pick.channel))
+            if at_ends is not None:  # the driver's kind has its say too
+                kind = tuple(at_ends(role, pick.channel))
                 allowed = (
                     kind
                     if allowed is None
                     else tuple(item for item in allowed if item in kind)
                 )
-            if ending not in _ENDINGS or (
-                allowed is not None and ending not in allowed
+            if at_end not in _AT_ENDS or (
+                allowed is not None and at_end not in allowed
             ):
                 problems.append(
                     _flaw(
                         label,
-                        f"'{label}': cannot end {ending!r}; endings are: "
-                        f"{', '.join(allowed if allowed is not None else _ENDINGS) or 'none'}",
-                        "bad-ending",
+                        f"'{label}': cannot end {at_end!r}; choose from: "
+                        f"{', '.join(allowed if allowed is not None else _AT_ENDS) or 'none'}",
+                        "bad-at-end",
                     )
                 )
                 bad = True
@@ -308,12 +308,12 @@ def roles_payload(
     chosen: Sequence[Chosen],
     *,
     bindings: bool = False,
-    endings: Mapping[str, str | None] | None = None,
+    at_ends: Mapping[str, str | None] | None = None,
 ) -> dict:
     """The `roles` the worker's `form`, `confirm` and `start` take, in plain data.
 
-    `bindings` adds each pick's binding name (for `start`); `endings` gives each binding's
-    resolved ending where the pick has none of its own (sent only for `start`).
+    `bindings` adds each pick's binding name (for `start`); `at_ends` gives each binding's
+    resolved at_end where the pick has none of its own (sent only for `start`).
     """
     sent: dict = {}
     for role in decls:
@@ -326,11 +326,11 @@ def roles_payload(
                 "kind": role.kind,
                 "settings": dict(item.settings),
             }
-            ending = item.at_end
-            if ending is None and endings is not None:
-                ending = endings.get(item.binding)
-            if ending is not None:
-                pick["at_end"] = ending
+            at_end = item.at_end
+            if at_end is None and at_ends is not None:
+                at_end = at_ends.get(item.binding)
+            if at_end is not None:
+                pick["at_end"] = at_end
             if bindings:
                 pick["binding"] = item.binding
             picks.append(pick)
@@ -407,7 +407,7 @@ class FormCheck:
     """One long-lived experiment worker per entry, for `form` and `confirm`.
 
     `folders` are the plugin folders; `offered()` gives each role's bench channels
-    (`{role: [channel text, ...]}`) for the picks' check; `endings(role, channel)` the endings
+    (`{role: [channel text, ...]}`) for the picks' check; `at_ends(role, channel)` the at_end values
     the bound driver's kind allows. Workers start on first use, are reused, and are killed by
     `close()` and when the plugin's environment changes. A call may block up to `timeout`
     seconds (the SDK's own limit for the author's check is 5 s): call it off the GUI thread.
@@ -418,14 +418,14 @@ class FormCheck:
         folders: Sequence[Path],
         *,
         offered: Callable[[], Mapping[str, Sequence[str]]] | None = None,
-        endings: Callable[[RoleSpec, str], Sequence[str]] | None = None,
+        at_ends: Callable[[RoleSpec, str], Sequence[str]] | None = None,
         env: Mapping[str, object] | None = None,
         timeout: float = _CALL_TIMEOUT,
         hello_timeout: float = _HELLO_TIMEOUT,
     ) -> None:
         self._folders = list(folders)
         self._offered = offered
-        self._endings = endings
+        self._at_ends = at_ends
         self._env = dict(env or {})
         self._timeout = timeout
         self._hello_timeout = hello_timeout
@@ -563,7 +563,7 @@ class FormCheck:
         if roles is None:
             offered = self._offered() if self._offered is not None else {}
             # no picks asked for: every bench channel, and the bench's blockers speak
-            chosen, _ = check_roles(decls, offered, {}, endings=self._endings)
+            chosen, _ = check_roles(decls, offered, {}, at_ends=self._at_ends)
             problems = []
         else:
             offered = self._offered() if self._offered is not None else None
@@ -572,7 +572,7 @@ class FormCheck:
                     name: [p.channel for p in _flat(value)]
                     for name, value in roles.items()
                 }
-            chosen, problems = check_roles(decls, offered, roles, endings=self._endings)
+            chosen, problems = check_roles(decls, offered, roles, at_ends=self._at_ends)
         return chosen, parameters + problems
 
     def _ask(

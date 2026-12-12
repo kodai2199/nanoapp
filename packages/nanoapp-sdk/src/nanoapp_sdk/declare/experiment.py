@@ -45,7 +45,7 @@ def _freeze(value):
     return value
 
 
-_ENDINGS = ("zero", "keep")
+_AT_ENDS = ("zero", "keep")
 
 
 class LayoutError(DeclarationError):
@@ -177,7 +177,7 @@ class Role(_Options):
     ``meter: kinds.SourceMeter | None`` it makes the role optional, with these options;
     on a required role (``gate: kinds.SourceMeter = Role(at_end=("keep",))``) it stays
     required. ``each`` is a ``Settings`` subclass: the settings the picked channel
-    carries. ``at_end`` is a non-empty tuple of ``"zero"`` and ``"keep"``, the endings the
+    carries. ``at_end`` is a non-empty tuple of ``"zero"`` and ``"keep"``, the values the
     run may give it, a part of the kind's own and the first the default; left out, the
     kind's own. ``label`` and ``help`` are texts for the form.
 
@@ -232,7 +232,7 @@ class RoleSpec:
     ``shape`` is ``"one"`` (required, one channel), ``"optional"`` or ``"list"``; ``min``
     and ``max`` bound a list (a list's ``max`` is ``None`` for no bound, and they stay
     ``0`` and ``None`` for the other shapes). ``settings`` holds the plain-data
-    parameters of ``each`` (``()`` for none), ``at_end`` the endings the run may give
+    parameters of ``each`` (``()`` for none), ``at_end`` the values the run may give
     (never empty).
     """
 
@@ -950,7 +950,7 @@ def _role(name, annotation, default, empty, refuse, namespace=None):
             not isinstance(ends, (tuple, list))
             or not ends
             or len(set(ends)) != len(ends)
-            or any(end not in _ENDINGS for end in ends)
+            or any(end not in _AT_ENDS for end in ends)
         ):
             refuse_role(
                 'at_end must be a non-empty tuple of "zero" and "keep", each once, '

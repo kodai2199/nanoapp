@@ -142,7 +142,7 @@ Tutti gli attributi sono facoltativi, tranne `methods`:
 - `setting`: la grandezza che si può impostare a mano, come `(nome, unità, metodo)`; il banco mostra un campo per
   impostarla.
 - `at_end`: come una misura può lasciare il canale alla fine, cioè `"zero"`, `"keep"` o entrambi; la prima voce è
-  quella predefinita. Se manca vale `("zero",)`. Maggiori dettagli in [Ruoli e impostazioni](roles.md#endings).
+  quella predefinita. Se manca vale `("zero",)`. Maggiori dettagli in [Ruoli e impostazioni](roles.md#at-end).
 
 Un tipo con un `setting` descrive anche il proprio stato sicuro, sotto forma di dati:
 

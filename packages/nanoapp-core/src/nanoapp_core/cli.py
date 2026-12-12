@@ -124,7 +124,7 @@ def main(argv=None) -> int:
             args.accept_no_limits,
             picks=args.pick,
             role_settings=args.setting,
-            endings=args.end,
+            at_ends=args.at_end,
             data=args.data,
             user=args.user,
             project=args.project,
@@ -210,7 +210,7 @@ def _parser() -> _Parser:
         help="a role's setting for the i-th channel picked (repeatable)",
     )
     run.add_argument(
-        "--end",
+        "--at-end",
         action="append",
         default=[],
         metavar="ROLE[i]=zero|keep",
@@ -515,11 +515,11 @@ def _place(text: str, what: str) -> tuple[str, int | None]:
     return found[1], None if found[2] is None else int(found[2])
 
 
-def _roles_of(entry, bench, picks, role_settings, endings):
-    """The request's `roles` from `--pick`, `--setting` and `--end`; None without any.
+def _roles_of(entry, bench, picks, role_settings, at_ends):
+    """The request's `roles` from `--pick`, `--setting` and `--at-end`; None without any.
     `--pick role=` leaves an optional role empty (a list role: no picks; refused for a role
-    that takes one); `--setting` and `--end` on a list role name the pick: `role[i]`."""
-    if not (picks or role_settings or endings):
+    that takes one); `--setting` and `--at-end` on a list role name the pick: `role[i]`."""
+    if not (picks or role_settings or at_ends):
         return None
     decls = {item.name: item for item in entry.spec.roles}
     channels: dict[str, list[str]] = {}
@@ -559,18 +559,18 @@ def _roles_of(entry, bench, picks, role_settings, endings):
         slot = extra.setdefault(name, {}).setdefault(index or 0, {})
         slot.setdefault("settings", {})[setting] = _convert(spec, text)
         channels.setdefault(name, [])
-    for item in endings:
+    for item in at_ends:
         where, equals, text = item.partition("=")
-        name, index = _place(where, "--end")
+        name, index = _place(where, "--at-end")
         if not (equals and text in ("zero", "keep")):
-            raise _CliError(f"--end needs role[i]=zero|keep; got '{item}'")
+            raise _CliError(f"--at-end needs role[i]=zero|keep; got '{item}'")
         if name not in decls:
             raise _CliError(
                 f"unknown role '{name}'; roles are: {', '.join(decls) or 'none'}"
             )
         if decls[name].shape == "list" and index is None:
             raise _CliError(
-                f"--end: '{name}' takes several channels; give an index: {name}[0]"
+                f"--at-end: '{name}' takes several channels; give an index: {name}[0]"
             )
         extra.setdefault(name, {}).setdefault(index or 0, {})["at_end"] = text
         channels.setdefault(name, [])
@@ -580,7 +580,7 @@ def _roles_of(entry, bench, picks, role_settings, endings):
         if not chosen and name in asked:  # `--pick role=`: left empty
             if name in extra:
                 raise _CliError(
-                    f"'{name}' is left empty; it takes no setting or ending"
+                    f"'{name}' is left empty; it takes no setting or at_end"
                 )
             if role.shape == "one":
                 raise _CliError(
@@ -588,7 +588,7 @@ def _roles_of(entry, bench, picks, role_settings, endings):
                 )
             roles[name] = () if role.shape == "list" else None
             continue
-        if not chosen:  # settings or endings only: the bench's own channels
+        if not chosen:  # settings or at_end only: the bench's own channels
             chosen = [_channel_text(*target) for target in _offered(role, bench)]
         for index in extra.get(name, {}):
             if index >= len(chosen):
@@ -643,7 +643,7 @@ def _run(
     *,
     picks=(),
     role_settings=(),
-    endings=(),
+    at_ends=(),
     data=None,
     user=None,
     project=None,
@@ -684,7 +684,7 @@ def _run(
     spec = entry.spec
     files, assignments = _files(spec, assignments)
     params = {**_params(spec, assignments), **files}
-    roles = _roles_of(entry, bench, picks, role_settings, endings)
+    roles = _roles_of(entry, bench, picks, role_settings, at_ends)
     _refuse_absent(entry, bench, roles)
     save = None
     if datafolder is not None:

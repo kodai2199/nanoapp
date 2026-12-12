@@ -1312,6 +1312,10 @@ class RunControl:
                         self._facts(go).folder,
                         _OVER_GRACE,
                     )
+        if freed and go is not None and not on_lane and not go.over.is_set():
+            # exports still written: the run's last step ends the threads (`_wind_up_if_last`);
+            # set before `over` is read again, so a step that finished meanwhile is not missed
+            self._late_close = True
         if freed and (go is None or go.over.is_set() or on_lane):
             self._close_when_over(timeout)
         return freed

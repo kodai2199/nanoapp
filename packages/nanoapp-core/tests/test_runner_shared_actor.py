@@ -41,6 +41,7 @@ class Rig:
         self.instruments = stress.FakeInstruments()
         self.workers: list = []
         self.events: list = []
+        self.runners: list[Runner] = []
 
     def factory(self, name, command, cwd, **callbacks):
         script = stress.Script(finish_after=2)
@@ -49,7 +50,7 @@ class Rig:
         )
 
     def runner(self, **more) -> Runner:
-        return Runner(
+        made = Runner(
             [helpers.PLUGINS],
             bench.parse(helpers.bench_data(self.tmp_path, limits=helpers.SLOW)),
             on_event=self.events.append,
@@ -60,6 +61,8 @@ class Rig:
             worker_factory=self.factory,
             **more,
         )
+        self.runners.append(made)
+        return made
 
     def start(self, runner: Runner) -> str:
         """What the control does around `Runner.start`: take the slot, start."""
@@ -84,6 +87,10 @@ class Rig:
 def rig(tmp_path):
     rig = Rig(tmp_path)
     yield rig
+    for made in (
+        rig.runners
+    ):  # closing twice is harmless; one the test never closed has threads
+        made.close()
     assert rig.actor.close(10.0)
     assert not [w for w in rig.workers if w.alive]
 

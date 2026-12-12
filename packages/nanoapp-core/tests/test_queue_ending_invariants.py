@@ -59,6 +59,21 @@ sweep = queue_tests.sweep
 NOAWAKE = lambda *a, **k: (None, None)  # noqa: E731
 
 
+@pytest.fixture(autouse=True)
+def _close_the_queues(monkeypatch):
+    """Every queue a test makes is closed after it (a queue has two threads of its own)."""
+    real, made = RunQueue, []
+
+    def make(*args, **kwargs):
+        made.append(real(*args, **kwargs))
+        return made[-1]
+
+    monkeypatch.setitem(globals(), "RunQueue", make)
+    yield
+    for queue in made:
+        queue.close()
+
+
 def ended(state=RunState.DONE, safe=True):
     return RunResult(
         "r", state, None, None, safe, () if safe else ("m: not zero",), None

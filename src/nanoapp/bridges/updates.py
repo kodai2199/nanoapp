@@ -22,7 +22,6 @@ from datetime import date
 from pathlib import Path
 
 from nanoapp_core import environments, updates
-from nanoapp_core.settings import save_settings
 from PySide6.QtCore import Property, QCoreApplication, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
@@ -198,15 +197,9 @@ class Updates(Bridge):
         """Ask (or not) for newer releases at start-up; saved in the app settings first. A save
         that fails changes nothing and says `refused`. Switching on asks once; off hides what was
         found."""
-        settings = self._context.settings
-        if value == settings.update_check:
+        if value == self._context.settings.update_check:
             return
-        before, settings.update_check = settings.update_check, value
-        try:
-            save_settings(self._context.folders.settings, settings)
-        except OSError:
-            settings.update_check = before
-            raise
+        self._context.write_setting("app", "update_check", value)
         self.enabled = value
         if value:
             self._check()

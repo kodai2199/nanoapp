@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 """The GUI loop stays responsive (M5 F4): measured on the loop itself, never a fixed wait."""
 
 import threading
@@ -153,7 +155,7 @@ def test_the_loop_ticks_while_an_environment_builds(
         environments, "is_ready", lambda plugin, folder: plugin != "sim-source-meter"
     )
     monkeypatch.setattr(environments, "ensure", slow)
-    bench_set.context.settings.simulated = True
+    bench_set.context.settings = replace(bench_set.context.settings, simulated=True)
     bench_set.context.live_factory = real_factory()
     folders = file_meters(bench_set, tmp_path)
     from nanoapp_core.settings import instruments_path

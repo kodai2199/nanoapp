@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 """The users bridge: the list, creating and removing users (M4 spec, F2, F3)."""
 
 import json
@@ -107,7 +109,7 @@ def test_the_last_used_user_is_first_then_by_name_ignoring_case(bridges: Set) ->
         "Dario",
     ]
     assert not any(u["last"] for u in bridges.users.users)
-    bridges.context.settings.last_user = "carla"
+    bridges.context.settings = replace(bridges.context.settings, last_user="carla")
     bridges.users.refresh()
     assert [u["name"] for u in bridges.users.users] == [
         "carla",

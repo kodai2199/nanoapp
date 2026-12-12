@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 """A data folder that cannot be used, and a damaged settings file, are said at once (M4 spec, F6)."""
 
 import os
@@ -25,7 +27,7 @@ can_chmod = pytest.mark.skipif(
 
 
 def with_data(context: AppContext, folder: Path) -> AppContext:
-    context.settings.data_folder = folder
+    context.settings = replace(context.settings, data_folder=folder)
     return context
 
 
@@ -87,7 +89,7 @@ def test_the_problem_follows_the_folder_and_the_refresh(
     assert bridges.settings.problem == ""
     # The folder goes bad behind the app's back; the Users screen refresh finds out.
     (tmp_path / "file").write_text("x", encoding="utf-8")
-    context.settings.data_folder = tmp_path / "file" / "data"
+    context.settings = replace(context.settings, data_folder=tmp_path / "file" / "data")
     assert bridges.settings.problem == ""
     bridges.settings.refreshProblem()
     assert bridges.settings.problem == "not-writable"

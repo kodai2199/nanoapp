@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 """The application context: folders, settings and the `DataFolder` of the data folder."""
 
 import logging
@@ -21,14 +23,14 @@ def test_the_data_folder_is_the_setting_or_the_default(
     context: AppContext, tmp_path: Path
 ) -> None:
     assert context.data_folder.path == context.folders.data
-    context.settings.data_folder = tmp_path / "elsewhere"
+    context.settings = replace(context.settings, data_folder=tmp_path / "elsewhere")
     assert context.data_folder.path == tmp_path / "elsewhere"
 
 
 def test_load_reads_the_saved_settings(
     folders: SystemFolders, context: AppContext
 ) -> None:
-    context.settings.last_user = "elodie"
+    context.settings = replace(context.settings, last_user="elodie")
     context.save()
     assert AppContext.load(folders).settings.last_user == "elodie"
     assert load_settings(folders.settings).last_user == "elodie"
@@ -40,7 +42,7 @@ def test_the_data_folder_follows_the_setting(
     first = context.data_folder
     assert first.path == context.folders.data
     assert context.data_folder is first
-    context.settings.data_folder = tmp_path / "other"
+    context.settings = replace(context.settings, data_folder=tmp_path / "other")
     second = context.data_folder
     assert second is not first
     assert second.path == tmp_path / "other"

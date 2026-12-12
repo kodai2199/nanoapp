@@ -287,14 +287,14 @@ class DataFolder:
             raise LookupError(f"No user {folder_name!r} in {self.path}")
         return self._load(folder)
 
-    def create_user(self, name: str) -> User:
+    def create_user(self, name: str, language: str = "en") -> User:
         """Make a user: a folder named from ``name`` (never one that exists) and its settings.
 
         The data folder is made if needed. The settings keeps ``name`` as typed.
         """
         self.path.mkdir(parents=True, exist_ok=True)
         folder = unique_folder(self.path, folder_name(name))
-        settings = UserSettings(name=name)
+        settings = UserSettings(name=name, language=language)
         write_settings(folder, settings)
         return User(folder, settings)
 

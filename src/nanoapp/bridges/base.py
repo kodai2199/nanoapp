@@ -16,7 +16,6 @@ import weakref
 from collections.abc import Callable
 from typing import Any, NoReturn
 
-from nanoapp_core.datafolder import SettingsDamaged
 from nanoapp_core.errors import Refused
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
@@ -34,7 +33,6 @@ CODES = (
     "os-error",
     "project-open",
     "in-run",
-    "damaged-user-settings",
 )
 
 
@@ -87,8 +85,6 @@ def refusal(
     if isinstance(error, Refused) and error.code:
         detail = error.detail
         return error.code, detail if isinstance(detail, str) else one_line(detail)
-    if isinstance(error, SettingsDamaged):
-        return "damaged-user-settings", str(error.path)
     if isinstance(error, OSError):
         code = "not-writable" if isinstance(error, PermissionError) else "os-error"
         return code, reason(error)

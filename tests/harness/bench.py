@@ -3,6 +3,7 @@ and status line found by handle. The mechanics are `tests/harness/screen.py`'s."
 
 from __future__ import annotations
 
+from dataclasses import replace
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -28,7 +29,7 @@ def make_context(
 ) -> AppContext:
     folders = SystemFolders(tmp_path / "cfg", tmp_path / "logs", tmp_path / "docs")
     settings = AppSettings(data_folder=tmp_path / "data")
-    settings.simulated = simulated
+    settings = replace(settings, simulated=simulated)
     context = AppContext(folders, settings, app_root=None, live_factory=fake)
     if clock is not None:
         context.clock = clock

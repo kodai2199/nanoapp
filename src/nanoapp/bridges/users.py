@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import replace
 from pathlib import Path
 
 from nanoapp_core.datafolder import RunStats
@@ -91,6 +90,7 @@ class Users(Bridge):
             )
         rows.sort(key=lambda row: (not row["last"], row["name"].casefold()))
         self.users = rows
+        self._shell.settingsProblemChanged.emit()  # listing may set a damaged file aside
 
     @action("create", str, result=str, nothing="")
     def create(self, name: str) -> str:
@@ -108,13 +108,9 @@ class Users(Bridge):
             refuse("exists", name)
         # A folder made and left without a settings if the write fails is a valid user (M3):
         # a folder without a settings is one with the folder's name, and it can be trashed.
-        language = self._context.settings.language or "en"
+        language = self._context.settings.last_language
         try:
-            user = data_folder.create_user(name)
-            if language != "en":
-                data_folder.save_settings(
-                    user, replace(user.settings, language=language)
-                )
+            user = data_folder.create_user(name, language)
         finally:
             self.refresh()
         return user.folder.name
@@ -164,7 +160,6 @@ class Users(Bridge):
         if self._shell.user == folder:
             self._shell.leaveUser()
         if self._context.settings.last_user == folder:
-            self._context.settings.last_user = None
-            self._context.save()
+            self._context.write_setting("app", "last_user", None)
         self.refresh()
         return True

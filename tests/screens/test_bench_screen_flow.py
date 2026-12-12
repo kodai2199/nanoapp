@@ -7,6 +7,7 @@ start on the same folders where one Enter makes the bench ready again. Workers a
 
 from __future__ import annotations
 
+from dataclasses import replace
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -504,7 +505,9 @@ def test_a_new_start_on_the_same_folders_is_ready_after_one_enter(
 ) -> None:
     first = run_flow(start_app, tmp_path, keys=True)
     context = AppContext.load(folders(tmp_path))
-    context.settings.data_folder = context.settings.data_folder or tmp_path / "data"
+    context.settings = replace(
+        context.settings, data_folder=context.settings.data_folder or tmp_path / "data"
+    )
     assert context.settings.data_folder == tmp_path / "data"
     shown = start_app(context=context)
     flow = Flow(shown, set())

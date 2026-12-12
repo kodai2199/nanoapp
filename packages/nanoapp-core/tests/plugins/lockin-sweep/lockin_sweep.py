@@ -235,8 +235,8 @@ def summary(form):
             "it": f"Riferimento {form.frequency:g} Hz, armonica {form.harmonic}, costante di tempo {form.tau:g} s",
         },
         {
-            "en": "At the end the sources go back to 0 V unless you chose to hold them; the lock-in stays as it is",
-            "it": "Alla fine le sorgenti tornano a 0 V salvo che tu scelga di mantenerle; il lock-in resta com'è",
+            "en": "At the end the sources go back to 0 V unless you chose to keep them on; the lock-in stays as it is",
+            "it": "Alla fine le sorgenti tornano a 0 V salvo che tu scelga di lasciarle accese; il lock-in resta com'è",
         },
     ]
 

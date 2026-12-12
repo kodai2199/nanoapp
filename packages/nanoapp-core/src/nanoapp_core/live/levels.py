@@ -37,7 +37,7 @@ class Levels:
         ] = {}  # role -> its value when the instrument was lost (None: not known)
         self._lost_why: dict[str, str] = {}  # role -> why, when not just "lost"
         # (instrument, channel) -> what a run left on there (M6.4 D6)
-        self._held: dict[tuple[str, str | None], _Kept] = {}
+        self._kept: dict[tuple[str, str | None], _Kept] = {}
         self._accepted: set[str] = set()
         self._warned: dict[str, float] = {}
 
@@ -96,15 +96,15 @@ class Levels:
     def has_lost_reasons(self) -> bool:
         return bool(self._lost_why)
 
-    def held_values(self) -> list[_Kept]:
+    def kept_values(self) -> list[_Kept]:
         """What runs left on, the channels' records."""
-        return list(self._held.values())
+        return list(self._kept.values())
 
-    def held_at(self, instrument: str | None, channel: str | None) -> _Kept | None:
-        return self._held.get((instrument, channel))
+    def kept_at(self, instrument: str | None, channel: str | None) -> _Kept | None:
+        return self._kept.get((instrument, channel))
 
-    def held_roles(self) -> set[str]:
-        return {h.role for h in self._held.values()}
+    def kept_roles(self) -> set[str]:
+        return {h.role for h in self._kept.values()}
 
     def readings_of(self, role: str) -> dict[str, tuple[float | None, float]] | None:
         return self._readings.get(role)
@@ -131,22 +131,22 @@ class Levels:
         self._lost_why[role] = reason
         self._out.pop(role, None)
 
-    def hold(self, kept: _Kept) -> None:
+    def keep(self, kept: _Kept) -> None:
         """A run left the channel on: remember it."""
-        self._held[(kept.instrument, kept.channel)] = kept
+        self._kept[(kept.instrument, kept.channel)] = kept
 
-    def unhold(self, role: str) -> None:
+    def drop_kept(self, role: str) -> None:
         """Forget what a run left on the role's channel (no notice)."""
-        for key in [k for k, h in self._held.items() if h.role == role]:
-            del self._held[key]
+        for key in [k for k, h in self._kept.items() if h.role == role]:
+            del self._kept[key]
 
     def rename_instrument(self, old: str, new: str) -> None:
         """What runs left on follows the instrument to its new name."""
-        self._held = {
+        self._kept = {
             (new if key[0] == old else key[0], key[1]): (
                 dataclasses.replace(kept, instrument=new) if key[0] == old else kept
             )
-            for key, kept in self._held.items()
+            for key, kept in self._kept.items()
         }
 
     def end_notices(self) -> None:
@@ -178,9 +178,9 @@ class Levels:
             for r in self._accepted
             if r in moves or not r.startswith(f"{role}[")
         }
-        self._held = {
+        self._kept = {
             key: (dataclasses.replace(h, role=moves[h.role]) if h.role in moves else h)
-            for key, h in self._held.items()
+            for key, h in self._kept.items()
             if h.role in moves or not h.role.startswith(f"{role}[")
         }
 
@@ -225,7 +225,7 @@ class Levels:
         return None
 
     def off(self, role: str, value: float | None) -> bool:
-        """A value the bench set that is not the role's zero; a kind that only holds has
+        """A value the bench set that is not the role's zero; a kind that only keeps has
         none to be away from."""
         return (
             value is not None
@@ -239,13 +239,13 @@ class Levels:
             target = self._channels.target(role)
             if target is None:
                 return None
-            return self._held.get((target.instrument, target.channel))
+            return self._kept.get((target.instrument, target.channel))
 
     def clear_kept(self, role: str) -> None:
         """The channel is not kept any more: the bench owns its value again."""
         with self._lock:
-            for key in [k for k, h in self._held.items() if h.role == role]:
-                del self._held[key]
+            for key in [k for k, h in self._kept.items() if h.role == role]:
+                del self._kept[key]
         self._notify.mark("roles", "ready")
 
     def kept(self) -> list[KeptChannel]:
@@ -255,7 +255,7 @@ class Levels:
             return sorted(
                 (
                     KeptChannel(h.instrument, h.channel, h.value, h.unit, h.run, h.role)
-                    for h in self._held.values()
+                    for h in self._kept.values()
                     if h.blocking
                 ),
                 key=lambda h: (h.instrument, h.channel or ""),
@@ -269,8 +269,8 @@ class Levels:
             self._warned.pop(role, None)
             self._readings.pop(role, None)
             self._out.pop(role, None)
-            for key in [k for k, h in self._held.items() if h.role == role]:
-                del self._held[key]
+            for key in [k for k, h in self._kept.items() if h.role == role]:
+                del self._kept[key]
 
     def warn(self, role: str) -> None:
         """Start the countdown before working without limits is accepted."""

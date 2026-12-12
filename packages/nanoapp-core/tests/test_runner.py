@@ -165,14 +165,14 @@ def test_a_run_that_swallows_errors_still_stops(make, tmp_path):
 PAUSE_PARAMS = {"stop": 6, "step": 1}
 
 
-def test_pause_holds_the_instruments_and_resume_goes_on(make, tmp_path):
+def test_pause_leaves_the_instruments_as_they_are_and_resume_goes_on(make, tmp_path):
     rig = slow_rig(make, tmp_path)
     run = rig.runner.start(exp("sweep"), PAUSE_PARAMS)
     rig.wait_for(lambda events: rig.count_points() >= 1)
     rig.runner.pause()
     rig.wait_event("run", state="paused")
-    held = rig.wait_event("held", held=True)
-    assert held.run == run
+    paused = rig.wait_event("paused", paused=True)
+    assert paused.run == run
     directory = tmp_path / "m"
     written = len(filemeter.voltages(directory))
     time.sleep(0.3)  # nothing may happen
@@ -197,7 +197,7 @@ def test_stop_while_paused(make, tmp_path):
     rig.runner.start(exp("sweep"), PAUSE_PARAMS)
     rig.wait_for(lambda events: rig.count_points() >= 1)
     rig.runner.pause()
-    rig.wait_event("held", held=True)
+    rig.wait_event("paused", paused=True)
     assert rig.runner.stop() is True
     result = rig.finish()
     assert result.state is RunState.STOPPED and result.safe

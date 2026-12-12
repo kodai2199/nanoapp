@@ -410,7 +410,7 @@ class _ExperimentWorker(_Worker):
                 self.notify("run.layout", run=run, **_layout_payload(payload))
 
         watcher = _Watcher(
-            control, lambda held: self.notify("run.held", run=run, held=held)
+            control, lambda paused: self.notify("run.paused", run=run, paused=paused)
         )
         result = Result()
         sink = _StreamSink(result, on_event)

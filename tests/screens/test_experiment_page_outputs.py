@@ -44,7 +44,7 @@ def role_readings(screen: ExperimentsScreen) -> list[str]:
     return [str(h.property("value")) for h in found if h.exists() and h.shown()]
 
 
-def test_a_held_run_says_where_the_run_left_its_outputs_not_the_last_old_reading(
+def test_a_paused_run_says_where_the_run_left_its_outputs_not_the_last_old_reading(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "paused", bench="accepted")

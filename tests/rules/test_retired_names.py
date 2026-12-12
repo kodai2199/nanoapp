@@ -26,6 +26,10 @@ _HOLD_ENDING = (
     r"""(?i)at_end\s*=\s*["'(\[]+\s*["']hold["']|["']zero["']\s*,\s*["']hold["']|["']hold["']\s*,\s*["']zero["']"""
     r"""|zero\|hold|hold\|zero|\bmantieni\b"""
 )
+_HELD_RUN_OR_BENCH = (
+    r"(?i)\bheld run|\brun (?:is |was )?held\b|\bholds? the (?:bench|instruments?|run)\b"
+    r"|\b(?:bench|instruments?)(?: are| is)? held\b|\bpause holds\b"
+)
 _HELD_CHANNEL = (
     r"(?i)held channels?|channels? (?:are |is )?held\b|left held|\bheld at (?:\d|%)|%1 (?:is )?held\b"
     r"|mantenut[oiae]\b|canal[ei] mantenut"
@@ -59,6 +63,8 @@ RETIRED: dict[str, str] = {
     # "Hold" is the queue's alone (hold points, held queue, Hold after run); a channel is left on or kept.
     "hold as a channel's ending": _HOLD_ENDING,
     "a held channel": _HELD_CHANNEL,
+    # A run waiting at a checkpoint is paused and a bench lent to a run is lent: hold is the queue's alone.
+    "a held run, a held bench": _HELD_RUN_OR_BENCH,
 }
 
 

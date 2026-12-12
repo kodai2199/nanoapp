@@ -82,7 +82,7 @@ class InstrumentLost(Exception):
 
 
 class InstrumentBusy(Exception):
-    """A run holds the instrument, so it cannot be removed or disconnected now."""
+    """The instrument is lent to a run, so it cannot be removed or disconnected now."""
 
     def __init__(self, name: str):
         super().__init__(f"Instrument {name} is in use by a run; try again after it")
@@ -154,7 +154,7 @@ class _Slot:
         self.removed = (
             False  # set with the pop from the map: a call that waited finds it gone
         )
-        self.held = 0  # runs that use it; follows the slot through a rename
+        self.lent = 0  # runs that use it; follows the slot through a rename
         self.going: str | None = None  # "removed" or "changed" while that is under way
         self.attempt: _Attempt | None = None  # the connect in progress, if any
 
@@ -195,7 +195,7 @@ class Instruments:
             name: _Slot(instrument) for name, instrument in bench.instruments.items()
         }
         self._lock = threading.Lock()  # state only; never held across a call out
-        self._aliases: dict[str, _Slot] = {}  # old names of held slots, for `release`
+        self._aliases: dict[str, _Slot] = {}  # old names of lent slots, for `release`
         self._builds = environments.Builds(**self._env)
         self._pending: collections.deque[Status] = collections.deque()
         self._delivering = False
@@ -271,15 +271,15 @@ class Instruments:
         """Disconnect the instrument, end its worker and forget it.
 
         Does not wait for a connect or a build in progress: they are stopped. Raises
-        InstrumentBusy while a run holds it, and KeyError when it is not there (or is
+        InstrumentBusy while it is lent to a run, and KeyError when it is not there (or is
         being removed by another call).
         """
         slot = self._slot(name)
         with self._lock:
             self._open_to_change(slot, name)
-            if slot.held:
+            if slot.lent:
                 raise InstrumentBusy(name)
-            slot.going = "removed"  # from here on, no hold and no connect gets in
+            slot.going = "removed"  # from here on, no loan and no connect gets in
         try:
             self._abort_connecting(slot)
             with slot.op:
@@ -300,7 +300,7 @@ class Instruments:
         When only the name, the limits or the aliases differ, a live connection is
         kept; otherwise it is disconnected (a connect or build in progress is stopped,
         not waited for) and the instrument is left NOT_CONNECTED, for the caller to
-        connect again. Raises InstrumentBusy when a run holds an instrument that would
+        connect again. Raises InstrumentBusy when an instrument lent to a run would
         be disconnected, InstrumentExists when the new name is another's, and KeyError
         when `name` is not there any more (another call renamed or removed it first).
         """
@@ -313,7 +313,7 @@ class Instruments:
                 self._swap(slot, name, instrument)
                 done = True
             else:
-                if slot.held:
+                if slot.lent:
                     raise InstrumentBusy(name)
                 slot.going = "changed"
                 done = False
@@ -365,9 +365,9 @@ class Instruments:
                 (new_name if key == name else key): value
                 for key, value in self._slots.items()
             }
-            if slot.held:
+            if slot.lent:
                 self._aliases[name] = (
-                    slot  # a run that holds it may release by the old name
+                    slot  # a run it is lent to may release by the old name
                 )
         if slot.status != before:
             self._pending.append(slot.status)
@@ -717,33 +717,33 @@ class Instruments:
 
     # the idle check
 
-    def hold(self, names: Iterable[str]) -> None:
+    def lend(self, names: Iterable[str]) -> None:
         """A run uses these instruments: no idle check on them."""
         with self._lock:
-            slots = [self._held_slot(name) for name in names]
+            slots = [self._lent_slot(name) for name in names]
             for slot in slots:
                 if slot.going:
                     raise KeyError(
                         f"instrument {slot.instrument.name!r} is being {slot.going}"
                     )
             for slot in slots:
-                slot.held += 1
+                slot.lent += 1
 
     def release(self, names: Iterable[str]) -> None:
-        """Give back the instruments a run held."""
+        """Give back the instruments lent to a run."""
         with self._lock:
             for name in names:
                 slot = self._aliases.get(name)
-                if slot is None or not slot.held:
+                if slot is None or not slot.lent:
                     slot = self._slots.get(name)
-                if slot is not None and slot.held > 0:
-                    slot.held -= 1
-                    if not slot.held:
+                if slot is not None and slot.lent > 0:
+                    slot.lent -= 1
+                    if not slot.lent:
                         self._forget_aliases(slot)
         self._wake.set()
 
-    def _held_slot(self, name: str) -> _Slot:
-        """The slot a hold is for; the caller holds `_lock`."""
+    def _lent_slot(self, name: str) -> _Slot:
+        """The slot a loan is for; the caller holds `_lock`."""
         try:
             return self._slots[name]
         except KeyError:
@@ -789,14 +789,14 @@ class Instruments:
         return max(delay, 0.01)
 
     def _checkable(self, slot: _Slot) -> bool:
-        """Connected, not held, and the driver has an identity; the caller holds the lock."""
+        """Connected, not lent, and the driver has an identity; the caller holds the lock."""
         conn = slot.conn
         return bool(
             slot.status.state is State.CONNECTED
             and slot.status.identity is not None
             and conn
             and not conn.closing
-            and not slot.held
+            and not slot.lent
         )
 
     def _check(self, slot: _Slot) -> bool:

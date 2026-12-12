@@ -202,7 +202,7 @@ def test_an_unknown_name_raises_keyerror_listing_the_names(make):
         lambda: rig.instruments.status("zz"),
         lambda: rig.instruments.connect("zz"),
         lambda: rig.instruments.request("zz", "identify"),
-        lambda: rig.instruments.hold(["zz"]),
+        lambda: rig.instruments.lend(["zz"]),
     ):
         with pytest.raises(KeyError, match="a, b"):
             call()
@@ -314,9 +314,9 @@ def test_a_worker_killed_from_outside_is_not_responding(make):
     rig.assert_gone()
 
 
-def test_a_held_instrument_is_not_checked(make):
+def test_a_lent_instrument_is_not_checked(make):
     rig = make()
-    rig.instruments.hold(["m"])
+    rig.instruments.lend(["m"])
     rig.connected()
     rig.flags("m", hang=["identify"])
     assert not rig.wait_for("m", State.NOT_RESPONDING, 0.5)
@@ -710,17 +710,17 @@ def test_changing_one_instrument_never_touches_another(make):
     assert filemeter.connects(rig.directory("b")) == 1
 
 
-def test_a_held_instrument_cannot_be_removed_or_disconnected_by_replace(make):
+def test_a_lent_instrument_cannot_be_removed_or_disconnected_by_replace(make):
     rig = make({"a": {}})
     rig.connected("a")
-    rig.instruments.hold(["a"])
+    rig.instruments.lend(["a"])
     with pytest.raises(InstrumentBusy) as caught:
         rig.instruments.remove("a")
     assert caught.value.name == "a"
     with pytest.raises(InstrumentBusy):
         rig.instruments.replace("a", rig.instrument("a", address="/elsewhere"))
     assert rig.state("a") is State.CONNECTED
-    # a change that disconnects nothing is fine, and the hold follows a rename
+    # a change that disconnects nothing is fine, and the loan follows a rename
     rig.instruments.replace(
         "a", dataclasses.replace(rig.instrument("a"), limits={"x": 1.0})
     )
@@ -836,7 +836,7 @@ def test_a_failed_build_reason_carries_its_cause_and_uvs_words(
     }
 
 
-# changes that race, and holds that follow a rename
+# changes that race, and loans that follow a rename
 
 
 def in_thread(call, *args):
@@ -902,10 +902,10 @@ def test_two_concurrent_removes_of_one_instrument_leave_one_error(make):
     rig.assert_gone()
 
 
-def test_release_by_the_old_name_after_a_rename_drops_the_hold(make):
+def test_release_by_the_old_name_after_a_rename_drops_the_loan(make):
     rig = make({"a": {}})
     rig.connected("a")
-    rig.instruments.hold(["a"])
+    rig.instruments.lend(["a"])
     rig.instruments.replace("a", rig.instrument("z", address=str(rig.directory("a"))))
     with pytest.raises(InstrumentBusy):
         rig.instruments.remove("z")
@@ -915,10 +915,10 @@ def test_release_by_the_old_name_after_a_rename_drops_the_hold(make):
     rig.assert_gone()
 
 
-def test_release_by_the_new_name_after_a_rename_drops_the_hold(make):
+def test_release_by_the_new_name_after_a_rename_drops_the_loan(make):
     rig = make({"a": {}})
     rig.connected("a")
-    rig.instruments.hold(["a"])
+    rig.instruments.lend(["a"])
     rig.instruments.replace("a", rig.instrument("z", address=str(rig.directory("a"))))
     rig.instruments.release(["z"])
     rig.instruments.remove("z")
@@ -929,16 +929,16 @@ def test_release_by_the_new_name_after_a_rename_drops_the_hold(make):
 def test_a_release_that_does_not_match_changes_nothing(make):
     rig = make({"a": {}})
     rig.connected("a")
-    rig.instruments.hold(["a"])
+    rig.instruments.lend(["a"])
     rig.instruments.release(["nobody"])
     with pytest.raises(InstrumentBusy):
         rig.instruments.remove("a")
     rig.instruments.release(["a"])
-    rig.instruments.release(["a"])  # more releases than holds: harmless
+    rig.instruments.release(["a"])  # more releases than loans: harmless
     rig.instruments.remove("a")
 
 
-def test_a_hold_cannot_slip_in_while_the_instrument_is_being_removed(make):
+def test_a_loan_cannot_slip_in_while_the_instrument_is_being_removed(make):
     rig = make({"a": {"call_timeout": 1.5}})
     rig.connected("a")
     rig.flags("a", hang=["disconnect"])  # the removal takes its while
@@ -949,13 +949,13 @@ def test_a_hold_cannot_slip_in_while_the_instrument_is_being_removed(make):
         assert time.monotonic() < deadline
         time.sleep(0.005)
     with pytest.raises(KeyError, match="being removed"):
-        rig.instruments.hold(["a"])
+        rig.instruments.lend(["a"])
     thread.join(WAIT)
     assert out == [None]
     assert rig.instruments.names() == []
     with pytest.raises(KeyError):
-        rig.instruments.hold(["a"])
-    assert slot.held == 0
+        rig.instruments.lend(["a"])
+    assert slot.lent == 0
     rig.assert_gone()
 
 

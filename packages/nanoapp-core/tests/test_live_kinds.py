@@ -1,6 +1,6 @@
 """The live bench's walks, Zero and the not-zero blocker, by what a driver declares (D11):
 a set that fails leaves the level unknown, a walk starts from the kind's own `level`, a
-kind that only holds is never walked to zero, a kind's own zero decides the blocker.
+kind that only keeps is never walked to zero, a kind's own zero decides the blocker.
 Real workers: file meters (`plugins/file-source-meter`) and `plugins/kindprobe`."""
 
 from types import SimpleNamespace
@@ -181,7 +181,7 @@ def test_zero_on_a_kind_whose_level_is_named_unlike_its_setting_walks_in_steps(
 
 # M3: a kind that cannot be zeroed is never walked to zero
 
-HOLD = {
+KEEP_ONLY = {
     "osc": bench.ProjectRole("probe:ref", {"max_frequency": 1000.0}),
     "dc": bench.ProjectRole("probe:aux", STEP_LIMITS),
 }
@@ -190,7 +190,7 @@ HOLD = {
 def test_zero_leaves_a_keep_only_kind_where_it_is_and_still_zeroes_the_others(
     make_rig, tmp_path
 ):
-    bench_ = probe_rig(make_rig, tmp_path, HOLD)
+    bench_ = probe_rig(make_rig, tmp_path, KEEP_ONLY)
     bench_.live.set("osc", "500")
     bench_.wait_until(lambda v: bench_.role("osc").output == 500.0, what="osc set")
     bench_.live.set("dc", "1.0")
@@ -208,7 +208,7 @@ def test_zero_leaves_a_keep_only_kind_where_it_is_and_still_zeroes_the_others(
 def test_closing_leaves_a_keep_only_kind_where_it_is_and_reports_nothing(
     make_rig, tmp_path
 ):
-    bench_ = probe_rig(make_rig, tmp_path, HOLD)
+    bench_ = probe_rig(make_rig, tmp_path, KEEP_ONLY)
     bench_.live.set("osc", "500")
     bench_.wait_until(lambda v: bench_.role("osc").output == 500.0, what="osc set")
     bench_.live.set("dc", "1.0")

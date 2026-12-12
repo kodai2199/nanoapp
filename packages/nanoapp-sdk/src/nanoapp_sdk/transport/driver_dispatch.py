@@ -403,7 +403,7 @@ class _DriverWorker(_Worker):
             alive = _Alive(self.notify, run)
             watcher = _Watcher(
                 control,
-                lambda held: self.notify("run.held", run=run, held=held),
+                lambda paused: self.notify("run.paused", run=run, paused=paused),
                 alive,
             )
             readings = _Readings(self.notify, run)

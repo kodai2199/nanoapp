@@ -214,7 +214,7 @@ def test_a_run_with_picks_binds_them_in_order_with_their_settings(rig_for):
     assert {p["aux1"] for p in points} == {0.5}
 
 
-def test_a_run_can_hold_an_ending_the_pick_names(rig_for):
+def test_a_run_can_keep_an_ending_the_pick_names(rig_for):
     rig, result = run(
         rig_for,
         roles={"sources": (Pick("lockin1:aux2", {"value": 0.5}, at_end="keep"),)},

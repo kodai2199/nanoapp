@@ -5,7 +5,7 @@ import NanoApp.Theme
 import NanoApp.Controls
 
 // One pick of a role in the form: the channel it takes (a box of the channels the bench offers, with "None" first
-// for an optional role), its settings, how it ends ("At the end: Zero | Hold", only when its channel allows more
+// for an optional role), its settings, how it ends ("At the end: Zero | Keep on", only when its channel allows more
 // than one ending), and the problems and the kept value under it. A list role's pick is a row of its own with a
 // remove button; a role of one channel has its label above. Alt+Up and Alt+Down move a pick of a list, Delete
 // removes it. Reads what the form holds, says what the person did through signals; the card wires them to `Run`.

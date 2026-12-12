@@ -93,7 +93,7 @@ class BenchRefused(Refused):
 
 class RunRefused(Refused):
     """A start that did not begin: `blockers` (what is in the way) and `problems` (parameter
-    name -> (code, detail)), the same the form's `check` reports. Nothing was lent or held,
+    name -> (code, detail)), the same the form's `check` reports. Nothing was lent,
     or it was and has been given back."""
 
     problems: Mapping[str, tuple]  # a mapping here, not the picks' tuple
@@ -110,4 +110,4 @@ class RunRefused(Refused):
 
 
 class StoppedBeforeStart(Refused):
-    """A Stop came while `start` was still checking or connecting: nothing began, nothing is held."""
+    """A Stop came while `start` was still checking or connecting: nothing began, nothing is lent."""

@@ -56,7 +56,7 @@ def start(
     and ``line``. The experiment's ``check`` runs first: its problems (``result.problems``)
     or its error fail the run with ``result.started`` False, and no instrument is touched.
 
-    ``handle.pause(timeout=None)`` asks for Pause and returns True once the run holds
+    ``handle.pause(timeout=None)`` asks for Pause and returns True once the run is paused
     (False if it ended or the timeout passed first). ``handle.resume()``,
     ``handle.stop()``. ``handle.points`` is a copy of the points so far.
 
@@ -321,7 +321,7 @@ class _Handle:
 
     def pause(self, timeout=None):
         self._control.request_pause()
-        return self._control.wait_until_held(timeout)
+        return self._control.wait_until_paused(timeout)
 
     def resume(self):
         self._control.request_resume()

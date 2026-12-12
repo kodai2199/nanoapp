@@ -15,7 +15,7 @@ AppContentHeader {
     required property ExperimentState info
     required property var experiment
     required property bool showGoing
-    required property var heldRoles
+    required property var pausedRoles
     required property string projectName
     // the page's width: the action column takes at most half of it
     required property real pageWidth
@@ -191,8 +191,8 @@ AppContentHeader {
         AppLabel {
             id: pausedLine
             objectName: "pausedLine"
-            visible: root.info.runState === "paused" && root.heldRoles.length > 0
-            text: RunWords.pausedText(root.heldRoles)
+            visible: root.info.runState === "paused" && root.pausedRoles.length > 0
+            text: RunWords.pausedText(root.pausedRoles)
             color: Theme.warning
             font.features: Theme.tabularDigits
             wrap: true

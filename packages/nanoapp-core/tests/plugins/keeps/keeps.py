@@ -23,7 +23,7 @@ def keeps_gate(
 
 
 @experiment(name="Keeps the gate, then waits", columns={"vg": "V"})
-def keeps_then_holds(
+def keeps_then_waits(
     run,
     gate: kinds.SourceMeter = Role(at_end=("keep", "zero")),
     drain: kinds.SourceMeter = Role(),
@@ -84,7 +84,7 @@ def keeps_then_calls(
 
 
 @experiment(name="Keeps both channels, waits", columns={"vg": "V"})
-def keeps_both_then_holds(
+def keeps_both_then_waits(
     run,
     gate: kinds.SourceMeter = Role(at_end=("keep", "zero")),
     drain: kinds.SourceMeter = Role(at_end=("keep", "zero")),

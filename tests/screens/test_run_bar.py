@@ -263,7 +263,7 @@ def test_a_queue_that_is_on_keeps_the_bar_between_two_runs(
     ("code", "running_word", "paused_word"),
     [("en", "Running", "Paused"), ("it", "In corso", "In pausa")],
 )
-def test_the_bar_says_paused_while_the_run_is_held(
+def test_the_bar_says_paused_while_the_run_is_paused(
     experiments_screen: Make, code: str, running_word: str, paused_word: str
 ) -> None:
     page = open_run(experiments_screen, "running")

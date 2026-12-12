@@ -47,9 +47,9 @@ class _Lent:
         self.done = False
         self.expected: str | None = None  # the one run whose readings this loan takes
         self.unlisten: Callable[[], None] | None = None
-        self.held: list[
+        self.lent_names: list[
             str
-        ] = []  # the names the bench holds in `Instruments`, until the loan ends
+        ] = []  # the names the bench has lent out in `Instruments`, until the loan ends
         self.asked_safe: set[str] = set()  # lent instruments the run asked `safe` of
         self.after_safe: dict[
             str, float
@@ -188,7 +188,7 @@ class Loans:
         Anything else that goes wrong after the loan is declared (an interrupt in the
         wait included) undoes it before it propagates: a loan is never left abandoned.
 
-        From the declare to the end of the loan the bench holds the lent instruments in
+        From the declare to the end of the loan the bench marks the lent instruments as lent in
         `Instruments` (no idle check talks to a lent driver) and releases them once.
         While lent, the actions that touch a lent instrument or role are refused
         "in-run", `search` too (a scan may disturb a bus a run measures on). The whole
@@ -224,7 +224,7 @@ class Loans:
             loan = _Lent(asked, {bound[role].instrument for role in asked})
             loan.taken = {bound[role].text: taking[role] for role in taking}
             loan.waiting = event
-            self._hold_lent(loan)
+            self._lend_instruments(loan)
             try:
                 self.loan = loan
                 self._levels.drop_readings()  # the run's come in their place
@@ -284,14 +284,14 @@ class Loans:
             if agent is None or agent.ops or not agent.want:
                 raise BenchRefused("busy", name)
 
-    def _hold_lent(self, loan: _Lent) -> None:
-        """Hold the lent instruments in `Instruments` until the loan ends. Caller holds the lock."""
+    def _lend_instruments(self, loan: _Lent) -> None:
+        """Mark the lent instruments as lent in `Instruments` until the loan ends. Caller holds the lock."""
         names = [self._walks.agents[name].iname for name in sorted(loan.instruments)]
         try:
-            self._connections.instruments.hold(names)
+            self._connections.instruments.lend(names)
         except KeyError as error:
             raise BenchRefused("busy", str(error)) from None
-        loan.held = names
+        loan.lent_names = names
 
     def _simulated_among(self, names: Iterable[str]) -> frozenset[str]:
         """The instruments of `names` whose driver is a simulated one. Caller holds the lock."""
@@ -331,10 +331,10 @@ class Loans:
                 project[role] = ProjectRole(saved.channel, limits)
                 loan.names[role] = role
             else:  # one channel of a list role: back into its list, in order
-                held = project.get(info.role, ProjectRole()).channels
+                channels = project.get(info.role, ProjectRole()).channels
                 item = bench.ProjectChannel(str(saved.channel), limits)
-                project[info.role] = ProjectRole(None, {}, (*held, item))
-                loan.names[f"{info.role}[{len(held)}]"] = role
+                project[info.role] = ProjectRole(None, {}, (*channels, item))
+                loan.names[f"{info.role}[{len(channels)}]"] = role
         return bench.compose(instruments, bench.ProjectBench(project)).bench
 
     def reclaim(self, reason: str = "") -> bool:
@@ -379,7 +379,7 @@ class Loans:
     ) -> bool:
         """End the loan, once; True for the one call that did (the others return False
         at once). Recording what is known of the outputs may fail; the loan still ends:
-        cleared, the bench resumed, the holds released, in that order."""
+        cleared, the bench resumed, the instruments released, in that order."""
         with self._lock:
             if loan.done:
                 return False
@@ -464,7 +464,7 @@ class Loans:
         reply said so, else clear. A run not safe for some instruments still leaves the
         channels of the others kept. `only` limits it to those roles. Caller holds the lock."""
         for role in loan.roles if only is None else only:
-            self._levels.unhold(role)
+            self._levels.drop_kept(role)
         # a run not safe: only the instruments it did not name are properly kept
         lost = set() if result.safe else self._unsafe_names(loan, result.not_safe)
         matched, unmatched = set(), []
@@ -483,7 +483,7 @@ class Loans:
             value = _number(item.get("value"))
             kind = self._channels.kind_for(role)
             unit = str(item.get("unit") or (kind.setting[1] if kind.setting else ""))
-            self._levels.hold(
+            self._levels.keep(
                 _Kept(
                     role,
                     target.instrument,
@@ -499,7 +499,7 @@ class Loans:
             else:
                 self._levels.set_out(role, float(value))
         if unmatched:
-            # a hold the loan cannot name: which channel it is on is not known, so no
+            # a kept channel the loan cannot name: which channel it is on is not known, so no
             # lent role it might be is believed at zero
             log.warning("a run kept %s, which no lent channel has", sorted(unmatched))
             for role in loan.roles if only is None else only:
@@ -528,10 +528,10 @@ class Loans:
                     self._resume()
         finally:
             with self._lock:
-                held, loan.held = loan.held, []
+                lent, loan.lent_names = loan.lent_names, []
             try:
-                if held:
-                    self._connections.instruments.release(held)
+                if lent:
+                    self._connections.instruments.release(lent)
             finally:
                 self._notify.mark("roles", "zero", "ready")
 

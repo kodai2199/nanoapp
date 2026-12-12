@@ -13,7 +13,7 @@ from nanoapp_core.live.views import NotSafe, Reason, RoleView
 
 from core_support import live
 from core_support.lend import until
-from core_support.live_kept import finish, hold_third, lock_rig
+from core_support.live_kept import finish, keep_third, lock_rig
 from core_support.roles import LIMITS, lockin, lockin_plugins
 
 
@@ -159,9 +159,9 @@ def test_a_channel_away_from_zero_is_not_removed_and_the_others_keep_their_outpu
     refused_with("output-not-zero", rig.live.remove_channel, "sources", 0)
 
 
-def test_a_kept_channel_is_not_removed_and_its_hold_follows_it(make_rig):
+def test_a_kept_channel_is_not_removed_and_its_kept_value_follows_it(make_rig):
     rig = lock_rig(make_rig)
-    hold_third(rig)
+    keep_third(rig)
     error = refused_with("kept", rig.live.remove_channel, "sources", 2)
     assert error.detail[0] == "sources[2]"
     rig.live.remove_channel("sources", 0)
@@ -193,9 +193,9 @@ def test_a_channel_is_moved_and_the_order_is_saved(make_rig):
     refused_with("not-found", rig.live.move_channel, "lockin", 0, 1)
 
 
-def test_a_move_carries_the_output_and_the_hold_with_the_channel(make_rig):
+def test_a_move_carries_the_output_and_the_kept_value_with_the_channel(make_rig):
     rig = lock_rig(make_rig)
-    hold_third(rig)
+    keep_third(rig)
     rig.live.move_channel("sources", 2, 0)  # a kept channel may move
     assert rig.role("sources[0]").channel == "lockin1:aux3"
     assert rig.role("sources[0]").kept == (0.7, "V")

@@ -84,7 +84,7 @@ def test_the_experiment_gives_roles_with_their_settings_and_offered_channels(
         "Lock-in",
     )
     assert (lockin["shape"], lockin["min"], lockin["max"]) == ("one", 1, 1)
-    assert lockin["endings"] == ["keep"]  # the role allows both, the kind only hold
+    assert lockin["endings"] == ["keep"]  # the role allows both, the kind only keeps
     assert (sources["shape"], sources["min"], sources["max"]) == ("list", 0, 6)
     assert sources["label"] == "Sources" and sources["kindLabel"] == "DC source"
     assert sources["endings"] == ["zero", "keep"]
@@ -252,7 +252,7 @@ def test_a_slot_that_cannot_do_it_says_why_and_changes_nothing(run_set: RunSet) 
     run.movePick("sources", 0, 9)
     run.setPickChannel("lockin", 0, "")  # only an optional role can be left out
     run.setPickSetting("sources", 0, "nope", "1")
-    run.setPickEnding("lockin", 0, "zero")  # the lock-in only holds
+    run.setPickEnding("lockin", 0, "zero")  # the lock-in only keeps
     run.setPickEnding("sources", 0, "sideways")
     assert [(a, c) for a, c, _ in seen] == [
         ("addPick", "not-on-bench"),

@@ -80,11 +80,13 @@ def test_a_start_that_uses_it_takes_it_over_and_ends_at_zero(make_rig, tmp_path,
     assert out.result.state is RunState.DONE and out.result.safe
     assert out.result.started_kept == ("gate",) and out.result.kept == {}
     assert filemeter.last(tmp_path / "m")["a"] == 0.0
-    bench.wait_until(lambda v: bench.role("gate").kept is None, what="the hold to end")
+    bench.wait_until(
+        lambda v: bench.role("gate").kept is None, what="the kept channel to end"
+    )
     assert bench.role("gate").output == 0.0 and bench.live.kept() == []
 
 
-def test_a_run_that_takes_it_over_holds_it_again_only_if_it_says_so(
+def test_a_run_that_takes_it_over_keeps_it_again_only_if_it_says_so(
     make_rig, tmp_path, run
 ):
     bench, _ = kept_gate(make_rig, tmp_path, run)
@@ -125,13 +127,13 @@ def test_a_failing_zero_walk_keeps_it_kept(make_rig, tmp_path, run):
 def test_set_by_hand_clears_it(make_rig, tmp_path, run):
     bench, _ = kept_gate(make_rig, tmp_path, run)
     bench.live.set("gate", "0.3")
-    # the hold clears at the walk's first real step, so a set that fails keeps it
+    # the kept channel clears at the walk's first real step, so a set that fails keeps it
     bench.wait_until(lambda v: bench.role("gate").walk is None, what="the walk to end")
     assert bench.role("gate").kept is None and bench.live.kept() == []
     assert filemeter.last(tmp_path / "m")["a"] == 0.3
 
 
-def test_a_kind_that_only_holds_never_blocks(make_rig, tmp_path, run):
+def test_a_kind_that_only_keeps_never_blocks(make_rig, tmp_path, run):
     bench = two_rig(make_rig, tmp_path)
     view = bench.view()
     only = dataclasses.replace(

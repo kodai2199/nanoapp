@@ -110,7 +110,7 @@ _START_OVER_WAIT = 30.0  # longest `start` waits to see that it is over
 class Event:
     """Something that happened; `run` is the run it belongs to, if any."""
 
-    kind: str  # "instrument", "run", "points", "progress", "log", "held", "warning", "layout"
+    kind: str  # "instrument", "run", "points", "progress", "log", "paused", "warning", "layout"
     run: str | None
     data: Mapping[str, object]
 
@@ -160,8 +160,8 @@ def _binding_kinds(entry, roles: Mapping[str, object]) -> dict[str, str]:
 
 def _ending(run, name: str) -> dict:
     """The `at_end` a `run.begin` binding carries: the role's, else its kind's first."""
-    held = run.kind_decls.get(name)
-    return {} if held is None or held[1] is None else {"at_end": held[1]}
+    kind_decl = run.kind_decls.get(name)
+    return {} if kind_decl is None or kind_decl[1] is None else {"at_end": kind_decl[1]}
 
 
 def _brought_to_zero(run: _Run) -> list[tuple[str, KindSpec, str]]:
@@ -170,13 +170,13 @@ def _brought_to_zero(run: _Run) -> list[tuple[str, KindSpec, str]]:
     not keep it (a failed run's safe state zeroes it). A lost instrument counts: starting it
     again (`_recover`) zeroed its outputs."""
     return [
-        (argument, decl, held[1])
+        (argument, decl, kind_decl[1])
         for argument, (owner, _channel) in run.roles.items()
-        if (held := run.kind_decls.get(argument)) is not None
-        and (decl := held[0]).setting is not None
+        if (kind_decl := run.kind_decls.get(argument)) is not None
+        and (decl := kind_decl[0]).setting is not None
         and (
-            held[1] == "zero"
-            or (held[1] == "keep" and argument not in run.kept_channels)
+            kind_decl[1] == "zero"
+            or (kind_decl[1] == "keep" and argument not in run.kept_channels)
         )
         and owner in run.safe_targets()
     ]
@@ -324,7 +324,7 @@ def _start_roles(entry, run) -> dict:
         picks = []
         for name in bound:
             instrument, channel = run.roles[name]
-            held = run.kind_decls.get(name)
+            kind_decl = run.kind_decls.get(name)
             chosen = run.picks.get(name)
             pick = {
                 "channel": instrument if channel is None else f"{instrument}:{channel}",
@@ -336,8 +336,8 @@ def _start_roles(entry, run) -> dict:
                 ),
                 "binding": name,
             }
-            if held is not None and held[1] is not None:
-                pick["at_end"] = held[1]
+            if kind_decl is not None and kind_decl[1] is not None:
+                pick["at_end"] = kind_decl[1]
             picks.append(pick)
         sent[item.name] = (
             picks if item.shape == "list" else (picks[0] if picks else None)
@@ -446,7 +446,7 @@ class _Run:
         self.kinds: dict[str, str] = {}  # binding name -> its kind
         # binding name -> {"value", "unit"} of a channel a driver left as it is at the end
         self.kept_channels: dict[str, dict] = {}
-        self.started_kept: tuple[str, ...] = ()  # bindings taken over already held
+        self.started_kept: tuple[str, ...] = ()  # bindings taken over already kept
         self.problems: tuple[
             Mapping, ...
         ] = ()  # the worker refused to start with these
@@ -490,7 +490,7 @@ class _Run:
         self.beginning: str | None = (
             None  # the one whose run.begin was sent, unanswered
         )
-        self.held = False  # the instruments are held for this run
+        self.lent = False  # the instruments are lent to this run
         # an analysis: the `inputs` its `start` carries, and the record's `source.inputs`
         self.inputs: list[dict] | None = None
         self.sources: list[Input] = []
@@ -705,8 +705,8 @@ class Runner:
         label = "experiment" if source is None else source
         if method == "run.log":
             self._emit("log", run.id, source=label, text=params.get("text"))
-        elif method == "run.held":
-            self._emit("held", run.id, source=label, held=params.get("held"))
+        elif method == "run.paused":
+            self._emit("paused", run.id, source=label, paused=params.get("paused"))
         elif source is not None:
             return  # a driver says no more than that
         elif method == "run.points":
@@ -837,7 +837,7 @@ class Runner:
     ) -> str:
         """Begin an analysis of finished runs; returns its id once the worker is going.
 
-        The runner path of `start` with no bench: no instrument is asked, held or made safe.
+        The runner path of `start` with no bench: no instrument is asked, lent or made safe.
         `inputs` is what `start` carries to the analysis (see `analyses.prepare`), `sources`
         the record's `source.inputs`; the record is saved as `save` says (an analysis is
         always saved). `by_sample` is `{field: {sample: value}}` for a sample field the samples
@@ -1200,11 +1200,11 @@ class Runner:
         kinds = _binding_kinds(entry, roles)
         run.kinds = kinds
         run.kind_decls = self._kind_decls(entry, roles, run.picks)
-        run.held = True
+        run.lent = True
         try:
-            self._instruments.hold(used)
+            self._instruments.lend(used)
         except Exception:
-            run.held = False  # nothing was held
+            run.lent = False  # nothing was lent
             raise
         for name in used:
             bindings = [
@@ -1591,8 +1591,8 @@ class Runner:
                 settings = dict(chosen.settings)
             else:
                 settings, _ = _check_each(items[argument].settings, {})
-            held = decls.get(argument)
-            ending = held[1] if held is not None else None
+            kind_decl = decls.get(argument)
+            ending = kind_decl[1] if kind_decl is not None else None
             if chosen is not None and chosen.at_end is not None:
                 ending = chosen.at_end
             rows.append(
@@ -1603,7 +1603,7 @@ class Runner:
                     "channel": channel,
                     "settings": settings,
                     "at_end": ending,
-                    "limit_units": dict(held[0].limit_units) if held else {},
+                    "limit_units": dict(kind_decl[0].limit_units) if kind_decl else {},
                     "kept": None,
                 }
             )
@@ -2039,9 +2039,9 @@ class Runner:
         self._actor.send(StartFailed(run.id, kind, reason, True))  # type: ignore[arg-type]
 
     def _release(self, run: _Run) -> None:
-        """Give back the instruments the run held (once)."""
-        if run.held:
-            run.held = False
+        """Give back the instruments lent to the run (once)."""
+        if run.lent:
+            run.lent = False
             self._instruments.release(run.used)
 
     def _note(self, run: _Run, notes: list[str], text: str) -> None:

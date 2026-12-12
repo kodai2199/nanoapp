@@ -1,4 +1,4 @@
-"""A kind that only holds (M6.4 review fixes): the bench bridge says `away` (never for it) and
+"""A kind that only keeps (M6.4 review fixes): the bench bridge says `away` (never for it) and
 `keepOnly`, and the screens follow them: no "not at zero" words, no Zero button, no count among
 the kept channels, and a zero-all that has nothing else to do stays off. Fake bench."""
 
@@ -13,8 +13,8 @@ from tests.harness.bench import Make, ready, texts
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
-def holding_view(keep_only: bool) -> Any:
-    """`lists_view` (sources[0] left kept on at 0.5 V by a run) with that source's kind holding only or not."""
+def keep_only_view(keep_only: bool) -> Any:
+    """`lists_view` (sources[0] left kept on at 0.5 V by a run) with that source's kind keeping only or not."""
     base = fake.lists_view()
     roles = tuple(
         replace(role, keep_only=True)
@@ -28,7 +28,7 @@ def holding_view(keep_only: bool) -> Any:
 def test_a_kept_channel_that_can_go_to_zero_is_away_and_offers_zero(
     bench_screen: Make,
 ) -> None:
-    screen = ready(bench_screen, holding_view(False))
+    screen = ready(bench_screen, keep_only_view(False))
     sources = next(r for r in screen.bench.roles if r["name"] == "sources[0]")
     assert sources["away"] is True and sources["keepOnly"] is False
     assert (
@@ -41,7 +41,7 @@ def test_a_kept_channel_that_can_go_to_zero_is_away_and_offers_zero(
 def test_a_kept_keep_only_channel_is_neither_away_nor_zeroed(
     bench_screen: Make,
 ) -> None:
-    screen = ready(bench_screen, holding_view(True))
+    screen = ready(bench_screen, keep_only_view(True))
     sources = next(r for r in screen.bench.roles if r["name"] == "sources[0]")
     assert sources["away"] is False and sources["keepOnly"] is True
     # still said to be kept, but nothing walks it back
@@ -54,7 +54,7 @@ def test_a_kept_keep_only_channel_is_neither_away_nor_zeroed(
     )
 
 
-def test_zero_all_has_nothing_to_do_when_every_bound_channel_only_holds(
+def test_zero_all_has_nothing_to_do_when_every_bound_channel_only_keeps(
     bench_screen: Make,
 ) -> None:
     base = fake.lists_view()

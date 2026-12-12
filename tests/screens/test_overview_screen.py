@@ -438,7 +438,7 @@ def test_the_hints_follow_the_card_in_focus(overview: Overview) -> None:
     assert labels == ["projects", "Open runs", "sections", "cards"]
 
 
-def test_the_runs_card_says_paused_while_the_run_is_held(
+def test_the_runs_card_says_paused_while_the_run_is_paused(
     experiments_screen: Make,
 ) -> None:
     found = open_run(experiments_screen, "paused")

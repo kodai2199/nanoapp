@@ -292,7 +292,7 @@ def test_a_pick_that_can_end_two_ways_asks_and_a_keep_only_one_does_not(
 ) -> None:
     screen, page = lockin(experiments_screen)
     (lock,) = rows(screen, "lockin")
-    assert not lock.part("endingChoice").shown()  # a reference only holds (R10)
+    assert not lock.part("endingChoice").shown()  # a reference only keeps (R10)
     first, second = rows(screen, "sources")
     ending = first.part("endingChoice")
     assert (
@@ -487,18 +487,18 @@ def test_the_instruments_card_lists_only_the_channels_the_form_picks(
     )
 
 
-def test_the_held_line_names_only_the_channels_the_form_picks(
+def test_the_paused_line_names_only_the_channels_the_form_picks(
     experiments_screen: Make,
 ) -> None:
     screen, page = lockin(experiments_screen)
-    first = PageScreen(screen).visible("").property("heldRoles").toVariant()
+    first = PageScreen(screen).visible("").property("pausedRoles").toVariant()
     assert {"Meter", "Sources 1"} <= {h["role"] for h in first}  # a reading each
     page.run.setPickChannel("meter", 0, "")
     for _ in range(2):
         page.run.removePick("sources", 0)
     screen.shown.wait_until(lambda: role_names(page) == ["Lock-in"], "none")
-    held = PageScreen(screen).visible("").property("heldRoles")
-    names = [h["role"] for h in held.toVariant()]
+    paused = PageScreen(screen).visible("").property("pausedRoles")
+    names = [h["role"] for h in paused.toVariant()]
     assert "Meter" not in names and not any(n.startswith("Sources") for n in names)
 
 

@@ -512,8 +512,8 @@ class ControlIteration:
                     found.append(
                         f"{name}: run.begin without run.end {sorted(open_runs)}"
                     )
-        if self.instruments.held:
-            found.append(f"instruments still held: {sorted(self.instruments.held)}")
+        if self.instruments.lent:
+            found.append(f"instruments still lent: {sorted(self.instruments.lent)}")
         for path in (self.folder / "data").rglob("run.json"):
             if "ended" not in json.loads(path.read_text()):
                 found.append(f"a record never closed: {path.parent.name}")

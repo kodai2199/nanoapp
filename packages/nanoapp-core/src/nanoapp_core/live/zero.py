@@ -153,7 +153,7 @@ class Zeroing:
                                 self._levels.set_out(role, zero)
                             self._levels.clear_kept(
                                 role
-                            )  # the run's hold is over either way
+                            )  # the run's keep is over either way
                         self._walks.set_due_in(
                             a, role, float(binding["limits"].get("step_delay") or 0.0)
                         )

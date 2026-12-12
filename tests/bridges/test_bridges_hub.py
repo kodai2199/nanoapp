@@ -8,7 +8,8 @@ from nanoapp.bridges._hub import ABANDON_REASON
 from nanoapp_core.runner import SaveTo
 
 from tests.bridges_support import enter_project, settle, until
-from tests.run_support import FakeControls, RunSet, make_view
+from tests.run_support import FakeControls, RunSet
+from tools.fakes.run import make_view
 from tests.bridges.test_bridges_bench_notifier import reaches_qobject
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")

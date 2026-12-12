@@ -9,7 +9,8 @@ from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.runstate import RunState
 
 from tests.bridges_support import until
-from tests.queue_support import REF, QueueSet, ready
+from tests.queue_support import QueueSet, ready
+from tools.fakes.run import FORM_REF
 from tests.run_support import open_project
 from tests.bridges.test_bridges_bench_notifier import reaches_qobject
 from tests.bridges.test_bridges_queue import dones, refusals
@@ -76,7 +77,7 @@ def test_a_queue_that_cannot_be_made_is_told_to_the_window(
     queue_set.rs.base.context.queue_factory = refuse
     open_project(queue_set.rs)
     assert queue_set.queue._hub.queue is None
-    queue_set.rs.experiments.open(REF)
+    queue_set.rs.experiments.open(FORM_REF)
     run = queue_set.rs.run
     until(lambda: run.unavailable == "no queue", what="the sentence told")
     seen = refusals(queue_set.queue)

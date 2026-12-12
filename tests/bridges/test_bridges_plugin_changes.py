@@ -18,7 +18,7 @@ from nanoapp.bridges.queue import Queue
 from tests.bridges_support import until
 from tools.fakes.bench import blank_view
 from tests.plugins_support import PluginsSet, fake_ensure, make_plugin, use
-from tests.queue_support import REF, make_entry, make_queue_view
+from tools.fakes.run import FORM_REF, make_entry, make_queue_view
 from tests.run_support import open_project
 from tests.bridges.test_bridges_plugins import _instrument
 from tests.bridges.test_bridges_queue import refusals
@@ -36,7 +36,7 @@ def ready(ps: PluginsSet) -> tuple[Queue, list[Any]]:
     ps.plugins.refresh()
     open_project(ps.rs)
     until(lambda: ps.rs.base.bench.hub.queue is not None, what="the queue")
-    ps.rs.experiments.open(REF)
+    ps.rs.experiments.open(FORM_REF)
     until(lambda: ps.rs.run.folderName, what="the first check")
     # the answer is shown a moment before the check's job is marked done: a slow system sees it
     until(lambda: ps.rs.base.bench.hub.checking is None, what="the check job's end")
@@ -107,7 +107,7 @@ def test_plugins_and_experiments_refuse_each_other_for_one_plugin(
     try:
         hub = ps.rs.base.bench.hub
         asked = refusals(ps.rs.experiments)
-        ps.rs.experiments.prepare(REF)
+        ps.rs.experiments.prepare(FORM_REF)
         assert hub.building("plug")
         path = ps.item("plug")["path"]
         for slot in (ps.plugins.prepare, ps.plugins.update, ps.plugins.remove):
@@ -138,7 +138,7 @@ def test_experiments_refuses_a_plugin_settings_is_changing(
         asked = refusals(ps.rs.experiments)
         ps.plugins.prepare(ps.item("plug")["path"])
         until(lambda: built, what="the build")
-        ps.rs.experiments.prepare(REF)
+        ps.rs.experiments.prepare(FORM_REF)
         assert asked == [("prepare", "plugin-changing", "plug")]
         assert not ps.rs.base.bench.hub.building("plug")
     finally:

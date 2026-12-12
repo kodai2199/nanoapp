@@ -21,7 +21,7 @@ from tests.harness.screen import overflows
 from tests.bridges_support import until
 from tests.harness.items import address_of, checked, walk
 from tests.harness.runs import Make, RunsScreen
-from tests.run_support import make_offer
+from tools.fakes.run import make_offer
 from tests.runs_support import make_record_run, stamp
 
 pytest_plugins = (

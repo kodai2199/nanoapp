@@ -10,7 +10,8 @@ from tests.bridges_support import until
 from pathlib import Path
 
 from nanoapp_core.runcontrol import Request
-from tests.run_support import FakeControl, RunSet, open_project
+from tests.run_support import RunSet, open_project
+from tools.fakes.run import FakeControl
 
 REF = "plug:mod:exp"
 REQUEST = Request(REF, {"vds": "0.1"}, "my run", "S", "")

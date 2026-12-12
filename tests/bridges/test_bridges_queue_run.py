@@ -6,7 +6,8 @@ import pytest
 from nanoapp_core.errors import Blocker, RunRefused
 
 from tests.bridges_support import settle, until
-from tests.queue_support import REF, QueueSet, make_entry, ready
+from tests.queue_support import QueueSet, ready
+from tools.fakes.run import FORM_REF, make_entry
 from tests.bridges.test_bridges_queue import dones, refusals
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
@@ -27,7 +28,7 @@ def test_a_preview_gives_the_count_and_the_first_values_as_text(
         "problem": {},
     }
     (request, parameter, text) = queue_set.fake.called("series_values")[0]
-    assert (request.experiment, parameter, text) == (REF, "vds", "0.1:2:0.1")
+    assert (request.experiment, parameter, text) == (FORM_REF, "vds", "0.1:2:0.1")
     assert queue_set.fake.called("add_series") == []
 
 
@@ -70,7 +71,7 @@ def test_a_preview_with_no_experiment_or_no_project_says_so(
     assert (
         queue_set.queue.seriesPreview("vds", "1")["problem"]["code"] == "no-experiment"
     )
-    queue_set.rs.experiments.open(REF)
+    queue_set.rs.experiments.open(FORM_REF)
     until(lambda: queue_set.rs.run.folderName, what="the form")
     queue_set.rs.base.shell.leaveProject()
     until(lambda: queue_set.queue._hub.queue is None, what="the project left")
@@ -88,7 +89,12 @@ def test_add_series_adds_one_entry_per_value_off_the_window_thread(
     queue_set.queue.addSeries("vds", "1,2,3")
     until(lambda: seen, what="the series added")
     (request, parameter, text, wait) = queue_set.fake.called("add_series")[0]
-    assert (request.experiment, parameter, text, wait) == (REF, "vds", "1,2,3", False)
+    assert (request.experiment, parameter, text, wait) == (
+        FORM_REF,
+        "vds",
+        "1,2,3",
+        False,
+    )
     assert queue_set.fake.threads["add_series"] != threading.current_thread().name
     assert seen == [("addSeries", 3)]
     until(lambda: queue_set.queue.waiting == 3, what="the entries")

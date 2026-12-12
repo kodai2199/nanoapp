@@ -18,10 +18,10 @@ from tests.run_support import (
     RunSet,
     bench_role,
     collect_pairs,
-    make_offer,
     open_lockin,
     open_project,
 )
+from tools.fakes.run import make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 

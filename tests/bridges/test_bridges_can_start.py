@@ -8,7 +8,8 @@ from __future__ import annotations
 
 
 from tests.bridges_support import until
-from tests.queue_support import QueueSet, make_entry, ready
+from tests.queue_support import QueueSet, ready
+from tools.fakes.run import make_entry
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 

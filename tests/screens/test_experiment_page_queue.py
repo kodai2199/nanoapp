@@ -36,7 +36,7 @@ def core_says(page: PageScreen, **changes: Any) -> None:
     """The core's queue now says `changes` (what the fake queue was asked to do is not
     done by it): the bridge reads it as it does the real one."""
     still = page.screen.seams.queues[-1]
-    view = run_fake.queue_view(**{**still.scene.queue.__dict__, **changes})
+    view = run_fake.make_queue_view(**{**still.scene.queue.__dict__, **changes})
     still.scene = replace(still.scene, queue=view)
     still.on_change()
     queue = page.screen.shown.bridges.queue

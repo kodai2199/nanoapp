@@ -23,11 +23,11 @@ from tests.run_support import (
     RunSet,
     bench_role,
     collect_pairs,
-    make_offer,
     open_lockin,
     open_project,
     set_bench_roles,
 )
+from tools.fakes.run import make_offer
 from tests.bridges.test_bridges_run_file import REF, opened, write
 from tests.bridges.test_bridges_run_roles import change, offering, requests
 

@@ -10,8 +10,9 @@ from nanoapp.bridges.queue import Queue
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
-from tests.queue_support import REF, QueueSet, make_entry, ready
-from tests.run_support import make_offer
+from tests.queue_support import QueueSet, ready
+from tools.fakes.run import FORM_REF, make_entry
+from tools.fakes.run import make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
@@ -72,7 +73,7 @@ def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
             "id": 4,
             "kind": "run",
             "title": "Transfer curve",
-            "experiment": REF,
+            "experiment": FORM_REF,
             "values": {"vds": 0.1},
             "differs": [
                 {
@@ -91,7 +92,7 @@ def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
             "id": 5,
             "kind": "run",
             "title": "Transfer curve",
-            "experiment": REF,
+            "experiment": FORM_REF,
             "values": {"vds": 0.25},
             "differs": [
                 {
@@ -238,12 +239,16 @@ def test_add_gives_the_queue_the_form_as_a_request_off_the_window_thread(
     queue_set.queue.add()
     until(lambda: seen, what="the entry added")
     (request,) = queue_set.fake.called("add")[0]
-    assert (request.experiment, request.name, request.sample) == (REF, "mine", "S1")
+    assert (request.experiment, request.name, request.sample) == (
+        FORM_REF,
+        "mine",
+        "S1",
+    )
     assert request.values["vds"] == "0.3"
     assert queue_set.fake.threads["add"] != threading.current_thread().name
     assert seen == [("add", 1)]
     until(lambda: queue_set.queue.waiting == 1, what="the entry shown")
-    assert queue_set.queue.entries[0]["experiment"] == REF
+    assert queue_set.queue.entries[0]["experiment"] == FORM_REF
 
 
 def test_adds_go_one_at_a_time_and_in_the_order_asked(queue_set: QueueSet) -> None:
@@ -309,9 +314,9 @@ def test_nothing_is_added_while_leaving(queue_set: QueueSet) -> None:
             ["drain"],
         ),
         (
-            RunRefused("no", (Blocker("unknown-experiment", (REF,)),)),
+            RunRefused("no", (Blocker("unknown-experiment", (FORM_REF,)),)),
             "unknown-experiment",
-            [REF],
+            [FORM_REF],
         ),
         (
             RunRefused("no", problems={"vds": ("below-min", (-2.0, -1.0, "V"))}),
@@ -411,7 +416,7 @@ def test_edit_takes_the_entry_out_and_fills_the_form_with_it(
     queue_set: QueueSet,
 ) -> None:
     ready(queue_set)
-    request = Request(REF, {"vds": "0.7", "n": "9"}, "edited", "S9", "some notes")
+    request = Request(FORM_REF, {"vds": "0.7", "n": "9"}, "edited", "S9", "some notes")
     queue_set.fake.show(entries=(make_entry(1), make_entry(2, request=request)))
     until(lambda: queue_set.queue.waiting == 2, what="the view")
     seen = dones(queue_set.queue)
@@ -420,8 +425,8 @@ def test_edit_takes_the_entry_out_and_fills_the_form_with_it(
     run = queue_set.rs.run
     assert (run.name, run.sample, run.notes) == ("edited", "S9", "some notes")
     assert (run.values["vds"], run.values["n"]) == ("0.7", "9")
-    assert run.experiment["ref"] == REF
-    assert seen == [("edit", REF)]
+    assert run.experiment["ref"] == FORM_REF
+    assert seen == [("edit", FORM_REF)]
     until(lambda: queue_set.queue.waiting == 1, what="the entry gone")
     assert queue_set.rs.base.shell.section == "experiments"
 

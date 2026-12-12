@@ -8,7 +8,8 @@ from pathlib import Path
 
 from nanoapp_core.jsonio import read_json
 from tests.bridges_support import gone, until
-from tests.run_support import RunSet, collect_pairs, make_view, open_project
+from tests.run_support import RunSet, collect_pairs, open_project
+from tools.fakes.run import make_view
 from tests.bridges.test_bridges_run_real import REF, fill, rig
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")

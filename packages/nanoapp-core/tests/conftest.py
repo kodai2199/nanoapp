@@ -274,11 +274,11 @@ def borrow(make_rig, lend):
 
 
 @pytest.fixture
-def loan_holds(monkeypatch):
-    """The holds and releases the loan itself makes (`hold` / `release` of `Instruments`
+def loan_lends(monkeypatch):
+    """The lends and releases the loan itself makes (`lend` / `release` of `Instruments`
     called from the lending code), as (kind, names)."""
     made = []
-    for kind in ("hold", "release"):
+    for kind in ("lend", "release"):
 
         def spy(self, names, _kind=kind, _real=getattr(Instruments, kind)):
             names = list(names)
@@ -286,7 +286,7 @@ def loan_holds(monkeypatch):
             while frame is not None:
                 callers.add(frame.f_code.co_name)
                 frame = frame.f_back
-            if callers & {"_hold_lent", "_finish_loan"}:
+            if callers & {"_lend_instruments", "_finish_loan"}:
                 made.append((_kind, names))
             return _real(self, names)
 

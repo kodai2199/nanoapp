@@ -519,7 +519,7 @@ class Channels:
 
     def remove_channel(self, role: str, index: int) -> None:
         """Remove channel number `index` of a list role, saved at once; the later ones
-        move up and keep their limits, outputs and holds.
+        move up and keep their limits, outputs and kept channels.
 
         Refused "not-found" for a role that is no list or a number it has no channel at,
         "output-not-zero" while that channel is away from zero, "kept" while a run left
@@ -550,7 +550,7 @@ class Channels:
 
     def move_channel(self, role: str, source: int, target: int) -> None:
         """Move channel number `source` of a list role to place `target`, saved at once;
-        its limits, output and hold go with it.
+        its limits, output and kept channel go with it.
 
         Refused "not-found" for a role that is no list or a number it has no channel at,
         "in-run" and "busy" as `add_channel`."""

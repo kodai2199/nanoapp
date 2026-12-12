@@ -170,7 +170,7 @@ class LiveBench:
 
     def remove_channel(self, role: str, index: int) -> None:
         """Remove channel number `index` of a list role, saved at once; the later ones
-        move up and keep their limits, outputs and holds.
+        move up and keep their limits, outputs and kept channels.
 
         Refused "not-found" for a role that is no list or a number it has no channel at,
         "output-not-zero" while that channel is away from zero, "kept" while a run left
@@ -179,7 +179,7 @@ class LiveBench:
 
     def move_channel(self, role: str, source: int, target: int) -> None:
         """Move channel number `source` of a list role to place `target`, saved at once;
-        its limits, output and hold go with it.
+        its limits, output and kept channel go with it.
 
         Refused "not-found" for a role that is no list or a number it has no channel at,
         "in-run" and "busy" as `add_channel`."""
@@ -228,7 +228,7 @@ class LiveBench:
         Anything else that goes wrong after the loan is declared (an interrupt in the
         wait included) undoes it before it propagates: a loan is never left abandoned.
 
-        From the declare to the end of the loan the bench holds the lent instruments in
+        From the declare to the end of the loan the bench marks the lent instruments as lent in
         `Instruments` (no idle check talks to a lent driver) and releases them once.
         While lent, the actions that touch a lent instrument or role are refused
         "in-run", `search` too (a scan may disturb a bus a run measures on). The whole

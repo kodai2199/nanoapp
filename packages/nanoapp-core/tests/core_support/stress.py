@@ -232,7 +232,7 @@ class FakeInstruments:
         self.open: dict[str, set[str]] = {
             n: set() for n in names
         }  # run.begin without run.end
-        self.held: set[str] = set()
+        self.lent: set[str] = set()
         self.lost: set[str] = set()
         self.problems: list[str] = []
         self.overlaps: list[str] = []  # a run began while another was open
@@ -259,16 +259,16 @@ class FakeInstruments:
     def sdk_version(self, name):
         return "fake"
 
-    def hold(self, names):
+    def lend(self, names):
         with self._lock:
             for name in names:
-                if name in self.held:
-                    self.problems.append(f"{name} held twice")
-                self.held.add(name)
+                if name in self.lent:
+                    self.problems.append(f"{name} lent twice")
+                self.lent.add(name)
 
     def release(self, names):
         with self._lock:
-            self.held.difference_update(names)
+            self.lent.difference_update(names)
 
     def lose(self, name):
         with self._lock:

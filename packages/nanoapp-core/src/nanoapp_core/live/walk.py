@@ -487,23 +487,23 @@ class Walks:
         with self._lock:
             # `_tend` looked at the pause some time ago: look again, and from here on
             # `beginning` tells `_check_paused` that a run is on its way.
-            held_off = self._loans.paused
-            a.beginning = not held_off
-        if held_off:
+            paused = self._loans.paused
+            a.beginning = not paused
+        if paused:
             if self.seam is not None:
-                self.seam("held-off", a.name)
+                self.seam("bench-paused", a.name)
             self._loans.check_paused()
             return
         try:
-            held = False
+            lent = False
             try:
-                self._connections.instruments.hold([a.iname])
-                held = True
+                self._connections.instruments.lend([a.iname])
+                lent = True
                 self._connections.instruments.request(
                     a.iname, "run.begin", run=run_id, bindings=list(wanted.values())
                 )
             except Exception as error:
-                if held:
+                if lent:
                     try:
                         self._connections.instruments.release([a.iname])
                     except KeyError:

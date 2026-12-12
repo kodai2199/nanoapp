@@ -207,12 +207,12 @@ def test_a_failed_start_that_sent_a_call_makes_that_instrument_safe(
     assert filemeter.last(tmp_path / "m")["a"] == 0.0
 
 
-def _hold_drain(bench_, value=0.3):
-    """The drain (on meter n) kept too, by a kind that only holds, so a start may leave it out."""
+def _keep_drain(bench_, value=0.3):
+    """The drain (on meter n) kept too, by a kind that only keeps, so a start may leave it out."""
     live = bench_.live
     with live._lock:
-        live._levels.hold(_Kept("drain", "n", "a", value, "V", "r0", blocking=False))
-    assert live._levels.held_roles() == {"gate", "drain"}
+        live._levels.keep(_Kept("drain", "n", "a", value, "V", "r0", blocking=False))
+    assert live._levels.kept_roles() == {"gate", "drain"}
 
 
 def _moves_gate_then_times_out(monkeypatch):
@@ -235,11 +235,11 @@ def _moves_gate_then_times_out(monkeypatch):
     monkeypatch.setattr(WorkerProcess, "request", request)
 
 
-def test_a_never_started_run_that_made_an_instrument_safe_clears_its_holds_only(
+def test_a_never_started_run_that_made_an_instrument_safe_clears_its_kept_channels_only(
     make_rig, tmp_path, run, requests, monkeypatch
 ):
     bench_ = kept_bench(make_rig, tmp_path, run)
-    _hold_drain(bench_)
+    _keep_drain(bench_)
     _moves_gate_then_times_out(monkeypatch)
     first = len(requests)
     out = run(bench_, BOTH, exp("uses_gate"))
@@ -248,14 +248,14 @@ def test_a_never_started_run_that_made_an_instrument_safe_clears_its_holds_only(
     assert safe_calls(requests, first) == ["m"]
     assert bench_.role("gate").kept is None  # m was made safe: no longer kept
     assert bench_.role("gate").output == 0.0
-    assert bench_.live._levels.held_roles() == {"drain"}  # n: not asked
+    assert bench_.live._levels.kept_roles() == {"drain"}  # n: not asked
 
 
-def test_a_never_started_run_that_made_nothing_safe_changes_no_hold(
+def test_a_never_started_run_that_made_nothing_safe_changes_no_kept_channel(
     make_rig, tmp_path, run, requests, monkeypatch
 ):
     bench_ = kept_bench(make_rig, tmp_path, run)
-    _hold_drain(bench_)
+    _keep_drain(bench_)
     _times_out_in_start(monkeypatch)
     first = len(requests)
     out = run(bench_, BOTH, exp("uses_gate"))
@@ -263,7 +263,7 @@ def test_a_never_started_run_that_made_nothing_safe_changes_no_hold(
     assert safe_calls(requests, first) == []
     assert bench_.role("gate").kept == (0.5, "V")
     assert bench_.role("gate").output == 0.5
-    assert bench_.live._levels.held_roles() == {"gate", "drain"}
+    assert bench_.live._levels.kept_roles() == {"gate", "drain"}
 
 
 def test_the_result_and_the_record_say_a_run_that_never_started_did_not_run(

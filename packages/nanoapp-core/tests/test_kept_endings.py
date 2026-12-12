@@ -17,7 +17,7 @@ from core_support.lend import BOTH, until
 from core_support.lend_run import two_rig
 
 linux_only = pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
-HELD = {"gate": {"value": 0.5, "unit": "V"}}
+KEPT = {"gate": {"value": 0.5, "unit": "V"}}
 
 
 def gate_at(tmp_path):
@@ -51,7 +51,7 @@ def test_a_run_that_finishes_leaves_the_kept_channel_on(make_rig, tmp_path, run)
     bench = two_rig(make_rig, tmp_path)
     out = run(bench, BOTH, exp("keeps_gate"), {"level": 0.5})
     assert out.result.state is RunState.DONE and out.result.safe
-    assert out.result.kept == HELD and gate_at(tmp_path) == 0.5
+    assert out.result.kept == KEPT and gate_at(tmp_path) == 0.5
 
 
 def test_a_run_stopped_by_the_user_leaves_the_kept_channel_on(make_rig, tmp_path, run):
@@ -59,7 +59,7 @@ def test_a_run_stopped_by_the_user_leaves_the_kept_channel_on(make_rig, tmp_path
     out = run(bench, BOTH, exp("keeps_then_holds"), meanwhile=stop_when_set(tmp_path))
     assert out.result is not None, out.refused
     assert out.result.state is RunState.STOPPED and out.result.safe
-    assert out.result.kept == HELD and gate_at(tmp_path) == 0.5
+    assert out.result.kept == KEPT and gate_at(tmp_path) == 0.5
     assert bench.role("gate").kept == (0.5, "V")
 
 
@@ -95,7 +95,7 @@ def test_a_failed_run_names_the_kept_channel_it_brought_to_zero(
 def test_a_run_that_keeps_the_channel_names_no_zeroed_one(make_rig, tmp_path, run):
     bench = two_rig(make_rig, tmp_path)
     out = run(bench, BOTH, exp("keeps_gate"), {"level": 0.5})
-    assert out.result.state is RunState.DONE and out.result.kept == HELD
+    assert out.result.state is RunState.DONE and out.result.kept == KEPT
     assert out.result.kept_zeroed == ()
     assert not any("gate 0.000 V" in text for text in out.logs())
 

@@ -55,7 +55,7 @@ def lock_rig(make_rig):
     return bench_
 
 
-def hold_third(rig, value=0.7):
+def keep_third(rig, value=0.7):
     """A finished run says it left aux3 kept at `value` (the instrument is not moved)."""
     loan = rig.live.lend(["sources[2]"])
     finish(rig, loan, result({"sources[0]": {"value": value, "unit": "V"}}))

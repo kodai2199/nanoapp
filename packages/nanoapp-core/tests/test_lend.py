@@ -300,7 +300,7 @@ def test_no_bench_run_begins_after_the_loan_is_declared(
         assert rig.view().lent
     finally:
         release.set()
-    until(lambda: "held-off" in seen, "the agent to see the loan")
+    until(lambda: "bench-paused" in seen, "the agent to see the loan")
     # a round trip through the agent thread: nothing began, before or after
     assert [r for r in requests if r[1] == "run.begin"] == []
     assert "begun" not in seen

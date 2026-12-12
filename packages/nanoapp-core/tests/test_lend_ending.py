@@ -119,7 +119,7 @@ def test_the_check_and_the_loan_are_one_step_under_the_lock(
     rig = bench_rig(make_rig, tmp_path)
     calls.clear()
     seen, racers = [], []
-    real = Loans._hold_lent
+    real = Loans._lend_instruments
 
     def racer():
         try:
@@ -127,12 +127,12 @@ def test_the_check_and_the_loan_are_one_step_under_the_lock(
         except BenchRefused as error:
             seen.append(error.code)
 
-    def hold(self, loan):
+    def lend(self, loan):
         racers.append(threading.Thread(target=racer))
         racers[0].start()
         return real(self, loan)
 
-    monkeypatch.setattr(Loans, "_hold_lent", hold)
+    monkeypatch.setattr(Loans, "_lend_instruments", lend)
     loan = rig.live.lend(BOTH)
     loan.expect("r1")
     racers[0].join(WAIT)
@@ -167,7 +167,7 @@ def test_nothing_is_queued_for_a_lent_instrument(make_rig, tmp_path, lend, calls
     ids=lambda x: x if isinstance(x, str) else type(x).__name__,
 )
 def test_whatever_fails_after_the_declare_undoes_the_loan(
-    make_rig, tmp_path, monkeypatch, loan_holds, where, error
+    make_rig, tmp_path, monkeypatch, loan_lends, where, error
 ):
     rig = bench_rig(make_rig, tmp_path)
 
@@ -179,12 +179,12 @@ def test_whatever_fails_after_the_declare_undoes_the_loan(
         rig.live.lend(BOTH)
     monkeypatch.undo()
     settled(rig)
-    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
     assert rig.live.lend(BOTH).give_back(None) is None  # and it can be done again
 
 
 def test_a_listener_that_fails_leaves_no_loan(
-    make_rig, tmp_path, monkeypatch, loan_holds
+    make_rig, tmp_path, monkeypatch, loan_lends
 ):
     rig = bench_rig(make_rig, tmp_path)
 
@@ -196,12 +196,12 @@ def test_a_listener_that_fails_leaves_no_loan(
         rig.live.lend(BOTH)
     monkeypatch.undo()
     settled(rig)
-    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
     assert rig.close() == ()  # and the bench can quit
 
 
 def test_an_interrupt_in_the_wait_undoes_the_loan(
-    make_rig, tmp_path, monkeypatch, loan_holds
+    make_rig, tmp_path, monkeypatch, loan_lends
 ):
     rig = bench_rig(make_rig, tmp_path)
     real = threading.Event.wait
@@ -216,11 +216,11 @@ def test_an_interrupt_in_the_wait_undoes_the_loan(
         rig.live.lend(BOTH, timeout=7.5)
     monkeypatch.undo()
     settled(rig)
-    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
 
 
-def test_a_lend_that_times_out_releases_its_holds(
-    make_rig, tmp_path, monkeypatch, loan_holds
+def test_a_lend_that_times_out_releases_its_instruments(
+    make_rig, tmp_path, monkeypatch, loan_lends
 ):
     held, release = threading.Event(), threading.Event()
 
@@ -243,14 +243,14 @@ def test_a_lend_that_times_out_releases_its_holds(
     finally:
         release.set()
     settled(rig)
-    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
 
 
 # 2. the way out for a borrower that never returns
 
 
 def test_reclaim_takes_the_loan_back_and_the_bench_can_close(
-    make_rig, tmp_path, loan_holds
+    make_rig, tmp_path, loan_lends
 ):
     rig = bench_rig(make_rig, tmp_path)
     assert rig.live.reclaim() is False  # nothing lent
@@ -270,7 +270,7 @@ def test_reclaim_takes_the_loan_back_and_the_bench_can_close(
     tell(rig, notice(set={"voltage": 7.0}))  # and so does its notice
     assert rig.role("gate").output == 1.5
     assert not_safe(rig)[0][0] == "gate"
-    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
     assert isinstance(rig.live.close(timeout=30.0), tuple)
     assert rig.live.pids() == []
 
@@ -319,7 +319,7 @@ def test_reclaim_while_the_lend_still_waits_ends_that_lend(
 
 
 def test_a_failure_recording_not_safe_still_ends_the_loan_and_marks_every_role(
-    make_rig, tmp_path, monkeypatch, loan_holds, capsys
+    make_rig, tmp_path, monkeypatch, loan_lends, capsys
 ):
     rig = bench_rig(make_rig, tmp_path)
     loan = rig.live.lend(BOTH)
@@ -338,11 +338,11 @@ def test_a_failure_recording_not_safe_still_ends_the_loan_and_marks_every_role(
         ("drain", None),
     ]
     assert "bookkeeping broke" in capsys.readouterr().err  # logged, not silent
-    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
 
 
-def test_a_failure_while_resuming_still_releases_the_holds(
-    make_rig, tmp_path, monkeypatch, loan_holds
+def test_a_failure_while_resuming_still_releases_the_instruments(
+    make_rig, tmp_path, monkeypatch, loan_lends
 ):
     rig = bench_rig(make_rig, tmp_path)
     loan = rig.live.lend(BOTH)
@@ -353,7 +353,7 @@ def test_a_failure_while_resuming_still_releases_the_holds(
 
     monkeypatch.setattr(Loans, "_resume", broken)
     loan.give_back(None)  # never raises
-    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
     assert not rig.view().lent
 
 
@@ -498,39 +498,39 @@ def test_a_notice_with_no_loan_out_is_ignored_and_reclaim_stops_them(
     assert rig.role("gate").output is None
 
 
-# 7. holds
+# 7. lent marks
 
 
-def test_the_bench_holds_the_lent_instruments_from_the_declare_to_the_end(
-    make_rig, tmp_path, loan_holds
+def test_the_bench_marks_the_lent_instruments_as_lent_from_the_declare_to_the_end(
+    make_rig, tmp_path, loan_lends
 ):
     rig = bench_rig(make_rig, tmp_path)
     ins = rig.live.instruments
     loan = rig.live.lend(BOTH)
     loan.expect("r1")
-    assert loan_holds == [("hold", ["m"])]
+    assert loan_lends == [("lend", ["m"])]
     with ins._lock:
-        assert ins._slots["m"].held == 1 and not ins._checkable(ins._slots["m"])
+        assert ins._slots["m"].lent == 1 and not ins._checkable(ins._slots["m"])
     loan.give_back(None)
     loan.give_back(None)
-    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
 
 
-def test_the_holds_overlap_with_the_runners_own(make_rig, tmp_path, borrow, loan_holds):
+def test_the_lent_marks_overlap_with_the_runners_own(make_rig, tmp_path, borrow, loan_lends):
     rig = two_rig(make_rig, tmp_path)
     ins = rig.live.instruments
     loan, runner = borrow(rig)
     with ins._lock:
-        assert ins._slots["m"].held == 1 and ins._slots["n"].held == 1
+        assert ins._slots["m"].lent == 1 and ins._slots["n"].lent == 1
     runner.start(exp("sweep"), {"stop": 1.0, "step": 0.5})
     result = runner.wait(WAIT)
     assert result.state == RunState.DONE
     runner.close()
-    with ins._lock:  # the runner's holds are gone, the bench's remain
-        assert ins._slots["m"].held == 1 and ins._slots["n"].held == 1
+    with ins._lock:  # the runner's marks are gone, the bench's remain
+        assert ins._slots["m"].lent == 1 and ins._slots["n"].lent == 1
     loan.give_back(result)
     until(lambda: not rig.view().lent, "the loan to end")
-    assert loan_holds[-1] == ("release", ["m", "n"])
+    assert loan_lends[-1] == ("release", ["m", "n"])
 
 
 # 8. search, and the runner's safe path
@@ -730,7 +730,7 @@ def test_a_reclaim_that_won_the_race_leaves_a_later_give_back_nothing(
 
 
 def test_two_give_backs_end_it_once_even_when_the_first_is_slow(
-    make_rig, tmp_path, monkeypatch, loan_holds
+    make_rig, tmp_path, monkeypatch, loan_lends
 ):
     rig = bench_rig(make_rig, tmp_path)
     loan = rig.live.lend(BOTH)
@@ -745,12 +745,12 @@ def test_two_give_backs_end_it_once_even_when_the_first_is_slow(
     assert len(seam.calls) == 1
     seam.release.set()
     first.join(WAIT)
-    assert loan_holds == [("hold", ["m"]), ("release", ["m"])]
+    assert loan_lends == [("lend", ["m"]), ("release", ["m"])]
     assert not rig.view().lent
 
 
 def test_a_close_meeting_a_give_back_in_the_middle_is_refused_then_goes_through(
-    make_rig, tmp_path, monkeypatch, loan_holds
+    make_rig, tmp_path, monkeypatch, loan_lends
 ):
     rig = bench_rig(make_rig, tmp_path)
     loan = rig.live.lend(BOTH)
@@ -765,4 +765,4 @@ def test_a_close_meeting_a_give_back_in_the_middle_is_refused_then_goes_through(
     thread.join(WAIT)
     result = rig.live.close(timeout=30.0)
     assert isinstance(result, tuple)
-    assert loan_holds.count(("release", ["m"])) == 1
+    assert loan_lends.count(("release", ["m"])) == 1

@@ -1,7 +1,7 @@
-"""The live bench's kept channels and the hold of a lend: the list is a subset, not-safe
+"""The live bench's kept channels and the keep of a lend: the list is a subset, not-safe
 shows before a kept channel, renames and zero keep the binding, a kept blocker names
-the picks, the hold lands on the channel picked, two locks keep one order, a hand set
-keeps the hold until its first step, and a refused lend carries its own detail."""
+the picks, the keep lands on the channel picked, two locks keep one order, a hand set
+leaves the channel kept until its first step, and a refused lend carries its own detail."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from core_support import live
 from core_support.kept import exp
 from core_support.lend import BOTH, until
 from core_support.lend_run import two_rig
-from core_support.live_kept import finish, lock_rig, result, hold_third
+from core_support.live_kept import finish, lock_rig, result, keep_third
 from core_support.roles import REAL_PLUGINS, TEST_PLUGINS, SWEEP, sweep
 from nanoapp_core.runcontrol import Pick
 from nanoapp_core.runstate import RunState
@@ -63,7 +63,7 @@ def pick(channel):
 @pytest.mark.parametrize(
     "asked", [["sources[2]", "sources[0]"], ["sources[0]", "sources[2]"]]
 )
-def test_a_list_subset_holds_the_channel_the_run_meant(make_rig, asked):
+def test_a_list_subset_keeps_the_channel_the_run_meant(make_rig, asked):
     bench_ = lock_rig(make_rig)
     loan = bench_.live.lend(asked)
     # the run numbers its own list from zero, in the order the loan was composed
@@ -84,7 +84,7 @@ def test_a_list_subset_holds_the_channel_the_run_meant(make_rig, asked):
     assert not views["sources[2]"].keep_only
 
 
-def test_a_single_role_still_holds_by_its_own_name(make_rig):
+def test_a_single_role_still_keeps_by_its_own_name(make_rig):
     bench_ = lock_rig(make_rig)
     loan = bench_.live.lend(["sources[1]"])
     finish(bench_, loan, result({"sources[0]": {"value": 0.3, "unit": "V"}}))
@@ -145,7 +145,7 @@ def test_renaming_the_instrument_keeps_the_channel_kept(make_rig, tmp_path, run)
 # 4: stopping a channel that is kept at zero
 
 
-def test_stop_clears_a_hold_at_exactly_zero(make_rig, tmp_path, run):
+def test_stop_clears_a_kept_channel_at_exactly_zero(make_rig, tmp_path, run):
     bench_, _ = kept_gate(make_rig, tmp_path, run, level=0.0)
     assert bench_.role("gate").output == 0.0
     bench_.live.stop("gate")
@@ -155,7 +155,7 @@ def test_stop_clears_a_hold_at_exactly_zero(make_rig, tmp_path, run):
     until(lambda: not bench_.view().lent, "the loan to end")
 
 
-def test_a_hold_whose_value_is_not_known_is_kept_as_such(make_rig):
+def test_a_kept_channel_whose_value_is_not_known_is_kept_as_such(make_rig):
     bench_ = lock_rig(make_rig)
     loan = bench_.live.lend(["sources[0]"])
     finish(bench_, loan, result({"sources[0]": {"value": None, "unit": "V"}}))
@@ -255,7 +255,7 @@ def test_reading_the_model_waits_for_its_lock(make_rig, read):
     thread.join(10)
 
 
-# 8: a kind that only holds
+# 8: a kind that only keeps
 
 
 def test_a_keep_only_channel_is_kept_for_display_and_blocks_nothing(make_rig):
@@ -286,7 +286,7 @@ def test_a_never_started_result_changes_only_the_roles_of_the_instruments_it_mad
     assert bench_.role("gate").kept == gate_kept
 
 
-def test_a_run_not_safe_for_one_instrument_still_holds_the_channels_of_another(
+def test_a_run_not_safe_for_one_instrument_still_keeps_the_channels_of_another(
     make_rig, tmp_path
 ):
     bench_ = two_rig(make_rig, tmp_path)
@@ -308,10 +308,10 @@ def run_through_control(b, request):
     return result
 
 
-# 1: the hold lands on the channel the pick named
+# 1: the keep lands on the channel the pick named
 
 
-def test_a_hold_on_the_third_channel_picked_first_lands_on_the_third_channel(
+def test_a_kept_third_channel_picked_first_lands_on_the_third_channel(
     make_rig, control
 ):
     rig = lock_rig(make_rig)
@@ -460,7 +460,7 @@ def test_a_kept_binding_that_cannot_be_matched_marks_the_lent_roles_lost(
     assert "sources[9]" in caplog.text
 
 
-# 4: a hand set keeps the hold until it takes its first step
+# 4: a hand set leaves the channel kept until it takes its first step
 
 
 def _fail_sets(monkeypatch, live):
@@ -476,9 +476,9 @@ def _fail_sets(monkeypatch, live):
     return broken
 
 
-def test_a_set_whose_first_step_fails_keeps_the_hold(make_rig, monkeypatch):
+def test_a_set_whose_first_step_fails_leaves_the_channel_kept(make_rig, monkeypatch):
     rig = lock_rig(make_rig)
-    hold_third(rig)
+    keep_third(rig)
     broken = _fail_sets(monkeypatch, rig.live)
     agent = rig.live._walks.agents["lockin1"]
     rig.live.set("sources[2]", "0.1")
@@ -488,18 +488,18 @@ def test_a_set_whose_first_step_fails_keeps_the_hold(make_rig, monkeypatch):
     assert [h.channel for h in rig.live.kept()] == ["aux3"]
     broken.set()  # the instrument answers now
     rig.live.set("sources[2]", "0.1")
-    until(lambda: rig.role("sources[2]").kept is None, "the hold to be taken")
+    until(lambda: rig.role("sources[2]").kept is None, "the kept channel to be taken")
     assert rig.live.kept() == []
 
 
 # 5: `safe` has the last word on a zero that failed
 
 
-def test_a_zero_walk_that_failed_but_whose_safe_succeeded_clears_the_hold(
+def test_a_zero_walk_that_failed_but_whose_safe_succeeded_clears_the_kept_channel(
     make_rig, monkeypatch
 ):
     rig = lock_rig(make_rig)
-    hold_third(rig)
+    keep_third(rig)
     _fail_sets(monkeypatch, rig.live)
     rig.live._walks.agents["lockin1"].last_set["sources[2]"] = (
         0.7  # the run left it there

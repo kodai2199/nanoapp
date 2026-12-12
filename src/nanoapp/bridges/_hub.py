@@ -102,40 +102,28 @@ class Pipe:
             self._feeds = [weakref.ref(feed) for feed in alive]
         return alive
 
-    def changed(self) -> None:
+    def _emit(self, signal: str, *args: Any) -> None:
+        """Emit `signal` on every feed; a feed whose bridge is gone is skipped."""
         for feed in self._each():
             try:
-                feed.changed.emit()
-            except RuntimeError:  # the bridge is gone
-                pass
-
-    def queue_changed(self) -> None:
-        for feed in self._each():
-            try:
-                feed.queue.emit()
+                getattr(feed, signal).emit(*args)
             except RuntimeError:  # bridge gone
                 pass
 
+    def changed(self) -> None:
+        self._emit("changed")
+
+    def queue_changed(self) -> None:
+        self._emit("queue")
+
     def points(self, run: str | None, points: list) -> None:
-        for feed in self._each():
-            try:
-                feed.points.emit(run or "", points)
-            except RuntimeError:
-                pass
+        self._emit("points", run or "", points)
 
     def log(self, run: str | None, line: dict) -> None:
-        for feed in self._each():
-            try:
-                feed.lines.emit(run or "", line)
-            except RuntimeError:
-                pass
+        self._emit("lines", run or "", line)
 
     def layout(self, run: str | None, layout: Mapping) -> None:
-        for feed in self._each():
-            try:
-                feed.layout.emit(run or "", layout)
-            except RuntimeError:
-                pass
+        self._emit("layout", run or "", layout)
 
 
 def _request_uses(request: Any, name: str, drivers: Mapping[str, str]) -> bool:

@@ -97,17 +97,6 @@ def _analyses_of(folder: Path, within: Path | None) -> list[dict[str, Any]]:
     ]
 
 
-def _plot_spec(plot: object) -> tuple[str, str, bool] | None:
-    """A declared plot as (x column, y column, log y): a pair or a mapping; None if neither."""
-    if isinstance(plot, Mapping):
-        x, y, log_y = plot.get("x"), plot.get("y"), bool(plot.get("log_y"))
-    elif isinstance(plot, (list, tuple)) and len(plot) == 2:
-        (x, y), log_y = plot, False
-    else:
-        return None
-    return (x, y, log_y) if isinstance(x, str) and isinstance(y, str) else None
-
-
 def _values(table: Any, name: str) -> list[Any]:
     """A column as it is stored (the values a family tells its curves apart by)."""
     return table.column(name).to_pylist() if name in table.column_names else []

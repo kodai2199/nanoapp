@@ -14,7 +14,7 @@ from nanoapp_core.datafolder import (
 )
 
 from nanoapp.bridges._text import analysis_name, every_text, in_language
-from nanoapp.bridges.finder import fold
+from nanoapp.bridges.finder import fold_words
 from nanoapp.bridges.runs.common import _WORD, ENDINGS, _is_active, _resolved
 from nanoapp.bridges.runs.wording import (
     Choices,
@@ -94,12 +94,6 @@ def _row(
     }
 
 
-def _words(text: str) -> list[str]:
-    """The words of `text`, folded (case and accents ignored, as the finder does): split
-    on white space and on ``= , ; : ( ) [ ]``."""
-    return [word for word in _WORD.split(fold(text)) if word]
-
-
 def _haystack(
     summary: RunSummary,
     language: str,
@@ -130,7 +124,7 @@ def _haystack(
             _shown(value, unit, summary.by_sample.get(name)),
             *_choice_texts(words.get(name), value),
         ]
-    return tuple(dict.fromkeys(_words("\n".join(texts))))
+    return tuple(dict.fromkeys(fold_words("\n".join(texts), _WORD)))
 
 
 def _read_list(

@@ -202,12 +202,6 @@ class Bench(Bridge):
         """The channels a run left on, as `kept` shows them ([] with no bench open)."""
         return list(self.kept)
 
-    def leaving_asks(self) -> bool:
-        """Whether leaving the project must ask first because of the bench: a channel a run
-        left on would be brought to zero (the window's leaving question reads this next
-        to a run going or a queue on)."""
-        return bool(self.kept)
-
     def way_out(self) -> bool:
         """A way out is under way: the bench zeroes or closes, or a change waits for that.
         Nothing may start a run from here on (the run bridge and the queue ask)."""

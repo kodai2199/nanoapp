@@ -33,8 +33,8 @@ def test_a_run_still_recording_is_worded_and_re_worded_on_a_language_switch(
     click_row(screen, 0)
     screen.key(Qt.Key.Key_Down, SHIFT)
     screen.key(Qt.Key.Key_C)
-    screen.wait(lambda: bool(screen.find("compareView").property("visible")), "view")
-    note = screen.find("compareNote")
+    screen.wait(lambda: screen.handle("compareView").shown(), "view")
+    note = screen.handle("compareView.noteLine")
     screen.shown.bridges.compare.refused.emit("compare", "still-recording", "Live")
     screen.wait(
         lambda: (
@@ -59,9 +59,9 @@ def test_the_note_is_on_its_own_line_and_never_cut(runs_screen: Make) -> None:
     click_row(screen, 0)
     screen.key(Qt.Key.Key_Down, SHIFT)
     screen.key(Qt.Key.Key_C)
-    screen.wait(lambda: bool(screen.find("compareView").property("visible")), "view")
+    screen.wait(lambda: screen.handle("compareView").shown(), "view")
     screen.shown.bridges.compare.refused.emit("compare", "still-recording", "Live")
-    note = screen.find("compareNote")
+    note = screen.handle("compareView.noteLine")
     screen.wait(lambda: note.property("text") != "", "the note")
     screen.shown.settle()
     assert note.property("truncated") is False

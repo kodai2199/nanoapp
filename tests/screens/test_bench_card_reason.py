@@ -215,7 +215,7 @@ def check_each(screen: BenchScreen, wanted: int, kinds: list[Kind]) -> None:
         assert kind.elided or status.property("truncated") is False, (kind.name, text)
         assert status.rect_in(card).bottom() <= card.item().height(), (kind.name, text)
         if card.property("actionText"):
-            button = card.named_below("actionButton")
+            button = card.part("actionButton")
             assert (
                 status.rect_in(card).right() <= button.rect_in(card).left() + TEXT_SLACK
             ), (kind.name, text)

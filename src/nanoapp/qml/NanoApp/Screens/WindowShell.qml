@@ -24,6 +24,10 @@ Item {
     readonly property alias experimentPage: experimentPage
     readonly property alias runBar: runBar
     readonly property alias statusLine: statusLine
+    readonly property alias notSafeBanner: notSafeBanner
+    // The window's other parts a test reaches from here.
+    readonly property QtObject finder: root.win?.overlays?.finder ?? null
+    readonly property QtObject settings: root.win?.overlays?.settings ?? null
 
     FocusScope {
         id: frame

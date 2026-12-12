@@ -21,6 +21,7 @@ ColumnLayout {
     readonly property real kindsWidth: widest("kindsWidth") // lint-ok: a property name, not shown
     readonly property real roleWidth: widest("roleWidth") // lint-ok: a property name, not shown
     readonly property real actionWidth: measure.implicitWidth
+    readonly property Item lines: rowRepeater
 
     // Rounded up: the layout gives whole pixels, and a label 0.2 px short of its text elides it.
     function widest(name: string): real {
@@ -30,7 +31,6 @@ ColumnLayout {
         return Math.ceil(found)
     }
 
-    objectName: "channelRows"
     spacing: 0
 
     Connections {
@@ -59,11 +59,19 @@ ColumnLayout {
         ColumnLayout {
             id: line
 
+            readonly property alias nameLabel: channelId
+            readonly property alias kindsLabel: kinds
+            readonly property alias roleLabel: roleTag
+            readonly property alias readingLabel: reading
+            readonly property alias readingTip: readingTip
+            readonly property alias zeroKept: zeroKept
+            readonly property Item fitLabels: fits
             required property var modelData
             required property int index
             readonly property string value: root.instrument.name + ":" + modelData.name
             readonly property var bound: Bench.roles.find(entry => entry.channel === line.value)
             readonly property var kept: line.bound && line.bound.kept ? line.bound.kept : null
+            readonly property bool holdsKept: !!line.kept
             readonly property var parts: line.bound ? BenchWords.readingsSi(line.bound.readingsSi) : []
             // The longest start of the readings that fits the column, whole readings only, saying how many it leaves
             // out ("x 1.20 mV · y 300 µV +2"); all of them are in the tooltip.
@@ -85,7 +93,6 @@ ColumnLayout {
             readonly property real kindsWidth: kinds.implicitWidth
             readonly property real roleWidth: roleTag.implicitWidth
 
-            objectName: "channelRow"
             spacing: 0
             Layout.fillWidth: true
 
@@ -104,7 +111,6 @@ ColumnLayout {
                 AppLabel {
                     id: channelId
 
-                    objectName: "channelName"
                     text: line.modelData.name
                     role: "strong"
                     Layout.preferredWidth: root.idWidth
@@ -133,7 +139,6 @@ ColumnLayout {
                     AppTag {
                         id: roleTag
 
-                        objectName: "channelRole"
                         visible: line.bound !== undefined && line.bound !== null
                         text: line.bound ? BenchWords.roleName(line.bound) : ""
                         tone: "neutral"
@@ -160,7 +165,6 @@ ColumnLayout {
                             AppLabel {
                                 required property int index
 
-                                objectName: "readingFit"
                                 text: line.prefixes[index] ?? ""
                             }
                         }
@@ -168,7 +172,6 @@ ColumnLayout {
                     AppLabel {
                         id: reading
 
-                        objectName: line.kept ? "keptLine" : "channelReading"
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         text: line.kept ? BenchWords.keptText(line.kept) : line.fitting > 0 ? line.prefixes[line.fitting - 1] : ""
@@ -179,7 +182,7 @@ ColumnLayout {
                         id: readingHover
                     }
                     AppToolTip {
-                        objectName: "channelReadingTip"
+                        id: readingTip
                         text: line.parts.join("\n")
                         visible: readingHover.hovered && !line.kept && line.fitting < line.parts.length
                     }
@@ -193,7 +196,6 @@ ColumnLayout {
                     AppButton {
                         id: zeroKept
 
-                        objectName: "zeroKept"
                         visible: !!line.kept && !line.bound.keepOnly // a kind that only holds has no way back to zero
                         text: qsTr("Zero")
                         small: true

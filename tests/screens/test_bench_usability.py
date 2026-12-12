@@ -9,19 +9,20 @@ from typing import Any
 
 import pytest
 
-from tests.harness.items import walk
+from tests.harness.items import Handle, walk
 
 SCHEMES = ["light", "dark"]
 
 CRUMBS = """
     AppContentHeader {
-        objectName: "head"
+        id: head
         width: 600
         crumbs: ["Alice", "Curves", "Runs"]
         linkedCrumbs: [0, 1]
         title: "Bench"
     }
     property color accentColour: Theme.accent
+    property Item headItem: head
 """
 
 
@@ -37,7 +38,7 @@ def test_a_linked_crumb_is_in_the_accent_tone_and_the_last_one_is_not(
     QTest.mouseMove(shown.window, QPoint(300, 400))
     shown.settle()
     accent = shown.window.property("accentColour")
-    head = shown.find("head")
+    head = shown.window.property("headItem")
     colours = {
         i.property("text"): i.property("color")
         for i in walk(head)
@@ -53,7 +54,7 @@ def test_a_linked_crumb_is_in_the_accent_tone_and_the_last_one_is_not(
 from nanoapp_core.live.views import Reason  # noqa: E402
 
 from tools.fakes import bench as bench_fake  # noqa: E402
-from tests.harness.bench import Make, open_add, ready  # noqa: E402
+from tests.harness.bench import BenchScreen, Make, open_add, ready  # noqa: E402
 from tests.harness.screen import accessible  # noqa: E402
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
@@ -118,8 +119,8 @@ def test_the_bench_says_what_to_do_next_and_the_main_button_is_that_verb(
     screen = ready(bench_screen, make_view())
     assert screen.bench.todo["code"] == code
     assert [s["done"] for s in screen.bench.steps] == steps
-    assert screen.find("benchHeader").property("subtitle") == line
-    assert screen.prop("mainButton", "text") == button
+    assert screen.handle("header").property("subtitle") == line
+    assert screen.handle("header.mainButton").property("text") == button
     assert screen.shown.warnings == []
 
 
@@ -127,37 +128,44 @@ def test_the_checklist_lists_three_steps_and_goes_when_all_are_done(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, no_limits_view())
-    assert screen.find("benchChecklist").property("visible")
-    assert [screen.find(n).property("text") for n in CHECKS] == [
+    assert screen.handle("checklist").property("visible")
+    assert [step(screen, n).property("text") for n in CHECKS] == [
         "1 Instruments",
         "2 Roles",
         "3 Safety limits",
     ]
-    assert [screen.find(n).property("iconName") for n in CHECKS] == [
+    assert [step(screen, n).property("iconName") for n in CHECKS] == [
         "check",
         "check",
         "",
     ]
     screen.show(
-        bench_fake.view(), lambda: not screen.find("benchChecklist").property("visible")
+        bench_fake.view(), lambda: not screen.handle("checklist").property("visible")
     )
-    assert not screen.find("benchChecklist").property("visible")
+    assert not screen.handle("checklist").property("visible")
 
 
 def test_the_checklist_is_not_shown_on_an_empty_bench_where_the_steps_say_it(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.empty_view())
-    assert not screen.find("benchChecklist").property("visible")
-    assert screen.find("benchSteps").property("visible")
+    assert not screen.handle("checklist").property("visible")
+    assert screen.handle("banners.steps").property("visible")
     screen.show(
-        no_limits_view(), lambda: screen.find("benchChecklist").property("visible")
+        no_limits_view(), lambda: screen.handle("checklist").property("visible")
     )
-    assert screen.find("benchChecklist").property("visible")
-    assert not screen.find("benchSteps").property("visible")
+    assert screen.handle("checklist").property("visible")
+    assert not screen.handle("banners.steps").property("visible")
 
 
 CHECKS = ["checkInstruments", "checkRoles", "checkLimits"]
+
+
+def step(screen: BenchScreen, name: str) -> Handle:
+    """The checklist button of step `name` ("checkRoles" is the step "roles")."""
+    return screen.handle("checklist.steps").where(
+        step=name.removeprefix("check").lower()
+    )
 
 
 @pytest.mark.parametrize("how", ["mouse", "keys"])
@@ -187,7 +195,8 @@ def test_each_step_of_the_checklist_moves_the_focus_to_where_it_is_done(
             waiting=(Reason("no-channel"),),
         ),
     )
-    item = screen.one(button)
+    assert step(screen, button).shown()
+    item = step(screen, button)
     if how == "mouse":
         screen.shown.click(item.item())
     else:
@@ -215,7 +224,7 @@ def test_the_roles_say_which_experiment_needs_them_and_the_picker_is_a_channel(
 ) -> None:
     screen = ready(bench_screen)
     # every role has its channel: nothing is missing, so nothing is said
-    assert screen.items("rolesNeed") == []
+    assert not screen.handle("roles.need").shown()
     screen.show(
         bench_fake.view(
             roles=(
@@ -223,15 +232,15 @@ def test_the_roles_say_which_experiment_needs_them_and_the_picker_is_a_channel(
                 bench_fake.role("drain", None, needed_by=("Transfer curve",)),
             )
         ),
-        lambda: len(screen.items("rolesNeed")) == 1,
+        lambda: screen.handle("roles.need").shown(),
         "the line names both",
     )
     assert (
-        screen.prop("rolesNeed", "text")
+        screen.handle("roles.need").property("text")
         == "Transfer curve needs gate and drain: choose the channel for each."
     )
     assert screen.card("gate").property("subtitle") == "Used by Transfer curve"
-    assert [c.property("label") for c in screen.items("channelChoice")] == [
+    assert [c.property("label") for c in screen.each("choice")] == [
         "Channel",
         "Channel",
     ]
@@ -244,10 +253,10 @@ def test_the_roles_say_which_experiment_needs_them_and_the_picker_is_a_channel(
                 bench_fake.role("drain", "smu1:b", needed_by=("Transfer curve",)),
             )
         ),
-        lambda: "Output curve" in str(screen.prop("rolesNeed", "text")),
+        lambda: "Output curve" in str(screen.handle("roles.need").property("text")),
     )
     assert (
-        screen.prop("rolesNeed", "text")
+        screen.handle("roles.need").property("text")
         == "Transfer curve and Output curve need gate: choose its channel."
     )
     assert screen.card("gate").property("subtitle") == (
@@ -258,13 +267,13 @@ def test_the_roles_say_which_experiment_needs_them_and_the_picker_is_a_channel(
 
 def test_the_roles_line_goes_with_the_roles(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.empty_view())
-    assert screen.items("rolesNeed") == []
+    assert not screen.handle("roles.need").shown()
 
 
 # --- U10: limits -------------------------------------------------------------------------------
 def test_the_limits_have_a_caption_and_plain_labels(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    captions = [c.property("text") for c in screen.items("limitsCaption")]
+    captions = [c.property("text") for c in screen.each("limitsCaption")]
     assert (
         captions
         == ["Safety limits: NanoApp refuses an experiment that asks for more."] * 2
@@ -282,12 +291,15 @@ def test_the_sheet_calls_the_list_model_and_explains_the_address(
 ) -> None:
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
-    assert screen.one("driverChoice").property("label") == "Model"
-    assert accessible(screen.one("driverChoice").item(), "Name") == "Model"
-    assert [x.property("text") for x in screen.items("searchedLine")] == [
-        "GPIB and USB instruments cannot be searched: type the address"
-    ]
-    field = screen.one("addressField")
+    assert screen.visible("popups.addSheet.driverChoice").property("label") == "Model"
+    assert (
+        accessible(screen.visible("popups.addSheet.driverChoice").item(), "Name")
+        == "Model"
+    )
+    assert [
+        x.property("text") for x in screen.shown_in("popups.addSheet.searched")
+    ] == ["GPIB and USB instruments cannot be searched: type the address"]
+    field = screen.visible("popups.addSheet.addressField")
     assert field.property("placeholderText") == "GPIB0::24::INSTR"
 
 
@@ -296,13 +308,16 @@ def test_the_zero_button_says_what_it_does_and_why_it_is_off(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
-    assert screen.prop("zeroButton", "enabled")
+    assert screen.handle("header.zeroButton").property("text") == "All outputs to 0 V"
+    assert screen.handle("header.zeroButton").property("enabled")
     screen.show(
-        bench_fake.empty_view(), lambda: not screen.prop("zeroButton", "enabled")
+        bench_fake.empty_view(),
+        lambda: not screen.handle("header.zeroButton").property("enabled"),
     )
-    assert screen.find("zeroReason").property("text") == "No instrument connected"
-    assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
+    assert (
+        screen.handle("header.zeroReason").property("text") == "No instrument connected"
+    )
+    assert screen.handle("header.zeroButton").property("text") == "All outputs to 0 V"
 
 
 def test_the_zero_reason_shows_on_hover_of_the_off_button(
@@ -312,12 +327,13 @@ def test_the_zero_reason_shows_on_hover_of_the_off_button(
     from PySide6.QtTest import QTest
 
     screen = ready(bench_screen, bench_fake.empty_view())
-    button = screen.one("zeroButton")
+    button = screen.handle("header.zeroButton")
     centre = button.item().mapToScene(button.item().boundingRect().center()).toPoint()
     QTest.mouseMove(screen.shown.window, QPoint(0, 0))
     QTest.mouseMove(screen.shown.window, centre)
     screen.wait(
-        lambda: screen.find("zeroReason").property("visible"), "the reason on hover"
+        lambda: screen.handle("header.zeroReason").property("visible"),
+        "the reason on hover",
     )
 
 
@@ -327,9 +343,7 @@ def test_each_channel_labels_what_is_set_and_what_is_measured(
     screen = ready(bench_screen)
     card = screen.card("gate")
     labels = [
-        t.property("text")
-        for t in screen.items("readingLabel")
-        if card.item().isAncestorOf(t.item())
+        t.property("label") for t in card.part("readings").all() if t.property("label")
     ]
     assert labels == ["set", "measured"]
 
@@ -352,10 +366,14 @@ def test_the_header_buttons_keep_their_whole_text(
     screen.shown.wait_until(lambda: window.width() == width, "the width")
     screen.shown.settle()
     window.grabWindow()
-    shown = [b for b in ("zeroButton", "mainButton") if screen.items(b)]
+    shown = [
+        p
+        for p in ("header.zeroButton", "header.mainButton")
+        if screen.handle(p).shown()
+    ]
     assert shown
     for name in shown:
-        button = screen.one(name)
+        button = screen.visible(name)
         assert button.width() >= button.property("implicitWidth") - 1, name
         right = button.item().mapToScene(button.item().boundingRect().topRight()).x()
         assert right <= width, name

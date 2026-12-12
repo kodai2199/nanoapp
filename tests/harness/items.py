@@ -19,7 +19,16 @@ from typing import Any
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QMetaObject, QObject, QPointF, QRectF
+from PySide6.QtCore import (
+    Q_ARG,
+    Q_RETURN_ARG,
+    QMetaObject,
+    QObject,
+    QPointF,
+    QRectF,
+    Qt,
+)
+from PySide6.QtQml import QQmlProperty
 from PySide6.QtQuick import QQuickItem
 
 _WALK_TRIES = 3  # walks; between two, the garbage is collected
@@ -293,6 +302,59 @@ class Handle:
 
         return Handle.below(self, f"object {name!r}", pick, checked_object)
 
+    def part(self, path: str) -> Handle:
+        """The item a dotted `path` of declared properties reaches from this one (`"setField"`,
+        `"fields.limit"`): what a delegate or component says it holds (`readonly property
+        alias`). Found again on every use; an undeclared name is a failure, not a search."""
+
+        def pick(root: Any) -> Any | None:
+            current = root
+            for name in path.split("."):
+                current = QQmlProperty(current, name).read()
+                if not isinstance(current, QObject):
+                    return None
+            return current
+
+        return Handle.below(self, f"part {path!r}", pick, checked_object)
+
+    def at(self, index: int) -> Handle:
+        """The `index`-th delegate of this view (a Repeater, ListView or GridView, declared by
+        its screen as a `readonly property Item`), through the view's own `itemAt` or
+        `itemAtIndex`; found again on every use."""
+        return Handle.below(
+            self,
+            f"delegate no. {index}",
+            lambda view: _delegate(view, index),
+        )
+
+    def where(self, **match: Any) -> Handle:
+        """The first delegate of this view (see `at`) whose properties equal `match`, in model
+        order; found again on every use, so the card that matches now is the one used."""
+
+        def pick(view: Any) -> Any | None:
+            for index in range(int(view.property("count"))):
+                found = _delegate(view, index)
+                if found is not None and all(
+                    found.property(k) == v for k, v in match.items()
+                ):
+                    return found
+            return None
+
+        what = ", ".join(f"{k}={v!r}" for k, v in match.items())
+        return Handle.below(self, f"delegate with {what}", pick)
+
+    def all(self) -> list[Handle]:
+        """A handle for every delegate of this view now (see `at`)."""
+        return [self.at(i) for i in range(self.count())]
+
+    def count(self) -> int:
+        """How many delegates this view has now (its model's rows, not only the visible)."""
+        return int(self.property("count"))
+
+    def shown(self) -> bool:
+        """Whether the item is there and visible now (a missing one is not shown)."""
+        return self.exists() and bool(self.property("visible"))
+
     @classmethod
     def object(cls, window: Any, name: str) -> Handle:
         """The QObject called `name` in `window` (a dialog, a sheet, an item), found each time."""
@@ -342,6 +404,23 @@ class Handle:
         self,
     ) -> str:  # never touches an item: pytest calls this on failing locals
         return f"<Handle {self._label}>"
+
+
+def _delegate(view: Any, index: int) -> Any | None:
+    """Delegate `index` of a Repeater (`itemAt`) or a ListView or GridView (`itemAtIndex`),
+    called through the meta object: the view's wrapper is a bare `QQuickItem`."""
+    member = (
+        "itemAtIndex"
+        if view.metaObject().indexOfMethod("itemAtIndex(int)") >= 0
+        else "itemAt"
+    )
+    return QMetaObject.invokeMethod(
+        view,
+        member,
+        Qt.ConnectionType.DirectConnection,
+        Q_RETURN_ARG(QQuickItem),
+        Q_ARG(int, index),
+    )
 
 
 def object_named(window: Any, name: str) -> Any:

@@ -18,6 +18,7 @@ from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 from tests.bridges_support import gone, worker_token  # noqa: F401
 from tests.conftest import ShownApp
+from tests.harness.screen import Screen
 from tests.harness.items import ancestors, Handle, items_named, Missing, position, walk
 
 pytest_plugins = ("tests.bridges_support",)
@@ -225,7 +226,11 @@ class Flow:
     def turn_on_simulated(self, keys: bool) -> None:
         assert not self.bridges.settings.showSimulated
         self.wait(
-            lambda: Handle.object(self.shown.window, "noDriver").property("visible"),
+            lambda: (
+                Screen(self.shown)
+                .handle("shell.bench.banners.noDriverState")
+                .property("visible")
+            ),
             "no driver to choose",
         )
         if keys:
@@ -325,7 +330,7 @@ class Flow:
             self.key(Qt.Key.Key_Return)
         else:
             card = self.card_item(role)
-            self.shown.click(card.named_below("channelChoice"))
+            self.shown.click(card.part("choice"))
             self.wait(lambda: self.popup_row(role).exists(), f"the choices of {role}")
             self.shown.click(self.popup_row(role))
         self.wait(lambda: self.role(role)["channel"] != "", f"{role} bound")
@@ -412,9 +417,9 @@ class Flow:
             self.key(Qt.Key.Key_Return)
         else:
             card = self.card_item("gate")
-            self.shown.click(card.named_below("setField"))
+            self.shown.click(card.part("setField"))
             self.type_over("2")
-            self.shown.click(card.named_below("setButton"))
+            self.shown.click(card.part("setButton"))
         self.wait(lambda: self.voltage("gate") == 2.0, "the gate reads 2 V", SLOW)
         self.wait(lambda: not self.role("gate")["walking"], "the walk ends")
 
@@ -461,7 +466,12 @@ def run_flow(start_app: Start, tmp_path: Path, keys: bool) -> set[int]:
     flow.set_limits("gate", keys)
     flow.set_limits("drain", keys)
     flow.wait(lambda: flow.bench.ready, "Ready", SLOW)
-    assert shown.find("benchStatus").property("text").startswith("Ready")
+    assert (
+        Screen(shown)
+        .handle("shell.bench.header.status")
+        .property("text")
+        .startswith("Ready")
+    )
     flow.set_gate(keys)
     flow.leave(keys)
     assert seen, "the bench reported no worker"
@@ -505,7 +515,12 @@ def test_a_new_start_on_the_same_folders_is_ready_after_one_enter(
     flow.key(Qt.Key.Key_Return)
     flow.wait(lambda: flow.bench.active, "the bench opens", SLOW)
     flow.wait(lambda: flow.bench.ready, "Ready again", SLOW)
-    assert shown.find("benchStatus").property("text").startswith("Ready")
+    assert (
+        Screen(shown)
+        .handle("shell.bench.header.status")
+        .property("text")
+        .startswith("Ready")
+    )
     assert not first & flow.seen  # new workers, not the old ones
     flow.leave(keys=True)
     assert gone(sorted(flow.seen))

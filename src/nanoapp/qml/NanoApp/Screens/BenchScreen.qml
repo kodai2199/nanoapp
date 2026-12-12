@@ -12,6 +12,13 @@ import NanoApp.Screens
 FocusScope {
     id: root
     objectName: "benchScreen"
+    readonly property alias header: header
+    readonly property alias checklist: checklist
+    readonly property alias banners: banners
+    readonly property alias instruments: instruments
+    readonly property alias roles: roles
+    readonly property alias popups: popups
+    readonly property alias preparingTimer: preparingTimer
 
     // Tab order across the frame: where Tab goes from the last stop, and where Shift+Tab goes from the first.
     property Item prevItem
@@ -290,7 +297,7 @@ FocusScope {
     }
 
     Timer {
-        objectName: "preparingTimer"
+        id: preparingTimer
         interval: 1000
         repeat: true
         running: root.preparing && root.visible
@@ -347,6 +354,7 @@ FocusScope {
         }
 
         BenchChecklist {
+            id: checklist
             inRun: root.inRun
             onStepPicked: name => root.goToStep(name)
             Layout.fillWidth: true
@@ -355,7 +363,6 @@ FocusScope {
 
         AppScroller {
             id: body
-            objectName: "benchBody"
             contentHeight: column.height + column.y * 2
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -370,6 +377,7 @@ FocusScope {
                 spacing: Theme.space3
 
                 BenchBanners {
+                id: banners
                     message: root.message
                     notSafe: root.notSafe
                     notSafeBanner: root.notSafeBanner

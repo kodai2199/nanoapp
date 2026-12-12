@@ -87,6 +87,7 @@ AppChoiceList {
             property int index
             property bool picked
             readonly property bool off: root.isHidden(entry)
+            readonly property Item label: nameText
 
             objectName: "legendEntry"
             implicitHeight: root.rowHeight
@@ -131,6 +132,7 @@ AppChoiceList {
             }
 
             Text {
+                id: nameText
                 objectName: "legendLabel"
                 x: swatch.x + swatch.width + Theme.space2
                 width: parent.width - x - Theme.space1

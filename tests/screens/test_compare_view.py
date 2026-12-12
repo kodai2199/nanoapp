@@ -54,12 +54,13 @@ def test_a_card_for_each_shared_plot_and_a_crumb_with_the_run_count(view) -> Non
     one = view()
     assert len(one.cards()) == 2
     assert one.shown.warnings == []
-    assert one.shown.find("compareHeader").property("crumbs").toVariant() == [
+    assert one.handle("header").property("crumbs").toVariant() == [
         "Runs",
         "Compare · 2 runs",
     ]
-    assert not one.visible("compareLoading") and not one.visible("compareNothing")
-    assert one.shown.find("compareHeader").property("subtitle") == "A, B"
+    assert not one.handle("loadingLine").shown()
+    assert not one.handle("nothingLine").shown()
+    assert one.handle("header").property("subtitle") == "A, B"
 
 
 def test_the_subtitle_reads_each_name_whole_when_a_name_holds_a_middle_dot(
@@ -70,10 +71,7 @@ def test_the_subtitle_reads_each_name_whole_when_a_name_holds_a_middle_dot(
         compare_run(view.project / "b", "Soglia · S1", vds=0.5),  # type: ignore[attr-defined]
     ]
     one = view(folders)
-    assert (
-        one.shown.find("compareHeader").property("subtitle")
-        == "Soglia · 2 misure, Soglia · S1"
-    )
+    assert one.handle("header").property("subtitle") == "Soglia · 2 misure, Soglia · S1"
 
 
 def test_each_card_has_the_legend_of_the_runs(view) -> None:
@@ -84,7 +82,7 @@ def test_each_card_has_the_legend_of_the_runs(view) -> None:
 
 def test_the_log_choice_turns_the_y_axis_log_and_back(view) -> None:
     one = view()
-    scale = one.inside(one.cards()[0], "compareScale")
+    scale = one.cards()[0].part("scaleItem")
     assert scale.property("currentValue") is False
     scale.forceActiveFocus()
     one.shown.key(Qt.Key.Key_Right)
@@ -93,7 +91,7 @@ def test_the_log_choice_turns_the_y_axis_log_and_back(view) -> None:
     assert one.bridge._comparison.plots[0].log_y is True
     assert all(s["feed"].logY for s in one.bridge.plots[0]["series"])
     assert not any(s["feed"].logY for s in one.bridge.plots[1]["series"])
-    assert one.inside(one.cards()[1], "compareScale").property("currentValue") is False
+    assert one.cards()[1].part("scaleItem").property("currentValue") is False
     one.shown.key(Qt.Key.Key_Left)
     one.shown.settle()
     assert scale.property("currentValue") is False
@@ -103,36 +101,34 @@ def test_the_log_choice_turns_the_y_axis_log_and_back(view) -> None:
 def test_the_l_key_on_the_plot_and_the_choice_agree(view) -> None:
     one = view()
     card = one.cards()[0]
-    one.inside(card, "comparePlot").forceActiveFocus()
+    card.part("plotItem").forceActiveFocus()
     one.shown.key(Qt.Key.Key_L)
     one.shown.settle()
-    assert one.inside(card, "compareScale").property("currentValue") is True
+    assert card.part("scaleItem").property("currentValue") is True
     assert one.bridge._comparison.plots[0].log_y is True
 
 
 def test_export_png_and_csv_write_into_the_first_runs_exports_and_say_so(view) -> None:
     one = view()
     exports = one.folders[0] / "exports"
-    assert not one.shown.find("showFolderButton").property("enabled")
-    one.shown.click(one.shown.find("exportPngButton"))
+    assert not one.handle("showFolder").property("enabled")
+    one.shown.click(one.handle("exportPng"))
     until(lambda: (exports / "compare-vg-ig.png").is_file(), what="the PNGs")
-    one.shown.wait_until(lambda: "Exported" in one.text("compareNote"), "the note")
+    one.shown.wait_until(lambda: "Exported" in one.text("noteLine"), "the note")
     assert (exports / "compare-vg-i.png").is_file()
-    one.shown.click(one.shown.find("exportCsvButton"))
+    one.shown.click(one.handle("exportCsv"))
     until(lambda: (exports / "compare.csv").is_file(), what="the CSV")
-    one.shown.wait_until(
-        lambda: "compare.csv" in one.text("compareNote"), "the CSV note"
-    )
-    assert one.shown.find("showFolderButton").property("enabled")
+    one.shown.wait_until(lambda: "compare.csv" in one.text("noteLine"), "the CSV note")
+    assert one.handle("showFolder").property("enabled")
 
 
 def test_show_folder_opens_the_exports_folder(view, shown_folders) -> None:  # noqa: F811
     one = view()
-    one.shown.click(one.shown.find("exportCsvButton"))
+    one.shown.click(one.handle("exportCsv"))
     one.shown.wait_until(
-        lambda: one.shown.find("showFolderButton").property("enabled"), "an export"
+        lambda: one.handle("showFolder").property("enabled"), "an export"
     )
-    one.shown.click(one.shown.find("showFolderButton"))
+    one.shown.click(one.handle("showFolder"))
     until(lambda: shown_folders, what="the folder")
     assert shown_folders == [one.folders[0] / "exports"]
 
@@ -140,18 +136,18 @@ def test_show_folder_opens_the_exports_folder(view, shown_folders) -> None:  # n
 def test_esc_and_the_buttons_say_back(view) -> None:
     one = view()
     window = one.shown.window
-    one.shown.find("view").forceActiveFocus()
+    one.handle("").forceActiveFocus()
     one.shown.key(Qt.Key.Key_Escape)
     assert window.property("backs") == 1
-    one.shown.click(one.shown.find("backButton"))
+    one.shown.click(one.handle("backButton"))
     assert window.property("backs") == 2
-    one.shown.click(one.shown.find("compareHeaderCrumb0"))
+    one.shown.click(one.handle("header.firstLink"))
     assert window.property("backs") == 3
 
 
 def test_esc_on_a_plot_with_a_reading_only_lets_go_of_the_reading(view) -> None:
     one = view()
-    plot = one.shown.find("comparePlot")
+    plot = one.cards()[0].part("plotItem")
     plot.forceActiveFocus()
     one.shown.key(Qt.Key.Key_Left)  # pins a reading
     one.shown.key(Qt.Key.Key_Escape)
@@ -165,21 +161,21 @@ def test_runs_with_no_plot_in_common_say_so_and_cannot_be_exported(view) -> None
     b = compare_run(view.project / "y", "Y", plots=(("vg", "ig"),))
     one = view([a, b])
     assert one.cards() == []
-    assert one.visible("compareNothing")
-    assert not one.shown.find("exportPngButton").property("enabled")
-    assert "no plot in common" in one.text("compareNote")
+    one.visible("nothingLine")
+    assert not one.handle("exportPng").property("enabled")
+    assert "no plot in common" in one.text("noteLine")
 
 
 def test_what_the_core_left_out_shows_as_a_muted_line(view) -> None:
     one = view()
-    assert not one.visible("compareNotes")
+    assert not one.handle("notesLine").shown()
     one.bridge._comparison.notes = [
         "The plot Ig against Vg was left out: its units differ."
     ]
     one.bridge.runsChanged.emit()
     one.shown.settle()
-    assert one.visible("compareNotes")
-    assert "left out" in one.text("compareNotes")
+    one.visible("notesLine")
+    assert "left out" in one.text("notesLine")
 
 
 def test_a_left_out_plot_is_said_in_the_window_s_words_from_the_facts(view) -> None:
@@ -188,6 +184,6 @@ def test_a_left_out_plot_is_said_in_the_window_s_words_from_the_facts(view) -> N
     one.bridge._comparison.clashes = [("vg", "ig", [("ig", "A", "")])]
     one.bridge.runsChanged.emit()
     one.shown.settle()
-    assert one.text("compareNotes") == (
+    assert one.text("notesLine") == (
         "Plot ig against vg left out: not the same quantity (ig in A and in no unit)."
     )

@@ -31,14 +31,14 @@ def test_the_banner_is_worded_again_when_the_language_changes(
     screen.live.refuse["connect"] = BenchRefused(code, detail)
     screen.bench.connectInstrument("smu1")
     until(lambda: banner(screen), what="the banner")
-    assert screen.prop("benchMessage", "text") == english
+    assert screen.handle("banners.messageBanner").property("text") == english
     switch(screen, "it")
-    assert screen.prop("benchMessage", "text").startswith(italian[:20]), screen.prop(
-        "benchMessage", "text"
-    )
-    assert english not in screen.prop("benchMessage", "text")
+    assert (
+        screen.handle("banners.messageBanner").property("text").startswith(italian[:20])
+    ), screen.handle("banners.messageBanner").property("text")
+    assert english not in screen.handle("banners.messageBanner").property("text")
     switch(screen, "en")
-    assert screen.prop("benchMessage", "text") == english
+    assert screen.handle("banners.messageBanner").property("text") == english
     # closing it still works
-    screen.shown.click(screen.one("benchMessage").named_below("messageClose"))
+    screen.shown.click(screen.handle("banners.messageBanner").part("closeButton"))
     until(lambda: not banner(screen), what="the banner closed")

@@ -47,8 +47,8 @@ def test_a_refused_limit_shows_its_words_under_its_field_and_nothing_else_change
     )
     assert fields[0].property("text") == "25"
     # nothing else on the screen changed: no message, same status, same other card
-    assert screen.items("benchMessage") == []
-    assert screen.prop("benchStatus", "text").startswith("Ready")
+    assert not screen.handle("banners.messageBanner").shown()
+    assert screen.handle("header.status").property("text").startswith("Ready")
     assert screen.limits("drain")[1].property("errorText") == ""
     assert screen.shown.warnings == []
 
@@ -107,7 +107,7 @@ def test_a_refused_value_shows_in_the_set_to_field_and_esc_restores(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    gate_set = screen.card("gate").named_below("setField")
+    gate_set = screen.card("gate").part("setField")
     screen.live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
     screen.type_into(gate_set, "30")
     screen.key(Qt.Key.Key_Return)
@@ -116,7 +116,7 @@ def test_a_refused_value_shows_in_the_set_to_field_and_esc_restores(
         what="the words",
     )
     assert gate_set.property("text") == "30"
-    assert screen.items("setField")[1].property("errorText") == ""
+    assert screen.each("setField")[1].property("errorText") == ""
     del screen.live.refuse["set"]
     screen.type_into(gate_set, "2")
     screen.key(Qt.Key.Key_Return)
@@ -128,7 +128,7 @@ def test_esc_in_set_to_restores_what_was_there_before_the_edit_and_a_second_esc_
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    gate_set = screen.card("gate").named_below("setField")
+    gate_set = screen.card("gate").part("setField")
     screen.type_into(gate_set, "5")
     screen.key(Qt.Key.Key_Return)
     until(lambda: ("set", "gate", "5") in screen.live.calls, what="the set call")
@@ -152,7 +152,7 @@ def test_esc_after_a_refused_value_restores_the_text_and_drops_the_refusal(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    gate_set = screen.card("gate").named_below("setField")
+    gate_set = screen.card("gate").part("setField")
     screen.live.refuse["set"] = BenchRefused("beyond-limit", 25.0)
     screen.type_into(gate_set, "30")
     screen.key(Qt.Key.Key_Return)
@@ -167,9 +167,9 @@ def test_esc_after_a_refused_value_restores_the_text_and_drops_the_refusal(
 
 def test_the_set_button_does_what_enter_does(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    gate_set = screen.card("gate").named_below("setField")
+    gate_set = screen.card("gate").part("setField")
     screen.type_into(gate_set, "1.5")
-    screen.shown.click(screen.items("setButton")[0])
+    screen.shown.click(screen.each("setButton")[0])
     until(lambda: ("set", "gate", "1.5") in screen.live.calls, what="the set call")
 
 
@@ -177,17 +177,15 @@ def test_set_to_is_off_with_its_reason_in_words_when_the_channel_cannot_be_set(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.attention_view())
-    drain_set = screen.card("drain").named_below("setField")
+    drain_set = screen.card("drain").part("setField")
     assert drain_set.property("enabled") is False
-    assert screen.card("drain").named_below("setButton").property("enabled") is False
+    assert screen.card("drain").part("setButton").property("enabled") is False
     why = "smu2 is not connected"
 
     assert why in accessible(drain_set, "Description")
-    assert why in accessible(
-        screen.card("drain").named_below("setButton"), "Description"
-    )
+    assert why in accessible(screen.card("drain").part("setButton"), "Description")
     # gate is connected but has no limits: off too, for its own reason
-    gate_set = screen.card("gate").named_below("setField")
+    gate_set = screen.card("gate").part("setField")
     assert gate_set.property("enabled") is False
     assert "gate has no limits" in accessible(gate_set, "Description")
 
@@ -246,15 +244,15 @@ def warned(make: Make) -> tuple[BenchScreen, Clock]:
 def tick(screen: BenchScreen, clock: Clock, left: float) -> None:
     clock.left = left
     screen.live.fire()
-    dialog = screen.find("noLimitsDialog")
+    dialog = screen.handle("popups.warning")
     expected = int(-(-left // 1))
     until(lambda: dialog.property("remaining") == expected, what=f"{expected} s left")
     screen.shown.settle()
 
 
 def open_warning(screen: BenchScreen) -> Any:
-    screen.shown.click(screen.items("warnButton")[0])
-    dialog = screen.open_sheet("noLimitsDialog")
+    screen.shown.click(screen.each("warnButton")[0])
+    dialog = screen.open_at("popups.warning")
     until(lambda: dialog.property("remaining") == 7, what="seven seconds")
     return dialog
 
@@ -269,7 +267,7 @@ def test_the_warning_asks_in_words_with_cancel_focused(bench_screen: Make) -> No
     )
     assert "smu1 · a" in dialog.property("message")
     assert screen.shown.focus_item().property("text") == "Cancel"
-    confirm = screen.one("confirmButton")
+    confirm = screen.visible("popups.warning.confirmButton")
     assert confirm.property("text") == "Available in 7 s"
     assert confirm.property("enabled") is False
 
@@ -279,8 +277,8 @@ def test_the_confirm_cannot_be_triggered_before_the_bridge_says_zero(
 ) -> None:
     screen, clock = warned(bench_screen)
     open_warning(screen)
-    confirm = screen.one("confirmButton")
-    dialog = screen.find("noLimitsDialog")
+    confirm = screen.visible("popups.warning.confirmButton")
+    dialog = screen.handle("popups.warning")
     screen.shown.click(confirm)
     for _ in range(
         4
@@ -305,15 +303,18 @@ def test_the_confirm_works_once_the_bridge_says_zero_and_the_acceptance_shows(
     screen, clock = warned(bench_screen)
     open_warning(screen)
     tick(screen, clock, 2.0)
-    assert screen.one("confirmButton").property("text") == "Available in 2 s"
+    assert (
+        screen.visible("popups.warning.confirmButton").property("text")
+        == "Available in 2 s"
+    )
     tick(screen, clock, 0.0)
-    confirm = screen.one("confirmButton")
+    confirm = screen.visible("popups.warning.confirmButton")
     assert confirm.property("enabled") is True
     assert confirm.property("text") == "Work without limits"
     screen.shown.click(confirm)
     until(lambda: ("accept", "gate") in screen.live.calls, what="the acceptance")
     until(
-        lambda: not screen.find("noLimitsDialog").property("opened"),
+        lambda: not screen.handle("popups.warning").property("opened"),
         what="closed",
     )
     until(
@@ -321,7 +322,7 @@ def test_the_confirm_works_once_the_bridge_says_zero_and_the_acceptance_shows(
         what="the tag",
     )
     assert ("warn", "gate: no limits, accepted") in screen.entries()
-    assert screen.items("warnButton") == []
+    assert screen.each("warnButton") == []
 
 
 def test_cancel_closes_the_warning_and_cancels_it(bench_screen: Make) -> None:
@@ -329,7 +330,7 @@ def test_cancel_closes_the_warning_and_cancels_it(bench_screen: Make) -> None:
     open_warning(screen)
     screen.key(Qt.Key.Key_Return)  # Cancel is focused
     until(lambda: ("cancel_warning", "gate") in screen.live.calls, what="the cancel")
-    assert screen.find("noLimitsDialog").property("opened") is False
+    assert screen.handle("popups.warning").property("opened") is False
     assert not [c for c in screen.live.calls if c[0] == "accept"]
 
 
@@ -338,7 +339,7 @@ def test_set_limits_cancels_the_warning_and_puts_the_focus_in_the_first_limit(
 ) -> None:
     screen, _ = warned(bench_screen)
     open_warning(screen)
-    screen.shown.click(screen.one("alternateButton"))
+    screen.shown.click(screen.visible("popups.warning.alternateButton"))
     until(lambda: ("cancel_warning", "gate") in screen.live.calls, what="the cancel")
     first = screen.field(screen.limits("gate")[0])
     until(
@@ -360,9 +361,9 @@ def test_a_too_early_refusal_keeps_the_dialog_open_with_its_words(
     open_warning(screen)
     tick(screen, clock, 0.0)
     screen.live.refuse["accept"] = BenchRefused("too-early", 3.5)
-    screen.shown.click(screen.one("confirmButton"))
+    screen.shown.click(screen.visible("popups.warning.confirmButton"))
     until(lambda: ("accept", "gate") in screen.live.calls, what="the call")
-    dialog = screen.find("noLimitsDialog")
+    dialog = screen.handle("popups.warning")
     until(lambda: dialog.property("opened") is True, what="still open")
     assert dialog.property("message") == "Not yet: wait for the countdown."
     assert screen.card("gate").property("tag") == "No limits"
@@ -375,19 +376,16 @@ def test_a_channel_taken_by_another_role_shows_as_taken_and_cannot_be_chosen(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    texts = [
-        c["text"]
-        for c in screen.items("channelChoice")[0].property("model").toVariant()
-    ]
+    texts = [c["text"] for c in screen.each("choice")[0].property("model").toVariant()]
     assert texts == [
         "None",
         "smu1 · channel a · Simulated",
         "smu1 · channel b (drain) · Simulated",
     ]
-    box = screen.field(screen.items("channelChoice")[0])
+    box = screen.field(screen.each("choice")[0])
     screen.focus_on(box)
     screen.key(Qt.Key.Key_End)  # the channel drain holds
-    assert screen.field(screen.items("channelChoice")[0]).property("currentIndex") == 1
+    assert screen.field(screen.each("choice")[0]).property("currentIndex") == 1
     assert not [c for c in screen.live.calls if c[0] == "bind"]
 
 
@@ -422,7 +420,7 @@ def test_choosing_a_free_channel_binds_it_and_a_taken_one_does_not(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, free_drain())
-    box = screen.field(screen.items("channelChoice")[1])
+    box = screen.field(screen.each("choice")[1])
     screen.focus_on(box)
     screen.key(Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier)  # opens the list
     screen.shown.settle()
@@ -436,14 +434,14 @@ def test_choosing_a_free_channel_binds_it_and_a_taken_one_does_not(
 
 def test_the_taken_channel_is_shown_but_cannot_be_clicked(bench_screen: Make) -> None:
     screen = ready(bench_screen, free_drain())
-    model = screen.items("channelChoice")[1].property("model").toVariant()
+    model = screen.each("choice")[1].property("model").toVariant()
     assert [bool(m.get("taken")) for m in model] == [False, True, False]
     assert model[1]["text"] == "smu1 · channel a (gate) · Simulated"
 
 
 def test_choosing_none_unbinds(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    box = screen.field(screen.items("channelChoice")[0])
+    box = screen.field(screen.each("choice")[0])
     screen.focus_on(box)
     screen.key(Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier)  # opens the list
     screen.key(Qt.Key.Key_Up)

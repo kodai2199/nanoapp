@@ -22,6 +22,9 @@ AppChannelCard {
     readonly property bool choosing: addBox.field.popup.visible
     readonly property bool full: block.max >= 0 && block.count >= block.max
     readonly property alias members: members
+    readonly property alias usedBy: listUsedBy
+    readonly property alias shortLine: listShort
+    readonly property alias emptyLine: listEmpty
     // The channels whose limit fields are open, by channel: a member's editor belongs to its channel, not to its place.
     property var openChannels: ({})
 
@@ -79,7 +82,6 @@ AppChannelCard {
         return found
     }
 
-    objectName: "benchList"
     title: root.block.label
     subtitle: BenchWords.listSubtitle(root.block)
     badge: BenchWords.inRunTag(root.locked)
@@ -99,7 +101,7 @@ AppChannelCard {
     }
 
     AppLabel {
-        objectName: "listUsedBy"
+        id: listUsedBy
         visible: root.block.neededBy.length > 0
         text: qsTr("Used by %1").arg(BenchWords.list(root.block.neededBy))
         role: "detail"
@@ -107,7 +109,7 @@ AppChannelCard {
         Layout.topMargin: -Theme.space2
     }
     AppLabel {
-        objectName: "listShort"
+        id: listShort
         visible: root.block.count > 0 && root.block.count < root.block.min
         text: qsTr("At least %1 needed.").arg(root.block.min)
         color: Theme.warning
@@ -141,7 +143,7 @@ AppChannelCard {
         }
     }
     AppLabel {
-        objectName: "listEmpty"
+        id: listEmpty
         visible: root.block.count === 0
         text: qsTr("No channel yet.")
         role: "detail"
@@ -154,8 +156,6 @@ AppChannelCard {
         AppComboBox {
             id: addBox
 
-            objectName: "listAdd"
-            field.objectName: "listAddBox"
             model: root.choices
             currentValue: ""
             enabled: !root.locked && !root.full && root.block.choices.length > 0
@@ -169,7 +169,6 @@ AppChannelCard {
             Layout.preferredWidth: Theme.finderWidth / 2
         }
         AppLabel {
-            objectName: "listAddReason"
             text: BenchWords.addReason(root.block, root.locked)
             role: "detail"
             wrap: true

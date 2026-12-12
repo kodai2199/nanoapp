@@ -18,6 +18,8 @@ ColumnLayout {
     // The core finds no driver at all: the banners say so, there is nothing to show here.
     required property bool noDriver
     readonly property alias grid: grid
+    readonly property Item cards: grid.cards
+    readonly property QtObject tile: grid.tile
 
     signal activated(int index)
     signal removeAsked(int index)
@@ -68,7 +70,6 @@ ColumnLayout {
 
             required property var modelData
 
-            objectName: "instrumentCard"
             name: modelData.name
             tag: modelData.simulated ? qsTr("Simulated") : ""
             badge: BenchWords.inRunTag(root.inRun)

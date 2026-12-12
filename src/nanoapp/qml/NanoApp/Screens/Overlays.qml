@@ -15,6 +15,7 @@ Item {
 
     required property var win
     readonly property alias settings: settings
+    readonly property alias finder: finder
     // What the finder lists now.
     property var found: []
     property var menuTarget

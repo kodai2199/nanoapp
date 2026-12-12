@@ -9,7 +9,6 @@ import NanoApp.Controls
 // takes). The scale is the feed's own, so the L key on the plot and the choice here agree.
 AppCard {
     id: root
-    objectName: "comparePlotCard"
 
     property var entry: null
     property int place: 0
@@ -26,7 +25,6 @@ AppCard {
     implicitWidth: Theme.cardMinWidth * 2
     actions: AppSegmented {
         id: scale
-        objectName: "compareScale"
         label: qsTr("Y axis")
         model: [
             { value: false, text: qsTr("Linear") },
@@ -38,7 +36,6 @@ AppCard {
 
     AppPlot {
         id: plot
-        objectName: "comparePlot"
         feed: root.entry ? root.entry.feed : null
         curves: root.entry?.series ?? []
         othersText: RunWords.othersText

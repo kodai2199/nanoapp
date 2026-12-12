@@ -8,7 +8,8 @@ import pytest
 from nanoapp_core import bench
 from nanoapp_core.live.channels import Channels
 from nanoapp_core.live.registry import Registry
-from nanoapp_core.live.views import NotSafe, Reason, RoleView
+from nanoapp_core.live.views import NotSafe, RoleView
+from nanoapp_sdk.problem import Problem
 
 from core_support import live
 from core_support.lend import until
@@ -530,9 +531,9 @@ def test_c8_a_list_below_its_minimum_is_a_reason_the_bench_is_not_ready(
     rig.live.remove_channel("sources", 1)
     view = rig.view()
     assert not view.ready
-    assert Reason("short", "sources") in view.waiting
+    assert Problem("short", {"role": "sources"}) in view.waiting
     rig.live.remove_channel("sources", 0)  # none at all is below it too
-    assert Reason("short", "sources") in rig.view().waiting
+    assert Problem("short", {"role": "sources"}) in rig.view().waiting
 
 
 def test_c8_a_list_at_its_minimum_is_no_reason(make_rig, monkeypatch):

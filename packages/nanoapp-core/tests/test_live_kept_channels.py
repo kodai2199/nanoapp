@@ -520,30 +520,30 @@ def test_a_zero_walk_that_failed_but_whose_safe_succeeded_clears_the_kept_channe
 
 
 @pytest.mark.parametrize(
-    "refusal, code, detail",
+    "refusal, blocker",
     [
         (
             Refused(Problem("output-not-zero", {"role": "gate", "value": 0.3})),
-            "output-not-zero",
-            ("gate", 0.3),
+            Problem("output-not-zero", {"role": "gate", "value": 0.3}),
         ),
         (
             Refused(Problem("output-not-zero", {"role": "gate", "value": None})),
-            "output-not-zero",
-            ("gate", None),
+            Problem("output-not-zero", {"role": "gate", "value": None}),
         ),
-        (Refused(Problem("not-bound", {"role": "drain"})), "not-bound", ("drain",)),
-        (Refused(Problem("closed")), "closed", ()),
-        (Refused(Problem("lent")), "bench-busy", ()),
+        (
+            Refused(Problem("not-bound", {"role": "drain"})),
+            Problem("not-bound", {"role": "drain"}),
+        ),
+        (Refused(Problem("closed")), Problem("closed")),
+        (Refused(Problem("lent")), Problem("bench-busy")),
     ],
 )
-def test_every_refused_lend_is_a_blocker_with_the_refusals_own_detail(
-    control, refusal, code, detail
+def test_every_refused_lend_is_a_blocker_with_the_refusals_own_facts(
+    control, refusal, blocker
 ):
     b = control()
     b.spy.refuse = refusal
     with pytest.raises(RunRefused) as caught:
         b.rc.start(tagged())
-    (blocker,) = caught.value.blockers
-    assert (blocker.code, blocker.detail) == (code, detail)
+    assert caught.value.blockers == (blocker,)
     assert b.spy.loans == []

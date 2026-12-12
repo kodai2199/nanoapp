@@ -359,8 +359,13 @@ en = "The system reported a problem: {reason}. Nothing was changed."
 it = "Il sistema ha segnalato un problema: {reason}. Non è stato modificato nulla."
 
 [output-not-zero]
-en = "{role} is at {value:.3f} V: bring outputs to zero first"
-it = "{role} è a {value:.3f} V: portare prima le uscite a zero"
+by = "value"
+[output-not-zero.en]
+none = "Bring outputs to zero first."
+some = "{role} is at {value:.3f} V: bring outputs to zero first"
+[output-not-zero.it]
+none = "Portare prima le uscite a zero."
+some = "{role} è a {value:.3f} V: portare prima le uscite a zero"
 
 [parameter]
 en = "{detail}"

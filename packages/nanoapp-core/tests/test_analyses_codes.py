@@ -7,8 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from nanoapp_core import analyses, table
-from nanoapp_core.errors import Refused
-from nanoapp_core.plugins import Coded
+from nanoapp_core.errors import ProblemValueError, Refused
 
 from core_support import analyses as support
 from core_support.analyses import analysis_block as block, make_run, plugin_of
@@ -29,12 +28,9 @@ def offer_of(tmp_path, columns, runs, **kwargs):
 
 
 def coded(error):
-    """`(code, facts)` of a `Refused`, or of the `Coded` a ValueError carries."""
-    if isinstance(error, Refused):
-        return error.code, dict(error.detail)
-    first = error.args[0]
-    assert isinstance(first, Coded)
-    return first.code, dict(first.facts)
+    """`(code, facts)` of the problem a `Refused`, or a `ProblemValueError`, carries."""
+    assert isinstance(error, Refused | ProblemValueError)
+    return error.problem.code, dict(error.problem.facts)
 
 
 def going(run):

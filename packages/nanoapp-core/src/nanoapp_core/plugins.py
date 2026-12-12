@@ -98,7 +98,7 @@ class Plugin:
     systems: tuple[str, ...]
     requires: tuple[Mapping[str, object], ...]
     problem: Problem | None
-    warnings: tuple[str, ...]
+    warnings: tuple[Problem, ...]
     notes: tuple[
         Problem, ...
     ] = ()  # what `find` found out about the suggested analyses

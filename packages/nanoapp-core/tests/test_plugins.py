@@ -3,15 +3,15 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import plugins
+from nanoapp_core.problems import sentence
 from nanoapp_core.plugins import (
-    Note,
     Plugin,
     PluginEntry,
     PluginNotFound,
-    Problem,
     find,
     resolve,
 )
+from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.tooling.manifest import spec_from_data
 
@@ -153,7 +153,7 @@ def test_invalid_toml_is_a_problem_not_a_crash(tmp_path: Path) -> None:
     (bad / "pyproject.toml").write_text("[tool.nanoapp\nentries = [\n")
     found = {p.name: p for p in find([tmp_path])}
     assert found["good"].problem is None
-    assert found["bad"].problem and "not valid TOML" in found["bad"].problem
+    assert found["bad"].problem and "not valid TOML" in sentence(found["bad"].problem)
     assert found["bad"].entries == ()
     assert found["bad"].version == ""
     assert found["bad"].folder == bad
@@ -182,14 +182,14 @@ def test_mistaken_manifest_gives_the_sdk_message(
     )
     found = {p.name: p for p in find([tmp_path])}
     assert found["good"].problem is None and len(found["good"].entries) == 1
-    assert found["bad"].problem and message in found["bad"].problem
+    assert found["bad"].problem and message in sentence(found["bad"].problem)
     assert found["bad"].entries == ()
 
 
 def test_unsynced_manifest_tells_to_sync(tmp_path: Path) -> None:
     make(tmp_path, "fresh", sync=False)
     (found,) = find([tmp_path])
-    assert found.problem and "python -m nanoapp_sdk sync" in found.problem
+    assert found.problem and "python -m nanoapp_sdk sync" in sentence(found.problem)
     assert found.entries == ()
 
 
@@ -203,7 +203,7 @@ def test_partly_synced_manifest_tells_to_sync(tmp_path: Path) -> None:
         head + "[[tool.nanoapp.declared]]" + first + manifest.END + "\n"
     )
     (found,) = find([tmp_path])
-    assert found.problem and "python -m nanoapp_sdk sync" in found.problem
+    assert found.problem and "python -m nanoapp_sdk sync" in sentence(found.problem)
     assert found.entries == ()
 
 
@@ -215,7 +215,7 @@ def test_duplicate_name_keeps_the_first(tmp_path: Path) -> None:
     assert found[0].folder == first and found[0].problem is None
     assert len(found[0].entries) == 1
     assert found[1].folder == second
-    assert found[1].problem and str(first) in found[1].problem
+    assert found[1].problem and str(first) in sentence(found[1].problem)
     assert found[1].entries == ()
 
 
@@ -225,11 +225,8 @@ def test_system_defaults_to_the_current_one(
     make(tmp_path, "demo", systems=("windows",))
     monkeypatch.setattr(plugins, "current_system", lambda: "linux")
     (found,) = find([tmp_path])
-    assert found.warnings == ("demo is not declared for linux; it may not work here",)
-    (warning,) = found.warnings
-    assert (warning.code, dict(warning.facts)) == (
-        "not-declared",
-        {"plugin": "demo", "system": "linux"},
+    assert found.warnings == (
+        Problem("not-declared", {"plugin": "demo", "system": "linux"}),
     )
     assert found.problem is None
     assert len(found.entries) == 1
@@ -240,7 +237,9 @@ def test_declared_system_gives_no_warning(tmp_path: Path) -> None:
     (found,) = find([tmp_path], system="windows")
     assert found.warnings == ()
     (other,) = find([tmp_path], system="macos")
-    assert other.warnings == ("demo is not declared for macos; it may not work here",)
+    assert other.warnings == (
+        Problem("not-declared", {"plugin": "demo", "system": "macos"}),
+    )
     assert other.problem is None
 
 
@@ -302,7 +301,7 @@ def test_resolve_plugin_with_problem_gives_the_problem(tmp_path: Path) -> None:
     problem = next(p.problem for p in found if p.name == "broken")
     with pytest.raises(PluginNotFound) as error:
         resolve(found, "broken", "experiment")
-    assert problem in str(error.value)
+    assert sentence(problem) in str(error.value)
 
 
 def test_resolve_no_entry_of_that_kind(tmp_path: Path) -> None:
@@ -361,7 +360,6 @@ def test_a_manifest_that_cannot_be_read_is_a_coded_problem(tmp_path: Path) -> No
     assert isinstance(found.problem, Problem)
     assert found.problem.code == "manifest"
     # the SDK's own sentence is the fact: the app quotes it as the tool's words
-    assert found.problem.facts["detail"] == str(found.problem)
 
 
 def test_a_missing_generated_part_is_a_coded_problem(tmp_path: Path) -> None:
@@ -371,7 +369,7 @@ def test_a_missing_generated_part_is_a_coded_problem(tmp_path: Path) -> None:
     assert found.problem.code == "not-generated"
     assert found.problem.facts["folder"] == str(folder)
     assert found.problem.facts["ref"] == "demo_mod:demo"
-    assert "python -m nanoapp_sdk sync" in found.problem  # the English text stays
+    assert "python -m nanoapp_sdk sync" in sentence(found.problem)  # the English text stays
 
 
 def test_a_second_folder_of_the_same_plugin_is_a_coded_problem(tmp_path: Path) -> None:
@@ -387,10 +385,9 @@ def test_a_second_folder_of_the_same_plugin_is_a_coded_problem(tmp_path: Path) -
 def test_a_language_the_app_lacks_is_a_note_with_a_code() -> None:
     notes = plugins._language_notes("poly", [_entry_with_name({"en": "A", "xx": "B"})])
     (note,) = notes
-    assert isinstance(note, Note)
     assert note.code == "language"
     assert note.facts["languages"] == ["xx"]
-    assert "xx" in str(note)  # the English text stays
+    assert "xx" in sentence(note)
 
 
 def _entry_with_name(name: dict):
@@ -406,25 +403,25 @@ def test_resolving_a_broken_plugin_says_why_in_a_code(tmp_path: Path) -> None:
     found = make_set(tmp_path)
     with pytest.raises(PluginNotFound) as caught:
         resolve(found, "broken", "experiment")
-    assert caught.value.code == "plugin-unusable"
-    assert caught.value.facts["plugin"] == "broken"
+    assert caught.value.problem.code == "plugin-unusable"
+    assert caught.value.problem.facts["plugin"] == "broken"
 
 
 def test_resolving_an_unknown_plugin_names_the_ones_found(tmp_path: Path) -> None:
     found = make_set(tmp_path)
     with pytest.raises(PluginNotFound) as caught:
         resolve(found, "ghost", "experiment")
-    assert caught.value.code == "no-plugin"
-    assert caught.value.facts["plugin"] == "ghost"
-    assert "exp" in caught.value.facts["found"]
+    assert caught.value.problem.code == "no-plugin"
+    assert caught.value.problem.facts["plugin"] == "ghost"
+    assert "exp" in caught.value.problem.facts["found"]
 
 
 def test_resolving_a_missing_kind_or_ambiguous_entry_has_codes(tmp_path: Path) -> None:
     found = make_set(tmp_path)
     with pytest.raises(PluginNotFound) as caught:
         resolve(found, "exp", "driver")
-    assert (caught.value.code, caught.value.facts["kind"]) == ("no-entry", "driver")
+    assert (caught.value.problem.code, caught.value.problem.facts["kind"]) == ("no-entry", "driver")
     with pytest.raises(PluginNotFound) as caught:
         resolve(found, "many", "experiment")
-    assert caught.value.code == "many-entries"
-    assert "m:a" in caught.value.facts["refs"]
+    assert caught.value.problem.code == "many-entries"
+    assert "m:a" in caught.value.problem.facts["refs"]

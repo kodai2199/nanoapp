@@ -330,7 +330,6 @@ AppDialog {
     buttons: [
         AppButton {
             id: cancelButton
-            objectName: "analyseCancel"
             text: qsTr("Cancel")
             onClicked: root.close()
         }

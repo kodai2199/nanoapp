@@ -176,7 +176,6 @@ FocusScope {
                 }
                 ColumnLayout {
                     id: endingBox
-                    objectName: "pickEndingBox"
                     visible: root.endings.length > 1
                     spacing: Theme.space1
 
@@ -197,7 +196,6 @@ FocusScope {
             }
             AppLabel {
                 id: keptLine
-                objectName: "pickKept"
                 visible: root.kept !== null
                 text: root.kept !== null ? ExperimentWords.keptAt(root.kept) : ""
                 color: Theme.warning
@@ -209,7 +207,6 @@ FocusScope {
             }
             AppLabel {
                 id: problemLine
-                objectName: "pickProblem"
                 visible: root.problem !== undefined
                 text: root.problem !== undefined ? ExperimentWords.roleProblem(root.problem, root.role) : ""
                 role: "small"

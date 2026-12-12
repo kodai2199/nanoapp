@@ -54,7 +54,6 @@ AppCard {
 
         AppLabel {
             id: emptyLabel
-            objectName: "runLogEmpty"
             visible: log.lineCount === 0
             anchors.centerIn: parent
             text: qsTr("The log is empty")

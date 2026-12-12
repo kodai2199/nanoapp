@@ -209,7 +209,6 @@ AppRow {
             color: Theme.divider
         }
         Rectangle {
-            objectName: "markBar"
             visible: root.marked
             width: Theme.focusWidth
             height: parent.height
@@ -255,7 +254,6 @@ AppRow {
             }
             // the date in full, when the short way is shown.
             AppToolTip {
-                objectName: "whenTip"
                 text: root.whenLong
                 visible: whenHover.hovered && root.whenCompact && root.whenLong !== ""
             }

@@ -44,7 +44,6 @@ ColumnLayout {
     signal fileChosen(string name, string url)
     signal fileAgain(string name)
 
-    objectName: "runParameter"
     spacing: Theme.space1
     Layout.columnSpan: item.span
     Layout.fillWidth: true
@@ -128,7 +127,6 @@ ColumnLayout {
     }
     AppLabel {
         id: helpLine
-        objectName: "parameterHelp"
         visible: item.editable && (item.param.help ?? "") !== ""
         text: item.param.help ?? ""
         role: "small"

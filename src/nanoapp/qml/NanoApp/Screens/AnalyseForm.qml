@@ -285,13 +285,11 @@ AppDialog {
 
     buttons: [
         AppButton {
-            objectName: "analyseFormCancel"
             text: qsTr("Cancel")
             enabled: !Analyses.running
             onClicked: root.close()
         },
         AppButton {
-            objectName: "analyseFormStop"
             text: qsTr("Stop")
             visible: Analyses.running
             onClicked: Analyses.stop()

@@ -29,13 +29,11 @@ ColumnLayout {
     signal valueEdited(string name, string text)
     signal switchEdited(string name, bool on)
 
-    objectName: "pickSetting"
     spacing: Theme.space1
     Layout.alignment: Qt.AlignTop
 
     AppLabel {
         id: settingLabel
-        objectName: "pickSettingLabel"
         // a switch carries its label itself; the line stays so a switch levels with the fields beside it
         readonly property bool blank: item.spec.kind === "switch"
         text: blank ? "\u00a0" : item.spec.label
@@ -54,7 +52,6 @@ ColumnLayout {
     }
     AppLabel {
         id: problemLine
-        objectName: "pickSettingProblem"
         visible: item.problem !== "" && item.spec.kind !== "number" && item.spec.kind !== "integer" && item.spec.kind !== "text"
         text: item.problem
         role: "small"

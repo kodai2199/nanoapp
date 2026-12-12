@@ -80,7 +80,6 @@ AppStatusLine {
 
             AppStateDot {
                 id: entry
-                objectName: "statusEntry"
                 dangerText: true
 
                 required property var modelData
@@ -144,7 +143,6 @@ AppStatusLine {
     // The PC may sleep during the run: said quietly here and on the page.
     AppLabel {
         id: awakeLabel
-        objectName: "statusAwake"
         visible: statusLine.win.inProject && Run.awakeProblem !== ""
         text: Run.awakeProblem
         role: "detail"

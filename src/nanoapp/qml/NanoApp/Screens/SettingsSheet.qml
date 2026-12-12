@@ -111,7 +111,6 @@ AppDialog {
 
     FolderDialog {
         id: picker
-        objectName: "folderPicker"
         title: qsTr("Choose the data folder")
         onAccepted: root.useFolder(picker.selectedFolder.toString())
     }

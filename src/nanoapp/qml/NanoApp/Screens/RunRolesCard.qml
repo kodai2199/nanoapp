@@ -11,7 +11,6 @@ import NanoApp.Controls
 // `Run` gives (`roles`, `picks`, `hidden`, `problems`) and says what the person did through signals.
 AppCard {
     id: root
-    objectName: "runRolesCard"
     readonly property alias blocks: blocks
 
     spacing: Theme.space4
@@ -89,14 +88,12 @@ AppCard {
             // ... and "Add" works while a channel is free; none free, it stays and says why
             readonly property bool room: block.below && root.freeChannel(block.role) !== ""
 
-            objectName: "roleBlock"
             spacing: Theme.space2
             Layout.fillWidth: true
             Layout.minimumWidth: 0
 
             AppLabel {
                 id: headingLabel
-                objectName: "roleHeading"
                 visible: block.listed
                 text: ExperimentWords.listHeading(block.role)
                 role: "strong"
@@ -148,7 +145,6 @@ AppCard {
             }
             AppDashedCard {
                 id: add
-                objectName: "pickAdd"
                 visible: block.below
                 enabled: !root.locked && block.room
                 text: ExperimentWords.addPick(block.role)
@@ -163,7 +159,6 @@ AppCard {
             }
             AppLabel {
                 id: addReason
-                objectName: "pickAddReason"
                 visible: block.below && !block.room && !root.locked
                 text: ExperimentWords.noFreeChannel()
                 role: "detail"

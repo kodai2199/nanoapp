@@ -52,7 +52,6 @@ AppFormDialog {
     AppTextField {
         id: ref
         objectName: "gitRef"
-        field.objectName: "gitRefInput"
         label: qsTr("Tag or branch (optional)")
         Layout.fillWidth: true
     }

@@ -61,9 +61,9 @@ QtObject {
     }
 
     // "x 1.20 mV · y 0.30 mV": a channel's readings in a row.
-    function readingsRow(readings) {
+    function readingsRow(readings, rich) {
         return readings.filter(item => item.value !== "–")
-            .map(item => readingSi(item)).join(" · ")
+            .map(item => readingSi(item, rich)).join(" · ")
     }
 
     // "gate and drain", "a, b and c": names in one phrase.
@@ -114,8 +114,9 @@ QtObject {
     }
 
     // A reading in the SI form the channel rows use: "x 1.20 mV" (the quantity first, as the driver names it).
-    function readingSi(item) {
-        return qsTr("%1 %2").arg(fieldName(item)).arg(Format.amount(item.value, item.unit))
+    function readingSi(item, rich) {
+        return rich ? qsTr("%1 %2").arg(escaped(fieldName(item))).arg(amountRich(item.value, item.unit))
+                    : qsTr("%1 %2").arg(fieldName(item)).arg(Format.amount(item.value, item.unit))
     }
 
     // The readings of a channel row, the ones that carry a value, the kind's primary reading first (the role's
@@ -145,9 +146,21 @@ QtObject {
     }
 
     // A role's readings on one line: "set 0.000 V · measured 1.24 pA" (the same words as the bench's cards).
-    function readingsLine(readings) {
-        return readings.map((item, index) => qsTr("%1 %2").arg(readingLabel(item, index))
-                            .arg(Format.amount(item.value, item.unit))).join(" · ")
+    // `rich`: the same line as StyledText, each number in bold (labels, units and dots stay regular).
+    function readingsLine(readings, rich) {
+        return readings.map((item, index) => qsTr("%1 %2").arg(rich ? escaped(readingLabel(item, index)) : readingLabel(item, index))
+                            .arg(rich ? amountRich(item.value, item.unit) : Format.amount(item.value, item.unit))).join(" · ")
+    }
+
+    // Text as StyledText takes it: no tag in it is read as one.
+    function escaped(text) {
+        return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    }
+
+    // "<b>1.24</b> pA": the amount with its number in bold; no value (a dash) stays plain.
+    function amountRich(value, unit) {
+        const number = Format.amount(value, "")
+        return number === "–" ? number : "<b>" + escaped(number) + "</b>" + (unit !== "" ? " " + escaped(unit) : "") // lint-ok: StyledText tags, not shown words
     }
 
     // Why "All outputs to 0 V" is off.

@@ -586,24 +586,24 @@ def test_stop_inside_a_ramp_aborts_it_and_safe_walks_back(meter):
     assert max(steps_of(sent)) <= 0.1 + 1e-9
 
 
-def test_pause_holds_a_ramp_and_resume_finishes_it_unchanged(meter):
+def test_pause_stops_a_ramp_and_resume_finishes_it_unchanged(meter):
     core, path = meter
     begin(core, binding("a_out", "a", **RAMP), binding("b_out", "b", **RAMP))
     future = core.later("call", run=1, name="a_out", method="set_voltage", args=[1.0])
     wait_for_steps(path, 2)
     mark = core.mark()
     core.notify("run.pause", run=1)
-    assert core.wait_notice("run.held", mark, lambda p: p["held"] is True)["run"] == 1
-    held_at = len(volts(path))
+    assert core.wait_notice("run.paused", mark, lambda p: p["paused"] is True)["run"] == 1
+    paused_at = len(volts(path))
     alive = core.mark()
     time.sleep(0.2)
-    assert len(volts(path)) == held_at, "the ramp went on while paused"
+    assert len(volts(path)) == paused_at, "the ramp went on while paused"
     assert not future.done()
-    core.wait_notice("run.alive", alive)  # the hold is not silence
+    core.wait_notice("run.alive", alive)  # the pause is not silence
     core.wait_notice("run.alive", core.mark())
     mark = core.mark()
     core.notify("run.resume", run=1)
-    core.wait_notice("run.held", mark, lambda p: p["held"] is False)
+    core.wait_notice("run.paused", mark, lambda p: p["paused"] is False)
     assert future.result(WAIT) == {"value": None}
     core.request("call", run=1, name="b_out", method="set_voltage", args=[1.0])
     assert volts(path, "a") == volts(path, "b") and len(volts(path, "a")) == 10
@@ -927,7 +927,7 @@ def test_another_error_comes_back_under_its_own_name(start):
     assert error["message"] == "the shutter is stuck"
 
 
-def test_pause_holds_the_run_and_resume_goes_on_unchanged(start, folder):
+def test_pause_stops_the_run_and_resume_goes_on_unchanged(start, folder):
     core = start("exps:sweep")
     core.hello()
     meter = Meter()
@@ -942,14 +942,14 @@ def test_pause_holds_the_run_and_resume_goes_on_unchanged(start, folder):
 
     core.on_call = answer
     core.request("start", run=1, params={}, roles=OUT)
-    assert core.wait_notice("run.held", 0, lambda p: p["held"] is True)["run"] == 1
+    assert core.wait_notice("run.paused", 0, lambda p: p["paused"] is True)["run"] == 1
     while not arrivals.empty():
         arrivals.get()
     time.sleep(0.2)
     assert arrivals.empty(), "a call was made while paused"
     assert core.count("run.state") == 0
     core.notify("run.resume", run=1)
-    core.wait_notice("run.held", 0, lambda p: p["held"] is False)
+    core.wait_notice("run.paused", 0, lambda p: p["paused"] is False)
     state = core.wait_notice("run.state")
     assert state["state"] == "done"
     points = [pt for m, p in core.notices if m == "run.points" for pt in p["points"]]

@@ -53,8 +53,8 @@ def staircase(run, out: kinds.SourceMeter):
         run.emit(n=n, v=out.measure_voltage())
 
 
-def held_at_three():
-    """Start the staircase and hold it, paused, just after the driver set 3 V."""
+def paused_at_three():
+    """Start the staircase and pause it, just after the driver set 3 V."""
     meter = Gate()
     handle = testing.start(staircase, roles={"out": (meter, "a")})
     assert meter.reached.wait(LONG)
@@ -66,8 +66,8 @@ def held_at_three():
     return meter, handle
 
 
-def test_a_paused_run_makes_no_call_records_no_point_and_holds_its_outputs():
-    meter, handle = held_at_three()
+def test_a_paused_run_makes_no_call_records_no_point_and_keeps_its_outputs():
+    meter, handle = paused_at_three()
     sent, points = list(meter.sent), handle.points
     assert points == [{"n": 1, "v": 1.0}, {"n": 2, "v": 2.0}]
     assert handle.wait(timeout=0.2) is None
@@ -86,7 +86,7 @@ def test_a_paused_run_makes_no_call_records_no_point_and_holds_its_outputs():
 
 
 def test_stop_works_while_paused():
-    meter, handle = held_at_three()
+    meter, handle = paused_at_three()
     handle.stop()
     result = handle.wait(timeout=LONG)
     assert result.state == "stopped"
@@ -193,4 +193,4 @@ def test_the_control_alone():
     control.checkpoint()
     control.sleep(0)
     control.finish()
-    assert control.wait_until_held(timeout=LONG) is False
+    assert control.wait_until_paused(timeout=LONG) is False

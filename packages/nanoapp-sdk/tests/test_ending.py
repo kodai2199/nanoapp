@@ -94,7 +94,7 @@ def two(run, sources: list[DC] = Roles(min=1, max=2)):
     run.emit(n=1)
 
 
-@experiment(name="Held", columns={"n": ""})
+@experiment(name="Kept", columns={"n": ""})
 def kept(run, out: DC = Role(at_end=("keep", "zero"))):
     out.set_level(1.5)
     run.emit(n=1)
@@ -117,7 +117,7 @@ def test_the_default_ending_is_the_roles_first_and_zero_walks_back():
     assert result.kept == {}
 
 
-def test_a_role_whose_first_ending_is_hold_leaves_the_channel_and_reports_it():
+def test_a_role_whose_first_ending_is_keep_leaves_the_channel_and_reports_it():
     rack = Rack()
     result = testing.start(kept, roles={"out": (rack, "c1")}).wait()
     assert result.state == "done"
@@ -230,7 +230,7 @@ def call(made, name, method, *args, run=1):
     return made._call({"run": run, "name": name, "method": method, "args": list(args)})
 
 
-def test_safe_holds_what_the_binding_says_and_reports_it():
+def test_safe_keeps_what_the_binding_says_and_reports_it():
     made = worker(Rack)
     made._begin(
         {
@@ -272,7 +272,7 @@ def test_the_default_ending_of_a_binding_is_the_kinds_first():
     assert made._safe({"run": 1})["kept"] == {"g": {"value": 50.0, "unit": "Hz"}}
 
 
-def test_a_hold_on_a_kind_that_does_not_allow_it_is_refused_naming_the_binding():
+def test_a_keep_on_a_kind_that_does_not_allow_it_is_refused_naming_the_binding():
     made = worker(Reader)
     text = refused(
         lambda: made._begin(
@@ -290,7 +290,7 @@ def test_a_hold_on_a_kind_that_does_not_allow_it_is_refused_naming_the_binding()
 
 
 def test_the_end_of_input_makes_a_kept_channel_safe_too(monkeypatch, capsys):
-    # only the core remembers a hold, and at the end of input the core is gone
+    # only the core remembers a kept channel, and at the end of input the core is gone
     monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 3600)
     made = worker(Rack)
     made._begin(

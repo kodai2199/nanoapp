@@ -90,7 +90,7 @@ import time
 from collections.abc import Callable
 from typing import Any, BinaryIO
 
-PROTOCOL = 5
+PROTOCOL = 6
 
 
 class ProtocolError(Exception):

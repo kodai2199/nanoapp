@@ -1,4 +1,4 @@
-"""What every worker shares: the protocol output, signs of life, the held-run
+"""What every worker shares: the protocol output, signs of life, the pause
 watcher, the base class that says hello, answers ``describe`` and ``shutdown``."""
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from nanoapp_sdk.tooling.manifest import describe
 from nanoapp_sdk.tooling.strings import translated
 
 ALIVE_EVERY = 0.2  # fewest seconds between two ``run.alive`` notices
-_HELD_BEAT = 0.25  # while held, how often the watcher looks (a little over ALIVE_EVERY)
+_PAUSED_BEAT = 0.25  # while paused, how often the watcher looks (a little over ALIVE_EVERY)
 
 
 class Busy(Exception):
@@ -131,7 +131,7 @@ class _Alive:
     """``run.alive``: a sign of life, never more often than once per ``ALIVE_EVERY``.
 
     Called only where the SDK's own code runs between two calls of the author's
-    driver (a checkpoint, a wait, a hold): never while a driver method is blocked, so
+    driver (a checkpoint, a wait, a pause): never while a driver method is blocked, so
     that silence means a hung driver.
     """
 
@@ -176,32 +176,32 @@ class _Beat:
 
 
 class _Watcher(threading.Thread):
-    """Tells ``on_held(True|False)`` when the run's control starts and stops holding.
+    """Tells ``on_paused(True|False)`` when the run's control starts and stops being paused.
 
-    While it holds, also calls ``alive`` repeatedly: a held run is waiting in the SDK,
-    not in a driver method. ``end`` stops it; a hold still open then is reported closed.
+    While paused, also calls ``alive`` repeatedly: a paused run is waiting in the SDK,
+    not in a driver method. ``end`` stops it; a pause still open then is reported ended.
     """
 
-    def __init__(self, control, on_held, alive=None):
-        super().__init__(daemon=True, name="held-watcher")
+    def __init__(self, control, on_paused, alive=None):
+        super().__init__(daemon=True, name="pause-watcher")
         self._control = control
-        self._on_held = on_held
+        self._on_paused = on_paused
         self._alive = alive
         self._over = threading.Event()
 
     def run(self) -> None:
-        held = False
+        paused = False
         while not self._over.is_set():
-            now = self._control.wait_held_change(held, _HELD_BEAT if held else None)
+            now = self._control.wait_paused_change(paused, _PAUSED_BEAT if paused else None)
             if self._over.is_set():
                 break
-            if now != held:
-                held = now
-                self._on_held(held)
-            if held and self._alive is not None:
+            if now != paused:
+                paused = now
+                self._on_paused(paused)
+            if paused and self._alive is not None:
                 self._alive()
-        if held:
-            self._on_held(False)
+        if paused:
+            self._on_paused(False)
 
     def end(self) -> None:
         self._over.set()

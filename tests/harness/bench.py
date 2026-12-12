@@ -14,7 +14,8 @@ from tools.fakes import bench as bench_fake
 from nanoapp.bridges import AppContext
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
-from tests.bridges_support import FakeFactory, FakeLive, until
+from tests.bridges_support import FakeFactory, until
+from tools.fakes.bench import FakeLive
 from tests.conftest import ShownApp
 from tests.harness.items import Handle, position
 from tests.harness.screen import Screen

@@ -2,6 +2,9 @@
 
 Fixed views and no worker. Nothing here opens an instrument or starts a process; every view is plain data
 from `nanoapp_core.live`, and each one is a view the core could produce (`tests/core/test_bench_fake.py`).
+
+There is one fake live bench, `FakeLive`: the bridge tests drive it (a view they set, gates, refusals).
+`StillLive` is the same fake holding one frozen picture, for `tools/shots.py` and the screen tests.
 """
 
 import threading
@@ -53,61 +56,158 @@ ACTIONS = (
 )
 
 
-class StillLive:
-    """A live bench that shows one view, does nothing when asked and can be made to wait.
+def blank_view(**changes: Any) -> BenchView:
+    """The view of a bench with nothing in it; `changes` are fields to replace."""
+    base = BenchView(
+        instruments=(),
+        roles=(),
+        ready=False,
+        next="add-instrument",
+        waiting=(Reason("no-instrument"),),
+        search=SearchView(False),
+        drivers=(),
+        zero=ZeroView("idle"),
+        problems=(),
+    )
+    return replace(base, **changes)
 
-    `open_gate` and `close_gate` make `open` and `close` wait; `not_safe` is what `close` returns
-    (the same on every call, as the core's) and `zero_not_safe` what a `zero()` ends with.
+
+class FakeLive:
+    """A live bench that records its calls, shows the view a test sets and can refuse.
+
+    `open_gate`, `zero_gate` and `close_gate` (events) make `open`, a zero and `close` wait;
+    `zero_seconds` is the estimate its running zero shows; `refuse` maps an action name to the
+    exception it raises; `fire` calls `on_change` as the core does. Like the core: `zero()` starts a zero that ends as `zero_not_safe` was when it
+    began (the view says "running" until `zero_gate` is set, then "idle" or "failed"), and
+    `close()` gives the answer of its first call (`close_error` raised, else `not_safe`) every time.
     """
 
-    def __init__(self, view: BenchView, **kwargs: Any) -> None:
+    def __init__(self, **kwargs: Any) -> None:
         self.kwargs = kwargs
-        self.current = view
         self.calls: list[tuple[Any, ...]] = []
-        self.open_gate: threading.Event | None = None
-        self.close_gate: threading.Event | None = None
-        # what `kept()` answers: the roles the view shows as kept, as the core remembers them
-        self.kept_channels: list[Any] = [
-            KeptChannel(*role.channel.partition(":")[::2], *role.kept, "r11", role.name)
-            for role in view.roles
-            if role.kept is not None and role.channel
-        ]
-        self.not_safe: tuple[Any, ...] = ()
-        self.zero_not_safe: tuple[Any, ...] = ()
-        self.zero_gate: threading.Event | None = (
-            None  # a zero stays "running" until set
-        )
+        self.current = blank_view()
+        self.dynamic: Callable[[], BenchView] | None = None
+        self.refuse: dict[str, Exception] = {}
+        self.kept_channels: list[
+            Any
+        ] = []  # what `kept()` answers (core's `KeptChannel`s)
+        self.not_safe: tuple[Any, ...] = ()  # what the (first) close returns
+        self.zero_not_safe: tuple[Any, ...] = ()  # what the next zero ends with
+        self.zero_gate: threading.Event | None = None
         self.zero_seconds: float | None = (
             None  # what a running zero says it still takes
         )
-        self._zeroed: tuple[Any, ...] | None = None
-        self._answer: tuple[Any, ...] | None = None
+        self._zero: tuple[tuple[Any, ...], threading.Event | None] | None = None
+        self._answer: Any = None
+        self.open_gate: threading.Event | None = None
+        self.close_gate: threading.Event | None = None
+        self.open_error: Exception | None = None
+        self.close_error: Exception | None = None
+        self.worker_pids: list[int] = []
+        self.opened = threading.Event()
+        self.closed = threading.Event()
+        self.closing = threading.Event()
+        self.threads: dict[str, str] = {}
 
     def open(self) -> None:
+        self.threads["open"] = threading.current_thread().name
+        self.calls.append(("open",))
+        self.opened.set()
         if self.open_gate is not None:
-            self.open_gate.wait(60)
+            assert self.open_gate.wait(60)
+        if self.open_error is not None:
+            raise self.open_error
 
     def close(self, timeout: float = 60.0) -> tuple[Any, ...]:
+        self.threads["close"] = threading.current_thread().name
+        self.calls.append(("close",))
+        self.closing.set()
         if self.close_gate is not None:
-            self.close_gate.wait(60)
+            assert self.close_gate.wait(60)
         if self._answer is None:
-            self._answer = tuple(self.not_safe)
+            self._answer = self.close_error or tuple(self.not_safe)
+        if isinstance(self._answer, Exception):
+            raise self._answer
+        self.closed.set()
         return self._answer
 
     def zero(self) -> None:
+        self.threads["zero"] = threading.current_thread().name
         self.calls.append(("zero",))
-        self._zeroed = tuple(self.zero_not_safe)
-        if "on_change" in self.kwargs:  # the core says so when a zero begins
-            self.kwargs["on_change"](frozenset({"zero"}))
+        if "zero" in self.refuse:
+            raise self.refuse["zero"]
+        if self._zero is None or self._zero[1] is None or self._zero[1].is_set():
+            self._zero = (tuple(self.zero_not_safe), self.zero_gate)
 
     def kept(self) -> list[Any]:
         return list(self.kept_channels)
 
+    def pids(self) -> list[int]:
+        return list(self.worker_pids)
+
     def view(self) -> BenchView:
-        if self._zeroed is None or self.current.zero.state == "running":
+        view = self.dynamic() if self.dynamic is not None else self.current
+        if self._zero is None or view.zero != ZeroView("idle"):
+            return view  # a test that sets the view's zero itself has the last word
+        report, gate = self._zero
+        if gate is not None and not gate.is_set():
+            return replace(
+                view, zero=ZeroView("running", remaining_seconds=self.zero_seconds)
+            )
+        return replace(view, zero=ZeroView("failed" if report else "idle", report))
+
+    def fire(self, *parts: str) -> None:
+        """Say a change happened, from the calling thread (a test calls it from its own)."""
+        self.kwargs["on_change"](frozenset(parts or ("roles",)))
+
+    def called(self, name: str) -> list[tuple[Any, ...]]:
+        return [call[1:] for call in self.calls if call[0] == name]
+
+
+def _action(name: str) -> Callable[..., None]:
+    def method(self: FakeLive, *args: Any) -> None:
+        self.threads[name] = threading.current_thread().name
+        self.calls.append((name, *args))
+        if name in self.refuse:
+            raise self.refuse[name]
+
+    method.__name__ = name
+    return method
+
+
+for _name in ACTIONS:
+    setattr(FakeLive, _name, _action(_name))
+
+
+class StillLive(FakeLive):
+    """A live bench that shows one view, does nothing when asked and can be made to wait.
+
+    It differs from `FakeLive` on purpose: the view is one frozen picture (`current`), and
+    after `zero()` it only adds what the zero could not do, as the core would; nothing here
+    is meant to be driven through transitions. `kept()` answers what the roles of the view show
+    kept.
+    """
+
+    def __init__(self, view: BenchView, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.current = view
+        self.kept_channels = [
+            KeptChannel(*role.channel.partition(":")[::2], *role.kept, "r11", role.name)
+            for role in view.roles
+            if role.kept is not None and role.channel
+        ]
+
+    def zero(self) -> None:
+        super().zero()
+        if "on_change" in self.kwargs:  # says so when a zero begins
+            self.fire("zero")
+
+    def view(self) -> BenchView:
+        if self._zero is None or self.current.zero.state == "running":
             return self.current
-        if self.zero_gate is not None and not self.zero_gate.is_set():
-            # What the core says while a zero runs: not ready, and why.
+        zeroed, gate = self._zero
+        if gate is not None and not gate.is_set():
+            # The core says, while a zero runs: not ready, and why.
             return replace(
                 self.current,
                 zero=ZeroView("running", remaining_seconds=self.zero_seconds),
@@ -115,8 +215,8 @@ class StillLive:
                 next="",
                 waiting=(Reason("zeroing"),),
             )
-        # What zero could not bring to zero comes first, then what was lost (as the core does).
-        notes = list(self._zeroed)
+        # What a zero could not bring to zero comes first, then what was lost (as the core does).
+        notes = list(zeroed)
         seen = {entry.role for entry in notes}
         notes += [e for e in self.current.zero.not_safe if e.role not in seen]
         if notes == list(self.current.zero.not_safe):
@@ -131,21 +231,6 @@ class StillLive:
             ready=False,
             waiting=kept + added,
         )
-
-    def fire(self, *parts: str) -> None:
-        self.kwargs["on_change"](frozenset(parts or ("roles",)))
-
-
-def _action(name: str) -> Callable[..., None]:
-    def method(self: StillLive, *args: Any) -> None:
-        self.calls.append((name, *args))
-
-    method.__name__ = name
-    return method
-
-
-for _name in ACTIONS:
-    setattr(StillLive, _name, _action(_name))
 
 
 def driver(**changes: Any) -> DriverInfo:

@@ -27,7 +27,8 @@ from nanoapp_core.plugins import Problem as PluginProblem
 from nanoapp.bridges.bench.convert import convert
 from nanoapp.bridges.bench.words import short_number
 from nanoapp.formatting import DASH, reading_parts
-from tests.bridges_support import FakeFactory, Set, blank_view, enter_project, until
+from tests.bridges_support import FakeFactory, Set, enter_project, until
+from tools.fakes.bench import blank_view
 
 pytest_plugins = ("tests.bridges_support",)
 

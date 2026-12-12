@@ -12,15 +12,8 @@ from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.views import LimitView, NotSafe, WalkView, ZeroView
 
 from nanoapp.bridges.bench.convert import convert
-from tests.bridges_support import (
-    FakeFactory,
-    FakeLive,
-    Set,
-    blank_view,
-    enter_project,
-    settle,
-    until,
-)
+from tests.bridges_support import FakeFactory, Set, enter_project, settle, until
+from tools.fakes.bench import FakeLive, blank_view
 from tests.bridges.test_bridges_bench_actions import SLOTS
 from tests.bridges.test_bridges_bench_view import instrument, role
 

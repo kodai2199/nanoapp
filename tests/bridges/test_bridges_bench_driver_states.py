@@ -25,13 +25,13 @@ from nanoapp.bridges.bench.convert import convert
 from tests.bridges_support import (
     FakeFactory,
     Set,
-    blank_view,
     core_support,
     enter_project,
     real_factory,
     settle,
     until,
 )
+from tools.fakes.bench import blank_view
 
 pytest_plugins = ("tests.bridges_support",)
 

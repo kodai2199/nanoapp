@@ -3,25 +3,19 @@ problems on the right fields, the layout's columns, an author's check that raise
 the worker reuse and no process left behind. Real test plugins."""
 
 import hashlib
-import importlib.util
 import os
 import signal
 import time
-from pathlib import Path
 
 import pytest
 from nanoapp_core import environments, formcheck
 from nanoapp_core.formcheck import FormCheck
 from nanoapp_core.runcontrol import Pick, Request
 
-HERE = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("roles_rig", HERE / "roles_rig.py")
-rigs = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(rigs)
-rig_for = rigs.rig_for
-alive = rigs.alive
+from core_support.roles import ENV, REAL_PLUGINS, TEST_PLUGINS
+from core_support.runner import alive
 
-FOLDERS = [rigs.TEST_PLUGINS, rigs.REAL_PLUGINS]
+FOLDERS = [TEST_PLUGINS, REAL_PLUGINS]
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 PULSES = "pulses:pulses:pulses"
 SRC = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
@@ -41,7 +35,7 @@ def make():
         check = FormCheck(
             FOLDERS,
             offered=offered_of(offered or OFFERED),
-            env=rigs.ENV,
+            env=ENV,
             **keys,
         )
         made.append(check)

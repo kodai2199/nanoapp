@@ -5,6 +5,14 @@ import subprocess
 import sys
 import pytest
 
+from nanoapp_core.bench import (
+    Instrument,
+    ProjectBench,
+    ProjectChannel,
+    ProjectRole,
+    save_instruments,
+    save_project,
+)
 from core_support.live import PLUGINS
 
 
@@ -69,3 +77,45 @@ def common(bench):
 
 def save_args(tmp_path, *more):
     return ("--data", tmp_path / "data", "--user", "Giulio", "--project", "FETs", *more)
+
+
+LOCK_IN_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
+SMU_LIMITS = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 0.0}
+
+
+def lock_in_bench(tmp_path):
+    instruments = {
+        "lockin1": Instrument(
+            "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
+        )
+    }
+    roles = {
+        "lockin": ProjectRole("lockin1:ref", {"max_frequency": 102000.0}),
+        "sources": ProjectRole(
+            channels=tuple(
+                ProjectChannel(f"lockin1:aux{i}", LOCK_IN_LIMITS) for i in (1, 2, 3)
+            )
+        ),
+    }
+    return files(tmp_path, instruments, roles)
+
+
+def source_meter_bench(tmp_path):
+    instruments = {
+        "sim": Instrument("sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0)
+    }
+    roles = {
+        "gate": ProjectRole("sim:a", SMU_LIMITS),
+        "bias": ProjectRole("sim:b", SMU_LIMITS),
+    }
+    return files(tmp_path, instruments, roles)
+
+
+def files(tmp_path, instruments, roles):
+    """This PC's instruments.toml and the project's bench.toml; the settings folder."""
+    cfg = tmp_path / "cfg"
+    save_instruments(cfg / "instruments.toml", instruments)
+    save_project(
+        tmp_path / "data" / "Giulio" / "FETs" / "bench.toml", ProjectBench(roles)
+    )
+    return cfg

@@ -3,8 +3,6 @@ settings and endings; the problems come on the fields the SDK names. Then runs o
 workers: lock-in sweep with picks and settings, and `Runner.start(roles=...)`."""
 
 import hashlib
-import importlib.util
-from pathlib import Path
 
 import pytest
 from nanoapp_core import bench, plugins, table
@@ -14,14 +12,10 @@ from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
 from nanoapp_sdk.tooling.manifest import RoleSpec
 
-HERE = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("roles_rig", HERE / "roles_rig.py")
-rigs = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(rigs)
-rig_for = rigs.rig_for
+from core_support.roles import REAL_PLUGINS, TEST_PLUGINS, compose
 
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
-FOLDERS = (rigs.TEST_PLUGINS, rigs.REAL_PLUGINS)
+FOLDERS = (TEST_PLUGINS, REAL_PLUGINS)
 SRC = ["lockin1:aux1", "lockin1:aux2", "lockin1:aux3"]
 OFFERED = {"lockin": ["lockin1:ref"], "sources": SRC, "meter": []}
 SRC_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
@@ -191,7 +185,7 @@ def lockin_bench():
             channels=tuple(bench.ProjectChannel(c, SRC_LIMITS) for c in SRC)
         ),
     }
-    return rigs.compose({"lockin1": instrument}, roles)
+    return compose({"lockin1": instrument}, roles)
 
 
 def run(rig_for, **kwargs):
@@ -244,7 +238,7 @@ def test_a_pick_that_does_not_fit_refuses_the_start_with_its_problems(rig_for):
 def test_pulses_follows_a_csv_file_on_two_source_meters(rig_for):
     smu = bench.Instrument("sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0)
     limits = {"max_voltage": 10.0, "max_step": 0.5}
-    built = rigs.compose(
+    built = compose(
         {"sim": smu},
         {
             "gate": bench.ProjectRole("sim:a", limits),
@@ -292,7 +286,7 @@ def gated_bench(unlimited):
             )
         ),
     }
-    return rigs.compose({"lockin1": instrument}, roles)
+    return compose({"lockin1": instrument}, roles)
 
 
 def test_an_unlimited_channel_picked_first_is_refused_whatever_its_place_on_the_bench(

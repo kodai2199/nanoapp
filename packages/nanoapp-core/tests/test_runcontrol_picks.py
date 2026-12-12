@@ -1,5 +1,5 @@
 """`RunControl` with a request that carries picks (M6.4 F3, F8, F9): the check, the lend of
-only the picked channels, the ending a pick names, the take-over of a kept channel, and the
+only the picked channels, the at_end a pick names, the take-over of a kept channel, and the
 worker's form and confirm. Real workers on file meters."""
 
 import pytest

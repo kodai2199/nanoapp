@@ -20,7 +20,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent.parent
 
-# channel sense "hold": an ending value ("zero" or "hold"), a held channel, and the Italian words for
+# channel sense "hold": an at_end value ("zero" or "hold"), a held channel, and the Italian words for
 # it. The queue's own "hold" (entry kind, hold points, held reasons) is not matched.
 _HOLD_AT_END = (
     r"""(?i)at_end\s*=\s*["'(\[]+\s*["']hold["']|["']zero["']\s*,\s*["']hold["']|["']hold["']\s*,\s*["']zero["']"""
@@ -61,7 +61,7 @@ RETIRED: dict[str, str] = {
     "preferences": r"(?i)\bpreferences\b|\bpreferenz[ae]\b",
     "form values": _FORM_VALUES,
     # "Hold" is the queue's alone (hold points, held queue, Hold after run); a channel is left on or kept.
-    "hold as a channel's ending": _HOLD_AT_END,
+    "hold as an at_end value": _HOLD_AT_END,
     "a held channel": _HELD_CHANNEL,
     # A run waiting at a checkpoint is paused and a bench lent to a run is lent: hold is the queue's alone.
     "a held run, a held bench": _HELD_RUN_OR_BENCH,
@@ -263,12 +263,12 @@ PLANTED = [
     (_TS, _ts("Open the workspace"), "workspace"),
     (_TS, _ts("The data directory"), "data directory"),
     (_TS, _ts("Use the values"), "form values"),
-    (_TS, _ts("Mantieni"), "hold as a channel's ending"),
+    (_TS, _ts("Mantieni"), "hold as an at_end value"),
     (_TS, _ts("%1 held at %2"), "a held channel"),
     (_TS, _ts("mantenuto a %1"), "a held channel"),
     (_GUIDE, "Pick a group of runs.", "group"),
     (_GUIDE, "from nanoapp_sdk import roles\nx = roles.SourceMeter", "roles. kinds"),
-    (_GUIDE, 'Role(at_end=("hold", "zero"))', "hold as a channel's ending"),
+    (_GUIDE, 'Role(at_end=("hold", "zero"))', "hold as an at_end value"),
     ("guide/it/use/a.md", "Apri l'area di lavoro.", "workspace"),
     (_SPEC, "<p>Pick group runs.</p>", "group"),
     (_MANIFEST, _manifest("Drain group"), "group"),

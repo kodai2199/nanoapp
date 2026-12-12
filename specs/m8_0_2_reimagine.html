@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.0.2</span><span class="badge badge-info">Version 1.0</span><span class="badge badge-outline">Spec and plan</span><span class="badge badge-outline">Before M8.1</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.0.2</span><span class="badge badge-info">Version 1.1</span><span class="badge badge-outline">Spec and plan</span><span class="badge badge-outline">Before M8.1</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8.0.2 · Reimagine</h1>
   <p class="text-xl opacity-90 max-w-3xl">One shape, one name and one home for each concept, from the plugin author's declaration to the pixel on screen. Each fact is proven once, at the lowest layer that can prove it. The app becomes more robust and more consistent, and as a result much smaller.</p>
   <div class="alert alert-warning max-w-4xl"><span>Asked on 12 December. M8.0.1 was meant to shrink the code by about 30%. Instead the <code class="p">*.py</code> and <code class="p">*.qml</code> lines grew 14%, from 214,806 to 245,105, with the same features. The owner estimates about 50k lines is right for what the app does, as an estimate and not a budget. In order, the app must be readable, complete, fast and safe. Squeezing the same logic into fewer, denser lines is not a reduction.</span></div>
@@ -135,7 +135,7 @@
           <li>The <code class="p">RoleSpec</code> tuple shim.</li>
           <li>A dead branch in <code class="p">engine.py</code>.</li>
           <li>The copy inside <code class="p">python -m nanoapp_sdk run</code>. The command stays: it is how a plugin author runs an experiment from the terminal without the app. Today it carries its own thread, Ctrl+C handling and table printing. It would use <code class="p">testing.start</code> instead, the helper the plugin tests already use to run an experiment. The author sees no change.</li>
-          <li><code class="p">engine.bind</code>, the in-process twin of the worker path. <code class="p">testing.run</code> keeps its signature for plugin tests, and runs through the real protocol instead.</li>
+          <li><code class="p">engine.bind</code>, the in-process twin of the worker path, together with <code class="p">testing.run</code>, the blocking helper built on it. <code class="p">testing.start</code> becomes the one way to run an experiment or an analysis in a test, through the real protocol. The guide (en/it), its tutorial code and the reference move to it. The SDK's minor version goes up, because this changes the author API.</li>
         </ul></td></tr>
       <tr><td>App Python</td><td>
         <ul class="list-disc pl-4">
@@ -267,7 +267,7 @@
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li>New features. M8.1 (maps, sequences, plugin index) waits for this, and is amended by F2.</li>
     <li>A new look: components keep theirs, except the Runs table if F9 is accepted.</li>
-    <li>The plugin author's API. Existing plugins keep working unchanged; only their generated manifests are regenerated.</li>
+    <li>Any other change to the plugin author's API. Only <code class="p">testing.run</code> goes (see SDK); existing plugins keep working, and only their generated manifests are regenerated.</li>
   </ul>
 </section>
 
@@ -283,6 +283,7 @@
       <li>F1 and F9 are reworded and still open.</li>
     </ul></p>
   <p>1.0 · 12 Dec 2026 · F1 yes, F9 plain layout. The ending steps keep every guard (rule 5). The SDK's <code class="p">run</code> command and <code class="p">testing.run</code> stay for authors; only their copied internals go.</p>
+  <p>1.1 · 12 Dec 2026 · The owner removes <code class="p">testing.run</code>: <code class="p">testing.start</code> is the one way to run in a test (SDK minor version up, guide moved).</p>
 </section>
 
 </main>

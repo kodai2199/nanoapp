@@ -125,8 +125,6 @@ def visible_strings() -> dict[str, set[str]]:
     """Every string a screen or a component of the app can show, in English and in Italian."""
     english: set[str] = set()
     for path in sorted(QML.rglob("*.qml")):
-        if "Dev" in path.relative_to(QML).parts:
-            continue
         english |= set(
             re.findall(r'qsTr\("((?:[^"\\]|\\.)*)"', path.read_text(encoding="utf-8"))
         )

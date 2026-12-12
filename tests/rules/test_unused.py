@@ -1,6 +1,6 @@
 """Nothing the app ships is left unused (M4.1, L13): components, tokens, icons and bridge members.
 
-A thing counts as used when something outside its own definition, the gallery (`Dev/`) and the tests names
+A thing counts as used when something outside its own definition or the tests names
 it: a screen, another component that is itself used, the Python of the app. The short allow-lists give the
 reason for each thing kept without a user; an entry that has gained a user fails, so the list stays honest.
 """
@@ -101,11 +101,9 @@ def words(text: str) -> set[str]:
 
 
 def app_qml() -> dict[Path, str]:
-    """Every QML file of the app except the gallery."""
+    """Every QML file of the app."""
     return {
-        path: path.read_text(encoding="utf-8")
-        for path in sorted(QML.rglob("*.qml"))
-        if "Dev" not in path.relative_to(QML).parts
+        path: path.read_text(encoding="utf-8") for path in sorted(QML.rglob("*.qml"))
     }
 
 

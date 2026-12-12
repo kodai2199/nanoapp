@@ -204,6 +204,56 @@ def test_the_app_starts_in_inter_and_follows_the_setting(
     assert _text_families(shown) == {fonts.system_family()}
 
 
+TEXT_CLASSES = ("QQuickText", "QQuickTextInput", "QQuickTextEdit")
+
+
+@pytest.mark.parametrize(
+    ("popup", "chord"),
+    [
+        ("", None),
+        ("finder", "F"),
+        ("newProjectDialog", "N"),
+        ("settingsSheet", "Comma"),
+    ],
+)
+def test_changing_the_family_reaches_every_text_of_the_window_and_its_popups(
+    start_app, keep_app_font, tmp_path, popup: str, chord: str | None
+) -> None:
+    from PySide6.QtCore import Qt
+    from nanoapp_core.datafolder import DataFolder
+
+    data = tmp_path / "data"
+    DataFolder(data).create_user("Alice")
+    (data / "Alice" / "Curves").mkdir()
+    shown = start_app()
+    shown.wait_images()
+    if chord:
+        shown.key(getattr(Qt.Key, f"Key_{chord}"), Qt.KeyboardModifier.ControlModifier)
+        shown.wait_until(lambda: shown.opened(popup), f"{popup} did not open")
+    shown.settle()
+    assert shown.bridges.shell.setFont("system")
+    shown.settle()
+    # The popups hang under the window's overlay, a child of its content item.
+    texts = [
+        item
+        for item in walk(shown.window.contentItem(), "the texts of the window")
+        if any(item.inherits(name) for name in TEXT_CLASSES)
+        and item.isVisible()
+        and item.property("text")
+    ]
+    if popup:
+        content = shown.find(popup).property("contentItem")
+        assert shown.window.contentItem().isAncestorOf(content), popup
+    assert len(texts) >= 20
+    family = fonts.system_family()
+    wrong = [
+        (item.property("text")[:20], item.property("font").family())
+        for item in texts
+        if item.property("font").family() != family
+    ]
+    assert wrong == []
+
+
 def test_the_system_family_is_kept_from_the_first_ask(
     qapp, monkeypatch: pytest.MonkeyPatch
 ) -> None:

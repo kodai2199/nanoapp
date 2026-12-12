@@ -26,17 +26,6 @@ READY_TIMEOUT = float(os.environ.get("NANOAPP_SHOTS_TIMEOUT", "30"))
 
 
 @dataclass(frozen=True)
-class View:
-    """A view: a QML type of a module, and the window it is drawn in."""
-
-    module: str
-    type: str
-    width: int
-    height: int
-    properties: str = ""  # extra QML bindings for the item, one per line
-
-
-@dataclass(frozen=True)
 class AppView:
     """The whole app on a sample data folder, driven by `steps` (see `_step`) like a person.
 
@@ -69,14 +58,7 @@ class AppView:
     section: str = "bench"
 
 
-VIEWS: dict[str, View | AppView] = {
-    "gallery": View("NanoApp.Dev", "Gallery", 1120, 2300),
-    "dialogs": View("NanoApp.Dev", "Gallery", 1120, 900, 'openDialog: "both"'),
-    "parts-menu": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "menu"'),
-    "parts-finder": View("NanoApp.Dev", "Gallery", 1120, 720, 'openDialog: "finder"'),
-    "parts-bench": View("NanoApp.Dev", "Gallery", 1120, 880, 'showPart: "bench"'),
-    "parts-plot": View("NanoApp.Dev", "Gallery", 1120, 880, 'showPart: "plot"'),
-    "parts-run": View("NanoApp.Dev", "Gallery", 1120, 1100, 'showPart: "run"'),
+VIEWS: dict[str, AppView] = {
     "users": AppView("full", select=True),
     "start": AppView("full"),
     "start-empty": AppView("empty"),
@@ -467,27 +449,6 @@ VIEWS.update(
         ),
     }
 )
-
-_WRAPPER = """
-import QtQuick
-import QtQuick.Controls.Basic
-import NanoApp.Theme
-import {module}
-
-ApplicationWindow {{
-    visible: true
-    width: {width}
-    height: {height}
-    color: Theme.surface
-    Component.onCompleted: Theme.scheme = "{scheme}"
-
-    {type} {{
-        objectName: "view"
-        anchors.fill: parent
-        {properties}
-    }}
-}}
-"""
 
 
 def _isolate_user_folders(home: Path) -> None:
@@ -1366,58 +1327,6 @@ def _is_flat(image) -> bool:  # noqa: ANN001
     )
 
 
-def _draw(
-    engine,  # noqa: ANN001
-    view: View,
-    scheme: str,
-    size: tuple[int, int],
-    problems: list[str],
-    label: str = "",
-):
-    """Load the view in a window with `scheme` and grab it; None when it did not load.
-
-    Every problem it reports starts with `label`, the name of the view and the picture."""
-    from PySide6.QtCore import QObject, QUrl
-    from PySide6.QtGui import QGuiApplication
-    from PySide6.QtQml import QQmlComponent
-
-    source = _WRAPPER.format(
-        module=view.module,
-        type=view.type,
-        width=size[0],
-        height=size[1],
-        scheme=scheme,
-        properties=view.properties,
-    )
-    component = QQmlComponent(engine)
-    component.setData(source.encode("utf-8"), QUrl("shot.qml"))
-    window = component.create()
-    if window is None or component.isError():
-        problems.append(
-            f"{label}: {component.errorString() or 'the view did not load'}"
-        )
-        return None
-    try:
-        window.show()
-        # A view that has to open something says so with a `ready` property.
-        view = window.findChild(QObject, "view") or window.contentItem().childItems()[0]
-        deadline = time.monotonic() + READY_TIMEOUT
-        while True:
-            QGuiApplication.processEvents()
-            if view.property("ready") is not False:
-                break
-            if time.monotonic() > deadline:
-                problems.append(f"{label}: the view did not become ready")
-                return None
-            time.sleep(0.002)
-        for _ in range(3):
-            QGuiApplication.processEvents()
-        return window.grabWindow()
-    finally:
-        window.close()
-        window.deleteLater()
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m tools.shots",
@@ -1504,16 +1413,12 @@ def _run(
 ) -> int:
     from PySide6.QtCore import QCoreApplication, QStandardPaths, QTranslator
     from PySide6.QtGui import QGuiApplication
-    from PySide6.QtQml import QQmlEngine
     from PySide6.QtQuickControls2 import QQuickStyle
 
     from nanoapp import fonts
-    from nanoapp.app import I18N_DIR, QML_DIR
-    from nanoapp.icons import IconProvider
-    from nanoapp.plot import register_type
+    from nanoapp.app import I18N_DIR
 
     QStandardPaths.setTestModeEnabled(True)
-    register_type()  # the gallery makes plot feeds in QML
     QQuickStyle.setStyle("Basic")
     app = QGuiApplication.instance() or QGuiApplication(["nanoapp-shots"])
     fonts.load()  # the shipped Inter, as the app does before it draws anything
@@ -1535,34 +1440,16 @@ def _run(
             size = size_override or (view.width, view.height)
             for scheme in SCHEMES:
                 label = f"{name}-{scheme}-{code}"
-                if isinstance(view, AppView):
-                    with _sample_folder(steady) as work:
-                        image = _draw_app(
-                            replace(view, width=size[0], height=size[1]),
-                            scheme,
-                            code,
-                            work,
-                            problems,
-                            label,
-                        )
-                    _save(image, out_dir, label, problems)
-                    continue
-                engine = QQmlEngine()
-                engine.addImportPath(str(QML_DIR))
-                engine.addImageProvider("icons", IconProvider())
-                engine.warnings.connect(
-                    lambda warnings, label=label: problems.extend(
-                        f"{label}: {w.toString()}" for w in warnings
+                with _sample_folder(steady) as work:
+                    image = _draw_app(
+                        replace(view, width=size[0], height=size[1]),
+                        scheme,
+                        code,
+                        work,
+                        problems,
+                        label,
                     )
-                )
-                _save(
-                    _draw(engine, view, scheme, size, problems, label),
-                    out_dir,
-                    label,
-                    problems,
-                )
-                engine.deleteLater()
-                app.processEvents()
+                _save(image, out_dir, label, problems)
         if code != "en":
             QCoreApplication.removeTranslator(translator)
 

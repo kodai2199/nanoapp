@@ -32,31 +32,6 @@ def run(
     )
 
 
-def test_the_gallery_is_drawn_light_and_dark(qapp: object, tmp_path: Path) -> None:
-    from PySide6.QtGui import QImage
-
-    out = tmp_path / "pictures"
-    done = run(str(out), "--only", "gallery", "--size", SIZE, tmp_path=tmp_path)
-    assert done.returncode == 0, done.stderr
-    images = {}
-    for scheme in ("light", "dark"):
-        path = out / f"gallery-{scheme}-en.png"
-        assert path.is_file()
-        image = QImage(str(path))
-        assert not image.isNull()
-        assert (image.width(), image.height()) == (640, 480)
-        images[scheme] = image
-    assert images["light"] != images["dark"]
-    assert sorted(p.name for p in out.iterdir()) == [
-        "gallery-dark-en.png",
-        "gallery-dark-it.png",
-        "gallery-light-en.png",
-        "gallery-light-it.png",
-    ]
-    # the same view in the other language is another picture
-    assert QImage(str(out / "gallery-light-it.png")) != images["light"]
-
-
 def test_an_unknown_view_is_refused(tmp_path: Path) -> None:
     done = run(str(tmp_path / "out"), "--only", "nothing", tmp_path=tmp_path)
     assert done.returncode == 2
@@ -75,36 +50,6 @@ def test_a_flat_picture_is_detected(qapp: object) -> None:
     flat.setPixelColor(10, 10, QColor("#ffffff"))
     assert not _is_flat(flat)
     assert _is_flat(QImage())
-
-
-def test_the_dialogs_view_shows_both_dialogs_over_the_gallery(
-    qapp: object, tmp_path: Path
-) -> None:
-    from PySide6.QtGui import QImage
-
-    out = tmp_path / "pictures"
-    done = run(
-        str(out), "--only", "dialogs", "gallery", "--size", SIZE, tmp_path=tmp_path
-    )
-    assert done.returncode == 0, done.stderr
-    names = sorted(p.name for p in out.iterdir())
-    assert names == [
-        "dialogs-dark-en.png",
-        "dialogs-dark-it.png",
-        "dialogs-light-en.png",
-        "dialogs-light-it.png",
-        "gallery-dark-en.png",
-        "gallery-dark-it.png",
-        "gallery-light-en.png",
-        "gallery-light-it.png",
-    ]
-    for scheme in ("light", "dark"):
-        with_dialogs = QImage(str(out / f"dialogs-{scheme}-en.png"))
-        plain = QImage(str(out / f"gallery-{scheme}-en.png"))
-        assert with_dialogs.size() == plain.size()
-        assert with_dialogs != plain
-        # The scrim darkens the page: the corner of the picture is not the page colour any more.
-        assert with_dialogs.pixelColor(2, 2) != plain.pixelColor(2, 2)
 
 
 APP_VIEWS = (
@@ -374,38 +319,6 @@ def test_a_step_that_finds_nothing_fails_naming_the_step() -> None:
     for step in ("click:noSuchItem", "focus:noSuchItem"):
         with pytest.raises(shots.ShotTimeout, match=step):
             shots._step(Empty(), step)
-
-
-RUN_PART_VIEWS = ("parts-plot", "parts-run")
-
-
-def test_the_plot_and_run_parts_are_drawn_in_each_scheme_and_language(
-    qapp: object, tmp_path: Path
-) -> None:
-    from PySide6.QtGui import QImage
-
-    from tools import shots
-
-    assert set(RUN_PART_VIEWS) <= set(shots.VIEWS)
-    out = tmp_path / "pictures"
-    done = run(str(out), "--only", *RUN_PART_VIEWS, tmp_path=tmp_path, timeout=600)
-    assert done.returncode == 0, done.stderr
-    assert sorted(p.name for p in out.iterdir()) == sorted(
-        f"{view}-{scheme}-{language}.png"
-        for view in RUN_PART_VIEWS
-        for scheme in ("light", "dark")
-        for language in ("en", "it")
-    )
-    for view in RUN_PART_VIEWS:
-        for scheme in ("light", "dark"):
-            image = QImage(str(out / f"{view}-{scheme}-en.png"))
-            assert not shots._is_flat(image), f"{view}-{scheme}: blank picture"
-            assert image != QImage(str(out / f"{view}-{scheme}-it.png")), (
-                f"{view}-{scheme}: not translated"
-            )
-        assert QImage(str(out / f"{view}-light-en.png")) != QImage(
-            str(out / f"{view}-dark-en.png")
-        )
 
 
 RUNS_VIEWS = (

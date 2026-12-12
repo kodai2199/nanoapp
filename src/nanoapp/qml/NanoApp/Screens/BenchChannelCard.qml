@@ -33,6 +33,7 @@ AppChannelCard {
     readonly property alias limitsCaption: limitsCaption
     readonly property alias liveLine: liveLine
     readonly property Item readings: readingList
+    readonly property alias readingsRow: readingsRow
     readonly property BenchLimitField firstLimit: limitRow.count > 0 ? limitRow.itemAt(0) as BenchLimitField : null
     // The channel has nothing to set (a lock-in's reading): its readings are named and scaled, and there is no Set row.
     // A limit typed and not yet handed to the bench: the Confirm limits button shows.
@@ -145,7 +146,6 @@ AppChannelCard {
 
     AppLabel {
         id: missingLine
-        objectName: "missingLine"
         visible: root.entry.missingCode !== ""
         text: BenchWords.missingText(root.entry)
         color: Theme.warning
@@ -155,7 +155,6 @@ AppChannelCard {
     }
     AppLabel {
         id: kindLine
-        objectName: "kindLine"
         text: root.entry.kindLabel
         // The title says it already for a role named after its kind.
         visible: text !== "" && text !== root.title
@@ -163,7 +162,6 @@ AppChannelCard {
         Layout.fillWidth: true
     }
     RowLayout {
-        objectName: "memberLine"
         visible: root.member
         spacing: Theme.space2
         Layout.fillWidth: true
@@ -264,7 +262,6 @@ AppChannelCard {
     }
     AppLabel {
         id: limitsCaption
-        objectName: "limitsCaption"
         visible: root.entry.limits.length > 0 && root.entry.limitsState !== "not-needed"
         text: qsTr("Safety limits: NanoApp refuses an experiment that asks for more.")
         role: "detail"
@@ -340,7 +337,6 @@ AppChannelCard {
             }
             AppStateDot {
                 id: liveLine
-                objectName: "liveLine"
                 quiet: true
                 status: root.entry.walking ? "busy" : root.live ? "ok" : "idle"
                 text: root.entry.walking ? (qsTr("going to %1 %2").arg(root.entry.walkTarget).arg(root.entry.output.unit)

@@ -18,6 +18,7 @@ FocusScope {
     readonly property alias instruments: instruments
     readonly property alias roles: roles
     readonly property alias popups: popups
+    readonly property alias preparingTimer: preparingTimer
 
     // Tab order across the frame: where Tab goes from the last stop, and where Shift+Tab goes from the first.
     property Item prevItem
@@ -296,7 +297,7 @@ FocusScope {
     }
 
     Timer {
-        objectName: "preparingTimer"
+        id: preparingTimer
         interval: 1000
         repeat: true
         running: root.preparing && root.visible
@@ -362,7 +363,6 @@ FocusScope {
 
         AppScroller {
             id: body
-            objectName: "benchBody"
             contentHeight: column.height + column.y * 2
             Layout.fillWidth: true
             Layout.fillHeight: true

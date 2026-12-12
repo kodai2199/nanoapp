@@ -9,7 +9,6 @@ import NanoApp.Screens
 // The steps still to do on a bench with instruments, one button each; the screen takes the focus where a step is done.
 RowLayout {
     id: root
-    objectName: "benchChecklist"
 
     // A run has the instruments: the steps are off then.
     required property bool inRun

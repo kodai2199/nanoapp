@@ -236,7 +236,6 @@ ColumnLayout {
     }
     AppLabel {
         id: rolesNeed
-        objectName: "rolesNeed"
         visible: text !== ""
         text: BenchWords.rolesNeed(Bench.roles, Bench.lists)
         role: "detail"
@@ -246,7 +245,6 @@ ColumnLayout {
     GridLayout {
         id: cards
 
-        objectName: "channelCards"
         visible: Bench.active
         columns: width >= Theme.channelCardMinWidth * 2 + Theme.gridGap ? 2 : 1
         columnSpacing: Theme.gridGap

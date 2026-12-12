@@ -56,7 +56,6 @@ AppContentHeader {
 
     AppButton {
         id: zeroButton
-        objectName: "zeroButton"
         text: Bench.zeroing && Bench.zeroRemaining > 0
             ? qsTr("All outputs to 0 V · %1").arg(BenchWords.estimate(Bench.zeroRemaining)) : qsTr("All outputs to 0 V")
         large: true
@@ -67,7 +66,6 @@ AppContentHeader {
         }
         AppToolTip {
             id: zeroReason
-            objectName: "zeroReason"
             text: BenchWords.zeroReason(root.inRun)
             visible: zeroHover.hovered && !zeroButton.enabled && !Bench.zeroing
         }

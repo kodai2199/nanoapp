@@ -42,7 +42,6 @@ ColumnLayout {
         AppMessage {
             required property var modelData
 
-            objectName: "benchProblem"
             tone: "warning"
             text: BenchWords.problem(modelData)
             Layout.fillWidth: true
@@ -72,7 +71,6 @@ ColumnLayout {
 
     AppStateDot {
         id: openingLine
-        objectName: "openingLine"
         visible: Bench.opening
         quiet: true
         status: "busy"
@@ -82,7 +80,6 @@ ColumnLayout {
 
     AppEmptyState {
         id: noDriverState
-        objectName: "noDriver"
         visible: root.noDriver
         iconName: "info"
         title: qsTr("No instrument models to choose from")
@@ -99,7 +96,6 @@ ColumnLayout {
         }
         AppButton {
             id: showSimulated
-            objectName: "showSimulated"
             visible: !Settings.showSimulated
             text: qsTr("Show simulated instruments")
             onClicked: Settings.setShowSimulated(true)
@@ -108,7 +104,6 @@ ColumnLayout {
 
     AppSteps {
         id: firstSteps
-        objectName: "benchSteps"
         visible: Bench.active && !root.noDriver && Bench.instruments.length === 0
         Layout.fillWidth: true
         Layout.maximumWidth: Theme.finderWidth

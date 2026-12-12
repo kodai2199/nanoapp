@@ -160,6 +160,7 @@ AppDialog {
 
                     required property var model
                     readonly property var modelData: model.entry
+                    readonly property alias simulatedTag: foundTag
                     readonly property bool chosen: root.driver === modelData.driver && addressField.text === modelData.address
 
                     objectName: "foundRow"
@@ -204,7 +205,7 @@ AppDialog {
                             }
                         }
                         AppTag {
-                            objectName: "foundTag"
+                            id: foundTag
                             visible: row.modelData.simulated
                             text: qsTr("Simulated")
                             tone: "neutral"
@@ -222,7 +223,6 @@ AppDialog {
     }
     AppStateDot {
         id: searchingLine
-        objectName: "searchingLine"
         visible: Bench.searching
         quiet: true
         status: "busy"
@@ -290,7 +290,6 @@ AppDialog {
         }
         AppLabel {
             id: driverNeeds
-            objectName: "driverNeeds"
             visible: text !== ""
             text: root.chosen ? BenchWords.needsText(root.chosen.needs) : ""
             role: "small"
@@ -332,7 +331,6 @@ AppDialog {
     }
     AppLabel {
         id: addOtherError
-        objectName: "addOtherError"
         visible: root.otherError !== ""
         text: root.otherError
         role: "small"

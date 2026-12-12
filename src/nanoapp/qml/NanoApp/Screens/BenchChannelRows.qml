@@ -31,7 +31,6 @@ ColumnLayout {
         return Math.ceil(found)
     }
 
-    objectName: "channelRows"
     spacing: 0
 
     Connections {
@@ -66,6 +65,7 @@ ColumnLayout {
             readonly property alias readingLabel: reading
             readonly property alias readingTip: readingTip
             readonly property alias zeroKept: zeroKept
+            readonly property Item fitLabels: fits
             required property var modelData
             required property int index
             readonly property string value: root.instrument.name + ":" + modelData.name
@@ -93,7 +93,6 @@ ColumnLayout {
             readonly property real kindsWidth: kinds.implicitWidth
             readonly property real roleWidth: roleTag.implicitWidth
 
-            objectName: "channelRow"
             spacing: 0
             Layout.fillWidth: true
 
@@ -112,7 +111,6 @@ ColumnLayout {
                 AppLabel {
                     id: channelId
 
-                    objectName: "channelName"
                     text: line.modelData.name
                     role: "strong"
                     Layout.preferredWidth: root.idWidth
@@ -141,7 +139,6 @@ ColumnLayout {
                     AppTag {
                         id: roleTag
 
-                        objectName: "channelRole"
                         visible: line.bound !== undefined && line.bound !== null
                         text: line.bound ? BenchWords.roleName(line.bound) : ""
                         tone: "neutral"
@@ -168,7 +165,6 @@ ColumnLayout {
                             AppLabel {
                                 required property int index
 
-                                objectName: "readingFit"
                                 text: line.prefixes[index] ?? ""
                             }
                         }
@@ -176,7 +172,6 @@ ColumnLayout {
                     AppLabel {
                         id: reading
 
-                        objectName: line.kept ? "keptLine" : "channelReading"
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         text: line.kept ? BenchWords.keptText(line.kept) : line.fitting > 0 ? line.prefixes[line.fitting - 1] : ""
@@ -188,7 +183,6 @@ ColumnLayout {
                     }
                     AppToolTip {
                         id: readingTip
-                        objectName: "channelReadingTip"
                         text: line.parts.join("\n")
                         visible: readingHover.hovered && !line.kept && line.fitting < line.parts.length
                     }
@@ -202,7 +196,6 @@ ColumnLayout {
                     AppButton {
                         id: zeroKept
 
-                        objectName: "zeroKept"
                         visible: !!line.kept && !line.bound.keepOnly // a kind that only holds has no way back to zero
                         text: qsTr("Zero")
                         small: true

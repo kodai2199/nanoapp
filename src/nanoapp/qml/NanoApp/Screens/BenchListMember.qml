@@ -93,7 +93,6 @@ ColumnLayout {
         return false
     }
 
-    objectName: "memberRow"
     spacing: 0
     onMemberChanged: {
         if (root.member && root.needsLimits)
@@ -127,7 +126,6 @@ ColumnLayout {
 
         AppLabel {
             id: memberPlace
-            objectName: "memberPlace"
             text: String(root.place + 1)
             role: "detail"
             horizontalAlignment: Text.AlignRight
@@ -145,7 +143,6 @@ ColumnLayout {
         }
         AppLabel {
             id: summary
-            objectName: "memberLimits"
             text: BenchWords.limitsSummary(root.entry)
             role: "detail"
             color: root.entry.limitsState === "set" || root.entry.accepted ? Theme.textMuted : Theme.warning
@@ -163,7 +160,6 @@ ColumnLayout {
         }
         AppLabel {
             id: memberReading
-            objectName: root.entry.kept ? "memberKept" : "memberReading"
             text: root.entry.kept ? BenchWords.keptText(root.entry.kept) : (BenchWords.readingsSi(root.entry.readingsSi)[0] ?? "")
             color: root.entry.kept ? Theme.warning : Theme.textSecondary
             horizontalAlignment: Text.AlignRight
@@ -180,7 +176,6 @@ ColumnLayout {
             AppButton {
                 id: zeroButton
 
-                objectName: "memberZero"
                 visible: !!root.entry.kept && !root.entry.keepOnly // a kind that only holds has no way back to zero
                 text: qsTr("Zero")
                 small: true
@@ -197,7 +192,6 @@ ColumnLayout {
             AppIconButton {
                 id: upButton
 
-                objectName: "moveUp"
                 iconName: "chevron-up"
                 label: qsTr("Move %1 up").arg(BenchWords.roleName(root.entry))
                 enabled: !root.locked && root.place > 0
@@ -207,7 +201,6 @@ ColumnLayout {
             AppIconButton {
                 id: downButton
 
-                objectName: "moveDown"
                 iconName: "chevron-down"
                 label: qsTr("Move %1 down").arg(BenchWords.roleName(root.entry))
                 enabled: !root.locked && root.place < root.count - 1
@@ -218,7 +211,6 @@ ColumnLayout {
         AppButton {
             id: editButton
 
-            objectName: "editLimits"
             text: root.open ? qsTr("Done") : qsTr("Edit limits")
             small: true
             variant: "quiet"

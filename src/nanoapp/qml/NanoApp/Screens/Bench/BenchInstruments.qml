@@ -70,7 +70,6 @@ ColumnLayout {
 
             required property var modelData
 
-            objectName: "instrumentCard"
             name: modelData.name
             tag: modelData.simulated ? qsTr("Simulated") : ""
             badge: BenchWords.inRunTag(root.inRun)

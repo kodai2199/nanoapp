@@ -28,6 +28,7 @@ AppRow {
     readonly property alias summaryMore: summaryMore
     readonly property alias keysLine: keysLine
     readonly property alias editLink: editLink
+    readonly property alias rowMenu: menu
 
     signal moveRequested(int by)
     signal removeRequested

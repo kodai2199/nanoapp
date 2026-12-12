@@ -342,20 +342,19 @@ class Unfit:
     ref: str
     name: str | Mapping[str, str]
     plugin: str
-    code: str  # "few-runs", "many-runs" or "column"
-    detail: tuple  # (the count,) or (the input column, its unit)
+    problem: Problem  # `few-runs`, `many-runs` (`count`) or `column` (`column`, `unit`)
 
 
-def _lack(decl: AnalysisSpec, fit: _Fit) -> tuple[str, tuple] | None:
-    """Why `decl` does not fit (the code and detail of `Unfit`), None when it does."""
+def _lack(decl: AnalysisSpec, fit: _Fit) -> Problem | None:
+    """Why `decl` does not fit (the `problem` of `Unfit`), None when it does."""
     runs = decl.runs
     if fit.count < runs.min:
-        return "few-runs", (runs.min,)
+        return Problem("few-runs", {"count": runs.min})
     if runs.max is not None and fit.count > runs.max:
-        return "many-runs", (runs.max,)
+        return Problem("many-runs", {"count": runs.max})
     for name, unit in runs.columns.items():
         if name not in runs.optional and not fit.by_base.get(_split(unit)[1]):
-            return "column", (name, unit)
+            return Problem("column", {"column": name, "unit": unit})
     return None
 
 
@@ -379,7 +378,7 @@ def unfit(
             lack = _lack(decl, fit)
             if lack is not None:
                 found.append(
-                    Unfit(f"{plugin.name}:{decl.entry}", decl.name, plugin.name, *lack)
+                    Unfit(f"{plugin.name}:{decl.entry}", decl.name, plugin.name, lack)
                 )
     found.sort(key=lambda u: (names.plain_text(u.name).casefold(), u.ref))
     return found

@@ -5,6 +5,7 @@ import pytest
 
 from nanoapp_core import experiments
 from tests.harness.entries import experiment_entry
+from nanoapp_sdk.problem import Problem
 
 CSV = b"0.0\n1.0\n"
 
@@ -110,7 +111,7 @@ def test_a_bad_file_name_is_refused(name):
     _, problems = experiments.check_parameters(
         entry(spec), {"f": file_value(name or "x.csv") | {"name": name}}
     )
-    assert problems == {"f": ("bad-name", (name,))}
+    assert problems == {"f": Problem("bad-name", {"name": name})}
 
 
 @pytest.mark.parametrize("name", ["v.csv", "console.csv", "com10.csv", "a b.csv"])

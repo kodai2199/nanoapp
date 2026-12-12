@@ -10,6 +10,7 @@ from nanoapp_sdk.tooling.manifest import RoleSpec
 
 from core_support import live as support
 from core_support.live import instrument, project
+from nanoapp_core.errors import Refused
 
 
 def test_empty_files_give_an_empty_usable_bench(make_rig):
@@ -139,9 +140,7 @@ def test_a_damaged_instruments_file_is_kept_and_the_bench_starts_empty(
     kept = tmp_path / "settings" / "instruments.toml.damaged"
     view = rig.view()
     assert view.instruments == () and view.next == "add-instrument"
-    assert [(p.code, p.detail) for p in view.problems] == [
-        ("damaged-instruments", (str(kept),))
-    ]
+    assert [p for p in view.problems] == [("damaged-instruments", (str(kept),))]
     assert kept.read_text(encoding="utf-8") == "[instruments.m1\nbroken"
     assert not path.exists()
     rig.live.add_instrument("m9", "file-source-meter", str(tmp_path / "m9"))  # usable
@@ -168,9 +167,7 @@ def test_a_damaged_bench_file_is_kept_and_the_project_starts_empty(make_rig, tmp
     ).open()
     view = rig.view()
     kept = tmp_path / "project" / "bench.toml.damaged"
-    assert [(p.code, p.detail) for p in view.problems] == [
-        ("damaged-bench", (str(kept),))
-    ]
+    assert [p for p in view.problems] == [("damaged-bench", (str(kept),))]
     assert kept.read_bytes() == b"\xff\xfe not text"
     assert all(r.channel is None for r in view.roles)
     rig.live.bind("gate", "m1:a")
@@ -182,7 +179,7 @@ def test_a_second_open_is_refused_and_a_closed_bench_refuses_actions(make_rig):
     with pytest.raises(RuntimeError):
         rig.live.open()
     assert rig.close() == ()
-    with pytest.raises(BenchRefused) as caught:
+    with pytest.raises(Refused) as caught:
         rig.live.zero()
     assert caught.value.code == "closed"
 

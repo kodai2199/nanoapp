@@ -54,7 +54,7 @@ def test_every_variant_of_an_entry_can_be_said(code: str) -> None:
     for language in LANGUAGES:
         for template in templates(entry, language).values():
             facts = {name: dummy(spec) for name, spec in fields_of(template)}
-            said = string.Formatter().vformat(template, (), facts)
+            said = problems._Said(language).vformat(template, (), facts)
             assert said and "{" not in said
 
 

@@ -105,7 +105,7 @@ def test_a_reclaimed_loan_that_took_a_kept_channel_cannot_take_it_again(
     assert loan.kept == {"m:a": (0.5, "V")}
     assert bench_.live.reclaim("owner died")
     assert [n.role for n in bench_.view().zero.not_safe] == ["gate"]
-    with pytest.raises(BenchRefused) as caught:
+    with pytest.raises(Refused) as caught:
         bench_.live.lend(["gate"])
     assert caught.value.code == "output-not-zero"
     assert not bench_.view().lent
@@ -119,7 +119,7 @@ def test_a_refused_start_that_left_a_kept_channel_unknown_is_not_taken_over(
     loan.give_back(None, not_safe_unknown=("m",))
     until(lambda: not bench_.view().lent, "the loan to end")
     assert [n.role for n in bench_.view().zero.not_safe] == ["gate"]
-    with pytest.raises(BenchRefused) as caught:
+    with pytest.raises(Refused) as caught:
         bench_.live.lend(["gate"])
     assert caught.value.code == "output-not-zero"
 
@@ -220,7 +220,7 @@ def test_zero_walks_to_the_kinds_own_zero(make_rig, tmp_path, monkeypatch):
 def test_an_unknown_role_or_binding_has_no_zero(make_rig):
     bench_ = lock_rig(make_rig)
     assert bench_.role("lockin").zero == 0.0
-    with pytest.raises(BenchRefused):
+    with pytest.raises(Refused):
         bench_.live._channels.zero_of("nothing")
     with pytest.raises(KeyError):
         bench_.live._channels.zero_of("nothing", "NoSuchKind")

@@ -78,7 +78,11 @@ class FakeControl:
 
     def check(self, request):
         if request.experiment not in PARAMETERS:
-            return {}, {}, (Problem("unknown-experiment", {"experiment": request.experiment}),)
+            return (
+                {},
+                {},
+                (Problem("unknown-experiment", {"experiment": request.experiment}),),
+            )
         entry = experiment_entry(*PARAMETERS[request.experiment])
         converted, problems = check_parameters(entry, request.values)
         return converted, problems, tuple(self.blockers)

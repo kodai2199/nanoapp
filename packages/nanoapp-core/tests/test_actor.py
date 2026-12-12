@@ -104,14 +104,14 @@ def test_a_refusal_is_raised_in_the_callers_thread(actors):
     actor = actors()
     with pytest.raises(Refused, match="Cannot pause: no run is active.") as caught:
         actor.ask(rs.PauseRequested())
-    assert caught.value.code == "no-run"
+    assert caught.value.problem.code == "no-run"
     start_a_run(actor)
     with pytest.raises(Refused, match="r1: cannot resume while running") as caught:
         actor.ask(rs.ResumeRequested())
-    assert caught.value.code == "wrong-state"
+    assert caught.value.problem.code == "wrong-state"
     with pytest.raises(Refused) as caught:
         actor.ask(rs.StartRequested())
-    assert caught.value.code == "run-active"
+    assert caught.value.problem.code == "run-active"
     assert actor.snapshot().slot.phase is Phase.RUNNING, "a refusal changes nothing"
 
 
@@ -131,7 +131,7 @@ def test_a_refusal_raised_from_other_threads_reaches_each_asker(actors):
         thread.start()
     for thread in threads:
         thread.join(WAIT)
-    assert len(errors) == 16 and {e.code for e in errors} == {"run-active"}
+    assert len(errors) == 16 and {e.problem.code for e in errors} == {"run-active"}
 
 
 def test_concurrent_stops_change_once(actors):
@@ -195,7 +195,7 @@ def test_close_joins_and_leaves_no_thread(actors):
     actor.send(rs.QAdd("late"))  # dropped, never raises
     with pytest.raises(Refused) as caught:
         actor.ask(rs.QAdd("late"))
-    assert caught.value.code == "closed"
+    assert caught.value.problem.code == "closed"
     assert actor.close(WAIT) is True  # twice is fine
 
 
@@ -300,7 +300,7 @@ def test_a_caller_whose_event_came_after_the_last_read_is_not_left_waiting(actor
     assert not actor.wait(Cond.FREED, WAIT)
     with pytest.raises(Refused) as caught:
         actor.ask(rs.StopRequested())
-    assert caught.value.code == "closed"
+    assert caught.value.problem.code == "closed"
     assert time.monotonic() - started < WAIT / 2
 
 

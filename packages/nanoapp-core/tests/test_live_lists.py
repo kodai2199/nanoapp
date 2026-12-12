@@ -15,6 +15,7 @@ from core_support import live
 from core_support.lend import until
 from core_support.live_kept import finish, keep_third, lock_rig
 from core_support.roles import LIMITS, lockin, lockin_plugins
+from nanoapp_core.errors import Refused
 
 
 def names(rig):
@@ -32,7 +33,7 @@ def saved(rig):
 
 
 def refused_with(code, call, *args):
-    with pytest.raises(BenchRefused) as caught:
+    with pytest.raises(Refused) as caught:
         call(*args)
     assert caught.value.code == code, caught.value
     return caught.value

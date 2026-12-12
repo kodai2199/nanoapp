@@ -758,11 +758,11 @@ class Walks:
             self._loans.check_lent_role(role)
             why = self.why_not_set(info)
             if why is not None:
-                raise Refused(*why)
+                raise Refused(why)
             try:
                 value = _typed(text)
             except _Invalid as error:
-                raise Refused(Problem("invalid", {"detail": error.args[0]})) from None
+                raise Refused(error.problem) from None
             limits = (self._channels.entry(role) or ProjectRole()).limits
             largest = _beyond(self._channels.kind_for(info.name), limits, value)
             if largest is not None:
@@ -828,21 +828,21 @@ class Walks:
         if self.walking(role):
             raise Refused(Problem("busy", {"name": role}))
 
-    def why_not_set(self, info: _RoleInfo) -> tuple[str, str] | None:
-        """Why the role cannot be set to a voltage now: a code and a detail, or None."""
+    def why_not_set(self, info: _RoleInfo) -> Problem | None:
+        """Why the role cannot be set to a voltage now, or None."""
         kind = self._channels.kind_for(info.name)
         if kind.setting is None:
-            return "no-setting", info.name
+            return Problem("no-setting", {"role": info.name})
         target = self._channels.target(info.name)
         if target is None or not target.usable:
-            return "not-bound", info.name
+            return Problem("not-bound", {"role": info.name})
         if self._zeroing.running or self._loans.paused:
-            return "busy", info.name
+            return Problem("busy", {"name": info.name})
         if self._connections.state_of(target.instrument) is not State.CONNECTED:
-            return "not-connected", target.instrument
+            return Problem("not-connected", {"instrument": target.instrument})
         limits, state = self._viewing.limits_state(info)
         if any(limit.error for limit in limits):
-            return "no-limits", info.name
+            return Problem("no-limits", {"role": info.name})
         if state in ("none", "incomplete") and not self._levels.is_accepted(info.name):
-            return "no-limits", info.name
+            return Problem("no-limits", {"role": info.name})
         return None

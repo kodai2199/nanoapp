@@ -504,7 +504,7 @@ class RunControl:
 
     def check(
         self, request: Request
-    ) -> tuple[Mapping[str, object], Mapping[str, tuple], tuple[Problem, ...]]:
+    ) -> tuple[Mapping[str, object], Mapping[str, Problem], tuple[Problem, ...]]:
         """`(converted values, parameter problems, blockers)`: the one check, the same
         `start` makes (and the form and, later, the queue)."""
         running = self._running_name()
@@ -619,7 +619,7 @@ class RunControl:
             try:
                 self._actor.ask(StartRequested(self._own_ending(), key=key))
             except Refused as error:
-                if error.code == "closed":
+                if error.problem == Problem("closed"):
                     raise RunRefused(
                         "The run control closed.", (Problem("project-closing"),)
                     ) from None
@@ -683,17 +683,11 @@ class RunControl:
         try:
             loan = self._live.lend(self._lend_names(entry, request))
         except Refused as error:
-            code = {"lent": "bench-busy", "busy": "bench-busy"}.get(
-                error.code, error.code
-            )
-            if code == "bench-busy" or error.detail in (None, ""):
-                detail = ()
-            elif isinstance(error.detail, (tuple, list)):
-                # kept (role, channel, value, unit), output-not-zero (role, value)
-                detail = tuple(error.detail)
-            else:
-                detail = (error.detail,)
-            blocker = Problem(code, detail)
+            if error.problem is None:
+                raise
+            blocker = error.problem
+            if blocker.code in ("lent", "busy"):
+                blocker = Problem("bench-busy")
             raise RunRefused(
                 f"The bench cannot lend the instruments: {error}", (blocker,)
             ) from None
@@ -1826,7 +1820,7 @@ class RunControl:
                 for b in blockers
                 if not (
                     b.code in ("list-too-short", "list-too-long")
-                    and b.detail[0] in request.roles
+                    and b.facts["role"] in request.roles
                 )
             )
         if running is None and any(b.code == "run-active" for b in blockers):
@@ -1840,7 +1834,7 @@ class RunControl:
         return converted, problems, blockers
 
 
-def _sentence(blockers: Iterable[Problem], problems: Mapping[str, tuple]) -> str:
+def _sentence(blockers: Iterable[Problem], problems: Mapping[str, Problem]) -> str:
     found = [item.code for item in blockers]
-    found += [f"{name}: {problem[0]}" for name, problem in problems.items()]
+    found += [f"{name}: {problem.code}" for name, problem in problems.items()]
     return "The run cannot start: " + "; ".join(found) + "."

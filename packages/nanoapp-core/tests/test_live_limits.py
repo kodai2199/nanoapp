@@ -10,6 +10,7 @@ from core_support.lend import refused
 from core_support.live import bench_on_m1, finished, volts, step_limits
 import tomllib
 from core_support.live import FULL
+from nanoapp_sdk.problem import Problem
 
 
 def slow(delay=4.0):
@@ -87,8 +88,8 @@ def test_a_larger_delay_counts_as_limits_incomplete_and_the_bench_is_not_ready(
     rig.connected("m1")
     gate = rig.role("gate")
     assert gate.limits_state == "incomplete" and not gate.accepted
-    reasons = [(r.code, r.detail) for r in rig.view().waiting]
-    assert ("limits-incomplete", "gate") in reasons
+    reasons = [r for r in rig.view().waiting]
+    assert Problem("limits-incomplete", {"role": "gate"}) in reasons
     assert not rig.view().ready
 
 
@@ -99,7 +100,7 @@ def test_a_larger_delay_cannot_be_accepted_away_and_the_role_cannot_be_set(
     rig.connected("m1")
     assert refused(rig.live.warn, "gate")[0] == "invalid"
     assert refused(rig.live.accept, "gate")[0] in ("not-warned", "invalid")
-    assert refused(rig.live.set, "gate", "1") == ("no-limits", "gate")
+    assert refused(rig.live.set, "gate", "1") == Problem("no-limits", {"role": "gate"})
     assert rig.role("gate").can_set is False
     assert rig.voltages("m1") == []
 
@@ -204,8 +205,12 @@ def test_the_maximum_voltage_itself_is_allowed_and_a_little_beyond_it_is_not(
     make_rig, tmp_path
 ):
     rig = bench_on_m1(make_rig, tmp_path, project(gate=("m1:a", step_limits(top=2.0))))
-    assert refused(rig.live.set, "gate", "2.0001") == ("beyond-limit", 2.0)
-    assert refused(rig.live.set, "gate", "-2.0001") == ("beyond-limit", 2.0)
+    assert refused(rig.live.set, "gate", "2.0001") == Problem(
+        "beyond-limit", {"value": 2.0}
+    )
+    assert refused(rig.live.set, "gate", "-2.0001") == Problem(
+        "beyond-limit", {"value": 2.0}
+    )
     rig.live.set("gate", "2")
     finished(rig)
     rig.live.set("gate", "-2")
@@ -219,7 +224,7 @@ def test_set_is_refused_with_incomplete_limits_until_they_are_accepted(
 ):
     rig = bench_on_m1(make_rig, tmp_path, project(gate=("m1:a", {"max_voltage": 5.0})))
     assert rig.role("gate").limits_state == "incomplete"
-    assert refused(rig.live.set, "gate", "1") == ("no-limits", "gate")
+    assert refused(rig.live.set, "gate", "1") == Problem("no-limits", {"role": "gate"})
     assert not rig.role("gate").can_set
     assert rig.role("gate").cannot_set_why == "no-limits"
     assert rig.voltages("m1") == []

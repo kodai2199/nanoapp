@@ -399,7 +399,7 @@ class Viewing:
                 SettingView(kind.setting[0], kind.setting[1]) if kind.setting else None
             ),
             can_set=why is None,
-            cannot_set_why=why[0] if why else None,
+            cannot_set_why=why.code if why else None,
             walk=walk,
             output=self._levels.out_of(info.name) if channel is not None else None,
             kind_methods=self._channels.bound_methods(info, target)

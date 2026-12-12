@@ -11,6 +11,7 @@ from nanoapp_core.errors import ProblemValueError, Refused
 
 from core_support import analyses as support
 from core_support.analyses import analysis_block as block, make_run, plugin_of
+from nanoapp_sdk.problem import Problem
 
 
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}
@@ -44,7 +45,9 @@ def test_a_run_still_recording_is_still_recording_with_its_name(tmp_path):
     live = support.record_of({"vg": "V"}, state="running", name="Live sweep")
     with pytest.raises(Refused, match="still being recorded") as info:
         analyses.offer_for([plugin], "ana", [live])
-    assert coded(info.value) == ("still-recording", {"run": "Live sweep"})
+    assert coded(info.value) == Problem(
+        "still-recording", {"run": {"run": "Live sweep"}}
+    )
 
 
 def test_a_run_going_when_the_inputs_are_read_says_the_same(tmp_path, project):
@@ -120,7 +123,9 @@ def test_a_column_that_holds_text(tmp_path, project):
     offer, _ = offer_of(tmp_path, {"x": "V"}, [run])
     with pytest.raises(ValueError) as info:
         analyses.prepare(offer, [run])
-    assert coded(info.value) == ("text-column", {"run": "r1", "column": "label"})
+    assert coded(info.value) == Problem(
+        "text-column", {"column": {"run": "r1", "column": "label"}}
+    )
 
 
 def test_a_run_whose_table_cannot_be_read_is_a_refusal_with_the_readers_words(
@@ -141,4 +146,4 @@ def test_table_numbers_codes_the_column_it_cannot_read(tmp_path, project):
     data = table.open_run(run).table()
     with pytest.raises(ValueError) as info:
         table.numbers(data, "gone")
-    assert coded(info.value) == ("no-column", {"column": "gone"})
+    assert coded(info.value) == Problem("no-column", {"column": {"column": "gone"}})

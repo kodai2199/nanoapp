@@ -187,9 +187,6 @@ it = "{instrument} ha rifiutato la misura: {said}"
 en = "Interrupted again and again while the run was being ended: the instruments may NOT be at their safe state"
 it = "Interrotta più volte mentre la misura veniva conclusa: gli strumenti potrebbero NON essere allo stato sicuro"
 
-[invalid]
-en = "That value cannot be used: {detail}"
-it = "Quel valore non si può usare: {detail}"
 
 [kept]
 by = "value"
@@ -290,8 +287,13 @@ en = "There is no plugin named {plugin}. Plugins found: {found:list}."
 it = "Non c’è nessun plugin chiamato {plugin}. Plugin trovati: {found:list}."
 
 [no-run]
-en = "No run is going"
-it = "Nessuna misura in corso"
+by = "action"
+[no-run.en]
+none = "No run is going"
+some = "Cannot {action}: no run is active."
+[no-run.it]
+none = "Nessuna misura in corso"
+some = "Impossibile {action}: nessuna misura in corso."
 
 [no-run-begun]
 en = "no run could be begun on the instrument"
@@ -345,6 +347,10 @@ it = "Non è stato modificato nulla: non è stato possibile scrivere il file ({d
 [not-this-kind]
 en = "That instrument cannot do this role."
 it = "Quello strumento non può svolgere questo ruolo."
+
+[no-setting]
+en = "{role} has nothing to set"
+it = "{role} non ha nulla da impostare"
 
 [not-warned]
 en = "Read the warning first."
@@ -576,3 +582,174 @@ it = "{plugin} non è per {system}: è per {systems:list}."
 [zeroing]
 en = "Outputs are going to zero. Try again in a moment."
 it = "Le uscite stanno andando a zero. Riprovare tra un momento."
+
+[invalid]
+by = "reason"
+[invalid.en]
+negative = "Zero or more."
+zero-step = "Above zero."
+not-finite = "A finite number is needed."
+too-large = "At most {max} s."
+other = "A number is needed."
+[invalid.it]
+negative = "Zero o più."
+zero-step = "Maggiore di zero."
+not-finite = "Serve un numero finito."
+too-large = "Al massimo {max} s."
+other = "Serve un numero."
+
+[above-max]
+by = "unit"
+[above-max.en]
+none = "at most {max}"
+some = "at most {max} {unit}"
+[above-max.it]
+none = "al massimo {max}"
+some = "al massimo {max} {unit}"
+
+[below-min]
+by = "unit"
+[below-min.en]
+none = "at least {min}"
+some = "at least {min} {unit}"
+[below-min.it]
+none = "almeno {min}"
+some = "almeno {min} {unit}"
+
+[bad-file-name]
+en = "the file name cannot be used"
+it = "il nome del file non può essere usato"
+
+[bad-range]
+en = "A range is three numbers, from:to:step, for example 0.1:0.5:0.1"
+it = "Un intervallo è fatto di tre numeri, da:a:passo, per esempio 0.1:0.5:0.1"
+
+[changed]
+en = "changed on disk: read it again"
+it = "cambiato sul disco: rileggerlo"
+
+[confirm-changed]
+en = "What it would run changed since it was queued"
+it = "Quello che verrebbe eseguito è cambiato da quando è in coda"
+
+[confirm-error]
+en = "The summary stopped with an error: {text}"
+it = "Il riepilogo si è fermato con un errore: {text}"
+
+[confirm-failed]
+en = "The summary could not be made: {detail}"
+it = "Non è stato possibile preparare il riepilogo: {detail}"
+
+[confirm-problem]
+en = "The summary was refused: {lines:lines}"
+it = "Il riepilogo è stato rifiutato: {lines:lines}"
+
+[empty]
+en = "enter a value"
+it = "inserire un valore"
+
+[error]
+en = "{detail}"
+it = "{detail}"
+
+[hidden]
+en = "Not a valid series"
+it = "Serie non valida"
+
+[missing-file]
+en = "choose a file"
+it = "scegliere un file"
+
+[missing-methods]
+en = "The instrument lacks what the experiment needs: {lacking:list}"
+it = "Allo strumento manca quanto serve all’esperimento: {lacking:list}"
+
+[not-a-choice]
+en = "choose one of the list"
+it = "scegliere uno della lista"
+
+[not-a-number]
+en = "not a number"
+it = "non è un numero"
+
+[not-an-integer]
+en = "a whole number"
+it = "un numero intero"
+
+[not-numeric]
+en = "{parameter} is not a number parameter"
+it = "{parameter} non è un parametro numerico"
+
+[not-picked]
+en = "Not a valid series"
+it = "Serie non valida"
+
+[series-above-max]
+by = "unit"
+[series-above-max.en]
+none = "{value} is above the highest value, {max}"
+some = "{value} {unit} is above the highest value, {max} {unit}"
+[series-above-max.it]
+none = "{value} è sopra il valore massimo, {max}"
+some = "{value} {unit} è sopra il valore massimo, {max} {unit}"
+
+[series-below-min]
+by = "unit"
+[series-below-min.en]
+none = "{value} is below the lowest value, {min}"
+some = "{value} {unit} is below the lowest value, {min} {unit}"
+[series-below-min.it]
+none = "{value} è sotto il valore minimo, {min}"
+some = "{value} {unit} è sotto il valore minimo, {min} {unit}"
+
+[series-empty]
+en = "Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)"
+it = "Scrivere un elenco (0.1, 0.2, 0.5) o un intervallo (0.1:0.5:0.1)"
+
+[series-not-a-choice]
+en = "{value} is not one of: {choices:list}"
+it = "{value} non è tra i valori ammessi: {choices:list}"
+
+[series-not-a-number]
+en = "“{value}” is not a number"
+it = "“{value}” non è un numero"
+
+[series-not-an-integer]
+en = "{value} is not a whole number"
+it = "{value} non è un numero intero"
+
+[series-unknown-parameter]
+en = "{parameter} is not a parameter of this experiment"
+it = "{parameter} non è un parametro di questo esperimento"
+
+[step-away]
+en = "The step goes away from the end of the range"
+it = "Il passo si allontana dalla fine dell’intervallo"
+
+[step-zero]
+en = "The step cannot be zero"
+it = "Il passo non può essere zero"
+
+[too-large]
+en = "larger than {max_kb} kB"
+it = "più grande di {max_kb} kB"
+
+[too-many]
+en = "That makes {count} runs: too many for one series"
+it = "Sono {count} misure: troppe per una sola serie"
+
+[unknown-parameter]
+en = "not a parameter of this experiment"
+it = "non è un parametro di questo esperimento"
+
+[unknown-setting]
+en = "Not a valid series"
+it = "Serie non valida"
+
+[wrong-suffix]
+en = "must be a {suffixes:or} file"
+it = "deve essere un file {suffixes:or}"
+
+[wrong-type]
+en = "not a valid value"
+it = "valore non valido"

@@ -10,6 +10,7 @@ import random
 
 from nanoapp_core import runstate as rs
 from nanoapp_core.runstate import Machine, RunResult, RunState, transition
+from nanoapp_sdk.problem import Problem
 
 TICKET = object()
 
@@ -80,7 +81,7 @@ def test_a_run_that_ended_badly_holds_the_queue_with_its_reason():
     for ending, held in [
         (result(RunState.STOPPED), ("stopped", ())),
         (result(RunState.FAILED), ("failed", ("The run failed.",))),
-        (result(safe=False), ("not-safe", ("smu: on",))),
+        (result(safe=False), Problem("not-safe", {"role": "smu: on"})),
     ]:
         machine, first, _ = step(filled(2), rs.QRun())
         machine, _, _ = step(machine, rs.EntryOutcome(first.item.id, "started"))
@@ -218,7 +219,7 @@ def test_an_unknown_entry_is_refused_not_ignored():
     machine = filled(1)
     for event in (rs.QRemove(99), rs.QMove(99, 1), rs.QTake(99), rs.QAddHold(99)):
         again, answer, _ = step(machine, event)
-        assert isinstance(answer, rs.Denied) and answer.code == "unknown-entry"
+        assert isinstance(answer, rs.Denied) and answer.problem.code == "unknown-entry"
         assert again.queue == machine.queue
 
 

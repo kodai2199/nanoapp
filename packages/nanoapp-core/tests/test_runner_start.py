@@ -31,6 +31,7 @@ from core_support.roles import REAL_PLUGINS, compose
 from pathlib import Path
 from nanoapp_core.record import RecordError
 from nanoapp_sdk.declare.params import file_name_problem
+from nanoapp_sdk.problem import Problem
 
 
 PULSES = "pulses:pulses:pulses"
@@ -555,4 +556,4 @@ def test_a_call_arriving_once_the_run_is_ending_is_refused(rig_for):
 def test_the_core_and_the_sdk_judge_a_file_name_alike(name):
     problem = file_name_problem(name)
     _, refusal = experiments._file({}, {"name": name, "data": b"x"})
-    assert (refusal == ("bad-name", (name,))) is (problem is not None)
+    assert (refusal == Problem("bad-name", {"name": name})) is (problem is not None)

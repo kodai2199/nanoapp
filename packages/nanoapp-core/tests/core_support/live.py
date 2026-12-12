@@ -304,7 +304,7 @@ class Changes:
                 states = [(i.name, i.state) for i in view.instruments]
                 assert left > 0, (
                     f"timed out waiting for {what}: {states} "
-                    f"waiting={[(r.code, r.detail) for r in view.waiting]} "
+                    f"waiting={[r for r in view.waiting]} "
                     f"problems={view.problems} zero={view.zero} paused={view.paused}"
                 )
                 self.cond.wait(min(left, 0.2))

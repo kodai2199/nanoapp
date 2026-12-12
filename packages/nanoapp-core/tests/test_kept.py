@@ -18,6 +18,7 @@ from core_support import filemeter
 from core_support.kept import exp
 from core_support.lend import BOTH, until
 from core_support.lend_run import two_rig
+from nanoapp_core.errors import Refused
 
 
 def kept_gate(make_rig, tmp_path, run, level=0.5):
@@ -62,7 +63,7 @@ def test_a_start_that_leaves_it_out_is_blocked_and_refused(make_rig, tmp_path, r
     for name in ("uses_gate", "keeps_gate"):
         codes = {b.code for b in blockers_of(bench.view(), name)}
         assert not codes & {"kept", "output-not-zero"}, name
-    with pytest.raises(BenchRefused) as caught:
+    with pytest.raises(Refused) as caught:
         bench.live.lend(["drain"])
     assert caught.value.code == "kept"
     assert caught.value.detail == ("gate", "m:a", 0.5, "V")

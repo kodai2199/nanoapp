@@ -9,13 +9,14 @@ from nanoapp_core import environments
 from core_support import live as support
 from core_support.live import FULL, instrument, project
 from core_support.lend import refused
+from nanoapp_sdk.problem import Problem
 
 
 BOTH = {"gate": ("m1:a", FULL), "drain": ("m1:b", FULL)}
 
 
 def codes(view):
-    return [(r.code, r.detail) for r in view.waiting]
+    return [r for r in view.waiting]
 
 
 def test_no_driver_plugin_at_all(make_rig):
@@ -57,7 +58,7 @@ def test_connecting_then_ready(make_rig, tmp_path, monkeypatch):
     view = rig.wait_until(lambda v: v.instruments[0].state == "preparing")
     assert seen.wait(support.WAIT)
     assert view.next == "" and not view.ready
-    assert ("connecting", "m1") in codes(view)
+    assert Problem("connecting", {"instrument": "m1"}) in codes(view)
     gate.set()
     view = rig.connected("m1")
     assert view.ready and view.next == "" and view.waiting == ()
@@ -71,7 +72,7 @@ def test_an_instrument_that_cannot_be_reached_asks_for_connect(make_rig, tmp_pat
     ).open()
     view = rig.wait_until(lambda v: v.instruments[0].state == "not reachable")
     assert view.next == "connect" and not view.ready
-    assert codes(view) == [("not-connected", "m1")]
+    assert codes(view) == [Problem("not-connected", {"instrument": "m1"})]
 
 
 def test_a_worker_that_dies_is_not_responding_and_connect_brings_it_back(
@@ -97,9 +98,9 @@ def test_no_limits_waits_and_names_the_role(make_rig, tmp_path):
     ).open()
     view = rig.connected("m1")
     assert not view.ready and view.next == ""
-    assert codes(view) == [("no-limits", "gate")]
+    assert codes(view) == [Problem("no-limits", {"role": "gate"})]
     rig.live.set_limit("gate", "max_voltage", "5")
-    assert codes(rig.view()) == [("limits-incomplete", "gate")]
+    assert codes(rig.view()) == [Problem("limits-incomplete", {"role": "gate"})]
     rig.live.set_limit("gate", "max_step", "1")
     rig.live.set_limit("gate", "step_delay", "0")
     assert rig.view().ready and rig.view().waiting == ()
@@ -171,7 +172,7 @@ def test_accept_is_refused_before_ten_seconds_and_allowed_at_ten(make_rig, tmp_p
     rig.connected("m1")
     rig.now = 100.0
     rig.live.warn("gate")
-    assert refused(rig.live.accept, "gate") == ("too-early", 10.0)
+    assert refused(rig.live.accept, "gate") == Problem("too-early", {"seconds": 10.0})
     rig.now = 109.99
     code, left = refused(rig.live.accept, "gate")
     assert code == "too-early" and left == pytest.approx(0.01)
@@ -187,7 +188,7 @@ def test_accept_without_a_warning_is_refused_and_warn_needs_missing_limits(
 ):
     rig = two_roles(make_rig, tmp_path)
     assert refused(rig.live.accept, "gate") == ("not-warned", "gate")
-    assert refused(rig.live.warn, "drain") == ("limits-set", "drain")
+    assert refused(rig.live.warn, "drain") == Problem("limits-set", {"role": "drain"})
     assert refused(rig.live.warn, "nothing")[0] == "not-found"
     assert refused(rig.live.accept, "nothing")[0] == "not-found"
     rig.live.warn("gate")

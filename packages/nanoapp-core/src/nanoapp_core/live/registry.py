@@ -98,13 +98,12 @@ class Registry:
 
     def lookup(
         self, driver: str
-    ) -> tuple[PluginEntry | None, Plugin | None, plugins.Coded | None]:
-        """The entry and plugin a driver text names, else why not: a plain reason with its code
-        and facts (`plugins.Problem`)."""
+    ) -> tuple[PluginEntry | None, Plugin | None, Problem | None]:
+        """The entry and plugin a driver text names, else why not: a `Problem`."""
         try:
             entry = plugins.resolve(self._plugins, driver, "driver")
         except PluginNotFound as error:
-            return None, None, plugins.Problem(str(error), error.code, **error.facts)
+            return None, None, error.problem
         plugin = next(p for p in self._plugins if p.name == entry.plugin)
         return entry, plugin, plugins.wrong_system(plugin, plugins.current_system())
 

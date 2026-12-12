@@ -17,6 +17,7 @@ from core_support.lend_run import back_to_normal, end_driver_killed, two_rig
 from core_support.live import WAIT
 from core_support.runner import SLOW, exp, linux_only
 from core_support.loans import NOT_SAFE, notice, tell
+from nanoapp_sdk.problem import Problem
 
 
 pytestmark = pytest.mark.usefixtures("short_waits")
@@ -69,9 +70,9 @@ def test_lend_is_refused_busy_while_a_disconnect_is_queued(
     rig.live.disconnect("m")
     assert entered.wait(WAIT)
     assert rig.instrument_view("m").state == "connected"  # the op has not run yet
-    with pytest.raises(BenchRefused) as caught:
+    with pytest.raises(Refused) as caught:
         rig.live.lend(BOTH)
-    assert (caught.value.code, caught.value.detail) == ("busy", "m")
+    assert caught.value == Problem("busy", {"name": "m"})
     assert not rig.view().lent and not rig.view().paused
     release.set()
     rig.wait_until(lambda v: rig.instrument_view("m").state != "connected")
@@ -85,9 +86,9 @@ def test_lend_is_refused_busy_while_a_replace_or_a_connect_is_queued(
     entered, release = blocking(monkeypatch, rig, "_replace_op")
     rig.live.rename_instrument("m", "m2")
     assert entered.wait(WAIT)
-    with pytest.raises(BenchRefused) as caught:
+    with pytest.raises(Refused) as caught:
         rig.live.lend(BOTH)
-    assert (caught.value.code, caught.value.detail) == ("busy", "m2")
+    assert caught.value == Problem("busy", {"name": "m2"})
     release.set()
     until(lambda: rig.live._walks.agents["m2"].ops == 0, "the replace to end")
     rig.connected("m2")
@@ -124,7 +125,7 @@ def test_the_check_and_the_loan_are_one_step_under_the_lock(
     def racer():
         try:
             rig.live.disconnect("m")
-        except BenchRefused as error:
+        except Refused as error:
             seen.append(error.code)
 
     def lend(self, loan):
@@ -310,7 +311,7 @@ def test_reclaim_while_the_lend_still_waits_ends_that_lend(
     finally:
         release.set()
         thread.join(WAIT)
-    assert len(caught) == 1 and isinstance(caught[0], BenchRefused)
+    assert len(caught) == 1 and isinstance(caught[0], Refused)
     assert str(caught[0]) == "busy: reclaimed"  # at once, not after its timeout
     assert not rig.view().lent and rig.live.instruments._listeners == []
 
@@ -760,7 +761,7 @@ def test_a_close_meeting_a_give_back_in_the_middle_is_refused_then_goes_through(
     thread = threading.Thread(target=loan.give_back, args=(None,))
     thread.start()
     assert seam.inside.wait(WAIT)
-    with pytest.raises(BenchRefused) as caught:
+    with pytest.raises(Refused) as caught:
         rig.live.close(timeout=30.0)  # the ending is half done: the loan is still out
     assert caught.value.code == "in-run"
     seam.release.set()

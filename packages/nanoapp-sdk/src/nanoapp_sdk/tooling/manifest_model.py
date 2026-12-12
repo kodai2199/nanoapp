@@ -15,6 +15,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from nanoapp_sdk.problem import Problem
+
 __all__ = [
     "AnalysisSpec",
     "ChannelSpec",
@@ -23,7 +25,6 @@ __all__ = [
     "ExperimentSpec",
     "KindSpec",
     "ManifestError",
-    "Mismatch",
     "RoleSpec",
     "RunsSpec",
     "spec_from_data",
@@ -211,14 +212,6 @@ class KindSpec:
 
 
 @dataclass(frozen=True)
-class Mismatch:
-    """Why a channel does not play a role: `code`, and `detail` (what the code names)."""
-
-    code: str  # "unknown-channel" | "wrong-kind" | "missing-methods"
-    detail: tuple[str, ...]
-
-
-@dataclass(frozen=True)
 class ChannelSpec:
     """A channel of a driver and the kinds it plays."""
 
@@ -254,8 +247,10 @@ class DriverSpec:
 
     def plays(
         self, channel: str | None, kind: str, methods: Iterable[str]
-    ) -> Mismatch | None:
-        """None when `channel` plays `kind` with every one of `methods`, else why not.
+    ) -> Problem | None:
+        """None when `channel` plays `kind` with every one of `methods`, else why not: a
+        `Problem` (`wrong-kind`: `kinds`, `unknown-channel`: `channels`, `missing-methods`:
+        `lacking`).
 
         No channel means the whole instrument: it plays a kind some channel does (or,
         when the driver has no channels, when the driver has the kind).
@@ -263,18 +258,20 @@ class DriverSpec:
         spec = self.kind_named(kind)
         every = tuple(k.name for k in self.kinds)
         if spec is None:
-            return Mismatch("wrong-kind", every)
+            return Problem("wrong-kind", {"kinds": list(every)})
         if channel is not None:
             played = self.channel_kinds(channel)
             if played is None:
-                return Mismatch("unknown-channel", tuple(c.name for c in self.channels))
+                return Problem(
+                    "unknown-channel", {"channels": [c.name for c in self.channels]}
+                )
             if kind not in played:
-                return Mismatch("wrong-kind", played)
+                return Problem("wrong-kind", {"kinds": list(played)})
         elif self.channels and not any(kind in c.kinds for c in self.channels):
-            return Mismatch("wrong-kind", every)
+            return Problem("wrong-kind", {"kinds": list(every)})
         lacking = tuple(m for m in methods if m not in spec.methods)
         if lacking and (spec.methods or spec != KindSpec(kind)):
-            return Mismatch("missing-methods", lacking)
+            return Problem("missing-methods", {"lacking": list(lacking)})
         return None
 
     @classmethod

@@ -283,7 +283,11 @@ class Levels:
             limits, state = self._viewing.limits_state(info)
             for limit in limits:
                 if limit.error:  # no way round a value the bench refuses
-                    raise Refused("invalid", (limit.error, _MAX_STEP_DELAY))
+                    raise Refused(
+                        Problem(
+                            "invalid", {"reason": limit.error, "max": _MAX_STEP_DELAY}
+                        )
+                    )
             if state in ("set", "not-needed"):
                 raise Refused(Problem("limits-set", {"role": role}))
             if role in self._accepted:
@@ -300,7 +304,7 @@ class Levels:
             self._walks.check_still(role)
             started = self._warned.get(role)
             if started is None:
-                raise Refused("not-warned", role)
+                raise Refused(Problem("not-warned", {"role": role}))
             if self._viewing.limits_state(info)[1] in ("set", "not-needed"):
                 self._warned.pop(role, None)
                 raise Refused(Problem("limits-set", {"role": role}))

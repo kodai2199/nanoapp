@@ -374,9 +374,14 @@ def test_the_run_command_refuses_them_as_one_error_line(tmp_path, monkeypatch, c
 
 
 def test_a_kept_channel_reads_plainly_in_a_reason():
-    kept = Problem("kept", {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"})
+    kept = Problem(
+        "kept", {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"}
+    )
     assert runqueue._blocker_text(kept) == "kept:gate:m:a at 0.5 V"
-    assert runqueue._blocker_text(Problem("not-safe", {"role": "g", "channel": "a"})) == "not-safe:g:a"
+    assert (
+        runqueue._blocker_text(Problem("not-safe", {"role": "g", "channel": "a"}))
+        == "not-safe:g:a"
+    )
 
 
 # F4: a list item bound to an instrument this PC lacks

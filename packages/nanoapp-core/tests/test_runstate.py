@@ -7,6 +7,7 @@ involved. The pairs of (phase, event) of the whole model are in `test_runstate_t
 from __future__ import annotations
 
 import pytest
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.runstate import (
     FINAL,
     BodyEnded,
@@ -180,7 +181,7 @@ def test_transition_table(state, action):
     if expected == RAISES:
         denied = call(m, action)
         assert isinstance(denied, Denied)
-        assert denied.code == "wrong-state"
+        assert denied.problem.code == "wrong-state"
         assert denied.text.startswith("r1: cannot ")
         assert denied.text.endswith(f" while {state.value}")
         assert m.state is state
@@ -207,7 +208,9 @@ def test_first_change_is_starting_at_once():
 
 def test_illegal_transition_message():
     m, _ = make()
-    assert m.pause() == Denied("wrong-state", "r1: cannot pause while starting")
+    assert m.pause() == Denied(
+        Problem("wrong-state", {"run": "r1", "action": "pause", "state": "starting"})
+    )
 
 
 def test_stop_sets_stop_requested():

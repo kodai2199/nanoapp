@@ -12,6 +12,7 @@ from nanoapp_core import environments, plugins, search
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.search import Search, drivers
 from nanoapp_core.worker import WorkerProcess
+from nanoapp_sdk.problem import Problem
 
 HERE = Path(__file__).resolve().parent
 PLUGINS = HERE / "search_plugins"
@@ -209,7 +210,9 @@ def test_a_good_driver_reports_while_a_sleeping_one_is_still_running(run):
     assert got.searched[key("Pair")].outcome == "found"
     assert got.search.wait(WAIT)
     sleeper = got.searched[key("Sleeper")]
-    assert (sleeper.outcome, sleeper.driver_name) == ("timeout", "Sleeping finder")
+    assert (sleeper.outcome, sleeper.driver_name) == Problem(
+        "timeout", {"seconds": "Sleeping finder"}
+    )
     assert "no answer within 5 s" in sleeper.detail
     assert got.done == 1
     assert not any(alive(pid) for pid in got.pids)  # the sleeper was killed

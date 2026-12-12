@@ -359,18 +359,19 @@ _WHOLE = re.compile(r"[+-]?[0-9]+")
 
 def check_parameters(
     entry: PluginEntry, values: Mapping[str, object]
-) -> tuple[dict[str, object], dict[str, tuple]]:
+) -> tuple[dict[str, object], dict[str, Problem]]:
     """Convert and check what a form holds: `(converted, problems)`.
 
     `converted` has every parameter without a problem, as `Runner.start` must be given
     it (float for a float, int for an int, bool, str; a parameter left out is its declared
-    default). `problems` is `name -> (code, detail)`, `{}` when all is good: `empty`,
-    `not-a-number` (text that is no number, or a number that is not finite),
-    `not-an-integer`, `below-min` (min, unit), `above-max` (max, unit), `not-a-choice`
-    (choices), `wrong-type` (type wanted), `unknown-parameter`, and for a file (`{"name",
-    "data", "sha256"}`, see `_file`) `missing-file`, `bad-name` (the name: reserved, a forbidden character, a trailing
-    dot or space), `wrong-suffix` (suffixes), `too-large` (max
-    kB) and `changed` (the sha256 no longer matches the data). Text in a number field is
+    default). `problems` is `name -> Problem`, `{}` when all is good: `empty`,
+    `not-a-number` (the text is no number, or the number is not finite),
+    `not-an-integer`, `below-min` (`min`, `unit`), `above-max` (`max`, `unit`),
+    `not-a-choice` (`choices`), `wrong-type` (`type`: what was wanted),
+    `unknown-parameter`, and for a file (`{"name", "data", "sha256"}`, see `_file`)
+    `missing-file`, `bad-file-name` (`name`: reserved, a forbidden character, a trailing
+    dot or space), `wrong-suffix` (`suffixes`), `too-large` (`max_kb`) and `changed`
+    (the sha256 no longer matches the data). Text in a number field is
     read by `numtext.parse_number`; an int takes "3" but not "3.0", and a whole float
     (3.0, not text) is taken as 3. A parameter hidden by its `when` is neither checked nor
     required, as in the SDK. `problems == {}` exactly when the SDK's `check_values`
@@ -381,17 +382,17 @@ def check_parameters(
 
 def check_parameter_specs(
     parameters: Iterable[Mapping], values: Mapping[str, object]
-) -> tuple[dict[str, object], dict[str, tuple]]:
+) -> tuple[dict[str, object], dict[str, Problem]]:
     """`check_parameters` for parameter declarations that belong to no entry (a role's
     settings)."""
     specs = list(parameters)
     names = {spec["name"] for spec in specs}
-    problems: dict[str, tuple] = {
-        str(key): ("unknown-parameter", ()) for key in values if key not in names
+    problems: dict[str, Problem] = {
+        str(key): Problem("unknown-parameter") for key in values if key not in names
     }
     converted: dict[str, object] = {}
     by_name = {spec["name"]: spec for spec in specs}
-    seen: dict[str, tuple[bool, object, tuple | None]] = {}
+    seen: dict[str, tuple[bool, object, Problem | None]] = {}
 
     def resolve(spec: Mapping, trail: tuple = ()):
         """`(shown, value, problem)`; a parameter its `when` hides is not checked."""
@@ -407,7 +408,7 @@ def check_parameter_specs(
                 return seen[name]
         if name not in values:
             if spec["type"] == "file":  # a file has no default: one must be chosen
-                seen[name] = (True, None, ("missing-file", ()))
+                seen[name] = (True, None, Problem("missing-file"))
             else:
                 seen[name] = (True, spec["default"], None)
         else:
@@ -437,7 +438,7 @@ def _matches(value: object, values: Iterable) -> bool:
     return any(family(item) == family(value) and item == value for item in values)
 
 
-def _convert(spec: Mapping, value: object) -> tuple[object, tuple | None]:
+def _convert(spec: Mapping, value: object) -> tuple[object, Problem | None]:
     kind = spec["type"]
     if kind == "file":
         return _file(spec, value)
@@ -448,48 +449,48 @@ def _convert(spec: Mapping, value: object) -> tuple[object, tuple | None]:
         unit = spec.get("unit") or ""
         low, high = spec.get("min"), spec.get("max")
         if low is not None and value < low:
-            return None, ("below-min", (low, unit))
+            return None, Problem("below-min", {"min": low, "unit": unit})
         if high is not None and value > high:
-            return None, ("above-max", (high, unit))
+            return None, Problem("above-max", {"max": high, "unit": unit})
     elif kind == "bool":
         if not isinstance(value, bool):
-            return None, ("wrong-type", (kind,))
+            return None, Problem("wrong-type", {"type": kind})
     elif not isinstance(value, str):
-        return None, ("wrong-type", (kind,))
+        return None, Problem("wrong-type", {"type": kind})
     choices = spec.get("choices")
     if choices is not None and value not in choices:
-        return None, ("not-a-choice", (tuple(choices),))
+        return None, Problem("not-a-choice", {"choices": list(choices)})
     try:
         check_value(dict(spec), value)
     except ParameterError as error:  # something the SDK knows and this does not
-        return None, ("wrong-type", (str(error),))
+        return None, Problem("wrong-type", {"type": str(error)})
     return value, None
 
 
-def _file(spec: Mapping, value: object) -> tuple[object, tuple | None]:
+def _file(spec: Mapping, value: object) -> tuple[object, Problem | None]:
     """A file parameter's value `{"name", "data", "sha256"}` (a `path` may come with it
     and is ignored): the converted value carries `data` as base64 text, as the worker takes it."""
     if value is None:
-        return None, ("missing-file", ())
+        return None, Problem("missing-file")
     if (
         not isinstance(value, Mapping)
         or not isinstance(value.get("name"), str)
         or not isinstance(value.get("data"), (bytes, bytearray))
     ):
-        return None, ("wrong-type", ("file",))
+        return None, Problem("wrong-type", {"type": "file"})
     name, data = value["name"], bytes(value["data"])
     if file_name_problem(name) is not None:
-        return None, ("bad-name", (name,))
+        return None, Problem("bad-file-name", {"name": name})
     suffixes = tuple(spec.get("suffixes") or ())
     if suffixes and not name.lower().endswith(tuple(s.lower() for s in suffixes)):
-        return None, ("wrong-suffix", suffixes)
+        return None, Problem("wrong-suffix", {"suffixes": list(suffixes)})
     limit = min(int(spec.get("max_kb", _FILE_KB)), _FILE_CEILING_KB)
     if len(data) > limit * 1024:
-        return None, ("too-large", (limit,))
+        return None, Problem("too-large", {"max_kb": limit})
     given = value.get("sha256")
     digest = hashlib.sha256(data).hexdigest()
     if given is not None and (not isinstance(given, str) or given.lower() != digest):
-        return None, ("changed", ())
+        return None, Problem("changed")
     return {
         "name": name,
         "data": base64.b64encode(data).decode("ascii"),
@@ -497,30 +498,30 @@ def _file(spec: Mapping, value: object) -> tuple[object, tuple | None]:
     }, None
 
 
-def _as_number(kind: str, value: object) -> tuple[object, tuple | None]:
+def _as_number(kind: str, value: object) -> tuple[object, Problem | None]:
     if isinstance(value, str):
         text = value.strip()
         if not text:
-            return None, ("empty", ())
+            return None, Problem("empty")
         number = parse_number(text)
         if number is None:
-            return None, ("not-a-number", ())
+            return None, Problem("not-a-number")
         if kind == "int":
             if not _WHOLE.fullmatch(text):
-                return None, ("not-an-integer", ())
+                return None, Problem("not-an-integer")
             return int(text), None
         return number, None
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None, ("wrong-type", (kind,))
+        return None, Problem("wrong-type", {"type": kind})
     if isinstance(value, float) and not math.isfinite(value):
-        return None, ("not-a-number", ())
+        return None, Problem("not-a-number")
     if kind == "int":
         if isinstance(value, float):
             if value != int(value):
-                return None, ("not-an-integer", ())
+                return None, Problem("not-an-integer")
             return int(value), None
         return value, None
     try:
         return float(value), None
     except OverflowError:  # an int too large for a float
-        return None, ("not-a-number", ())
+        return None, Problem("not-a-number")

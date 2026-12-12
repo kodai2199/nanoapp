@@ -156,12 +156,12 @@ def test_plays_outcomes():
     assert unknown.code == "unknown-channel"
     wrong = spec.plays("b", "LockIn", [])
     assert wrong.code == "wrong-kind"
-    assert wrong.detail == ("SourceMeter",)
+    assert wrong.facts["kinds"] == ["SourceMeter"]
     nothing = spec.plays(None, "Raw", [])
     assert nothing.code == "wrong-kind"
     missing = spec.plays("a", "LockIn", ["measure_x", "set_phase", "level"])
     assert missing.code == "missing-methods"
-    assert missing.detail == ("set_phase", "level")
+    assert missing.facts["lacking"] == ["set_phase", "level"]
 
 
 def test_plays_with_per_channel_kinds_and_no_channel():

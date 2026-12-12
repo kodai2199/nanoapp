@@ -369,7 +369,9 @@ def test_a_missing_generated_part_is_a_coded_problem(tmp_path: Path) -> None:
     assert found.problem.code == "not-generated"
     assert found.problem.facts["folder"] == str(folder)
     assert found.problem.facts["ref"] == "demo_mod:demo"
-    assert "python -m nanoapp_sdk sync" in sentence(found.problem)  # the English text stays
+    assert "python -m nanoapp_sdk sync" in sentence(
+        found.problem
+    )  # the English text stays
 
 
 def test_a_second_folder_of_the_same_plugin_is_a_coded_problem(tmp_path: Path) -> None:
@@ -420,7 +422,10 @@ def test_resolving_a_missing_kind_or_ambiguous_entry_has_codes(tmp_path: Path) -
     found = make_set(tmp_path)
     with pytest.raises(PluginNotFound) as caught:
         resolve(found, "exp", "driver")
-    assert (caught.value.problem.code, caught.value.problem.facts["kind"]) == ("no-entry", "driver")
+    assert (caught.value.problem.code, caught.value.problem.facts["kind"]) == (
+        "no-entry",
+        "driver",
+    )
     with pytest.raises(PluginNotFound) as caught:
         resolve(found, "many", "experiment")
     assert caught.value.problem.code == "many-entries"

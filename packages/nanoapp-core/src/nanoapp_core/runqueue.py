@@ -192,17 +192,18 @@ class RunQueue:
 
     def series_values(
         self, request: Request, parameter: str, text: str
-    ) -> tuple[tuple[float | int, ...], tuple | None]:
+    ) -> tuple[tuple[float | int, ...], Problem | None]:
         """`(values, problem)` of a series over one numeric parameter. `text` is a
         list ("0,1; 0,2" with ";" when there is one, else ","), or a range
         `from:to:step` (to included when the steps land on it). Problem is
-        `(code, detail)`: unknown-experiment, unknown-parameter, not-numeric, empty,
-        not-a-number (item), bad-range, step-zero, step-away, too-many (count),
-        not-an-integer (value), below-min / above-max / not-a-choice (value, bound,
-        unit); values are still returned for the last four."""
+        a `Problem`: unknown-experiment, series-unknown-parameter, not-numeric,
+        series-empty, series-not-a-number (`value`), bad-range, step-zero, step-away,
+        too-many (`count`), series-not-an-integer (`value`), series-below-min /
+        series-above-max / series-not-a-choice (`value`, the bound, `unit`);
+        values are still returned for the last four."""
         found = self._spec_of(request.experiment)
         if found is None:
-            return (), ("unknown-experiment", (request.experiment,))
+            return (), Problem("unknown-experiment", {"experiment": request.experiment})
         if _SETTING.match(parameter):
             spec, problem = self._setting_spec(request, parameter)
             if problem is not None:
@@ -210,12 +211,12 @@ class RunQueue:
         else:
             spec = next((p for p in found[1] if p["name"] == parameter), None)
             if spec is None:
-                return (), ("unknown-parameter", (parameter,))
+                return (), Problem("series-unknown-parameter", {"parameter": parameter})
             if _hidden(found[1], request.values, parameter):
-                return (), ("hidden", (parameter,))
+                return (), Problem("hidden", {"parameter": parameter})
         kind = spec["type"]
         if kind not in ("int", "float"):
-            return (), ("not-numeric", (parameter,))
+            return (), Problem("not-numeric", {"parameter": parameter})
         values, problem = _read_series(text)
         if problem is not None:
             return (), problem
@@ -236,12 +237,12 @@ class RunQueue:
         values, problem = self.series_values(request, parameter, text)
         if problem is not None:
             raise RunRefused(
-                f"The series cannot be added: {parameter}: {problem[0]}.",
+                f"The series cannot be added: {parameter}: {problem.code}.",
                 problems={parameter: problem},
             )
         if not values:
             raise RunRefused(
-                "The series is empty.", problems={parameter: ("empty", ())}
+                "The series is empty.", problems={parameter: Problem("series-empty")}
             )
         requests = [_series_request(request, parameter, value) for value in values]
         for i, (value, each) in enumerate(zip(values, requests)):
@@ -300,7 +301,7 @@ class RunQueue:
         except Exception as error:
             raise _unconfirmed(
                 f"it could not be made ({error})",
-                {"": ("confirm-failed", (str(error),))},
+                {"": Problem("confirm-failed", {"detail": str(error)})},
             ) from error
         try:  # an answer that is not a ConfirmResult is a refusal, not a crash
             failure = getattr(answer, "error", None)
@@ -308,20 +309,19 @@ class RunQueue:
                 kind, text = failure.get("type", ""), failure.get("message", "")
                 raise _unconfirmed(
                     f"it could not be made ({kind}: {text})",
-                    {"": ("confirm-error", (kind, text))},
+                    {"": Problem("confirm-error", {"kind": kind, "text": text})},
                 )
-            found: dict[str, tuple] = {}
+            said: dict[str, list[str]] = {}
             for item in getattr(answer, "problems", None) or ():
-                at = item.get("field") or ""
-                found[at] = (
-                    "confirm-problem",
-                    (*found.get(at, ("", ()))[1], _said(item)),
-                )
-            if found:
+                said.setdefault(item.get("field") or "", []).append(_said(item))
+            if said:
                 raise _unconfirmed(
                     "it reports: "
-                    + "; ".join(t for _, (_, texts) in found.items() for t in texts),
-                    found,
+                    + "; ".join(t for lines in said.values() for t in lines),
+                    {
+                        at: Problem("confirm-problem", {"lines": lines})
+                        for at, lines in said.items()
+                    },
                 )
             return tuple(answer.lines)
         except RunRefused:
@@ -329,12 +329,16 @@ class RunQueue:
         except Exception as error:
             raise _unconfirmed(
                 f"it could not be made (the answer is malformed: {error})",
-                {"": ("confirm-error", ("malformed", str(error)))},
+                {
+                    "": Problem(
+                        "confirm-error", {"kind": "malformed", "text": str(error)}
+                    )
+                },
             ) from error
 
     def _setting_spec(
         self, request: Request, target: str
-    ) -> tuple[Mapping | None, tuple | None]:
+    ) -> tuple[Mapping | None, Problem | None]:
         """`(spec, problem)` of a pick's setting named `role[i].setting`: unknown-setting,
         not-picked, hidden (its `when` does not hold in the request as it stands)."""
         role, index, setting = _SETTING.match(target).groups()
@@ -347,16 +351,16 @@ class RunQueue:
         if decl is not None and (decl.shape == "list") == (index is not None):
             spec = next((s for s in decl.settings if s["name"] == setting), None)
         if spec is None:
-            return None, ("unknown-setting", (target,))
+            return None, Problem("unknown-setting", {"target": target})
         pick = _pick_of(request, role, index)
         if pick is None:
-            return None, ("not-picked", (target.partition(".")[0],))
+            return None, Problem("not-picked", {"target": target.partition(".")[0]})
         try:
             shown, _ = _check_each(decl.settings, dict(pick.settings))
         except Exception:
             shown = {setting: None}
         if setting not in shown:
-            return None, ("hidden", (target,))
+            return None, Problem("hidden", {"parameter": target})
         return spec, None
 
     def add_hold(self, before: int) -> QueueEntry:
@@ -512,7 +516,7 @@ class RunQueue:
             ) as error:  # an interrupt: the queue holds, then it goes on
                 raised = error
                 sentence = f"{type(error).__name__}: {error}"
-                outcome = "refused", ((), {"": ("error", (sentence,))})
+                outcome = "refused", ((), {"": Problem("error", {"detail": sentence})})
             if isinstance(outcome, str):
                 event = EntryOutcome(item.id, outcome)
             else:
@@ -546,7 +550,12 @@ class RunQueue:
                 if lines != request.confirmation:
                     return _refusal(
                         (),
-                        {"": ("confirm-changed", (request.confirmation, lines))},
+                        {
+                            "": Problem(
+                                "confirm-changed",
+                                {"shown": request.confirmation, "now": lines},
+                            )
+                        },
                     )
             queue = self._actor.snapshot().queue
             if queue.dropped:
@@ -564,17 +573,14 @@ class RunQueue:
             return _refusal(error.blockers, error.problems)
         except Refused as error:
             if (
-                error.code
-            ):  # the runner's own refusal: its code and facts, the sentence last
-                return "refused", (
-                    (),
-                    {"": ("start-refused", (error.code, error.detail, str(error)))},
-                )
+                error.problem is not None
+            ):  # the runner's own refusal: its code and facts
+                return "refused", ((), {"": error.problem})
             sentence = f"{type(error).__name__}: {error}"
-            return "refused", ((), {"": ("error", (sentence,))})
+            return "refused", ((), {"": Problem("error", {"detail": sentence})})
         except Exception as error:
             sentence = f"{type(error).__name__}: {error}"
-            return "refused", ((), {"": ("error", (sentence,))})
+            return "refused", ((), {"": Problem("error", {"detail": sentence})})
 
     # helpers
 
@@ -640,10 +646,10 @@ class RunQueue:
 # reading and checking a series
 
 
-def _read_series(text: str) -> tuple[list[float], tuple | None]:
+def _read_series(text: str) -> tuple[list[float], Problem | None]:
     text = str(text).strip()
     if not text:
-        return [], ("empty", ())
+        return [], Problem("series-empty")
     if ":" in text:
         return _read_range(text)
     items = [x.strip() for x in text.split(";" if ";" in text else ",")]
@@ -651,34 +657,34 @@ def _read_series(text: str) -> tuple[list[float], tuple | None]:
     for item in items:
         number = parse_number(item) if item else None
         if number is None:
-            return [], ("not-a-number", (item,))
+            return [], Problem("series-not-a-number", {"value": item})
         values.append(number)
     if len(values) > MAX_SERIES:
-        return [], ("too-many", (len(values),))
+        return [], Problem("too-many", {"count": len(values)})
     return values, None
 
 
-def _read_range(text: str) -> tuple[list[float], tuple | None]:
+def _read_range(text: str) -> tuple[list[float], Problem | None]:
     parts = [x.strip() for x in text.split(":")]
     if len(parts) != 3:
-        return [], ("bad-range", (text,))
+        return [], Problem("bad-range", {"text": text})
     numbers = []
     for part in parts:
         number = parse_number(part)
         if number is None:
-            return [], ("not-a-number", (part,))
+            return [], Problem("series-not-a-number", {"value": part})
         numbers.append(number)
     start, stop, step = numbers
     if step == 0:
-        return [], ("step-zero", ())
+        return [], Problem("step-zero")
     steps = (stop - start) / step
     if steps < 0:
-        return [], ("step-away", ())
+        return [], Problem("step-away")
     if steps > 10 * MAX_SERIES:  # no need to count them: far too many
-        return [], ("too-many", (int(min(steps, 1e15)) + 1,))
+        return [], Problem("too-many", {"count": int(min(steps, 1e15)) + 1})
     count = math.floor(steps + _LAND * max(1.0, steps)) + 1
     if count > MAX_SERIES:
-        return [], ("too-many", (count,))
+        return [], Problem("too-many", {"count": count})
     return [_round(start + i * step) for i in range(count)], None
 
 
@@ -686,7 +692,7 @@ def _round(value: float) -> float:
     return float(f"{value:.12g}") + 0.0
 
 
-def _fit(values: list[float], spec: Mapping) -> tuple[tuple, tuple | None]:
+def _fit(values: list[float], spec: Mapping) -> tuple[tuple, Problem | None]:
     """The values as the parameter's type, and the first problem with its bounds."""
     whole = spec["type"] == "int"
     unit = spec.get("unit") or ""
@@ -695,17 +701,24 @@ def _fit(values: list[float], spec: Mapping) -> tuple[tuple, tuple | None]:
     problem = None
     for value in values:
         if whole and value != int(value):
-            return (), ("not-an-integer", (value,))
+            return (), Problem("series-not-an-integer", {"value": value})
         number = int(value) if whole else value
         fitted.append(number)
         if problem is not None:
             continue
         if low is not None and number < low:
-            problem = ("below-min", (number, low, unit))
+            problem = Problem(
+                "series-below-min", {"value": number, "min": low, "unit": unit}
+            )
         elif high is not None and number > high:
-            problem = ("above-max", (number, high, unit))
+            problem = Problem(
+                "series-above-max", {"value": number, "max": high, "unit": unit}
+            )
         elif choices is not None and number not in choices:
-            problem = ("not-a-choice", (number, tuple(choices), unit))
+            problem = Problem(
+                "series-not-a-choice",
+                {"value": number, "choices": list(choices), "unit": unit},
+            )
     return tuple(fitted), problem
 
 
@@ -834,7 +847,7 @@ def _said(problem: Mapping) -> str:
     return str(message)
 
 
-def _unconfirmed(why: str, problems: Mapping[str, tuple]) -> RunRefused:
+def _unconfirmed(why: str, problems: Mapping[str, Problem]) -> RunRefused:
     return RunRefused(
         f"The run cannot be added: the summary before it {why}.", problems=problems
     )
@@ -842,17 +855,20 @@ def _unconfirmed(why: str, problems: Mapping[str, tuple]) -> RunRefused:
 
 def _blocker_text(blocker: Problem) -> str:
     """`code:detail...`; a kept channel reads `kept:role:channel at value unit`."""
-    if blocker.code == "kept" and len(blocker.detail) == 4:
-        role, channel, value, unit = blocker.detail
-        return f"kept:{role}:{channel} at {value} {unit or ''}".rstrip()
-    return ":".join([blocker.code, *(str(x) for x in blocker.detail)])
+    if blocker.code == "kept" and "value" in blocker.facts:
+        facts = blocker.facts
+        return (
+            f"kept:{facts['role']}:{facts['channel']} at {facts['value']} "
+            f"{facts['unit'] or ''}"
+        ).rstrip()
+    return ":".join([blocker.code, *(str(x) for x in blocker.facts.values())])
 
 
 def _codes(
-    blockers: tuple[Problem, ...] | list[Problem], problems: Mapping[str, tuple]
+    blockers: tuple[Problem, ...] | list[Problem], problems: Mapping[str, Problem]
 ) -> list[str]:
     found = [_blocker_text(b) for b in blockers]
-    found += [f"{name}:{problem[0]}" for name, problem in problems.items()]
+    found += [f"{name}:{problem.code}" for name, problem in problems.items()]
     return found
 
 

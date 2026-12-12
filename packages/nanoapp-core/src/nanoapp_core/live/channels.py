@@ -653,21 +653,12 @@ class Channels:
                 raise Refused(Problem("not-found", {"name": limit}))
             value = None
             if text is not None and not isinstance(text, str):
-                raise Refused(Problem("invalid", {"detail": "not-a-number"}))
+                raise Refused(Problem("invalid", {"reason": "not-a-number"}))
             if text is not None and text.strip():
                 try:
                     value = _parse_limit(limit, text)
                 except _Invalid as error:
-                    raise Refused(
-                        Problem(
-                            "invalid",
-                            {
-                                "detail": error.args[0]
-                                if len(error.args) == 1
-                                else error.args
-                            },
-                        )
-                    ) from None
+                    raise Refused(error.problem) from None
             self._walks.check_still(role)
             out = self._levels.out_of(role)
             if value is None and self._levels.away(role):

@@ -25,6 +25,7 @@ from core_support.lend_run import two_rig
 from core_support.live import WAIT
 from core_support.runcontrol_rig import Bundle, FakeAwake, long_run, tagged
 from core_support.runner import exp
+from nanoapp_sdk.problem import Problem
 
 
 QUICK = {"stop": 1.0, "step": 0.5}
@@ -270,9 +271,9 @@ def test_an_entry_the_core_refuses_at_its_turn_holds_the_queue_and_stays_first(
     assert [e.id for e in view.entries] == [second.id]
     assert view.entries[0].request == second.request
     blockers, problems = view.held[1]
-    assert blockers and all(isinstance(b, Blocker) for b in blockers)
-    assert any(b.code in ("limits-incomplete", "no-limits") for b in blockers)
-    assert any(drain in b.detail for b in blockers) and not problems
+    assert blockers and all(isinstance(b, Problem) for b in blockers)
+    assert any(b.code in ("no-limits", "limits-incomplete") for b in blockers)
+    assert any(drain in b.facts.values() for b in blockers) and not problems
     assert len(r.b.spy.loans) == 1
     # still refused: the same hold again, the entry still first
     r.proceed()
@@ -314,7 +315,7 @@ def test_a_bench_that_is_not_safe_holds_the_queue_and_nothing_starts(
     view = r.held("not-safe")
     blockers, problems = view.held[1]
     assert "not-safe" in [b.code for b in blockers] and not problems
-    assert any("drain" in b.detail for b in blockers if b.code == "not-safe")
+    assert any("drain" in b.facts.values() for b in blockers if b.code == "not-safe")
     assert [e.id for e in view.entries] == [second.id] and len(r.b.spy.loans) == 1
     # outputs brought to zero and confirmed: Continue goes on
     until(lambda: not bench.view().lent, "the bench to be free")

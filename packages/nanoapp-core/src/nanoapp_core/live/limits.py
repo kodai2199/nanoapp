@@ -4,6 +4,7 @@ import math
 import re
 from collections.abc import Mapping
 
+from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.tooling.manifest import KindSpec
 
 from nanoapp_core import numtext
@@ -13,7 +14,13 @@ _MAX_STEP_DELAY = 60.0  # seconds: the one limit with an upper bound
 
 
 class _Invalid(ValueError):
-    """Text that is not an acceptable number; `args[0]` is the reason code."""
+    """Text that is not an acceptable number; `problem` says why: `invalid` with the
+    `reason` (`not-a-number`, `not-finite`, `negative`, `zero-step`, `too-large`)
+    and, for `too-large`, the `max`."""
+
+    def __init__(self, reason: str, **facts: float) -> None:
+        super().__init__(reason)
+        self.problem = Problem("invalid", {"reason": reason, **facts})
 
 
 def _typed(text: object) -> float:
@@ -40,7 +47,7 @@ def _parse_limit(name: str, text: str) -> float:
     if name == "max_step" and value == 0:
         raise _Invalid("zero-step")
     if name == "step_delay" and value > _MAX_STEP_DELAY:
-        raise _Invalid("too-large", _MAX_STEP_DELAY)
+        raise _Invalid("too-large", max=_MAX_STEP_DELAY)
     return value
 
 

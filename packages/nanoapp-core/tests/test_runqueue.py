@@ -55,7 +55,10 @@ def test_a_parameter_problem_refuses_the_add_and_adds_nothing(made):
 
 
 def test_what_the_bench_lacks_does_not_refuse_an_add(fake, made):
-    fake.blockers = (Problem("no-limits", {"role": "gate"}), Problem("not-safe", {"role": "a", "channel": "b"}))
+    fake.blockers = (
+        Problem("no-limits", {"role": "gate"}),
+        Problem("not-safe", {"role": "a", "channel": "b"}),
+    )
     queue = made()
     queue.add(sweep())
     assert len(queue.view().entries) == 1
@@ -487,13 +490,22 @@ def test_a_refusal_at_the_turn_keeps_the_entry_first_and_proceed_tries_again(
     queue.run()
     fake.blockers = (Problem("no-limits", {"role": "gate"}),)
     fake.end()
-    assert queue.view().held == ("refused", ((Problem("no-limits", {"role": "gate"}),), {}))
+    assert queue.view().held == (
+        "refused",
+        ((Problem("no-limits", {"role": "gate"}),), {}),
+    )
     assert [e.id for e in queue.view().entries] == [second.id]
     queue.proceed()
-    assert queue.view().held == ("refused", ((Problem("no-limits", {"role": "gate"}),), {}))
+    assert queue.view().held == (
+        "refused",
+        ((Problem("no-limits", {"role": "gate"}),), {}),
+    )
     fake.blockers = (Problem("not-safe", {"role": "a", "channel": "b"}),)
     queue.proceed()
-    assert queue.view().held == ("not-safe", ((Problem("not-safe", {"role": "a", "channel": "b"}),), {}))
+    assert queue.view().held == (
+        "not-safe",
+        ((Problem("not-safe", {"role": "a", "channel": "b"}),), {}),
+    )
     fake.blockers = ()
     queue.proceed()
     assert len(fake.started) == 2 and queue.view().on and queue.view().held is None
@@ -577,7 +589,9 @@ def test_a_stop_in_the_gap_holds_the_queue_as_stopped_and_the_next_run_never_sta
     assert queue.stop() is False  # off: nothing to hold
     queue.add(sweep())
     queue.add(sweep(vds="0.2"))
-    fake.blockers = (Problem("run-active", {"experiment": "Sweep"}),)  # the last run is still ending
+    fake.blockers = (
+        Problem("run-active", {"experiment": "Sweep"}),
+    )  # the last run is still ending
     queue.run()
     assert queue.view().on and fake.started == []
     assert queue.stop() is True
@@ -836,7 +850,9 @@ def test_the_series_over_a_parameter_still_works_as_before(fake, made):
 
 
 def test_a_kept_channel_holds_the_queue_with_its_blocker(control, queue):
-    kept = Problem("kept", {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"})
+    kept = Problem(
+        "kept", {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"}
+    )
     control.blockers = (kept,)
     queue.add(request("fixed"))
     queue.run()

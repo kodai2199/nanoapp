@@ -22,6 +22,7 @@ from nanoapp_sdk.transport.protocol import RemoteError
 from nanoapp_sdk.tooling.manifest import RoleSpec
 
 from nanoapp_core import environments, experiments, plugins
+from nanoapp_core.problems import sentence
 from nanoapp_core.worker import (
     WorkerDied,
     WorkerProcess,
@@ -371,21 +372,6 @@ class ConfirmResult:
     request: object | None = None
 
 
-def _sentence(code: str, detail: tuple) -> str:
-    """One plain sentence for a parameter problem code (the bridges may say it better)."""
-    if code == "wrong-suffix":
-        return f"the file must be {' or '.join(map(str, detail))}"
-    if code == "too-large":
-        return f"the file is too large (at most {detail[0]} kB)"
-    if code == "changed":
-        return "the file changed since it was read"
-    if code == "missing-file":
-        return "a file is needed"
-    return code.replace("-", " ") + (
-        f": {', '.join(map(str, detail))}" if detail else ""
-    )
-
-
 @dataclass
 class _Held:
     worker: WorkerProcess
@@ -553,11 +539,11 @@ class FormCheck:
         parameters = [
             {
                 "field": name,
-                "message": _sentence(code, detail),
-                "code": code,
-                "detail": detail,
+                "message": sentence(problem),
+                "code": problem.code,
+                "facts": dict(problem.facts),
             }
-            for name, (code, detail) in found.items()
+            for name, problem in found.items()
         ]
         roles = getattr(request, "roles", None)
         decls = entry.spec.roles

@@ -1061,9 +1061,14 @@ class Runner:
             driver_entry = plugins.resolve(self.plugins, driver, "driver")
         except PluginNotFound as exc:
             raise Refused(
-                f"The role '{name}' points at instrument {instrument}: {exc}",
-                "role-driver",
-                (name, instrument, exc.code or "plugin-unusable", dict(exc.facts)),
+                Problem(
+                    "role-driver",
+                    {
+                        "role": name,
+                        "instrument": instrument,
+                        "cause": exc.problem.to_json(),
+                    },
+                )
             ) from None
         self._warn(driver_entry.plugin, warned)
         offer = driver_entry.spec
@@ -1077,7 +1082,7 @@ class Runner:
                             "role": name,
                             "channel": channel,
                             "instrument": instrument,
-                            "channels": list(miss.detail),
+                            "channels": miss.facts["channels"],
                         },
                     )
                 )
@@ -1089,14 +1094,14 @@ class Runner:
                             "role": name,
                             "kind": kind,
                             "bound": kind,
-                            "lacking": list(miss.detail),
+                            "lacking": miss.facts["lacking"],
                         },
                     )
                 )
             raise Refused(
                 Problem(
                     "wrong-kind",
-                    {"role": name, "kind": kind, "bound": list(miss.detail)},
+                    {"role": name, "kind": kind, "bound": miss.facts["kinds"]},
                 )
             )
 

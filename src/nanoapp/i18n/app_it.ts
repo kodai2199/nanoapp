@@ -1490,8 +1490,8 @@
         <translation>Dettagli (facoltativi)</translation>
     </message>
     <message>
-        <source>in this project, named with your parameters</source>
-        <translation>in questo progetto, con un nome ricavato dai parametri</translation>
+        <source>in this project, named with your parameters when the run starts</source>
+        <translation>in questo progetto, con un nome ricavato dai parametri quando parte la misura</translation>
     </message>
     <message>
         <source>Notes stay editable</source>

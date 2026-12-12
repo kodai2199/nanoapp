@@ -25,6 +25,12 @@ AppCard {
     property bool locked: false
     property bool saved: false
     readonly property alias notesField: notesArea
+    readonly property alias runName: nameLabel
+    readonly property alias runSample: sampleLabel
+    readonly property alias runFolder: folderLabel
+    readonly property alias notesSaved: savedLabel
+    readonly property alias nameField: nameField
+    readonly property alias sampleField: sampleField
     signal nameEdited(string text)
     signal sampleEdited(string text)
     signal notesCommitted(string text)
@@ -100,6 +106,7 @@ AppCard {
                 role: "muted"
             }
             AppLabel {
+                id: nameLabel
                 objectName: "runName"
                 visible: !root.editable
                 text: root.name !== "" ? root.name : qsTr("No name")
@@ -108,6 +115,7 @@ AppCard {
                 Layout.minimumWidth: 0
             }
             AppTextField {
+                id: nameField
                 objectName: "runNameField"
                 visible: root.editable
                 enabled: !root.locked
@@ -129,7 +137,7 @@ AppCard {
                 role: "muted"
             }
             AppLabel {
-                objectName: "runSample"
+                id: sampleLabel
                 visible: !root.editable
                 text: root.sample !== "" ? root.sample : qsTr("No sample")
                 elide: Text.ElideRight
@@ -137,6 +145,7 @@ AppCard {
                 Layout.minimumWidth: 0
             }
             AppTextField {
+                id: sampleField
                 objectName: "runSampleField"
                 visible: root.editable
                 enabled: !root.locked
@@ -163,7 +172,7 @@ AppCard {
         Layout.minimumWidth: 0
     }
     AppLabel {
-        objectName: "notesSaved"
+        id: savedLabel
         visible: root.saved
         text: qsTr("Saved")
         role: "muted"
@@ -178,6 +187,7 @@ AppCard {
             role: "muted"
         }
         AppLabel {
+            id: folderLabel
             objectName: "runFolder"
             text: root.folderName
             font.features: Theme.tabularDigits

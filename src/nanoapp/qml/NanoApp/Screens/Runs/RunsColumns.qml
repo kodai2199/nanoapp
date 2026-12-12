@@ -91,7 +91,6 @@ Item {
 
     RowLayout {
         id: heads
-        objectName: "runsColumns"
         anchors.fill: parent
     spacing: probe.columnGap
         Layout.fillWidth: true

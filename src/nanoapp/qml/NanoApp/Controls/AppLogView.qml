@@ -127,6 +127,7 @@ Item {
         model: shown
         delegate: Rectangle {
             id: line
+            readonly property alias bodyLabel: body
 
             required property var model
             required property int index

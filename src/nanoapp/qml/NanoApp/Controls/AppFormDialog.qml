@@ -14,6 +14,8 @@ AppDialog {
     property string error
     // objectName of the error line; empty: no line, the fields show `error` themselves.
     property string errorName
+    readonly property alias errorLabel: errorLabel
+    readonly property alias submitButton: submitButton
     property string cancelText
     property string cancelName
     property string submitText
@@ -38,6 +40,7 @@ AppDialog {
             Keys.onEnterPressed: root.submit()
         },
         AppLabel {
+            id: errorLabel
             objectName: root.errorName
             visible: root.errorName !== "" && root.error !== ""
             text: root.error
@@ -56,6 +59,7 @@ AppDialog {
             onClicked: root.close()
         },
         AppButton {
+            id: submitButton
             objectName: root.submitName
             text: root.submitText
             variant: "accent"

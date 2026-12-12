@@ -39,6 +39,14 @@ AppCard {
     default property alias resultActions: result.actions
     // the plot that shows: the line plot, or the map of a `kind: "map"` entry
     readonly property Item plotItem: isMap ? mapPlot : plot
+    readonly property alias runResult: result
+    readonly property alias runPlot: plot
+    readonly property alias plotChooser: chooser
+    readonly property alias logSwitch: logSwitch
+    readonly property alias detailsButton: detailsButton
+    readonly property alias copyDetailsButton: copyDetailsButton
+    readonly property alias detailsBlock: detailsBlock
+    readonly property alias detailsText: detailsText
     readonly property var chosen: plots[Math.min(currentPlot, plots.length - 1)] ?? null
     readonly property bool isMap: chosen !== null && chosen.kind === "map"
     signal copyDetails
@@ -230,6 +238,7 @@ AppCard {
         Layout.minimumWidth: 0
 
         AppButton {
+            id: detailsButton
             objectName: "detailsButton"
             visible: root.details !== ""
             text: qsTr("Details")
@@ -237,6 +246,7 @@ AppCard {
             onClicked: root.detailsOpen = !root.detailsOpen
         }
         AppButton {
+            id: copyDetailsButton
             objectName: "copyDetailsButton"
             visible: root.details !== ""
             text: qsTr("Copy details")
@@ -270,6 +280,7 @@ AppCard {
         }
     }
     Rectangle {
+        id: detailsBlock
         objectName: "detailsBlock"
         visible: root.detailsOpen && root.details !== ""
         implicitHeight: (factList.visible ? factList.implicitHeight : detailsText.implicitHeight) + Theme.space3 * 2

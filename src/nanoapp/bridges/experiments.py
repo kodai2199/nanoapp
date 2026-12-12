@@ -34,7 +34,7 @@ from nanoapp.bridges.base import (
 )
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.finder import fold
+from nanoapp.bridges.finder import fold_words
 from nanoapp.bridges.runs.wording import _choice_label, _labelled, _value_and_unit
 from nanoapp.bridges.shell import Shell
 
@@ -180,16 +180,13 @@ def _last_map(
     return {"values": shown, "sample": str(last["sample"])}
 
 
-def _words(text: str, split: re.Pattern[str] = _BLANKS) -> list[str]:
-    """The words of `text`, case and accents ignored."""
-    return [word for word in split.split(fold(text)) if word]
-
-
 def _haystack(offer: Mapping[str, Any]) -> list[str]:
     """The words a filter looks in: the name's, the plugin's and, for a damaged plugin, the file's."""
-    words = _words(str(offer["name"])) + _words(str(offer["plugin"]), _PLUGIN_WORDS)
+    words = fold_words(str(offer["name"]), _BLANKS) + fold_words(
+        str(offer["plugin"]), _PLUGIN_WORDS
+    )
     if offer["file"]:
-        words += _words(Path(offer["file"]).name, _PLUGIN_WORDS)
+        words += fold_words(Path(offer["file"]).name, _PLUGIN_WORDS)
     return words
 
 
@@ -306,7 +303,7 @@ class Experiments(Bridge):
 
     def _apply_filter(self) -> None:
         """Keep the offers in which every word of the filter starts a word."""
-        words = _words(self._filter)
+        words = fold_words(self._filter, _BLANKS)
         if words:
             shown = [
                 offer

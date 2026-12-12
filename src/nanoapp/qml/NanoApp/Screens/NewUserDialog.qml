@@ -23,7 +23,6 @@ AppFormDialog {
 
     AppTextField {
         id: nameField
-        objectName: "newUserName"
         field.objectName: "newUserNameInput"
         field.maximumLength: 80
         label: qsTr("Name")

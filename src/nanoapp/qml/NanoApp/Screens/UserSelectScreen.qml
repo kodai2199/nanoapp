@@ -170,7 +170,6 @@ FocusScope {
     // While the transition plays the screen takes every key and click.
     Item {
         id: shield
-        objectName: "userSelectShield"
         Keys.onPressed: event => event.accepted = true
     }
     MouseArea {
@@ -201,7 +200,6 @@ FocusScope {
         }
 
         AppMessage {
-            objectName: "userFolderWarning"
             visible: Settings.problem !== ""
             tone: "warning"
             text: Messages.folderProblem(Settings.problem)
@@ -212,7 +210,6 @@ FocusScope {
             Layout.bottomMargin: Theme.space3
         }
         AppMessage {
-            objectName: "userMessage"
             visible: root.message !== ""
             tone: "error"
             text: root.message

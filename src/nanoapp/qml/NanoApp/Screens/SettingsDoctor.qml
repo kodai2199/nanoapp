@@ -50,7 +50,6 @@ ColumnLayout {
         }
 
         AppBusy {
-            objectName: "doctorBusy"
             visible: Doctor.busy
             running: Doctor.busy
             size: Theme.iconMedium
@@ -102,7 +101,6 @@ ColumnLayout {
     }
 
     AppLabel {
-        objectName: "doctorWaiting"
         visible: Doctor.checks.length === 0 && Doctor.busy
         text: qsTr("Checking…")
         role: "detail"
@@ -133,7 +131,6 @@ ColumnLayout {
                 Accessible.name: [words.title, stateWord, words.text].join(", ")
 
                 Icon {
-                    objectName: "doctorMark"
                     name: SettingsWords.checkIcon(line.modelData.state)
                     size: Theme.iconSmall
                     color: line.modelData.state === "ok" ? Theme.success

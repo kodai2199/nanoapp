@@ -152,32 +152,6 @@ class Thinner:
         return [p[1] for p in found], [p[2] for p in found]
 
 
-def thin(
-    xs: list[float],
-    ys: list[float],
-    columns: int,
-    lo: float | None = None,
-    hi: float | None = None,
-) -> tuple[list[float], list[float]]:
-    """The smallest and the largest y of each pixel column, in order; about 2 points a column.
-
-    The range defaults to that of the finite x. Few points come back as they are.
-    """
-    if lo is None or hi is None:
-        finite = [x for x in xs if math.isfinite(x)]
-        if not finite:
-            return [], []
-        lo, hi = min(finite), max(finite)
-    if len(xs) <= 2 * columns:
-        keep = [(x, y) for x, y in zip(xs, ys) if math.isfinite(x) and math.isfinite(y)]
-        if len(keep) == len(xs):
-            return list(xs), list(ys)
-        return [p[0] for p in keep], [p[1] for p in keep]
-    thinner = Thinner(lo, hi, columns)
-    thinner.extend(xs, ys)
-    return thinner.points()
-
-
 # --- ticks -----------------------------------------------------------------------------------------
 
 

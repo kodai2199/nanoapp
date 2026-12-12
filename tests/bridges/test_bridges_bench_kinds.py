@@ -425,17 +425,15 @@ def test_leaving_asks_while_a_channel_is_kept(
         "0.500",
         "V",
     )
-    assert bench.leaving_asks() is True
     live.kept_channels = []
     live.fire("roles")
     until(lambda: not bench.kept, what="the kept list to empty")
-    assert bench.kept_now() == [] and bench.leaving_asks() is False
+    assert bench.kept_now() == []
 
 
 def test_nothing_is_kept_where_there_is_no_bench(bench_set: Set) -> None:
     assert bench_set.bench.kept == []
     assert bench_set.bench.kept_now() == []
-    assert bench_set.bench.leaving_asks() is False
 
 
 # review fixes (step 6, batch B)

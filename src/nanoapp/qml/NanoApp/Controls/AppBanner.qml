@@ -37,7 +37,6 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
         }
         AppLabel {
-            objectName: "bannerText"
             text: root.text
             wrap: true
             color: Theme.dangerFillText

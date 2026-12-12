@@ -36,14 +36,6 @@ AppChannelCard {
     readonly property alias readingsRow: readingsRow
     readonly property BenchLimitField firstLimit: limitRow.count > 0 ? limitRow.itemAt(0) as BenchLimitField : null
     // The channel has nothing to set (a lock-in's reading): its readings are named and scaled, and there is no Set row.
-    // A limit typed and not yet handed to the bench: the Confirm limits button shows.
-    readonly property bool limitsPending: {
-        for (let i = 0; i < limitRow.count; i++) {
-            if ((limitRow.itemAt(i) as BenchLimitField)?.pending)
-                return true
-        }
-        return false
-    }
     readonly property bool readOnly: entry.cannotSetWhy === "no-setting"
     // The role asks to be set without limits (the screen opens its warning).
     signal warnRequested(string role)
@@ -76,8 +68,7 @@ AppChannelCard {
     // The controls that take the focus, in Tab order.
     function stops(): var {
         const found = [choice.field]
-        for (let i = 0; i < limitRow.count; i++)
-            found.push((limitRow.itemAt(i) as BenchLimitField).field)
+        found.push(...limitRow.stops())
         found.push(warnButton, setField.field, setButton)
         return found
     }
@@ -86,11 +77,6 @@ AppChannelCard {
     function focusFirst(): void {
         const first = root.firstLimit ? root.firstLimit.field : setField.field
         first.forceActiveFocus(Qt.TabFocusReason)
-    }
-
-    function limitAt(index: int): var {
-        // A field outlives its limit for a moment when the role changes: it reads blank, never undefined.
-        return root.entry.limits[index] ?? BenchWords.blankLimit
     }
 
     // Set to: nothing typed, nothing asked. Once the walk has started the field is empty (the quiet line says
@@ -214,51 +200,16 @@ AppChannelCard {
         spacing: Theme.space2
         Layout.fillWidth: true
 
-        Repeater {
+        BenchLimitFields {
             id: limitRow
-            model: root ? root.entry.limits.length : 0
-
-            BenchLimitField {
-                id: field
-                required property int index
-                // `root` is null while the card is torn down and the delegate is still told to update: the
-                // delegate reads the card once here, and every binding below reads this.
-                readonly property var shown: root ? root.limitAt(index) : BenchWords.blankLimit
-                readonly property var owner: root ? root.entry : null
-                objectName: "limitField"
-                enabled: !root.locked
-                // A third each, whatever the label; a label that does not fit elides.
-                Layout.preferredWidth: 1
-                Layout.minimumWidth: 0
-                role: field.owner ? field.owner.name : ""
-                limit: field.shown.name
-                label: BenchWords.limitLabel(field.shown.name, field.shown.label)
-                unit: field.shown.unit
-                saved: field.shown.text
-                good: field.shown.good
-                fromFile: field.shown.fromFile
-                code: field.shown.error
-                detail: field.shown.error !== "" && field.owner ? Bench.errorDetail(field.owner.name, field.shown.name) : ""
-                warn: field.shown.text === "" && !!field.owner && !field.owner.accepted
-            }
+            entry: root.entry
+            locked: root.locked
         }
     }
-    AppButton {
+    BenchConfirmLimits {
         id: confirmLimits
-        objectName: "confirmLimits"
-        // Leaving a field or Enter confirms it too; the button says so to a mouse. It takes no focus, so the
-        // field keeps it and is sent once, by the click.
-        focusPolicy: Qt.NoFocus
-        visible: root.limitsPending
-        enabled: !root.locked
-        text: qsTr("Confirm limits")
-        variant: "accent"
-        small: true
-        Layout.fillWidth: false
-        onClicked: {
-            for (let i = 0; i < limitRow.count; i++)
-                (limitRow.itemAt(i) as BenchLimitField).send()
-        }
+        fields: limitRow
+        locked: root.locked
     }
     AppLabel {
         id: limitsCaption
@@ -268,17 +219,11 @@ AppChannelCard {
         wrap: true
         Layout.fillWidth: true
     }
-    AppButton {
+    BenchWarnButton {
         id: warnButton
-        objectName: "warnButton"
-        enabled: !root.locked
-        visible: root.entry.missingCode === "" && !root.entry.accepted
-            && (root.entry.limitsState === "none" || root.entry.limitsState === "incomplete")
-        text: qsTr("Work without limits…")
-        tone: "warning"
-        small: true
-        Layout.fillWidth: false
-        onClicked: root.warnRequested(root.entry.name)
+        entry: root.entry
+        locked: root.locked
+        onWarnRequested: role => root.warnRequested(role)
     }
     Item {
         Layout.fillHeight: true

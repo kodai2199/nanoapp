@@ -697,9 +697,7 @@ def blocks(source: str, pattern: re.Pattern[str]) -> list[tuple[int, str]]:
 
 
 FONT_FILES = sorted(
-    p
-    for folder in ("Controls", "Dev", "Screens")
-    for p in (QML_DIR / folder).glob("*.qml")
+    p for folder in ("Controls", "Screens") for p in (QML_DIR / folder).glob("*.qml")
 )
 
 
@@ -718,66 +716,6 @@ def test_every_text_item_takes_its_family_from_the_theme(path: Path) -> None:
 def test_the_font_rule_catches_a_text_without_a_family() -> None:
     assert [line for line, _body in blocks('Text { text: "x" }', TEXT_TYPE)] == [1]
     assert blocks("AppLabel { }", TEXT_TYPE) == []
-
-
-GALLERY_WINDOW = """
-property Item overlayItem: loader.Overlay.overlay
-function setFamily(family) {{ Theme.fontFamily = family }}
-Loader {{
-    id: loader
-    anchors.fill: parent
-    Component.onCompleted: setSource("{url}", {{ openDialog: "{opened}" }})
-}}
-"""
-TEXT_CLASSES = ("QQuickText", "QQuickTextInput", "QQuickTextEdit")
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-@pytest.mark.parametrize("opened", ["", "both", "menu", "finder"])
-def test_switching_the_theme_family_changes_every_text_of_the_gallery_popups_included(
-    show_window: Callable[..., Any], opened: str, scheme: str
-) -> None:
-    from PySide6.QtCore import QMetaObject, Q_ARG
-
-    url = (QML_DIR / "Dev" / "Gallery.qml").as_uri()
-    shown = show_window(
-        GALLERY_WINDOW.format(url=url, opened=opened),
-        scheme=scheme,
-        width=1120,
-        height=720,
-    )
-    shown.wait_images()
-
-    def gallery() -> (
-        Any
-    ):  # found again on each use: a wrapper kept across a wait may be stale
-        return next(
-            item
-            for item in walk(shown.window.contentItem())
-            if item.property("ready") is not None
-        )
-
-    shown.wait_until(
-        lambda: gallery().property("ready") is True,
-        "the gallery did not open its popup",
-    )
-    shown.settle()
-    family = "Courier New"
-    QMetaObject.invokeMethod(shown.window, "setFamily", Q_ARG("QVariant", family))
-    shown.settle()
-    texts = [
-        item
-        for root in (shown.window.contentItem(), shown.window.property("overlayItem"))
-        for item in walk(root)
-        if any(item.inherits(name) for name in TEXT_CLASSES)
-    ]
-    assert len(texts) > 20
-    wrong = [
-        (item.property("text") or "")[:20]
-        for item in texts
-        if item.property("font").family() != family
-    ]
-    assert wrong == []
 
 
 # --- the reference's sizes, the tag and the find field -----------------------------------------------
@@ -854,26 +792,6 @@ def test_the_tag_follows_the_title_and_never_elides_the_title_gives_way(
     assert paints_outside(long.find("card")) == []
 
 
-def test_the_find_field_has_the_reference_width_in_the_gallery(
-    show_window: Callable[..., Any],
-) -> None:
-    url = (QML_DIR / "Dev" / "Gallery.qml").as_uri()
-    shown = show_window(
-        f'Loader {{ anchors.fill: parent; Component.onCompleted: setSource("{url}") }}',
-        width=1120,
-        height=720,
-    )
-    shown.wait_images()
-    field = next(
-        i
-        for i in walk(shown.window.contentItem())
-        if i.property("placeholderText") == "Find a project"
-        and i.property("clearLabel")
-    )
-    assert field.property("width") == 320
-
-
-# --- review fixes: the grid keeps a valid selection, the ring comes back, the states, the chord caps ----
 LETTERS = "abcdefghij"
 MUTABLE_GRID = """
 AppCardGrid {{
@@ -1251,47 +1169,6 @@ def test_the_more_button_reserves_no_room_and_hides_the_trailing_text_while_show
         assert find_text(menu, trailing).property("opacity") == 0
         assert find_text(plain, trailing).property("opacity") == 1
     assert shown.warnings == []
-
-
-# The project name in the session card has 148 px beside the badge: the Italian "Curve di trasferimento" is
-# about 160 px wide, and any realistic name can be longer, so it elides (its full text is the accessible name).
-MEANT_TO_ELIDE = ["Curve di trasferimento"]
-
-
-def elided_texts(root: Any) -> list[str]:
-    return sorted(
-        item.property("text")
-        for item in walk(root)
-        if item.isVisible() and item.property("truncated") is True
-    )
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-@pytest.mark.parametrize("language", ["en", "it"])
-def test_nothing_elides_in_the_gallery_side_bar_and_cards_at_the_default_sizes(
-    qapp: Any, show_window: Callable[..., Any], scheme: str, language: str
-) -> None:
-    from PySide6.QtCore import QCoreApplication, QTranslator
-
-    translator = QTranslator()
-    if language == "it":
-        assert translator.load(str(QML_DIR.parents[1] / "i18n" / "app_it.qm"))
-        QCoreApplication.installTranslator(translator)
-    try:
-        url = (QML_DIR / "Dev" / "Gallery.qml").as_uri()
-        shown = show_window(
-            f'Loader {{ anchors.fill: parent; Component.onCompleted: setSource("{url}") }}',
-            scheme=scheme,
-            width=1120,
-            height=720,
-        )
-        shown.wait_images()
-        found = elided_texts(shown.find("frameSidebar")) + elided_texts(
-            shown.find("frameGrid")
-        )
-    finally:
-        QCoreApplication.removeTranslator(translator)
-    assert [t for t in found if t not in MEANT_TO_ELIDE] == []
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)

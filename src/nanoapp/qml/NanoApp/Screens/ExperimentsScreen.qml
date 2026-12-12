@@ -238,7 +238,6 @@ FocusScope {
     }
 
     Timer {
-        objectName: "experimentsTimer"
         interval: 1000
         repeat: true
         running: root.preparingAny && root.visible
@@ -330,7 +329,6 @@ FocusScope {
 
         AppEmptyState {
             id: emptyState
-        objectName: "experimentsEmpty"
             visible: root.none
             iconName: "flask-conical"
             title: qsTr("No experiments installed yet")
@@ -410,7 +408,6 @@ FocusScope {
                 readonly property var line: ExperimentWords.status(card.modelData, root.now, ExperimentWords.finished(Run.busy, Run.state))
                 readonly property bool damaged: card.modelData.problem !== ""
 
-                objectName: "experimentCard"
                 name: card.modelData.name
                 details: card.modelData.version !== "" ? qsTr("%1 %2").arg(card.modelData.plugin).arg(card.modelData.version) : card.modelData.plugin
                 rolesText: ExperimentWords.needs(card.modelData.roles)

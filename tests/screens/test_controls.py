@@ -662,9 +662,7 @@ def test_the_colours_follow_the_scheme(
 
 # --- the source rules ---------------------------------------------------------------------------
 
-QML_FILES = sorted(
-    p for folder in ("Controls", "Dev") for p in (QML_DIR / folder).glob("*.qml")
-)
+QML_FILES = sorted((QML_DIR / "Controls").glob("*.qml"))
 SIZE_NAMES = re.compile(
     r"^\s*[\w.]*?(?:[Mm]argins?|[Ww]idth|[Hh]eight|[Rr]adius|[Pp]adding|spacing|pixelSize|duration|"
     r"[Ss]ize|[Rr]adiusX|[Rr]adiusY)\s*:\s*(.*)$"

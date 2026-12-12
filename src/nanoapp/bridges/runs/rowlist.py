@@ -12,7 +12,9 @@ from nanoapp_core.datafolder import RunSummary
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.runs.common import _nothing, active_read, active_runs
 from nanoapp.bridges.runs.labels import Labels
-from nanoapp.bridges.runs.listing import _going, _haystack, _row, _words
+from nanoapp.bridges.finder import fold_words
+from nanoapp.bridges.runs.common import _WORD
+from nanoapp.bridges.runs.listing import _going, _haystack, _row
 
 
 class RunList:
@@ -107,7 +109,7 @@ class RunList:
 
     def apply(self, force: bool = False) -> None:
         """Keep the rows in whose texts every word of the filter starts a word."""
-        words = _words(self._filter)
+        words = fold_words(self._filter, _WORD)
         if words:
             shown = [
                 index

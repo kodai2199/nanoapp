@@ -136,7 +136,6 @@ readonly property string changing: root.facts.changing ?? ""
         Layout.fillWidth: true
     }
     AppLabel {
-        objectName: "leavingChanging"
         visible: root.asking && root.changing !== ""
         text: ExperimentWords.leaveChanging(root.changing)
         wrap: true

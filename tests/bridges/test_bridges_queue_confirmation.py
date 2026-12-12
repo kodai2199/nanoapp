@@ -567,4 +567,4 @@ def test_an_entry_refused_at_its_turn_for_its_summary_holds_with_a_code_and_deta
     until(lambda: queue_set.queue.held, what="the hold")
     held = queue_set.queue.held
     assert held["confirm"] == {"code": code, "detail": shown}
-    assert held["sentence"] == str(detail[0]) and held["problems"] == {}
+    assert "sentence" not in held and held["problems"] == {}

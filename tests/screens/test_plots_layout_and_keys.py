@@ -12,11 +12,20 @@ from PySide6.QtCore import QCoreApplication, QRectF, QTranslator
 from tests.harness.items import checked, walk
 from tests.screens.test_app_map import lockin
 from tests.screens.test_controls import QML_DIR
-from tests.screens.test_controls_frame import child_named, elided_texts
+from tests.screens.test_controls_frame import child_named
 from tests.screens.test_plot_curves import curves_of, family_rows, give
 
 from nanoapp.mapfeed import MapFeed
 from nanoapp.plot import CurvesFeed
+
+
+def elided_texts(root: Any) -> list[str]:
+    return sorted(
+        item.property("text")
+        for item in walk(root)
+        if item.isVisible() and item.property("truncated") is True
+    )
+
 
 pytest_plugins = (
     "tests.bridges_support",

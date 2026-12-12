@@ -403,7 +403,6 @@ FocusScope {
         }
         AppScroller {
             id: body
-            objectName: "experimentBody"
             contentHeight: column.height + column.y * 2
             Layout.fillWidth: true
             Layout.fillHeight: true

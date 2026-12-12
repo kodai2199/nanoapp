@@ -65,7 +65,6 @@ AppRow {
     }
 
     AppToolTip {
-        objectName: "experimentTip"
         text: root.details
         visible: root.hot && root.details !== ""
     }

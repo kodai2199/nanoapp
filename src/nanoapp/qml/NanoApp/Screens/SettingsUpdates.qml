@@ -67,7 +67,6 @@ ColumnLayout {
         }
 
         AppBusy {
-            objectName: "updatesBusy"
             visible: Updates.busy
             running: Updates.busy
             size: Theme.iconMedium

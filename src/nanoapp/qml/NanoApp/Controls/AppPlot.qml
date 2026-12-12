@@ -362,7 +362,6 @@ Control {
 
         // two axis lines
         Rectangle {
-            objectName: "axisY"
             x: root.area.x
             y: root.area.y
             width: Theme.borderWidth
@@ -370,7 +369,6 @@ Control {
             color: Theme.dividerStrong
         }
         Rectangle {
-            objectName: "axisX"
             x: root.area.x
             y: root.area.y + root.area.height
             width: root.area.width
@@ -439,7 +437,6 @@ Control {
 
         // reading: a line down the axis, a mark on the point and a small label
         Rectangle {
-            objectName: "cursorLine"
             visible: root.readingShown
             x: root.markX
             y: root.area.y

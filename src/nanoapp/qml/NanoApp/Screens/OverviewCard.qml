@@ -87,7 +87,6 @@ Control {
             Layout.fillWidth: true
 
             Rectangle {
-                objectName: "cardNumber"
                 visible: root.number > 0
                 Layout.preferredWidth: Theme.controlHeightSmall - Theme.space1 / 2
                 Layout.preferredHeight: Layout.preferredWidth

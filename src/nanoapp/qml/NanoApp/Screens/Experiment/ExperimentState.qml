@@ -46,7 +46,6 @@ QtObject {
     readonly property bool queuedHere: Queue.entries.some(entry => entry.kind === "run" && entry.experiment === root.ref
         && Object.keys(entry.values).every(name => Run.values[name] === undefined || String(Run.values[name]) === String(entry.values[name])))
     readonly property string ref: root.experiment.ref ?? ""
-    readonly property bool queueHeld: Queue.held.code !== undefined
     // Hold after this run: offered while the queue goes, a run goes and a run waits; once asked, the line and Undo.
     readonly property bool holdAfterShown: Queue.on && root.going && Queue.waiting > 0 && !Queue.holdAfter
     readonly property bool holdsAfterShown: Queue.on && root.going && Queue.holdAfter

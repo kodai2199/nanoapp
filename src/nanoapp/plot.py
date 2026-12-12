@@ -1,7 +1,7 @@
 """The points of one plot, and the thinned line Qt Quick Shapes draw from them (M6, F11).
 
 `PlotFeed` keeps every point of one (x, y) pair. The line is only the smallest and largest y of
-each pixel column of the present plot width (see `plotmath.thin`), at most ten times a second,
+each pixel column of the present plot width (see `plotmath.Thinner`), at most ten times a second,
 handed to `AppPlot.qml` as pixel `paths`; the axes, ticks and the reading under the cursor are
 worked out here and drawn there.
 """

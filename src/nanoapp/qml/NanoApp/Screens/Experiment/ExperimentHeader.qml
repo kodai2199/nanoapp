@@ -43,7 +43,6 @@ AppContentHeader {
     signal pauseRequested
     signal actionRequested(string action)
 
-    objectName: "experimentHeader"
     crumbs: [qsTr("Experiments"), root.experiment.name ?? ""]
     linkedCrumb: 0
     linkName: "backButton" // lint-ok: an item's name, not shown

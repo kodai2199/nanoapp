@@ -166,8 +166,6 @@ FocusScope {
                             return found !== undefined ? ExperimentWords.roleProblem(found, root.role) : ""
                         }
                         locked: root.locked
-                        property string pickRole: root.role.name
-                        property int pickIndex: root.index
                         property string settingName: setting.modelData.name
                         width: Math.min(settings.width, Math.max(implicitWidth, Theme.compactFieldWidth))
                         onValueEdited: (name, text) => root.settingEdited(name, text)
@@ -176,7 +174,6 @@ FocusScope {
                 }
                 ColumnLayout {
                     id: endingBox
-                    objectName: "pickEndingBox"
                     visible: root.endings.length > 1
                     spacing: Theme.space1
 
@@ -197,7 +194,6 @@ FocusScope {
             }
             AppLabel {
                 id: keptLine
-                objectName: "pickKept"
                 visible: root.kept !== null
                 text: root.kept !== null ? ExperimentWords.keptAt(root.kept) : ""
                 color: Theme.warning
@@ -209,7 +205,6 @@ FocusScope {
             }
             AppLabel {
                 id: problemLine
-                objectName: "pickProblem"
                 visible: root.problem !== undefined
                 text: root.problem !== undefined ? ExperimentWords.roleProblem(root.problem, root.role) : ""
                 role: "small"

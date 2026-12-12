@@ -69,14 +69,13 @@ def _checked(code: str, detail: tuple, language: str = "en") -> dict[str, Any]:
         for name, (problem, more) in detail[1].items():
             if name == UNEXPECTED and str(problem).startswith("confirm-"):
                 # the summary at the turn: `confirm-changed` (old lines, new lines) or why it
-                # could not be made; QML words it from the code, `sentence` stays for old readers
+                # could not be made; QML words it from the code
                 found["confirm"] = {
                     "code": str(problem),
                     "detail": _lines_in(more, language)
                     if problem == "confirm-changed"
                     else _plain(more),
                 }
-                found["sentence"] = str(more[0]) if more else ""
             elif name == UNEXPECTED and problem == "start-refused":
                 # the runner's own refusal at the turn: its code, facts and sentence
                 refused_code, facts, sentence = more
@@ -84,7 +83,6 @@ def _checked(code: str, detail: tuple, language: str = "en") -> dict[str, Any]:
                     "code": str(refused_code),
                     "detail": [*_plain(facts), str(sentence)],
                 }
-                found["sentence"] = str(sentence)
             elif name == UNEXPECTED:
                 found["sentence"] = str(more[0]) if more else ""
             else:

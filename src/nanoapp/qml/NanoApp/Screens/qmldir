@@ -81,6 +81,9 @@ ZeroingSheet 1.0 ZeroingSheet.qml
 LeavingSheet 1.0 LeavingSheet.qml
 BenchChannelCard 1.0 BenchChannelCard.qml
 BenchLimitField 1.0 BenchLimitField.qml
+BenchLimitFields 1.0 BenchLimitFields.qml
+BenchConfirmLimits 1.0 BenchConfirmLimits.qml
+BenchWarnButton 1.0 BenchWarnButton.qml
 BenchListRole 1.0 BenchListRole.qml
 BenchListMember 1.0 BenchListMember.qml
 BenchChannelRows 1.0 BenchChannelRows.qml

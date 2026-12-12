@@ -77,7 +77,6 @@ AppCard {
         }
         AppLabel {
             id: titleLabel
-            objectName: "runDetailsTitle"
             text: root.title
             role: "name"
             elide: Text.ElideRight
@@ -119,7 +118,6 @@ AppCard {
             }
             AppTextField {
                 id: nameField
-                objectName: "runNameField"
                 visible: root.editable
                 enabled: !root.locked
                 text: root.name
@@ -149,7 +147,6 @@ AppCard {
             }
             AppTextField {
                 id: sampleField
-                objectName: "runSampleField"
                 visible: root.editable
                 enabled: !root.locked
                 text: root.sample
@@ -162,7 +159,6 @@ AppCard {
     }
     AppTextArea {
         id: notesArea
-        objectName: "runNotes"
         label: qsTr("Notes")
         labelRole: "muted" // lint-ok: a role name, not shown
         readOnly: !root.notesEditable
@@ -201,7 +197,6 @@ AppCard {
         }
         AppLabel {
             id: folderNoteLabel
-            objectName: "runFolderNote"
             visible: root.folderNote !== ""
             text: root.folderNote
             role: "detail"

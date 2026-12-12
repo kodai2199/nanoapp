@@ -948,6 +948,14 @@ def test_nothing_is_elided_at_the_default_size_in_either_language(
             assert row.property("title") != ""
 
 
+def test_the_find_field_has_the_reference_width(
+    start_app: Start, tmp_path: Path
+) -> None:
+    populate(tmp_path / "data")
+    app = start_app()
+    assert app.find("findField").property("width") == 320
+
+
 def test_long_names_and_the_smallest_window_paint_nothing_outside(
     start_app: Start, tmp_path: Path
 ) -> None:

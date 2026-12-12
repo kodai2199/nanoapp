@@ -33,7 +33,6 @@ OverviewCard {
     help: OverviewWords.fit("run") // lint-ok: code, not shown
 
     AppLabel {
-        objectName: "runsStep"
         visible: !root.info.hasRuns
         text: OverviewWords.stepText(3)
         wrap: true

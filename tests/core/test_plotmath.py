@@ -15,17 +15,24 @@ from nanoapp.plotmath import (
     nearest,
     nice_bounds,
     nice_ticks,
-    thin,
     tick_text,
 )
 
-# --- thin ------------------------------------------------------------------------------------------
+# --- thinner -----------------------------------------------------------------------------------------
 
 
-def test_thin_keeps_the_first_the_last_and_the_extremes_of_each_column() -> None:
+def thinned(xs: list[float], ys: list[float], columns: int) -> tuple[list, list]:
+    """What the plot draws for `xs`, `ys` over their finite range, at `columns` pixel columns."""
+    finite = [x for x in xs if math.isfinite(x)]
+    thinner = Thinner(min(finite), max(finite), columns)
+    thinner.extend(xs, ys)
+    return thinner.points()
+
+
+def test_the_thinner_keeps_the_first_the_last_and_the_extremes_of_each_column() -> None:
     xs = [float(i) for i in range(1000)]
     ys = [math.sin(i / 40) for i in range(1000)]
-    tx, ty = thin(xs, ys, 10)
+    tx, ty = thinned(xs, ys, 10)
     assert tx[0] == 0.0 and tx[-1] == 999.0
     assert len(tx) <= 2 * 10 + 2
     assert max(ty) == max(ys) and min(ty) == min(ys)
@@ -36,43 +43,27 @@ def test_a_thinned_line_of_100000_points_has_about_two_points_per_pixel() -> Non
     n = 100_000
     xs = [i / n for i in range(n)]
     ys = [math.sin(i / 300) + random.Random(1).random() * 0.01 for i in range(n)]
-    tx, ty = thin(xs, ys, 1000)
+    tx, ty = thinned(xs, ys, 1000)
     assert len(tx) <= 2 * 1000 + 2
     assert len(tx) == len(ty)
     assert len(tx) >= 1000
 
 
-def test_thin_of_few_points_returns_them_all() -> None:
-    xs, ys = [0.0, 1.0, 2.0], [5.0, 1.0, 3.0]
-    assert thin(xs, ys, 100) == (xs, ys)
-    assert thin([], [], 10) == ([], [])
-
-
-def test_thin_leaves_out_non_finite_points() -> None:
-    tx, ty = thin([0.0, 1.0, 2.0, math.nan], [1.0, math.inf, 3.0, 4.0], 10)
+def test_the_thinner_leaves_out_non_finite_points() -> None:
+    tx, ty = thinned([0.0, 1.0, 2.0, math.nan], [1.0, math.inf, 3.0, 4.0], 10)
     assert tx == [0.0, 2.0] and ty == [1.0, 3.0]
 
 
-def test_thin_keeps_the_order_of_a_hysteresis_loop() -> None:
+def test_the_thinner_keeps_the_order_of_a_hysteresis_loop() -> None:
     # Up the sweep, then down it: the two passes through a column stay two separate runs.
     xs = [float(i) for i in range(101)] + [float(i) for i in range(100, -1, -1)]
     ys = [0.0] * 101 + [1.0] * 101
-    tx, ty = thin(xs, ys, 10)
+    tx, ty = thinned(xs, ys, 10)
     arrival = [i for i, _ in enumerate(ty)]
     assert arrival == sorted(arrival)
     assert ty[0] == 0.0 and ty[-1] == 1.0
     changes = sum(1 for a, b in zip(ty, ty[1:]) if a != b)
     assert changes == 1  # the loop turns once, at its far end
-
-
-def test_the_incremental_thinner_gives_what_the_batch_thin_gives() -> None:
-    rng = random.Random(7)
-    xs = [i / 5000 for i in range(5000)]
-    ys = [rng.random() for _ in xs]
-    thinner = Thinner(0.0, 1.0, 100)
-    for start in range(0, 5000, 321):
-        thinner.extend(xs[start : start + 321], ys[start : start + 321])
-    assert thinner.points() == thin(xs, ys, 100, lo=0.0, hi=1.0)
 
 
 def test_appending_costs_time_in_the_new_points_not_in_all_of_them() -> None:
@@ -86,7 +77,7 @@ def test_appending_costs_time_in_the_new_points_not_in_all_of_them() -> None:
         thinner.extend(xs[-100:-99], ys[-100:-99])  # one point, again and again
     one_by_one = time.perf_counter() - start
     start = time.perf_counter()
-    thin(xs, ys, 1000)
+    Thinner(0.0, 1.0, 1000).extend(xs, ys)
     whole = time.perf_counter() - start
     assert one_by_one < whole / 5
 

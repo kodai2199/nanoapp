@@ -199,7 +199,6 @@ Control {
         }
 
         Rectangle {
-            objectName: "mapFrame"
             x: cells.x - Theme.borderWidth
             y: cells.y - Theme.borderWidth
             width: cells.width + Theme.borderWidth * 2

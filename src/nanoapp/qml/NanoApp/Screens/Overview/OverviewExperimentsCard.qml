@@ -34,7 +34,6 @@ OverviewCard {
     help: OverviewWords.fit("experiment") // lint-ok: code, not shown
 
     AppLabel {
-        objectName: "experimentsStep"
         visible: !root.info.hasRuns
         text: OverviewWords.stepText(2)
         wrap: true
@@ -64,7 +63,6 @@ OverviewCard {
         Layout.fillWidth: true
     }
     Flow {
-        objectName: "experimentChips"
         visible: root.info.hasRuns && root.info.offer !== undefined
         spacing: Theme.space2 - Theme.space1 / 2
         Layout.fillWidth: true

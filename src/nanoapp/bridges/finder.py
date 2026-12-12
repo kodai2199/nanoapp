@@ -53,6 +53,11 @@ def fold(text: str) -> str:
     return "".join(char for char in plain if not unicodedata.combining(char))
 
 
+def fold_words(text: str, split: re.Pattern[str] = _WORDS) -> list[str]:
+    """The words of `text`, folded (case and accents ignored), cut where `split` matches."""
+    return [word for word in split.split(fold(text)) if word]
+
+
 @dataclass(slots=True)
 class Entry:
     """One thing the finder can find; ``name`` and ``path`` are already folded."""
@@ -84,7 +89,7 @@ class Entry:
 
 def _entry(kind: str, title: str, **fields: Any) -> Entry:
     name = fold(title)
-    words = tuple(word for word in _WORDS.split(name) if word)
+    words = tuple(fold_words(title))
     fields.setdefault("subtitle", "")
     fields.setdefault("user", "")
     fields.setdefault("project", "")
@@ -93,7 +98,7 @@ def _entry(kind: str, title: str, **fields: Any) -> Entry:
     fields.setdefault("last_run", "")
     fields.setdefault("folder", "")
     extra = fields.pop("extra_words", ())
-    words += tuple(word for text in extra for word in _WORDS.split(fold(text)) if word)
+    words += tuple(word for text in extra for word in fold_words(text))
     return Entry(kind, title, name=name, words=words, of_user=fields["user"], **fields)
 
 

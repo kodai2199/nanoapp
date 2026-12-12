@@ -90,7 +90,6 @@ ColumnLayout {
         }
 
         AppBusy {
-            objectName: "pluginsBusy"
             visible: Plugins.busy
             running: Plugins.busy
             size: Theme.iconMedium
@@ -194,7 +193,6 @@ ColumnLayout {
 
     FolderDialog {
         id: picker
-        objectName: "pluginFolderPicker"
         title: qsTr("Choose the plugin’s folder")
         onAccepted: root.addFolderAt(picker.selectedFolder.toString())
     }

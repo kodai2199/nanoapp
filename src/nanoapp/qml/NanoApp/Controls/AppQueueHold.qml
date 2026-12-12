@@ -55,7 +55,6 @@ AppRow {
             spacing: Theme.space2
             Layout.fillWidth: true
             Dashes {
-                objectName: "holdDashesBefore"
             }
             AppLabel {
                 id: holdLabel
@@ -64,7 +63,6 @@ AppRow {
                 font.weight: Theme.weightBold
             }
             Dashes {
-                objectName: "holdDashesAfter"
             }
             AppIconButton {
                 id: removeHoldButton

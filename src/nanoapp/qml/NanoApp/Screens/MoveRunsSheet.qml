@@ -81,7 +81,6 @@ AppFormDialog {
             .concat([{ text: qsTr("New project…"), icon: "folder-plus" }])
         rowName: "moveChoice"
         textName: "moveChoiceName"
-        list.objectName: "moveList"
         Accessible.name: qsTr("Projects")
         Layout.fillWidth: true
         onChosen: root.error = ""
@@ -95,7 +94,6 @@ AppFormDialog {
 
     AppTextField {
         id: nameField
-        objectName: "moveNewName"
         field.objectName: "moveNewNameInput"
         field.maximumLength: 80
         visible: root.newChosen

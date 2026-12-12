@@ -43,7 +43,7 @@ AppFormDialog {
     // Ctrl+Enter in the Notes field saves.
     AppActions {
         id: keys
-        actions: [{ id: "save", key: "Ctrl+Return", silent: true, run: () => root.save() }] // lint-ok: a key sequence, not shown
+        actions: [{ id: "save", key: "Ctrl+Return", run: () => root.save() }] // lint-ok: a key sequence, not shown
     }
 
     function save() {
@@ -81,7 +81,6 @@ AppFormDialog {
 
     AppTextField {
         id: nameField
-        objectName: "editName"
         field.objectName: "editNameInput"
         field.maximumLength: 80
         label: qsTr("Name")
@@ -90,8 +89,6 @@ AppFormDialog {
     }
     AppTextField {
         id: sampleField
-        objectName: "editSample"
-        field.objectName: "editSampleInput"
         field.maximumLength: 80
         label: qsTr("Sample")
         Layout.fillWidth: true
@@ -99,7 +96,6 @@ AppFormDialog {
     }
     AppTextArea {
         id: notesArea
-        objectName: "editNotes"
         field.objectName: "editNotesInput"
         label: qsTr("Notes")
         minLines: 3

@@ -1,6 +1,9 @@
 """The Run bridge checks the form again when the bench really changes, not on each reading."""
 
+import itertools
 from dataclasses import replace
+
+import pytest
 
 from nanoapp_core.live.views import (
     Choice,
@@ -85,3 +88,27 @@ def test_readings_do_not_check_the_form_again_but_a_rebound_role_does(
     assert run_set.run.folderName == folder
     show(run_set, role(channel="smu1:b", value=0.5, at=9.0))
     until(lambda: len(control.called("check")) > checks, what="the re-check")
+
+
+def test_an_idle_forms_folder_name_changes_with_its_inputs_not_with_the_bench(
+    run_set: RunSet, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The name has the time in it: each check of the core makes a new one, and a bench event
+    alone (a re-check, the form as it was) must not show it."""
+    control = open_project(run_set)
+    made = itertools.count(1)
+    monkeypatch.setattr(
+        control, "folder_name", lambda request: f"{request.name}-{next(made)}"
+    )
+    run_set.experiments.open(REF)
+    until(lambda: run_set.run.folderName, what="the first check")
+    show(run_set, role())
+    quiet(run_set)
+    folder, checks = run_set.run.folderName, len(control.called("check"))
+    show(run_set, role(channel="smu1:b", value=0.5, at=9.0))
+    until(lambda: len(control.called("check")) > checks, what="the re-check")
+    quiet(run_set)
+    assert next(made) > 2, "the core made a new name at the re-check"
+    assert run_set.run.folderName == folder
+    run_set.run.setName("typed")
+    until(lambda: run_set.run.folderName.startswith("typed-"), what="the new inputs")

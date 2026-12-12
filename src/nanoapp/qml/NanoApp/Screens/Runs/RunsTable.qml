@@ -132,7 +132,7 @@ Rectangle {
                 }
                 if (event.key === Qt.Key_F2) {
                     const row = Runs.rows[list.currentIndex]
-                    if (row && root.selectedCount < 2 && row.ending !== "running")
+                    if (row && root.selectedCount < 2 && row.outcome !== "running")
                         root.editRequested(row)
                     return
                 }
@@ -233,7 +233,7 @@ Rectangle {
                     sample: modelData.sample
                     parameters: RunWords.parameterSummary(modelData.values, Experiments.offers, modelData.experiment)
                     // the file has no count until the run ends: the one going says what the run bar says
-                    points: String(modelData.ending === "running" && Run.busy ? (Run.progress >= 0 ? Run.doneCount : Run.points) : modelData.points)
+                    points: String(modelData.outcome === "running" && Run.busy ? (Run.progress >= 0 ? Run.doneCount : Run.points) : modelData.points)
                     nameNeed: columns.nameNeed
                     nameMinWidth: columns.nameMinWidth
                     pointsOn: columns.pointsFit
@@ -241,13 +241,13 @@ Rectangle {
                     pointsWidth: columns.pointsColumn
                     durationWidth: columns.durationColumn
                     experimentMinWidth: columns.experimentFloor
-                    endingNeed: columns.endingNeed
-                    endingSingle: columns.endingSingle
+                    outcomeNeed: columns.outcomeNeed
+                    outcomeSingle: columns.outcomeSingle
                     experimentNeed: columns.experimentNeed
                     parametersMinWidth: columns.parametersMinWidth
                     duration: modelData.duration
-                    ending: modelData.ending === "running" ? "" : modelData.ending
-                    endingText: RunWords.ending(modelData.ending === "running" ? "" : modelData.ending)
+                    outcome: modelData.outcome === "running" ? "" : modelData.outcome
+                    outcomeText: RunWords.outcomeText(modelData.outcome === "running" ? "" : modelData.outcome)
                     tags: RunWords.tags(modelData, Run.state)
                     focusPolicy: Qt.NoFocus
                     selected: root.selectedCount > 0 ? Runs.selection.includes(modelData.folder) : list.currentIndex === index

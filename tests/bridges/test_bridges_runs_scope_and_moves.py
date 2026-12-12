@@ -321,11 +321,11 @@ def test_a_run_left_running_is_listed_again_after_its_details_change(rig) -> Non
     project = rig()
     folder = project.real("left", state="running", ended=None, name="old")
     project.reload()
-    assert project.runs.rows[0]["ending"] == "interrupted"
+    assert project.runs.rows[0]["outcome"] == "interrupted"
     _, done = signals(project.runs)
     project.runs.editDetails(str(folder), "old", "chip", "note")
     project.settle()
-    assert done and project.runs.rows[0]["ending"] == "interrupted"
+    assert done and project.runs.rows[0]["outcome"] == "interrupted"
 
 
 # move

@@ -54,7 +54,7 @@ AppContentHeader {
         id: stateTag
         objectName: "stateTag"
         text: root.info.stateText
-        tone: root.info.going ? RunWords.goingTone(Run.state) : root.info.ended ? (root.info.notSafe ? "danger" : RunWords.endingTone(root.info.outcome)) : "accent"
+        tone: root.info.going ? RunWords.goingTone(Run.state) : root.info.ended ? (root.info.notSafe ? "danger" : RunWords.outcomeTone(root.info.outcome)) : "accent"
     }
 
     ColumnLayout {

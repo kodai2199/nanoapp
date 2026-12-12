@@ -4481,7 +4481,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Ending</source>
+        <source>Outcome</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

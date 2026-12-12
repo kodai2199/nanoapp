@@ -23,7 +23,7 @@ from nanoapp.bridges.labels import (
     declared_parameters,
     manifest_labels,
 )
-from nanoapp.bridges.runs.common import ENDINGS, LOG_TAIL
+from nanoapp.bridges.runs.common import LOG_TAIL, outcome_of
 from nanoapp.bridges.runs.wording import (
     _choice_label,
     _duration_text,
@@ -91,7 +91,7 @@ def _analyses_of(folder: Path, within: Path | None) -> list[dict[str, Any]]:
             "name": summary.name,
             "nameParts": dict(summary.name_parts),  # `_shown_analyses` words it
             "when": summary.started,
-            "ending": ENDINGS.get(summary.state, "failed"),
+            "outcome": outcome_of(summary.state),
         }
         for summary in core_analyses.analyses_of(folder, within=within)
     ]
@@ -416,7 +416,7 @@ def _read_opened(
         "sample": str(record.get("sample") or ""),
         "notes": str(record.get("notes") or ""),
         "when": started,
-        "ending": ENDINGS.get(state, "failed"),
+        "outcome": outcome_of(state),
         "tags": _tags(safe, not_safe, simulated, without),
         "points": table.num_rows,
         "duration": _duration_text(seconds),

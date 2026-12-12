@@ -91,19 +91,19 @@ def test_stopped_holds_the_next_run_back_and_continue_runs_it(
     run.stop()
     until(lambda: queue.held == {"code": "stopped"}, timeout=60, what="the hold")
     until(lambda: not run.busy, what="the run over")
-    assert ended == ["aborted"] and run.result["safe"] is True
+    assert ended == ["stopped"] and run.result["safe"] is True
     assert not queue.on and queue.waiting == 1 and not run.busy
     at_zero(bench)
     (first,) = records(run)  # the second run never started
-    assert first["state"] == "aborted" and first["source"]["bench"]["safe"] is True
+    assert first["state"] == "stopped" and first["source"]["bench"]["safe"] is True
     assert first["source"]["bench"]["not_safe"] == []
 
     queue.proceed()
-    until(lambda: ended == ["aborted", "done"], timeout=60, what="the second run")
+    until(lambda: ended == ["stopped", "done"], timeout=60, what="the second run")
     until(lambda: not queue.on and not queue.held, what="the queue over")
     assert queue.waiting == 0 and run.points == 3
     states = [(r["state"], r["source"]["bench"]["safe"]) for r in records(run)]
-    assert states == [("aborted", True), ("done", True)]
+    assert states == [("stopped", True), ("done", True)]
     at_zero(bench)
     finish(qs, pids)
 

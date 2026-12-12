@@ -53,7 +53,7 @@ def written(project: Path) -> None:
         log=LOG,
     )
     make_record_run(
-        project / "r-stopped", started=stamp(10), state="aborted", name="St"
+        project / "r-stopped", started=stamp(10), state="stopped", name="St"
     )
     make_record_run(
         project / "r-failed",
@@ -240,7 +240,7 @@ def test_the_header_names_the_run_its_ending_and_its_tags(runs_screen: Make) -> 
     assert [c for c in header.property("crumbs").toVariant()] == ["Runs", "S12"]
     assert header.property("title") == "Transfer curve"
     assert header.property("subtitle").startswith("Run S12 · ")
-    assert screen.visible("view.endingTag").property("text") == "Done"
+    assert screen.visible("view.outcomeTag").property("text") == "Done"
     assert texts(screen, "runTag") == ["Simulated", "No limits"]
     assert screen.visible("view").property("visible") is True
     assert screen.present("list") == []
@@ -423,7 +423,7 @@ def test_a_stopped_run_says_stopped(runs_screen: Make) -> None:
     screen = opened(runs_screen, "r-stopped")
     assert screen.visible("view.runResult").property("text") == "Stopped"
     assert screen.visible("view.runResult").property("tone") == "stopped"
-    assert screen.visible("view.endingTag").property("text") == "Stopped"
+    assert screen.visible("view.outcomeTag").property("text") == "Stopped"
     assert screen.present("view.detailsButton") == []
     assert screen.present("view.runNotSafe") == []
 
@@ -432,7 +432,7 @@ def test_a_failed_run_says_why_and_opens_its_details(runs_screen: Make) -> None:
     screen = opened(runs_screen, "r-failed")
     assert screen.visible("view.runResult").property("text") == "Failed: it broke"
     assert screen.visible("view.runResult").property("tone") == "failed"
-    assert screen.visible("view.endingTag").property("text") == "Failed"
+    assert screen.visible("view.outcomeTag").property("text") == "Failed"
     assert screen.present("view.detailsBlock") == []
     screen.shown.click(screen.visible("view.detailsButton"))
     screen.wait(lambda: screen.present("view.detailsBlock"), "the details block")
@@ -515,7 +515,7 @@ def test_an_interrupted_run_says_interrupted_in_the_result_line(
 ) -> None:
     screen = opened(runs_screen, "r-cut")
     assert screen.visible("view.runResult").property("text") == "Interrupted"
-    assert screen.visible("view.endingTag").property("text") == "Interrupted"
+    assert screen.visible("view.outcomeTag").property("text") == "Interrupted"
     assert screen.visible("view.runResult").property("tone") == "stopped"
     assert screen.present("view.runNotSafe") == []
 
@@ -532,12 +532,14 @@ def test_every_ending_is_one_word_in_the_header_the_result_and_the_list(
         ("r-cut", "Interrupted"),
     ):
         screen.open_run(folder)
-        screen.wait(lambda: screen.present("view.endingTag"), "the tag")
+        screen.wait(lambda: screen.present("view.outcomeTag"), "the tag")
         screen.wait(
-            lambda word=word: screen.visible("view.endingTag").property("text") == word,
+            lambda word=word: (
+                screen.visible("view.outcomeTag").property("text") == word
+            ),
             f"{word}",
         )
-        by_folder[folder] = screen.visible("view.endingTag").property("text")
+        by_folder[folder] = screen.visible("view.outcomeTag").property("text")
         result = screen.visible("view.runResult").property("text")
         assert result == word or result.startswith(f"{word}:"), (folder, result)
         screen.key(Qt.Key.Key_Escape)
@@ -892,10 +894,10 @@ def test_the_words_of_the_endings_follow_the_language(runs_screen: Make) -> None
     screen = opened(runs_screen, "r-failed")
     language(screen, "it")
     # whatever the Italian word is, it is one word in the tag, the result line and the list
-    word = screen.visible("view.endingTag").property("text")
+    word = screen.visible("view.outcomeTag").property("text")
     assert word != ""
     language(screen, "en")
-    assert screen.visible("view.endingTag").property("text") == "Failed"
+    assert screen.visible("view.outcomeTag").property("text") == "Failed"
     assert screen.visible("view.runResult").property("text") == "Failed: it broke"
 
 

@@ -15,7 +15,7 @@ ColumnLayout {
     required property bool showGoing
     required property string exportNote
     required property var roleRows
-    readonly property string resultText: root.info.failed ? qsTr("Stopped by an error") : RunWords.ending(root.info.outcome)
+    readonly property string resultText: root.info.failed ? qsTr("Stopped by an error") : RunWords.outcomeText(root.info.outcome)
     // points, time (a finished run only), safe or not, then what was exported (or why not)
     readonly property string resultDetail: {
         const result = root.info.result

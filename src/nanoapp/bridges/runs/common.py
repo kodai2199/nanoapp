@@ -1,4 +1,4 @@
-"""What the runs modules share: the endings, the codes, the kinds an export takes."""
+"""What the runs modules share: the outcomes, the codes, the kinds an export takes."""
 
 from __future__ import annotations
 
@@ -17,14 +17,13 @@ def _nothing(*args: Any, **fields: Any) -> None:
     """What a released part calls in place of the bridge."""
 
 
-# How a record's state shows in the list; a state not named here counts as failed.
-ENDINGS = {
-    "done": "done",
-    "aborted": "stopped",
-    "failed": "failed",
-    "interrupted": "interrupted",
-    "running": "running",
-}
+# The states a record shows in the list as they are; any other counts as failed.
+_OUTCOMES = ("done", "stopped", "failed", "interrupted", "running")
+
+
+def outcome_of(state: str | None) -> str:
+    """How a record's state shows in the list: its own word, or "failed" for one not known."""
+    return state if state in _OUTCOMES else "failed"
 
 
 EXPORT_KINDS = ("csv", "feather", "png")

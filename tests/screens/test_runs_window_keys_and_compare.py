@@ -174,7 +174,7 @@ def test_a_run_going_is_refused_by_compare_with_the_reason(runs_screen: Make) ->
     screen.runs._context.active_runs = lambda: {going}
     screen.runs.reload()
     screen.settle_list()
-    screen.wait(lambda: any(r["ending"] == "running" for r in screen.rows()), "going")
+    screen.wait(lambda: any(r["outcome"] == "running" for r in screen.rows()), "going")
     two_chosen(screen)
     screen.key(Qt.Key.Key_C)
     screen.shown.settle()

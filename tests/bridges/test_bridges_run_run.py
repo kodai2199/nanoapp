@@ -550,7 +550,7 @@ def test_a_project_change_clears_the_run(run_set: RunSet) -> None:
     run_set.base.shell.leaveProject()
     assert run_set.run.leaving == "asking"  # a run goes: asked first
     run_set.run.leaveConfirm()
-    control.show(state="aborted", busy=False, started=100.0)  # the run ends
+    control.show(state="stopped", busy=False, started=100.0)  # the run ends
     until(lambda: run_set.run.state == "idle", what="the reset")
     run = run_set.run
     assert (run.busy, run.locked, run.points, run.folder, run.result, run.plots) == (

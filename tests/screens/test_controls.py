@@ -125,7 +125,7 @@ COMPONENTS: dict[str, str] = {
     ),
     "AppRunRow": (
         'AppRunRow { width: 672; when: "2026-11-29 14:02"; experiment: "Transfer curve"; runName: "S12"; sample: "A-07"; '
-        'parameters: "vds=0.1V"; points: "81"; duration: "01:04"; ending: "done"; endingText: "Done" }'
+        'parameters: "vds=0.1V"; points: "81"; duration: "01:04"; outcome: "done"; outcomeText: "Done" }'
     ),
     "AppQueueRow": 'AppQueueRow { width: 360; position: 1; experiment: "Transfer curve"; parameters: "vds = 0.2 V"; tagText: "next" }',
     "AppPluginRow": (

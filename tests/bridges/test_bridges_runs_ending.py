@@ -34,7 +34,7 @@ pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.runs_supp
 
 
 def endings(runs) -> list[str]:
-    return [row["ending"] for row in runs.rows]
+    return [row["outcome"] for row in runs.rows]
 
 
 def test_a_listed_run_that_stops_being_active_is_not_interrupted_until_it_is_read_again(
@@ -46,11 +46,11 @@ def test_a_listed_run_that_stops_being_active_is_not_interrupted_until_it_is_rea
     project.reload()
     until(lambda: project.runs.runCount == 1, what="the latest")
     assert endings(project.runs) == ["running"]
-    assert [row["ending"] for row in project.runs.latest] == ["running"]
+    assert [row["outcome"] for row in project.runs.latest] == ["running"]
     project.active.clear()  # the core says the run is over: its record is not read again yet
     project.runs._rebuild_rows()  # whatever rebuilds the rows from what was read
     assert endings(project.runs) == ["running"]
-    assert [row["ending"] for row in project.runs.latest] == ["running"]
+    assert [row["outcome"] for row in project.runs.latest] == ["running"]
 
 
 def test_a_run_never_read_as_going_that_is_not_active_is_interrupted(rig) -> None:

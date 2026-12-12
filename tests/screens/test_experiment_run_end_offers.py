@@ -29,7 +29,7 @@ def holding(page: PageScreen) -> None:
     view = run_fake.STATES["stopped"]().view
     control.scene = replace(control.scene, view=view)
     control.on_change()
-    until(lambda: page.run.state == "aborted", what="the run to say stopped")
+    until(lambda: page.run.state == "stopped", what="the run to say stopped")
     until(lambda: screen.reads() > before, what="the offers read at the run's end")
     until(lambda: not screen.experiments.launching("reload"), what="that read over")
     screen.shown.settle()

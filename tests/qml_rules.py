@@ -73,7 +73,7 @@ ENUM_LIKE = frozenset(
         "type",
         "key",
         "level",
-        "ending",
+        "outcome",
         "easing",
         "from",
         "to",

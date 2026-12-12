@@ -55,7 +55,7 @@ class Runs(Bridge):
     """The runs of the open project (or of every project of the user) and the one opened.
 
     ``rows`` (maps: folder, project, when, experiment, name, sample, parameters, values, points,
-    duration, ending, tags, notes), ``whole`` (the same rows whatever the filter keeps: the
+    duration, outcome, tags, notes), ``whole`` (the same rows whatever the filter keeps: the
     list's columns measure them, so a filter does not move them), ``filter`` (every word is the start of a word of a row's texts),
     ``scope`` (``project``, the default, or ``all``: every run of the user; kept while the app
     runs), ``selection`` (the folders chosen in the list, in the order shown), ``total``,

@@ -7,7 +7,7 @@ import NanoApp.Bridge
 import NanoApp.Screens
 
 // The columns of the runs table: the header row and the probes that measure them. A probe row and the widest
-// ending, experiment and project say how wide each column is, so the header and every row agree; a column
+// outcome, experiment and project say how wide each column is, so the header and every row agree; a column
 // is never narrower than its header word. The table reads the widths from here.
 Item {
     id: root
@@ -16,8 +16,8 @@ Item {
     required property real listWidth
     readonly property alias heads: heads
     readonly property bool parametersFit: probe.parametersFit
-    readonly property real endingNeed: probe.endingNeed
-    readonly property real endingSingle: probe.endingSingle
+    readonly property real outcomeNeed: probe.outcomeNeed
+    readonly property real outcomeSingle: probe.outcomeSingle
     readonly property real experimentNeed: probe.experimentNeed
     readonly property int whenWidth: probe.whenWidth
     // the date the short way, when the row is too short for it whole (the full date is the tooltip)
@@ -47,10 +47,10 @@ Item {
     readonly property int projectWant: Math.min(Math.max(Math.ceil(projectProbe.implicitWidth), root.projectMinWidth), Theme.space7 * 4)
     readonly property real projectColumn: root.all ? probe.projectColumn : 0
     readonly property var projectKinds: distinct(Runs.whole, row => row.project)
-    readonly property real endingColumn: probe.endingColumn
+    readonly property real outcomeColumn: probe.outcomeColumn
     readonly property real experimentColumn: probe.experimentColumn
     readonly property real experimentFloor: probe.experimentFloor
-    readonly property var endingKinds: distinct(Runs.whole, row => row.ending + "|" + row.tags.join(","))
+    readonly property var outcomeKinds: distinct(Runs.whole, row => row.outcome + "|" + row.tags.join(","))
     readonly property var experimentKinds: distinct(Runs.whole, row => row.kind + "|" + row.experiment)
     readonly property int parametersMinWidth: Math.ceil(parametersHead.wanted)
 
@@ -179,10 +179,10 @@ Item {
             Layout.maximumWidth: root.durationColumn
         }
         Column {
-            id: endingHead
-            text: qsTr("Ending")
-            Layout.preferredWidth: root.endingColumn
-            Layout.maximumWidth: root.endingColumn
+            id: outcomeHead
+            text: qsTr("Outcome")
+            Layout.preferredWidth: root.outcomeColumn
+            Layout.maximumWidth: root.outcomeColumn
         }
     }
 
@@ -192,18 +192,18 @@ Item {
         clip: true
 
         ColumnLayout {
-            id: endingProbe
+            id: outcomeProbe
 
             Repeater {
-                model: root.endingKinds
+                model: root.outcomeKinds
 
-                AppRunRow.Ending {
+                AppRunRow.Outcome {
                     required property var modelData
 
                     probe: true
                     Layout.preferredWidth: need
-                    ending: modelData.ending === "running" ? "" : modelData.ending
-                    endingText: RunWords.ending(modelData.ending === "running" ? "" : modelData.ending)
+                    outcome: modelData.outcome === "running" ? "" : modelData.outcome
+                    outcomeText: RunWords.outcomeText(modelData.outcome === "running" ? "" : modelData.outcome)
                     tags: RunWords.tags(modelData, Run.state)
                 }
             }
@@ -212,15 +212,15 @@ Item {
             id: singleProbe
 
             Repeater {
-                model: root.endingKinds
+                model: root.outcomeKinds
 
-                AppRunRow.Ending {
+                AppRunRow.Outcome {
                     required property var modelData
 
                     probe: true
                     Layout.preferredWidth: widest
-                    ending: modelData.ending === "running" ? "" : modelData.ending
-                    endingText: RunWords.ending(modelData.ending === "running" ? "" : modelData.ending)
+                    outcome: modelData.outcome === "running" ? "" : modelData.outcome
+                    outcomeText: RunWords.outcomeText(modelData.outcome === "running" ? "" : modelData.outcome)
                     tags: RunWords.tags(modelData, Run.state)
                 }
             }
@@ -348,8 +348,8 @@ Item {
         durationWidth: root.durationColumn
         experimentMinWidth: root.experimentMinWidth
         parametersMinWidth: root.parametersMinWidth
-        endingNeed: Math.max(endingProbe.implicitWidth, endingHead.wanted)
-        endingSingle: Math.max(singleProbe.implicitWidth, endingHead.wanted)
+        outcomeNeed: Math.max(outcomeProbe.implicitWidth, outcomeHead.wanted)
+        outcomeSingle: Math.max(singleProbe.implicitWidth, outcomeHead.wanted)
         whenFullWidth: root.whenFullWidth
         whenShortWidth: root.whenShortWidth
         whenCompact: !probe.whenFit

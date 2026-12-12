@@ -4481,7 +4481,7 @@
         <translation>Durata</translation>
     </message>
     <message>
-        <source>Ending</source>
+        <source>Outcome</source>
         <translation>Esito</translation>
     </message>
 </context>

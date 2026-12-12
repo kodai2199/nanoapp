@@ -182,8 +182,8 @@ def test_pause_resume_and_stop_on_a_long_run(
     run_set.run.stop()
     until(lambda: ended, timeout=60, what="the ending")
     assert (
-        ended == ["aborted"]
-        and run_set.run.result["state"] == "aborted"
+        ended == ["stopped"]
+        and run_set.run.result["state"] == "stopped"
         and run_set.run.result["safe"] is True
     )
     assert not run_set.run.busy and run_set.base.context.active_runs() == []

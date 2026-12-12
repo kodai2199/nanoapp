@@ -23,7 +23,7 @@ PROMISED = (
     "done-kept queue-confirm leaving-kept family curves map map-symmetric"
 ).split()
 GOING = ("starting", "running", "paused", "stopping", "making safe")
-FINAL = ("done", "aborted", "failed")
+FINAL = ("done", "stopped", "failed")
 
 # name: (the run's state, points drawn in each plot)
 RUNS: dict[str, tuple[str, int]] = {
@@ -39,7 +39,7 @@ RUNS: dict[str, tuple[str, int]] = {
     "stopping": ("stopping", 47),
     "making-safe": ("making safe", 47),
     "done": ("done", 81),
-    "stopped": ("aborted", 47),
+    "stopped": ("stopped", 47),
     "failed": ("failed", 47),
     "notsafe": ("failed", 46),
     "lost": ("failed", 46),
@@ -47,7 +47,7 @@ RUNS: dict[str, tuple[str, int]] = {
     "nosave": ("failed", 47),
     "queue": ("running", 47),
     "queue-holds": ("running", 47),
-    "queue-held-stopped": ("aborted", 47),
+    "queue-held-stopped": ("stopped", 47),
     "queue-held-failed": ("failed", 47),
     "queue-held-refused": ("done", 81),
     "queue-held-notsafe": ("failed", 46),
@@ -90,7 +90,7 @@ def test_a_state_is_a_view_the_core_could_produce(name: str) -> None:
     assert all(o.ref != "" and (o.problem or o.version) for o in scene.offers)
     if view.state != "idle":
         assert view.experiment in [o.ref for o in scene.offers]
-    if view.state in ("done", "aborted") or name == "nosave":
+    if view.state in ("done", "stopped") or name == "nosave":
         assert view.error is None or name == "nosave"
     if view.safe is False:
         assert view.not_safe
@@ -337,12 +337,12 @@ def test_done_names_its_exports(real_queue_set: QueueSet) -> None:
     assert result["duration"] == 64.0 and result["error"] == ""
 
 
-def test_stopped_is_an_aborted_run_that_kept_its_points(
+def test_stopped_ends_the_run_with_the_points_it_kept(
     real_queue_set: QueueSet,
 ) -> None:
     start("stopped", real_queue_set)
     result = real_queue_set.rs.run.result
-    assert (result["state"], result["points"], result["safe"]) == ("aborted", 47, True)
+    assert (result["state"], result["points"], result["safe"]) == ("stopped", 47, True)
 
 
 def test_failed_has_details(real_queue_set: QueueSet) -> None:

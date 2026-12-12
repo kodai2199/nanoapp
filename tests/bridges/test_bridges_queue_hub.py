@@ -185,7 +185,7 @@ def test_the_real_queue_holds_after_a_stop_and_goes_on_at_proceed(
     until(lambda: queue.waiting == 2, what="two entries")
     queue.run()
     until(lambda: control.called("start"), what="the start")
-    control.end(ended(RunState.ABORTED))
+    control.end(ended(RunState.STOPPED))
     until(lambda: queue.held == {"code": "stopped"}, what="the hold")
     assert (queue.on, queue.waiting) == (False, 1)
     queue.proceed()

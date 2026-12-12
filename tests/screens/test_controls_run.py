@@ -632,11 +632,11 @@ ROW = """
 AppRunRow { objectName: "subject"; x: 20; y: 20; width: @W@
     when: "2026-11-29 14:02"; experiment: "@EXP@"; runName: "S12"; sample: "A-07"
     parameters: "@PAR@"; points: "81"; duration: "01:04"
-    ending: "@END@"; endingText: "@WORD@"
+    outcome: "@END@"; outcomeText: "@WORD@"
     tags: [@TAGS@] }
 """
 
-ENDINGS = {
+OUTCOMES = {
     "done": ("Done", '{ text: "Simulated", tone: "neutral" }'),
     "stopped": ("Stopped", '{ text: "Simulated", tone: "neutral" }'),
     "failed": ("Failed", '{ text: "Simulated", tone: "neutral" }'),
@@ -649,7 +649,7 @@ ENDINGS = {
 
 
 def row_source(ending: str, long: bool = False, width: int = 672) -> str:
-    word, tags = ENDINGS[ending]
+    word, tags = OUTCOMES[ending]
     text = LONG if long else "Transfer curve"
     return (
         ROW.replace("@W@", str(width))
@@ -673,7 +673,7 @@ def columns(shown: Any) -> list[tuple[str, float, float]]:
         "parameters",
         "points",
         "duration",
-        "ending",
+        "outcome",
     ):
         item = child_named(shown.find("subject"), name)
         left = item.mapToItem(shown.find("subject"), QPointF(0, 0)).x()
@@ -681,7 +681,7 @@ def columns(shown: Any) -> list[tuple[str, float, float]]:
     return out
 
 
-@pytest.mark.parametrize("ending", sorted(ENDINGS))
+@pytest.mark.parametrize("ending", sorted(OUTCOMES))
 @pytest.mark.parametrize("scheme", SCHEMES)
 def test_a_run_row_shows_its_columns_and_how_it_ended(
     show_window: Show, scheme: str, ending: str
@@ -691,7 +691,7 @@ def test_a_run_row_shows_its_columns_and_how_it_ended(
     subject = shown.find("subject")
     assert child_named(subject, "runName").property("text") == "S12"
     assert child_named(subject, "points").property("text") == "81"
-    tag = child_named(subject, "endingTag")
+    tag = child_named(subject, "outcomeTag")
     assert tag.isVisible() == (ending != "done")
     assert subject.property("accessibleTitle").startswith(
         "2026-11-29 14:02, Transfer curve, S12"
@@ -700,7 +700,7 @@ def test_a_run_row_shows_its_columns_and_how_it_ended(
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("ending", sorted(ENDINGS))
+@pytest.mark.parametrize("ending", sorted(OUTCOMES))
 @pytest.mark.parametrize("spacing", SPACINGS)
 @pytest.mark.parametrize("scheme", SCHEMES)
 def test_a_run_row_elides_without_overlap_at_the_minimum_width(

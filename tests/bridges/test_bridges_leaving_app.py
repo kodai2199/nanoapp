@@ -85,7 +85,7 @@ def test_the_windows_close_with_a_run_going_asks_and_then_closes(
     run.leaveConfirm()
     assert run.leaving == "stopping" and window.isVisible()
     controls.control.show(
-        busy=False, state="aborted", title="Transfer curve", started=1.0
+        busy=False, state="stopped", title="Transfer curve", started=1.0
     )
     until(lambda: not window.isVisible(), what="the window closed")
     order = controls.order

@@ -245,7 +245,7 @@ def test_the_columns_of_all_projects_fit_at_the_three_widths_in_both_languages(
             assert abs(scene_x(name) - scene_x(words[3])) <= 1, (width, code)
             assert project.width() <= item.width() / 3, (width, code)
             # the columns after it are where the header says
-            ending = cell(item, "ending")
+            ending = cell(item, "outcome")
             assert scene_x(ending) + ending.width() <= scene_x(item) + item.width() + 1
 
 
@@ -489,9 +489,9 @@ def test_f2_on_a_run_that_is_going_does_nothing_and_del_and_move_are_refused_fir
     screen.runs.reload()
     screen.settle_list()
     screen.wait(
-        lambda: any(row["ending"] == "running" for row in screen.rows()), "going"
+        lambda: any(row["outcome"] == "running" for row in screen.rows()), "going"
     )
-    index = [row["ending"] for row in screen.rows()].index("running")
+    index = [row["outcome"] for row in screen.rows()].index("running")
     screen.key(Qt.Key.Key_Home)
     press(screen, Qt.Key.Key_Down, None, index)
     screen.key(Qt.Key.Key_F2)
@@ -542,9 +542,9 @@ def test_a_run_that_is_going_has_edit_move_and_trash_off_with_the_reason(
     screen.runs.reload()
     screen.settle_list()
     screen.wait(
-        lambda: any(row["ending"] == "running" for row in screen.rows()), "going"
+        lambda: any(row["outcome"] == "running" for row in screen.rows()), "going"
     )
-    index = [row["ending"] for row in screen.rows()].index("running")
+    index = [row["outcome"] for row in screen.rows()].index("running")
     screen.key(Qt.Key.Key_Home)
     press(screen, Qt.Key.Key_Down, None, index)
     open_menu(screen)
@@ -901,9 +901,9 @@ def test_the_row_of_the_run_that_is_going_counts_its_points_live(
     screen.runs.reload()
     screen.settle_list()
     screen.wait(
-        lambda: any(row["ending"] == "running" for row in screen.rows()), "going"
+        lambda: any(row["outcome"] == "running" for row in screen.rows()), "going"
     )
-    index = [row["ending"] for row in screen.rows()].index("running")
+    index = [row["outcome"] for row in screen.rows()].index("running")
 
     def points() -> str:
         row = screen.row_items()[index].item()
@@ -916,7 +916,7 @@ def test_the_row_of_the_run_that_is_going_counts_its_points_live(
     screen.wait(lambda: points() == "2700", "the live count")
     run._set(doneCount=2800, points=2800)
     screen.wait(lambda: points() == "2800", "the count follows")
-    other = [i for i, one in enumerate(screen.rows()) if one["ending"] != "running"][0]
+    other = [i for i, one in enumerate(screen.rows()) if one["outcome"] != "running"][0]
     old = screen.row_items()[other].item()
     assert cell(old, "points").property("text") == str(screen.rows()[other]["points"])
 
@@ -931,7 +931,7 @@ def test_the_menu_button_of_a_filtered_row_never_covers_its_ending(
     (only,) = screen.row_items()  # the one row, as `one` demanded
     row = checked(only.item(), "the row")
     more = checked(cell(row, "moreButton"), "the menu button")
-    ending = checked(cell(row, "ending"), "the ending")
+    ending = checked(cell(row, "outcome"), "the ending")
     assert scene_x(ending) + ending.width() <= scene_x(more)
     header = checked(screen.visible("columns").item(), "the header")
     assert scene_x(header) + header.width() <= scene_x(more)
@@ -939,7 +939,7 @@ def test_the_menu_button_of_a_filtered_row_never_covers_its_ending(
 
 def drawn_right_edges(row: Any) -> list[float]:
     """Right edge of every visible tag or ending word in the row's ending cell, in scene x."""
-    ending = checked(cell(row, "ending"), "the ending")
+    ending = checked(cell(row, "outcome"), "the ending")
     flow = next(i for i in ending.childItems() if i.property("need") is not None)
     return [
         scene_x(checked(tag, "a tag")) + tag.width()
@@ -976,8 +976,8 @@ def test_no_ending_word_or_tag_runs_under_the_menu_button_or_past_the_table(
         more = checked(cell(row, "moreButton"), "the menu button")
         edges = drawn_right_edges(row)
         assert edges, "an ending"
-        endings.add(str(row.property("ending")))
+        endings.add(str(row.property("outcome")))
         for edge in edges:
-            assert edge <= scene_x(more), (language, scope, row.property("endingText"))
+            assert edge <= scene_x(more), (language, scope, row.property("outcomeText"))
             assert edge <= scene_x(row) + row.width(), (language, scope)
     assert {"done", "failed", "stopped"} <= endings, endings

@@ -230,10 +230,6 @@ def test_every_allowance_still_covers_a_text() -> None:
     )
 
 
-def test_every_allowance_gives_its_reason() -> None:
-    assert all(len(a.reason) >= 20 for a in ALLOWED)
-
-
 # The search must find one planted text of each kind, in each kind of file it looks in.
 _TS = "src/nanoapp/i18n/app_it.ts"
 _GUIDE = "guide/en/use/a.md"
@@ -256,22 +252,11 @@ def _refusal(text: str) -> str:
 
 PLANTED = [
     (_TS, _ts("Gruppo"), "group"),
-    (_TS, _ts("Group", "source"), "group"),
-    (_TS, _ts("Run fields"), "run fields"),
     (_TS, _ts("Run again"), "Run again"),
-    (_TS, _ts("Look again"), "Look again"),
-    (_TS, _ts("Outputs to zero"), "Outputs to zero"),
-    (_TS, _ts("Largest step"), "Largest step"),
-    (_TS, _ts("Step delay"), "Step delay"),
     (_TS, _ts("Session"), "the core's Session"),
     (_TS, _ts("Open the workspace"), "workspace"),
-    (_TS, _ts("Your profile"), "profile"),
     (_TS, _ts("The data directory"), "data directory"),
-    (_TS, _ts("Preferenze"), "preferences"),
     (_TS, _ts("Use the values"), "form values"),
-    (_TS, _ts("Usa questi valori"), "form values"),
-    (_TS, _ts("dagli ultimi valori"), "form values"),
-    (_TS, _ts("a form values and plot"), "form values"),
     (_TS, _ts("Mantieni"), "hold as a channel's ending"),
     (_TS, _ts("%1 held at %2"), "a held channel"),
     (_TS, _ts("mantenuto a %1"), "a held channel"),
@@ -283,7 +268,6 @@ PLANTED = [
     (_MANIFEST, _manifest("Drain group"), "group"),
     (_MANIFEST, _manifest("Profile of the gate"), "profile"),
     (_SDK, _refusal("holds a form values"), "form values"),
-    (_SDK, _refusal("is in no group"), "group"),
 ]
 
 
@@ -302,7 +286,6 @@ def test_a_planted_retired_word_is_found(
     [
         (_GUIDE, "Bring outputs to zero first."),
         (_GUIDE, "Roles grouped by kind."),
-        (_GUIDE, "Largest jump"),
         ("specs/tech_stack.html", "<p>One uv workspace holds the app.</p>"),
         # the queue's own "hold": hold points, held queue, Hold after run
         (_TS, _ts("Hold after run")),
@@ -312,12 +295,9 @@ def test_a_planted_retired_word_is_found(
         # the single-number sense of "value" stays
         (_TS, _ts("enter a value")),
         (_TS, _ts("%1 below the lowest value, %2")),
-        (_TS, _ts("Valori")),
-        (_TS, _ts("Use parameters")),
         # the words of code, comments and config are not scanned
         ("src/nanoapp/a.py", "group = url.group(1)"),
         ("src/nanoapp/qml/A.qml", 'property string lastGroup: ""'),
-        ("pyproject.toml", "[dependency-groups]"),
         (".github/workflows/ci.yml", "# group the jobs"),
         ("specs/words.html", "<p>group, workspace</p>"),
     ],

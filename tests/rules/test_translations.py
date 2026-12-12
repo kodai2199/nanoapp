@@ -113,3 +113,50 @@ def test_no_italian_text_agrees_an_adjective_with_a_placeholder() -> None:
         text for text in italian_translations() if AGREES_WITH_PLACEHOLDER.search(text)
     ]
     assert found == []
+
+
+def _messages(language: str) -> list[ET.Element]:
+    """The live messages of `app_<language>.ts`: those Qt does not mark `vanished` or `obsolete`."""
+    root = ET.parse(REPO / "src" / "nanoapp" / "i18n" / f"app_{language}.ts").getroot()
+    return [
+        message
+        for message in root.iter("message")
+        if message.find("translation").get("type") not in ("vanished", "obsolete")
+    ]
+
+
+def _forms(message: ET.Element) -> list[str]:
+    translation = message.find("translation")
+    forms = translation.findall("numerusform")
+    return [form.text or "" for form in forms] or [translation.text or ""]
+
+
+def test_every_italian_text_is_translated_in_every_plural_form() -> None:
+    """What `--check` cannot see: it compares the files with the QML, not a message with its
+    translation. An unfinished or empty Italian text, or a plural missing a form, shows English."""
+    problems = []
+    for message in _messages("it"):
+        source = message.findtext("source")
+        unfinished = message.find("translation").get("type") == "unfinished"
+        plural = message.get("numerus") == "yes" or "%n" in source
+        forms = _forms(message)
+        if (
+            unfinished
+            or any(not form.strip() for form in forms)
+            or (plural and len(forms) < 2)
+        ):
+            problems.append(source)
+    assert problems == []
+
+
+def test_an_english_plural_has_its_forms() -> None:
+    problems = [
+        message.findtext("source")
+        for message in _messages("en")
+        if "%n" in message.findtext("source")
+        and (
+            len(_forms(message)) < 2
+            or any(not form.strip() for form in _forms(message))
+        )
+    ]
+    assert problems == []

@@ -1,11 +1,12 @@
-"""Checks on the QML and Qt Linguist files, read as text (M4 spec, "How the look is kept honest").
+"""Checks on the QML files, read as text (M4 spec, "How the look is kept honest").
 
-Standard library only: no Qt import, no window. Three checks:
+Standard library only: no Qt import, no window. Two checks:
 
 - no colour outside the theme (`colour_violations`);
-- no untranslated text (`untranslated`);
-- both languages complete, and the compiled files match their sources (`translation_problems`,
-  `stale_qm`).
+- no untranslated text (`untranslated`).
+
+That the `.ts` and `.qm` files match the QML is `scripts/translations.py --check`, run by
+`tests/rules/test_translations.py`.
 
 The reading is lexical, not a parse of QML. A small scanner finds the comments and the string literals
 (three kinds of quotes); the checks then work on the text with comments blanked and string contents
@@ -16,17 +17,11 @@ check still does not see is listed in its docstring.
 
 import bisect
 import re
-import shutil
-import subprocess
-import sys
-import tempfile
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import NamedTuple
 
 REPO = Path(__file__).resolve().parent.parent
 QML_DIR = REPO / "src" / "nanoapp" / "qml"
-I18N_DIR = REPO / "src" / "nanoapp" / "i18n"
 THEME_PART = "Theme"  # files with this folder in their path may name colours
 
 # Property names whose string values are not shown to people. The one list to maintain.
@@ -135,7 +130,6 @@ _COLOUR_NAME = re.compile(r"(?:^|\.)\w*[Cc]olor$")
 _TR_CALL = re.compile(
     r"\b(?:qsTr|qsTranslate|QT_TR_NOOP|QT_TRANSLATE_NOOP|qsTrId)\s*\("
 )
-_TR_START = re.compile(r"\b(qsTr|QT_TR_NOOP|qsTranslate|QT_TRANSLATE_NOOP)\s*\(\s*")
 _NOT_TEXT_CALLS = (
     re.compile(r"\bconsole\s*\.\s*\w+\s*\("),
     re.compile(
@@ -169,10 +163,6 @@ _CONTINUES_AFTER = (
 _CONTINUES_BEFORE = (
     "?:+-*/%&|<>=."  # a line that starts with one of these goes on from the last
 )
-
-
-class ToolMissing(Exception):
-    """`pyside6-lrelease` was not found, so the compiled files cannot be checked."""
 
 
 class _Literal(NamedTuple):
@@ -301,16 +291,6 @@ def _call_spans(masked: str, pattern: re.Pattern[str]) -> list[tuple[int, int]]:
 
 def _within(offset: int, spans: list[tuple[int, int]]) -> bool:
     return any(a <= offset < b for a, b in spans)
-
-
-def _unescape(raw: str) -> str:
-    def one(m: re.Match[str]) -> str:
-        code = m.group(1)
-        if code[0] in "ux" and len(code) > 1:
-            return chr(int(code[1:], 16))
-        return _SIMPLE_ESCAPES.get(code, code)
-
-    return _ESCAPE.sub(one, raw)
 
 
 def strip_comments(source: str) -> str:
@@ -461,218 +441,3 @@ def untranslated(source: str) -> list[tuple[int, str]]:
             continue
         found.add((lit.line, lit.raw))
     return sorted(found)
-
-
-def _tr_calls(source: str) -> list[tuple[str | None, str]]:
-    """(context or None, source text) of each translation call. `qsTr` and `QT_TR_NOOP` have no
-    context of their own (None: the file's); `qsTranslate("ctx", "text")` and
-    `QT_TRANSLATE_NOOP("ctx", "text")` name it."""
-    s = _scan(source)
-    by_start = {lit.start: lit for lit in s.literals}
-    calls: list[tuple[str | None, str]] = []
-    comma = re.compile(r"\s*,\s*")
-    for m in _TR_START.finditer(s.masked):
-        first = by_start.get(m.end())
-        if first is None:
-            continue
-        if m.group(1) in ("qsTr", "QT_TR_NOOP"):
-            calls.append((None, _unescape(first.raw)))
-            continue
-        sep = comma.match(s.masked, first.end)
-        second = by_start.get(sep.end()) if sep else None
-        if second is not None:
-            calls.append((_unescape(first.raw), _unescape(second.raw)))
-    return calls
-
-
-def tr_strings(source: str) -> set[str]:
-    """The source strings of the translation calls (`qsTr`, `QT_TR_NOOP`, and the second argument of
-    `qsTranslate` and `QT_TRANSLATE_NOOP`), with escapes resolved.
-
-    Not supported: a string built with `+` inside the call, or given by a variable; `untranslated`
-    reports the parts that sit outside a call, so do not write it."""
-    return {text for _, text in _tr_calls(source)}
-
-
-def tr_messages(source: str, context: str) -> set[tuple[str, str]]:
-    """(context, source text) of each translation call, where `context` is that of the file's
-    own `qsTr` calls (QML uses the file name without its extension)."""
-    return {(ctx or context, text) for ctx, text in _tr_calls(source)}
-
-
-class _Entry(NamedTuple):
-    text: str
-    finished: bool
-    numerus: bool
-    forms: tuple[str, ...]
-
-
-def _worse(a: _Entry, b: _Entry) -> _Entry:
-    """The entry that counts when one message is found twice: unfinished or with fewer forms."""
-    return _Entry(
-        a.text or b.text,
-        a.finished and b.finished,
-        a.numerus and b.numerus,
-        a.forms if len(a.forms) <= len(b.forms) else b.forms,
-    )
-
-
-def _ts_entries(ts_path: Path) -> dict[tuple[str, str], _Entry]:
-    entries: dict[tuple[str, str], _Entry] = {}
-    for context in ET.parse(ts_path).getroot().iter("context"):
-        name = context.findtext("name") or ""
-        for message in context.iter("message"):
-            source = message.findtext("source") or ""
-            translation = message.find("translation")
-            kind = translation.get("type") if translation is not None else None
-            if kind in ("vanished", "obsolete"):
-                continue
-            numerus = message.get("numerus") == "yes"
-            forms: tuple[str, ...] = ()
-            text = ""
-            if translation is not None:
-                forms = tuple(f.text or "" for f in translation.findall("numerusform"))
-                text = forms[0] if numerus and forms else (translation.text or "")
-            entry = _Entry(text, kind != "unfinished", numerus, forms)
-            key = (name, source)
-            entries[key] = _worse(entries[key], entry) if key in entries else entry
-    return entries
-
-
-def ts_messages(ts_path: Path) -> dict[str, tuple[str, bool]]:
-    """source -> (translation, finished?) of a Qt Linguist file. For a plural message the translation
-    is its first form. Messages marked `vanished` or `obsolete` are left out. A source in several
-    contexts counts once, and as unfinished if any of them is."""
-    merged: dict[str, _Entry] = {}
-    for (_, source), entry in _ts_entries(ts_path).items():
-        merged[source] = _worse(merged[source], entry) if source in merged else entry
-    return {s: (e.text, e.finished) for s, e in merged.items()}
-
-
-def _qml_messages(qml_dir: Path) -> set[tuple[str, str]]:
-    found: set[tuple[str, str]] = set()
-    if qml_dir.is_dir():
-        for path in sorted(qml_dir.rglob("*.qml")):
-            found |= tr_messages(path.read_text(encoding="utf-8"), path.stem)
-    return found
-
-
-def _plural_problem(entry: _Entry) -> bool:
-    return (
-        not entry.numerus
-        or len(entry.forms) < 2
-        or any(not form.strip() for form in entry.forms)
-    )
-
-
-def translation_problems(qml_dir: Path, i18n_dir: Path) -> list[str]:
-    """Plain sentences about what is missing or out of date in the translations; [] when all is well.
-
-    Messages are keyed by (context, source): the context of a `qsTr` in a QML file is the file name
-    without its extension; `qsTranslate("ctx", ...)` names its own. Checked: each such pair is in
-    `app_en.ts` and `app_it.ts`; no used Italian message is unfinished or empty; a plural (`%n` or
-    `numerus`) message has at least two forms, none of them blank, in Italian, and in English when the
-    source has `%n`; no message is left that no QML uses (so strings that only Python code translates
-    would be reported: keep them out of these files); each `.ts` has its `.qm`; a `.ts` that is not
-    valid XML is a problem. Nothing is reported when the QML has no `qsTr` and `i18n_dir` is missing."""
-    used = _qml_messages(qml_dir)
-    if not i18n_dir.is_dir():
-        if not used:
-            return []
-        return [
-            f"The translations folder {i18n_dir.name} is missing, but the QML has {len(used)} texts"
-        ]
-    problems = []
-    for lang in ("en", "it"):
-        ts_path = i18n_dir / f"app_{lang}.ts"
-        if not ts_path.is_file():
-            problems.append(f"{ts_path.name} is missing")
-            continue
-        try:
-            entries = _ts_entries(ts_path)
-        except ET.ParseError as error:
-            problems.append(f"{ts_path.name} is not valid XML: {error}")
-            continue
-        for ctx, source in sorted(used - entries.keys()):
-            problems.append(f"{ts_path.name} lacks the text {source!r} of {ctx}")
-        for ctx, source in sorted(entries.keys() - used):
-            problems.append(
-                f"{ts_path.name} holds {source!r} of {ctx}, which no QML file uses any more"
-            )
-        for (ctx, source), entry in sorted(entries.items()):
-            if (ctx, source) not in used:
-                continue
-            plural = entry.numerus or "%n" in source
-            if lang == "it":
-                if not entry.finished:
-                    problems.append(
-                        f"{ts_path.name}: {source!r} of {ctx} is not translated (unfinished)"
-                    )
-                elif plural and _plural_problem(entry):
-                    problems.append(
-                        f"{ts_path.name}: the plural text {source!r} of {ctx} lacks forms"
-                    )
-                elif not plural and not entry.text.strip():
-                    problems.append(
-                        f"{ts_path.name}: {source!r} of {ctx} is not translated (empty)"
-                    )
-            elif "%n" in source and _plural_problem(entry):
-                problems.append(
-                    f"{ts_path.name}: the plural text {source!r} of {ctx} lacks forms"
-                )
-    for ts_path in sorted(i18n_dir.glob("app_*.ts")):
-        if not ts_path.with_suffix(".qm").is_file():
-            problems.append(
-                f"{ts_path.with_suffix('.qm').name} is missing: compile {ts_path.name}"
-            )
-    return problems
-
-
-def _find_lrelease() -> str:
-    for name in ("pyside6-lrelease", "pyside6-lrelease.exe"):
-        beside = Path(sys.executable).parent / name
-        if beside.is_file():
-            return str(beside)
-    found = shutil.which("pyside6-lrelease")
-    if found is None:
-        raise ToolMissing(
-            "pyside6-lrelease was not found next to the Python or on PATH"
-        )
-    return found
-
-
-def stale_qm(i18n_dir: Path) -> list[str]:
-    """Sentences for each `app_*.ts` whose `.qm` is missing or differs from what `pyside6-lrelease`
-    makes of it. Raises `ToolMissing` when the tool cannot be found. [] when `i18n_dir` is missing.
-
-    The committed `.qm` must come from `pyside6-lrelease` with no option, as the check does."""
-    if not i18n_dir.is_dir():
-        return []
-    sources = sorted(i18n_dir.glob("app_*.ts"))
-    if not sources:
-        return []
-    tool = _find_lrelease()
-    problems = []
-    with tempfile.TemporaryDirectory() as tmp:
-        for ts_path in sources:
-            committed = ts_path.with_suffix(".qm")
-            if not committed.is_file():
-                problems.append(f"{committed.name} is missing: compile {ts_path.name}")
-                continue
-            made = Path(tmp) / committed.name
-            run = subprocess.run(
-                [tool, str(ts_path), "-qm", str(made)],
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
-            if run.returncode != 0 or not made.is_file():
-                detail = (run.stderr or run.stdout).strip().splitlines()[-1:] or [
-                    "no message"
-                ]
-                problems.append(f"{ts_path.name} does not compile: {detail[0]}")
-            elif made.read_bytes() != committed.read_bytes():
-                problems.append(
-                    f"{committed.name} is out of date: compile {ts_path.name} again"
-                )
-    return problems

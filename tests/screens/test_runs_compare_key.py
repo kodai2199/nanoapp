@@ -35,17 +35,17 @@ def test_c_opens_the_comparison_of_the_selected_runs_and_esc_leaves_it(
     assert len(chosen) == 2
     screen.key(Qt.Key.Key_C)
     screen.wait(
-        lambda: bool(screen.find("compareView").property("visible")), "the comparison"
+        lambda: bool(screen.handle("compareView").property("visible")), "the comparison"
     )
     assert [
-        str(i) for i in screen.find("compareView").property("runIds").toVariant()
+        str(i) for i in screen.handle("compareView").property("runIds").toVariant()
     ] == chosen
-    assert not screen.find("runsList").property("visible")
+    assert not screen.handle("listPage").property("visible")
     screen.key(Qt.Key.Key_Escape)
     screen.wait(
-        lambda: not screen.find("compareView").property("visible"), "the list again"
+        lambda: not screen.handle("compareView").property("visible"), "the list again"
     )
-    assert screen.find("runsList").property("visible")
+    assert screen.handle("listPage").property("visible")
     screen.wait(lambda: screen.focus_name() == "runTable", "the focus on the list")
 
 
@@ -54,5 +54,5 @@ def test_c_with_one_run_selected_does_nothing(runs_screen: Make) -> None:
     click_row(screen, 0)
     screen.key(Qt.Key.Key_C)
     screen.shown.settle()
-    assert not screen.find("compareView").property("visible")
-    assert screen.find("runsList").property("visible")
+    assert not screen.handle("compareView").property("visible")
+    assert screen.handle("listPage").property("visible")

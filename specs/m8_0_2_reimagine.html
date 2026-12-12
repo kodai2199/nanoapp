@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.0.2</span><span class="badge badge-warning">Draft 0.2</span><span class="badge badge-outline">Spec and plan</span><span class="badge badge-outline">Before M8.1</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.0.2</span><span class="badge badge-info">Version 1.0</span><span class="badge badge-outline">Spec and plan</span><span class="badge badge-outline">Before M8.1</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8.0.2 · Reimagine</h1>
   <p class="text-xl opacity-90 max-w-3xl">One shape, one name and one home for each concept, from the plugin author's declaration to the pixel on screen. Each fact is proven once, at the lowest layer that can prove it. The app becomes more robust and more consistent, and as a result much smaller.</p>
   <div class="alert alert-warning max-w-4xl"><span>Asked on 12 December. M8.0.1 was meant to shrink the code by about 30%. Instead the <code class="p">*.py</code> and <code class="p">*.qml</code> lines grew 14%, from 214,806 to 245,105, with the same features. The owner estimates about 50k lines is right for what the app does, as an estimate and not a budget. In order, the app must be readable, complete, fast and safe. Squeezing the same logic into fewer, denser lines is not a reduction.</span></div>
@@ -42,7 +42,7 @@
       </ul></li>
     <li><b>Safety is not traded.</b> These stay proven with real workers, whatever else goes:
       <ul class="list-disc pl-6">
-        <li>an instrument's safe state at the end of a run, on stop, failure and crash;</li>
+        <li>an instrument's safe state at the end of a run, on stop, failure and crash. Every ending step keeps its own guard, so one failing step never stops the others; R1 may only merge the five guard helpers into one;</li>
         <li>limits;</li>
         <li>data written atomically, and damaged files set aside;</li>
         <li>no test writes under a home folder.</li>
@@ -85,7 +85,7 @@
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
     <thead><tr><th>#</th><th>Change</th><th>What you will see</th><th>Status</th></tr></thead>
     <tbody>
-      <tr><td>F1</td><td><b>Compare runs on the analysis machinery.</b> Compare keeps its screen, its choices, its plots and its exports. Underneath, it reuses the code analyses already have for choosing runs, reading their points and exporting, instead of its own <code class="p">compare.py</code> and exporter. Custom analyses stay exactly as they are.</td><td>Nothing.</td><td><span class="badge badge-ghost badge-sm">to confirm</span>. Dropped if it cannot be done without a visible change.</td></tr>
+      <tr><td>F1</td><td><b>Compare runs on the analysis machinery.</b> Compare keeps its screen, its choices, its plots and its exports. Underneath, it reuses the code analyses already have for choosing runs, reading their points and exporting, instead of its own <code class="p">compare.py</code> and exporter. Custom analyses stay exactly as they are.</td><td>Nothing.</td><td><span class="badge badge-success badge-sm">decided</span>. Dropped if it cannot be done without a visible change.</td></tr>
       <tr><td>F2</td><td><b>A queue series is a run sequence.</b> M8.1 adds run sequences, and a series is one kind of sequence, so the two share one mechanism.</td><td>The series dialog stays. When M8.1 lands, a series is shown as a sequence.</td><td><span class="badge badge-success badge-sm">in</span>, no objection. M8.1's spec is amended.</td></tr>
       <tr><td>F3</td><td><b>Doctor, Updates and self-test share one page.</b> They share one bridge and one list of checks.</td><td>The three appear as sections of one Settings page, with the same checks.</td><td><span class="badge badge-success badge-sm">in</span>, no objection</td></tr>
       <tr><td>F4</td><td><b>The Finder and the Help sheet share one command list.</b> Today the commands are listed twice: once in the Finder's commands and once in the Help sheet's keys.</td><td>Both keep their shortcuts and look. They read the same list, so they can no longer disagree.</td><td><span class="badge badge-success badge-sm">in</span>, no objection</td></tr>
@@ -106,23 +106,10 @@
         <ul class="list-disc pl-4">
           <li><b>Today:</b> each column is as wide as its widest cell in the whole list, measured with hidden probe rows. Columns shift as runs are added, and long text is never cut.</li>
           <li><b>Plain:</b> each column gets a fixed share of the width (the name wide, numbers narrow). Long text ends in "…", and the full text shows in a tooltip.</li>
-        </ul></td><td>Columns no longer move as runs are added, and long names are cut with "…". This removes 350–450 lines of QML and its tests.</td><td><span class="badge badge-ghost badge-sm">owner's call</span></td></tr>
+        </ul></td><td>Columns no longer move as runs are added, and long names are cut with "…". This removes 350–450 lines of QML and its tests.</td><td><span class="badge badge-success badge-sm">decided</span>: plain</td></tr>
       <tr><td>F10</td><td><b>The logo generator leaves the app</b> and moves to a branch, <code class="p">logo-generator</code>, kept for future use. The guide pictures and the versioned guide stay.</td><td>Nothing.</td><td><span class="badge badge-success badge-sm">decided</span></td></tr>
     </tbody>
   </table></div>
-</section>
-
-<section class="space-y-4" id="decide"><h2 class="text-2xl font-bold">Still open: F1 and F9</h2>
-  <form data-lavish-question="m802-decisions-2" class="space-y-3" onsubmit="event.preventDefault(); const f = event.currentTarget; const get = (n) => (f.querySelector('input[name=' + n + ']:checked') || {}).value || 'unanswered'; const items = [{ id: 'F1', label: 'Compare on the analysis machinery, no visible change', answer: get('F1') }, { id: 'F9', label: 'Runs table plain layout', answer: get('F9') }]; const general = f.querySelector('textarea[name=general]').value.trim(); window.lavish.queuePrompt('Owner decisions on M8.0.2 F1 and F9. Apply them to the spec and record them in Versions.' + (general ? ' Note: ' + general : ''), { tag: 'tracked-batch', text: 'M8.0.2: F1 ' + items[0].answer + ', F9 ' + items[1].answer, element: f, data: { items, general } }); f.querySelector('[data-status]').textContent = 'Queued. Press Send to Agent.';">
-    <div class="space-y-2 max-w-4xl">
-      <div><b>F1</b>: Compare on the analysis machinery, with nothing visible changing.
-        <div class="flex flex-wrap gap-4 mt-1"><label class="label cursor-pointer gap-1"><input type="radio" class="radio radio-sm" name="F1" value="yes"> Yes</label><label class="label cursor-pointer gap-1"><input type="radio" class="radio radio-sm" name="F1" value="no"> No, leave Compare's code alone</label></div></div>
-      <div><b>F9</b>: The Runs table with fixed-share columns and "…".
-        <div class="flex flex-wrap gap-4 mt-1"><label class="label cursor-pointer gap-1"><input type="radio" class="radio radio-sm" name="F9" value="plain"> Plain layout</label><label class="label cursor-pointer gap-1"><input type="radio" class="radio radio-sm" name="F9" value="keep"> Keep content-sized columns</label></div></div>
-    </div>
-    <textarea class="textarea textarea-bordered w-full max-w-4xl" name="general" rows="3" placeholder="Anything else about the spec (optional)"></textarea>
-    <div class="flex items-center gap-3"><button type="submit" class="btn btn-primary">Queue my answers</button><span data-status role="status" aria-live="polite" class="opacity-80"></span></div>
-  </form>
 </section>
 
 <section class="space-y-4" id="low"><h2 class="text-2xl font-bold">Low level: what each area loses</h2>
@@ -136,7 +123,6 @@
           <li><code class="p">Shown</code> copied field by field into <code class="p">RunView</code>.</li>
           <li><code class="p">runner._Run</code>, which mirrors <code class="p">RunStatus</code>.</li>
           <li>The one-line getters in <code class="p">live/levels.py</code>.</li>
-          <li>The defensive try/except around ending steps.</li>
           <li>The second <code class="p">Refused</code> in <code class="p">tidy.py</code>.</li>
           <li>The <code class="p">protocol as _protocol</code> alias in <code class="p">worker.py</code>.</li>
           <li>About 20 lines that nothing calls.</li>
@@ -148,8 +134,8 @@
           <li><code class="p">form._check_each</code>, which is the same resolver as <code class="p">check_values</code>.</li>
           <li>The <code class="p">RoleSpec</code> tuple shim.</li>
           <li>A dead branch in <code class="p">engine.py</code>.</li>
-          <li>The SDK CLI's <code class="p">run</code>, which becomes <code class="p">testing.start</code>.</li>
-          <li><code class="p">engine.bind</code>, the in-process twin of the worker path. <code class="p">testing.run</code> uses the real protocol instead.</li>
+          <li>The copy inside <code class="p">python -m nanoapp_sdk run</code>. The command stays: it is how a plugin author runs an experiment from the terminal without the app. Today it carries its own thread, Ctrl+C handling and table printing. It would use <code class="p">testing.start</code> instead, the helper the plugin tests already use to run an experiment. The author sees no change.</li>
+          <li><code class="p">engine.bind</code>, the in-process twin of the worker path. <code class="p">testing.run</code> keeps its signature for plugin tests, and runs through the real protocol instead.</li>
         </ul></td></tr>
       <tr><td>App Python</td><td>
         <ul class="list-disc pl-4">
@@ -296,6 +282,7 @@
       <li>F10: the logo generator moves to a branch; the pictures and the versioned guide stay.</li>
       <li>F1 and F9 are reworded and still open.</li>
     </ul></p>
+  <p>1.0 · 12 Dec 2026 · F1 yes, F9 plain layout. The ending steps keep every guard (rule 5). The SDK's <code class="p">run</code> command and <code class="p">testing.run</code> stay for authors; only their copied internals go.</p>
 </section>
 
 </main>

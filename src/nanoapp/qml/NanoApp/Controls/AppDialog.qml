@@ -13,6 +13,7 @@ Popup {
     property string title
     default property alias content: contentColumn.data
     property alias buttons: buttonRow.data
+    readonly property alias body: body
     // The width the buttons need in one row.
     readonly property real buttonsWidth: {
         let total = 0

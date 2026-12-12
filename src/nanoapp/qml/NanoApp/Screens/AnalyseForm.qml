@@ -13,7 +13,6 @@ import NanoApp.Bridge
 AppDialog {
     id: root
 
-    objectName: "analyseForm"
 
     // run folders analysed, the analysis' ref, and `Analyses.formFor` for them.
     property var runIds: []
@@ -40,6 +39,9 @@ AppDialog {
     readonly property var problems: root.sentences("")
     readonly property alias startButton: startButton
     readonly property alias card: settingsCard
+    readonly property alias errorLine: errorLine
+    readonly property alias pickers: pickers
+    readonly property alias sampleCards: sampleCards
 
     // The form of `ref` on `folders`, its settings filled from `given` ({name: value}, an earlier
     // result's; the sample fields stay as remembered); false when it was refused (`error` says why).
@@ -184,7 +186,6 @@ AppDialog {
     }
 
     AppLabel {
-        objectName: "analyseFormLine"
         text: qsTr("%1 · %n run(s)", "", root.form.count ?? 0).arg(root.form.plugin ?? "")
         role: "detail"
         Layout.fillWidth: true
@@ -192,24 +193,26 @@ AppDialog {
     }
 
     AppCard {
-        objectName: "analyseColumns"
         visible: root.columns.length > 0
         title: qsTr("Columns")
         spacing: Theme.space3
 
         Repeater {
+            id: pickers
             model: root.columns
 
             ColumnLayout {
                 id: pick
                 required property var modelData
-                objectName: "analyseColumn"
+                readonly property string column: pick.modelData.name
+                readonly property alias box: box
+                readonly property alias problem: problem
                 spacing: Theme.space1
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
 
                 AppComboBox {
-                    field.objectName: "analyseColumn_" + pick.modelData.name
+                    id: box
                     label: pick.modelData.unit !== "" ? pick.modelData.name + " (" + pick.modelData.unit + ")" : pick.modelData.name
                     model: (pick.modelData.optional ? [{ value: "", text: qsTr("None") }] : []).concat(pick.modelData.candidates.map(c => ({ value: c, text: c })))
                     currentValue: root.mapping[pick.modelData.name] ?? ""
@@ -218,7 +221,7 @@ AppDialog {
                 }
 
                 AppLabel {
-                    objectName: "analyseColumnProblem"
+                    id: problem
                     visible: text !== ""
                     text: root.columnProblem(pick.modelData.name)
                     role: "small"
@@ -233,7 +236,6 @@ AppDialog {
 
     RunParametersCard {
         id: settingsCard
-        objectName: "analyseSettings"
         visible: root.settings.length > 0
         title: qsTr("Settings")
         editable: true
@@ -248,12 +250,12 @@ AppDialog {
     }
 
     Repeater {
+        id: sampleCards
         model: root.sampleFields.length > 0 ? root.samples : []
 
         RunParametersCard {
             id: each
             required property string modelData
-            objectName: "analyseSample"
             title: root.several ? each.modelData : qsTr("Sample %1").arg(each.modelData)
             editable: true
             ref: root.ref
@@ -270,7 +272,6 @@ AppDialog {
 
     AppLabel {
         id: errorLine
-        objectName: "analyseFormError"
         // the layout puts it in place after it appears: look again where it lands
         onYChanged: if (visible) Qt.callLater(() => root.reveal(errorLine))
         visible: root.error !== ""

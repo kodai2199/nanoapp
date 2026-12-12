@@ -10,7 +10,6 @@ import NanoApp.Bridge
 // lack (it expands to say which). Up, Down, Enter and Esc work; typing filters; Enter chooses (`chosen(item)`).
 AppDialog {
     id: root
-    objectName: "analyseSheet"
 
     // The run folders analysed, and what `Analyses.offer` says of them.
     property var runIds: []
@@ -29,6 +28,10 @@ AppDialog {
     readonly property int rowHeight: Theme.controlHeightLarge
     readonly property alias search: search
     readonly property alias list: list
+    readonly property Item rows: list.list
+    readonly property alias emptyLine: emptyLine
+    readonly property alias errorLine: errorLine
+    readonly property alias cancelButton: cancelButton
     readonly property var entries: root.build(root.offers, root.query, root.expanded, root.lackingShown)
 
     signal chosen(var item)
@@ -166,7 +169,6 @@ AppDialog {
 
     AppSearchField {
         id: search
-        objectName: "analyseSearch"
         field.objectName: "analyseSearchInput"
         placeholderText: qsTr("Search the analyses")
         clearLabel: qsTr("Clear the search")
@@ -196,7 +198,6 @@ AppDialog {
     AppChoiceList {
         id: list
 
-        objectName: "analyseList"
         items: root.entries
         current: -1
         maxRows: 8
@@ -220,7 +221,6 @@ AppDialog {
                 // The lacking rows only say what is missing; they take no click.
                 readonly property bool hoverable: kind !== "heading" && kind !== "lacking"
 
-                objectName: "analyse_" + kind
                 implicitHeight: kind === "heading" ? Theme.controlHeightSmall + Theme.space2
                     : kind === "lack" || kind === "fold" || kind === "lacking" ? Theme.controlHeight
                     : root.rowHeight
@@ -308,6 +308,7 @@ AppDialog {
     }
 
     AppLabel {
+        id: emptyLine
         objectName: "analyseEmpty"
         visible: root.entries.length === 0 && root.error === ""
         text: root.offers.length === 0 ? qsTr("No analysis is installed.")
@@ -318,6 +319,7 @@ AppDialog {
     }
 
     AppLabel {
+        id: errorLine
         objectName: "analyseError"
         visible: root.error !== ""
         text: root.error
@@ -329,6 +331,7 @@ AppDialog {
 
     buttons: [
         AppButton {
+            id: cancelButton
             objectName: "analyseCancel"
             text: qsTr("Cancel")
             onClicked: root.close()

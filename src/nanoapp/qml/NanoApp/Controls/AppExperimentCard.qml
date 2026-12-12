@@ -29,6 +29,14 @@ AppRow {
     property string actionText
     property var actionKeys: []
     readonly property bool unreadable: problem !== ""
+    // What the tests read, found by property (see tests/harness/screen.py).
+    readonly property alias nameLabel: nameText
+    readonly property alias tagLabel: tagText
+    readonly property alias rolesLabel: rolesText_
+    readonly property alias problemLabel: problemText
+    readonly property alias faultLabel: faultText
+    readonly property alias fileLabel: fileText
+    readonly property alias statusLine: statusDot
     readonly property alias actionButton: action
 
     signal actionClicked
@@ -80,7 +88,8 @@ AppRow {
                 Layout.alignment: Qt.AlignVCenter
             }
             AppLabel {
-                objectName: "experimentName"
+                id: nameText
+                objectName: "experimentName" // the page tests read it by name
                 text: root.name
                 role: "card"
                 color: Theme.text
@@ -88,7 +97,7 @@ AppRow {
                 Layout.alignment: Qt.AlignVCenter
             }
             AppTag {
-                objectName: "experimentTag"
+                id: tagText
                 visible: root.tag !== ""
                 text: root.tag
                 tone: root.tagTone
@@ -96,7 +105,7 @@ AppRow {
             }
         }
         AppLabel {
-            objectName: "experimentRoles"
+            id: rolesText_
             visible: !root.unreadable
             text: root.rolesText
             wrap: true
@@ -106,7 +115,7 @@ AppRow {
             Layout.topMargin: Theme.space1
         }
         AppLabel {
-            objectName: "experimentProblem"
+            id: problemText
             visible: root.unreadable && !root.faultShown
             text: root.problem
             wrap: true
@@ -115,7 +124,7 @@ AppRow {
             Layout.fillWidth: true
         }
         AppLabel {
-            objectName: "experimentFault"
+            id: faultText
             visible: root.unreadable && root.faultShown
             text: root.fault
             wrap: true
@@ -124,7 +133,7 @@ AppRow {
             Layout.fillWidth: true
         }
         AppLabel {
-            objectName: "experimentFile"
+            id: fileText
             visible: root.unreadable && root.faultShown
             text: root.file
             role: "detail"
@@ -140,7 +149,7 @@ AppRow {
             Layout.minimumHeight: Theme.controlHeightSmall
 
             AppStateDot {
-                objectName: "experimentStatus"
+                id: statusDot
                 tooltip: false
                 status: root.status
                 text: root.statusText

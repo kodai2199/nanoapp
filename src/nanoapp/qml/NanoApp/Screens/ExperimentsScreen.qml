@@ -18,6 +18,21 @@ FocusScope {
     property Item nextItem
     readonly property alias grid: grid
     readonly property alias findField: find
+    // What the tests read, found by property (see tests/harness/screen.py).
+    readonly property alias header: header
+    readonly property alias mainButton: mainButton
+    readonly property alias messageBar: messageBar
+    readonly property alias loadingLine: loadingLine
+    readonly property alias emptyState: emptyState
+    readonly property alias emptyOpenFolder: emptyFolder
+    readonly property alias emptyRefresh: emptyRefreshButton
+    readonly property alias nothingFoundState: nothingFoundState
+    readonly property alias clearButton: clearButton
+    readonly property alias pluginsLine: pluginsLine
+    readonly property alias foldersLine: folderLine
+    readonly property alias foldersText: foldersText
+    readonly property alias folderLinks: folderLinks
+    readonly property alias refreshButton: refreshButton
     // Every experiment offered, and those the filter keeps (the grid shows these).
     readonly property var offers: Experiments.offers
     readonly property var shown: Experiments.shown
@@ -274,8 +289,7 @@ FocusScope {
 
         AppSearchField {
             id: find
-            objectName: "experimentsFindField"
-            visible: root.hasOffers
+                visible: root.hasOffers
             field.objectName: "experimentsFindInput"
             field.maximumLength: 80
             placeholderText: qsTr("Filter experiments")
@@ -295,7 +309,7 @@ FocusScope {
         }
 
         AppMessage {
-            objectName: "experimentsMessage"
+            id: messageBar
             visible: root.message !== ""
             tone: "error"
             text: root.message
@@ -306,7 +320,7 @@ FocusScope {
         }
 
         AppStateDot {
-            objectName: "experimentsLoading"
+            id: loadingLine
             visible: root.loading
             quiet: true
             status: "busy"
@@ -315,7 +329,8 @@ FocusScope {
         }
 
         AppEmptyState {
-            objectName: "experimentsEmpty"
+            id: emptyState
+        objectName: "experimentsEmpty"
             visible: root.none
             iconName: "flask-conical"
             title: qsTr("No experiments installed yet")
@@ -345,7 +360,7 @@ FocusScope {
         }
 
         AppEmptyState {
-            objectName: "experimentsNothingFound"
+            id: nothingFoundState
             visible: root.nothingFound
             iconName: "search"
             title: qsTr("No experiment matches")
@@ -419,7 +434,7 @@ FocusScope {
         }
 
         RowLayout {
-            objectName: "pluginsLine"
+            id: pluginsLine
             visible: root.hasOffers
             spacing: Theme.space3
             Layout.fillWidth: true
@@ -428,7 +443,6 @@ FocusScope {
             // The folders plugins are looked for in, each a link that shows it in the file manager; none known:
             // no line (the button stays).
             Flow {
-                objectName: "pluginFolders"
                 id: folderLine
                 visible: Experiments.pluginFolders.length > 0
                 spacing: Theme.space2
@@ -436,7 +450,7 @@ FocusScope {
                 Layout.preferredWidth: 0
 
                 AppLabel {
-                    objectName: "pluginFoldersText"
+                    id: foldersText
                     text: ExperimentWords.lookedFor(Experiments.pluginFolders)
                     role: "muted"
                     height: Theme.controlHeightSmall

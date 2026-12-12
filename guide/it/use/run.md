@@ -17,9 +17,10 @@ In **Dettagli (facoltativi)**{.ui} ci sono tre campi, nessuno obbligatorio, il c
 **Nome**{.ui} è un nome breve come `S12`, **Campione**{.ui} indica il campione (`chip 4`) e le **Note**{.ui} vengono salvate
 appena si esce dal campo.
 
-**Salvata come**{.ui} indica il nome che avrebbe ora la cartella della misura: data e ora, nome dell’esperimento, **Nome**{.ui}
-e parametri che l’esperimento sceglie di riportarvi, ad esempio `2026-05-21_140213_transfer-curve_S12_vds=0.1V`. L’ora segue
-l’orologio finché non si preme **Avvia**{.ui}, e la cartella prende quella del momento in cui lo si preme. Se esiste già una
+**Salvata come**{.ui} indica il nome che avrà la cartella della misura: data e ora, nome dell’esperimento, **Nome**{.ui}
+e parametri che l’esperimento sceglie di riportarvi. Prima dell’avvio data e ora compaiono come `YYYY-MM-DD_hhmmss`, ad esempio
+`YYYY-MM-DD_hhmmss_transfer-curve_S12_vds=0.1V`, perché la cartella prende il nome quando si preme **Avvia**{.ui}. Da quel
+momento compare il nome vero, ad esempio `2026-05-21_140213_transfer-curve_S12_vds=0.1V`, che non cambia più. Se esiste già una
 cartella con quel nome, al nome si aggiunge ` (2)`.
 
 ## Avviare, mettere in pausa e fermare {#start-pause-stop}

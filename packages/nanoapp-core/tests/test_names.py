@@ -12,6 +12,7 @@ from nanoapp_core.names import (
     plain_text,
     SystemFolders,
     folder_name,
+    START_STAMP,
     free_name,
     natural_key,
     run_folder_name,
@@ -239,6 +240,12 @@ def test_run_folder_name_values_and_unsafe_text():
         [("n", 3, None), ("fast", True, None), ("vg", -2e-05, "V"), ("tag", "x:y", "")],
     )
     assert name == "2026-11-28_140213_map_a_b_n=3_fast=true_vg=-2e-05V_tag=x_y"
+
+
+def test_run_folder_name_of_a_run_not_begun_has_the_placeholder_for_the_time():
+    name = run_folder_name(None, "Transfer curve", "S12", [("vds", 0.1, "V")])
+    assert name == "YYYY-MM-DD_hhmmss_transfer-curve_S12_vds=0.1V"
+    assert name.startswith(START_STAMP)
 
 
 def test_run_folder_name_stays_short():

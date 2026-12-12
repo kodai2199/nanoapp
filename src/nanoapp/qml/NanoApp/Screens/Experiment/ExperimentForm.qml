@@ -146,7 +146,7 @@ ColumnLayout {
         id: detailsCard
         editable: true
         title: qsTr("Details (optional)")
-        folderNote: qsTr("in this project, named with your parameters")
+        folderNote: qsTr("in this project, named with your parameters when the run starts")
         locked: root.formLocked
         cornerText: root.formLocked ? qsTr("Notes stay editable") : ""
         name: Run.name

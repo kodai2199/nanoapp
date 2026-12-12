@@ -1490,7 +1490,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>in this project, named with your parameters</source>
+        <source>in this project, named with your parameters when the run starts</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

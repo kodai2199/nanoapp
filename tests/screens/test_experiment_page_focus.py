@@ -13,8 +13,9 @@ from PySide6.QtCore import QMetaObject, Qt
 
 from nanoapp.bridges.run import check as check_module
 from tests.bridges_support import until
-from tests.experiment_page_support import PageScreen, go, open_run
+from tests.experiment_page_support import PageScreen, go, open_run, ready_other
 from tests.experiments_screen_support import Make
+from tests.screens.test_experiment_page_belongs import other_page
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -232,3 +233,37 @@ def test_a_late_window_focus_in_the_queue_gap_never_lands_in_a_parameter(
     page.screen.shown.key(Qt.Key.Key_3)
     until(lambda: page.screen.shown.bridges.shell.section == "runs", what="Runs")
     assert dict(page.run.values) == values
+
+
+@pytest.mark.parametrize("state", ["running", "queue", "gap"])
+def test_the_page_of_another_experiment_opens_on_its_first_field(
+    experiments_screen: Make, state: str
+) -> None:
+    """Start can be off there too (a run goes elsewhere, or the queue is on between two runs), but that is not this
+    page's own queue gap: its first field takes the focus, and nothing waits for Start."""
+    page = open_run(experiments_screen, "running" if state == "running" else "queue")
+    if (
+        state == "gap"
+    ):  # the queue is on between two runs, and another experiment's page is shown
+        go(page, "done")
+    else:
+        ready_other(page)
+    other = other_page(page)
+    settle_late(other)  # the window's rule of the focus: the main item of the page
+    assert where(other) == "parameterInput"
+    assert not other.screen.one("experimentPage").property("focusPending")
+
+
+@pytest.mark.parametrize("button", ["addSeriesButton", "addToQueueButton"])
+def test_a_run_that_starts_with_the_focus_on_a_queue_action_takes_it_to_stop(
+    experiments_screen: Make, button: str
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    go(page, "done")
+    assert where(page) != button
+    # the order that keys give only by chance: a queue action holds the focus as the next run starts
+    focus(page, button)
+    go(page, "running")
+    assert where(page) == "stopButton"
+    go(page, "done")
+    assert where(page) == PARK

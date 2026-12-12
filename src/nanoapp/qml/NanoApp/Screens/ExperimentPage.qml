@@ -104,7 +104,8 @@ FocusScope {
             header.stopButton.forceActiveFocus(reason ?? Qt.TabFocusReason)
             return true
         }
-        if (root.focusPending || (Queue.on && !header.startButton.visible)) {
+        // the gap of this page's own queue: its run ended and the next is not there yet (not another page's)
+        if (root.focusPending || (Queue.on && pageInfo.afterRun && !header.startButton.visible)) {
             root.focusPending = true
             root.settleAfterRun()
             return true
@@ -159,11 +160,14 @@ FocusScope {
         root.parkedOn = null
     }
 
+    // The queue's buttons: a run that starts takes the focus from them (they do not lock, but the run is what the keys serve now).
+    readonly property var queueActions: ["addToQueueButton", "addSeriesButton", "runQueueButton", "continueButton"] // lint-ok: items' names, not shown
+
     // Start was pressed and went with the run, or the focus sat in the form that is locked now:
     // it is on the page itself or on something dead (where Tab does not move), so it goes to Stop, the
     // button a run always has.
-    function keepFocusInRun() {
-        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || root.holds(form.paramsCard, root.focused) || root.holds(form.rolesCard, root.focused)))))
+    function keepFocusInRun(atStart) {
+        if (root.going && root.activeFocus && (root.focused === root || (root.focused && (!root.focused.visible || !root.focused.enabled || root.holds(form.paramsCard, root.focused) || root.holds(form.rolesCard, root.focused) || (atStart === true && root.queueActions.includes(root.focused.objectName))))))
             header.stopButton.forceActiveFocus(Qt.TabFocusReason)
     }
 
@@ -242,7 +246,7 @@ FocusScope {
                 header.stopButton.forceActiveFocus(Qt.TabFocusReason)
             root.focusPending = false
             root.parkedOn = null
-            Qt.callLater(root.keepFocusInRun)
+            Qt.callLater(root.keepFocusInRun, true)
         } else {
             // decided once, while Pause and Stop are still shown
             const had = root.holds(header.goingRow, root.focused)

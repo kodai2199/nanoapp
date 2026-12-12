@@ -11,10 +11,11 @@ from typing import Any
 
 from nanoapp_core.datafolder import DataFolder
 from nanoapp_core.names import SystemFolders, system_folders
+from nanoapp_core.store import Store
 from nanoapp_core.settings import (
+    SETTINGS_FILE,
     AppSettings,
     is_damaged,
-    keep_damaged_copy,
     load_settings,
     save_settings,
 )
@@ -83,12 +84,12 @@ class AppContext:
         problem = ""
         if is_damaged(
             folders.settings
-        ):  # the one case where loading writes: keep what was there
+        ):  # the one case where loading moves a file: keep what was there
             try:
-                kept = keep_damaged_copy(folders.settings)
+                kept = Store(folders.settings / SETTINGS_FILE, None).set_aside()
             except OSError as error:
                 log.warning(
-                    "Damaged settings not copied in %s: %s", folders.settings, error
+                    "Damaged settings not set aside in %s: %s", folders.settings, error
                 )
                 kept = None
             problem = str(kept) if kept is not None else ""

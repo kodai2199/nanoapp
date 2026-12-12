@@ -94,6 +94,23 @@ def test_a_folder_in_the_files_place_is_an_error_and_is_not_moved(tmp_path):
     assert _names(tmp_path) == ["x.json"]
 
 
+def test_a_file_that_cannot_be_read_is_an_error_and_is_not_moved(tmp_path, monkeypatch):
+    path = tmp_path / "x.toml"
+    path.write_text("a = 1\n", encoding="utf-8")
+    real = type(path).read_text
+
+    def refuse(self, *args, **kwargs):
+        if self == path:
+            raise PermissionError(13, "Permission denied")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(type(path), "read_text", refuse)
+    with pytest.raises(PermissionError):
+        Store(path, None, "toml").read()
+    monkeypatch.undo()
+    assert _names(tmp_path) == ["x.toml"]
+
+
 def test_read_json_raises_what_callers_expect(tmp_path):
     with pytest.raises(FileNotFoundError):
         read_json(tmp_path / "x.json")
@@ -243,6 +260,37 @@ def _flaky_replace(monkeypatch, failures):
     monkeypatch.setattr(store_module, "os", _Only(os, replace=replace))
     monkeypatch.setattr(store_module, "time", _Only(time, sleep=pauses.append))
     return calls, pauses
+
+
+def test_the_part_is_named_for_the_process_and_thread_so_writers_never_share_it(
+    tmp_path, monkeypatch
+):
+    names = []
+    real = os.replace
+
+    def spy(src, dst):
+        names.append(os.path.basename(src))
+        real(src, dst)
+
+    monkeypatch.setattr(os, "replace", spy)
+    Store(tmp_path / "x.json", None).write({"a": 1})
+    assert names == [f".x.json.{os.getpid()}.{threading.get_ident()}.tmp"]
+
+
+def test_threads_writing_one_file_leave_a_whole_file_and_no_part(tmp_path):
+    store = Store(tmp_path / "x.json", None)
+    threads = [
+        threading.Thread(
+            target=lambda n=n: [store.write({"n": n, "i": i}) for i in range(20)]
+        )
+        for n in range(4)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert set(store.read()) == {"n", "i"}
+    assert _names(tmp_path) == ["x.json"]
 
 
 def test_write_tries_again_when_the_file_is_in_use(tmp_path, monkeypatch):

@@ -129,12 +129,11 @@ def record_run(
     sample: str = "",
 ) -> Path:
     """A run folder with the record the core reads (`last_parameters`, `Runs`)."""
-    from nanoapp_core.jsonio import write_json
+    from nanoapp_core.store import Store
     from nanoapp_core.record import RECORD_FORMAT
 
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(
-        folder / "run.json",
+    Store(folder / "run.json", None).write(
         {
             "format": RECORD_FORMAT,
             "source": {"bench": {}},
@@ -143,7 +142,7 @@ def record_run(
             "made_by": {"kind": "experiment", "name": experiment},
             "sample": sample,
             "parameters": [{"name": k, "value": v} for k, v in (values or {}).items()],
-        },
+        }
     )
     return folder
 

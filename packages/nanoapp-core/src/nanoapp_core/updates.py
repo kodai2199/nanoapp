@@ -23,7 +23,7 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 
 REPO = "kodai2199/nanoapp"
 WINGET_ID = "kodai2199.NanoApp"  # scripts/package_manifests.py PACKAGE_ID; tests/packaging/test_packages.py checks they agree
@@ -145,7 +145,7 @@ def _write_state(state_file: Path, state: dict) -> None:
     """Atomic (see ``write_json``). A folder that cannot be written is ignored."""
     try:
         state_file.parent.mkdir(parents=True, exist_ok=True)
-        write_json(state_file, state)
+        Store(state_file, None).write(state)
     except OSError:
         pass
 

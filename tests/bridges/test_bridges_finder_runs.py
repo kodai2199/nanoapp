@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core import tidy
 from nanoapp_core.record import RUN_FILE
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 
 from nanoapp.bridges import finder as finder_module
 from tests.bridges_support import Set, collect, make_project, make_run
@@ -48,7 +48,7 @@ def put_run(
     record.update(name=name, sample=sample)
     if experiment:
         record["made_by"] = {"kind": "experiment", "plugin": "p", "name": experiment}
-    write_json(run / RUN_FILE, record)
+    Store(run / RUN_FILE, None).write(record)
     return run
 
 
@@ -105,7 +105,7 @@ def test_the_experiment_is_shown_in_the_language_of_the_app(found: Set) -> None:
         "plugin": "p",
         "name": {"en": "Tube sweep", "it": "Scansione"},
     }
-    write_json(folder / RUN_FILE, record)
+    Store(folder / RUN_FILE, None).write(record)
     found.finder.refresh()
     assert [r["title"] for r in runs_of(found, "tube")] == [
         "Tube run · Tube sweep · CNT"

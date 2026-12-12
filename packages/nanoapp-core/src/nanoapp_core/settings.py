@@ -6,18 +6,16 @@ import json
 import logging
 import logging.handlers
 import re
-import shutil
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 from nanoapp_core.record import SETTINGS_FORMAT
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 
 SETTINGS_FILE = "settings.json"
 LOG_FILE = "nanoapp.log.jsonl"
 INSTRUMENTS_FILE = "instruments.toml"
-DAMAGED_SUFFIX = ".damaged"
 _LANGUAGE = re.compile(r"[A-Za-z_-]{2,8}")
 FONTS = ("inter", "system")
 
@@ -228,26 +226,13 @@ def is_damaged(folder: Path) -> bool:
         return True
 
 
-def keep_damaged_copy(folder: Path) -> Path | None:
-    """Copy a damaged settings file to ``SETTINGS_FILE + DAMAGED_SUFFIX`` beside it, once.
-
-    Returns the copy's path (an existing copy is kept, not overwritten), or None when the file is
-    missing or not damaged. The damaged file itself stays where it is.
-    """
-    if not is_damaged(folder):
-        return None
-    kept = folder / (SETTINGS_FILE + DAMAGED_SUFFIX)
-    if not kept.exists():
-        shutil.copyfile(folder / SETTINGS_FILE, kept)
-    return kept
-
-
 def save_settings(folder: Path, settings: AppSettings) -> None:
     """Write ``settings`` to ``folder`` (made, with parents, if missing), whole or not at all."""
     folder.mkdir(parents=True, exist_ok=True)
-    keep_damaged_copy(folder)  # what is about to be replaced is not lost
+    store = Store(folder / SETTINGS_FILE, SETTINGS_FORMAT)
+    if is_damaged(folder):
+        store.set_aside()  # what is about to be replaced is not lost
     data = {
-        "format": SETTINGS_FORMAT,
         "data_folder": None
         if settings.data_folder is None
         else str(settings.data_folder),
@@ -268,7 +253,7 @@ def save_settings(folder: Path, settings: AppSettings) -> None:
         data["intro_seen"] = True
     if not settings.update_check:  # absent when on
         data["update_check"] = False
-    write_json(folder / SETTINGS_FILE, data)
+    store.write(data)
 
 
 class _JsonLinesFormatter(logging.Formatter):

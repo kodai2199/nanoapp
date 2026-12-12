@@ -24,7 +24,7 @@ from nanoapp_core.record import (
     check_format,
     read_record,
 )
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 
 __all__ = [
     "SETTINGS",
@@ -415,13 +415,13 @@ class DataFolder:
         self.path.mkdir(parents=True, exist_ok=True)
         folder = unique_folder(self.path, folder_name(name))
         settings = Settings(name=name)
-        write_json(folder / SETTINGS, settings.to_json())
+        Store(folder / SETTINGS, None).write(settings.to_json())
         return User(folder, settings)
 
     def use(self, user: User) -> User:
         """Mark a first use: write the settings if the folder has none. Returns the user as stored."""
         if not (user.folder / SETTINGS).exists():
-            write_json(user.folder / SETTINGS, user.settings.to_json())
+            Store(user.folder / SETTINGS, None).write(user.settings.to_json())
         return self._load(user.folder)
 
     def save_settings(self, user: User, settings: Settings) -> User:
@@ -440,7 +440,7 @@ class DataFolder:
         else:
             if not isinstance(current, dict):
                 raise SettingsDamaged(path, "not a JSON object")
-        write_json(user.folder / SETTINGS, settings.to_json())
+        Store(user.folder / SETTINGS, None).write(settings.to_json())
         return User(user.folder, settings)
 
     def projects(self, user: User) -> list[str]:
@@ -659,7 +659,7 @@ def set_notes(run_folder: Path, notes: str, *, active: Collection[Path] = ()) ->
                 f"{folder}: the run cannot be completed ({error})"
             ) from None
     record["notes"] = str(notes)
-    write_json(path, record)
+    Store(path, None).write(record)
 
 
 def _resolved(folder: Path) -> Path:

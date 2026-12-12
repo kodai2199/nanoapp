@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from nanoapp.bridges import settings as settings_module
 from nanoapp_core.record import RecordWriter
-from nanoapp_core.jsonio import write_json
+from nanoapp_core.store import Store
 from nanoapp_core.datafolder import SETTINGS, DataFolder
 
 from tests.bridges_support import Set, collect, make_run
@@ -145,8 +145,8 @@ def test_runs_and_last_run_count_every_run_below_the_user(bridges: Set) -> None:
 
 def test_the_language_of_the_settings_is_listed(bridges: Set) -> None:
     folder = bridges.users.create("a")
-    write_json(
-        data(bridges) / folder / SETTINGS, {"format": 1, "name": "a", "language": "it"}
+    Store(data(bridges) / folder / SETTINGS, None).write(
+        {"format": 1, "name": "a", "language": "it"}
     )
     bridges.users.refresh()
     assert bridges.users.users[0]["language"] == "it"

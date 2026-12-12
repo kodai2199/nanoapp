@@ -43,6 +43,7 @@ from nanoapp_core import (
     samples,
     settings,
     sources,
+    store,
     table,
     updates,
 )
@@ -299,10 +300,9 @@ FACTS: dict[str, Callable[[], Found]] = {
     "samples-file": lambda: _fact(
         samples.SAMPLES_FILE, "nanoapp_core/samples.py SAMPLES_FILE"
     ),
-    "damaged-suffix": lambda: [
-        (settings.DAMAGED_SUFFIX, "nanoapp_core/settings.py DAMAGED_SUFFIX"),
-        (bench.DAMAGED_SUFFIX, "nanoapp_core/bench.py DAMAGED_SUFFIX"),
-    ],
+    "damaged-suffix": lambda: _fact(
+        store.DAMAGED_SUFFIX, "nanoapp_core/store.py DAMAGED_SUFFIX"
+    ),
     "winget-id": lambda: [
         (package_manifests.PACKAGE_ID, "scripts/package_manifests.py PACKAGE_ID"),
         (updates.WINGET_ID, "nanoapp_core/updates.py WINGET_ID"),

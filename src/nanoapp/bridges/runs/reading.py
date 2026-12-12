@@ -14,7 +14,7 @@ from nanoapp_core.datafolder import (
     name_parts_of,
 )
 from nanoapp_core.record import RUN_FILE, BenchSnapshot, Inputs, read_record
-from nanoapp_core.jsonio import read_json
+from nanoapp_core.store import read_json
 from nanoapp_core.table import StoredRun, open_run
 
 from nanoapp.bridges.context import AppContext

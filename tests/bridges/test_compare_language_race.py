@@ -14,7 +14,7 @@ import pytest
 from nanoapp.bridges import compare as compare_bridge
 from nanoapp.bridges.compare import Compare
 from nanoapp_core.record import RUN_FILE
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 
 from tests.bridges_support import Set, until
 from tests.harness.compare import compare_run
@@ -80,7 +80,7 @@ def two(project: Rig, first: dict, second: dict) -> list[str]:
             [parameter],
         )
         record = read_json(path / RUN_FILE)
-        write_json(path / RUN_FILE, {**record, "name_parts": parts})
+        Store(path / RUN_FILE, None).write({**record, "name_parts": parts})
         found.append(str(path))
     return found
 

@@ -20,7 +20,7 @@ import shiboken6
 from core_support import live as core_live
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.record import RECORD_FORMAT
-from nanoapp_core.jsonio import write_json
+from nanoapp_core.store import Store
 
 from nanoapp.bridges import trash
 from nanoapp.bridges.bench import Bench
@@ -49,14 +49,13 @@ class Set:
 def make_run(folder: Path, started: str = "2026-05-01T10:00:00+02:00") -> Path:
     """A run folder: just a ``run.json`` with a start time, as the core reads it."""
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(
-        folder / "run.json",
+    Store(folder / "run.json", None).write(
         {
             "format": RECORD_FORMAT,
             "source": {"bench": {}},
             "started": started,
             "state": "done",
-        },
+        }
     )
     return folder
 

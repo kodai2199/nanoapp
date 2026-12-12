@@ -21,7 +21,7 @@ from nanoapp_core.bench import (
     save_instruments,
 )
 from nanoapp_core.record import RUN_FILE
-from nanoapp_core.jsonio import read_json
+from nanoapp_core.store import read_json
 from nanoapp_core.runstate import RunState, RunResult
 
 from core_support import filemeter

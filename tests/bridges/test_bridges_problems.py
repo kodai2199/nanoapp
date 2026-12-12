@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from nanoapp.bridges.context import AppContext
 from nanoapp_core.names import SystemFolders
+from nanoapp_core.store import DAMAGED_SUFFIX
 from nanoapp_core.settings import (
-    DAMAGED_SUFFIX,
     SETTINGS_FILE,
     AppSettings,
     load_settings,
@@ -111,7 +111,7 @@ def damaged_folders(
     return folders
 
 
-def test_a_damaged_file_is_copied_at_start_and_the_copy_is_reported(
+def test_a_damaged_file_is_set_aside_at_start_and_the_copy_is_reported(
     make_set, tmp_path: Path
 ) -> None:
     folders = damaged_folders(tmp_path)

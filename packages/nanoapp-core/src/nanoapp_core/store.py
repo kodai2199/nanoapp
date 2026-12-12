@@ -126,7 +126,9 @@ class Store:
                 try:
                     os.replace(part, self.path)
                     break
-                except PermissionError:  # Windows: a reader or scanner holds it a moment
+                except (
+                    PermissionError
+                ):  # Windows: a reader or scanner holds it a moment
                     if attempt == _REPLACE_TRIES - 1:
                         raise
                     time.sleep(_REPLACE_PAUSE)

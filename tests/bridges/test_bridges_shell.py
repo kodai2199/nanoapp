@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp.bridges.context import AppContext
-from nanoapp_core.jsonio import write_json
+from nanoapp_core.store import Store
 from nanoapp_core.settings import AppSettings
 from nanoapp_core.datafolder import SETTINGS, DataFolder
 
@@ -125,8 +125,8 @@ def test_the_scheme_is_the_settings_and_falls_back_to_system(bridges: Set) -> No
     for name in ("dark one", "plain", "odd"):
         bridges.users.create(name)
     root = bridges.context.data_folder.path
-    write_json(root / "dark one" / SETTINGS, {"format": 1, "theme": "dark"})
-    write_json(root / "odd" / SETTINGS, {"format": 1, "theme": "purple"})
+    Store(root / "dark one" / SETTINGS, None).write({"format": 1, "theme": "dark"})
+    Store(root / "odd" / SETTINGS, None).write({"format": 1, "theme": "purple"})
     bridges.shell.chooseUser("dark one")
     assert bridges.shell.scheme == "dark"
     bridges.shell.chooseUser("plain")

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core.record import RECORD_FORMAT, RUN_FILE, RecordWriter
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 from nanoapp_core.datafolder import (
     LANDINGS,
     SETTINGS,
@@ -63,7 +63,7 @@ def _record(started: str = "2026-11-28T13:02:13.512+00:00", **fields: object) ->
 
 def _make_run(folder: Path, **fields: object) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
-    write_json(folder / RUN_FILE, _record(**fields))
+    Store(folder / RUN_FILE, None).write(_record(**fields))
     return folder
 
 
@@ -199,7 +199,9 @@ def test_users_from_hand_made_folders(
     caplog.set_level(logging.WARNING, logger=_LOGGER)
     (data / "zed").mkdir()  # no settings
     (data / "alice").mkdir()
-    write_json(data / "alice" / SETTINGS, Settings(name="Bea", theme="light").to_json())
+    Store(data / "alice" / SETTINGS, None).write(
+        Settings(name="Bea", theme="light").to_json()
+    )
     (data / "broken").mkdir()
     (data / "broken" / SETTINGS).write_text("{not json", encoding="utf-8")
     (data / ".hidden").mkdir()
@@ -245,7 +247,7 @@ def test_user_by_folder_name(datafolder: DataFolder, data: Path) -> None:
     with pytest.raises(LookupError, match="No user 'ghost' in"):
         datafolder.user("ghost")
     (data / "run_1").mkdir()
-    write_json(data / "run_1" / RUN_FILE, _record())
+    Store(data / "run_1" / RUN_FILE, None).write(_record())
     with pytest.raises(LookupError):
         datafolder.user("run_1")
     with pytest.raises(LookupError):
@@ -337,7 +339,7 @@ def test_use_writes_settings_only_on_first_use(
     assert read_json(folder / SETTINGS)["name"] == "hand"
 
     # The file now exists: a later use returns what is stored and rewrites nothing.
-    write_json(folder / SETTINGS, Settings(name="Hand", theme="light").to_json())
+    Store(folder / SETTINGS, None).write(Settings(name="Hand", theme="light").to_json())
     stored = datafolder.use(user)
     assert stored.settings == Settings(name="Hand", theme="light")
     assert read_json(folder / SETTINGS)["name"] == "Hand"
@@ -479,7 +481,7 @@ def test_runs_skips_a_broken_record_with_one_warning(
     (worse / RUN_FILE).write_text("[]", encoding="utf-8")
     nostart = user.folder / "nostart"
     nostart.mkdir()
-    write_json(nostart / RUN_FILE, {"format": RECORD_FORMAT, "run": "x"})
+    Store(nostart / RUN_FILE, None).write({"format": RECORD_FORMAT, "run": "x"})
 
     runs = datafolder.runs(user.folder)
 
@@ -649,7 +651,7 @@ def test_stats_counts_a_broken_record_and_warns_as_runs_does(
     (bad / RUN_FILE).write_text('{"run": ', encoding="utf-8")
     nostart = base / "nostart"
     nostart.mkdir()
-    write_json(nostart / RUN_FILE, {"format": RECORD_FORMAT, "run": "x"})
+    Store(nostart / RUN_FILE, None).write({"format": RECORD_FORMAT, "run": "x"})
     # A folder holding a run.json is a run, readable or not: it counts, with no start.
     assert datafolder.stats(base) == RunStats(3, "2026-11-28T13:02:13.512+00:00")
     assert len(_warnings(caplog)) == 2

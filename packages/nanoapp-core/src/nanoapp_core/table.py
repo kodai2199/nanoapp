@@ -23,7 +23,7 @@ from nanoapp_core.record import (
     read_journal,
     read_log,
 )
-from nanoapp_core.jsonio import read_json, write_json
+from nanoapp_core.store import Store, read_json
 from nanoapp_core.plugins import Coded
 
 POINTS = "points.parquet"
@@ -255,7 +255,7 @@ def open_run(folder: Path, *, active: Container[str] = ()) -> StoredRun:
         warnings, rows = _seal(folder, record)
         record.update(state="interrupted", ended=ended, points=rows)
         append_log(folder, [(_INTERRUPTED, "interrupted", {}), *warnings])
-        write_json(path, record)
+        Store(path, None).write(record)
         return StoredRun(folder, record, True)
     if (folder / JOURNAL).exists() and not (folder / POINTS).exists():
         warnings, _ = _seal(folder, record)

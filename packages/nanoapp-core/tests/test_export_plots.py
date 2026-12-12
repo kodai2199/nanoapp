@@ -7,6 +7,7 @@ import math
 import time
 from pathlib import Path
 
+import matplotlib.colors
 import matplotlib.image
 import numpy as np
 import pytest
@@ -271,22 +272,6 @@ def test_map_with_nothing_to_draw_warns(
     assert any("r" in r.getMessage() for r in caplog.records)
 
 
-def test_an_empty_cell_is_background(tmp_path: Path) -> None:
-    def image(skip: set[tuple[int, int]]) -> np.ndarray:
-        points = grid_points(2, 2, skip=skip)
-        for p in points:
-            p["r"] = p["x"] + 2 * p["y"]  # 0..3 whether or not (1, 1) is there
-        plot = {"map": True, "x": "x", "y": "y", "z": "r"}
-        folder = tmp_path / f"run{len(skip)}"
-        [path] = export(make(folder, points, [plot]), ["png"], folder / "out")
-        return png(path)
-
-    full, partial = image(set()), image({(1, 1)})
-    assert full.shape == partial.shape
-    assert coloured(full) - coloured(partial) > 0.1 * coloured(full)
-    assert (full[0, 0] == 1.0).all()  # the figure's corner is opaque white
-
-
 def test_map_with_given_grid_and_off_grid_points(tmp_path: Path) -> None:
     points = [
         {"x": 0.1, "y": 0.0, "r": 1.0},
@@ -348,23 +333,6 @@ def test_csv_export_is_unchanged_with_new_plots(tmp_path: Path) -> None:
         lines[0] == "vg [V],bias [V],ids [µA],igs [µA],x [V],y [mm],r [Ω],phase [°],tag"
     )
     assert lines[1].startswith("0.0,0.1,0,0,,,,,a")
-
-
-def test_an_empty_cell_of_a_symmetric_map_is_grey_not_a_value(tmp_path: Path) -> None:
-    grey = 0xF2 / 255, 0xF4 / 255, 0xF7 / 255
-
-    def greys(skip: set[tuple[int, int]]) -> int:
-        points = grid_points(3, 3, skip=skip)
-        for p in points:
-            p["r"] = p["x"] + p["y"] - 2  # signed, zero in the middle
-        plot = {"map": True, "x": "x", "y": "y", "z": "r", "scale": "symmetric"}
-        folder = tmp_path / f"run{len(skip)}"
-        [path] = export(make(folder, points, [plot]), ["png"], folder / "out")
-        rgb = png(path)[..., :3]
-        return int((np.abs(rgb - grey) < 0.004).all(axis=2).sum())
-
-    assert greys(set()) < 1000  # only anti-aliased text edges
-    assert greys({(1, 1)}) > 10_000  # one cell of nine, at 300 dpi
 
 
 # M6.4 fix 3: no map without a grid on noisy axes, grid limits, unhashable families, legends
@@ -531,22 +499,6 @@ def test_the_zero_cell_of_a_symmetric_map_has_the_centre_colour(tmp_path: Path) 
     assert near(png(path), centre, 0.01) > 100_000
 
 
-def test_an_empty_cell_is_the_neutral_grey_and_a_full_map_has_none(
-    tmp_path: Path,
-) -> None:
-    neutral = matplotlib.colors.to_rgb(palette.EMPTY[False])
-
-    def count(skip: set[tuple[int, int]]) -> int:
-        points = grid_points(3, 3, skip=skip)
-        plot = {"map": True, "x": "x", "y": "y", "z": "r"}
-        folder = tmp_path / f"run{len(skip)}"
-        [path] = export(make(folder, points, [plot]), ["png"], folder / "out")
-        return near(png(path), neutral, 0.002)
-
-    assert count(set()) < 1000
-    assert count({(1, 1)}) > 50_000
-
-
 # M6.4 fix 4: the off-grid rule, one-value axes, the cell cap
 
 
@@ -652,3 +604,31 @@ def test_a_record_without_columns_still_exports(tmp_path: Path) -> None:
     del run.record["columns"]
     [path] = export(run, ["png"], tmp_path / "out")
     assert png(path) is not None
+
+
+@pytest.mark.parametrize(
+    ("plot_keys", "z", "least"),
+    [
+        ({}, lambda p: p["x"] + 2 * p["y"], 50_000),
+        ({"scale": "symmetric"}, lambda p: p["x"] + p["y"] - 2, 10_000),
+    ],
+    ids=["sequential", "symmetric"],
+)
+def test_an_empty_cell_is_the_neutral_grey_not_a_value_and_a_full_map_has_none(
+    tmp_path: Path, plot_keys, z, least
+) -> None:
+    neutral = matplotlib.colors.to_rgb(palette.EMPTY[False])
+
+    def count(skip: set[tuple[int, int]]) -> int:
+        points = grid_points(3, 3, skip=skip)
+        for p in points:
+            p["r"] = z(p)
+        plot = {"map": True, "x": "x", "y": "y", "z": "r", **plot_keys}
+        folder = tmp_path / f"run{len(skip)}"
+        [path] = export(make(folder, points, [plot]), ["png"], folder / "out")
+        image = png(path)
+        assert (image[0, 0] == 1.0).all()  # the figure's corner is opaque white
+        return near(image, neutral, 0.002)
+
+    assert count(set()) < 1000  # only anti-aliased text edges
+    assert count({(1, 1)}) > least  # one cell of nine, at 300 dpi

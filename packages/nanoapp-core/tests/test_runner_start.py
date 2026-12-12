@@ -1,36 +1,41 @@
-"""The runner's review fixes (M6.4 fix 3, F2): a run that never started touches nothing and
-says so, the routing of list roles, endings against the driver, file names, the layout
-notice, the author's error of a refused start, and the words and shapes of what it reports."""
+"""How a run starts and what a start that is refused leaves: a run that never started touches
+nothing and says so, a failed record leaves no folder, one file-name rule for the core and
+the SDK, the author's error of a refused start, and the words and shapes it reports."""
+
+from __future__ import annotations
 
 import base64
 import hashlib
 import json
-import threading
-
 import pytest
-from nanoapp_core import bench, environments, plugins
-from nanoapp_core import runner as runner_module
+from core_support.roles import FOLDERS, ghost_rig, fake_run
+from nanoapp_core import (
+    bench,
+    environments,
+    plugins,
+    runner as runner_module,
+    experiments,
+)
 from nanoapp_core.errors import Refused
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.live.records import _Kept
-from nanoapp_core.runner import Runner, RunSettings, SaveTo
+from nanoapp_core.runner import Runner, SaveTo
 from nanoapp_core.runstate import RunState
 from nanoapp_core.worker import WorkerDied, WorkerProcess, WorkerRefused, WorkerTimeout
 from nanoapp_sdk.transport.protocol import RemoteError
-
 from core_support import filemeter
 from core_support.kept import exp
 from core_support.lend import BOTH
 from core_support.lend_run import two_rig
-from core_support.roles import REAL_PLUGINS, TEST_PLUGINS, compose
+from core_support.roles import REAL_PLUGINS, compose
+from pathlib import Path
+from nanoapp_core.record import RecordError
+from nanoapp_sdk.declare.params import file_name_problem
 
 
-SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 PULSES = "pulses:pulses:pulses"
 GATE_ONLY = "keeps:keeps:uses_gate"
-FOLDERS = (TEST_PLUGINS, REAL_PLUGINS)
 LIM = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 0.0}
-SRC_LIMITS = {"max_level": 5.0, "max_step": 0.5, "step_delay": 0.0}
 
 
 def kept_bench(make_rig, tmp_path, run):
@@ -284,77 +289,7 @@ def test_the_record_of_a_run_that_started_says_it_ran(make_rig, tmp_path, run):
 # -- 3: routing -----------------------------------------------------------------------------
 
 
-def test_each_pick_of_a_list_role_reaches_its_own_channel(rig_for):
-    instrument = bench.Instrument(
-        "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
-    )
-    roles = {
-        "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 102000.0}),
-        "sources": bench.ProjectRole(
-            channels=tuple(
-                bench.ProjectChannel(c, SRC_LIMITS)
-                for c in ("lockin1:aux1", "lockin1:aux2", "lockin1:aux3")
-            )
-        ),
-    }
-    rig = rig_for(
-        compose({"lockin1": instrument}, roles), FOLDERS, env={"offline": False}
-    )
-    result = rig.run(
-        SWEEP,
-        {"tau": 0.01},
-        roles={
-            "sources": (
-                Pick("lockin1:aux3", {"use": "fixed", "value": 0.3}, at_end="keep"),
-                Pick("lockin1:aux1", {"use": "fixed", "value": 0.5}, at_end="keep"),
-            )
-        },
-    )
-    assert result.state is RunState.DONE and result.safe, result
-    # what each channel was left at, read back from the driver at the end of the run
-    assert result.kept["sources[0]"]["value"] == 0.3  # the first pick: aux3
-    assert result.kept["sources[1]"]["value"] == 0.5  # the second pick: aux1
-
-
 # -- absent list items -------------------------------------------------------------------
-
-
-def _ghost_rig(rig_for):
-    """A lock-in sweep bench whose second source is on an instrument this PC lacks."""
-    instrument = bench.Instrument(
-        "lockin1", "sim-lock-in", "SIM830::1", {}, {}, check_every=0.0
-    )
-    roles = {
-        "lockin": bench.ProjectRole("lockin1:ref", {"max_frequency": 102000.0}),
-        "sources": bench.ProjectRole(
-            channels=(
-                bench.ProjectChannel("lockin1:aux1", SRC_LIMITS),
-                bench.ProjectChannel("ghost:aux2", SRC_LIMITS),
-            )
-        ),
-    }
-    built = compose({"lockin1": instrument}, roles)
-    assert built.absent == {"sources[1]": "ghost"}
-    return rig_for(built, FOLDERS, env={"offline": False})
-
-
-def test_a_run_that_uses_a_list_item_on_a_missing_instrument_never_starts(rig_for):
-    rig = _ghost_rig(rig_for)
-    with pytest.raises(Refused, match=r"sources\[1\] is bound to ghost"):
-        rig.runner.start(SWEEP, {"tau": 0.01})
-    with pytest.raises(Refused, match=r"sources\[1\] is bound to ghost"):
-        rig.runner.start(
-            SWEEP,
-            {"tau": 0.01},
-            roles={"sources": (Pick("lockin1:aux1"), Pick("ghost:aux2"))},
-        )
-    assert rig.experiment_pids() == []
-
-
-def test_a_run_whose_picks_leave_the_missing_item_out_starts(rig_for):
-    rig = _ghost_rig(rig_for)
-    result = rig.run(SWEEP, {"tau": 0.01}, roles={"sources": (Pick("lockin1:aux1"),)})
-    assert result.state is RunState.DONE and result.safe, result
 
 
 # -- 4: endings against the driver ------------------------------------------------------
@@ -453,6 +388,10 @@ def _pulses(rig, project, name):
         "trailing.",
         "trailing ",
         "a" * 300 + ".csv",
+        "a\x00b",
+        "x.",
+        "C:x",
+        "a.txt ",
     ],
 )
 def test_a_file_name_no_system_accepts_is_refused_and_leaves_no_folder(
@@ -466,80 +405,7 @@ def test_a_file_name_no_system_accepts_is_refused_and_leaves_no_folder(
     assert rig.experiment_pids() == []
 
 
-@pytest.mark.parametrize(
-    "name",
-    ["CON.csv", "nul", "Aux.tar.gz", "com1.txt", "LPT9", "a<b", "a\x00b", "x.", "x "],
-)
-def test_the_runner_refuses_a_file_name_a_system_would_not_take(name):
-    with pytest.raises(OSError):
-        runner_module._input_name(name, set())
-    assert runner_module._input_name("comet.csv", set()) == "comet.csv"
-
-
 # -- 6: layout ---------------------------------------------------------------------------
-
-
-def _fake_run():
-    """A runner with a made-up run: its notices can be sent by hand; `drain()` waits until
-    every event queued so far reached `on_event`."""
-    events = []
-    drained = threading.Event()
-
-    def on_event(event):
-        if event.kind == "drained":
-            drained.set()
-        else:
-            events.append(event)
-
-    runner = Runner(
-        [TEST_PLUGINS],
-        compose({}, {}),
-        on_event=on_event,
-        settings=RunSettings(),
-    )
-    fake = runner_module._Run("r1", {}, [])
-    # the runner's current run is the model's: let the model have this one, already over
-    runner._remember(fake)
-    for event in (
-        runner_module.StartRequested(),
-        runner_module.Reached(fake.id),
-        runner_module.BodyEnded(fake.id, "done"),
-        runner_module.MadeSafe(fake.id),
-        runner_module.RecordClosed(fake.id),
-    ):
-        runner._actor.ask(event)
-    runner._actor.send(runner_module.StartOver())
-
-    def drain():
-        drained.clear()
-        runner._publish(runner_module.Event("drained", None, {}))
-        assert drained.wait(10)
-
-    drain()  # the changes of the setup are delivered, and not the test's business
-    events.clear()
-    return runner, fake, events, drain
-
-
-def test_only_the_first_layout_before_any_point_is_accepted():
-    runner, fake, events, drain = _fake_run()
-    try:
-        layout = {"run": "r1", "columns": [{"name": "x", "unit": "V"}], "plots": []}
-        runner._notice(None, "run.layout", layout)
-        runner._notice(None, "run.layout", layout)  # repeated
-        runner._notice(None, "run.points", {"run": "r1", "points": [{"x": 1}]})
-        runner._notice(None, "run.layout", layout)  # late
-        drain()
-        kinds = [(e.kind, e.data.get("level")) for e in events]
-        assert kinds == [
-            ("layout", None),
-            ("log", "warning"),
-            ("points", None),
-            ("log", "warning"),
-        ]
-        assert "layout" in events[1].data["text"]
-    finally:
-        fake.finished.set()
-        runner.close()
 
 
 # -- 7: the author's error of a refused start --------------------------------------------
@@ -565,7 +431,7 @@ def test_the_problems_of_a_refused_start_are_field_and_message(make_rig, tmp_pat
 
 
 def test_a_call_for_an_unknown_role_says_role_not_instrument():
-    runner, fake, _, _ = _fake_run()
+    runner, fake, _, _ = fake_run()
     try:
         with pytest.raises(RemoteError) as caught:
             runner._serve(fake, "kind.call", {"run": "r1", "name": "nope"})
@@ -593,3 +459,100 @@ def test_a_kept_channel_no_role_uses_is_refused_with_its_detail(rig_for):
         rig.runner.start(GATE_ONLY, {"level": 0.2}, kept={"sim:b": (0.4, "V")})
     assert caught.value.kept == ("drain", "sim:b", 0.4, "V")
     assert rig.experiment_pids() == []
+
+
+# -- 1: a run that ran is started -----------------------------------------------------------
+
+
+def test_a_worker_saying_never_started_cannot_hide_a_call_or_a_point():
+    run = runner_module._Run("r1", {}, ["a"])
+    run.live = True
+    run.begun = ["a"]
+    run.never_started = True
+    assert run.unstarted() and run.safe_targets() == []
+    run.routed.add("a")  # a call was routed: hardware may have moved
+    assert not run.unstarted() and run.safe_targets() == ["a"]
+    run.routed.clear()
+    run.points_seen = True  # data arrived
+    assert not run.unstarted() and run.safe_targets() == ["a"]
+
+
+def test_a_start_not_accepted_stays_unstarted_even_with_a_routed_call():
+    run = runner_module._Run("r1", {}, ["a"])
+    run.begun = ["a"]
+    run.routed.add("a")  # live is False: a start that timed out
+    assert run.unstarted() and run.safe_targets() == ["a"]
+
+
+# -- 2: no leftover run folder --------------------------------------------------------------
+
+
+def _start_pulses(rig, project):
+    return rig.runner.start(
+        PULSES,
+        {"voltages": _file("v.csv"), "bias_points": 2},
+        save=SaveTo(project, user={"folder": "G", "name": "G"}, project_name="P"),
+    )
+
+
+def test_a_record_writer_that_fails_leaves_no_run_folder(
+    rig_for, tmp_path, monkeypatch
+):
+    def refuse(folder, record):
+        raise RecordError(folder / "run.json", OSError(28, "no room"))
+
+    monkeypatch.setattr(runner_module, "RecordWriter", refuse)
+    rig = _pulses_rig(rig_for)
+    with pytest.raises(Refused, match="no room"):
+        _start_pulses(rig, tmp_path / "project")
+    assert list((tmp_path / "project").iterdir()) == []
+    assert rig.experiment_pids() == []
+
+
+def test_any_error_in_the_record_leaves_no_run_folder(rig_for, tmp_path, monkeypatch):
+    def broken(*args):
+        raise RecordError(Path("inputs/v.csv"), OSError(28, "cannot copy"))
+
+    monkeypatch.setattr(runner_module.Runner, "_record_parameters", broken)
+    rig = _pulses_rig(rig_for)
+    with pytest.raises(Refused, match="cannot copy"):
+        _start_pulses(rig, tmp_path / "project")
+    assert list((tmp_path / "project").iterdir()) == []
+
+    def surprising(*args):
+        raise ValueError("odd")
+
+    monkeypatch.setattr(runner_module.Runner, "_record_parameters", surprising)
+    with pytest.raises(ValueError):
+        _start_pulses(rig, tmp_path / "project")
+    assert list((tmp_path / "project").iterdir()) == []
+
+
+# -- 3, 5: a missing list item and a kept list item -----------------------------------------
+
+
+# -- 4: no call once the end began ----------------------------------------------------------
+
+
+def test_a_call_arriving_once_the_run_is_ending_is_refused(rig_for):
+    rig = ghost_rig(rig_for)
+    run = runner_module._Run("r1", {"gate": ("lockin1", "aux1")}, ["lockin1"])
+    run.ending = True
+    params = {"run": "r1", "name": "gate", "method": "set", "args": [0.1]}
+    with pytest.raises(RemoteError) as caught:
+        rig.runner._serve(run, "kind.call", params)
+    assert caught.value.type == "StaleRun"
+    assert run.routed == set()
+
+
+# -- 6: one file-name rule ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name",
+    [".csv", "a\x85b", "CON.txt", "a.", "café.csv", "", "..", "C:x", "a.txt ", "v.csv"],
+)
+def test_the_core_and_the_sdk_judge_a_file_name_alike(name):
+    problem = file_name_problem(name)
+    _, refusal = experiments._file({}, {"name": name, "data": b"x"})
+    assert (refusal == ("bad-name", (name,))) is (problem is not None)

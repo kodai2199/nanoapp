@@ -1,18 +1,22 @@
-"""What the exploratory test asked of the core: a bound on `step_delay`, how long a walk or a
-zero will still take, and one address for one instrument."""
+"""The live bench limits: the step-delay bound, a maximum, what an acceptance does and
+what cannot change while a role walks."""
+
+from __future__ import annotations
 
 import pytest
 from nanoapp_core import bench
-
 from core_support.live import files, instrument, project
 from core_support.lend import refused
+from core_support.live import bench_on_m1, finished, volts, step_limits
+import tomllib
+from core_support.live import FULL
 
 
 def slow(delay=4.0):
     return {"max_voltage": 10.0, "max_step": 0.5, "step_delay": delay}
 
 
-def bench_on_m1(make_rig, tmp_path, delay=4.0, **kwargs):
+def bench_with_delay(make_rig, tmp_path, delay=4.0, **kwargs):
     rig = make_rig(
         instruments=[instrument(tmp_path, "m1")],
         roles=project(gate=("m1:a", slow(delay)), drain=("m1:b", slow(delay))),
@@ -27,22 +31,19 @@ def move_clock(rig, seconds):
         rig.now += seconds
 
 
-# A.1: step_delay has an upper bound of 60 seconds
-
-
 @pytest.mark.parametrize("text", ["60", "60.0", "0", "59,9"])
 def test_a_delay_up_to_the_bound_is_accepted(make_rig, tmp_path, text):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = bench_with_delay(make_rig, tmp_path)
     rig.live.set_limit("gate", "step_delay", text)
     saved = bench.load_project(rig.bench_path).roles["gate"].limits["step_delay"]
     assert saved == float(text.replace(",", "."))
 
 
-@pytest.mark.parametrize("text", ["60.5", "61", "1e3", "100000"])
+@pytest.mark.parametrize("text", ["60.0001", "60.5", "61", "1e3", "100000"])
 def test_a_delay_over_the_bound_is_refused_with_the_bound_and_nothing_is_saved(
     make_rig, tmp_path, text
 ):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = bench_with_delay(make_rig, tmp_path)
     before = files(rig)
     code, detail = refused(rig.live.set_limit, "gate", "step_delay", text)
     assert (code, detail) == ("invalid", ("too-large", 60.0))
@@ -50,7 +51,7 @@ def test_a_delay_over_the_bound_is_refused_with_the_bound_and_nothing_is_saved(
 
 
 def test_no_other_limit_has_an_upper_bound(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = bench_with_delay(make_rig, tmp_path)
     rig.live.set_limit("gate", "max_voltage", "5000")
     rig.live.set_limit("gate", "max_step", "5000")
     limits = bench.load_project(rig.bench_path).roles["gate"].limits
@@ -133,11 +134,8 @@ def test_another_limit_can_be_edited_while_the_delay_is_too_large(make_rig, tmp_
     assert rig.role("gate").limits_state == "incomplete"
 
 
-# A.2: how long a walk or a zero will still take, at most
-
-
 def test_a_walk_says_how_long_it_will_still_take(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = bench_with_delay(make_rig, tmp_path)
     assert rig.role("gate").walk is None
     rig.waits.hold(1)
     rig.live.set("gate", "2")  # four steps of 0.5 V, 4 s apart
@@ -153,13 +151,13 @@ def test_a_walk_says_how_long_it_will_still_take(make_rig, tmp_path):
 
 
 def test_a_walk_with_a_zero_delay_has_nothing_left_to_wait_for(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path, delay=0.0)
+    rig = bench_with_delay(make_rig, tmp_path, delay=0.0)
     rig.live.set("gate", "2")
     rig.wait_until(lambda v: rig.role("gate").walk is None, what="the walk ends")
 
 
 def test_a_zero_says_how_long_it_will_still_take(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
+    rig = bench_with_delay(make_rig, tmp_path)
     assert rig.view().zero.remaining_seconds is None
     rig.live.set("gate", "2")
     rig.wait_until(
@@ -186,7 +184,7 @@ def test_a_zero_says_how_long_it_will_still_take(make_rig, tmp_path):
 
 
 def test_a_zero_over_several_channels_says_the_longest(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path, delay=1.0)
+    rig = bench_with_delay(make_rig, tmp_path, delay=1.0)
     rig.live.set("gate", "1")  # two steps
     rig.live.set("drain", "2")  # four steps
     rig.wait_until(
@@ -202,83 +200,75 @@ def test_a_zero_over_several_channels_says_the_longest(make_rig, tmp_path):
     rig.wait_until(lambda v: v.zero.state == "idle", what="the zero ends")
 
 
-# B: one address, one instrument
-
-
-def two_meters(make_rig, tmp_path):
-    return make_rig(
-        instruments=[instrument(tmp_path, "m1"), instrument(tmp_path, "m2")],
-        roles=project(),
-    ).open()
-
-
-@pytest.mark.parametrize("suffix", ["", "  ", "\t"])
-def test_add_instrument_refuses_an_address_another_one_has(make_rig, tmp_path, suffix):
-    rig = two_meters(make_rig, tmp_path)
-    before = files(rig)
-    taken = str(tmp_path / "m1") + suffix
-    assert refused(
-        rig.live.add_instrument, "new", "file-source-meter", f" {taken}"
-    ) == (
-        "address-in-use",
-        "m1",
-    )
-    assert files(rig) == before
-    assert [i.name for i in rig.view().instruments] == ["m1", "m2"]
-
-
-def test_add_instrument_allows_the_same_address_under_another_driver(
+def test_the_maximum_voltage_itself_is_allowed_and_a_little_beyond_it_is_not(
     make_rig, tmp_path
 ):
-    rig = make_rig(simulated=True).open()
-    rig.live.add_instrument("sim1", "sim-source-meter", "SIM::1")
-    assert refused(rig.live.add_instrument, "sim2", "sim-source-meter", "SIM::1") == (
-        "address-in-use",
-        "sim1",
-    )
-    rig.live.add_instrument("m1", "file-source-meter", "SIM::1")  # another driver
-    assert rig.instrument_view("m1").address == "SIM::1"
+    rig = bench_on_m1(make_rig, tmp_path, project(gate=("m1:a", step_limits(top=2.0))))
+    assert refused(rig.live.set, "gate", "2.0001") == ("beyond-limit", 2.0)
+    assert refused(rig.live.set, "gate", "-2.0001") == ("beyond-limit", 2.0)
+    rig.live.set("gate", "2")
+    finished(rig)
+    rig.live.set("gate", "-2")
+    finished(rig)
+    assert volts(rig)[3:5] == [2.0, 1.5] and volts(rig)[-1] == -2.0
+    assert max(abs(v) for v in volts(rig)) == 2.0
 
 
-def test_a_hidden_simulated_instrument_holds_its_address_too(make_rig, tmp_path):
-    sim = bench.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
-    rig = make_rig(
-        instruments=[instrument(tmp_path, "m1"), sim],
-        roles=project(),
-        simulated=False,
-    ).open()
-    assert [i.name for i in rig.view().instruments] == ["m1"]
-    # the simulated driver is refused first while they are off, and nothing leaks
-    assert refused(rig.live.add_instrument, "x", "sim-source-meter", "SIM::1")[0] == (
-        "unknown-driver"
-    )
-    # and the check itself looks at the whole file, shown or not
-    rig.live.add_instrument("x", "file-source-meter", "SIM::1")
-    assert rig.instrument_view("x").address == "SIM::1"
+def test_set_is_refused_with_incomplete_limits_until_they_are_accepted(
+    make_rig, tmp_path
+):
+    rig = bench_on_m1(make_rig, tmp_path, project(gate=("m1:a", {"max_voltage": 5.0})))
+    assert rig.role("gate").limits_state == "incomplete"
+    assert refused(rig.live.set, "gate", "1") == ("no-limits", "gate")
+    assert not rig.role("gate").can_set
+    assert rig.role("gate").cannot_set_why == "no-limits"
+    assert rig.voltages("m1") == []
+    rig.live.warn("gate")
+    rig.now = 10.0
+    rig.live.accept("gate")
+    rig.live.set("gate", "1")
+    finished(rig)
+    assert rig.voltages("m1") == [("a", 1.0)]  # accepted: one jump
 
 
-def test_set_address_refuses_an_address_another_one_has(make_rig, tmp_path):
-    rig = two_meters(make_rig, tmp_path)
-    before = files(rig)
-    assert refused(rig.live.set_address, "m2", f"  {tmp_path / 'm1'} ") == (
-        "address-in-use",
-        "m1",
-    )
-    assert files(rig) == before
-    assert rig.instrument_view("m2").address == str(tmp_path / "m2")
+def snapshot(root):
+    return {
+        str(p.relative_to(root)): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
 
 
-def test_set_address_to_its_own_address_is_still_nothing(make_rig, tmp_path):
-    rig = two_meters(make_rig, tmp_path)
-    before = files(rig)
-    rig.live.set_address("m1", str(tmp_path / "m1"))
-    assert files(rig) == before
+def accepts(node, folder):
+    """Every key or string value under node that says "accept" (the folder's name may)."""
+    if isinstance(node, dict):
+        found = [k for k in node if "accept" in k.lower()]
+        return found + [m for v in node.values() for m in accepts(v, folder)]
+    if isinstance(node, list):
+        return [m for v in node for m in accepts(v, folder)]
+    if isinstance(node, str) and "accept" in node.replace(str(folder), "").lower():
+        return [node]
+    return []
 
 
-def test_set_address_to_a_free_address_still_works(make_rig, tmp_path):
-    rig = two_meters(make_rig, tmp_path)
-    rig.live.set_address("m2", str(tmp_path / "elsewhere"))
-    assert rig.instrument_view("m2").address == str(tmp_path / "elsewhere")
-    # and the address m2 left is free again
-    rig.live.add_instrument("m3", "file-source-meter", str(tmp_path / "m2"))
-    assert rig.instrument_view("m3").address == str(tmp_path / "m2")
+def test_an_acceptance_is_never_written_to_disk(make_rig, tmp_path):
+    rig = bench_on_m1(make_rig, tmp_path, project(gate="m1:a", drain=("m1:b", FULL)))
+    before = snapshot(tmp_path)
+    rig.live.warn("gate")
+    rig.now = 10.0
+    rig.live.accept("gate")
+    assert rig.role("gate").accepted
+    assert snapshot(tmp_path) == before
+    # then every other kind of save: the bench file and the instruments file
+    rig.live.set_limit("drain", "max_voltage", "5")
+    rig.live.add_instrument("m2", "file-source-meter", str(tmp_path / "m2"))
+    rig.live.set_limit("gate", "max_voltage", "3")
+    assert rig.role("gate").accepted  # still, in memory: three limits not all set
+    for path in (rig.instruments_path, rig.bench_path):
+        # parsed, not raw: a Windows path is written with doubled backslashes
+        mentions = accepts(tomllib.loads(path.read_text(encoding="utf-8")), tmp_path)
+        assert not mentions, f"{path.name}: {mentions}"
+        assert [p.name for p in path.parent.iterdir()] == [path.name]
+    rig.close()
+    again = make_rig(write=False).open()
+    assert not again.role("gate").accepted and not again.role("gate").can_set

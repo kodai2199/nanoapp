@@ -631,3 +631,75 @@ def test_nothing_blocks_during_a_long_walk_and_a_stop_ends_it(make_rig, tmp_path
     rig.live.stop("gate")
     rig.wait_until(lambda v: rig.role("gate").walk is None, what="the stop")
     assert rig.voltages("m1")[-1][1] == 0.0
+
+
+@pytest.mark.parametrize("suffix", ["", "  ", "\t"])
+def test_add_instrument_refuses_an_address_another_one_has(make_rig, tmp_path, suffix):
+    rig = two_meters(make_rig, tmp_path)
+    before = files(rig)
+    taken = str(tmp_path / "m1") + suffix
+    assert refused(
+        rig.live.add_instrument, "new", "file-source-meter", f" {taken}"
+    ) == (
+        "address-in-use",
+        "m1",
+    )
+    assert files(rig) == before
+    assert [i.name for i in rig.view().instruments] == ["m1", "m2"]
+
+
+def test_add_instrument_allows_the_same_address_under_another_driver(
+    make_rig, tmp_path
+):
+    rig = make_rig(simulated=True).open()
+    rig.live.add_instrument("sim1", "sim-source-meter", "SIM::1")
+    assert refused(rig.live.add_instrument, "sim2", "sim-source-meter", "SIM::1") == (
+        "address-in-use",
+        "sim1",
+    )
+    rig.live.add_instrument("m1", "file-source-meter", "SIM::1")  # another driver
+    assert rig.instrument_view("m1").address == "SIM::1"
+
+
+def test_a_hidden_simulated_instrument_holds_its_address_too(make_rig, tmp_path):
+    sim = bench.Instrument("sim1", "sim-source-meter", "SIM::1", {}, {})
+    rig = make_rig(
+        instruments=[instrument(tmp_path, "m1"), sim],
+        roles=project(),
+        simulated=False,
+    ).open()
+    assert [i.name for i in rig.view().instruments] == ["m1"]
+    # the simulated driver is refused first while they are off, and nothing leaks
+    assert refused(rig.live.add_instrument, "x", "sim-source-meter", "SIM::1")[0] == (
+        "unknown-driver"
+    )
+    # and the check itself looks at the whole file, shown or not
+    rig.live.add_instrument("x", "file-source-meter", "SIM::1")
+    assert rig.instrument_view("x").address == "SIM::1"
+
+
+def test_set_address_refuses_an_address_another_one_has(make_rig, tmp_path):
+    rig = two_meters(make_rig, tmp_path)
+    before = files(rig)
+    assert refused(rig.live.set_address, "m2", f"  {tmp_path / 'm1'} ") == (
+        "address-in-use",
+        "m1",
+    )
+    assert files(rig) == before
+    assert rig.instrument_view("m2").address == str(tmp_path / "m2")
+
+
+def test_set_address_to_its_own_address_is_still_nothing(make_rig, tmp_path):
+    rig = two_meters(make_rig, tmp_path)
+    before = files(rig)
+    rig.live.set_address("m1", str(tmp_path / "m1"))
+    assert files(rig) == before
+
+
+def test_set_address_to_a_free_address_still_works(make_rig, tmp_path):
+    rig = two_meters(make_rig, tmp_path)
+    rig.live.set_address("m2", str(tmp_path / "elsewhere"))
+    assert rig.instrument_view("m2").address == str(tmp_path / "elsewhere")
+    # and the address m2 left is free again
+    rig.live.add_instrument("m3", "file-source-meter", str(tmp_path / "m2"))
+    assert rig.instrument_view("m3").address == str(tmp_path / "m2")

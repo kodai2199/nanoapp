@@ -40,23 +40,23 @@ Item {
 
     // A role's readings on one line: a channel that only reads, and whose kind names its readings,
     // says "X 1.20 mV · Phase 14.0 deg"; the others say "set ... · measured ...".
-    function readingsOf(entry) {
+    function readingsOf(entry, rich) {
         const named = (entry.readingsSi ?? []).some(item => item.label !== "")
         const sets = entry.readings.some(item => item.set)
-        return named && !sets ? BenchWords.readingsRow(entry.readingsSi) : BenchWords.readingsLine(entry.readings)
+        return named && !sets ? BenchWords.readingsRow(entry.readingsSi, rich) : BenchWords.readingsLine(entry.readings, rich)
     }
     // One role of the bench, as a row of the instruments card.
     function roleRow(name) {
         const entry = Bench.roles.find(item => item.name === name)
         if (!entry || entry.channel === "")
             return { role: BenchWords.roleNameOf(Bench.roles, name), instrument: "", channel: "", limits: "", simulated: false, noLimits: false,
-                readings: "", problem: entry && entry.missingCode !== "" ? BenchWords.missingText(entry) : qsTr("no channel chosen") }
+                readings: "", readingsRich: "", problem: entry && entry.missingCode !== "" ? BenchWords.missingText(entry) : qsTr("no channel chosen") }
         const choice = entry.choices.find(item => item.value === entry.channel)
         const limits = entry.limitsState === "set" ? BenchWords.limitsLine(entry.limits) : ""
         return { role: BenchWords.roleNameOf(Bench.roles, name), instrument: choice ? choice.instrument : entry.channel.split(":")[0],
             channel: choice ? choice.channel : "", limits: limits, simulated: choice ? choice.simulated : false,
             noLimits: entry.accepted, problem: "",
-            readings: root.readingsOf(entry) }
+            readings: root.readingsOf(entry, false), readingsRich: root.readingsOf(entry, true) }
     }
 
     // Where the outputs of a held run stay: each role it uses, with its first reading that has a number.

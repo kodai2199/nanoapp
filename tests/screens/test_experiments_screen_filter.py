@@ -47,11 +47,11 @@ def names(screen: ExperimentsScreen) -> list[str]:
 
 
 def subtitle(screen: ExperimentsScreen) -> str:
-    return str(screen.one("experimentsHeader").property("subtitle"))
+    return str(screen.visible("header").property("subtitle"))
 
 
 def find_input(screen: ExperimentsScreen) -> str:
-    return str(screen.one("experimentsFindInput").property("text"))
+    return str(screen.visible("findField.field").property("text"))
 
 
 def filter_for(screen: ExperimentsScreen, text: str) -> None:
@@ -63,8 +63,8 @@ def test_f3_focuses_the_field_and_typing_narrows_the_cards(
     experiments_screen: Make,
 ) -> None:
     screen = experiments_screen(FEW)
-    assert screen.find("experimentsFindField").property("visible")
-    assert screen.one("experimentsFindInput").property("placeholderText") == (
+    assert screen.visible("findField").property("visible")
+    assert screen.visible("findField.field").property("placeholderText") == (
         "Filter experiments"
     )
     screen.key(Qt.Key.Key_F3)
@@ -73,7 +73,7 @@ def test_f3_focuses_the_field_and_typing_narrows_the_cards(
     screen.wait(lambda: screen.cards() == 1, "one card left")
     assert names(screen) == ["Resistance over time"]
     assert screen.experiments.filter == "res"
-    assert screen.says(0, "experimentName") == "Resistance over time"
+    assert screen.says(0, "nameLabel") == "Resistance over time"
     assert "Open Resistance over time" in screen.main_text()
 
 
@@ -94,17 +94,17 @@ def test_a_filter_that_matches_nothing_says_so_and_a_button_clears_it(
 ) -> None:
     screen = experiments_screen(FEW)
     filter_for(screen, "zzzz")
-    screen.wait(lambda: screen.items("experimentsNothingFound"), "the empty state")
-    assert screen.prop("experimentsNothingFound", "title") == "No experiment matches"
-    assert "zzzz" in screen.prop("experimentsNothingFound", "text")
+    screen.wait(lambda: screen.handle("nothingFoundState").shown(), "the empty state")
+    assert (
+        screen.visible("nothingFoundState").property("title") == "No experiment matches"
+    )
+    assert "zzzz" in screen.visible("nothingFoundState").property("text")
     assert screen.cards() == 0
-    assert screen.find("experimentsFindField").property("visible")
-    assert screen.items("pluginsLine")  # Refresh stays
-    assert not screen.items("experimentsEmpty") or not screen.one(
-        "experimentsEmpty"
-    ).property("visible")
+    assert screen.visible("findField").property("visible")
+    assert screen.visible("pluginsLine").property("visible")  # Refresh stays
+    assert not screen.handle("emptyState").shown()
     assert screen.focus_name() == "experimentsFindInput"
-    screen.shown.click(screen.one("experimentsClearFilter"))
+    screen.shown.click(screen.visible("clearButton"))
     screen.wait(lambda: screen.cards() == 4, "cleared")
     screen.wait(lambda: screen.focus_name() == "experimentGrid", "the list has focus")
     assert screen.experiments.filter == ""
@@ -183,7 +183,7 @@ def test_enter_on_a_filtered_card_opens_that_experiment(
 
 def test_the_field_is_in_the_tab_order(experiments_screen: Make) -> None:
     screen = experiments_screen(FEW)
-    screen.one("mainButton").forceActiveFocus()
+    screen.visible("mainButton").forceActiveFocus()
     screen.key(Qt.Key.Key_Tab)
     assert screen.focus_name() == "experimentsFindInput"
     screen.key(Qt.Key.Key_Tab)
@@ -194,7 +194,7 @@ def test_the_field_is_in_the_tab_order(experiments_screen: Make) -> None:
     assert screen.focus_name() == "mainButton"
     # nothing matches: the field, the way to clear, then the folder links and Refresh
     filter_for(screen, "zzzz")
-    screen.wait(lambda: screen.items("experimentsNothingFound"), "the empty state")
+    screen.wait(lambda: screen.handle("nothingFoundState").shown(), "the empty state")
     screen.key(Qt.Key.Key_Tab)
     assert screen.focus_name() == "experimentsClearFilter"
     screen.key(Qt.Key.Key_Tab)
@@ -207,10 +207,7 @@ def test_the_field_is_in_the_tab_order(experiments_screen: Make) -> None:
 
 def test_the_hints_name_the_filter_key(experiments_screen: Make) -> None:
     screen = experiments_screen(FEW)
-    labels = [
-        h["label"]
-        for h in screen.one("experimentsScreen").property("hints").toVariant()
-    ]
+    labels = [h["label"] for h in screen.visible("").property("hints").toVariant()]
     assert "filter" in labels
 
 
@@ -221,7 +218,7 @@ def test_the_filter_clears_when_the_project_is_left(experiments_screen: Make) ->
     screen.shown.bridges.shell.leaveProject()
     screen.wait(lambda: screen.experiments.filter == "", "the bridge's filter is clear")
     screen.wait(
-        lambda: screen.shown.find("experimentsFindInput").property("text") == "",
+        lambda: screen.handle("findField.field").property("text") == "",
         "the field is clear",
     )
 
@@ -231,7 +228,7 @@ def test_the_filter_clears_when_the_project_is_left(experiments_screen: Make) ->
 
 def grid_view(screen: ExperimentsScreen) -> tuple[float, float, float, float]:
     """(card top, card bottom) in the grid's viewport, and the viewport's height, plus contentY."""
-    grid = screen.one("experimentGrid").item()
+    grid = screen.visible("grid").item()
     flick = grid.property("contentItem")
     card = screen.card(int(grid.property("currentIndex"))).item()
     top = card.mapToItem(flick, 0, 0).y()  # in the viewport: the scrolling is in it
@@ -240,7 +237,7 @@ def grid_view(screen: ExperimentsScreen) -> tuple[float, float, float, float]:
 
 def modelled(screen: ExperimentsScreen) -> int:
     """How many cards the grid holds (a property read, cheap; walking the items is not)."""
-    return int(screen.one("experimentGrid").property("modelCount"))
+    return int(screen.visible("grid").property("modelCount"))
 
 
 def test_a_hundred_and_fifty_experiments_load_and_filter_fast(
@@ -346,4 +343,4 @@ def test_the_slash_and_ctrl_k_do_nothing_here(experiments_screen: Make) -> None:
     screen.key(Qt.Key.Key_Slash)
     screen.key(Qt.Key.Key_K, Qt.KeyboardModifier.ControlModifier)
     assert screen.focus_name() == before != "experimentsFindInput"
-    assert not screen.find("finder").property("opened")
+    assert not screen.handle("shell.finder").property("opened")

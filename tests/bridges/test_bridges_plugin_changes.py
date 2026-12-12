@@ -15,7 +15,8 @@ from nanoapp_core.sources import Source
 
 from nanoapp.bridges import trash
 from nanoapp.bridges.queue import Queue
-from tests.bridges_support import blank_view, until
+from tests.bridges_support import until
+from tools.fakes.bench import blank_view
 from tests.plugins_support import PluginsSet, fake_ensure, make_plugin, use
 from tests.queue_support import REF, make_entry, make_queue_view
 from tests.run_support import open_project

@@ -10,14 +10,8 @@ from nanoapp_core.live.views import LimitView, Reason
 from nanoapp_core.search import DriverInfo
 
 from nanoapp.bridges.bench import feed as bench_module
-from tests.bridges_support import (
-    FakeFactory,
-    FakeLive,
-    Set,
-    blank_view,
-    enter_project,
-    until,
-)
+from tests.bridges_support import FakeFactory, Set, enter_project, until
+from tools.fakes.bench import FakeLive, blank_view
 from tests.bridges.test_bridges_bench_view import instrument, role
 
 pytest_plugins = ("tests.bridges_support",)

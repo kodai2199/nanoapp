@@ -14,14 +14,8 @@ from nanoapp_core.settings import instruments_path
 from nanoapp.bridges.bench import instruments as bench_bridge
 from nanoapp.bridges.context import AppContext
 from tests.bridges.test_bridges_bench_driver_states import instrument, role, show, shown
-from tests.bridges_support import (
-    FakeFactory,
-    Set,
-    blank_view,
-    enter_project,
-    settle,
-    until,
-)
+from tests.bridges_support import FakeFactory, Set, enter_project, settle, until
+from tools.fakes.bench import blank_view
 
 pytest_plugins = ("tests.bridges_support",)
 

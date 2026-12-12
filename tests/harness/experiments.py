@@ -29,7 +29,8 @@ from nanoapp_core.experiments import Offer
 from nanoapp_core.errors import Blocker
 from nanoapp_core.datafolder import DataFolder
 from tests.harness.bench import BenchScreen, enter, make_context
-from tests.bridges_support import FakeFactory, FakeLive, until
+from tests.bridges_support import FakeFactory, until
+from tools.fakes.bench import FakeLive
 from tests.conftest import ShownApp
 from tests.harness.items import Handle
 from tests.runs_support import quick_run

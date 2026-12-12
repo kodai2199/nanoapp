@@ -9,17 +9,15 @@ from __future__ import annotations
 
 import shutil
 import sys
-import threading
 import time
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import pytest
 import shiboken6
-from nanoapp_core.live.views import BenchView, Reason, SearchView, ZeroView
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.record import RECORD_FORMAT
 from nanoapp_core.jsonio import write_json
@@ -33,6 +31,7 @@ from nanoapp.bridges.projects import Projects
 from nanoapp.bridges.settings import Settings
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import Users
+from tools.fakes.bench import FakeLive
 
 
 @dataclass
@@ -166,151 +165,7 @@ def folder_opened(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     return asked
 
 
-# The live bench, faked: what the Bench bridge is driven with when no worker should start.
-
-ACTIONS = (
-    "add_instrument",
-    "rename_instrument",
-    "set_address",
-    "remove_instrument",
-    "connect",
-    "disconnect",
-    "search",
-    "cancel_search",
-    "bind",
-    "add_channel",
-    "remove_channel",
-    "move_channel",
-    "set_limit",
-    "warn",
-    "accept",
-    "cancel_warning",
-    "set",
-    "stop",
-)
-
-
-def blank_view(**changes: Any) -> BenchView:
-    """The view of a bench with nothing in it; `changes` are fields to replace."""
-    base = BenchView(
-        instruments=(),
-        roles=(),
-        ready=False,
-        next="add-instrument",
-        waiting=(Reason("no-instrument"),),
-        search=SearchView(False),
-        drivers=(),
-        zero=ZeroView("idle"),
-        problems=(),
-    )
-    return replace(base, **changes)
-
-
-class FakeLive:
-    """A live bench that records its calls, shows the view a test sets and can refuse.
-
-    `open_gate`, `zero_gate` and `close_gate` (events) make `open`, a zero and `close` wait;
-    `zero_seconds` is the estimate its running zero shows; `refuse` maps an action name to the
-    exception it raises; `fire` calls `on_change` as the core does. Like the core: `zero()` starts a zero that ends as `zero_not_safe` was when it
-    began (the view says "running" until `zero_gate` is set, then "idle" or "failed"), and
-    `close()` gives the answer of its first call (`close_error` raised, else `not_safe`) every time.
-    """
-
-    def __init__(self, **kwargs: Any) -> None:
-        self.kwargs = kwargs
-        self.calls: list[tuple[Any, ...]] = []
-        self.current = blank_view()
-        self.dynamic: Callable[[], BenchView] | None = None
-        self.refuse: dict[str, Exception] = {}
-        self.kept_channels: list[
-            Any
-        ] = []  # what `kept()` answers (core's `KeptChannel`s)
-        self.not_safe: tuple[Any, ...] = ()  # what the (first) close returns
-        self.zero_not_safe: tuple[Any, ...] = ()  # what the next zero ends with
-        self.zero_gate: threading.Event | None = None
-        self.zero_seconds: float | None = (
-            None  # what a running zero says it still takes
-        )
-        self._zero: tuple[tuple[Any, ...], threading.Event | None] | None = None
-        self._answer: Any = None
-        self.open_gate: threading.Event | None = None
-        self.close_gate: threading.Event | None = None
-        self.open_error: Exception | None = None
-        self.close_error: Exception | None = None
-        self.worker_pids: list[int] = []
-        self.opened = threading.Event()
-        self.closed = threading.Event()
-        self.closing = threading.Event()
-        self.threads: dict[str, str] = {}
-
-    def open(self) -> None:
-        self.threads["open"] = threading.current_thread().name
-        self.calls.append(("open",))
-        self.opened.set()
-        if self.open_gate is not None:
-            assert self.open_gate.wait(30)
-        if self.open_error is not None:
-            raise self.open_error
-
-    def close(self, timeout: float = 60.0) -> tuple[Any, ...]:
-        self.threads["close"] = threading.current_thread().name
-        self.calls.append(("close",))
-        self.closing.set()
-        if self.close_gate is not None:
-            assert self.close_gate.wait(30)
-        if self._answer is None:
-            self._answer = self.close_error or tuple(self.not_safe)
-        if isinstance(self._answer, Exception):
-            raise self._answer
-        self.closed.set()
-        return self._answer
-
-    def zero(self) -> None:
-        self.threads["zero"] = threading.current_thread().name
-        self.calls.append(("zero",))
-        if "zero" in self.refuse:
-            raise self.refuse["zero"]
-        if self._zero is None or self._zero[1] is None or self._zero[1].is_set():
-            self._zero = (tuple(self.zero_not_safe), self.zero_gate)
-
-    def kept(self) -> list[Any]:
-        return list(self.kept_channels)
-
-    def pids(self) -> list[int]:
-        return list(self.worker_pids)
-
-    def view(self) -> BenchView:
-        view = self.dynamic() if self.dynamic is not None else self.current
-        if self._zero is None or view.zero != ZeroView("idle"):
-            return view  # a test that sets the view's zero itself has the last word
-        report, gate = self._zero
-        if gate is not None and not gate.is_set():
-            return replace(
-                view, zero=ZeroView("running", remaining_seconds=self.zero_seconds)
-            )
-        return replace(view, zero=ZeroView("failed" if report else "idle", report))
-
-    def fire(self, *parts: str) -> None:
-        """Say a change happened, from the calling thread (a test calls it from its own)."""
-        self.kwargs["on_change"](frozenset(parts or ("roles",)))
-
-    def called(self, name: str) -> list[tuple[Any, ...]]:
-        return [call[1:] for call in self.calls if call[0] == name]
-
-
-def _action(name: str) -> Callable[..., None]:
-    def method(self: FakeLive, *args: Any) -> None:
-        self.threads[name] = threading.current_thread().name
-        self.calls.append((name, *args))
-        if name in self.refuse:
-            raise self.refuse[name]
-
-    method.__name__ = name
-    return method
-
-
-for _name in ACTIONS:
-    setattr(FakeLive, _name, _action(_name))
+# The live bench, faked, is `FakeLive` in `tools/fakes/bench.py`; its factory is here.
 
 
 class FakeFactory:

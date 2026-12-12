@@ -357,7 +357,7 @@ def test_an_instrument_a_run_holds_keeps_the_plugin_of_its_driver(
 ) -> None:
     from dataclasses import replace
 
-    from tests.bridges_support import blank_view
+    from tools.fakes.bench import blank_view
 
     ps = plugins_set
     make_plugin(ps.shipped / "simmeter", "simmeter")

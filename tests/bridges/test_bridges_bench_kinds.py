@@ -21,14 +21,8 @@ from nanoapp_core.live.views import (
 from tools.fakes import bench as fake
 from nanoapp.bridges.bench.convert import convert
 from nanoapp.formatting import DASH
-from tests.bridges_support import (
-    FakeFactory,
-    FakeLive,
-    Set,
-    blank_view,
-    enter_project,
-    until,
-)
+from tests.bridges_support import FakeFactory, Set, enter_project, until
+from tools.fakes.bench import FakeLive, blank_view
 from tests.bridges.test_bridges_bench_view import instrument, role
 
 pytest_plugins = ("tests.bridges_support",)

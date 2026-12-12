@@ -43,7 +43,7 @@ AppFormDialog {
     // Ctrl+Enter in the Notes field saves.
     AppActions {
         id: keys
-        actions: [{ id: "save", key: "Ctrl+Return", run: () => root.save() }] // lint-ok: a key sequence, not shown
+        actions: [{ id: "save", key: "Ctrl+Return", silent: true, run: () => root.save() }] // lint-ok: a key sequence, not shown
     }
 
     function save() {

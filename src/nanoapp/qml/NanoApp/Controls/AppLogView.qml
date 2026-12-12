@@ -45,6 +45,7 @@ Item {
     readonly property bool headed: title !== ""
     readonly property alias titleLabel: logTitle
     readonly property alias problemsSwitch: problems
+    readonly property alias lineView: view
     readonly property real lineHeight: mono.lineSpacing + Theme.space1
 
     signal copy(string text)

@@ -17,6 +17,7 @@ RUNS = [
     "test_coded_record_window.py",
     "test_runs_analysis_row.py",
     "test_runs_window_keys_and_compare.py",
+    "test_runs_screen_open.py",
 ]
 ANALYSE = [
     "test_analyse_form.py",
@@ -35,6 +36,14 @@ COMPARE = [
 PAGE = [
     "test_experiment_page_bold_readings.py",
     "test_experiment_run_end_offers.py",
+    "test_experiment_page_belongs.py",
+    "test_experiment_page_free_during_run.py",
+    "test_experiment_page_sections.py",
+    "test_experiment_page_focus.py",
+    "test_experiment_page_layout.py",
+    "test_experiment_page_params.py",
+    "test_experiment_page_roles.py",
+    "test_experiment_page.py",
 ]
 
 # module -> (screen class, path prefix); "" matches any class or any path

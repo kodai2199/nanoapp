@@ -36,6 +36,7 @@ ColumnLayout {
     readonly property alias addToQueueNote: addToQueueNote
     readonly property alias addSeriesNote: addSeriesNote
     readonly property alias queueCard: queueCard
+    readonly property alias queueActions: queueActionsColumn
     signal startRequested
     signal addToQueueRequested
     signal seriesRequested
@@ -89,6 +90,7 @@ ColumnLayout {
     }
     // More than one run: queue the form as it is, or make one run for each value of a parameter.
     ColumnLayout {
+        id: queueActionsColumn
         objectName: "queueActions"
         spacing: Theme.space2
         Layout.fillWidth: true

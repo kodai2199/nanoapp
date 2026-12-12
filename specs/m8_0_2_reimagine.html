@@ -13,7 +13,7 @@
 <main class="mx-auto max-w-6xl p-5 lg:p-10 space-y-12">
 
 <header class="space-y-5">
-  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.0.2</span><span class="badge badge-warning">Draft 0.1</span><span class="badge badge-outline">Spec and plan</span><span class="badge badge-outline">Before M8.1</span></div>
+  <div class="flex flex-wrap gap-2"><span class="badge badge-primary">specs / M8.0.2</span><span class="badge badge-warning">Draft 0.2</span><span class="badge badge-outline">Spec and plan</span><span class="badge badge-outline">Before M8.1</span></div>
   <h1 class="text-4xl lg:text-5xl font-bold leading-tight">M8.0.2 · Reimagine</h1>
   <p class="text-xl opacity-90 max-w-3xl">One shape, one name and one home for each concept, from the plugin author's declaration to the pixel on screen. Each fact is proven once, at the lowest layer that can prove it. The app becomes more robust and more consistent, and as a result much smaller.</p>
   <div class="alert alert-warning max-w-4xl"><span>Asked on 12 December. M8.0.1 was meant to shrink the code by about 30%. Instead the <code class="p">*.py</code> and <code class="p">*.qml</code> lines grew 14%, from 214,806 to 245,105, with the same features. The owner estimates about 50k lines is right for what the app does, as an estimate and not a budget. In order, the app must be readable, complete, fast and safe. Squeezing the same logic into fewer, denser lines is not a reduction.</span></div>
@@ -28,7 +28,7 @@
   </ul>
 </section>
 
-<section class="space-y-4" id="rules"><h2 class="text-2xl font-bold">Seven rules every stage follows</h2>
+<section class="space-y-4" id="rules"><h2 class="text-2xl font-bold">Eight rules every stage follows</h2>
   <ol class="list-decimal pl-6 space-y-1 max-w-4xl">
     <li><b>Readable, complete, fast, safe, then small.</b> A reduction counts only when a concept, a path, a copy or a test goes away. Joining statements, cutting names short, dropping docstrings that explain why, or squeezing lines to look shorter is rejected in review.</li>
     <li><b>One concept: one shape, one name, one home.</b> The same type travels from the SDK through the protocol, the core and the bridge to QML. Every layer calls it by the same word, and it is declared in one module.</li>
@@ -48,6 +48,7 @@
         <li>no test writes under a home folder.</li>
       </ul></li>
     <li><b>Measured, not guessed.</b> Each stage states its expected net change per area and reports the measured one: lines, files, shapes, suite time. A stage that grows the total says why in its notes.</li>
+    <li><b>What the owner asked for stays.</b> A reduction changes how a feature is built, never whether it exists. Every proposal says what the user will see change, or that nothing will.</li>
     <li><b>No legacy.</b> No aliases, shims, "for old readers" fields or compatibility code. Data formats move by version, and an older file is refused with a clear message, as today.</li>
   </ol>
 </section>
@@ -79,28 +80,49 @@
   </table></div>
 </section>
 
-<section class="space-y-4" id="features"><h2 class="text-2xl font-bold">Features reimagined: the owner decides</h2>
-  <p class="max-w-4xl">These change what the user sees or how the app reaches people. Each row is a proposal with my recommendation. Nothing in this section starts before the owner's answer.</p>
+<section class="space-y-4" id="features"><h2 class="text-2xl font-bold">Features: the same features on fewer paths</h2>
+  <p class="max-w-4xl">Nothing the owner asked for is removed. Each row changes how a feature is built and says what, if anything, the user will see change. Draft 0.1 proposed removing the Overview screen, the versioned guide, release channels and guide pictures. Those proposals are withdrawn.</p>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
-    <thead><tr><th>#</th><th>Proposal</th><th>Why</th><th>Recommendation</th></tr></thead>
+    <thead><tr><th>#</th><th>Change</th><th>What you will see</th><th>Status</th></tr></thead>
     <tbody>
-      <tr><td>F1</td><td><b>Compare becomes a built-in analysis.</b> Choosing runs and plotting them together is what an analysis does.</td><td>This removes the Compare bridge, <code class="p">compare.py</code>, its plot card and its own export. Comparing gains what analyses already have: stored results, a form and a log.</td><td><span class="badge badge-success badge-sm">yes</span></td></tr>
-      <tr><td>F2</td><td><b>A queue series is a run sequence.</b> M8.1 adds run sequences, and a series is one.</td><td>Without this, M8.1 would build a second mechanism beside the queue's series expansion.</td><td><span class="badge badge-success badge-sm">yes</span>, and M8.1's spec is amended</td></tr>
-      <tr><td>F3</td><td><b>Doctor, Updates and self-test become one "Health" page.</b></td><td>These are three surfaces with their own bridges and checks. They answer one question: is this installation sound and current?</td><td><span class="badge badge-success badge-sm">yes</span></td></tr>
-      <tr><td>F4</td><td><b>The Finder and the Help sheet become one command palette.</b> It lists keys and commands for the current screen and finds users, projects and runs.</td><td>Two places say "what can I do here". The command list exists twice: in the Finder commands and in the Help sheet's keys.</td><td><span class="badge badge-success badge-sm">yes</span></td></tr>
-      <tr><td>F5</td><td><b>The Overview screen goes.</b> Each section's header shows its state and next step, and the side bar already lists the sections.</td><td>Its three cards repeat what the side bar and each screen's header say.</td><td><span class="badge badge-ghost badge-sm">owner's call</span></td></tr>
-      <tr><td>F6</td><td><b>One export: of the selected runs.</b> CSV, Feather or PNG, for one run or many, from the Runs screen and the run view. The run-list export and the compare export join it.</td><td>There are five exporters today, each with its own menu and tests.</td><td><span class="badge badge-success badge-sm">yes</span></td></tr>
-      <tr><td>F7</td><td><b>Release channels.</b> Keep the one-liner, the wheels, one zip per system, Homebrew, winget and the Windows <code class="p">Setup.exe</code>. Drop the AppImage, the AUR, the duplicate per-channel zips, and the <code class="p">.command</code> and <code class="p">install-nanoapp.sh</code> wrappers.</td><td>Today there are 11 build and release paths, and 0.2.0 is 1.7 GB. Every file has 0 downloads except winget's 4. Each channel multiplies the CI jobs and secrets.</td><td><span class="badge badge-ghost badge-sm">owner's call</span> (Homebrew stays, as asked)</td></tr>
-      <tr><td>F8</td><td><b>CI.</b>
+      <tr><td>F1</td><td><b>Compare runs on the analysis machinery.</b> Compare keeps its screen, its choices, its plots and its exports. Underneath, it reuses the code analyses already have for choosing runs, reading their points and exporting, instead of its own <code class="p">compare.py</code> and exporter. Custom analyses stay exactly as they are.</td><td>Nothing.</td><td><span class="badge badge-ghost badge-sm">to confirm</span>. Dropped if it cannot be done without a visible change.</td></tr>
+      <tr><td>F2</td><td><b>A queue series is a run sequence.</b> M8.1 adds run sequences, and a series is one kind of sequence, so the two share one mechanism.</td><td>The series dialog stays. When M8.1 lands, a series is shown as a sequence.</td><td><span class="badge badge-success badge-sm">in</span>, no objection. M8.1's spec is amended.</td></tr>
+      <tr><td>F3</td><td><b>Doctor, Updates and self-test share one page.</b> They share one bridge and one list of checks.</td><td>The three appear as sections of one Settings page, with the same checks.</td><td><span class="badge badge-success badge-sm">in</span>, no objection</td></tr>
+      <tr><td>F4</td><td><b>The Finder and the Help sheet share one command list.</b> Today the commands are listed twice: once in the Finder's commands and once in the Help sheet's keys.</td><td>Both keep their shortcuts and look. They read the same list, so they can no longer disagree.</td><td><span class="badge badge-success badge-sm">in</span>, no objection</td></tr>
+      <tr><td>F5</td><td><s>The Overview screen goes.</s></td><td>The Overview stays.</td><td><span class="badge badge-error badge-sm">withdrawn</span></td></tr>
+      <tr><td>F6</td><td><b>One export path.</b>
         <ul class="list-disc pl-4">
-          <li>Pull requests and master: the full suite on Linux, plus a fixed subset on Windows and macOS (start, run, stop, safe state, files, paths).</li>
-          <li>The full suite on all three systems nightly and on tags.</li>
-          <li>Packages are built on tags, nightly, or when packaging changes.</li>
-        </ul></td><td>Master CI takes 50–60 minutes and about 4 hours of runner time. The test sharding, <code class="p">durations.json</code> (31.7k lines) and the CI plan and gate scripts exist only to manage that.</td><td><span class="badge badge-ghost badge-sm">owner's call</span>. A bug that only shows on Windows or macOS would surface within a day instead of on the PR.</td></tr>
-      <tr><td>F9</td><td><b>The Runs table is a plain layout.</b> Its columns would no longer be sized from hidden probe rows.</td><td>This removes 350–450 lines of QML and its tests. Columns look different at some widths.</td><td><span class="badge badge-ghost badge-sm">owner's call</span></td></tr>
-      <tr><td>F10</td><td><b>Fewer guide pictures</b>: about 15 instead of 62. The logo generator and the versioned guide build go.</td><td>About 2.3k lines of tooling and every picture to regenerate on any visual change.</td><td><span class="badge badge-success badge-sm">yes</span></td></tr>
+          <li><b>What stays:</b> every format (CSV, Feather, PNG), every menu and button, the export after a run, and adding new exporters.</li>
+          <li><b>What changes:</b> the run export, the run-list export and the compare export each have their own code today. They become one function that exports a selection of runs.</li>
+        </ul></td><td>Nothing.</td><td><span class="badge badge-success badge-sm">in</span></td></tr>
+      <tr><td>F7</td><td><b>Release channels all stay.</b> Only the duplicate uploads go: each channel's script uses the one zip of its system instead of its own copy.</td><td>The release page lists each zip once (0.2.0 was 1.7 GB).</td><td><span class="badge badge-success badge-sm">decided</span></td></tr>
+      <tr><td>F8</td><td><b>Minimal CI most of the time.</b>
+        <ul class="list-disc pl-4">
+          <li><b>Pull requests and pushes:</b> lint and <code class="p">--quick</code> on Linux.</li>
+          <li><b>Nightly and on tags:</b> the full suite on Windows, Linux and macOS, plus the packages.</li>
+        </ul>
+        The sharding, <code class="p">durations.json</code> and the CI plan and gate scripts go if the nightly run fits without them.</td><td>Faster PRs. A bug that only shows on Windows or macOS surfaces in the nightly run.</td><td><span class="badge badge-success badge-sm">decided</span></td></tr>
+      <tr><td>F9</td><td><b>The Runs table has a plain layout.</b>
+        <ul class="list-disc pl-4">
+          <li><b>Today:</b> each column is as wide as its widest cell in the whole list, measured with hidden probe rows. Columns shift as runs are added, and long text is never cut.</li>
+          <li><b>Plain:</b> each column gets a fixed share of the width (the name wide, numbers narrow). Long text ends in "…", and the full text shows in a tooltip.</li>
+        </ul></td><td>Columns no longer move as runs are added, and long names are cut with "…". This removes 350–450 lines of QML and its tests.</td><td><span class="badge badge-ghost badge-sm">owner's call</span></td></tr>
+      <tr><td>F10</td><td><b>The logo generator leaves the app</b> and moves to a branch, <code class="p">logo-generator</code>, kept for future use. The guide pictures and the versioned guide stay.</td><td>Nothing.</td><td><span class="badge badge-success badge-sm">decided</span></td></tr>
     </tbody>
   </table></div>
+</section>
+
+<section class="space-y-4" id="decide"><h2 class="text-2xl font-bold">Still open: F1 and F9</h2>
+  <form data-lavish-question="m802-decisions-2" class="space-y-3" onsubmit="event.preventDefault(); const f = event.currentTarget; const get = (n) => (f.querySelector('input[name=' + n + ']:checked') || {}).value || 'unanswered'; const items = [{ id: 'F1', label: 'Compare on the analysis machinery, no visible change', answer: get('F1') }, { id: 'F9', label: 'Runs table plain layout', answer: get('F9') }]; const general = f.querySelector('textarea[name=general]').value.trim(); window.lavish.queuePrompt('Owner decisions on M8.0.2 F1 and F9. Apply them to the spec and record them in Versions.' + (general ? ' Note: ' + general : ''), { tag: 'tracked-batch', text: 'M8.0.2: F1 ' + items[0].answer + ', F9 ' + items[1].answer, element: f, data: { items, general } }); f.querySelector('[data-status]').textContent = 'Queued. Press Send to Agent.';">
+    <div class="space-y-2 max-w-4xl">
+      <div><b>F1</b>: Compare on the analysis machinery, with nothing visible changing.
+        <div class="flex flex-wrap gap-4 mt-1"><label class="label cursor-pointer gap-1"><input type="radio" class="radio radio-sm" name="F1" value="yes"> Yes</label><label class="label cursor-pointer gap-1"><input type="radio" class="radio radio-sm" name="F1" value="no"> No, leave Compare's code alone</label></div></div>
+      <div><b>F9</b>: The Runs table with fixed-share columns and "…".
+        <div class="flex flex-wrap gap-4 mt-1"><label class="label cursor-pointer gap-1"><input type="radio" class="radio radio-sm" name="F9" value="plain"> Plain layout</label><label class="label cursor-pointer gap-1"><input type="radio" class="radio radio-sm" name="F9" value="keep"> Keep content-sized columns</label></div></div>
+    </div>
+    <textarea class="textarea textarea-bordered w-full max-w-4xl" name="general" rows="3" placeholder="Anything else about the spec (optional)"></textarea>
+    <div class="flex items-center gap-3"><button type="submit" class="btn btn-primary">Queue my answers</button><span data-status role="status" aria-live="polite" class="opacity-80"></span></div>
+  </form>
 </section>
 
 <section class="space-y-4" id="low"><h2 class="text-2xl font-bold">Low level: what each area loses</h2>
@@ -197,7 +219,7 @@
       <tr><td rowspan="4">1</td><td><b>N · Names</b></td><td>R10: one word per concept in every layer, record format version up</td><td>—</td></tr>
       <tr><td><b>O · Deletions</b></td><td>The low-level table, except for what a later R stage replaces anyway</td><td>—</td></tr>
       <tr><td><b>P · Test foundations</b></td><td>Importable test packages, one fake system, folding the review-round files, the stress-walk subset, the rule guards</td><td>—</td></tr>
-      <tr><td><b>Q · CI and release</b></td><td>F7, F8, F10 as decided</td><td>owner</td></tr>
+      <tr><td><b>Q · CI and release</b></td><td>F7, F8, F10</td><td>—</td></tr>
       <tr><td rowspan="3">2</td><td><b>S · Problem</b></td><td>R2, plus the problem part of R6 (the catalog)</td><td>N</td></tr>
       <tr><td><b>T · Declaration</b></td><td>R3 and typed protocol messages</td><td>N</td></tr>
       <tr><td><b>U · Store</b></td><td>R8</td><td>—</td></tr>
@@ -206,7 +228,7 @@
       <tr><td><b>X · Plot and numbers</b></td><td>R7</td><td>—</td></tr>
       <tr><td rowspan="2">4</td><td><b>Y · Live bench</b></td><td>R9</td><td>T</td></tr>
       <tr><td><b>Z · Snapshots on screen</b></td><td>R4 one domain at a time, smallest first (settings, shell, plugins, experiments, runs, queue, bench, run), plus the rest of R6. Each domain's QML moves to the snapshot in the same change. There is a speed check on the 4 Hz readings and the live plot.</td><td>V, W</td></tr>
-      <tr><td>5</td><td><b>F · Features</b></td><td>F1–F6 and F9 as decided, each a deletion built on the new shapes</td><td>owner, Z</td></tr>
+      <tr><td>5</td><td><b>F · Features</b></td><td>F1–F4, F6 and F9 as decided, each one path instead of several, built on the new shapes</td><td>Z</td></tr>
       <tr><td>6</td><td><b>M · Measure</b></td><td>The numbers below, measured on the branch, and a review against the seven rules</td><td>all</td></tr>
     </tbody>
   </table></div>
@@ -233,18 +255,18 @@
     </tbody>
   </table></div>
   <div class="overflow-x-auto rounded-box border border-base-content/10"><table class="table table-sm">
-    <thead><tr><th>Area</th><th>12 Dec</th><th>Low-level deletions</th><th>With R1–R10</th><th>With F1–F10 too</th></tr></thead>
+    <thead><tr><th>Area</th><th>12 Dec</th><th>Low-level deletions</th><th>With R1–R10</th><th>With F1–F10 as decided</th></tr></thead>
     <tbody>
-      <tr><td>Core</td><td>25.5k</td><td>~24k</td><td>~18–20k</td><td>~16–18k</td></tr>
+      <tr><td>Core</td><td>25.5k</td><td>~24k</td><td>~20–22k</td><td>~17–19k</td></tr>
       <tr><td>SDK</td><td>10.5k</td><td>~9.5k</td><td>~7.5–8k</td><td>~7.5–8k</td></tr>
-      <tr><td>App Python</td><td>21.3k</td><td>~19k</td><td>~12–14k</td><td>~10–12k</td></tr>
+      <tr><td>App Python</td><td>21.3k</td><td>~19k</td><td>~12–14k</td><td>~11–13k</td></tr>
       <tr><td>QML</td><td>29.0k</td><td>~27k</td><td>~21–23k</td><td>~18–20k</td></tr>
-      <tr><td>Plugins, tools, scripts</td><td>9.8k</td><td>~8k</td><td>~7k</td><td>~5k</td></tr>
-      <tr><td>Tests</td><td>~150k</td><td>~125k</td><td>~80–90k</td><td>~70–80k</td></tr>
-      <tr><td><b>Total</b></td><td><b>245k</b></td><td><b>~212k</b></td><td><b>~146–162k</b></td><td><b>~127–143k</b></td></tr>
+      <tr><td>Plugins, tools, scripts</td><td>9.8k</td><td>~8k</td><td>~7k</td><td>~6k</td></tr>
+      <tr><td>Tests</td><td>~150k</td><td>~125k</td><td>~80–90k</td><td>~75–85k</td></tr>
+      <tr><td><b>Total</b></td><td><b>245k</b></td><td><b>~212k</b></td><td><b>~146–162k</b></td><td><b>~137–152k</b></td></tr>
     </tbody>
   </table></div>
-  <p class="max-w-4xl"><b>Honest reading:</b> this milestone brings the total down by about 40–48%. That still sits well above the owner's estimate of ~50k. The gap is mostly tests (still about half the lines), together with the breadth of features:
+  <p class="max-w-4xl"><b>Honest reading:</b> this milestone brings the total down by about 38–44%, with every feature kept. That still sits well above the owner's estimate of ~50k. The gap is mostly tests (still about half the lines), together with the breadth of features:
     <ul class="list-disc pl-6">
       <li>a declared-form engine;</li>
       <li>a live bench with limits;</li>
@@ -252,19 +274,28 @@
       <li>two languages;</li>
       <li>three systems and five channels.</li>
     </ul>
-  Stage M reports where the remaining lines sit, so the owner can decide whether to go further by removing features rather than by compressing code.</p>
+  Stage M reports where the remaining lines sit. The next lever is the tests, which are still about half of the lines.</p>
 </section>
 
 <section class="space-y-4" id="not"><h2 class="text-2xl font-bold">Not in this milestone</h2>
   <ul class="list-disc pl-6 space-y-1 max-w-4xl">
     <li>New features. M8.1 (maps, sequences, plugin index) waits for this, and is amended by F2.</li>
-    <li>A new look: components keep theirs, except the layout changes F5 and F9 if accepted.</li>
+    <li>A new look: components keep theirs, except the Runs table if F9 is accepted.</li>
     <li>The plugin author's API. Existing plugins keep working unchanged; only their generated manifests are regenerated.</li>
   </ul>
 </section>
 
 <section class="space-y-2" id="amend"><h2 class="text-2xl font-bold">Versions</h2>
   <p>0.1 · 12 Dec 2026 · Draft from nine read-only audits of the M8.0.1 branch: core, SDK, app Python, QML, core and SDK tests, screen tests, bridge, rules and packaging tests, tooling, and a cross-layer concept map. Waiting on the owner's answers to F1–F10.</p>
+  <p>0.2 · 12 Dec 2026 · Owner's review. No feature the owner asked for is removed (new rule 7).
+    <ul class="list-disc pl-6">
+      <li>F5 (Overview) is withdrawn.</li>
+      <li>F6 is one export path with every format and button kept.</li>
+      <li>F7: all channels stay; only the duplicate zips go.</li>
+      <li>F8: minimal CI, with the full run nightly and on tags.</li>
+      <li>F10: the logo generator moves to a branch; the pictures and the versioned guide stay.</li>
+      <li>F1 and F9 are reworded and still open.</li>
+    </ul></p>
 </section>
 
 </main>

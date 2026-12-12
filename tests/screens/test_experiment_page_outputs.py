@@ -51,7 +51,9 @@ def test_a_held_run_says_where_the_run_left_its_outputs_not_the_last_old_reading
     screen = page.screen
     view = lent(driven(2.792), driven(0.1, "drain", "smu1:b"))
     screen.show(view, lambda: "2.792" in page.says("header.pausedLine"))
-    assert page.says("header.pausedLine") == "Paused · gate at 2.792 V, drain at 0.100 V"
+    assert (
+        page.says("header.pausedLine") == "Paused · gate at 2.792 V, drain at 0.100 V"
+    )
     assert screen.readings()[0] == "set 2.792 V · measured 1.00 nA"
 
 
@@ -73,7 +75,9 @@ def test_another_experiments_card_says_a_run_is_going_and_gives_the_same_values(
     page = open_run(experiments_screen, "running", bench="accepted")
     screen = page.screen
     other = open_page(screen, run_fake.RESISTANCE)
-    assert other.texts_at("instrumentsCard.inRunLabel") == [], "nothing runs yet on the bench"
+    assert other.texts_at("instrumentsCard.inRunLabel") == [], (
+        "nothing runs yet on the bench"
+    )
     screen.show(
         lent(driven(1.25, "probe")),
         lambda: other.texts_at("instrumentsCard.inRunLabel") == ["in a run"],

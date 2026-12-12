@@ -39,6 +39,8 @@ PAGE = [
     "test_experiment_page_result.py",
     "test_experiment_page_ending.py",
     "test_experiment_page_outputs.py",
+    "test_experiment_page_saved_as.py",
+    "test_experiment_page_real.py",
 ]
 
 # module -> (screen class, path prefix); "" matches any class or any path

@@ -109,6 +109,7 @@ class PageScreen(Screen):
         return shown_in_order(found)
 
     def role_texts(self, part: str) -> list[str]:
+        """What the shown `part` of each role says, top to bottom."""
         return [str(h.property("text")) for h in self.role_parts(part)]
 
     def parameter_parts(self, part: str) -> list[Handle]:
@@ -140,11 +141,6 @@ class PageScreen(Screen):
         """The instruments card's role rows now shown, top to bottom."""
         rows = self.handle("instrumentsCard.list").all()
         return [row for row in rows if row.exists() and row.shown()]
-
-    def role_texts(self, part: str) -> list[str]:
-        """What `part` of each shown role row says (a row without it shown: skipped)."""
-        found = [row.part(part) for row in self.roles()]
-        return [str(h.property("text")) for h in found if h.shown()]
 
     def log_lines(self) -> list[Handle]:
         """The log card's line texts now drawn (a view draws only the lines on screen)."""

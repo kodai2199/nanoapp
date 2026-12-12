@@ -91,7 +91,7 @@ def test_the_focus_on_entering_is_the_first_instrument_card_or_the_dashed_card(
 ) -> None:
     screen = ready(bench_screen, view())
     until(lambda: screen.shown.focus_name() == where, what="focus on the grid")
-    assert screen.find("instrumentGrid").property("currentIndex") == 0
+    assert screen.handle("instruments.grid").property("currentIndex") == 0
     assert usable(screen)
 
 
@@ -130,7 +130,7 @@ def press_hint(screen: BenchScreen, label: str, section: str) -> None:
     shown = screen.shown
     if label == "add instrument":
         screen.ctrl(Qt.Key.Key_I)
-        screen.open_sheet("addInstrumentSheet")
+        screen.open_at("popups.addSheet")
     elif label == "find":
         screen.ctrl(Qt.Key.Key_F)
         screen.open_sheet("finder")
@@ -144,7 +144,7 @@ def press_hint(screen: BenchScreen, label: str, section: str) -> None:
         assert grid.property("currentIndex") == before
     elif label == "menu":
         screen.key(Qt.Key.Key_Return)
-        screen.open_sheet("instrumentMenu")
+        screen.open_at("popups.dialogs.menu")
         assert not [c for c in calls(screen) if c[0] in ("disconnect", "connect")]
     elif label == "connect":
         before = len([c for c in calls(screen) if c[0] == "connect"])
@@ -155,10 +155,10 @@ def press_hint(screen: BenchScreen, label: str, section: str) -> None:
         )
     elif label == "add":
         screen.key(Qt.Key.Key_Return)
-        screen.open_sheet("addInstrumentSheet")
+        screen.open_at("popups.addSheet")
     elif label == "remove":
         screen.key(Qt.Key.Key_Delete)
-        screen.open_sheet("removeInstrumentDialog")
+        screen.open_at("popups.dialogs.remove")
     elif label == "next field":
         before = shown.focus_item()
         screen.key(Qt.Key.Key_Tab)
@@ -213,7 +213,7 @@ def test_every_hinted_key_does_what_its_hint_says(
     view, section, index = STATES[state]
     screen = ready(bench_screen, view())
     if section == "grid":
-        grid = screen.find("instrumentGrid")
+        grid = screen.handle("instruments.grid")
         grid.setProperty("currentIndex", index)
         screen.focus_on(grid)
     else:
@@ -240,26 +240,26 @@ def test_the_hints_follow_the_focus(bench_screen: Make) -> None:
         "move",
     ]
     assert hint_keys(screen)["add instrument"] == [ctrl_cap("I")]
-    grid = screen.find("instrumentGrid")
+    grid = screen.handle("instruments.grid")
     grid.setProperty("currentIndex", 1)
     screen.shown.settle()
     assert hints(screen)[0] == "connect"
     screen.focus_on(screen.field(screen.items("channelChoice")[0]))
     assert hints(screen) == ["next field", "open", "add instrument", "find", "overview"]
     screen.ctrl(Qt.Key.Key_I)
-    screen.open_sheet("addInstrumentSheet")
+    screen.open_at("popups.addSheet")
     assert hints(screen)[-1] == "close"
     settle_closed(screen)
     screen.show(bench_fake.empty_view())
-    screen.focus_on(screen.find("instrumentGrid"))
+    screen.focus_on(screen.handle("instruments.grid"))
     assert hints(screen)[:2] == ["add", "add instrument"]
 
 
 def test_with_an_overlay_open_the_hints_are_only_its_own(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    screen.focus_on(screen.find("instrumentGrid"))
+    screen.focus_on(screen.handle("instruments.grid"))
     screen.key(Qt.Key.Key_Delete)
-    screen.open_sheet("removeInstrumentDialog")
+    screen.open_at("popups.dialogs.remove")
     assert hints(screen) == ["next", "choose", "cancel"]
 
 
@@ -268,7 +268,7 @@ def test_with_an_overlay_open_the_hints_are_only_its_own(bench_screen: Make) -> 
 
 def open_overlay(screen: BenchScreen, name: str) -> None:
     screen.show(bench_fake.warning_view())
-    grid = screen.find("instrumentGrid")
+    grid = screen.handle("instruments.grid")
     screen.focus_on(grid)
     if name == "addInstrumentSheet":
         screen.ctrl(Qt.Key.Key_I)
@@ -284,7 +284,7 @@ def open_overlay(screen: BenchScreen, name: str) -> None:
         screen.shown.click(screen.items("warnButton")[0])
     elif name in ("renameDialog", "addressDialog"):
         screen.key(Qt.Key.Key_Menu)
-        screen.open_sheet("instrumentMenu")
+        screen.open_at("popups.dialogs.menu")
         screen.key(Qt.Key.Key_Down)
         if name == "addressDialog":
             screen.key(Qt.Key.Key_Down)
@@ -363,7 +363,7 @@ def test_tab_reaches_every_interactive_item_each_at_least_28_high_with_a_name(
     seen: dict[
         int, tuple[str, float, bool]
     ] = {}  # what each focused item was, when it was
-    screen.focus_on(screen.find("instrumentGrid"))
+    screen.focus_on(screen.handle("instruments.grid"))
     for _ in range(60):
         screen.shown.tab()
         item = screen.shown.focus_item()
@@ -385,7 +385,7 @@ def test_tab_walks_the_header_the_grid_then_every_control_of_every_card(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    screen.focus_on(screen.find("zeroButton"))
+    screen.focus_on(screen.handle("header.zeroButton"))
     order: list[str] = []
     for _ in range(14):
         screen.shown.tab()
@@ -421,17 +421,17 @@ def test_typing_in_a_field_triggers_no_list_shortcut(
         inner = screen.field(field)
     elif which in ("address", "name"):
         screen.ctrl(Qt.Key.Key_I)
-        screen.open_sheet("addInstrumentSheet")
+        screen.open_at("popups.addSheet")
         field = screen.one("addressField" if which == "address" else "instrumentName")
         screen.type_into(field, "")
         inner = screen.field(field)
     else:
-        screen.focus_on(screen.find("instrumentGrid"))
+        screen.focus_on(screen.handle("instruments.grid"))
         screen.key(Qt.Key.Key_Menu)
-        screen.open_sheet("instrumentMenu")
+        screen.open_at("popups.dialogs.menu")
         screen.key(Qt.Key.Key_Down)
         screen.key(Qt.Key.Key_Return)
-        screen.open_sheet("renameDialog")
+        screen.open_at("popups.dialogs.rename")
         field = screen.find("instrumentFieldInput")
         screen.type_into(field, "")
         inner = screen.field(field)
@@ -444,7 +444,7 @@ def test_typing_in_a_field_triggers_no_list_shortcut(
         screen.ctrl(Qt.Key.Key_I)
     assert screen.shown.focus_item() == inner
     assert not screen.find("finder").property("opened")
-    assert not screen.find("removeInstrumentDialog").property("opened")
+    assert not screen.handle("popups.dialogs.remove").property("opened")
     assert screen.shown.bridges.shell.project != ""
     new = [c for c in calls(screen) if c not in before]
     assert not [
@@ -460,7 +460,7 @@ def test_typing_a_letter_in_the_grid_starts_the_finder_with_it(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    screen.focus_on(screen.find("instrumentGrid"))
+    screen.focus_on(screen.handle("instruments.grid"))
     screen.shown.type("s")
     screen.open_sheet("finder")
     assert replace is not None and QObject is not None
@@ -533,7 +533,7 @@ def test_the_hints_of_a_channel_card_are_true_for_the_focused_item(
     else:  # the warning button: Enter opens the warning, which the hint does not promise
         assert "apply" not in hints(screen)
         screen.key(Qt.Key.Key_Return)
-        screen.open_sheet("noLimitsDialog")
+        screen.open_at("popups.warning")
         assert [c for c in calls(screen) if c not in before] in ([], [("warn", "gate")])
     assert screen.shown.warnings == []
 
@@ -569,7 +569,7 @@ def test_the_hints_of_the_add_sheet_are_true_for_the_focused_item(
 ) -> None:
     screen = ready(bench_screen, bench_fake.add_view())
     screen.ctrl(Qt.Key.Key_I)
-    screen.open_sheet("addInstrumentSheet")
+    screen.open_at("popups.addSheet")
     until(lambda: not screen.bench.searching, what="the search done")
     item = sheet_item(screen, kind)
     screen.focus_on(
@@ -600,12 +600,12 @@ def test_the_hints_of_the_add_sheet_are_true_for_the_focused_item(
         until(lambda: hints(screen) == ["choose", "close", "move"], what="list hints")
         screen.key(Qt.Key.Key_Escape)
         until(lambda: hints(screen) == SHEET_HINTS["driver"], what="closed again")
-        assert screen.find("addInstrumentSheet").property("opened")
+        assert screen.handle("popups.addSheet").property("opened")
         assert [c for c in calls(screen) if c not in before] == []
     else:  # cancel: Enter and Esc both close the sheet
         screen.key(Qt.Key.Key_Return)
         until(
-            lambda: not screen.find("addInstrumentSheet").property("opened"),
+            lambda: not screen.handle("popups.addSheet").property("opened"),
             what="closed",
         )
         assert sent() == []

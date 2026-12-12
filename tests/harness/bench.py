@@ -142,7 +142,7 @@ def searches(screen: BenchScreen) -> int:
 def open_add(screen: BenchScreen) -> Handle:
     """Open the add-instrument sheet by its shortcut."""
     screen.ctrl(Qt.Key.Key_I)
-    return screen.open_sheet("addInstrumentSheet")
+    return screen.open_at("popups.addSheet")
 
 
 @pytest.fixture

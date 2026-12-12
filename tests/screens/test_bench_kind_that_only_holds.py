@@ -36,7 +36,7 @@ def test_a_kept_channel_that_can_go_to_zero_is_away_and_offers_zero(
     sources = next(r for r in screen.bench.roles if r["name"] == "sources[0]")
     assert sources["away"] is True and sources["keepOnly"] is False
     assert len(screen.items("zeroKept")) == 1 and len(screen.items("memberZero")) == 1
-    status = screen.prop("benchStatus", "text")
+    status = screen.handle("header.status").property("text")
     assert "Sources 1 at 0.500 V" in status
 
 
@@ -49,7 +49,7 @@ def test_a_kept_keep_only_channel_is_neither_away_nor_zeroed(
     # still said to be kept, but nothing walks it back
     assert texts(screen, "keptLine") == ["kept on at 0.500 V"]
     assert screen.items("zeroKept") == [] and screen.items("memberZero") == []
-    status = screen.prop("benchStatus", "text")
+    status = screen.handle("header.status").property("text")
     assert "at 0.500 V" not in status and "kept" not in status.replace("Kept", "")
     assert not any("not at zero" in str(t) for t in texts(screen, "benchMessage"))
 

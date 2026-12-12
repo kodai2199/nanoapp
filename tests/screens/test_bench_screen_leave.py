@@ -32,7 +32,7 @@ def gated(
 
 
 def sheet(screen: BenchScreen) -> Any:
-    return screen.find("zeroingSheet")
+    return screen.handle("popups.zeroing")
 
 
 def rows(screen: BenchScreen) -> list[str]:
@@ -60,7 +60,7 @@ def test_esc_shows_the_sheet_while_the_outputs_go_to_zero_and_nothing_dismisses_
     screen.to_overview()
     screen.key(Qt.Key.Key_Escape)
     until(lambda: screen.bench.closing, what="closing")
-    screen.open_sheet("zeroingSheet")
+    screen.open_at("popups.zeroing")
     assert sheet(screen).property("title") == "Bringing outputs to zero…"
     assert sorted(rows(screen)) == ["drain", "gate"]
     for key in (Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Space, Qt.Key.Key_Tab):
@@ -81,7 +81,7 @@ def test_alt_left_leaves_the_same_way(bench_screen: Make) -> None:
     screen, gate = gated(bench_screen)
     screen.to_overview()
     screen.key(Qt.Key.Key_Left, Qt.KeyboardModifier.AltModifier)
-    screen.open_sheet("zeroingSheet")
+    screen.open_at("popups.zeroing")
     gate.set()
     until(lambda: at_the_projects(screen), what="the projects")
 
@@ -90,7 +90,7 @@ def test_the_all_projects_row_leaves_the_same_way(bench_screen: Make) -> None:
     screen, gate = gated(bench_screen)
     screen.to_overview()
     screen.shown.click(screen.find("backRow"))
-    screen.open_sheet("zeroingSheet")
+    screen.open_at("popups.zeroing")
     assert at_the_projects(screen) is False
     gate.set()
     until(lambda: at_the_projects(screen), what="the projects")
@@ -109,7 +109,7 @@ def test_the_finder_choosing_another_project_goes_through_the_same_path(
     screen.open_sheet("finder")
     screen.shown.type("other")
     screen.key(Qt.Key.Key_Return)
-    screen.open_sheet("zeroingSheet")
+    screen.open_at("popups.zeroing")
     assert bridges.shell.project != made.relative_to(user.folder).as_posix()  # not yet
     assert bridges.bench.closing
     gate.set()
@@ -130,7 +130,7 @@ def test_a_window_close_request_shows_the_sheet_and_closes_after(
     window = screen.shown.window
     assert window.close() is False
     assert window.isVisible()
-    screen.open_sheet("zeroingSheet")
+    screen.open_at("popups.zeroing")
     gate.set()
     until(lambda: not window.isVisible(), what="the window closing")
     assert screen.live.closed.is_set()
@@ -145,9 +145,11 @@ def stuck(screen: BenchScreen, gate: threading.Event) -> None:
     until(lambda: screen.bench.closing, what="closing")
     gate.set()
     until(lambda: screen.bench.stuck and not screen.bench.closing, what="stuck")
-    screen.open_sheet("zeroingSheet")
+    screen.open_at("popups.zeroing")
     until(
-        lambda: screen.shown.focus_item() == screen.one("tryAgainButton"),
+        lambda: (
+            screen.shown.focus_item() == screen.handle("popups.zeroing.retryButton")
+        ),
         what="Try again focused",
     )
 
@@ -230,10 +232,12 @@ def test_a_stuck_zero_turns_the_sheet_red_lists_the_channels_and_offers_three_wa
     # Still open and connected: nothing was closed or released.
     assert screen.bench.active and count(screen, "close") == 0
     assert "still connected" in screen.prop("stuckExplanation", "text")
-    assert screen.prop("tryAgainButton", "text") == "Try again"
-    assert screen.prop("stayButton", "text") == "Stay"
-    assert screen.prop("leaveAnywayButton", "text") == "Leave anyway"
-    assert screen.prop("leaveAnywayButton", "variant") == "danger"
+    assert screen.handle("popups.zeroing.retryButton").property("text") == "Try again"
+    assert screen.handle("popups.zeroing.stayButton").property("text") == "Stay"
+    assert (
+        screen.handle("popups.zeroing.leaveButton").property("text") == "Leave anyway"
+    )
+    assert screen.handle("popups.zeroing.leaveButton").property("variant") == "danger"
     assert screen.shown.warnings == []
 
 
@@ -261,14 +265,17 @@ def test_try_again_that_fails_again_stays_stuck_and_the_bench_open(
     assert sheet(screen).property("stuck") is True and not at_the_projects(screen)
     assert count(screen, "close") == 0 and screen.bench.active
     until(
-        lambda: screen.shown.focus_item() == screen.one("tryAgainButton"), what="focus"
+        lambda: (
+            screen.shown.focus_item() == screen.handle("popups.zeroing.retryButton")
+        ),
+        what="focus",
     )
 
 
 def test_leave_anyway_closes_the_bench_and_leaves(bench_screen: Make) -> None:
     screen, gate = gated(bench_screen, stuck=True)
     stuck(screen, gate)
-    screen.shown.click(screen.one("leaveAnywayButton"))
+    screen.shown.click(screen.handle("popups.zeroing.leaveButton"))
     until(lambda: at_the_projects(screen), what="the projects")
     until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
     assert count(screen, "close") == 1 and screen.live.closed.is_set()
@@ -280,7 +287,7 @@ def test_stay_goes_back_to_the_same_open_bench_and_loses_nothing(
 ) -> None:
     screen, gate = gated(bench_screen, stuck=True)
     stuck(screen, gate)
-    screen.shown.click(screen.one("stayButton"))
+    screen.shown.click(screen.handle("popups.zeroing.stayButton"))
     until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
     assert not at_the_projects(screen) and screen.bench.active
     assert not screen.bench.stuck and not screen.bench.opening
@@ -289,7 +296,7 @@ def test_stay_goes_back_to_the_same_open_bench_and_loses_nothing(
     screen.to_bench()
     until(lambda: screen.shown.focus_item() is not None, what="a focus")
     # The channels are still not safe, and the bench says so where the user works.
-    until(lambda: screen.items("notSafeMessage") != [], what="the banner")
+    until(lambda: screen.handle("banners.notSafeMessage").shown(), what="the banner")
     # The user can leave again later, and it tries the zero again.
     screen.live.zero_not_safe = ()
     screen.to_overview()

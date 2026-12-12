@@ -14,6 +14,7 @@ from collections.abc import Callable
 from typing import Any
 
 from PySide6.QtCore import QObject, Qt
+from PySide6.QtQml import QQmlProperty
 from PySide6.QtQuick import QQuickItem
 
 from tests.conftest import ShownWindow
@@ -144,7 +145,7 @@ class Screen:
                 current = self.root()
             chain = [checked_object(current, label)]
             for part in parts:
-                step = chain[-1].property(part)
+                step = QQmlProperty(chain[-1], part).read()
                 if step is None:
                     step = _named_below(chain[-1], part)
                     if step is None:
@@ -202,6 +203,12 @@ class Screen:
     def open_sheet(self, name: str) -> Handle:
         sheet = self.find(name)
         self.wait(lambda: sheet.property("opened"), f"{name} open")
+        return sheet
+
+    def open_at(self, path: str) -> Handle:
+        """Wait for the sheet or dialog `path` (see `handle`) to open; its handle."""
+        sheet = self.handle(path)
+        self.wait(lambda: sheet.property("opened"), f"{path} open")
         return sheet
 
     def section(self) -> str:

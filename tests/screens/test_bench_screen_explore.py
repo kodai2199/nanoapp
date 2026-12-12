@@ -46,7 +46,7 @@ def switch(screen: BenchScreen, language: str) -> None:
 
 
 def banner(screen: BenchScreen) -> bool:
-    return screen.items("benchMessage") != []
+    return screen.handle("banners.messageBanner").shown()
 
 
 def set_field(screen: BenchScreen, role: str = "gate") -> Handle:
@@ -72,7 +72,7 @@ def zeroing(make: Make, seconds: float = 12.0) -> tuple[BenchScreen, threading.E
     until(lambda: ("zero",) in screen.live.calls, what="the zero started")
     screen.live.fire("zero")  # what the core says when a zero begins
     until(lambda: screen.bench.zeroing, what="the zero in the view")
-    screen.open_sheet("zeroingSheet")
+    screen.open_at("popups.zeroing")
     screen.wait(lambda: screen.items("zeroEstimate") != [], "the estimate")
     return screen, gate
 
@@ -84,10 +84,12 @@ def test_the_zeroing_sheet_says_how_long_and_offers_stay_at_once(
     try:
         assert screen.bench.zeroRemaining == 12
         assert screen.prop("zeroEstimate", "text") == "about 12 s"
-        assert screen.prop("stayButton", "text") == "Stay"
-        assert screen.items("leaveAnywayButton") == []  # not before 10 s
-        assert screen.items("tryAgainButton") == []
-        assert screen.find("zeroingSheet").property("lateAfter") == 10000
+        assert screen.handle("popups.zeroing.stayButton").property("text") == "Stay"
+        assert not screen.handle(
+            "popups.zeroing.leaveButton"
+        ).shown()  # not before 10 s
+        assert not screen.handle("popups.zeroing.retryButton").shown()
+        assert screen.handle("popups.zeroing").property("lateAfter") == 10000
         assert "keep going to zero" in screen.prop("waitingExplanation", "text")
         until(
             lambda: screen.focus_name() == "stayButton",
@@ -104,13 +106,22 @@ def test_leave_anyway_comes_after_the_wait_and_leaves_the_project(
 ) -> None:
     screen, gate = zeroing(bench_screen)
     try:
-        screen.find("zeroingSheet").setProperty("lateAfter", 1)  # the 10 s, made short
-        screen.wait(lambda: screen.items("leaveAnywayButton") != [], "Leave anyway")
+        screen.handle("popups.zeroing").setProperty(
+            "lateAfter", 1
+        )  # the 10 s, made short
+        screen.wait(
+            lambda: screen.handle("popups.zeroing.leaveButton").shown(), "Leave anyway"
+        )
         screen.shown.settle()  # the button is laid out where it is clicked
-        assert screen.prop("leaveAnywayButton", "text") == "Leave anyway"
-        assert screen.prop("leaveAnywayButton", "variant") == "danger"
+        assert (
+            screen.handle("popups.zeroing.leaveButton").property("text")
+            == "Leave anyway"
+        )
+        assert (
+            screen.handle("popups.zeroing.leaveButton").property("variant") == "danger"
+        )
         assert "taking long" in screen.prop("waitingExplanation", "text")
-        screen.shown.click(screen.one("leaveAnywayButton"))
+        screen.shown.click(screen.handle("popups.zeroing.leaveButton"))
         until(lambda: at_the_projects(screen), what="the projects")
         until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
         assert screen.live.closed.is_set()
@@ -124,17 +135,22 @@ def test_stay_goes_back_to_the_bench_where_the_zero_goes_on(
 ) -> None:
     screen, gate = zeroing(bench_screen)
     try:
-        screen.shown.click(screen.one("stayButton"))
+        screen.shown.click(screen.handle("popups.zeroing.stayButton"))
         until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
         screen.to_bench()
         assert not screen.bench.closing and screen.bench.active
         assert not at_the_projects(screen) and count_close(screen) == 0
         assert screen.bench.zeroing and screen.bench.zeroRemaining == 12
-        assert screen.prop("zeroButton", "text") == "All outputs to 0 V · about 12 s"
-        assert screen.prop("zeroButton", "enabled") is False
+        assert (
+            screen.handle("header.zeroButton").property("text")
+            == "All outputs to 0 V · about 12 s"
+        )
+        assert screen.handle("header.zeroButton").property("enabled") is False
         gate.set()
         until(lambda: not screen.bench.zeroing, what="the zero ending")
-        assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
+        assert (
+            screen.handle("header.zeroButton").property("text") == "All outputs to 0 V"
+        )
         assert screen.shown.warnings == []
     finally:
         gate.set()
@@ -148,12 +164,15 @@ def test_outputs_to_zero_on_the_bench_shows_the_estimate_while_it_runs(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.away_view())
-    assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
+    assert screen.handle("header.zeroButton").property("text") == "All outputs to 0 V"
     running = bench_fake.view(zero=ZeroView("running", remaining_seconds=11.2))
     screen.show(running, until_=lambda: screen.bench.zeroRemaining == 12)
-    assert screen.prop("zeroButton", "text") == "All outputs to 0 V · about 12 s"
+    assert (
+        screen.handle("header.zeroButton").property("text")
+        == "All outputs to 0 V · about 12 s"
+    )
     screen.show(bench_fake.view())
-    assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
+    assert screen.handle("header.zeroButton").property("text") == "All outputs to 0 V"
 
 
 def test_a_walking_channel_says_how_long_it_still_takes(bench_screen: Make) -> None:
@@ -171,13 +190,13 @@ def test_the_new_words_of_the_sheet_and_the_banner_are_in_italian(
     try:
         switch(screen, "it")
         assert screen.prop("zeroEstimate", "text") == "circa 12 s"
-        assert screen.prop("stayButton", "text") == "Resta"
-        screen.shown.click(screen.one("stayButton"))
+        assert screen.handle("popups.zeroing.stayButton").property("text") == "Resta"
+        screen.shown.click(screen.handle("popups.zeroing.stayButton"))
         until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
         screen.to_bench()
         screen.show(bench_fake.back_view())
         assert (
-            screen.prop("notSafeMessage", "text")
+            screen.handle("banners.notSafeMessage").property("text")
             == "smu1 è di nuovo qui. Portare le uscite a zero per toglierlo."
         )
     finally:
@@ -203,8 +222,8 @@ def test_the_add_sheet_says_in_place_that_the_address_is_taken(
         screen.find("addressField").property("errorText")
         == "smu1 is already at this address."
     )
-    assert screen.find("addInstrumentSheet").property("opened") is True
-    assert screen.items("benchMessage") == []
+    assert screen.handle("popups.addSheet").property("opened") is True
+    assert not screen.handle("banners.messageBanner").shown()
     screen.type_into(screen.one("addressField"), "SIM::7")  # typing clears it
     assert screen.find("addressField").property("errorText") == ""
 
@@ -215,14 +234,14 @@ def test_the_change_address_dialog_says_in_place_that_the_address_is_taken(
     screen = ready(bench_screen)
     open_menu(screen, "smu1")
     pick(screen, 2)
-    dialog = screen.open_sheet("addressDialog")
+    dialog = screen.open_at("popups.dialogs.address")
     screen.live.refuse["set_address"] = BenchRefused("address-in-use", "smu2")
     screen.type_into(screen.find("instrumentFieldInput"), "SIM::2", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: dialog.property("error") != "", what="the refusal")
     assert dialog.property("error") == "smu2 is already at this address."
     assert dialog.property("opened") is True
-    assert screen.items("benchMessage") == []
+    assert not screen.handle("banners.messageBanner").shown()
 
 
 # --- C1: never a plain "Ready" while a channel is away from zero ---------------------------------------
@@ -232,11 +251,14 @@ def test_the_header_and_the_status_line_say_which_channel_is_away_and_where(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.view())
-    assert screen.prop("benchStatus", "text") == "Ready · limits set"
-    assert screen.prop("benchStatus", "status") == "ok"
+    assert screen.handle("header.status").property("text") == "Ready · limits set"
+    assert screen.handle("header.status").property("status") == "ok"
     screen.show(bench_fake.away_view())
-    assert screen.prop("benchStatus", "text") == "Ready · gate at 2.000 V · limits set"
-    assert screen.prop("benchStatus", "status") == "warn"
+    assert (
+        screen.handle("header.status").property("text")
+        == "Ready · gate at 2.000 V · limits set"
+    )
+    assert screen.handle("header.status").property("status") == "warn"
     assert ("warn", "gate at 2.000 V") in screen.entries()
     both = bench_fake.view(
         roles=(
@@ -245,11 +267,13 @@ def test_the_header_and_the_status_line_say_which_channel_is_away_and_where(
         )
     )
     screen.show(both)
-    assert screen.prop("benchStatus", "text").startswith(
-        "Ready · gate at 2.000 V, drain at 1.000 V · "
+    assert (
+        screen.handle("header.status")
+        .property("text")
+        .startswith("Ready · gate at 2.000 V, drain at 1.000 V · ")
     )
     screen.show(bench_fake.view())  # back at zero: plain again
-    assert screen.prop("benchStatus", "status") == "ok"
+    assert screen.handle("header.status").property("status") == "ok"
     assert all("at " not in text for _status, text in screen.entries())
 
 
@@ -260,18 +284,24 @@ def test_the_banner_for_an_instrument_that_is_back_says_what_to_do_and_offers_it
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.not_safe_view())
-    assert "is back" not in screen.prop("notSafeMessage", "text")
-    assert screen.prop("notSafeAction", "text") == "Try again"
+    assert "is back" not in screen.handle("banners.notSafeMessage").property("text")
+    assert (
+        screen.handle("banners.notSafeMessage.actionButton").property("text")
+        == "Try again"
+    )
     screen.show(bench_fake.back_view())
     assert (
-        screen.prop("notSafeMessage", "text")
+        screen.handle("banners.notSafeMessage").property("text")
         == "smu1 is back. Bring outputs to zero to clear this."
     )
-    assert screen.prop("notSafeAction", "text") == "All outputs to 0 V"
-    screen.shown.click(screen.one("notSafeAction"))
+    assert (
+        screen.handle("banners.notSafeMessage.actionButton").property("text")
+        == "All outputs to 0 V"
+    )
+    screen.shown.click(screen.handle("banners.notSafeMessage.actionButton"))
     until(lambda: ("zero",) in screen.live.calls, what="the zero")
     screen.show(bench_fake.view())  # the zero succeeded: it clears
-    assert screen.items("notSafeMessage") == []
+    assert not screen.handle("banners.notSafeMessage").shown()
 
 
 # --- C3: one word per state -----------------------------------------------------------------------------
@@ -291,15 +321,15 @@ def test_a_silent_instrument_is_not_responding_everywhere_with_its_reason_whole(
         waiting=(Reason("not-connected", "smu1"),),
     )
     screen = ready(bench_screen, view)
-    assert "not responding" in screen.prop("benchStatus", "text")
-    assert "not reachable" not in screen.prop("benchStatus", "text")
+    assert "not responding" in screen.handle("header.status").property("text")
+    assert "not reachable" not in screen.handle("header.status").property("text")
     (_status, entry) = screen.entries()[0]
     assert entry.startswith("smu1 not responding")
     card = screen.instrument("smu1")
     assert card.property("statusText") == f"Not responding: {REASON}"
     assert REASON in card.object_below("instrumentStatusTip").property("text")
     assert REASON in accessible(card, "Description")
-    header = screen.one("benchStatus")
+    header = screen.handle("header.status")
     assert header.object_below("stateDotTip").property("text") == header.property(
         "text"
     )
@@ -329,10 +359,10 @@ def test_the_banner_has_a_close_button(bench_screen: Make) -> None:
     screen = ready(bench_screen)
     refuse_connect(screen)
     assert (
-        screen.one("benchMessage").named_below("messageClose").property("label")
+        screen.handle("banners.messageBanner").part("closeButton").property("label")
         == "Close"
     )
-    screen.shown.click(screen.one("benchMessage").named_below("messageClose"))
+    screen.shown.click(screen.handle("banners.messageBanner").part("closeButton"))
     until(lambda: not banner(screen), what="the banner closed")
 
 
@@ -402,7 +432,7 @@ def test_a_stray_enter_in_an_empty_set_field_does_nothing(bench_screen: Make) ->
     screen.key(Qt.Key.Key_Return)
     screen.shown.settle()
     assert screen.live.called("set") == []
-    assert screen.items("benchMessage") == []
+    assert not screen.handle("banners.messageBanner").shown()
 
 
 def test_the_set_field_is_empty_after_a_walk_has_started(bench_screen: Make) -> None:
@@ -429,7 +459,7 @@ def test_the_set_field_is_empty_after_outputs_to_zero(bench_screen: Make) -> Non
     screen = ready(bench_screen, bench_fake.away_view())
     screen.type_into(set_field(screen), "3")
     screen.type_into(set_field(screen, "drain"), "4")
-    screen.shown.click(screen.one("zeroButton"))
+    screen.shown.click(screen.handle("header.zeroButton"))
     until(lambda: ("zero",) in screen.live.calls, what="the zero")
     until(
         lambda: (
@@ -613,10 +643,10 @@ def test_turning_simulated_instruments_off_closes_the_add_sheet_first(
 ) -> None:
     screen = ready(bench_screen)
     open_add(screen)
-    assert screen.find("addInstrumentSheet").property("opened") is True
+    assert screen.handle("popups.addSheet").property("opened") is True
     screen.shown.bridges.settings.setShowSimulated(False)
     until(
-        lambda: not screen.find("addInstrumentSheet").property("visible"),
+        lambda: not screen.handle("popups.addSheet").property("visible"),
         what="the sheet closed",
     )
     screen.wait(lambda: in_the_bench(screen), "the focus on the bench")
@@ -629,7 +659,7 @@ def test_turning_simulated_instruments_off_closes_an_instrument_dialog_first(
     screen = ready(bench_screen)
     open_menu(screen, "smu1")
     pick(screen, 1)  # Rename
-    dialog = screen.open_sheet("renameDialog")
+    dialog = screen.open_at("popups.dialogs.rename")
     screen.shown.bridges.settings.setShowSimulated(False)
     until(lambda: not dialog.property("visible"), what="the dialog closed")
     screen.wait(lambda: in_the_bench(screen), "the focus on the bench")

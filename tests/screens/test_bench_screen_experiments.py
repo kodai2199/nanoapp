@@ -14,7 +14,7 @@ def test_a_ready_bench_offers_the_experiments_as_its_main_action(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    main = screen.one("mainButton")
+    main = screen.handle("header.mainButton")
     assert main.property("text") == "Choose experiment"
     assert main.property("enabled")
     screen.focus_on(main)
@@ -27,8 +27,8 @@ def test_the_main_action_is_a_click_too_and_the_bench_keeps_its_other_steps(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    screen.shown.press(screen.one("mainButton").item())
-    screen.shown.release(screen.one("mainButton").item())
+    screen.shown.press(screen.handle("header.mainButton").item())
+    screen.shown.release(screen.handle("header.mainButton").item())
     screen.wait(lambda: screen.shown.bridges.shell.section == "experiments", "section")
     # a bench with something left to do keeps M5's words
     other = ready(bench_screen, bench_fake.empty_view())

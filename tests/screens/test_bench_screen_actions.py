@@ -47,8 +47,8 @@ def test_a_refused_limit_shows_its_words_under_its_field_and_nothing_else_change
     )
     assert fields[0].property("text") == "25"
     # nothing else on the screen changed: no message, same status, same other card
-    assert screen.items("benchMessage") == []
-    assert screen.prop("benchStatus", "text").startswith("Ready")
+    assert not screen.handle("banners.messageBanner").shown()
+    assert screen.handle("header.status").property("text").startswith("Ready")
     assert screen.limits("drain")[1].property("errorText") == ""
     assert screen.shown.warnings == []
 
@@ -246,7 +246,7 @@ def warned(make: Make) -> tuple[BenchScreen, Clock]:
 def tick(screen: BenchScreen, clock: Clock, left: float) -> None:
     clock.left = left
     screen.live.fire()
-    dialog = screen.find("noLimitsDialog")
+    dialog = screen.handle("popups.warning")
     expected = int(-(-left // 1))
     until(lambda: dialog.property("remaining") == expected, what=f"{expected} s left")
     screen.shown.settle()
@@ -254,7 +254,7 @@ def tick(screen: BenchScreen, clock: Clock, left: float) -> None:
 
 def open_warning(screen: BenchScreen) -> Any:
     screen.shown.click(screen.items("warnButton")[0])
-    dialog = screen.open_sheet("noLimitsDialog")
+    dialog = screen.open_at("popups.warning")
     until(lambda: dialog.property("remaining") == 7, what="seven seconds")
     return dialog
 
@@ -280,7 +280,7 @@ def test_the_confirm_cannot_be_triggered_before_the_bridge_says_zero(
     screen, clock = warned(bench_screen)
     open_warning(screen)
     confirm = screen.one("confirmButton")
-    dialog = screen.find("noLimitsDialog")
+    dialog = screen.handle("popups.warning")
     screen.shown.click(confirm)
     for _ in range(
         4
@@ -313,7 +313,7 @@ def test_the_confirm_works_once_the_bridge_says_zero_and_the_acceptance_shows(
     screen.shown.click(confirm)
     until(lambda: ("accept", "gate") in screen.live.calls, what="the acceptance")
     until(
-        lambda: not screen.find("noLimitsDialog").property("opened"),
+        lambda: not screen.handle("popups.warning").property("opened"),
         what="closed",
     )
     until(
@@ -329,7 +329,7 @@ def test_cancel_closes_the_warning_and_cancels_it(bench_screen: Make) -> None:
     open_warning(screen)
     screen.key(Qt.Key.Key_Return)  # Cancel is focused
     until(lambda: ("cancel_warning", "gate") in screen.live.calls, what="the cancel")
-    assert screen.find("noLimitsDialog").property("opened") is False
+    assert screen.handle("popups.warning").property("opened") is False
     assert not [c for c in screen.live.calls if c[0] == "accept"]
 
 
@@ -362,7 +362,7 @@ def test_a_too_early_refusal_keeps_the_dialog_open_with_its_words(
     screen.live.refuse["accept"] = BenchRefused("too-early", 3.5)
     screen.shown.click(screen.one("confirmButton"))
     until(lambda: ("accept", "gate") in screen.live.calls, what="the call")
-    dialog = screen.find("noLimitsDialog")
+    dialog = screen.handle("popups.warning")
     until(lambda: dialog.property("opened") is True, what="still open")
     assert dialog.property("message") == "Not yet: wait for the countdown."
     assert screen.card("gate").property("tag") == "No limits"

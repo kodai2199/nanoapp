@@ -28,6 +28,7 @@ from PySide6.QtCore import (
     QRectF,
     Qt,
 )
+from PySide6.QtQml import QQmlProperty
 from PySide6.QtQuick import QQuickItem
 
 _WALK_TRIES = 3  # walks; between two, the garbage is collected
@@ -309,7 +310,7 @@ class Handle:
         def pick(root: Any) -> Any | None:
             current = root
             for name in path.split("."):
-                current = current.property(name)
+                current = QQmlProperty(current, name).read()
                 if not isinstance(current, QObject):
                     return None
             return current

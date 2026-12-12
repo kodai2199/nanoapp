@@ -118,8 +118,8 @@ def test_the_bench_says_what_to_do_next_and_the_main_button_is_that_verb(
     screen = ready(bench_screen, make_view())
     assert screen.bench.todo["code"] == code
     assert [s["done"] for s in screen.bench.steps] == steps
-    assert screen.find("benchHeader").property("subtitle") == line
-    assert screen.prop("mainButton", "text") == button
+    assert screen.handle("header").property("subtitle") == line
+    assert screen.handle("header.mainButton").property("text") == button
     assert screen.shown.warnings == []
 
 
@@ -127,7 +127,7 @@ def test_the_checklist_lists_three_steps_and_goes_when_all_are_done(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, no_limits_view())
-    assert screen.find("benchChecklist").property("visible")
+    assert screen.handle("checklist").property("visible")
     assert [screen.find(n).property("text") for n in CHECKS] == [
         "1 Instruments",
         "2 Roles",
@@ -139,22 +139,22 @@ def test_the_checklist_lists_three_steps_and_goes_when_all_are_done(
         "",
     ]
     screen.show(
-        bench_fake.view(), lambda: not screen.find("benchChecklist").property("visible")
+        bench_fake.view(), lambda: not screen.handle("checklist").property("visible")
     )
-    assert not screen.find("benchChecklist").property("visible")
+    assert not screen.handle("checklist").property("visible")
 
 
 def test_the_checklist_is_not_shown_on_an_empty_bench_where_the_steps_say_it(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.empty_view())
-    assert not screen.find("benchChecklist").property("visible")
-    assert screen.find("benchSteps").property("visible")
+    assert not screen.handle("checklist").property("visible")
+    assert screen.handle("banners.steps").property("visible")
     screen.show(
-        no_limits_view(), lambda: screen.find("benchChecklist").property("visible")
+        no_limits_view(), lambda: screen.handle("checklist").property("visible")
     )
-    assert screen.find("benchChecklist").property("visible")
-    assert not screen.find("benchSteps").property("visible")
+    assert screen.handle("checklist").property("visible")
+    assert not screen.handle("banners.steps").property("visible")
 
 
 CHECKS = ["checkInstruments", "checkRoles", "checkLimits"]
@@ -296,13 +296,16 @@ def test_the_zero_button_says_what_it_does_and_why_it_is_off(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
-    assert screen.prop("zeroButton", "enabled")
+    assert screen.handle("header.zeroButton").property("text") == "All outputs to 0 V"
+    assert screen.handle("header.zeroButton").property("enabled")
     screen.show(
-        bench_fake.empty_view(), lambda: not screen.prop("zeroButton", "enabled")
+        bench_fake.empty_view(),
+        lambda: not screen.handle("header.zeroButton").property("enabled"),
     )
-    assert screen.find("zeroReason").property("text") == "No instrument connected"
-    assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
+    assert (
+        screen.handle("header.zeroReason").property("text") == "No instrument connected"
+    )
+    assert screen.handle("header.zeroButton").property("text") == "All outputs to 0 V"
 
 
 def test_the_zero_reason_shows_on_hover_of_the_off_button(
@@ -312,12 +315,13 @@ def test_the_zero_reason_shows_on_hover_of_the_off_button(
     from PySide6.QtTest import QTest
 
     screen = ready(bench_screen, bench_fake.empty_view())
-    button = screen.one("zeroButton")
+    button = screen.handle("header.zeroButton")
     centre = button.item().mapToScene(button.item().boundingRect().center()).toPoint()
     QTest.mouseMove(screen.shown.window, QPoint(0, 0))
     QTest.mouseMove(screen.shown.window, centre)
     screen.wait(
-        lambda: screen.find("zeroReason").property("visible"), "the reason on hover"
+        lambda: screen.handle("header.zeroReason").property("visible"),
+        "the reason on hover",
     )
 
 

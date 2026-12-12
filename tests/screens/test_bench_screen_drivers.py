@@ -50,7 +50,7 @@ def choose_driver(screen: BenchScreen, driver: str) -> None:
     screen.focus_on(box)
 
     def chosen() -> Any:
-        return screen.find("addInstrumentSheet").property("driver")
+        return screen.handle("popups.addSheet").property("driver")
 
     for key in (Qt.Key.Key_Down, Qt.Key.Key_Up):  # down the list, then back up it
         for _ in range(len(screen.bench.drivers)):
@@ -170,7 +170,7 @@ def test_look_again_reads_the_plugin_folders_again(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.nodriver_view(), simulated=False)
     assert len(screen.fake.made) == 1
     first = screen.live
-    screen.shown.click(screen.one("refreshButton"))
+    screen.shown.click(screen.handle("banners.refreshButton"))
     until(
         lambda: len(screen.fake.made) == 2 and screen.bench.active, what="a new bench"
     )
@@ -181,11 +181,11 @@ def test_look_again_reads_the_plugin_folders_again(bench_screen: Make) -> None:
 
 def test_look_again_is_there_only_when_there_is_no_driver(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.empty_view())
-    assert screen.items("refreshButton") == []
+    assert not screen.handle("banners.refreshButton").shown()
     screen.show(bench_fake.nodriver_view())
-    assert len(screen.items("refreshButton")) == 1
+    assert screen.handle("banners.refreshButton").shown()
     language(screen, "it")
-    assert screen.prop("refreshButton", "text") == "Aggiorna"
+    assert screen.handle("banners.refreshButton").property("text") == "Aggiorna"
 
 
 COMMANDS = [
@@ -225,9 +225,9 @@ def test_the_finder_commands_that_act_on_the_instruments_reach_the_bench(
 
 def test_the_finder_command_add_instrument_opens_the_sheet(bench_screen: Make) -> None:
     screen = ready(bench_screen, bench_fake.attention_view())
-    assert screen.find("addInstrumentSheet").property("opened") is False
+    assert screen.handle("popups.addSheet").property("opened") is False
     run_command(screen, "Add instrument")
-    screen.open_sheet("addInstrumentSheet")
+    screen.open_at("popups.addSheet")
     assert screen.shown.warnings == []
 
 
@@ -237,7 +237,7 @@ def test_the_finder_command_search_opens_the_sheet_and_searches(
     screen = ready(bench_screen, bench_fake.attention_view())
     assert searches(screen) == 0
     run_command(screen, "Search for instruments")
-    screen.open_sheet("addInstrumentSheet")
+    screen.open_at("popups.addSheet")
     until(lambda: searches(screen) >= 1, what="the search")
 
 
@@ -311,12 +311,12 @@ def test_a_walking_channel_says_where_it_goes_not_set_to(bench_screen: Make) -> 
 
 def test_the_zero_button_follows_the_bridge(bench_screen: Make) -> None:
     screen = ready(bench_screen)
-    assert screen.prop("zeroButton", "enabled") is True
+    assert screen.handle("header.zeroButton").property("enabled") is True
     base = bench_fake.view()
     gone = replace(base.instruments[0], state="not reachable", channels=())
     screen.show(replace(base, instruments=(gone,), ready=False, next="connect"))
     assert screen.shown.bridges.bench.canZero is False
-    assert screen.prop("zeroButton", "enabled") is False
+    assert screen.handle("header.zeroButton").property("enabled") is False
 
 
 # --- the Simulated tag everywhere ------------------------------------------------------------------
@@ -418,9 +418,12 @@ def test_incomplete_limits_show_the_amber_tag_and_offer_to_work_without_them(
         True,
         True,
     ]  # the missing ones are marked
-    assert screen.prop("benchStatus", "text") == "Not ready · gate: limits incomplete"
+    assert (
+        screen.handle("header.status").property("text")
+        == "Not ready · gate: limits incomplete"
+    )
     screen.shown.click(buttons[0])
-    screen.open_sheet("noLimitsDialog")
+    screen.open_at("popups.warning")
     assert ("warn", "gate") in screen.live.calls
     language(screen, "it")
     assert screen.card("gate").property("tag") == "Limiti incompleti"
@@ -490,7 +493,7 @@ def test_the_gap_between_two_hints_is_the_same_in_both_languages(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    screen.focus_on(screen.one("instrumentGrid"))
+    screen.focus_on(screen.handle("instruments.grid"))
     gaps = {}
     for code in ("en", "it"):
         language(screen, code)

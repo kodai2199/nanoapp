@@ -116,13 +116,13 @@ def test_each_state_shows_its_header_main_action_and_status_line(
     entries: list[tuple[str, str]],
 ) -> None:
     screen = ready(bench_screen, view())
-    assert screen.prop("benchStatus", "text") == status
+    assert screen.handle("header.status").property("text") == status
     if main is None:
-        assert screen.items("mainButton") == []
+        assert not screen.handle("header.mainButton").shown()
     else:
-        assert screen.prop("mainButton", "text") == main
-    assert screen.prop("zeroButton", "text") == "All outputs to 0 V"
-    assert screen.prop("zeroButton", "enabled") is zero
+        assert screen.handle("header.mainButton").property("text") == main
+    assert screen.handle("header.zeroButton").property("text") == "All outputs to 0 V"
+    assert screen.handle("header.zeroButton").property("enabled") is zero
     assert screen.entries() == entries
     if not entries:
         assert screen.prop("statusLine", "stateText") == "No instruments in use"
@@ -133,9 +133,9 @@ def test_the_header_status_has_a_dot_that_says_how_things_are(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.view())
-    assert screen.prop("benchStatus", "status") == "ok"
+    assert screen.handle("header.status").property("status") == "ok"
     screen.show(bench_fake.attention_view())
-    assert screen.prop("benchStatus", "status") == "warn"
+    assert screen.handle("header.status").property("status") == "warn"
 
 
 def test_the_ready_bench_shows_its_instruments_channels_and_limits(
@@ -240,19 +240,19 @@ def test_the_body_without_an_instrument_shows_the_steps_and_the_dashed_card(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.empty_view())
-    assert len(screen.items("benchSteps")) == 1
+    assert screen.handle("banners.steps").shown()
     assert screen.items("channelCard") == [] and screen.items("instrumentCard") == []
-    assert len(screen.items("addInstrumentCard")) == 1
-    assert screen.prop("mainButton", "text") == "Add instrument"
+    assert screen.handle("instruments.tile").shown()
+    assert screen.handle("header.mainButton").property("text") == "Add instrument"
 
 
 def test_with_no_driver_the_body_explains_and_offers_the_simulated_ones(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.nodriver_view(), simulated=False)
-    assert len(screen.items("noDriver")) == 1
-    assert screen.items("benchSteps") == []
-    button = screen.one("showSimulated")
+    assert screen.handle("banners.noDriverState").shown()
+    assert not screen.handle("banners.steps").shown()
+    button = screen.handle("banners.showSimulated")
     assert button.property("text") == "Show simulated instruments"
     assert screen.shown.bridges.settings.showSimulated is False
     screen.shown.click(button)
@@ -263,8 +263,8 @@ def test_with_simulated_instruments_on_and_no_driver_there_is_no_button(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.nodriver_view(), simulated=True)
-    assert len(screen.items("noDriver")) == 1
-    assert screen.items("showSimulated") == []
+    assert screen.handle("banners.noDriverState").shown()
+    assert not screen.handle("banners.showSimulated").shown()
 
 
 def test_a_role_bound_to_an_instrument_this_pc_lacks_says_so(
@@ -310,33 +310,33 @@ def test_the_bench_that_is_opening_shows_a_quiet_line_and_no_cards(
     try:
         until(lambda: screen.bench.opening, what="opening")
         screen.shown.settle()
-        assert screen.prop("benchStatus", "text") == "Opening the bench…"
-        assert screen.prop("benchStatus", "status") == "busy"
-        assert len(screen.items("openingLine")) == 1
+        assert screen.handle("header.status").property("text") == "Opening the bench…"
+        assert screen.handle("header.status").property("status") == "busy"
+        assert screen.handle("banners.openingLine").shown()
         assert (
             screen.items("instrumentCard") == [] and screen.items("channelCard") == []
         )
-        assert screen.items("mainButton") == []
+        assert not screen.handle("header.mainButton").shown()
         assert screen.shown.warnings == []
     finally:
         gate.set()
     until(lambda: screen.bench.active, what="the bench")
-    assert screen.items("openingLine") == []
+    assert not screen.handle("banners.openingLine").shown()
 
 
 def test_outputs_to_zero_shows_busy_and_is_disabled_while_it_runs(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, bench_fake.view())
-    button = screen.one("zeroButton")
+    button = screen.handle("header.zeroButton")
     assert button.property("enabled") is True and button.property("busy") is False
     screen.shown.click(button)
     until(lambda: ("zero",) in screen.live.calls, what="the zero call")
     screen.show(bench_fake.view(zero=ZeroView("running")))
-    assert screen.prop("zeroButton", "busy") is True
-    assert screen.prop("zeroButton", "enabled") is False
+    assert screen.handle("header.zeroButton").property("busy") is True
+    assert screen.handle("header.zeroButton").property("enabled") is False
     screen.show(bench_fake.view(zero=ZeroView("idle")))
-    assert screen.prop("zeroButton", "busy") is False
+    assert screen.handle("header.zeroButton").property("busy") is False
 
 
 def test_a_zero_that_failed_lists_the_channels_with_try_again(
@@ -345,16 +345,22 @@ def test_a_zero_that_failed_lists_the_channels_with_try_again(
     screen = ready(bench_screen, bench_fake.view())
     failed = bench_fake.view(zero=ZeroView("failed", bench_fake.stuck_notes()))
     screen.show(failed)
-    message = screen.prop("notSafeMessage", "text")
+    message = screen.handle("banners.notSafeMessage").property("text")
     # the gate was lost and its instrument answers again (C2): the banner says so and offers the zero
     assert "drain" in message and "smu1 is back." in message
-    assert screen.prop("notSafeAction", "text") == "All outputs to 0 V"
+    assert (
+        screen.handle("banners.notSafeMessage.actionButton").property("text")
+        == "All outputs to 0 V"
+    )
     # nothing lost, only a zero that failed: the plain "Try again"
     both = (NotSafe("gate", "smu1:a", "failed"), NotSafe("drain", "smu1:b", "failed"))
     screen.show(bench_fake.view(zero=ZeroView("failed", both)))
-    message = screen.prop("notSafeMessage", "text")
+    message = screen.handle("banners.notSafeMessage").property("text")
     assert "gate" in message and "drain" in message and "is back" not in message
-    assert screen.prop("notSafeAction", "text") == "Try again"
+    assert (
+        screen.handle("banners.notSafeMessage.actionButton").property("text")
+        == "Try again"
+    )
 
 
 # --- F1: the frame never moves ---------------------------------------------------------------------
@@ -415,7 +421,7 @@ def test_the_frame_is_the_same_with_every_overlay_open(bench_screen: Make) -> No
             lambda sheet=sheet: not app.find(sheet).property("opened"), sheet
         )
     screen.shown.click(screen.items("warnButton")[0])
-    screen.open_sheet("noLimitsDialog")
+    screen.open_at("popups.warning")
     check("noLimitsDialog")
     screen.key(Qt.Key.Key_Escape)
     # not visible, not just not opened: a dialog gives the focus back to its opener when it has
@@ -423,14 +429,14 @@ def test_the_frame_is_the_same_with_every_overlay_open(bench_screen: Make) -> No
     app.wait_until(lambda: not app.find("noLimitsDialog").property("visible"), "closed")
     screen.focus_on(screen.items("instrumentGrid")[0])
     screen.key(Qt.Key.Key_Menu)
-    screen.open_sheet("instrumentMenu")
+    screen.open_at("popups.dialogs.menu")
     check("instrumentMenu")
     screen.key(Qt.Key.Key_Escape)
     assert app.warnings == []
 
 
 def status(screen: BenchScreen) -> tuple[str, str]:
-    item = screen.one("benchStatus")
+    item = screen.handle("header.status")
     return item.property("status"), item.property("text")
 
 
@@ -442,7 +448,7 @@ def test_a_refusal_in_the_add_sheet_shows_nowhere_else_and_nothing_stays_after_t
 ) -> None:
     screen = ready(bench_screen, bench_fake.add_view())
     screen.ctrl(Qt.Key.Key_I)
-    screen.open_sheet("addInstrumentSheet")
+    screen.open_at("popups.addSheet")
     screen.live.refuse["add_instrument"] = BenchRefused("exists", "smu1")
     screen.type_into(screen.one("instrumentName"), "smu1")
     screen.key(Qt.Key.Key_Return)
@@ -451,18 +457,20 @@ def test_a_refusal_in_the_add_sheet_shows_nowhere_else_and_nothing_stays_after_t
         what="the refusal in the sheet",
     )
     screen.shown.settle()
-    assert screen.items("benchMessage") == []  # no banner behind the sheet
-    assert screen.prop("benchBody", "visible")
+    assert not screen.handle(
+        "banners.messageBanner"
+    ).shown()  # no banner behind the sheet
+    assert screen.handle("body").property("visible")
     # The name is corrected and the add works: the sheet closes, nothing stale is left.
     del screen.live.refuse["add_instrument"]
     screen.type_into(screen.one("instrumentName"), "smu7")
     screen.key(Qt.Key.Key_Return)
     until(
-        lambda: not screen.find("addInstrumentSheet").property("opened"),
+        lambda: not screen.handle("popups.addSheet").property("opened"),
         what="the sheet closing",
     )
     screen.shown.settle()
-    assert screen.items("benchMessage") == []
+    assert not screen.handle("banners.messageBanner").shown()
     assert screen.shown.warnings == []
 
 
@@ -472,12 +480,15 @@ def test_a_banner_that_is_there_goes_away_when_an_add_works(
     screen = ready(bench_screen)
     screen.live.refuse["connect"] = BenchRefused("not-found", "smu1")
     screen.bench.connectInstrument("smu1")
-    until(lambda: screen.items("benchMessage") != [], what="the banner")
+    until(lambda: screen.handle("banners.messageBanner").shown(), what="the banner")
     screen.ctrl(Qt.Key.Key_I)
-    screen.open_sheet("addInstrumentSheet")
+    screen.open_at("popups.addSheet")
     screen.type_into(screen.one("instrumentName"), "smu7")
     screen.key(Qt.Key.Key_Return)
-    until(lambda: screen.items("benchMessage") == [], what="the banner to go")
+    until(
+        lambda: not screen.handle("banners.messageBanner").shown(),
+        what="the banner to go",
+    )
 
 
 # --- MUST 3: the header never says "limits set" unless every bound role has them -----------------------------
@@ -571,10 +582,12 @@ def test_a_refused_warning_shows_its_reason_and_no_dialog(bench_screen: Make) ->
     screen = ready(bench_screen, bench_fake.warning_view())
     screen.live.refuse["warn"] = BenchRefused("busy", "gate")
     screen.shown.click(screen.items("warnButton")[0])
-    until(lambda: screen.items("benchMessage") != [], what="the reason")
+    until(lambda: screen.handle("banners.messageBanner").shown(), what="the reason")
     screen.shown.settle()
-    assert screen.find("noLimitsDialog").property("opened") is False
-    assert "Wait for the channel" in screen.prop("benchMessage", "text")
+    assert screen.handle("popups.warning").property("opened") is False
+    assert "Wait for the channel" in screen.handle("banners.messageBanner").property(
+        "text"
+    )
     assert ("warn", "gate") in screen.live.calls
     assert screen.shown.warnings == []
 
@@ -736,7 +749,7 @@ def test_roles_appearing_disappearing_and_changing_order_keep_each_typed_text(
 
     type_in("drain", "0.5", "7")
     type_in("gate", "0.2", "3")
-    screen.focus_on(screen.find("instrumentGrid"))
+    screen.focus_on(screen.handle("instruments.grid"))
     assert _texts_of(screen, "drain") == ("0.5", "7")
     # a role appears, in front: the order changes
     screen.show(replace(base, roles=(source, gate, drain)))
@@ -801,11 +814,11 @@ def test_search_for_instruments_searches_even_when_the_sheet_is_already_open(
 ) -> None:
     screen = ready(bench_screen)
     screen.ctrl(Qt.Key.Key_I)
-    screen.open_sheet("addInstrumentSheet")
+    screen.open_at("popups.addSheet")
     until(lambda: searches(screen) == 1, what="the search of the opening")
     screen.find("benchScreen").invoke("searchInstruments")
     until(lambda: searches(screen) == 2, what="a fresh search")
-    assert screen.find("addInstrumentSheet").property("opened")
+    assert screen.handle("popups.addSheet").property("opened")
     assert screen.shown.warnings == []
 
 
@@ -815,7 +828,7 @@ def test_search_for_instruments_opens_the_sheet_and_searches_once(
     screen = ready(bench_screen)
     assert searches(screen) == 0
     screen.find("benchScreen").invoke("searchInstruments")
-    screen.open_sheet("addInstrumentSheet")
+    screen.open_at("popups.addSheet")
     until(lambda: searches(screen) == 1, what="the search")
     screen.shown.settle()
     assert searches(screen) == 1

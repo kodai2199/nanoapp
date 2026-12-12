@@ -93,7 +93,7 @@ def test_focus_goes_to_the_main_item_only_if_it_sat_on_a_disabled_control(
     )
     # sat on the grid, which stays usable: nothing moves
     screen.show(bench_fake.view())
-    screen.focus_on(screen.one("instrumentGrid"))
+    screen.focus_on(screen.handle("instruments.grid"))
     screen.show(running(bench_fake.view()), lambda: screen.items("inRunLine"))
     assert screen.focus_name() == "instrumentGrid"
 
@@ -101,7 +101,7 @@ def test_focus_goes_to_the_main_item_only_if_it_sat_on_a_disabled_control(
 def test_a_keyboard_enter_on_the_grid_asks_nothing_in_a_run(bench_screen: Make) -> None:
     screen = ready(bench_screen)
     screen.show(running(bench_fake.view()), lambda: screen.items("inRunLine"))
-    screen.focus_on(screen.one("instrumentGrid"))
+    screen.focus_on(screen.handle("instruments.grid"))
     before = len(screen.live.calls)
     from PySide6.QtCore import Qt
 
@@ -109,7 +109,7 @@ def test_a_keyboard_enter_on_the_grid_asks_nothing_in_a_run(bench_screen: Make) 
     screen.key(Qt.Key.Key_Delete)
     screen.shown.settle()
     assert len(screen.live.calls) == before
-    assert not screen.find("removeInstrumentDialog").property("opened")
+    assert not screen.handle("popups.dialogs.remove").property("opened")
     until(lambda: True)
 
 
@@ -117,17 +117,20 @@ def test_the_header_line_says_in_a_run_in_the_run_tone_and_goes_back(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    before = (screen.prop("benchStatus", "status"), screen.prop("benchStatus", "text"))
+    before = (
+        screen.handle("header.status").property("status"),
+        screen.handle("header.status").property("text"),
+    )
     assert before[1].startswith("Ready · ")
     for lent in (running(bench_fake.view()), replace(bench_fake.view(), lent=True)):
         screen.show(lent, lambda: screen.items("inRunLine"))
-        text = screen.prop("benchStatus", "text")
+        text = screen.handle("header.status").property("text")
         assert text == before[1].replace("Ready", "In a run", 1), text
-        assert screen.prop("benchStatus", "status") == "accent"
+        assert screen.handle("header.status").property("status") == "accent"
         screen.show(bench_fake.view(), lambda: not screen.items("inRunLine"))
         assert (
-            screen.prop("benchStatus", "status"),
-            screen.prop("benchStatus", "text"),
+            screen.handle("header.status").property("status"),
+            screen.handle("header.status").property("text"),
         ) == before
 
 
@@ -169,6 +172,6 @@ def test_the_in_a_run_tags_and_line_fit_in_italian_at_the_smallest_width(
     window.resize(960, 600)
     screen.shown.wait_until(lambda: window.width() == 960, "the minimum width")
     screen.shown.settle()
-    assert screen.prop("benchStatus", "text").startswith("In una misura")
+    assert screen.handle("header.status").property("text").startswith("In una misura")
     assert problems(screen) == []
     assert screen.shown.warnings == []

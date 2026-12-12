@@ -225,9 +225,9 @@ def test_c8_a_list_below_its_minimum_is_not_ready_and_the_action_agrees(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen, fake.lists_empty_view())
-    status = screen.prop("benchStatus", "text")
+    status = screen.handle("header.status").property("text")
     assert status.startswith("Not ready") and "Sources" in status
-    assert screen.prop("mainButton", "text") == "Choose channel"
+    assert screen.handle("header.mainButton").property("text") == "Choose channel"
     ok = ready(bench_screen, fake.lists_view(), project="p2")
     assert ok.prop("benchStatus", "text").startswith("Ready")
 

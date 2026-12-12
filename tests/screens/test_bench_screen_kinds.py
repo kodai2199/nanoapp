@@ -227,7 +227,9 @@ def test_the_refusals_of_a_list_are_worded(bench_screen: Make) -> None:
             json.dumps(list(detail)) if isinstance(detail, tuple) else detail,
         )
         screen.wait(
-            lambda s=sentence: screen.one("benchMessage").property("text") == s,
+            lambda s=sentence: (
+                screen.handle("banners.messageBanner").property("text") == s
+            ),
             sentence,
         )
 
@@ -389,7 +391,7 @@ def test_the_status_line_keeps_to_the_state_and_what_needs_attention(
 ) -> None:
     screen = ready(bench_screen, fake.lists_view())
     assert (
-        screen.prop("benchStatus", "text")
+        screen.handle("header.status").property("text")
         == "Ready · Sources 1 at 0.500 V · limits set"
     )
 

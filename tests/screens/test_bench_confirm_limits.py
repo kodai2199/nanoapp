@@ -61,7 +61,7 @@ def test_a_typed_limit_shows_the_button_and_a_click_sends_it_once(
     _bench_takes(screen, "gate", "max_voltage", 30.0)
     until(lambda: _shown(card) == 0, what="the button gone")
     # the field kept the focus; leaving it now sends nothing more
-    screen.focus_on(screen.find("instrumentGrid"))
+    screen.focus_on(screen.handle("instruments.grid"))
     assert len(screen.live.called("set_limit")) == sent + 1
 
 

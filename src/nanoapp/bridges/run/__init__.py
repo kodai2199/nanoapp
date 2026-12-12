@@ -14,6 +14,7 @@ import json
 import logging
 import math
 import time
+from pathlib import Path
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -163,6 +164,9 @@ class Run(Bridge):
         # what a start in hand replaced, to put back if it is refused: the run shown, its state,
         # result and log
         self._shut = False
+        self._preview = (
+            ""  # the form's check's folder name: what a run not begun would get
+        )
         face = Face(
             publish=lambda **changes: self._set(**changes),
             get=lambda name: getattr(self, name),
@@ -330,10 +334,27 @@ class Run(Bridge):
         self._set(runShown=offer is None or self._is_run_of(offer.ref))
 
     def _set(self, **changes: Any) -> None:
-        """Change what differs and tell it (see `assign`; the form shapes its own fields)."""
-        self.assign(**self._edit.shaped(changes))
+        """Change what differs and tell it (see `assign`; the form shapes its own fields).
+        `folderName` is never taken as given: the check's is a preview, kept for `_folder_name`."""
+        if "folderName" in changes:
+            self._preview = changes.pop("folderName")
+        self.assign(**self._edit.shaped(changes), folderName=self._folder_name())
         if "canStart" not in changes:
             self._sync_can_start()
+
+    def _folder_name(self) -> str:
+        """The `folderName` shown: the run's own folder, fixed at its start, while the form is
+        the run's (going, or as the run left it: `since_run`, until typing); else the check's
+        preview, which changes only when the form's inputs do (see `RunCheck`)."""
+        start = getattr(self, "_start", None)
+        if (
+            self.folder
+            and self.runShown
+            and (self.locked or self._edit.since_run)
+            and not (start is not None and start.going)
+        ):
+            return Path(self.folder).name
+        return self._preview
 
     def _sync_can_start(self) -> None:
         """`canStart` as the window sees it: the form's check says yes, and nothing goes

@@ -92,6 +92,9 @@ class RunCheck:
         self._last_key: object = None  # what the last bench change left that matters
         self._stale = False  # a run ended while the check was out: its answer is stale
         self._again = False  # the form changed while it was out
+        # the last check's folder name, and the inputs it was made for: the name has the time
+        # in it, so it is made anew only when these change, not by every check
+        self._named: tuple[object, str] | None = None
         self.check_timer = QTimer(parent)
         self.check_timer.setSingleShot(True)
         self.check_timer.setInterval(0)
@@ -118,12 +121,14 @@ class RunCheck:
     def reset(self) -> None:
         """The project moved: no check is owed, no answer is good."""
         self._again = False
+        self._named = None
         self.form_ok = False
 
     def run_ended(self) -> None:
         """A run (or start) is over: a check from before is stale, and Start waits for a fresh
         one rather than coming on the moment and being refused `run-active`."""
         self.form_ok = False
+        self._named = None  # the next preview is of the form after that run
         if self._launching("check"):
             self._stale = True  # a check already out was asked before the end
         self.schedule()
@@ -315,7 +320,7 @@ class RunCheck:
             problems=mine,
             blocker=blocker,
             ownBlocker=own,
-            folderName=folder_name,
+            folderName=self._preview(folder_name),
             pluginError=form.error,
             columns=form.columns,
         )
@@ -323,6 +328,18 @@ class RunCheck:
         # (`apply_layout` only rebuilds those of a shown run, so it is not called here)
         if self._offer() is not None:
             self._use_layout(self._offer().ref, result.layout)
+
+    def _preview(self, made: str) -> str:
+        """The folder name the form shows before a start: that of the first check of these
+        inputs (experiment, run name, parameters), so the time in it stays as it was until one
+        of them changes; `made` is the name this check's core made."""
+        request = self._request()
+        if request is None:
+            return made
+        key = (request.experiment, request.name, dict(request.values))
+        if self._named is None or self._named[0] != key:
+            self._named = (key, made)
+        return self._named[1]
 
     def _columns_of(self, layout: Mapping | None) -> list[dict[str, str]]:
         """The columns a run writes, from the layout: name, label in the language, unit."""

@@ -92,6 +92,7 @@ class _Shown:
     remaining: float | None = None
     at: float = 0.0
     ended: bool = False
+    ran: bool = False  # the form told to be the run's, once, as the core let the run go
     extra: list[Path] = field(default_factory=list)  # exports asked for after the run
 
 
@@ -205,6 +206,7 @@ class RunView:
         """A run began: the last one left cleared (plots, log, result)."""
         shown = self.shown
         shown.started, shown.run, shown.ended, shown.extra = view.started, "", False, []
+        shown.ran = False
         self._publish(result={}, plot=0)
         self._own_run(view.experiment or self._get("runRef"))
         self._plots.clear()
@@ -324,12 +326,16 @@ class RunView:
             self.tick_timer.start() if running else self.tick_timer.stop()
         exporting = bool(view.exporting) if exporting is None else exporting
         working = busy or exporting  # the run is over once its exports are
+        if view.started is not None and not busy and not shown.ran:
+            # the core let the run go (its exports may go on, the form is free): the form is as
+            # the run left it, told once; an edit after this is the user's, not the run's
+            shown.ran = True
+            self._ran()
         if working != shown.busy:
             shown.busy = working
             self._experiments.refresh()
             if not working and view.started is not None:
                 shown.ended = True
-                self._ran()
                 self._runs.reload()
                 self._check.schedule()
                 key = shown.run or str(shown.started)

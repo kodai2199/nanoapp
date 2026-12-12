@@ -19,7 +19,6 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
 
 from nanoapp_sdk.tooling.manifest import ExperimentSpec
@@ -538,7 +537,8 @@ class RunControl:
         return None if found is None else found[1].spec
 
     def folder_name(self, request: Request) -> str:
-        """The name the run folder would get now ("" for an unknown experiment)."""
+        """The name the run folder would get, its date and time left as `names.START_STAMP`
+        (they are the start's; "" for an unknown experiment)."""
         found = self._find(request.experiment)
         if found is None:
             return ""
@@ -548,7 +548,7 @@ class RunControl:
         spec = entry.spec
         units = {p["name"]: p.get("unit", "") for p in spec.parameters}
         return names.run_folder_name(
-            datetime.now(),
+            None,
             names.plain_text(entry.name) or entry.ref,
             request.name,
             [(n, values.get(n), units.get(n, "")) for n in spec.in_name],

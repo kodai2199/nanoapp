@@ -13,9 +13,11 @@ made from an experiment's page; read [Experiments](experiments.md) first for the
 **Details (optional)**{.ui} has three fields, all optional and all searchable later: **Name**{.ui} (a short name, for example
 `S12`), **Sample**{.ui} (`chip 4`) and **Notes**{.ui} (saved when the field is left).
 
-**Saved as**{.ui} shows the name the run's folder would get now: date and time, experiment, **Name**{.ui} and the parameters
-the experiment puts in a name, for example `2026-05-21_140213_transfer-curve_S12_vds=0.1V`. The time follows the clock until
-**Start**{.ui} is pressed, and the folder takes the time of that press. If the name is taken, the folder gets ` (2)` after it.
+**Saved as**{.ui} shows the name the run's folder will get: date and time, experiment, **Name**{.ui} and the parameters
+the experiment puts in a name. Before the start the date and time are shown as `YYYY-MM-DD_hhmmss`, for example
+`YYYY-MM-DD_hhmmss_transfer-curve_S12_vds=0.1V`, because the folder is named when **Start**{.ui} is pressed. From then on the
+real name is shown, for example `2026-05-21_140213_transfer-curve_S12_vds=0.1V`, and it does not change. If the name is
+taken, the folder gets ` (2)` after it.
 
 ## Start, pause and stop {#start-pause-stop}
 

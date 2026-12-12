@@ -9,6 +9,7 @@ ColumnLayout {
 
     property string label
     property bool open: true
+    readonly property alias heading: headingLabel
 
     signal foldAsked
 
@@ -28,6 +29,7 @@ ColumnLayout {
         Layout.minimumWidth: 0
 
         AppLabel {
+            id: headingLabel
             objectName: "groupHeading"
             text: root.label
             role: "strong"

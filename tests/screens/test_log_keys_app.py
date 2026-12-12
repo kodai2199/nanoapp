@@ -131,7 +131,9 @@ def prepare(project: Path) -> None:
 
 
 def shown_lines(screen: RunsScreen) -> list[str]:
-    return [str(item.property("text")) for item in screen.items("lineText")]
+    rows = screen.visible("view.runLog").part("list").all()
+    bodies = [row.part("bodyLabel") for row in rows]
+    return [str(body.property("text")) for body in bodies if body.shown()]
 
 
 def open_keyed(runs_screen: Make, language: str) -> RunsScreen:

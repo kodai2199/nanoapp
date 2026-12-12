@@ -14,6 +14,7 @@ AppCard {
     // its lines are worded here from their key (`RunWords.logText`), where `lines` come worded.
     property var source: null
     readonly property alias view: log
+    readonly property alias emptyLabel: emptyLabel
     // The last control of the log, and where Tab goes from it (the page's next item).
     readonly property Item lastItem: log.lastItem
     property alias tabTarget: log.tabTarget
@@ -52,6 +53,7 @@ AppCard {
         onCopy: text => root.copied(text)
 
         AppLabel {
+            id: emptyLabel
             objectName: "runLogEmpty"
             visible: log.lineCount === 0
             anchors.centerIn: parent

@@ -35,6 +35,14 @@ AppRow {
     property string duration
     property string ending
     property string endingText
+    readonly property alias analysisMark: analysisMark
+    readonly property alias nameCell: nameLabel
+    readonly property alias sampleCell: sampleLabel
+    readonly property alias parametersCell: parametersText
+    readonly property alias parametersHover: parametersHover
+    readonly property alias parametersTip: parametersTip
+    readonly property alias pointsCell: pointsLabel
+    readonly property alias durationCell: durationLabel
     property var tags: []
 
     // Widths of the fixed columns: a header uses the same.
@@ -303,6 +311,7 @@ AppRow {
             Layout.maximumWidth: root.nameColumn
         }
         AppLabel {
+            id: sampleLabel
             objectName: "sample"
             text: root.sample
             color: Theme.textSecondary
@@ -333,12 +342,14 @@ AppRow {
             }
             // The whole of it, when the column cannot hold it.
             AppToolTip {
+                id: parametersTip
                 objectName: "parametersTip"
                 text: root.parameters
                 visible: parametersHover.hovered && parametersText.truncated
             }
         }
         AppLabel {
+            id: pointsLabel
             objectName: "points"
             visible: root.pointsOn
             text: root.points
@@ -348,6 +359,7 @@ AppRow {
             Layout.maximumWidth: root.pointsWidth
         }
         AppLabel {
+            id: durationLabel
             objectName: "duration"
             text: root.duration
             horizontalAlignment: Text.AlignRight

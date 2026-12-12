@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QObject, QPointF, Qt
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtQml import QQmlProperty
 
 from tests.bridges_support import until
 from tests.harness.items import checked, walk
@@ -438,12 +439,9 @@ def test_no_header_word_of_the_list_is_elided_at_the_minimum_width_in_both_langu
             ("points", 5),
             ("duration", 6),
         ):
-            cell = next(
-                i for i in walk(checked(row, "a row")) if i.objectName() == name
-            )
             assert (
                 abs(
-                    cell.mapToScene(QPointF(0, 0)).x()
+                    part(row, CELLS[name]).mapToScene(QPointF(0, 0)).x()
                     - words[word].mapToScene(QPointF(0, 0)).x()
                 )
                 <= 1
@@ -471,7 +469,23 @@ def scene_x(item: Any) -> float:
     return item.mapToScene(QPointF(0, 0)).x()
 
 
+CELLS = {
+    "runName": "nameCell",
+    "sample": "sampleCell",
+    "parameters": "parametersCell",
+    "points": "pointsCell",
+    "duration": "durationCell",
+}
+
+
+def part(row: Any, name: str) -> Any:
+    """The part `name` the row declares (a `readonly property alias` of `AppRunRow`)."""
+    return QQmlProperty(checked(row, "a row"), name).read()
+
+
 def cell(row: Any, name: str) -> Any:
+    if name in CELLS:
+        return part(row, CELLS[name])
     return next(i for i in walk(checked(row, "a row")) if i.objectName() == name)
 
 
@@ -527,7 +541,7 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
     def tip_property(name: str) -> Any:
         # found afresh: a wrapper held over the event loop may be dead
         row = screen.row_items()[0].item()
-        return row.findChild(QObject, "parametersTip").property(name)
+        return part(row, "parametersTip").property(name)
 
     assert tip_property("text") == text
     shown.window.resize(960, 700)
@@ -550,7 +564,9 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
         # A row made again under a still pointer is not hovered until the pointer moves, so
         # move it again then, as a person would; while hovered, wait out the tip's delay.
         found = cell(screen.row_items()[0].item(), "parameters")
-        if not found.findChild(QObject, "parametersHover").property("hovered"):
+        if not part(screen.row_items()[0].item(), "parametersHover").property(
+            "hovered"
+        ):
             shown.hover(found)
         return bool(tip_property("visible"))
 
@@ -558,7 +574,7 @@ def test_the_parameters_column_summarises_every_value_with_the_sweep_in_one_piec
         until(shown_on_hover, what="the whole summary on hover")
     except AssertionError:
         found = cell(screen.row_items()[0].item(), "parameters")
-        hover = found.findChild(QObject, "parametersHover")
+        hover = part(screen.row_items()[0].item(), "parametersHover")
         raise AssertionError(
             f"no tip: truncated={found.property('truncated')}, "
             f"hovered={hover.property('hovered') if hover else 'no handler'}, "

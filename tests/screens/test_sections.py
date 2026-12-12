@@ -100,15 +100,15 @@ def test_the_finder_shows_the_ctrl_form_as_the_key_of_a_go_to_command(
 ) -> None:
     screen = runs_screen(lambda project: write_runs(project, 2), section="bench")
     screen.ctrl(Qt.Key.Key_F)
-    screen.open_sheet("finder")
+    screen.open_at("shell.finder")
     screen.shown.type("go to")
     screen.wait(
-        lambda: len(screen.find("finder").property("results").toVariant()) >= 3,
+        lambda: len(screen.handle("shell.finder").property("results").toVariant()) >= 3,
         "the three commands",
     )
     shown = {
         r["title"]: r["trailing"]
-        for r in screen.find("finder").property("results").toVariant()
+        for r in screen.handle("shell.finder").property("results").toVariant()
     }
     assert shown["Go to the bench"] == ctrl_cap("1")
     assert shown["Go to experiments"] == ctrl_cap("2")
@@ -123,12 +123,12 @@ def test_the_finder_goes_to_a_section_of_the_project(runs_screen: Make) -> None:
         ("go to the bench", "bench"),
     ):
         screen.ctrl(Qt.Key.Key_F)
-        screen.open_sheet("finder")
+        screen.open_at("shell.finder")
         screen.shown.type(query)
         screen.wait(
             lambda: any(
                 r["kind"] == "command"
-                for r in screen.find("finder").property("results").toVariant()
+                for r in screen.handle("shell.finder").property("results").toVariant()
             ),
             "the command",
         )
@@ -164,14 +164,16 @@ def test_esc_on_the_first_screen_of_a_section_goes_to_the_overview_and_leaves(
 def test_the_status_line_hints_follow_the_section(runs_screen: Make) -> None:
     screen = runs_screen(lambda project: write_runs(project, 2), section="bench")
     bench = [
-        h["label"] for h in screen.find("statusLine").property("hints").toVariant()
+        h["label"]
+        for h in screen.handle("shell.statusLine").property("hints").toVariant()
     ]
     screen.key(Qt.Key.Key_3)
     screen.wait(lambda: screen.section() == "runs", "runs")
 
     def hints() -> list[str]:
         return [
-            h["label"] for h in screen.find("statusLine").property("hints").toVariant()
+            h["label"]
+            for h in screen.handle("shell.statusLine").property("hints").toVariant()
         ]
 
     # the list's hints come once the runs are read (they are filter and sections before)

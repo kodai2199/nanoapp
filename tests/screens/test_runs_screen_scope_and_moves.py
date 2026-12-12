@@ -72,14 +72,21 @@ def drawn_selected(screen: RunsScreen) -> list[str]:
     """The names of the rows drawn as selected."""
     return [
         str(row.property("runName"))
-        for row in screen.items("runRow")
+        for row in screen.row_items()
         if row.property("selected")
     ]
 
 
+def move_choices(screen: RunsScreen) -> list[str]:
+    """The names the move sheet lists, as they are drawn."""
+    rows = screen.handle("moveSheet.list").all()
+    named = [row.part("content.nameLabel") for row in rows]
+    return [str(n.property("text")) for n in named if n.shown()]
+
+
 def go_all(screen: RunsScreen) -> None:
     """The scope switch, by mouse: its right half."""
-    screen.shown.click_at(screen.one("scopeSwitch"), across=0.75)
+    screen.shown.click_at(screen.visible("scopeSwitch"), across=0.75)
     screen.wait(lambda: screen.runs.scope == "all", "the scope")
     screen.settle_list()
     screen.wait(lambda: len(screen.runs.rows) == 6, "every run of the user")
@@ -88,7 +95,7 @@ def go_all(screen: RunsScreen) -> None:
 def click_row(screen: RunsScreen, index: int, modifiers: Any = None) -> None:
     """A click on the row at `index`, with the keys held, left of the 'more' button."""
     screen.shown.window.grabWindow()
-    row = checked(screen.items("runRow")[index].item(), "a row")
+    row = checked(screen.row_items()[index].item(), "a row")
     point = row.mapToScene(QPointF(row.width() * 0.3, row.height() / 2)).toPoint()
     QTest.mouseClick(
         screen.shown.window,
@@ -108,23 +115,23 @@ def press(
 
 def open_menu(screen: RunsScreen) -> None:
     screen.wait(
-        lambda: not screen.find("runMenu").property("visible"), "the last menu gone"
+        lambda: not screen.handle("rowMenu").property("visible"), "the last menu gone"
     )
     screen.wait(lambda: screen.focus_name() == "runTable", "the focus on the list")
     screen.key(Qt.Key.Key_Menu)
-    screen.wait(lambda: screen.find("runMenu").property("opened"), "the menu")
+    screen.wait(lambda: screen.handle("rowMenu").property("opened"), "the menu")
 
 
 def menu_entries(screen: RunsScreen) -> dict[str, dict]:
-    items = screen.find("runMenu").property("items").toVariant()
+    items = screen.handle("rowMenu").property("items").toVariant()
     return {item["id"]: item for item in items if item.get("id")}
 
 
 def choose(screen: RunsScreen, item_id: str) -> None:
     """Walk the open menu by Down to `item_id`, then Enter."""
-    items = screen.find("runMenu").property("items").toVariant()
+    items = screen.handle("rowMenu").property("items").toVariant()
     for _ in range(len(items) + 1):
-        index = screen.find("runMenu").property("currentIndex")
+        index = screen.handle("rowMenu").property("currentIndex")
         if 0 <= index < len(items) and items[index].get("id") == item_id:
             break
         screen.key(Qt.Key.Key_Down)
@@ -153,7 +160,7 @@ def test_the_scope_switch_and_key_a_change_the_list_and_a_field_keeps_its_letter
     assert names(screen) == ["S5", "S4", "S3", "S2", "S1"]
     go_all(screen)
     assert names(screen)[0] == "S9"  # newest first, across the projects
-    assert screen.find("scopeSwitch").property("currentValue") == "all"
+    assert screen.handle("scopeSwitch").property("currentValue") == "all"
     # A goes back, with no field focused (the switch holds the focus)
     screen.key(Qt.Key.Key_A)
     screen.wait(lambda: screen.runs.scope == "project", "the scope back")
@@ -178,12 +185,12 @@ def test_the_project_column_names_each_runs_project_only_in_all_projects(
 ) -> None:
     screen = runs_screen(world)
     assert [w.property("text") for w in header_words(screen)].count("Project") == 0
-    assert all(not row.property("showProject") for row in screen.items("runRow"))
+    assert all(not row.property("showProject") for row in screen.row_items())
     go_all(screen)
     heads = [str(w.property("text")) for w in header_words(screen)]
     assert "Project" in heads
     shown = {}
-    for row in screen.items("runRow"):
+    for row in screen.row_items():
         shown[str(row.property("runName"))] = str(
             cell(row.item(), "project").property("text")
         )
@@ -205,11 +212,11 @@ def test_the_columns_of_all_projects_fit_at_the_three_widths_in_both_languages(
     window = screen.shown.window
     window.resize(width, 700)
     screen.wait(lambda: window.width() == width, "the size")
-    screen.shown.click_at(screen.one("scopeSwitch"), across=0.75)
+    screen.shown.click_at(screen.visible("scopeSwitch"), across=0.75)
     screen.wait(lambda: screen.runs.scope == "all", "the scope")
     screen.wait(lambda: len(screen.runs.rows) == 7, "every run")
     for code in ("en", "it"):
-        screen.find("languageSwitch").activated.emit(code)
+        screen.handle("shell.nav.languageSwitch").activated.emit(code)
         until(lambda: screen.shown.bridges.language.language == code, what=code)
         screen.shown.settle()
         window.grabWindow()
@@ -222,14 +229,14 @@ def test_the_columns_of_all_projects_fit_at_the_three_widths_in_both_languages(
         for word in words:
             assert word.property("truncated") is False, (code, word.property("text"))
         # the switch has the room it needs and meets neither the filter nor the window's edge
-        switch = checked(screen.one("scopeSwitch").item(), "the switch")
-        find = checked(screen.one("findField").item(), "the filter")
+        switch = checked(screen.visible("scopeSwitch").item(), "the switch")
+        find = checked(screen.visible("findField").item(), "the filter")
         assert scene_x(find) + find.width() <= scene_x(switch) + 1, (width, code)
         assert scene_x(switch) + switch.width() <= width, (width, code)
-        assert screen.one("scopeSwitch").property("currentIndex") == 1
+        assert screen.visible("scopeSwitch").property("currentIndex") == 1
         project_head = words[2]
         assert project_head.property("text") in ("Project", "Progetto"), code
-        for row in screen.items("runRow"):
+        for row in screen.row_items():
             item = checked(row.item(), "a row")
             assert scene_x(item) + item.width() <= width, (width, code)
             project = cell(item, "project")
@@ -252,24 +259,24 @@ def test_clicks_select_one_add_or_take_away_and_extend_and_the_header_counts(
     click_row(screen, 1)
     assert selected(screen) == ["S4"]
     assert drawn_selected(screen) == ["S4"]
-    assert "selected" not in screen.prop("runsHeader", "subtitle")
+    assert "selected" not in screen.visible("header").property("subtitle")
     click_row(screen, 3, CTRL)
     assert selected(screen) == ["S4", "S2"]
     assert drawn_selected(screen) == ["S4", "S2"]
-    assert screen.prop("runsHeader", "subtitle") == "2 selected"
+    assert screen.visible("header").property("subtitle") == "2 selected"
     click_row(screen, 3, CTRL)  # a second Ctrl+click takes it out
     assert selected(screen) == ["S4"]
     click_row(screen, 0)
     assert selected(screen) == ["S5"]
     click_row(screen, 3, SHIFT)  # from the last click to this row
     assert selected(screen) == ["S5", "S4", "S3", "S2"]
-    assert screen.prop("runsHeader", "subtitle") == "4 selected"
+    assert screen.visible("header").property("subtitle") == "4 selected"
     click_row(screen, 1, SHIFT)  # the anchor stays where the click was
     assert selected(screen) == ["S5", "S4"]
     click_row(screen, 2)
     assert selected(screen) == ["S3"]
     marked = [
-        bool(row.property("marked")) for row in screen.items("runRow")
+        bool(row.property("marked")) for row in screen.row_items()
     ]  # one run selected is not a crowd
     assert not any(marked)
 
@@ -280,8 +287,8 @@ def test_the_keys_extend_select_all_and_esc_clears_before_it_goes_back(
     screen = runs_screen(world)
     press(screen, Qt.Key.Key_Down, SHIFT, 2)  # from the first row, with none chosen yet
     assert selected(screen) == ["S5", "S4", "S3"]
-    assert screen.prop("runsHeader", "subtitle") == "3 selected"
-    assert [bool(r.property("marked")) for r in screen.items("runRow")][:4] == [
+    assert screen.visible("header").property("subtitle") == "3 selected"
+    assert [bool(r.property("marked")) for r in screen.row_items()][:4] == [
         True,
         True,
         True,
@@ -293,7 +300,7 @@ def test_the_keys_extend_select_all_and_esc_clears_before_it_goes_back(
     assert selected(screen) == ["S3"]
     screen.key(Qt.Key.Key_A, CTRL)
     assert selected(screen) == ["S5", "S4", "S3", "S2", "S1"]
-    assert screen.prop("runsHeader", "subtitle") == "5 selected"
+    assert screen.visible("header").property("subtitle") == "5 selected"
     screen.key(Qt.Key.Key_Escape)
     assert selected(screen) == []
     assert drawn_selected(screen) == ["S3"]  # the cursor row still shows where it is
@@ -320,7 +327,7 @@ def test_a_filter_that_hides_a_selected_run_drops_it_from_the_selection(
     screen.runs.filter = "S4"
     screen.wait(lambda: len(screen.runs.rows) == 1, "one row")
     assert selected(screen) == ["S4"]
-    assert "selected" not in screen.prop("runsHeader", "subtitle")
+    assert "selected" not in screen.visible("header").property("subtitle")
 
 
 # --- menu ------------------------------------------------------------------------------------
@@ -333,7 +340,7 @@ def test_the_menu_acts_on_the_selection_edit_and_open_are_off_with_several_and_t
     entries = menu_entries_for_one(screen)
     assert entries["open"].get("off") is False and entries["edit"].get("off") is False
     screen.key(Qt.Key.Key_Escape)
-    screen.wait(lambda: not screen.find("runMenu").property("visible"), "closed")
+    screen.wait(lambda: not screen.handle("rowMenu").property("visible"), "closed")
     press(screen, Qt.Key.Key_Down, SHIFT, 2)  # three runs chosen
     open_menu(screen)
     entries = menu_entries(screen)
@@ -371,7 +378,7 @@ def test_the_menu_entries_that_act_on_one_run_are_all_off_with_several_chosen(
         assert entries[key]["reason"] == entries["open"]["reason"] != "", key
     assert entries["move"].get("off") is not True
     screen.key(Qt.Key.Key_Escape)
-    screen.wait(lambda: not screen.find("runMenu").property("visible"), "closed")
+    screen.wait(lambda: not screen.handle("rowMenu").property("visible"), "closed")
     screen.key(Qt.Key.Key_Escape)  # one run again
     open_menu(screen)
     entries = menu_entries(screen)
@@ -389,7 +396,7 @@ def test_edit_details_from_the_row_menu_does_not_open_the_run(
     open_menu(screen)
     choose(screen, "edit")
     sheet_open(screen, "editDetailsSheet")
-    assert screen.find("editNotesInput").property("text") == NOTES
+    assert screen.handle("editSheet.notesField.field").property("text") == NOTES
     assert not screen.is_opened() and opens == []
     screen.key(Qt.Key.Key_Escape)
     sheet_gone(screen, "editDetailsSheet")
@@ -399,7 +406,7 @@ def test_edit_details_from_the_row_menu_does_not_open_the_run(
 def open_button(screen: RunsScreen) -> Any:
     """The Open button of the list's header (the app has other main buttons)."""
     return next(
-        item for item in screen.items("mainButton") if item.property("text") == "Open"
+        item for item in screen.present("mainButton") if item.property("text") == "Open"
     )
 
 
@@ -415,7 +422,7 @@ def test_f2_enter_and_the_open_button_do_nothing_with_several_chosen(
     screen.key(Qt.Key.Key_F2)
     screen.key(Qt.Key.Key_Return)
     screen.shown.settle()
-    assert not screen.find("editDetailsSheet").property("visible")
+    assert not screen.handle("editSheet").property("visible")
     assert not screen.is_opened() and opens == []
     assert len(list(screen.runs.selection)) == 2
     screen.key(Qt.Key.Key_Escape)  # one run again
@@ -460,7 +467,7 @@ def test_use_these_values_is_off_for_a_run_of_another_project_not_offered_here(
     assert entries["use"]["reason"] == "Not in this project"
     assert entries["open"].get("off") is not True
     screen.key(Qt.Key.Key_Escape)
-    screen.wait(lambda: not screen.find("runMenu").property("visible"), "closed")
+    screen.wait(lambda: not screen.handle("rowMenu").property("visible"), "closed")
     screen.key(Qt.Key.Key_Home)
     press(screen, Qt.Key.Key_Down, None, here)
     open_menu(screen)
@@ -489,20 +496,20 @@ def test_f2_on_a_run_that_is_going_does_nothing_and_del_and_move_are_refused_fir
     press(screen, Qt.Key.Key_Down, None, index)
     screen.key(Qt.Key.Key_F2)
     screen.shown.settle()
-    assert not screen.find("editDetailsSheet").property("visible")
+    assert not screen.handle("editSheet").property("visible")
     screen.key(Qt.Key.Key_Delete)
     screen.shown.settle()
-    assert not screen.find("trashRunDialog").property("visible")
-    assert screen.find("runsMessage").property("text") == "A run is going"
+    assert not screen.handle("trashDialog").property("visible")
+    assert screen.handle("messageBox").property("text") == "A run is going"
     folder = screen.rows()[index]["folder"]
     QMetaObject.invokeMethod(
-        screen.find("runsScreen").item(),
+        screen.handle("").item(),
         "askMove",
         Qt.ConnectionType.DirectConnection,
         Q_ARG("QVariant", [folder]),
     )
     screen.shown.settle()
-    assert not screen.find("moveRunsSheet").property("visible")
+    assert not screen.handle("moveSheet").property("visible")
 
 
 def test_shift_a_does_not_switch_the_scope_only_a_does(runs_screen: Make) -> None:
@@ -548,7 +555,7 @@ def test_a_run_that_is_going_has_edit_move_and_trash_off_with_the_reason(
     assert entries["open"].get("off") is not True
     # an off entry does nothing: Enter on it is never reached by the keys
     screen.key(Qt.Key.Key_Escape)
-    screen.wait(lambda: not screen.find("runMenu").property("visible"), "closed")
+    screen.wait(lambda: not screen.handle("rowMenu").property("visible"), "closed")
 
 
 # --- edit details ----------------------------------------------------------------------------
@@ -564,9 +571,11 @@ def test_f2_opens_the_sheet_with_every_field_and_enter_saves_and_renames_the_fol
     screen.key(Qt.Key.Key_F2)
     sheet_open(screen, "editDetailsSheet")
     assert not screen.is_opened() and opens == []  # from a row: the run is not opened
-    assert screen.find("editNameInput").property("text") == "S4"
-    assert screen.find("editSampleInput").property("text") == "chip 4"
-    assert screen.find("editNotesInput").property("text") == NOTES  # the whole of them
+    assert screen.handle("editSheet.nameField.field").property("text") == "S4"
+    assert screen.handle("editSheet.sampleField.field").property("text") == "chip 4"
+    assert (
+        screen.handle("editSheet.notesField.field").property("text") == NOTES
+    )  # the whole of them
     assert screen.focus_name() == "editNameInput"
     screen.key(Qt.Key.Key_A, CTRL)
     screen.shown.type("Annealed")
@@ -617,8 +626,8 @@ def test_ctrl_enter_in_notes_saves_and_enter_there_is_a_new_line(
     assert screen.focus_name() == "editNotesInput"
     screen.key(Qt.Key.Key_Return)
     screen.shown.type("x")
-    assert screen.find("editNotesInput").property("text") == "\nx"
-    assert screen.find("editDetailsSheet").property("opened")
+    assert screen.handle("editSheet.notesField.field").property("text") == "\nx"
+    assert screen.handle("editSheet").property("opened")
     screen.key(Qt.Key.Key_Return, CTRL)
     sheet_gone(screen, "editDetailsSheet")
     screen.wait(
@@ -647,29 +656,31 @@ def test_every_refusal_of_a_change_is_said_under_the_fields_in_words(
     ):
         screen.runs.refused.emit("edit", code, "the disk said no")
         screen.shown.settle()
-        error = screen.find("editError")
+        error = screen.handle("editSheet.errorLabel")
         assert error.property("visible"), code
         text = str(error.property("text"))
         assert text and text != code and " " in text, code
         said.add(text)
     assert len(said) == 8  # each code has its own sentence
-    assert screen.find("editDetailsSheet").property("opened")
-    assert screen.prop("editError", "text") != ""
+    assert screen.handle("editSheet").property("opened")
+    assert screen.visible("editSheet.errorLabel").property("text") != ""
     screen.runs.refused.emit("edit", "os-error", "the disk said no")
     screen.shown.settle()
-    assert "the disk said no" in str(screen.find("editError").property("text"))
+    assert "the disk said no" in str(
+        screen.handle("editSheet.errorLabel").property("text")
+    )
     screen.shown.type("q")  # typing again clears the old sentence
-    assert not screen.find("editError").property("visible")
+    assert not screen.handle("editSheet.errorLabel").property("visible")
     # the screen's own line said nothing: the sheet did
-    assert screen.items("runsMessage") == []
+    assert screen.present("messageBox") == []
 
 
 def test_the_opened_runs_page_has_the_edit_button_and_f2(runs_screen: Make) -> None:
     screen = runs_screen(world)
     screen.open_run("r3")
-    screen.shown.click(screen.one("editButton"))
+    screen.shown.click(screen.visible("view.editButton"))
     sheet_open(screen, "editDetailsSheet")
-    assert screen.find("editNotesInput").property("text") == NOTES
+    assert screen.handle("editSheet.notesField.field").property("text") == NOTES
     screen.key(Qt.Key.Key_Escape)
     sheet_gone(screen, "editDetailsSheet")
     assert screen.is_opened()  # opened here, stays here
@@ -695,13 +706,13 @@ def test_the_move_sheet_offers_the_other_projects_and_the_keys_choose_and_move(
     open_menu(screen)
     choose(screen, "move")
     sheet_open(screen, "moveRunsSheet")
-    shown = [str(i.property("text")) for i in screen.items("moveChoiceName")]
+    shown = move_choices(screen)
     assert shown == ["MoS2", "Wafer", "New project…"]  # not g: the runs are there
     assert screen.focus_name() == "moveChoices"
     press(screen, Qt.Key.Key_Down)
-    assert screen.find("moveRunsSheet").property("current") == 1
+    assert screen.handle("moveSheet").property("current") == 1
     press(screen, Qt.Key.Key_Up, None, 3)  # stops at the first
-    assert screen.find("moveRunsSheet").property("current") == 0
+    assert screen.handle("moveSheet").property("current") == 0
     press(screen, Qt.Key.Key_Down)
     screen.key(Qt.Key.Key_Return)
     sheet_gone(screen, "moveRunsSheet")
@@ -728,15 +739,17 @@ def test_the_move_sheet_makes_a_new_project_and_says_what_is_refused(
     choose(screen, "move")
     sheet_open(screen, "moveRunsSheet")
     screen.key(Qt.Key.Key_End)
-    assert screen.find("moveRunsSheet").property("newChosen")
-    assert not screen.find("moveGo").property("enabled")  # no name yet
+    assert screen.handle("moveSheet").property("newChosen")
+    assert not screen.handle("moveSheet.submitButton").property(
+        "enabled"
+    )  # no name yet
     screen.key(Qt.Key.Key_Return)  # asks for the name: the focus goes to the field
     screen.wait(lambda: screen.focus_name() == "moveNewNameInput", "the name field")
     screen.shown.type("mos2")  # a name in use, whatever its case
     screen.key(Qt.Key.Key_Return)
-    screen.wait(lambda: screen.items("moveError"), "the refusal")
-    assert "mos2" in screen.prop("moveError", "text")
-    assert screen.find("moveRunsSheet").property("opened")
+    screen.wait(lambda: screen.present("moveSheet.errorLabel"), "the refusal")
+    assert "mos2" in screen.visible("moveSheet.errorLabel").property("text")
+    assert screen.handle("moveSheet").property("opened")
     # by the names listed: on a file system that ignores case "mos2" opens "MoS2"
     assert "mos2" not in [entry.name for entry in screen.project.parent.iterdir()]
     screen.key(Qt.Key.Key_A, CTRL)
@@ -745,7 +758,7 @@ def test_the_move_sheet_makes_a_new_project_and_says_what_is_refused(
     sheet_gone(screen, "moveRunsSheet")
     screen.wait(lambda: "S5" not in names(screen), "the run left")
     assert (screen.project.parent / "Fresh" / "r4").is_dir()
-    assert screen.items("runsMessage") == []
+    assert screen.present("messageBox") == []
 
 
 def test_every_refusal_of_a_move_is_said_in_words(runs_screen: Make) -> None:
@@ -770,12 +783,12 @@ def test_every_refusal_of_a_move_is_said_in_words(runs_screen: Make) -> None:
     ):
         screen.runs.refused.emit("move", code, "Wafer")
         screen.shown.settle()
-        text = str(screen.find("moveError").property("text"))
-        assert screen.find("moveError").property("visible"), code
+        text = str(screen.handle("moveSheet.errorLabel").property("text"))
+        assert screen.handle("moveSheet.errorLabel").property("visible"), code
         assert text and text != code and " " in text, code
         said.add(text)
     assert len(said) == 12
-    assert screen.items("runsMessage") == []
+    assert screen.present("messageBox") == []
 
 
 def test_with_no_other_project_the_sheet_goes_straight_to_the_new_name(
@@ -785,8 +798,10 @@ def test_with_no_other_project_the_sheet_goes_straight_to_the_new_name(
     open_menu(screen)
     choose(screen, "move")
     sheet_open(screen, "moveRunsSheet")
-    assert screen.items("moveChoices") == []  # nothing to choose from: only the name
-    assert screen.find("moveRunsSheet").property("newChosen")
+    assert (
+        screen.present("moveSheet.list") == []
+    )  # nothing to choose from: only the name
+    assert screen.handle("moveSheet").property("newChosen")
     screen.wait(lambda: screen.focus_name() == "moveNewNameInput", "the name field")
     screen.key(Qt.Key.Key_Escape)
     sheet_gone(screen, "moveRunsSheet")
@@ -802,7 +817,7 @@ def test_runs_of_other_projects_in_all_projects_are_offered_every_other_project(
     open_menu(screen)
     choose(screen, "move")
     sheet_open(screen, "moveRunsSheet")
-    shown = [str(i.property("text")) for i in screen.items("moveChoiceName")]
+    shown = move_choices(screen)
     assert sorted(shown[:-1]) == ["MoS2", "Wafer", "g"] and shown[-1] == "New project…"
 
 
@@ -819,13 +834,13 @@ def test_a_run_of_another_project_names_its_project_and_waits_for_its_experiment
     screen.wait(screen.is_opened, "opened")
     assert screen.runs.opened["project"] == "MoS2"
     assert screen.runs.opened["here"] is False
-    crumbs = screen.find("runHeader").property("crumbs").toVariant()
+    crumbs = screen.handle("view.header").property("crumbs").toVariant()
     assert crumbs == ["Runs", "MoS2", "S9"]
-    assert not screen.find("useButton").property(
+    assert not screen.handle("view.useButton").property(
         "enabled"
     )  # this bench has no such experiment
-    assert screen.one("useReason").property("visible")
-    assert screen.prop("useReason", "text") == "Not in this project"
+    assert screen.visible("view.useReason").property("visible")
+    assert screen.visible("view.useReason").property("text") == "Not in this project"
     assert screen.focus_name() != ""
     screen.key(Qt.Key.Key_Escape)
     screen.wait(lambda: not screen.is_opened(), "back")
@@ -834,9 +849,9 @@ def test_a_run_of_another_project_names_its_project_and_waits_for_its_experiment
     screen.key(Qt.Key.Key_Return)
     screen.wait(screen.is_opened, "opened")
     assert screen.runs.opened["here"] is True
-    assert screen.find("runHeader").property("crumbs").toVariant() == ["Runs", "S5"]
-    assert screen.find("useButton").property("enabled")
-    assert not screen.items("useReason")
+    assert screen.handle("view.header").property("crumbs").toVariant() == ["Runs", "S5"]
+    assert screen.handle("view.useButton").property("enabled")
+    assert not screen.present("view.useReason")
 
 
 def test_the_move_button_of_the_page_moves_the_opened_run_and_the_page_stays_on_it(
@@ -844,9 +859,9 @@ def test_the_move_button_of_the_page_moves_the_opened_run_and_the_page_stays_on_
 ) -> None:
     screen = runs_screen(world)
     screen.open_run("r2")
-    screen.shown.click(screen.one("moveButton"))
+    screen.shown.click(screen.visible("view.moveButton"))
     sheet_open(screen, "moveRunsSheet")
-    assert [str(i.property("text")) for i in screen.items("moveChoiceName")][:2] == [
+    assert move_choices(screen)[:2] == [
         "MoS2",
         "Wafer",
     ]
@@ -862,7 +877,7 @@ def test_the_trash_button_of_the_page_asks_first(
 ) -> None:
     screen = runs_screen(world)
     screen.open_run("r1")
-    screen.shown.click(screen.one("trashButton"))
+    screen.shown.click(screen.visible("view.trashButton"))
     sheet_open(screen, "trashRunDialog")
     screen.key(Qt.Key.Key_Escape)
     sheet_gone(screen, "trashRunDialog")
@@ -891,7 +906,7 @@ def test_the_row_of_the_run_that_is_going_counts_its_points_live(
     index = [row["ending"] for row in screen.rows()].index("running")
 
     def points() -> str:
-        row = screen.items("runRow")[index].item()
+        row = screen.row_items()[index].item()
         return str(cell(row, "points").property("text"))
 
     assert points() == "0", "nothing counted yet"
@@ -902,7 +917,7 @@ def test_the_row_of_the_run_that_is_going_counts_its_points_live(
     run._set(doneCount=2800, points=2800)
     screen.wait(lambda: points() == "2800", "the count follows")
     other = [i for i, one in enumerate(screen.rows()) if one["ending"] != "running"][0]
-    old = screen.items("runRow")[other].item()
+    old = screen.row_items()[other].item()
     assert cell(old, "points").property("text") == str(screen.rows()[other]["points"])
 
 
@@ -913,11 +928,12 @@ def test_the_menu_button_of_a_filtered_row_never_covers_its_ending(
     screen.runs.filter = "S2"
     screen.wait(lambda: names(screen) == ["S2"], "the one run")
     screen.shown.settle()
-    row = checked(screen.one("runRow").item(), "the row")
+    (only,) = screen.row_items()  # the one row, as `one` demanded
+    row = checked(only.item(), "the row")
     more = checked(cell(row, "moreButton"), "the menu button")
     ending = checked(cell(row, "ending"), "the ending")
     assert scene_x(ending) + ending.width() <= scene_x(more)
-    header = checked(screen.one("runsColumns").item(), "the header")
+    header = checked(screen.visible("columns").item(), "the header")
     assert scene_x(header) + header.width() <= scene_x(more)
 
 
@@ -944,15 +960,15 @@ def test_no_ending_word_or_tag_runs_under_the_menu_button_or_past_the_table(
     window.resize(960, 600)
     screen.wait(lambda: window.width() == 960, "the size")
     if scope == "all":
-        screen.shown.click_at(screen.one("scopeSwitch"), across=0.75)
+        screen.shown.click_at(screen.visible("scopeSwitch"), across=0.75)
         screen.wait(lambda: screen.runs.scope == "all", "the scope")
-    screen.find("languageSwitch").activated.emit(language)
+    screen.handle("shell.nav.languageSwitch").activated.emit(language)
     until(lambda: screen.shown.bridges.language.language == language, what=language)
     screen.wait(lambda: len(screen.runs.rows) >= 3, "the runs")
     screen.shown.settle()
     window.grabWindow()
     screen.shown.settle()
-    rows = screen.items("runRow")
+    rows = screen.row_items()
     assert len(rows) >= 3
     endings = set()
     for one in rows:

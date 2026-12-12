@@ -4,12 +4,15 @@ both test experiments, through the command line on the simulated instruments."""
 import pytest
 from nanoapp_core import cli
 
-from core_support.cli_rig import cli_run, lock_in_bench, save_args, source_meter_bench
+from core_support.cli_rig import (
+    PULSES,
+    SWEEP,
+    cli_run,
+    lock_in_bench,
+    save_args,
+    source_meter_bench,
+)
 from core_support.live import FOLDERS
-
-
-SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
-PULSES = "pulses:pulses:pulses"
 
 
 def run(env, cfg, tmp_path, experiment, *args):

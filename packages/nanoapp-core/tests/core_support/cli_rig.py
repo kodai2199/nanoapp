@@ -17,6 +17,8 @@ from core_support.live import PLUGINS
 
 
 WAIT = 120.0
+SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
+PULSES = "pulses:pulses:pulses"
 
 
 LIMITS = {"max_voltage": 10, "max_step": 0.5}

@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from tests.item_walk import walk
+from tests.harness.items import walk
 
 SCHEMES = ["light", "dark"]
 
@@ -53,9 +53,10 @@ def test_a_linked_crumb_is_in_the_accent_tone_and_the_last_one_is_not(
 from nanoapp_core.live.views import Reason  # noqa: E402
 
 from tools.fakes import bench as bench_fake  # noqa: E402
-from tests.bench_screen_support import Make, accessible, open_add, ready  # noqa: E402
+from tests.harness.bench import Make, open_add, ready  # noqa: E402
+from tests.harness.screen import accessible  # noqa: E402
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
 def unbound_view() -> Any:

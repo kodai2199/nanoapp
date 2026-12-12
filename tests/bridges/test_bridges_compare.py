@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from nanoapp.bridges.compare import Compare
 
-from tests.compare_support import compare_run
+from tests.harness.compare import compare_run
 from tests.runs_support import Rig, rig, shown_folders  # noqa: F401  (fixtures)
 from tests.bridges_support import until
 

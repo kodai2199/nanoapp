@@ -15,14 +15,14 @@ from nanoapp_core.search import Searched
 
 from nanoapp.bridges.base import environment_refusal
 
-from tests.bench_screen_support import Make, Screen, open_add, ready
+from tests.harness.bench import BenchScreen, Make, open_add, ready
 from tests.bridges_support import until
 from tests.screens.test_core_texts_app import open_plugins, switch, why
 from tests.screens.test_settings_pages import Pages, row
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
+    "tests.harness.bench",
     "tests.screens.test_settings_pages",
 )
 
@@ -32,7 +32,7 @@ def failed_build(cause: str, detail: str = "", timeout: float | None = None) -> 
     return environment_problem(error)
 
 
-def language(screen: Screen, code: str) -> None:
+def language(screen: BenchScreen, code: str) -> None:
     screen.shown.bridges.language.setLanguage(code)
     until(lambda: screen.shown.bridges.language.language == code, what=code)
     screen.shown.settle()
@@ -136,7 +136,7 @@ def test_a_reason_without_a_code_shows_as_the_core_wrote_it(
 # F3: the Add instrument sheet's searched lines
 
 
-def searched_lines(screen: Screen) -> list[str]:
+def searched_lines(screen: BenchScreen) -> list[str]:
     return [str(x.property("text")) for x in screen.items("searchedLine")]
 
 

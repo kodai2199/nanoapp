@@ -11,13 +11,13 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
 from tests.bridges_support import until
-from tests.experiments_screen_support import ExperimentsScreen, Make, offer
+from tests.harness.experiments import ExperimentsScreen, Make, offer
 from tests.speed_support import budget
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 FEW = (

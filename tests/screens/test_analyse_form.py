@@ -11,15 +11,15 @@ import pytest
 from PySide6.QtCore import Qt
 
 from nanoapp.bridges import analyses as analyses_module
-from tests.runs_screen_support import Make, RunsScreen
+from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import quick_run, stamp
 from tests.screens.test_analyse_sheet import ask, install, plain, sheet  # noqa: F401
 from tests.screens.test_runs_screen_scope_and_moves import sheet_gone, sheet_open
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 
@@ -67,7 +67,7 @@ def lab(install: Callable[..., None]) -> None:  # noqa: F811
 
 
 def analysis_block(*args: Any, **kwargs: Any) -> dict:
-    from tests.analyses_core_support import support
+    from tests.plugins_support import support
 
     return support.analysis_block(*args, **kwargs)
 

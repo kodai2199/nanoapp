@@ -17,7 +17,7 @@ from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 from tests.bridges_support import enter_project, gone, real_factory, until, worker_token  # noqa: F401
 from tests.conftest import ShownApp
-from tests.item_walk import items_named
+from tests.harness.items import items_named
 from tests.bridges.test_bridges_run_real import LIMITS, REF, real_control
 
 pytest_plugins = ("tests.bridges_support",)

@@ -1,6 +1,6 @@
 """Helpers for the page of an experiment before a run (M6 step 9, part B): an offer with one parameter of
 every kind, opening it through the bridge and reading the page's items by name. Built on
-`tests/experiments_screen_support.py` (the fake control, the live bench, the plugin folders)."""
+`tests/harness/experiments.py` (the fake control, the live bench, the plugin folders)."""
 
 from __future__ import annotations
 
@@ -11,8 +11,9 @@ from tools.fakes import run as run_fake
 from nanoapp_core.experiments import Offer
 from nanoapp_core.errors import Blocker
 from tests.bridges_support import until
-from tests.experiments_screen_support import ExperimentsScreen, Make, offer
-from tests.item_walk import Handle, items_named
+from tests.harness.experiments import ExperimentsScreen, Make, offer
+from tests.harness.items import Handle
+from tests.harness.screen import Screen
 
 __all__ = [
     "FORM",
@@ -56,12 +57,15 @@ def form_offer(
 FORM = form_offer()
 
 
-class PageScreen:
+class PageScreen(Screen):
     """A screen of the Experiments section, read as the page of one experiment."""
+
+    root_name = "experimentPage"
 
     def __init__(
         self, screen: ExperimentsScreen, clock: list[float] | None = None
     ) -> None:
+        super().__init__(screen.shown)
         self.screen = screen
         self._clock = clock if clock is not None else [1000.0]
 
@@ -79,17 +83,16 @@ class PageScreen:
         return self.screen.seams.controls[-1].calls
 
     def shows(self) -> bool:
-        found = items_named(self.screen.root(), "experimentPage")
-        return len(found) == 1
+        return len(self.items("experimentPage")) == 1
 
-    def root(self) -> Handle:
-        return self.screen.one("experimentPage")
+    def body(self) -> Handle:
+        return self.one("experimentPage")
 
     def inputs(self) -> list[Handle]:
-        return self.screen.items("parameterInput")
+        return self.items("parameterInput")
 
     def text(self, name: str) -> str:
-        return str(self.screen.one(name).property("text"))
+        return str(self.one(name).property("text"))
 
     def texts(self, name: str) -> list[str]:
         return self.screen.texts(name)
@@ -101,14 +104,19 @@ def page(screen: ExperimentsScreen) -> PageScreen:
 
 def open_page(screen: ExperimentsScreen, ref: str) -> PageScreen:
     """Open `ref` the way the list does and wait for the page to be up with its first check done."""
-    shown = screen.shown
     screen.experiments.open(ref)
-    shown.wait_until(
-        lambda: shown.bridges.run.experiment.get("ref") == ref, "the experiment open"
+    screen.wait(
+        lambda: screen.shown.bridges.run.experiment.get("ref") == ref,
+        "the experiment open",
+        timeout=30_000,
     )
-    shown.wait_until(lambda: shown.bridges.run.folderName != "", "the first check")
-    shown.wait_until(lambda: page(screen).shows(), "the page")
-    shown.settle()
+    screen.wait(
+        lambda: screen.shown.bridges.run.folderName != "",
+        "the first check",
+        timeout=30_000,
+    )
+    screen.wait(lambda: page(screen).shows(), "the page", timeout=30_000)
+    screen.settle()
     return page(screen)
 
 
@@ -139,12 +147,14 @@ def open_run(make: Make, state: str, **more: Any) -> PageScreen:
     seen = screen.seams.scene.view.state
     screen.seams.replay()
     run = found.run
-    screen.shown.wait_until(lambda: run.state == seen, f"the run to say {seen}")
-    screen.shown.wait_until(
-        lambda: run.log.rowCount() == len(screen.seams.scene.log), "the log"
+    screen.wait(lambda: run.state == seen, f"the run to say {seen}", timeout=30_000)
+    screen.wait(
+        lambda: run.log.rowCount() == len(screen.seams.scene.log),
+        "the log",
+        timeout=30_000,
     )
-    screen.shown.wait_until(lambda: drawn(found), "the points")
-    screen.shown.settle()
+    screen.wait(lambda: drawn(found), "the points", timeout=30_000)
+    screen.settle()
     return found
 
 
@@ -157,7 +167,7 @@ def go(found: PageScreen, state: str) -> None:
     control.scene = replace(control.scene, view=view, offers=scene.offers)
     control.on_change()
     until(lambda: found.run.state == view.state, what=f"the run to say {view.state}")
-    found.screen.shown.settle()
+    found.settle()
 
 
 def ready_other(found: PageScreen) -> None:

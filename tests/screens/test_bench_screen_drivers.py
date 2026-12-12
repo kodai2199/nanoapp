@@ -11,18 +11,12 @@ import pytest
 from tools.fakes import bench as bench_fake
 from PySide6.QtCore import Qt
 
-from tests.bench_screen_support import (
-    searches,
-    Make,
-    Screen,
-    accessible,
-    open_add,
-    ready,
-)
+from tests.harness.bench import BenchScreen, Make, open_add, ready, searches
+from tests.harness.screen import accessible
 from tests.bridges_support import until
-from tests.item_walk import items_named
+from tests.harness.items import items_named
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
 NEED = "NI-VISA: the vendor driver https://www.ni.com/visa"
@@ -31,17 +25,17 @@ TOKEN = (
 )  # the gap between two hints, and the status line's side margin: Theme.space4 + Theme.space1
 
 
-def language(screen: Screen, code: str) -> None:
+def language(screen: BenchScreen, code: str) -> None:
     screen.find("languageSwitch").activated.emit(code)
     until(lambda: screen.shown.bridges.language.language == code, what=code)
     screen.shown.settle()
 
 
-def live_line(screen: Screen, role: str) -> str:
+def live_line(screen: BenchScreen, role: str) -> str:
     return screen.card(role).named_below("liveLine").property("text")
 
 
-def row_tags(screen: Screen, index: int) -> list[str]:
+def row_tags(screen: BenchScreen, index: int) -> list[str]:
     """The texts of the visible tags of the `index`-th found row (plain data, found just now)."""
     row = screen.items("foundRow")[index]
     return [t.property("text") for t in items_named(row.item(), "foundTag")]
@@ -50,7 +44,7 @@ def row_tags(screen: Screen, index: int) -> list[str]:
 # --- what a driver needs -----------------------------------------------------------------------------
 
 
-def choose_driver(screen: Screen, driver: str) -> None:
+def choose_driver(screen: BenchScreen, driver: str) -> None:
     """Choose `driver` in the sheet's box with the keyboard, as a user does (Down through the list)."""
     box = screen.field(screen.one("driverChoice"))
     screen.focus_on(box)
@@ -203,7 +197,7 @@ COMMANDS = [
 ]
 
 
-def run_command(screen: Screen, title: str) -> None:
+def run_command(screen: BenchScreen, title: str) -> None:
     """Run a command of the finder as a person does: open it, type the title, Enter."""
     screen.ctrl(Qt.Key.Key_F)
     screen.open_sheet("finder")
@@ -328,7 +322,7 @@ def test_the_zero_button_follows_the_bridge(bench_screen: Make) -> None:
 # --- the Simulated tag everywhere ------------------------------------------------------------------
 
 
-def choice_texts(screen: Screen, role: str) -> list[str]:
+def choice_texts(screen: BenchScreen, role: str) -> list[str]:
     card = screen.card(role)
     return [c["text"] for c in card.property("choices").toVariant()]
 
@@ -436,7 +430,7 @@ def test_incomplete_limits_show_the_amber_tag_and_offer_to_work_without_them(
 # --- the hints of the status line sit together at the left -------------------------------------------
 
 
-def hint_boxes(screen: Screen) -> list[tuple[float, float]]:
+def hint_boxes(screen: BenchScreen) -> list[tuple[float, float]]:
     """(left, right) of each hint of the status line, left to right."""
     boxes = []
     for item in screen.items("statusHint"):
@@ -445,7 +439,7 @@ def hint_boxes(screen: Screen) -> list[tuple[float, float]]:
     return sorted(boxes)
 
 
-def check_packed(screen: Screen, where: str) -> None:
+def check_packed(screen: BenchScreen, where: str) -> None:
     from PySide6.QtCore import QCoreApplication, QEvent
 
     screen.shown.settle()

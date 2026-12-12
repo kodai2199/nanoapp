@@ -16,17 +16,17 @@ from PySide6.QtCore import QRectF, Qt
 
 import nanoapp.bridges.experiments as experiments_module
 
-from tests.bench_screen_support import overflows
+from tests.harness.screen import overflows
 from tests.bridges_support import until
-from tests.item_walk import address_of, checked, walk
-from tests.runs_screen_support import Make, RunsScreen
+from tests.harness.items import address_of, checked, walk
+from tests.harness.runs import Make, RunsScreen
 from tests.run_support import make_offer
 from tests.runs_support import make_record_run, stamp
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

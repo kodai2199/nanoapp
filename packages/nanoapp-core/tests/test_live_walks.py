@@ -12,7 +12,7 @@ from nanoapp_core import bench, experiments
 from nanoapp_core.errors import BenchRefused
 from nanoapp_sdk.tooling.manifest import RoleSpec
 
-from tests.entry_support import experiment_entry
+from tests.harness.entries import experiment_entry
 
 HERE = Path(__file__).resolve().parent
 

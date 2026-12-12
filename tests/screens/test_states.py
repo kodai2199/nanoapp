@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from tests.conftest import ShownApp
-from tests.item_walk import walk
+from tests.harness.items import walk
 from tests.screens.test_screens import (
     Start,
     box,
@@ -28,7 +28,7 @@ from tests.screens.test_screens import (
     wait_project,
 )
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 OVERLAYS = (
     "newUserDialog",

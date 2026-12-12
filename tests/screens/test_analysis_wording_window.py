@@ -17,16 +17,16 @@ from PySide6.QtCore import Qt
 from nanoapp.bridges import analyses as analyses_module
 from nanoapp_core.bench import Bench as CoreBench
 from nanoapp_core.runner import Runner, RunSettings
-from tests.analyses_core_support import support
-from tests.runs_screen_support import Make, RunsScreen
+from tests.plugins_support import support
+from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_runs_analysis_parameters import analysis_run
 from tests.screens.test_runs_screen_scope_and_moves import SHIFT, click_row
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

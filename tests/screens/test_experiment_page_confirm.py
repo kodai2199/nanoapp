@@ -15,14 +15,14 @@ from PySide6.QtCore import Qt
 from tools.fakes import run as run_fake
 from nanoapp_core.formcheck import ConfirmResult
 from tests.bridges_support import until
-from tests.experiment_page_support import PageScreen, open_page
-from tests.experiments_screen_support import ExperimentsScreen, Make
-from tests.key_support import ctrl_cap
+from tests.harness.page import open_page, PageScreen
+from tests.harness.experiments import ExperimentsScreen, Make
+from tests.harness.screen import ctrl_cap
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 DIALOG = "beforeRunDialog"

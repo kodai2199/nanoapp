@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from tests.conftest import ShownApp
-from tests.item_walk import Handle, walk
+from tests.harness.items import Handle, walk
 from tests.screens.test_moving_around import HEADERS, alice, go_to, inside
 from tests.screens.test_screens import context, populate
 

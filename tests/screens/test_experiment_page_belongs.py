@@ -4,14 +4,14 @@ page is its own form, and the run bar at the top names the run and is the way to
 from __future__ import annotations
 
 from tools.fakes import run as run_fake
-from tests.experiment_page_support import PageScreen, open_page, open_run
-from tests.experiments_screen_support import Make
+from tests.harness.page import open_page, open_run, PageScreen
+from tests.harness.experiments import Make
 from tests.screens.test_run_bar import bar_shown
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 

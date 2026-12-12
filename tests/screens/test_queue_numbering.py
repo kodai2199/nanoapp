@@ -7,15 +7,15 @@ from __future__ import annotations
 import pytest
 
 from tools.fakes import run as run_fake
-from tests.experiment_page_support import open_run
-from tests.experiments_screen_support import Make
+from tests.harness.page import open_run
+from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_queue import core_says
 from tests.screens.test_window_title import PLAIN, title
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 

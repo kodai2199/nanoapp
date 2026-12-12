@@ -9,7 +9,7 @@ from itertools import combinations
 import pytest
 from PySide6.QtCore import QRectF
 
-from tests.experiments_screen_support import ExperimentsScreen, Make
+from tests.harness.experiments import ExperimentsScreen, Make
 from tests.screens.test_leaving_screen import (
     SHEET,
     going,
@@ -19,7 +19,7 @@ from tests.screens.test_leaving_screen import (
     way_escape,
 )
 
-pytest_plugins = ("tests.bridges_support", "tests.experiments_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.experiments")
 
 SIZES = [(960, 600), (1120, 700), (1400, 800)]
 PARTS = (

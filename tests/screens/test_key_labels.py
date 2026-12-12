@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from tests.key_support import ctrl_cap
+from tests.harness.screen import ctrl_cap
 
 LABELS = ["ctrlF", "ctrlI", "ctrlE", "ctrlEnter", "ctrlShiftEnter", "ctrlPeriod", "ctrlN", "ctrlU",
           "ctrlComma", "ctrl1", "ctrl2", "ctrl3"]  # fmt: skip

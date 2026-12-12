@@ -8,13 +8,13 @@ import json
 from pathlib import Path
 
 from tests.bridges_support import until
-from tests.runs_screen_support import Make, RunsScreen
+from tests.harness.runs import Make, RunsScreen
 from tests.screens.test_runs_analysis_parameters import card, read_two
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

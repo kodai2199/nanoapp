@@ -8,16 +8,16 @@ from typing import Any
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
-from tests.bench_screen_support import Make, Screen
+from tests.harness.bench import BenchScreen, Make
 from tests.bridges_support import until
-from tests.item_walk import walk
+from tests.harness.items import walk
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
 def gated(
     make: Make, view: Any = None, stuck: bool = False
-) -> tuple[Screen, threading.Event]:
+) -> tuple[BenchScreen, threading.Event]:
     gate = threading.Event()
 
     def setup(live: Any) -> None:
@@ -31,11 +31,11 @@ def gated(
     return screen, gate
 
 
-def sheet(screen: Screen) -> Any:
+def sheet(screen: BenchScreen) -> Any:
     return screen.find("zeroingSheet")
 
 
-def rows(screen: Screen) -> list[str]:
+def rows(screen: BenchScreen) -> list[str]:
     """The text of each channel the sheet lists."""
     return [text for r in screen.items("zeroingRow") for text in _dots(r)]
 
@@ -49,7 +49,7 @@ def _dots(handle: Any) -> list[str]:
     ]
 
 
-def at_the_projects(screen: Screen) -> bool:
+def at_the_projects(screen: BenchScreen) -> bool:
     return screen.shown.bridges.shell.project == ""
 
 
@@ -139,7 +139,7 @@ def test_a_window_close_request_shows_the_sheet_and_closes_after(
 # --- the zero leaves channels not safe: the bench stays open and connected -------------------------------
 
 
-def stuck(screen: Screen, gate: threading.Event) -> None:
+def stuck(screen: BenchScreen, gate: threading.Event) -> None:
     screen.to_overview()
     screen.key(Qt.Key.Key_Escape)
     until(lambda: screen.bench.closing, what="closing")
@@ -152,7 +152,7 @@ def stuck(screen: Screen, gate: threading.Event) -> None:
     )
 
 
-def count(screen: Screen, name: str) -> int:
+def count(screen: BenchScreen, name: str) -> int:
     return len([c for c in screen.live.calls if c[0] == name])
 
 

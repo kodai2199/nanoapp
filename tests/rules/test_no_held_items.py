@@ -1,4 +1,4 @@
-"""A raw wrapper of a QML item must not outlive an event-loop turn (see `tests/item_walk.py`).
+"""A raw wrapper of a QML item must not outlive an event-loop turn (see `tests/harness/items.py`).
 
 The rule, read from the source of every test and support module: a name that is bound to the result
 of `Handle.item()`, `findChild`, `findChildren`, `childItems`, `parentItem`, `walk` or `items_named`
@@ -6,7 +6,7 @@ of `Handle.item()`, `findChild`, `findChildren`, `childItems`, `parentItem`, `wa
 click, a show, `processEvents`, a resize) in the same function. A stale wrapper segfaults when it is
 printed or touched; keep a `Handle` (found again on each use) or plain data instead.
 
-`tests/item_walk.py` and `tests/bench_screen_support.py` are exempt by name: they are where handles are
+`tests/harness/items.py` and `tests/harness/screen.py` are exempt by name: they are where handles are
 made, and a wrapper there lives for one call.
 """
 
@@ -19,7 +19,7 @@ import pytest
 
 TESTS = Path(__file__).resolve().parent.parent
 # The two modules that make handles and own the wrappers' lifetime.
-EXEMPT = {"item_walk.py", "bench_screen_support.py", "test_no_held_items.py"}
+EXEMPT = {"items.py", "screen.py", "test_no_held_items.py"}
 
 # What returns a live wrapper (or wrappers) of an item.
 MAKERS = {
@@ -175,4 +175,4 @@ def test_the_rule_finds_what_it_is_about() -> None:
 
 @pytest.mark.parametrize("name", sorted(EXEMPT - {"test_no_held_items.py"}))
 def test_the_exempt_modules_exist(name: str) -> None:
-    assert (TESTS / name).exists(), name
+    assert (TESTS / "harness" / name).exists(), name

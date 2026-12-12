@@ -4,13 +4,13 @@ experiments is "experiments", an experiment's page (form, Start, plot, log) is "
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from tests.experiment_page_support import FORM, open_page
-from tests.experiments_screen_support import Make, offer
+from tests.harness.page import FORM, open_page
+from tests.harness.experiments import Make, offer
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 LISTED = (FORM, offer("Resistance over time", roles=(("probe", "SourceMeter"),)))

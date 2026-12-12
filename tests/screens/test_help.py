@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import ShownApp
-from tests.item_walk import walk
+from tests.harness.items import walk
 from tests.screens.test_screens import (
     box,
     cards,

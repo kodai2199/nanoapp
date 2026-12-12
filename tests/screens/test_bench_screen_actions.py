@@ -10,10 +10,11 @@ from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
 from nanoapp_core.errors import BenchRefused
-from tests.bench_screen_support import Make, Screen, accessible, ready
+from tests.harness.bench import BenchScreen, Make, ready
+from tests.harness.screen import accessible
 from tests.bridges_support import until
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
 # --- limits and "Set to": every refusal in words, in place (test 6) ------------------------------------
@@ -232,7 +233,7 @@ class Clock:
         )
 
 
-def warned(make: Make) -> tuple[Screen, Clock]:
+def warned(make: Make) -> tuple[BenchScreen, Clock]:
     holder: dict[str, Clock] = {}
 
     def setup(live: Any) -> None:
@@ -242,7 +243,7 @@ def warned(make: Make) -> tuple[Screen, Clock]:
     return screen, holder["clock"]
 
 
-def tick(screen: Screen, clock: Clock, left: float) -> None:
+def tick(screen: BenchScreen, clock: Clock, left: float) -> None:
     clock.left = left
     screen.live.fire()
     dialog = screen.find("noLimitsDialog")
@@ -251,7 +252,7 @@ def tick(screen: Screen, clock: Clock, left: float) -> None:
     screen.shown.settle()
 
 
-def open_warning(screen: Screen) -> Any:
+def open_warning(screen: BenchScreen) -> Any:
     screen.shown.click(screen.items("warnButton")[0])
     dialog = screen.open_sheet("noLimitsDialog")
     until(lambda: dialog.property("remaining") == 7, what="seven seconds")
@@ -413,7 +414,7 @@ def free_drain() -> Any:
     )
 
 
-def binds(screen: Screen) -> list[tuple[Any, ...]]:
+def binds(screen: BenchScreen) -> list[tuple[Any, ...]]:
     return [c for c in screen.live.calls if c[0] == "bind"]
 
 

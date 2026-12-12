@@ -16,7 +16,7 @@ from nanoapp_sdk import kinds as sdk_kinds
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.tooling.manifest import spec_from_data
 
-from tests.entry_support import entry_of
+from tests.harness.entries import entry_of
 
 LEVEL = {
     "name": "DCSource",

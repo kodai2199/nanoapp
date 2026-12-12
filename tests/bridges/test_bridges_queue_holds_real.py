@@ -167,6 +167,9 @@ def test_refused_holds_an_entry_the_bench_cannot_take_with_its_blocker(
 
     # Continue looks at the bench again: still refused, and nothing is dropped
     queue.proceed()
+    # Continue is a job (`busy` at once): the hold still shown is the old one until the job
+    # has looked at the bench again, and an entry removed while the core has it out is not found.
+    until(lambda: not queue.busy, what="Continue answered")
     until(lambda: not queue.on and queue.held.get("code") == "refused", what="again")
     assert queue.waiting == 1 and ended == ["done"]
     (entry,) = queue.entries

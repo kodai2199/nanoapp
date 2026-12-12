@@ -59,7 +59,6 @@ AppRow {
             }
             AppLabel {
                 id: holdLabel
-                objectName: "holdLabel"
                 text: qsTr("Hold here")
                 color: Theme.warning
                 font.weight: Theme.weightBold
@@ -69,7 +68,6 @@ AppRow {
             }
             AppIconButton {
                 id: removeHoldButton
-                objectName: "removeHoldButton"
                 label: qsTr("Remove the hold")
                 iconName: "x"
                 implicitHeight: Theme.controlHeightSmall

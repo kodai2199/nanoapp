@@ -16,7 +16,6 @@ AppCard {
     actions: [
         AppTag {
             id: countTag
-            objectName: "queueCount"
                 text: qsTr("%n waiting", "", Queue.waiting)
                 tone: "neutral"
         }
@@ -155,7 +154,6 @@ AppCard {
     // Why the queue waits, in amber, and the two ways on.
     ColumnLayout {
         id: heldBlock
-        objectName: "queueHeld"
         visible: root.held
         spacing: Theme.space2
         Layout.fillWidth: true
@@ -202,7 +200,6 @@ AppCard {
             }
             AppButton {
                 id: clearButton
-                objectName: "clearQueueButton"
                 text: qsTr("Clear the queue")
                 onClicked: root.askClear()
             }
@@ -211,7 +208,6 @@ AppCard {
 
     AppScroller {
         id: scroller
-        objectName: "queueList"
         visible: root.entries.length > 0
         contentHeight: rows.implicitHeight
         Layout.fillWidth: true
@@ -246,7 +242,6 @@ AppCard {
                         id: runRow
                         AppQueueRow {
                             id: row
-                            objectName: "queueRow"
                             onMoveRequested: by => Queue.move(slot.modelData.id, by)
                             onRemoveRequested: Queue.remove(slot.modelData.id)
                             onEditRequested: Queue.edit(slot.modelData.id)
@@ -267,7 +262,6 @@ AppCard {
                         id: holdPoint
                         AppQueueHold {
                             id: point
-                            objectName: "queueHold"
                             onMoveRequested: by => Queue.move(slot.modelData.id, by)
                             onRemoveRequested: Queue.remove(slot.modelData.id)
                             activeFocusOnTab: slot.index === root.tabIndex
@@ -292,7 +286,6 @@ AppCard {
 
     AppConfirmDialog {
         id: clearDialog
-        objectName: "clearQueueDialog"
         spacing: Theme.space3
     title: qsTr("Clear the queue?")
         message: qsTr("%n run(s) waiting will be dropped.", "", Queue.waiting)

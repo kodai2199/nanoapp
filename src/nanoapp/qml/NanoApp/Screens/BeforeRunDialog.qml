@@ -61,7 +61,6 @@ AppDialog {
 
     AppLabel {
         id: sampleLine
-        objectName: "confirmSample"
         visible: Run.sample !== ""
         text: qsTr("Sample: %1").arg(Run.sample)
         color: Theme.textSecondary

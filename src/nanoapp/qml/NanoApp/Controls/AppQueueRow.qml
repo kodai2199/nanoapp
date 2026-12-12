@@ -240,7 +240,6 @@ AppRow {
 
     AppMenu {
         id: menu
-        objectName: "queueRowMenu"
         items: [
             ...(root.confirmation.length > 1 ? [{ id: "summary", text: root.summaryOpen ? qsTr("Show less") : qsTr("Show more") }, { separator: true }] : []), // lint-ok: id of menu entry, not shown
             { id: "edit", text: qsTr("Edit"), keys: [KeyLabels.enter], iconName: "pencil" }, // lint-ok: the id of a menu entry, not shown

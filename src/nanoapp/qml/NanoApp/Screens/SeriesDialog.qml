@@ -49,8 +49,6 @@ AppFormDialog {
 
     AppComboBox {
         id: parameterBox
-        objectName: "seriesParameter"
-        field.objectName: "seriesParameterInput"
         label: qsTr("Parameter")
         model: root.choices
         currentValue: root.parameter
@@ -59,7 +57,6 @@ AppFormDialog {
     }
     AppTextField {
         id: valuesField
-        objectName: "seriesValues"
         field.objectName: "seriesValuesInput"
         label: qsTr("Values")
         placeholderText: qsTr("0.1, 0.2, 0.5 or 0.1:0.5:0.1")
@@ -75,7 +72,6 @@ AppFormDialog {
     }
     AppLabel {
         id: previewLine
-        objectName: "seriesPreview"
         text: ExperimentWords.seriesText(root.preview, root.parameters)
         color: root.good ? Theme.textSecondary : valuesField.text === "" ? Theme.textMuted : Theme.danger
         wrap: true
@@ -84,7 +80,6 @@ AppFormDialog {
     }
     AppLabel {
         id: holdingLine
-        objectName: "seriesHolding"
         visible: root.waitBetween && root.good && root.preview.count > 1
         text: qsTr("%n runs, holding between them", "", root.preview.count)
         color: Theme.warning

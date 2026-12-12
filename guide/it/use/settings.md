@@ -145,8 +145,8 @@ NanoApp e questa guida sono disponibili in inglese e in italiano. **Lingua**{.ui
 tutte le lingue dell’app, ciascuna con il proprio nome nella propria lingua, e quando se ne sceglie una l’intera finestra cambia
 subito. La scelta vale per il singolo utente.
 
-L’interruttore in fondo alla barra laterale mostra due lingue: **EN**{.ui} e l’ultima altra lingua scelta. Finché non si è scelto
-nulla, la seconda è **IT**{.ui} oppure, se l’app non avesse l’italiano, la prima altra lingua disponibile. Una lingua scelta
+L’interruttore in fondo alla barra laterale mostra due lingue: **EN** e l’ultima altra lingua scelta. Finché non si è scelto
+nulla, la seconda è **IT** oppure, se l’app non avesse l’italiano, la prima altra lingua disponibile. Una lingua scelta
 nelle Impostazioni o dal campo di ricerca (<kbd>Ctrl F</kbd>, poi **Lingua: Italiano**) finisce sull’interruttore. Anche con tre
 o più lingue l’interruttore ne mostra solo due, e le altre si scelgono nelle Impostazioni.
 

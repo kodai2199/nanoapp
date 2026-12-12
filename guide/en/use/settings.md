@@ -135,7 +135,7 @@ When a newer version is out, the page offers what suits the way NanoApp was inst
 NanoApp and this guide speak English and Italian. **Language**{.ui} in [General](#general) lists every language the app has, each in
 its own name, and the whole window changes at once. The choice is kept per user.
 
-The switch at the bottom of the side bar holds two languages, **EN**{.ui} and the last other one chosen (**IT**{.ui} before any
+The switch at the bottom of the side bar holds two languages, **EN** and the last other one chosen (**IT** before any
 choice, or the first other language if there is no Italian). Choosing a language in Settings, or with the finder
 (<kbd>Ctrl F</kbd>, then **Language: Italiano**), puts it on the switch. With three or more languages the switch still shows two; the
 rest are in Settings.

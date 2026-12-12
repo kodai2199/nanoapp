@@ -4,17 +4,13 @@ or a queued slot that still reaches the bridge after `release()` must neither ra
 from __future__ import annotations
 
 import threading
-from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QMetaMethod, QObject
 
-from nanoapp import app
-from nanoapp.bridges import Bridges, register
 from nanoapp.bridges.bench import Bench
-from nanoapp.bridges.context import AppContext
 from tests.bridges_support import FakeFactory, Set, enter_project, until
 
 pytest_plugins = ("tests.bridges_support",)
@@ -64,37 +60,6 @@ def test_every_slot_and_connected_signal_is_harmless_after_release(
     bench.release()
     capfd.readouterr()
     _poke(bench, bench_set, capfd)
-
-
-def test_the_app_release_order_leaves_every_bridge_harmless(
-    qapp: object,
-    tmp_path: Path,
-    context: AppContext,
-    fake_live: FakeFactory,
-    capfd: pytest.CaptureFixture[str],
-) -> None:
-    folder = tmp_path / "i18n"
-    folder.mkdir()
-    context.live_factory, context.app_root = fake_live, None
-    made: Bridges = register(
-        context, folder
-    )  # the wiring the app has: no engine, no QML
-    shown = Set(
-        context,
-        made.shell,
-        made.users,
-        made.projects,
-        made.settings,
-        made.language,
-        made.finder,
-        made.bench,
-    )
-    enter_project(shown)
-    until(lambda: made.bench.active, what="the bench")
-    made.close()
-    app._release_bridges(made)
-    capfd.readouterr()
-    _poke(made.bench, shown, capfd)
 
 
 def _holds(owner: object, target: object, seen: set[int]) -> bool:

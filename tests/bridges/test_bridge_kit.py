@@ -5,13 +5,26 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
+from nanoapp.app import _release_bridges
+from nanoapp.bridges import Bridges, register
 from nanoapp.bridges.base import Bridge, action, one_line, state
+from nanoapp.bridges.bench import Bench
+from nanoapp.bridges.compare import Compare
 from nanoapp.bridges.context import AppContext
-from PySide6.QtCore import QCoreApplication, QObject, QUrl
+from nanoapp.bridges.experiments import Experiments
+from nanoapp.bridges.queue import Queue
+from nanoapp.bridges.run import Run
+from nanoapp.bridges.runs import Runs
+from PySide6.QtCore import QCoreApplication, QMetaMethod, QObject, QUrl
 from PySide6.QtQml import QQmlComponent, QQmlEngine
+
+from tests.bridges_support import Set, enter_project, until
+
+pytest_plugins = ("tests.bridges_support",)
 
 
 class Probe(Bridge):
@@ -230,3 +243,129 @@ def test_renew_notifies_even_when_the_value_is_equal(probe: Probe) -> None:
     probe.rowsChanged.connect(lambda: seen.append(1))
     probe.renew("rows", [])
     assert seen == [1]
+
+
+# --- behaviours every bridge shares, written once over all of them -----------------------------
+
+RELEASED = (
+    "updates",
+    "doctor",
+    "plugins",
+    "bench",
+    "runs",
+    "experiments",
+    "run",
+    "queue",
+    "analyses",
+    "compare",
+    "notifier",
+)
+SLOT_ARGUMENTS: dict[str, Any] = {
+    "QString": "x",
+    "int": 0,
+    "double": 0.0,
+    "bool": False,
+    "QVariantMap": {},
+    "QVariantList": [],
+    "QVariant": "",
+}
+RE_WORDING = {
+    "bench": Bench,
+    "runs": Runs,
+    "experiments": Experiments,
+    "run": Run,
+    "queue": Queue,
+    "compare": Compare,
+}
+
+
+@pytest.fixture
+def shared(qapp: Any, tmp_path: Path, context: AppContext, fake_live: Any) -> Bridges:
+    """Every bridge, built and wired as the app does, with no engine and a fake live bench."""
+    context.live_factory, context.app_root = fake_live, None
+    (tmp_path / "i18n").mkdir()
+    made = register(context, tmp_path / "i18n")
+    enter_project(
+        Set(
+            context,
+            made.shell,
+            made.users,
+            made.projects,
+            made.settings,
+            made.language,
+            made.finder,
+            made.bench,
+        )
+    )
+    until(lambda: made.bench.active, what="the bench")
+    return made
+
+
+def methods_of(bridge: QObject, kind: QMetaMethod.MethodType) -> list[QMetaMethod]:
+    meta = type(bridge).staticMetaObject
+    found = [
+        meta.method(index) for index in range(meta.methodOffset(), meta.methodCount())
+    ]
+    return [method for method in found if method.methodType() == kind]
+
+
+@pytest.mark.parametrize("name", RELEASED)
+def test_a_released_bridge_does_nothing(
+    shared: Bridges, name: str, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """After the app's own release order, a slot the QML still calls raises nothing, prints
+    nothing and reports nothing done: the app closes bridges in a fixed order, and a queued call
+    can still arrive."""
+    bridge = getattr(shared, name)
+    done: list[str] = []
+    if hasattr(bridge, "done"):
+        bridge.done.connect(lambda *args: done.append(args[0]))
+    shared.close()
+    _release_bridges(shared)
+    capfd.readouterr()
+    slots = methods_of(bridge, QMetaMethod.MethodType.Slot)
+    assert slots or name == "notifier"  # the check does see the slots
+    for slot in slots:
+        called = bytes(slot.name()).decode()
+        arguments = [SLOT_ARGUMENTS[bytes(t).decode()] for t in slot.parameterTypes()]
+        getattr(bridge, called)(*arguments)
+        if (
+            called != "copyReport"
+        ):  # copying the report to the clipboard says so, whatever the state
+            assert done == [], called
+    for connected in (
+        shared.shell.projectChanged,
+        shared.shell.userChanged,
+        shared.settings.showSimulatedChanged,
+    ):
+        connected.emit()
+    QCoreApplication.processEvents()
+    err = capfd.readouterr().err
+    assert "Traceback" not in err and "Error" not in err, err[-600:]
+
+
+@pytest.mark.parametrize("name", RE_WORDING)
+def test_a_bridge_re_words_when_the_language_changes(
+    qapp: Any,
+    tmp_path: Path,
+    context: AppContext,
+    fake_live: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+) -> None:
+    """The bridges that word text themselves (author texts, plot labels, confirm lines) are told
+    by the app's language, whichever way it changes; what each says is proved in its own tests."""
+    told: list[str] = []
+    real = RE_WORDING[name].relabel
+    monkeypatch.setattr(
+        RE_WORDING[name],
+        "relabel",
+        lambda self, *a: (told.append(name), real(self, *a))[1],
+    )
+    context.live_factory, context.app_root = fake_live, None
+    (tmp_path / "i18n").mkdir()
+    made = register(context, tmp_path / "i18n")
+    made.language.languageChanged.emit()
+    assert told == [name]
+    made.close()
+    _release_bridges(made)

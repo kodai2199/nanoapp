@@ -1,5 +1,5 @@
 """The screen test modules converted to declared handles, by screen. Each list is read by its
-guard in `tests/rules/test_*_handles.py` (no lookup by objectName in the source) and by the
+guard in `tests/rules/test_handles.py` (no lookup by objectName in the source) and by the
 autouse fixture `no_object_name_fallback` in `tests/conftest.py`, which fails a test of a
 listed module when `Screen.handle` fell back to an objectName while it ran: the runtime half of
 every guard is that fixture, so the guards re-run no module."""

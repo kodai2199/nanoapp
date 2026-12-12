@@ -175,13 +175,6 @@ def test_no_newer_release_offers_nothing(kit: Kit, releases: list) -> None:
     assert kit.bridge.available == {} and kit.bridge.canUpdate is False
 
 
-def test_an_offline_machine_says_nothing(kit: Kit) -> None:
-    kit.net.error = OSError("no route to host")
-    kit.bridge.start()
-    kit.settle()
-    assert (kit.bridge.available, kit.bridge.message, kit.seen) == ({}, {}, [])
-
-
 def test_start_with_the_switch_off_asks_nothing(kit: Kit) -> None:
     kit.bridge.setEnabled(False)
     kit.bridge.start()

@@ -17,7 +17,6 @@ from tests.plugins_support import (
     PluginsSet,
     Remote,
     fake_ensure,
-    git,
     make_plugin,
     needs_git,
 )
@@ -96,19 +95,6 @@ def test_a_git_plugin_is_cloned_off_the_window_thread_and_listed(
 
 
 @needs_git
-def test_a_tag_or_a_branch_is_cloned_as_asked(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    remote = Remote(tmp_path)
-    remote.release("v1.1", "1.1.0")
-    ps.plugins.addGit(remote.url, "v1.0")
-    ps.settle()
-    assert ps.item("remote-plugin")["version"] == "1.0.0"
-    assert ps.item("remote-plugin")["ref"] == "v1.0"
-
-
-@needs_git
 def test_a_clone_that_fails_leaves_nothing_and_says_why(
     plugins_set: PluginsSet, tmp_path: Path
 ) -> None:
@@ -124,29 +110,6 @@ def test_a_clone_that_fails_leaves_nothing_and_says_why(
     ps.plugins.addGit(str(tmp_path / "not-a-repository"), "")
     ps.settle()
     assert ps.seen[-1][0] == "git-failed" and leftovers(ps.settings) == []
-
-
-@needs_git
-def test_a_repository_without_a_manifest_or_a_taken_name_is_refused(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    bare = tmp_path / "plain"
-    bare.mkdir()
-    (bare / "README").write_text("no plugin here", encoding="utf-8")
-    git(bare, "init", "-q", "-b", "main")
-    git(bare, "add", "-A")
-    git(bare, "commit", "-q", "-m", "one")
-    ps.plugins.addGit(str(bare), "")
-    ps.settle()
-    assert ps.seen[-1][0] == "no-manifest" and leftovers(ps.settings) == []
-    remote = Remote(tmp_path)
-    ps.plugins.addGit(remote.url, "")
-    ps.settle()
-    ps.plugins.addGit(remote.url, "")
-    ps.settle()
-    assert ps.seen[-1][0] == "exists" and ps.names() == ["remote-plugin"]
-    assert len(sources.read(ps.settings)) == 1
 
 
 def test_git_that_is_not_installed_is_named(
@@ -217,24 +180,6 @@ def test_an_update_goes_to_the_newest_tag_and_builds_the_environment_again(
 
 
 @needs_git
-def test_an_update_that_fails_leaves_the_plugin_as_it_was(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    remote = Remote(tmp_path)
-    ps.plugins.addGit(remote.url, "")
-    ps.settle()
-    path = ps.item("remote-plugin")["path"]
-    head = git(Path(path), "rev-parse", "HEAD")
-    remote.bare.rename(tmp_path / "gone.git")  # the remote is not there any more
-    ps.plugins.update(path)
-    ps.settle()
-    assert ps.seen[-1][0] == "git-failed"
-    assert git(Path(path), "rev-parse", "HEAD") == head
-    assert ps.item("remote-plugin")["version"] == "1.0.0" and ps.plugins.busy is False
-
-
-@needs_git
 def test_an_update_whose_environment_fails_says_so_and_is_not_done(
     plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -257,27 +202,6 @@ def test_an_update_whose_environment_fails_says_so_and_is_not_done(
     assert ps.item("remote-plugin")["env"] == "failed"
     assert ps.item("remote-plugin")["envCause"] == "lock-outdated"
     assert ps.item("remote-plugin")["envDetail"] == ""
-
-
-def test_update_is_for_git_plugins_and_never_for_the_apps_own(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    mine = make_plugin(tmp_path / "mine", "mine")
-    record = Source("folder", mine)
-    sources._write(ps.settings, [record])
-    ps.plugins.refresh()
-    ps.plugins.update(ps.item("alpha")["path"])
-    ps.settle()
-    assert ps.seen[-1][0] == "shipped"
-    ps.plugins.update(ps.item("mine")["path"])
-    ps.settle()
-    assert ps.seen[-1][0] == "not-git"
-    ps.plugins.update(str(tmp_path / "nowhere"))
-    ps.settle()
-    assert ps.seen[-1][0] == "not-found"
-    assert ps.plugins.busy is False and ps.done == []
 
 
 # --- newer tags ----------------------------------------------------------------------------

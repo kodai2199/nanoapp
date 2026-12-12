@@ -10,12 +10,13 @@ import pytest
 from PySide6.QtCore import QObject, Qt
 
 from tools.fakes import bench as bench_fake
-from tests.bench_screen_support import Make, Screen, accessible, ready
+from tests.harness.bench import BenchScreen, Make, ready
+from tests.harness.screen import accessible
 from tests.bridges_support import until
-from tests.item_walk import address_of, checked, walk
-from tests.key_support import ctrl_cap
+from tests.harness.items import address_of, checked, walk
+from tests.harness.screen import ctrl_cap
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 OVERLAYS = (
     "addInstrumentSheet",
@@ -29,24 +30,24 @@ OVERLAYS = (
 )
 
 
-def hints(screen: Screen) -> list[str]:
+def hints(screen: BenchScreen) -> list[str]:
     return [h["label"] for h in screen.find("statusLine").property("hints").toVariant()]
 
 
-def hint_keys(screen: Screen) -> dict[str, list[str]]:
+def hint_keys(screen: BenchScreen) -> dict[str, list[str]]:
     found = screen.find("statusLine").property("hints").toVariant()
     return {h["label"]: list(h["keys"]) for h in found}
 
 
-def opened(screen: Screen) -> list[str]:
+def opened(screen: BenchScreen) -> list[str]:
     return [n for n in OVERLAYS if screen.find(n).property("opened")]
 
 
-def calls(screen: Screen) -> list[tuple[Any, ...]]:
+def calls(screen: BenchScreen) -> list[tuple[Any, ...]]:
     return list(screen.live.calls)
 
 
-def settle_closed(screen: Screen) -> None:
+def settle_closed(screen: BenchScreen) -> None:
     # An overlay that is still fading in takes no key yet: wait for it to be open or gone.
     until(
         lambda: all(
@@ -71,7 +72,7 @@ def settle_closed(screen: Screen) -> None:
 # --- the focus on entering and after every action ------------------------------------------------------
 
 
-def usable(screen: Screen) -> bool:
+def usable(screen: BenchScreen) -> bool:
     item = screen.shown.focus_item()
     return item is not None and item.isVisible() and item.isEnabled()
 
@@ -124,7 +125,7 @@ def test_the_focus_is_usable_after_every_action(bench_screen: Make) -> None:
 # --- every hint does what it says ----------------------------------------------------------------------
 
 
-def press_hint(screen: Screen, label: str, section: str) -> None:
+def press_hint(screen: BenchScreen, label: str, section: str) -> None:
     """Press the key a hint names and check what it says happens; leaves the screen as it was."""
     shown = screen.shown
     if label == "add instrument":
@@ -185,7 +186,7 @@ def press_hint(screen: Screen, label: str, section: str) -> None:
         settle_closed(screen)
 
 
-def leave_by_hint(screen: Screen) -> None:
+def leave_by_hint(screen: BenchScreen) -> None:
     shell = screen.shown.bridges.shell
     screen.key(Qt.Key.Key_Escape)
     if shell.section != "overview":  # a field with unsaved text took the first Esc
@@ -265,7 +266,7 @@ def test_with_an_overlay_open_the_hints_are_only_its_own(bench_screen: Make) -> 
 # --- with an overlay open no key acts behind it -----------------------------------------------------
 
 
-def open_overlay(screen: Screen, name: str) -> None:
+def open_overlay(screen: BenchScreen, name: str) -> None:
     screen.show(bench_fake.warning_view())
     grid = screen.find("instrumentGrid")
     screen.focus_on(grid)
@@ -340,7 +341,7 @@ def test_esc_closes_what_is_open_and_only_that(
 # --- Tab reaches everything ------------------------------------------------------------------------
 
 
-def candidates(screen: Screen) -> dict[int, str]:
+def candidates(screen: BenchScreen) -> dict[int, str]:
     """Every visible, enabled item that takes the focus by Tab: its address, and a name for it."""
     found = {}
     for item in walk(screen.find("benchScreen").item(), "the tab candidates"):
@@ -470,7 +471,7 @@ def test_typing_a_letter_in_the_grid_starts_the_finder_with_it(
 TAIL = ["add instrument", "find", "overview"]
 
 
-def focus_card_item(screen: Screen, kind: str) -> None:
+def focus_card_item(screen: BenchScreen, kind: str) -> None:
     gate = screen.card("gate")
 
     def inside(name: str) -> Any:
@@ -537,7 +538,7 @@ def test_the_hints_of_a_channel_card_are_true_for_the_focused_item(
     assert screen.shown.warnings == []
 
 
-def sheet_item(screen: Screen, kind: str) -> Any:
+def sheet_item(screen: BenchScreen, kind: str) -> Any:
     names = {
         "found": "foundRow",
         "search again": "searchAgain",

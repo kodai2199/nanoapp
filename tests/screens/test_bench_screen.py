@@ -12,13 +12,14 @@ from nanoapp_core.errors import BenchRefused
 from nanoapp_core.live.views import NotSafe, Reason, ZeroView
 from PySide6.QtCore import Qt
 
-from tests.bench_screen_support import Make, Screen, accessible, fits, ready, searches
+from tests.harness.bench import BenchScreen, Make, ready, searches
+from tests.harness.screen import accessible, fits
 from tests.bridges_support import until
-from tests.item_walk import Handle, checked, walk
+from tests.harness.items import checked, Handle, walk
 from tests.screens.test_screens import box
 from tools.fakes import bench as bench_fake
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
 READY = "Ready · limits set"
@@ -359,7 +360,7 @@ def test_a_zero_that_failed_lists_the_channels_with_try_again(
 # --- F1: the frame never moves ---------------------------------------------------------------------
 
 
-def frame(screen: Screen) -> tuple:
+def frame(screen: BenchScreen) -> tuple:
     app = screen.shown
     return (
         box(app.find("sidebar")),
@@ -428,7 +429,7 @@ def test_the_frame_is_the_same_with_every_overlay_open(bench_screen: Make) -> No
     assert app.warnings == []
 
 
-def status(screen: Screen) -> tuple[str, str]:
+def status(screen: BenchScreen) -> tuple[str, str]:
     item = screen.one("benchStatus")
     return item.property("status"), item.property("text")
 
@@ -581,7 +582,7 @@ def test_a_refused_warning_shows_its_reason_and_no_dialog(bench_screen: Make) ->
 # --- a closed channel box never binds on an arrow key ----------------------------------------------------------
 
 
-def binds(screen: Screen) -> list[tuple[Any, ...]]:
+def binds(screen: BenchScreen) -> list[tuple[Any, ...]]:
     return [c for c in screen.live.calls if c[0] == "bind"]
 
 
@@ -712,7 +713,7 @@ def test_esc_during_a_walk_of_the_focused_channel_stops_it(bench_screen: Make) -
     assert len(screen.live.called("stop")) == stops
 
 
-def _texts_of(screen: Screen, role: str) -> tuple[str, str]:
+def _texts_of(screen: BenchScreen, role: str) -> tuple[str, str]:
     card = screen.card(role)
     limit = screen.limits(role)[2]
     set_to = card.named_below("setField")
@@ -786,7 +787,7 @@ def test_the_readings_and_the_set_to_row_never_elide_at_the_default_width(
 MIN_WIDTH = 960  # Theme.windowMinWidth
 
 
-def language(screen: Screen, code: str) -> None:
+def language(screen: BenchScreen, code: str) -> None:
     screen.find("languageSwitch").activated.emit(code)
     until(lambda: screen.shown.bridges.language.language == code, what=code)
     screen.shown.settle()
@@ -855,7 +856,7 @@ class Strip(NamedTuple):
     entries: list[Entry]
 
 
-def entry_boxes(screen: Screen) -> Strip:
+def entry_boxes(screen: BenchScreen) -> Strip:
     """The container of the entries and the entries shown in it, left to right."""
     box = screen.one("statusEntries").item()
     shown = []

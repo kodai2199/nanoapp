@@ -8,13 +8,13 @@ from dataclasses import replace
 from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
-from tests.bench_screen_support import Make, Screen, ready
+from tests.harness.bench import BenchScreen, Make, ready
 from tests.bridges_support import until
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
-def cards(screen: Screen) -> int:
+def cards(screen: BenchScreen) -> int:
     return len(screen.items("channelCard"))
 
 

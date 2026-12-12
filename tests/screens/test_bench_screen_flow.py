@@ -18,7 +18,7 @@ from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 from tests.bridges_support import gone, worker_token  # noqa: F401
 from tests.conftest import ShownApp
-from tests.item_walk import Handle, Missing, ancestors, items_named, position, walk
+from tests.harness.items import ancestors, Handle, items_named, Missing, position, walk
 
 pytest_plugins = ("tests.bridges_support",)
 

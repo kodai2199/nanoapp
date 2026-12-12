@@ -8,9 +8,9 @@ from dataclasses import replace
 from typing import Any
 
 from tools.fakes import bench as fake
-from tests.bench_screen_support import Make, ready
+from tests.harness.bench import Make, ready
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 
 def texts(screen: Any, name: str) -> list[str]:

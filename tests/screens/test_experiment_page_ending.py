@@ -11,13 +11,13 @@ import pytest
 
 from tools.fakes import run as run_fake
 from nanoapp_core.errors import Blocker
-from tests.experiment_page_support import PageScreen, open_run
-from tests.experiments_screen_support import Make
+from tests.harness.page import open_run, PageScreen
+from tests.harness.experiments import Make
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 

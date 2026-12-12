@@ -10,7 +10,7 @@ from nanoapp_core.live.views import KeptChannel
 from PySide6.QtCore import Qt
 
 from tests.bridges_support import until
-from tests.experiments_screen_support import ExperimentsScreen, Make
+from tests.harness.experiments import ExperimentsScreen, Make
 from tests.screens.test_leaving_screen import (
     at_the_projects,
     closed,
@@ -25,7 +25,7 @@ from tests.screens.test_leaving_screen import (
     way_window,
 )
 
-pytest_plugins = ("tests.bridges_support", "tests.experiments_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.experiments")
 
 
 def kept_screen(make: Make) -> ExperimentsScreen:

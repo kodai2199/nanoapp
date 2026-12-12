@@ -10,15 +10,15 @@ from typing import Any
 import pytest
 
 from nanoapp.bridges.analyses import NOT_FIT
-from tests.item_walk import items_named
-from tests.runs_screen_support import Make
+from tests.harness.items import items_named
+from tests.harness.runs import Make
 from tests.screens.test_analyse_form_language import open_use_form
 from tests.screens.test_runs_analysis_parameters import card, read_two
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.runs_screen_support",
+    "tests.harness.bench",
+    "tests.harness.runs",
     "tests.runs_support",
 )
 

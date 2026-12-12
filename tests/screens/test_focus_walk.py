@@ -14,7 +14,7 @@ import pytest
 from nanoapp_core.datafolder import DataFolder
 from tests.bridges_support import settle
 from tests.conftest import ShownApp
-from tests.item_walk import within
+from tests.harness.items import within
 from tests.screens.test_screens import (
     Start,
     keys,
@@ -25,7 +25,7 @@ from tests.screens.test_screens import (
     wait_project,
 )
 
-pytest_plugins = ("tests.bridges_support", "tests.bench_screen_support")
+pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
 OVERLAYS = (
     "newUserDialog",

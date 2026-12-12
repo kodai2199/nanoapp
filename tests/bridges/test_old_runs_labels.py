@@ -12,7 +12,7 @@ import pytest
 from nanoapp.bridges.compare import Compare
 from nanoapp.bridges.labels import column_labels, manifest_labels
 from tests.bridges_support import until
-from tests.compare_support import compare_run
+from tests.harness.compare import compare_run
 from tests.runs_support import Rig, record_of, rig  # noqa: F401 (fixture)
 
 pytest_plugins = ("tests.bridges_support",)

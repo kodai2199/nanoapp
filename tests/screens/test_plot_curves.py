@@ -12,14 +12,14 @@ from PySide6.QtCore import QPointF, Qt
 from tools.fakes import run as run_fake
 from nanoapp.plot import MAX_CURVES, CurvesFeed
 from tests.bridges_support import until
-from tests.experiment_page_support import open_run
-from tests.item_walk import walk
+from tests.harness.page import open_run
+from tests.harness.items import walk
 from tests.screens.test_controls_frame import child_named
 
 pytest_plugins = (
     "tests.bridges_support",
-    "tests.bench_screen_support",
-    "tests.experiments_screen_support",
+    "tests.harness.bench",
+    "tests.harness.experiments",
 )
 
 PLOT = """

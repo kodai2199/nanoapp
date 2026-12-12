@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from nanoapp_core.experiments import Offer, check_parameters
-from tests.entry_support import experiment_entry
+from tests.harness.entries import experiment_entry
 from nanoapp_core.errors import Blocker, RunRefused
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue

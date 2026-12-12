@@ -14,6 +14,7 @@ Item {
 
     required property bool all
     required property real listWidth
+    readonly property alias heads: heads
     readonly property bool parametersFit: probe.parametersFit
     readonly property real endingNeed: probe.endingNeed
     readonly property real endingSingle: probe.endingSingle
@@ -89,6 +90,7 @@ Item {
     }
 
     RowLayout {
+        id: heads
         objectName: "runsColumns"
         anchors.fill: parent
     spacing: probe.columnGap

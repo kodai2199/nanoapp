@@ -4,7 +4,6 @@ no instrument call follows the end, a kept channel names its list item, one file
 
 import base64
 import hashlib
-import importlib.util
 from pathlib import Path
 
 import pytest
@@ -17,19 +16,9 @@ from nanoapp_core.errors import Refused
 from nanoapp_sdk.transport.protocol import RemoteError
 from nanoapp_sdk.declare.params import file_name_problem
 
-HERE = Path(__file__).resolve().parent
+from core_support.roles import REAL_PLUGINS, TEST_PLUGINS, compose
 
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-rigs = _load("fix4_roles_rig", HERE / "roles_rig.py")
-rig_for = rigs.rig_for
-FOLDERS = (rigs.TEST_PLUGINS, rigs.REAL_PLUGINS)
+FOLDERS = (TEST_PLUGINS, REAL_PLUGINS)
 SWEEP = "lockin-sweep:lockin_sweep:lockin_sweep"
 PULSES = "pulses:pulses:pulses"
 LIM = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 0.0}
@@ -72,7 +61,7 @@ def _file(name, data=b"0.0\n1.0\n"):
 
 def _pulses_rig(rig_for):
     smu = bench.Instrument("sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0)
-    built = rigs.compose(
+    built = compose(
         {"sim": smu},
         {
             "gate": bench.ProjectRole("sim:a", LIM),
@@ -139,7 +128,7 @@ def _ghost_rig(rig_for):
             )
         ),
     }
-    return rig_for(rigs.compose({"lockin1": instrument}, roles), FOLDERS)
+    return rig_for(compose({"lockin1": instrument}, roles), FOLDERS)
 
 
 def test_a_pick_of_a_missing_list_item_is_a_problem_on_its_field(rig_for):
@@ -168,7 +157,7 @@ def test_a_kept_channel_no_role_uses_names_its_list_item(rig_for):
             )
         ),
     }
-    rig = rig_for(rigs.compose({"lockin1": instrument}, roles), FOLDERS)
+    rig = rig_for(compose({"lockin1": instrument}, roles), FOLDERS)
     with pytest.raises(Refused) as caught:
         rig.runner._take_over({}, {"lockin1:aux2": (0.5, "V")})
     assert caught.value.kept == ("sources[1]", "lockin1:aux2", 0.5, "V")

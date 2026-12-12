@@ -9,9 +9,7 @@ but itself. No mutex guards the record.
 
 from __future__ import annotations
 
-import importlib.util
 import threading
-from pathlib import Path
 
 import pytest
 
@@ -24,18 +22,9 @@ from nanoapp_core.runner import Runner, RunSettings
 from nanoapp_core.runstate import BodyEnded, MadeSafe, Reached, RecordClosed
 from nanoapp_core.runstate import StartOver, StartRequested
 
-HERE = Path(__file__).resolve().parent
+from core_support.roles import TEST_PLUGINS, compose
+
 WAIT = 20.0
-
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-rigs = _load("lanes_roles_rig", HERE / "roles_rig.py")
 
 
 # -- the lane itself --------------------------------------------------------------------
@@ -100,8 +89,8 @@ class Lanes:
         self.delivered = threading.Condition()
         self.listener = on_event
         self.runner = Runner(
-            [HERE / "plugins"],
-            rigs.compose({}, {}),
+            [TEST_PLUGINS],
+            compose({}, {}),
             on_event=self._on_event,
             settings=RunSettings(),
         )

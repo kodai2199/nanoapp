@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QMetaObject
+from PySide6.QtCore import QMetaObject, Qt
 
 from nanoapp.bridges.run import check as check_module
 from tests.bridges_support import until
@@ -187,3 +187,48 @@ def test_the_window_settling_again_never_moves_the_focus_to_a_field(
     for _ in range(50):
         settle()
         assert where(page) == "startButton"
+
+
+def settle_late(page: PageScreen) -> None:
+    """The window's own `settle` net arrives late, after the page set its focus."""
+    shown = page.screen.shown
+    QMetaObject.invokeMethod(shown.window, "focusMain")
+    shown.settle()
+
+
+def test_a_late_window_focus_during_a_run_never_lands_in_a_parameter(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "running")
+    focus(page, "stopButton")
+    values = dict(page.run.values)
+    settle_late(page)
+    assert where(page) == "stopButton"
+    go(page, "done")
+    until(lambda: page.run.canStart, what="Start possible")
+    page.screen.shown.settle()
+    assert where(page) == "startButton"
+    assert "parameterInput" not in page.screen.shown.focus_names()
+    page.screen.shown.key(Qt.Key.Key_3)
+    until(lambda: page.screen.shown.bridges.shell.section == "runs", what="Runs")
+    assert dict(page.run.values) == values
+
+
+def test_a_late_window_focus_in_the_queue_gap_never_lands_in_a_parameter(
+    experiments_screen: Make,
+) -> None:
+    page = open_run(experiments_screen, "queue")
+    focus(page, "stopButton")
+    values = dict(page.run.values)
+    go(page, "done")
+    settle_late(page)
+    assert where(page) == PARK
+    go(page, "running")
+    assert where(page) == "stopButton"
+    settle_late(page)
+    assert where(page) == "stopButton"
+    go(page, "done")
+    assert "parameterInput" not in page.screen.shown.focus_names()
+    page.screen.shown.key(Qt.Key.Key_3)
+    until(lambda: page.screen.shown.bridges.shell.section == "runs", what="Runs")
+    assert dict(page.run.values) == values

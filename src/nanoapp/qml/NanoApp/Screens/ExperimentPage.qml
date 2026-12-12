@@ -98,7 +98,14 @@ FocusScope {
 
     // The first thing to type in; Start never takes the focus first (a held Enter must not start a run).
     function focusMain(reason) {
-        if (root.focusPending && !root.going) {
+        // While a run goes, or the queue holds the form between two runs, no field takes
+        // focus: a late window settle must not let a key meant for navigation edit a parameter.
+        if (root.going) {
+            header.stopButton.forceActiveFocus(reason ?? Qt.TabFocusReason)
+            return true
+        }
+        if (root.focusPending || (Queue.on && !header.startButton.visible)) {
+            root.focusPending = true
             root.settleAfterRun()
             return true
         }

@@ -42,6 +42,9 @@ def _collect_between_tests() -> Iterator[None]:
         yield
     finally:
         gc.collect()
+        # What lives on now (modules, the engine, session fixtures) leaves the next collection's walk:
+        # without this each one crawled the whole heap, about 0.3 s a test late in a worker.
+        gc.freeze()
         if was:
             gc.enable()
 

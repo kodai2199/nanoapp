@@ -1,8 +1,7 @@
 """Every screen's keys and the hints that tell them come from one `AppActions` list (M8.0.1, stage I2).
 
-The rule, on the real window: each screen's kit declares nothing wrong (`problems` is empty), the
-status line says what the kit of the screen in hand says, and no key of the kit is in no hint
-(`problems`). The existing keyboard tests prove the keys do what they say."""
+The rule, on the real window: the status line says what the kit of the screen in hand says. The
+existing keyboard tests prove the keys do what they say."""
 
 from __future__ import annotations
 
@@ -29,7 +28,6 @@ KITS = {
 
 def check(screen: ExperimentsScreen, kit_name: str) -> list[dict[str, Any]]:
     kit = screen.find(kit_name)
-    assert kit.property("problems").toVariant() == []
     told = screen.find("statusLine").property("hints").toVariant()
     assert told == kit.property("hints").toVariant()
     assert told, f"{kit_name} tells nothing"

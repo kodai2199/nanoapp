@@ -23,7 +23,7 @@ ColumnLayout {
     // how many columns of the card's grid it takes (a file field takes the row)
     property int span: 1
     readonly property alias label: labelLine
-    readonly property alias value: valueLabel
+    readonly property alias valueLine: valueLabel
     readonly property alias unit: unitLine
     readonly property alias help: helpLine
     readonly property alias errorLine: errorLine

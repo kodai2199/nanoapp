@@ -41,7 +41,20 @@ Control {
     }
 
     implicitHeight: stacked ? model.length * Theme.segmentedHeight + padding * 2 : Theme.segmentedHeight
-    implicitWidth: model.length * Theme.controlHeight * 2
+    // A segment; `wanted` is what it asks of its share of the width (set by its delegate).
+    component Segment: Item {
+        property real wanted: 0
+    }
+
+    // Segments share the width equally: each gets what the widest label wants, never less than the
+    // usual width, so a long label (Italian "Lascia acceso") is not cut when the row has room.
+    readonly property real segmentWidth: {
+        let widest = Theme.controlHeight * 2
+        for (let i = 0; i < segments.count; i++)
+            widest = Math.max(widest, (segments.itemAt(i) as Segment)?.wanted ?? 0)
+        return widest
+    }
+    implicitWidth: model.length * segmentWidth
     padding: Theme.focusWidth
     focusPolicy: Qt.StrongFocus
     Accessible.role: Accessible.Grouping
@@ -69,9 +82,10 @@ Control {
         rowSpacing: 0
 
         Repeater {
+            id: segments
             model: root.model
 
-            Item {
+            Segment {
                 id: segment
 
                 required property int index
@@ -79,6 +93,8 @@ Control {
                 readonly property bool on: root.currentIndex === index
                 readonly property string icon: modelData.iconName ?? ""
                 readonly property bool available: modelData.enabled ?? true
+                // Its label and key caps, with room each side.
+                wanted: (icon !== "" ? Theme.iconSmall : segmentLabel.implicitWidth + ((modelData.keys ?? []).length > 0 ? Theme.space2 + keyCaps.implicitWidth : 0)) + Theme.space3 * 2
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -110,6 +126,7 @@ Control {
                     anchors.centerIn: parent
                     spacing: Theme.space2
                     AppLabel {
+                        id: segmentLabel
                         width: Math.min(implicitWidth, segment.width - Theme.space2 - keyCaps.width)
                         horizontalAlignment: Text.AlignHCenter
                         text: segment.modelData.text

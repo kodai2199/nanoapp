@@ -77,6 +77,11 @@ ALLOWED: list[Allowed] = [
         "the uv workspace and pytest-xdist's `--dist loadgroup`: tools' words",
     ),
     Allowed(
+        r"^specs/m8_0_2_reimagine\.html$",
+        r"test_workspace",
+        "the name of a test file the milestone drops: a file name, not a word people read",
+    ),
+    Allowed(
         r"^guide/(en|it)/write/",
         r"dependency-groups|`dev` group|gruppo `dev`",
         "uv's dependency groups (`[dependency-groups]`, the `dev` group): a tool's word",

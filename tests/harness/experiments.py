@@ -31,7 +31,7 @@ from nanoapp_core.datafolder import DataFolder
 from tests.harness.bench import BenchScreen, enter, make_context
 from tests.bridges_support import FakeFactory, FakeLive, until
 from tests.conftest import ShownApp
-from tests.harness.items import Handle, items_named
+from tests.harness.items import Handle
 from tests.runs_support import quick_run
 
 pytest_plugins = ("tests.bridges_support",)
@@ -114,13 +114,21 @@ class ExperimentsScreen(BenchScreen):
             control.scene = self.seams.scene
 
     def card(self, index: int) -> Handle:
-        return Handle.named(self.root, "experimentCard", index)
+        """The `index`-th card of the grid (a delegate of its repeater)."""
+        return self.handle("grid.cards").at(index)
 
     def cards(self) -> int:
-        return len(self.items("experimentCard"))
+        """How many cards the list shows now (none while another page covers it)."""
+        grid = self.handle("grid")
+        return grid.count() if grid.shown() else 0
+
+    def card_texts(self, part: str, prop: str = "text") -> list[str]:
+        """What `part` of each card says, card by card (a card where it is hidden has none)."""
+        found = [self.card(i).part(part) for i in range(self.cards())]
+        return [str(h.property(prop)) for h in found if h.shown()]
 
     def texts(self, name: str, prop: str = "text") -> list[str]:
-        """What the `name` items say, card by card (top to bottom, left to right)."""
+        """What the visible items called `name` say (the page's lines, by name)."""
         return [str(h.property(prop)) for h in self.items(name)]
 
     def readings(self) -> list[str]:
@@ -131,34 +139,41 @@ class ExperimentsScreen(BenchScreen):
         ]
 
     def part(self, index: int, name: str) -> Handle:
-        """The item called `name` inside card `index`."""
-        return self.card(index).named_below(name)
+        """The part `name` (a declared property: `nameLabel`, `actionButton`...) of card `index`."""
+        return self.card(index).part(name)
 
     def says(self, index: int, name: str) -> str:
-        return str(self.part(index, name).property("text"))
+        """What part `name` of card `index` says; the part must be shown."""
+        found = self.part(index, name)
+        assert found.shown(), f"{name!r} of card {index} is not shown"
+        return str(found.property("text"))
 
     def status(self, index: int) -> str:
         """The one status line of card `index`."""
-        return self.says(index, "experimentStatus")
+        return self.says(index, "statusLine")
 
     def action(self, index: int) -> str:
         """The text of the way out on card `index` ("" when it has none)."""
-        found = items_named(self.card(index).item(), "experimentAction")
-        return str(found[0].property("text")) if found else ""
+        found = self.part(index, "actionButton")
+        return str(found.property("text")) if found.shown() else ""
+
+    def folder_links(self) -> list[Handle]:
+        """The plugin folder links shown under the cards, left to right."""
+        return [h for h in self.handle("folderLinks").all() if h.shown()]
 
     def current(self) -> int:
-        return int(self.one("experimentGrid").property("currentIndex"))
+        return int(self.visible("grid").property("currentIndex"))
 
     def main_text(self) -> str:
-        return str(self.one("mainButton").property("text"))
+        return str(self.visible("mainButton").property("text"))
 
     def to_list(self) -> None:
         """Take the focus into the list the way a person does: Tab from the side bar."""
-        self.find("experimentGrid").forceActiveFocus()
+        self.handle("grid").forceActiveFocus()
         self.settle()
 
     def columns(self) -> int:
-        return int(self.one("experimentGrid").property("columns"))
+        return int(self.visible("grid").property("columns"))
 
     def click(self, handle: Handle) -> None:
         """A left click on the item, found afresh for the press and for the release."""

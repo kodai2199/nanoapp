@@ -23,6 +23,7 @@ Item {
     property alias detail: detailSlot.data
     // Beside the title: a tag with the state.
     property alias beside: besideSlot.data
+    readonly property alias subtitleHead: subtitleLabel
     // The crumb that goes somewhere (-1: none): focusable, Enter and click send `crumbClicked`; `linkName` is
     // its objectName and `linkItem` the item itself.
     property int linkedCrumb: -1

@@ -229,6 +229,7 @@ def _release_bridges(bridges: Any) -> None:
     if bridges.notifier is not None:
         bridges.notifier.release()
     bridges.shell.gate = None
+    bridges.settings.release()
     bridges.settings.report = None
     bridges.language.engine = None
 

@@ -1,7 +1,6 @@
-from dataclasses import replace
-
 """The GUI loop stays responsive (M5 F4): measured on the loop itself, never a fixed wait."""
 
+from dataclasses import replace
 import threading
 import time
 from collections.abc import Callable

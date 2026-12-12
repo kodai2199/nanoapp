@@ -1,7 +1,6 @@
-from dataclasses import replace
-
 """The bench bridge on the real live bench: the simulated source meter and the file source meter."""
 
+from dataclasses import replace
 import threading
 import time
 from pathlib import Path

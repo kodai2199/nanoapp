@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from nanoapp.bridges import settings as settings_module
 from nanoapp.bridges.context import AppContext
-from nanoapp_core.settings import load_settings
+from nanoapp_core.settings import AppSettings, read_settings
 
 from tests.bridges_support import Set, collect, make_project
 
@@ -44,7 +44,7 @@ def test_a_good_folder_switches_everything(bridges: Set, tmp_path: Path) -> None
     assert bridges.shell.user == "" and bridges.shell.project == ""
     assert [u["folder"] for u in bridges.users.users] == ["found"]
     assert bridges.projects.projects == []
-    saved = load_settings(bridges.context.folders.settings)
+    saved = read_settings(AppSettings, bridges.context.folders.settings)[0]
     assert saved.data_folder == target
     assert AppContext.load(bridges.context.folders).data_folder.path == target
 
@@ -58,7 +58,10 @@ def test_a_changed_data_folder_clears_the_last_user(
     (other / "Anna").mkdir(parents=True)
     assert bridges.settings.setDataFolder(str(other))
     assert bridges.context.settings.last_user is None
-    assert load_settings(bridges.context.folders.settings).last_user is None
+    assert (
+        read_settings(AppSettings, bridges.context.folders.settings)[0].last_user
+        is None
+    )
     assert [u["last"] for u in bridges.users.users] == [False]
 
 
@@ -80,11 +83,14 @@ def test_the_same_folder_changes_nothing(bridges: Set) -> None:
 
 def test_the_same_folder_still_saves_the_settings(bridges: Set) -> None:
     bridges.settings.setDataFolder(bridges.settings.dataFolder)
-    assert load_settings(bridges.context.folders.settings).data_folder == Path(
-        bridges.settings.dataFolder
-    )
+    assert read_settings(AppSettings, bridges.context.folders.settings)[
+        0
+    ].data_folder == Path(bridges.settings.dataFolder)
     assert bridges.settings.resetDataFolder()  # same folder, stored as the default
-    assert load_settings(bridges.context.folders.settings).data_folder is None
+    assert (
+        read_settings(AppSettings, bridges.context.folders.settings)[0].data_folder
+        is None
+    )
 
 
 def test_a_relative_path_is_invalid(bridges: Set, tmp_path: Path) -> None:
@@ -149,7 +155,10 @@ def test_reset_goes_back_to_the_default(bridges: Set, tmp_path: Path) -> None:
     assert bridges.settings.dataFolder == str(bridges.context.folders.data)
     assert bridges.shell.user == ""
     assert bridges.context.settings.data_folder is None
-    assert load_settings(bridges.context.folders.settings).data_folder is None
+    assert (
+        read_settings(AppSettings, bridges.context.folders.settings)[0].data_folder
+        is None
+    )
     assert bridges.context.folders.data.is_dir()
 
 
@@ -283,11 +292,21 @@ def test_queue_notifications_are_on_by_default_and_the_switch_is_saved(
     assert told == []
     bridges.settings.setQueueNotifications(False)
     assert bridges.settings.queueNotifications is False and told == [1]
-    assert load_settings(bridges.context.folders.settings).queue_notifications is False
+    assert (
+        read_settings(AppSettings, bridges.context.folders.settings)[
+            0
+        ].queue_notifications
+        is False
+    )
     again = AppContext.load(bridges.context.folders)
     assert again.settings.queue_notifications is False
     bridges.settings.setQueueNotifications(True)
-    assert load_settings(bridges.context.folders.settings).queue_notifications is True
+    assert (
+        read_settings(AppSettings, bridges.context.folders.settings)[
+            0
+        ].queue_notifications
+        is True
+    )
 
 
 def test_a_queue_notifications_switch_that_cannot_be_saved_changes_nothing(
@@ -296,7 +315,7 @@ def test_a_queue_notifications_switch_that_cannot_be_saved_changes_nothing(
     def refuse(folder: Path, settings: object) -> None:
         raise OSError("disk full")
 
-    monkeypatch.setattr(settings_module, "save_settings", refuse)
+    monkeypatch.setattr(settings_module, "write_settings", refuse)
     failures = collect(bridges.settings)
     bridges.settings.setQueueNotifications(False)
     assert bridges.settings.queueNotifications is True
@@ -309,7 +328,10 @@ def test_the_intro_is_unseen_until_marked_and_the_mark_is_saved(bridges: Set) ->
     bridges.settings.introSeenChanged.connect(lambda: told.append(1))
     bridges.settings.markIntroSeen()
     assert bridges.settings.introSeen is True and told == [1]
-    assert load_settings(bridges.context.folders.settings).intro_seen is True
+    assert (
+        read_settings(AppSettings, bridges.context.folders.settings)[0].intro_seen
+        is True
+    )
     assert AppContext.load(bridges.context.folders).settings.intro_seen is True
     bridges.settings.markIntroSeen()  # already seen: nothing told
     assert told == [1]
@@ -321,7 +343,7 @@ def test_an_intro_mark_that_cannot_be_saved_changes_nothing(
     def refuse(folder: Path, settings: object) -> None:
         raise OSError("disk full")
 
-    monkeypatch.setattr(settings_module, "save_settings", refuse)
+    monkeypatch.setattr(settings_module, "write_settings", refuse)
     failures = collect(bridges.settings)
     told: list[int] = []
     bridges.settings.introSeenChanged.connect(lambda: told.append(1))

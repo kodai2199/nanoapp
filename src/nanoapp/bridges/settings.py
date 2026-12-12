@@ -14,7 +14,7 @@ from PySide6.QtGui import QDesktopServices
 
 from nanoapp_core.settings import write_settings
 from nanoapp.bridges.base import Bridge, action, reason, refusal, refuse
-from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.context import AppContext, no_writer
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import Users
 
@@ -79,7 +79,6 @@ class Settings(Bridge):
         ("app", "simulated"): ("showSimulatedChanged",),
         ("app", "queue_notifications"): ("queueNotificationsChanged",),
         ("app", "intro_seen"): ("introSeenChanged",),
-        ("user", "export_after_run"): ("exportCsvChanged", "exportPngChanged"),
     }
 
     def __init__(
@@ -94,10 +93,15 @@ class Settings(Bridge):
         self._users = users
         self._problem = folder_problem(context.data_folder.path)
         shell.userChanged.connect(self._exports_moved)
+        self._exports_shown = self._exports()
         self.changed.connect(self._follow)
         context.write_setting = self.write
         # Where a refusal the Bench can show goes: (action, code, detail); the Bench sets it.
         self.report: Callable[[str, str, str], None] | None = None
+
+    def release(self) -> None:
+        """Cut the context's hold on this bridge (the app closing)."""
+        self._context.write_setting = no_writer
 
     def _get_data_folder(self) -> str:
         return str(self._context.data_folder.path)
@@ -178,12 +182,22 @@ class Settings(Bridge):
         self.write(scope, name, value)
 
     def _follow(self, scope: str, name: str) -> None:
+        if (scope, name) == ("user", "export_after_run"):
+            self._exports_moved()
+            return
         for signal in self._FOLLOWERS.get((scope, name), ()):
             getattr(self, signal).emit()
 
     def _exports_moved(self) -> None:
-        self.exportCsvChanged.emit()
-        self.exportPngChanged.emit()
+        """Tell each export switch that changed, and only those."""
+        now = self._exports()
+        for kind, signal in (
+            ("csv", self.exportCsvChanged),
+            ("png", self.exportPngChanged),
+        ):
+            if (kind in now) != (kind in self._exports_shown):
+                signal.emit()
+        self._exports_shown = now
 
     exportCsv = Property(
         bool,

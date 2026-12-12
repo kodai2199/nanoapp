@@ -1,7 +1,6 @@
-from dataclasses import replace
-
 """A data folder that cannot be used, and a damaged settings file, are said at once (M4 spec, F6)."""
 
+from dataclasses import replace
 import os
 import sys
 from pathlib import Path
@@ -11,9 +10,10 @@ from nanoapp.bridges.context import AppContext
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.store import DAMAGED_SUFFIX
 from nanoapp_core.settings import (
+    APP_FORMAT,
     SETTINGS_FILE,
     AppSettings,
-    load_settings,
+    read_settings,
 )
 
 from tests.bridges_support import Set
@@ -126,7 +126,7 @@ def test_a_damaged_file_is_set_aside_at_start_and_the_copy_is_reported(
     # The first save replaces the damaged file; the copy stays as it was.
     bridges.users.create("Anna")
     bridges.shell.chooseUser("Anna")
-    assert load_settings(folders.settings).last_user == "Anna"
+    assert read_settings(AppSettings, folders.settings)[0].last_user == "Anna"
     assert kept.read_bytes() == b'{"data_folder": "/lab"'
 
 
@@ -136,7 +136,7 @@ def test_a_good_or_missing_file_reports_nothing(make_set, tmp_path: Path) -> Non
     assert not folders.settings.exists()  # looking made nothing
     folders.settings.mkdir()
     (folders.settings / SETTINGS_FILE).write_text(
-        '{"window": "wide"}', encoding="utf-8"
+        f'{{"format": {APP_FORMAT}, "window": "wide"}}', encoding="utf-8"
     )
     context = AppContext.load(folders)
     assert context.settings_problem == ""

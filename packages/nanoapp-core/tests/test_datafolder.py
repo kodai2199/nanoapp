@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import shutil
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -725,3 +726,13 @@ def test_a_run_summary_names_the_experiment_entry_of_its_record(
     by_folder = {s.folder.name: s for s in datafolder.runs(user.folder)}
     assert by_folder["a"].entry == "tc:tc:curve"
     assert by_folder["b"].entry == ""
+
+
+def test_save_settings_does_not_bring_back_a_removed_user(
+    datafolder: DataFolder,
+) -> None:
+    user = datafolder.create_user("Giulio")
+    shutil.rmtree(user.folder)
+    with pytest.raises(OSError):
+        datafolder.save_settings(user, UserSettings(name="Giulio", theme="dark"))
+    assert not user.folder.exists()

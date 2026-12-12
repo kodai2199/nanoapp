@@ -4,7 +4,6 @@ call is a recorder, the clicked handler is called directly."""
 
 from __future__ import annotations
 
-from dataclasses import replace
 import logging
 from types import SimpleNamespace
 from typing import Any
@@ -48,10 +47,10 @@ def test_nothing_when_the_app_is_active(rig: Rig) -> None:
 
 
 def test_nothing_when_the_switch_is_off(rig: Rig) -> None:
-    rig.settings = replace(rig.settings, queue_notifications=False)
+    rig.settings.queue_notifications = False
     rig.notifier.send("Queue held", "x")
     assert rig.sent == []
-    rig.settings = replace(rig.settings, queue_notifications=True  # read at each call)
+    rig.settings.queue_notifications = True  # read at each call
     rig.notifier.send("Queue held", "x")
     assert len(rig.sent) == 1
 

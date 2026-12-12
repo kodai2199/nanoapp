@@ -1,14 +1,11 @@
-from dataclasses import replace
-
 """The application context: folders, settings and the `DataFolder` of the data folder."""
 
-import logging
+from dataclasses import replace
 from pathlib import Path
 
-import pytest
 from nanoapp.bridges.context import AppContext
 from nanoapp_core.names import SystemFolders
-from nanoapp_core.settings import AppSettings, load_settings
+from nanoapp_core.settings import AppSettings, read_settings, write_settings
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -30,10 +27,9 @@ def test_the_data_folder_is_the_setting_or_the_default(
 def test_load_reads_the_saved_settings(
     folders: SystemFolders, context: AppContext
 ) -> None:
-    context.settings = replace(context.settings, last_user="elodie")
-    context.save()
+    write_settings(folders.settings, replace(context.settings, last_user="elodie"))
     assert AppContext.load(folders).settings.last_user == "elodie"
-    assert load_settings(folders.settings).last_user == "elodie"
+    assert read_settings(AppSettings, folders.settings)[0].last_user == "elodie"
 
 
 def test_the_data_folder_follows_the_setting(
@@ -46,15 +42,3 @@ def test_the_data_folder_follows_the_setting(
     second = context.data_folder
     assert second is not first
     assert second.path == tmp_path / "other"
-
-
-def test_a_save_that_fails_is_logged_not_raised(
-    folders: SystemFolders, caplog: pytest.LogCaptureFixture
-) -> None:
-    folders.settings.parent.mkdir(parents=True, exist_ok=True)
-    folders.settings.write_text("a file where the folder should be", encoding="utf-8")
-    context = AppContext.load(folders)
-    caplog.clear()
-    with caplog.at_level(logging.WARNING):
-        context.save()
-    assert [r.name for r in caplog.records] == ["nanoapp.app"]

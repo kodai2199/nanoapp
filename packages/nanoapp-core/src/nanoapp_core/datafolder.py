@@ -305,7 +305,12 @@ class DataFolder:
         return self._load(user.folder)
 
     def save_settings(self, user: User, settings: UserSettings) -> User:
-        """Write ``settings`` into the user's folder and return the user with them."""
+        """Write ``settings`` into the user's folder and return the user with them.
+
+        OSError when the folder is gone: a user removed behind our back is not brought back.
+        """
+        if not user.folder.is_dir():
+            raise FileNotFoundError(f"{user.folder}: the user's folder is gone")
         write_settings(user.folder, settings)
         return User(user.folder, settings)
 

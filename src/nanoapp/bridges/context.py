@@ -38,7 +38,7 @@ class AnyFolder:
         return 1
 
 
-def _no_writer(scope: str, name: str, value: object) -> None:
+def no_writer(scope: str, name: str, value: object) -> None:
     """The default `AppContext.write_setting`: no Settings bridge to ask."""
     raise RuntimeError("no Settings bridge to write the setting")
 
@@ -74,7 +74,7 @@ class AppContext:
     language: str = field(default="en", init=False)
     # How a setting is written: the Settings bridge sets it, and it is the one writer (others ask).
     write_setting: Callable[[str, str, object], None] = field(
-        default=_no_writer, init=False, repr=False
+        default=no_writer, init=False, repr=False
     )
     _data_folder: DataFolder | None = field(default=None, init=False, repr=False)
 

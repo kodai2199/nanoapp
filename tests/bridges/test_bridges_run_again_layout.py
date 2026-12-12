@@ -130,10 +130,10 @@ def test_the_result_lists_the_kept_channels_the_ending_brought_to_zero(
         experiment=REF,
         started=100.0,
         safe=True,
-        kept_zeroed=("gate",),
+        keep_zeroed=("gate",),
     )
     until(lambda: run_set.run.result.get("state") == "failed", what="the result")
-    assert run_set.run.result["keptZeroed"] == ["gate"]
+    assert run_set.run.result["keepZeroed"] == ["gate"]
 
 
 def test_a_run_that_left_nothing_kept_has_an_empty_list(run_set: RunSet) -> None:
@@ -263,7 +263,7 @@ def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
                 "points": "21",
             },
             "atEnd": "keep",
-            "endingDefault": "zero",
+            "atEndDefault": "zero",
         }
     ]
     assert run_set.run.picks["lockin"][0]["channel"] == "sr830:ref"

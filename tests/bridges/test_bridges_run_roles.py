@@ -84,10 +84,10 @@ def test_the_experiment_gives_roles_with_their_settings_and_offered_channels(
         "Lock-in",
     )
     assert (lockin["shape"], lockin["min"], lockin["max"]) == ("one", 1, 1)
-    assert lockin["endings"] == ["keep"]  # the role allows both, the kind only keeps
+    assert lockin["atEnds"] == ["keep"]  # the role allows both, the kind only keeps
     assert (sources["shape"], sources["min"], sources["max"]) == ("list", 0, 6)
     assert sources["label"] == "Sources" and sources["kindLabel"] == "DC source"
-    assert sources["endings"] == ["zero", "keep"]
+    assert sources["atEnds"] == ["zero", "keep"]
     assert (meter["shape"], meter["min"], meter["max"]) == ("optional", 0, 1)
     assert [o["channel"] for o in sources["offered"]] == ["smu1:a", "sr830:aux1"]
     assert sources["offered"][1]["instrument"] == "sr830"
@@ -162,24 +162,24 @@ def test_the_first_picks_follow_the_shape_of_each_role(run_set: RunSet) -> None:
     picks = run_set.run.picks
     defaults = {"use": "fixed", "value": "0", "start": "0", "stop": "1", "points": "11"}
     assert picks["lockin"] == [
-        {"channel": "sr830:ref", "settings": {}, "atEnd": None, "endingDefault": "keep"}
+        {"channel": "sr830:ref", "settings": {}, "atEnd": None, "atEndDefault": "keep"}
     ]
     assert picks["sources"] == [
         {
             "channel": "smu1:a",
             "settings": defaults,
             "atEnd": None,
-            "endingDefault": "zero",
+            "atEndDefault": "zero",
         },
         {
             "channel": "sr830:aux1",
             "settings": defaults,
             "atEnd": None,
-            "endingDefault": "zero",
+            "atEndDefault": "zero",
         },
     ]
     assert picks["meter"] == [
-        {"channel": "dmm:v", "settings": {}, "atEnd": None, "endingDefault": "keep"}
+        {"channel": "dmm:v", "settings": {}, "atEnd": None, "atEndDefault": "keep"}
     ]
 
 
@@ -202,7 +202,7 @@ def test_the_start_sends_the_picks_in_the_request(run_set: RunSet) -> None:
     until(lambda: control.called("start"), what="the start")
     (request,) = requests(control, "start")
     assert request.roles == {
-        "lockin": Pick("sr830:ref", {}, None),  # the core chooses the ending
+        "lockin": Pick("sr830:ref", {}, None),  # the core chooses the at_end
         "sources": (
             Pick("smu1:a", {"use": "fixed", "value": 0.0}, None),
             Pick("sr830:aux1", {"use": "fixed", "value": 0.0}, None),
@@ -252,8 +252,8 @@ def test_a_slot_that_cannot_do_it_says_why_and_changes_nothing(run_set: RunSet) 
     run.movePick("sources", 0, 9)
     run.setPickChannel("lockin", 0, "")  # only an optional role can be left out
     run.setPickSetting("sources", 0, "nope", "1")
-    run.setPickEnding("lockin", 0, "zero")  # the lock-in only keeps
-    run.setPickEnding("sources", 0, "sideways")
+    run.setPickAtEnd("lockin", 0, "zero")  # the lock-in only keeps
+    run.setPickAtEnd("sources", 0, "sideways")
     assert [(a, c) for a, c, _ in seen] == [
         ("addPick", "not-on-bench"),
         ("addPick", "full"),
@@ -262,8 +262,8 @@ def test_a_slot_that_cannot_do_it_says_why_and_changes_nothing(run_set: RunSet) 
         ("movePick", "not-found"),
         ("setPickChannel", "not-optional"),
         ("setPickSetting", "not-found"),
-        ("setPickEnding", "bad-ending"),
-        ("setPickEnding", "bad-ending"),
+        ("setPickAtEnd", "bad-at-end"),
+        ("setPickAtEnd", "bad-at-end"),
     ]
     assert run.picks == before
 
@@ -279,12 +279,12 @@ def test_an_optional_role_is_a_channel_or_none(run_set: RunSet) -> None:
     assert run.picks["meter"][0]["channel"] == "dmm:v"
 
 
-def test_a_setting_and_an_ending_of_a_pick_go_in_the_request(run_set: RunSet) -> None:
+def test_a_setting_and_an_at_end_of_a_pick_go_in_the_request(run_set: RunSet) -> None:
     control = open_lockin(run_set)
     run = run_set.run
     change(run_set, control, lambda: run.setPickSetting("sources", 1, "use", "inner"))
     change(run_set, control, lambda: run.setPickSetting("sources", 1, "start", "-2,5"))
-    request = change(run_set, control, lambda: run.setPickEnding("sources", 1, "keep"))
+    request = change(run_set, control, lambda: run.setPickAtEnd("sources", 1, "keep"))
     assert run.picks["sources"][1]["settings"]["start"] == "-2,5"
     assert run.picks["sources"][1]["atEnd"] == "keep"
     assert request.roles["sources"][1] == Pick(
@@ -497,7 +497,7 @@ def test_an_answer_to_an_older_request_is_dropped(run_set: RunSet) -> None:
 # putting a request back
 
 
-def test_a_request_put_back_restores_the_picks_settings_and_endings(
+def test_a_request_put_back_restores_the_picks_settings_and_at_end(
     run_set: RunSet,
 ) -> None:
     open_lockin(run_set)
@@ -531,7 +531,7 @@ def test_a_request_put_back_restores_the_picks_settings_and_endings(
                 "points": "21",
             },
             "atEnd": "keep",
-            "endingDefault": "zero",
+            "atEndDefault": "zero",
         }
     ]
     assert run_set.run.picks["meter"] == [] and run_set.run.values["frequency"] == "200"

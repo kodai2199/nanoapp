@@ -340,7 +340,7 @@ QtObject {
         return qsTr("Files (%1)").arg(Array.from(suffixes ?? []).map(s => "*" + s).join(" "))
     }
 
-    // ---- the form's roles (Run.experiment.roles, Run.picks): channels, picks, endings.
+    // ---- the form's roles (Run.experiment.roles, Run.picks): channels, picks, at_end.
 
     // "lockin1 · ref": a channel ("instrument:channel") as people read it.
     function channelText(channel) {
@@ -381,8 +381,8 @@ QtObject {
         return qsTr("At the end")
     }
 
-    // How a pick ends: its channel's endings, "zero" or "keep".
-    function ending(code) {
+    // How a pick ends: one of its channel's at_end values, "zero" or "keep".
+    function atEndValue(code) {
         switch (code) {
         case "zero":
             return qsTr("Zero")
@@ -418,7 +418,7 @@ QtObject {
             return qsTr("pick at least %1").arg(role.min)
         case "too-many":
             return qsTr("pick at most %1").arg(role.max)
-        case "bad-ending":
+        case "bad-at-end":
             return qsTr("this channel cannot end that way")
         case "not-picked":
         case "no-bench-channel":
@@ -437,7 +437,7 @@ QtObject {
             return qsTr("That instrument has its channel already")
         case "not-optional":
             return qsTr("That instrument cannot be left out")
-        case "bad-ending":
+        case "bad-at-end":
             return qsTr("That channel cannot end that way")
         case "locked":
             return qsTr("The form cannot be changed while a run goes")
@@ -525,7 +525,7 @@ QtObject {
         }
         if (["export", "showFolder", "copyDetails"].includes(action) && code !== "locked")  // lint-ok: actions, not shown
             return RunWords.refusal(action, code, listOf(detail).join(" "))
-        if (["addPick", "removePick", "movePick", "setPickChannel", "setPickSetting", "setPickEnding"].includes(action)) // lint-ok: actions, not shown
+        if (["addPick", "removePick", "movePick", "setPickChannel", "setPickSetting", "setPickAtEnd"].includes(action)) // lint-ok: actions, not shown
             return pickRefusal(code, detail)
         if (code === "locked")
             return qsTr("The form cannot be changed while a run goes")

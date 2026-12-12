@@ -425,8 +425,8 @@ QtObject {
         return (kept ?? []).map((item, i) => keptText(item.role, item.value, item.unit, midLine === true || i > 0)).join(", ")
     }
 
-    // Channels meant to stay on (`Run.result.keptZeroed`) that the ending brought to zero instead, for the result line.
-    function keptZeroed(roles) {
+    // Channels meant to stay on (`Run.result.keepZeroed`) that the ending brought to zero instead, for the result line.
+    function keepZeroed(roles) {
         return qsTr("%1 not kept on, brought to zero").arg(roles.join(", "))
     }
 

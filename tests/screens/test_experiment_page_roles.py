@@ -154,7 +154,7 @@ def test_an_optional_role_offers_none_first_and_leaves_the_pick_out(
     screen.shown.wait_until(lambda: page.run.picks["meter"] == [], "None")
     (row,) = rows(screen, "meter")
     assert box(row).property("currentText") == "None"
-    assert seen(row) == set() and not row.part("endingChoice").shown()
+    assert seen(row) == set() and not row.part("atEndChoice").shown()
     screen.focus_on(box(row))
     screen.shown.key(Qt.Key.Key_Down)
     screen.shown.wait_until(
@@ -292,23 +292,23 @@ def test_a_pick_that_can_end_two_ways_asks_and_a_keep_only_one_does_not(
 ) -> None:
     screen, page = lockin(experiments_screen)
     (lock,) = rows(screen, "lockin")
-    assert not lock.part("endingChoice").shown()  # a reference only keeps (R10)
+    assert not lock.part("atEndChoice").shown()  # a reference only keeps (R10)
     first, second = rows(screen, "sources")
-    ending = first.part("endingChoice")
+    at_end = first.part("atEndChoice")
     assert (
-        ending.property("currentValue") == "zero"
+        at_end.property("currentValue") == "zero"
     )  # the default while the form says nothing
-    segment(screen, ending, 0.75)
+    segment(screen, at_end, 0.75)
     screen.shown.wait_until(
         lambda: page.run.picks["sources"][0]["atEnd"] == "keep", "keep"
     )
     assert (
-        rows(screen, "sources")[0].part("endingChoice").property("currentValue")
+        rows(screen, "sources")[0].part("atEndChoice").property("currentValue")
         == "keep"
     )
-    assert second.part("endingChoice").property("currentValue") == "zero"
+    assert second.part("atEndChoice").property("currentValue") == "zero"
     # keys: Left on the focused row goes back to Zero
-    screen.focus_on(rows(screen, "sources")[0].part("endingChoice"))
+    screen.focus_on(rows(screen, "sources")[0].part("atEndChoice"))
     screen.shown.key(Qt.Key.Key_Left)
     screen.shown.wait_until(
         lambda: page.run.picks["sources"][0]["atEnd"] == "zero", "zero"
@@ -395,7 +395,7 @@ def test_tab_goes_through_every_control_of_a_row_in_order(
         "pickRemove",
         "pickInput",  # use
         "pickInput",  # value
-        "pickEnding",
+        "pickAtEnd",
         "pickChannel",  # the next pick
     ]
 

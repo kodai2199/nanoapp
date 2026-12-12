@@ -34,7 +34,7 @@ log = logging.getLogger("nanoapp.run")
 
 JOIN_WAIT = 5.0
 PREVIEW_VALUES = 5  # how many values of a series the preview shows
-# a row of `differs` that names a pick's setting or ending: `role.name`, `role[i].name`
+# a row of `differs` that names a pick's setting or at_end: `role.name`, `role[i].name`
 _PICKED = re.compile(r"^([A-Za-z_]\w*)(?:\[(\d+)\])?\.([A-Za-z_]\w*)$")
 NUMERIC = ("number", "integer")  # the run bridge's field kinds a series can step
 UNEXPECTED = ""  # the key under which the core puts an error it did not expect
@@ -137,7 +137,7 @@ def _row(
     choices: Mapping[str, Mapping[str, str]] | None = None,
 ) -> dict[str, Any]:
     """One `differs` row as QML takes it: a parameter, a role (its channels), a role's
-    setting or its ending. The roles' labels come from the entry's own declaration,
+    setting or its at_end. The roles' labels come from the entry's own declaration,
     whichever form is open (the core's differs does not carry them)."""
     name = str(name)
     text = None
@@ -184,7 +184,7 @@ def _row(
     row["text"] = dict(
         zip(spec.get("choices") or (), spec.get("choiceLabels") or (), strict=False)
     ).get(row["text"], row["text"])
-    row["kind"] = "ending" if setting == "at_end" else "setting"
+    row["kind"] = "atEnd" if setting == "at_end" else "setting"
     row["label"] = in_language(spec.get("label"), language) or setting
     return row
 
@@ -196,7 +196,7 @@ class Queue(Bridge):
     run; `confirmation` is the lines the user confirmed, in the app's language (a series is
     confirmed per value: each of its entries has its own); a `differs` row's
     `kind` is "parameter", "role" (`value` a list of channel texts, or null for "the bench's"
-    channels), "setting" or "ending" (these three also carry `role`, `roleLabel`, `index` (null
+    channels), "setting" or "atEnd" (these three also carry `role`, `roleLabel`, `index` (null
     for a role of one channel) and, but for "role", `setting`)), `waiting` (runs only), `on`,
     `position`, `total` (0 when off, but for a `point` hold: the run that reached it is still the
     one the queue stands at, so they keep what the queue said while it went), `held` (`{}` or `{code, sentence, confirm: {code, detail}, blockers, problems,

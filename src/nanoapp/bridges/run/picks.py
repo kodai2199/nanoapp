@@ -14,7 +14,7 @@ from nanoapp.bridges.run.parts import drop_callbacks
 from nanoapp.bridges.run.fields import (
     _decls,
     _defaults_of,
-    _ending_default,
+    _at_end_default,
     _field,
     _Form,
     _hidden_in,
@@ -91,7 +91,7 @@ class RunPicks:
                 if (
                     found is not None
                     and pick.at_end is not None
-                    and pick.at_end not in found["endings"]
+                    and pick.at_end not in found["atEnds"]
                 ):
                     # the channel does not allow it: the core chooses
                     pick.at_end = None
@@ -118,7 +118,7 @@ class RunPicks:
             decl = decls.get(name)
             offered = {o["channel"]: o for o in self.offered(decl)} if decl else {}
             found[name] = [
-                pick.shown(_ending_default(decl, offered.get(pick.channel)))
+                pick.shown(_at_end_default(decl, offered.get(pick.channel)))
                 for pick in picks
             ]
         return found
@@ -219,7 +219,7 @@ class RunPicks:
             picks.append(self._new_pick(decl, offered[channel]))
         else:
             picks[index].channel = channel
-            if picks[index].at_end not in (None, *offered[channel]["endings"]):
+            if picks[index].at_end not in (None, *offered[channel]["atEnds"]):
                 picks[index].at_end = None
         self._changed(form, role)
 
@@ -233,8 +233,8 @@ class RunPicks:
         picks[index].settings[name] = _typed(spec, value)
         self._changed(form, role)
 
-    def set_ending(self, role: str, index: int, ending: str) -> None:
-        """Say how the pick at `index` ends: one of its channel's endings ("zero" or "keep")."""
+    def set_at_end(self, role: str, index: int, at_end: str) -> None:
+        """Say how the pick at `index` ends: one of its channel's at_end values ("zero" or "keep")."""
         form, decl = self._on_role(role)
         picks = form.picks[role]  # type: ignore[index]
         if not 0 <= index < len(picks):
@@ -243,15 +243,15 @@ class RunPicks:
             (o for o in self.offered(decl) if o["channel"] == picks[index].channel),
             None,
         )
-        if offered is None or ending not in offered["endings"]:
-            refuse("bad-ending", ending)
-        picks[index].at_end = ending
+        if offered is None or at_end not in offered["atEnds"]:
+            refuse("bad-at-end", at_end)
+        picks[index].at_end = at_end
         self._changed(form, role)
 
     def put_back(
         self, offer: Offer, form: _Form, roles: Mapping[str, Any] | None
     ) -> None:
-        """The picks of a request in the form: their settings and endings as given. A channel the
+        """The picks of a request in the form: their settings and at_end as given. A channel the
         bench no longer has is dropped, and the form says so (`problems`) until the person picks."""
         form.dropped = {}
         form.error, form.columns = None, []

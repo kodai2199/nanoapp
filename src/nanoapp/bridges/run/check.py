@@ -29,7 +29,7 @@ _CHECKED_ROLE_KEYS = (
     "kind",
     "kindLabel",
     "keepOnly",
-    "endings",
+    "atEnds",
     "kept",
     "channel",
     "choices",

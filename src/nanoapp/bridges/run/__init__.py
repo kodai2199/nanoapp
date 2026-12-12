@@ -418,10 +418,10 @@ class Run(Bridge):
         """Set one setting of the pick at `index` to what was typed (text, or a bool switch)."""
         self._edit.picks.set_setting(role, index, name, value)
 
-    @action("setPickEnding", str, int, str)
-    def setPickEnding(self, role: str, index: int, ending: str) -> None:
-        """Say how the pick at `index` ends: one of its channel's endings ("zero" or "keep")."""
-        self._edit.picks.set_ending(role, index, ending)
+    @action("setPickAtEnd", str, int, str)
+    def setPickAtEnd(self, role: str, index: int, at_end: str) -> None:
+        """Say how the pick at `index` ends: one of its channel's at_end values ("zero" or "keep")."""
+        self._edit.picks.set_at_end(role, index, at_end)
 
     def _used_roles(self) -> list[str]:
         view = self._view()

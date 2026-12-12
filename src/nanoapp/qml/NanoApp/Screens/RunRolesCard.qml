@@ -39,7 +39,7 @@ AppCard {
     signal moveRequested(string role, int from, int to)
     signal channelChosen(string role, int index, string channel)
     signal settingEdited(string role, int index, string name, var value)
-    signal endingChosen(string role, int index, string ending)
+    signal atEndChosen(string role, int index, string atEnd)
 
     // the picks of `role`
     function picksOf(role) {
@@ -128,7 +128,7 @@ AppCard {
                         Qt.callLater(block.focusRow, at + by)
                     }
                     onSettingEdited: (name, value) => root.settingEdited(block.role.name, row.index, name, value)
-                    onEndingChosen: ending => root.endingChosen(block.role.name, row.index, ending)
+                    onAtEndChosen: atEnd => root.atEndChosen(block.role.name, row.index, atEnd)
                 }
             }
             AppLabel {

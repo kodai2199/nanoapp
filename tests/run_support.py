@@ -163,7 +163,7 @@ def bench_role(
     keep_only: bool = False,
     label: str | None = None,
     missing: str = "",
-    endings: tuple[str, ...] = (),
+    at_ends: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """One entry of the Bench bridge's `roles`, as the form reads it (`name` "sources[1]" is the
     role `sources`, place 1)."""
@@ -177,7 +177,7 @@ def bench_role(
         "channel": channel,
         "missingCode": missing,
         "keepOnly": keep_only,
-        "endings": list(endings),
+        "atEnds": list(at_ends),
     }
 
 

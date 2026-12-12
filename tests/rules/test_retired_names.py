@@ -22,7 +22,7 @@ REPO = Path(__file__).resolve().parent.parent.parent
 
 # channel sense "hold": an ending value ("zero" or "hold"), a held channel, and the Italian words for
 # it. The queue's own "hold" (entry kind, hold points, held reasons) is not matched.
-_HOLD_ENDING = (
+_HOLD_AT_END = (
     r"""(?i)at_end\s*=\s*["'(\[]+\s*["']hold["']|["']zero["']\s*,\s*["']hold["']|["']hold["']\s*,\s*["']zero["']"""
     r"""|zero\|hold|hold\|zero|\bmantieni\b"""
 )
@@ -61,7 +61,7 @@ RETIRED: dict[str, str] = {
     "preferences": r"(?i)\bpreferences\b|\bpreferenz[ae]\b",
     "form values": _FORM_VALUES,
     # "Hold" is the queue's alone (hold points, held queue, Hold after run); a channel is left on or kept.
-    "hold as a channel's ending": _HOLD_ENDING,
+    "hold as a channel's ending": _HOLD_AT_END,
     "a held channel": _HELD_CHANNEL,
     # A run waiting at a checkpoint is paused and a bench lent to a run is lent: hold is the queue's alone.
     "a held run, a held bench": _HELD_RUN_OR_BENCH,

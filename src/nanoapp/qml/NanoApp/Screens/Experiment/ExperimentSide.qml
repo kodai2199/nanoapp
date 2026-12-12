@@ -26,7 +26,7 @@ ColumnLayout {
         const outputs = result.safe === true && (result.kept ?? []).length > 0 ? RunWords.keptList(result.kept, !root.info.failed)
             : RunWords.outputsText(result.safe ?? null)
         // a channel meant to stay on that the ending zeroed: the line says so
-        const zeroed = result.safe === true && (result.keptZeroed ?? []).length > 0 ? RunWords.keptZeroed(result.keptZeroed) : ""
+        const zeroed = result.safe === true && (result.keepZeroed ?? []).length > 0 ? RunWords.keepZeroed(result.keepZeroed) : ""
         if (root.info.failed) {
             parts.push(outputs)
             if (zeroed !== "")

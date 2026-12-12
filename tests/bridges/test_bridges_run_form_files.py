@@ -1,5 +1,5 @@
 """Review fixes of the Run bridge's form (M6.4 step 6, batch A): files in flight, optional-role
-picks, a manifest-only reload, picks off the bench, the core's own ending, refused files,
+picks, a manifest-only reload, picks off the bench, the core's own at_end, refused files,
 fill_form's typing, choices as text, a waiting `useParameters` and a stale confirmation. Fake
 control and bench roles; files under tmp_path only."""
 
@@ -166,11 +166,11 @@ def test_a_pick_off_the_bench_stays_blocks_start_and_comes_back(
     control = open_lockin(run_set)
     run = run_set.run
     run.setPickSetting("sources", 0, "use", "inner")
-    run.setPickEnding("sources", 0, "keep")
+    run.setPickAtEnd("sources", 0, "keep")
     until(lambda: run.canStart, what="Start on")
     mine = run.picks["sources"][0]
     set_bench_roles(run_set, without("sources[0]"))
-    assert run.picks["sources"][0] == mine  # settings and ending kept
+    assert run.picks["sources"][0] == mine  # settings and at_end kept
     until(
         lambda: (
             run.problems.get("sources")
@@ -190,21 +190,21 @@ def test_a_pick_off_the_bench_stays_blocks_start_and_comes_back(
     ]
 
 
-# A5: the core's own ending until the person picks one
+# A5: the core's own at_end until the person picks one
 
 
-def test_a_new_pick_leaves_the_ending_to_the_core(run_set: RunSet) -> None:
+def test_a_new_pick_leaves_the_at_end_to_the_core(run_set: RunSet) -> None:
     control = open_lockin(run_set)
     run = run_set.run
     picks = run.picks
     assert [p["atEnd"] for p in picks["lockin"] + picks["sources"]] == [None] * 3
-    assert picks["lockin"][0]["endingDefault"] == "keep"
-    assert [p["endingDefault"] for p in picks["sources"]] == ["zero", "zero"]
-    assert picks["meter"][0]["endingDefault"] == "keep"
+    assert picks["lockin"][0]["atEndDefault"] == "keep"
+    assert [p["atEndDefault"] for p in picks["sources"]] == ["zero", "zero"]
+    assert picks["meter"][0]["atEndDefault"] == "keep"
     roles = requests(control)[-1].roles
     assert roles["lockin"] == Pick("sr830:ref", {}, None)
     assert [p.at_end for p in roles["sources"]] == [None, None]
-    request = change(run_set, control, lambda: run.setPickEnding("sources", 1, "keep"))
+    request = change(run_set, control, lambda: run.setPickAtEnd("sources", 1, "keep"))
     assert run.picks["sources"][1]["atEnd"] == "keep"
     assert request.roles["sources"][1].at_end == "keep"
     assert request.roles["sources"][0].at_end is None
@@ -214,24 +214,24 @@ def test_a_new_pick_leaves_the_ending_to_the_core(run_set: RunSet) -> None:
     assert request.roles["sources"][1].at_end is None
 
 
-def test_a_kinds_first_ending_is_the_default_when_the_role_declares_none(
+def test_a_kinds_first_at_end_is_the_default_when_the_role_declares_none(
     run_set: RunSet,
 ) -> None:
     roles = tuple(
-        bench_role(f"sources[{i}]", f"smu1:{c}", endings=("keep", "zero"))
+        bench_role(f"sources[{i}]", f"smu1:{c}", at_ends=("keep", "zero"))
         for i, c in enumerate("ab")
     )
     control = open_lockin(run_set, LOCKIN_BENCH[:1] + roles + LOCKIN_BENCH[3:])
     pick = run_set.run.picks["sources"][0]
-    assert pick["endingDefault"] == "keep" and pick["atEnd"] is None
+    assert pick["atEndDefault"] == "keep" and pick["atEnd"] is None
     offered = run_set.run.experiment["roles"]
     sources = next(r for r in offered if r["name"] == "sources")
-    assert [e["endings"] for e in sources["offered"]] == [["keep", "zero"]] * 2
-    assert sources["endings"] == ["keep", "zero"]
+    assert [e["atEnds"] for e in sources["offered"]] == [["keep", "zero"]] * 2
+    assert sources["atEnds"] == ["keep", "zero"]
     assert requests(control)[-1].roles["sources"][0].at_end is None
 
 
-def test_a_none_ending_stays_none_when_a_request_is_put_back(run_set: RunSet) -> None:
+def test_a_none_at_end_stays_none_when_a_request_is_put_back(run_set: RunSet) -> None:
     open_lockin(run_set)
     run = run_set.run
     asked = Request(
@@ -255,7 +255,7 @@ def test_a_none_ending_stays_none_when_a_request_is_put_back(run_set: RunSet) ->
     assert run.picks["sources"][0]["atEnd"] is None
 
 
-def test_a_format_one_experiment_sends_no_explicit_ending(run_set: RunSet) -> None:
+def test_a_format_one_experiment_sends_no_explicit_at_end(run_set: RunSet) -> None:
     run_set.run._bench_roles = lambda: [  # type: ignore[method-assign]
         bench_role("gate", "smu1:a"),
         bench_role("drain", "smu1:b"),

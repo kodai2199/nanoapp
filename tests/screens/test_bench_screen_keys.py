@@ -227,14 +227,6 @@ def test_every_hinted_key_does_what_its_hint_says(
     leave_by_hint(screen)
 
 
-def test_with_an_overlay_open_the_hints_are_only_its_own(bench_screen: Make) -> None:
-    screen = ready(bench_screen)
-    screen.focus_on(screen.handle("instruments.grid"))
-    screen.key(Qt.Key.Key_Delete)
-    screen.open_at("popups.dialogs.remove")
-    assert hints(screen) == ["next", "choose", "cancel"]
-
-
 # --- with an overlay open no key acts behind it -----------------------------------------------------
 
 

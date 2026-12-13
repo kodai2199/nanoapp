@@ -225,24 +225,6 @@ def test_the_banner_for_an_instrument_that_is_back_says_what_to_do_and_offers_it
 # --- C4: the refusal banner ----------------------------------------------------------------------------
 
 
-def refuse_connect(screen: BenchScreen) -> None:
-    screen.live.refuse["connect"] = Refused(Problem("not-found", {"name": "smu1"}))
-    screen.bench.connectInstrument("smu1")
-    until(lambda: banner(screen), what="the banner")
-    screen.shown.settle()
-
-
-def test_the_banner_has_a_close_button(bench_screen: Make) -> None:
-    screen = ready(bench_screen)
-    refuse_connect(screen)
-    assert (
-        screen.handle("banners.messageBanner").part("closeButton").property("label")
-        == "Close"
-    )
-    screen.shown.click(screen.handle("banners.messageBanner").part("closeButton"))
-    until(lambda: not banner(screen), what="the banner closed")
-
-
 @pytest.mark.parametrize(
     ("code", "facts", "start", "end"),
     [

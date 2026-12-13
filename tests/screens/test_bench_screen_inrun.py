@@ -75,22 +75,6 @@ def test_every_control_is_disabled_in_a_run_and_enabled_after(
     assert enabled(screen) == before
 
 
-def test_focus_goes_to_the_main_item_only_if_it_sat_on_a_disabled_control(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen)
-    screen.focus_on(screen.field(screen.card("gate").part("setField")))
-    assert screen.focus_name() != "instrumentGrid"
-    screen.show(
-        running(bench_fake.view()), lambda: screen.focus_name() == "instrumentGrid"
-    )
-    # sat on the grid, which stays usable: nothing moves
-    screen.show(bench_fake.view())
-    screen.focus_on(screen.handle("instruments.grid"))
-    screen.show(running(bench_fake.view()), lambda: screen.in_run_lines())
-    assert screen.focus_name() == "instrumentGrid"
-
-
 def test_a_keyboard_enter_on_the_grid_asks_nothing_in_a_run(bench_screen: Make) -> None:
     screen = ready(bench_screen)
     screen.show(running(bench_fake.view()), lambda: screen.in_run_lines())

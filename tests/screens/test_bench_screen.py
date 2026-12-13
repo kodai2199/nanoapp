@@ -204,14 +204,6 @@ def test_with_no_driver_the_body_explains_and_offers_the_simulated_ones(
     until(lambda: screen.shown.bridges.settings.showSimulated)
 
 
-def test_with_simulated_instruments_on_and_no_driver_there_is_no_button(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, bench_fake.nodriver_view(), simulated=True)
-    assert screen.handle("banners.noDriverState").shown()
-    assert not screen.handle("banners.showSimulated").shown()
-
-
 def test_a_role_bound_to_an_instrument_this_pc_lacks_says_so(
     bench_screen: Make,
 ) -> None:

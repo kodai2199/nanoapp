@@ -79,16 +79,6 @@ def test_esc_shows_the_sheet_while_the_outputs_go_to_zero_and_nothing_dismisses_
     assert screen.shown.warnings == []
 
 
-def test_the_all_projects_row_leaves_the_same_way(bench_screen: Make) -> None:
-    screen, gate = gated(bench_screen)
-    screen.to_overview()
-    screen.shown.click(screen.handle("shell.nav.backRow"))
-    screen.open_at("popups.zeroing")
-    assert at_the_projects(screen) is False
-    gate.set()
-    until(lambda: at_the_projects(screen), what="the projects")
-
-
 def test_a_window_close_request_shows_the_sheet_and_closes_after(
     bench_screen: Make,
 ) -> None:

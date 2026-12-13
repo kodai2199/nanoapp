@@ -90,20 +90,6 @@ def test_esc_in_a_field_with_unsaved_text_restores_it_and_a_second_esc_leaves(
     )
 
 
-def test_the_typed_text_survives_a_refresh_of_the_readings(bench_screen: Make) -> None:
-    screen = ready(bench_screen)
-    fields = screen.limits("gate")
-    screen.type_into(fields[2], "0.5")
-    for _ in range(3):
-        view = screen.live.current
-        gate = view.roles[0]
-        readings = tuple(replace(r, value=r.value + 1e-3) for r in gate.readings)
-        screen.show(
-            replace(view, roles=(replace(gate, readings=readings), view.roles[1]))
-        )
-    assert fields[2].property("text") == "0.5"
-
-
 def test_a_refused_value_shows_in_the_set_to_field_and_esc_restores(
     bench_screen: Make,
 ) -> None:

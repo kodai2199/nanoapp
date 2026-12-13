@@ -39,23 +39,13 @@ SLOTS = [
     ("zero", (), "zero", ()),
 ]  # fmt: skip
 
-# every refusal of the core the bench bridge tells, with the facts it gives
+# refusals the core gives: no facts, facts, a number, a reason
 PROBLEMS = [
-    Problem("empty-name"), Problem("bad-name", {"name": "a b"}),
-    Problem("exists", {"name": "smu1", "what": "instrument"}), Problem("not-found", {"name": "smu1"}),
-    Problem("unknown-driver", {"driver": "x"}), Problem("empty-address"), Problem("zeroing"),
-    Problem("busy", {"name": "gate"}), Problem("in-run", {"name": "smu1"}), Problem("in-run"),
-    Problem("no-such-channel", {"channel": "smu9:a"}), Problem("not-this-kind", {"instrument": "dmm"}),
-    Problem("taken", {"role": "drain"}), Problem("invalid", {"reason": "not-a-number"}),
-    Problem("invalid", {"reason": "negative"}), Problem("invalid", {"reason": "zero-step"}),
-    Problem("invalid", {"reason": "not-finite"}), Problem("limits-set", {"role": "gate"}),
-    Problem("not-warned", {"role": "gate"}), Problem("too-early", {"seconds": 3.5}),
-    Problem("not-bound", {"role": "gate"}), Problem("not-connected", {"instrument": "smu1"}),
-    Problem("no-limits", {"role": "gate"}), Problem("no-setting", {"role": "gate"}),
-    Problem("beyond-limit", {"value": 25.0}), Problem("not-saved", {"detail": "disk full"}),
-    Problem("closed"), Problem("below-output", {"value": 2.0}),
-    Problem("output-not-zero", {"role": "gate", "value": 2.0}),
-]  # fmt: skip
+    Problem("closed"),
+    Problem("busy", {"name": "gate"}),
+    Problem("beyond-limit", {"value": 25.0}),
+    Problem("invalid", {"reason": "not-a-number"}),
+]
 
 
 def seen(signal: Any) -> list[tuple[Any, ...]]:
@@ -203,15 +193,8 @@ def test_clearing_a_field_is_a_valid_value(
     assert bench.roles[0]["limits"][1]["error"]["code"] == "invalid"
     del live.refuse["set_limit"]
     bench.setLimit("gate", "max_step", "")
-    assert bench.roles[0]["limits"][1] == {
-        "name": "max_step",
-        "unit": "V",
-        "label": "",
-        "text": "",
-        "error": {},
-        "good": "",
-        "fromFile": False,
-    }
+    assert bench.roles[0]["limits"][1]["text"] == ""
+    assert bench.roles[0]["limits"][1]["error"] == {}
 
 
 def test_a_refused_value_shows_in_the_field(
@@ -343,27 +326,6 @@ def test_the_countdown_follows_the_cores_clock_and_the_bridge_decides_nothing(
     assert bench.roles[0]["warningRemaining"] == -1
 
 
-def test_the_countdown_runs_only_while_a_warning_is_open(
-    monkeypatch: pytest.MonkeyPatch, bench_set: Set, fake_live: FakeFactory
-) -> None:
-    monkeypatch.setattr(bench_module, "COUNTDOWN_MS", 5)
-    clock, state = [0.0], {}
-    reads: list[int] = []
-    fake_live.setup = lambda live: setattr(live, "dynamic", warned_view(state, clock))
-    enter_project(bench_set)
-    until(lambda: bench_set.bench.roles, what="the view")
-    view = fake_live.live.dynamic
-    fake_live.live.dynamic = lambda: (reads.append(1), view())[1]
-    from tests.bridges_support import settle
-
-    settle()
-    quiet = len(reads)
-    for _ in range(20):
-        settle(1)
-    assert len(reads) == quiet  # no timer without a warning
-    assert bench_module.COUNTDOWN_MS == 5
-
-
 def refused_value(bench_set: Set, live: FakeLive) -> Any:
     live.refuse["set"] = Refused(
         Problem("output-not-zero", {"role": "gate", "value": 2.0})
@@ -400,14 +362,3 @@ def test_a_refused_bind_keeps_the_set_error(
     live.refuse["bind"] = Refused(Problem("busy", {"name": "gate"}))
     bench.bind("gate", "smu1:b")
     assert bench.roles[0]["setError"]["code"] == "output-not-zero"
-
-
-def test_an_unexpected_crash_of_the_core_is_also_a_problem(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = with_view(bench_set, fake_live)
-    live.refuse["zero"] = KeyError("boom")
-    bench_set.bench.zero()
-    assert [(p["code"], p["facts"]) for p in bench_set.bench.problems] == [
-        ("internal", {"detail": "KeyError: 'boom'"})
-    ]

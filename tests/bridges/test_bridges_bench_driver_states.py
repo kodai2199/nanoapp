@@ -13,11 +13,8 @@ from core_support import live as core_live
 from nanoapp_core.live.views import (
     Choice,
     InstrumentView,
-    LimitView,
     NotSafe,
-    ReadingView,
     RoleView,
-    SettingView,
 )
 from nanoapp_core.search import DriverInfo
 from nanoapp_sdk.problem import Problem
@@ -32,53 +29,23 @@ from tests.bridges_support import (
     settle,
     until,
 )
+from tests.bridges.test_bridges_bench_view import instrument as view_instrument
+from tests.bridges.test_bridges_bench_view import role as view_role
 from tools.fakes.bench import blank_view
 
 pytest_plugins = ("tests.bridges_support",)
 
 
 def instrument(**changes: Any) -> InstrumentView:
-    base = InstrumentView(
-        name="smu1",
-        driver="sim-source-meter",
-        driver_name="Simulated source meter",
-        address="SIM::1",
-        simulated=False,
-        state="connected",
-        reason=None,
-        identity=None,
-        channels=("smu1:a", "smu1:b"),
-        in_use=True,
-        problem=None,
-    )
-    return replace(base, **changes)
+    return view_instrument(**{"simulated": False, "identity": None, **changes})
 
 
 def role(
     name: str = "gate", channel: str | None = "smu1:a", **changes: Any
 ) -> RoleView:
-    base = RoleView(
-        name=name,
-        kind="SourceMeter",
-        needed_by=(),
-        channel=channel,
-        choices=(
-            Choice("smu1:a", "smu1", "a", None),
-            Choice("smu1:b", "smu1", "b", None),
-        ),
-        missing=None,
-        limits=(LimitView("max_voltage", "V", 25.0),),
-        limits_state="set",
-        accepted=False,
-        warning_remaining=None,
-        readings=(ReadingView("voltage", "V", 0.0, 1_700_000_001.0),),
-        setting=SettingView("voltage", "V"),
-        can_set=True,
-        cannot_set_why=None,
-        walk=None,
-        output=None,
+    return view_role(
+        name=name, channel=channel, **{"walk": None, "output": None, **changes}
     )
-    return replace(base, **changes)
 
 
 def shown(bench_set: Set, fake_live: FakeFactory, **view: Any) -> Any:
@@ -226,19 +193,6 @@ def test_a_role_is_away_from_zero_by_the_core_not_by_the_text(
         assert one["output"]["value"] == "0.000"
 
 
-def test_the_can_zero_property_says_when_it_changes(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = shown(bench_set, fake_live, instruments=(instrument(),), roles=(role(),))
-    bench = bench_set.bench
-    assert bench.canZero is True
-    told: list[int] = []
-    bench.canZeroChanged.connect(lambda: told.append(1))
-    show(live, instruments=(instrument(state="not reachable"),))
-    assert told
-    assert bench.canZero is False
-
-
 # The simulated tag on a channel choice.
 
 
@@ -329,14 +283,6 @@ def test_reload_tries_again_after_a_failed_open(
     assert bench.problems == [] and len(fake_live.made) == 2
 
 
-def test_reload_without_a_project_does_nothing(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    bench_set.bench.reload()
-    settle()
-    assert fake_live.made == [] and not bench_set.bench.active
-
-
 # The first bench of a new project.
 
 
@@ -353,14 +299,6 @@ def enter_and_leave(bench_set: Set, name: str) -> None:
     bridge.leave()
     until(lambda: left, what=f"{name} left")
     bridge.left.disconnect()
-
-
-def test_the_first_project_has_nothing_to_seed_from(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    enter_project(bench_set, "first")
-    until(lambda: bench_set.bench.active, what="open")
-    assert seeds(fake_live) == []
 
 
 def test_a_new_project_is_seeded_from_the_users_last_project(

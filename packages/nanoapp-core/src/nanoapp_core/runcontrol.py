@@ -1804,7 +1804,7 @@ class RunControl:
             for item in found:
                 problems.setdefault(
                     item["field"] or "roles",
-                    Problem("bad-pick", {"message": item["message"]}),
+                    Problem(item["code"], dict(item["facts"])),
                 )
         blockers = experiments.blockers(
             entry,

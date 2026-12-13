@@ -197,7 +197,7 @@ class RunQueue:
         `from:to:step` (to included when the steps land on it). Problem is
         a `Problem`: unknown-experiment, series-unknown-parameter, not-numeric,
         series-empty, series-not-a-number (`value`), bad-range, step-zero, step-away,
-        too-many (`count`), series-not-an-integer (`value`), series-below-min /
+        series-too-many (`count`), series-not-an-integer (`value`), series-below-min /
         series-above-max / series-not-a-choice (`value`, the bound, `unit`);
         values are still returned for the last four."""
         found = self._spec_of(request.experiment)
@@ -212,7 +212,7 @@ class RunQueue:
             if spec is None:
                 return (), Problem("series-unknown-parameter", {"parameter": parameter})
             if _hidden(found[1], request.values, parameter):
-                return (), Problem("hidden", {"parameter": parameter})
+                return (), Problem("series-hidden", {"parameter": parameter})
         kind = spec["type"]
         if kind not in ("int", "float"):
             return (), Problem("not-numeric", {"parameter": parameter})
@@ -338,8 +338,8 @@ class RunQueue:
     def _setting_spec(
         self, request: Request, target: str
     ) -> tuple[Mapping | None, Problem | None]:
-        """`(spec, problem)` of a pick's setting named `role[i].setting`: unknown-setting,
-        not-picked, hidden (its `when` does not hold in the request as it stands)."""
+        """`(spec, problem)` of a pick's setting named `role[i].setting`: series-unknown-setting,
+        series-not-picked, series-hidden (its `when` does not hold in the request as it stands)."""
         role, index, setting = _SETTING.match(target).groups()
         look = getattr(self._control, "spec", lambda ref: None)
         found = look(request.experiment)
@@ -350,16 +350,18 @@ class RunQueue:
         if decl is not None and (decl.shape == "list") == (index is not None):
             spec = next((s for s in decl.settings if s["name"] == setting), None)
         if spec is None:
-            return None, Problem("unknown-setting", {"target": target})
+            return None, Problem("series-unknown-setting", {"target": target})
         pick = _pick_of(request, role, index)
         if pick is None:
-            return None, Problem("not-picked", {"target": target.partition(".")[0]})
+            return None, Problem(
+                "series-not-picked", {"target": target.partition(".")[0]}
+            )
         try:
             shown, _ = _check_each(decl.settings, dict(pick.settings))
         except Exception:
             shown = {setting: None}
         if setting not in shown:
-            return None, Problem("hidden", {"parameter": target})
+            return None, Problem("series-hidden", {"parameter": target})
         return spec, None
 
     def add_hold(self, before: int) -> QueueEntry:
@@ -661,7 +663,7 @@ def _read_series(text: str) -> tuple[list[float], Problem | None]:
             return [], Problem("series-not-a-number", {"value": item})
         values.append(number)
     if len(values) > MAX_SERIES:
-        return [], Problem("too-many", {"count": len(values)})
+        return [], Problem("series-too-many", {"count": len(values)})
     return values, None
 
 
@@ -682,10 +684,10 @@ def _read_range(text: str) -> tuple[list[float], Problem | None]:
     if steps < 0:
         return [], Problem("step-away")
     if steps > 10 * MAX_SERIES:  # no need to count them: far too many
-        return [], Problem("too-many", {"count": int(min(steps, 1e15)) + 1})
+        return [], Problem("series-too-many", {"count": int(min(steps, 1e15)) + 1})
     count = math.floor(steps + _LAND * max(1.0, steps)) + 1
     if count > MAX_SERIES:
-        return [], Problem("too-many", {"count": count})
+        return [], Problem("series-too-many", {"count": count})
     return [_round(start + i * step) for i in range(count)], None
 
 

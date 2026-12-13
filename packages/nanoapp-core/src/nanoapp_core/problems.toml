@@ -42,10 +42,6 @@ short_it = "Processo non compreso"
 en = "A name can use letters, digits, - and _ (40 at most)."
 it = "Un nome può usare lettere, cifre, - e _ (al massimo 40)."
 
-[bad-pick]
-en = "{message}"
-it = "{message}"
-
 [bad-range]
 en = "A range is three numbers, from:to:step, for example 0.1:0.5:0.1"
 it = "Un intervallo è fatto di tre numeri, da:a:passo, per esempio 0.1:0.5:0.1"
@@ -336,7 +332,7 @@ it = "Non si può avviare"
 en = "Stopped by you"
 it = "Fermata a mano"
 
-[hidden]
+[series-hidden]
 en = "Not a valid series"
 it = "Serie non valida"
 
@@ -655,7 +651,7 @@ short_it = "Manifesto non sincronizzato"
 en = "{parameter} is not a number parameter"
 it = "{parameter} non è un parametro numerico"
 
-[not-picked]
+[series-not-picked]
 en = "Not a valid series"
 it = "Serie non valida"
 
@@ -941,7 +937,7 @@ it = "Non ancora: attendere il conto alla rovescia."
 en = "larger than {max_kb} kB"
 it = "più grande di {max_kb} kB"
 
-[too-many]
+[series-too-many]
 en = "That makes {count} runs: too many for one series"
 it = "Sono {count} misure: troppe per una sola serie"
 
@@ -991,7 +987,7 @@ it = "Questo esperimento non c’è più"
 en = "not a parameter of this experiment"
 it = "non è un parametro di questo esperimento"
 
-[unknown-setting]
+[series-unknown-setting]
 en = "Not a valid series"
 it = "Serie non valida"
 
@@ -1065,15 +1061,8 @@ it = "Le uscite stanno andando a zero. Riprovare tra un momento."
 # What the window itself refuses or fails at (a bridge's problems), words as the screens had them.
 
 [internal]
-by = "detail"
-
-[internal.en]
-none = "Something went wrong. Nothing was changed."
-some = "Something went wrong: {detail}"
-
-[internal.it]
-none = "Si è verificato un errore. Non è stato modificato nulla."
-some = "Si è verificato un errore: {detail}"
+en = "Something went wrong inside NanoApp."
+it = "Qualcosa è andato storto dentro NanoApp."
 
 [not-writable]
 en = "NanoApp may not write there ({reason}). Choose another folder, or change the folder’s permissions."
@@ -1354,3 +1343,64 @@ some = "{channels:channels} non è sul banco"
 [not-a-file]
 en = "Something went wrong inside NanoApp"
 it = "Qualcosa è andato storto dentro NanoApp"
+
+# what a form's roles can get wrong (the core's check of the picks); said under the role or its pick
+
+[unknown-role]
+by = "roles"
+
+[unknown-role.en]
+none = "not an instrument of this experiment"
+some = "not an instrument of this experiment; its instruments are: {roles:commas}"
+
+[unknown-role.it]
+none = "non è uno strumento di questo esperimento"
+some = "non è uno strumento di questo esperimento; gli strumenti sono: {roles:commas}"
+
+[not-a-pick]
+en = "a channel pick is needed here, not a {got}"
+it = "serve la scelta di un canale, non un valore di tipo {got}"
+
+[used-twice]
+en = "this channel is already used"
+it = "questo canale è già usato"
+
+[too-few]
+en = "pick at least {min}"
+it = "sceglierne almeno {min}"
+
+[too-many]
+en = "pick at most {max}"
+it = "sceglierne al massimo {max}"
+
+[not-a-list]
+en = "a list of picks is needed here, not a {got}"
+it = "serve un elenco di scelte, non un valore di tipo {got}"
+
+[not-one]
+en = "this takes one instrument, not a list"
+it = "serve uno strumento solo, non un elenco"
+
+[not-picked]
+en = "choose a channel"
+it = "scegliere un canale"
+
+[no-bench-channel]
+en = "choose a channel"
+it = "scegliere un canale"
+
+[bad-settings]
+en = "the settings must be an object, not a {got}"
+it = "le impostazioni devono essere un oggetto, non un valore di tipo {got}"
+
+[no-settings]
+en = "this instrument takes no settings; got {names:commas}"
+it = "questo strumento non ha impostazioni; ricevute: {names:commas}"
+
+[bad-setting]
+en = "not a valid value"
+it = "non è un valore valido"
+
+[unknown-setting]
+en = "not a setting of this instrument"
+it = "non è un’impostazione di questo strumento"

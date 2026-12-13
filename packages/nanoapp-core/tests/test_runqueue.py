@@ -136,13 +136,13 @@ def test_a_series_has_at_most_200_values(made):
     values, problem = queue.series_values(sweep(), "stop", "0:199:1")
     assert problem is None and len(values) == 200
     values, problem = queue.series_values(sweep(), "stop", "0:200:1")
-    assert values == () and problem == Problem("too-many", {"count": 201})
+    assert values == () and problem == Problem("series-too-many", {"count": 201})
     values, problem = queue.series_values(sweep(), "stop", "0:1e9:1")
-    assert problem.code == "too-many" and problem.facts["count"] > 200
+    assert problem.code == "series-too-many" and problem.facts["count"] > 200
     values, problem = queue.series_values(
         sweep(), "stop", ";".join(str(i) for i in range(201))
     )
-    assert problem == Problem("too-many", {"count": 201})
+    assert problem == Problem("series-too-many", {"count": 201})
     with pytest.raises(RunRefused):
         queue.add_series(sweep(), "stop", "0:200:1")
     assert queue.view().entries == ()
@@ -823,13 +823,17 @@ def test_a_series_over_a_setting_checks_its_bounds_like_a_parameter(queue):
         (
             ("fixed",),
             "sources[0].start",
-            "hidden",
+            "series-hidden",
         ),  # start shows for inner and outer only
-        (("inner",), "sources[0].value", "hidden"),
-        (("fixed",), "sources[0].nothing", "unknown-setting"),
-        (("fixed",), "nothing[0].value", "unknown-setting"),
-        (("fixed",), "sources.value", "unknown-setting"),  # a list role needs its index
-        (("fixed",), "sources[3].value", "not-picked"),
+        (("inner",), "sources[0].value", "series-hidden"),
+        (("fixed",), "sources[0].nothing", "series-unknown-setting"),
+        (("fixed",), "nothing[0].value", "series-unknown-setting"),
+        (
+            ("fixed",),
+            "sources.value",
+            "series-unknown-setting",
+        ),  # a list role needs its index
+        (("fixed",), "sources[3].value", "series-not-picked"),
         (("fixed",), "sources[0].use", "not-numeric"),
     ],
 )
@@ -846,7 +850,7 @@ def test_a_role_nobody_picked_is_not_a_target(queue):
     given = Request(REF, {})
     with pytest.raises(RunRefused) as caught:
         queue.add_series(given, "sources[0].value", "0,1")
-    assert caught.value.problems["sources[0].value"].code == "not-picked"
+    assert caught.value.problems["sources[0].value"].code == "series-not-picked"
 
 
 def test_a_parameter_its_when_hides_is_refused_and_a_shown_one_is_not():

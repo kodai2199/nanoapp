@@ -92,8 +92,10 @@ def _holder(taken: Mapping[str, str], channel: str) -> str | None:
     return None
 
 
-def _flaw(field_name: str, message: str, code: str = "") -> dict:
-    return {"field": field_name, "message": message, "code": code}
+def _flaw(field_name: str, message: str, code: str = "", **facts: object) -> dict:
+    """One flaw: its words for a log or the command line (`message`) and, for a window,
+    its `code` and the named `facts` the catalog says it from."""
+    return {"field": field_name, "message": message, "code": code, "facts": facts}
 
 
 def check_roles(
@@ -127,6 +129,8 @@ def check_roles(
                     f"'{key}' is not an instrument of this experiment; "
                     f"its instruments are: {', '.join(names) or 'none'}",
                     "unknown-role",
+                    role=str(key),
+                    roles=names,
                 )
             )
     taken: dict[str, str] = {}  # channel -> the field that holds it
@@ -135,7 +139,12 @@ def check_roles(
         label = _label(role.name, index)
         if not isinstance(pick, Pick):
             problems.append(
-                _flaw(label, f"'{label}' must be a pick; got {pick!r}", "not-a-pick")
+                _flaw(
+                    label,
+                    f"'{label}' must be a pick; got {pick!r}",
+                    "not-a-pick",
+                    got=type(pick).__name__,
+                )
             )
             return
         here = list(offered.get(role.name, ()))
@@ -146,6 +155,7 @@ def check_roles(
                     f"'{label}': {pick.channel} is not one of this instrument's bench "
                     f"channels ({', '.join(here) or 'none'})",
                     "not-on-bench",
+                    channels=[pick.channel],
                 )
             )
             return
@@ -155,6 +165,8 @@ def check_roles(
                     label,
                     f"'{label}': {pick.channel} is already picked for '{holder}'",
                     "used-twice",
+                    channel=pick.channel,
+                    holder=holder,
                 )
             )
             return
@@ -178,6 +190,8 @@ def check_roles(
                         f"'{label}': cannot end {at_end!r}; choose from: "
                         f"{', '.join(allowed if allowed is not None else _AT_ENDS) or 'none'}",
                         "bad-at-end",
+                        value=at_end,
+                        allowed=list(allowed if allowed is not None else _AT_ENDS),
                     )
                 )
                 bad = True
@@ -204,6 +218,7 @@ def check_roles(
                         role.name,
                         f"'{role.name}' takes a list of picks; got {type(given).__name__}",
                         "not-a-list",
+                        got=type(given).__name__,
                     )
                 )
                 continue
@@ -213,6 +228,8 @@ def check_roles(
                         role.name,
                         f"'{role.name}': {len(given)} picked; it needs at least {role.min}",
                         "too-few",
+                        have=len(given),
+                        min=role.min,
                     )
                 )
             if role.max is not None and len(given) > role.max:
@@ -221,6 +238,8 @@ def check_roles(
                         role.name,
                         f"'{role.name}': {len(given)} picked; it takes at most {role.max}",
                         "too-many",
+                        have=len(given),
+                        max=role.max,
                     )
                 )
             for index, pick in enumerate(given):
@@ -235,6 +254,7 @@ def check_roles(
                             f"instrument '{role.name}' has no bench channel; "
                             f"pick a channel for it",
                             "no-bench-channel",
+                            role=role.name,
                         )
                     )
                 continue
@@ -246,6 +266,7 @@ def check_roles(
                         role.name,
                         f"instrument '{role.name}' is not picked; pick a channel for it",
                         "not-picked",
+                        role=role.name,
                     )
                 )
             continue
@@ -255,6 +276,7 @@ def check_roles(
                     role.name,
                     f"'{role.name}' takes one instrument, not a list",
                     "not-one",
+                    role=role.name,
                 )
             )
             continue
@@ -277,6 +299,7 @@ def _settings(role: RoleSpec, label: str, given: object) -> tuple[dict, list[dic
                 label,
                 f"'{label}': settings must be an object; got {given!r}",
                 "bad-settings",
+                got=type(given).__name__,
             )
         ]
     names = [spec["name"] for spec in role.settings]
@@ -287,22 +310,38 @@ def _settings(role: RoleSpec, label: str, given: object) -> tuple[dict, list[dic
                     label,
                     f"'{label}': instrument takes no settings; got {', '.join(map(str, given))}",
                     "no-settings",
+                    names=[str(name) for name in given],
                 )
             ]
         return {}, []
     # settings are read as parameters are: text "1.5" or a whole float for an int is taken
     converted, codes = experiments.check_parameter_specs(role.settings, dict(given))
     values, found = _check_each(role.settings, {**given, **converted})
-    return dict(values), [
-        _flaw(
-            label if name not in names else f"{label}.{name}",
-            f"'{label}': {message}",
-            (codes[name].code if name in codes else "bad-setting")
-            if name in names
-            else "unknown-setting",
-        )
-        for name, message in found
-    ]
+    flaws = []
+    for name, message in found:
+        if name not in names:
+            flaws.append(
+                _flaw(label, f"'{label}': {message}", "unknown-setting", setting=name)
+            )
+        elif name in codes:
+            flaws.append(
+                _flaw(
+                    f"{label}.{name}",
+                    f"'{label}': {message}",
+                    codes[name].code,
+                    **codes[name].facts,
+                )
+            )
+        else:
+            flaws.append(
+                _flaw(
+                    f"{label}.{name}",
+                    f"'{label}': {message}",
+                    "bad-setting",
+                    message=message,
+                )
+            )
+    return dict(values), flaws
 
 
 def roles_payload(
@@ -430,7 +469,14 @@ class FormCheck:
         found = self._find(request.experiment)
         if found is None:
             return FormResult(
-                (_flaw("", f"unknown experiment {request.experiment}", "unknown"),),
+                (
+                    _flaw(
+                        "",
+                        f"unknown experiment {request.experiment}",
+                        "unknown-experiment",
+                        experiment=request.experiment,
+                    ),
+                ),
                 request=request,
             )
         plugin, entry = found
@@ -456,7 +502,14 @@ class FormCheck:
         if found is None:
             return ConfirmResult(
                 (),
-                (_flaw("", f"unknown experiment {request.experiment}", "unknown"),),
+                (
+                    _flaw(
+                        "",
+                        f"unknown experiment {request.experiment}",
+                        "unknown-experiment",
+                        experiment=request.experiment,
+                    ),
+                ),
                 request=request,
             )
         plugin, entry = found

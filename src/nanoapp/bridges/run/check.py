@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from nanoapp_core.formcheck import FormResult
-from nanoapp_core.problems import CODES, LANGUAGES, Problem
+from nanoapp_core.problems import LANGUAGES, Problem
 from nanoapp_core.runcontrol import Request
 from PySide6.QtCore import QObject, QTimer
 
@@ -218,19 +218,17 @@ class RunCheck:
     def _problem_map(
         self, found: Sequence[Mapping[str, Any]], form: _Form
     ) -> dict[str, dict[str, Any]]:
-        """The check's problems by field, each as `said` gives it: the core's own (a code the
-        catalog does not know says `wrong-type`), the plugin's own words as `plugin-said`; the
-        first on a field says it. Channels the request put back are named and the bench has not
-        any more (`not-on-bench`)."""
+        """The check's problems by field, each as `said` gives it: the core's own with its code and
+        facts (a role's flaws and a parameter's alike), the plugin's own words as `plugin-said`;
+        the first on a field says it. Channels the request put back are named and the bench has
+        not any more (`not-on-bench`)."""
         mine: dict[str, dict[str, Any]] = {}
         for item in found:
             code = item.get("code")
             if not code:
                 problem = Problem("plugin-said", {"message": item.get("message")})
-            elif code in CODES:
-                problem = Problem(code, dict(item.get("facts") or {}))
             else:
-                problem = Problem("wrong-type")
+                problem = Problem(code, dict(item.get("facts") or {}))
             mine.setdefault(str(item.get("field", "")), said(problem))
         # what the request picked, and is gone from the bench
         for role, channels in self._off_bench(form).items():

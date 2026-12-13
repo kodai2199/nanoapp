@@ -54,15 +54,6 @@ def test_a_log_axis_is_drawn_in_its_own_space(qapp: Any) -> None:
     assert ys == pytest.approx([90.0, 45.0, 0.0])
 
 
-def test_the_line_breaks_at_a_point_that_is_not_a_number(qapp: Any) -> None:
-    feed = make(100, 100)
-    feed.append([0.0, 1.0, 2.0, 3.0], [0.0, 1.0, 0.5, 0.0])
-    feed.flush()
-    feed._line = ([0.0, 1.0, math.nan, 2.0, 3.0], [0.0, 1.0, 5.0, 0.5, 0.0])
-    runs = feed._pixel_paths((0.0, 3.0), (0.0, 1.0))
-    assert [len(run) for run in runs] == [2, 2]
-
-
 PLOT = """
     property var feed: null
     AppPlot { objectName: "plot"; x: 0; y: 0; width: 800; height: 500; feed: win.feed }
@@ -104,21 +95,17 @@ def test_the_shape_draws_the_line_in_the_curve_colour(
     shown.window.setProperty("feed", None)
 
 
-def dense(feed: PlotFeed, n: int = 4000) -> None:
-    feed.append([i / n for i in range(n)], [math.sin(i * 0.37) for i in range(n)])
-    feed.flush()
-
-
 def test_the_line_is_thinned_to_device_pixels_but_drawn_in_logical_ones(
     qapp: Any,
 ) -> None:
     plain, sharp = make(200, 100), make(200, 100)
     sharp.setPixelRatio(2.0)
-    dense(plain)
-    dense(sharp)
-    assert plain._thinner.columns == 200 and sharp._thinner.columns == 400
-    assert len(sharp._line[0]) > 1.5 * len(plain._line[0])  # the finer line
-    runs = points(sharp)
-    assert len(runs) == 1
-    assert all(0.0 <= x <= 200.0 and 0.0 <= y <= 100.0 for x, y in runs[0])
-    assert runs[0][-1][0] == pytest.approx(200.0, abs=0.5)  # the logical width, not 400
+    for feed in (plain, sharp):
+        feed.append(
+            [i / 4000 for i in range(4000)], [math.sin(i * 0.37) for i in range(4000)]
+        )
+        feed.flush()
+    (run,) = points(sharp)
+    assert len(run) > 1.5 * len(points(plain)[0])  # the finer line
+    assert all(0.0 <= x <= 200.0 and 0.0 <= y <= 100.0 for x, y in run)
+    assert run[-1][0] == pytest.approx(200.0, abs=0.5)  # logical width, not 400

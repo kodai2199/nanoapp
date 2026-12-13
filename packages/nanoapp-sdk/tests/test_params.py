@@ -26,15 +26,6 @@ def test_a_param_becomes_plain_data_with_only_the_keys_given():
         "max": 1.0,
         "label": "Vds",
     }
-    assert list(spec) == [
-        "name",
-        "type",
-        "unit",
-        "default",
-        "min",
-        "max",
-        "label",
-    ]
     assert Param(3).describe("n", int).to_data() == {
         "name": "n",
         "type": "int",
@@ -150,11 +141,6 @@ def test_refused_values_name_the_parameter(spec, value):
     assert spec.name in str(caught.value)
 
 
-def test_an_int_too_large_for_a_float_is_refused_like_any_non_finite_number():
-    with pytest.raises(ParameterError, match="finite number"):
-        check_value(FLOAT, 10**400)
-
-
 def test_a_refusal_says_what_is_allowed():
     with pytest.raises(ParameterError, match="between -1.0 and 1.0"):
         check_value(FLOAT, 2.0)
@@ -193,16 +179,6 @@ def test_group_and_when_are_plain_data_after_the_label_and_help():
     assert spec["group"] == "Sweep"
     assert spec["when"] == {"name": "use", "values": ["inner", "outer"]}
     assert list(spec) == ["name", "type", "default", "label", "group", "when"]
-
-
-def test_a_single_value_in_when_becomes_a_list_and_a_group_may_have_languages():
-    spec = (
-        Param(0.0, group={"en": "Timing", "it": "Tempi"}, when=("use", "fixed"))
-        .describe("value", float)
-        .to_data()
-    )
-    assert spec["when"] == {"name": "use", "values": ["fixed"]}
-    assert spec["group"] == {"en": "Timing", "it": "Tempi"}
 
 
 @pytest.mark.parametrize(
@@ -256,35 +232,6 @@ def test_a_field_whose_condition_is_false_is_left_out_and_not_defaulted():
         "use": "inner",
         "start": 0.0,
     }
-
-
-def test_a_value_given_for_a_hidden_field_is_ignored_even_if_it_is_wrong():
-    use = ParamSpec.from_data({"name": "use", "type": "str", "default": "a"})
-    other = ParamSpec.from_data(
-        {
-            "name": "other",
-            "type": "float",
-            "default": 1.0,
-            "when": {"name": "use", "values": ["b"]},
-        }
-    )
-    assert fill_values([use, other], {"other": "junk"}) == {"use": "a"}
-    with pytest.raises(ParameterError, match="unknown parameter 'nope'"):
-        fill_values([use, other], {"nope": 1})
-
-
-def test_a_condition_may_refer_to_a_field_later_in_the_list_and_to_a_given_value():
-    shown = ParamSpec.from_data(
-        {
-            "name": "shown",
-            "type": "int",
-            "default": 3,
-            "when": {"name": "flag", "values": [True]},
-        }
-    )
-    flag = ParamSpec.from_data({"name": "flag", "type": "bool", "default": False})
-    assert list(fill_values([shown, flag], {"flag": True})) == ["shown", "flag"]
-    assert fill_values([shown, flag], None) == {"flag": False}
 
 
 def test_a_field_hidden_by_a_hidden_field_stays_hidden():

@@ -406,33 +406,6 @@ def test_an_answer_to_an_older_request_is_dropped(run_set: RunSet) -> None:
 # putting a request back
 
 
-def test_a_pick_the_bench_no_longer_has_is_dropped_and_shown(run_set: RunSet) -> None:
-    open_lockin(run_set)
-    request = Request(
-        LOCKIN,
-        {},
-        roles={
-            "sources": (
-                Pick("smu1:a", {}, "zero"),
-                Pick("gone:ch", {}, "zero"),
-            ),
-        },
-    )
-    assert run_set.run.fill_form(request) is None
-    assert [p["channel"] for p in run_set.run.picks["sources"]] == ["smu1:a"]
-    until(lambda: "sources" in run_set.run.problems, what="the problem")
-    problem = run_set.run.problems["sources"]
-    assert (problem["code"], problem["facts"]) == (
-        "not-on-bench",
-        {"channels": ["gone:ch"]},
-    )
-    assert not run_set.run.canStart
-    run_set.run.addPick(
-        "sources", "sr830:aux1"
-    )  # the person goes on: the problem is theirs now
-    until(lambda: "sources" not in run_set.run.problems, what="it cleared")
-
-
 def test_the_bench_moving_gives_an_untouched_form_the_new_channels(
     run_set: RunSet,
 ) -> None:

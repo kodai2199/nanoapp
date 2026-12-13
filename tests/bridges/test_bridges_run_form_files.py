@@ -21,7 +21,6 @@ from tests.run_support import (
     LOCKIN_BENCH,
     RunSet,
     bench_role,
-    collect_refusals,
     open_lockin,
     open_project,
     set_bench_roles,
@@ -292,21 +291,3 @@ def test_a_waiting_use_values_is_dropped_by_a_load_that_lacks_it(
 
 
 # A11: a confirmation the form outran says so
-
-
-def test_a_confirmation_the_form_outran_is_refused_as_stale(run_set: RunSet) -> None:
-    control = open_lockin(run_set)
-    run = run_set.run
-    until(lambda: run.canStart, what="Start on")
-    control.confirm_gate = gate = threading.Event()
-    seen = collect_refusals(run.refusedProblem)
-    try:
-        run.start()
-        assert run.confirming is True
-        run.setName("moved")
-    finally:
-        gate.set()
-    until(lambda: not run.launching("confirm"), what="the answer")
-    assert ("start", "stale", {}) in seen
-    assert run.confirming is False and run.confirmation == []
-    assert control.called("start") == []

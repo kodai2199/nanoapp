@@ -262,14 +262,14 @@ def test_an_integer_a_choice_a_switch_and_a_text_reach_the_bridge(
 
 
 PROBLEMS = {
-    "empty": ((), "enter a value"),
-    "not-a-number": ((), "not a number"),
-    "not-an-integer": ((), "a whole number"),
-    "below-min": ((0.001, "V"), "at least 0.001 V"),
-    "above-max": ((1.0, "V"), "at most 1 V"),
-    "not-a-choice": ((("a", "b"),), "choose one of the list"),
-    "unknown-parameter": ((), "not a parameter of this experiment"),
-    "wrong-type": (("float",), "not a valid value"),
+    "empty": ({}, "enter a value"),
+    "not-a-number": ({}, "not a number"),
+    "not-an-integer": ({}, "a whole number"),
+    "below-min": ({"min": 0.001, "unit": "V"}, "at least 0.001 V"),
+    "above-max": ({"max": 1.0, "unit": "V"}, "at most 1 V"),
+    "not-a-choice": ({"choices": ["a", "b"]}, "choose one of the list"),
+    "unknown-parameter": ({}, "not a parameter of this experiment"),
+    "wrong-type": ({"expected": "float"}, "not a valid value"),
 }
 
 
@@ -283,7 +283,7 @@ def test_the_reason_under_a_wrong_field_for_every_problem_code(
 
     def check(self: Any, request: Any) -> Any:
         values, problems, blockers = original(self, request)
-        return values, {name: (code, detail)}, blockers
+        return values, {name: Problem(code, detail)}, blockers
 
     monkeypatch.setattr(run_fake.StillControl, "check", check)
     screen, page = opened_form(experiments_screen)
@@ -518,51 +518,50 @@ def test_a_click_on_start_starts(experiments_screen: Make) -> None:
 BLOCKERS = [
     (
         "missing-role",
-        ("drain", "SourceMeter"),
+        {"role": "drain", "kind": "SourceMeter"},
         "drain needs a channel",
         "Go to the bench",
     ),
-    ("not-connected", ("gate", "smu1"), "smu1 is not connected", "Go to the bench"),
-    ("limits-incomplete", ("gate",), "gate has incomplete limits", "Go to the bench"),
-    ("no-limits", ("gate",), "gate has no limits", "Go to the bench"),
+    ("not-connected", {"role": "gate", "instrument": "smu1"}, "smu1 is not connected", "Go to the bench"),
+    ("limits-incomplete", {"role": "gate"}, "gate has incomplete limits", "Go to the bench"),
+    ("no-limits", {"role": "gate"}, "gate has no limits", "Go to the bench"),
     (
         "output-not-zero",
-        ("gate", 2.0),
+        {"role": "gate", "value": 2.0},
         "gate is at 2.000 V: bring outputs to zero first",
         "All outputs to 0 V",
     ),
-    ("bench-busy", (), "The bench is busy", "Go to the bench"),
+    ("bench-busy", {}, "The bench is busy", "Go to the bench"),
     (
         "not-safe",
-        ("gate", "smu1:a"),
+        {"role": "gate", "channel": "smu1:a"},
         "NOT safe: gate may still be live",
         "Go to the bench",
     ),
     (
         "run-active",
-        ("Resistance over time",),
+        {"experiment": "Resistance over time"},
         "A run is going: Resistance over time",
         "Go to the run",
     ),
     (
         "preparing",
-        ("transfer-curve",),
+        {"plugin": "transfer-curve"},
         "Plugin not prepared yet (first time only)",
         "Prepare",
     ),
-    ("unavailable", ("No uv here",), "No uv here", ""),
-    ("unavailable", (), "Runs are not available", ""),
-    ("closed", (), "The project is closing", ""),
-    ("something-new", (), "Cannot start", ""),
+    ("unavailable", {"detail": "No uv here"}, "No uv here", ""),
+    ("unavailable", {}, "Runs are not available", ""),
+    ("closed", {}, "The bench is not open.", ""),
 ]
 
 
-@pytest.mark.parametrize(("code", "detail", "text", "action"), BLOCKERS)
+@pytest.mark.parametrize(("code", "facts", "text", "action"), BLOCKERS)
 def test_the_line_under_start_says_why_in_words_with_its_way_out(
-    experiments_screen: Make, code: str, detail: tuple, text: str, action: str
+    experiments_screen: Make, code: str, facts: dict, text: str, action: str
 ) -> None:
     screen, page = opened_form(
-        experiments_screen, form_offer(blockers=(Problem(code, detail),))
+        experiments_screen, form_offer(blockers=(Problem(code, facts),))
     )
     until(lambda: page.run.blocker.get("code") == code, what="the blocker")
     screen.shown.settle()
@@ -578,7 +577,7 @@ def test_a_wrong_field_is_the_line_by_its_label(
 
     def check(self: Any, request: Any) -> Any:
         values, _, blockers = original(self, request)
-        return values, {"n": ("not-an-integer", ())}, blockers
+        return values, {"n": Problem("not-an-integer")}, blockers
 
     monkeypatch.setattr(run_fake.StillControl, "check", check)
     screen, page = opened_form(experiments_screen)

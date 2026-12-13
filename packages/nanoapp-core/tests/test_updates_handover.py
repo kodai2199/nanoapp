@@ -134,24 +134,7 @@ def test_a_good_install_waits_for_the_app_then_says_ok_and_launches(
         encoding="utf-8-sig"
     )
     assert marker.read_text(encoding="utf-8") == "up"
-
-
-def test_a_failed_install_says_so_with_its_exit_code_and_still_launches(
-    tmp_path: Path,
-) -> None:
-    logs, marker, ended, installed = _run_handover(
-        tmp_path, "print('no such package'); raise SystemExit(3)"
-    )
-    assert installed >= ended
-    assert (logs / "update-outcome.txt").read_text(
-        encoding="utf-8-sig"
-    ).splitlines() == ["failed 0.8.0 3 restored"]
-    assert "no such package" in (logs / "update.log").read_text(encoding="utf-8-sig")
-    assert marker.exists()
-    outcome = updates.read_outcome(logs)
-    assert outcome is not None
-    assert not outcome.ok
-    assert "no such package" in outcome.reason
+    assert not (tmp_path / "restore-ran.txt").exists()
 
 
 def test_an_ended_pid_does_not_hold_the_script_back(tmp_path: Path) -> None:
@@ -177,14 +160,18 @@ def test_an_ended_pid_does_not_hold_the_script_back(tmp_path: Path) -> None:
 
 
 def test_a_failed_install_runs_restore_and_says_restored(tmp_path: Path) -> None:
-    logs, marker, _, _ = _run_handover(tmp_path, "raise SystemExit(3)", "pass")
+    logs, marker, ended, installed = _run_handover(
+        tmp_path, "print('no such package'); raise SystemExit(3)", "pass"
+    )
+    assert installed >= ended
     line = (logs / "update-outcome.txt").read_text(encoding="utf-8-sig").splitlines()
     assert line == ["failed 0.8.0 3 restored"]
     assert (tmp_path / "restore-ran.txt").read_text(encoding="utf-8") == "back"
-    assert "restoring" in (logs / "update.log").read_text(encoding="utf-8-sig")
+    log = (logs / "update.log").read_text(encoding="utf-8-sig")
+    assert "no such package" in log and "restoring" in log
     assert marker.exists()
     outcome = updates.read_outcome(logs)
-    assert outcome is not None
+    assert outcome is not None and "no such package" in outcome.reason
     assert (outcome.ok, outcome.restored) == (False, True)
 
 
@@ -196,11 +183,6 @@ def test_a_failed_restore_says_not_restored_and_still_launches(tmp_path: Path) -
     assert line == ["failed 0.8.0 3 not-restored"]
     assert (tmp_path / "restore-ran.txt").exists()
     assert marker.exists()
-
-
-def test_a_good_install_does_not_run_restore(tmp_path: Path) -> None:
-    _run_handover(tmp_path, "pass")
-    assert not (tmp_path / "restore-ran.txt").exists()
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="runs the sh script")

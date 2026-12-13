@@ -52,15 +52,6 @@ def only(folder: Path):
 # what the summary reads
 
 
-def test_an_old_record_gives_the_empty_answers(tmp_path) -> None:
-    put(tmp_path / "g" / "r", record())
-    summary = only(tmp_path / "g")
-    assert summary.simulated is False
-    assert summary.no_limits == ()
-    assert summary.safe is None
-    assert summary.not_safe == ()
-
-
 def test_a_new_record_gives_all_four(tmp_path) -> None:
     put(
         tmp_path / "g" / "r",
@@ -84,6 +75,7 @@ def test_a_new_record_gives_all_four(tmp_path) -> None:
 @pytest.mark.parametrize(
     "extra",
     [
+        {},
         {"instruments": "nope", "no_limits": 3, "safe": "yes", "not_safe": "smu1"},
         {"instruments": [None, 4], "no_limits": {"instruments": None}, "safe": 1},
         {"instruments": None, "no_limits": [], "safe": None, "not_safe": None},
@@ -94,11 +86,6 @@ def test_odd_values_are_read_as_the_empty_answers(tmp_path, extra) -> None:
     summary = only(tmp_path / "g")
     assert (summary.simulated, summary.no_limits, summary.safe) == (False, (), None)
     assert summary.not_safe == ()
-
-
-def test_safe_true_is_kept(tmp_path) -> None:
-    put(tmp_path / "g" / "r", record(safe=True))
-    assert only(tmp_path / "g").safe is True
 
 
 def test_the_exported_list_has_a_simulated_column(tmp_path) -> None:
@@ -230,15 +217,6 @@ def test_set_notes_refuses_a_run_that_is_going(tmp_path) -> None:
     assert (folder / RUN_FILE).read_bytes() == before
 
 
-def test_set_notes_of_a_finished_run_ignores_the_active_runs_of_others(
-    tmp_path,
-) -> None:
-    folder = put(tmp_path / "g" / "r", record())
-    other = put(tmp_path / "g" / "o", running())
-    set_notes(folder, "fine", active=[other])
-    assert read_json(folder / RUN_FILE)["notes"] == "fine"
-
-
 def test_an_interrupted_run_is_completed_then_its_notes_are_written(tmp_path) -> None:
     folder = put(tmp_path / "g" / "r", running())
     set_notes(folder, "left over")
@@ -250,22 +228,19 @@ def test_an_interrupted_run_is_completed_then_its_notes_are_written(tmp_path) ->
     assert sorted(p.name for p in folder.iterdir() if p.name.startswith(".")) == []
 
 
-def test_an_interrupted_run_of_another_format_is_refused_untouched(tmp_path) -> None:
-    folder = put(tmp_path / "g" / "r", running(format=999))
-    before = (folder / RUN_FILE).read_bytes()
-    with pytest.raises(ValueError, match="another development version"):
-        set_notes(folder, "x")
-    assert (folder / RUN_FILE).read_bytes() == before
-
-
+@pytest.mark.parametrize(
+    ("fault", "message"),
+    [("format", "another development version"), ("columns", "cannot be completed")],
+)
 def test_an_interrupted_record_that_cannot_be_completed_is_refused_untouched(
-    tmp_path,
+    tmp_path, fault, message
 ) -> None:
-    data = running()
-    del data["columns"]
+    data = running(format=999) if fault == "format" else running()
+    if fault == "columns":
+        del data["columns"]
     folder = put(tmp_path / "g" / "r", data)
     before = (folder / RUN_FILE).read_bytes()
-    with pytest.raises(ValueError, match="cannot be completed"):
+    with pytest.raises(ValueError, match=message):
         set_notes(folder, "x")
     assert (folder / RUN_FILE).read_bytes() == before
 

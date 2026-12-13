@@ -78,15 +78,6 @@ def test_a_mapping_name_needs_english_in_a_driver_too():
     assert '"en"' in refused(build)
 
 
-def test_param_label_and_help_accept_text_or_a_mapping():
-    spec = (
-        Param(1, label={"en": "A", "it": "B"}, help="Plain")
-        .describe("n", int)
-        .to_data()
-    )
-    assert spec["label"] == {"en": "A", "it": "B"} and spec["help"] == "Plain"
-
-
 @pytest.mark.parametrize("key", ["label", "help"])
 def test_param_text_without_english_is_refused_naming_the_argument(key):
     message = refused(

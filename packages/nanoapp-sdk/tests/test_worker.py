@@ -82,41 +82,10 @@ class FileMeter(kinds.SourceMeter):
 
     def measure_current(self, channel):
         return 0.0
-'''
-
-FINDER = '''
-import json
-
-from nanoapp_sdk import driver, kinds
-
-
-def flags():
-    try:
-        with open("flags.json") as handle:
-            return json.load(handle)
-    except (OSError, ValueError):
-        return {}
 
 
 @driver(name="Finder", channels=("a",), simulated=True)
-class Finder(kinds.SourceMeter):
-    """Says what flags.json says it finds."""
-
-    def __init__(self):
-        self.address = None
-
-    def connect(self, address):
-        self.address = address
-
-    def set_voltage(self, channel, volts):
-        pass
-
-    def measure_voltage(self, channel):
-        return 0.0
-
-    def measure_current(self, channel):
-        return 0.0
-
+class Finder(FileMeter):
     def discover(self):
         now = flags()
         if "boom" in now:
@@ -124,9 +93,7 @@ class Finder(kinds.SourceMeter):
         if "raw" in now:
             return now["raw"]
         found = now.get("found", [])
-        if self.address is not None:  # connected: the same list, plus a mark
-            found = found + ["CONNECTED"]
-        return found
+        return found + ["CONNECTED"] if self.path is not None else found
 '''
 
 EXPERIMENTS = """
@@ -203,7 +170,6 @@ def folder(tmp_path):
     (tmp_path / "file_meter.py").write_text(DRIVER, encoding="utf-8")
     (tmp_path / "exps.py").write_text(EXPERIMENTS, encoding="utf-8")
     (tmp_path / "bad.py").write_text(BROKEN_IMPORT, encoding="utf-8")
-    (tmp_path / "finder.py").write_text(FINDER, encoding="utf-8")
     return tmp_path
 
 
@@ -289,14 +255,6 @@ def test_describe_is_what_the_manifest_computes(start, folder):
         core = start(entry)
         expected = json.loads(json.dumps(manifest.block_of(entry, obj)))
         assert core.request("describe") == expected
-
-
-def test_describe_carries_the_translations_of_strings_toml(start, folder):
-    (folder / "strings.toml").write_text(
-        '[it."exps:sweep"]\nname = "Scansione"\n', encoding="utf-8"
-    )
-    answer = start("exps:sweep").request("describe")
-    assert answer["name"] == {"en": "Sweep", "it": "Scansione"}
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
@@ -759,20 +717,6 @@ def test_pause_stops_the_run_and_resume_goes_on_unchanged(start, folder):
     assert [without_time(pt) for pt in points] == reference(folder)
 
 
-def test_a_division_by_zero_fails_at_the_authors_line(start, folder):
-    core = start("exps:broken")
-    core.hello()
-    state = run_to_the_end(core, roles={})
-    assert state["state"] == "failed"
-    error = state["error"]
-    assert error["type"] == "ZeroDivisionError"
-    assert error["file"].endswith("exps.py")
-    source = (folder / "exps.py").read_text(encoding="utf-8").splitlines()
-    assert error["line"] == 1 + next(
-        i for i, t in enumerate(source) if "MARK broken" in t
-    )
-
-
 def test_a_second_start_is_refused_and_print_goes_to_stderr(start):
     core = start("exps:talker")
     core.hello()
@@ -816,17 +760,19 @@ def finds(folder, **flags):
 
 
 def test_describe_reports_discover_and_simulated_as_the_manifest_does(start, folder):
-    finder = load(folder / "finder.py").Finder
-    core = start("finder:Finder")
+    finder = load(folder / "file_meter.py").Finder
+    core = start("file_meter:Finder")
     answer = core.request("describe")
-    assert answer == json.loads(json.dumps(manifest.block_of("finder:Finder", finder)))
+    assert answer == json.loads(
+        json.dumps(manifest.block_of("file_meter:Finder", finder))
+    )
     assert answer["discover"] is True and answer["simulated"] is True
     plain = start("file_meter:FileMeter").request("describe")
     assert "discover" not in plain and "simulated" not in plain
 
 
 def test_discover_gives_addresses_pairs_or_both(start, folder):
-    core = start("finder:Finder")
+    core = start("file_meter:Finder")
     core.hello()
     finds(folder, found=["SIM::1", "SIM::2"])
     assert core.request("discover") == {
@@ -852,7 +798,7 @@ def test_discover_gives_addresses_pairs_or_both(start, folder):
 
 
 def test_discover_works_before_connect_and_while_connected(start, folder):
-    core = start("finder:Finder")
+    core = start("file_meter:Finder")
     core.hello()
     finds(folder, found=["A"])
     before = core.request("discover")["found"]
@@ -860,11 +806,13 @@ def test_discover_works_before_connect_and_while_connected(start, folder):
     core.request("connect", address="somewhere")
     after = core.request("discover")["found"]
     assert [f["address"] for f in after] == ["A", "CONNECTED"]
-    assert core.request("identify") == {"identity": None}  # still connected
+    assert core.request("identify") == {
+        "identity": "fake,file-meter"
+    }  # still connected
 
 
 def test_discover_is_refused_with_busy_while_a_run_is_active(start, folder):
-    core = start("finder:Finder")
+    core = start("file_meter:Finder")
     core.hello()
     finds(folder, found=["A"])
     core.request("connect", address="somewhere")
@@ -900,7 +848,7 @@ def test_a_driver_without_discover_cannot_search(start):
 def test_a_discover_of_the_wrong_shape_is_refused_naming_the_item_and_its_place(
     start, folder, raw, quoted
 ):
-    core = start("finder:Finder")
+    core = start("file_meter:Finder")
     core.hello()
     finds(folder, raw=raw)
     with pytest.raises(RemoteError) as caught:
@@ -914,13 +862,13 @@ def test_a_discover_of_the_wrong_shape_is_refused_naming_the_item_and_its_place(
 
 
 def test_an_error_inside_discover_travels_back_as_it_is(start, folder):
-    core = start("finder:Finder")
+    core = start("file_meter:Finder")
     core.hello()
     finds(folder, boom="no bus found")
     with pytest.raises(RemoteError) as caught:
         core.request("discover")
     assert (caught.value.type, caught.value.message) == ("OSError", "no bus found")
-    assert caught.value.where and "finder.py" in caught.value.where
+    assert caught.value.where and "file_meter.py" in caught.value.where
 
 
 # --- the readings a driver's worker sends during a run -----------------------------

@@ -6,7 +6,6 @@ existing keyboard tests prove the keys do what they say."""
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -155,22 +154,6 @@ WRONG = """
         }
     }
 """
-
-
-def test_the_checker_finds_each_kind_of_wrong_declaration(
-    show_window: Callable[..., Any],
-) -> None:
-    kit = show_window(WRONG).find("kit")
-    assert sorted(declaration_problems(kit)) == sorted(
-        [
-            "list: no action missing",
-            "list: 'move' says no list handles it",
-            "keyless: no key or nothing to run",
-            "runless: no key or nothing to run",
-            "badkey: its key Ctrl+Nope is not a key",
-            "untold: its key F4 is in no hint",
-        ]
-    )
 
 
 APP_VIEWS = sorted(

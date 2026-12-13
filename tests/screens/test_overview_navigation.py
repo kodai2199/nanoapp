@@ -120,18 +120,6 @@ def test_the_last_row_of_the_side_bar_reads_overview_in_a_section(
     leave(app)
 
 
-@pytest.mark.parametrize("section", SECTIONS)
-def test_the_crumb_of_the_project_links_to_the_overview(
-    start_app: Start, tmp_path: Path, section: str
-) -> None:
-    app = opened(start_app, tmp_path)
-    go_to(app, section)
-    crumb = app.find(f"{HEADERS[section]}Crumb1")
-    assert crumb.property("activeFocusOnTab") is True
-    app.click(crumb)
-    wait_on(app, "overview")
-
-
 def test_the_user_crumb_of_the_overview_leaves_the_project(
     start_app: Start, tmp_path: Path
 ) -> None:

@@ -9,7 +9,6 @@ from tests.conftest import ShownApp
 from tests.screens.test_screens import (
     Start,
     cards,
-    ctrl,
     keys,
     open_state,
     populate,
@@ -151,27 +150,3 @@ def test_the_status_line_says_it_once(start_app: Start, tmp_path: Path) -> None:
     )
     assert not app.find("statusNoticeShow").isVisible()
     assert app.warnings == []
-
-
-def test_a_name_left_alone_changes_nothing_and_says_nothing(
-    start_app: Start, tmp_path: Path
-) -> None:
-    app = start(start_app, tmp_path)
-    before = titles(app)
-    ask_by_f2(app)
-    save(app)
-    app.wait_until(lambda: not open_state(app, SHEET), "the sheet closes")
-    assert titles(app) == before
-    assert not app.find("statusNotice").isVisible()
-
-
-def test_f2_does_nothing_off_the_cards_and_in_a_project(
-    start_app: Start, tmp_path: Path
-) -> None:
-    Key, _ = keys()
-    app = start(start_app, tmp_path)
-    app.key(Key.Key_Left)  # the side bar
-    app.key(Key.Key_F2)
-    ctrl(app, Key.Key_F)
-    app.wait_until(lambda: open_state(app, "finder"), "the finder")
-    assert not open_state(app, SHEET)

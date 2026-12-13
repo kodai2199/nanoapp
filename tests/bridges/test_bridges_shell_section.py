@@ -40,7 +40,7 @@ def test_another_name_is_refused_and_changes_nothing(inside: Set) -> None:
     for name in ("", "Runs", "settings", "bench "):
         assert not shell.setSection(name)
     assert shell.section == "runs"
-    assert [code for code, _ in failures] == ["invalid"] * 4
+    assert [code for code, _ in failures] == ["invalid-value"] * 4
 
 
 def test_opening_or_leaving_a_project_goes_back_to_the_overview(inside: Set) -> None:

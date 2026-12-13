@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import Any
 
 from nanoapp_core import doctor as core_doctor
+from nanoapp_core.problems import Problem
 
 from tests.bridges_support import until
 from tests.conftest import ShownApp
@@ -36,7 +37,14 @@ def open_plugins(pages: Pages) -> ShownApp:
     app = pages.open()
     plugins = app.bridges.plugins
     path = next(i["path"] for i in plugins.items if i["name"] == "failing")
-    plugins._failed[path] = ("build-failed", "error: No solution found")
+    plugins._failed[path] = Problem(
+        "environment",
+        {
+            "plugin": "failing",
+            "cause": "build-failed",
+            "detail": "error: No solution found",
+        },
+    )
     plugins.refresh()
     section(app, "plugins")
     app.wait_until(lambda: len(rows(app)) == 3, "the rows")
@@ -74,7 +82,9 @@ def test_a_lock_that_is_out_of_date_is_worded_without_the_cores_english(
     app = open_plugins(pages)
     plugins = app.bridges.plugins
     path = next(i["path"] for i in plugins.items if i["name"] == "failing")
-    plugins._failed[path] = ("lock-outdated", "")
+    plugins._failed[path] = Problem(
+        "environment", {"plugin": "failing", "cause": "lock-outdated", "detail": ""}
+    )
     plugins.refresh()
     switch(app, "it")
     text = why(app, "Failing")

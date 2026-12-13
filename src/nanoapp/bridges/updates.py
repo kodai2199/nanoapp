@@ -104,13 +104,13 @@ class Updates(Bridge):
 
     Slots: `start()` (the app calls it once, after the window is made), `setEnabled(bool)`,
     `dismiss()`, `openPage()`, `update()`, `askToLeave()`, `leave()`, `cancelUpdate()`,
-    `showLog()` and `dismissOutcome()`. `update()` is refused with `busy` while a run goes or
+    `showLog()` and `dismissOutcome()`. `update()` is refused with `update-busy` while a run goes or
     a queue holds entries (or a job runs), `no-update` without an available release, `not-self`
     unless `how` is `"self"`; the core's `no-previous` and `no-constraints` and `os-error` say
     why it could not be prepared. When it is prepared `readyToLeave()` is emitted and nothing
     is started. `askToLeave()` puts the leaving question (`gate`, set by `register`; without one,
     or when nothing is open, it leaves at once). `leave()` starts the prepared hand-over and quits
-    the app; it is refused with `busy` when a run or a queue began since, `not-prepared` without a
+    the app; it is refused with `update-busy` when a run or a queue began since, `not-prepared` without a
     prepared script. `cancelUpdate()` forgets the prepared script.
     """
 
@@ -198,8 +198,8 @@ class Updates(Bridge):
     @action("setEnabled", bool)
     def setEnabled(self, value: bool) -> None:
         """Ask (or not) for newer releases at start-up; saved in the app settings first. A save
-        that fails changes nothing and says `refused`. Switching on asks once; off hides what was
-        found."""
+        that fails changes nothing and says `refusedProblem`. Switching on asks once; off hides
+        what was found."""
         if value == self._context.settings.update_check:
             return
         self._context.write_setting("app", "update_check", value)
@@ -282,7 +282,7 @@ class Updates(Bridge):
     @action("leave")
     def leave(self) -> None:
         """The user went on: start the prepared hand-over, which waits for this process to end,
-        and quit. Refused `busy` if a run began (or the queue holds entries) since it was
+        and quit. Refused `update-busy` if a run began (or the queue holds entries) since it was
         prepared, `not-prepared` without a script; the script stays for another try."""
         self.message = {}
         script = self._script

@@ -72,7 +72,7 @@ def test_awkward_names_become_valid_folders(bridges: Set, name: str) -> None:
 def test_a_blank_name_is_refused(bridges: Set, name: str) -> None:
     failures = collect(bridges.users)
     assert bridges.users.create(name) == ""
-    assert failures == [("empty-name", "")]
+    assert failures == [("empty-name", {})]
     assert not data(bridges).exists()
 
 
@@ -94,8 +94,8 @@ def test_a_data_folder_that_cannot_be_made_is_not_writable_or_os_error(
     failures = collect(bridges.users)
     assert bridges.users.create("a") == ""
     assert len(failures) == 1
-    code, detail = failures[0]
-    assert code in ("not-writable", "os-error") and detail
+    code, facts = failures[0]
+    assert code in ("not-writable", "os-error") and facts["reason"]
 
 
 def test_the_last_used_user_is_first_then_by_name_ignoring_case(bridges: Set) -> None:
@@ -154,7 +154,7 @@ def test_the_language_of_the_settings_is_listed(bridges: Set) -> None:
 def test_run_count_of_an_unknown_user(bridges: Set) -> None:
     failures = collect(bridges.users)
     assert bridges.users.runCount("nobody") == 0
-    assert failures == [("not-found", "nobody")]
+    assert failures == [("not-found", {"what": "folder", "name": "nobody"})]
 
 
 def test_remove_needs_the_right_count_and_moves_to_the_trash(
@@ -179,7 +179,7 @@ def test_a_stale_count_refuses_and_names_the_present_number(
     make_run(data(bridges) / folder / "r2")
     failures = collect(bridges.users)
     assert not bridges.users.remove(folder, 1)
-    assert failures == [("count-changed", "2")]
+    assert failures == [("count-changed", {"count": 2})]
     assert (data(bridges) / folder).is_dir()
     assert trashed == []
 
@@ -187,7 +187,7 @@ def test_a_stale_count_refuses_and_names_the_present_number(
 def test_removing_an_unknown_user(bridges: Set, trashed: list[Path]) -> None:
     failures = collect(bridges.users)
     assert not bridges.users.remove("nobody", 0)
-    assert failures == [("not-found", "nobody")]
+    assert failures == [("not-found", {"what": "folder", "name": "nobody"})]
     assert trashed == []
 
 
@@ -211,7 +211,7 @@ def test_a_refusing_trash_leaves_everything_in_place(
     left = []
     bridges.shell.userChanged.connect(lambda: left.append(1))
     assert not bridges.users.remove(folder, 0)
-    assert failures == [("no-trash", "no trash here")]
+    assert failures == [("no-trash", {"reason": "no trash here"})]
     assert refusing_trash == [data(bridges) / folder]
     assert (data(bridges) / folder / SETTINGS_FILE).is_file()
     assert bridges.shell.user == folder
@@ -259,7 +259,7 @@ def test_a_read_only_data_folder_is_not_writable(bridges: Set) -> None:
         failures = collect(bridges.users)
         assert bridges.users.create("a") == ""
         assert [code for code, _ in failures] == ["not-writable"]
-        assert failures[0][1]
+        assert failures[0][1]["reason"]
     finally:
         data(bridges).chmod(0o700)
 
@@ -286,7 +286,7 @@ def test_a_damaged_run_is_counted_and_blocks_a_removal_that_expects_none(
     failures = collect(bridges.users)
     assert bridges.users.runCount(folder) == 1
     assert not bridges.users.remove(folder, 0)
-    assert failures == [("count-changed", "1")]
+    assert failures == [("count-changed", {"count": 1})]
     assert trashed == [] and (data(bridges) / folder).is_dir()
     bridges.users.refresh()
     assert bridges.users.users[0]["runs"] == 1
@@ -297,7 +297,7 @@ def test_a_damaged_run_is_counted_and_blocks_a_removal_that_expects_none(
 def test_a_name_without_a_letter_or_digit_is_invalid(bridges, name: str) -> None:
     failures = collect(bridges.users)
     assert bridges.users.create(name) == ""
-    assert failures == [("invalid", name.strip())]
+    assert failures == [("invalid-value", {"value": name.strip()})]
     assert bridges.users.users == []
 
 
@@ -382,7 +382,7 @@ def test_open_folder_reports_a_file_manager_that_fails(
     folder = bridges.users.create("Anna")
     failures = collect(bridges.users)
     assert not bridges.users.openFolder(folder)
-    assert [code for code, _ in failures] == ["os-error"]
+    assert [code for code, _ in failures] == ["cannot-open"]
 
 
 def make_link(link: Path, target: Path) -> None:

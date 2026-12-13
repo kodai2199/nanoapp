@@ -178,7 +178,7 @@ AppDialog {
         function onFinished(folder, state, error) {
             if (!root.opened)
                 return
-            if (folder === "" && error !== "")
+            if (folder === "" && Messages.has(error))
                 root.said = { kind: "failure", error: error }
             else
                 root.close()

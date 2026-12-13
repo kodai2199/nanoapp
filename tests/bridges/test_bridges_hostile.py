@@ -107,10 +107,13 @@ def test_no_slot_raises_and_none_fails_more_than_once(
     make_run(bridges.context.data_folder.path / folder / "g" / "r1")
     bridges.shell.chooseProject("g")
     all_bridges = [b for b in vars(bridges).values() if hasattr(b, "metaObject")]
-    seen: list[tuple[str, str]] = []
+    seen: list[tuple[str, Any]] = []
     for bridge in all_bridges:
         bridge.refused.connect(
             lambda _action, code, detail: seen.append((code, detail))
+        )
+        bridge.refusedProblem.connect(
+            lambda _action, problem: seen.append((problem["code"], problem["facts"]))
         )
 
     calls = 0
@@ -131,7 +134,7 @@ def test_no_slot_raises_and_none_fails_more_than_once(
         for text, count in itertools.product(hostile_text, hostile_int):
             seen.clear()
             assert getattr(bridge, name)(text, count) is False
-            assert len(seen) == 1 and seen[0][0] in ("not-found", "invalid")
+            assert len(seen) == 1 and seen[0][0] in ("not-found", "invalid-value")
     assert trashed == []
     assert (
         bridges.context.data_folder.path / folder / "g" / "r1" / "run.json"
@@ -141,4 +144,4 @@ def test_no_slot_raises_and_none_fails_more_than_once(
 def test_a_nul_in_a_name_is_invalid_not_an_exception(bridges: Set) -> None:
     failures = collect(bridges.shell)
     assert not bridges.shell.chooseUser("a\0b")
-    assert [code for code, _ in failures] in (["not-found"], ["invalid"])
+    assert [code for code, _ in failures] in (["not-found"], ["invalid-value"])

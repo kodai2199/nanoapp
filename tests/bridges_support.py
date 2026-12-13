@@ -69,10 +69,12 @@ def make_project(bridges: Set, path: str) -> str:
     return made.relative_to(user.folder).as_posix()
 
 
-def collect(bridge: Any) -> list[tuple[str, str]]:
-    """The ``(code, detail)`` pairs the bridge refuses with from now on."""
-    seen: list[tuple[str, str]] = []
-    bridge.refused.connect(lambda _action, code, detail: seen.append((code, detail)))
+def collect(bridge: Any) -> list[tuple[str, dict[str, Any]]]:
+    """The ``(code, facts)`` pairs of the problems the bridge refuses with from now on."""
+    seen: list[tuple[str, dict[str, Any]]] = []
+    bridge.refusedProblem.connect(
+        lambda _action, problem: seen.append((problem["code"], problem["facts"]))
+    )
     return seen
 
 

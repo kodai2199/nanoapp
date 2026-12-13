@@ -92,15 +92,16 @@ def _environment_said(check: core_doctor.Check) -> dict[str, Any]:
 class Doctor(Bridge):
     """Is the computer ready for the app and its plugins.
 
-    `checks`: a list of `{id, state, code, details, problem}` (the core's `Check`; `problem`, said, is why an environment check failed, `{}` for any other), empty until
-    `checkAgain()` has been answered; `busy` is true while a job runs; `appVersion` and `system`
+    `checks`: a list of `{id, state, code, details, problem}` (the core's `Check`; `problem`, said,
+    is why an environment check failed, `{}` for any other), empty until `checkAgain()` has been
+    answered; `busy` is true while a job runs; `appVersion` and `system`
     (`"windows"`, `"linux"` or `"macos"`) are for the screen's header; `message` is the last
-    refusal or failure, `{action, code, detail}` (an empty map: none).
+    refusal or failure, `{action, code, facts, words, short}` (an empty map: none).
 
     Slots: `checkAgain()` (a second call while the checks run does nothing), `copyReport()`,
     which puts the plain-text report of the last answer on the clipboard, returns it and emits
     `done("copyReport", "")`, and `makeShortcuts()`, which makes the icons in a job (refused
-    `zip-install`, `busy`; failed `os-error`; made: `done("makeShortcuts", count)`).
+    `zip-install`, `checks-running`; failed `os-error`; made: `done("makeShortcuts", count)`).
     """
 
     tells_problems = True
@@ -252,13 +253,16 @@ def _info(
     item: dict[str, Any], manifest: core_plugins.Plugin | None
 ) -> core_doctor.PluginInfo:
     """One plugin of the Plugins bridge's list, as the core's checks read it."""
+    failure = item["envProblem"].get(
+        "facts", {}
+    )  # why its environment failed, if it did
     return core_doctor.PluginInfo(
         name=item["name"],
         label=item["label"],
         systems=tuple(item["systems"]),
         requires=_requires(manifest) if manifest is not None else (),
         env_state=_ENV.get(item["env"], "to-prepare"),
-        env_detail=item["envDetail"],
-        env_cause=item["envCause"],
+        env_detail=failure.get("detail", ""),
+        env_cause=failure.get("cause", ""),
         source_kind=item["sourceKind"],
     )

@@ -77,8 +77,9 @@ def _work(
     owner: Path | None,
     sample_values: Mapping[str, Mapping[str, object | None]],
     stopped: threading.Event,
-) -> tuple[str, str, str]:
-    """The job: start the analysis, wait for its end, give `(folder, state, error)`.
+) -> tuple[str, str, dict[str, Any]]:
+    """The job: start the analysis, wait for its end, give `(folder, state, error)`, the error
+    said (`{}` when there is none).
 
     `sample_values` is `{sample: {field: value}}`: the core gives each run its own sample's
     values and remembers them (a field left empty is forgotten, the analysis then has no
@@ -103,16 +104,24 @@ def _work(
             folder = runner.run_folder()
             if folder is None:
                 raise
-            return str(folder), "stopped", ""
+            return str(folder), "stopped", {}
         if stopped.is_set():  # asked while the runs were read: the runner has one now
             runner.stop()
         result = None
         while result is None:
             result = runner.wait(0.1)
         folder = str(result.folder) if result.folder is not None else ""
-        return folder, result.state.value, result.error or ""
+        return folder, result.state.value, _error_said(result.error)
     finally:
         runner.close()
+
+
+def _error_said(error: Problem | str | None) -> dict[str, Any]:
+    """How a run ended badly, said: a core's problem as it is, a plugin's own text as `error`'s
+    detail, `{}` for none."""
+    if isinstance(error, Problem):
+        return said(error)
+    return said(Problem("error", {"detail": error})) if error else {}
 
 
 def _column_map(column: analyses.InputColumn) -> dict[str, Any]:
@@ -186,13 +195,14 @@ class Analyses(Bridge):
 
     `offer(runIds)` lists every installed analysis: the ones that fit first (suggested, then last used,
     then by name: `{ref, name, plugin, fits, suggested, lastUsed, columns: [{name, unit, optional,
-    candidates, pick}]}`), then the ones that do not, each with why (`code`: `few-runs`, `many-runs` or
-    `column`; `detail`: the count, or the column and its unit). `formFor(ref, runIds)` is the form's
+    candidates, pick}]}`), then the ones that do not, each with why (`problem`, said:
+    `few-runs`, `many-runs` or `column`). `formFor(ref, runIds)` is the form's
     description: `{ref, name, plugin, count, columns, parameters (the experiment form's, each with
     `sample`: a field remembered per sample), groups, values (text), samples, sampleValues}`; for
     runs of several samples a sample field's value is `{sample: text}`. `check(ref, runIds, values,
-    mapping)` is `{ok, problems: {field: {code, detail}}}`; `start(ref, runIds, values, mapping)` runs the
-    analysis in a job and `finished(folder, state, error)` says how it ended (`stop()` ends it early).
+    mapping)` is `{ok, problems: {field: said problem}}`; `start(ref, runIds, values, mapping)` runs the
+    analysis in a job and `finished(folder, state, error)` says how it ended (`error` is a said problem, `{}` for none;
+    `stop()` ends it early).
     `analysesOf(folder)` and `inputsOf(folder)` are the links of a record. A slot that does not do what
     was asked says `refusedProblem(action, said)`: the core's own problem when it refused (an
     analysis that does not fit the runs says why), else `form-wrong`, `analysis-running`, `stopped`
@@ -201,7 +211,9 @@ class Analyses(Bridge):
 
     tells_problems = True
     running = state(bool, False)
-    finished = Signal(str, str, str)  # folder, state, error
+    finished = Signal(
+        str, str, "QVariantMap"
+    )  # folder, state, error (a said problem, or {})
 
     def __init__(
         self, context: AppContext, shell: Shell, parent: QObject | None = None
@@ -437,7 +449,7 @@ class Analyses(Bridge):
         if not runner.stop() and not self._shut:
             QTimer.singleShot(100, self._push_stop)
 
-    def _ended(self, outcome: tuple[str, str, str]) -> None:
+    def _ended(self, outcome: tuple[str, str, dict[str, Any]]) -> None:
         self._runner_now = None
         self.running = False
         if not self._shut:

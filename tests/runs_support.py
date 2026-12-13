@@ -248,10 +248,14 @@ class Rig:
     def real(self, folder: str, /, **fields: Any) -> Path:
         return make_record_run(self.project / folder, **fields)
 
-    def open(self, folder: Path) -> list[tuple[str, str, str]]:
-        """Open the run; return the `refused` signals seen (empty on success)."""
-        seen: list[tuple[str, str, str]] = []
-        self.runs.refused.connect(lambda *a: seen.append(a))
+    def open(self, folder: Path) -> list[tuple[str, str, dict]]:
+        """Open the run; return the `refusedProblem` signals seen (empty on success)."""
+        seen: list[tuple[str, str, dict]] = []
+        self.runs.refusedProblem.connect(
+            lambda action, problem: seen.append(
+                (action, problem["code"], problem["facts"])
+            )
+        )
         done: list[str] = []
         self.runs.done.connect(lambda action, detail: done.append(action))
         self.runs.open(str(folder))
@@ -260,10 +264,15 @@ class Rig:
 
 
 def signals(runs: Runs) -> tuple[list[tuple], list[tuple]]:
-    """The `(refused, done)` signals the bridge emits from now on."""
+    """The `(refused, done)` signals the bridge emits from now on: `(action, code, facts)` of each
+    problem it refuses with, `(action, detail)` of each thing it did."""
     refused: list[tuple] = []
     done: list[tuple] = []
-    runs.refused.connect(lambda *a: refused.append(a))
+    runs.refusedProblem.connect(
+        lambda action, problem: refused.append(
+            (action, problem["code"], problem["facts"])
+        )
+    )
     runs.done.connect(lambda *a: done.append(a))
     return refused, done
 

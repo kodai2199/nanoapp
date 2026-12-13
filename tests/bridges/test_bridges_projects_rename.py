@@ -96,7 +96,7 @@ def test_a_change_of_case_alone_is_allowed(bridges: Set, chosen: Path) -> None:
         ("   ", "empty-name"),
         ("a/b", "separator"),
         ("a\\b", "separator"),
-        ("...", "invalid"),
+        ("...", "invalid-value"),
         ("b", "exists"),  # ignoring case
         ("B", "exists"),
     ],
@@ -119,7 +119,7 @@ def test_a_refused_name_changes_nothing(
 def test_an_unknown_project_is_not_found(bridges: Set, chosen: Path) -> None:
     failures = collect(bridges.projects)
     assert bridges.projects.rename("nope", "x") == ""
-    assert failures == [("not-found", "nope")]
+    assert failures == [("not-found", {"what": "folder", "name": "nope"})]
 
 
 def test_without_a_user_nothing_is_found(bridges: Set) -> None:
@@ -153,7 +153,7 @@ def test_a_project_with_a_going_run_is_not_renamed(bridges: Set, chosen: Path) -
     bridges.context.active_runs = lambda: [chosen / "A" / "r1"]
     failures = collect(bridges.projects)
     assert bridges.projects.rename("A", "B") == ""
-    assert [c for c, _ in failures] == ["in-run"]
+    assert [c for c, _ in failures] == ["project-in-run"]
     assert (chosen / "A").is_dir()
 
 
@@ -171,7 +171,7 @@ def test_a_run_not_yet_placed_stops_every_rename(bridges: Set, chosen: Path) -> 
     bridges.context.active_runs = AnyFolder
     failures = collect(bridges.projects)
     assert bridges.projects.rename("A", "B") == ""
-    assert [c for c, _ in failures] == ["in-run"]
+    assert [c for c, _ in failures] == ["project-in-run"]
 
 
 def test_a_refusal_of_the_system_is_os_error(
@@ -189,7 +189,7 @@ def test_a_refusal_of_the_system_is_os_error(
     failures = collect(bridges.projects)
     assert bridges.projects.rename("A", "B") == ""
     assert [c for c, _ in failures] == ["os-error"]
-    assert "busy" in failures[0][1]
+    assert "busy" in failures[0][1]["reason"]
     assert (chosen / "A" / "r1" / RUN_FILE).is_file()
     assert trail(read_json(chosen / "A" / "r1" / RUN_FILE)) == []
 

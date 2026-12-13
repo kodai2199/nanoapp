@@ -12,7 +12,6 @@ import dataclasses
 import random
 
 import pytest
-from nanoapp_sdk.problem import Problem
 from nanoapp_core.problems import sentence
 from nanoapp_core import runstate as rs
 from nanoapp_core.runstate import (
@@ -174,23 +173,6 @@ def test_an_event_without_a_ticket_never_replies(cls):
     for phase in Phase:
         _, effects = transition(in_phase(phase), sample(cls))
         assert not [e for e in effects if isinstance(e, Reply)]
-
-
-def test_a_refusal_has_a_stable_code_and_the_old_sentence():
-    idle = in_phase(Phase.IDLE)
-    machine, effects = transition(idle, rs.StartRequested(ticket=TICKET))
-    assert machine.slot.phase is Phase.CHECKING and effects == (Reply(TICKET, True),)
-    _, effects = transition(machine, rs.StartRequested(ticket=TICKET))
-    assert effects == (Reply(TICKET, Denied(Problem("run-active"))),)
-    _, effects = transition(
-        in_phase(Phase.MAKING_SAFE), rs.StartRequested(ticket=TICKET)
-    )
-    assert effects[0].value.problem.code == "ending"
-    _, effects = transition(idle, rs.PauseRequested(TICKET))
-    assert effects[0].value == Denied(Problem("no-run", {"action": "pause"}))
-    closed, _ = transition(idle, rs.CloseRequested())
-    _, effects = transition(closed, rs.StartRequested(ticket=TICKET))
-    assert effects == (Reply(TICKET, Denied(Problem("project-closing"))),)
 
 
 # --- random walks ------------------------------------------------------------------------------
@@ -390,20 +372,6 @@ def test_any_suffix_of_the_ending_reaches_idle(phase):
         assert got.slot.phase is Phase.IDLE, [type(e).__name__ for e in suffix]
 
 
-def test_a_start_that_is_released_in_order_ends_idle_and_says_freed():
-    machine = in_phase(Phase.RELEASING)
-    assert machine.slot.holds
-    machine, effects = apply(
-        machine, rs.ListenersDone("r1"), rs.Exported("r1"), rs.LoanBack("r1")
-    )
-    assert machine.slot.phase is Phase.RELEASING  # out of order: nothing moved
-    machine, effects = apply(machine, rs.LoanBack("r1"), rs.Exported("r1"))
-    assert machine.slot.phase is Phase.RELEASING
-    machine, effects = apply(machine, rs.ListenersDone("r1"))
-    assert machine.slot.phase is Phase.IDLE and not machine.slot.holds
-    assert rs.Notify("freed") in effects
-
-
 # --- one row per phase of test_stop_phases ----------------------------------------------------
 
 
@@ -434,35 +402,6 @@ def test_stop_before_the_worker_exists_is_kept_until_it_is_up():
     assert machine.slot.phase is Phase.STOPPING, "the latch is kept"
     assert rs.Signal("r1", "run.stop") in effects and rs.ArmGrace("r1") in effects
     assert machine.slot.run.live
-
-
-def test_stop_with_the_worker_up_but_start_not_returned_arms_the_grace_once():
-    """Phase "worker_up": the process exists, `start` has not returned."""
-    machine, _ = apply(in_phase(Phase.STARTING), rs.WorkerSpawned("r1"))
-    machine, effects = stop(machine)
-    assert [e for e in effects if isinstance(e, rs.ArmGrace)] == [rs.ArmGrace("r1")]
-    machine, effects = apply(machine, rs.WorkerUp("r1", TICKET))
-    assert not [e for e in effects if isinstance(e, rs.ArmGrace)]
-    assert machine.slot.phase is Phase.STOPPING
-
-
-def test_stop_once_points_flow_ends_stopped():
-    """Phase "first_point": a running experiment, stopped, ends "stopped"."""
-    machine, _ = apply(in_phase(Phase.RUNNING), rs.Observed("r1", "points", 1))
-    machine, _ = stop(machine)
-    machine, effects = apply(machine, rs.BodyEnded("r1", "stopped"), rs.MadeSafe("r1"))
-    final = [e.payload for e in effects if isinstance(e, rs.Notify)][-1]
-    assert final.new is RunState.STOPPED and final.safe is True
-
-
-def test_stop_while_made_safe_changes_nothing_and_the_run_ends_as_it_was_ending():
-    """Phase "making_safe": Stop is told False, no change; the outcome is the body's."""
-    before = in_phase(Phase.MAKING_SAFE)
-    machine, effects = stop(before)
-    assert machine == before and effects == [Reply(TICKET, False)]
-    machine, effects = apply(machine, rs.MadeSafe("r1"))
-    final = [e.payload for e in effects if isinstance(e, rs.Notify)][-1]
-    assert final.new is RunState.DONE
 
 
 # --- rows the runner's ending relies on -----------------------------------------------

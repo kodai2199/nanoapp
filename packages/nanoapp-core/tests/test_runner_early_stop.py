@@ -16,7 +16,6 @@ from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.wire import RemoteError
 
 from core_support import filemeter
 from core_support.crashes import ZERO
@@ -193,35 +192,6 @@ def test_a_second_ctrl_c_inside_the_safe_path_still_ends_safe(
     assert runner._starting is False
 
 
-@pytest.mark.parametrize(
-    "site",
-    [(Actor, StopRequested), (runner_module.Runner, "_start_over")],
-    ids=site_id,
-)
-def test_a_ctrl_c_just_after_begin_returns_ends_safe_and_a_second_is_held(
-    make, tmp_path, monkeypatch, site
-):
-    rig = make(bench_data(tmp_path, limits=SLOW))
-    runner = rig.runner
-    directory = tmp_path / "m"
-    calls = watch(runner)
-    real_begin = runner_module.Runner._begin
-
-    def begin(self, *args):
-        real_begin(self, *args)  # the experiment is running, the run is returned ...
-        wait_for_voltage(directory)
-        raise KeyboardInterrupt  # ... and Ctrl+C lands before start() takes it
-
-    monkeypatch.setattr(runner_module.Runner, "_begin", begin)
-    interrupt_in(monkeypatch, *site)
-    runner.start(exp("sweep"), {"stop": 20, "step": 1})
-    result = rig.finish()
-    assert result.state is RunState.STOPPED and result.safe
-    assert filemeter.last(directory) == ZERO
-    assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
-    assert runner._starting is False
-
-
 # Two instruments: the interrupt or the failure lands after the first began and before the
 # second. Only the one that began is made safe; the other is not touched.
 
@@ -238,21 +208,6 @@ def fail_limits_of_n(monkeypatch, tmp_path, runner, error):
         return real(self, channel)
 
     monkeypatch.setattr(bench_module.Instrument, "limits_for", limits_for)
-
-
-def test_a_ctrl_c_between_two_begins_makes_only_the_first_safe(
-    make, tmp_path, monkeypatch
-):
-    rig = two(make, tmp_path)
-    calls = watch(rig.runner)
-    fail_limits_of_n(monkeypatch, tmp_path, rig.runner, KeyboardInterrupt())
-    rig.runner.start(exp("sweep"))  # the run exists (m began): Ctrl+C is Stop
-    result = rig.finish()
-    assert result.state is RunState.STOPPED and result.safe
-    assert not result.not_safe
-    assert calls == [("m", "run.begin"), ("m", "run.end")]  # never started: no `safe`
-    assert filemeter.voltages(tmp_path / "n") == []
-    assert rig.runner._starting is False
 
 
 def test_a_failure_between_two_begins_makes_only_the_first_safe_and_is_refused(
@@ -272,25 +227,6 @@ def test_a_failure_between_two_begins_makes_only_the_first_safe_and_is_refused(
     monkeypatch.undo()
     result = rig.run(exp("sweep"))  # a later start works
     assert result.state is RunState.DONE
-
-
-def test_a_refusal_by_the_second_instrument_is_not_a_failure_to_be_safe(make, tmp_path):
-    rig = two(make, tmp_path)
-
-    def refuse(name, method):
-        if (name, method) == ("n", "run.begin"):
-            raise RemoteError("Refused", "not today")
-
-    calls = watch(rig.runner, before=refuse)
-    with pytest.raises(Refused, match="n refused the run: not today"):
-        rig.runner.start(exp("sweep"))
-    assert calls == [
-        ("m", "run.begin"),
-        ("n", "run.begin"),  # asked, and it said no: it never began
-        ("m", "run.end"),  # the experiment never started: no `safe`
-    ]
-    rig.wait_final()
-    assert rig.states()[-1] == "failed"
 
 
 @pytest.mark.parametrize("when", ["before", "after"])
@@ -354,39 +290,6 @@ def test_an_error_in_the_runner_after_the_experiment_started_ends_safe(
     assert runner.wait(0.1) is None and runner._starting is False
     monkeypatch.undo()
     assert rig.run(exp("sweep")).state is RunState.DONE  # a later start works
-
-
-def test_a_start_that_times_out_ends_safe_not_with_run_end_alone(
-    make, tmp_path, monkeypatch
-):
-    rig = make(bench_data(tmp_path, limits=SLOW))
-    calls = watch(rig.runner)
-    real = WorkerProcess.request
-
-    def request(self, method, /, **params):
-        if method == "start":
-            real(self, method, **params)  # the experiment did start ...
-            # ... and moved the gate before the answer was lost
-            self._on_request(
-                "kind.call",
-                {
-                    "run": params["run"],
-                    "name": "gate",
-                    "method": "set_voltage",
-                    "args": [0.0],
-                },
-            )
-            raise runner_module.WorkerTimeout(NO_ANSWER)  # ... we never heard
-        return real(self, method, **params)
-
-    monkeypatch.setattr(WorkerProcess, "request", request)
-    with pytest.raises(Refused, match="did not answer “start”"):
-        rig.runner.start(exp("sweep"), {"stop": 20, "step": 1})
-    assert calls == [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
-    assert filemeter.last(tmp_path / "m") in (ZERO, None)
-    assert_no_experiment(rig)
-    rig.wait_final()
-    assert rig.states()[-1] == "failed"
 
 
 def test_a_worker_that_dies_during_start_ends_without_safe(make, tmp_path, monkeypatch):

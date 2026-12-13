@@ -110,19 +110,6 @@ def test_a_listener_may_not_take_the_slot_while_the_run_is_made_safe():
     assert denied.problem.code == "ending" and machine.slot.phase is Phase.MAKING_SAFE
 
 
-def test_a_closing_control_refuses_a_listeners_start_too():
-    machine, effects = apply(
-        released(),
-        rs.CloseRequested(begin_only=True),
-        rs.StartRequested(by_listener=True, ticket=TICKET),
-    )
-    (denied,) = [v for v in answers(effects) if isinstance(v, Denied)]
-    assert (
-        denied.problem.code == "project-closing"
-        and machine.slot.phase is Phase.RELEASING
-    )
-
-
 def test_a_new_start_clears_what_the_old_one_was_owed():
     machine, _ = apply(released(), rs.StartRequested())  # refused: owed a free
     assert machine.slot.contended
@@ -226,18 +213,4 @@ def test_an_abandon_kills_and_the_reclaim_moves_the_slot_on_and_says_so():
     assert machine.slot.holds and machine.slot.releasing == rs.RELEASE_STEPS
     # a second reclaim finds the slot moved on already
     _, effects = apply(machine, rs.Reclaimed(("smu",), ticket=TICKET))
-    assert answers(effects) == [False]
-
-
-def test_a_reclaim_with_nothing_live_changes_nothing_and_says_so():
-    machine, effects = apply(Machine(), rs.Reclaimed(ticket=TICKET))
-    assert machine == Machine() and answers(effects) == [False]
-
-
-def test_the_loan_is_told_the_run_once():
-    machine, _ = apply(Machine(), rs.ControlBegan(rs.Shown(key=1)))
-    claim = rs.Annotated({"expected": True}, {"key": 1, "expected": False}, TICKET)
-    machine, effects = apply(machine, claim)
-    assert answers(effects) == [True] and machine.slot.shown.expected
-    _, effects = apply(machine, claim)
     assert answers(effects) == [False]

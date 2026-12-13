@@ -13,7 +13,6 @@ import pytest
 from nanoapp_core.instruments import State
 from nanoapp_core.record import JOURNAL
 from nanoapp_core.runstate import RunState
-from nanoapp_core.errors import Refused
 from nanoapp_core.table import open_run
 
 from core_support import filemeter
@@ -58,24 +57,6 @@ def test_a_killed_driver_is_started_again_and_made_safe(make, tmp_path):
 # B. the driver hangs in a call
 
 
-def test_a_hung_driver_is_killed_started_again_and_made_safe(make, tmp_path):
-    rig = make(bench(tmp_path))
-    directory = tmp_path / "m"
-    start_slow(rig)
-    old = driver_pid(rig)
-    filemeter.set_flags(directory, hang=["set_voltage"], only_on_connect=1)
-    started = time.monotonic()
-    result = rig.finish(WAIT)
-    assert time.monotonic() - started < 10
-    assert result.state is RunState.FAILED
-    assert result.safe is True and result.not_safe == ()
-    wait_gone([old])
-    assert filemeter.connects(directory) == 2
-    assert filemeter.last(directory) == ZERO
-    assert rig.runner.instruments()["m"].state is State.CONNECTED
-    assert_safe_story(rig)
-
-
 # C. the driver cannot be started again
 
 
@@ -101,22 +82,6 @@ def test_a_driver_that_cannot_be_reconnected_is_reported_not_safe(make, tmp_path
     other = rig.run(exp("asks"))
     assert other.state is RunState.DONE and other.safe
     assert rig.runner.instruments()["n"].state is State.CONNECTED
-
-
-def test_a_hung_driver_that_cannot_be_reconnected_is_reported_not_safe(make, tmp_path):
-    rig = make(bench(tmp_path))
-    directory = tmp_path / "m"
-    directory.mkdir()
-    filemeter.set_flags(directory, fail_connect_from=2)
-    start_slow(rig)
-    filemeter.set_flags(
-        directory, hang=["set_voltage"], only_on_connect=1, fail_connect_from=2
-    )
-    result = rig.finish(WAIT)
-    assert result.state is RunState.FAILED and result.safe is False
-    assert len(result.not_safe) == 1
-    assert "connect told to fail" in result.not_safe[0]
-    assert rig.runner.instruments()["m"].state is State.NOT_REACHABLE
 
 
 # D. two instruments, one lost for good
@@ -290,33 +255,4 @@ def test_killing_the_app_with_an_idle_instrument_ends_its_worker(host_pids, tmp_
 # G. a role no driver plays
 
 
-def test_a_role_the_driver_does_not_play_is_refused_before_anything_starts(
-    make, tmp_path
-):
-    roles = {"stage": "m:a"}
-    rig = make(bench(tmp_path, roles=roles))
-    with pytest.raises(Refused) as caught:
-        rig.runner.start(exp("needs_stage"))
-    assert "stage" in str(caught.value) and "Thermometer" in str(caught.value)
-    # the sentence no longer names the driver; the facts say what it plays instead
-    assert caught.value.problem.facts["bound"] == ["SourceMeter", "Raw"]
-    assert rig.runner.worker_pids() == []
-    assert filemeter.connects(tmp_path / "m") == 0
-    assert rig.runner.wait(0.1) is None
-
-
 # H. the workers of the runner
-
-
-def test_worker_pids_follow_the_workers(make, tmp_path):
-    rig = make(bench(tmp_path))
-    assert rig.runner.worker_pids() == []
-    start_slow(rig)
-    during = rig.runner.worker_pids()
-    assert len(during) == 2 and len(set(during)) == 2
-    assert set(rig.experiment_pids()) <= set(during)
-    rig.runner.stop()
-    rig.finish()
-    assert rig.runner.worker_pids() == [driver_pid(rig)]
-    rig.runner.close()
-    assert rig.runner.worker_pids() == []

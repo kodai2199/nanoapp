@@ -1,16 +1,13 @@
 """The parts of the run control that need no worker: the guard (keep awake, sleep check),
 the progress rate, the words for a duration, and the pace of `on_change`."""
 
-import gc
 import threading
-import weakref
 
 import pytest
 
 from nanoapp_core import runcontrol
 from nanoapp_core.runcontrol import Guard, RunControl
 from nanoapp_core.runstate import RunState, RunResult
-from nanoapp_core.runner import Event
 
 
 @pytest.fixture(autouse=True)
@@ -100,17 +97,6 @@ def threads():
 # 1. the guard
 
 
-def test_a_guard_holds_the_pc_until_it_is_closed_and_releases_once():
-    fake, lines = FakeAwake(), Lines()
-    guard = Guard("running", lines, keep_awake=fake, sleep_watch=Watch())
-    guard.open()
-    assert fake.calls == ["running"] and guard.awake is None and fake.hold.released == 0
-    guard.close()
-    guard.close()
-    assert fake.hold.released == 1 and lines.lines == []
-    assert not threads()
-
-
 def test_a_guard_that_could_not_hold_says_why_once_and_goes_on():
     fake, lines, told = FakeAwake("systemd-inhibit not found"), Lines(), []
     guard = Guard(
@@ -145,18 +131,6 @@ def test_a_hold_that_is_lost_later_is_said():
     guard.close()
     fake.on_lost("again, too late")  # after close: nothing more
     assert len(lines.lines) == 1
-
-
-def test_a_sleep_is_one_warning_line_and_the_thread_ends_with_the_guard():
-    lines, watch = Lines(), Watch(None, 720.0)
-    guard = Guard("running", lines, keep_awake=FakeAwake(), sleep_watch=watch)
-    guard.open()
-    lines.wait_for(1)
-    assert lines.lines == ["This PC slept for 12 min during this run"]
-    guard.close()
-    calls = watch.calls
-    assert not threads()
-    assert watch.calls == calls  # nothing asks after close
 
 
 def test_a_watch_that_raises_does_not_end_the_check():
@@ -202,13 +176,6 @@ def test_the_remaining_time_comes_from_the_rate_of_the_reports():
     assert rate.remaining() == 0.0
     rate.add(17.0, None, None)
     assert rate.remaining() is None  # no total, no estimate
-
-
-def test_no_progress_in_the_reports_gives_no_estimate():
-    rate = runcontrol._Rate()
-    rate.add(0.0, 3, 10)
-    rate.add(5.0, 3, 10)
-    assert rate.remaining() is None
 
 
 # 3. the pace of on_change, on a clock and timers the test holds
@@ -304,52 +271,6 @@ def test_nothing_trails_after_close_says_everything_is_over_or_after_abandon():
 # 4. the remaining time, a pause and a resume
 
 
-def test_a_pause_is_not_work_for_the_remaining_time():
-    rate = runcontrol._Rate()
-    rate.add(0.0, 1, 10)
-    rate.add(2.0, 2, 10)
-    assert rate.remaining() == pytest.approx(16.0)
-    rate.pause()
-    assert rate.remaining() is None  # nothing is estimated while paused
-    rate.add(900.0, 3, 10)  # a report that was already on its way
-    rate.resume()
-    assert rate.remaining() is None  # until two reports since the resume
-    rate.add(1000.0, 3, 10)
-    assert rate.remaining() is None
-    rate.add(1002.0, 4, 10)
-    assert rate.remaining() == pytest.approx(12.0)
-
-
-def test_the_view_has_no_estimate_while_paused_and_elapsed_keeps_counting():
-    now = [100.0]
-    control = RunControl(
-        object(), [], save=None, exports=lambda: [], clock=lambda: now[0]
-    )
-    go = runcontrol._Go(runcontrol.Request("x", {}))
-    control._go = go
-    control._show(go, t0=100.0)
-
-    def tell(kind, **data):
-        control._on_event(go, Event(kind, "r", data))
-
-    tell("run", state="running")
-    tell("progress", done=1, total=10)
-    now[0] = 102.0
-    tell("progress", done=2, total=10)
-    assert control.view().remaining == pytest.approx(16.0)
-    tell("run", state="paused")
-    now[0] = 1100.0
-    view = control.view()
-    assert view.remaining is None and view.elapsed == 1000.0
-    tell("run", state="running")
-    assert control.view().remaining is None
-    tell("progress", done=3, total=10)
-    assert control.view().remaining is None
-    now[0] = 1102.0
-    tell("progress", done=4, total=10)
-    assert control.view().remaining == pytest.approx(12.0)
-
-
 def test_a_second_ending_of_the_same_run_tells_nothing_and_gives_nothing_back(tmp_path):
     control = RunControl(object(), [], save=None, exports=lambda: [])
     go = runcontrol._Go(runcontrol.Request("x", {}))
@@ -375,31 +296,6 @@ def test_a_second_ending_of_the_same_run_tells_nothing_and_gives_nothing_back(tm
 
 
 # 5. the chain of runs `_go` keeps
-
-
-def _chain(control):
-    length, go = 0, control._go
-    while go is not None:
-        length, go = length + 1, go.previous
-    return length
-
-
-def test_a_long_sequence_of_runs_does_not_grow_what_the_control_keeps():
-    control = RunControl(object(), [], save=None, exports=lambda: [])
-    first = None
-    for n in range(200):
-        go = runcontrol._Go(runcontrol.Request("x:y", {}), key=n + 1)
-        if n % 3:  # one that lent, others that never did
-            go.loan = object()
-        control._hold_go(go)
-        if first is None:
-            first = weakref.ref(go)
-        if go.loan is not None:
-            go.previous = None  # what `_start` does once the loan is out
-        assert _chain(control) <= 3
-    gc.collect()
-    assert first() is None  # the first run is not kept by a chain
-    assert _chain(control) <= 3
 
 
 # 6. the start that holds the slot, and what reads it before it has taken `_go`

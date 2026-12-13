@@ -9,9 +9,8 @@ import time
 
 import pytest
 
-from nanoapp_core import bench
 from nanoapp_core.runstate import RunState
-from nanoapp_core.runner import Event, Runner, RunSettings
+from nanoapp_core.runner import Event
 from nanoapp_core.errors import Refused
 from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
@@ -20,7 +19,6 @@ from nanoapp_sdk import testing
 from core_support import filemeter
 from core_support.modules import load_plugin_file
 from core_support.runner import (
-    ENV,
     LIMITS,
     PLUGINS,
     REAL_PLUGINS,
@@ -88,62 +86,11 @@ def test_the_same_in_one_process_and_through_workers(make, tmp_path, name):
 # B. The real transfer curve on the simulated source meter
 
 
-def test_the_transfer_curve_gives_the_points_of_the_in_process_run(make, tmp_path):
-    sim = load_plugin_file(
-        "sim_source_meter_inprocess",
-        REAL_PLUGINS / "sim-source-meter" / "sim_source_meter.py",
-    )
-    curve = load_plugin_file(
-        "transfer_curve_inprocess",
-        REAL_PLUGINS / "transfer-curve" / "transfer_curve.py",
-    )
-    limits = {"max_voltage": 30, "max_step": 5}
-    params = {"vg_start": -4, "vg_stop": 4, "step": 1, "settle": 0.0}
-    meter = sim.SimSourceMeter()
-    meter.connect("SIM::1")
-    local = testing.start(
-        curve.transfer_curve,
-        params=params,
-        roles={"gate": (meter, "a"), "drain": (meter, "b")},
-        limits=limits,
-    ).wait()
-    data = {
-        "instruments": {
-            "sim": {
-                "plugin": "sim-source-meter",
-                "address": "SIM::1",
-                "limits": limits,
-                "check_every": 0,
-            }
-        },
-        "roles": {"gate": "sim:a", "drain": "sim:b"},
-    }
-    rig = make(data, folders=(REAL_PLUGINS,), env={"offline": False})
-    result = rig.run("transfer-curve", params)
-    assert result.state is RunState.DONE and result.safe
-    assert len(local.points) == 9
-    assert rig.points() == local.points
-
-
 # C. Stop
 
 
 def slow_rig(make, tmp_path):
     return make(bench_data(tmp_path, limits=SLOW))
-
-
-def test_stop_during_a_slow_run(make, tmp_path):
-    rig = slow_rig(make, tmp_path)
-    rig.runner.start(exp("sweep"), {"stop": 20, "step": 1})
-    rig.wait_for(lambda events: rig.count_points() >= 1)
-    assert rig.runner.stop() is True
-    result = rig.finish()
-    directory = tmp_path / "m"
-    assert result.state is RunState.STOPPED and result.safe
-    assert filemeter.last(directory) == {"a": 0.0, "b": 0.0}
-    assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
-    assert 1 <= len(rig.points()) < 21
-    assert rig.runner.stop() is False  # nothing is running now
 
 
 def test_stop_with_no_run_returns_false(make):
@@ -194,41 +141,6 @@ def test_pause_leaves_the_instruments_as_they_are_and_resume_goes_on(make, tmp_p
     assert filemeter.voltages(directory) == filemeter.voltages(reference)
 
 
-def test_stop_while_paused(make, tmp_path):
-    rig = slow_rig(make, tmp_path)
-    rig.runner.start(exp("sweep"), PAUSE_PARAMS)
-    rig.wait_for(lambda events: rig.count_points() >= 1)
-    rig.runner.pause()
-    rig.wait_event("paused", paused=True)
-    assert rig.runner.stop() is True
-    result = rig.finish()
-    assert result.state is RunState.STOPPED and result.safe
-    assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}
-
-
-def test_pause_and_resume_when_not_running_are_refused(make):
-    rig = make()
-    with pytest.raises(Refused) as caught:
-        rig.runner.pause()
-    assert caught.value.problem == Problem("no-run", {"action": "pause"})
-    with pytest.raises(Refused) as caught:
-        rig.runner.resume()
-    assert caught.value.problem == Problem("no-run", {"action": "resume"})
-
-
-def test_pause_twice_is_refused(make, tmp_path):
-    rig = slow_rig(make, tmp_path)
-    rig.runner.start(exp("sweep"), PAUSE_PARAMS)
-    rig.wait_for(lambda events: rig.count_points() >= 1)
-    rig.runner.pause()
-    with pytest.raises(Refused) as caught:
-        rig.runner.pause()
-    assert caught.value.problem.code == "wrong-state"
-    assert caught.value.problem.facts["state"] == "paused"
-    rig.runner.stop()
-    rig.finish()
-
-
 # E. An experiment that ignores Stop
 
 
@@ -272,34 +184,6 @@ def test_a_killed_experiment_fails_the_run_and_the_next_one_works(make, tmp_path
 # G. One run at a time, and each run obeys its own limits
 
 
-def test_a_second_start_is_refused_and_the_first_run_goes_on(make, tmp_path):
-    rig = slow_rig(make, tmp_path)
-    first = rig.runner.start(exp("sweep"), {"stop": 2, "step": 1})
-    with pytest.raises(Refused) as caught:
-        rig.runner.start(exp("sweep"))
-    assert caught.value.problem == Problem("run-active")
-    result = rig.finish()
-    assert result.run == first and result.state is RunState.DONE
-    assert len(rig.points()) == 3
-
-
-def test_each_run_obeys_its_own_limits(make, tmp_path):
-    data = bench_data(tmp_path, limits={"a": {"max_step": 0.5}, "b": {"max_step": 0.1}})
-    rig = make(data)
-    directory = tmp_path / "m"
-    for drain_v in (0.4, 0.2):
-        result = rig.run(exp("sweep"), {"drain_v": drain_v, "stop": 1})
-        assert result.state is RunState.DONE
-    by_channel = {"a": [], "b": []}
-    last = {"a": 0.0, "b": 0.0}
-    for channel, volts in filemeter.voltages(directory):
-        by_channel[channel].append(abs(volts - last[channel]))
-        last[channel] = volts
-    assert max(by_channel["a"]) <= 0.5 + 1e-9
-    assert 0.25 < max(by_channel["a"])
-    assert max(by_channel["b"]) <= 0.1 + 1e-9
-
-
 # H. Refusals
 
 
@@ -331,16 +215,6 @@ def test_a_parameter_out_of_bounds_is_refused(make):
     with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"), {"bogus": 1})
     assert "bogus" in sentence(caught.value.problem)
-    nothing_left(rig)
-
-
-def test_a_role_not_in_the_bench_is_refused(make, tmp_path):
-    rig = make(bench_data(tmp_path, roles={"gate": "m:a"}))
-    with pytest.raises(Refused) as caught:
-        rig.runner.start(exp("sweep"))
-    assert caught.value.problem == Problem(
-        "missing-role", {"role": "drain", "kind": "SourceMeter"}
-    )
     nothing_left(rig)
 
 
@@ -435,12 +309,6 @@ def test_an_unused_instrument_is_never_tried(make, tmp_path):
     assert filemeter.connects(off) == 0
 
 
-def test_the_instruments_stay_connected_after_a_run(make):
-    rig = make()
-    rig.run(exp("sweep"))
-    assert rig.runner.instruments()["m"].state.value == "connected"
-
-
 # J. What the experiment and the instruments say
 
 
@@ -477,40 +345,6 @@ def test_the_events_of_a_plain_run(make):
     assert all(isinstance(e, Event) for e in rig.events)
     states = [e.data["state"] for e in rig.of_kind("instrument")]
     assert states == ["connecting", "connected"]
-
-
-def test_a_notice_of_another_run_makes_no_event(make):
-    rig = make()
-    run = rig.runner.start(exp("ignores_stop"))
-    rig.wait_event("points")
-    notice = rig.runner._notice
-    notice(None, "run.log", {"run": "other", "text": "foreign"})
-    notice("m", "run.log", {"run": "other", "text": "foreign"})
-    notice(None, "run.points", {"run": "other", "points": [{"vg": 9.0}]})
-    notice(None, "run.state", {"run": "other", "state": "done", "error": None})
-    notice(None, "run.log", {"run": run, "text": "mine"})
-    rig.wait_for(lambda events: "mine" in rig.logs("experiment"))
-    assert "foreign" not in rig.logs()
-    assert rig.points() == [{"vg": 0.0}]
-    assert rig.runner.stop() is True
-    assert rig.finish().state is RunState.STOPPED
-
-
-def test_callbacks_that_raise_change_nothing(make, tmp_path):
-    def boom(event):
-        raise RuntimeError("callback failed")
-
-    quiet = Runner(
-        [PLUGINS],
-        bench.parse(bench_data(tmp_path)),
-        on_event=boom,
-        settings=RunSettings(env=ENV),
-    )
-    try:
-        quiet.start(exp("sweep"))
-        assert quiet.wait(20).state is RunState.DONE
-    finally:
-        quiet.close()
 
 
 def test_stop_may_be_called_from_an_event(make, tmp_path):

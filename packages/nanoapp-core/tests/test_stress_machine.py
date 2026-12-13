@@ -34,17 +34,20 @@ from nanoapp_core.live.views import Loan
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runner import Runner, RunSettings, SaveTo
 from nanoapp_core.runqueue import RunQueue
-from nanoapp_core.runstate import (
-    Cond,
-    Ended,
+from nanoapp_core.queuestate import (
     EntryOutcome,
-    Finish,
-    Phase,
     QClear,
     QClose,
+    QEnded,
     QRemove,
     QTake,
+    QueueCond,
     StartEntry,
+)
+from nanoapp_core.queuestate import transition as queue_transition
+from nanoapp_core.runstate import (
+    Finish,
+    Phase,
     StartRequested,
     StopRequested,
     transition,
@@ -927,7 +930,7 @@ class QueueIteration(ControlIteration):
 
         def start(request):
             if request.name.startswith("q"):
-                feeding = self.queue._actor.snapshot().queue.feeding
+                feeding = self.queue._actor.snapshot().feeding
                 if feeding is None or feeding.request is not request:
                     self.qproblems.append(f"{request.name} started, not handed over")
             return real_start(request)
@@ -937,7 +940,7 @@ class QueueIteration(ControlIteration):
     # audit
 
     def queue_step(self, machine, event):
-        new, effects = transition(machine, event)
+        new, effects = queue_transition(machine, event)
         try:
             self.queue_audit(machine, event, new, effects)
         except Exception as error:
@@ -952,7 +955,7 @@ class QueueIteration(ControlIteration):
         return found
 
     def queue_audit(self, old, event, new, effects):
-        before, after = old.queue, new.queue
+        before, after = old, new
         for effect in effects:
             if isinstance(effect, StartEntry) and (
                 after.held is not None or not after.on or after.closed
@@ -990,7 +993,7 @@ class QueueIteration(ControlIteration):
             after.held == ("stopped", ())
             and not after.items
             and before.held != after.held
-            and isinstance(event, (Ended, EntryOutcome))
+            and isinstance(event, (QEnded, EntryOutcome))
         ):
             self.qproblems.append("a stopped last run holds the queue")
 
@@ -1064,7 +1067,7 @@ class QueueIteration(ControlIteration):
     def drain(self) -> None:
         self.queue.close()
         super().drain()
-        self.queue._actor.wait(Cond.UNFED, 5.0)  # a feed on a listener's thread
+        self.queue._actor.wait(QueueCond.UNFED, 5.0)  # a feed on a listener's thread
         self.queue._shut()  # what the last start in hand does itself
         left = self.queue._actor.threads()
         if left:
@@ -1073,7 +1076,7 @@ class QueueIteration(ControlIteration):
 
     def problems(self) -> list[str]:
         found = super().problems() + self.qproblems
-        state = self.queue._actor.snapshot().queue
+        state = self.queue._actor.snapshot()
         if state.feeding is not None:
             found.append(f"an entry still in hand: {state.feeding}")
         if state.on:
@@ -1095,7 +1098,7 @@ class QueueIteration(ControlIteration):
         actor = self.queue._actor
         path.write_text(
             path.read_text()
-            + f"\n\nqueue snapshot: {actor.snapshot().queue}\n"
+            + f"\n\nqueue snapshot: {actor.snapshot()}\n"
             + f"queue inbox length: {actor._inbox.qsize()}\n"
         )
 

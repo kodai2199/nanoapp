@@ -328,7 +328,10 @@ def test_a_crash_of_an_experiment_that_was_not_stopped_is_not_blamed_on_the_grac
         if run is not None and run.bindings:
             assert runner.stop()
             threading.Event().wait(0.5)  # longer than the grace, no experiment yet
-            assert not run.overdue  # nothing was ignored: there was nobody to ignore it
+            status = run.status()
+            assert (
+                status is None or not status.overdue
+            )  # nothing was ignored: there was nobody to ignore it
         return real_ensure(name, *args, **kwargs)
 
     monkeypatch.setattr(runner_module.environments, "ensure", ensure)

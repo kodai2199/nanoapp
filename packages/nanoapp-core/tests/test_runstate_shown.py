@@ -104,7 +104,6 @@ def test_the_facts_never_move_the_slot(phase):
     gone, _ = apply(shown, rs.Unshown())
     assert dataclasses.replace(shown.slot, shown=None) == machine.slot
     assert gone.slot == machine.slot
-    assert shown.queue == machine.queue
 
 
 def test_the_facts_outlive_the_slot_going_idle():

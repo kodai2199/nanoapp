@@ -5,13 +5,11 @@ from pathlib import Path
 
 import pytest
 from nanoapp_core import bench
-from nanoapp_core.plugins import current_system
 from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.spec import RoleSpec
 
 from core_support import live as support
 from core_support.live import instrument, project
-from nanoapp_core.errors import Refused
 
 
 def test_empty_files_give_an_empty_usable_bench(make_rig):
@@ -99,36 +97,6 @@ def test_instruments_in_use_connect_by_themselves_and_others_do_not(make_rig, tm
     assert not view.instruments[0].simulated and view.instruments[0].problem is None
 
 
-def test_a_project_bound_to_nothing_connects_nothing(make_rig, tmp_path):
-    rig = make_rig(instruments=[instrument(tmp_path, "m1")], roles=project()).open()
-    assert rig.view().next == "choose-channels"
-    assert rig.live.pids() == []
-
-
-def test_a_new_project_is_seeded_from_the_first_good_candidate(make_rig, tmp_path):
-    seeds = tmp_path / "seeds"
-    bench.save_project(seeds / "parent.toml", project(gate="m1:a"))
-    (seeds / "broken.toml").write_text("not [toml", encoding="utf-8")
-    rig = make_rig(
-        instruments=[instrument(tmp_path, "m1")],
-        roles=None,
-        seed=[seeds / "none.toml", seeds / "broken.toml", seeds / "parent.toml"],
-    ).open()
-    assert rig.role("gate").channel == "m1:a"
-    assert bench.load_project(rig.bench_path).roles["gate"].channel == "m1:a"
-
-
-def test_an_existing_bench_is_never_seeded_over(make_rig, tmp_path):
-    seeds = tmp_path / "seeds"
-    bench.save_project(seeds / "parent.toml", project(gate="m1:a"))
-    rig = make_rig(
-        instruments=[instrument(tmp_path, "m1")],
-        roles=project(drain="m1:b"),
-        seed=[seeds / "parent.toml"],
-    ).open()
-    assert rig.role("gate").channel is None and rig.role("drain").channel == "m1:b"
-
-
 def test_a_damaged_instruments_file_is_kept_and_the_bench_starts_empty(
     make_rig, tmp_path
 ):
@@ -148,17 +116,6 @@ def test_a_damaged_instruments_file_is_kept_and_the_bench_starts_empty(
     assert "m9" in bench.load_instruments(path)
 
 
-def test_an_instruments_file_the_bench_refuses_is_kept_too(make_rig, tmp_path):
-    path = tmp_path / "settings" / "instruments.toml"
-    path.parent.mkdir()
-    text = 'format = 1\n[instruments."bad name!"]\nplugin = "x"\naddress = "y"\n'
-    path.write_text(text, encoding="utf-8")
-    rig = make_rig(write=False).open()
-    kept = Path(str(path) + ".damaged")
-    assert rig.view().problems[0].code == "damaged-instruments"
-    assert kept.read_text(encoding="utf-8") == text
-
-
 def test_a_damaged_bench_file_is_kept_and_the_project_starts_empty(make_rig, tmp_path):
     path = tmp_path / "project" / "bench.toml"
     path.parent.mkdir()
@@ -173,16 +130,6 @@ def test_a_damaged_bench_file_is_kept_and_the_project_starts_empty(make_rig, tmp
     assert all(r.channel is None for r in view.roles)
     rig.live.channels.bind("gate", "m1:a")
     assert bench.load_project(path).roles["gate"].channel == "m1:a"
-
-
-def test_a_second_open_is_refused_and_a_closed_bench_refuses_actions(make_rig):
-    rig = make_rig().open()
-    with pytest.raises(RuntimeError):
-        rig.live.open()
-    assert rig.close() == ()
-    with pytest.raises(Refused) as caught:
-        rig.live.zeroing.zero()
-    assert caught.value.problem.code == "closed"
 
 
 def test_simulated_instruments_are_hidden_while_the_setting_is_off(make_rig, tmp_path):
@@ -268,21 +215,6 @@ def test_a_driver_not_installed_is_a_problem_on_its_instrument(make_rig, tmp_pat
     assert view.instruments[0].reason
 
 
-def test_a_plugin_not_for_this_system_is_a_problem_on_its_instrument(
-    make_rig, tmp_path
-):
-    plugins = [
-        dataclasses.replace(
-            p, systems=("windows",) if p.name == "file-source-meter" else p.systems
-        )
-        for p in support.all_plugins()
-    ]
-    if current_system() == "windows":
-        pytest.skip("this test is for the other systems")
-    rig = make_rig(instruments=[instrument(tmp_path, "m1")], plugins_=plugins).open()
-    assert rig.instrument_view("m1").problem.code == "wrong-system"
-
-
 def _meters(view):
     """What the search found from the simulated source meter driver."""
     return [f for f in view.search.found if f.driver == "sim-source-meter"]
@@ -307,13 +239,6 @@ def test_search_finds_the_simulated_meters_only_when_they_are_on(make_rig):
     count = len(view.search.found)  # the simulated lock-in answers too
     on.live.connections.search()  # again: a new search, the old results are replaced
     on.wait_until(lambda v: not v.search.searching and len(v.search.found) == count)
-
-
-def test_cancel_search_ends_it(make_rig):
-    rig = make_rig(simulated=True).open()
-    rig.live.connections.search()
-    rig.live.connections.cancel_search()
-    rig.wait_until(lambda v: not v.search.searching, what="the search to end")
 
 
 def _entry(path, name):

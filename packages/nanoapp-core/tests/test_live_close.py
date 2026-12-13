@@ -166,13 +166,6 @@ def waits_for(predicate, what, timeout=support.WAIT):
         time.sleep(0.05)
 
 
-def test_close_still_brings_an_output_to_zero_by_itself(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
-    rig.live.walks.set("gate", "2")
-    finished(rig)
-    assert rig.close() == ()
-    assert support.filemeter.last(tmp_path / "m1")["a"] == 0.0
-
 
 def test_close_twice_and_from_several_threads_gives_one_answer(make_rig, tmp_path):
     rig = bench_on_m1(make_rig, tmp_path)

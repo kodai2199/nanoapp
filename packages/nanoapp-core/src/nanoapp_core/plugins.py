@@ -26,6 +26,7 @@ from nanoapp_sdk.spec import (
     ExperimentSpec,
     ParamSpec,
     RoleSpec,
+    When,
 )
 from nanoapp_sdk.manifest import Manifest
 from nanoapp_sdk.values import file_limit_kb
@@ -35,6 +36,7 @@ __all__ = [
     "ParamSpec",
     "file_limit_kb",
     "RoleSpec",
+    "When",
     "PluginEntry",
     "Plugin",
     "PluginNotFound",

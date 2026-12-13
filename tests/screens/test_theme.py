@@ -36,6 +36,28 @@ ROLES = [
     "badgeFill", "markStroke", "dangerFill", "dangerFillText", "segmentThumb", "shadowColor",
 ]  # fmt: skip
 
+TOKENS = {
+    "space1": 4, "space2": 8, "space3": 12, "space4": 16, "space5": 24, "space6": 32, "space7": 48,
+    "radiusSmall": 6, "radiusFull": 999,
+    "borderWidth": 1, "focusWidth": 2,
+    "textDisplay": 28,
+    "weightRegular": 400, "weightMedium": 500, "weightBold": 600,
+    "controlHeightSmall": 28, "rowHeight": 52, "iconSmall": 16, "icon": 20,
+    "durationFast": 100, "durationNormal": 180,
+    "textCaps": 11, "textDetail": 12, "textBody": 13, "textName": 14, "textNumber": 18,
+    "textTitle": 28, "textCardTitle": 16, "controlHeightLarge": 40, "findFieldWidth": 320,
+    "radiusMedium": 10, "radiusLarge": 14,
+    "controlHeight": 34, "navRowHeight": 52, "navRowHeightSmall": 34,
+    "sidebarWidth": 232, "contentPadding": 28, "gridGap": 16, "cardMinWidth": 280,
+    "gridMaxColumns": 4, "contentMaxWidth": 1280, "windowMinWidth": 960, "windowMinHeight": 600, "settingChoiceWidth": 216,
+    "shadowOffset": 12, "shadowSpread": 32,
+    "iconTiny": 14, "iconMedium": 18, "markSize": 24, "avatarSize": 32, "avatarSizeSmall": 20,
+    "keyHeight": 20, "keyHeightSmall": 18, "tagHeight": 20, "statusLineHeight": 32,
+    "segmentedHeight": 32, "cardHeight": 120, "menuWidth": 264, "menuItemHeight": 32,
+    "finderWidth": 560, "selectionRingWidth": 3, "dotSize": 3, "letterSpacingCaps": 0.6,
+    "textReading": 22, "instrumentCardHeight": 148, "channelCardMinWidth": 400, "chipMinWidth": 24, "stateDotSize": 8, "stateDotHalo": 3, "compactFieldWidth": 112, "unitMaxShare": 0.3,
+}  # fmt: skip
+
 SCHEMES = ["light", "dark"]
 SURFACES = ["surface", "surfaceCard"]
 AT_LEAST_4_5 = (
@@ -257,3 +279,9 @@ def test_the_font_family_is_bound_from_outside_and_empty_keeps_the_application_f
     probe.setProperty("want", "")
     process_events()
     assert probe.property("family") == QGuiApplication.font().family()
+
+
+@pytest.mark.parametrize(("name", "value"), TOKENS.items())
+def test_every_other_token_has_its_value(name: str, value: int) -> None:
+    pattern = rf"^\s*readonly property (?:int|real) {name}: {value}\s*$"
+    assert re.search(pattern, SOURCE, re.MULTILINE), name

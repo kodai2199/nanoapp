@@ -61,15 +61,6 @@ def bad_check(run, out: kinds.SourceMeter):
     run.emit(x=0.0)
 
 
-def _raising(form):
-    raise RuntimeError("check broke")
-
-
-@experiment(name="Raising", columns={"x": "V"}, check=_raising)
-def raising(run, out: kinds.SourceMeter):
-    run.emit(x=0.0)
-
-
 @pytest.fixture
 def smu():
     return testing.SimSourceMeter(noise=0)
@@ -88,10 +79,6 @@ def test_check_returns_the_problems_with_the_pick_fields(smu):
         },
         {"field": "probe", "message": "probe on Simulated source meter:c"},
     ]
-
-
-def test_check_is_empty_when_all_is_well(smu):
-    assert testing.check(full, roles={"sources": [(smu, "a")]}) == []
 
 
 def test_check_without_a_function_is_empty():

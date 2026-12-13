@@ -125,7 +125,7 @@ class Settings(Bridge):
         lambda self: self._context.settings.queue_notifications,
         notify=queueNotificationsChanged,
     )
-    # Whether the opening animation has been shown once; `markIntroSeen` sets it.
+    # Whether the opening animation has been shown once; QML sets it with `set`.
     introSeen = Property(
         bool, lambda self: self._context.settings.intro_seen, notify=introSeenChanged
     )
@@ -233,18 +233,6 @@ class Settings(Bridge):
                 self.report("setShowSimulated", "os-error", reason(error))
             else:
                 self.refused.emit("setShowSimulated", *refusal(error))
-
-    @action("setQueueNotifications", bool)
-    def setQueueNotifications(self, value: bool) -> None:
-        """Tell (or not) when the queue holds or ends; saved in the app settings first. If the
-        save fails nothing changes and it says ``failed``."""
-        self.write("app", "queue_notifications", value)
-
-    @action("markIntroSeen")
-    def markIntroSeen(self) -> None:
-        """Remember that the opening animation was shown; saved in the app settings first. If
-        the save fails nothing changes and it says ``failed``."""
-        self.write("app", "intro_seen", True)
 
     @action("refreshProblem")
     def refreshProblem(self) -> None:

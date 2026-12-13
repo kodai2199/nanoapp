@@ -312,6 +312,7 @@ class RunView:
         shape.update(
             state=state,
             busy=busy,
+            outcome=state if state in FINAL else "",
             name=request.name if request is not None else "",
             errorDetail=_detail_text(view.error_detail),
             errorFacts=_detail_facts(view.error_detail),

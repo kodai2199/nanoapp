@@ -130,7 +130,9 @@ def drive(start_app: Start, tmp_path: Path, again: bool) -> None:
         assert flow.run.values["vds"] == "0.2"
         flow.ctrl(Qt.Key.Key_Return)
         flow.wait(
-            lambda: flow.run.view["state"] == "done" and flow.text("stateTag") == "Done",
+            lambda: (
+                flow.run.view["state"] == "done" and flow.text("stateTag") == "Done"
+            ),
             "Done",
             SLOW,
         )

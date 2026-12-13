@@ -86,7 +86,11 @@ def test_stopped_holds_the_next_run_back_and_continue_runs_it(
     ended: list[str] = []
     run.ended.connect(ended.append)
     queue.run()
-    until(lambda: run.view["state"] == "running" and run.view["points"] > 0, timeout=60, what="points")
+    until(
+        lambda: run.view["state"] == "running" and run.view["points"] > 0,
+        timeout=60,
+        what="points",
+    )
     assert queue.on and queue.waiting == 1
     run.stop()
     until(lambda: queue.held.get("code") == "held-stopped", timeout=60, what="the hold")
@@ -124,7 +128,9 @@ def test_failed_holds_after_a_run_that_raised_and_keeps_its_points(
     until(lambda: not run.view["busy"], what="the run over")
     assert "ZeroDivisionError" in queue.held["facts"]["error"]
     assert ended == ["failed"] and not queue.on and queue.waiting == 1
-    assert run.view["safe"] is True and run.view["points"] == 1  # the first point is kept
+    assert (
+        run.view["safe"] is True and run.view["points"] == 1
+    )  # the first point is kept
     at_zero(bench)
     (record,) = records(run)  # the second run never started
     assert (
@@ -181,7 +187,11 @@ def test_not_safe_holds_when_the_meter_cannot_be_zeroed_and_says_so(
     ended: list[str] = []
     run.ended.connect(ended.append)
     queue.run()
-    until(lambda: run.view["state"] == "running" and run.view["points"] > 0, timeout=60, what="points")
+    until(
+        lambda: run.view["state"] == "running" and run.view["points"] > 0,
+        timeout=60,
+        what="points",
+    )
     meter = filemeter
     meter.set_flags(directory, fail=["set_voltage"])  # nothing can be set now, zero too
     until(

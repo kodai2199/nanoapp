@@ -243,7 +243,9 @@ def start(name: str, qs: QueueSet) -> run_fake.Seams:
     open_project(qs, seams)
     seams.replay()
     until(lambda: qs.rs.run.view["state"] == RUNS[name][0], what="the run's state")
-    until(lambda: qs.rs.run.view["points"] == seams.scene.view.points, what="the points")
+    until(
+        lambda: qs.rs.run.view["points"] == seams.scene.view.points, what="the points"
+    )
     return seams
 
 
@@ -319,9 +321,8 @@ def test_running_says_47_of_81_and_has_a_log(real_queue_set: QueueSet) -> None:
     run = real_queue_set.rs.run
     until(lambda: run.log.rowCount() == 4, what="the log")
     assert (run.view["done"], run.view["total"]) == (47, 81)
-    assert run.progress == pytest.approx(47 / 81)
     assert (run.view["elapsed"], run.view["remaining"]) == (38.0, 26.0)
-    assert run.view["name"] == "S12" and run.result == {} and run.locked
+    assert run.view["name"] == "S12" and run.locked
     last = run.log.data(run.log.index(3), run.log.TEXT)
     assert last == "Point 47 of 81 · Vg 3.0 V · Ids 6.7 µA"
     assert [p["title"] for p in run.plots] == ["ids / vg", "ig / vg"]
@@ -330,8 +331,8 @@ def test_running_says_47_of_81_and_has_a_log(real_queue_set: QueueSet) -> None:
 def test_running_without_progress_has_no_fraction(real_queue_set: QueueSet) -> None:
     start("running-noprogress", real_queue_set)
     run = real_queue_set.rs.run
-    assert (run.view["done"], run.view["total"], run.progress) == (0, 0, -1.0)
-    assert run.view["remaining"] == -1.0 and run.view["points"] == 47
+    assert (run.view["done"], run.view["total"]) == (None, None)
+    assert run.view["remaining"] is None and run.view["points"] == 47
 
 
 def test_done_names_its_exports(real_queue_set: QueueSet) -> None:
@@ -411,7 +412,10 @@ def test_queue_idle_has_entries_waiting_and_nothing_going(
     queue = real_queue_set.queue
     until(lambda: queue.waiting == 3, what="the queue")
     assert (queue.on, queue.position, queue.total) == (False, 0, 0)
-    assert real_queue_set.rs.run.view["state"] == "idle" and not real_queue_set.rs.run.view["busy"]
+    assert (
+        real_queue_set.rs.run.view["state"] == "idle"
+        and not real_queue_set.rs.run.view["busy"]
+    )
 
 
 @pytest.mark.parametrize("name", sorted(HELD))

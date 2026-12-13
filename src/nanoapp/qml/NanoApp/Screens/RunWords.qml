@@ -45,11 +45,6 @@ QtObject {
         }
     }
 
-    // The outcome a run's last `state` says: "" while the run is not over.
-    function outcome(state) {
-        return ["done", "stopped", "failed"].includes(state) ? state : ""  // lint-ok: codes, not shown
-    }
-
     // What the window title starts with while a run or the queue goes ("" otherwise): the queue holds,
     // the run is paused, queue run n of m (also between two runs), a run on its own. `held` is
     // `Queue.held`, `state` is `Run.view.state`, `busy` `Run.view.busy`, the rest the Queue's.
@@ -366,7 +361,7 @@ QtObject {
         const facts = args ?? {}
         switch (key ?? "") {
         case "state": {
-            const word = outcomeText(outcome(facts.state)) || going(facts.state)
+            const word = outcomeText(facts.state) || going(facts.state)
             return word !== "" ? qsTr("State: %1").arg(word.charAt(0).toLowerCase() + word.slice(1)) : text
         }
         case "outputs-zeroed":

@@ -20,7 +20,7 @@ QtObject {
     // The form is the running one's: locked. Another experiment's form stays free, to set up the next measurement.
     readonly property bool formLocked: Run.locked && root.mine
     // A run has ended (its state is an outcome) and nothing goes now: the result line, its actions.
-    readonly property string outcome: root.mine ? RunWords.outcome(Run.view.state) : ""
+    readonly property string outcome: root.mine ? Run.view.outcome : ""
     readonly property bool ended: root.outcome !== ""
     readonly property bool afterRun: root.ended && !root.going
     readonly property bool failed: root.outcome === "failed"
@@ -34,8 +34,8 @@ QtObject {
     readonly property bool blocked: root.lineBlocker.code !== undefined
     // The line under Start is shown (a run going elsewhere says "a run is going" at the run bar, not here).
     readonly property bool noteShown: root.blocked && !root.going && !(root.elsewhere && root.lineBlocker.code === "run-active")
-    readonly property var line: root.blocked ? ({ text: ExperimentWords.blocker(root.lineBlocker, ExperimentWords.finished(Run.view.busy, Run.view.state)),
-        action: ExperimentWords.startAction(root.lineBlocker, ExperimentWords.finished(Run.view.busy, Run.view.state)) }) : ({ text: "", action: "" })
+    readonly property var line: root.blocked ? ({ text: ExperimentWords.blocker(root.lineBlocker, ExperimentWords.finished(Run.view.busy, Run.view.outcome)),
+        action: ExperimentWords.startAction(root.lineBlocker, ExperimentWords.finished(Run.view.busy, Run.view.outcome)) }) : ({ text: "", action: "" })
     // This form already waits in the queue (just added, or an earlier one with the same parameters),
     // ... and as it stands now: an edit after it was added is another run, not yet in the queue.
     readonly property bool queuedHere: Queue.entries.some(entry => entry.kind === "run" && entry.experiment === root.ref

@@ -16,6 +16,7 @@ FINAL = ("done", "stopped", "failed")
 IDLE: dict[str, Any] = {
     **json.loads(RunSnapshot().to_json()),
     "name": "",
+    "outcome": "",
     "errorFacts": [],
 }
 

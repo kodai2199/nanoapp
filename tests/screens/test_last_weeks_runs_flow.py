@@ -266,7 +266,9 @@ def test_tidy_last_weeks_runs_by_keys_and_mouse(
         flow.wait(lambda: flow.run.canStart, "the values checked")
         flow.ctrl(Qt.Key.Key_Return)
         flow.wait(
-            lambda: flow.run.view["state"] == "done" and flow.text("stateTag") == "Done",
+            lambda: (
+                flow.run.view["state"] == "done" and flow.text("stateTag") == "Done"
+            ),
             "Done",
             SLOW,
         )

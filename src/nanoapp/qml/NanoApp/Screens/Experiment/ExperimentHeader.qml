@@ -159,7 +159,7 @@ AppContentHeader {
                     text: Run.view.state === "paused" ? qsTr("Resume") : qsTr("Pause")
                     // stays on until Run says it is over (`going`), or the focus on it would fall
                     // before the page has read it
-                    enabled: root.info.canPause || (root.showGoing && RunWords.outcome(Run.view.state) !== "")
+                    enabled: root.info.canPause || (root.showGoing && Run.view.outcome !== "")
                     keys: [KeyLabels.space]
                     Layout.minimumWidth: implicitWidth
                     onClicked: root.pauseRequested()

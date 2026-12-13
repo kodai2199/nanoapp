@@ -223,7 +223,9 @@ def open_run(make: Make, state: str, **more: Any) -> PageScreen:
     seen = screen.seams.scene.view.state
     screen.seams.replay()
     run = found.run
-    screen.wait(lambda: run.view["state"] == seen, f"the run to say {seen}", timeout=30_000)
+    screen.wait(
+        lambda: run.view["state"] == seen, f"the run to say {seen}", timeout=30_000
+    )
     screen.wait(
         lambda: run.log.rowCount() == len(screen.seams.scene.log),
         "the log",
@@ -242,7 +244,10 @@ def go(found: PageScreen, state: str) -> None:
     # the core's check says what the end of a run lets through (no more run-active)
     control.scene = replace(control.scene, view=view, offers=scene.offers)
     control.on_change()
-    until(lambda: found.run.view["state"] == view.state, what=f"the run to say {view.state}")
+    until(
+        lambda: found.run.view["state"] == view.state,
+        what=f"the run to say {view.state}",
+    )
     found.settle()
 
 

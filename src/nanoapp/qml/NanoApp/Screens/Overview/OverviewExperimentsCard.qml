@@ -56,7 +56,7 @@ OverviewCard {
     AppStateDot {
         id: experimentState
         objectName: "experimentState"
-        readonly property var line: root.info.offer !== undefined ? ExperimentWords.status(root.info.offer, Date.now() / 1000, ExperimentWords.finished(Run.view.busy, Run.view.state)) : ({ tone: "idle", text: "" })
+        readonly property var line: root.info.offer !== undefined ? ExperimentWords.status(root.info.offer, Date.now() / 1000, ExperimentWords.finished(Run.view.busy, Run.view.outcome)) : ({ tone: "idle", text: "" })
         visible: root.info.hasRuns && root.info.offer !== undefined
         status: experimentState.line.tone
         text: experimentState.line.text

@@ -23,25 +23,22 @@ FOLDER = Path("/data/u/g/r1")
 FINAL = view_module.FINAL
 
 
-def watch(run: run_module.Run) -> list[tuple[str, bool, str | None, bool | None, int]]:
-    """Every (state, busy, the result's state, its `exporting`, log lines) the bridge shows
+def watch(run: run_module.Run) -> list[tuple[str, bool, bool, int]]:
+    """Every (state, busy, `exporting`, log lines) the bridge shows
     after a change of any of them."""
-    seen: list[tuple[str, bool, str | None, bool | None, int]] = []
+    seen: list[tuple[str, bool, bool, int]] = []
 
     def take(*_: object) -> None:
-        result = run.result or {}
         seen.append(
             (
                 run.view["state"],
                 run.view["busy"],
-                result.get("state"),
-                result.get("exporting"),
+                run.view["exporting"],
                 run.log.rowCount(),
             )
         )
 
-    for signal in (run.stateChanged, run.busyChanged, run.resultChanged):
-        signal.connect(take)
+    run.viewChanged.connect(take)
     run.log.rowsInserted.connect(take)
     run.log.modelReset.connect(take)
     return seen
@@ -83,16 +80,18 @@ def test_a_run_ending_never_shows_its_result_before_the_exports_are_told(
     show(control, state="done", busy=True, exporting=True)  # the ending's own view
     settle()
     show(control, state="done", busy=False, exporting=True)  # the loan is back
-    until(lambda: run.view["exporting"] is True, what="the exports going")
+    until(
+        lambda: run.view["state"] == "done" and run.view["exporting"],
+        what="the exports going",
+    )
     show(control, state="done", busy=False)
     until(lambda: run.view["exporting"] is False, what="the exports written")
     assert seen
-    for state, busy, result_state, exporting, _ in seen:
+    for state, busy, _, _ in seen:
         assert not (busy and state in FINAL), seen  # the tag would be blank
-        assert result_state is None or not busy, seen
-    # the result first appears with `exporting` already true
-    first = next(s for s in seen if s[2] is not None)
-    assert first[3] is True, seen
+    # the ending first appears with `exporting` already true
+    first = next(s for s in seen if s[0] in FINAL)
+    assert first[2] is True, seen
 
 
 def test_a_start_never_shows_the_last_run_as_the_new_one(run_set: RunSet) -> None:
@@ -112,14 +111,12 @@ def test_a_start_never_shows_the_last_run_as_the_new_one(run_set: RunSet) -> Non
     control.start_gate = gate
     run.start()
     until(lambda: run.view["busy"], what="busy")
-    assert run.view["state"] not in FINAL and run.result == {} and run.log.rowCount() == 0
+    assert run.view["state"] not in FINAL and run.log.rowCount() == 0
     gate.set()
     show(control, state="starting", busy=True, started=200.0, run="r2")
     until(lambda: run.view["started"] == 200.0, what="the new run")
-    for state, busy, result_state, _, lines in seen:
-        assert not busy or (
-            state not in FINAL and result_state is None and not lines
-        ), seen
+    for state, busy, _, lines in seen:
+        assert not busy or (state not in FINAL and not lines), seen
 
 
 def test_a_refused_start_leaves_the_last_run_as_it_was(run_set: RunSet) -> None:

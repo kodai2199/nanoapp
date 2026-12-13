@@ -31,7 +31,11 @@ def test_leaving_during_a_run_stops_it_zeroes_and_leaves_no_worker(
     bench_refused = collect_refusals(bench.refusedProblem)
     left = collect_pairs(bench.left, 0)
     run.start()
-    until(lambda: run.view["state"] == "running" and run.view["points"] > 0, timeout=60, what="points")
+    until(
+        lambda: run.view["state"] == "running" and run.view["points"] > 0,
+        timeout=60,
+        what="points",
+    )
     folder = Path(run.view["folder"])
     run_set.base.shell.leaveProject()
     assert run.leaving == "asking" and run.leaveFacts["running"] is True

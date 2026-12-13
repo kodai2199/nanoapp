@@ -94,7 +94,7 @@ def test_the_bar_names_the_run_its_points_and_its_time(
     progress = text(screen, "runBarProgress")
     run = screen.shown.bridges.run
     assert (
-        f"{run.view["done"]} of {run.view["total"]} points" in progress
+        f"{run.view['done']} of {run.view['total']} points" in progress
         or str(run.view["points"]) in progress
     )
     assert ":" in progress, "the time"

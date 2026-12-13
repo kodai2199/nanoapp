@@ -98,7 +98,7 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
     assert run_set.run.plots == []
     fill(run_set, start="0", stop="1", step="0.5")
     states: list[str] = []
-    run_set.run.stateChanged.connect(lambda: states.append(run_set.run.view["state"]))
+    run_set.run.viewChanged.connect(lambda: states.append(run_set.run.view["state"]))
     ended: list[str] = []
     run_set.run.ended.connect(ended.append)
     run_set.run.setName("real")
@@ -106,13 +106,15 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
     refusals = collect_refusals(run_set.run.refusedProblem)
     run_set.run.start()
     until(
-        lambda: ended or refusals, timeout=60, what=f"the ending ({run_set.run.view["state"]})"
+        lambda: ended or refusals,
+        timeout=60,
+        what=f"the ending ({run_set.run.view['state']})",
     )
     assert not refusals, refusals
     until(
         lambda: ended,
         timeout=60,
-        what=f"the ending ({run_set.run.view["state"]} {run_set.run.result})",
+        what=f"the ending ({run_set.run.view})",
     )
 
     run = run_set.run
@@ -128,7 +130,11 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
         and run.view["safe"] is True
     )
     assert [e["kind"] for e in run.view["exported"]] == ["csv"]  # png is off
-    assert run.view["points"] == 3 and run.simulated and run.usedRoles == ["gate", "drain"]
+    assert (
+        run.view["points"] == 3
+        and run.view["simulated"]
+        and run.usedRoles == ["gate", "drain"]
+    )
     assert run.plots and run.plots[0]["feed"].count == 3
     folder = Path(run.view["folder"])
     assert (folder / "run.json").exists() and (folder / "exports").is_dir()
@@ -157,19 +163,25 @@ def test_pause_resume_and_stop_on_a_long_run(
     run_set.run.ended.connect(ended.append)
     run_set.run.start()
     until(
-        lambda: run_set.run.view["state"] == "running" and run_set.run.view["points"] > 0,
+        lambda: (
+            run_set.run.view["state"] == "running" and run_set.run.view["points"] > 0
+        ),
         timeout=60,
         what="points",
     )
     assert (
-        run_set.run.view["busy"] and run_set.run.locked and run_set.base.context.active_runs()
+        run_set.run.view["busy"]
+        and run_set.run.locked
+        and run_set.base.context.active_runs()
     )
     run_set.run.pause()
     until(lambda: run_set.run.view["state"] == "paused", what="paused")
     held = run_set.run.view["points"]
     run_set.run.resume()
     until(
-        lambda: run_set.run.view["state"] == "running" and run_set.run.view["points"] > held,
+        lambda: (
+            run_set.run.view["state"] == "running" and run_set.run.view["points"] > held
+        ),
         what="resumed",
     )
     run_set.run.start()  # a second start while one goes: the core says run-active

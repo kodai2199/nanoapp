@@ -1214,7 +1214,10 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
             "no experiment page",
         )
         seams.replay()
-        _wait(lambda: run.view["state"] == scene.view.state, "the run did not show its state")
+        _wait(
+            lambda: run.view["state"] == scene.view.state,
+            "the run did not show its state",
+        )
         _wait(lambda: run.log.rowCount() == len(scene.log), "the log did not arrive")
         _wait(
             lambda: all(_arrived(p, scene.view.points) for p in run.plots),

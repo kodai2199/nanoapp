@@ -75,7 +75,7 @@ def test_the_old_controls_late_callbacks_reach_nothing(run_set: RunSet) -> None:
     new = run_set.controls.control
     until(lambda: new.called("offers"), what="the offers")
     seen: list[str] = []
-    run_set.run.stateChanged.connect(lambda: seen.append("state"))
+    run_set.run.viewChanged.connect(lambda: seen.append("view"))
     old.kwargs["on_log"]("r1", {"text": "late", "level": "info"})
     old.kwargs["on_points"]("r1", [{"x": 1.0, "y": 2.0}])
     old.kwargs["on_change"]()

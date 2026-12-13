@@ -34,7 +34,7 @@ class Keys(Screen):
     def wait(self, test: Callable[[], Any], what: str, timeout: int = SLOW) -> None:
         self.shown.wait_until(
             test,
-            f"{what} (state {self.run.view["state"]}; focus {self.shown.focus_names()})",
+            f"{what} (state {self.run.view['state']}; focus {self.shown.focus_names()})",
             timeout,
         )
 

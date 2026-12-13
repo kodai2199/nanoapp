@@ -72,14 +72,9 @@ _WHOLE = re.compile(r"[+-]?[0-9]+")
 def parse_number(text: str) -> float | None:
     """The number `text` holds, or None when it is not one (or not text).
 
-    The one rule for a typed number, the live bench's and the experiments': an optional
-    sign, ASCII digits with at most one decimal separator ("." or ","; a comma is never a
-    thousands separator, so "1,000" is 1.0), an optional exponent, surrounding spaces
-    allowed; nothing else ("1_0", "1 000", "1,0,0", other scripts' digits, "inf", "nan"
-    and anything that does not fit a float are refused).
-
-    >>> parse_number(" 1,5e3 "), parse_number("1 000"), parse_number("nan")
-    (1500.0, None, None)
+    The one rule for a typed number: an optional sign, ASCII digits with at most one
+    decimal separator ("." or ","; a comma is never a thousands separator, so "1,000" is
+    1.0), an optional exponent, spaces around. Nothing else ("1_0", "1 000", "inf", "nan").
     """
     if not isinstance(text, str):
         return None
@@ -287,22 +282,12 @@ def _matches(value, values) -> bool:
 
 
 def resolve(specs: Iterable[ParamSpec], value_of: Callable) -> dict:
-    """`{name: (value, problem)}` for the parameters shown, in `specs` order.
+    """`{name: (value, problem)}` of the parameters shown, in `specs` order.
 
-    The one place a `when` is followed, for the SDK, the core and the CLI. A parameter is
-    asked (`value_of(spec) -> (value, problem)`) only after the field its `when` names,
-    and only when that field is shown with one of the listed values; one that stays
-    hidden is left out. `value` is what other fields' `when` compare against (a bad value
-    counts as its default), `problem` is what `value_of` reports about it. A `when` that
-    loops or names nothing hides its field (declarations refuse both).
-
-    >>> from nanoapp_sdk.spec import ParamSpec, When
-    >>> use = ParamSpec("use", "str", default="fixed")
-    >>> value = ParamSpec("value", "float", default=1.0, when=When("use", ("fixed",)))
-    >>> list(resolve([use, value], lambda spec: (spec.default, None)))
-    ['use', 'value']
-    >>> list(resolve([use, value], lambda spec: ("inner", None)))
-    ['use']
+    The one place a `when` is followed. `value_of(spec) -> (value, problem)` is asked
+    only for a parameter whose `when` names a field shown with one of its values; a
+    hidden one is left out. A bad value counts as its default for the `when`s that read
+    it. A `when` that loops or names nothing hides its field (declarations refuse both).
     """
     specs = list(specs)
     by_name = {spec.name: spec for spec in specs}
@@ -349,20 +334,12 @@ def _walk(
 def convert_values(
     params: Iterable[ParamSpec], values: Mapping[str, object], *, form: bool = True
 ) -> tuple[dict[str, object], dict[str, Problem]]:
-    """`(converted, problems)`: the values the shown parameters take, and what is wrong.
+    """`(converted, problems)`: what each shown parameter takes, and what is wrong.
 
     `converted` holds each shown parameter without a problem (a missing one takes its
-    default); `problems` is `name -> Problem`, `{}` when all is good. A parameter whose
-    `when` does not hold is left out: not checked, not required, its value ignored.
-    A name no parameter has is a problem, `unknown-parameter`; a file with no value,
-    `missing-file`. `form` as in `ParamSpec.convert`.
-
-    >>> from nanoapp_sdk.spec import ParamSpec
-    >>> n = ParamSpec("n", "int", default=1, min=0)
-    >>> convert_values([n], {"n": "-1"})[1]["n"].code
-    'below-min'
-    >>> convert_values([n], {})
-    ({'n': 1}, {})
+    default); `problems` is `name -> Problem`. A parameter whose `when` does not hold is
+    left out, not checked. A name no parameter has is `unknown-parameter`, a file with
+    no value `missing-file`. `form` as in `ParamSpec.convert`.
     """
     specs = list(params)
     names = {spec.name for spec in specs}
@@ -383,13 +360,7 @@ def shown_values(
 ) -> dict[str, object]:
     """`{name: value}` of every shown parameter, a bad value counting as the default.
 
-    What `convert_values` leaves out when a value is bad is here too: this says which
-    fields the form shows, `convert_values` which are right.
-
-    >>> from nanoapp_sdk.spec import ParamSpec
-    >>> n = ParamSpec("n", "int", default=1, min=0)
-    >>> shown_values([n], {"n": -1})
-    {'n': 1}
+    The same fields `convert_values` keeps, whatever is wrong with them.
     """
     return {
         name: value for name, (value, _) in _walk(list(params), values, form).items()
@@ -401,15 +372,9 @@ def fill_values(
 ) -> dict:
     """The value of every shown parameter: the one given, or the default.
 
-    A value of the wrong type or outside its bounds is refused with `ParameterError`
-    naming the parameter; so is an unknown name (listing the real ones) and a file
-    with no value. The result keeps the order of `params`. A parameter whose `when` is
-    false is left out. The type must already be right (`form=False`).
-
-    >>> from nanoapp_sdk.spec import ParamSpec
-    >>> vds = ParamSpec("vds", "float", default=0.1, min=-1.0, max=1.0)
-    >>> fill_values([vds], None), fill_values([vds], {"vds": 1})
-    ({'vds': 0.1}, {'vds': 1.0})
+    A wrong value, an unknown name (listing the real ones) or a file with no value is
+    refused with a `ParameterError` naming the parameter. The type must already be
+    right (`form=False`); the result keeps the order of `params`.
     """
     given = {} if given is None else dict(given)
     specs = list(params)

@@ -35,43 +35,28 @@ BEGIN = '# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.'
 END = "# <<< nanoapp"
 
 
+def _demo_plugin(folder) -> None:
+    """Write a one-experiment plugin into `folder`, for the examples in these docstrings."""
+    root = Path(folder)
+    (root / "demo_plugin.py").write_text(
+        "from nanoapp_sdk import experiment\n\n"
+        '@experiment(name="Demo", columns={"x": "V"})\n'
+        "def demo(run):\n"
+        "    run.emit(x=1.0)\n"
+    )
+    (root / "pyproject.toml").write_text(
+        '[project]\nname = "demo"\nversion = "0.1.0"\n\n'
+        '[tool.nanoapp]\nentries = ["demo_plugin:demo"]\n'
+    )
+
+
 def block_of(entry: str, obj) -> dict:
-    """Return the ``declared`` block of one entry, from its ``__nanoapp__``.
-
-    Every block has ``"format": 2`` right after ``kind``. An experiment: ``entry``,
-    ``kind``, ``format``, ``name``, ``roles``, then ``columns`` and ``plots`` (only when
-    fixed, not given by a ``layout``), ``layout``, ``check`` and ``confirm`` (each
-    ``true``, only when the experiment has one), ``in_name`` (a list of parameter names,
-    left out when empty) and ``parameters``.
-
-    A role is ``{"name", "kind", "methods"}`` (the methods of the experiment's kind),
-    then only what is not plain: ``shape`` (``"optional"`` or ``"list"``), ``min`` (not
-    0), ``max`` (when set), ``at_end`` (when not the kind's own), ``settings`` (the
-    parameters of ``each``), ``label`` and ``help``. A column is
-    ``{"name", "unit", "label"?}``. A plot is the pair ``[x, y]``, or a table:
-    ``{"x", "y", "by"?, "log_x"?, "log_y"?, "directions"?}`` (``y`` a list for several
-    curves; only the true options), or ``{"map": true, "x", "y", "z", "scale"?, "xs"?, "ys"?, "label"?}``.
-
-    An experiment also has ``analyses`` (a list of analysis ids, left out when empty)
-    right before ``parameters``.
-
-    An analysis: ``entry``, ``kind`` (``"analysis"``), ``format``, ``name``, ``runs``,
-    then ``columns``, ``plots``, ``layout``, ``check``, ``in_name`` and ``parameters`` as
-    for an experiment (no roles, no ``confirm``). ``runs`` is ``{"argument", "min",
-    "max"?, "columns"}``: ``columns`` maps each input column to its unit, or to
-    ``{"unit", "optional": true}`` when a run may lack it. A parameter may also hold
-    ``optional`` and ``remember`` (see ``nanoapp_sdk.declare.params``).
-
-    A driver: ``entry``, ``kind``, ``format``, ``name``, ``kinds`` (what
-    ``Kind.describe()`` gives for each kind it plays) and ``channels``
-    (``[{"name", "kinds": [kind names]}]``), then ``simulated`` and ``discover`` (each
-    ``true``, and left out when not: a driver that says neither has only the
-    keys above). Keys in that order.
+    """The block that declares one entry, from its ``__nanoapp__``: ``spec.to_data()``
+    (see ``nanoapp_sdk.spec``) under the entry's own name.
 
     Example:
 
         >>> from nanoapp_sdk import experiment
-
         >>> from nanoapp_sdk.tooling import manifest
         >>> @experiment(name="Demo", columns={"x": "V"})
         ... def demo(run):
@@ -95,29 +80,10 @@ def declared_from_code(folder) -> list:
 
     Example:
 
-        >>> import pathlib, tempfile
+        >>> import tempfile
         >>> from nanoapp_sdk.tooling import manifest
-        >>> code = '''
-        ... from nanoapp_sdk import experiment
-        ...
-        ... @experiment(name="Demo", columns={"x": "V"})
-        ... def demo(run):
-        ...     run.emit(x=1.0)
-        ... '''
-        >>> project = '''
-        ... [project]
-        ... name = "demo"
-        ... version = "0.1.0"
-        ...
-        ... [tool.nanoapp]
-        ... entries = ["demo_plugin:demo"]
-        ... '''
-        >>> def make(folder):
-        ...     _ = (pathlib.Path(folder) / "demo_plugin.py").write_text(code)
-        ...     _ = (pathlib.Path(folder) / "pyproject.toml").write_text(project)
-
         >>> with tempfile.TemporaryDirectory() as folder:
-        ...     make(folder)
+        ...     _demo_plugin(folder)
         ...     blocks = manifest.declared_from_code(folder)
         >>> [(block["entry"], block["kind"]) for block in blocks]
         [('demo_plugin:demo', 'experiment')]
@@ -179,29 +145,10 @@ def load(folder) -> dict:
 
     Example:
 
-        >>> import pathlib, tempfile
+        >>> import tempfile
         >>> from nanoapp_sdk.tooling import manifest
-        >>> code = '''
-        ... from nanoapp_sdk import experiment
-        ...
-        ... @experiment(name="Demo", columns={"x": "V"})
-        ... def demo(run):
-        ...     run.emit(x=1.0)
-        ... '''
-        >>> project = '''
-        ... [project]
-        ... name = "demo"
-        ... version = "0.1.0"
-        ...
-        ... [tool.nanoapp]
-        ... entries = ["demo_plugin:demo"]
-        ... '''
-        >>> def make(folder):
-        ...     _ = (pathlib.Path(folder) / "demo_plugin.py").write_text(code)
-        ...     _ = (pathlib.Path(folder) / "pyproject.toml").write_text(project)
-
         >>> with tempfile.TemporaryDirectory() as folder:
-        ...     make(folder)
+        ...     _demo_plugin(folder)
         ...     loaded = manifest.load(folder)
         >>> list(loaded)
         ['demo_plugin:demo']
@@ -311,29 +258,10 @@ def sync(folder) -> bool:
 
     Example:
 
-        >>> import pathlib, tempfile
+        >>> import tempfile
         >>> from nanoapp_sdk.tooling import manifest
-        >>> code = '''
-        ... from nanoapp_sdk import experiment
-        ...
-        ... @experiment(name="Demo", columns={"x": "V"})
-        ... def demo(run):
-        ...     run.emit(x=1.0)
-        ... '''
-        >>> project = '''
-        ... [project]
-        ... name = "demo"
-        ... version = "0.1.0"
-        ...
-        ... [tool.nanoapp]
-        ... entries = ["demo_plugin:demo"]
-        ... '''
-        >>> def make(folder):
-        ...     _ = (pathlib.Path(folder) / "demo_plugin.py").write_text(code)
-        ...     _ = (pathlib.Path(folder) / "pyproject.toml").write_text(project)
-
         >>> with tempfile.TemporaryDirectory() as folder:
-        ...     make(folder)
+        ...     _demo_plugin(folder)
         ...     first = manifest.sync(folder)
         ...     second = manifest.sync(folder)
         >>> first, second
@@ -367,29 +295,10 @@ def check(folder) -> list:
 
     Example:
 
-        >>> import pathlib, tempfile
+        >>> import tempfile
         >>> from nanoapp_sdk.tooling import manifest
-        >>> code = '''
-        ... from nanoapp_sdk import experiment
-        ...
-        ... @experiment(name="Demo", columns={"x": "V"})
-        ... def demo(run):
-        ...     run.emit(x=1.0)
-        ... '''
-        >>> project = '''
-        ... [project]
-        ... name = "demo"
-        ... version = "0.1.0"
-        ...
-        ... [tool.nanoapp]
-        ... entries = ["demo_plugin:demo"]
-        ... '''
-        >>> def make(folder):
-        ...     _ = (pathlib.Path(folder) / "demo_plugin.py").write_text(code)
-        ...     _ = (pathlib.Path(folder) / "pyproject.toml").write_text(project)
-
         >>> with tempfile.TemporaryDirectory() as folder:
-        ...     make(folder)
+        ...     _demo_plugin(folder)
         ...     before = manifest.check(folder)
         ...     changed = manifest.sync(folder)
         ...     after = manifest.check(folder)
@@ -435,29 +344,10 @@ def check_plugin(folder=None) -> None:
 
     Example:
 
-        >>> import pathlib, tempfile
+        >>> import tempfile
         >>> from nanoapp_sdk.tooling import manifest
-        >>> code = '''
-        ... from nanoapp_sdk import experiment
-        ...
-        ... @experiment(name="Demo", columns={"x": "V"})
-        ... def demo(run):
-        ...     run.emit(x=1.0)
-        ... '''
-        >>> project = '''
-        ... [project]
-        ... name = "demo"
-        ... version = "0.1.0"
-        ...
-        ... [tool.nanoapp]
-        ... entries = ["demo_plugin:demo"]
-        ... '''
-        >>> def make(folder):
-        ...     _ = (pathlib.Path(folder) / "demo_plugin.py").write_text(code)
-        ...     _ = (pathlib.Path(folder) / "pyproject.toml").write_text(project)
-
         >>> with tempfile.TemporaryDirectory() as folder:
-        ...     make(folder)
+        ...     _demo_plugin(folder)
         ...     try:
         ...         manifest.check_plugin(folder)
         ...     except AssertionError:

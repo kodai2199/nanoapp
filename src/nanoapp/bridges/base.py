@@ -67,7 +67,7 @@ def reason(error: OSError) -> str:
     return error.strerror or str(error)
 
 
-def said(problem: Problem, **shown: Any) -> dict[str, Any]:
+def said(problem: Problem | None, **shown: Any) -> dict[str, Any]:
     """A problem as QML reads it: ``{"code", "facts", "words", "short"}``, the words in every
     language (`problems.words`) and a few words of them for a card (`problems.short`). QML shows ``words[language]`` and never builds a sentence from the facts;
     the code and the facts are for its logic (which button, which field).
@@ -75,7 +75,17 @@ def said(problem: Problem, **shown: Any) -> dict[str, Any]:
     ``shown`` replaces facts in the words only (the facts stay the core's): the name a screen
     gives a role, as ``{"en": ..., "it": ...}``, where the core knew only its binding name; a
     list role's ``name[0]`` is said as its place, "Name 1", where `shown` gives no other.
+
+    ``{}`` for no problem and for a code the catalog lacks (a record of another version): the
+    screen shows the sentence the record keeps beside it. A lost instrument's cause, kept as
+    `reasonCode` and `reasonFacts`, is said inside its sentence, in the language of the screen.
     """
+    if problem is None or problem.code not in CATALOG:
+        return {}
+    facts = problem.facts
+    if problem.code == "stopped-answering" and facts.get("reasonCode") in CATALOG:
+        reason = Problem(facts["reasonCode"], facts.get("reasonFacts") or {})
+        problem = Problem(problem.code, {**facts, "reason": reason.to_json()})
     role = problem.facts.get("role")
     if "role" not in shown and isinstance(role, str):
         if place := re.fullmatch(r"(.+)\[(\d+)\]", role):
@@ -104,30 +114,18 @@ def source_problem(error: SourceError) -> Problem:
     return Problem(error.code, {"detail": one_line(error.detail)})
 
 
-def told(code: str, facts: Mapping[str, Any]) -> dict[str, Any]:
-    """A problem a record or a log line kept as `code` and `facts`, said as `said` does; `{}` for a
-    code the catalog lacks (a record of another version), so the screen shows the sentence the
-    record keeps beside it. A lost instrument's cause is kept as `reasonCode` and `reasonFacts`
-    and said inside its sentence, in the language of the screen."""
-    if code not in CATALOG:
-        return {}
-    facts = dict(facts)
-    if code == "stopped-answering" and facts.get("reasonCode") in CATALOG:
-        facts["reason"] = Problem(
-            facts["reasonCode"], facts.get("reasonFacts") or {}
-        ).to_json()
-    return said(Problem(code, facts))
-
-
-def told_line(key: str, args: Mapping[str, Any]) -> dict[str, Any]:
-    """The problem a log line carries, said (`told`): `{}` for a line that tells none."""
+def line_problem(key: str, args: Mapping[str, Any]) -> Problem | None:
+    """The problem a log line carries (its `key` and `args`, as the core logs it): none for a line
+    that tells none."""
     if key == "run-error":
-        return told(str(args.get("code") or ""), args.get("facts") or {})
+        return Problem(str(args.get("code") or ""), args.get("facts") or {})
     if key in ("stopped-answering", "not-declared"):
-        return told(key, args)
+        return Problem(key, args)
     if key == "not-safe":
-        return told(str(args.get("problemCode") or ""), args.get("problemFacts") or {})
-    return {}
+        return Problem(
+            str(args.get("problemCode") or ""), args.get("problemFacts") or {}
+        )
+    return None
 
 
 def problem_of(error: BaseException, args: tuple = (), action: str = "") -> Problem:

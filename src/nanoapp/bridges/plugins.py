@@ -195,7 +195,7 @@ class Plugins(Bridge):
             "ref": record.ref if record is not None else "",
             "hidden": bool(record is not None and record.hidden),
             "systems": list(plugin.systems),
-            "problem": said(plugin.problem) if plugin.problem is not None else {},
+            "problem": said(plugin.problem),
             "why": _why(plugin.problem),
             "notes": [said(note) for note in plugin.notes],
             "env": env,

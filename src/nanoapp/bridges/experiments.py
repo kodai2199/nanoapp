@@ -122,7 +122,7 @@ def _offer_map(
         "canStart": not blockers and not offer.problem and not building,
         "blocker": blockers[0] if blockers else {},
         "blockers": blockers,
-        "problem": said(offer.problem) if offer.problem else {},
+        "problem": said(offer.problem),
         "file": str(Path(offer.folder) / "pyproject.toml") if offer.problem else "",
         "preparing": building,
         "since": preparing.get(offer.plugin, 0.0) if building else 0.0,

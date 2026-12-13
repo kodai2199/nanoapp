@@ -18,7 +18,8 @@ from nanoapp_core.store import read_json
 from nanoapp_core.table import StoredRun, open_run
 
 from nanoapp_core.plotmodel import MapSpec, plot_spec
-from nanoapp.bridges.base import told, told_line
+from nanoapp_core.problems import Problem
+from nanoapp.bridges.base import line_problem, said
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.labels import (
     column_labels,
@@ -231,7 +232,7 @@ def _log_line(line: dict) -> dict[str, Any]:
         "text": str(line.get("message") or ""),
         "key": key,
         "args": args,
-        "said": told_line(key, args),
+        "said": said(line_problem(key, args)),
     }
 
 
@@ -243,7 +244,7 @@ def _not_safe_why(not_safe: list, lines: list[dict]) -> list[dict]:
     for line in lines:
         args = line.get("args")
         if line.get("key") == "not-safe" and isinstance(args, dict):
-            said_line = told_line("not-safe", args)
+            said_line = said(line_problem("not-safe", args))
             if said_line:
                 kept[str(args.get("problem"))] = said_line
     return [kept.get(str(text), {}) for text in not_safe]
@@ -404,8 +405,11 @@ def _read_opened(
     # why it failed, said from the catalog (a record without a code, or with one the catalog lacks,
     # shows `error`)
     facts = record.get("error_facts")
-    reason = told(
-        str(record.get("error_code") or ""), facts if isinstance(facts, dict) else {}
+    reason = said(
+        Problem(
+            str(record.get("error_code") or ""),
+            facts if isinstance(facts, dict) else {},
+        )
     )
     not_safe = list(found.not_safe)
     safe = found.safe

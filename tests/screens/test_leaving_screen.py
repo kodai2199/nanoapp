@@ -164,7 +164,6 @@ WAYS: dict[str, Callable[[ExperimentsScreen], None]] = {
     "user": way_user,
     "window": way_window,
 }
-SCENES = ("running", "queue-idle", "queue")
 
 
 @pytest.mark.parametrize("way", WAYS)

@@ -4,7 +4,6 @@ file and in the live events, so the app can word them in its language."""
 import os
 import signal
 import sys
-from pathlib import Path
 
 import pytest
 from nanoapp_core.record import LOG, BenchSnapshot, RecordWriter, read_log
@@ -19,8 +18,6 @@ from core_support.lend import BOTH
 from core_support.lend_run import two_rig
 from core_support.runner import WAIT, exp
 from core_support.saving import saved, target
-
-HERE = Path(__file__).resolve().parent
 
 
 linux_only = pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")

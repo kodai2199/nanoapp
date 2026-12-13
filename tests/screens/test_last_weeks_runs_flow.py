@@ -31,7 +31,6 @@ from tests.screens.test_whole_flow import Whole
 
 pytest_plugins = ("tests.bridges_support",)
 
-CTRL = Qt.KeyboardModifier.ControlModifier
 SHIFT = Qt.KeyboardModifier.ShiftModifier
 PERSON = "Anna Rossi"
 OTHER_PERSON = "Aldo Bianchi"

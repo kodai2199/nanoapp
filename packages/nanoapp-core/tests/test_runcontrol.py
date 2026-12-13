@@ -33,9 +33,6 @@ from nanoapp_sdk.problem import Problem
 pytestmark = pytest.mark.usefixtures("short_waits")
 
 
-ORDER = ["starting", "running", "paused", "stopping", "making safe"]
-
-
 # what stands in for the outside
 
 

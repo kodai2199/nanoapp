@@ -7,15 +7,12 @@ gives everything back. The runner's side is in `test_lend_run.py`.
 
 import threading
 import time
-from pathlib import Path
 
 
 from core_support import live as support
 from core_support.live import FULL, WAIT, instrument, project
 
 from core_support.lend import BOTH, bench_rig, connected, refusal, until
-
-HERE = Path(__file__).resolve().parent
 
 
 # helpers

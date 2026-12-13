@@ -5,7 +5,6 @@ waits); 100,000 more points then arrive through the runner's own point path, in 
 the worker sends them. The run is stopped, its folder sealed and read back."""
 
 import time
-from pathlib import Path
 
 from nanoapp_core import table
 from nanoapp_core.runstate import RunState
@@ -13,8 +12,6 @@ from nanoapp_core.runner import SaveTo
 
 from core_support.crashes import bench, wait_gone
 from core_support.runner import exp
-
-HERE = Path(__file__).resolve().parent
 
 
 POINTS = 100_000

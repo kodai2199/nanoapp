@@ -9,11 +9,6 @@ from nanoapp_sdk.problem import Problem
 pytest_plugins = ("tests.bridges_support",)
 
 
-def limit_error(bench, name: str) -> dict:
-    gate = next(r for r in bench.roles if r["name"] == "gate")
-    return next(item for item in gate["limits"] if item["name"] == name)["error"]
-
-
 def test_dropping_a_refused_value_forgets_it_without_calling_the_bench(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:

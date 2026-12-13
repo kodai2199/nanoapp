@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import Qt
 
 from tools.fakes import run as run_fake
 from tests.harness.page import open_run, PageScreen, ready_other
@@ -18,8 +17,6 @@ pytest_plugins = (
     "tests.harness.bench",
     "tests.harness.experiments",
 )
-
-CTRL = Qt.KeyboardModifier.ControlModifier
 
 
 def queue_calls(page: PageScreen, name: str) -> list[tuple[Any, ...]]:

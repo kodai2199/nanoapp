@@ -141,11 +141,6 @@ def parts(screen: RunsScreen, name: str) -> list[Handle]:
     return [part for part in found if part.shown()]
 
 
-def row_parameters(screen: RunsScreen) -> list[str]:
-    """The parameters text each run row of the list shows now, top to bottom."""
-    return [r.property("parameters") for r in screen.row_items() if r.property("roomy")]
-
-
 def texts(screen: RunsScreen, name: str) -> list[str]:
     return [str(part.property("text")) for part in parts(screen, name)]
 

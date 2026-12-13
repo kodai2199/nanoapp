@@ -25,11 +25,6 @@ class Sine(kinds.Kind):
     at_end = ("keep",)
 
 
-class Beacon(kinds.Kind):
-    methods = ("flash",)
-    at_end = ("keep",)
-
-
 class Plain(kinds.Kind):
     methods = ("read",)
 
@@ -68,15 +63,6 @@ class Gen(Sine):
 
     def read_frequency(self, channel):
         return self.frequency or 0.0
-
-
-@driver(name="Lamp", channels=("l",))
-class Lamp(Beacon):
-    def connect(self, address=None):
-        pass
-
-    def flash(self, channel):
-        pass
 
 
 @driver(name="Reader", channels=("r",))

@@ -80,7 +80,6 @@ ENUM_LIKE = frozenset(
         "when",
     }
 )
-TECHNICAL_PROPERTIES = FREE_FORM | ENUM_LIKE
 ENUM_VALUE = re.compile(r"[a-z][a-z0-9-]*")
 # Dotted names that are shown to people although their last part is in TECHNICAL_PROPERTIES.
 ALWAYS_TRANSLATED = frozenset({"Accessible.name", "Accessible.description"})
@@ -147,15 +146,6 @@ _LINT_OK = re.compile(r"//[ \t]*lint-ok:[ \t]*(.*)")
 MIN_REASON = 8  # characters in the reason of a `// lint-ok:` waiver
 _CASE = re.compile(r"\bcase\s*$")
 _ESCAPE = re.compile(r"\\(u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|.)", re.DOTALL)
-_SIMPLE_ESCAPES = {
-    "n": "\n",
-    "t": "\t",
-    "r": "\r",
-    "b": "\b",
-    "f": "\f",
-    "v": "\v",
-    "\n": "",
-}
 _COMPARISONS = ("===", "!==", "==", "!=")
 _CONTINUES_AFTER = (
     "?:+-*/%&|<>="  # a value that ends with one of these goes on in the next line

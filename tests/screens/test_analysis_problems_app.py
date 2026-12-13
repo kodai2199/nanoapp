@@ -27,16 +27,6 @@ def told(code: str, **facts: object) -> dict[str, Any]:
     return said(Problem(code, facts), **shown)
 
 
-# one code reaches the form in both languages; every code's own words are proved in test_problems.py
-CODED = {
-    "unit-differs": (
-        {"run": "R1", "column": "elapsed", "unit": "s", "wanted": "A"},
-        "In “R1” the column “elapsed” is in s, but the analysis needs A.",
-        "In “R1” la colonna “elapsed” è in s, ma l’analisi richiede A.",
-    ),
-}
-
-
 def say(form: Any, problem: object) -> str:
     form.setProperty("said", problem)
     return str(form.property("error"))

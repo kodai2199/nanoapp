@@ -1050,10 +1050,10 @@ some = "Il registro non si può leggere: {reason}"
 by = "noun,last"
 
 [worker-exited.en]
-"analysis+none" = "The analysis's process ended unexpectedly (exit code {exit_code})."
-"analysis+some" = "The analysis's process ended unexpectedly (exit code {exit_code}). Its last lines: {last}"
-other = "The experiment's process ended unexpectedly (exit code {exit_code})."
-"experiment+some" = "The experiment's process ended unexpectedly (exit code {exit_code}). Its last lines: {last}"
+"analysis+none" = "The analysis’s process ended unexpectedly (exit code {exit_code})."
+"analysis+some" = "The analysis’s process ended unexpectedly (exit code {exit_code}). Its last lines: {last}"
+other = "The experiment’s process ended unexpectedly (exit code {exit_code})."
+"experiment+some" = "The experiment’s process ended unexpectedly (exit code {exit_code}). Its last lines: {last}"
 
 [worker-exited.it]
 "analysis+none" = "Il processo dell’analisi si è interrotto all’improvviso (codice di uscita {exit_code})."

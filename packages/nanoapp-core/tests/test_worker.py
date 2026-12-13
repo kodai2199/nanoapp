@@ -227,9 +227,11 @@ def test_an_old_protocol_is_refused_and_the_process_killed(make):
     )
     with pytest.raises(WorkerRefused) as info:
         worker.start(hello_timeout=WAIT)
-    text = str(info.value)
-    assert "fake" in text and "9.9.9" in text
-    assert "protocol 1" in text and f"protocol {_protocol.PROTOCOL}" in text
+    problem = info.value.problem
+    assert problem.code == "protocol"
+    assert problem.facts["name"] == "fake" and problem.facts["sdk"] == "9.9.9"
+    assert problem.facts["found"] == 1
+    assert problem.facts["expected"] == _protocol.PROTOCOL
     assert not worker.alive and worker.exit_code is not None
     assert worker.hello is None
 
@@ -244,9 +246,11 @@ def test_exit_before_hello_is_worker_died_with_the_stderr(make):
     )
     with pytest.raises(WorkerDied) as info:
         worker.start(hello_timeout=WAIT)
-    text = str(info.value)
-    assert "fake: exited before hello (exit code 3)" in text
-    assert "it went wrong" in text and "second line" in text
+    problem = info.value.problem
+    assert problem.code == "exited-early"
+    assert problem.facts["name"] == "fake" and problem.facts["exit_code"] == 3
+    assert "it went wrong" in problem.facts["tail"]
+    assert "second line" in problem.facts["tail"]
     assert worker.exit_code == 3 and not worker.alive
 
 
@@ -259,8 +263,10 @@ def test_a_missing_program_is_worker_died(tmp_path):
 def test_a_silent_worker_times_out_and_is_killed(make):
     worker = make("time.sleep(60)\n")
     started = time.monotonic()
-    with pytest.raises(WorkerTimeout, match="fake"):
+    with pytest.raises(WorkerTimeout) as info:
         worker.start(hello_timeout=0.3)
+    assert info.value.problem.code == "no-hello"
+    assert info.value.problem.facts["name"] == "fake"
     assert time.monotonic() - started < 4
     assert not worker.alive and worker.exit_code is not None
 

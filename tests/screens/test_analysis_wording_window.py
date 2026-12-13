@@ -322,7 +322,7 @@ def test_a_failed_analysis_quotes_what_the_plugin_said(runs_screen: Make) -> Non
 
 
 def test_a_crashed_analysis_is_not_quoted_as_the_plugin(runs_screen: Make) -> None:
-    said = "The analysis's process ended unexpectedly (exit code 3)."
+    said = "The analysis’s process ended unexpectedly (exit code 3)."
     screen, view = open_failed(runs_screen, said, "core")
     screen.wait(
         lambda: "ended unexpectedly" in str(view.property("resultText")), "text"

@@ -64,6 +64,7 @@ ALLOWED = {
     "reading.py:_inputs_of",
     # not the record's source: a log line has its own "source" field ("core", "experiment")
     "reading.py:_read_opened",
+    "reading.py:_log_line",
     "table.py:append_log",
     "reading.py:_error_details",
     # not the record's source: the list's column names, `not_safe` and `no_limits` among them

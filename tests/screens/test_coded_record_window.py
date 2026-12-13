@@ -25,7 +25,7 @@ SENTENCE = "Instrument smu1 is not on this bench."
 FACTS = {"instrument": "smu1"}
 ENGLISH = "smu1 is not on this bench"
 ITALIAN = "smu1 non è su questo banco di misura"
-CRASH = "The experiment's process ended unexpectedly (exit code 3)."
+CRASH = "The experiment’s process ended unexpectedly (exit code 3)."
 LOST = "Instrument smu1 stopped answering: its process ended (exit code -9)."
 # what the core writes for a run that lost an instrument: the loss's own code and the cause's code and facts
 LOST_FACTS = {
@@ -215,7 +215,7 @@ def test_a_crashed_worker_is_worded_from_its_code(runs_screen: Make) -> None:
 
 
 def test_a_crashed_analysis_is_worded_from_its_code(runs_screen: Make) -> None:
-    sentence = "The analysis's process ended unexpectedly (exit code 3)."
+    sentence = "The analysis’s process ended unexpectedly (exit code 3)."
 
     def written_analysis(project: Path) -> None:
         make_record_run(

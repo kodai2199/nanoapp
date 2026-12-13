@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from nanoapp_core.problems import sentence
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.worker import (
     said,
     Hello,
@@ -327,8 +329,8 @@ def test_an_unanswered_request_times_out_but_the_process_lives(make):
     worker.start(hello_timeout=WAIT)
     with pytest.raises(WorkerTimeout) as info:
         worker.request("hang", timeout=0.2)
-    assert "fake" in str(info.value) and "hang" in str(info.value)
-    assert "0.2" in str(info.value)
+    assert info.value.problem.facts["name"] == "fake"
+    assert "hang" in str(info.value) and "0.2" in str(info.value)
     assert worker.alive
 
 
@@ -557,7 +559,7 @@ def test_an_old_protocol_carries_its_code_and_facts(make):
         "sdk": "9.9.9",
         "expected": _protocol.PROTOCOL,
     }
-    assert str(told) == str(info.value)
+    assert sentence(told) == str(info.value)
 
 
 def test_an_exit_before_hello_carries_the_code_and_the_stderr(make):
@@ -634,9 +636,10 @@ park()
     assert told.code == "call-quiet" and told.facts["seconds"] == 0.3
 
 
-def test_an_error_without_a_code_is_said_as_its_sentence():
-    told = said(WorkerDied("it went"))
-    assert told == "it went" and not hasattr(told, "code")
+def test_an_error_that_is_not_a_worker_error_is_said_as_unexpected():
+    told = said(RuntimeError("it went"))
+    assert told == Problem("unexpected", {"type": "RuntimeError", "detail": "it went"})
+    assert sentence(told) == "RuntimeError: it went"
 
 
 def test_a_closed_form_check_is_said_with_its_code(tmp_path):
@@ -647,4 +650,5 @@ def test_a_closed_form_check_is_said_with_its_code(tmp_path):
     with pytest.raises(WorkerDied) as info:
         check._worker("k", None, None)
     told = said(info.value)
-    assert told == "the form check is closed" and told.code == "form-check-closed"
+    assert told == Problem("form-check-closed")
+    assert sentence(told) == str(info.value)

@@ -8,6 +8,7 @@ import threading
 
 from nanoapp_core.instruments import InstrumentLost, State, Status
 from nanoapp_core.worker import Hello, WorkerDied, WorkerTimeout
+from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.transport.protocol import RemoteError
 
 EXPERIMENT = "scenarios:scenarios:sweep"
@@ -102,29 +103,49 @@ class FakeWorkerProcess:
 
     def start(self, hello_timeout=20.0):
         if self._ended.is_set():
-            raise WorkerDied(f"{self.name}: killed before it started")
+            raise WorkerDied(Problem("ended-first", {"name": self.name}))
         delay = float("inf") if self.script.hang else self.script.hello_delay
         if self._ended.wait(min(delay, hello_timeout)):
-            raise WorkerDied(f"{self.name}: died before its hello")
+            raise WorkerDied(Problem("ended-first", {"name": self.name}))
         if delay > hello_timeout:
             self._die(-9)
-            raise WorkerTimeout(f"{self.name}: no hello")
+            raise WorkerTimeout(
+                Problem("no-hello", {"name": self.name, "seconds": hello_timeout})
+            )
         with self._lock:
             if self._ended.is_set():
-                raise WorkerDied(f"{self.name}: died before its hello")
+                raise WorkerDied(Problem("ended-first", {"name": self.name}))
             self._started = True
         return Hello(1, "fake", "experiment", self._pid, "fake")
 
     def request(self, method, /, timeout=30.0, quiet=None, **params):
         if not self.alive:
-            raise WorkerDied(f"{self.name}: not running")
+            raise WorkerDied(
+                Problem(
+                    "not-running",
+                    {
+                        "name": self.name,
+                        "exit_code": self.exit_code,
+                        "tail": self.stderr_tail(),
+                    },
+                )
+            )
         if method == "start":
             self._run = params["run"]
             self._spawn("body", self._body)
 
     def notify(self, method, /, **params):
         if not self.alive:
-            raise WorkerDied(f"{self.name}: not running")
+            raise WorkerDied(
+                Problem(
+                    "not-running",
+                    {
+                        "name": self.name,
+                        "exit_code": self.exit_code,
+                        "tail": self.stderr_tail(),
+                    },
+                )
+            )
         if method == "run.stop":
             self._stop_asked = True
         elif method == "run.pause":

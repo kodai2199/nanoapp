@@ -50,8 +50,15 @@ none = "almeno {min}"
 some = "almeno {min} {unit}"
 
 [below-output]
-en = "Below what the channel is at now ({value:.3f})."
-it = "Sotto il valore attuale del canale ({value:.3f})."
+by = "value"
+
+[below-output.en]
+none = "Below what the channel is at now."
+some = "Below what the channel is at now ({value:.3f})."
+
+[below-output.it]
+none = "Sotto il valore attuale del canale."
+some = "Sotto il valore attuale del canale ({value:.3f})."
 
 [bench-busy]
 en = "The bench is busy"

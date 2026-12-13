@@ -63,9 +63,11 @@ class _Said(string.Formatter):
         self._language = language
 
     def get_value(self, key, args, kwargs):
-        return _own_words(kwargs[key], self._language)
+        return _own_words(kwargs.get(key), self._language)
 
     def format_field(self, value, format_spec):
+        if value is None:  # a fact that is missing or None: a mark, never a crash
+            return "?"
         if format_spec == "list":
             names = [str(value)] if isinstance(value, str) else [str(i) for i in value]
             if len(names) < 2:

@@ -68,6 +68,24 @@ def test_a_sentence_fills_in_its_facts_in_each_language() -> None:
     assert sentence(problem) == words(problem)["en"]
 
 
+def test_a_level_that_is_not_known_is_left_out_of_the_sentence() -> None:
+    """A lost channel has no level to say: the number goes, the sentence stays."""
+    with_level = words(Problem("below-output", {"value": 6.0}))
+    assert with_level["en"].endswith("(6.000).")
+    without = words(Problem("below-output", {"value": None}))
+    assert without == {
+        "en": "Below what the channel is at now.",
+        "it": "Sotto il valore attuale del canale.",
+    }
+    assert words(Problem("below-output")) == without
+
+
+def test_a_fact_that_is_none_or_missing_is_a_mark_not_a_crash() -> None:
+    problem = Problem("above-max", {"max": None, "unit": "V"})
+    assert "?" in sentence(problem)
+    assert "?" in sentence(Problem("above-max", {"unit": "V"}))
+
+
 def test_a_list_of_names_is_said_with_and() -> None:
     problem = Problem("role-kind-conflict", {"role": "gate", "kinds": ["a", "b", "c"]})
     assert words(problem)["en"].endswith("a, b and c.")

@@ -119,7 +119,7 @@ def test_the_same_group_folded_everywhere_is_fine():
     ):
         pass
 
-    spec = one.__nanoapp__
+    spec = one.__nanoapp__.spec
     assert [p.folded for p in spec.parameters] == [True, False]
 
 

@@ -94,7 +94,7 @@ def plots(run):
 
 
 def test_an_experiment_block_is_format_2_with_methods_on_every_role():
-    block = manifest.describe("m:everything", everything)
+    block = manifest.block_of("m:everything", everything)
     assert list(block) == [
         "entry",
         "kind",
@@ -144,7 +144,7 @@ def test_a_plain_required_role_and_a_fixed_experiment_keep_their_keys():
     def plain(run, gate: kinds.SourceMeter):
         pass
 
-    block = manifest.describe("m:plain", plain)
+    block = manifest.block_of("m:plain", plain)
     assert list(block) == [
         "entry",
         "kind",
@@ -165,7 +165,7 @@ def test_a_plain_required_role_and_a_fixed_experiment_keep_their_keys():
 
 
 def test_plots_with_curves_families_and_maps_are_written():
-    block = manifest.describe("m:plots", plots)
+    block = manifest.block_of("m:plots", plots)
     assert block["plots"] == [
         ["x", "y"],
         {"x": "x", "y": ["y", "z"]},
@@ -184,7 +184,7 @@ def test_plots_with_curves_families_and_maps_are_written():
 
 
 def test_a_driver_block_lists_kinds_as_data_and_kinds_per_channel():
-    block = manifest.describe("m:Two", Two)
+    block = manifest.block_of("m:Two", Two)
     assert list(block) == ["entry", "kind", "format", "name", "kinds", "channels"]
     assert block["format"] == 2
     assert [k["name"] for k in block["kinds"]] == ["DC", "Volt", "Sine"]
@@ -198,9 +198,9 @@ def test_a_driver_block_lists_kinds_as_data_and_kinds_per_channel():
 
 def test_the_written_text_reads_back_equal():
     blocks = [
-        manifest.describe("m:everything", everything),
-        manifest.describe("m:plots", plots),
-        manifest.describe("m:Two", Two),
+        manifest.block_of("m:everything", everything),
+        manifest.block_of("m:plots", plots),
+        manifest.block_of("m:Two", Two),
     ]
     text = manifest.render(blocks)
     assert tomllib.loads(text)["tool"]["nanoapp"]["declared"] == blocks

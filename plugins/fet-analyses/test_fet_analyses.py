@@ -119,7 +119,7 @@ def test_threshold_gives_a_row_per_run_and_segment_with_directions_and_cycles(sw
         assert [r["direction"] for r in mine] == DIRECTIONS
         assert [r["cycle"] for r in mine] == CYCLES
         assert {r["vds"] for r in mine} == {pol * VDS[number]}
-    assert set(rows[0]) == set(threshold_voltage.__nanoapp__.columns)
+    assert set(rows[0]) == set(threshold_voltage.__nanoapp__.spec.units)
 
 
 # --8<-- [start:test]
@@ -303,7 +303,7 @@ def test_the_four_analyses_are_declared_as_the_curves_suggest_them():
     assert all(isinstance(fn.__nanoapp__, AnalysisSpec) for fn in names.values())
     threshold = shown.spec("fet_analyses:threshold_voltage")
     assert threshold.name["it"] == "Tensione di soglia"
-    runs = threshold_voltage.__nanoapp__.runs
+    runs = threshold_voltage.__nanoapp__.spec.runs
     assert (runs.columns, runs.optional, runs.min) == (
         {"vg": "V", "ids": "A", "vds": "V"},
         ("vds",),

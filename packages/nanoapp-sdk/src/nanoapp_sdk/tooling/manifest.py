@@ -6,37 +6,28 @@ Only ``declared_from_code``, ``sync``, ``check`` and ``check_plugin`` load its c
 
 from __future__ import annotations
 
-import copy
 import difflib
 import importlib
 import re
 import sys
 import tomllib
+from dataclasses import replace
 from pathlib import Path
 
-from nanoapp_sdk.errors import DeclarationError
+from nanoapp_sdk.declare._signature import declared_kind
 from nanoapp_sdk.manifest import ADVICE, Manifest, pyproject_path, read_table
 from nanoapp_sdk.spec import (
-    AnalysisSpec,
-    ChannelSpec,
-    ColumnSpec,
-    DriverSpec,
-    ExperimentSpec,
-    KindSpec,
     ManifestError,
-    RoleSpec,
-    RunsSpec,
 )
-from nanoapp_sdk.declare.experiment import Map, Plot
 from nanoapp_sdk.tooling import strings
 
 __all__ = [
     "BEGIN",
     "END",
+    "block_of",
     "check",
     "check_plugin",
     "declared_from_code",
-    "describe",
     "load",
     "render",
     "sync",
@@ -46,7 +37,7 @@ BEGIN = '# >>> nanoapp: written by "python -m nanoapp_sdk sync". Do not edit.'
 END = "# <<< nanoapp"
 
 
-def describe(entry: str, obj) -> dict:
+def block_of(entry: str, obj) -> dict:
     """Return the ``declared`` block of one entry, from its ``__nanoapp__``.
 
     Every block has ``"format": 2`` right after ``kind``. An experiment: ``entry``,
@@ -87,141 +78,13 @@ def describe(entry: str, obj) -> dict:
         >>> @experiment(name="Demo", columns={"x": "V"})
         ... def demo(run):
         ...     run.emit(x=1.0)
-        >>> block = manifest.describe("demo_plugin:demo", demo)
+        >>> block = manifest.block_of("demo_plugin:demo", demo)
         >>> list(block)
         ['entry', 'kind', 'format', 'name', 'roles', 'columns', 'plots', 'parameters']
         >>> block["columns"]
         [{'name': 'x', 'unit': 'V', 'label': 'X'}]
     """
-    return spec_from_code(entry, obj).to_data()
-
-
-def spec_from_code(entry: str, obj):
-    """The spec of one entry, from its ``__nanoapp__``: what ``describe`` writes."""
-    spec = obj.__nanoapp__
-    if spec.kind == "experiment":
-        fixed = spec.layout is None  # columns and plots are fixed, not set by layout
-        return ExperimentSpec(
-            entry=entry,
-            name=spec.name,
-            roles=tuple(_role(role) for role in spec.roles),
-            columns=_columns(spec) if fixed else (),
-            plots=tuple(_plot(plot) for plot in spec.plots) if fixed else (),
-            parameters=_parameters(spec),
-            layout=spec.layout is not None,
-            check=spec.check is not None,
-            confirm=spec.confirm is not None,
-            in_name=tuple(spec.in_name),
-            analyses=tuple(spec.analyses),
-        )
-    if spec.kind == "analysis":
-        fixed = spec.layout is None
-        return AnalysisSpec(
-            entry=entry,
-            name=spec.name,
-            runs=_runs(spec),
-            columns=_columns(spec) if fixed else (),
-            plots=tuple(_plot(plot) for plot in spec.plots) if fixed else (),
-            parameters=_parameters(spec),
-            layout=spec.layout is not None,
-            check=spec.check is not None,
-            in_name=tuple(spec.in_name),
-        )
-    return DriverSpec(
-        entry=entry,
-        name=spec.name,
-        kinds=tuple(_kind_spec(entry, kind) for kind in spec.kinds),
-        channels=tuple(
-            ChannelSpec(str(channel), tuple(k.__name__ for k in kinds_of_channel))
-            for channel, kinds_of_channel in _channel_kinds(spec)
-        ),
-        simulated=bool(spec.simulated),
-        discover=callable(getattr(spec.cls, "discover", None)),
-    )
-
-
-def _kind_spec(entry, kind) -> KindSpec:
-    """``kind.spec()``, a mistake told as ``ManifestError`` naming the entry."""
-    try:
-        return kind.spec()
-    except DeclarationError as error:
-        raise ManifestError(f"{entry}: {error}") from None
-
-
-def _channel_kinds(spec) -> list:
-    """``[(channel, kinds it plays)]`` in the order of ``channels``."""
-    return [
-        (channel, spec.channel_kinds.get(channel, spec.kinds))
-        for channel in spec.channels
-    ]
-
-
-def _parameters(spec) -> tuple[dict, ...]:
-    return tuple(spec.parameters)
-
-
-def _role(role) -> RoleSpec:
-    ends = tuple(role.at_end)
-    return RoleSpec(
-        name=role.name,
-        kind=role.kind.__name__,
-        methods=tuple(role.kind.methods),
-        shape=role.shape,
-        min=role.min,
-        max=role.max,
-        at_end=None if ends == tuple(role.kind.at_end) else ends,
-        settings=tuple(role.settings),
-        label=copy.deepcopy(role.label),
-        help=copy.deepcopy(role.help),
-    )
-
-
-def _columns(spec) -> tuple[ColumnSpec, ...]:
-    return tuple(
-        ColumnSpec(name, unit, copy.deepcopy(spec.column_labels.get(name)))
-        for name, unit in spec.columns.items()
-    )
-
-
-def _runs(spec) -> RunsSpec:
-    """The input runs an analysis written: argument, bounds and column units."""
-    runs = spec.runs
-    return RunsSpec(
-        argument=spec.runs_argument,
-        min=runs.min,
-        max=runs.max,
-        columns=dict(runs.columns),
-        optional=tuple(name for name in runs.columns if name in runs.optional),
-    )
-
-
-def _plot(plot) -> list | dict:
-    """A plot written: the pair ``[x, y]``, or a table of what it asks for."""
-    if isinstance(plot, Map):
-        block = {"map": True, "x": plot.x, "y": plot.y, "z": plot.z}
-        if plot.scale != "linear":
-            block["scale"] = plot.scale
-        for key in ("xs", "ys"):
-            if getattr(plot, key) is not None:
-                block[key] = list(getattr(plot, key))
-        if plot.label is not None:
-            block["label"] = copy.deepcopy(plot.label)
-        return block
-    if isinstance(plot, Plot):
-        block = {
-            "x": plot.x,
-            "y": list(plot.y) if isinstance(plot.y, tuple) else plot.y,
-        }
-        if plot.by is not None:
-            block["by"] = plot.by
-        if plot.log_x:
-            block["log_x"] = True
-        if plot.log_y:
-            block["log_y"] = True
-        if plot.directions:
-            block["directions"] = True
-        return block
-    return [plot[0], plot[1]]
+    return replace(obj.__nanoapp__.spec, entry=entry).to_data()
 
 
 def declared_from_code(folder) -> list:
@@ -263,7 +126,7 @@ def declared_from_code(folder) -> list:
     """
     objects = load(folder)
     _check_analysis_ids(objects, read_table(folder)["name"], pyproject_path(folder))
-    blocks = [describe(entry, obj) for entry, obj in objects.items()]
+    blocks = [block_of(entry, obj) for entry, obj in objects.items()]
     return strings.merge(blocks, strings.read(folder), folder)
 
 
@@ -273,7 +136,7 @@ def _check_analysis_ids(objects: dict, plugin: str, path: Path) -> None:
     that is not there or writes this plugin's name in front of it."""
     names: dict[str, str] = {}
     for entry, obj in objects.items():
-        if obj.__nanoapp__.kind == "analysis":
+        if obj.__nanoapp__.spec.kind == "analysis":
             name = entry.partition(":")[2]
             if name in names:
                 raise ManifestError(
@@ -283,7 +146,7 @@ def _check_analysis_ids(objects: dict, plugin: str, path: Path) -> None:
                 )
             names[name] = entry
     for entry, obj in objects.items():
-        for wanted in getattr(obj.__nanoapp__, "analyses", ()):
+        for wanted in getattr(obj.__nanoapp__.spec, "analyses", ()):
             owner, colon, name = wanted.rpartition(":")
             if colon and _fold(owner) != _fold(plugin):
                 continue  # another plugin: the core finds it, or skips it
@@ -344,7 +207,7 @@ def load(folder) -> dict:
         ...     loaded = manifest.load(folder)
         >>> list(loaded)
         ['demo_plugin:demo']
-        >>> loaded["demo_plugin:demo"].__nanoapp__.name
+        >>> loaded["demo_plugin:demo"].__nanoapp__.spec.name
         'Demo'
     """
     path = pyproject_path(folder)
@@ -380,7 +243,7 @@ def load(folder) -> dict:
                     f"{path}: entry '{entry}': there is no '{name}' in '{module_name}'"
                 )
             obj = getattr(module, name)
-            kind = getattr(getattr(obj, "__nanoapp__", None), "kind", None)
+            kind = declared_kind(obj)
             if kind not in ("experiment", "analysis", "driver"):
                 raise ManifestError(
                     f"{path}: entry '{entry}' is neither an @experiment, an @analysis nor a @driver"
@@ -412,7 +275,7 @@ def render(declared: list) -> str:
         >>> @experiment(name="Demo", columns={"x": "V"})
         ... def demo(run):
         ...     run.emit(x=1.0)
-        >>> block = manifest.describe("demo_plugin:demo", demo)
+        >>> block = manifest.block_of("demo_plugin:demo", demo)
         >>> text = manifest.render([block])
         >>> lines = text.splitlines()
         >>> lines[0] == manifest.BEGIN, lines[-1] == manifest.END

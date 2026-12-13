@@ -527,7 +527,7 @@ def test_values_get_the_same_verdict_from_the_manifest_as_from_the_code(tmp_path
     assert "rules_plugin" not in sys.modules
     namespace = {}
     exec(RULES_CODE, namespace)
-    from_code = list(namespace["rules"].__nanoapp__.parameters)
+    from_code = list(namespace["rules"].__nanoapp__.spec.parameters)
     assert from_manifest == from_code
     verdicts = [verdict(from_manifest, name, value) for name, value in VALUES]
     assert verdicts == [verdict(from_code, name, value) for name, value in VALUES]

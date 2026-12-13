@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from nanoapp_sdk.errors import DeclarationError, ParameterError
 from nanoapp_sdk.declare._signature import (
@@ -18,13 +18,16 @@ from nanoapp_sdk.declare.experiment import (
     _check_columns,
     _check_in_name,
     _check_plots,
+    _column_specs,
+    _plot_blocks,
     _check_when_values,
     _role,
     log_columns_of,
 )
 from nanoapp_sdk.declare.params import Param, _check_folding, _check_when
+from nanoapp_sdk.spec import AnalysisSpec, RunsSpec
 
-__all__ = ["AnalysisSpec", "InputRun", "Runs", "Segment", "analysis"]
+__all__ = ["DeclaredAnalysis", "InputRun", "Runs", "Segment", "analysis"]
 
 
 class Runs:
@@ -91,38 +94,20 @@ class Runs:
 
 
 @dataclass(frozen=True)
-class AnalysisSpec:
-    """What ``@analysis`` learned from the function. Stored as ``function.__nanoapp__``."""
+class DeclaredAnalysis:
+    """What ``@analysis`` made of a function, stored as ``function.__nanoapp__``.
 
-    name: str | dict  # text, or one text per language
+    ``spec`` is the description (what the manifest holds and the core reads); the rest is
+    what only the process that runs the function has. An analysis has no ``confirm``;
+    the form asks for one all the same.
+    """
+
+    spec: AnalysisSpec
     func: object
-    runs_argument: str  # the argument that carries the input runs
-    runs: Runs
-    columns: dict  # column name -> unit, in declared order (empty with a layout)
-    plots: tuple  # (x, y) pairs; Plot or Map where a plot asks for one
-    parameters: tuple  # plain-data parameters (see nanoapp_sdk.declare.params), in argument order
-    in_name: tuple = ()  # parameter names that go into the result folder's name
-    kind: str = "analysis"
-    column_labels: dict = field(
-        default_factory=dict
-    )  # column name -> label (readable name if not given)
     check: object = None  # check(form), if given
-    layout: object = None  # layout(form), if given: it returns the columns and plots
-
-    @property
-    def roles(self) -> tuple:
-        """An analysis has no instruments; the form and the engine ask all the same."""
-        return ()
-
-    @property
-    def confirm(self):
-        """An analysis has no ``confirm``; the form asks all the same."""
-        return None
-
-    @property
-    def log_columns(self) -> frozenset:
-        """Names of the columns a plot draws on a log axis (see ``log_columns_of``)."""
-        return log_columns_of(self.plots)
+    layout: object = None  # layout(form), if given: columns and plots
+    log_columns: frozenset = frozenset()
+    confirm = None
 
 
 _SAME = (
@@ -422,7 +407,7 @@ def analysis(
     ... )
     ... def peak(run, runs=Runs(vg="V", ids="A"), top: int = Param(1, min=1)):
     ...     pass
-    >>> peak.__nanoapp__.kind, peak.__nanoapp__.runs_argument
+    >>> peak.__nanoapp__.spec.kind, peak.__nanoapp__.spec.runs.argument
     ('analysis', 'runs')
     """
 
@@ -515,18 +500,28 @@ def analysis(
         except DeclarationError as error:
             refuse(str(error).removeprefix(where.rstrip(":") + ": "))
         listed = _check_in_name(in_name, parameters, refuse)
-        func.__nanoapp__ = AnalysisSpec(
-            name=text,
+        func.__nanoapp__ = DeclaredAnalysis(
+            spec=AnalysisSpec(
+                entry=f"{func.__module__}:{func.__name__}",
+                name=text,
+                runs=RunsSpec(
+                    argument=runs_argument,
+                    min=runs.min,
+                    max=runs.max,
+                    columns=dict(runs.columns),
+                    optional=tuple(runs.optional),
+                ),
+                columns=_column_specs(units, labels),
+                plots=_plot_blocks(plot_list),
+                parameters=tuple(parameters),
+                layout=layout is not None,
+                check=check is not None,
+                in_name=tuple(listed),
+            ),
             func=func,
-            runs_argument=runs_argument,
-            runs=runs,
-            columns=units,
-            column_labels=labels,
-            plots=tuple(plot_list),
-            parameters=tuple(parameters),
-            in_name=tuple(listed),
             check=check,
             layout=layout,
+            log_columns=log_columns_of(plot_list),
         )
         return func
 

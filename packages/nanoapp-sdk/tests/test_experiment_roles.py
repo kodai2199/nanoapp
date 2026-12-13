@@ -14,7 +14,7 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
-from nanoapp_sdk.declare.experiment import RoleSpec
+from nanoapp_sdk.spec import RoleSpec
 from nanoapp_sdk.spec import When
 
 
@@ -51,9 +51,14 @@ def test_a_required_role_is_one_with_no_options():
     def one(run, gate: kinds.SourceMeter):
         pass
 
-    (role,) = one.__nanoapp__.roles
+    decl = one.__nanoapp__
+    (role,) = decl.spec.roles
     assert isinstance(role, RoleSpec)
-    assert (role.name, role.kind, role.shape) == ("gate", kinds.SourceMeter, "one")
+    assert (role.name, decl.kinds["gate"], role.shape) == (
+        "gate",
+        kinds.SourceMeter,
+        "one",
+    )
     assert (role.min, role.max, role.settings, role.label, role.help) == (
         0,
         None,
@@ -61,7 +66,7 @@ def test_a_required_role_is_one_with_no_options():
         None,
         None,
     )
-    assert role.at_end == ("zero", "keep")
+    assert decl.at_end_of(role) == ("zero", "keep")
 
 
 def test_a_role_is_read_by_name_and_kind():
@@ -69,8 +74,9 @@ def test_a_role_is_read_by_name_and_kind():
     def one(run, gate: kinds.SourceMeter, meter: Volt | None = None):
         pass
 
-    roles = one.__nanoapp__.roles
-    assert [(r.name, r.kind) for r in roles] == [
+    decl = one.__nanoapp__
+    roles = decl.spec.roles
+    assert [(r.name, decl.kinds[r.name]) for r in roles] == [
         ("gate", kinds.SourceMeter),
         ("meter", Volt),
     ]
@@ -87,16 +93,17 @@ def test_an_optional_role_by_none_by_optional_and_by_role_options():
     ):
         pass
 
-    a, b, c = many.__nanoapp__.roles
-    assert (a.shape, a.kind, b.shape, b.kind, c.shape) == (
+    decl = many.__nanoapp__
+    a, b, c = decl.spec.roles
+    assert (a.shape, decl.kinds["a"], b.shape, decl.kinds["b"], c.shape) == (
         "optional",
         Volt,
         "optional",
         Volt,
         "optional",
     )
-    assert (c.label, c.help, c.at_end) == ("Meter", "Reads it.", ("zero",))
-    assert a.at_end == ("zero",)
+    assert (c.label, c.help, decl.at_end_of(c)) == ("Meter", "Reads it.", ("zero",))
+    assert decl.at_end_of(a) == ("zero",)
 
 
 def test_a_list_role_carries_bounds_settings_and_at_end():
@@ -115,18 +122,24 @@ def test_a_list_role_carries_bounds_settings_and_at_end():
     ):
         pass
 
-    sources, free = many.__nanoapp__.roles
-    assert (sources.shape, sources.kind, sources.min, sources.max) == (
+    decl = many.__nanoapp__
+    sources, free = decl.spec.roles
+    assert (sources.shape, decl.kinds["sources"], sources.min, sources.max) == (
         "list",
         DC,
         1,
         6,
     )
     assert sources.settings == tuple(Source.describe())
-    assert sources.at_end == ("keep", "zero")
+    assert decl.at_end_of(sources) == ("keep", "zero")
     assert sources.label == {"en": "Sources", "it": "Sorgenti"}
     assert sources.help == "Pick some."
-    assert (free.min, free.max, free.settings, free.at_end) == (0, None, (), ("zero",))
+    assert (free.min, free.max, free.settings, decl.at_end_of(free)) == (
+        0,
+        None,
+        (),
+        ("zero",),
+    )
 
 
 def test_a_required_role_may_take_role_options_and_stays_required():
@@ -134,8 +147,9 @@ def test_a_required_role_may_take_role_options_and_stays_required():
     def one(run, gate: DC = Role(at_end=("keep",), each=Source)):
         pass
 
-    (gate,) = one.__nanoapp__.roles
-    assert (gate.shape, gate.at_end) == ("one", ("keep",))
+    decl = one.__nanoapp__
+    (gate,) = decl.spec.roles
+    assert (gate.shape, decl.at_end_of(gate)) == ("one", ("keep",))
     assert gate.settings == tuple(Source.describe())
 
 
@@ -144,7 +158,7 @@ def test_an_at_end_the_kind_does_not_allow_is_refused():
     def good(run, gate: Sine | None = Role(at_end=("keep",))):
         pass
 
-    assert good.__nanoapp__.roles[0].at_end == ("keep",)
+    assert good.__nanoapp__.at_end_of(good.__nanoapp__.spec.roles[0]) == ("keep",)
 
     def build():
         @experiment(name="A", columns={"x": ""})
@@ -250,7 +264,7 @@ def test_a_when_naming_another_parameter_is_kept():
     ):
         pass
 
-    gain, scale = good.__nanoapp__.parameters[1:]
+    gain, scale = good.__nanoapp__.spec.parameters[1:]
     assert gain.when == When("use", ("fixed",))
     assert scale.when == When("gain", (1.0, 2.0))
 

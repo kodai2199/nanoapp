@@ -8,7 +8,6 @@ import sys
 import threading
 import time
 import traceback
-import types
 
 from nanoapp_sdk import kinds
 from nanoapp_sdk.runtime.control import Control
@@ -19,7 +18,9 @@ from nanoapp_sdk.runtime.engine import (
     kept_state,
 )
 from nanoapp_sdk._text import plain
+from nanoapp_sdk.declare.experiment import DeclaredExperiment
 from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.spec import ExperimentSpec, RoleSpec
 from nanoapp_sdk.transport.supervision import (
     Busy,
     Closing,
@@ -308,7 +309,7 @@ class _DriverWorker(_Worker):
             if self._active is not None:
                 raise Busy(f"run {self._active.id!r} has not ended; search after it")
             if not self._has("discover"):
-                name = plain(type(self._driver).__nanoapp__.name)
+                name = plain(type(self._driver).__nanoapp__.spec.name)
                 raise NotSupported(
                     f"driver '{name}' cannot search; add the instrument by its address"
                 )
@@ -346,7 +347,7 @@ class _DriverWorker(_Worker):
         played = list(info.kinds)
         if kinds.Raw not in played and _plays(self._driver, kinds.Raw):
             played.append(kinds.Raw)
-        roles, chosen, limits, ends = [], {}, {}, {}
+        roles, played_as, chosen, limits, ends = [], {}, {}, {}, {}
         for item in given:
             if not isinstance(item, dict) or not isinstance(item.get("name"), str):
                 raise ParameterError(
@@ -359,23 +360,16 @@ class _DriverWorker(_Worker):
             own = item.get("limits") or {}
             if not isinstance(own, dict):
                 raise ParameterError(f"'{name}': limits must be an object")
-            roles.append(
-                types.SimpleNamespace(
-                    name=name,
-                    kind=kind,
-                    shape="one",
-                    min=0,
-                    max=None,
-                    settings=(),
-                    at_end=tuple(kind.at_end),
-                )
-            )
+            roles.append(RoleSpec(name, kind.__name__, tuple(kind.methods)))
+            played_as[name] = kind
             chosen[name] = (self._driver, item.get("channel"))
             limits[name] = own
             if item.get("at_end") is not None:
                 ends[name] = item["at_end"]
-        shim = types.SimpleNamespace(roles=roles)
-        return bind(shim, chosen, limits, ends)
+        decl = DeclaredExperiment(
+            ExperimentSpec(entry="", name="", roles=tuple(roles)), None, played_as
+        )
+        return bind(decl, chosen, limits, ends)
 
     @staticmethod
     def _kind(name, kind_name, info, played):
@@ -385,11 +379,11 @@ class _DriverWorker(_Worker):
         plays = ", ".join(kind.__name__ for kind in played)
         if kind_name in _kind_names():
             raise ParameterError(
-                f"'{name}': driver '{plain(info.name)}' does not play {kind_name}; "
+                f"'{name}': driver '{plain(info.spec.name)}' does not play {kind_name}; "
                 f"it plays: {plays}"
             )
         raise ParameterError(
-            f"'{name}': no kind named {kind_name!r}; driver '{plain(info.name)}' plays: {plays}"
+            f"'{name}': no kind named {kind_name!r}; driver '{plain(info.spec.name)}' plays: {plays}"
         )
 
     def _begin(self, params):

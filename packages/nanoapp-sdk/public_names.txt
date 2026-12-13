@@ -74,10 +74,10 @@ nanoapp_sdk.testing.layout
 nanoapp_sdk.testing.start
 nanoapp_sdk.tooling.manifest.BEGIN
 nanoapp_sdk.tooling.manifest.END
+nanoapp_sdk.tooling.manifest.block_of
 nanoapp_sdk.tooling.manifest.check
 nanoapp_sdk.tooling.manifest.check_plugin
 nanoapp_sdk.tooling.manifest.declared_from_code
-nanoapp_sdk.tooling.manifest.describe
 nanoapp_sdk.tooling.manifest.load
 nanoapp_sdk.tooling.manifest.render
 nanoapp_sdk.tooling.manifest.sync

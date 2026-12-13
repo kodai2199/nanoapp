@@ -54,9 +54,9 @@ def test_a_text_or_a_mapping_with_english_is_accepted_and_kept_as_written():
     def down(run):
         pass
 
-    assert up.__nanoapp__.name == {"en": "Up", "it": "Su"}
-    assert down.__nanoapp__.name == "Down"
-    assert plain(up.__nanoapp__.name) == "Up" and plain("Down") == "Down"
+    assert up.__nanoapp__.spec.name == {"en": "Up", "it": "Su"}
+    assert down.__nanoapp__.spec.name == "Down"
+    assert plain(up.__nanoapp__.spec.name) == "Up" and plain("Down") == "Down"
 
 
 @pytest.mark.parametrize("bad", [{"it": "Su"}, {}, {"en": 1}, {"en": ""}, 5, ["Up"]])
@@ -103,9 +103,12 @@ def test_a_column_may_carry_a_label_and_the_plain_unit_still_works():
     def demo(run):
         pass
 
-    spec = demo.__nanoapp__
-    assert spec.columns == {"vg": "V", "ids": "A"}
-    assert spec.column_labels == {"vg": "Vg", "ids": {"en": "Ids", "it": "Ids it"}}
+    spec = demo.__nanoapp__.spec
+    assert spec.units == {"vg": "V", "ids": "A"}
+    assert {c.name: c.label for c in spec.columns} == {
+        "vg": "Vg",
+        "ids": {"en": "Ids", "it": "Ids it"},
+    }
 
 
 def test_a_column_label_without_english_is_refused_naming_the_column():

@@ -23,7 +23,7 @@ from nanoapp_sdk.wire import (
     decode,
 )
 from nanoapp_sdk.errors import Aborted, ParameterError
-from nanoapp_sdk.tooling.manifest import describe
+from nanoapp_sdk.tooling.manifest import block_of
 from nanoapp_sdk.tooling.strings import translated
 
 ALIVE_EVERY = 0.2  # fewest seconds between two ``run.alive`` notices
@@ -303,7 +303,7 @@ class _Worker:
 
     def _describe(self, params):
         # the worker runs in the plugin's folder, where strings.toml is
-        return translated(describe(self._entry, self._obj), os.getcwd())
+        return translated(block_of(self._entry, self._obj), os.getcwd())
 
     def _shutdown(self, params):
         self._leaving = True

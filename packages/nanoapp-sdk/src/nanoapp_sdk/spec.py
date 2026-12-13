@@ -24,7 +24,7 @@ import re
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.problem import Problem
@@ -516,6 +516,11 @@ class ExperimentSpec:
 
     kind = "experiment"
 
+    @property
+    def units(self) -> dict[str, str]:
+        """Column name -> unit, in order (empty when `layout` decides)."""
+        return {column.name: column.unit for column in self.columns}
+
     @classmethod
     def from_data(cls, block: dict) -> ExperimentSpec:
         roles = block.get("roles", ())
@@ -632,6 +637,12 @@ class AnalysisSpec:
     in_name: tuple[str, ...] = ()
 
     kind = "analysis"
+    roles: ClassVar[tuple[RoleSpec, ...]] = ()  # the engine and the form ask for them
+
+    @property
+    def units(self) -> dict[str, str]:
+        """Column name -> unit, in order (empty when `layout` decides)."""
+        return {column.name: column.unit for column in self.columns}
 
     @classmethod
     def from_data(cls, block: dict) -> AnalysisSpec:

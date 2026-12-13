@@ -181,7 +181,7 @@ def test_a_file_parameter_in_an_experiment_declaration():
     def pulses(run, voltages: File = Param(suffixes=(".csv",), label="Voltages")):
         run.emit(v=float(voltages.text.split()[0]))
 
-    assert pulses.__nanoapp__.parameters[0].type == "file"
+    assert pulses.__nanoapp__.spec.parameters[0].type == "file"
     with pytest.raises(ParameterError, match="needs a file"):
         testing.start(pulses).wait()
 

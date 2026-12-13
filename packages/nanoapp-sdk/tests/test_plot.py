@@ -75,11 +75,11 @@ def test_pairs_and_plots_mix_and_a_plot_without_option_is_the_pair():
     def mixed(run):
         pass
 
-    assert mixed.__nanoapp__.plots == (
-        ("a", "b"),
-        ("a", "c"),
-        Plot("b", "c", log_x=True),
-        ("c", "a"),
+    assert mixed.__nanoapp__.spec.plots == (
+        ["a", "b"],
+        ["a", "c"],
+        {"x": "b", "y": "c", "log_x": True},
+        ["c", "a"],
     )
 
 
@@ -186,7 +186,7 @@ def test_a_plot_without_option_is_written_as_the_pair_exactly_as_before():
     def demo(run):
         pass
 
-    assert manifest.describe("m:demo", demo)["plots"] == [["x", "y"]]
+    assert manifest.block_of("m:demo", demo)["plots"] == [["x", "y"]]
 
 
 def test_a_plot_with_options_is_an_inline_table_of_the_true_flags_only():
@@ -198,13 +198,13 @@ def test_a_plot_with_options_is_an_inline_table_of_the_true_flags_only():
     def demo(run):
         pass
 
-    plots = manifest.describe("m:demo", demo)["plots"]
+    plots = manifest.block_of("m:demo", demo)["plots"]
     assert plots == [
         ["x", "y"],
         {"x": "x", "y": "y", "log_y": True},
         {"x": "y", "y": "x", "log_x": True},
     ]
-    text = manifest.render([manifest.describe("m:demo", demo)])
+    text = manifest.render([manifest.block_of("m:demo", demo)])
     assert (
         'plots = [["x", "y"], { x = "x", y = "y", log_y = true }, '
         '{ x = "y", y = "x", log_x = true }]'

@@ -1,9 +1,12 @@
 """M6.4 fix 4: `started` is True once the function is called, whatever ends it; one file-name rule."""
 
+import dataclasses
+
 import pytest
+from nanoapp_sdk.declare.experiment import DeclaredExperiment
 from nanoapp_sdk.runtime.control import Control
 from nanoapp_sdk.runtime.engine import Result, play
-from nanoapp_sdk.spec import file_name_problem
+from nanoapp_sdk.spec import ExperimentSpec, file_name_problem
 
 
 class _Sink:
@@ -12,17 +15,7 @@ class _Sink:
 
 
 def _spec(func):
-    return type(
-        "Spec",
-        (),
-        {
-            "columns": [],
-            "log_columns": [],
-            "layout": None,
-            "parameters": [],
-            "func": staticmethod(func),
-        },
-    )
+    return DeclaredExperiment(ExperimentSpec(entry="", name=""), func, {})
 
 
 @pytest.mark.parametrize("exc", [SystemExit(1), KeyboardInterrupt(), GeneratorExit()])
@@ -53,8 +46,7 @@ def test_a_layout_that_raises_is_not_started():
     def layout(form):
         raise RuntimeError("no")
 
-    spec = _spec(lambda run: None)
-    spec.layout = staticmethod(layout)
+    spec = dataclasses.replace(_spec(lambda run: None), layout=layout)
     result = Result()
     assert play(spec, {}, {}, Control(), _Sink(), result) is False
     assert result.started is False

@@ -122,7 +122,7 @@ class Param:
         >>> @experiment(name="Offset", columns={"x": "V"})
         ... def offset(run, level: float = Param(0.0, unit="V", min=-1, max=1)):
         ...     run.emit(x=level)
-        >>> offset.__nanoapp__.parameters[0].unit
+        >>> offset.__nanoapp__.spec.parameters[0].unit
         'V'
         >>> testing.start(offset, params={"level": 0.5}).wait().points
         [{'x': 0.5}]

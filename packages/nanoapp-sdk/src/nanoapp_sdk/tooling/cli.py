@@ -178,7 +178,9 @@ def _check(folder) -> int:
 def _pick(loaded: dict, entry, wanted="experiment") -> tuple:
     """Return ``(entry text, object)`` of the experiment (or analysis) to run."""
     if entry is None:
-        experiments = [e for e, obj in loaded.items() if obj.__nanoapp__.kind == wanted]
+        experiments = [
+            e for e, obj in loaded.items() if obj.__nanoapp__.spec.kind == wanted
+        ]
         if wanted == "analysis":
             if not experiments:
                 raise CliError("this plugin has no analysis to run on --runs")
@@ -207,7 +209,7 @@ def _pick(loaded: dict, entry, wanted="experiment") -> tuple:
                 f"'{entry}' is ambiguous ({', '.join(matches)}); write module:object"
             )
         entry = matches[0]
-    kind = loaded[entry].__nanoapp__.kind
+    kind = loaded[entry].__nanoapp__.spec.kind
     if kind != wanted:
         if kind == "analysis":
             raise CliError(
@@ -331,7 +333,7 @@ def params_from(spec, assignments) -> dict:
     return params
 
 
-def _roles(spec, wirings) -> dict:
+def _roles(decl, wirings) -> dict:
     """The roles ``--role`` wires, all on one new simulated source meter.
 
     A required or optional role takes one ``--role NAME=CHANNEL``. A list role takes
@@ -339,8 +341,8 @@ def _roles(spec, wirings) -> dict:
     and is given as a list; a role left out stays unwired (``_with_defaults`` fills
     the required source meters).
     """
-    by_name = {role.name: role for role in spec.roles}
-    channels = SimSourceMeter.__nanoapp__.channels
+    by_name = {role.name: role for role in decl.spec.roles}
+    channels = [c.name for c in SimSourceMeter.__nanoapp__.spec.channels]
     roles = {}
     sim = SimSourceMeter()
     for item in wirings:
@@ -352,7 +354,7 @@ def _roles(spec, wirings) -> dict:
                 f"unknown role '{name}'; roles are: {', '.join(by_name) or 'none'}"
             )
         role = by_name[name]
-        if not issubclass(role.kind, kinds.SourceMeter):
+        if not issubclass(decl.kinds[name], kinds.SourceMeter):
             raise CliError(
                 f"role '{name}' is not a source meter; --role wires only those"
             )
@@ -395,7 +397,8 @@ def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> in
     entry, experiment = _pick(
         manifest.load(folder), entry, "analysis" if runs else "experiment"
     )
-    spec = experiment.__nanoapp__
+    decl = experiment.__nanoapp__
+    spec = decl.spec
     params = params_from(spec, assignments)
     inputs = None
     if runs:
@@ -404,9 +407,9 @@ def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> in
             raise CliError("--role is for experiments; an analysis has no instruments")
         inputs = _read_runs(spec, runs, input_fields)
     else:
-        roles = _with_defaults(spec, _roles(spec, wirings))
+        roles = _with_defaults(decl, _roles(decl, wirings))
     show_progress = sys.stderr.isatty()
-    shown = {"columns": dict(spec.columns), "widths": []}
+    shown = {"columns": spec.units, "widths": []}
 
     def header(columns):
         """Print the header of ``columns`` (name -> unit) and remember how to lay rows."""
@@ -434,8 +437,8 @@ def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> in
             print(f"[{payload[0]}/{payload[1]}]", file=sys.stderr, flush=True)
 
     def before():
-        if spec.layout is None:
-            header(spec.columns)
+        if decl.layout is None:
+            header(spec.units)
 
     # Ctrl+C during the start is held, not raised: the run's first point can be printed
     # (and answered with Ctrl+C) before ``_launch`` has returned the handle that stops it.
@@ -444,7 +447,7 @@ def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> in
     try:
         # refused (ParameterError) before the header or anything else is printed
         handle = testing._launch(
-            spec, params, roles, None, None, None, inputs, on_event, before
+            decl, params, roles, None, None, None, inputs, on_event, before
         )
         try:
             signal.signal(signal.SIGINT, outside)

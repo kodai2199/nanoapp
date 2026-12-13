@@ -123,10 +123,10 @@ class Form:
         return name
 
 
-def settings_class(spec, name: str):
+def settings_class(decl, name: str):
     """The ``Settings`` subclass the role ``name`` carries (its ``each``), or None."""
     try:
-        default = inspect.signature(spec.func).parameters[name].default
+        default = inspect.signature(decl.func).parameters[name].default
     except (KeyError, TypeError, ValueError):
         return None
     return getattr(default, "each", None)
@@ -139,9 +139,9 @@ def _refuse(message: str, field: str | None):
     return error
 
 
-def _settings(spec, role, given, label: str) -> tuple:
+def _settings(decl, role, given, label: str) -> tuple:
     """``(settings, [(field, message)])`` for one pick: the object, or every fault."""
-    each = settings_class(spec, role.name) if role.settings else None
+    each = settings_class(decl, role.name) if role.settings else None
     if each is None:
         if given:
             return None, [
@@ -172,20 +172,20 @@ def _settings(spec, role, given, label: str) -> tuple:
         return None, [(label, f"'{label}': {error}")]
 
 
-def role_settings(spec, role, given, label: str):
+def role_settings(decl, role, given, label: str):
     """The checked ``Settings`` object of one pick, or None for a role without settings.
 
     ``given`` is the plain dict of the pick (or None); ``label`` names the pick in messages.
     A refusal carries ``.field``: ``label``, or ``label.setting`` for a setting at fault.
     """
-    settings, problems = _settings(spec, role, given, label)
+    settings, problems = _settings(decl, role, given, label)
     if problems:
         field, message = problems[0]
         raise _refuse(message, field)
     return settings
 
 
-def collect_form(spec, values, roles) -> tuple:
+def collect_form(decl, values, roles) -> tuple:
     """``(form, problems)`` for the offered parameters and picks; ``problems`` is every fault.
 
     ``problems`` is ``[{"field", "message"}]``: parameters first, then roles, each in the
@@ -207,11 +207,11 @@ def collect_form(spec, values, roles) -> tuple:
         add(None, "'roles' must be an object")
     if problems:
         return None, problems
-    checked, bad = convert_values(spec.parameters, given, form=False)
-    found = sentences(spec.parameters, given, bad)
+    checked, bad = convert_values(decl.spec.parameters, given, form=False)
+    found = sentences(decl.spec.parameters, given, bad)
     for name, message in found:
         add(name, message)
-    names = [role.name for role in spec.roles]
+    names = [role.name for role in decl.spec.roles]
     for key in chosen:
         if key not in names:
             add(
@@ -220,17 +220,18 @@ def collect_form(spec, values, roles) -> tuple:
                 f"its instruments are: {', '.join(names) or 'none'}",
             )
     picks = {
-        role.name: _picks(spec, role, chosen.get(role.name), add) for role in spec.roles
+        role.name: _picks(decl, role, chosen.get(role.name), add)
+        for role in decl.spec.roles
     }
     if found:
         return None, problems
-    parameters = {p.name: checked.get(p.name) for p in spec.parameters}
-    hidden = [p.name for p in spec.parameters if p.name not in checked]
+    parameters = {p.name: checked.get(p.name) for p in decl.spec.parameters}
+    hidden = [p.name for p in decl.spec.parameters if p.name not in checked]
     return Form(parameters, picks, hidden), problems
 
 
-def build_form(spec, values: dict | None, roles: dict | None) -> Form:
-    """The ``Form`` of ``spec`` for these parameter values and picked channels.
+def build_form(decl, values: dict | None, roles: dict | None) -> Form:
+    """The ``Form`` of ``decl`` for these parameter values and picked channels.
 
     ``values`` are checked like a run's (``fill_values``: defaults fill in, a hidden
     parameter is left out). Refused with a ``ParameterError`` naming the first fault: a role
@@ -239,13 +240,13 @@ def build_form(spec, values: dict | None, roles: dict | None) -> Form:
     that do not fit. The error's ``field`` attribute is the field of the form it is about;
     ``collect_form`` gives every fault instead.
     """
-    form, problems = collect_form(spec, values, roles)
+    form, problems = collect_form(decl, values, roles)
     if problems:
         raise _refuse(problems[0]["message"], problems[0]["field"] or None)
     return form
 
 
-def _picks(spec, role, given, add):
+def _picks(decl, role, given, add):
     name = role.name
     if role.shape == "list":
         if given is None:
@@ -262,24 +263,24 @@ def _picks(spec, role, given, add):
         if role.max is not None and count > role.max:
             add(name, f"'{name}': {count} picked; it takes at most {role.max}")
         found = [
-            _pick(spec, role, index, item, add) for index, item in enumerate(given)
+            _pick(decl, role, index, item, add) for index, item in enumerate(given)
         ]
         return [pick for pick in found if pick is not None]
     if given is None:
         if role.shape != "optional":
             add(
                 name,
-                f"instrument '{name}' ({role.kind.__name__}) is not picked; "
+                f"instrument '{name}' ({decl.kinds[role.name].__name__}) is not picked; "
                 "pick a channel for it",
             )
         return None
     if isinstance(given, list):
         add(name, f"'{name}' takes one instrument, not a list")
         return None
-    return _pick(spec, role, None, given, add)
+    return _pick(decl, role, None, given, add)
 
 
-def _pick(spec, role, index, item, add) -> Pick | None:
+def _pick(decl, role, index, item, add) -> Pick | None:
     label = role.name if index is None else f"{role.name}[{index}]"
     if (
         not isinstance(item, dict)
@@ -293,15 +294,15 @@ def _pick(spec, role, index, item, add) -> Pick | None:
             + f"; got {item!r}",
         )
         return None
-    if item["kind"] != role.kind.__name__:
+    if item["kind"] != decl.kinds[role.name].__name__:
         add(
             label,
             f"'{label}': picked as {item['kind']}, but the instrument is "
-            f"a {role.kind.__name__}",
+            f"a {decl.kinds[role.name].__name__}",
         )
         return None
     at_end = item.get("at_end")
-    allowed = tuple(role.at_end)
+    allowed = decl.at_end_of(role)
     if at_end is None:
         at_end = allowed[0] if allowed else "zero"
     elif at_end not in allowed:
@@ -311,7 +312,7 @@ def _pick(spec, role, index, item, add) -> Pick | None:
             f"{', '.join(allowed) or 'none'}",
         )
         return None
-    settings, found = _settings(spec, role, item.get("settings"), label)
+    settings, found = _settings(decl, role, item.get("settings"), label)
     for field, message in found:
         add(field, message)
     if found:
@@ -357,16 +358,16 @@ def _message(func, what: str, field: str, message):
         raise _misuse(func, "TypeError", str(error)) from None
 
 
-def run_check(spec, form: Form) -> list:
-    """The problems ``spec.check(form)`` finds: ``[{"field", "message"}]``, in order.
+def run_check(decl, form: Form) -> list:
+    """The problems ``decl.check(form)`` finds: ``[{"field", "message"}]``, in order.
 
     ``check`` may return None, a dict ``{field: message}`` or a list of ``(field, message)``
     pairs. A field must be a key ``Form.field`` or ``Pick.field`` gives; a message is text or
     a dict with an ``"en"`` text.
     """
-    if spec.check is None:
+    if decl.check is None:
         return []
-    returned = _call(spec.check, form)
+    returned = _call(decl.check, form)
     if returned is None:
         return []
     if isinstance(returned, dict):
@@ -377,7 +378,7 @@ def run_check(spec, form: Form) -> list:
         pairs = [tuple(p) for p in returned]
     else:
         raise _misuse(
-            spec.check,
+            decl.check,
             "TypeError",
             "check must return None, a dict {field: message} or a list of "
             f"(field, message) pairs; got {returned!r}",
@@ -386,41 +387,41 @@ def run_check(spec, form: Form) -> list:
     for field, message in pairs:
         if not isinstance(field, str) or field not in form._keys:
             raise _misuse(
-                spec.check, "ValueError", f"check returned an unknown field {field!r}"
+                decl.check, "ValueError", f"check returned an unknown field {field!r}"
             )
         if field in form._hidden:
             continue  # a hidden field is neither checked nor recorded (R14)
         problems.append(
-            {"field": field, "message": _message(spec.check, "check", field, message)}
+            {"field": field, "message": _message(decl.check, "check", field, message)}
         )
     return problems
 
 
-def run_layout(spec, form: Form) -> Layout | None:
-    """The checked ``Layout`` ``spec.layout(form)`` returns; None when ``spec`` has none."""
-    if spec.layout is None:
+def run_layout(decl, form: Form) -> Layout | None:
+    """The checked ``Layout`` ``decl.layout(form)`` returns; None when ``decl`` has none."""
+    if decl.layout is None:
         return None
-    returned = _call(spec.layout, form)
+    returned = _call(decl.layout, form)
     if not isinstance(returned, Layout):
         raise _misuse(
-            spec.layout, "TypeError", "layout must return Layout(columns, plots)"
+            decl.layout, "TypeError", "layout must return Layout(columns, plots)"
         )
     try:
         return returned.check()
     except LayoutError as error:
-        raise _misuse(spec.layout, "LayoutError", str(error)) from None
+        raise _misuse(decl.layout, "LayoutError", str(error)) from None
 
 
-def run_confirm(spec, form: Form) -> list:
-    """The lines ``spec.confirm(form)`` returns (text, or a dict with ``"en"``)."""
-    if spec.confirm is None:
+def run_confirm(decl, form: Form) -> list:
+    """The lines ``decl.confirm(form)`` returns (text, or a dict with ``"en"``)."""
+    if decl.confirm is None:
         return []
-    returned = _call(spec.confirm, form)
+    returned = _call(decl.confirm, form)
     if returned is None:
         return []
     if not isinstance(returned, (list, tuple)):
         raise _misuse(
-            spec.confirm,
+            decl.confirm,
             "TypeError",
             f"confirm must return a list of lines (text); got {returned!r}",
         )
@@ -431,7 +432,7 @@ def run_confirm(spec, form: Form) -> list:
                 check_text(line, f"confirm: line {number}", '"Sweep 0 to 1 V"')
             )
         except DeclarationError as error:
-            raise _misuse(spec.confirm, "TypeError", str(error)) from None
+            raise _misuse(decl.confirm, "TypeError", str(error)) from None
     return lines
 
 

@@ -16,6 +16,7 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
+from nanoapp_sdk.declare.experiment import _plot_block
 from nanoapp_sdk.spec import FORMAT, ManifestError
 from nanoapp_sdk.manifest import read_table
 from nanoapp_sdk.tooling import manifest
@@ -81,17 +82,18 @@ def test_a_valid_analysis_declares_and_keeps_what_it_was_given():
     ):
         pass
 
-    spec = threshold.__nanoapp__
+    decl = threshold.__nanoapp__
+    spec = decl.spec
     assert spec.kind == "analysis"
     assert spec.name == {"en": "Threshold voltage", "it": "Tensione di soglia"}
-    assert spec.runs_argument == "runs"
+    assert spec.runs.argument == "runs"
     assert spec.runs.columns == {"vg": "V", "ids": "A", "vds": "V"}
     assert spec.runs.optional == ("vds",)
-    assert spec.columns == {"run": "", "vth": "V"}
-    assert spec.plots[0] == ("run", "vth") and spec.plots[1].directions is True
+    assert spec.units == {"run": "", "vth": "V"}
+    assert spec.plots[0] == ["run", "vth"] and spec.plots[1]["directions"] is True
     assert [p.name for p in spec.parameters] == ["window"]
     assert spec.in_name == ("window",)
-    assert spec.func is threshold
+    assert decl.func is threshold
 
 
 def test_the_runs_argument_may_have_any_name():
@@ -99,7 +101,7 @@ def test_the_runs_argument_may_have_any_name():
     def peak(run, curves=Runs(vg="V")):
         pass
 
-    assert peak.__nanoapp__.runs_argument == "curves"
+    assert peak.__nanoapp__.spec.runs.argument == "curves"
 
 
 def test_an_analysis_with_a_layout_keeps_no_fixed_columns():
@@ -107,7 +109,7 @@ def test_an_analysis_with_a_layout_keeps_no_fixed_columns():
     def peak(run, runs=Runs(vg="V")):
         pass
 
-    assert peak.__nanoapp__.columns == {} and peak.__nanoapp__.layout is not None
+    assert peak.__nanoapp__.spec.units == {} and peak.__nanoapp__.layout is not None
 
 
 def test_an_analysis_without_a_runs_argument_is_refused():
@@ -291,9 +293,9 @@ def test_device_fields_work_in_an_analysis_under_their_own_names():
     ):
         pass
 
-    names = [p.name for p in peak.__nanoapp__.parameters]
+    names = [p.name for p in peak.__nanoapp__.spec.parameters]
     assert names == ["channel_length", "channel_width", "oxide_capacitance"]
-    assert all(p.remember == "sample" for p in peak.__nanoapp__.parameters)
+    assert all(p.remember == "sample" for p in peak.__nanoapp__.spec.parameters)
 
 
 def test_a_device_field_under_another_name_is_refused():
@@ -326,9 +328,9 @@ def test_the_device_group_can_still_be_given_a_group_object():
 
 
 def test_plot_directions_is_in_the_manifest_form_only_when_true():
-    on = manifest._plot(Plot("vg", "ids", directions=True))
+    on = _plot_block(Plot("vg", "ids", directions=True))
     assert on == {"x": "vg", "y": "ids", "directions": True}
-    assert manifest._plot(Plot("vg", "ids", log_y=True)) == {
+    assert _plot_block(Plot("vg", "ids", log_y=True)) == {
         "x": "vg",
         "y": "ids",
         "log_y": True,
@@ -355,7 +357,7 @@ def test_plot_directions_must_be_a_bool_and_keeps_a_pair_distinct():
     def good(run):
         pass
 
-    assert len(good.__nanoapp__.plots) == 2
+    assert len(good.__nanoapp__.spec.plots) == 2
 
 
 # -- @experiment(analyses=) --------------------------------------------------------
@@ -366,13 +368,13 @@ def test_an_experiment_keeps_the_analyses_it_suggests():
     def exp(run):
         pass
 
-    assert exp.__nanoapp__.analyses == ("threshold",)
+    assert exp.__nanoapp__.spec.analyses == ("threshold",)
 
     @experiment(name="E", columns={"a": "V"})
     def plain(run):
         pass
 
-    assert plain.__nanoapp__.analyses == ()
+    assert plain.__nanoapp__.spec.analyses == ()
 
 
 @pytest.mark.parametrize(

@@ -21,7 +21,7 @@ from nanoapp_sdk.declare.form import (
 )
 from nanoapp_sdk.runtime.run import Run
 from nanoapp_sdk._text import plain
-from nanoapp_sdk.declare.driver import DriverSpec
+from nanoapp_sdk.declare.driver import DeclaredDriver
 from nanoapp_sdk.errors import Aborted, ParameterError
 from nanoapp_sdk.spec import fill_values
 
@@ -223,7 +223,7 @@ def _check_limit(argument, name, value):
     return float(value)
 
 
-def bind(spec, roles: dict, limits: dict | None, at_end: dict | None = None):
+def bind(decl, roles: dict, limits: dict | None, at_end: dict | None = None):
     """Check the bindings and limits of a run before it starts; return what ``execute`` needs.
 
     ``roles`` maps each role argument of the experiment to what fills it: a driver instance,
@@ -248,7 +248,7 @@ def bind(spec, roles: dict, limits: dict | None, at_end: dict | None = None):
     The result is a list of ``Binding``, one per instrument, in the experiment's order.
     """
     roles = dict(roles or {})
-    arguments = [role.name for role in spec.roles]
+    arguments = [role.name for role in decl.spec.roles]
     for key in roles:
         if key not in arguments:
             listed = ", ".join(arguments) or "none"
@@ -256,18 +256,18 @@ def bind(spec, roles: dict, limits: dict | None, at_end: dict | None = None):
                 f"'{key}' is not an instrument of this experiment; its instruments are: {listed}"
             )
     bindings = []
-    for role in spec.roles:
-        for index, given in enumerate(_given(role, roles)):
+    for role in decl.spec.roles:
+        for index, given in enumerate(_given(decl, role, roles)):
             name = f"{role.name}[{index}]" if role.shape == "list" else role.name
             bindings.append(
                 _bind_one(
-                    spec, role, name, index if role.shape == "list" else None, given
+                    decl, role, name, index if role.shape == "list" else None, given
                 )
             )
 
     _check_distinct(bindings)
     _set_limits(bindings, arguments, limits)
-    _set_at_ends(spec, bindings, at_end)
+    _set_at_ends(decl, bindings, at_end)
     return bindings
 
 
@@ -286,7 +286,7 @@ def _check_distinct(bindings):
         seen[key] = binding.argument
 
 
-def _given(role, roles: dict) -> list:
+def _given(decl, role, roles: dict) -> list:
     """What fills ``role`` in ``roles``, as a list of the items (one, none or many)."""
     name, given = role.name, roles.get(role.name)
     if role.shape == "list":
@@ -311,14 +311,14 @@ def _given(role, roles: dict) -> list:
         if role.shape == "optional":
             return []
         raise ParameterError(
-            f"instrument '{name}' ({role.kind.__name__}) is not bound; "
+            f"instrument '{name}' ({decl.kinds[role.name].__name__}) is not bound; "
             f"give roles={{'{name}': (driver, channel)}}"
         )
     return [given]
 
 
-def _bind_one(spec, role, argument, index, given) -> Binding:
-    kind = role.kind
+def _bind_one(decl, role, argument, index, given) -> Binding:
+    kind = decl.kinds[role.name]
     settings = None
     if isinstance(given, tuple) and len(given) in (2, 3):
         obj, channel = given[0], given[1]
@@ -326,7 +326,7 @@ def _bind_one(spec, role, argument, index, given) -> Binding:
     else:
         obj, channel = given, None
     info = getattr(type(obj), "__nanoapp__", None)
-    if not isinstance(info, DriverSpec):
+    if not isinstance(info, DeclaredDriver):
         raise ParameterError(
             f"'{argument}': {obj!r} is not a driver; use an object of a class "
             "marked with @driver"
@@ -334,24 +334,29 @@ def _bind_one(spec, role, argument, index, given) -> Binding:
     played = kind
     if not _plays(obj, kind):
         played = _same_name(argument, info, kind)
-    real = ", ".join(info.channels)
-    if channel is not None and channel not in info.channels:
+    channels = [c.name for c in info.spec.channels]
+    real = ", ".join(channels)
+    if channel is not None and channel not in channels:
         raise ParameterError(
-            f"'{argument}': driver '{plain(info.name)}' has no channel {channel!r}; "
+            f"'{argument}': driver '{plain(info.spec.name)}' has no channel {channel!r}; "
             f"its channels are: {real}"
         )
     if played.whole_instrument:
         channel = None
     elif channel is None:
-        if len(info.channels) != 1:
+        if len(channels) != 1:
             raise ParameterError(
-                f"'{argument}': driver '{plain(info.name)}' has several channels ({real}); "
-                f"say which: roles={{'{argument}': (driver, '{info.channels[0]}')}}"
+                f"'{argument}': driver '{plain(info.spec.name)}' has several channels ({real}); "
+                f"say which: roles={{'{argument}': (driver, '{channels[0]}')}}"
             )
-        channel = info.channels[0]
+        channel = channels[0]
     if not played.whole_instrument:
         _check_channel_plays(argument, played, info, channel)
-    text = plain(info.name) if channel is None else f"{plain(info.name)}:{channel}"
+    text = (
+        plain(info.spec.name)
+        if channel is None
+        else f"{plain(info.spec.name)}:{channel}"
+    )
     return Binding(
         argument,
         played,
@@ -360,8 +365,8 @@ def _bind_one(spec, role, argument, index, given) -> Binding:
         {},
         role=role.name,
         index=index,
-        settings=role_settings(spec, role, settings, argument),
-        at_end=role.at_end[0],
+        settings=role_settings(decl, role, settings, argument),
+        at_end=decl.at_end_of(role)[0],
         text=text,
         role_kind=kind,
     )
@@ -380,23 +385,24 @@ def _same_name(argument, info, kind):
     if named:
         lacking = [m for m in kind.methods if all(m not in k.methods for k in named)]
         raise ParameterError(
-            f"'{argument}': driver '{plain(info.name)}' plays {kind.__name__} "
+            f"'{argument}': driver '{plain(info.spec.name)}' plays {kind.__name__} "
             f"without {', '.join(lacking)}, which the experiment calls"
         )
     raise ParameterError(
-        f"'{argument}': driver '{plain(info.name)}' does not play {kind.__name__}"
+        f"'{argument}': driver '{plain(info.spec.name)}' does not play {kind.__name__}"
     )
 
 
 def _check_channel_plays(argument, kind, info, channel):
     """A driver may give each channel its own kinds: the kind must be one of this channel's."""
-    members = info.channel_kinds.get(channel)
-    if members is None or set(members) == set(info.kinds):
+    names = info.spec.channel_kinds(channel)
+    if names is None or set(names) == {played.__name__ for played in info.kinds}:
         return
+    members = [played for played in info.kinds if played.__name__ in names]
     if not any(issubclass(played, kind) for played in members):
         plays = ", ".join(played.__name__ for played in members)
         raise ParameterError(
-            f"'{argument}': channel '{channel}' of {plain(info.name)} "
+            f"'{argument}': channel '{channel}' of {plain(info.spec.name)} "
             f"does not play {kind.__name__}; it plays {plays}"
         )
 
@@ -436,9 +442,9 @@ def _set_limits(bindings, arguments, limits):
                 )
 
 
-def _set_at_ends(spec, bindings, at_end):
+def _set_at_ends(decl, bindings, at_end):
     ends = dict(at_end or {})
-    roles = {role.name: role for role in spec.roles}
+    roles = {role.name: role for role in decl.spec.roles}
     names = {binding.argument for binding in bindings}
     for key in ends:
         if key not in roles and key not in names:
@@ -450,7 +456,7 @@ def _set_at_ends(spec, bindings, at_end):
         value = ends.get(binding.argument, ends.get(binding.role))
         if value is None:
             continue
-        allowed = roles[binding.role].at_end
+        allowed = decl.at_end_of(roles[binding.role])
         if value not in allowed:
             raise ParameterError(
                 f"'{binding.argument}': at_end {value!r} is not allowed here; "
@@ -475,13 +481,13 @@ def _run_error(exc: BaseException) -> RunError:
     )
 
 
-def arrange(spec, by_role: dict) -> dict:
+def arrange(decl, by_role: dict) -> dict:
     """What the experiment function gets per role: a port, None (optional, left out) or a list.
 
     ``by_role`` maps each role's name to the list of its ports, in order.
     """
     arranged = {}
-    for role in spec.roles:
+    for role in decl.spec.roles:
         made = by_role.get(role.name, [])
         if role.shape == "list":
             arranged[role.name] = list(made)
@@ -491,9 +497,9 @@ def arrange(spec, by_role: dict) -> dict:
 
 
 def play(
-    spec, values, ports, control, sink, result, stop_after=None, form=None, layout=None
+    decl, values, ports, control, sink, result, stop_after=None, form=None, layout=None
 ) -> bool:
-    """Run ``spec.func`` on the calling thread and settle ``result.state`` and ``.error``.
+    """Run ``decl.func`` on the calling thread and settle ``result.state`` and ``.error``.
 
     Returns whether the function started: False when the layout was refused or raised
     first, and then nothing has touched an instrument, so no ending is due.
@@ -502,26 +508,26 @@ def play(
     role argument to what the function gets for it (see ``arrange``; the worker's ports
     carry their calls to the app core); the ending rules are those of ``execute``.
 
-    When the spec has a ``layout`` function it is called once, with ``form``, before the
+    When the decl has a ``layout`` function it is called once, with ``form``, before the
     function: the columns of the run come from it, ``sink.layout`` is told, and a refusal
     fails the run before any instrument call. A caller that has already run it (``_vet``)
     passes the checked ``Layout`` as ``layout``, and it is not called again.
     """
     error = None
     try:
-        columns, log_columns = spec.columns, spec.log_columns
-        if spec.layout is not None:
+        columns, log_columns = decl.spec.units, decl.log_columns
+        if decl.layout is not None:
             if layout is None:
                 if form is None:
-                    form = build_form(spec, values, None)
-                layout = run_layout(spec, form)
+                    form = build_form(decl, values, None)
+                layout = run_layout(decl, form)
             columns, _labels, _plots, log_columns = layout_parts(layout)
             sink.layout(layout)
         run = Run(control, columns, sink, stop_after, log_columns)
         # a parameter its ``when`` hides is None, as the form sees it
-        given = {p.name: values.get(p.name) for p in spec.parameters}
+        given = {p.name: values.get(p.name) for p in decl.spec.parameters}
         result.started = True  # before the call: nothing that ends it can unsay it
-        spec.func(run, **ports, **given)
+        decl.func(run, **ports, **given)
     except Aborted:
         pass
     except PluginError as exc:
@@ -548,7 +554,7 @@ class _NoLayout:
         pass
 
 
-def play_sets(spec, sets, control, sink, result, stop_after=None) -> bool:
+def play_sets(decl, sets, control, sink, result, stop_after=None) -> bool:
     """Call an analysis once per set: ``sets`` is ``[(values, form, layout, runs)]``.
 
     The rows, the log and the plots of every call go to the one ``result``; a call that
@@ -561,9 +567,9 @@ def play_sets(spec, sets, control, sink, result, stop_after=None) -> bool:
             break
         started = (
             play(
-                spec,
+                decl,
                 values,
-                {spec.runs_argument: runs},
+                {decl.spec.runs.argument: runs},
                 control,
                 sink if number == 0 else _NoLayout(sink),
                 result,
@@ -607,10 +613,10 @@ def kept_state(kind, link):
     return {"value": _number(value), "unit": unit}
 
 
-def _roles_data(spec, bindings) -> dict:
+def _roles_data(decl, bindings) -> dict:
     """The picked channels of ``bindings`` as plain data (what ``build_form`` takes)."""
     data = {}
-    for role in spec.roles:
+    for role in decl.spec.roles:
         items = [
             {
                 "channel": binding.text,
@@ -626,7 +632,7 @@ def _roles_data(spec, bindings) -> dict:
     return data
 
 
-def _vet(spec, form, result) -> tuple:
+def _vet(decl, form, result) -> tuple:
     """Run ``check`` and ``layout``: ``(ok, layout)``; not ok (``result`` failed) if refused.
 
     A problem the check finds, or an error in the author's check or layout, fails the run
@@ -636,18 +642,18 @@ def _vet(spec, form, result) -> tuple:
     """
     layout = None
     try:
-        if spec.check is not None:
-            problems = run_check(spec, form)
+        if decl.check is not None:
+            problems = run_check(decl, form)
         else:
             problems = []
-        if not problems and spec.layout is not None:
-            layout = run_layout(spec, form)
+        if not problems and decl.layout is not None:
+            layout = run_layout(decl, form)
     except PluginError as exc:
         result.state, result.error = "failed", exc.error
         return False, None
     if problems:
         shown = "; ".join(f"{p['field']}: {plain(p['message'])}" for p in problems)
-        file, line = _where(spec.check)
+        file, line = _where(decl.check)
         message = f"the form has problems: {shown}"
         result.state, result.problems = "failed", problems
         result.error = RunError("ParameterError", message, file, line, message)
@@ -655,14 +661,14 @@ def _vet(spec, form, result) -> tuple:
     return True, layout
 
 
-def _analyse(spec, params, inputs, control, stop_after, on_event) -> Result:
+def _analyse(decl, params, inputs, control, stop_after, on_event) -> Result:
     """``execute`` of an analysis: one call per set of input runs (see ``play_sets``)."""
     sets = []
     for fields, runs in inputs:
-        values = fill_values(spec.parameters, {**(params or {}), **fields})
+        values = fill_values(decl.spec.parameters, {**(params or {}), **fields})
         form = (
-            build_form(spec, values, {})
-            if spec.layout is not None or spec.check is not None
+            build_form(decl, values, {})
+            if decl.layout is not None or decl.check is not None
             else None
         )
         sets.append((values, form, runs))
@@ -671,11 +677,11 @@ def _analyse(spec, params, inputs, control, stop_after, on_event) -> Result:
     try:
         vetted = []
         for values, form, runs in sets:  # every set is checked before any call
-            ok, layout = _vet(spec, form, result)
+            ok, layout = _vet(decl, form, result)
             if not ok:
                 return result
             vetted.append((values, form, layout, runs))
-        play_sets(spec, vetted, control, sink, result, stop_after)
+        play_sets(decl, vetted, control, sink, result, stop_after)
         control.disarm()
     finally:
         control.finish()
@@ -683,7 +689,7 @@ def _analyse(spec, params, inputs, control, stop_after, on_event) -> Result:
 
 
 def execute(
-    spec,
+    decl,
     params: dict | None,
     roles: dict,
     limits: dict | None,
@@ -693,7 +699,7 @@ def execute(
     at_end: dict | None = None,
     inputs: list | None = None,
 ) -> Result:
-    """Run ``spec.func`` on the calling thread and return the result.
+    """Run ``decl.func`` on the calling thread and return the result.
 
     Before the run: ``check_values`` on ``params`` and ``bind`` (with ``roles``, ``limits``
     and ``at_end``); their ``ParameterError`` is raised to the caller and nothing has been
@@ -727,18 +733,18 @@ def execute(
     the end.
     """
     if inputs is not None:
-        return _analyse(spec, params, inputs, control, stop_after, on_event)
-    values = fill_values(spec.parameters, params)
-    bindings = bind(spec, roles, limits, at_end)
+        return _analyse(decl, params, inputs, control, stop_after, on_event)
+    values = fill_values(decl.spec.parameters, params)
+    bindings = bind(decl, roles, limits, at_end)
     form = (
-        build_form(spec, values, _roles_data(spec, bindings))
-        if spec.layout is not None or spec.check is not None
+        build_form(decl, values, _roles_data(decl, bindings))
+        if decl.layout is not None or decl.check is not None
         else None
     )
     result = Result()
     sink = _Sink(result, on_event)
     try:
-        ok, layout = _vet(spec, form, result)
+        ok, layout = _vet(decl, form, result)
         if not ok:
             return result
         links = [Link(binding, control, sink) for binding in bindings]
@@ -754,9 +760,11 @@ def execute(
             )
             by_role.setdefault(binding.role, []).append(port)
         started = play(
-            spec,
+            decl,
             values,
-            arrange(spec, by_role) if inputs is None else {spec.runs_argument: inputs},
+            arrange(decl, by_role)
+            if inputs is None
+            else {decl.spec.runs.argument: inputs},
             control,
             sink,
             result,

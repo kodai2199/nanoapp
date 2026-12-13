@@ -21,6 +21,7 @@ import signal
 import sys
 import traceback
 
+from nanoapp_sdk.declare._signature import declared_kind
 from nanoapp_sdk.transport.driver_dispatch import _DriverWorker
 from nanoapp_sdk.transport.run_dispatch import _AnalysisWorker, _ExperimentWorker
 from nanoapp_sdk.transport.supervision import _exit
@@ -50,7 +51,7 @@ def _make(entry, out, source):
     sys.path.insert(0, os.getcwd())
     importlib.invalidate_caches()
     obj = getattr(importlib.import_module(module_name), name)
-    kind = getattr(getattr(obj, "__nanoapp__", None), "kind", None)
+    kind = declared_kind(obj)
     if kind == "driver":
         return _DriverWorker(entry, obj, out, source)
     if kind == "experiment":

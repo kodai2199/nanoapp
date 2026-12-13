@@ -166,7 +166,7 @@ def test_load_gives_the_objects_and_leaves_nothing_behind(tmp_path):
     folder = plugin(tmp_path, entries=("plugin:count", "meter:MySourceMeter"))
     loaded = manifest.load(folder)
     assert list(loaded) == ["plugin:count", "meter:MySourceMeter"]
-    assert loaded["plugin:count"].__nanoapp__.name == "Count"
+    assert loaded["plugin:count"].__nanoapp__.spec.name == "Count"
     assert "plugin" not in sys.modules and "meter" not in sys.modules
 
 

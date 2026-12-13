@@ -19,7 +19,7 @@ Example:
 ...     channel_width: float | None = device.channel_width(),
 ... ):
 ...     pass
->>> width.__nanoapp__.parameters[0].remember
+>>> width.__nanoapp__.spec.parameters[0].remember
 'sample'
 """
 

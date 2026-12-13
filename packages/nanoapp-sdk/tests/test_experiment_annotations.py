@@ -17,7 +17,8 @@ if typing.TYPE_CHECKING:
 
 
 def declare(function):
-    return experiment(name="A", columns={"x": ""})(function).__nanoapp__.roles
+    decl = experiment(name="A", columns={"x": ""})(function).__nanoapp__
+    return [(role, decl.kinds[role.name]) for role in decl.spec.roles]
 
 
 def refused(function):
@@ -39,7 +40,7 @@ def test_future_annotations_resolve_to_the_right_shapes():
     ):
         pass
 
-    shapes = [(role.name, role.shape, role.kind) for role in declare(one)]
+    shapes = [(role.name, role.shape, kind) for role, kind in declare(one)]
     assert shapes == [
         ("a", "one", SourceMeter),
         ("b", "optional", SourceMeter),
@@ -55,7 +56,7 @@ def test_a_forward_reference_inside_optional_resolves_when_the_name_is_known():
     def one(run, a: Optional["SourceMeter"] = None):
         pass
 
-    assert declare(one)[0].shape == "optional"
+    assert declare(one)[0][0].shape == "optional"
 
 
 def test_a_name_only_under_type_checking_is_refused_with_file_line_and_argument():

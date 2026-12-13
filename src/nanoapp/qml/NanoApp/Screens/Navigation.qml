@@ -24,7 +24,7 @@ AppSidebar {
     property bool selecting: false
     // Why New user is disabled; empty when it is not.
     property string blockedReason
-    readonly property var chosen: Users.users.find(user => user.folder === Shell.snapshot.user)
+    readonly property var chosen: Users.snapshot.users.find(user => user.folder === Shell.snapshot.user)
     // The focus is on a user's row: Enter shows that user's projects.
     readonly property bool onUser: Window.window?.activeFocusItem?.objectName === "userRow"
 
@@ -159,7 +159,7 @@ AppSidebar {
         Component.onCompleted: plus.objectName = "newUserPlus"
     }
     Repeater {
-        model: root.inProject || root.selecting ? [] : Users.users
+        model: root.inProject || root.selecting ? [] : Users.snapshot.users
 
         AppNavItem {
             id: row

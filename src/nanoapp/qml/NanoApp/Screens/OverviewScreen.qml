@@ -177,7 +177,7 @@ FocusScope {
             objectName: "overviewHeader"
             prevItem: root.prevItem
             nextItem: mainButton
-            initials: Users.users.find(user => user.folder === Shell.snapshot.user)?.initials ?? ""
+            initials: Users.snapshot.users.find(user => user.folder === Shell.snapshot.user)?.initials ?? ""
             crumbs: [Shell.snapshot.userName]
             linkedCrumbs: [0]
             onCrumbPicked: Bench.leave()

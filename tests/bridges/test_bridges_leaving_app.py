@@ -17,6 +17,7 @@ from tests.bridges_support import FakeFactory, until
 from tests.queue_support import FakeQueues
 from tools.fakes.run import make_entry
 from tests.run_support import FakeControls
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
@@ -49,7 +50,7 @@ def opened(start_app: Any, tmp_path: Path) -> tuple[Any, FakeControls, Any]:
     )
     shown = start_app(context=context)
     bridges = shown.running.bridges
-    folder = bridges.users.create("u")
+    folder = make_user(bridges, "u")
     assert bridges.shell.chooseUser(folder)
     user = context.data_folder.user(folder)
     made = context.data_folder.project_folder(user, "g")

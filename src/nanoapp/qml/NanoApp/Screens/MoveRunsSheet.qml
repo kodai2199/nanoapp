@@ -24,7 +24,7 @@ AppFormDialog {
     function ask(folders, own) {
         const here = own.length === 1 ? own[0] : ""
         root.folders = folders
-        root.choices = Projects.projects.filter(project => project.name !== here && project.path !== here)
+        root.choices = Projects.snapshot.projects.filter(project => project.name !== here && project.path !== here)
             .map(project => ({ path: project.path, name: project.name }))
         picker.current = 0
         root.error = ""

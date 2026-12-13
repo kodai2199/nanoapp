@@ -3,6 +3,7 @@
 import pytest
 
 from tests.bridges_support import Set, act, collect, make_project
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -10,7 +11,7 @@ pytest_plugins = ("tests.bridges_support",)
 @pytest.fixture
 def inside(bridges: Set) -> Set:
     """A user and a project chosen."""
-    assert bridges.shell.chooseUser(bridges.users.create("u"))
+    assert bridges.shell.chooseUser(make_user(bridges, "u"))
     assert bridges.shell.chooseProject(make_project(bridges, "g"))
     return bridges
 

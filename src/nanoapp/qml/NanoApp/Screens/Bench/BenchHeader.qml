@@ -32,7 +32,7 @@ AppContentHeader {
 
     wrapTexts: true
     nextItem: root.afterLinks
-    initials: Users.users.find(user => user.folder === Shell.snapshot.user)?.initials ?? ""
+    initials: Users.snapshot.users.find(user => user.folder === Shell.snapshot.user)?.initials ?? ""
     crumbs: [Shell.snapshot.userName, Messages.projectCrumb(Shell.snapshot.project)]
     linkedCrumbs: [0, 1]
     onCrumbPicked: index => index === 0 ? Bench.leave() : root.overviewRequested()

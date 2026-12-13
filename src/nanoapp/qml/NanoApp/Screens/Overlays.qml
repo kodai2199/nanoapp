@@ -82,18 +82,18 @@ Item {
 
     function askRemoveUser(row) {
         root.win.message = ""
-        const runs = Users.runCount(row.folder)
-        if (root.win.message !== "")
+        const counted = Users.act("runCount", {folder: row.folder})
+        if (!counted.ok)
             return
-        Navigator.open("removeUser", { folder: row.folder, name: row.name, runs: runs }) // lint-ok: a name or a code, not shown
+        Navigator.open("removeUser", { folder: row.folder, name: row.name, runs: counted.detail.runs }) // lint-ok: a name or a code, not shown
     }
 
     function askRemoveProject(row) {
         root.win.message = ""
-        const runs = Projects.runCount(row.path)
-        if (root.win.message !== "")
+        const counted = Projects.act("runCount", {path: row.path})
+        if (!counted.ok)
             return
-        Navigator.open("removeProject", { path: row.path, name: row.name, runs: runs }) // lint-ok: a name or a code, not shown
+        Navigator.open("removeProject", { path: row.path, name: row.name, runs: counted.detail.runs }) // lint-ok: a name or a code, not shown
     }
 
     function openUserMenu(row, anchor, where) {
@@ -166,7 +166,7 @@ Item {
             if (!menu.visible)
                 root.afterMenu()
         } else if (id === "show")
-            target.kind === "user" ? Users.openFolder(target.row.folder) : Projects.openFolder(target.row.path)
+            target.kind === "user" ? Users.act("openFolder", {folder: target.row.folder}) : Projects.act("openFolder", {path: target.row.path})
         else if (id === "trash")
             target.kind === "user" ? root.askRemoveUser(target.row) : root.askRemoveProject(target.row)
         else if (id === "open")
@@ -196,11 +196,11 @@ Item {
         id: newUser
         onOpenedChanged: Navigator.shown("newUser", opened) // lint-ok: a name or a code, not shown
         onSubmitted: {
-            const folder = Users.create(newUser.name)
-            if (folder === "")
+            const made = Users.act("create", {name: newUser.name})
+            if (!made.ok)
                 return
             close()
-            Shell.act("chooseUser", {folder})
+            Shell.act("chooseUser", {folder: made.detail.folder})
             root.win.changed()
         }
     }
@@ -209,9 +209,10 @@ Item {
         id: renameProject
         onOpenedChanged: Navigator.shown("renameProject", opened) // lint-ok: a name or a code, not shown
         onSubmitted: {
-            const renamed = Projects.rename(renameProject.path, renameProject.newName)
-            if (renamed === "")
+            const done = Projects.act("rename", {path: renameProject.path, newName: renameProject.newName})
+            if (!done.ok)
                 return
+            const renamed = done.detail.to
             close()
             Qt.callLater(() => {
                 root.win.shell.start.select(renamed)
@@ -224,9 +225,10 @@ Item {
         id: newProject
         onOpenedChanged: Navigator.shown("newProject", opened) // lint-ok: a name or a code, not shown
         onSubmitted: {
-            const path = Projects.create(newProject.name)
-            if (path === "")
+            const made = Projects.act("create", {name: newProject.name})
+            if (!made.ok)
                 return
+            const path = made.detail.path
             close()
             root.win.shell.start.clearFilter()
             Qt.callLater(() => {
@@ -251,7 +253,7 @@ Item {
         cancelText: qsTr("Cancel")
         danger: true
         onConfirmed: {
-            Users.remove(folder, runs)
+            Users.act("remove", {folder, expectedRuns: runs})
             Qt.callLater(root.win.ensureUser)
             root.win.changed()
         }
@@ -272,7 +274,7 @@ Item {
         cancelText: qsTr("Cancel")
         danger: true
         onConfirmed: {
-            Projects.remove(path, runs)
+            Projects.act("remove", {path, expectedRuns: runs})
             root.win.changed()
         }
     }
@@ -316,14 +318,14 @@ Item {
         results: root.found.map(entry => ({
             kind: entry.kind,
             title: entry.title,
-            subtitle: entry.kind === "user" ? (Users.users.find(user => user.folder === entry.user)
-                ? root.win.shell.nav.runsText(Users.users.find(user => user.folder === entry.user).runs, "") : "")
+            subtitle: entry.kind === "user" ? (Users.snapshot.users.find(user => user.folder === entry.user)
+                ? root.win.shell.nav.runsText(Users.snapshot.users.find(user => user.folder === entry.user).runs, "") : "")
                 : entry.subtitle,
             trailing: entry.kind === "user" ? qsTr("user") : entry.kind === "project" ? qsTr("project")
                 : entry.kind === "run" ? qsTr("run")
                 : root.sectionKeys[entry.command] ?? qsTr("command"),
             iconName: root.finderIcon(entry),
-            initials: entry.kind === "user" ? (Users.users.find(user => user.folder === entry.user)?.initials ?? "") : ""
+            initials: entry.kind === "user" ? (Users.snapshot.users.find(user => user.folder === entry.user)?.initials ?? "") : ""
         }))
         hints: [
             { keys: KeyLabels.vertical, label: qsTr("choose"), by: "the finder" }, // lint-ok: the finder are codes and key names, not shown

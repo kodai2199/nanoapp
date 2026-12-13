@@ -9,6 +9,7 @@ from nanoapp_core.settings import (
 )
 
 from tests.bridges_support import Set, act, collect
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -35,14 +36,14 @@ def test_an_app_setting_is_kept_and_the_snapshot_follows(bridges: Set) -> None:
 
 
 def test_a_user_setting_is_kept_in_that_users_file(bridges: Set) -> None:
-    bridges.shell.chooseUser(bridges.users.create("a"))
+    bridges.shell.chooseUser(make_user(bridges, "a"))
     act(bridges.settings, "set", scope="user", name="theme", value="dark")
     assert user_settings(bridges).theme == "dark"
     assert bridges.shell.current_user().settings.theme == "dark"
 
 
 def test_a_value_already_held_writes_and_tells_nothing(bridges: Set) -> None:
-    bridges.users.create("a")
+    make_user(bridges, "a")
     bridges.shell.chooseUser("a")
     files = [
         bridges.context.folders.settings / SETTINGS_FILE,
@@ -76,7 +77,7 @@ def test_a_user_setting_with_no_user_is_not_written(bridges: Set) -> None:
 def test_a_setting_that_is_not_good_is_refused_and_nothing_changes(
     bridges: Set, scope: str, name: str, value: object
 ) -> None:
-    bridges.users.create("a")
+    make_user(bridges, "a")
     bridges.shell.chooseUser("a")
     before = bridges.context.settings, bridges.shell.current_user().settings
     seen = told(bridges)
@@ -97,8 +98,8 @@ def test_the_export_switches_are_on_without_a_user_and_follow_each_user(
     assert shown() == (True, True)
     act(bridges.settings, "setExport", kind="csv", value=False)  # no user: nothing
     assert shown() == (True, True)
-    bridges.users.create("a")
-    bridges.users.create("b")
+    make_user(bridges, "a")
+    make_user(bridges, "b")
     bridges.shell.chooseUser("a")
     assert act(bridges.settings, "setExport", kind="csv", value=False)["ok"]
     assert shown() == (False, True)

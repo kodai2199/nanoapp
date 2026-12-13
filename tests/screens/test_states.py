@@ -12,7 +12,6 @@ from typing import Any
 
 import pytest
 
-from tests.bridges_support import act
 from tests.conftest import ShownApp
 from tests.harness.items import walk
 from tests.screens.test_screens import (
@@ -28,6 +27,7 @@ from tests.screens.test_screens import (
     rows,
     wait_project,
 )
+from tests.bridges_support import act, create_project, make_user
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
@@ -425,9 +425,9 @@ def test_tab_reaches_every_item_which_is_28_high_and_nothing_paints_outside(
         widen_font(130)
     app = reach(start_app, tmp_path, state)
     if wide and state != "welcome":
-        user = app.bridges.users.create("N" * 60)
+        user = make_user(app.bridges, "N" * 60)
         assert user != ""
-        app.bridges.projects.create("G" * 60)
+        create_project(app.bridges, "G" * 60)
         app.settle()
     if overlay:
         open_overlay(app, overlay)
@@ -561,7 +561,7 @@ def test_the_grid_shows_two_to_four_columns_and_the_content_has_a_maximum_width(
     populate(tmp_path / "data")
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
     for number in range(30):
-        assert app.bridges.projects.create(f"Extra {number:02d}") != ""
+        assert create_project(app.bridges, f"Extra {number:02d}") != ""
     app.settle()
     resized(app, width, 1440 if width > 1600 else 720)
     columns = app.find("projectGrid").property("columns")

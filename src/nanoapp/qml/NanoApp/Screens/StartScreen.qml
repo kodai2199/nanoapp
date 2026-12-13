@@ -14,10 +14,10 @@ FocusScope {
     property string message
     property bool settingsWarningClosed: false
     readonly property bool blocked: Settings.snapshot.problem !== ""
-    readonly property bool welcome: Users.users.length === 0 || Shell.snapshot.user === ""
-    readonly property bool noProjects: !root.welcome && Projects.projects.length === 0
+    readonly property bool welcome: Users.snapshot.users.length === 0 || Shell.snapshot.user === ""
+    readonly property bool noProjects: !root.welcome && Projects.snapshot.projects.length === 0
     readonly property string query: find.text.trim().toLowerCase()
-    readonly property var rows: Projects.projects.filter(
+    readonly property var rows: Projects.snapshot.projects.filter(
         project => root.query === "" || project.name.toLowerCase().includes(root.query)
                  || project.path.toLowerCase().includes(root.query))
     readonly property bool nothingFound: !root.welcome && !root.noProjects && root.rows.length === 0
@@ -53,10 +53,10 @@ FocusScope {
     readonly property string subtitle: {
         if (root.welcome)
             return qsTr("Three steps to your first run.")
-        const count = Projects.projects.length
+        const count = Projects.snapshot.projects.length
         if (count === 0)
             return qsTr("No projects yet")
-        const last = Projects.projects.find(project => project.path === Shell.snapshot.lastProject)
+        const last = Projects.snapshot.projects.find(project => project.path === Shell.snapshot.lastProject)
         if (!last)
             return qsTr("%n project(s)", "", count)
         return last.lastRun !== ""
@@ -197,7 +197,7 @@ FocusScope {
 
         AppContentHeader {
             objectName: "startHeader"
-            initials: root.welcome ? "" : (Users.users.find(user => user.folder === Shell.snapshot.user)?.initials ?? "")
+            initials: root.welcome ? "" : (Users.snapshot.users.find(user => user.folder === Shell.snapshot.user)?.initials ?? "")
             crumbs: root.welcome ? [] : [Shell.snapshot.userName]
             keepCrumbRow: true
             title: root.welcome ? qsTr("Welcome to NanoApp") : qsTr("Projects")
@@ -384,7 +384,7 @@ FocusScope {
 
                 objectName: "projectCard"
                 title: modelData.name
-                tag: modelData.last ? qsTr("Last opened") : ""
+                tag: modelData.path === Shell.snapshot.lastProject ? qsTr("Last opened") : ""
                 leftText: root.runsText(modelData.runs)
                 rightText: modelData.lastRun !== "" ? Format.day(modelData.lastRun, true, Language.snapshot.language) : ""
                 hasMenu: true

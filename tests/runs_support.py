@@ -22,6 +22,7 @@ from nanoapp_core.store import Store
 from nanoapp.bridges.runs import Runs
 
 from tests.bridges_support import Set, make_project, until
+from tests.bridges_support import make_user
 
 
 class _RunsModules:
@@ -288,7 +289,7 @@ def rig(bridges: Set) -> Iterator[Callable[..., Rig]]:
         active: set[Path] = set()
         bridges.context.active_runs = lambda: set(active)
         if not bridges.shell.user:
-            assert bridges.shell.chooseUser(bridges.users.create("u"))
+            assert bridges.shell.chooseUser(make_user(bridges, "u"))
         path = make_project(bridges, PROJECT)
         if enter:
             assert bridges.shell.chooseProject(path)

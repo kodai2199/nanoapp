@@ -10,6 +10,7 @@ from nanoapp_core.settings import AppSettings
 
 from nanoapp.bridges import AppContext, register
 from tests.bridges_support import FakeFactory, settle, until
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -38,7 +39,7 @@ def test_a_window_close_waits_for_the_bench(
     data_folder = context.data_folder
     shown = start_app(context=context)
     bridges = shown.running.bridges
-    folder = bridges.users.create("u")
+    folder = make_user(bridges, "u")
     assert bridges.shell.chooseUser(folder)
     user = data_folder.user(folder)
     made = data_folder.project_folder(user, "g")
@@ -143,7 +144,7 @@ def test_the_bench_is_described_in_the_generated_types() -> None:
 def in_project(shown: Any, context: AppContext) -> Any:
     """The shown app with a user working in project `g`, the bench open (a fake)."""
     bridges = shown.running.bridges
-    folder = bridges.users.create("u")
+    folder = make_user(bridges, "u")
     assert bridges.shell.chooseUser(folder)
     user = context.data_folder.user(folder)
     made = context.data_folder.project_folder(user, "g")
@@ -239,7 +240,7 @@ def test_a_window_close_during_the_open_does_not_wait_for_it(
     context = context_for(tmp_path, fake)
     shown = start_app(context=context)
     bridges = shown.running.bridges
-    folder = bridges.users.create("u")
+    folder = make_user(bridges, "u")
     bridges.shell.chooseUser(folder)
     user = context.data_folder.user(folder)
     made = context.data_folder.project_folder(user, "g")

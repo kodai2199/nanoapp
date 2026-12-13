@@ -24,7 +24,7 @@ FocusScope {
     property bool leaving: false
     readonly property bool busy: root.choosing !== "" || root.leaving
     readonly property real slide: Theme.space5
-    readonly property var rows: Users.users
+    readonly property var rows: Users.snapshot.users
     // The card of the user used last (the settings' one; else the first).
     readonly property int lastIndex: Math.max(0, root.rows.findIndex(row => row.last))
     readonly property alias grid: grid

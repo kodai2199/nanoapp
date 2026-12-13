@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from nanoapp_core import tidy
 from nanoapp_core.datafolder import RunStats, User, is_run
@@ -10,7 +11,7 @@ from nanoapp_core.names import folder_name
 from PySide6.QtCore import QObject, Signal
 
 from nanoapp.bridges import trash
-from nanoapp.bridges.base import Bridge, action, refuse, state
+from nanoapp.bridges.base import Domain, acts, refuse
 from nanoapp.bridges.context import AnyFolder, AppContext
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
@@ -52,27 +53,26 @@ def _match(parent: Path, part: str) -> str | None:
     return None
 
 
-class Projects(Bridge):
-    """One dict per project: ``path``, ``name``, ``runs``, ``lastRun``, ``last``.
+class Projects(Domain):
+    """``snapshot.projects``: one dict per project: ``path``, ``name``, ``runs``, ``lastRun``,
+    the user's last project first. The window tags it from `Shell.snapshot.lastProject`, which
+    moves without the list being rebuilt (and a screen losing its selection)."""
 
-    ``last`` is for drawing a tag on the user's last project, not for selecting it: the window
-    selects with `Shell.lastProject` and `Shell.startState`.
-    """
-
-    projects = state("QVariantList", [])
     renamed = Signal(str, str)  # old path, new path
-    done = Signal(str, str)  # action ("rename"), detail ("old\tnew")
 
     def __init__(
         self, context: AppContext, shell: Shell, parent: QObject | None = None
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
+        self._rows: list[dict[str, Any]] = []
         self.refresh()
         shell.userChanged.connect(self.refresh)
-        shell.lastProjectChanged.connect(self._mark_last)
 
-    @action("refresh")
+    def _build(self) -> dict[str, Any]:
+        return {"projects": self._rows}
+
+    @acts("refresh")
     def refresh(self) -> None:
         """Read the chosen user's folder again."""
         user = self._shell.current_user()
@@ -90,14 +90,14 @@ class Projects(Bridge):
                         "name": name,
                         "runs": found.count,
                         "lastRun": found.last_started or "",
-                        "last": path == last,
                     }
                 )
         # Last used first, then the newest run, then by path (stable sorts, last key first).
         rows.sort(key=lambda row: row["path"].casefold())
         rows.sort(key=lambda row: row["lastRun"], reverse=True)
-        rows.sort(key=lambda row: not row["last"])
-        self.projects = rows
+        rows.sort(key=lambda row: row["path"] != last)
+        self._rows = rows
+        self.publish()
 
     def _folder(self, path: str) -> Path | None:
         """The folder of an existing project of the chosen user, else None."""
@@ -106,18 +106,8 @@ class Projects(Bridge):
             return None
         return user.folder / path
 
-    def _mark_last(self) -> None:
-        """The user's last project changed: move the ``last`` flag, without reading the folder.
-
-        No ``projectsChanged``: the projects screen rebuilds its model on it and loses the selection,
-        and this fires on every choice of a project. The flag is live in `projects` all the same.
-        """
-        last = self._shell.lastProject
-        for row in self.projects:
-            row["last"] = row["path"] == last
-
-    @action("openFolder", str, result=bool, nothing=False)
-    def openFolder(self, path: str) -> bool:
+    @acts("openFolder")
+    def openFolder(self, path: str) -> None:
         """Show the folder of project ``path`` of the user in the file manager."""
         folder = self._folder(path)
         if folder is None:
@@ -127,14 +117,12 @@ class Projects(Bridge):
             refuse("not-found", what="folder", name=path)
         if not shown:
             refuse("cannot-open", path=str(folder))
-        return True
 
-    @action("create", str, result=str, nothing="")
-    def create(self, name: str) -> str:
-        """Make the project ``name`` in the chosen user's folder; returns its path.
+    @acts("create")
+    def create(self, name: str) -> dict[str, str]:
+        """Make the project ``name`` in the chosen user's folder; the event's detail is ``{path}``.
 
-        ``name`` is one folder name: a ``/`` or a backslash in it is refused (``separator``). ``""`` on
-        any refusal.
+        ``name`` is one folder name: a ``/`` or a backslash in it is refused (``separator``).
         """
         user = self._shell.current_user()
         if user is None or not user.folder.is_dir():
@@ -148,7 +136,7 @@ class Projects(Bridge):
             refuse("separator")
         if not any(char.isalnum() for char in name):
             refuse("invalid-value", value=name)
-        return self._make(user, name, [folder_name(name)])
+        return {"path": self._make(user, name, [folder_name(name)])}
 
     def _make(self, user: User, shown: str, parts: list[str]) -> str:
         """Make the project of ``parts`` and the projects above it; ``shown`` names it in a failure."""
@@ -168,14 +156,14 @@ class Projects(Bridge):
         self.refresh()
         return made.relative_to(user.folder).as_posix()
 
-    @action("rename", str, str, result=str, nothing="")
-    def rename(self, path: str, newName: str) -> str:
-        """Rename project ``path`` of the chosen user to ``newName``; returns the new path.
+    @acts("rename")
+    def rename(self, path: str, newName: str) -> dict[str, str]:
+        """Rename project ``path`` of the chosen user to ``newName``; the event's detail is ``{from, to}``.
 
-        ``""`` on a refusal, with ``not-found``, ``empty-name``, ``separator``, ``invalid``, ``exists``,
+        Refused with ``not-found``, ``empty-name``, ``separator``, ``invalid``, ``exists``,
         ``project-open`` (it, or a project in it, is the open one), ``in-run`` or ``os-error``. The
-        same name returns ``path`` and changes nothing. Every run's record and the user's last
-        project follow; `renamed` and `done` tell the others.
+        same name changes nothing. Every run's record and the user's last
+        project follow; `renamed` tells the other bridges.
         """
         user = self._shell.current_user()
         folder = self._folder(path)
@@ -208,23 +196,22 @@ class Projects(Bridge):
             refuse(code, **_facts(code, path, name, str(refused)))
         new = target.relative_to(user.folder).as_posix()
         if new == path:  # names, not Paths: those are blind to case on Windows
-            return path
+            return {"from": path, "to": path}
         self._shell.adopt_user(adopted, (path, new))
         self.refresh()
         self.renamed.emit(path, new)
-        self.done.emit("rename", f"{path}\t{new}")
-        return new
+        return {"from": path, "to": new}
 
-    @action("runCount", str, result=int, nothing=0)
-    def runCount(self, path: str) -> int:
+    @acts("runCount")
+    def runCount(self, path: str) -> dict[str, int]:
         """The runs in a project and below it; 0 and ``not-found`` when there is no such project."""
         folder = self._folder(path)
         if folder is None:
             refuse("not-found", what="folder", name=path)
-        return self._context.data_folder.stats(folder).count
+        return {"runs": self._context.data_folder.stats(folder).count}
 
-    @action("remove", str, int, result=bool, nothing=False)
-    def remove(self, path: str, expectedRuns: int) -> bool:
+    @acts("remove")
+    def remove(self, path: str, expectedRuns: int) -> None:
         """Move a project and the projects below it to the trash, if it holds ``expectedRuns`` runs."""
         folder = self._folder(path)
         if folder is None:
@@ -236,11 +223,10 @@ class Projects(Bridge):
         if (chosen == path or chosen.startswith(f"{path}/")) and self._shell.gated(
             lambda: self.remove(path, expectedRuns)
         ):
-            return True  # the open bench closes first
+            return  # the open bench closes first
         moved, why = trash.move_to_trash(folder)
         if not moved:
             refuse("no-trash", reason=why)
         if chosen == path or chosen.startswith(f"{path}/"):
             self._shell.leaveProject()
         self.refresh()
-        return True

@@ -9,6 +9,7 @@ from nanoapp import bridges as bridges_package
 from nanoapp.bridges import Bridges, register
 from nanoapp.bridges.context import AppContext
 from nanoapp_core.names import SystemFolders
+from tests.bridges_support import create_project, make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -41,9 +42,9 @@ def test_register_builds_and_wires_the_six(
     made = register(context, tmp_path / "i18n")
     assert isinstance(made, Bridges)
     assert made.language.snapshot["languages"] == [{"code": "en", "name": "English"}]
-    made.users.create("a")
+    make_user(made, "a")
     assert made.shell.chooseUser("a")
-    assert made.projects.create("g") == "g"
+    assert create_project(made, "g") == "g"
     assert made.language.engine is None
 
 
@@ -59,16 +60,16 @@ def test_the_singletons_are_found_from_qml(
     qapp, load_qml, qml_engine, context: AppContext, tmp_path: Path
 ) -> None:
     made = register(context, tmp_path / "i18n", qml_engine)
-    made.users.create("Élodie")
+    make_user(made, "Élodie")
     root = load_qml(
         """
         import QtQml
         import NanoApp.Bridge
         QtObject {
             property string scheme: Shell.snapshot.scheme
-            property int users: Users.users.length
+            property int users: Users.snapshot.users.length
             property string lang: Language.snapshot.language
-            property int projects: Projects.projects.length
+            property int projects: Projects.snapshot.projects.length
             property bool isDefault: Settings.snapshot.isDefault
         }
         """
@@ -136,7 +137,7 @@ POPUP = "import QtQuick\nimport QtQuick.Controls\nItem { Popup { } ToolTip { } }
 USER_NAMES = """
 import QtQml
 import NanoApp.Bridge
-QtObject { property string names: Users.users.map(u => u.name).join("|") }
+QtObject { property string names: Users.snapshot.users.map(u => u.name).join("|") }
 """
 
 
@@ -182,13 +183,13 @@ def test_each_engine_sees_its_own_bridges(qapp, tmp_path: Path) -> None:
     second = register(
         AppContext.load(folders_in(tmp_path / "two")), tmp_path / "i18n", second_engine
     )
-    first.users.create("Ada")
-    second.users.create("Bo")
-    second.users.create("Cy")
+    make_user(first, "Ada")
+    make_user(second, "Bo")
+    make_user(second, "Cy")
     assert names_of(first_engine) == ["Ada"]
     assert sorted(names_of(second_engine)) == ["Bo", "Cy"]
     # The first engine still sees its own after the second was registered.
-    first.users.create("Di")
+    make_user(first, "Di")
     assert sorted(names_of(first_engine)) == ["Ada", "Di"]
     for engine in (first_engine, second_engine):
         shiboken6.delete(engine)
@@ -220,7 +221,7 @@ def test_registering_five_times_in_a_row(qapp, tmp_path: Path) -> None:
         made = register(
             AppContext.load(folders_in(tmp_path / str(n))), tmp_path / "i18n", engine
         )
-        made.users.create(f"user{n}")
+        make_user(made, f"user{n}")
         assert names_of(engine) == [f"user{n}"]
         create(engine, CONNECTIONS)
         shiboken6.delete(engine)
@@ -229,11 +230,11 @@ def test_registering_five_times_in_a_row(qapp, tmp_path: Path) -> None:
 def test_the_bridges_outlive_their_engine(qapp, context: AppContext, tmp_path: Path):
     engine = new_engine()
     made = register(context, tmp_path / "i18n", engine)
-    made.users.create("Ada")
+    make_user(made, "Ada")
     assert names_of(engine) == ["Ada"]
     shiboken6.delete(engine)
     assert shiboken6.isValid(made.users)
-    assert [u["name"] for u in made.users.users] == ["Ada"]
+    assert [u["name"] for u in made.users.snapshot["users"]] == ["Ada"]
 
 
 def test_an_engine_without_registration_sees_no_bridge(
@@ -263,7 +264,7 @@ def test_registering_an_engine_twice_raises_and_keeps_the_first(
     first = register(
         AppContext.load(folders_in(tmp_path / "one")), tmp_path / "i18n", engine
     )
-    first.users.create("Ada")
+    make_user(first, "Ada")
     with pytest.raises(RuntimeError, match="one engine, one set of bridges"):
         register(
             AppContext.load(folders_in(tmp_path / "two")), tmp_path / "i18n", engine
@@ -311,9 +312,9 @@ for n in range(3):
     engine.addImportPath(str(QML_DIR))
     folders = SystemFolders(root / str(n) / "c", root / str(n) / "l", root / str(n) / "d")
     made = register(AppContext.load(folders), root / "i18n", engine)
-    made.users.create("Ada")
+    make_user(made, "Ada")
     component = QQmlComponent(engine)
-    component.setData(b"import QtQml\\nimport NanoApp.Bridge\\nQtObject { property int n: Users.users.length }", QUrl("x.qml"))
+    component.setData(b"import QtQml\\nimport NanoApp.Bridge\\nQtObject { property int n: Users.snapshot.users.length }", QUrl("x.qml"))
     obj = component.create()
     assert obj.property("n") == 1, component.errorString()
     keep.append((engine, made, component, obj))

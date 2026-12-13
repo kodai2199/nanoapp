@@ -21,6 +21,7 @@ from tests.bridges_support import act, make_run
 from tests.conftest import ShownApp
 from tests.harness.items import walk
 from tests.harness.screen import ctrl_cap
+from tests.bridges_support import create_project, make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -974,8 +975,8 @@ def test_long_names_and_the_smallest_window_paint_nothing_outside(
     populate(tmp_path / "data")
     app = start_app()
     long = "N" * 60
-    assert app.bridges.users.create(long) != ""
-    assert app.bridges.projects.create("G" * 60) != ""
+    assert make_user(app.bridges, long) != ""
+    assert create_project(app.bridges, "G" * 60) != ""
     app.window.resize(960, 600)
     app.wait_until(lambda: app.window.width() == 960, "the minimum size")
     app.settle()

@@ -5,12 +5,13 @@ from __future__ import annotations
 import re
 import unicodedata
 from pathlib import Path
+from typing import Any
 
 from nanoapp_core.datafolder import RunStats
 from PySide6.QtCore import QObject
 
 from nanoapp.bridges import trash
-from nanoapp.bridges.base import Bridge, action, refuse, state
+from nanoapp.bridges.base import Domain, acts, refuse
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.shell import Shell
 
@@ -54,21 +55,23 @@ def show_folder(folder: Path, data_folder: Path) -> bool | None:
     return settings.open_folder(folder)
 
 
-class Users(Bridge):
-    """One dict per user: ``folder``, ``name``, ``initials``, ``runs``, ``lastRun``,
-    ``language``, ``last``."""
-
-    users = state("QVariantList", [])
+class Users(Domain):
+    """``snapshot.users``: one dict per user: ``folder``, ``name``, ``initials``, ``runs``,
+    ``lastRun``, ``language``, ``last``."""
 
     def __init__(
         self, context: AppContext, shell: Shell, parent: QObject | None = None
     ) -> None:
         super().__init__(context, parent)
         self._shell = shell
+        self._rows: list[dict[str, Any]] = []
         self.refresh()
         shell.userChanged.connect(self.refresh)
 
-    @action("refresh")
+    def _build(self) -> dict[str, Any]:
+        return {"users": self._rows}
+
+    @acts("refresh")
     def refresh(self) -> None:
         """Read the data folder again."""
         data_folder = self._context.data_folder
@@ -89,12 +92,13 @@ class Users(Bridge):
                 }
             )
         rows.sort(key=lambda row: (not row["last"], row["name"].casefold()))
-        self.users = rows
+        self._rows = rows
+        self.publish()
         self._shell.publish()  # listing may set a damaged file aside
 
-    @action("create", str, result=str, nothing="")
-    def create(self, name: str) -> str:
-        """Make a user named ``name``; returns the new folder's name, ``""`` when it fails."""
+    @acts("create")
+    def create(self, name: str) -> dict[str, str]:
+        """Make a user named ``name``; the event's detail is ``{folder}``, the new folder's name."""
         name = name.strip()
         if not name:
             refuse("empty-name")
@@ -113,10 +117,10 @@ class Users(Bridge):
             user = data_folder.create_user(name, language)
         finally:
             self.refresh()
-        return user.folder.name
+        return {"folder": user.folder.name}
 
-    @action("openFolder", str, result=bool, nothing=False)
-    def openFolder(self, folder: str) -> bool:
+    @acts("openFolder")
+    def openFolder(self, folder: str) -> None:
         """Show the folder of user ``folder`` in the file manager; ``not-found`` when absent."""
         try:
             user = self._context.data_folder.user(folder)
@@ -127,20 +131,19 @@ class Users(Bridge):
             refuse("not-found", what="folder", name=folder)
         if not shown:
             refuse("cannot-open", path=str(user.folder))
-        return True
 
-    @action("runCount", str, result=int, nothing=0)
-    def runCount(self, folder: str) -> int:
-        """The runs a user holds; 0 and ``not-found`` when there is no such user."""
+    @acts("runCount")
+    def runCount(self, folder: str) -> dict[str, int]:
+        """The runs a user holds, as ``{runs}``; ``not-found`` when there is no such user."""
         data_folder = self._context.data_folder
         try:
             user = data_folder.user(folder)
         except LookupError:
             refuse("not-found", what="folder", name=folder)
-        return data_folder.stats(user.folder).count
+        return {"runs": data_folder.stats(user.folder).count}
 
-    @action("remove", str, int, result=bool, nothing=False)
-    def remove(self, folder: str, expectedRuns: int) -> bool:
+    @acts("remove")
+    def remove(self, folder: str, expectedRuns: int) -> None:
         """Move a user's folder to the trash, if it still holds ``expectedRuns`` runs."""
         data_folder = self._context.data_folder
         try:
@@ -153,7 +156,7 @@ class Users(Bridge):
         if self._shell.user == folder and self._shell.gated(
             lambda: self.remove(folder, expectedRuns)
         ):
-            return True  # the open bench closes first
+            return  # the open bench closes first
         moved, why = trash.move_to_trash(user.folder)
         if not moved:
             refuse("no-trash", reason=why)
@@ -162,4 +165,3 @@ class Users(Bridge):
         if self._context.settings.last_user == folder:
             self._context.write_setting("app", "last_user", None)
         self.refresh()
-        return True

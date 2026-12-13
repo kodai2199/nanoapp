@@ -10,6 +10,7 @@ from nanoapp.bridges.navigator import Navigator
 from tests.bridges_support import collect, enter_project, settle, until
 from tests.run_support import RunSet, open_project
 from tests.bridges.test_bridges_run_run import REF
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -52,10 +53,10 @@ def test_the_screen_follows_user_project_and_section(
     nav: Navigator, run_set: RunSet
 ) -> None:
     assert (nav.screen, nav.inProject, nav.selecting) == ("start", False, False)
-    run_set.users.create("a")
-    run_set.users.create("b")
+    make_user(run_set, "a")
+    make_user(run_set, "b")
     assert (nav.screen, nav.selecting) == ("select", True)
-    folder = run_set.users.users[0]["folder"]
+    folder = run_set.users.snapshot["users"][0]["folder"]
     run_set.shell.chooseUser(folder)
     assert (nav.screen, nav.selecting) == ("start", False)
     in_project(run_set)
@@ -143,8 +144,8 @@ def test_the_guide_page_is_settings_while_settings_is_open(
 def test_no_new_user_or_project_while_the_data_folder_cannot_be_used(
     nav: Navigator, run_set: RunSet
 ) -> None:
-    run_set.users.create("a")
-    run_set.shell.chooseUser(run_set.users.users[0]["folder"])
+    make_user(run_set, "a")
+    run_set.shell.chooseUser(run_set.users.snapshot["users"][0]["folder"])
     seen = opened(nav)
     nav.blocked = True
     assert not nav.open("newUser", {})
@@ -159,8 +160,8 @@ def test_a_new_project_needs_a_user_and_no_open_project(
 ) -> None:
     seen = opened(nav)
     assert not nav.open("newProject", {})  # no user
-    run_set.users.create("a")
-    run_set.shell.chooseUser(run_set.users.users[0]["folder"])
+    make_user(run_set, "a")
+    run_set.shell.chooseUser(run_set.users.snapshot["users"][0]["folder"])
     assert nav.open("newProject", {})
     nav.shown("newProject", False)
     in_project(run_set)
@@ -218,13 +219,13 @@ def test_switching_user_needs_a_user_outside_a_project_and_no_slide(
     nav: Navigator, run_set: RunSet
 ) -> None:
     assert not nav.switchUser(False)  # nobody chosen
-    run_set.users.create("a")
-    run_set.shell.chooseUser(run_set.users.users[0]["folder"])
+    make_user(run_set, "a")
+    run_set.shell.chooseUser(run_set.users.snapshot["users"][0]["folder"])
     assert not nav.switchUser(True)  # the projects are still sliding in
     assert run_set.shell.user
     assert nav.switchUser(False)
     assert run_set.shell.user == ""
-    run_set.shell.chooseUser(run_set.users.users[0]["folder"])
+    run_set.shell.chooseUser(run_set.users.snapshot["users"][0]["folder"])
     in_project(run_set)
     assert not nav.switchUser(False)  # in a project: Esc goes back instead
 
@@ -232,9 +233,9 @@ def test_switching_user_needs_a_user_outside_a_project_and_no_slide(
 def test_a_user_picked_in_the_side_bar_is_chosen_unless_it_is_the_one_in_hand(
     nav: Navigator, run_set: RunSet
 ) -> None:
-    run_set.users.create("a")
-    run_set.users.create("b")
-    first, second = (one["folder"] for one in run_set.users.users)
+    make_user(run_set, "a")
+    make_user(run_set, "b")
+    first, second = (one["folder"] for one in run_set.users.snapshot["users"])
     assert not nav.chooseUser(first, True)
     assert run_set.shell.user == first
     assert nav.chooseUser(

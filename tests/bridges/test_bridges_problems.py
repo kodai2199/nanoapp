@@ -17,6 +17,7 @@ from nanoapp_core.settings import (
 )
 
 from tests.bridges_support import act, Set
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -134,7 +135,7 @@ def test_a_damaged_file_is_set_aside_at_start_and_the_copy_is_reported(
     bridges: Set = make_set(context)
     assert bridges.shell.snapshot["settingsProblem"] == str(kept)
     # The first save replaces the damaged file; the copy stays as it was.
-    bridges.users.create("Anna")
+    make_user(bridges, "Anna")
     bridges.shell.chooseUser("Anna")
     assert read_settings(AppSettings, folders.settings)[0].last_user == "Anna"
     assert kept.read_bytes() == b'{"data_folder": "/lab"'

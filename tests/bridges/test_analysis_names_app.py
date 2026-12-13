@@ -18,6 +18,7 @@ from nanoapp.bridges import compare as compare_bridge
 from nanoapp.bridges._text import analysis_name
 from tests.bridges_support import Set, act, until
 from tests.runs_support import Rig
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")
 
@@ -189,7 +190,7 @@ def test_saving_an_unchanged_worded_name_keeps_the_parts_and_a_typed_one_drops_t
 
 def test_the_finder_words_the_run_and_finds_it_by_either_name(bridges: Set) -> None:
     folders = bridges.context.data_folder
-    user = bridges.users.create("u")
+    user = make_user(bridges, "u")
     assert bridges.shell.chooseUser(user)
     project = folders.project_folder(folders.user(bridges.shell.user), "g")
     path = project / "r"

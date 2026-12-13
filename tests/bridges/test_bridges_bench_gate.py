@@ -16,7 +16,6 @@ from nanoapp_core.settings import instruments_path
 from nanoapp.bridges.bench import feed as feed_module, life as life_module
 from nanoapp.bridges import settings as settings_module
 from tests.bridges.test_bridges_bench_actions import seen_problems
-from tests.bridges_support import act
 from tests.bridges_support import (
     FakeFactory,
     Set,
@@ -25,6 +24,7 @@ from tests.bridges_support import (
     settle,
     until,
 )
+from tests.bridges_support import act, make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -62,7 +62,9 @@ class Way:
 
 def other_user(bridges: Set) -> str:
     return next(
-        u["folder"] for u in bridges.users.users if u["folder"] != bridges.shell.user
+        u["folder"]
+        for u in bridges.users.snapshot["users"]
+        if u["folder"] != bridges.shell.user
     )
 
 
@@ -102,12 +104,12 @@ WAYS = [
     ),
     Way(
         "remove-user",
-        lambda b, tmp: b.users.remove(b.shell.user, 0),
+        lambda b, tmp: act(b.users, "remove", folder=b.shell.user, expectedRuns=0),
         lambda b, tmp: b.shell.user == "",
     ),
     Way(
         "remove-project",
-        lambda b, tmp: b.projects.remove("g", 0),
+        lambda b, tmp: act(b.projects, "remove", path="g", expectedRuns=0),
         lambda b, tmp: b.shell.project == "",
     ),
     Way(
@@ -133,8 +135,8 @@ def other_user_of(bridges: Set) -> str:
 
 def prepared(bench_set: Set, fake_live: FakeFactory, trashed: Any = None) -> Any:
     """A user in project `g` with a second project and a second user, the bench open."""
-    first = bench_set.users.create("first")
-    OTHER["user"] = bench_set.users.create("second")
+    first = make_user(bench_set, "first")
+    OTHER["user"] = make_user(bench_set, "second")
     assert bench_set.shell.chooseUser(first)
     make_project(bench_set, "h")
     enter_project(bench_set, "g")

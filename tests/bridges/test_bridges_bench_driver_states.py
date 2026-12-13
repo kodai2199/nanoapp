@@ -34,6 +34,7 @@ from tests.bridges_support import (
     until,
 )
 from tools.fakes.bench import blank_view
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -398,7 +399,7 @@ def test_a_seeded_project_takes_the_limits_of_the_bench_it_came_from(
     bench_set.context.live_factory = real_factory()
     bridge = bench_set.bench
     data_folder = bench_set.context.data_folder
-    assert bench_set.shell.chooseUser(bench_set.users.create("u"))
+    assert bench_set.shell.chooseUser(make_user(bench_set, "u"))
     user = data_folder.user(bench_set.shell.user)
     limits = {"max_voltage": 7.0, "max_step": 0.25, "step_delay": 0.02}
     bench_module.save_project(

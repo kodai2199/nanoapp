@@ -26,6 +26,7 @@ from tests.queue_support import QueueSet, ready
 from tools.fakes.run import FakeQueue, make_entry
 from tests.run_support import collect_codes, collect_refusals, collect_pairs
 from tools.fakes.run import FakeControl
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support", "tests.queue_support")
 
@@ -89,7 +90,7 @@ def leave(queue_set: QueueSet) -> Any:
     """A user in project `g` with a second user and project, the bench, control and queue open."""
     control = ready(queue_set)
     base = queue_set.rs.base
-    other = base.users.create("second")
+    other = make_user(base, "second")
     make_project(base, "h")
     window = Window()
     gate = app._close_gate(window, queue_set.rs.run.gate)

@@ -15,6 +15,7 @@ from nanoapp_core.settings import (
 )
 
 from tests.bridges_support import Set, act, collect, make_project, watch
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -35,7 +36,7 @@ def test_the_start_state(bridges: Set) -> None:
 
 
 def test_choosing_a_user(bridges: Set) -> None:
-    folder = bridges.users.create("Élodie")
+    folder = make_user(bridges, "Élodie")
     chosen: list[str] = []
     bridges.shell.userChosen.connect(chosen.append)
     failures = collect(bridges.shell)
@@ -60,7 +61,7 @@ def test_the_first_use_writes_the_settings_of_a_hand_made_folder(
 
 
 def test_choosing_an_unknown_user_changes_nothing(bridges: Set) -> None:
-    bridges.users.create("a")
+    make_user(bridges, "a")
     bridges.shell.chooseUser("a")
     failures = collect(bridges.shell)
     chosen: list[str] = []
@@ -74,7 +75,7 @@ def test_choosing_an_unknown_user_changes_nothing(bridges: Set) -> None:
 
 
 def test_leaving_a_user(bridges: Set) -> None:
-    bridges.users.create("a")
+    make_user(bridges, "a")
     bridges.shell.chooseUser("a")
     make_project(bridges, "g")
     bridges.shell.chooseProject("g")
@@ -94,7 +95,7 @@ def test_leaving_a_user(bridges: Set) -> None:
 
 def test_choosing_a_user_clears_the_project(bridges: Set) -> None:
     for name in ("a", "b"):
-        bridges.users.create(name)
+        make_user(bridges, name)
     bridges.shell.chooseUser("a")
     make_project(bridges, "g")
     bridges.shell.chooseProject("g")
@@ -103,7 +104,7 @@ def test_choosing_a_user_clears_the_project(bridges: Set) -> None:
 
 
 def test_choosing_a_project(bridges: Set) -> None:
-    folder = bridges.users.create("a")
+    folder = make_user(bridges, "a")
     bridges.shell.chooseUser(folder)
     make_project(bridges, "xy")
     failures = collect(bridges.shell)
@@ -117,7 +118,7 @@ def test_choosing_a_project(bridges: Set) -> None:
 
 @pytest.mark.parametrize("path", ["nope", "", "../a", "x/nope", "x/../x"])
 def test_choosing_an_unknown_project_changes_nothing(bridges: Set, path: str) -> None:
-    folder = bridges.users.create("a")
+    folder = make_user(bridges, "a")
     bridges.shell.chooseUser(folder)
     make_project(bridges, "x")
     bridges.shell.chooseProject("x")
@@ -136,7 +137,7 @@ def test_choosing_a_project_with_no_user(bridges: Set) -> None:
 
 def test_the_scheme_is_the_settings_and_falls_back_to_system(bridges: Set) -> None:
     for name in ("dark one", "plain", "odd"):
-        bridges.users.create(name)
+        make_user(bridges, name)
     root = bridges.context.data_folder.path
     write_settings(root / "dark one", UserSettings(name="dark one", theme="dark"))
     Store(root / "odd" / SETTINGS_FILE, USER_FORMAT).write(
@@ -151,7 +152,7 @@ def test_the_scheme_is_the_settings_and_falls_back_to_system(bridges: Set) -> No
 
 
 def test_setting_the_scheme_is_saved_in_the_settings(bridges: Set) -> None:
-    folder = bridges.users.create("a")
+    folder = make_user(bridges, "a")
     bridges.shell.chooseUser(folder)
     seen = watch(bridges.shell, "scheme")
     assert act(bridges.shell, "setScheme", value="light")["ok"]
@@ -164,7 +165,7 @@ def test_setting_the_scheme_is_saved_in_the_settings(bridges: Set) -> None:
 
 @pytest.mark.parametrize("value", ["", "Dark", "blue", "light "])
 def test_an_unknown_scheme_is_invalid(bridges: Set, value: str) -> None:
-    folder = bridges.users.create("a")
+    folder = make_user(bridges, "a")
     bridges.shell.chooseUser(folder)
     failures = collect(bridges.shell)
     assert not act(bridges.shell, "setScheme", value=value)["ok"]
@@ -177,7 +178,7 @@ def test_the_scheme_with_no_user_is_kept_for_the_session(bridges: Set) -> None:
     assert act(bridges.shell, "setScheme", value="dark")["ok"]
     assert bridges.shell.snapshot["scheme"] == "dark"
     assert not bridges.context.folders.settings.exists()
-    bridges.users.create("a")
+    make_user(bridges, "a")
     bridges.shell.chooseUser("a")
     assert bridges.shell.snapshot["scheme"] == "system"
 
@@ -230,7 +231,7 @@ def test_the_user_folder_removed_behind_our_back_is_reported_not_raised(
 ) -> None:
     import shutil
 
-    folder = bridges.users.create("a")
+    folder = make_user(bridges, "a")
     bridges.shell.chooseUser(folder)
     shutil.rmtree(bridges.context.data_folder.path / folder)
     failures = collect(bridges.shell)
@@ -244,7 +245,7 @@ def test_the_user_folder_removed_behind_our_back_is_reported_not_raised(
 def test_a_user_with_a_damaged_settings_is_chosen_and_the_copy_is_reported(
     bridges: Set,
 ) -> None:
-    folder = bridges.users.create("Anna")
+    folder = make_user(bridges, "Anna")
     path = bridges.context.data_folder.path / folder / SETTINGS_FILE
     path.write_bytes(b'{"name": "Anna Maria", "theme": "dark", BROKEN')
     told = watch(bridges.shell, "settingsProblem")
@@ -260,7 +261,7 @@ def test_a_user_with_a_damaged_settings_is_chosen_and_the_copy_is_reported(
 
 def test_the_scheme_chosen_with_no_user_is_the_sessions(bridges: Set) -> None:
     for name in ("a", "b"):
-        bridges.users.create(name)
+        make_user(bridges, name)
     assert act(bridges.shell, "setScheme", value="dark")["ok"]
     bridges.shell.chooseUser("a")
     assert bridges.shell.snapshot["scheme"] == "system"  # a's own
@@ -287,7 +288,7 @@ def test_the_session_scheme_survives_a_data_folder_change(
 
 
 def test_the_last_project_follows_the_chosen_user(bridges: Set) -> None:
-    folder = bridges.users.create("Anna")
+    folder = make_user(bridges, "Anna")
     bridges.shell.chooseUser(folder)
     make_project(bridges, "xy")
     seen: list[str] = []
@@ -387,8 +388,8 @@ def test_where_to_start_in_an_empty_data_folder(bridges: Set) -> None:
 
 
 def test_where_to_start_without_settings_is_the_first_user(bridges: Set) -> None:
-    bridges.users.create("Zoe")
-    bridges.users.create("anna")
+    make_user(bridges, "Zoe")
+    make_user(bridges, "anna")
     assert bridges.context.settings.last_user is None
     assert start_of(bridges) == {"user": "anna", "project": ""}
     assert bridges.shell.restore()
@@ -399,8 +400,8 @@ def test_where_to_start_without_settings_is_the_first_user(bridges: Set) -> None
 def test_where_to_start_is_the_last_user_and_its_last_project(
     bridges: Set, make_set
 ) -> None:
-    bridges.users.create("anna")
-    zoe = bridges.users.create("Zoe")
+    make_user(bridges, "anna")
+    zoe = make_user(bridges, "Zoe")
     bridges.shell.chooseUser(zoe)
     make_project(bridges, "ab")
     bridges.shell.chooseProject("ab")
@@ -415,8 +416,8 @@ def test_where_to_start_is_the_last_user_and_its_last_project(
 def test_where_to_start_when_the_last_user_was_removed(
     bridges: Set, make_set, trashed: list[Path]
 ) -> None:
-    bridges.users.create("anna")
-    zoe = bridges.users.create("Zoe")
+    make_user(bridges, "anna")
+    zoe = make_user(bridges, "Zoe")
     bridges.shell.chooseUser(zoe)
     import shutil
 
@@ -432,7 +433,7 @@ def test_where_to_start_when_the_last_project_was_removed(
 ) -> None:
     import shutil
 
-    zoe = bridges.users.create("Zoe")
+    zoe = make_user(bridges, "Zoe")
     bridges.shell.chooseUser(zoe)
     make_project(bridges, "g")
     bridges.shell.chooseProject("g")
@@ -443,15 +444,15 @@ def test_where_to_start_when_the_last_project_was_removed(
 
 
 def test_restore_changes_nothing_on_disk(bridges: Set) -> None:
-    anna = bridges.users.create("anna")
+    anna = make_user(bridges, "anna")
     before = sorted(p.name for p in bridges.context.data_folder.path.iterdir())
     assert bridges.shell.restore() and bridges.shell.user == anna
     assert sorted(p.name for p in bridges.context.data_folder.path.iterdir()) == before
 
 
 def test_restoring_the_start_writes_no_settings(bridges: Set, make_set) -> None:
-    bridges.users.create("anna")
-    zoe = bridges.users.create("Zoe")
+    make_user(bridges, "anna")
+    zoe = make_user(bridges, "Zoe")
     folders = bridges.context.folders
     assert not (folders.settings / "settings.json").exists()
     again = make_set(AppContext.load(folders))

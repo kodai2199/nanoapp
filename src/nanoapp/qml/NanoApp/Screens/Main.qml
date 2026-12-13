@@ -70,8 +70,8 @@ ApplicationWindow {
 
     function readAgain() {
         Settings.act("refreshProblem", {})
-        Users.refresh()
-        Projects.refresh()
+        Users.act("refresh", {})
+        Projects.act("refresh", {})
         Finder.refresh()
     }
 
@@ -223,7 +223,7 @@ ApplicationWindow {
     // No user is chosen on its own (not at start, not after one was removed or the folder changed): the
     // screen of users shows. The lists are read again and the focus goes to what is shown.
     function ensureUser() {
-        Users.refresh()
+        Users.act("refresh", {})
         win.changed()
     }
 

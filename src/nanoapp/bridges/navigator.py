@@ -77,7 +77,7 @@ class Navigator(Bridge):
             shell.projectChanged,
             shell.userChanged,
             shell.sectionChanged,
-            users.usersChanged,
+            users.snapshotChanged,
             run.experimentChanged,
             settings.snapshotChanged,
         ):
@@ -91,7 +91,9 @@ class Navigator(Bridge):
     def _refresh(self) -> None:
         in_project = self._shell.project != ""
         selecting = (
-            not in_project and self._shell.user == "" and bool(self._users.users)
+            not in_project
+            and self._shell.user == ""
+            and bool(self._users.snapshot["users"])
         )
         section = self._shell.section
         page = (

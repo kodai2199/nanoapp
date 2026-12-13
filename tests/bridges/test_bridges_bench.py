@@ -18,6 +18,7 @@ from tests.bridges.test_bridges_bench_driver_states import instrument, role, sho
 from tests.bridges.test_bridges_bench_actions import seen_problems
 from tests.bridges_support import act, enter_project, FakeFactory, Set, settle, until
 from tools.fakes.bench import blank_view
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -54,7 +55,7 @@ def opened(bridges: Set, factory: FakeFactory, name: str = "g") -> Any:
 def test_nothing_opens_without_a_project(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
-    bench_set.shell.chooseUser(bench_set.users.create("u"))
+    bench_set.shell.chooseUser(make_user(bench_set, "u"))
     settle()
     assert fake_live.made == []
     bench = bench_set.bench

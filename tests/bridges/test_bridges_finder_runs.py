@@ -11,6 +11,7 @@ from nanoapp_core.store import Store, read_json
 
 from nanoapp.bridges import finder as finder_module
 from tests.bridges_support import Set, collect, make_project, make_run
+from tests.bridges_support import act, make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -54,8 +55,8 @@ def put_run(
 
 @pytest.fixture
 def found(bridges: Set) -> Set:
-    folder = bridges.users.create("Anna")
-    other = bridges.users.create("Zoe")
+    folder = make_user(bridges, "Anna")
+    other = make_user(bridges, "Zoe")
     assert bridges.shell.chooseUser(folder)
     root = bridges.context.data_folder.path
     for row in RUNS:
@@ -145,7 +146,7 @@ def test_runs_come_after_everything_else_and_at_most_five(found: Set) -> None:
     ]  # newest first
     # a project and a user that match come before the runs
     make_project(found, "Sweeping")
-    found.users.create("Sweeper")
+    make_user(found, "Sweeper")
     kinds = [r["kind"] for r in found.finder.find("sweep")]
     assert kinds == ["project", "user", "run", "run", "run", "run", "run"]
 
@@ -157,7 +158,7 @@ def test_the_results_stay_within_the_limit(found: Set, trashed: list[Path]) -> N
     assert len(kinds) == finder_module.LIMIT
     assert kinds == ["project"] * 5 + ["run"] * 3  # three slots are kept for runs
     for number in range(5):
-        found.projects.remove(f"Sweep project {number}", 0)
+        act(found.projects, "remove", path=f"Sweep project {number}", expectedRuns=0)
     kinds = [r["kind"] for r in found.finder.find("sweep")]
     assert kinds == ["project"] * 4 + ["run"] * 4
 

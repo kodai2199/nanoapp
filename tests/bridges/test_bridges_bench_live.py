@@ -18,6 +18,7 @@ from tests.bridges_support import (
     until,
     gone,
 )
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -320,9 +321,7 @@ def test_entering_a_project_writes_only_the_seeded_bench(
     bench_set.context.live_factory = real_factory()
     bridge = bench_set.bench
     user = bench_set.context.data_folder.user(
-        bench_set.users.create("u")
-        if not bench_set.shell.user
-        else bench_set.shell.user
+        make_user(bench_set, "u") if not bench_set.shell.user else bench_set.shell.user
     )
     assert bench_set.shell.chooseUser(user.folder.name)
     before = {p for p in tmp_path.rglob("*") if p.is_file()}

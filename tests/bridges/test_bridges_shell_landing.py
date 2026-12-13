@@ -6,6 +6,7 @@ from nanoapp_core.settings import LANDINGS, SETTINGS_FILE
 
 from nanoapp.bridges.shell import Shell
 from tests.bridges_support import Set, act, collect, make_project, watch
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -13,7 +14,7 @@ pytest_plugins = ("tests.bridges_support",)
 @pytest.fixture
 def user(bridges: Set) -> str:
     """A user chosen, in no project."""
-    folder = bridges.users.create("u")
+    folder = make_user(bridges, "u")
     assert act(bridges.shell, "chooseUser", folder=folder)["ok"]
     return folder
 
@@ -79,7 +80,7 @@ def test_last_is_kept_for_each_user_and_not_after_a_restart(
     assert open_project(bridges, "g") == "overview"
     assert shell.setSection("runs")
     shell.leaveProject()
-    other = bridges.users.create("v")
+    other = make_user(bridges, "v")
     assert shell.chooseUser(other)
     assert shell.setLanding("last")
     assert (
@@ -113,7 +114,7 @@ def test_another_value_is_refused_and_changes_nothing(bridges: Set, user: str) -
 def test_it_is_saved_in_the_users_settings_and_only_theirs(
     bridges: Set, user: str
 ) -> None:
-    other = bridges.users.create("v")
+    other = make_user(bridges, "v")
     assert act(bridges.shell, "setLanding", value="experiments")["ok"]
     data = DataFolder(bridges.context.data_folder.path)
     assert data.user(user).settings.landing == "experiments"

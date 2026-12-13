@@ -119,7 +119,9 @@ def test_the_menu_checks_and_unchecks_where_a_project_opens(inside: ShownApp) ->
     shell = inside.bridges.shell
     open_row_menu(inside, "experimentsRow", "click")
     inside.key(keys()[0].Key_Return)  # the first entry: open this when a project opens
-    inside.wait_until(lambda: shell.snapshot["landing"] == "experiments", "the landing set")
+    inside.wait_until(
+        lambda: shell.snapshot["landing"] == "experiments", "the landing set"
+    )
     inside.wait_until(lambda: not open_state(inside, "menu"), "the menu closed")
     # The same row says so, and no other row does.
     assert open_row_menu(inside, "experimentsRow", "menu")[0]["checked"] is True
@@ -136,7 +138,9 @@ def test_the_menu_checks_and_unchecks_where_a_project_opens(inside: ShownApp) ->
     # Unchecking goes back to the overview.
     assert open_row_menu(inside, "runsRow", "menu")[0]["checked"] is True
     inside.key(keys()[0].Key_Return)
-    inside.wait_until(lambda: shell.snapshot["landing"] == "overview", "the landing back")
+    inside.wait_until(
+        lambda: shell.snapshot["landing"] == "overview", "the landing back"
+    )
 
 
 def test_go_to_opens_the_section(inside: ShownApp) -> None:
@@ -195,10 +199,14 @@ def test_a_choice_in_settings_applies_at_once_and_the_menu_follows(
         inside.tab()
     assert inside.focus_name() == "settingsLanding"
     inside.key(keys()[0].Key_Down)  # overview -> bench
-    inside.wait_until(lambda: shell.snapshot["landing"] == "bench", "the choice applied")
+    inside.wait_until(
+        lambda: shell.snapshot["landing"] == "bench", "the choice applied"
+    )
     assert choice.property("currentValue") == "bench"
     inside.key(keys()[0].Key_End)
-    inside.wait_until(lambda: shell.snapshot["landing"] == "last", "the last choice applied")
+    inside.wait_until(
+        lambda: shell.snapshot["landing"] == "last", "the last choice applied"
+    )
     inside.key(keys()[0].Key_Escape)
     inside.wait_until(lambda: not open_state(inside, "settingsSheet"), "closed")
     for row in ("benchRow", "experimentsRow", "runsRow"):

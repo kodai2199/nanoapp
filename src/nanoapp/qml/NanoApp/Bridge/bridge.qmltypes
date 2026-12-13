@@ -50,83 +50,24 @@ Module {
     Component {
         name: "Users"
         accessSemantics: "reference"
-        prototype: "Bridge"
+        prototype: "Domain"
         exports: ["NanoApp.Bridge/Users 1.0"]
         isCreatable: false
         isSingleton: true
         exportMetaObjectRevisions: [256]
-        Property { name: "users"; type: "QVariantList"; notify: "usersChanged"; index: 0; isReadonly: true }
-        Signal { name: "usersChanged" }
-        Method { name: "refresh" }
-        Method {
-            name: "create"
-            type: "QString"
-            Parameter { name: "name"; type: "QString" }
-        }
-        Method {
-            name: "openFolder"
-            type: "bool"
-            Parameter { name: "folder"; type: "QString" }
-        }
-        Method {
-            name: "runCount"
-            type: "int"
-            Parameter { name: "folder"; type: "QString" }
-        }
-        Method {
-            name: "remove"
-            type: "bool"
-            Parameter { name: "folder"; type: "QString" }
-            Parameter { name: "expectedRuns"; type: "int" }
-        }
     }
     Component {
         name: "Projects"
         accessSemantics: "reference"
-        prototype: "Bridge"
+        prototype: "Domain"
         exports: ["NanoApp.Bridge/Projects 1.0"]
         isCreatable: false
         isSingleton: true
         exportMetaObjectRevisions: [256]
-        Property { name: "projects"; type: "QVariantList"; notify: "projectsChanged"; index: 0; isReadonly: true }
         Signal {
             name: "renamed"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QString" }
-        }
-        Signal {
-            name: "done"
-            Parameter { name: "arg1"; type: "QString" }
-            Parameter { name: "arg2"; type: "QString" }
-        }
-        Signal { name: "projectsChanged" }
-        Method { name: "refresh" }
-        Method {
-            name: "openFolder"
-            type: "bool"
-            Parameter { name: "path"; type: "QString" }
-        }
-        Method {
-            name: "create"
-            type: "QString"
-            Parameter { name: "name"; type: "QString" }
-        }
-        Method {
-            name: "rename"
-            type: "QString"
-            Parameter { name: "path"; type: "QString" }
-            Parameter { name: "newName"; type: "QString" }
-        }
-        Method {
-            name: "runCount"
-            type: "int"
-            Parameter { name: "path"; type: "QString" }
-        }
-        Method {
-            name: "remove"
-            type: "bool"
-            Parameter { name: "path"; type: "QString" }
-            Parameter { name: "expectedRuns"; type: "int" }
         }
     }
     Component {

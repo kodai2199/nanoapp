@@ -10,6 +10,7 @@ from nanoapp.bridges.context import AppContext
 from nanoapp_core.settings import AppSettings, read_settings
 
 from tests.bridges_support import act, collect, make_project, Set
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -20,7 +21,7 @@ def test_the_defaults(bridges: Set) -> None:
 
 
 def test_a_good_folder_switches_everything(bridges: Set, tmp_path: Path) -> None:
-    bridges.users.create("old")
+    make_user(bridges, "old")
     bridges.shell.chooseUser("old")
     make_project(bridges, "g")
     assert act(bridges.shell, "chooseProject", path="g")["ok"]
@@ -42,8 +43,8 @@ def test_a_good_folder_switches_everything(bridges: Set, tmp_path: Path) -> None
     assert bridges.context.data_folder is not old_data_folder
     assert bridges.context.data_folder.path == target
     assert bridges.shell.user == "" and bridges.shell.project == ""
-    assert [u["folder"] for u in bridges.users.users] == ["found"]
-    assert bridges.projects.projects == []
+    assert [u["folder"] for u in bridges.users.snapshot["users"]] == ["found"]
+    assert bridges.projects.snapshot["projects"] == []
     saved = read_settings(AppSettings, bridges.context.folders.settings)[0]
     assert saved.data_folder == target
     assert AppContext.load(bridges.context.folders).data_folder.path == target
@@ -52,7 +53,7 @@ def test_a_good_folder_switches_everything(bridges: Set, tmp_path: Path) -> None
 def test_a_changed_data_folder_clears_the_last_user(
     bridges: Set, tmp_path: Path
 ) -> None:
-    bridges.users.create("Anna")
+    make_user(bridges, "Anna")
     bridges.shell.chooseUser("Anna")
     other = tmp_path / "other"
     (other / "Anna").mkdir(parents=True)
@@ -62,7 +63,7 @@ def test_a_changed_data_folder_clears_the_last_user(
         read_settings(AppSettings, bridges.context.folders.settings)[0].last_user
         is None
     )
-    assert [u["last"] for u in bridges.users.users] == [False]
+    assert [u["last"] for u in bridges.users.snapshot["users"]] == [False]
 
 
 def test_a_missing_folder_is_made_and_the_probe_is_removed(
@@ -74,7 +75,7 @@ def test_a_missing_folder_is_made_and_the_probe_is_removed(
 
 
 def test_the_same_folder_changes_nothing(bridges: Set) -> None:
-    bridges.users.create("a")
+    make_user(bridges, "a")
     bridges.shell.chooseUser("a")
     failures = collect(bridges.settings)
     assert act(
@@ -110,7 +111,7 @@ def test_a_relative_path_is_invalid(bridges: Set, tmp_path: Path) -> None:
 def test_a_path_that_is_a_file_is_refused_with_the_reason(
     bridges: Set, tmp_path: Path
 ) -> None:
-    bridges.users.create("a")
+    make_user(bridges, "a")
     bridges.shell.chooseUser("a")
     before = (bridges.context.data_folder.path, bridges.shell.snapshot["dataFolder"])
     afile = tmp_path / "afile"
@@ -136,7 +137,7 @@ def test_a_path_that_is_a_file_is_refused_with_the_reason(
 def test_a_read_only_folder_is_refused_with_the_reason(
     bridges: Set, tmp_path: Path
 ) -> None:
-    bridges.users.create("a")
+    make_user(bridges, "a")
     bridges.shell.chooseUser("a")
     target = tmp_path / "readonly"
     target.mkdir()
@@ -155,7 +156,7 @@ def test_a_read_only_folder_is_refused_with_the_reason(
 
 def test_reset_goes_back_to_the_default(bridges: Set, tmp_path: Path) -> None:
     assert act(bridges.settings, "setDataFolder", path=str(tmp_path / "other"))["ok"]
-    bridges.users.create("a")
+    make_user(bridges, "a")
     bridges.shell.chooseUser("a")
     assert act(bridges.settings, "resetDataFolder")["ok"]
     assert bridges.settings.snapshot["isDefault"]

@@ -23,9 +23,8 @@ from tests.screens.test_screens import (
     selected,
     titles,
 )
-
-
 from tests.bridges_support import act
+
 
 pytest_plugins = ("tests.bridges_support",)
 

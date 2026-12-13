@@ -30,20 +30,21 @@ Item {
     }
     Connections {
         target: Users
-        function onUsersChanged() { Qt.callLater(root.win.settle) }
-        function onRefusedProblem(action, problem) { root.win.fail(problem, "users") }  // lint-ok: the name of a bridge, not shown
+        function onSnapshotChanged() { Qt.callLater(root.win.settle) }
+        function onEvents(event) { if (!event.ok) root.win.fail(event.problem, "users") }  // lint-ok: the name of a bridge, not shown
     }
+
     Connections {
         target: Projects
-        function onProjectsChanged() { Qt.callLater(root.win.settle) }
-        function onDone(action, detail) {
-            if (action === "rename") {
-                const names = detail.split("\t")
-                root.win.say(qsTr("Renamed %1 to %2").arg(root.win.leaf(names[0])).arg(root.win.leaf(names[1])))
-            }
+        function onSnapshotChanged() { Qt.callLater(root.win.settle) }
+        function onEvents(event) {
+            if (!event.ok)
+                root.win.fail(event.problem, "projects")  // lint-ok: the name of a bridge, not shown
+            else if (event.action === "rename" && event.detail.from !== event.detail.to)
+                root.win.say(qsTr("Renamed %1 to %2").arg(root.win.leaf(event.detail.from)).arg(root.win.leaf(event.detail.to)))
         }
-        function onRefusedProblem(action, problem) { root.win.fail(problem, "projects") }  // lint-ok: the name of a bridge, not shown
     }
+
     Connections {
         target: Runs
         // A refusal of these shows on the Runs screen, where they were asked.

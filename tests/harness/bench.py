@@ -20,6 +20,7 @@ from tools.fakes.bench import FakeLive
 from tests.conftest import ShownApp
 from tests.harness.items import Handle, position
 from tests.harness.screen import Screen
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -42,7 +43,7 @@ def enter(shown: ShownApp, name: str = "g", person: str = "Anna Rossi") -> None:
     data_folder = shown.context.data_folder
     if not bridges.shell.user:
         known = data_folder.users()
-        folder = known[0].folder.name if known else bridges.users.create(person)
+        folder = known[0].folder.name if known else make_user(bridges, person)
         assert bridges.shell.chooseUser(folder)
     user = data_folder.user(bridges.shell.user)
     made = data_folder.project_folder(user, name)

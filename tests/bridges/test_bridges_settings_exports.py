@@ -1,7 +1,7 @@
 """The export switches in `Settings` reach the run control (M6 step 8a)."""
 
-from tests.bridges_support import act
 from tests.run_support import RunSet, open_project
+from tests.bridges_support import act
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 

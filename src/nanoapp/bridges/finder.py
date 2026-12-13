@@ -149,9 +149,9 @@ class Finder(Bridge):
         self._index: list[Entry] | None = None
         self._built = 0.0
         self._commands: list[Entry] = []
-        users.usersChanged.connect(self._drop)
+        users.snapshotChanged.connect(self._drop)
         shell.userChanged.connect(self._drop)  # the runs are the chosen user's
-        projects.projectsChanged.connect(self._drop)
+        projects.snapshotChanged.connect(self._drop)
         shell.dataFolderChanged.connect(self._drop)
 
     def _drop(self) -> None:

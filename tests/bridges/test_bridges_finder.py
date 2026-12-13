@@ -8,6 +8,7 @@ import pytest
 from nanoapp_core.settings import SETTINGS_FILE
 
 from tests.bridges_support import act, collect, make_project, make_run, Set
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -40,7 +41,7 @@ def fill(bridges: Set, data: dict) -> dict[str, str]:
     """Make the users and projects of ``data`` on disk; returns the folder of each user's name."""
     folders = {}
     for name, projects in data.items():
-        folder = bridges.users.create(name)
+        folder = make_user(bridges, name)
         folders[name] = folder
         for path, started in projects.items():
             make_run(bridges.context.data_folder.path / folder / path / "r1", started)
@@ -141,7 +142,9 @@ def test_a_result_carries_what_go_needs(found: Set) -> None:
 
 def test_users_of_the_whole_folder_are_searched(found: Set) -> None:
     (row,) = [r for r in found.finder.find("theatre")]
-    folder = next(u["folder"] for u in found.users.users if u["name"] == "Élodie")
+    folder = next(
+        u["folder"] for u in found.users.snapshot["users"] if u["name"] == "Élodie"
+    )
     assert row["user"] == folder
 
 
@@ -252,7 +255,7 @@ def test_the_index_follows_the_bridges_and_refresh(found: Set) -> None:
     assert titles(found, "newproject") == []
     make_project(found, "newproject")
     assert titles(found, "newproject") == ["project:newproject"]
-    found.users.create("Newcomer")
+    make_user(found, "Newcomer")
     assert titles(found, "newcomer") == ["user:Newcomer"]
     (found.context.data_folder.path / "Zoe" / "by hand").mkdir()
     assert titles(found, "by hand") == []  # outside the app: until refresh
@@ -264,7 +267,7 @@ def test_a_changed_data_folder_is_searched_instead(found: Set, tmp_path: Path) -
     assert act(found.settings, "setDataFolder", path=str(tmp_path / "other"))["ok"]
     assert titles(found, "anna") == ["command:Anna help"]
     assert titles(found, "") == []
-    folder = found.users.create("Fresh")
+    folder = make_user(found, "Fresh")
     assert titles(found, "fre") == ["user:Fresh"] and folder
 
 
@@ -314,7 +317,7 @@ def test_the_search_is_fast_on_a_large_folder(bridges: Set) -> None:
 def test_letters_that_do_not_decompose_are_folded(
     bridges: Set, name: str, query: str
 ) -> None:
-    bridges.users.create(name)
+    make_user(bridges, name)
     assert [r["title"] for r in bridges.finder.find(query)] == [name]
 
 

@@ -13,7 +13,7 @@ from tests.conftest import ShownApp
 from tests.harness.items import Handle, walk
 from tests.screens.test_moving_around import HEADERS, alice, go_to, inside
 from tests.screens.test_screens import context, populate
-from tests.bridges_support import act
+from tests.bridges_support import act, create_project, make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -87,10 +87,10 @@ def test_long_crumbs_elide_at_the_smallest_window_and_keep_their_prefix(
     user, project = "U" * 20 + " Rossi " + "V" * 33, "G" * 25 + " " + "H" * 34
     populate(tmp_path / "data")
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
-    folder = app.bridges.users.create(user)
+    folder = make_user(app.bridges, user)
     assert folder != "" and app.bridges.shell.chooseUser(folder)
     app.wait_until(lambda: app.bridges.shell.user == user, "the user")
-    assert app.bridges.projects.create(project) != ""
+    assert create_project(app.bridges, project) != ""
     act(app.bridges.language, "setLanguage", code=language)
     app.wait_until(
         lambda: app.bridges.language.snapshot["language"] == language, "the language"
@@ -139,9 +139,9 @@ def test_an_elided_crumb_says_its_whole_text_on_hover(
     user = "U" * 20 + " Rossi " + "V" * 33
     populate(tmp_path / "data")
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
-    folder = app.bridges.users.create(user)
+    folder = make_user(app.bridges, user)
     assert folder != "" and app.bridges.shell.chooseUser(folder)
-    assert app.bridges.projects.create("Short") != ""
+    assert create_project(app.bridges, "Short") != ""
     assert app.bridges.shell.chooseProject("Short")
     app.bridges.shell.setSection("bench")  # a project opens on its overview
     app.window.resize(960, 600)

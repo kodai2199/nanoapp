@@ -12,6 +12,7 @@ import pytest
 from nanoapp_core.record import RUN_FILE
 from nanoapp_core.store import Store
 from tests.bridges_support import Set, act, until
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -51,7 +52,7 @@ def speak(bridges: Set, code: str) -> None:
 
 
 def test_an_analysis_title_does_not_repeat_what_its_name_says(bridges: Set) -> None:
-    assert bridges.shell.chooseUser(bridges.users.create("u"))
+    assert bridges.shell.chooseUser(make_user(bridges, "u"))
     made = {"kind": "analysis", "name": DECLARED}
     write(
         bridges,
@@ -77,7 +78,7 @@ def test_an_analysis_title_does_not_repeat_what_its_name_says(bridges: Set) -> N
 
 
 def test_a_run_title_says_the_sample_once_when_it_is_the_name(bridges: Set) -> None:
-    assert bridges.shell.chooseUser(bridges.users.create("u"))
+    assert bridges.shell.chooseUser(make_user(bridges, "u"))
     made = {"kind": "experiment", "name": "Transfer curve"}
     write(bridges, "r", name="S12", sample="S12", made_by=made)
     write(bridges, "q", name="Run 2", sample="S12", made_by=made)
@@ -90,7 +91,7 @@ def test_a_run_title_says_the_sample_once_when_it_is_the_name(bridges: Set) -> N
 def test_the_finder_finds_an_analysis_by_its_name_in_either_language(
     bridges: Set,
 ) -> None:
-    assert bridges.shell.chooseUser(bridges.users.create("u"))
+    assert bridges.shell.chooseUser(make_user(bridges, "u"))
     write(
         bridges,
         "many",

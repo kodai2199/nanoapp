@@ -74,6 +74,30 @@ def act(bridge: Any, name: str, /, **args: Any) -> dict[str, Any]:
     return bridge.act(name, args)
 
 
+def make_user(bridges: Set, name: str) -> str:
+    """Make a user through the bridge as QML does; its folder, ``""`` when refused."""
+    event = act(bridges.users, "create", name=name)
+    return event["detail"]["folder"] if event["ok"] else ""
+
+
+def create_project(bridges: Set, name: str) -> str:
+    """Make a project through the bridge as QML does; its path, ``""`` when refused."""
+    event = act(bridges.projects, "create", name=name)
+    return event["detail"]["path"] if event["ok"] else ""
+
+
+def rename_project(bridges: Set, path: str, new_name: str) -> str:
+    """Rename a project through the bridge as QML does; its new path, ``""`` when refused."""
+    event = act(bridges.projects, "rename", path=path, newName=new_name)
+    return event["detail"]["to"] if event["ok"] else ""
+
+
+def runs_in(bridge: Any, **where: str) -> int:
+    """The runs ``Users`` or ``Projects`` counts for the one place ``where`` names; 0 when refused."""
+    event = act(bridge, "runCount", **where)
+    return event["detail"]["runs"] if event["ok"] else 0
+
+
 def watch(bridge: Any, field: str) -> list[Any]:
     """The values ``field`` of the bridge's snapshot takes from now on, each when it changes."""
     seen: list[Any] = []
@@ -256,7 +280,7 @@ def enter_project(bridges: Set, name: str = "g") -> str:
     """Work as a (new) user in project `name`; the Bench bridge starts opening."""
     if not bridges.shell.user:
         known = bridges.context.data_folder.users()
-        folder = known[0].folder.name if known else bridges.users.create("u")
+        folder = known[0].folder.name if known else make_user(bridges, "u")
         assert bridges.shell.chooseUser(folder)
     path = make_project(bridges, name)
     assert bridges.shell.chooseProject(path)

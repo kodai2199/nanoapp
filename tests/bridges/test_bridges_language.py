@@ -11,6 +11,7 @@ from nanoapp_core.datafolder import DataFolder
 from PySide6.QtCore import QCoreApplication
 
 from tests.bridges_support import act, collect
+from tests.bridges_support import make_user
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -170,7 +171,7 @@ def test_with_a_user_the_choice_is_saved_in_the_settings_and_restored(
     compile_qm(tmp_path / "i18n", "it", "Ciao")
     one = make_set(i18n=tmp_path / "i18n")
     for name in ("a", "b"):
-        one.users.create(name)
+        make_user(one, name)
     one.shell.chooseUser("a")
     assert one.language.snapshot["language"] == "en"
     assert act(one.language, "setLanguage", code="it")["ok"]
@@ -181,7 +182,7 @@ def test_with_a_user_the_choice_is_saved_in_the_settings_and_restored(
     assert one.language.snapshot["language"] == "en" and hello() == "Hello"
     one.shell.chooseUser("a")
     assert one.language.snapshot["language"] == "it" and hello() == "Ciao"
-    assert one.users.users[0]["language"] == "it"
+    assert one.users.snapshot["users"][0]["language"] == "it"
 
 
 def test_a_settings_language_that_is_not_available_falls_back_to_english(
@@ -189,10 +190,10 @@ def test_a_settings_language_that_is_not_available_falls_back_to_english(
 ) -> None:
     compile_qm(tmp_path / "i18n", "it", "Ciao")
     one = make_set(i18n=tmp_path / "i18n")
-    one.users.create("a")
+    make_user(one, "a")
     one.shell.chooseUser("a")
     act(one.language, "setLanguage", code="it")
-    one.users.create("b")
+    make_user(one, "b")
     ws = DataFolder(one.context.data_folder.path)
     ws.save_settings(
         ws.user("b"), ws.user("b").settings.__class__(name="b", language="de")
@@ -206,7 +207,7 @@ def test_a_failed_settings_save_changes_nothing(make_set, tmp_path: Path) -> Non
 
     compile_qm(tmp_path / "i18n", "it", "Ciao")
     one = make_set(i18n=tmp_path / "i18n")
-    folder = one.users.create("a")
+    folder = make_user(one, "a")
     one.shell.chooseUser(folder)
     shutil.rmtree(one.context.data_folder.path / folder)
     failures = collect(one.language)
@@ -240,7 +241,7 @@ def install(tmp_path: Path, *codes: str) -> Path:
 
 def user_with(one, **fields: str) -> None:
     """A user "a" holding ``fields`` in settings, chosen."""
-    folder = one.users.create("a")
+    folder = make_user(one, "a")
     ws = DataFolder(one.context.data_folder.path)
     user = ws.user(folder)
     ws.save_settings(user, replace(user.settings, **fields))
@@ -290,7 +291,7 @@ def test_choosing_a_language_puts_it_on_the_pair_and_english_keeps_it(
 def test_the_pair_is_kept_for_each_user(make_set, tmp_path: Path) -> None:
     one = make_set(i18n=install(tmp_path, "it", "de", "fr"))
     for name in ("a", "b"):
-        one.users.create(name)
+        make_user(one, name)
     one.shell.chooseUser("a")
     assert act(one.language, "setLanguage", code="fr")["ok"]
     assert act(one.language, "setLanguage", code="en")["ok"]
@@ -312,7 +313,7 @@ def test_the_pair_is_kept_for_each_user(make_set, tmp_path: Path) -> None:
 
 def test_leaving_a_language_for_english_remembers_it(make_set, tmp_path: Path) -> None:
     one = make_set(i18n=install(tmp_path, "it", "fr"))
-    one.users.create("a")
+    make_user(one, "a")
     one.shell.chooseUser("a")
     ws = DataFolder(one.context.data_folder.path)
     user = ws.user("a")

@@ -12,8 +12,8 @@ from nanoapp_sdk.problem import Problem
 from tests.harness.page import open_run, PageScreen
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_queue import core_says
-
 from tests.bridges_support import act
+
 
 pytest_plugins = (
     "tests.bridges_support",

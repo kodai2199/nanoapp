@@ -24,8 +24,8 @@ from tests.screens.test_screens import (
     populate,
     rows,
 )
-
 from tests.bridges_support import act
+
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -281,7 +281,7 @@ def test_a_slash_in_the_new_project_dialog_is_refused_with_a_sentence(
     text = field.property("errorText")
     assert "slash" in text and "Inside" not in text
     assert open_state(app, "newProjectDialog")
-    assert sorted(g["path"] for g in app.bridges.projects.projects) == [
+    assert sorted(g["path"] for g in app.bridges.projects.snapshot["projects"]) == [
         "Curves",
         "Device A",
         "Noise",

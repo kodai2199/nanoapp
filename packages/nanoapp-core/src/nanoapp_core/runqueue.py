@@ -26,18 +26,17 @@ from nanoapp_core.actor import Actor, Effectors, LaneEffectors
 from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request, RunControl
-from nanoapp_core.runstate import (
-    Ended,
+from nanoapp_core.queuestate import (
     EntryOutcome,
     Item,
     KeepAwake,
-    Machine,
     Next,
     QAdd,
     QAddHold,
     QAddMany,
     QClear,
     QClose,
+    QEnded,
     QFreed,
     QHoldAfter,
     QMove,
@@ -47,8 +46,11 @@ from nanoapp_core.runstate import (
     QSettle,
     QStop,
     QTake,
-    Reply,
+    QueueState,
+    holds,
+    transition,
 )
+from nanoapp_core.runstate import Reply
 from nanoapp_sdk.problem import Problem
 
 __all__ = ["QueueEntry", "QueueView", "RunQueue"]
@@ -151,7 +153,13 @@ class RunQueue:
         self._control = control
         self._on_change = on_change
         self._specs: dict[str, tuple[str, tuple[Mapping, ...], tuple[str, ...]]] = {}
-        self._actor = Actor(Machine(), _Awake(keep_awake), "queue")
+        self._actor = Actor(
+            QueueState(),
+            _Awake(keep_awake),
+            "queue",
+            step=transition,
+            holds=holds,
+        )
         self._remove = control.on_ended(self._ended)
         self._remove_free = control.on_free(self._free)
 
@@ -170,7 +178,7 @@ class RunQueue:
 
     def _moved(self, before) -> None:
         """Tell `on_change` when the queue is not what it was."""
-        if self._actor.snapshot().queue != before:
+        if self._actor.snapshot() != before:
             self._changed()
 
     # adding
@@ -367,7 +375,7 @@ class RunQueue:
     def add_hold(self, before: int) -> QueueEntry:
         """A hold point just above the waiting run `before`; the one already
         there when there is one. KeyError when `before` is not a waiting run."""
-        known = {x.id for x in self._actor.snapshot().queue.items}
+        known = {x.id for x in self._actor.snapshot().items}
         item = self._ask(QAddHold(before), key=before)
         if item is None:
             raise KeyError(before)
@@ -380,7 +388,7 @@ class RunQueue:
     def move(self, entry_id: int, by: int) -> None:
         """Move an entry up (-1) or down (+1); clamps at the ends. KeyError when it is
         not waiting (the caller's list is stale)."""
-        before = self._actor.snapshot().queue
+        before = self._actor.snapshot()
         if self._ask(QMove(entry_id, by), key=entry_id) is None:
             raise KeyError(entry_id)
         self._moved(before)
@@ -415,7 +423,7 @@ class RunQueue:
         going run ends "done". After a hold, the same as `proceed`. When the queue is off, a
         hold point at the top goes first (pressing Run is Continue); while it is on,
         a hold at the top is "Hold after this run" and stays."""
-        before = self._actor.snapshot().queue
+        before = self._actor.snapshot()
         self._ask(QRun(settle=False))
         self._moved(before)
         self._feed(self._ask(QSettle()))
@@ -425,7 +433,7 @@ class RunQueue:
         and the control with none going). The queue holds as "stopped", entries kept; an
         entry being checked at the moment is not started. True when it did; False when the
         queue is off or closed (a going run is stopped by the control, not by this)."""
-        before = self._actor.snapshot().queue
+        before = self._actor.snapshot()
         stopped = self._ask(QStop(), closed=False)
         self._moved(before)
         return stopped is True
@@ -434,7 +442,7 @@ class RunQueue:
         """ "Hold after this run": a hold point at the top of the list, so the queue
         holds ("point") once the going run is done; or no longer does. Nothing when
         no run waits."""
-        before = self._actor.snapshot().queue
+        before = self._actor.snapshot()
         self._ask(QHoldAfter(on))
         self._moved(before)
 
@@ -442,7 +450,7 @@ class RunQueue:
         """ "Continue" after a hold: clear it, remove the hold point at the top, and start
         the next entry if nothing is going. The bench is looked at again: not safe holds
         it again."""
-        before = self._actor.snapshot().queue
+        before = self._actor.snapshot()
         self._ask(QProceed(settle=False))
         self._moved(before)
         self._feed(self._ask(QSettle()))
@@ -450,12 +458,12 @@ class RunQueue:
     @property
     def starting(self) -> bool:
         """An entry being checked or started (popped, start not yet answered)."""
-        return self._actor.snapshot().queue.feeding is not None
+        return self._actor.snapshot().feeding is not None
 
     def view(self) -> QueueView:
         """A snapshot; never changed."""
         last = self._control.view().request
-        queue = self._actor.snapshot().queue
+        queue = self._actor.snapshot()
         items = list(queue.items)
         entries = self._entries(items, last, items)
         waiting = sum(1 for item in items if item.kind == "run")
@@ -481,7 +489,7 @@ class RunQueue:
     def _shut(self) -> None:
         """End the actor once the queue is closed and no start is in hand (that start's
         thread ends it when its answer comes)."""
-        queue = self._actor.snapshot().queue
+        queue = self._actor.snapshot()
         if queue.closed and queue.feeding is None:
             self._actor.close(_SHUT_WAIT)
 
@@ -489,14 +497,14 @@ class RunQueue:
 
     def _ended(self, result) -> None:
         """The control's listener: the run is over (a core thread)."""
-        before = self._actor.snapshot().queue
-        gave = self._ask(Ended("", result))
+        before = self._actor.snapshot()
+        gave = self._ask(QEnded(result))
         self._feed(gave, before)
 
     def _free(self) -> None:
         """The control's listener: it lets the run go. A start told "busy" during the
         run's ending listeners has no ending coming: look again."""
-        before = self._actor.snapshot().queue
+        before = self._actor.snapshot()
         gave = self._ask(QFreed())
         self._feed(gave, before)
 
@@ -558,7 +566,7 @@ class RunQueue:
                             )
                         },
                     )
-            queue = self._actor.snapshot().queue
+            queue = self._actor.snapshot()
             if queue.dropped:
                 return "dropped"
             if queue.stop_asked:
@@ -593,7 +601,7 @@ class RunQueue:
         """The entries `items` make, each against the run before it in `waiting` (the first
         against `last`); an item no longer waiting is told against `last`."""
         if waiting is None:
-            waiting = list(self._actor.snapshot().queue.items)
+            waiting = list(self._actor.snapshot().items)
         found = []
         for item in items:
             before = last

@@ -40,7 +40,10 @@ def all_events() -> list[type]:
         cls = todo.pop()
         found.append(cls)
         todo.extend(cls.__subclasses__())
-    return sorted(found, key=lambda cls: cls.__name__)
+    return sorted(
+        (cls for cls in found if cls.__module__ == rs.__name__),  # not the queue's
+        key=lambda cls: cls.__name__,
+    )
 
 
 EVENTS = all_events()
@@ -79,21 +82,6 @@ SAMPLES = {
     rs.ControlBegan: lambda: rs.ControlBegan(rs.Shown(title="x")),
     rs.Annotated: lambda: rs.Annotated({"busy": True}),
     rs.Unshown: lambda: rs.Unshown(),
-    rs.QAdd: lambda: rs.QAdd("exp"),
-    rs.QAddMany: lambda: rs.QAddMany((("exp", None), ("exp", None)), True),
-    rs.QAddHold: lambda: rs.QAddHold(99),
-    rs.QRemove: lambda: rs.QRemove(99),
-    rs.QMove: lambda: rs.QMove(99, 1),
-    rs.QTake: lambda: rs.QTake(99),
-    rs.QClear: lambda: rs.QClear(),
-    rs.QHoldAfter: lambda: rs.QHoldAfter(True),
-    rs.QRun: lambda: rs.QRun(),
-    rs.QProceed: lambda: rs.QProceed(),
-    rs.QStop: lambda: rs.QStop(),
-    rs.QClose: lambda: rs.QClose(),
-    rs.QFreed: lambda: rs.QFreed(),
-    rs.QSettle: lambda: rs.QSettle(),
-    rs.EntryOutcome: lambda: rs.EntryOutcome(99, "started"),
 }
 
 
@@ -174,7 +162,6 @@ def test_every_pair_is_a_row_a_refusal_or_an_ignore(cls, phase):
         assert dataclasses.replace(slot, contended=False) == dataclasses.replace(
             machine.slot, contended=False
         )
-        assert answered.queue == machine.queue
         assert [e for e in effects if not isinstance(e, Reply)] == []
         assert replies and all(isinstance(r.value, Denied) for r in replies)
         assert all(r.value.problem.code and sentence(r.value.problem) for r in replies)
@@ -214,9 +201,6 @@ def pool(rng: random.Random, machine: Machine, serial: int) -> rs.Event:
     slot = machine.slot
     run = slot.run.id if slot.run is not None and rng.random() < 0.9 else "stale"
     nxt = f"w{serial}"
-    ids = [item.id for item in machine.queue.items] or [1]
-    feeding = machine.queue.feeding
-    kinds = ["started", "busy", "dropped", "stopped", "refused", "held"]
     makers = [
         lambda: rs.StartRequested(rng.random() < 0.3, TICKET),
         lambda: rs.Reached(nxt, TICKET),
@@ -258,27 +242,9 @@ def pool(rng: random.Random, machine: Machine, serial: int) -> rs.Event:
         lambda: rs.LoanBack(run),
         lambda: rs.Exported(run),
         lambda: rs.ListenersDone(run),
-        lambda: rs.QAdd("exp", TICKET),
-        lambda: rs.QAddMany((("exp", None), ("exp", None)), rng.random() < 0.5, TICKET),
-        lambda: rs.QFreed(TICKET),
-        lambda: rs.QSettle(TICKET),
-        lambda: rs.QAddHold(rng.choice(ids), TICKET),
-        lambda: rs.QRemove(rng.choice(ids), TICKET),
-        lambda: rs.QMove(rng.choice(ids), rng.choice([-1, 0, 1]), TICKET),
-        lambda: rs.QTake(rng.choice(ids), TICKET),
-        lambda: rs.QClear(),
-        lambda: rs.QHoldAfter(rng.random() < 0.5),
-        lambda: rs.QRun(),
-        lambda: rs.QProceed(),
-        lambda: rs.QStop(TICKET),
-        lambda: rs.EntryOutcome(
-            feeding.id if feeding is not None else 99, rng.choice(kinds), ()
-        ),
     ]
     if rng.random() < 0.004:
         return rs.CloseRequested(rng.random() < 0.5, TICKET)
-    if rng.random() < 0.004:
-        return rs.QClose()
     if (
         rng.random() < 0.6
     ):  # mostly the life of a run, so the walks get past the first phases
@@ -313,7 +279,7 @@ _PHASE_STATE = {
 
 
 def check_machine(machine: Machine) -> None:
-    slot, queue = machine.slot, machine.queue
+    slot = machine.slot
     run = slot.run
     if slot.phase in _PHASE_STATE:
         assert run is not None and run.state is _PHASE_STATE[slot.phase]
@@ -328,13 +294,6 @@ def check_machine(machine: Machine) -> None:
         assert slot.starting
     if slot.phase is not Phase.RELEASING:
         assert not slot.releasing
-    ids = [item.id for item in queue.items]
-    assert len(ids) == len(set(ids)), "an entry twice in the list"
-    if queue.feeding is not None:
-        assert queue.feeding.id not in ids
-    kinds = [item.kind for item in queue.items]
-    assert not any(a == b == "hold" for a, b in zip(kinds, kinds[1:]))
-    assert not kinds or "run" in kinds, "a hold with nothing to hold"
 
 
 @pytest.mark.parametrize("seed", range(300))
@@ -344,7 +303,6 @@ def test_random_walks_keep_the_invariants(seed):
     open_runs: set[str] = set()
     finished: set[str] = set()
     latched: dict[str, bool] = {}
-    fed: dict[int, int] = {}
     for serial in range(80):
         event = pool(rng, machine, serial)
         before = machine
@@ -368,9 +326,6 @@ def test_random_walks_keep_the_invariants(seed):
                 assert slot.phase is Phase.MAKING_SAFE
                 assert effect.run not in finished
                 finished.add(effect.run)
-            if isinstance(effect, rs.StartEntry):
-                assert machine.queue.feeding == effect.item
-                fed[effect.item.id] = fed.get(effect.item.id, 0) + 1
         if slot.phase in (Phase.IDLE, Phase.RELEASING):
             # the ending is over (a run closed without a final change is a broken ending, and
             # leaves the slot too): the run is no longer open
@@ -435,7 +390,7 @@ def test_any_suffix_of_the_ending_reaches_idle(phase):
         assert got.slot.phase is Phase.IDLE, [type(e).__name__ for e in suffix]
 
 
-def test_a_start_that_is_released_in_order_ends_idle_and_tells_the_queue():
+def test_a_start_that_is_released_in_order_ends_idle_and_says_freed():
     machine = in_phase(Phase.RELEASING)
     assert machine.slot.holds
     machine, effects = apply(

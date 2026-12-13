@@ -87,4 +87,4 @@ def test_a_malformed_analysis_block_makes_the_plugin_unusable(tmp_path):
         f'entries = ["ana:fit"]\n\n{manifest.render([bad])}'
     )
     (plugin,) = plugins.find([tmp_path])
-    assert plugin.problem is not None and "runs columns" in plugin.problem
+    assert plugin.problem is not None and "runs columns" in plugin.problem.facts["detail"]

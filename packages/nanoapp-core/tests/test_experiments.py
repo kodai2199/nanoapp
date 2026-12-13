@@ -214,7 +214,7 @@ def test_offers_list_every_experiment_with_what_the_manifest_says(tmp_path) -> N
     assert one.plots == (["vg", "ids"],)
     assert [p["name"] for p in one.parameters] == [p["name"] for p in PARAMETERS]
     assert one.blockers == () and one.problem is None
-    assert [b.detail[0] for b in two.blockers] == ["a", "b"]
+    assert [b.facts["role"] for b in two.blockers] == ["a", "b"]
 
 
 def test_a_name_and_labels_in_several_languages_pass_through_an_offer(tmp_path) -> None:
@@ -258,7 +258,7 @@ def test_a_plugin_that_cannot_be_read_is_offered_with_its_problem(tmp_path) -> N
     for name in ("unsynced", "broken"):
         offer = by_plugin[name]
         assert offer.problem is not None
-        assert "pyproject.toml" in offer.problem
+        assert any("pyproject.toml" in str(v) for v in offer.problem.facts.values())
         assert offer.blockers == () and offer.roles == () and offer.parameters == ()
         assert offer.folder == (tmp_path / name).resolve()
     assert by_plugin["good"].problem is None
@@ -333,7 +333,7 @@ def test_every_wrong_value_has_a_code_and_a_detail(entry) -> None:
     assert wrong == {
         "vds": Problem("above-max", {"max": 1.0, "unit": "V"}),
         "n": Problem("below-min", {"min": 1, "unit": ""}),
-        "mode": Problem("not-a-choice", {"choices": ("a", "b")}),
+        "mode": Problem("not-a-choice", {"choices": ["a", "b"]}),
         "fast": Problem("wrong-type", {"type": "bool"}),
         "label": Problem("wrong-type", {"type": "str"}),
     }

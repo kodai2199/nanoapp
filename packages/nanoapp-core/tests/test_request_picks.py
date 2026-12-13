@@ -330,23 +330,22 @@ def test_the_refusal_of_a_start_has_a_code_and_its_facts(rig_for):
     rig = rig_for(gated_bench({SRC[2]}), FOLDERS, env={"offline": False})
     with pytest.raises(Refused) as caught:
         rig.runner.start(SWEEP, {"tau": 0.01}, roles={"sources": (Pick(SRC[2]),)})
-    assert caught.value.code == "no-limits"
-    assert caught.value.detail == ("lockin1:aux3",)
+    assert caught.value.problem == Problem("no-limits", {"role": "lockin1:aux3"})
     assert rig.experiment_pids() == []
 
 
 @pytest.mark.parametrize(
-    "shape, roles, lists, code, detail",
+    "shape, roles, lists, code, facts",
     [
-        ("list", {"x": ("a", "1")}, {}, "wrong-shape", ("x", "list")),
-        ("single", {}, {"x": [("a", "1")]}, "wrong-shape", ("x", "single")),
-        ("list", {}, {"x": [("a", "1")]}, "list-too-short", ("x", 1, 2)),
-        ("list", {}, {"x": [("a", "1")] * 4}, "list-too-long", ("x", 4, 3)),
-        ("single", {}, {}, "missing-role", ("x", "DCSource")),
+        ("list", {"x": ("a", "1")}, {}, "wrong-shape", {"role": "x", "shape": "list"}),
+        ("single", {}, {"x": [("a", "1")]}, "wrong-shape", {"role": "x", "shape": "single"}),
+        ("list", {}, {"x": [("a", "1")]}, "list-too-short", {"role": "x", "have": 1, "min": 2}),
+        ("list", {}, {"x": [("a", "1")] * 4}, "list-too-long", {"role": "x", "have": 4, "max": 3}),
+        ("single", {}, {}, "missing-role", {"role": "x", "kind": "DCSource"}),
     ],
 )
 def test_a_bench_that_does_not_give_the_role_refuses_with_the_blockers_code(
-    shape, roles, lists, code, detail
+    shape, roles, lists, code, facts
 ):
     from types import SimpleNamespace
 
@@ -356,7 +355,7 @@ def test_a_bench_that_does_not_give_the_role_refuses_with_the_blockers_code(
     bench_ = SimpleNamespace(roles=roles, lists=lists)
     with pytest.raises(Refused) as caught:
         _bench_targets(item, bench_)
-    assert caught.value == (code, detail)
+    assert caught.value.problem == Problem(code, facts)
 
 
 def test_the_experiments_own_refusal_is_quoted_without_the_sdks_prefix():
@@ -367,7 +366,7 @@ def test_the_experiments_own_refusal_is_quoted_without_the_sdks_prefix():
         "ParameterError", "the form has problems: vg: too high; vd: negative"
     )
     wrapped = _wrapped(problems, "sentence")
-    assert wrapped == Problem(
+    assert wrapped.problem == Problem(
         "experiment-refused", {"said": "vg: too high; vd: negative"}
     )
     assert str(wrapped) == "sentence"

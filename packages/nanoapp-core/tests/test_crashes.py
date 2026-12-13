@@ -298,7 +298,8 @@ def test_a_role_the_driver_does_not_play_is_refused_before_anything_starts(
     with pytest.raises(Refused) as caught:
         rig.runner.start(exp("needs_stage"))
     assert "stage" in str(caught.value) and "Thermometer" in str(caught.value)
-    assert "file-source-meter" in str(caught.value)
+    # the sentence no longer names the driver; the facts say what it plays instead
+    assert caught.value.problem.facts["bound"] == ["SourceMeter", "Raw"]
     assert rig.runner.worker_pids() == []
     assert filemeter.connects(tmp_path / "m") == 0
     assert rig.runner.wait(0.1) is None

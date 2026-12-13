@@ -297,7 +297,7 @@ def _settings(role: RoleSpec, label: str, given: object) -> tuple[dict, list[dic
         _flaw(
             label if name not in names else f"{label}.{name}",
             f"'{label}': {message}",
-            codes.get(name, ("bad-setting",))[0]
+            (codes[name].code if name in codes else "bad-setting")
             if name in names
             else "unknown-setting",
         )

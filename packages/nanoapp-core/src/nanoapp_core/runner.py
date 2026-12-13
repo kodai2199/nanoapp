@@ -1127,13 +1127,13 @@ class Runner:
         warned.add(plugin_name)
         for plugin in self.plugins:
             if plugin.name == plugin_name:
-                for text in plugin.warnings:
+                for problem in plugin.warnings:
                     self._emit(
                         "warning",
                         None,
-                        text=text,
-                        key=getattr(text, "code", None),  # a line the app words itself
-                        args=dict(getattr(text, "facts", {})),
+                        text=sentence(problem),
+                        key=problem.code,  # a line the app words itself
+                        args=dict(problem.facts),
                     )
 
     def _connect_used(self, used: Sequence[str]) -> None:

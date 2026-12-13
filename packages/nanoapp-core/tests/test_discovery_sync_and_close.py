@@ -190,7 +190,7 @@ def test_a_malformed_confirmation_is_a_refusal(answer):
             queue.add(request("fixed"))
     finally:
         queue.close()
-    assert refused.value.problems[""][0] == "confirm-error"
+    assert refused.value.problems[""].code == "confirm-error"
     assert queue.view().entries == ()
 
 
@@ -203,7 +203,7 @@ def test_a_confirmation_with_a_malformed_problem_is_a_refusal():
             queue.add(request("fixed"))
     finally:
         queue.close()
-    assert refused.value.problems[""][0] == "confirm-error"
+    assert refused.value.problems[""].code == "confirm-error"
 
 
 ENTRY = experiment_entry(

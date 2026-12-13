@@ -111,7 +111,7 @@ def test_a_bad_file_name_is_refused(name):
     _, problems = experiments.check_parameters(
         entry(spec), {"f": file_value(name or "x.csv") | {"name": name}}
     )
-    assert problems == {"f": Problem("bad-name", {"name": name})}
+    assert problems == {"f": Problem("bad-file-name", {"name": name})}
 
 
 @pytest.mark.parametrize("name", ["v.csv", "console.csv", "com10.csv", "a b.csv"])

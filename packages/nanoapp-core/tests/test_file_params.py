@@ -42,7 +42,7 @@ def test_the_path_the_bridge_keeps_is_ignored_and_a_missing_sha_is_not_a_change(
 
 def test_the_suffix_must_be_one_the_parameter_names_in_either_case():
     _, problems = experiments.check_parameters(entry(), {"f": value(name="v.txt")})
-    assert problems == {"f": Problem("wrong-suffix", {"suffixes": ".csv"})}
+    assert problems == {"f": Problem("wrong-suffix", {"suffixes": [".csv"]})}
     _, problems = experiments.check_parameters(entry(), {"f": value(name="V.CSV")})
     assert problems == {}
 

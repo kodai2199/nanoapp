@@ -44,8 +44,8 @@ def _why(error: BaseException) -> Problem:
     told = getattr(error, "message", None)
     if told:  # the driver's own words: the app labels them as the plugin's
         return Problem("driver-said", {"detail": told})
-    if isinstance(error, InstrumentLost) and error.reason is not None:
-        return error.reason
+    if isinstance(error, InstrumentLost):
+        return error.reason or Problem("not-connected", {"instrument": error.name})
     return said(error)
 
 

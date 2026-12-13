@@ -38,6 +38,7 @@ from nanoapp_core.export import after_run, export, export_run_list
 from nanoapp_core.instruments import State
 from nanoapp_core.names import folder_name, plain_text, system_folders
 from nanoapp_core.plugins import PluginNotFound, find, resolve
+from nanoapp_core.problems import reason_text, sentence
 from nanoapp_core.record import BenchSnapshot, Inputs, RecordFormatError, read_record
 from nanoapp_core.runcontrol import Guard
 from nanoapp_core.runner import Event, Pick, Runner, SaveTo, _channel_text, _offered
@@ -311,7 +312,7 @@ def _plugins(folders) -> int:
             f"{plugin.name.ljust(width)}  {(plugin.version or '-').ljust(versions)}  "
         )
         if plugin.problem is not None:
-            lines = [f"problem: {_one_line(plugin.problem)}"]
+            lines = [f"problem: {_one_line(sentence(plugin.problem))}"]
         else:
             lines = _entry_lines(plugin)
         # a plugin with several entries goes on: one entry per line, under the first
@@ -319,9 +320,9 @@ def _plugins(folders) -> int:
             prefix = head if number == 0 else " " * len(head)
             print((prefix + text).rstrip())
         for text in plugin.warnings:
-            print(f"warning: {_one_line(text)}", file=sys.stderr)
+            print(f"warning: {_one_line(sentence(text))}", file=sys.stderr)
         for text in plugin.notes:
-            print(f"note: {_one_line(text)}")
+            print(f"note: {_one_line(sentence(text))}")
     return 0
 
 
@@ -404,7 +405,7 @@ def _bench(folders, bench, label) -> int:
                 if status.state is State.CONNECTED:
                     rest = status.identity or ""
                 else:
-                    rest = status.reason or ""
+                    rest = reason_text(status.reason or "")
                 rows.append(
                     (
                         name,
@@ -837,7 +838,11 @@ def _start_refused(error: Refused) -> int:
     if isinstance(error, StoppedBeforeStart):
         print("stopped before the run started", file=sys.stderr, flush=True)
         return _EXIT_STOPPED
-    print(f"error: {_one_line(error)}", file=sys.stderr, flush=True)
+    said = "; ".join(
+        f"{item['field'] or 'request'}: {item['message']}" for item in error.problems
+    )
+    text = f"{error}: {said}" if said else str(error)
+    print(f"error: {_one_line(text)}", file=sys.stderr, flush=True)
     result = error.run_result
     if error.not_safe_unknown:
         print("NOT SAFE: the state of the instruments is not known", file=sys.stderr)

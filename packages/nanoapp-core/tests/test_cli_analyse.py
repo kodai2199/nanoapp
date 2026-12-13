@@ -134,7 +134,7 @@ def test_an_analysis_that_does_not_fit_the_runs_says_why(env, project):
     odd = make_run(project, "run-x", [{"x": 1.0}], {"x": "ohm"}, run="x")
     code, _, err = analyse(env, MEAN, odd)
     assert code == 1
-    assert "Mean current needs a column 'vg' in V in every run" in err
+    assert "No run has a column “vg” in V" in err
 
 
 def test_a_folder_that_is_not_a_run_is_refused(env, tmp_path):
@@ -146,7 +146,7 @@ def test_a_bad_map_or_form_value_is_one_plain_error(env, runs):
     code, _, err = analyse(env, MEAN, *runs, "--map", "ids")
     assert code == 1 and "--map needs input=column" in err
     code, _, err = analyse(env, MEAN, *runs, "--map", "zz=vg")
-    assert code == 1 and "no input column 'zz'" in err
+    assert code == 1 and "no input “zz”" in err
     code, _, err = analyse(env, MEAN, *runs, "--set", "scale=-1")
     assert code == 1 and "scale" in err
 

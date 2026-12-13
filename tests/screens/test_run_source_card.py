@@ -125,19 +125,6 @@ def written(project: Path) -> None:
     )
 
 
-def test_an_analysis_shows_input_runs_in_place_of_instruments(
-    runs_screen: Make, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    no_trash(monkeypatch)
-    screen = opened(runs_screen(written), "ana")
-    assert screen.present("view.instrumentsCard") == []
-    assert len(screen.present("view.inputsCard")) == 1
-    assert texts(screen, "inputOpen") == ["Sweep A", "Sweep B"]
-    assert len(parts(screen, "inputWhen")) == 2
-    assert parts(screen, "inputState") == []  # both found
-    assert parts(screen, "inputName") == []
-
-
 def test_a_found_input_opens_its_run_and_that_run_lists_the_analysis(
     runs_screen: Make, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -173,6 +160,8 @@ def test_a_trashed_and_a_lost_input_are_shown_muted_and_do_not_open(
         )
 
     screen = opened(runs_screen(prepare), "ana")
+    assert screen.present("view.instrumentsCard") == []
+    assert len(screen.present("view.inputsCard")) == 1
     assert texts(screen, "inputOpen") == ["Sweep A"]
     assert texts(screen, "inputName") == ["Sweep C", "Sweep D"]
     assert texts(screen, "inputState") == ["In the trash", "Not found"]

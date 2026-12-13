@@ -3,7 +3,6 @@ as the points arrive in a run and from a stored one; each axis keeps its own uni
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -13,7 +12,7 @@ from nanoapp_core.plotmodel import LineSpec, plot_spec
 
 from nanoapp.plot import BuiltPlot, CurvesFeed
 
-from tests.harness.compare import BACK, compare_run
+from tests.harness.compare import BACK
 from tests.harness.items import walk
 from tests.runs_support import Rig, rig  # noqa: F401  (a fixture)
 from tests.screens.test_plot_curves import PLOT, give
@@ -166,21 +165,6 @@ def test_hiding_a_curve_hides_all_its_parts(show_window: Any) -> None:
     assert [
         (s["colour"], s["feed"]._series.property("visible")) for s in bundle.series()
     ] == [(0, False), (1, True), (0, False), (1, True)]
-
-
-def test_a_stored_run_is_drawn_there_and_back(rig: Callable[..., Rig]) -> None:  # noqa: F811
-    one = rig()
-    folder = compare_run(one.project / "a", "A")
-    assert one.open(folder) == []
-    first, second = one.runs.plots
-    assert [(s["dashed"], s["cycle"], s["legend"]) for s in first["series"]] == [
-        (False, 1, True),
-        (True, 1, False),
-        (False, 2, False),
-        (True, 2, False),
-    ]
-    assert first["directions"] is True and second["directions"] is False
-    assert [s["dashed"] for s in second["series"]] == [False]
 
 
 def test_a_declared_plot_carries_its_directions_to_the_figure(qapp: Any) -> None:

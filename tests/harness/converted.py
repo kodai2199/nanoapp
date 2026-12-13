@@ -30,7 +30,6 @@ ANALYSE = [
 COMPARE = [
     "test_compare_view.py",
     "test_compare_problems_app.py",
-    "test_compare_language.py",
 ]
 # The experiment page (part 1 of wave L3b converted these; part 2 takes the rest)
 PAGE = [

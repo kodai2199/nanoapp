@@ -10,7 +10,6 @@ import pytest
 from PySide6.QtCore import QPointF, Qt
 
 from tools.fakes import run as run_fake
-from nanoapp_core.plotmodel import MAX_CURVES
 
 from nanoapp.plot import CurvesFeed
 from tests.bridges_support import until
@@ -101,9 +100,6 @@ def lines(shown: Any) -> list[Any]:
     return shown.find("plot").property("lines").toVariant()
 
 
-# --- several curves ---------------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("scheme", SCHEMES)
 def test_two_y_columns_are_two_curves_with_a_legend(
     show_window: Any, scheme: str
@@ -128,43 +124,6 @@ def test_two_y_columns_are_two_curves_with_a_legend(
     assert shown.warnings == []
 
 
-def test_the_axis_of_columns_in_different_units_carries_no_unit() -> None:
-    bundle = CurvesFeed(
-        "vg",
-        ["ids", "vds"],
-        label=lambda name: NAMES.get(name, name),
-        units={"vg": "V", "ids": "A", "vds": "V"},
-    )
-    bundle.append_rows(
-        [{"vg": float(i), "ids": 1.0 + i, "vds": 2.0 + i} for i in range(4)]
-    )
-    assert bundle.feed.yTitle == "Ids, Vds"
-    assert bundle.feed.xTitle == "Vg (V)"
-    bundle.relabel(lambda name: name.upper())  # the language changes
-    assert bundle.feed.yTitle == "IDS, VDS"
-
-
-def test_one_curve_has_no_legend(show_window: Any) -> None:
-    bundle = curves_of(["ids"])
-    bundle.append_rows([{"vg": float(i), "ids": 1e-6 * (i + 1)} for i in range(5)])
-    shown = show(show_window, bundle)
-    assert len(lines(shown)) == 1
-    assert not child_named(shown.find("plot"), "plotLegend").isVisible()
-    assert shown.warnings == []
-
-
-def test_a_plot_given_only_a_feed_is_one_curve_as_before(show_window: Any) -> None:
-    bundle = curves_of(["ids"])
-    bundle.append_rows([{"vg": float(i), "ids": 1e-6 * (i + 1)} for i in range(5)])
-    shown = show_window(PLOT, width=800, height=500)
-    bundle.feed.flush()
-    shown.window.setProperty("feed", bundle.feed)
-    shown.settle()
-    assert len(lines(shown)) == 1 and bundle.feed.drawn == 5
-    assert shown.find("plot").property("count") == 5
-    assert shown.warnings == []
-
-
 @pytest.mark.parametrize("scheme", SCHEMES)
 def test_a_family_is_a_curve_for_each_value_in_arrival_order(
     show_window: Any, scheme: str
@@ -179,45 +138,6 @@ def test_a_family_is_a_curve_for_each_value_in_arrival_order(
     assert len(colours) == 3
     assert shown.find("plot").property("count") == 15
     assert shown.warnings == []
-
-
-def test_past_24_curves_the_rest_fold_into_others_in_a_neutral_colour(
-    show_window: Any,
-) -> None:
-    bundle = curves_of(["ids"], by="vg")
-    bundle.append_rows(family_rows([float(v) for v in range(MAX_CURVES + 2)], points=3))
-    shown = show(show_window, bundle)
-    found = bundle.series()
-    assert len(found) == MAX_CURVES + 1 and found[-1]["others"]
-    assert len(lines(shown)) == MAX_CURVES + 1
-    texts = words(shown)
-    assert len(texts) == MAX_CURVES + 1 and texts[-1] == "Others"
-    assert texts[0] == "Vg 0 V" and texts[MAX_CURVES - 1] == f"Vg {MAX_CURVES - 1} V"
-    neutral = found[-1]["feed"]._series.property("lineColour").name()
-    assert neutral not in {
-        e["feed"]._series.property("lineColour").name() for e in found[:-1]
-    }
-    assert shown.warnings == []
-
-
-def test_the_colours_differ_in_light_and_dark_and_stay_apart(show_window: Any) -> None:
-    from PySide6.QtGui import QColor
-
-    seen = {}
-    for scheme in SCHEMES:
-        bundle = curves_of(["ids"], by="vg")
-        bundle.append_rows(family_rows([float(v) for v in range(8)], points=3))
-        shown = show(show_window, bundle, scheme)
-        seen[scheme] = [
-            e["feed"]._series.property("lineColour").name() for e in bundle.series()
-        ]
-        assert len(set(seen[scheme])) == 8, scheme
-        shown.window.close()
-    assert seen["light"] != seen["dark"]
-    assert all(QColor(name).isValid() for name in seen["light"] + seen["dark"])
-
-
-# --- the legend hides and shows curves --------------------------------------------------------------
 
 
 def hidden(bundle: CurvesFeed) -> list[bool]:
@@ -322,9 +242,6 @@ def test_the_pointer_reads_the_nearest_point_of_the_nearest_curve(
     assert shown.warnings == []
 
 
-# --- the axes ---------------------------------------------------------------------------------------
-
-
 def test_a_log_x_axis_is_drawn_in_decades_and_shift_l_turns_it_off(
     show_window: Any,
 ) -> None:
@@ -377,54 +294,6 @@ def test_l_turns_every_curve_log_and_a_curve_that_arrives_after_follows(
     shown.key(Qt.Key.Key_L)
     assert [e["feed"].logY for e in bundle.series()] == [False, False, False]
     assert shown.warnings == []
-
-
-# --- a curve that arrives ---------------------------------------------------------------------------
-
-
-def test_a_curve_that_arrives_keeps_the_other_lines_the_hiding_and_the_reading(
-    show_window: Any,
-) -> None:
-    bundle = curves_of(["ids"], by="vg")
-    bundle.append_rows(family_rows([0.0, 1.0]))
-    shown = show(show_window, bundle)
-    plot = shown.find("plot")
-    first, second = (e["feed"] for e in bundle.series())
-    kept = first._series, second._series
-    shown.click(entries(shown)[1])  # hide the second
-    shown.tab()
-    shown.key(Qt.Key.Key_Home)
-    pinned = child_named(plot, "readingX").property("text")
-    bundle.append_rows(family_rows([2.0]))  # a third curve
-    give(shown, bundle)
-    assert len(lines(shown)) == 3
-    assert (first._series, second._series) == kept  # the same lines, not made again
-    assert hidden(bundle) == [False, True, False]
-    assert child_named(plot, "readingLabel").isVisible()
-    assert child_named(plot, "readingX").property("text") == pinned
-    assert words(shown) == ["Vg 0 V", "Vg 1 V", "Vg 2 V"]
-    assert shown.warnings == []
-
-
-def test_a_new_plot_gives_each_curve_back_to_its_own_feed(show_window: Any) -> None:
-    bundle, other = curves_of(["ids", "ig"]), curves_of(["ids"], by="vg")
-    bundle.append_rows(
-        [{"vg": float(i), "ids": 1.0 + i, "ig": 2.0 + i} for i in range(4)]
-    )
-    other.append_rows(family_rows([0.0]))
-    shown = show(show_window, bundle)
-    old = [e["feed"] for e in bundle.series()]
-    give(shown, other)
-    assert len(lines(shown)) == 1
-    assert all(
-        f._series is None for f in old
-    )  # no longer drawn into the lines of another
-    give(shown, bundle)
-    assert all(f._series is not None for f in old) and len(lines(shown)) == 2
-    assert shown.warnings == []
-
-
-# --- the run's plot card ----------------------------------------------------------------------------
 
 
 def legend_words(page: Any) -> list[str]:

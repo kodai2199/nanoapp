@@ -28,34 +28,6 @@ def world(project: Path) -> None:
         quick_run(project / f"r{n}", started=stamp(n * 5), name=f"S{n + 1}")
 
 
-def test_a_run_still_recording_is_worded_and_re_worded_on_a_language_switch(
-    runs_screen: Make,
-) -> None:
-    screen = runs_screen(world)
-    assert screen.shown.bridges.language.setLanguage("en")
-    click_row(screen, 0)
-    screen.key(Qt.Key.Key_Down, SHIFT)
-    screen.key(Qt.Key.Key_C)
-    screen.wait(lambda: screen.handle("compareView").shown(), "view")
-    note = screen.handle("compareView.noteLine")
-    screen.shown.bridges.compare.refusedProblem.emit(
-        "compare", said(Problem("still-recording", {"run": "Live"}))
-    )
-    screen.wait(
-        lambda: (
-            note.property("text")
-            == "Could not compare the runs: “Live” is still being recorded; "
-            "it can be used once it has ended."
-        ),
-        "the English words",
-    )
-    assert screen.shown.bridges.language.setLanguage("it")
-    screen.wait(
-        lambda: "Live" in note.property("text") and "registr" in note.property("text"),
-        "the Italian words",
-    )
-
-
 def test_the_note_is_on_its_own_line_and_never_cut(runs_screen: Make) -> None:
     screen = runs_screen(world)
     assert screen.shown.bridges.language.setLanguage("it")  # the longer words

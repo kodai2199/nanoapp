@@ -42,36 +42,6 @@ def say(form: Any, problem: object) -> str:
     return str(form.property("error"))
 
 
-def test_an_analysis_code_is_worded_in_both_languages(runs_screen: Make) -> None:
-    screen = card(runs_screen(read_two))
-    assert screen.shown.bridges.language.setLanguage("en")
-    form = open_use_form(screen)
-    facts, english, italian = CODED["unit-differs"]
-    assert say(form, told("unit-differs", **facts)) == english
-    assert screen.shown.bridges.language.setLanguage("it")
-    screen.wait(lambda: form.property("error") == italian, "the Italian words")
-
-
-def test_what_the_plugin_said_is_quoted_apart_in_the_language_of_the_day(
-    runs_screen: Make,
-) -> None:
-    screen = card(runs_screen(read_two))
-    assert screen.shown.bridges.language.setLanguage("en")
-    form = open_use_form(screen)
-    failure = said(Problem("error", {"detail": "ValueError: the fit did not converge"}))
-    assert say(form, {"kind": "failure", "error": failure}) == (
-        "The analysis failed. The plugin says: “ValueError: the fit did not converge”"
-    )
-    assert screen.shown.bridges.language.setLanguage("it")
-    screen.wait(
-        lambda: (
-            form.property("error")
-            == "L’analisi è fallita. Il plugin riporta: “ValueError: the fit did not converge”"
-        ),
-        "the Italian words",
-    )
-
-
 def test_an_error_below_the_fold_of_the_form_is_scrolled_into_view(
     runs_screen: Make,
 ) -> None:

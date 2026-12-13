@@ -21,6 +21,22 @@ from nanoapp_sdk._text import plain
 from nanoapp_sdk.declare.experiment import DeclaredExperiment
 from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.spec import ExperimentSpec, RoleSpec
+from nanoapp_sdk.wire import (
+    Call,
+    Connect,
+    Disconnect,
+    Discover,
+    Identify,
+    RunBegin,
+    RunEnd,
+    RunLog,
+    RunPause,
+    RunPaused,
+    RunReadings,
+    RunResume,
+    RunStop,
+    Safe,
+)
 from nanoapp_sdk.transport.supervision import (
     Busy,
     Closing,
@@ -30,7 +46,6 @@ from nanoapp_sdk.transport.supervision import (
     _Alive,
     _Beat,
     _exit,
-    _need,
     _Watcher,
     _Worker,
 )
@@ -43,12 +58,12 @@ _LAST_RESORT = 30  # seconds after which the end of input leaves whatever is stu
 class _LogSink:
     """What ``link.log`` writes to: a ``run.log`` notice."""
 
-    def __init__(self, notify, run):
-        self._notify = notify
+    def __init__(self, send, run):
+        self._send = send
         self._run = run
 
     def log(self, text) -> None:
-        self._notify("run.log", run=self._run, text=text)
+        self._send(RunLog(run=self._run, text=text))
 
 
 class _Readings:
@@ -72,13 +87,13 @@ class _Readings:
 
     def __init__(
         self,
-        notify,
+        send,
         run,
         clock=time.monotonic,
         every=READINGS_EVERY,
         timer=threading.Timer,
     ):
-        self._notify = notify
+        self._to_core = send
         self._run = run
         self._clock = clock
         self._every = every
@@ -200,7 +215,7 @@ class _Readings:
                         if not self._outbox:
                             break
                         readings = self._outbox.popleft()
-                    self._notify("run.readings", run=self._run, readings=readings)
+                    self._to_core(RunReadings(run=self._run, readings=readings))
             finally:
                 self._send_lock.release()
             with self._lock:
@@ -258,21 +273,21 @@ class _DriverWorker(_Worker):
         self._last: _DriverRun | None = None
         self._handlers.update(
             {
-                "connect": self._connect,
-                "identify": self._identify,
-                "discover": self._discover,
-                "disconnect": self._disconnect,
-                "run.begin": self._begin,
-                "call": self._call,
-                "safe": self._safe,
-                "run.end": self._end,
+                Connect: self._connect,
+                Identify: self._identify,
+                Discover: self._discover,
+                Disconnect: self._disconnect,
+                RunBegin: self._begin,
+                Call: self._call,
+                Safe: self._safe,
+                RunEnd: self._end,
             }
         )
         self._notices.update(
             {
-                "run.stop": lambda p: self._control_of(p, "request_stop"),
-                "run.pause": lambda p: self._control_of(p, "request_pause"),
-                "run.resume": lambda p: self._control_of(p, "request_resume"),
+                RunStop: lambda m: self._control_of(m, "request_stop"),
+                RunPause: lambda m: self._control_of(m, "request_pause"),
+                RunResume: lambda m: self._control_of(m, "request_resume"),
             }
         )
 
@@ -288,22 +303,22 @@ class _DriverWorker(_Worker):
     def _identity(self):
         return self._driver.identify() if self._has("identify") else None
 
-    def _connect(self, params):
-        address = _need(params, "address")
+    def _connect(self, message):
+        address = message.address
         with self._busy:
             self._guard()
             self._driver.connect(address)
             self._connected = True
             return {"identity": self._identity()}
 
-    def _identify(self, params):
+    def _identify(self, message):
         with self._busy:
             self._guard()
             if not self._connected:
                 raise NotConnected("the driver is not connected; connect first")
             return {"identity": self._identity()}
 
-    def _discover(self, params):
+    def _discover(self, message):
         with self._busy:
             self._guard()
             if self._active is not None:
@@ -315,7 +330,7 @@ class _DriverWorker(_Worker):
                 )
             return {"found": _found(self._driver.discover())}
 
-    def _disconnect(self, params):
+    def _disconnect(self, message):
         with self._busy:
             self._guard()
             if self._has("disconnect"):
@@ -338,11 +353,9 @@ class _DriverWorker(_Worker):
 
     # -- a run -----------------------------------------------------------------------
 
-    def _bindings(self, params) -> list:
+    def _bindings(self, message) -> list:
         """The ``Binding`` of each entry, checked as ``_engine.bind`` checks them."""
-        given = _need(params, "bindings")
-        if not isinstance(given, list):
-            raise ParameterError("'bindings' must be a list")
+        given = message.bindings
         info = type(self._driver).__nanoapp__
         played = list(info.kinds)
         if kinds.Raw not in played and _plays(self._driver, kinds.Raw):
@@ -386,23 +399,23 @@ class _DriverWorker(_Worker):
             f"'{name}': no kind named {kind_name!r}; driver '{plain(info.spec.name)}' plays: {plays}"
         )
 
-    def _begin(self, params):
-        run = _need(params, "run")
+    def _begin(self, message):
+        run = message.run
         with self._busy:
             self._guard()
             if self._active is not None:
                 raise Busy(f"run {self._active.id!r} has not ended; one run at a time")
-            bindings = self._bindings(params)
+            bindings = self._bindings(message)
             control = Control()
-            alive = _Alive(self.notify, run)
+            alive = _Alive(self.send, run)
             watcher = _Watcher(
                 control,
-                lambda paused: self.notify("run.paused", run=run, paused=paused),
+                lambda paused: self.send(RunPaused(run=run, paused=paused)),
                 alive,
             )
-            readings = _Readings(self.notify, run)
+            readings = _Readings(self.send, run)
             active = _DriverRun(run, control, watcher, readings)
-            sink = _LogSink(self.notify, run)
+            sink = _LogSink(self.send, run)
             beat = _Beat(control, alive)
             for binding in bindings:
                 active.links[binding.argument] = (
@@ -414,30 +427,28 @@ class _DriverWorker(_Worker):
                 self._active = active
         return {}
 
-    def _the_run(self, params) -> _DriverRun:
-        run = _need(params, "run")
+    def _the_run(self, message) -> _DriverRun:
+        run = message.run
         active = self._active
         if active is None or active.id != run:
             raise StaleRun(f"run {run!r} is not the active run")
         return active
 
-    def _call(self, params):
+    def _call(self, message):
         with self._busy:
             self._guard()
             if not self._connected:
                 raise NotConnected("the driver is not connected; connect first")
-            active = self._the_run(params)
-            name = _need(params, "name")
+            active = self._the_run(message)
+            name = message.name
             if name not in active.links:
                 raise ParameterError(
                     f"run {active.id!r} has no instrument '{name}'; "
                     f"its instruments are: {', '.join(active.links) or 'none'}"
                 )
             kind, link = active.links[name]
-            method = _need(params, "method")
-            args = params.get("args", [])
-            if not isinstance(args, list):
-                raise ParameterError("'args' must be a list")
+            method = message.method
+            args = message.args
             if method not in kind.methods:
                 raise AttributeError(
                     f"{kind.__name__} has no method '{method}'; "
@@ -445,13 +456,13 @@ class _DriverWorker(_Worker):
                 )
             return {"value": kind.call(link, method, *args)}
 
-    def _safe(self, params):
+    def _safe(self, message):
         with self._busy:
             self._guard()
-            active = self._the_run(params)
+            active = self._the_run(message)
             active.control.disarm()
             results, kept = {}, {}
-            failed = params.get("failed") is True  # a failed run keeps nothing on
+            failed = message.failed  # a failed run keeps nothing on
             for name, (kind, link) in active.links.items():
                 if not self._connected:
                     results[name] = "the driver is not connected"
@@ -471,18 +482,18 @@ class _DriverWorker(_Worker):
             active.readings.flush_quietly()  # the true last state: after the walk, 0 V
             return {"results": results, "kept": kept} if kept else {"results": results}
 
-    def _end(self, params):
+    def _end(self, message):
         with self._busy:
-            active = self._the_run(params)
+            active = self._the_run(message)
             with self._state:
                 self._active, self._last = None, active
             active.watcher.end()
             active.readings.close()  # what waits, if the run was not made safe first
         return {}
 
-    def _control_of(self, params, action) -> None:
+    def _control_of(self, message, action) -> None:
         active = self._active
-        if active is not None and active.id == params.get("run"):
+        if active is not None and active.id == message.run:
             self._act(getattr(active.control, action))
 
     # -- the end of input --------------------------------------------------------------

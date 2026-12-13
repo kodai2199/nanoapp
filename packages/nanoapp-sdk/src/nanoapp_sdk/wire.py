@@ -1,96 +1,35 @@
-"""The wire protocol between the app core and a plugin worker. Standard library only.
+"""The wire protocol between app core and plugin worker. Standard library only.
 
-One JSON object per line (UTF-8), in three shapes: a request ``{"id", "method",
-"params"}``, a reply ``{"id", "result"}`` or ``{"id", "error"}``, and a notice
-``{"method", "params"}`` that is never answered. Private: not part of the plugin API.
+One JSON object per line (UTF-8), in three shapes: request ``{"id", "method",
+"params"}``, reply ``{"id", "result"}`` or ``{"id", "error"}``, and notice
+``{"method", "params"}``, which is never answered. An error reply may carry ``"data"``
+(JSON) beside ``type``, ``message`` and ``where``. Private: not part of the plugin API.
 
-The methods are the keys of ``_handlers`` in ``_worker.py``. The protocol has one version,
-``PROTOCOL``: the worker's ``hello`` says it, and the core refuses a worker that says another
-(the plugin's environment must then be rebuilt with the current SDK).
+Every method is a frozen dataclass below, with what it means and what it answers. The
+protocol has one version, ``PROTOCOL``: the worker's ``hello`` says it and the core
+refuses a worker that says another (its environment must then be rebuilt with the current
+SDK). ``Channel`` frames and matches replies; ``Channel.ask`` and ``send`` take a message.
 
-A driver worker answers ``discover``, its search for instruments, with no parameters:
-``{"found": [{"address", "description"}]}``. A worker that lacks it answers ``UnknownMethod``.
-During a run (between ``run.begin`` and ``run.end``) a driver worker sends the notice
-``run.readings`` as ``{"run": <id>, "readings": [{"kind", "channel", "set", "read",
-"age"}]}``. ``kind`` is the kind class's name, ``channel`` the channel (``None`` for a
-whole-instrument kind), ``set`` is ``{quantity: value}`` for what the kind declares as its
-``setting`` (or ``{}``), ``read`` the same for its ``readings``, and ``age`` the seconds since
-the binding was last set or read, by the worker's clock. The list holds only the bindings that
-changed since the previous notice; at most four notices a second per worker (the latest values
-win), and one last notice after ``safe`` and before ``run.end`` is answered. The worker makes
-no call to the driver for it. In a driver worker ``bind`` items may carry ``"at_end"``, and
-the reply to ``safe`` may carry ``"kept": {binding: {"value", "unit"}}`` beside ``"results"``:
-the channels left as they are (only when something is kept on). ``safe`` may carry
-``"failed": true`` (the run ended failed): then nothing is kept, every channel is brought to zero.
-
-An experiment worker answers, any number of times and with or without a run (before
-``start``, during it or after it, on the request thread): ``form`` with ``{"params": {...},
-"roles": {...}}`` -> ``{"problems": [{"field", "message"}], "layout": {"columns", "plots"} |
-null}``, the author's ``check`` and ``layout`` for these values and picked channels
-(``message`` is text or a language dict); a parameter or a pick that does not fit comes back
-as a problem on its field (``"top"``, ``"gate"``, ``"sources[1].value"``), and an exception of
-the author's own code as ``{"problems": [], "layout": null, "error": {"type", "message",
-"file", "line"}}``. ``confirm`` with the same params -> ``{"lines": [...]}`` (text or language
-dicts), or ``{"lines": [], "error": {...}}`` likewise. ``roles`` is ``{role: null | pick |
-[pick, ...]}``, a pick being ``{"channel": text, "kind": text, "settings": {...}}``. ``start``
-takes the same ``roles`` (a pick may add ``"binding"``, the name the core routes ``kind.call``
-by, ``"role"`` or ``"role[i]"``, and ``"at_end"``, ``"zero"`` or ``"keep"``); an experiment's
-``start`` without ``roles`` is refused. When the experiment has a ``layout``, the worker sends
-one notice before the first point, ``run.layout`` with ``{"run": <id>, "columns": [{"name",
-"unit", "label"?}], "plots": [...]}`` in the manifest's shapes.
-
-An error reply may carry ``"data"`` (JSON) beside ``type``, ``message`` and ``where``. Time
-limits: the author's ``check``, ``layout`` and ``confirm`` run on a thread of their own, one
-at a time, and a ``form`` or ``confirm`` that takes longer than 5 s is answered as the
-plugin's error (``{"type": "Timeout", "message": "check took longer than 5 s", "file",
-"line"}``, the file and line of the author's function), never left hanging. While one is
-still running, a new ``form`` or ``confirm`` is answered at once with the same shape of error
-(``type`` "Busy", "the previous check is still running"), not queued. ``describe``, ``start``
-and ``shutdown`` are answered all the while, and ``shutdown`` ends the process even then.
-``form`` lists every parameter and pick problem (not only the first, each on the field at
-fault, a pick whose ``kind`` is not its role's included); ``check`` runs only when there are
-none, but ``layout`` is still given when it can be computed (``null`` when parameters are at
-fault, or it fails for the problems listed). ``confirm`` answers ``{"lines": [...]}``, or
-``{"lines": [], "problems": [{"field", "message"}]}`` (``form``'s shape) when parameters or
-picks do not fit, or ``{"lines": [], "error": {...}}`` when the author's code fails or
-overruns; a pick's ``"at_end"`` reaches it as ``pick.at_end`` (the pick's own, else the
-role's first at_end value). ``start`` runs ``check`` (and ``layout`` when declared) first, under the
-same limit and before any instrument call; a problem, the author's error or an overrun
-refuses it with an error reply whose ``data`` is ``{"problems": [...]}`` (plus ``"error":
-{...}`` for the author's error), and two bindings with one name are refused with
-``ParameterError``. At the end of input (the core has gone) every binding is made safe,
-``"keep"`` included, since only the core remembers a keep; the worker says so on standard
-error. The final ``run.state`` notice of an experiment worker says how the run ended,
-``"state": "done"|"stopped"|"failed"``, and also carries ``"started": true|false``: whether the experiment function was called (false when the layout was refused
-or raised first), so a core can skip making channels safe for a run that never touched them;
-a ``start`` refused by ``check`` or ``layout`` sends no notice at all.
-
-The ``hello`` of a worker started on an ``@analysis`` says ``"kind": "analysis"``. Its
-``start`` has no ``roles`` and carries ``"inputs"`` in their place, the runs the person
-picked: ``[{"id", "name", "sample", "parameters": {name: value}, "units": {column: SI unit},
-"fields": {name: value}, "columns": {analysis column: [numbers]}}]``, each column in SI units
-and named as the analysis names it (the core maps the run's columns), an optional one left
-out when the run has none. ``"fields"`` (always there, ``{}`` when the analysis has none) holds
-the values of the analysis's ``remember="sample"`` parameters for the run's sample, which
-differ from sample to sample; the top-level ``params`` keep the other settings. The worker
-calls the analysis once per set of runs whose ``fields`` are the same (sets in first-seen
-order), with ``fields`` merged over ``params``; the rows, plots and log of all calls are the
-one result. It refuses a ``start`` (``ParameterError``) whose inputs miss a needed column or
-``fields``, differ in a column's length, or hold a set (all the runs when there is one)
-fewer than ``Runs(min=)`` or more than ``Runs(max=)``; with several sets the message names
-the samples. The
-rest is an experiment's: ``run.points``, ``run.log``, ``run.progress``, ``run.layout``,
-``run.state``, ``run.stop`` and ``form`` (an analysis has no ``confirm``: ``UnknownMethod``).
+Time limits: the author's ``check``, ``layout`` and ``confirm`` run on a thread of their
+own, one at a time; ``describe``, ``start`` and ``shutdown`` are answered all the while,
+and ``shutdown`` ends the process even then. At the end of input (the core has gone) every
+binding is made safe, ``"keep"`` included, since only the core remembers a keep; the
+worker says so on standard error.
 """
 
+import dataclasses
 import json
 import queue
 import threading
 import time
+import typing
 from collections.abc import Callable
-from typing import Any, BinaryIO
+from dataclasses import dataclass, field
+from typing import Any, BinaryIO, ClassVar, Self
 
-PROTOCOL = 6
+from nanoapp_sdk.errors import ParameterError
+
+PROTOCOL = 7
 
 
 class ProtocolError(Exception):
@@ -198,6 +137,383 @@ class _Call:
         self.error: BaseException | None = None
 
 
+# --- the messages -------------------------------------------------------------------
+#
+# One frozen dataclass per kind. ``wire`` is its method name on the wire, ``to_json()`` its
+# ``params`` and ``from_json(params)`` reads them back, or raises ``ParameterError``
+# naming the field. A reply's ``result`` is plain JSON and is described under the
+# request that gets it.
+
+RunId = str | int  # the core makes them text; a test may use a number
+RunId = str | int  # the core makes them text; a test may use a number
+MESSAGES: dict[str, type["Message"]] = {}
+
+_SAY = {
+    list: "a list",
+    dict: "an object",
+    str: "text",
+    bool: "true or false",
+    int: "a whole number",
+}
+
+
+def _fits(value: Any, kind: Any) -> bool:
+    if kind is Any:
+        return True
+    if isinstance(value, bool) and kind is not bool and bool not in _members(kind):
+        return False
+    return isinstance(value, kind)
+
+
+def _members(kind: Any) -> tuple:
+    return typing.get_args(kind) or (kind,)
+
+
+def _said(kind: Any) -> str:
+    first = next((m for m in _members(kind) if m is not type(None)), kind)
+    return _SAY.get(first, "the right kind of value")
+
+
+@dataclass(frozen=True)
+class Message:
+    """What every message does: a ``wire`` name and the fields of its ``params``."""
+
+    wire: ClassVar[str]
+
+    def to_json(self) -> dict:
+        return {
+            each.name: getattr(self, each.name) for each in dataclasses.fields(self)
+        }
+
+    @classmethod
+    def from_json(cls, params: Any) -> Self:
+        if not isinstance(params, dict):
+            raise ParameterError(f"'{cls.wire}' needs its parameters as an object")
+        fields = {each.name: each for each in dataclasses.fields(cls)}
+        for key in params:
+            if key not in fields:
+                raise ParameterError(
+                    f"'{cls.wire}' has no '{key}'; it has: {', '.join(fields) or 'nothing'}"
+                )
+        for name, spec in fields.items():
+            if name not in params:
+                if (
+                    spec.default is dataclasses.MISSING
+                    and spec.default_factory is dataclasses.MISSING
+                ):
+                    raise ParameterError(f"the request needs '{name}'")
+                continue
+            if not _fits(params[name], spec.type):
+                raise ParameterError(
+                    f"'{name}' must be {_said(spec.type)}; got {params[name]!r}"
+                )
+        return cls(**params)
+
+
+def message(wire: str):
+    """Register a message class under its name on the wire."""
+
+    def register(cls):
+        cls.wire = wire
+        MESSAGES[wire] = cls
+        return cls
+
+    return register
+
+
+def parse(method: str, params: Any) -> Message:
+    """The message ``method`` carries; ``LookupError`` when it names no kind."""
+    kind = MESSAGES.get(method)
+    if kind is None:
+        raise LookupError(f"no method {method!r}")
+    return kind.from_json(params)
+
+
+# The worker says what it is; the core refuses a worker whose ``protocol`` is another
+# (its environment must be rebuilt with the current SDK).
+
+
+@message("hello")
+@dataclass(frozen=True)
+class Hello(Message):
+    """Notice, first of all: what the worker is. ``kind`` is "driver", "experiment" or
+    "analysis"; ``entry`` is the ``module:name`` it serves."""
+
+    protocol: int
+    sdk: str
+    kind: str
+    pid: int
+    entry: str
+
+
+# Requests every worker answers, with or without a run, whatever the check threads do.
+
+
+@message("describe")
+@dataclass(frozen=True)
+class Describe(Message):
+    """Request: the worker answers its own manifest block, to compare with the manifest."""
+
+
+@message("shutdown")
+@dataclass(frozen=True)
+class Shutdown(Message):
+    """Request: end the process, even while a check runs. A driver worker makes its
+    bindings safe first. The reply is ``{}``, written before the process ends."""
+
+
+# A driver worker.
+
+
+@message("connect")
+@dataclass(frozen=True)
+class Connect(Message):
+    """Request: open the instrument at ``address``. Reply ``{"identity": text | None}``."""
+
+    address: str
+
+
+@message("disconnect")
+@dataclass(frozen=True)
+class Disconnect(Message):
+    """Request: close the instrument. Reply ``{}``."""
+
+
+@message("identify")
+@dataclass(frozen=True)
+class Identify(Message):
+    """Request: the instrument's identity, or None when the driver has none."""
+
+
+@message("discover")
+@dataclass(frozen=True)
+class Discover(Message):
+    """Request: search for instruments. Reply ``{"found": [{"address", "description"}]}``.
+    A worker whose driver lacks ``discover`` answers ``UnknownMethod``."""
+
+
+@message("run.begin")
+@dataclass(frozen=True)
+class RunBegin(Message):
+    """Request: a run begins, one at a time. ``bindings`` is one item per instrument the
+    run uses, ``{"name", "channel", "kind", "limits", "at_end"?}`` (``at_end`` is
+    ``"zero"`` or ``"keep"``). Reply ``{}``."""
+
+    run: RunId
+    bindings: list
+
+
+@message("call")
+@dataclass(frozen=True)
+class Call(Message):
+    """Request: call ``method`` of the kind on the binding called ``name``. Reply
+    ``{"value": ...}``."""
+
+    run: RunId
+    name: str
+    method: str
+    args: list = field(default_factory=list)
+
+
+@message("safe")
+@dataclass(frozen=True)
+class Safe(Message):
+    """Request: bring every binding of the run to its safe state. Reply
+    ``{"results": {name: None | reason}}`` and, when something was left on,
+    ``"kept": {name: {"value", "unit"}}``. ``failed`` says the run ended failed: then
+    nothing is kept and every channel goes to zero."""
+
+    run: RunId
+    failed: bool = False
+
+
+@message("run.end")
+@dataclass(frozen=True)
+class RunEnd(Message):
+    """Request: the run is over; the driver worker flushes its last readings. Reply ``{}``."""
+
+    run: RunId
+
+
+@message("run.readings")
+@dataclass(frozen=True)
+class RunReadings(Message):
+    """Notice, while a run is on a driver worker: the bindings that changed since the
+    last notice, at most four a second (the latest values win), and one last after
+    ``safe`` and before ``run.end`` is answered. Each item is ``{"kind", "channel",
+    "set", "read", "age"}``: the kind class's name, its channel (None for a
+    whole-instrument kind), ``{quantity: value}`` of its setting and of its readings,
+    and the seconds since the binding was last set or read, by the worker's clock."""
+
+    run: RunId
+    readings: list
+
+
+# An experiment or analysis worker.
+
+
+@message("form")
+@dataclass(frozen=True)
+class Form(Message):
+    """Request, any number of times, with or without a run: the problems of the author's
+    ``check`` and the ``layout`` for these ``params`` and ``roles`` (``{role: null | pick
+    | [pick, ...]}``; a pick is ``{"channel", "kind", "settings"}``). Reply
+    ``{"problems": [{"field", "message"}], "layout": {"columns", "plots"} | null}``:
+    every parameter or pick that does not fit is a problem on its field (``"top"``,
+    ``"gate"``, ``"sources[1].value"``), ``check`` runs only when there are none, and
+    ``layout`` is still given when it can be computed. An error of the author's own code,
+    or an overrun of the 5 s limit (``Timeout``), comes back as ``"error": {"type",
+    "message", "file", "line"}``. While one check runs a new ``form`` or ``confirm``
+    gets the same shape with ``"type": "Busy"``, not queued."""
+
+    params: Any = None
+    roles: Any = None
+
+
+@message("confirm")
+@dataclass(frozen=True)
+class Confirm(Message):
+    """Request: the lines the operator confirms before the run (text or language dicts).
+    Reply ``{"lines": [...]}``; ``{"lines": [], "problems": [...]}`` when the parameters or
+    picks do not fit; ``{"lines": [], "error": {...}}`` when the author's code fails or
+    overruns. A pick's ``at_end`` reaches the author's code as ``pick.at_end``. An
+    analysis has no ``confirm``."""
+
+    params: Any = None
+    roles: Any = None
+
+
+@message("start")
+@dataclass(frozen=True)
+class Start(Message):
+    """Request: start the run; one run to a worker. It runs ``check`` and ``layout`` first,
+    under the same limit and before any instrument call; a problem, the author's error or
+    an overrun refuses it with an error reply whose ``data`` is ``{"problems": [...]}``
+    (and ``"error": {...}``). Reply ``{"started": true}``, written before any notice.
+
+    An experiment takes ``roles``: a pick may add ``"binding"`` (the name the core routes
+    ``kind.call`` by: the role, or ``role[i]``) and ``"at_end"``. An analysis takes
+    ``inputs`` instead: one item per run the person picked, ``{"id", "name", "sample",
+    "parameters", "units": {column: SI unit}, "fields": {name: value}, "columns":
+    {analysis column: [numbers]}}``, each column in SI units under the analysis's own
+    name for it (an optional one the run lacks is left out). ``fields`` holds the
+    ``remember="sample"`` values of the run's sample; the analysis is called once per
+    set of runs whose ``fields`` agree, with ``fields`` merged over ``params``, and the
+    rows, plots and log of all calls make one result."""
+
+    run: RunId
+    params: Any = None
+    roles: Any = None
+    inputs: Any = None
+
+
+@message("kind.call")
+@dataclass(frozen=True)
+class KindCall(Message):
+    """Request from the worker to the core: call ``method`` of the instrument bound to the
+    role ``name``. Reply ``{"value": ...}``."""
+
+    run: RunId
+    name: str
+    method: str
+    args: list = field(default_factory=list)
+
+
+@message("run.stop")
+@dataclass(frozen=True)
+class RunStop(Message):
+    """Notice to every worker of the run: stop at the next step."""
+
+    run: RunId
+
+
+@message("run.pause")
+@dataclass(frozen=True)
+class RunPause(Message):
+    """Notice to every worker of the run: pause at the next checkpoint."""
+
+    run: RunId
+
+
+@message("run.resume")
+@dataclass(frozen=True)
+class RunResume(Message):
+    """Notice to every worker of the run: go on."""
+
+    run: RunId
+
+
+@message("run.points")
+@dataclass(frozen=True)
+class RunPoints(Message):
+    """Notice: a batch of points, each ``{column: value}``."""
+
+    run: RunId
+    points: list
+
+
+@message("run.progress")
+@dataclass(frozen=True)
+class RunProgress(Message):
+    """Notice: ``done`` of ``total`` steps."""
+
+    run: RunId
+    done: Any
+    total: Any
+
+
+@message("run.log")
+@dataclass(frozen=True)
+class RunLog(Message):
+    """Notice: a line for the run's log (from the author, or a driver's ``Raw`` command)."""
+
+    run: RunId
+    text: Any
+
+
+@message("run.layout")
+@dataclass(frozen=True)
+class RunLayout(Message):
+    """Notice, once before the first point: ``columns`` (``{"name", "unit", "label"?}``) and
+    ``plots`` in the manifest's shapes."""
+
+    run: RunId
+    columns: list
+    plots: list
+
+
+@message("run.paused")
+@dataclass(frozen=True)
+class RunPaused(Message):
+    """Notice: the run paused (true) or went on (false)."""
+
+    run: RunId
+    paused: bool
+
+
+@message("run.alive")
+@dataclass(frozen=True)
+class RunAlive(Message):
+    """Notice: a sign of life while the worker waits, at most once a second."""
+
+    run: RunId
+
+
+@message("run.state")
+@dataclass(frozen=True)
+class RunState(Message):
+    """Notice, the last of a run: how it ended, ``state`` "done", "stopped" or "failed",
+    with the author's ``error`` (``{"type", "message", ...}``) when it failed, and
+    ``started``: whether the experiment function was called (false when ``check`` or
+    ``layout`` refused or raised first), so the core can skip making channels safe that
+    the run never touched. A ``start`` refused by ``check`` or ``layout`` sends none."""
+
+    run: RunId
+    state: str
+    error: Any = None
+    started: bool = False
+
+
 class Channel:
     """Requests, replies and notices over a pair of binary streams.
 
@@ -245,6 +561,21 @@ class Channel:
         threading.Thread(
             target=self._serve_loop, name=f"{prefix}server", daemon=True
         ).start()
+
+    def send(self, message: Message) -> None:
+        """Send a message as a notice; raises ChannelClosed if the channel is gone."""
+        self.notify(message.wire, **message.to_json())
+
+    def ask(
+        self,
+        message: Message,
+        timeout: float | None = None,
+        quiet: float | None = None,
+    ) -> Any:
+        """``request`` for a message: the reply's result, or what ``request`` raises."""
+        return self.request(
+            message.wire, timeout=timeout, quiet=quiet, **message.to_json()
+        )
 
     def notify(self, method: str, /, **params: Any) -> None:
         """Send a notice; raises ChannelClosed if the channel is gone."""

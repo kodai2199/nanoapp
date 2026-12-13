@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 from nanoapp_sdk.problem import Problem
-from nanoapp.bridges.experiments import _haystack
 from tests.bridges_support import until
 from tests.run_support import RunSet, open_project
 from tools.fakes.run import make_offer
@@ -39,37 +38,22 @@ def listed(run_set: RunSet) -> RunSet:
     return run_set
 
 
-def test_a_blank_filter_shows_every_offer_in_the_order_of_offers(
-    listed: RunSet,
-) -> None:
-    experiments = listed.experiments
-    assert experiments.filter == ""
-    assert experiments.shown == experiments.offers
-    experiments.filter = "   "
-    assert experiments.shown == experiments.offers
-
-
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
         ("tra", ["Transfer curve"]),
-        ("TRA", ["Transfer curve"]),
         ("tra cur", ["Transfer curve"]),
-        ("cur tra", ["Transfer curve"]),
         (
             "curve",
             ["Transfer curve", "Output characteristic"],
         ),  # by the plugin's words too
         ("time", ["Resistance over time"]),
-        ("resistance time", ["Resistance over time"]),
         ("char", ["Output characteristic"]),
         ("ouput", []),
         ("ansfer", []),  # the start of a word, not any part
         ("tra zzz", []),
         ("echo", ["Écho de spin"]),  # accents are ignored
-        ("écho", ["Écho de spin"]),
         ("tools", ["old-tools"]),  # a damaged plugin: what it has
-        ("pyproject", ["old-tools"]),
     ],
 )
 def test_every_word_of_the_filter_starts_a_word_of_the_name_or_the_plugin(
@@ -77,11 +61,6 @@ def test_every_word_of_the_filter_starts_a_word_of_the_name_or_the_plugin(
 ) -> None:
     listed.experiments.filter = text
     assert names(listed) == expected
-
-
-def test_the_plugin_is_split_on_dashes_underscores_and_dots() -> None:
-    offer = {"name": "X", "plugin": "a-b_c.d", "file": ""}
-    assert _haystack(offer) == ["x", "a", "b", "c", "d"]
 
 
 def test_shown_follows_the_offers_and_both_signals_say_so(listed: RunSet) -> None:

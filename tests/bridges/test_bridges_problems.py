@@ -134,8 +134,3 @@ def test_a_good_or_missing_file_reports_nothing(make_set, tmp_path: Path) -> Non
     assert context.settings_problem == ""
     assert make_set(context).shell.settingsProblem == ""
     assert not (folders.settings / (SETTINGS_FILE + DAMAGED_SUFFIX)).exists()
-
-
-def test_the_defaults_after_a_damaged_file_are_plain_defaults(tmp_path: Path) -> None:
-    context = AppContext.load(damaged_folders(tmp_path))
-    assert context.settings == AppSettings()

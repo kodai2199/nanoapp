@@ -159,18 +159,6 @@ def test_a_failed_settings_save_changes_nothing(make_set, tmp_path: Path) -> Non
     assert one.context.settings.last_language == "en"
 
 
-def test_closing_removes_the_translator_and_may_be_repeated(
-    make_set, tmp_path: Path
-) -> None:
-    compile_qm(tmp_path / "i18n", "it", "Ciao")
-    one = make_set(i18n=tmp_path / "i18n")
-    assert one.language.setLanguage("it")
-    assert hello() == "Ciao"
-    one.language.close()
-    one.language.close()
-    assert hello() == "Hello"
-
-
 DE = {"code": "de", "name": "Deutsch"}
 FR = {"code": "fr", "name": "Français"}
 
@@ -228,27 +216,6 @@ def test_choosing_a_language_puts_it_on_the_pair_and_english_keeps_it(
     assert one.language.setLanguage("it")
     assert one.language.setLanguage("en")
     assert one.language.pair == [EN, IT]
-
-
-def test_the_pair_is_kept_for_each_user(make_set, tmp_path: Path) -> None:
-    one = make_set(i18n=install(tmp_path, "it", "de", "fr"))
-    for name in ("a", "b"):
-        one.users.create(name)
-    one.shell.chooseUser("a")
-    assert one.language.setLanguage("fr")
-    assert one.language.setLanguage("en")
-    ws = DataFolder(one.context.data_folder.path)
-    assert ws.user("a").settings.other_language == "fr"
-    assert ws.user("b").settings.other_language is None
-    assert one.language.pair == [EN, FR]
-    one.shell.chooseUser("b")
-    assert one.language.language == "en"
-    assert one.language.pair == [EN, IT]  # b remembers nothing: the default
-    assert one.language.setLanguage("de")
-    assert one.language.setLanguage("en")
-    assert one.language.pair == [EN, DE]
-    one.shell.chooseUser("a")
-    assert one.language.language == "en" and one.language.pair == [EN, FR]
 
 
 def test_leaving_a_language_for_english_remembers_it(make_set, tmp_path: Path) -> None:

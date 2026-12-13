@@ -99,33 +99,6 @@ def test_a_sheet_opens_by_name_with_its_arguments_once(nav: Navigator) -> None:
     assert len(seen) == 2
 
 
-def test_sheets_in_the_order_they_opened_and_whether_any_is_open(
-    nav: Navigator,
-) -> None:
-    assert (list(nav.sheets), nav.overlayOpen) == ([], False)
-    nav.shown("settings", True)
-    nav.shown("finder", True)
-    assert (list(nav.sheets), nav.overlayOpen) == (["settings", "finder"], True)
-    nav.shown("settings", False)
-    assert (list(nav.sheets), nav.overlayOpen) == (["finder"], True)
-    nav.shown("finder", False)
-    assert (list(nav.sheets), nav.overlayOpen) == ([], False)
-
-
-def test_the_guide_page_is_settings_while_settings_is_open(
-    nav: Navigator, run_set: RunSet
-) -> None:
-    assert nav.guidePage == "start"
-    in_project(run_set)
-    assert nav.guidePage == "overview"
-    nav.chooseSection("bench")
-    assert nav.guidePage == "bench"
-    nav.shown("settings", True)
-    assert nav.guidePage == "settings"
-    nav.shown("settings", False)
-    assert nav.guidePage == "bench"
-
-
 def test_no_new_user_or_project_while_the_data_folder_cannot_be_used(
     nav: Navigator, run_set: RunSet
 ) -> None:

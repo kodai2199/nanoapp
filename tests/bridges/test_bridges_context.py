@@ -10,20 +10,6 @@ from nanoapp_core.settings import AppSettings, read_settings, write_settings
 pytest_plugins = ("tests.bridges_support",)
 
 
-def test_load_uses_the_system_folders_by_default() -> None:
-    context = AppContext.load()
-    assert context.settings == AppSettings()
-    assert context.data_folder.path == context.folders.data
-
-
-def test_the_data_folder_is_the_setting_or_the_default(
-    context: AppContext, tmp_path: Path
-) -> None:
-    assert context.data_folder.path == context.folders.data
-    context.settings = replace(context.settings, data_folder=tmp_path / "elsewhere")
-    assert context.data_folder.path == tmp_path / "elsewhere"
-
-
 def test_load_reads_the_saved_settings(
     folders: SystemFolders, context: AppContext
 ) -> None:

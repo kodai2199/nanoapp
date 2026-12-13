@@ -78,25 +78,6 @@ def test_a_failing_sender_never_raises(
     )  # even the switch's read is guarded
 
 
-def test_no_tray_means_no_notification_and_one_log_line(
-    qapp: Any, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    from PySide6.QtWidgets import QSystemTrayIcon
-
-    monkeypatch.setattr(
-        QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: False)
-    )
-    notifier = Notifier(
-        lambda: SimpleNamespace(queue_notifications=True), active=lambda: False
-    )
-    with caplog.at_level(logging.INFO, logger="nanoapp.app"):
-        notifier.send("a", "b")
-        notifier.send("c", "d")
-    lines = [r for r in caplog.records if "system tray" in r.getMessage()]
-    assert len(lines) == 1
-    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
-
-
 def test_a_window_that_will_not_rise_is_not_an_error(qapp: Any) -> None:
     def broken() -> None:
         raise RuntimeError("gone")

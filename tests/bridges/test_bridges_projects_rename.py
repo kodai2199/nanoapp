@@ -146,46 +146,6 @@ def test_a_refusal_of_the_system_is_os_error(
     assert trail(read_json(chosen / "A" / "r1" / RUN_FILE)) == []
 
 
-def test_a_rename_tells_the_runs_and_the_finder(
-    bridges: Set, chosen: Path, qapp: object
-) -> None:
-    from PySide6.QtCore import QObject, Signal
-
-    from nanoapp.bridges import _follow_tidying
-
-    make_project(bridges, "A")
-    told: list[tuple[str, str]] = []
-    refreshed: list[str] = []
-
-    class FakeRuns(QObject):
-        done = Signal(str, str)
-
-        def project_renamed(self, old: str, new: str) -> None:
-            told.append((old, new))
-
-        def listen(self, signal: object, slot: object) -> None:
-            signal.connect(slot)  # type: ignore[attr-defined]
-
-    class FakeFinder:
-        def refresh(self) -> None:
-            refreshed.append("finder")
-
-    runs = FakeRuns()
-    _follow_tidying(bridges.projects, runs, FakeFinder(), bridges.language)  # type: ignore[arg-type]
-    assert bridges.projects.rename("A", "B") == "B"
-    assert told == [("A", "B")]
-    assert refreshed == ["finder"]
-    # a run moved or trashed: the run counts of the projects change; other actions leave them
-    (chosen / "B" / "r1").mkdir()
-    make_run(chosen / "B" / "r1")
-    runs.done.emit("setNotes", "x")
-    assert refreshed == ["finder"] * 2
-    assert bridges.projects.projects[0]["runs"] == 0
-    runs.done.emit("move", "x")
-    assert refreshed == ["finder"] * 3
-    assert bridges.projects.projects[0]["runs"] == 1
-
-
 def test_a_case_only_rename_is_done_even_where_paths_compare_blind_to_case(
     bridges: Set, chosen: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

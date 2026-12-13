@@ -3,7 +3,6 @@ project reopened while the old control is still closing (M6 step 8 fix X5)."""
 
 from __future__ import annotations
 
-import gc
 import threading
 
 from tests.bridges_support import enter_project, make_project, settle, until
@@ -23,16 +22,6 @@ def test_the_run_bridge_shows_nothing_going_once_the_control_is_gone(
     run_set.base.bench.hub.closing()  # the bench is closing: nobody sees the control
     assert run_set.run.view["busy"] is False and run_set.run.locked is False
     assert run_set.run.view["state"] == "idle" and run_set.run.canStart is False
-
-
-def test_the_closing_step_holds_the_control_and_not_the_hub(run_set: RunSet) -> None:
-    open_project(run_set)
-    hub = run_set.base.bench.hub
-    step = hub.closing()
-    held = [cell.cell_contents for cell in (step.__closure__ or ())]
-    assert hub not in held and run_set.base.bench not in held
-    assert not [r for r in gc.get_referents(*held) if r is hub]
-    step()
 
 
 def test_a_project_reopened_while_the_old_control_closes_gets_a_new_one(

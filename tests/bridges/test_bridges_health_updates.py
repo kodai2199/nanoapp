@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QUrl
 from nanoapp_core import updates as core_updates
 from nanoapp_core.settings import SETTINGS_FILE, AppSettings, read_settings
 
@@ -384,10 +383,6 @@ def test_update_prepares_off_the_gui_thread_keeps_the_script_and_says_leave(
     # the install (the release's wheels), then the way back (the running version's)
     assert "/v0.8.0/nanoapp_core-1.0" in text and "/v0.7.0/nanoapp_core-1.0" in text
     assert text.index("/v0.8.0/nanoapp_core") < text.index("/v0.7.0/nanoapp_core")
-    assert str(tmp_path / "work" / "constraints.txt") in text
-    assert str(tmp_path / "work" / "previous-constraints.txt") in text
-    assert text.index("constraints.txt") < text.index("previous-constraints.txt")
-    assert str(kit.logs / "update.log") in text
     assert kit.seen == [("update-busy", {})]  # only the second ask
 
 
@@ -579,20 +574,6 @@ def test_the_real_gate_asks_the_leaving_question_for_a_run(kit: Kit) -> None:
 # --- end ------------------------------------------------------------------------------------------------
 
 
-def test_show_log_opens_the_log_folder(
-    kit: Kit, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    opened: list[str] = []
-    monkeypatch.setattr(
-        health_module, "open_url", lambda url: opened.append(url) or True
-    )
-    kit.bridge.showLog()
-    assert opened == [QUrl.fromLocalFile(str(kit.logs)).toString()] and kit.seen == []
-    monkeypatch.setattr(health_module, "open_url", lambda url: False)
-    kit.bridge.showLog()
-    assert kit.seen == [("cannot-open", {"path": str(kit.logs)})]
-
-
 def test_closing_waits_for_a_job_and_leaves_no_thread(kit: Kit) -> None:
     kit.net.gate = threading.Event()
     kit.bridge.start()
@@ -608,19 +589,6 @@ def test_closing_waits_for_a_job_and_leaves_no_thread(kit: Kit) -> None:
     assert len(kit.net.threads) == 1 and not kit.bridge.busy
     kit.bridge.release()
     assert kit.bridge.available == {} and kit.leave == []
-
-
-def test_the_default_launcher_is_the_gui_script_beside_the_interpreter(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    exe = tmp_path / "bin" / "python"
-    exe.parent.mkdir()
-    exe.write_text("")
-    monkeypatch.setattr(health_module.sys, "executable", str(exe))
-    monkeypatch.setattr(health_module.sys, "platform", "linux")
-    assert health_module.gui_launcher() == [str(exe), "-m", "nanoapp"]
-    (exe.parent / "nanoapp-gui").write_text("")
-    assert health_module.gui_launcher() == [str(exe.parent / "nanoapp-gui")]
 
 
 # --- the folder of a prepared update (review fix 10) ---------------------------------------

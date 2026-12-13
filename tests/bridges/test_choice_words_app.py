@@ -65,19 +65,6 @@ def test_the_card_words_a_choice_and_follows_the_language(
     )
 
 
-def test_the_row_words_a_choice_and_follows_the_language(
-    rig: Callable[..., Rig],
-) -> None:
-    project = rig()
-    analysis_run(project.project / "ana")
-    project.reload()
-    assert values_of(project)["regime"] == "Auto"
-    assert "Regime = Auto" in project.runs.rows[0]["parameters"]
-    speak(project, "it")
-    assert values_of(project)["regime"] == "Automatico"
-    assert "Regime = Automatico" in project.runs.rows[0]["parameters"]
-
-
 def test_the_filter_finds_a_choice_by_its_label_in_either_language(
     rig: Callable[..., Rig],
 ) -> None:

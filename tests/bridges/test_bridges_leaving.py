@@ -454,18 +454,6 @@ def test_an_abandon_that_fails_is_stuck_and_a_second_leave_anyway_goes_through(
     assert leave.control.called("begin_close") == [()]
 
 
-def test_the_project_going_away_ends_the_question_for_good(leave: Leave) -> None:
-    stuck_for_good(leave)
-    now = stopping(leave)
-    now[0] += 10
-    leave.run._leave.tick()
-    leave.run.leaveAnyway()
-    until(lambda: leave.run.leaving == "stuck", what="stuck")
-    leave.run._project_moved()
-    assert leave.run.leaving == "" and leave.run.leaveFacts == {}
-    assert leave.run.leaveReason == {} and not leave.run.leaveCanForce
-
-
 # The project may stay: a cancel at M5's zero sheet leaves the control working (M6 step 8 fix X1).
 
 

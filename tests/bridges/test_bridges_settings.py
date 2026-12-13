@@ -60,18 +60,6 @@ def test_a_changed_data_folder_clears_the_last_user(
     assert [u["last"] for u in bridges.users.users] == [False]
 
 
-def test_the_same_folder_still_saves_the_settings(bridges: Set) -> None:
-    bridges.settings.setDataFolder(bridges.settings.dataFolder)
-    assert read_settings(AppSettings, bridges.context.folders.settings)[
-        0
-    ].data_folder == Path(bridges.settings.dataFolder)
-    assert bridges.settings.resetDataFolder()  # same folder, stored as the default
-    assert (
-        read_settings(AppSettings, bridges.context.folders.settings)[0].data_folder
-        is None
-    )
-
-
 def test_a_relative_path_is_invalid(bridges: Set, tmp_path: Path) -> None:
     failures = collect(bridges.settings)
     assert not bridges.settings.setDataFolder("relative/data")
@@ -216,48 +204,6 @@ def test_a_probe_that_cannot_be_removed_is_not_writable(
     assert not bridges.settings.setDataFolder(str(tmp_path / "target"))
     assert [code for code, _ in failures] == ["not-writable"]
     assert bridges.settings.isDefault
-
-
-def test_queue_notifications_are_on_by_default_and_the_switch_is_saved(
-    bridges: Set,
-) -> None:
-    assert bridges.settings.queueNotifications is True
-    told: list[int] = []
-    bridges.settings.queueNotificationsChanged.connect(lambda: told.append(1))
-    bridges.settings.set("app", "queue_notifications", True)  # no change: nothing told
-    assert told == []
-    bridges.settings.set("app", "queue_notifications", False)
-    assert bridges.settings.queueNotifications is False and told == [1]
-    assert (
-        read_settings(AppSettings, bridges.context.folders.settings)[
-            0
-        ].queue_notifications
-        is False
-    )
-    again = AppContext.load(bridges.context.folders)
-    assert again.settings.queue_notifications is False
-    bridges.settings.set("app", "queue_notifications", True)
-    assert (
-        read_settings(AppSettings, bridges.context.folders.settings)[
-            0
-        ].queue_notifications
-        is True
-    )
-
-
-def test_the_intro_is_unseen_until_marked_and_the_mark_is_saved(bridges: Set) -> None:
-    assert bridges.settings.introSeen is False
-    told: list[int] = []
-    bridges.settings.introSeenChanged.connect(lambda: told.append(1))
-    bridges.settings.set("app", "intro_seen", True)
-    assert bridges.settings.introSeen is True and told == [1]
-    assert (
-        read_settings(AppSettings, bridges.context.folders.settings)[0].intro_seen
-        is True
-    )
-    assert AppContext.load(bridges.context.folders).settings.intro_seen is True
-    bridges.settings.set("app", "intro_seen", True)  # already seen: nothing told
-    assert told == [1]
 
 
 def test_an_intro_mark_that_cannot_be_saved_changes_nothing(

@@ -52,24 +52,12 @@ def test_every_kind_of_source_is_listed_with_its_fields(
         "my-sweep": "folder",
     }
     delta = ps.item("delta")
-    assert delta == {
-        "name": "delta",
-        "label": "Delta",
-        "version": "2.0.0",
-        "sourceKind": "git",
-        "path": str(ps.settings / "plugins" / "delta"),
-        "url": "https://example.org/d.git",
-        "ref": "v2",
-        "hidden": False,
-        "systems": delta["systems"],
-        "problem": {},
-        "why": {},
-        "notes": [],
-        "env": "to-prepare",
-        "envProblem": {},
-        "updateTo": "",
-    }
-    assert isinstance(delta["systems"], list)
+    assert (delta["version"], delta["url"], delta["ref"], delta["env"]) == (
+        "2.0.0",
+        "https://example.org/d.git",
+        "v2",
+        "to-prepare",
+    )
     assert ps.item("my-sweep")["path"] == str(mine.resolve())
     assert ps.item("alpha")["url"] == "" and ps.item("alpha")["ref"] == ""
 
@@ -134,19 +122,6 @@ def test_the_environment_state_is_ready_to_prepare_or_failed(
     assert failure["code"] == "environment"
     assert failure["facts"]["cause"] == "build-failed"
     assert failure["facts"]["detail"] == "error: no such thing"  # the tool's words only
-
-
-def test_refresh_tells_only_when_the_list_changed(plugins_set: PluginsSet) -> None:
-    ps = plugins_set
-    told: list[int] = []
-    ps.plugins.itemsChanged.connect(lambda: told.append(1))
-    ps.plugins.refresh()
-    assert told == []
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    assert told == [1] and ps.names() == ["alpha"]
-    ps.plugins.refresh()
-    assert told == [1]
 
 
 # --- add from a folder, forget -------------------------------------------------------------

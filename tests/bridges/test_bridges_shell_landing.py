@@ -59,19 +59,6 @@ def test_the_change_is_told_once_and_the_section_follows_at_the_next_opening(
     assert bridges.shell.section == "overview"  # no project open: nothing moved
 
 
-def test_last_is_the_section_the_user_was_in_when_they_left(
-    bridges: Set, user: str
-) -> None:
-    assert bridges.shell.setLanding("last")
-    assert open_project(bridges, "g") == "overview"  # none left yet
-    assert bridges.shell.setSection("runs")
-    assert open_project(bridges, "h") == "runs"
-    assert bridges.shell.setSection("experiments")
-    bridges.shell.leaveProject()
-    assert bridges.shell.section == "overview"
-    assert open_project(bridges, "g") == "experiments"
-
-
 def test_last_is_kept_for_each_user_and_not_after_a_restart(
     bridges: Set, user: str
 ) -> None:

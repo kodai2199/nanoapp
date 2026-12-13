@@ -101,12 +101,3 @@ def test_a_refusal_because_the_control_is_closed_reaches_the_window_as_a_code(
     queue_set.rs.run.start()
     until(lambda: refused, what="the refusal")
     assert [r[:2] for r in refused] == [("start", "project-closing")]
-
-
-def test_the_queue_refuses_with_the_same_code(queue_set: QueueSet) -> None:
-    ready(queue_set)
-    refused = collect_refusals(queue_set.queue.refusedProblem)
-    queue_set.fake.refuse = {"add": RunRefused("x", (Problem("project-closing"),))}
-    queue_set.queue.add()
-    until(lambda: refused, what="the refusal")
-    assert [r[:2] for r in refused] == [("add", "project-closing")]

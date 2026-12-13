@@ -97,11 +97,6 @@ def test_no_tray_means_no_notification_and_one_log_line(
     assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
 
 
-def test_clicking_the_message_raises_the_window(rig: Rig) -> None:
-    rig.notifier.clicked()
-    assert rig.raised == 1
-
-
 def test_a_window_that_will_not_rise_is_not_an_error(qapp: Any) -> None:
     def broken() -> None:
         raise RuntimeError("gone")

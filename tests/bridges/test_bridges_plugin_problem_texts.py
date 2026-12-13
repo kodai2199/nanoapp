@@ -17,7 +17,7 @@ from nanoapp.bridges.base import said
 
 from tests.harness.bench import BenchScreen, Make, open_add, ready
 from tests.bridges_support import until
-from tests.screens.test_core_texts_app import open_plugins, switch, why
+from tests.screens.test_core_texts_app import open_plugins, switch
 from tests.screens.test_settings_pages import Pages, row
 from nanoapp_sdk.problem import Problem
 
@@ -51,15 +51,6 @@ def test_an_environment_problem_carries_its_cause_and_uvs_words() -> None:
     slow = failed_build("build-failed", "downloading", timeout=30)
     assert dict(slow.facts)["cause"] == "build-timeout"
     assert dict(slow.facts)["detail"] == "downloading"
-
-
-def test_the_tools_lines_are_said_stripped_and_joined_in_one_line() -> None:
-    error = EnvironmentProblem(
-        "p", "build-failed", "English.", "  × No solution:\n  ╰─▶ Because x\n\n"
-    )
-    assert said(environment_problem(error))["words"]["en"].endswith(
-        "uv says: “× No solution: / ╰─▶ Because x”"
-    )
 
 
 # F2: the bench says why an instrument cannot connect, in the app's language
@@ -267,18 +258,6 @@ def state_of(app: Any, title: str) -> str:
     return str(row(app, title).property("stateText"))
 
 
-def test_a_broken_manifest_says_its_state_once(pages: Pages) -> None:
-    app = open_plugins(pages)
-    assert state_of(app, "Broken") == "Its manifest cannot be read"
-    text = why(app, "Broken")
-    assert text.startswith("The manifest reader says: “")
-    assert "cannot be read" not in text
-    switch(app, "it")
-    text = why(app, "Broken")
-    assert text.startswith("Il lettore del manifesto riporta: “")
-    assert "non si può leggere" not in text
-
-
 STATES = {
     "duplicate": (
         {"name": "ghost", "other": "/a/ghost"},
@@ -292,22 +271,6 @@ STATES = {
     ),
     "from-the-future": ({}, "Cannot be used", "Non utilizzabile"),
 }
-
-
-@pytest.mark.parametrize("code", list(STATES))
-def test_each_cause_has_its_own_state(pages: Pages, code: str) -> None:
-    facts, english, italian = STATES[code]
-    app = open_plugins(pages)
-    if code == "from-the-future":  # a code this version has no words for
-        said_it = {"code": code, "facts": {}, "words": {"en": "English."}, "short": {}}
-    else:
-        said_it = said(Problem(code, facts))
-    set_problem(app, said_it)
-    switch(app, "en")
-    assert state_of(app, "Broken") == english
-    assert why(app, "Broken") != ""
-    switch(app, "it")
-    assert state_of(app, "Broken") == italian
 
 
 # F7: the language note

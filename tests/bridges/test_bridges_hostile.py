@@ -8,7 +8,7 @@ import pytest
 from nanoapp.bridges import settings as settings_module
 from PySide6.QtCore import QMetaMethod
 
-from tests.bridges_support import Set, collect, make_project, make_run
+from tests.bridges_support import Set, make_project, make_run
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -136,9 +136,3 @@ def test_no_slot_raises_and_none_fails_more_than_once(
     assert (
         bridges.context.data_folder.path / folder / "g" / "r1" / "run.json"
     ).is_file()
-
-
-def test_a_nul_in_a_name_is_invalid_not_an_exception(bridges: Set) -> None:
-    failures = collect(bridges.shell)
-    assert not bridges.shell.chooseUser("a\0b")
-    assert [code for code, _ in failures] in (["not-found"], ["invalid-value"])

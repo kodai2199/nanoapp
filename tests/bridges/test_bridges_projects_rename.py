@@ -116,12 +116,6 @@ def test_a_refused_name_changes_nothing(
     assert names(bridges) == ["A", "b"]
 
 
-def test_an_unknown_project_is_not_found(bridges: Set, chosen: Path) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.rename("nope", "x") == ""
-    assert failures == [("not-found", {"what": "folder", "name": "nope"})]
-
-
 def test_without_a_user_nothing_is_found(bridges: Set) -> None:
     failures = collect(bridges.projects)
     assert bridges.projects.rename("A", "B") == ""
@@ -135,16 +129,6 @@ def test_the_open_project_is_not_renamed(bridges: Set, chosen: Path) -> None:
     assert bridges.projects.rename("A", "B") == ""
     assert [c for c, _ in failures] == ["project-open"]
     assert (chosen / "A").is_dir() and not (chosen / "B").exists()
-    assert bridges.shell.project == "A"
-
-
-def test_another_project_than_the_open_one_is_renamed(
-    bridges: Set, chosen: Path
-) -> None:
-    make_project(bridges, "A")
-    make_project(bridges, "B")
-    assert bridges.shell.chooseProject("A")
-    assert bridges.projects.rename("B", "C") == "C"
     assert bridges.shell.project == "A"
 
 

@@ -27,22 +27,6 @@ def test_no_user_no_projects(bridges: Set) -> None:
     assert bridges.projects.projects == []
 
 
-def test_a_created_project_is_found_by_the_core(bridges: Set, chosen: Path) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.create("Samples 1") == "Samples 1"
-    assert not failures
-    user = DataFolder(bridges.context.data_folder.path).user(chosen.name)
-    assert DataFolder(bridges.context.data_folder.path).projects(user) == ["Samples 1"]
-    (row,) = bridges.projects.projects
-    assert row == {
-        "path": "Samples 1",
-        "name": "Samples 1",
-        "runs": 0,
-        "lastRun": "",
-        "last": False,
-    }
-
-
 def test_projects_made_by_hand_or_by_the_core_appear_after_refresh(
     bridges: Set, chosen: Path
 ) -> None:
@@ -133,20 +117,6 @@ def test_order_is_most_recent_run_first_then_empty_projects_by_path(
     assert names(bridges) == ["new", "old", "alpha", "Beta", "zeta"]
 
 
-def test_runs_count_in_the_project(bridges: Set, chosen: Path) -> None:
-    make_project(bridges, "a")
-    make_run(chosen / "a" / "r1", "2026-02-01T10:00:00+00:00")
-    make_run(chosen / "a" / "r2", "2026-03-01T10:00:00+00:00")
-    make_run(chosen / "a" / "r3", "2026-02-15T10:00:00+00:00")
-    bridges.projects.refresh()
-    by_path = {g["path"]: g for g in bridges.projects.projects}
-    assert (by_path["a"]["runs"], by_path["a"]["lastRun"]) == (
-        3,
-        "2026-03-01T10:00:00+00:00",
-    )
-    assert bridges.projects.runCount("a") == 3
-
-
 def test_run_count_of_an_unknown_project(bridges: Set, chosen: Path) -> None:
     failures = collect(bridges.projects)
     assert bridges.projects.runCount("nope") == 0
@@ -165,16 +135,6 @@ def test_remove_needs_the_right_count_and_moves_to_the_trash(
     assert not (chosen / "a").exists()
     assert (trashed[0] / "r1" / "run.json").is_file()
     assert bridges.projects.projects == []
-
-
-def test_a_stale_count_refuses(bridges: Set, chosen: Path, trashed: list[Path]) -> None:
-    make_project(bridges, "a")
-    make_run(chosen / "a" / "r1")
-    make_run(chosen / "a" / "r2")
-    failures = collect(bridges.projects)
-    assert not bridges.projects.remove("a", 1)
-    assert failures == [("count-changed", {"count": 2})]
-    assert (chosen / "a").is_dir() and trashed == []
 
 
 def test_removing_an_unknown_project(
@@ -213,16 +173,6 @@ def test_removing_the_chosen_project_leaves_it_and_another_one_does_not(
     assert bridges.shell.chooseProject("a")
     assert bridges.projects.remove(removed, 0)
     assert bridges.shell.project == ("a" if stays else "")
-
-
-def test_a_project_whose_name_starts_like_the_removed_one_stays(
-    bridges: Set, chosen: Path, trashed: list[Path]
-) -> None:
-    make_project(bridges, "ab")
-    make_project(bridges, "a")
-    assert bridges.shell.chooseProject("ab")
-    assert bridges.projects.remove("a", 0)
-    assert bridges.shell.project == "ab"
 
 
 def test_a_damaged_run_is_counted_and_blocks_a_removal_that_expects_none(

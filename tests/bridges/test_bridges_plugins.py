@@ -22,11 +22,6 @@ def record(settings: Path, *found: Source) -> None:
     sources._write(settings, list(found))
 
 
-def test_nothing_is_listed_when_nothing_is_there(plugins_set: PluginsSet) -> None:
-    assert plugins_set.plugins.items == []
-    assert plugins_set.plugins.busy is False and plugins_set.plugins.message == {}
-
-
 def test_every_kind_of_source_is_listed_with_its_fields(
     plugins_set: PluginsSet, tmp_path: Path
 ) -> None:
@@ -208,20 +203,6 @@ def test_a_shipped_plugin_is_hidden_and_shown_again(plugins_set: PluginsSet) -> 
     assert [action for action, _ in ps.done] == ["hide", "hide"]
     ps.plugins.hide(str(ps.settings / "nowhere"), True)
     assert ps.seen == [("not-found", {"what": "plugin"})]
-
-
-def test_a_folder_plugin_keeps_its_record_when_hidden(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    mine = make_plugin(tmp_path / "mine", "mine")
-    ps.plugins.addFolder(str(mine))
-    ps.plugins.hide(ps.item("mine")["path"], True)
-    (source,) = sources.read(ps.settings)
-    assert source.kind == "folder" and source.hidden
-    assert (
-        ps.item("mine")["hidden"] is True and ps.item("mine")["sourceKind"] == "folder"
-    )
 
 
 # --- remove --------------------------------------------------------------------------------

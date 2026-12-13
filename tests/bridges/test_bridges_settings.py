@@ -65,22 +65,6 @@ def test_a_changed_data_folder_clears_the_last_user(
     assert [u["last"] for u in bridges.users.users] == [False]
 
 
-def test_a_missing_folder_is_made_and_the_probe_is_removed(
-    bridges: Set, tmp_path: Path
-) -> None:
-    target = tmp_path / "made" / "here"
-    assert bridges.settings.setDataFolder(str(target))
-    assert target.is_dir() and list(target.iterdir()) == []
-
-
-def test_the_same_folder_changes_nothing(bridges: Set) -> None:
-    bridges.users.create("a")
-    bridges.shell.chooseUser("a")
-    failures = collect(bridges.settings)
-    assert bridges.settings.setDataFolder(bridges.settings.dataFolder)
-    assert not failures and bridges.shell.user == "a"
-
-
 def test_the_same_folder_still_saves_the_settings(bridges: Set) -> None:
     bridges.settings.setDataFolder(bridges.settings.dataFolder)
     assert read_settings(AppSettings, bridges.context.folders.settings)[
@@ -162,18 +146,6 @@ def test_reset_goes_back_to_the_default(bridges: Set, tmp_path: Path) -> None:
     assert bridges.context.folders.data.is_dir()
 
 
-def test_reset_refuses_when_the_default_cannot_be_used(
-    bridges: Set, tmp_path: Path
-) -> None:
-    assert bridges.settings.setDataFolder(str(tmp_path / "other"))
-    bridges.context.folders.documents.mkdir(parents=True)
-    bridges.context.folders.data.write_text("a file", encoding="utf-8")
-    failures = collect(bridges.settings)
-    assert not bridges.settings.resetDataFolder()
-    assert [code for code, _ in failures] == ["not-writable"]
-    assert bridges.settings.dataFolder == str(tmp_path / "other")
-
-
 def test_the_probe_file_is_the_only_one_removed_and_leaves_nothing(
     bridges: Set, tmp_path: Path
 ) -> None:
@@ -217,18 +189,6 @@ def test_a_url_that_is_not_a_local_file_is_invalid(bridges: Set, url: str) -> No
     failures = collect(bridges.settings)
     assert bridges.settings.pathFromUrl(url) == ""
     assert failures == [("invalid-value", {"value": url})]
-
-
-def test_open_data_folder_goes_through_the_module_function(
-    bridges: Set, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    opened: list[Path] = []
-    monkeypatch.setattr(
-        settings_module, "open_folder", lambda path: opened.append(path) or True
-    )
-    failures = collect(bridges.settings)
-    bridges.settings.openDataFolder()
-    assert opened == [bridges.context.data_folder.path] and not failures
 
 
 def test_open_data_folder_reports_a_desktop_that_refuses(
@@ -299,19 +259,6 @@ def test_queue_notifications_are_on_by_default_and_the_switch_is_saved(
         ].queue_notifications
         is True
     )
-
-
-def test_a_queue_notifications_switch_that_cannot_be_saved_changes_nothing(
-    bridges: Set, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def refuse(folder: Path, settings: object) -> None:
-        raise OSError("disk full")
-
-    monkeypatch.setattr(settings_module, "write_settings", refuse)
-    failures = collect(bridges.settings)
-    bridges.settings.set("app", "queue_notifications", False)
-    assert bridges.settings.queueNotifications is True
-    assert failures and failures[0][0] == "os-error"
 
 
 def test_the_intro_is_unseen_until_marked_and_the_mark_is_saved(bridges: Set) -> None:

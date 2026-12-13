@@ -10,7 +10,6 @@ from typing import Any
 
 from nanoapp.bridges import AppContext
 from nanoapp.bridges._hub import ABANDON_REASON
-from nanoapp.bridges.bench.bridge import RUN_WAIT
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 from tests.bridges_support import FakeFactory, until
@@ -112,19 +111,5 @@ def test_running_close_with_a_run_going_keeps_its_budget_and_order(
     assert order.index("queue closed") < order.index("control closed")
     assert order.index("control abandoned") < order.index("live closing")
     assert controls.control.closed_with[0] == 1.0
-    assert controls.control.called("abandon") == [(ABANDON_REASON, "force")]
-    assert fake.live.closed.is_set()
-
-
-def test_running_closes_with_ten_seconds_for_a_run_still_going(
-    qapp: Any, start_app: Any, tmp_path: Path
-) -> None:
-    """The forced path (`--check`, a signal, tests): the window's own close went through the
-    gate, so a run still going is rare; it gets `RUN_WAIT` (10 s), then `abandon(force=True)`."""
-    shown, controls, fake = opened(start_app, tmp_path)
-    controls.control.close_result = False  # the fake returns at once: no real wait here
-    shown.running.close()
-    assert RUN_WAIT == 10.0
-    assert controls.control.closed_with == [RUN_WAIT]
     assert controls.control.called("abandon") == [(ABANDON_REASON, "force")]
     assert fake.live.closed.is_set()

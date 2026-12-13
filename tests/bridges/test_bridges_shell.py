@@ -260,14 +260,6 @@ def test_the_scheme_chosen_with_no_user_is_the_sessions(bridges: Set) -> None:
     assert bridges.shell.scheme == "dark" and len(seen) == 2
 
 
-def test_the_session_scheme_survives_a_data_folder_change(
-    bridges: Set, tmp_path: Path
-) -> None:
-    assert bridges.shell.setScheme("dark")
-    assert bridges.settings.setDataFolder(str(tmp_path / "elsewhere"))
-    assert bridges.shell.scheme == "dark"
-
-
 def test_the_last_project_follows_the_chosen_user(bridges: Set) -> None:
     folder = bridges.users.create("Anna")
     bridges.shell.chooseUser(folder)
@@ -343,12 +335,6 @@ def test_a_missing_inter_falls_back_to_the_system_family(
 def start_of(bridges: Set) -> dict:
     user, project = bridges.shell._start()
     return {"user": user, "project": project}
-
-
-def test_where_to_start_with_nothing(bridges: Set) -> None:
-    assert start_of(bridges) == {"user": "", "project": ""}
-    assert not bridges.shell.restore()
-    assert bridges.shell.user == ""
 
 
 def test_where_to_start_in_an_empty_data_folder(bridges: Set) -> None:

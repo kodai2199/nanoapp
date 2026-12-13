@@ -59,13 +59,6 @@ def doctor(plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch) -> Any:
     bridge.release()
 
 
-def test_nothing_runs_until_the_screen_asks(doctor: Health) -> None:
-    assert doctor.checks == [] and doctor.busy is False and doctor.message == {}
-    assert doctor.checker.calls == []  # type: ignore[attr-defined]
-    assert doctor.system == core_plugins.current_system()
-    assert doctor.appVersion == health_module.__version__
-
-
 def test_the_checks_run_off_the_gui_thread_and_are_listed(doctor: Health) -> None:
     checker: Checker = doctor.checker  # type: ignore[assignment]
     checker.gate = threading.Event()

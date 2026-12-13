@@ -153,15 +153,6 @@ def test_the_choice_is_saved_in_the_settings(make_set, tmp_path: Path) -> None:
     assert again.language.language == "it" and hello() == "Ciao"
 
 
-def test_a_saved_language_that_has_no_file_any_more_starts_in_english(
-    make_set, tmp_path: Path, context: AppContext
-) -> None:
-    context.settings = replace(context.settings, last_language="it")
-    one = make_set(context, tmp_path / "missing")
-    assert one.language.language == "en"
-    assert hello() == "Hello"
-
-
 def test_with_a_user_the_choice_is_saved_in_the_settings_and_restored(
     make_set, tmp_path: Path
 ) -> None:

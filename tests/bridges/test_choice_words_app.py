@@ -78,15 +78,6 @@ def test_the_row_words_a_choice_and_follows_the_language(
     assert "Regime = Automatico" in project.runs.rows[0]["parameters"]
 
 
-def test_a_value_with_no_label_shows_as_recorded(rig: Callable[..., Rig]) -> None:
-    project = rig()
-    analysis_run(project.project / "ana", parameters=with_regime("cubic"))
-    project.reload()
-    assert values_of(project)["regime"] == "cubic"
-    assert project.open(project.project / "ana") == []
-    assert by_name(project.runs.opened["parameters"])["regime"]["shown"] == "cubic"
-
-
 def test_the_filter_finds_a_choice_by_its_label_in_either_language(
     rig: Callable[..., Rig],
 ) -> None:

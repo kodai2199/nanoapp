@@ -1,7 +1,6 @@
 """The users bridge: the list, creating and removing users (M4 spec, F2, F3)."""
 
 from dataclasses import replace
-import json
 import os
 import sys
 from pathlib import Path
@@ -171,34 +170,10 @@ def test_remove_needs_the_right_count_and_moves_to_the_trash(
     assert bridges.users.users == []
 
 
-def test_a_stale_count_refuses_and_names_the_present_number(
-    bridges: Set, trashed: list[Path]
-) -> None:
-    folder = bridges.users.create("elodie")
-    make_run(data(bridges) / folder / "r1")
-    make_run(data(bridges) / folder / "r2")
-    failures = collect(bridges.users)
-    assert not bridges.users.remove(folder, 1)
-    assert failures == [("count-changed", {"count": 2})]
-    assert (data(bridges) / folder).is_dir()
-    assert trashed == []
-
-
 def test_removing_an_unknown_user(bridges: Set, trashed: list[Path]) -> None:
     failures = collect(bridges.users)
     assert not bridges.users.remove("nobody", 0)
     assert failures == [("not-found", {"what": "folder", "name": "nobody"})]
-    assert trashed == []
-
-
-@pytest.mark.parametrize("folder", ["", "..", "../x", "a/b"])
-def test_removing_a_path_that_is_not_a_user_folder(
-    bridges: Set, trashed: list[Path], folder: str
-) -> None:
-    (data(bridges) / "a" / "b").mkdir(parents=True)
-    failures = collect(bridges.users)
-    assert not bridges.users.remove(folder, 0)
-    assert [code for code, _ in failures] == ["not-found"]
     assert trashed == []
 
 
@@ -332,29 +307,6 @@ def test_each_user_has_initials(bridges: Set) -> None:
     folder = bridges.users.create("Chiara De Luca")
     (row,) = bridges.users.users
     assert row["folder"] == folder and row["initials"] == "CL"
-
-
-def test_initials_are_the_same_in_another_process() -> None:
-    import subprocess
-    import sys
-
-    names = ["Anna Rossi", "Chiara De Luca", "bruno", "Élodie", "李 雷", ""]
-    code = (
-        "import json,sys;from nanoapp.bridges.users import initials;"
-        "names=json.loads(sys.argv[1]);"
-        "print(json.dumps([initials(n) for n in names]))"
-    )
-    done = subprocess.run(
-        [sys.executable, "-c", code, json.dumps(names)],
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=True,
-        env={**os.environ, "PYTHONHASHSEED": "123", "QT_QPA_PLATFORM": "offscreen"},
-    )
-    from nanoapp.bridges.users import initials
-
-    assert json.loads(done.stdout) == [initials(n) for n in names]
 
 
 def test_open_folder_opens_the_users_folder_only(

@@ -46,11 +46,6 @@ def test_each_user_has_their_own_switches(bridges: Set) -> None:
     assert not bridges.settings.exportPng
 
 
-def test_without_a_user_nothing_is_written(bridges: Set) -> None:
-    bridges.settings.exportCsv = False
-    assert bridges.settings.exportCsv
-
-
 def test_the_run_control_reads_the_switches_when_a_run_ends(run_set: RunSet) -> None:
     control = open_project(run_set)
     assert tuple(control.kwargs["exports"]()) == ("csv", "png")

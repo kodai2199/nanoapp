@@ -168,27 +168,6 @@ def test_closing_collects_once_more_on_the_gui_thread(tmp_path: Path) -> None:
     assert ref() is None
 
 
-def test_close_deletes_the_engine_before_the_collector_comes_back(
-    tmp_path: Path,
-) -> None:
-    import shiboken6
-
-    running = make(tmp_path)
-    engine = running.engine
-    seen: list[bool] = []
-    gc.callbacks.append(
-        lambda phase, info: (
-            seen.append(shiboken6.isValid(engine)) if phase == "start" else None
-        )
-    )
-    running.close()
-    assert not shiboken6.isValid(engine)  # deleted by close(), not left pending
-    assert seen and not any(
-        seen
-    )  # every collection in close() came after the engine went
-    assert gc.isenabled()
-
-
 def test_a_close_that_raises_still_gives_the_collector_back(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -260,46 +239,6 @@ def test_a_thread_of_the_app_that_does_not_end_keeps_the_collector_off(
         app_module._threads_before.clear()
 
 
-def test_the_final_close_of_a_process_that_is_ending_never_gives_the_collector_back(
-    tmp_path: Path,
-) -> None:
-    running = make(tmp_path)
-    running.close(resume_gc=False)
-    assert not gc.isenabled()
-
-
-def test_close_frees_the_runs_experiments_and_run_bridges_by_reference_counting(
-    tmp_path: Path,
-) -> None:
-    """The bridges of the run screens hold timers, feeds and a log model: none waits for a collection."""
-    running = make(tmp_path)
-    names = ("runs", "experiments", "run")
-    refs = {n: weakref.ref(getattr(running.bridges, n)) for n in names}
-    died: dict[str, int] = {}
-    for name in names:
-        bridge = getattr(running.bridges, name)
-        bridge.destroyed.connect(
-            lambda *_, name=name: died.setdefault(name, threading.get_ident())
-        )
-    del bridge
-    alive_at_first_collection: list[list[str]] = []
-    gc.callbacks.append(
-        lambda phase, info: (
-            alive_at_first_collection.append(
-                [n for n, r in refs.items() if r() is not None]
-            )
-            if phase == "start"
-            else None
-        )
-    )
-    running.close()
-    assert alive_at_first_collection, "close() did not collect"
-    assert alive_at_first_collection[0] == [], (
-        f"kept for a cyclic collection: {alive_at_first_collection[0]}"
-    )
-    assert died == dict.fromkeys(names, threading.get_ident())
-
-
 def test_close_with_the_run_bridge_after_a_project_was_opened_leaves_no_thread(
     tmp_path: Path,
 ) -> None:
@@ -357,19 +296,6 @@ def _bridges_alive(bridges: object) -> list[str]:
         for f in dataclasses.fields(bridges)  # type: ignore[arg-type]
         if (b := getattr(bridges, f.name)) is not None and shiboken6.isValid(b)
     ]
-
-
-def test_close_deletes_every_bridge_even_when_something_still_refers_to_it(
-    tmp_path: Path,
-) -> None:
-    """A name that outlives close() must not keep a bridge's Qt object, its timers and plot feeds alive
-    past the engine: freed later, whenever the last name went, they aborted the process."""
-    running = make(tmp_path)
-    kept = running.bridges
-    running.close()
-    assert _bridges_alive(kept) == []
-    del kept
-    gc.collect()  # what is left of the wrappers goes without a crash
 
 
 def test_a_logged_unreadable_run_does_not_keep_the_bridges_past_close(

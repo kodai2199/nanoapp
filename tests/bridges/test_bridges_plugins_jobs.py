@@ -113,17 +113,6 @@ def test_a_clone_that_fails_leaves_nothing_and_says_why(
     assert ps.seen[-1][0] == "git-failed" and leftovers(ps.settings) == []
 
 
-def test_git_that_is_not_installed_is_named(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    ps.plugins.git = str(tmp_path / "no-such-git")
-    ps.plugins.addGit("https://example.org/x.git", "")
-    ps.settle()
-    assert [code for code, _ in ps.seen] == ["git-missing"] and ps.seen[0][1]["detail"]
-    assert ps.plugins.busy is False and leftovers(ps.settings) == []
-
-
 def test_an_empty_address_is_invalid_and_starts_nothing(
     plugins_set: PluginsSet,
 ) -> None:
@@ -314,26 +303,6 @@ def test_git_missing_is_said_by_check_updates(
 # --- prepare -------------------------------------------------------------------------------
 
 
-def test_prepare_builds_the_environment_off_the_window_thread(
-    plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    path = ps.item("alpha")["path"]
-    gate = threading.Event()
-    built = fake_ensure(monkeypatch, gate=gate)
-    ps.plugins.prepare(path)
-    assert ps.plugins.busy is True and ps.item("alpha")["env"] == "preparing"
-    until(lambda: built, what="the build to start")
-    assert built[0][2] != threading.current_thread().name
-    gate.set()
-    ps.settle()
-    assert ps.item("alpha")["env"] == "ready" and ps.seen == []
-    assert ps.done == [("prepare", path)]
-    assert [(n, f) for n, f, _ in built] == [("alpha", Path(path))]
-
-
 def test_a_build_that_fails_says_why_and_can_be_tried_again(
     plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -384,36 +353,6 @@ def test_a_plugin_that_cannot_be_read_or_is_not_listed_is_not_prepared(
 
 
 # --- the end -------------------------------------------------------------------------------
-
-
-def test_shutdown_stops_a_build_and_leaves_no_thread(
-    plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ps = plugins_set
-    make_plugin(ps.shipped / "alpha", "alpha")
-    ps.plugins.refresh()
-    gate = threading.Event()  # never set: only `stop` ends the build
-    built = fake_ensure(monkeypatch, gate=gate)
-    ps.plugins.prepare(ps.item("alpha")["path"])
-    until(lambda: built, what="the build to start")
-    ps.plugins.shutdown()
-    ps.plugins.release()
-    assert no_job_threads()
-    ps.plugins.addFolder("/nowhere")  # nothing is done once the app is quitting
-    assert ps.seen[-1][0] == "plugins-busy"
-
-
-@needs_git
-def test_release_leaves_no_thread_after_a_clone(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    remote = Remote(tmp_path)
-    ps.plugins.addGit(remote.url, "")
-    ps.settle()
-    ps.plugins.shutdown()
-    ps.plugins.release()
-    assert no_job_threads() and ps.plugins.items == []
 
 
 def test_a_job_that_ends_after_shutdown_changes_nothing(

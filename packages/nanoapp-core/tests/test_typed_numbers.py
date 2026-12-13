@@ -111,7 +111,7 @@ def test_the_live_bench_uses_it_and_says_why_not(text, code) -> None:
     with pytest.raises(limits._Invalid) as caught:
         limits._typed(text)
     assert caught.value.args[0] == code
-    assert not hasattr(limits, "_parse_number")  # the one copy is `numtext`'s
+    assert not hasattr(limits, "_parse_number")  # the one copy is `numbers`'s
 
 
 def test_the_live_bench_reads_what_it_reads() -> None:

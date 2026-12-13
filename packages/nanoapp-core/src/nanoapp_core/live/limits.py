@@ -6,7 +6,7 @@ from collections.abc import Mapping
 
 from nanoapp_sdk.tooling.manifest import KindSpec
 
-from nanoapp_core import numtext
+from nanoapp_core import numbers
 
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,40}")
 _MAX_STEP_DELAY = 60.0  # seconds: the one limit with an upper bound
@@ -17,9 +17,9 @@ class _Invalid(ValueError):
 
 
 def _typed(text: object) -> float:
-    """A number as a user types it (the rule is `numtext.parse_number`'s); `_Invalid`
+    """A number as a user types it (the rule is `numbers.parse_number`'s); `_Invalid`
     says why not: "not-finite" for "inf", "nan" and "1e999", else "not-a-number"."""
-    value = numtext.parse_number(text)
+    value = numbers.parse_number(text)
     if value is not None:
         return value
     cleaned = text.strip() if isinstance(text, str) else ""

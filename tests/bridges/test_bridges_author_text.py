@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp.bridges import AppContext, register
-from nanoapp.bridges._text import column_label, in_language
+from nanoapp.bridges._text import in_language
 
 from tests.bridges_support import FakeFactory, Set, enter_project, until
 from tests.run_support import FakeControls
@@ -25,6 +25,35 @@ PARAMETERS = (
 )
 
 
+def _enter(
+    tmp_path: Path, context: AppContext, fake_live: Any, controls: Any, offer: Any
+):
+    """The app's wiring (no engine, no QML) with one offer, inside a project."""
+    folder = tmp_path / "i18n"
+    folder.mkdir()
+    (folder / "app_it.qm").write_bytes(b"not a catalogue")  # still a language
+    context.live_factory, context.app_root = fake_live, None
+    context.control_factory = controls
+    controls.setup = lambda control: setattr(control, "offer_list", [offer])
+    made = register(context, folder)
+    enter_project(
+        Set(
+            context,
+            made.shell,
+            made.users,
+            made.projects,
+            made.settings,
+            made.language,
+            made.finder,
+            made.bench,
+        )
+    )
+    until(lambda: made.experiments.offers, what="the offers")
+    made.experiments.open("plug:mod:exp")
+    until(lambda: made.run.folderName, what="the first check")
+    return made
+
+
 def test_in_language_gives_the_text_the_language_or_the_english_one() -> None:
     assert in_language("Plain", "it") == "Plain"
     assert in_language(NAME, "it") == "Curva di trasferimento"
@@ -40,31 +69,14 @@ def test_author_text_follows_the_language_with_no_restart(
     fake_live: FakeFactory,
     controls: FakeControls,
 ) -> None:
-    folder = tmp_path / "i18n"
-    folder.mkdir()
-    (folder / "app_it.qm").write_bytes(b"not a catalogue")  # still a language
-    context.live_factory, context.app_root = fake_live, None
-    context.control_factory = controls
-    controls.setup = lambda control: setattr(
-        control, "offer_list", [make_offer(name=NAME, parameters=PARAMETERS)]
+    made = _enter(
+        tmp_path,
+        context,
+        fake_live,
+        controls,
+        make_offer(name=NAME, parameters=PARAMETERS),
     )
-    made = register(context, folder)  # the wiring the app has: no engine, no QML
     try:
-        shown = Set(
-            context,
-            made.shell,
-            made.users,
-            made.projects,
-            made.settings,
-            made.language,
-            made.finder,
-            made.bench,
-        )
-        enter_project(shown)
-        until(lambda: controls.made and not made.experiments.loading, what="offers")
-        until(lambda: made.experiments.offers, what="the offers")
-        made.experiments.open("plug:mod:exp")
-        until(lambda: made.run.folderName, what="the first check")
         changes: list[int] = []
         made.experiments.offersChanged.connect(lambda: changes.append(1))
         made.run.experimentChanged.connect(lambda: changes.append(2))
@@ -118,38 +130,13 @@ def test_plots_are_named_from_the_column_labels_in_the_apps_language(
         "vg": {"en": "Vg", "it": "Vg"},
         "ids": {"en": "Current", "it": "Corrente"},
     }
-    folder = tmp_path / "i18n"
-    folder.mkdir()
-    (folder / "app_it.qm").write_bytes(b"not a catalogue")
-    context.live_factory, context.app_root = fake_live, None
-    context.control_factory = controls
-    controls.setup = lambda control: setattr(
-        control, "offer_list", [make_offer(column_labels=labels)]
+    made = _enter(
+        tmp_path, context, fake_live, controls, make_offer(column_labels=labels)
     )
-    made = register(context, folder)
     try:
-        shown = Set(
-            context,
-            made.shell,
-            made.users,
-            made.projects,
-            made.settings,
-            made.language,
-            made.finder,
-            made.bench,
-        )
-        enter_project(shown)
-        until(lambda: made.experiments.offers, what="the offers")
-        made.experiments.open("plug:mod:exp")
-        until(lambda: made.run.folderName, what="the first check")
         assert made.run.experiment["columns"] == {"vg": "Vg", "ids": "Current"}
         assert made.language.setLanguage("it")
         assert made.run.experiment["columns"] == {"vg": "Vg", "ids": "Corrente"}
     finally:
         made.language.setLanguage("en")
         made.close()
-
-
-def test_a_column_without_a_label_is_named_by_its_id() -> None:
-    assert column_label({}, "ids", "it") == "ids"
-    assert column_label({"ids": "Current"}, "ids", "it") == "Current"

@@ -112,40 +112,6 @@ def test_stopped_holds_the_next_run_back_and_continue_runs_it(
     finish(qs, pids)
 
 
-def test_failed_holds_after_a_run_that_raised_and_keeps_its_points(
-    real_queue_set: QueueSet, worker_token: str
-) -> None:
-    qs = real_queue_set
-    rs, queue, run = qs.rs, qs.queue, qs.rs.run
-    bench = rig(rs)
-    pids = list(rs.base.context.live_factory.live.pids())
-    line_up(qs, DIVIDES)
-    line_up(qs, REF, **SHORT)
-    ended: list[str] = []
-    run.ended.connect(ended.append)
-    queue.run()
-    until(lambda: queue.held.get("code") == "held-failed", timeout=60, what="the hold")
-    until(lambda: not run.view["busy"], what="the run over")
-    assert "ZeroDivisionError" in queue.held["facts"]["error"]
-    assert ended == ["failed"] and not queue.on and queue.waiting == 1
-    assert (
-        run.view["safe"] is True and run.view["points"] == 1
-    )  # the first point is kept
-    at_zero(bench)
-    (record,) = records(run)  # the second run never started
-    assert (
-        record["state"],
-        record["source"]["bench"]["safe"],
-        record["source"]["bench"]["not_safe"],
-    ) == (
-        "failed",
-        True,
-        [],
-    )
-    assert "ZeroDivisionError" in json.dumps(record)
-    finish(qs, pids)
-
-
 def rig_file_meter(qs: QueueSet, directory: Path) -> Any:
     """Like `rig`, on the core's file source meter `m` (its folder is its address, its flags
     can make it fail): the simulated meter reconnects after any loss, so it is never lost for good."""

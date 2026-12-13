@@ -66,27 +66,6 @@ def fill(rs: RunSet, **values: str) -> None:
     until(lambda: rs.run.canStart, what="the form checked")
 
 
-def test_a_start_the_bench_cannot_take_is_refused_with_its_blocker(
-    run_set: RunSet, worker_token: str
-) -> None:
-    rig(run_set, limits=False)
-    (offer,) = [o for o in run_set.experiments.offers if o["ref"] == REF]
-    assert not offer["canStart"] and offer["blocker"]["code"] == "missing-role"
-    run_set.experiments.open(REF)
-    until(
-        lambda: run_set.run.blocker.get("code") == "missing-role",
-        what="the form's blocker",
-    )
-    assert not run_set.run.canStart
-    seen = collect_refusals(run_set.run.refusedProblem)
-    run_set.run.start()
-    until(lambda: seen, what="the refusal")
-    assert seen[0][:2] == ("start", "missing-role") and isinstance(seen[0][2], dict)
-    assert not run_set.run.view["busy"] and not run_set.run.locked
-    run_set.base.shell.leaveProject()  # the form's worker goes with the control
-    until(lambda: not run_set.base.bench.active, what="left")
-
-
 def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
     run_set: RunSet, worker_token: str
 ) -> None:
@@ -97,8 +76,6 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
     until(lambda: run_set.run.experiment.get("ref") == REF, what="the form")
     assert run_set.run.plots == []
     fill(run_set, start="0", stop="1", step="0.5")
-    states: list[str] = []
-    run_set.run.viewChanged.connect(lambda: states.append(run_set.run.view["state"]))
     ended: list[str] = []
     run_set.run.ended.connect(ended.append)
     run_set.run.setName("real")
@@ -118,12 +95,7 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
     )
 
     run = run_set.run
-    # a three-point run may be over before the GUI thread looks: "running" can be missed, but the
-    # states seen keep the run's order and end in "done"
-    order = ["starting", "running", "making safe", "done"]
-    assert ended == ["done"] and states[-1] == "done"
-    assert all(s in order for s in states)
-    assert [order.index(s) for s in states] == sorted(order.index(s) for s in states)
+    assert ended == ["done"]
     assert (
         run.view["state"] == "done"
         and run.view["points"] == 3

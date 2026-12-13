@@ -193,14 +193,7 @@ def test_a_run_that_failed_with_a_code_gives_it_beside_the_sentence(
 
     control = ready(run_set)
     going(control, run_set)
-    lost = Problem(
-        "stopped-answering",
-        {
-            "name": "smu",
-            "reasonCode": "died-waiting",
-            "reasonFacts": {"method": "call", "exit_code": 3, "tail": ""},
-        },
-    )
+    lost = Problem("stopped-answering", {"name": "smu", "reasonCode": "died-waiting", "reasonFacts": {"method": "call", "exit_code": 3, "tail": ""}})
     control.show(
         state="failed",
         busy=False,

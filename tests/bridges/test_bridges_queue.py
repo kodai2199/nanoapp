@@ -315,9 +315,7 @@ def test_nothing_is_added_while_leaving(queue_set: QueueSet) -> None:
             ["drain"],
         ),
         (
-            RunRefused(
-                "no", (Problem("unknown-experiment", {"experiment": FORM_REF}),)
-            ),
+            RunRefused("no", (Problem("unknown-experiment", {"experiment": FORM_REF}),)),
             "unknown-experiment",
             [FORM_REF],
         ),
@@ -486,10 +484,7 @@ def test_a_form_that_cannot_run_is_not_added_but_a_run_going_does_not_refuse(
         ("addSeries", "missing-role", ["probe", "SourceMeter"]),
     ]
     assert queue_set.fake.called("add") == []
-    control.blockers = (
-        Problem("run-active", {"experiment": "Sweep"}),
-        Problem("bench-busy"),
-    )
+    control.blockers = (Problem("run-active", {"experiment": "Sweep"}), Problem("bench-busy"))
     run.setName("b")
     until(lambda: run.ownBlocker == {}, what="nothing of the form's own in the way")
     assert run.blocker["code"] == "run-active"

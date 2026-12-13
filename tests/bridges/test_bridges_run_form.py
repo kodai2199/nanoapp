@@ -366,10 +366,7 @@ def test_a_refused_start_is_a_code_with_structured_detail(run_set: RunSet) -> No
     seen = collect_pairs(run_set.run.refused, 3)
     cases = [
         (
-            RunRefused(
-                "no",
-                (Problem("missing-role", {"role": "gate", "kind": "SourceMeter"}),),
-            ),
+            RunRefused("no", (Problem("missing-role", {"role": "gate", "kind": "SourceMeter"}),)),
             ("start", "missing-role", '["gate", "SourceMeter"]'),
         ),
         (RunRefused("no", (), {"n": ("not-integer", ())}), ("start", "field", '["n"]')),

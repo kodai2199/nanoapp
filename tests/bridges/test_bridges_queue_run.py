@@ -117,11 +117,7 @@ def test_add_series_adds_one_entry_per_value_off_the_window_thread(
             [-2.0, -1.0, "V"],
         ),
         (RunRefused("no", problems={"n": ("not-an-integer", (2.5,))}), "field", ["n"]),
-        (
-            RunRefused("no", (Problem("no-limits", {"role": "drain"}),)),
-            "no-limits",
-            ["drain"],
-        ),
+        (RunRefused("no", (Problem("no-limits", {"role": "drain"}),)), "no-limits", ["drain"]),
         (RunRefused("The sentence."), "refused", "The sentence."),
         (RuntimeError("boom"), "internal", "boom"),
     ],

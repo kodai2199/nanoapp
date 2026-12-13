@@ -333,9 +333,7 @@ def test_the_countdown_runs_only_while_a_warning_is_open(
 
 
 def refused_value(bench_set: Set, live: FakeLive) -> Any:
-    live.refuse["set"] = Refused(
-        Problem("output-not-zero", {"role": "gate", "value": 2.0})
-    )
+    live.refuse["set"] = Refused(Problem("output-not-zero", {"role": "gate", "value": 2.0}))
     bench_set.bench.setValue("gate", "5")
     assert bench_set.bench.roles[0]["setError"] == "output-not-zero"
     del live.refuse["set"]

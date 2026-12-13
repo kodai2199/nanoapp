@@ -181,9 +181,7 @@ def test_a_problem_the_model_list_already_says_is_not_said_again(
     bench_screen: Make,
 ) -> None:
     manifest = Problem("manifest", {"detail": "entries must be a list"})
-    wrong = Problem(
-        "wrong-system", {"plugin": "ghost", "system": "linux", "systems": ["windows"]}
-    )
+    wrong = Problem("wrong-system", {"plugin": "ghost", "system": "linux", "systems": ["windows"]})
     view = sheet_view(
         Searched("broken", "broken", "failed", manifest),
         Searched("ghost", "ghost", "unsupported-system", wrong),
@@ -231,10 +229,7 @@ def test_a_search_that_ran_out_of_time_or_could_not_start_is_worded_on_the_sheet
             "d-dead",
             "d-dead",
             "failed",
-            Problem(
-                "exited-early",
-                {"exit_code": 1, "tail": "ImportError: no module named visa"},
-            ),
+            Problem("exited-early", {"exit_code": 1, "tail": "ImportError: no module named visa"}),
         ),
     )
     screen = ready(bench_screen, view)

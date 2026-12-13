@@ -222,9 +222,7 @@ def test_the_add_sheet_says_in_place_that_the_address_is_taken(
 ) -> None:
     screen = ready(bench_screen, bench_fake.add_view())
     open_add(screen)
-    screen.live.refuse["add_instrument"] = Refused(
-        Problem("address-in-use", {"instrument": "smu1"})
-    )
+    screen.live.refuse["add_instrument"] = Refused(Problem("address-in-use", {"instrument": "smu1"}))
     screen.type_into(screen.visible("popups.addSheet.addressField"), "SIM::1")
     screen.key(Qt.Key.Key_Return)
     until(
@@ -252,9 +250,7 @@ def test_the_change_address_dialog_says_in_place_that_the_address_is_taken(
     open_menu(screen, "smu1")
     pick(screen, 2)
     dialog = screen.open_at("popups.dialogs.address")
-    screen.live.refuse["set_address"] = Refused(
-        Problem("address-in-use", {"instrument": "smu2"})
-    )
+    screen.live.refuse["set_address"] = Refused(Problem("address-in-use", {"instrument": "smu2"}))
     screen.type_into(dialog.part("field"), "SIM::2", replace=True)
     screen.key(Qt.Key.Key_Return)
     until(lambda: dialog.property("error") != "", what="the refusal")
@@ -505,9 +501,7 @@ def test_esc_in_a_limit_field_with_a_refused_edit_restores_the_saved_value(
     bench_screen: Make,
 ) -> None:
     screen = ready(bench_screen)
-    screen.live.refuse["set_limit"] = Refused(
-        Problem("invalid", {"detail": "negative"})
-    )
+    screen.live.refuse["set_limit"] = Refused(Problem("invalid", {"detail": "negative"}))
     field = screen.limits("gate")[0]
     screen.type_into(field, "-1")
     screen.key(Qt.Key.Key_Return)

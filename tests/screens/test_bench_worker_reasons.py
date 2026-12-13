@@ -35,7 +35,9 @@ def lost(why: Coded, state: str = "not reachable") -> dict:
 KINDS = [
     Kind(
         "driver-said",
-        lost(Problem("driver-said", {"detail": "nothing answers at SIM::0"})),
+        lost(
+            Problem("driver-said", {"detail": "nothing answers at SIM::0"})
+        ),
         (
             "Not reachable: The plugin says: “nothing answers at SIM::0”",
             "Non raggiungibile: Il plugin riporta: “nothing answers at SIM::0”",
@@ -71,18 +73,11 @@ KINDS = [
     Kind(
         "died-with-a-traceback",
         lost(
-            Problem(
-                "died-waiting",
-                {
-                    "method": "call",
-                    "exit_code": 3,
-                    "tail": [
-                        "Traceback (most recent call last):",
-                        '  File "x.py", line 3',
-                        "RuntimeError: boom",
-                    ],
-                },
-            )
+            Problem("died-waiting", {"method": "call", "exit_code": 3, "tail": [
+                    "Traceback (most recent call last):",
+                    '  File "x.py", line 3',
+                    "RuntimeError: boom",
+                ]})
         ),
         (
             'Not reachable: The plugin’s process ended while it was asked “call” (exit code 3). The process says: “Traceback (most recent call last): / File "x.py", line 3 / RuntimeError: boom”',
@@ -93,10 +88,7 @@ KINDS = [
     Kind(
         "manifest-differs",
         lost(
-            Problem(
-                "manifest-differs",
-                {"name": "sim", "fields": ["roles"], "folder": "/p/sim"},
-            )
+            Problem("manifest-differs", {"name": "sim", "fields": ["roles"], "folder": "/p/sim"})
         ),
         (
             "Not reachable: The manifest of “sim” no longer matches its code (differs in: roles). Run “python -m nanoapp_sdk sync” in /p/sim.",

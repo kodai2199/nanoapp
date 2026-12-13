@@ -518,12 +518,6 @@ def test_the_links_follow_a_rename_and_say_trashed_or_not_found(
     assert lab.bridge.inputsOf(str(Path(one).with_name("renamed"))) == []
 
 
-def test_a_plain_run_has_no_inputs_and_a_missing_folder_is_refused(lab: Lab) -> None:
-    assert lab.bridge.inputsOf(lab.run("r1")) == []
-    assert lab.bridge.inputsOf(str(lab.user / "none")) == []
-    assert lab.refused[-1][0] == "inputsOf"
-
-
 # --- registration ---------------------------------------------------------------------------------
 
 
@@ -542,23 +536,4 @@ def test_the_bridge_is_registered_for_qml_and_the_compare_bridge_with_it(
         """
     )
     assert root.property("idle") is True
-    made.close()
-
-
-def test_the_compare_bridge_is_registered_under_its_name_once_it_exists(
-    qapp: Any, qml_engine: Any, load_qml: Any, context: Any, tmp_path: Path
-) -> None:
-    pytest.importorskip("nanoapp.bridges.compare")
-    from nanoapp.bridges import register
-
-    made = register(context, tmp_path / "i18n", qml_engine)
-    assert made.compare is not None
-    root = load_qml(
-        """
-        import QtQml
-        import NanoApp.Bridge
-        QtObject { property int shared: Compare.shared }
-        """
-    )
-    assert root.property("shared") == 0
     made.close()

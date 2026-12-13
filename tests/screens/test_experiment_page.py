@@ -562,7 +562,7 @@ def test_the_line_under_start_says_why_in_words_with_its_way_out(
     experiments_screen: Make, code: str, detail: tuple, text: str, action: str
 ) -> None:
     screen, page = opened_form(
-        experiments_screen, form_offer(blockers=(Blocker(code, detail),))
+        experiments_screen, form_offer(blockers=(Problem(code, detail),))
     )
     until(lambda: page.run.blocker.get("code") == code, what="the blocker")
     screen.shown.settle()
@@ -808,7 +808,7 @@ LONG_LABEL = (
 LONG_NAME = "Transfer curve of a field effect transistor measured at low temp"[:60]
 
 
-def long_offer(blockers: tuple[Blocker, ...] = ()) -> Any:
+def long_offer(blockers: tuple[Problem, ...] = ()) -> Any:
     long = (
         {"name": "vds", "label": LONG_LABEL, "help": LONG_LABEL * 2, "type": "float", "unit": "V",
          "default": 0.1, "min": -1.0, "max": 1.0},

@@ -387,8 +387,8 @@ none = "Nessuna connessione con {instrument}"
 some = "Nessuna connessione con {instrument}: {reason}"
 
 [instrument-refused-run]
-en = "{instrument} refused to start: {said}"
-it = "Avvio di {instrument} non riuscito: {said}"
+en = "{instrument} refused the run: {said}"
+it = "{instrument} ha rifiutato la misura: {said}"
 
 [interrupted-unsafe]
 en = "Interrupted again and again while the run was being ended: the instruments may NOT be at their safe state"

@@ -74,9 +74,11 @@ def offer(
     )
 
 
-def blocked(code: str, *detail: Any, name: str | None = None) -> Offer:
-    """An offer whose only blocker is `code` with `detail`."""
-    return offer(name or f"Blocked by {code}", blockers=(Blocker(code, detail),))
+def blocked(
+    code: str, facts: dict[str, Any] | None = None, *, name: str | None = None
+) -> Offer:
+    """An offer whose only blocker is the problem `code` with `facts`."""
+    return offer(name or f"Blocked by {code}", blockers=(Problem(code, facts or {}),))
 
 
 class ExperimentsScreen(BenchScreen):

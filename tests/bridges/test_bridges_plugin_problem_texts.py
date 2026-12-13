@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from tools.fakes import bench as bench_fake
 from nanoapp_core.environments import EnvironmentProblem
-from nanoapp_core.plugins import Problem, environment_problem
+from nanoapp_core.plugins import environment_problem
 from nanoapp_core.search import Searched
 
 from nanoapp.bridges.base import environment_refusal

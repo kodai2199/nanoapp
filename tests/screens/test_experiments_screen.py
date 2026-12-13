@@ -13,7 +13,6 @@ import pytest
 from PySide6.QtCore import Qt
 
 
-from nanoapp_core.plugins import Problem
 from tests.harness.screen import TEXT_SLACK
 from tests.harness.experiments import blocked, ExperimentsScreen, Make, offer
 from tests.harness.items import walk

@@ -102,7 +102,7 @@ def test_a_run_that_is_not_safe_does_not_call_its_kept_channel_safe(
 
 
 def opened(
-    make: Make, blockers: tuple[Blocker, ...]
+    make: Make, blockers: tuple[Problem, ...]
 ) -> tuple[ExperimentsScreen, PageScreen]:
     offer = form_offer(blockers=blockers)
     screen = make((offer, OTHER), real_open=True)

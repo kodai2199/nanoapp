@@ -44,7 +44,7 @@ from nanoapp_core.actor import Actor, Lane, LaneEffectors
 from nanoapp_core.bench import Bench
 from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import Refused, StoppedBeforeStart
-from nanoapp_core.formcheck import Chosen, Pick, check_roles
+from nanoapp_core.formcheck import Chosen, Pick, check_roles, roles_payload
 from nanoapp_core.instruments import InstrumentLost, Instruments, State, Status
 from nanoapp_core.errors import ProblemError
 from nanoapp_core.plugins import Plugin, PluginNotFound, environment_problem
@@ -280,35 +280,6 @@ def _picks(entry, roles: Mapping[str, object]) -> list[tuple[object, list[str]]]
             bound = [item.name] if item.name in roles else []
         found.append((item, bound))
     return found
-
-
-def _start_roles(entry, run) -> dict:
-    """The `roles` a `start` carries: what each role is bound to, with each
-    pick's settings as the request gave them (else the defaults of the role's settings)."""
-    sent: dict = {}
-    for item, bound in _picks(entry, run.roles):
-        picks = []
-        for name in bound:
-            instrument, channel = run.roles[name]
-            kind_decl = run.kind_decls.get(name)
-            chosen = run.picks.get(name)
-            pick = {
-                "channel": instrument if channel is None else f"{instrument}:{channel}",
-                "kind": item.kind,
-                "settings": (
-                    dict(chosen.settings)
-                    if chosen is not None
-                    else {s.name: s.default for s in item.settings}
-                ),
-                "binding": name,
-            }
-            if kind_decl is not None and kind_decl[1] is not None:
-                pick["at_end"] = kind_decl[1]
-            picks.append(pick)
-        sent[item.name] = (
-            picks if item.shape == "list" else (picks[0] if picks else None)
-        )
-    return sent
 
 
 _CORE_ERRORS = ("WorkerDied", "ProtocolError", "RecordError")
@@ -924,10 +895,20 @@ class Runner:
         chosen: dict[str, Chosen] = {}
         if picked is None:
             for item in entry.spec.roles:
-                for name, (instrument, channel) in _bench_targets(item, bench):
+                for index, (name, (instrument, channel)) in enumerate(
+                    _bench_targets(item, bench)
+                ):
                     self._refuse_absent(name)
                     self._check_pick(item, name, instrument, channel, warned)
                     roles[name] = (instrument, channel)
+                    chosen[name] = Chosen(
+                        name,
+                        item.name,
+                        index if item.shape == "list" else None,
+                        _channel_text(instrument, channel),
+                        {s.name: s.default for s in item.settings},
+                        None,
+                    )
         else:
             decls = entry.spec.roles
             offered = {item.name: _offered(item, bench) for item in decls}
@@ -1194,7 +1175,14 @@ class Runner:
         self._update_record(run, "made_by", {"sdk": hello.sdk})
         worker.check_declared(entry.spec, timeout=self._settings.hello_timeout)
         sent = (
-            {"roles": _start_roles(entry, run)}
+            {
+                "roles": roles_payload(
+                    entry.spec.roles if entry.kind == "experiment" else (),
+                    run.picks.values(),
+                    bindings=True,
+                    at_ends={name: decl[1] for name, decl in run.kind_decls.items()},
+                )
+            }
             if run.inputs is None
             else {"inputs": run.inputs}
         )

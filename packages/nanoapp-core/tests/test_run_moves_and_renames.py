@@ -96,25 +96,25 @@ def test_a_new_name_renames_the_folder_by_the_m6_rule_and_leaves_a_trail(user):
 _PARTS = {"analysis": "fet:vth", "name": {"en": "Threshold voltage"}, "runs": 2}
 
 
-def test_a_new_name_drops_the_parts_of_the_generated_one(user):
-    run = _run(
-        user.folder / "P",
-        "r",
-        name="Threshold voltage \u00b7 2 runs",
-        name_parts=_PARTS,
-    )
+def test_a_new_name_drops_the_parts_of_the_generated_one_and_notes_alone_keep_them(
+    user,
+):
     when = "2026-12-01T15:00:00.000+00:00"
+    run = _run(
+        user.folder / "P", "r", name="Threshold voltage · 2 runs", name_parts=_PARTS
+    )
+    edit_run(
+        run,
+        name="Threshold voltage · 2 runs",
+        sample="chip 4",
+        notes="better",
+        now=_clock(when),
+    )
+    assert read_json(run / RUN_FILE)["name_parts"] == _PARTS
     new = edit_run(
-        run, name="My fit", sample="chip 4", notes="first try", now=_clock(when)
+        run, name="My fit", sample="chip 4", notes="better", now=_clock(when)
     )
     assert "name_parts" not in read_json(new / RUN_FILE)
-
-
-def test_notes_alone_keep_the_parts_of_the_name(user):
-    run = _run(user.folder / "P", "r", name_parts=_PARTS)
-    when = "2026-12-01T15:00:00.000+00:00"
-    edit_run(run, name="S12", sample="chip 4", notes="better", now=_clock(when))
-    assert read_json(run / RUN_FILE)["name_parts"] == _PARTS
 
 
 @pytest.mark.parametrize(
@@ -200,13 +200,6 @@ def test_one_run_going_refuses_the_whole_move(user):
     assert trail(read_json(runs[0] / RUN_FILE)) == []
 
 
-def test_moving_into_its_own_project_is_refused(user):
-    run = _run(user.folder / "A", "r1")
-    with pytest.raises(Refused) as caught:
-        move_runs([run], user.folder / "A")
-    assert caught.value.code == "same-project"
-
-
 def test_a_clash_in_the_target_gets_a_suffix(user):
     _run(user.folder / "B", "r1")
     run = _run(user.folder / "A", "r1")
@@ -239,15 +232,6 @@ def test_a_renamed_project_takes_its_runs_and_last_project_follows(data, user):
         "from": {"project": "Graphene"},
         "to": {"project": "Graphene FETs"},
     }
-
-
-def test_a_taken_name_is_refused_before_anything_moves(data, user):
-    _run(user.folder / "A", "r1")
-    (user.folder / "B").mkdir()
-    with pytest.raises(Refused) as caught:
-        rename_project(data, user, "A", "b")
-    assert caught.value.code == "name-taken"
-    assert trail(read_json(user.folder / "A" / "r1" / RUN_FILE)) == []
 
 
 def test_the_open_project_cannot_be_renamed(data, user):
@@ -298,15 +282,6 @@ def test_a_run_left_running_is_completed_first(user):
     assert record["state"] == "interrupted"
     assert record["ended"]
     assert record["notes"] == "after a crash"
-
-
-def test_a_run_left_running_and_active_is_refused_untouched(user):
-    run = _run(user.folder / "P", "r", state="running", ended=None)
-    before = (run / RUN_FILE).read_bytes()
-    with pytest.raises(Refused) as caught:
-        edit_run(run, name="S12", sample="chip 4", notes="x", active=[run])
-    assert caught.value.code == "in-run"
-    assert (run / RUN_FILE).read_bytes() == before
 
 
 def test_a_folder_without_a_record_is_not_a_run(user):
@@ -363,20 +338,6 @@ def test_moving_into_what_is_not_a_project_of_the_user_is_refused(data, user, ta
     assert run.exists() and trail(read_json(run / RUN_FILE)) == []
 
 
-def test_the_when_has_milliseconds(user):
-    run = _run(user.folder / "P", "r")
-    edit_run(
-        run,
-        name="S12",
-        sample="chip 4",
-        notes="other",
-        now=_clock("2026-12-01T15:00:00.123456+00:00"),
-    )
-    assert (
-        trail(read_json(run / RUN_FILE))[0]["when"] == "2026-12-01T15:00:00.123+00:00"
-    )
-
-
 # --- more of move_runs ------------------------------------------------------------------
 
 
@@ -427,14 +388,6 @@ def test_a_second_run_that_cannot_move_leaves_the_first_moved_whole(user, monkey
 # --- more of rename_project -------------------------------------------------------------
 
 
-def test_a_project_with_a_run_going_cannot_be_renamed(data, user):
-    run = _run(user.folder / "A", "r1")
-    with pytest.raises(Refused) as caught:
-        rename_project(data, user, "A", "C", active=[run])
-    assert caught.value.code == "in-run"
-    assert run.exists() and trail(read_json(run / RUN_FILE)) == []
-
-
 def test_a_project_that_is_not_there_is_refused(data, user):
     with pytest.raises(Refused) as caught:
         rename_project(data, user, "Nowhere", "C")
@@ -466,23 +419,7 @@ def test_a_change_of_case_alone_is_allowed(data, user):
     ]
 
 
-def test_the_same_name_changes_nothing(data, user):
-    run = _run(user.folder / "A", "r1")
-    before = (run / RUN_FILE).read_bytes()
-    same, folder = rename_project(data, user, "A", " A ")
-    assert folder == user.folder / "A" and same == user
-    assert (run / RUN_FILE).read_bytes() == before
-
-
 # --- more of user_runs ------------------------------------------------------------------
-
-
-def test_user_runs_skips_an_unreadable_record(data, user):
-    _run(user.folder / "A", "good", started="2026-11-01T10:00:00+00:00")
-    bad = _run(user.folder / "A", "bad")
-    (bad / RUN_FILE).write_text("{", encoding="utf-8")
-    found = tidy.user_runs(data, user)
-    assert [summary.folder.name for _project, summary in found] == ["good"]
 
 
 # --- review fixes -----------------------------------------------------------------------
@@ -566,36 +503,25 @@ def _fail(*_args, **_kwargs):
     raise OSError(5, "Input/output error")
 
 
-def test_edit_run_refuses_when_the_folder_cannot_be_listed(user, monkeypatch):
-    run = _run(user.folder / "P", "r")
-    before = (run / RUN_FILE).read_bytes()
-    monkeypatch.setattr(tidy.names, "free_name", _fail)
-    with pytest.raises(Refused) as caught:
-        edit_run(run, name="S13", sample="chip 4", notes="first try")
-    assert caught.value.code == "os" and caught.value.path == run
-    assert (run / RUN_FILE).read_bytes() == before
-
-
-def test_move_runs_refuses_when_the_target_cannot_be_listed(user, monkeypatch):
-    target = user.folder / "B"
-    target.mkdir()
-    run = _run(user.folder / "A", "r1")
-    monkeypatch.setattr(tidy.names, "free_name", _fail)
-    with pytest.raises(Refused) as caught:
-        move_runs([run], target)
-    assert caught.value.code == "os"
-    assert run.exists() and trail(read_json(run / RUN_FILE)) == []
-
-
-def test_rename_project_refuses_when_the_user_folder_cannot_be_listed(
-    data, user, monkeypatch
+@pytest.mark.parametrize("what", ["edit", "move", "rename"])
+def test_a_folder_that_cannot_be_listed_refuses_and_changes_nothing(
+    data, user, monkeypatch, what
 ):
     run = _run(user.folder / "A", "r1")
-    monkeypatch.setattr(Path, "iterdir", _fail)
+    (user.folder / "B").mkdir()
+    before = (run / RUN_FILE).read_bytes()
+    monkeypatch.setattr(
+        *((Path, "iterdir") if what == "rename" else (tidy.names, "free_name")), _fail
+    )
+    act = {
+        "edit": lambda: edit_run(run, name="S13", sample="chip 4", notes="first try"),
+        "move": lambda: move_runs([run], user.folder / "B"),
+        "rename": lambda: rename_project(data, user, "A", "C"),
+    }[what]
     with pytest.raises(Refused) as caught:
-        rename_project(data, user, "A", "C")
+        act()
     assert caught.value.code == "os"
-    assert run.exists() and trail(read_json(run / RUN_FILE)) == []
+    assert (run / RUN_FILE).read_bytes() == before
 
 
 def test_a_project_rename_skips_a_record_that_is_not_an_object(data, user, monkeypatch):

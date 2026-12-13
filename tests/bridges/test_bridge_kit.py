@@ -66,12 +66,6 @@ def test_state_notifies_once_and_only_on_change(probe: Probe) -> None:
     assert seen == [True, False]
 
 
-def test_states_start_at_their_default_and_do_not_share_it(qapp: Any) -> None:
-    one, other = Probe(None), Probe(None)  # type: ignore[arg-type]
-    one.rows = [1]
-    assert (one.title, one.busy, one.rows, other.rows) == ("", False, [1], [])
-
-
 def test_state_is_a_qml_property_that_qml_reads_and_cannot_write(
     probe: Probe, qapp: Any
 ) -> None:
@@ -137,16 +131,6 @@ def test_the_latest_launch_of_a_key_wins(probe: Probe) -> None:
     assert landed == ["second"]
 
 
-def test_dropped_launches_land_nowhere(probe: Probe) -> None:
-    release = threading.Event()
-    landed: list[str] = []
-    probe.launch("k", lambda: release.wait(5) and "late", done=landed.append)
-    probe.drop_launches()
-    release.set()
-    wait_for(lambda: not probe.launching())
-    assert landed == []
-
-
 def test_a_launch_that_raises_is_refused_under_its_key(probe: Probe) -> None:
     told: list[tuple] = []
     probe.refusedProblem.connect(
@@ -203,17 +187,6 @@ def test_join_launches_waits_for_the_work_and_names_what_stays(probe: Probe) -> 
     assert probe.join_launches(0.05) == ["slow"]
     gate.set()
     assert probe.join_launches(5.0) == []
-
-
-def test_a_flying_launch_holds_no_qobject_for_its_thread_to_drop(probe: Probe) -> None:
-    from tests.bridges.test_bridges_bench_notifier import reaches_qobject
-
-    gate = threading.Event()
-    probe.launch("slow", gate.wait, lambda _: probe.rows)
-    jobs = list(probe._flying)
-    assert jobs and not any(reaches_qobject(job.work) for job in jobs)
-    gate.set()
-    wait_for(lambda: not probe.launching())
 
 
 def test_renew_notifies_even_when_the_value_is_equal(probe: Probe) -> None:

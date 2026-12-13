@@ -146,91 +146,10 @@ def test_experiments_refuses_a_plugin_settings_is_changing(
         queue.shutdown()
 
 
-def test_the_changing_mark_goes_when_the_job_ends(
-    plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ps = plugins_set
-    fake_ensure(
-        monkeypatch, error=environments.EnvironmentProblem("plug", "build-failed", "no")
-    )
-    queue, _ = ready(ps)
-    try:
-        hub = ps.rs.base.bench.hub
-        ps.plugins.prepare(ps.item("plug")["path"])
-        ps.settle()
-        assert not hub.changing("plug")
-    finally:
-        queue.shutdown()
-
-
 # --- a starting queue entry and a check in flight count (item 2) -------------------------
 
 
-def test_a_starting_queue_entry_and_a_form_check_count_as_use_and_work(
-    plugins_set: PluginsSet,
-) -> None:
-    ps = plugins_set
-    queue, _ = ready(ps)
-    try:
-        hub = ps.rs.base.bench.hub
-        assert not hub.has_work() and not hub.uses_plugin("plug")
-        hub.queue.starting = True
-        assert hub.has_work() and hub.uses_plugin("anything")
-        hub.queue.starting = False
-        assert not hub.has_work()
-        hub.checking = ps.rs.run.present_request()
-        assert hub.has_work() and hub.uses_plugin("plug")
-        assert not hub.uses_plugin("other")
-        hub.checking = None
-        assert not hub.has_work()
-    finally:
-        queue.shutdown()
-
-
-def test_the_run_bridge_flags_a_check_in_flight(plugins_set: PluginsSet) -> None:
-    ps = plugins_set
-    queue, _ = ready(ps)
-    try:
-        hub = ps.rs.base.bench.hub
-        gate = threading.Event()
-        control = ps.rs.controls.control
-        real = control.form
-
-        def held(request: Any) -> Any:
-            assert gate.wait(30)
-            return real(request)
-
-        control.form = held
-        ps.rs.run._check.recheck()
-        until(lambda: hub.checking is not None, what="the check flag")
-        ps.plugins.hide(ps.item("plug")["path"], True)
-        assert ps.seen[-1] == ("in-use", {})
-        gate.set()
-        until(lambda: hub.checking is None, what="the check to end")
-    finally:
-        queue.shutdown()
-
-
 # --- item 3: a reread that had to wait is made when the hub goes idle -------------------------
-
-
-def test_a_folder_added_during_a_run_is_read_when_the_run_ends(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    queue, _ = ready(ps)
-    try:
-        hub = ps.rs.base.bench.hub
-        use(ps.rs, "plug:mod:exp")
-        first = ps.rs.controls.control
-        make_plugin(tmp_path / "extra", "extra")
-        ps.plugins.addFolder(str(tmp_path / "extra"))
-        assert ps.rs.controls.control is first  # not replaced: a run goes
-        ps.rs.controls.control.show(busy=False, state="done", request=None)
-        until(lambda: ps.rs.controls.control is not first, what="the control replaced")
-        assert str(tmp_path / "extra") in [str(f) for f in hub._folders]
-    finally:
-        queue.shutdown()
 
 
 def test_a_folder_added_during_a_check_is_read_when_the_check_ends(

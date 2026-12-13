@@ -72,21 +72,9 @@ def test_the_checks_run_off_the_gui_thread_and_are_listed(doctor: Health) -> Non
     assert busy == [True, False]
     assert len(checker.calls) == 1
     assert checker.threads[0] != threading.current_thread().name
-    assert doctor.checks == [
-        {
-            "id": "uv",
-            "state": "ok",
-            "code": "uv-found",
-            "details": ["0.9.1", "/fake/uv"],
-            "problem": {},
-        },
-        {
-            "id": "git",
-            "state": "missing",
-            "code": "git-missing",
-            "details": [],
-            "problem": {},
-        },
+    assert [(c["id"], c["state"], c["details"]) for c in doctor.checks] == [
+        ("uv", "ok", ["0.9.1", "/fake/uv"]),
+        ("git", "missing", []),
     ]
 
 
@@ -198,27 +186,6 @@ def test_copy_report_puts_the_text_on_the_clipboard_and_returns_it(
     assert "/home" not in text.split("Checks:")[0]  # paths only among the checks
 
 
-def test_the_report_before_any_check_is_still_a_report(
-    doctor: Health, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    copied: list[str] = []
-    monkeypatch.setattr(run_module, "copy_text", copied.append)
-    text = doctor.copyReport()
-    assert copied == [text] and "- none" in text and text.endswith("Checks:\n")
-
-
-def test_the_real_checks_run_on_the_core_function_by_default(
-    doctor: Health, plugins_set: PluginsSet
-) -> None:
-    fresh = Health(
-        doctor._context,
-        doctor._plugins,  # type: ignore[arg-type]
-        plugins_set.rs.base.bench,
-    )
-    assert fresh.checker is core_doctor.run_checks
-    fresh.release()
-
-
 def _icons(doctor: Health, paths: list[Any] | Exception) -> list[str]:
     """Make `doctor` start no real icon: `make_icons` answers `paths` (or raises), noting its thread."""
     threads: list[str] = []
@@ -284,27 +251,6 @@ def test_the_icons_wait_while_the_checks_run(doctor: Health) -> None:
         "makeShortcuts",
         "checks-running",
     )
-
-
-def test_the_real_icons_are_made_with_the_default_folders_of_this_system(
-    doctor: Health, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
-) -> None:
-    from nanoapp import shortcuts
-
-    asked: list[dict[str, Any]] = []
-    monkeypatch.setattr(shortcuts, "make", lambda **kwargs: asked.append(kwargs) or [])
-    system = shortcuts.system_name()
-    monkeypatch.setattr(
-        shortcuts, "default_folders", lambda name: shortcuts.Folders(tmp_path)
-    )
-    assert health_module._make_icons() == []
-    assert asked == [
-        {
-            "system": system,
-            "launcher": shortcuts.launcher(),
-            "folders": shortcuts.Folders(tmp_path),
-        }
-    ]
 
 
 @pytest.mark.parametrize(

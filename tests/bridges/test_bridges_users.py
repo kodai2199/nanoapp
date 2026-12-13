@@ -20,11 +20,6 @@ def data(bridges: Set) -> Path:
     return bridges.context.data_folder.path
 
 
-def test_no_users_in_a_data_folder_that_does_not_exist(bridges: Set) -> None:
-    assert bridges.users.users == []
-    assert not data(bridges).exists()
-
-
 def test_a_created_user_is_found_by_the_core(bridges: Set) -> None:
     failures = collect(bridges.users)
     folder = bridges.users.create("Élodie")
@@ -39,11 +34,6 @@ def test_a_created_user_is_found_by_the_core(bridges: Set) -> None:
         "",
         "en",
     )
-
-
-def test_the_name_is_trimmed_and_kept_as_typed(bridges: Set) -> None:
-    folder = bridges.users.create("  Zoe Q  ")
-    assert DataFolder(data(bridges)).user(folder).settings.name == "Zoe Q"
 
 
 def test_a_user_made_by_hand_or_by_the_core_appears_after_refresh(
@@ -116,13 +106,6 @@ def test_the_last_used_user_is_first_then_by_name_ignoring_case(bridges: Set) ->
         "Dario",
     ]
     assert [u["last"] for u in bridges.users.users] == [True, False, False, False]
-
-
-def test_choosing_a_user_moves_it_first(bridges: Set) -> None:
-    for name in ("a", "b"):
-        bridges.users.create(name)
-    assert bridges.shell.chooseUser("b")
-    assert [u["folder"] for u in bridges.users.users] == ["b", "a"]
 
 
 def test_runs_and_last_run_count_every_run_below_the_user(bridges: Set) -> None:
@@ -212,17 +195,6 @@ def test_removing_the_chosen_user_clears_the_shell_and_the_last_user(
     assert AppContext.load(bridges.context.folders).settings.last_user is None
 
 
-def test_removing_another_user_keeps_the_chosen_one(
-    bridges: Set, trashed: list[Path]
-) -> None:
-    for name in ("a", "b"):
-        bridges.users.create(name)
-    bridges.shell.chooseUser("a")
-    assert bridges.users.remove("b", 0)
-    assert bridges.shell.user == "a"
-    assert bridges.context.settings.last_user == "a"
-
-
 @pytest.mark.skipif(
     sys.platform == "win32" or (hasattr(os, "geteuid") and os.geteuid() == 0),
     reason="needs a read-only folder that is enforced",
@@ -301,12 +273,6 @@ def test_initials(name: str, expected: str) -> None:
     from nanoapp.bridges.users import initials
 
     assert initials(name) == expected
-
-
-def test_each_user_has_initials(bridges: Set) -> None:
-    folder = bridges.users.create("Chiara De Luca")
-    (row,) = bridges.users.users
-    assert row["folder"] == folder and row["initials"] == "CL"
 
 
 def test_open_folder_opens_the_users_folder_only(

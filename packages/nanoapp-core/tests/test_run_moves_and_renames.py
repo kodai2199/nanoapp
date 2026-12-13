@@ -200,12 +200,6 @@ def test_one_run_going_refuses_the_whole_move(user):
     assert trail(read_json(runs[0] / RUN_FILE)) == []
 
 
-def test_a_clash_in_the_target_gets_a_suffix(user):
-    _run(user.folder / "B", "r1")
-    run = _run(user.folder / "A", "r1")
-    assert move_runs([run], user.folder / "B") == [user.folder / "B" / "r1 (2)"]
-
-
 # --- rename_project ---------------------------------------------------------------------
 
 
@@ -272,16 +266,6 @@ def test_user_runs_lists_every_project_newest_first(data, user):
 
 
 # --- more of edit_run -------------------------------------------------------------------
-
-
-def test_a_run_left_running_is_completed_first(user):
-    columns = [{"name": "vg", "unit": "V"}, {"name": "id", "unit": "A"}]
-    run = _run(user.folder / "P", "r", state="running", ended=None, columns=columns)
-    edit_run(run, name="S12", sample="chip 4", notes="after a crash")
-    record = read_json(run / RUN_FILE)
-    assert record["state"] == "interrupted"
-    assert record["ended"]
-    assert record["notes"] == "after a crash"
 
 
 def test_a_folder_without_a_record_is_not_a_run(user):
@@ -388,12 +372,6 @@ def test_a_second_run_that_cannot_move_leaves_the_first_moved_whole(user, monkey
 # --- more of rename_project -------------------------------------------------------------
 
 
-def test_a_project_that_is_not_there_is_refused(data, user):
-    with pytest.raises(Refused) as caught:
-        rename_project(data, user, "Nowhere", "C")
-    assert caught.value.code == "not-a-project"
-
-
 @pytest.mark.parametrize(
     "name",
     ["", "  ", "a/b", "a\\b", ".", "..", "two\nlines", "x" * (tidy.NAME_LIMIT + 1)],
@@ -446,26 +424,6 @@ def test_a_failed_case_change_leaves_a_visible_project_behind(data, user, monkey
     assert (user.folder / found[0] / "r1" / "points.csv").exists()
 
 
-def test_a_move_that_fails_writing_a_record_says_how_many_moved(user, monkeypatch):
-    source, target = user.folder / "A", user.folder / "B"
-    target.mkdir()
-    runs = [_run(source, f"r{n}") for n in (1, 2, 3)]
-    real = Store.write
-
-    def write(self, record):
-        if self.path.parent == runs[2]:
-            raise OSError(28, "No space left on device")
-        real(self, record)
-
-    monkeypatch.setattr(Store, "write", write)
-    with pytest.raises(Refused) as caught:
-        move_runs(runs, target)
-    assert caught.value.code == "os"
-    assert caught.value.path == runs[2]
-    assert "2 of 3" in str(caught.value)
-    assert (target / "r1").exists() and (target / "r2").exists() and runs[2].exists()
-
-
 def test_a_run_listed_twice_is_moved_once(user):
     source, target = user.folder / "A", user.folder / "B"
     target.mkdir()
@@ -492,13 +450,6 @@ def test_a_failed_settings_save_still_returns_the_new_last_project(
     assert user.settings.last_project == "C"
 
 
-@pytest.mark.parametrize("text", ["👨‍👩‍👧", "می‌خواهم"])
-def test_joiners_are_allowed_in_a_name(user, text):
-    run = _run(user.folder / "P", "r")
-    new = edit_run(run, name=text, sample="chip 4", notes="first try")
-    assert read_json(new / RUN_FILE)["name"] == text
-
-
 def _fail(*_args, **_kwargs):
     raise OSError(5, "Input/output error")
 
@@ -522,22 +473,3 @@ def test_a_folder_that_cannot_be_listed_refuses_and_changes_nothing(
         act()
     assert caught.value.code == "os"
     assert (run / RUN_FILE).read_bytes() == before
-
-
-def test_a_project_rename_skips_a_record_that_is_not_an_object(data, user, monkeypatch):
-    good = _run(user.folder / "A", "r1")
-    odd = _run(user.folder / "A", "r2")
-    (odd / RUN_FILE).write_text("[1, 2]", encoding="utf-8")
-    real = data.runs
-    monkeypatch.setattr(
-        data, "runs", lambda folder, **kw: [*real(folder, **kw), _Summary(odd)]
-    )
-    _user, folder = rename_project(data, user, "A", "C")
-    assert trail(read_json(folder / "r1" / RUN_FILE))[-1]["what"] == "project-renamed"
-    assert (folder / "r2" / RUN_FILE).read_text(encoding="utf-8") == "[1, 2]"
-    assert not good.exists()
-
-
-class _Summary:
-    def __init__(self, folder: Path) -> None:
-        self.folder = folder

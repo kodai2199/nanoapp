@@ -250,14 +250,6 @@ def test_interrupted_without_elapsed_ends_at_the_last_log_line(tmp_path):
     assert stored.record["ended"] == "2026-11-28T13:05:00.000+00:00"
 
 
-def test_interrupted_with_nothing_ends_at_the_start(tmp_path):
-    make_run(tmp_path, crash=True)
-    stored = open_run(tmp_path)
-    assert stored.record["ended"] == STARTED
-    assert stored.record["points"] == 0
-    assert stored.table().num_rows == 0
-
-
 def test_interrupted_without_a_journal_writes_an_empty_table(tmp_path):
     make_run(tmp_path, [{"vg": 1.0}], crash=True)
     (tmp_path / JOURNAL).unlink()

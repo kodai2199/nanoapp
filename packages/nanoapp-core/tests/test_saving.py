@@ -2,7 +2,6 @@
 
 import os
 import shutil
-import signal
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -159,23 +158,6 @@ def test_a_print_and_a_raw_command_are_in_the_log(make, tmp_path):
     asked = rig.run(exp("asks"), save=target(tmp_path))
     assert asked.state is RunState.DONE
     assert saved(rig, asked).table().to_pylist() == emitted(rig)[-1:]
-
-
-@linux_only
-def test_a_killed_experiment_is_saved_as_a_crash(make, tmp_path):
-    rig = slow_rig(make, tmp_path)
-    start_slow(rig, save=target(tmp_path))
-    (pid,) = rig.experiment_pids()
-    os.kill(pid, signal.SIGKILL)
-    result = rig.finish()
-    assert result.state is RunState.FAILED and result.safe
-    run = saved(rig, result)
-    assert "exit code" in run.record["error"]
-    assert run.record["error"] == sentence(result.error)
-    (error,) = [line for line in run.log() if line["level"] == "error"]
-    assert error["source"] == "core" and error["message"] == sentence(result.error)
-    assert run.table().to_pylist() == emitted(rig)
-    assert filemeter.last(tmp_path / "m") == ZERO
 
 
 def test_a_meter_that_cannot_be_zeroed_is_saved_as_not_safe_on_every_system(

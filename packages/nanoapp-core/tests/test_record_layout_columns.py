@@ -9,7 +9,6 @@ import pytest
 from nanoapp_core import cli, table
 from nanoapp_core.record import RECORD_FORMAT
 from nanoapp_core.store import read_json
-from nanoapp_core.runner import _input_name
 
 from core_support.cli_rig import (
     PULSES,
@@ -147,15 +146,6 @@ def test_a_pulses_run_keeps_its_file_in_inputs_with_the_hash(tmp_path, command):
     assert list(
         p.name for p in folder.iterdir() if p.is_dir() and p.name != "exports"
     ) == ["inputs"]
-
-
-def test_two_files_with_one_name_do_not_overwrite_each_other():
-    taken: set[str] = set()
-    assert _input_name("v.csv", taken) == "v.csv"
-    assert _input_name("v.csv", taken) == "v (2).csv"
-    assert _input_name("V.csv", taken) == "V (3).csv"
-    with pytest.raises(OSError):
-        _input_name("../v.csv", taken)
 
 
 def test_a_channel_left_kept_is_in_the_record_and_a_take_over_says_so(

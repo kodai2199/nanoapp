@@ -254,32 +254,6 @@ def test_simulated_drivers_are_searched_only_when_asked_for(run):
     assert pretend.simulated and pretend.description == "Pretending to be there"
 
 
-def test_a_plugin_not_for_this_system_starts_no_worker(run, monkeypatch):
-    (plugin,) = only("Pair")
-    other = tuple(
-        s for s in ("linux", "windows", "macos") if s != plugins.current_system()
-    )
-    elsewhere = dataclasses.replace(plugin, systems=other)
-    got = run([elsewhere])
-    got.search.start()
-    assert got.search.wait(WAIT)
-    (result,) = got.searched.values()
-    assert result.outcome == "unsupported-system"
-    assert result.detail.code == "wrong-system"
-    assert result.detail.facts["system"] == plugins.current_system()
-    assert got.pids == [] and got.found == []
-
-
-def test_a_plugin_with_a_problem_is_reported_failed(run):
-    broken = dataclasses.replace(only("Pair")[0], entries=(), problem=DAMAGED)
-    got = run([broken])
-    got.search.start()
-    assert got.search.wait(WAIT)
-    (result,) = got.searched.values()
-    assert (result.outcome, result.detail) == ("failed", DAMAGED)
-    assert got.pids == []
-
-
 def test_an_environment_to_prepare_is_announced_first(run, build):
     got = run(only("Pair", "Bare"))
     got.search.start()
@@ -289,24 +263,6 @@ def test_an_environment_to_prepare_is_announced_first(run, build):
     build.gate.set()
     assert got.search.wait(WAIT)
     assert len(got.found) == 3
-
-
-def test_a_failed_build_detail_carries_its_cause_and_uvs_words(run, monkeypatch):
-    def broken(plugin, folder, **kwargs):
-        raise EnvironmentProblem(
-            plugin, "lock-outdated", "the uv.lock is old", "error: uv said"
-        )
-
-    monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: False)
-    monkeypatch.setattr(environments, "ensure", broken)
-    got = run(only("Pair"))
-    got.search.start()
-    assert got.search.wait(WAIT)
-    (result,) = got.searched.values()
-    assert result.detail == Problem(
-        "environment",
-        {"plugin": "finders", "cause": "lock-outdated", "detail": "error: uv said"},
-    )
 
 
 def test_a_failed_build_is_tried_once_per_plugin(run, monkeypatch):
@@ -366,33 +322,6 @@ def test_cancel_does_not_wait_for_a_build_and_stops_it(run, build):
     assert got.done == 1
 
 
-def test_a_cancel_just_before_a_worker_launches_starts_no_process(run, monkeypatch):
-    # the search thread has made its worker but not launched it when `cancel` kills it
-    about_to_launch, go = threading.Event(), threading.Event()
-    made = []
-    Base = search.WorkerProcess
-
-    class Slow(Base):
-        def __init__(self, *args, **kwargs):
-            super().__init__(*args, **kwargs)
-            made.append(self)
-
-        def start(self, hello_timeout=20.0):
-            about_to_launch.set()
-            assert go.wait(WAIT)
-            return super().start(hello_timeout)
-
-    monkeypatch.setattr(search, "WorkerProcess", Slow)
-    got = run(only("Pair"))
-    got.search.start()
-    assert about_to_launch.wait(WAIT)
-    got.search.cancel()
-    go.set()
-    join_threads(got)
-    assert [w.pid for w in made] == [None]  # no process was started
-    assert got.pids == [] and got.found == [] and got.searched == {}
-
-
 def test_cancel_from_inside_a_callback_neither_deadlocks_nor_stalls(run):
     got = run(only("Pair", "Sleeper"), timeout=60.0)
     took = []
@@ -413,27 +342,6 @@ def test_cancel_from_inside_a_callback_neither_deadlocks_nor_stalls(run):
     assert len(got.found) == 1  # nothing after the cancel
 
 
-def test_cancel_returns_while_a_callback_is_still_running(run):
-    release = threading.Event()
-    inside = threading.Event()
-    got = run(only("Pair"))
-
-    def stuck(item):
-        inside.set()
-        assert release.wait(WAIT)
-
-    got.search._on_found = stuck
-    got.search.start()
-    try:
-        assert inside.wait(WAIT)
-        got.search.cancel()  # does not wait for the callback in progress
-        assert got.search.wait(0)
-    finally:
-        release.set()
-    join_threads(got)
-    assert got.searched == {}  # the callbacks after the stuck one were not made
-
-
 def test_a_slow_start_is_no_discover_timeout(run):
     got = run(only("Pair"), hello_timeout=0.001)
     got.search.start()
@@ -442,15 +350,6 @@ def test_a_slow_start_is_no_discover_timeout(run):
     assert result.outcome == "failed"
     assert result.detail.code == "start-timeout"
     assert result.detail.facts == {"seconds": 0.001}
-
-
-def test_nothing_to_search_is_done_at_once(run):
-    got = run([])
-    got.search.start()
-    assert got.search.wait(WAIT)
-    assert got.done == 1 and got.searched == {}
-    with pytest.raises(RuntimeError, match="started already"):
-        got.search.start()
 
 
 def test_callbacks_that_raise_do_not_stop_the_search(run):

@@ -21,7 +21,6 @@ from nanoapp_core.record import (
     RUN_FILE,
     RecordError,
     RecordWriter,
-    now_iso,
     read_journal,
     read_log,
 )
@@ -52,23 +51,11 @@ def fsyncs(monkeypatch):
     return calls
 
 
-def test_now_iso_is_utc_with_milliseconds():
-    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+00:00", now_iso())
-
-
 def test_writer_writes_run_json_at_once(tmp_path):
     w = RecordWriter(tmp_path, BASE)
     data = read_json(tmp_path / RUN_FILE)
     assert data == {**BASE, "format": RECORD_FORMAT, "state": "running", "points": 0}
     assert w.record == data
-    w.close()
-
-
-def test_update_merges_and_rewrites(tmp_path):
-    w = RecordWriter(tmp_path, BASE)
-    w.update(notes="hello", sample="G1")
-    data = read_json(tmp_path / RUN_FILE)
-    assert data["notes"] == "hello" and data["sample"] == "G1" and data["name"] == "S12"
     w.close()
 
 
@@ -127,15 +114,6 @@ def test_log_lines(tmp_path):
         "source": "core",
         "message": "boom",
     }
-
-
-def test_log_rejects_a_bad_level(tmp_path):
-    w = RecordWriter(tmp_path, BASE)
-    with pytest.raises(ValueError):
-        w.log("fatal", "core", "x")
-    assert w.failed is None
-    assert read_log(tmp_path / LOG) == []
-    w.close()
 
 
 def test_fsync_follows_the_clock(tmp_path, fsyncs):

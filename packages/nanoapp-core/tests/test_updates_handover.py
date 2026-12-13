@@ -18,8 +18,7 @@ _DEADLINE = 30.0
 
 
 def _evidence(tmp_path: Path) -> str:
-    """What the folder holds when a wait times out; on Windows also what the script says
-    when run in the foreground (the started one has no console to say it on)."""
+    """What the folder holds when a wait times out."""
     lines = [
         f"{path.relative_to(tmp_path)} ({path.stat().st_size} bytes)"
         for path in sorted(tmp_path.rglob("*"))
@@ -28,27 +27,6 @@ def _evidence(tmp_path: Path) -> str:
     for log in sorted(tmp_path.rglob("update*.*")):
         if log.parent.name == "logs":
             lines.append(f"-- {log.name}:\n{log.read_text('utf-8-sig', 'replace')}")
-    script = tmp_path / "work" / "update.ps1"
-    if sys.platform == "win32" and script.exists():
-        try:
-            done = subprocess.run(
-                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass"]
-                + ["-File", str(script)],
-                capture_output=True,
-                text=True,
-                timeout=60,
-                check=False,
-            )
-            lines.append(f"-- script run in the foreground: exit {done.returncode}")
-            lines += [f"stdout: {done.stdout}", f"stderr: {done.stderr}"]
-            lines.append("-- files after that run:")
-            lines += [
-                str(path.relative_to(tmp_path))
-                for path in sorted(tmp_path.rglob("*"))
-                if path.is_file()
-            ]
-        except (OSError, subprocess.TimeoutExpired) as error:
-            lines.append(f"-- script run in the foreground failed: {error!r}")
     return "\n".join(lines)
 
 

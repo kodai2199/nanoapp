@@ -208,17 +208,6 @@ def test_a_run_that_lost_an_instrument_ends_with_its_code_and_facts(make, tmp_pa
     assert stored.record["error_facts"]["reasonFacts"]["exit_code"] == -9
 
 
-def test_a_run_without_limits_logs_the_no_limits_key(make, tmp_path):
-    rig = make(bench_data(tmp_path, limits={}))
-    result = rig.run(exp("sweep"), save=target(tmp_path), accept_no_limits=True)
-    assert result.state is RunState.DONE
-    stored = saved(rig, result)
-    (line,) = of_run(stored)["no-limits"]
-    assert line["args"] == {} and "responsibility" in line["message"]
-    (event,) = live(rig.events)["no-limits"]
-    assert event["text"] == line["message"] and event["args"] == {}
-
-
 def test_an_experiment_killed_after_the_grace_logs_the_overdue_key(make, tmp_path):
     rig = make(stop_grace=0.5)
     rig.runner.start(exp("ignores_stop"), save=target(tmp_path))

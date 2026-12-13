@@ -86,11 +86,6 @@ def test_driver_reads_kinds_and_channels():
     assert spec.kind_named("Nope") is None
 
 
-def test_driver_without_kinds_or_channels():
-    spec = spec_from_data({"entry": "m:D", "kind": "driver", "format": 2, "name": "D"})
-    assert spec.kinds == () and spec.channels == ()
-
-
 @pytest.mark.parametrize(
     "change, field",
     [

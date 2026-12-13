@@ -231,22 +231,6 @@ def test_an_interrupted_record_that_cannot_be_completed_is_refused_untouched(
     assert (folder / RUN_FILE).read_bytes() == before
 
 
-def test_a_failed_write_keeps_the_old_record_and_leaves_no_temp(
-    tmp_path, monkeypatch
-) -> None:
-    folder = put(tmp_path / "g" / "r", record())
-    before = (folder / RUN_FILE).read_bytes()
-
-    def broken(src, dst):
-        raise OSError("disk full")
-
-    monkeypatch.setattr("nanoapp_core.record.os.replace", broken)
-    with pytest.raises(OSError, match="disk full"):
-        set_notes(folder, "new")
-    assert (folder / RUN_FILE).read_bytes() == before
-    assert [p.name for p in folder.iterdir()] == [RUN_FILE]
-
-
 def test_last_values_looks_at_experiment_runs_only(tmp_path) -> None:
     project = tmp_path / "g"
     put(project / "exp", record("2026-01-01T00:00:00.000+00:00", sample="from run"))

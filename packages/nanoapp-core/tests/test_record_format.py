@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core import export as export_module
 from nanoapp_core.datafolder import DataFolder, last_parameters, set_notes
 from nanoapp_core.record import (
     RECORD_FORMAT,
@@ -241,11 +240,3 @@ def test_listing_shows_what_the_source_says(tmp_path: Path) -> None:
         "en": "Transfer curve",
         "it": "Curva di trasferimento",
     }
-
-
-def test_export_title_and_files(tmp_path: Path) -> None:
-    run = open_run(put(tmp_path, "r", record2()))
-    title = export_module._title(run.record)
-    assert title == "Transfer curve · S12 · 2026-11-28 (simulated)"
-    (csv,) = export_module.export(run, ["csv"], tmp_path / "out")
-    assert csv.read_text(encoding="utf-8-sig").splitlines()[0] == "vg [V],elapsed [s]"

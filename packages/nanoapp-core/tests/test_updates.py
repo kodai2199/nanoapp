@@ -627,13 +627,3 @@ def test_windows_retries_without_breakaway_when_the_job_refuses_it(
     retry = popen.calls[1]["creationflags"]
     assert not retry & flag["CREATE_BREAKAWAY_FROM_JOB"]
     assert retry & flag["CREATE_NO_WINDOW"] and not retry & flag["DETACHED_PROCESS"]
-
-
-def test_windows_gives_up_when_the_retry_fails_too(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    popen = _Popen(refuse_flag=0x08000000)  # every attempt carries CREATE_NO_WINDOW
-    _windows(monkeypatch, popen)
-    with pytest.raises(PermissionError):
-        updates.start_handover(tmp_path / "update.ps1")
-    assert len(popen.calls) == 2

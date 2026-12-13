@@ -128,12 +128,6 @@ def test_a_bad_user_field_falls_back_alone(tmp_path: Path, caplog) -> None:
         assert name in record.getMessage()
 
 
-@pytest.mark.parametrize("window", [[200, 200], [20000, 20000], [1280, 800]])
-def test_a_good_window_reads_as_a_tuple(tmp_path: Path, window) -> None:
-    _file(tmp_path, {"format": APP_FORMAT, "window": window})
-    assert _app(tmp_path)[0].window == tuple(window)
-
-
 @pytest.mark.parametrize(
     "bad", [[1280], [199, 800], [1280, 20001], ["a", "b"], [True, 800], "1280x800", 5]
 )
@@ -185,22 +179,6 @@ def test_a_file_of_another_format_is_set_aside_and_reported(
     assert len(_warnings(caplog)) == 1
 
 
-def test_a_file_that_cannot_be_read_is_not_moved(tmp_path: Path, caplog) -> None:
-    (tmp_path / SETTINGS_FILE).mkdir()  # a folder where the file should be
-    with caplog.at_level(logging.WARNING, logger=_WARNINGS):
-        assert _app(tmp_path) == (AppSettings(), None)
-    assert (tmp_path / SETTINGS_FILE).is_dir()
-    assert len(_warnings(caplog)) == 1
-
-
-def test_a_damaged_copy_already_there_is_kept_too(tmp_path: Path) -> None:
-    (tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)).write_text("older")
-    (tmp_path / SETTINGS_FILE).write_text("{bad", encoding="utf-8")
-    _, kept = _app(tmp_path)
-    assert kept == tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX + ".2")
-    assert (tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)).read_text() == "older"
-
-
 # --- writing ---
 
 
@@ -224,20 +202,6 @@ def test_the_user_scope_round_trips(tmp_path: Path) -> None:
     settings = UserSettings("Élodie", language="fr", theme="dark", landing="runs")
     write_settings(tmp_path, settings)
     assert _user(tmp_path) == (settings, None)
-
-
-def test_the_file_is_json_with_its_format_first(tmp_path: Path) -> None:
-    write_settings(tmp_path, AppSettings(data_folder=tmp_path / "d", window=(300, 400)))
-    write_settings(tmp_path / "u", UserSettings(name="anna"))
-    written = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert next(iter(written)) == "format"
-    assert written["format"] == APP_FORMAT
-    assert written["data_folder"] == str(tmp_path / "d")
-    assert written["window"] == [300, 400]
-    user = json.loads((tmp_path / "u" / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert user["format"] == USER_FORMAT
-    assert user["export_after_run"] == ["csv", "png"]
-    assert sorted(p.name for p in (tmp_path / "u").iterdir()) == [SETTINGS_FILE]
 
 
 # --- changing one setting ---

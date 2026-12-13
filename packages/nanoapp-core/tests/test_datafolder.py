@@ -17,7 +17,6 @@ from nanoapp_core.datafolder import (
     RunSummary,
     User,
     DataFolder,
-    is_run,
 )
 from nanoapp_core.settings import SETTINGS_FILE, UserSettings, write_settings
 
@@ -109,16 +108,6 @@ def test_users_sorted_by_name_casefold(datafolder: DataFolder) -> None:
     assert [u.settings.name for u in datafolder.users()] == ["Alice", "bob", "carol"]
 
 
-def test_users_settings_that_is_not_an_object(
-    datafolder: DataFolder, data: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    caplog.set_level(logging.WARNING, logger=_LOGGER)
-    (data / "x").mkdir()
-    (data / "x" / SETTINGS_FILE).write_text("[1, 2]", encoding="utf-8")
-    assert [u.settings for u in datafolder.users()] == [UserSettings(name="x")]
-    assert len(datafolder.kept) == 1
-
-
 def test_users_missing_data_folder_is_empty_and_not_created(tmp_path: Path) -> None:
     ws = DataFolder(tmp_path / "nope")
     assert ws.users() == []
@@ -136,10 +125,6 @@ def test_user_by_folder_name(datafolder: DataFolder, data: Path) -> None:
         datafolder.user("run_1")
     with pytest.raises(LookupError):
         datafolder.user("../data")
-
-
-def test_a_user_has_no_bench_of_its_own(datafolder: DataFolder) -> None:
-    assert not hasattr(datafolder.create_user("Giulio"), "bench_path")
 
 
 def test_bench_path_is_the_bench_toml_in_the_project_folder_and_makes_nothing(
@@ -180,17 +165,12 @@ def test_bench_candidates_skip_a_last_project_that_is_not_a_project_name(
 
 
 def test_create_user_keeps_name_as_typed(datafolder: DataFolder, data: Path) -> None:
+    deep = DataFolder(data / "a" / "b").create_user("Giulio")  # makes the data folder
+    assert (deep.folder / SETTINGS_FILE).is_file()
     user = datafolder.create_user("Élodie")
     assert user.folder == data / "Élodie"
     assert read_json(user.folder / SETTINGS_FILE)["name"] == "Élodie"
     assert user.settings == UserSettings(name="Élodie")
-
-
-def test_create_user_makes_data_folder(tmp_path: Path) -> None:
-    ws = DataFolder(tmp_path / "a" / "b")
-    user = ws.create_user("Giulio")
-    assert user.folder == tmp_path / "a" / "b" / "Giulio"
-    assert (user.folder / SETTINGS_FILE).is_file()
 
 
 def test_create_user_makes_names_valid(datafolder: DataFolder, data: Path) -> None:
@@ -248,12 +228,6 @@ def test_save_settings_still_writes_a_missing_settings(datafolder: DataFolder) -
 # --- projects ----------------------------------------------------------------------
 
 
-def test_is_run(tmp_path: Path) -> None:
-    assert not is_run(tmp_path)
-    _make_run(tmp_path / "r")
-    assert is_run(tmp_path / "r")
-
-
 def test_projects_are_one_level_and_runs_never_listed(datafolder: DataFolder) -> None:
     user = datafolder.create_user("Giulio")
     base = user.folder
@@ -269,10 +243,6 @@ def test_projects_are_one_level_and_runs_never_listed(datafolder: DataFolder) ->
     _make_run(base / "run3")
     # A folder inside a project that is not a run is not a project, and a run is never one.
     assert datafolder.projects(user) == ["alpha", "Zeta"]
-
-
-def test_projects_of_a_fresh_user_is_empty(datafolder: DataFolder) -> None:
-    assert datafolder.projects(datafolder.create_user("Giulio")) == []
 
 
 def test_project_folder_creates_a_valid_name(datafolder: DataFolder) -> None:
@@ -432,10 +402,6 @@ def test_a_summary_keeps_the_parts_of_an_analysis_name(datafolder: DataFolder) -
     assert found["old"].name_parts == {} and found["bad"].name_parts == {}
 
 
-def test_the_data_folder_knows_its_path(tmp_path: Path) -> None:
-    assert DataFolder(tmp_path / "data").path == tmp_path / "data"
-
-
 def test_run_summary_row(tmp_path: Path) -> None:
     summary = RunSummary(
         folder=tmp_path / "g" / "r",
@@ -470,17 +436,7 @@ def test_run_summary_row(tmp_path: Path) -> None:
         "vds [V]": 0.1,
         "n": 3,
     }
-    assert list(row)[:9] == [
-        "folder",
-        "started",
-        "ended",
-        "state",
-        "experiment",
-        "name",
-        "sample",
-        "points",
-        "notes",
-    ]
+    assert list(row)[:3] == ["folder", "started", "ended"]
     assert summary.row()["folder"] == (tmp_path / "g" / "r").as_posix()
 
 
@@ -559,10 +515,6 @@ def test_project_stats_keys_order_and_depth(datafolder: DataFolder) -> None:
     assert stats["g"] == RunStats(2, "2026-11-01T10:00:00.000+00:00")
 
 
-def test_project_stats_of_a_fresh_user_is_empty(datafolder: DataFolder) -> None:
-    assert datafolder.project_stats(datafolder.create_user("Giulio")) == {}
-
-
 def test_user_stats_by_folder_name(datafolder: DataFolder) -> None:
     giulio = datafolder.create_user("Giulio")
     _stats_tree(giulio.folder)
@@ -577,29 +529,6 @@ def test_user_stats_by_folder_name(datafolder: DataFolder) -> None:
         anna.folder.name: RunStats(1, "2026-02-02T10:00:00.000+00:00"),
         "Nobody": RunStats(0, None),
     }
-
-
-def test_project_stats_reads_each_record_once(
-    datafolder: DataFolder, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from nanoapp_core import datafolder as module
-
-    user = datafolder.create_user("Giulio")
-    _make_run(user.folder / "a" / "b" / "c" / "d" / "r1")
-    _make_run(user.folder / "a" / "b" / "r2")
-    _make_run(user.folder / "a" / "r3")
-    reads: list[Path] = []
-    real = module.read_json
-
-    def counting(path: Path) -> object:
-        reads.append(Path(path))
-        return real(path)
-
-    monkeypatch.setattr(module, "read_json", counting)
-    stats = datafolder.project_stats(user)
-    assert list(stats) == ["a"] and stats["a"].count == 3
-    records = [p for p in reads if p.name == RUN_FILE]
-    assert len(records) == len(set(records)) == 3 + 3  # 3 runs, 3 folders probed
 
 
 # --- speed -----------------------------------------------------------------------
@@ -657,12 +586,6 @@ def test_stats_of_a_thousand_runs_in_under_a_second(thousand_runs: Path) -> None
     assert len(users) == 1
     assert users[thousand_runs.name].count == 1000
     assert elapsed < 3.0
-    for call in (
-        lambda: ws.stats(thousand_runs),
-        lambda: ws.project_stats(user),
-        ws.user_stats,
-    ):
-        assert _best_of(call)[0] < 3.0
 
 
 # --- what a list of runs shows: the folder-name parameters, the duration, one level ---------

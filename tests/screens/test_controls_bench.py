@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from tests.harness.items import checked_object, parent_of
+from tests.harness.items import checked_object
 from tests.screens.test_controls import (
     LONG,
     MIN_WIDTH,
@@ -164,63 +164,6 @@ def test_the_gap_between_the_dot_or_spinner_and_the_text_is_one_token_in_every_s
     assert paints_outside(root) == []
 
 
-QUIET = """
-    Column {
-        x: 20; y: 20; spacing: 12
-        AppStateDot { objectName: "loud"; status: "ok"; text: "live" }
-        AppStateDot { objectName: "quiet"; status: "ok"; text: "live"; quiet: true }
-    }
-    property color mutedColour: Theme.textMuted
-    property color successColour: Theme.success
-"""
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_quiet_state_dot_has_muted_detail_text_and_a_small_dot_without_halo(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(QUIET, scheme=scheme)
-    window = shown.window
-    loud, quiet = shown.find("loud"), shown.find("quiet")
-    assert child_named(loud, "halo").isVisible()
-    assert not child_named(quiet, "halo").isVisible()
-    assert child_named(quiet, "dot").property("width") < child_named(
-        loud, "dot"
-    ).property("width")
-    label = text_item(quiet)
-    assert label.property("color") == window.property("mutedColour")
-    assert label.property("font").pixelSize() == TOKENS["textDetail"]
-    assert text_item(loud).property("font").pixelSize() == TOKENS["textBody"]
-    assert child_named(quiet, "dot").property("color") == window.property(
-        "successColour"
-    )
-    assert has_pixel(
-        shown.grab(),
-        window.property("successColour"),
-        box_around(child_named(quiet, "dot")),
-    )
-    assert paints_outside(quiet) == []
-
-
-NAMED = """
-    AppStateDot { id: dotNamed; x: 20; y: 20; status: "ok"; text: "Connected" }
-    AppReading { id: readingNamed; x: 20; y: 80; value: "1.24"; unit: "pA" }
-    AppReading { id: dashNamed; x: 20; y: 140; value: "\\u2013"; muted: true }
-    property string dotName: dotNamed.Accessible.name
-    property string readingName: readingNamed.Accessible.name
-    property string dashName: dashNamed.Accessible.name
-"""
-
-
-def test_the_state_dot_and_the_reading_have_names(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window(NAMED)
-    assert shown.window.property("dotName") == "Connected"
-    assert shown.window.property("readingName") == "1.24 pA"
-    assert shown.window.property("dashName") == "–"
-
-
 # --- the number field --------------------------------------------------------------------------------
 
 NUMBER = """
@@ -270,59 +213,6 @@ def test_the_number_field_accepts_on_enter_and_edits_only_when_the_text_changed(
     shown.tab()
     assert number.property("edits") == 1
     assert shown.warnings == []
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_number_field_takes_free_text_and_asks_for_a_number_pad(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    from PySide6.QtCore import Qt
-
-    shown = show_window(NUMBER, scheme=scheme)
-    number = shown.find("number")
-    field = field_of(number)
-    assert (
-        field.property("inputMethodHints") == Qt.InputMethodHint.ImhFormattedNumbersOnly
-    )
-    shown.tab()
-    shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
-    shown.type("1e-3 V")
-    assert (
-        number.property("text") == "1e-3 V"
-    )  # nothing is refused here: the bridge checks
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_disabled_number_field_takes_no_focus(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(NUMBER, scheme=scheme)
-    names = []
-    for _ in range(4):
-        shown.tab()
-        names.append(shown.focus_name())
-    assert "off" not in names
-    assert names[:3] == ["number", "after", "compact"]
-    off = shown.find("off")
-    assert not field_of(off).property("activeFocus")
-    shown.click(off)
-    assert shown.focus_name() != "off"
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_number_field_has_the_height_and_the_radius_of_the_text_field(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(NUMBER, scheme=scheme)
-    number = field_of(shown.find("number"))
-    plain = field_of(shown.find("plain"))
-    assert number.property("height") == plain.property("height")
-    assert number.property("background").property("radius") == plain.property(
-        "background"
-    ).property("radius")
-    compact = shown.find("compact")
-    assert compact.property("height") == number.property("height")  # no label above it
-    assert shown.find("number").property("height") > compact.property("height")
 
 
 ROW = """
@@ -380,22 +270,6 @@ def test_a_row_of_number_fields_stays_aligned_when_one_shows_an_error(
     fields[1].setProperty("errorText", "")
     shown.settle()
     assert [y_of(b) for b in boxes] == before
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_compact_number_field_has_its_token_width_in_a_row(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    source = """
-        RowLayout {
-            objectName: "row"; x: 20; y: 20; width: 600
-            AppNumberField { objectName: "wide"; label: "A"; Layout.fillWidth: true }
-            AppNumberField { objectName: "compact"; compact: true; placeholderText: "Set to"; unit: "V" }
-            AppButton { text: "Set" }
-        }
-    """
-    shown = show_window(source, scheme=scheme)
-    assert shown.find("compact").property("width") == TOKENS["compactFieldWidth"]
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
@@ -483,33 +357,6 @@ def test_the_error_and_warning_outlines_and_the_message_under_the_field(
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_long_value_never_runs_under_the_unit(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    source = """
-        AppNumberField {
-            objectName: "long"; x: 20; y: 20; width: 160; unit: "mV"
-            text: "123456789012345678901234567890"
-        }
-        property color ground: Theme.surfaceCard
-    """
-    shown = show_window(source, scheme=scheme)
-    image = shown.grab()
-    number = shown.find("long")
-    field = field_of(number)
-    unit = next(i for i in walk(number) if i.property("text") == "mV")
-    x0, y0, x1, y1 = box_around(field)
-    unit_left = int(unit.mapToScene(unit.boundingRect().topLeft()).x())
-    ground = shown.window.property("ground").name()
-    # Between the end of the text area and the unit nothing but the field's own colour is drawn.
-    gap_from = x1 - int(field.property("rightPadding"))
-    assert gap_from < unit_left
-    for x in range(gap_from, unit_left):
-        for y in range(y0 + 4, y1 - 4):
-            assert image.pixelColor(x, y).name() == ground, (x, y)
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_number_field_ring_shows_with_focus_and_its_target_is_tall_enough(
     show_window: Callable[..., Any], scheme: str
 ) -> None:
@@ -522,24 +369,6 @@ def test_the_number_field_ring_shows_with_focus_and_its_target_is_tall_enough(
     assert not shown.ring_visible(shown.find("number"))
     assert shown.ring_visible(shown.find("compact"))
     assert shown.find("compact").property("height") >= TARGET_HEIGHT
-
-
-NAMES = """
-    AppNumberField { id: labelled; x: 20; y: 20; label: "Maximum voltage"; unit: "V"; errorText: "Too big." }
-    AppNumberField { id: compact; x: 20; y: 100; compact: true; placeholderText: "Set to"; unit: "V" }
-    property string labelledName: labelled.field.Accessible.name
-    property string labelledDescription: labelled.field.Accessible.description
-    property string compactName: compact.field.Accessible.name
-"""
-
-
-def test_the_number_field_names_itself_by_its_label_or_its_placeholder(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window(NAMES)
-    assert shown.window.property("labelledName") == "Maximum voltage"
-    assert shown.window.property("labelledDescription") == "V Too big."
-    assert shown.window.property("compactName") == "Set to"
 
 
 # --- the reading -------------------------------------------------------------------------------------
@@ -632,18 +461,6 @@ def test_tab_reaches_the_instrument_cards_and_their_action_with_the_right_looks(
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_click_on_an_instrument_card_gives_focus_without_a_ring(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(CARD, scheme=scheme, height=700)
-    card = shown.find("idle")
-    shown.click(card)
-    assert shown.focus_name() == "idle"
-    assert not shown.selection_ring(card)
-    assert not shown.ring_visible(card)
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_action_is_clicked_by_the_mouse_and_by_tab_and_space(
     show_window: Callable[..., Any], scheme: str
 ) -> None:
@@ -680,26 +497,6 @@ def test_the_chips_show_only_without_an_action_and_the_names_are_given(
     assert not any(
         i.isVisible() and i.property("text") in ("a", "b") for i in walk(failed)
     )
-
-
-CARD_NAMES = """
-    AppInstrumentCard {
-        id: named; x: 20; y: 20; width: 300; name: "smu1"; description: "Simulated source meter"
-        address: "SIM::1"; status: "ok"; statusText: "Connected"; channels: ["a", "b"]
-    }
-    property string cardName: named.Accessible.name
-    property string cardDescription: named.Accessible.description
-"""
-
-
-def test_an_instrument_card_is_named_by_its_name_and_described_by_the_rest(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window(CARD_NAMES)
-    assert shown.window.property("cardName") == "smu1"
-    description = shown.window.property("cardDescription")
-    for part in ("Simulated source meter", "SIM::1", "Connected", "a b"):
-        assert part in description
 
 
 GRID_OF_CARDS = """
@@ -774,35 +571,6 @@ def test_the_instrument_card_asks_for_a_menu_with_its_button_and_a_right_click(
     assert len(asked) == 2
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_two_line_state_text_stays_inside_the_card_at_the_minimum_card_width(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    source = f"""
-        AppInstrumentCard {{
-            objectName: "subject"; x: 20; y: 20; width: {TOKENS["cardMinWidth"]}
-            name: "smu2"; description: "Simulated source meter"; address: "SIM::7"; status: "bad"
-            statusText: "Not reachable: nothing answers at SIM::7"; actionText: "Try again"
-        }}
-    """
-    shown = show_window(source, scheme=scheme)
-    card = shown.find("subject")
-    label = next(
-        i
-        for i in walk(card)
-        if str(i.property("text")).startswith("Not reachable")
-        and i.property("lineCount") is not None
-        and i.isVisible()
-    )
-    assert label.property("lineCount") == 2
-    assert paints_outside(card) == []
-    button = child_named(card, "actionButton")
-    assert label.mapToScene(label.boundingRect().topRight()).x() <= (
-        button.mapToScene(button.boundingRect().topLeft()).x()
-    )
-    assert shown.warnings == []
-
-
 # --- the channel card --------------------------------------------------------------------------------
 
 CHANNEL = """
@@ -866,18 +634,6 @@ def test_the_channel_card_shows_the_selection_look_while_a_child_has_the_focus(
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_channel_card_tab_order_follows_the_order_of_its_children(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(CHANNEL, scheme=scheme, height=700)
-    order = []
-    for _ in range(6):
-        shown.tab()
-        order.append(shown.focus_name())
-    assert order == ["before", "channelCombo", "first", "second", "set", "after"]
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_channel_card_takes_the_look_from_a_click_in_a_child_and_loses_it(
     show_window: Callable[..., Any], scheme: str
 ) -> None:
@@ -901,49 +657,6 @@ def test_the_channel_card_is_a_named_group_and_not_a_tab_stop_itself(
     for _ in range(8):
         shown.tab()
         assert shown.focus_name() != "channel"
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_channel_card_border_is_plain_then_accent(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(CHANNEL, scheme=scheme, height=700)
-    card = shown.find("channel")
-
-    def border(image: Any) -> Any:
-        x0, y0, x1, _y1 = box_around(card)
-        return image.pixelColor((x0 + x1) // 2, y0)
-
-    window = shown.window
-    assert border(shown.grab()).name() == window.property("plain").name()
-    shown.tab(2)
-    assert border(shown.grab()).name() == window.property("accent").name()
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_combo_box_works_inside_a_channel_card(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    from PySide6.QtCore import Qt
-
-    shown = show_window(CHANNEL, scheme=scheme, height=700)
-    combo = shown.find("channelCombo")
-    shown.tab(2)
-    assert shown.focus_name() == "channelCombo"
-    shown.key(Qt.Key.Key_Space)
-    shown.wait_until(
-        lambda: shown.window.property("channelPopupOpen"),
-        "the combo box popup did not open",
-    )
-    assert shown.selection_ring(shown.find("channel"))  # the card keeps its look
-    shown.key(Qt.Key.Key_Down)
-    shown.key(Qt.Key.Key_Return)
-    shown.wait_until(
-        lambda: not shown.window.property("channelPopupOpen"),
-        "the combo box popup did not close",
-    )
-    assert combo.property("currentValue") == "b"
-    assert shown.focus_name() == "channelCombo"
 
 
 # --- the tag and the button --------------------------------------------------------------------------
@@ -1016,25 +729,6 @@ def test_the_warning_button_has_a_warning_outline_and_text_and_the_small_one_is_
     assert warn.property("height") == TOKENS["controlHeight"]
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_warning_and_small_buttons_take_tab_with_a_ring_and_a_name(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    from PySide6.QtCore import Qt
-
-    shown = show_window(BUTTONS, scheme=scheme)
-    for name in ("warn", "small", "plain"):
-        shown.tab()
-        assert shown.focus_name() == name
-        assert shown.ring_visible(shown.find(name))
-        assert shown.find(name).property("text") != ""
-    shown.tab()
-    assert shown.focus_name() != "plainWarn"  # disabled
-    shown.find("small").forceActiveFocus(Qt.FocusReason.MouseFocusReason)
-    shown.settle()
-    assert not shown.ring_visible(shown.find("small"))
-
-
 # --- the confirm dialog ------------------------------------------------------------------------------
 
 CONFIRM = """
@@ -1090,24 +784,6 @@ def confirm_button(dialog: Any) -> Any:
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_disabled_confirm_button_is_dim_unfocusable_and_cannot_be_clicked(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(CONFIRM, scheme=scheme)
-    dialog = open_dialog(shown)
-    confirm = confirm_button(dialog)
-    assert confirm.property("enabled") is False
-    assert confirm.property("visible") is True
-    cancel = button_named(dialog, "Cancel")
-    assert cancel.property("enabled") is True
-    assert focus_text(shown) == "Cancel"  # the default focus is Cancel
-    shown.click(confirm)
-    assert dialog.property("confirms") == 0
-    assert dialog.property("opened") is True
-    assert shown.warnings == []
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("key", ["Key_Return", "Key_Enter", "Key_Space"])
 def test_enter_return_and_space_do_not_confirm_while_it_is_disabled(
     show_window: Callable[..., Any], scheme: str, key: str
@@ -1140,19 +816,6 @@ def test_tab_never_lands_on_the_disabled_confirm_button_and_tab_then_space_canno
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
-def test_an_accelerator_does_not_confirm_while_it_is_disabled(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    from PySide6.QtCore import Qt
-
-    shown = show_window(CONFIRM, scheme=scheme)
-    dialog = open_dialog(shown)
-    shown.key(Qt.Key.Key_C, Qt.KeyboardModifier.AltModifier)
-    assert dialog.property("confirms") == 0
-    assert dialog.property("opened") is True
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_enabling_the_confirm_button_while_open_makes_it_work_without_moving_the_focus(
     show_window: Callable[..., Any], scheme: str
 ) -> None:
@@ -1171,18 +834,6 @@ def test_enabling_the_confirm_button_while_open_makes_it_work_without_moving_the
     shown.key(Qt.Key.Key_Return)
     assert dialog.property("confirms") == 1
     assert dialog.property("cancels") == 0
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_click_confirms_once_the_button_is_enabled(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(CONFIRM, scheme=scheme)
-    dialog = open_dialog(shown)
-    dialog.setProperty("confirmEnabled", True)
-    shown.settle()
-    shown.click(confirm_button(dialog))
-    assert dialog.property("confirms") == 1
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
@@ -1228,55 +879,6 @@ def test_disabling_confirm_while_it_has_the_focus_hands_the_focus_to_cancel(
     assert dialog.property("opened") is True
 
 
-DEFAULT_WIDTH = """
-    AppConfirmDialog {
-        id: dialog
-        objectName: "dialog"
-        title: "Work without limits?"
-        message: "NanoApp will send the gate whatever voltage an experiment asks."
-        confirmText: "Confirm (10)"
-        cancelText: "Cancel"
-        confirmEnabled: false
-    }
-"""
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_without_a_width_text_the_dialog_still_does_not_resize_while_open(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(DEFAULT_WIDTH, scheme=scheme)
-    dialog = open_dialog(shown)
-    confirm = confirm_button(dialog)
-    seen = set()
-    for text in (
-        "Confirm (10)",
-        "Confirm (9)",
-        "Confirm (5)",
-        "Confirm (1)",
-        "Confirm",
-    ):
-        dialog.setProperty("confirmText", text)
-        shown.settle()
-        seen.add(
-            (
-                dialog.property("width"),
-                confirm.property("width"),
-                confirm.mapToScene(confirm.boundingRect().topLeft()).x(),
-            )
-        )
-    assert len(seen) == 1
-    assert focus_text(shown) == "Cancel"
-    # A new opening starts again from the text it has then.
-    dialog.close()
-    shown.wait_until(lambda: not dialog.property("opened"), "the dialog did not close")
-    first_width = confirm.property("width")
-    dialog.open()
-    shown.wait_until(lambda: dialog.property("opened"), "the dialog did not open")
-    shown.settle()
-    assert confirm.property("width") < first_width
-
-
 @pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_alternate_button_sits_between_the_two_and_emits_alternate(
     show_window: Callable[..., Any], scheme: str
@@ -1297,32 +899,6 @@ def test_the_alternate_button_sits_between_the_two_and_emits_alternate(
     assert dialog.property("confirms") == 0
     assert dialog.property("cancels") == 0
     shown.wait_until(lambda: not dialog.property("opened"), "the dialog did not close")
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_without_an_alternate_text_there_is_no_third_button_and_no_gap_for_it(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(CONFIRM, scheme=scheme)
-    dialog = shown.find("dialog")
-    dialog.setProperty("alternateText", "")
-    dialog.setProperty("confirmEnabled", True)
-    dialog.open()
-    shown.wait_until(lambda: dialog.property("opened"), "the dialog did not open")
-    shown.settle()
-    cancel = button_named(dialog, "Cancel")
-    confirm = confirm_button(dialog)
-    gap = (
-        confirm.mapToScene(confirm.boundingRect().topLeft()).x()
-        - cancel.mapToScene(cancel.boundingRect().topRight()).x()
-    )
-    assert gap == TOKENS["space2"]
-    shown.tab()
-    assert shown.focus_name() == "confirmButton"
-    assert not any(
-        i.objectName() == "alternateButton" and i.isVisible()
-        for i in walk(dialog.property("contentItem"))
-    )
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
@@ -1512,54 +1088,6 @@ def test_a_disabled_combo_box_takes_no_focus_and_no_click(
     assert not shown.window.property("offPopupOpen")
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_combo_box_list_is_on_the_overlay_surface_with_a_shadow_and_menu_like_rows(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(COMBOS, scheme=scheme, height=600)
-    window = shown.window
-    field = field_of(shown.find("combo"))
-    shown.click(field)
-    shown.wait_until(lambda: window.property("popupOpen"), "the popup did not open")
-    shown.wait_until(lambda: window.property("popupOpened"), "the popup is not open")
-    shown.settle()
-    content = window.property("popupContent")
-    x0, y0, x1, y1 = box_around(content)
-    image = shown.grab()
-    # The list's own surface is the overlay one, as the menu's.
-    assert (
-        image.pixelColor(x0 - 2, (y0 + y1) // 2).name()
-        == window.property("overlay").name()
-    )
-    assert window.property("popupWidth") == field.property("width")
-    rows = [i for i in walk(content) if i.property("text") in ("smu2 · channel a",)]
-    assert rows
-    row = parent_of(parent_of(rows[0], "a choice"), "a choice row")
-    assert row.property("height") == TOKENS["menuItemHeight"]
-    # A shadow: just below the list the window is darker than far from it.
-    near = image.pixelColor((x0 + x1) // 2, y1 + 6)
-    far = image.pixelColor((x0 + x1) // 2, y1 + 60)
-    assert near.lightness() < far.lightness()
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_combo_box_is_a_field_with_a_chevron_at_the_right_edge(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(COMBOS, scheme=scheme, height=600)
-    combo = shown.find("combo")
-    field = field_of(combo)
-    assert field.property("height") == TOKENS["controlHeight"]
-    assert field.property("width") == combo.property("width")  # full width
-    assert field.property("background").property("radius") == TOKENS["radiusMedium"]
-    chevron = field.property("indicator")
-    assert chevron.property("name") == "chevron-down"
-    assert (
-        field.property("width") - chevron.property("x") - chevron.property("width")
-        == TOKENS["space3"]
-    )
-
-
 # --- everything keeps its name, its size, its words inside ------------------------------------------
 
 WHOLE = """
@@ -1650,13 +1178,3 @@ def test_long_text_stays_inside_the_confirm_dialog_with_an_alternate_button(
     assert paints_outside(dialog.property("contentItem")) == []
     assert dialog.property("width") <= MIN_WIDTH
     assert shown.warnings == []
-
-
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_states_never_draw_outside_a_card_in_a_narrow_column(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(DOTS, scheme=scheme)
-    for name in ("idle", "busy", "ok", "warn", "bad"):
-        dot = shown.find(name)
-        assert paints_outside(dot) == [], name

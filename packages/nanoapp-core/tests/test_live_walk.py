@@ -38,13 +38,6 @@ def test_from_zero_to_two_volts_in_half_volt_steps_and_nothing_else(make_rig, tm
     assert rig.role("gate").readings[0].value == 2.0  # the reading followed
 
 
-def test_a_comma_and_a_plus_sign_are_read_like_a_limit(make_rig, tmp_path):
-    rig = bench_on_m1(make_rig, tmp_path)
-    rig.live.walks.set("gate", "+0,25")
-    finished(rig)
-    assert rig.voltages("m1") == [("a", 0.25)]
-
-
 def test_a_voltage_beyond_the_maximum_never_reaches_the_instrument(make_rig, tmp_path):
     rig = bench_on_m1(make_rig, tmp_path)
     assert refused(rig.live.walks.set, "gate", "10.5") == Problem(

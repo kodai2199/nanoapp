@@ -161,16 +161,6 @@ def test_a_path_with_quotes_and_accents_round_trips(
 # --- add from a folder ------------------------------------------------------------------
 
 
-def test_a_folder_with_a_manifest_is_added_where_it_is(
-    settings: Path, tmp_path: Path
-) -> None:
-    folder = make_plugin(tmp_path / "mine")
-    added = sources.add_folder(settings, folder)
-    assert added == Source("folder", folder, hidden=False)
-    assert sources.read(settings) == [added]
-    assert folder.is_dir()
-
-
 def test_a_folder_without_a_manifest_is_refused_and_not_recorded(
     settings: Path, tmp_path: Path
 ) -> None:

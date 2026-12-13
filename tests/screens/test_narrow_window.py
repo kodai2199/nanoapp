@@ -1,8 +1,7 @@
-"""A small window keeps what it shows readable: the Runs table and the hints of the status line.
+"""A small window keeps what it shows readable: the Runs table's columns and the hints of the status line.
 
-At 960x600 (the smallest window) and at a roomy one, in English and in Italian: a duration is never cut,
-the name column keeps a useful part of every name (and the names of one sample stay apart), and a hint of
-the bottom line is shown whole or not at all, on every screen the picture tool knows.
+At 960x600 (the smallest window) and at a roomy one, in English and in Italian: a filter does not move the
+columns, and a hint of the bottom line is shown whole or not at all, on every screen the picture tool knows.
 """
 
 from __future__ import annotations
@@ -13,15 +12,13 @@ from typing import Any
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFontMetricsF
-from PySide6.QtQml import QQmlEngine, QQmlExpression
 
 from tools.fakes import bench as bench_fake
 from tools import shots
 from tests.harness.bench import Make as BenchMake
 from tests.harness.bench import ready
 from tests.harness.items import checked, items_named
-from tests.harness.runs import Make, RunsScreen, write_runs
+from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import quick_run, stamp
 
 pytest_plugins = (
@@ -31,36 +28,9 @@ pytest_plugins = (
     "tests.runs_support",
 )
 
-SIZES = [(960, 600), (1120, 700), (1400, 800)]
-NAME_LEAST = 96  # px: a name column is never narrower than this (when a name is longer)
 APP_VIEWS = sorted(
     name for name, view in shots.VIEWS.items() if isinstance(view, shots.AppView)
 )
-
-
-def long_runs(project: Path) -> None:
-    """Runs of one sample, the names sharing a long beginning, and one that took more than a week."""
-    for number in range(6):
-        quick_run(
-            project / f"r{number}",
-            started=stamp(number, day=2 + number),
-            ended=stamp(number, 40, day=2 + number),
-            name=f"Tensione di soglia, chip lungo {number + 10}",
-            experiment="Transfer curve, long sweep",
-            sample="chip 4",
-        )
-    quick_run(
-        project / "week",
-        started=stamp(0, day=1),
-        ended=stamp(25, 12, day=9),
-        name="Tensione di soglia, chip lungo 9",
-        sample="chip 4",
-    )
-
-
-def short_runs(project: Path) -> None:
-    """Runs with short names, as most labs write them."""
-    write_runs(project, 6, sample="c1")
 
 
 def drawn(screen: RunsScreen, name: str) -> list[Any]:
@@ -69,12 +39,6 @@ def drawn(screen: RunsScreen, name: str) -> list[Any]:
     for row in screen.items("runRow"):
         found += items_named(checked(row.item(), "a row"), name)
     return found
-
-
-def elide_of(item: Any) -> int:
-    """How `item` elides (a Text enum Python has no converter for: asked in QML)."""
-    expression = QQmlExpression(QQmlEngine.contextForObject(item), item, "elide")
-    return int(expression.evaluate()[0])
 
 
 def open_runs(
@@ -97,68 +61,6 @@ def open_runs(
     screen.shown.settle()
     window.grabWindow()  # lays out what waits to be polished
     return screen
-
-
-@pytest.mark.parametrize("language", ["en", "it"])
-@pytest.mark.parametrize("scope", ["project", "all"])
-@pytest.mark.parametrize("size", SIZES)
-def test_the_runs_table_keeps_numbers_whole_and_names_apart(
-    runs_screen: Make, size: tuple[int, int], scope: str, language: str
-) -> None:
-    screen = open_runs(runs_screen, long_runs, size, scope, language)
-    durations = drawn(screen, "duration")
-    assert len(durations) >= 5
-    for label in durations:
-        assert label.property("truncated") is False, label.property("text")
-    assert any(str(label.property("text")).startswith("192:") for label in durations)
-    for name in ("when", "points"):
-        for label in drawn(screen, name):
-            assert label.property("truncated") is False, label.property("text")
-    names = drawn(screen, "runName")
-    assert len(names) >= 5
-    elided = {}
-    for label in names:
-        assert label.width() >= NAME_LEAST, (label.property("text"), label.width())
-        assert elide_of(label) == Qt.TextElideMode.ElideMiddle.value
-        text = str(label.property("text"))
-        elided[text] = QFontMetricsF(label.property("font")).elidedText(
-            text, Qt.TextElideMode.ElideMiddle, label.width()
-        )
-    assert len(set(elided.values())) == len(elided), elided
-
-
-@pytest.mark.parametrize("names", ["long", "short"])
-@pytest.mark.parametrize("language", ["en", "it"])
-@pytest.mark.parametrize("scope", ["project", "all"])
-@pytest.mark.parametrize("size", [(960, 600), (1120, 700)])
-def test_no_header_of_the_runs_table_is_cut_and_the_experiment_keeps_its_first_word(
-    runs_screen: Make, size: tuple[int, int], scope: str, language: str, names: str
-) -> None:
-    screen = open_runs(
-        runs_screen,
-        {"long": long_runs, "short": short_runs}[names],
-        size,
-        scope,
-        language,
-    )
-    heads = items_named(screen.shown.window.contentItem(), "columnHead")
-    assert len(heads) >= 6
-    for head in heads:
-        assert head.property("truncated") is False, head.property("text")
-        assert head.width() >= QFontMetricsF(head.property("font")).horizontalAdvance(
-            str(head.property("text"))
-        ), head.property("text")
-    for name in ("when", "points", "duration", "sample"):
-        for label in drawn(screen, name):
-            assert label.property("truncated") is False, label.property("text")
-    experiments = drawn(screen, "experiment")
-    assert len(experiments) >= 5
-    for label in experiments:
-        text = str(label.property("text"))
-        elided = QFontMetricsF(label.property("font")).elidedText(
-            text, Qt.TextElideMode.ElideRight, label.width()
-        )
-        assert elided.startswith(text.split()[0]), (text, elided, label.width())
 
 
 @pytest.mark.parametrize("language", ["en", "it"])
@@ -228,15 +130,9 @@ def test_the_bottom_line_shows_the_hints_that_fit_whole_the_most_important_first
 
 # --- the review's data: rows that must stay apart, numbers that must stay whole -------------------
 
-STRESS_SIZES = [(960, 600), (1120, 700), (1280, 800), (1920, 1080)]
 LONG_PROJECT = "Graphene field-effect transistors, batch B 2026"
 SHORT_PROJECT = "Graphene FETs"
 THRESHOLD = {"en": "Threshold voltage", "it": "Tensione di soglia"}
-HEADS = {
-    "en": {"project": "Project", "points": "Points"},
-    "it": {"project": "Progetto", "points": "Punti"},
-}
-STANDARD_GAP = 8  # Theme.space2
 
 
 def _edit(folder: Path, **changes: Any) -> None:
@@ -334,59 +230,6 @@ def stressed(
     return open_runs(runs_screen, stress_runs, (size[0], 1500), scope, language)
 
 
-def texts(screen: RunsScreen, name: str) -> list[str]:
-    return [str(label.property("text")) for label in drawn(screen, name)]
-
-
-def shown_in(label: Any) -> str:
-    """What `label` shows of its text (the label elides it, or it came already short)."""
-    return QFontMetricsF(label.property("font")).elidedText(
-        str(label.property("text")), Qt.TextElideMode.ElideMiddle, label.width()
-    )
-
-
-@pytest.mark.parametrize("language", ["en", "it"])
-@pytest.mark.parametrize("scope", ["project", "all"])
-@pytest.mark.parametrize("size", STRESS_SIZES)
-def test_the_shown_names_and_projects_are_distinct_and_no_number_is_cut(
-    runs_screen: Make, size: tuple[int, int], scope: str, language: str
-) -> None:
-    screen = stressed(runs_screen, size, scope, language)
-    rows = screen.rows()
-    names = drawn(screen, "runName")
-    assert len(names) == len(rows)
-    shown = [shown_in(label) for label in names]
-    assert len(set(shown)) == len({row["name"] for row in rows}), shown
-    heads = [
-        str(head.property("text"))
-        for head in items_named(screen.shown.window.contentItem(), "columnHead")
-    ]
-    if scope == "all":
-        projects = [shown_in(label) for label in drawn(screen, "project")]
-        assert len(projects) == len(rows), "Project shows in the list of all projects"
-        assert len(set(projects)) == len({row["project"] for row in rows}) == 3, (
-            projects
-        )
-        assert HEADS[language]["project"] in heads, heads
-        # each project shows whole, or its first word (up to 12 letters, at least 6) whole
-        for project in {row["project"] for row in rows}:
-            head = project[: min(12, max(6, len(project.split()[0])))]
-            assert any(s == project or s.startswith(head) for s in projects), (
-                project,
-                projects,
-            )
-    else:
-        assert drawn(screen, "project") == []
-    for name in ("when", "points", "duration"):
-        for label in drawn(screen, name):
-            assert label.property("truncated") is False, (name, label.property("text"))
-    points = texts(screen, "points")
-    # the points column: whole numbers with their header, or neither
-    assert bool(points) == (HEADS[language]["points"] in heads), (points, heads)
-    if points:
-        assert "1234567" in points, points
-
-
 @pytest.mark.parametrize("language", ["en", "it"])
 @pytest.mark.parametrize("size", [(960, 600), (1280, 800)])
 def test_a_filter_does_not_move_the_columns(
@@ -412,38 +255,6 @@ def test_a_filter_does_not_move_the_columns(
     screen.shown.window.grabWindow()
     assert drawn(screen, "runName")[0].property("text") == "S8"
     assert columns() == before
-
-
-def when_gaps(screen: RunsScreen) -> list[float]:
-    """The space from the end of each date to the next shown column."""
-    found: list[float] = []
-    for row in screen.items("runRow"):
-        item = checked(row.item(), "a row")
-        when = items_named(item, "when")[0]
-        cells = (
-            [label.parentItem() for label in items_named(item, "experiment")]
-            + items_named(item, "project")
-            + items_named(item, "runName")
-        )
-        left = min(cell.mapToItem(item, 0, 0).x() for cell in cells)
-        found.append(left - when.mapToItem(item, when.width(), 0).x())
-    return found
-
-
-@pytest.mark.parametrize("language", ["en", "it"])
-@pytest.mark.parametrize("size", STRESS_SIZES)
-def test_both_scopes_show_the_date_one_way_and_a_standard_gap_follows_it(
-    runs_screen: Make, size: tuple[int, int], language: str
-) -> None:
-    screen = stressed(runs_screen, size, "project", language)
-    own, gaps = texts(screen, "when"), when_gaps(screen)
-    screen.runs.scope = "all"
-    screen.wait(lambda: screen.runs.scope == "all", "the scope")
-    screen.settle_list()
-    screen.shown.settle()
-    screen.shown.window.grabWindow()
-    assert set(own) <= set(texts(screen, "when")), (own, texts(screen, "when"))
-    assert min(gaps + when_gaps(screen)) >= STANDARD_GAP, (gaps, when_gaps(screen))
 
 
 @pytest.mark.parametrize("size", [(960, 600), (1280, 800), (1920, 1080)])

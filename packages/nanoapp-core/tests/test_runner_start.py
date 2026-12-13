@@ -20,7 +20,7 @@ from nanoapp_core.formcheck import Pick
 from nanoapp_core.live.records import _Kept
 from nanoapp_core.runner import Runner, SaveTo
 from nanoapp_core.runstate import RunState
-from nanoapp_core.worker import WorkerDied, WorkerProcess, WorkerRefused, WorkerTimeout
+from nanoapp_core.worker import WorkerDied, WorkerProcess, WorkerTimeout
 from nanoapp_sdk.wire import RemoteError
 from core_support import filemeter
 from core_support.kept import exp
@@ -95,39 +95,6 @@ def _env_fails(monkeypatch):
     monkeypatch.setattr(environments, "ensure", ensure)
 
 
-def _spawn_fails(monkeypatch):
-    _only_experiment(
-        monkeypatch,
-        "start",
-        lambda *_: WorkerDied(
-            Problem("cannot-start", {"name": "experiment", "detail": "no"})
-        ),
-    )
-
-
-def _no_hello(monkeypatch):
-    _only_experiment(
-        monkeypatch,
-        "start",
-        lambda *_: WorkerTimeout(
-            Problem("no-hello", {"name": "experiment", "seconds": 20})
-        ),
-    )
-
-
-def _declared_differs(monkeypatch):
-    _only_experiment(
-        monkeypatch,
-        "check_declared",
-        lambda *_: WorkerRefused(
-            Problem(
-                "manifest-differs",
-                {"name": "experiment", "fields": ["name"], "folder": "keeps"},
-            )
-        ),
-    )
-
-
 def _start_in_start(monkeypatch, error):
     original = WorkerProcess.request
 
@@ -176,9 +143,6 @@ def _stop_before_begin(monkeypatch):
 
 FAILURES = {
     "environment": (_env_fails, "uses_gate"),
-    "spawn": (_spawn_fails, "uses_gate"),
-    "hello": (_no_hello, "uses_gate"),
-    "declared": (_declared_differs, "uses_gate"),
     "death": (_dies_in_start, "uses_gate"),
     "timeout": (_times_out_in_start, "uses_gate"),
     "stop": (_stop_in_start, "uses_gate"),

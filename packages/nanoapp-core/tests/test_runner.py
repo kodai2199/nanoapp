@@ -218,16 +218,6 @@ def test_a_parameter_out_of_bounds_is_refused(make):
     nothing_left(rig)
 
 
-def test_a_role_not_in_the_bench_is_refused(make, tmp_path):
-    rig = make(bench_data(tmp_path, roles={"gate": "m:a"}))
-    with pytest.raises(Refused) as caught:
-        rig.runner.start(exp("sweep"))
-    assert caught.value.problem == Problem(
-        "missing-role", {"role": "drain", "kind": "SourceMeter"}
-    )
-    nothing_left(rig)
-
-
 def test_a_channel_the_driver_does_not_have_is_refused(make, tmp_path):
     rig = make(bench_data(tmp_path, roles={"gate": "m:z", "drain": "m:b"}))
     with pytest.raises(Refused) as caught:

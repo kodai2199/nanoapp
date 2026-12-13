@@ -1154,7 +1154,7 @@ class Runner:
                         {
                             "instrument": name,
                             "state": status.state.value,
-                            "reason": sentence(status.reason) if status.reason else "",
+                            "reason": status.reason.to_json() if status.reason else None,
                         },
                     )
                 )

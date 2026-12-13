@@ -278,8 +278,13 @@ en = "{instrument} is not on this bench"
 it = "{instrument} non è su questo banco di misura"
 
 [instrument-not-connected]
-en = "{instrument} is not connected"
-it = "Nessuna connessione con {instrument}"
+by = "reason"
+[instrument-not-connected.en]
+none = "{instrument} is not connected"
+some = "{instrument} is not connected: {reason}"
+[instrument-not-connected.it]
+none = "Nessuna connessione con {instrument}"
+some = "Nessuna connessione con {instrument}: {reason}"
 
 [instrument-refused-run]
 en = "{instrument} refused the run: {said}"
@@ -396,8 +401,13 @@ en = "No column was chosen for “{column}”."
 it = "Non è stata scelta nessuna colonna per “{column}”."
 
 [no-entry]
-en = "The plugin {plugin} has no {kind} entry. Its entries: {have:list}."
-it = "Il plugin {plugin} non ha una voce di tipo {kind}. Le sue voci: {have:list}."
+by = "entry"
+[no-entry.en]
+none = "The plugin {plugin} has no {kind} entry. Its entries: {have:list}."
+some = "The plugin {plugin} has no {kind} entry “{entry}”. Its entries: {have:list}."
+[no-entry.it]
+none = "Il plugin {plugin} non ha voci di tipo {kind}. Voci presenti: {have:list}."
+some = "Il plugin {plugin} non ha voci di tipo {kind} “{entry}”. Voci presenti: {have:list}."
 
 [no-hello]
 by = "tail"

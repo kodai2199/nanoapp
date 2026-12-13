@@ -2,7 +2,7 @@
 tests only; the app never imports it.
 
 Fixed views and no worker. Nothing here opens an instrument or starts a process; every view is plain
-data from `nanoapp_core` (`Offer`, `RunView`, `QueueView`), each one a view the core could produce
+data from `nanoapp_core` (`Offer`, `RunSnapshot`, `QueueView`), each one a view the core could produce
 (`tests/core/test_run_fake.py`). A state is a `Scene`; `seams(name)` turns one into what the context takes
 (`control_factory`, `queue_factory`) and names the `tools.fakes.bench` state that goes with it.
 
@@ -30,7 +30,8 @@ from nanoapp_core import names
 from nanoapp_core.errors import RunRefused
 from nanoapp_core.experiments import Offer
 from nanoapp_core.formcheck import ConfirmResult, FormResult
-from nanoapp_core.runcontrol import LeftBehind, Request, RunView
+from nanoapp_core.runcontrol import LeftBehind, Request
+from nanoapp_core.runsnapshot import RunSnapshot
 from nanoapp_core.runqueue import QueueEntry, QueueView, RunQueue
 from nanoapp_core.plugins import ExperimentSpec, ParamSpec
 from nanoapp_core.problems import sentence
@@ -456,36 +457,11 @@ def log_of(count: int, *after: dict) -> tuple[dict[str, str], ...]:
     return tuple(head + point_lines(count) + list(after))
 
 
-def make_view(**changes: Any) -> RunView:
-    base: dict[str, Any] = {
-        "state": "idle",
-        "run": None,
-        "experiment": "",
-        "title": "",
-        "request": None,
-        "folder": None,
-        "points": 0,
-        "done": None,
-        "total": None,
-        "started": None,
-        "elapsed": 0.0,
-        "remaining": None,
-        "safe": None,
-        "not_safe": (),
-        "error": None,
-        "error_detail": None,
-        "no_limits": (),
-        "simulated": False,
-        "exported": (),
-        "export_problems": (),
-        "awake": None,
-        "busy": False,
-    }
-    base.update(changes)
-    return RunView(**base)
+def make_view(**changes: Any) -> RunSnapshot:
+    return RunSnapshot(**changes)
 
 
-def run_view(state: str = "running", **changes: Any) -> RunView:
+def run_view(state: str = "running", **changes: Any) -> RunSnapshot:
     """The transfer curve of the mockups: run S12, 47 of 81 points after 38 s, 26 s to go."""
     base: dict[str, Any] = {
         "state": state,
@@ -512,7 +488,7 @@ def run_view(state: str = "running", **changes: Any) -> RunView:
         "busy": True,
     }
     base.update(changes)
-    return RunView(**base)
+    return RunSnapshot(**base)
 
 
 def exports() -> tuple[Path, ...]:
@@ -573,7 +549,7 @@ class Scene:
     experiment (`opened`, a ref or "") a screen test opens to see its page."""
 
     offers: tuple[Offer, ...]
-    view: RunView = field(default_factory=make_view)
+    view: RunSnapshot = field(default_factory=make_view)
     points: tuple[dict[str, float], ...] = ()
     log: tuple[dict[str, str], ...] = ()
     queue: QueueView = field(default_factory=make_queue_view)
@@ -1173,7 +1149,7 @@ class FakeControl:
     def set_notes(self, notes: str) -> None:
         self._do("set_notes", notes)
 
-    def view(self) -> RunView:
+    def view(self) -> RunSnapshot:
         return self.current
 
     def begin_close(self) -> None:
@@ -1312,7 +1288,7 @@ class StillControl(FakeControl):
             [(n, request.values.get(n), units.get(n, "")) for n in found.in_name],
         )
 
-    def view(self) -> RunView:
+    def view(self) -> RunSnapshot:
         return self.scene.view if self.begun else make_view()
 
     def start(self, request: Request) -> str:

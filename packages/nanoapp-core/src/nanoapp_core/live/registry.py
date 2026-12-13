@@ -137,7 +137,7 @@ class Registry:
             for alias in item.aliases:
                 taken[alias.casefold()] = name
         if text.casefold() in taken:
-            raise Refused(Problem("exists", {"name": text}))
+            raise Refused(Problem("exists", {"name": text, "what": "instrument"}))
         return text
 
     def _save(self, before: dict[str, Instrument]) -> None:

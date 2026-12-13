@@ -11,7 +11,13 @@ facts as `{name}` placeholders (`str.format` rules). Two things go beyond that:
 - `{names:or}` says a list with "or" between ("a or b"; "a o b").
 - `{names:quoted}` says a list with each name in “ ”, `{names:commas}` says it with a comma
   between.
+- `{value:short}` says a number in the fewest digits (25.0 as “25”).
 - `{lines:lines}` says a list of lines on one line, with " / " between them.
+- `{system:system}` says a system's code as its name ("windows" as "Windows"), `{systems:systems}`
+  a list of them, "no system" for none.
+
+An entry may also have `short_en` and `short_it`, shaped like `en` and `it`: the problem in a few
+words, for a card with two lines. `short` falls back to the whole sentence.
 
 A fact that is the plugin author's own words (`{"en": ..., "it": ...}`) is said in the
 sentence's language. The core never says a sentence in the window: the window asks `words`.
@@ -21,17 +27,20 @@ from __future__ import annotations
 
 import string
 import tomllib
+from decimal import Decimal
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from nanoapp_sdk.problem import Problem
 
-__all__ = ["CODES", "LANGUAGES", "reason_text", "sentence", "words"]
+__all__ = ["CODES", "LANGUAGES", "Problem", "reason_text", "sentence", "short", "words"]
 
 LANGUAGES = ("en", "it")
 _AND = {"en": "and", "it": "e"}
 _OR = {"en": "or", "it": "o"}
+_SYSTEMS = {"windows": "Windows", "macos": "macOS", "linux": "Linux"}
+_NO_SYSTEM = {"en": "no system", "it": "nessun sistema"}
 
 _CATALOG: dict[str, dict[str, Any]] = tomllib.loads(
     Path(__file__).with_name("problems.toml").read_text(encoding="utf-8")
@@ -58,6 +67,13 @@ def _own_words(value: object, language: str) -> object:
     return value
 
 
+def _short_number(value: object) -> str:
+    """The shortest text that gives the number back, with no exponent: 25.0 as "25", 0.5 as
+    "0.5"."""
+    text = format(Decimal(repr(float(value))), "f")  # type: ignore[arg-type]
+    return text[:-2] if text.endswith(".0") else text
+
+
 class _Said(string.Formatter):
     def __init__(self, language: str) -> None:
         self._language = language
@@ -80,13 +96,21 @@ class _Said(string.Formatter):
             return ", ".join(f"“{one}”" for one in value)
         if format_spec == "commas":
             return ", ".join(str(one) for one in value)
+        if format_spec == "system":
+            return _SYSTEMS.get(str(value), str(value))
+        if format_spec == "systems":
+            if not value:
+                return _NO_SYSTEM[self._language]
+            return ", ".join(_SYSTEMS.get(str(one), str(one)) for one in value)
+        if format_spec == "short":
+            return _short_number(value)
         if format_spec == "lines":
             return " / ".join(str(line) for line in value)
         return super().format_field(value, format_spec)
 
 
-def _template(entry: Mapping[str, Any], language: str, facts: Mapping[str, Any]) -> str:
-    text = entry[language]
+def _template(entry: Mapping[str, Any], key: str, facts: Mapping[str, Any]) -> str:
+    text = entry[key]
     if isinstance(text, str):
         return text
     names = entry["by"].split(",")
@@ -95,16 +119,27 @@ def _template(entry: Mapping[str, Any], language: str, facts: Mapping[str, Any])
     return text[key] if key in text else text["other"]
 
 
-def words(problem: Problem) -> dict[str, str]:
-    """The problem said in every language, its facts filled in. KeyError for a code the
-    catalog lacks."""
+def _said(problem: Problem, prefix: str) -> dict[str, str]:
     entry = _CATALOG[problem.code]
     return {
         language: _Said(language).vformat(
-            _template(entry, language, problem.facts), (), dict(problem.facts)
+            _template(entry, prefix + language, problem.facts), (), dict(problem.facts)
         )
         for language in LANGUAGES
     }
+
+
+def words(problem: Problem) -> dict[str, str]:
+    """The problem said in every language, its facts filled in. KeyError for a code the
+    catalog lacks."""
+    return _said(problem, "")
+
+
+def short(problem: Problem) -> dict[str, str]:
+    """The problem in a few words in every language: its `short_` sentence, else `words`."""
+    if "short_en" not in _CATALOG[problem.code]:
+        return words(problem)
+    return _said(problem, "short_")
 
 
 def sentence(problem: Problem) -> str:

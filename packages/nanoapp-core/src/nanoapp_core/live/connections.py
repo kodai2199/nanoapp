@@ -140,7 +140,7 @@ class Connections:
             self._zeroing.check_idle()
             text = self._registry.check_name(new, besides=name)
             if text == name:
-                raise Refused(Problem("exists", {"name": text}))
+                raise Refused(Problem("exists", {"name": text, "what": "instrument"}))
             same = text.casefold() == name.casefold()
             aliases = tuple(a for a in old.aliases if a.casefold() != text.casefold())
             if not same:

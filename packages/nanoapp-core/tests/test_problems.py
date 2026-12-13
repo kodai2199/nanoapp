@@ -30,15 +30,16 @@ def fields_of(template: str) -> list[tuple[str, str]]:
 
 
 def dummy(spec: str) -> object:
-    if spec.endswith("f"):
+    if spec.endswith("f") or spec == "short":
         return 1.5
-    return ["a", "b"] if spec in ("list", "lines") else "x"
+    return ["a", "b"] if spec in ("list", "lines", "systems") else "x"
 
 
 @pytest.mark.parametrize("code", sorted(CODES))
 def test_an_entry_has_both_languages_with_the_same_facts(code: str) -> None:
     entry = CATALOG[code]
-    assert set(entry) <= {"by", *LANGUAGES}
+    assert set(entry) <= {"by", *LANGUAGES, *(f"short_{one}" for one in LANGUAGES)}
+    assert ("short_en" in entry) == ("short_it" in entry)
     assert all(language in entry for language in LANGUAGES)
     en, it = (templates(entry, language) for language in LANGUAGES)
     assert en.keys() == it.keys()
@@ -53,7 +54,14 @@ def test_an_entry_has_both_languages_with_the_same_facts(code: str) -> None:
 def test_every_variant_of_an_entry_can_be_said(code: str) -> None:
     entry = CATALOG[code]
     for language in LANGUAGES:
-        for template in templates(entry, language).values():
+        for template in (
+            *templates(entry, language).values(),
+            *(
+                templates(entry, f"short_{language}").values()
+                if "short_en" in entry
+                else ()
+            ),
+        ):
             facts = {name: dummy(spec) for name, spec in fields_of(template)}
             said = problems._Said(language).vformat(template, (), facts)
             assert said and "{" not in said
@@ -71,7 +79,7 @@ def test_a_sentence_fills_in_its_facts_in_each_language() -> None:
 def test_a_level_that_is_not_known_is_left_out_of_the_sentence() -> None:
     """A lost channel has no level to say: the number goes, the sentence stays."""
     with_level = words(Problem("below-output", {"value": 6.0}))
-    assert with_level["en"].endswith("(6.000).")
+    assert with_level["en"].endswith("(6).")
     without = words(Problem("below-output", {"value": None}))
     assert without == {
         "en": "Below what the channel is at now.",
@@ -87,7 +95,9 @@ def test_a_fact_that_is_none_or_missing_is_a_mark_not_a_crash() -> None:
 
 
 def test_a_list_of_names_is_said_with_and() -> None:
-    problem = Problem("role-kind-conflict", {"role": "gate", "kinds": ["a", "b", "c"]})
+    problem = Problem(
+        "many-entries", {"plugin": "p", "kind": "k", "refs": ["a", "b", "c"]}
+    )
     assert words(problem)["en"].endswith("a, b and c.")
     assert words(problem)["it"].endswith("a, b e c.")
 
@@ -135,7 +145,10 @@ def test_a_reason_is_a_problem_or_the_text_it_already_is() -> None:
 
 
 def _sources() -> list[Path]:
-    return sorted(Path(__file__).parents[2].glob("*/src/**/*.py"))
+    packages = Path(__file__).parents[2]
+    return sorted(
+        [*packages.glob("*/src/**/*.py"), *packages.parent.glob("src/**/*.py")]
+    )
 
 
 def _constructions() -> dict[str, list[set[str] | None]]:

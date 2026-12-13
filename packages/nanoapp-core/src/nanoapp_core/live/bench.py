@@ -38,6 +38,7 @@ from nanoapp_core.live.views import BenchView, KeptChannel, Loan, NotSafe
 from nanoapp_core.live.walk import Walks
 from nanoapp_core.live.zero import Zeroing
 from nanoapp_core.plugins import Plugin
+from nanoapp_core.problems import Problem
 
 _AGENT_JOIN = 3.0  # `close` waits this long for the instrument threads before it cuts
 
@@ -400,10 +401,10 @@ class LiveBench:
         `()` is only ever returned when everything is at zero. A call that finds another
         closing still running when its own `timeout` is up (or that is made from
         `on_change` while it runs) answers one `NotSafe` with the reason
-        "close-still-running". If the closing itself raised an `Exception`, that error is
+        `close-still-running`. If the closing itself raised an `Exception`, that error is
         raised again by every later call. A `KeyboardInterrupt` or `SystemExit` in the
         closing propagates once, to the caller it hit; later calls answer one `NotSafe`
-        with the reason "close-failed" (it is not known that the outputs are at zero).
+        with the reason `close-failed` (it is not known that the outputs are at zero).
         After it returns nothing runs and `on_change` is never called again.
         """
         deadline = time.monotonic() + timeout
@@ -416,7 +417,7 @@ class LiveBench:
                 self._life.wait_closed(max(0.0, deadline - time.monotonic()))
             if self._life.answered:
                 return self._life.answer()
-            return (NotSafe("", "", "close-still-running"),)
+            return (NotSafe("", "", Problem("close-still-running")),)
         report: list[NotSafe] = []
         error: Exception | None = None
         try:
@@ -426,7 +427,7 @@ class LiveBench:
             raise
         except BaseException:
             report = [
-                NotSafe("", "", "close-failed")
+                NotSafe("", "", Problem("close-failed"))
             ]  # Ctrl+C is not the close's result
             raise
         finally:
@@ -463,7 +464,7 @@ class LiveBench:
                             NotSafe(
                                 role,
                                 text,
-                                "did not finish in time",
+                                Problem("zero-late"),
                                 self._levels.out_of(role),
                                 self._zeroing.unit_of(role),
                             )

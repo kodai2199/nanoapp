@@ -254,7 +254,7 @@ def test_a_second_close_that_times_out_does_not_say_all_is_safe(
     thread.start()
     assert inside.wait(support.WAIT)
     answer = rig.live.close(timeout=0.2)  # the first is still shutting down
-    assert [(e.reason) for e in answer] == ["close-still-running"]
+    assert [(e.reason) for e in answer] == [Problem("close-still-running")]
     assert answer != ()
     release.set()
     thread.join(support.WAIT)
@@ -278,7 +278,7 @@ def test_a_ctrl_c_in_the_close_propagates_once_and_is_not_replayed(
         rig.live.close(timeout=5)
     for _ in range(2):  # a later close (a cleanup, an atexit) is not interrupted
         answer = rig.live.close(timeout=5)
-        assert [e.reason for e in answer] == ["close-failed"]
+        assert [e.reason for e in answer] == [Problem("close-failed")]
     monkeypatch.undo()
     rig.live._shutdown(time.monotonic() + 20)
 

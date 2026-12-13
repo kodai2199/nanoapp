@@ -9,12 +9,11 @@ holds plain data, never the bridge or a QObject.
 
 from __future__ import annotations
 
-import json
 import logging
 import threading
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any
 
 from nanoapp_core import analyses, samples
 from nanoapp_core import plugins as plugins_module
@@ -23,6 +22,7 @@ from nanoapp_core.datafolder import is_run
 from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.experiments import check_parameter_specs
 from nanoapp_core.plugins import Plugin
+from nanoapp_core.problems import Problem
 from nanoapp_core.record import RecordFormatError, read_record
 from nanoapp_core.runner import Runner
 from nanoapp_core.settings import plugin_folders
@@ -30,64 +30,23 @@ from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from nanoapp._shipped import shipped_plugins
 from nanoapp.bridges._text import in_language
-from nanoapp.bridges.base import Bridge, action, one_line, refuse, state
+from nanoapp.bridges.base import Bridge, action, one_line, refuse, said, state
 from nanoapp.bridges.context import AppContext
-from nanoapp.bridges.experiments import _plain
 from nanoapp.bridges.run.fields import _groups, _parameter, _text, _typed
 from nanoapp.bridges.runs.common import outcome_of
 from nanoapp.bridges.runs.wording import _local
 from nanoapp.bridges.shell import Shell
-from nanoapp_sdk.problem import Problem
 
 log = logging.getLogger("nanoapp.analyses")
 
 JOIN_WAIT = 10.0  # seconds closing the app waits for an analysis to stop
 # The problem of a sample field of one sample among several: "<field>@<sample>".
 SEPARATOR = "@"
-# What makes an analysis not fit the runs, or not exist: told as `not-fit`, the reason in its facts.
-NOT_FIT = frozenset(
-    {
-        "few-runs",
-        "many-runs",
-        "column",
-        "no-runs",
-        "plugin-unusable",
-        "no-plugin",
-        "no-entry",
-        "many-entries",
-    }
-)
-
-
-def _told(error: Refused) -> tuple[str, str]:
-    """The `(code, detail)` a refusal of the core is told as: its code with the facts as JSON
-    (the system's own reason as it is for `os-error`); with no code, `("", the sentence)`."""
-    facts = error.detail
-    if not error.code or not isinstance(facts, Mapping):
-        return "", one_line(error)
-    if error.code == "os-error":
-        return "os-error", one_line(facts.get("reason", ""))
-    if (
-        error.code == "not-a-run"
-    ):  # one cause, one wording: the run's name, never its folder
-        return "not-found", json.dumps({"run": _name_of(facts.get("folder", ""))})
-    return error.code, json.dumps(dict(facts))
 
 
 def _name_of(folder: object) -> str:
     """The name a run folder is known by (the app never says a path)."""
     return Path(str(folder)).name
-
-
-def _unfit(error: Refused) -> NoReturn:
-    """The core refuses in a code with its facts (see `_told`), or in a sentence only
-    (``not-fit``: the sentence is the detail)."""
-    if error.code and not isinstance(error.detail, Mapping):
-        raise error  # made here: a code with a plain detail
-    code, detail = _told(error)
-    if code in NOT_FIT:  # the reason rides in the facts: the code stays `not-fit`
-        refuse("not-fit", json.dumps({"code": code, **json.loads(detail)}))
-    refuse(code or "not-fit", detail)
 
 
 def _folders(context: AppContext) -> list[Path]:
@@ -175,8 +134,7 @@ def _offer_map(offer: analyses.Offer, language: str) -> dict[str, Any]:
         "suggested": offer.suggested,
         "lastUsed": offer.last_used,
         "columns": [_column_map(c) for c in offer.columns],
-        "code": "",
-        "detail": [],
+        "problem": {},
     }
 
 
@@ -189,8 +147,7 @@ def _unfit_map(item: analyses.Unfit, language: str) -> dict[str, Any]:
         "suggested": False,
         "lastUsed": False,
         "columns": [],
-        "code": item.code,
-        "detail": list(item.detail),
+        "problem": said(item.problem),
     }
 
 
@@ -237,12 +194,12 @@ class Analyses(Bridge):
     mapping)` is `{ok, problems: {field: {code, detail}}}`; `start(ref, runIds, values, mapping)` runs the
     analysis in a job and `finished(folder, state, error)` says how it ended (`stop()` ends it early).
     `analysesOf(folder)` and `inputsOf(folder)` are the links of a record. A slot that does not do what
-    was asked says `refused(action, code, detail)`; codes: `not-found`, `not-fit` (the analysis does not
-    fit the runs; detail the core's sentence), `invalid` (a field is wrong), `busy` (one is running),
-    `refused` (the runner refused the start; detail its sentence), `failed` (the job broke),
-    `not-writable`, `os-error`, `internal`.
+    was asked says `refusedProblem(action, said)`: the core's own problem when it refused (an
+    analysis that does not fit the runs says why), else `form-wrong`, `analysis-running`, `stopped`
+    or the system's.
     """
 
+    tells_problems = True
     running = state(bool, False)
     finished = Signal(str, str, str)  # folder, state, error
 
@@ -272,7 +229,7 @@ class Analyses(Bridge):
         records = []
         for text in run_ids:
             folder = Path(str(text))
-            gone = Refused(Problem("not-found", {"name": {"run": _name_of(folder)}}))
+            gone = Refused(Problem("not-found", {"name": _name_of(folder)}))
             if not is_run(folder):
                 raise gone
             try:
@@ -281,31 +238,28 @@ class Analyses(Bridge):
                 raise gone from None
             except RecordFormatError as error:
                 raise Refused(
-                    str(error), "record-format", {"found": error.found}
+                    Problem("record-format", {"found": error.found})
                 ) from None
             except (OSError, ValueError) as error:
                 raise Refused(
-                    str(error), "unreadable", {"reason": one_line(error)}
+                    Problem("unreadable", {"reason": one_line(error)})
                 ) from None
         return records
 
     @action("offer", "QVariantList", result="QVariantList", nothing=[])
     def offer(self, runIds: list) -> list:
         """The installed analyses for `runIds`: those that fit first, then those that do not."""
-        try:
-            records = self._records(runIds)
-            if not records:
-                return []
-            found = self._plugins()
-            owner = self._user_folder()
-            language = self._context.language
-            fits = analyses.offers(found, records, user_folder=owner)
-            rest = analyses.unfit(found, records, user_folder=owner)
-            return [_offer_map(o, language) for o in fits] + [
-                _unfit_map(u, language) for u in rest
-            ]
-        except Refused as error:
-            _unfit(error)
+        records = self._records(runIds)
+        if not records:
+            return []
+        found = self._plugins()
+        owner = self._user_folder()
+        language = self._context.language
+        fits = analyses.offers(found, records, user_folder=owner)
+        rest = analyses.unfit(found, records, user_folder=owner)
+        return [_offer_map(o, language) for o in fits] + [
+            _unfit_map(u, language) for u in rest
+        ]
 
     # the form
 
@@ -330,41 +284,36 @@ class Analyses(Bridge):
     @action("formFor", str, "QVariantList", result="QVariantMap", nothing={})
     def formFor(self, ref: str, runIds: list) -> dict:
         """The form of analysis `ref` on `runIds` ({} when refused)."""
-        try:
-            self._form = None
-            offer = self._offer_of(ref, runIds)
-            language = self._context.language
-            specs = list(offer.decl.parameters)
-            fields = _sample_fields(specs)
-            values = {str(s["name"]): _typed(s, s.get("default")) for s in specs}
-            names = [n for n in self._samples_of() if n]
-            owner = self._user_folder()
-            kept = {n: samples.remembered(owner, n) for n in names} if owner else {}
-            if len(names) == 1:
-                for field in fields:
-                    if field in kept[names[0]]:
-                        values[field] = _text(kept[names[0]][field])
-            elif len(names) > 1:
-                for field in fields:
-                    values[field] = {
-                        n: _text(kept.get(n, {}).get(field)) for n in names
-                    }
-            return {
-                "ref": offer.ref,
-                "name": in_language(offer.name, language),
-                "plugin": offer.plugin,
-                "count": len(runIds),
-                "columns": [_column_map(c) for c in offer.columns],
-                "parameters": [
-                    {**_parameter(s, language), "sample": str(s["name"]) in fields}
-                    for s in specs
-                ],
-                "groups": _groups(specs, (), language),
-                "values": values,
-                "samples": names,
-            }
-        except Refused as error:
-            _unfit(error)
+        self._form = None
+        offer = self._offer_of(ref, runIds)
+        language = self._context.language
+        specs = list(offer.decl.parameters)
+        fields = _sample_fields(specs)
+        values = {str(s["name"]): _typed(s, s.get("default")) for s in specs}
+        names = [n for n in self._samples_of() if n]
+        owner = self._user_folder()
+        kept = {n: samples.remembered(owner, n) for n in names} if owner else {}
+        if len(names) == 1:
+            for field in fields:
+                if field in kept[names[0]]:
+                    values[field] = _text(kept[names[0]][field])
+        elif len(names) > 1:
+            for field in fields:
+                values[field] = {n: _text(kept.get(n, {}).get(field)) for n in names}
+        return {
+            "ref": offer.ref,
+            "name": in_language(offer.name, language),
+            "plugin": offer.plugin,
+            "count": len(runIds),
+            "columns": [_column_map(c) for c in offer.columns],
+            "parameters": [
+                {**_parameter(s, language), "sample": str(s["name"]) in fields}
+                for s in specs
+            ],
+            "groups": _groups(specs, (), language),
+            "values": values,
+            "samples": names,
+        }
 
     def _problems(
         self,
@@ -383,8 +332,7 @@ class Analyses(Bridge):
         flat = {k: ("" if isinstance(x, Mapping) else x) for k, x in values.items()}
         converted, found = _checked(specs, flat)
         problems: dict[str, dict[str, Any]] = {
-            name: {"code": code, "detail": _plain(detail)}
-            for name, (code, detail) in found.items()
+            name: said(problem) for name, problem in found.items()
         }
         for field in fields:
             each = values.get(field)
@@ -395,23 +343,17 @@ class Analyses(Bridge):
                 text = each.get(sample, "")
                 _, wrong = _checked(specs, {**flat, field: text})
                 if field in wrong:
-                    code, detail = wrong[field]
-                    problems[f"{field}{SEPARATOR}{sample}"] = {
-                        "code": code,
-                        "detail": _plain(detail),
-                    }
+                    problems[f"{field}{SEPARATOR}{sample}"] = said(wrong[field])
         for column in offer.columns:
             chosen = str(mapping.get(column.name) or "")
             if not chosen and not column.optional:
-                problems[f"column{SEPARATOR}{column.name}"] = {
-                    "code": "empty",
-                    "detail": [],
-                }
+                problems[f"column{SEPARATOR}{column.name}"] = said(
+                    Problem("no-column-picked")
+                )
             elif chosen and chosen not in column.candidates:
-                problems[f"column{SEPARATOR}{column.name}"] = {
-                    "code": "not-a-column",
-                    "detail": [chosen],
-                }
+                problems[f"column{SEPARATOR}{column.name}"] = said(
+                    Problem("not-a-column", {"column": chosen})
+                )
         return converted, problems
 
     @action(
@@ -425,47 +367,39 @@ class Analyses(Bridge):
     )
     def check(self, ref: str, runIds: list, values: dict, mapping: dict) -> dict:
         """`{ok, problems}` of the form as filled; Start is allowed while `ok`."""
-        try:
-            offer = self._offer_of(ref, runIds)
-            _, problems = self._problems(offer, values, mapping, self._samples_of())
-            return {"ok": not problems, "problems": problems}
-        except Refused as error:
-            _unfit(error)
+        offer = self._offer_of(ref, runIds)
+        _, problems = self._problems(offer, values, mapping, self._samples_of())
+        return {"ok": not problems, "problems": problems}
 
     # running
 
     @action("start", str, "QVariantList", "QVariantMap", "QVariantMap")
     def start(self, ref: str, runIds: list, values: dict, mapping: dict) -> None:
         """Run analysis `ref` on `runIds` in a job; `finished` says how it ended."""
-        try:
-            if self.running or self._shut:
-                refuse("busy")
-            offer = self._offer_of(ref, runIds)
-            converted, problems = self._problems(
-                offer, values, mapping, self._samples_of()
-            )
-            if problems:
-                refuse("invalid", next(iter(problems)))
-            specs = list(offer.decl.parameters)
-            fields = _sample_fields(specs)
-            owner = self._user_folder()
-            sample_values: dict[str, dict[str, object | None]] = {
-                name: {} for name in self._samples_of()
-            }
-            for field in fields:
-                each = values.get(field)
-                for sample, mine in sample_values.items():
-                    text = each.get(sample, "") if isinstance(each, Mapping) else each
-                    if isinstance(each, Mapping) and not sample:
-                        continue  # a run with no sample has no card to fill
-                    mine[field] = _single(specs, field, text)
-            params = {
-                k: v for k, v in converted.items() if v is not None and k not in fields
-            }
-            folders = [Path(str(r)) for r in runIds]
-            runner = _runner(_folders(self._context))
-        except Refused as error:
-            _unfit(error)
+        if self.running or self._shut:
+            refuse("analysis-running")
+        offer = self._offer_of(ref, runIds)
+        converted, problems = self._problems(offer, values, mapping, self._samples_of())
+        if problems:
+            refuse("form-wrong")
+        specs = list(offer.decl.parameters)
+        fields = _sample_fields(specs)
+        owner = self._user_folder()
+        sample_values: dict[str, dict[str, object | None]] = {
+            name: {} for name in self._samples_of()
+        }
+        for field in fields:
+            each = values.get(field)
+            for sample, mine in sample_values.items():
+                text = each.get(sample, "") if isinstance(each, Mapping) else each
+                if isinstance(each, Mapping) and not sample:
+                    continue  # a run with no sample has no card to fill
+                mine[field] = _single(specs, field, text)
+        params = {
+            k: v for k, v in converted.items() if v is not None and k not in fields
+        }
+        folders = [Path(str(r)) for r in runIds]
+        runner = _runner(_folders(self._context))
         self._runner_now = runner
         self._stopped.clear()
         self.running = True
@@ -516,13 +450,7 @@ class Analyses(Bridge):
             return
         if isinstance(error, StoppedBeforeStart):
             refuse("stopped")
-        if isinstance(error, Refused):
-            code, detail = _told(error)
-            refuse(code or "refused", detail)
-        if isinstance(error, OSError):
-            raise error
-        log.error("The analysis job broke: %s", error)
-        refuse("failed", one_line(error))
+        raise error
 
     # links
 

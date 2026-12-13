@@ -1506,3 +1506,11 @@ it = "Un’analisi è in corso: attendere che finisca."
 [stopped]
 en = "The analysis was stopped before it began."
 it = "L’analisi è stata fermata prima di iniziare."
+
+[no-column-picked]
+en = "choose a column"
+it = "scegliere una colonna"
+
+[not-a-column]
+en = "not a column of the runs"
+it = "non è una colonna delle misure"

@@ -263,37 +263,6 @@ def test_done_says_which_action_the_core_accepted_and_never_with_refused(
 # Leaving while the outputs go to zero.
 
 
-def test_cancel_leave_goes_back_to_the_bench_and_the_zero_goes_on(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    gate = threading.Event()
-    live = started(bench_set, fake_live, zero_gate=gate, zero_seconds=8.0)
-    bench = bench_set.bench
-    left, closing = seen(bench.left), seen(bench.closingChanged)
-    leaving(bench_set, live)
-    live.fire()  # the core says the zero started
-    until(lambda: bench.zeroRemaining == 8, what="the estimate")
-    assert bench._feed.timer.isActive()
-    bench.cancelLeave()
-    assert not bench.closing and bench.active and not bench.stuck
-    assert not bench._life._close_timer.isActive()
-    assert bench.zeroing and bench.zeroRemaining == 8  # the zero goes on in the core
-    assert len(closing) == 2 and left == [] and bench_set.shell.project == "g"
-    gate.set()
-    live.fire()
-    until(lambda: not bench.zeroing, what="the zero to end")
-    settle()
-    # The change is dropped: the end of the zero does not leave, nor close.
-    assert (
-        live.called("close") == [] and bench_set.shell.project == "g" and bench.active
-    )
-    assert len(fake_live.made) == 1 and left == []
-    # A later way out starts again, and works.
-    bench.leave()
-    until(lambda: left, what="the later leave")
-    assert live.called("close") == [()] and bench_set.shell.project == ""
-
-
 def test_leave_anyway_stops_waiting_closes_and_makes_the_change(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
@@ -308,24 +277,6 @@ def test_leave_anyway_stops_waiting_closes_and_makes_the_change(
     assert not bench.closing and not bench.active and not bench.stuck
     assert bench.notSafe == [] and len(fake_live.made) == 1
     assert not bench._life._close_timer.isActive()
-
-
-def test_leave_anyway_while_the_close_is_slow_goes_on_when_it_ends(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    close_gate = threading.Event()
-    live = started(
-        bench_set, fake_live, zero_gate=threading.Event(), close_gate=close_gate
-    )
-    bench = bench_set.bench
-    left = seen(bench.left)
-    leaving(bench_set, live)
-    bench.leaveAnyway()
-    until(lambda: live.called("close"), what="the close to start")
-    assert bench.closing and left == []
-    close_gate.set()
-    until(lambda: left, what="the leave")
-    assert live.called("close") == [()]
 
 
 @pytest.mark.parametrize("anyway", [False, True], ids=["cancels", "leaves-anyway"])

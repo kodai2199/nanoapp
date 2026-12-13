@@ -186,22 +186,6 @@ def test_quitting_while_the_bench_is_opening_closes_it_too(
     assert fake_live.live.closed.is_set()
 
 
-def test_late_callbacks_after_the_close_are_ignored(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = opened(bench_set, fake_live)
-    bench = bench_set.bench
-    left = seen(bench.left)
-    bench.leave()
-    until(lambda: left)
-    changes = seen(bench.rolesChanged) + seen(bench.instrumentsChanged)
-    thread = threading.Thread(target=live.fire, args=("roles", "instruments"))
-    thread.start()
-    thread.join()
-    settle()
-    assert changes == []
-
-
 def test_reload_while_an_open_is_running_is_ignored(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:

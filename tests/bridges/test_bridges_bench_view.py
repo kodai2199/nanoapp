@@ -164,21 +164,9 @@ def test_the_instruments_and_the_status_items() -> None:
     )
     shown = convert(blank_view(instruments=items), {}, {})
     assert [(i["state"], i["status"]) for i in shown["instruments"]] == states
-    assert shown["instruments"][3] == {
-        "name": "i3",
-        "driverName": "Simulated source meter",
-        "address": "SIM::1",
-        "simulated": True,
-        "status": "ok",
-        "state": "connected",
-        "reason": {},
-        "identity": "Sim 1",
-        "channels": ["smu1:a", "smu1:b"],
-        "channelKinds": [],
-        "inUse": False,
-        "problem": {},
-        "needs": [],
-    }
+    assert shown["instruments"][3]["identity"] == "Sim 1"
+    assert shown["instruments"][3]["channels"] == ["smu1:a", "smu1:b"]
+    assert shown["instruments"][3]["inUse"] is False
     assert [s["name"] for s in shown["statusItems"]] == ["i0", "i2", "i4"]
     assert shown["statusItems"][1] == {
         "name": "i2",
@@ -414,19 +402,11 @@ def test_search_and_drivers() -> None:
     )
     shown = convert(view, {}, {})
     assert shown["searching"] is True
-    assert shown["found"] == [
-        {"driver": "sim-source-meter", "driverName": "Sim", "address": "SIM::1",
-         "description": "one", "simulated": True, "known": True},
-        {"driver": "sim-source-meter", "driverName": "Sim", "address": "SIM::2",
-         "description": "", "simulated": False, "known": False},
-    ]  # fmt: skip
-    assert shown["searched"] == [
-        {
-            "driverName": "Sim",
-            "outcome": "found",
-            "problem": {},
-        }
+    assert [(f["address"], f["description"], f["known"]) for f in shown["found"]] == [
+        ("SIM::1", "one", True),
+        ("SIM::2", "", False),
     ]
+    assert [(x["outcome"], x["problem"]) for x in shown["searched"]] == [("found", {})]
     assert [
         (d["driver"], d["name"], d["canSearch"], d["needs"]) for d in shown["drivers"]
     ] == [

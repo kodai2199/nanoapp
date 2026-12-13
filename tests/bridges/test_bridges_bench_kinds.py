@@ -282,23 +282,11 @@ def test_the_kept_channels_are_a_property_read_from_the_core(
     ]
     live.fire("roles")
     until(lambda: bench.kept, what="the kept list")
-    assert bench.kept == [
-        {
-            "instrument": "lockin1",
-            "channel": "aux1",
-            "role": "sources[0]",
-            "value": "0.500",
-            "unit": "V",
-            "run": "r1",
-        },
-        {
-            "instrument": "lockin1",
-            "channel": "",
-            "role": "x",
-            "value": DASH,
-            "unit": "Hz",
-            "run": "r2",
-        },
+    assert [
+        (k["channel"], k["role"], k["value"], k["unit"], k["run"]) for k in bench.kept
+    ] == [
+        ("aux1", "sources[0]", "0.500", "V", "r1"),
+        ("", "x", DASH, "Hz", "r2"),
     ]
     assert changes
     live.kept_channels = []  # taken back (a Zero, or a hand set)

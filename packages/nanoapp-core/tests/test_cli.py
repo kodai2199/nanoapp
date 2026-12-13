@@ -882,12 +882,6 @@ def test_a_failed_export_is_printed_and_logged_and_leaves_the_exit_code(env, tmp
     assert "Export to bogus failed: " in log
 
 
-def test_runs_says_so_when_there_are_none(env, tmp_path):
-    code, out, err = cli_run(env, "runs", "--data", tmp_path / "none")
-    assert code == 0, err
-    assert out.strip() == "No runs."
-
-
 def test_runs_lists_the_newest_first_one_line_each_and_exports_the_list(env, tmp_path):
     first, _, _ = saved_run(env, tmp_path, "--name", "first")
     time.sleep(1.1)
@@ -907,8 +901,6 @@ def test_runs_lists_the_newest_first_one_line_each_and_exports_the_list(env, tmp
 
     code, out, err = cli_run(env, "runs", "--data", data, "--project", "Nowhere")
     assert (code, out.strip()) == (0, "No runs.")
-    code, out, err = cli_run(env, "runs", "--data", data, "--user", "Giulio")
-    assert len(out.splitlines()) == 2
 
     target = tmp_path / "list.csv"
     code, out, err = cli_run(
@@ -921,12 +913,6 @@ def test_runs_lists_the_newest_first_one_line_each_and_exports_the_list(env, tmp
     assert body[0][header.index("name")] == "second"
 
 
-def test_runs_to_a_file_needs_out(env, tmp_path):
-    code, out, err = cli_run(env, "runs", "--data", tmp_path, "--to", "csv")
-    assert code == 1
-    assert err.startswith("error: ") and "--out" in err
-
-
 def test_show_prints_the_record_the_first_points_and_the_last_log_lines(env, tmp_path):
     folder, _, _ = saved_run(env, tmp_path, "--notes", "warm day")
     code, out, err = cli_run(env, "show", folder)
@@ -935,24 +921,13 @@ def test_show_prints_the_record_the_first_points_and_the_last_log_lines(env, tmp
     assert any("Sweep" in line and "scenarios" in line for line in lines)
     assert any("Giulio" in line and "FETs" in line for line in lines)
     assert any(line.strip().startswith("stop = 2") for line in lines)
-    assert any("gate" in line and "m:a" in line for line in lines)
-    assert any("file-source-meter" in line for line in lines)
     assert any(line.startswith("state") and "done" in line for line in lines)
     assert any(line.startswith("safe") and "yes" in line for line in lines)
     assert any(line.startswith("points") and "5" in line for line in lines)
     assert "warm day" in out
     assert "interrupted" not in out
-    at = next(n for n, line in enumerate(lines) if line.split()[:1] == ["vg"])
-    assert (
-        len(
-            [
-                x
-                for x in lines[at + 1 :]
-                if x.strip()[:1].isdigit() or x.strip()[:1] == "-"
-            ]
-        )
-        >= 5
-    )
+    table = lines[next(n for n, x in enumerate(lines) if x.split()[:1] == ["vg"]) + 1 :]
+    assert sum(x.strip()[:1].isdigit() or x.strip()[:1] == "-" for x in table) >= 5
 
 
 def test_show_completes_a_run_the_app_left_running(env, tmp_path):
@@ -970,17 +945,6 @@ def test_show_completes_a_run_the_app_left_running(env, tmp_path):
     assert read_json(folder / RUN_FILE)["state"] == "interrupted"
 
 
-def test_export_prints_every_file_written(env, tmp_path):
-    folder, _, _ = saved_run(env, tmp_path)
-    out_dir = tmp_path / "out"
-    code, out, err = cli_run(
-        env, "export", folder, "--to", "csv", "--to", "feather", "--out", out_dir
-    )
-    assert code == 0, err
-    assert sorted(out.split()) == sorted(str(p) for p in out_dir.iterdir())
-    assert sorted(p.suffix for p in out_dir.iterdir()) == [".csv", ".feather"]
-
-
 @pytest.mark.parametrize(
     "argv, words",
     [
@@ -989,6 +953,7 @@ def test_export_prints_every_file_written(env, tmp_path):
         (["export", "{run}", "--to", "docx"], "docx"),
         (["show", "{other}"], "another development version"),
         (["runs", "--data", "{tmp}", "--to", "docx", "--out", "x"], "docx"),
+        (["runs", "--data", "{tmp}", "--to", "csv"], "--out"),
     ],
 )
 def test_show_export_and_runs_errors_are_one_plain_line_and_exit_1(

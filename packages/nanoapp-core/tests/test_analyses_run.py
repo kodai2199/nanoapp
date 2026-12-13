@@ -191,29 +191,29 @@ def test_an_analysis_that_does_not_fit_the_runs_is_refused_and_writes_nothing(
     assert r.pids == []  # no worker was started
 
 
-def test_an_unknown_analysis_is_refused_with_the_ones_there_are(rig, runs):
+@pytest.mark.parametrize(
+    "ref, extra, match",
+    [
+        ("means:nothing", {}, "has no analysis entry"),
+        ("nope", {}, "no plugin named “nope”"),
+        (MEAN, {"params": {"scale": -1.0}}, "scale"),
+        (MEAN, {"mapping": {"zz": "vg"}}, "has no input “zz”"),
+        (
+            MEAN,
+            {"mapping": {"ids": "elapsed"}},
+            "the column “elapsed” is in s, but the analysis needs A",
+        ),
+        (MEAN, {"folders": "not-a-run"}, "is not a run: it has no run.json"),
+    ],
+)
+def test_a_refused_analysis_starts_no_worker(rig, runs, tmp_path, ref, extra, match):
     r = rig()
-    with pytest.raises(Refused, match="has no analysis entry"):
-        analyses.run_analysis(r.runner, "means:nothing", list(runs))
-    with pytest.raises(Refused, match="no plugin named “nope”"):
-        analyses.run_analysis(r.runner, "nope", list(runs))
-
-
-def test_a_bad_form_value_is_refused_before_a_worker_starts(rig, runs):
-    r = rig()
-    with pytest.raises(Refused, match="scale"):
-        analyses.run_analysis(r.runner, MEAN, list(runs), {"scale": -1.0})
+    folders = [tmp_path] if "folders" in extra else list(runs)
+    with pytest.raises(Refused, match=match):
+        analyses.run_analysis(
+            r.runner, ref, folders, extra.get("params"), mapping=extra.get("mapping")
+        )
     assert r.pids == []
-
-
-def test_a_bad_mapping_is_refused(rig, runs):
-    r = rig()
-    with pytest.raises(Refused, match="has no input “zz”"):
-        analyses.run_analysis(r.runner, MEAN, list(runs), mapping={"zz": "vg"})
-    with pytest.raises(
-        Refused, match="the column “elapsed” is in s, but the analysis needs A"
-    ):
-        analyses.run_analysis(r.runner, MEAN, list(runs), mapping={"ids": "elapsed"})
 
 
 def test_the_runner_can_run_an_experiment_again_after_an_analysis(rig, runs):
@@ -347,13 +347,6 @@ def test_a_run_that_is_refused_remembers_nothing(rig, runs, data):
             r.runner, MEAN, list(runs), {"scale": -1.0, "length": 1.0}, user_folder=user
         )
     assert not (user / "samples.json").exists()
-
-
-def test_a_folder_that_is_not_a_run_is_refused_in_a_sentence(rig, tmp_path):
-    r = rig()
-    with pytest.raises(Refused, match="is not a run: it has no run.json"):
-        analyses.run_analysis(r.runner, MEAN, [tmp_path])
-    assert r.pids == []
 
 
 # --- big inputs ---------------------------------------------------------------------

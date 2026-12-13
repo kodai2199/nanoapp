@@ -5,16 +5,12 @@ Real workers and a test playing the app core over pipes, as ``test_worker_form.p
 Waits are on events; a hanging plugin dies with its worker (the fixture kills it).
 """
 
-import subprocess
-import sys
 import threading
 import time
 
 import pytest
-
-from nanoapp_sdk.wire import Channel, ChannelClosed, RemoteError
-
-WAIT = 5
+from nanoapp_sdk.wire import ChannelClosed, RemoteError
+from worker_core import WAIT, Core
 
 PLUGIN = """
 import threading
@@ -118,64 +114,6 @@ def slow(run, out: kinds.SourceMeter):
 """
 
 
-class Core:
-    """The app core, as far as these tests need it: a worker process and a Channel to it."""
-
-    def __init__(self, folder, entry):
-        self.proc = subprocess.Popen(
-            [sys.executable, "-m", "nanoapp_sdk", "worker", entry],
-            cwd=folder,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-        )
-        self.notices = []
-        self.cond = threading.Condition()
-        self.on_call = lambda params: {"value": 0.0}
-        self.channel = Channel(
-            self.proc.stdout,
-            self.proc.stdin,
-            on_request=self._request,
-            on_notice=self._notice,
-        )
-        self.channel.start()
-
-    def _notice(self, method, params):
-        with self.cond:
-            self.notices.append((method, params))
-            self.cond.notify_all()
-
-    def _request(self, method, params):
-        if method == "kind.call":
-            return self.on_call(params)
-        raise LookupError(method)
-
-    def request(self, name, /, **params):
-        return self.channel.request(name, timeout=WAIT, **params)
-
-    def wait_notice(self, method):
-        end = time.monotonic() + WAIT
-        with self.cond:
-            seen = 0
-            while True:
-                while seen < len(self.notices):
-                    name, params = self.notices[seen]
-                    seen += 1
-                    if name == method:
-                        return params
-                left = end - time.monotonic()
-                assert left > 0, f"no {method} notice within {WAIT} s"
-                self.cond.wait(left)
-
-    def count(self, method):
-        with self.cond:
-            return sum(1 for name, _ in self.notices if name == method)
-
-    def kill(self):
-        self.proc.kill()
-        self.proc.wait()
-
-
 def pick(channel, **settings):
     return {"channel": channel, "kind": "SourceMeter", "settings": settings}
 
@@ -189,6 +127,7 @@ def plugin(tmp_path):
             PLUGIN.format(limit=limit), encoding="utf-8"
         )
         core = Core(tmp_path, f"rv_plugin:{entry}")
+        core.on_call = lambda params: {"value": 0.0}
         cores.append(core)
         core.wait_notice("hello")
         return core

@@ -13,21 +13,10 @@ from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runstate import RunState
 from core_support.queue_rig import OTHER, SWEEP, sweep
 from nanoapp_core.runqueue import RunQueue, _hidden
-from core_support.queue_requests import Control, FOLDERS, REF, request
+from core_support.queue_requests import Control, FOLDERS, REF, hold, request
 from nanoapp_sdk.problem import Problem
 
 NOT_ZEROED = Problem("held-not-safe", {"names": ["n: could not be zeroed"]})
-
-
-def hold(blockers=(), problems=None, code="held-refused"):
-    """The `held` problem of a start the check at its turn refused."""
-    return Problem(
-        code,
-        {
-            "blockers": [b.to_json() for b in blockers],
-            "problems": {n: p.to_json() for n, p in (problems or {}).items()},
-        },
-    )
 
 
 def floats(*values):
@@ -526,7 +515,9 @@ def test_a_refusal_at_the_turn_keeps_the_entry_first_and_proceed_tries_again(
     fake.blockers = (Problem("not-safe", {"role": "a", "channel": "b"}),)
     queue.proceed()
     assert queue.view().held == hold(
-        (Problem("not-safe", {"role": "a", "channel": "b"}),), code="held-not-safe"
+        (Problem("not-safe", {"role": "a", "channel": "b"}),),
+        code="held-not-safe",
+        names=["a"],
     )
     fake.blockers = ()
     queue.proceed()

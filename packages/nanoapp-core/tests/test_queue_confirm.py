@@ -126,14 +126,14 @@ def test_a_queued_run_whose_summary_changed_is_refused_at_its_turn():
         control.lines = ("Sources go to 2 V",)
         queue.run()
         assert control.started == []
-        reason, (blockers, problems) = queue.view().held
-        assert reason == "refused" and blockers == ()
-        assert problems == {
-            "": Problem(
-                "confirm-changed",
-                {"shown": ("Sources go to 1 V",), "now": ("Sources go to 2 V",)},
-            )
-        }
+        assert queue.view().held == queue_requests.hold(
+            problems={
+                "": Problem(
+                    "confirm-changed",
+                    {"shown": ("Sources go to 1 V",), "now": ("Sources go to 2 V",)},
+                )
+            }
+        )
         assert len(queue.view().entries) == 1  # it waits, not dropped
     finally:
         queue.close()
@@ -147,8 +147,9 @@ def test_a_queued_run_whose_summary_now_fails_is_refused_with_that_reason():
         control.confirm_raises = RuntimeError("worker gone")
         queue.run()
         assert control.started == []
-        reason, (_, problems) = queue.view().held
-        assert reason == "refused" and problems[""][0] == "confirm-failed"
+        held = queue.view().held
+        assert held.code == "held-refused"
+        assert held.facts["problems"][""]["code"] == "confirm-failed"
     finally:
         queue.close()
 

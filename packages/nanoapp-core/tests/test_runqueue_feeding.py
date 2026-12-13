@@ -18,6 +18,7 @@ from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.actor import LaneEffectors, Ticket
 from nanoapp_core.problems import reason_text
 from nanoapp_core.runstate import Reply, RunState
+from core_support.queue_requests import hold
 from nanoapp_sdk.problem import Problem
 from nanoapp_core.runner import Runner
 
@@ -310,15 +311,17 @@ def test_a_bench_that_is_not_safe_holds_the_queue_and_nothing_starts(
     result = r.b.rc.wait(WAIT)
     assert result.safe is False and result.not_safe
     view = r.held("not-safe")
-    assert view.held == Problem("not-safe", {"role": tuple(result.not_safe)})
+    assert view.held == Problem(
+        "held-not-safe", {"names": [reason_text(n) for n in result.not_safe]}
+    )
     assert [e.id for e in view.entries] == [second.id]
     monkeypatch.setattr(Runner, "_ask_safe", real)
     until(lambda: bool(bench.view().zero.not_safe), "the bench to know it")
     # the bench still lists the output: Continue tests it and holds again, starting nothing
     r.proceed()
     view = r.held("not-safe")
-    blockers, problems = view.held[1]
-    assert "not-safe" in [b.code for b in blockers] and not problems
+    assert view.held.code == "held-not-safe" and not view.held.facts["problems"]
+    blockers = [Problem.from_json(b) for b in view.held.facts["blockers"]]
     assert any("drain" in b.facts.values() for b in blockers if b.code == "not-safe")
     assert [e.id for e in view.entries] == [second.id] and len(r.b.spy.loans) == 1
     # outputs brought to zero and confirmed: Continue goes on
@@ -343,7 +346,7 @@ def test_a_hold_after_this_run_asks_for_it_and_continue_goes_on(rig):
     r.q.hold_after(True)  # a hold point at the top, while the first run goes
     assert r.q.view().hold_after
     view = r.held("point")
-    assert view.held == ("point", ()) and [e.kind for e in view.entries] == [
+    assert view.held == Problem("held-point") and [e.kind for e in view.entries] == [
         "hold",
         "run",
         "run",
@@ -433,9 +436,8 @@ def test_a_start_that_raises_is_a_refused_hold_not_an_exception(rig, monkeypatch
     monkeypatch.setattr(r.b.rc, "start", start)
     r.q.run()
     view = r.held("refused")
-    assert view.held == (
-        "refused",
-        ((), {"": Problem("error", {"detail": "RuntimeError: boom"})}),
+    assert view.held == hold(
+        problems={"": Problem("error", {"detail": "RuntimeError: boom"})}
     )
     assert [e.id for e in view.entries] == [second.id]
     monkeypatch.setattr(r.b.rc, "start", real)

@@ -157,7 +157,7 @@ class Bench(Bridge):
         settings.report = self._refuse
         shell.projectChanged.connect(self._life.project_moved)
         shell.userChanged.connect(self._life.sync)
-        settings.showSimulatedChanged.connect(self._life.sync)
+        settings.snapshotChanged.connect(self._life.sync)
         self._settings = settings
 
     # Where plugins are looked for (also folders that are not there yet), for the empty state.
@@ -254,7 +254,7 @@ class Bench(Bridge):
         for signal, slot in (
             (self._shell.projectChanged, self._life.project_moved),
             (self._shell.userChanged, self._life.sync),
-            (self._settings.showSimulatedChanged, self._life.sync),
+            (self._settings.snapshotChanged, self._life.sync),
         ):
             try:
                 signal.disconnect(slot)

@@ -217,7 +217,7 @@ def bridge_members() -> list[tuple[str, str, str]]:
         parsed[name] = (base.group(1) if base else "", members, notifiers)
     found = []
     for name, (base, members, notifiers) in parsed.items():
-        if name == "Bridge":
+        if name in ("Bridge", "Domain"):
             continue
         inherited = parsed.get(base, ("", [], set()))[1]
         for kind, member in members + inherited:

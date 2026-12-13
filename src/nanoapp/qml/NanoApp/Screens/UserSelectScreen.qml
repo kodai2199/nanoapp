@@ -200,10 +200,10 @@ FocusScope {
         }
 
         AppMessage {
-            visible: Settings.problem !== ""
+            visible: Settings.snapshot.problem !== ""
             tone: "warning"
-            text: Messages.folderProblem(Settings.problem)
-            detail: Settings.problemDetail
+            text: Messages.folderProblem(Settings.snapshot.problem)
+            detail: Settings.snapshot.problemDetail
             actionLabel: qsTr("Settings")
             onAction: root.openSettings()
             Layout.fillWidth: true
@@ -276,7 +276,7 @@ FocusScope {
                 objectName: "newUserCard"
                 text: qsTr("New user")
                 keys: [KeyLabels.ctrlU]
-                enabled: Settings.problem === ""
+                enabled: Settings.snapshot.problem === ""
                 disabledReason: Messages.blocked()
                 onClicked: root.newUser()
             }

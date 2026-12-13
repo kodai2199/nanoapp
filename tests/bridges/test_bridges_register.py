@@ -69,7 +69,7 @@ def test_the_singletons_are_found_from_qml(
             property int users: Users.users.length
             property string lang: Language.language
             property int projects: Projects.projects.length
-            property bool isDefault: Settings.isDefault
+            property bool isDefault: Settings.snapshot.isDefault
         }
         """
     )
@@ -120,8 +120,8 @@ QtObject {
     property bool locked: Run.locked
     property int rows: Run.log.rowCount()
     property var experiment: Run.experiment
-    property bool csv: Settings.exportCsv
-    property bool png: Settings.exportPng
+    property bool csv: Settings.snapshot.exportCsv
+    property bool png: Settings.snapshot.exportPng
 }
 """
     )

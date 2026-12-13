@@ -77,7 +77,7 @@ def test_a_later_start_shows_the_mark_until_the_first_frame_then_goes(
     assert window.property("splash") is True
     until(lambda: not loader_active(window), "the splash never went")
     assert window.property("drawn") is True
-    assert running.bridges.settings.introSeen is True
+    assert running.bridges.settings.snapshot["introSeen"] is True
 
 
 def test_the_first_start_plays_until_a_key_and_then_remembers_it(
@@ -86,8 +86,8 @@ def test_the_first_start_plays_until_a_key_and_then_remembers_it(
     running, window = start(intro_seen=False)
     until(lambda: window.property("drawn") is True, "the window drew nothing")
     assert loader_active(window)
-    assert running.bridges.settings.introSeen is False
+    assert running.bridges.settings.snapshot["introSeen"] is False
     QTest.keyClick(window, Qt.Key.Key_Space)
     until(lambda: not loader_active(window), "the key did not end the opening")
-    assert running.bridges.settings.introSeen is True
+    assert running.bridges.settings.snapshot["introSeen"] is True
     assert read_settings(AppSettings, tmp_path / "cfg")[0].intro_seen is True

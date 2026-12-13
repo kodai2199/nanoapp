@@ -41,7 +41,7 @@ def _poke(bench: Bench, set_: Set, capfd: pytest.CaptureFixture[str]) -> None:
         getattr(bench, name)(*args)
     set_.shell.projectChanged.emit()
     set_.shell.userChanged.emit()
-    set_.settings.showSimulatedChanged.emit()
+    set_.settings.snapshotChanged.emit()
     bench._relay.core_changed.emit(1)
     QCoreApplication.processEvents()
     bench.relabel()

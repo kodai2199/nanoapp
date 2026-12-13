@@ -16,6 +16,7 @@ from nanoapp_core.settings import instruments_path
 from nanoapp.bridges.bench import feed as feed_module, life as life_module
 from nanoapp.bridges import settings as settings_module
 from tests.bridges.test_bridges_bench_actions import seen_problems
+from tests.bridges_support import act
 from tests.bridges_support import (
     FakeFactory,
     Set,
@@ -111,13 +112,15 @@ WAYS = [
     ),
     Way(
         "data-folder",
-        lambda b, tmp: b.settings.setDataFolder(str(tmp / "elsewhere")),
+        lambda b, tmp: act(b.settings, "setDataFolder", path=str(tmp / "elsewhere"))[
+            "ok"
+        ],
         lambda b, tmp: b.shell.user == "",
     ),
     Way(
         "simulated",
-        lambda b, tmp: b.settings.setShowSimulated(True),
-        lambda b, tmp: b.settings.showSimulated is True,
+        lambda b, tmp: act(b.settings, "setShowSimulated", value=True),
+        lambda b, tmp: b.settings.snapshot["showSimulated"] is True,
         project=False,
     ),
 ]
@@ -627,16 +630,16 @@ def test_a_simulated_switch_that_cannot_be_saved_changes_nothing(
     opened(bench_set, fake_live)
     bench_ = bench_set.bench
     refused = seen_problems(bench_.refusedProblem)
-    changed = seen(bench_set.settings.showSimulatedChanged)
+    changed = seen(bench_set.settings.snapshotChanged)
 
     def broken(*args: Any) -> None:
         raise PermissionError(13, "read-only")
 
     monkeypatch.setattr(settings_module, "write_settings", broken)
-    bench_set.settings.setShowSimulated(True)
+    act(bench_set.settings, "setShowSimulated", value=True)
     until(lambda: refused, what="the refusal")
     assert refused == [("setShowSimulated", "os-error", {"reason": "read-only"})]
-    assert bench_set.settings.showSimulated is False and not changed
+    assert bench_set.settings.snapshot["showSimulated"] is False and not changed
     assert bench_set.context.settings.simulated is False
     until(
         lambda: len(fake_live.made) == 2 and bench_.active
@@ -653,7 +656,7 @@ def test_a_simulated_switch_that_cannot_be_saved_with_no_bench(
         raise OSError(28, "no space")
 
     monkeypatch.setattr(settings_module, "write_settings", broken)
-    bench_set.settings.setShowSimulated(True)
+    act(bench_set.settings, "setShowSimulated", value=True)
     assert refused == [("setShowSimulated", "os-error", {"reason": "no space"})]
     assert bench_set.context.settings.simulated is False
 

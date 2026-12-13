@@ -355,11 +355,11 @@ Item {
         // An empty loader is not a popup: tests count the visible children of the overlay.
         visible: active
         sourceComponent: AppSplash {
-            full: LogoSpec.introAlways || !Settings.introSeen
+            full: LogoSpec.introAlways || !Settings.snapshot.introSeen
             ready: root.win.drawn
             onFinished: {
                 if (full)
-                    Settings.set("app", "intro_seen", true) // lint-ok: a setting name, not shown
+                    Settings.act("set", {scope: "app", name: "intro_seen", value: true})
                 splashLoader.active = false
             }
         }

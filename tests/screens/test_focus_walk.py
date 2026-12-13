@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from nanoapp_core.datafolder import DataFolder
-from tests.bridges_support import settle
+from tests.bridges_support import act, settle
 from tests.conftest import ShownApp
 from tests.harness.items import within
 from tests.screens.test_screens import (
@@ -335,11 +335,11 @@ def test_every_action_leaves_the_focus_on_the_main_item_of_the_state(
     wait_project(app, shell.project or "Curves")
     empty = tmp_path / "empty"
     empty.mkdir()
-    assert app.bridges.settings.setDataFolder(str(empty))
+    assert act(app.bridges.settings, "setDataFolder", path=str(empty))["ok"]
     app.wait_until(lambda: shell.project == "" and shell.user == "", "the welcome")
     check(app, "the data folder emptied")
     assert app.focus_name() == "mainButton"
-    assert app.bridges.settings.setDataFolder(str(data))
+    assert act(app.bridges.settings, "setDataFolder", path=str(data))["ok"]
     # The users are there again, but none is chosen for us: the screen of users has the focus.
     app.wait_until(
         lambda: app.find("userSelect").isVisible() and app.focus_name() == "userGrid",

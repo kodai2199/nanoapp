@@ -1,4 +1,4 @@
-"""`Settings.set`: the one way a setting is written, and the `changed` signal that follows it."""
+"""`Settings`' ``set`` and ``setExport``: the one way a setting is written, and the snapshot that follows."""
 
 import pytest
 from nanoapp_core.settings import (
@@ -8,14 +8,14 @@ from nanoapp_core.settings import (
     read_settings,
 )
 
-from tests.bridges_support import Set, collect
+from tests.bridges_support import Set, act, collect
 
 pytest_plugins = ("tests.bridges_support",)
 
 
-def told(bridges: Set) -> list[tuple[str, str]]:
-    seen: list[tuple[str, str]] = []
-    bridges.settings.changed.connect(lambda scope, name: seen.append((scope, name)))
+def told(bridges: Set) -> list[int]:
+    seen: list[int] = []
+    bridges.settings.snapshotChanged.connect(lambda: seen.append(1))
     return seen
 
 
@@ -25,26 +25,20 @@ def user_settings(bridges: Set) -> UserSettings:
     return read_settings(UserSettings, user.folder, name=user.settings.name)[0]
 
 
-def test_an_app_setting_is_kept_told_and_its_property_follows(bridges: Set) -> None:
+def test_an_app_setting_is_kept_and_the_snapshot_follows(bridges: Set) -> None:
     seen = told(bridges)
-    shown: list[int] = []
-    bridges.settings.showSimulatedChanged.connect(lambda: shown.append(1))
-    bridges.settings.set("app", "simulated", True)
+    assert act(bridges.settings, "set", scope="app", name="simulated", value=True)["ok"]
     assert bridges.context.settings.simulated is True
     saved = read_settings(AppSettings, bridges.context.folders.settings)[0]
     assert saved.simulated is True
-    assert bridges.settings.showSimulated is True
-    assert seen == [("app", "simulated")] and shown == [1]
+    assert bridges.settings.snapshot["showSimulated"] is True and seen == [1]
 
 
 def test_a_user_setting_is_kept_in_that_users_file(bridges: Set) -> None:
-    folder = bridges.users.create("a")
-    bridges.shell.chooseUser(folder)
-    seen = told(bridges)
-    bridges.settings.set("user", "theme", "dark")
+    bridges.shell.chooseUser(bridges.users.create("a"))
+    act(bridges.settings, "set", scope="user", name="theme", value="dark")
     assert user_settings(bridges).theme == "dark"
     assert bridges.shell.current_user().settings.theme == "dark"
-    assert seen == [("user", "theme")]
 
 
 def test_a_value_already_held_writes_and_tells_nothing(bridges: Set) -> None:
@@ -56,15 +50,15 @@ def test_a_value_already_held_writes_and_tells_nothing(bridges: Set) -> None:
     ]
     before = [file.read_bytes() for file in files]
     seen = told(bridges)
-    bridges.settings.set("app", "simulated", False)
-    bridges.settings.set("user", "theme", "system")
+    act(bridges.settings, "set", scope="app", name="simulated", value=False)
+    act(bridges.settings, "set", scope="user", name="theme", value="system")
     assert seen == [] and [file.read_bytes() for file in files] == before
 
 
 def test_a_user_setting_with_no_user_is_not_written(bridges: Set) -> None:
     seen = told(bridges)
     failures = collect(bridges.settings)
-    bridges.settings.set("user", "theme", "dark")
+    act(bridges.settings, "set", scope="user", name="theme", value="dark")
     assert seen == [] and failures == []
 
 
@@ -87,22 +81,32 @@ def test_a_setting_that_is_not_good_is_refused_and_nothing_changes(
     before = bridges.context.settings, bridges.shell.current_user().settings
     seen = told(bridges)
     failures = collect(bridges.settings)
-    bridges.settings.set(scope, name, value)
+    act(bridges.settings, "set", scope=scope, name=name, value=value)
     assert [code for code, _ in failures] == ["invalid-value"]
     assert seen == []
-    assert before == (
-        bridges.context.settings,
-        bridges.shell.current_user().settings,
-    )
+    assert before == (bridges.context.settings, bridges.shell.current_user().settings)
 
 
-def test_an_export_setting_tells_only_the_switch_that_changed(bridges: Set) -> None:
+def test_the_export_switches_are_on_without_a_user_and_follow_each_user(
+    bridges: Set,
+) -> None:
+    def shown() -> tuple[bool, bool]:
+        snapshot = bridges.settings.snapshot
+        return snapshot["exportCsv"], snapshot["exportPng"]
+
+    assert shown() == (True, True)
+    act(bridges.settings, "setExport", kind="csv", value=False)  # no user: nothing
+    assert shown() == (True, True)
     bridges.users.create("a")
+    bridges.users.create("b")
     bridges.shell.chooseUser("a")
-    csv: list[int] = []
-    png: list[int] = []
-    bridges.settings.exportCsvChanged.connect(lambda: csv.append(1))
-    bridges.settings.exportPngChanged.connect(lambda: png.append(1))
-    bridges.settings.set("user", "export_after_run", ("png",))
-    assert (bridges.settings.exportCsv, bridges.settings.exportPng) == (False, True)
-    assert csv == [1] and png == []
+    assert act(bridges.settings, "setExport", kind="csv", value=False)["ok"]
+    assert shown() == (False, True)
+    assert user_settings(bridges).export_after_run == ("png",)
+    seen = told(bridges)
+    act(bridges.settings, "setExport", kind="csv", value=False)  # no change
+    assert seen == []
+    bridges.shell.chooseUser("b")
+    assert shown() == (True, True) and seen == [1]
+    bridges.shell.chooseUser("a")
+    assert shown() == (False, True)

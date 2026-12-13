@@ -13,7 +13,7 @@ FocusScope {
     // A failure outside a dialog, as a sentence, and whether the damaged-settings warning was closed.
     property string message
     property bool settingsWarningClosed: false
-    readonly property bool blocked: Settings.problem !== ""
+    readonly property bool blocked: Settings.snapshot.problem !== ""
     readonly property bool welcome: Users.users.length === 0 || Shell.user === ""
     readonly property bool noProjects: !root.welcome && Projects.projects.length === 0
     readonly property string query: find.text.trim().toLowerCase()
@@ -258,10 +258,10 @@ FocusScope {
         }
         AppMessage {
             objectName: "folderWarning"
-            visible: Settings.problem !== ""
+            visible: Settings.snapshot.problem !== ""
             tone: "warning"
-            text: Messages.folderProblem(Settings.problem)
-            detail: Settings.problemDetail
+            text: Messages.folderProblem(Settings.snapshot.problem)
+            detail: Settings.snapshot.problemDetail
             actionLabel: qsTr("Settings")
             actionButton.objectName: "folderWarningAction"
             onAction: root.openSettings()

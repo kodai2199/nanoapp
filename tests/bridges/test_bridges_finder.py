@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from nanoapp_core.settings import SETTINGS_FILE
 
-from tests.bridges_support import Set, collect, make_project, make_run
+from tests.bridges_support import act, collect, make_project, make_run, Set
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -261,7 +261,7 @@ def test_the_index_follows_the_bridges_and_refresh(found: Set) -> None:
 
 
 def test_a_changed_data_folder_is_searched_instead(found: Set, tmp_path: Path) -> None:
-    assert found.settings.setDataFolder(str(tmp_path / "other"))
+    assert act(found.settings, "setDataFolder", path=str(tmp_path / "other"))["ok"]
     assert titles(found, "anna") == ["command:Anna help"]
     assert titles(found, "") == []
     folder = found.users.create("Fresh")

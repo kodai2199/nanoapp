@@ -27,9 +27,9 @@ ColumnLayout {
 
     // Use the plugin in the folder the picker returned (a URL).
     function addFolderAt(url: string): void {
-        const path = Settings.pathFromUrl(url)
-        if (path !== "")
-            root.run(() => Plugins.addFolder(path))
+        const picked = Settings.act("pathFromUrl", {url})
+        if (picked.ok)
+            root.run(() => Plugins.addFolder(picked.detail.path))
     }
 
     function choose(entry: string, item: var): void {

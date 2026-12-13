@@ -12,7 +12,7 @@ import pytest
 from nanoapp_core import runcontrol
 from nanoapp_core.names import START_STAMP
 from tests.bridges.test_bridges_run_real import REF, fill, rig
-from tests.bridges_support import until
+from tests.bridges_support import act, until
 from tests.run_support import RunSet
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -32,7 +32,7 @@ def test_an_edit_before_the_exports_end_stays_the_users_form(
     monkeypatch.setattr(runcontrol.export, "after_run", slow)
     rig(run_set)
     run = run_set.run
-    run_set.base.settings.exportPng = False
+    act(run_set.base.settings, "setExport", kind="png", value=False)
     run_set.experiments.open(REF)
     until(lambda: run.experiment.get("ref") == REF, what="the form")
     fill(run_set, start="0", stop="1", step="0.5")

@@ -19,7 +19,7 @@ from PySide6.QtCore import Qt
 from tools.fakes import bench as bench_fake
 from tests.harness.bench import BenchScreen, Make, open_add, ready
 from tests.harness.screen import accessible, fits
-from tests.bridges_support import until
+from tests.bridges_support import act, until
 from tests.harness.items import Handle, walk
 from tests.screens.test_bench_screen_instruments import open_menu, pick
 from tests.screens.test_bench_screen_leave import (
@@ -677,7 +677,7 @@ def test_turning_simulated_instruments_off_closes_the_add_sheet_first(
     screen = ready(bench_screen)
     open_add(screen)
     assert screen.handle("popups.addSheet").property("opened") is True
-    screen.shown.bridges.settings.setShowSimulated(False)
+    act(screen.shown.bridges.settings, "setShowSimulated", value=False)
     until(
         lambda: not screen.handle("popups.addSheet").property("visible"),
         what="the sheet closed",
@@ -693,7 +693,7 @@ def test_turning_simulated_instruments_off_closes_an_instrument_dialog_first(
     open_menu(screen, "smu1")
     pick(screen, 1)  # Rename
     dialog = screen.open_at("popups.dialogs.rename")
-    screen.shown.bridges.settings.setShowSimulated(False)
+    act(screen.shown.bridges.settings, "setShowSimulated", value=False)
     until(lambda: not dialog.property("visible"), what="the dialog closed")
     screen.wait(lambda: in_the_bench(screen), "the focus on the bench")
     assert screen.shown.warnings == []

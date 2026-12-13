@@ -95,9 +95,9 @@ ColumnLayout {
         }
         AppButton {
             id: showSimulated
-            visible: !Settings.showSimulated
+            visible: !Settings.snapshot.showSimulated
             text: qsTr("Show simulated instruments")
-            onClicked: Settings.setShowSimulated(true)
+            onClicked: Settings.act("setShowSimulated", {value: true})
         }
     }
 

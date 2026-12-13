@@ -225,7 +225,7 @@ class Flow:
         )
 
     def turn_on_simulated(self, keys: bool) -> None:
-        assert not self.bridges.settings.showSimulated
+        assert not self.bridges.settings.snapshot["showSimulated"]
         self.wait(
             lambda: (
                 Screen(self.shown)
@@ -246,7 +246,9 @@ class Flow:
             self.key(Qt.Key.Key_Right)
         else:
             self.click_text("On")
-        self.wait(lambda: self.bridges.settings.showSimulated, "simulated on")
+        self.wait(
+            lambda: self.bridges.settings.snapshot["showSimulated"], "simulated on"
+        )
         self.wait(
             lambda: self.bench.active and not self.bench.closing,
             "the bench again",

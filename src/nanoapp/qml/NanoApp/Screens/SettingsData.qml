@@ -30,20 +30,20 @@ ColumnLayout {
         AppButton {
             objectName: "defaultFolder"
             text: qsTr("Use default")
-            enabled: !Settings.isDefault
+            enabled: !Settings.snapshot.isDefault
             onClicked: root.useDefault()
         }
 
         AppButton {
             objectName: "openFolder"
             text: qsTr("Show folder")
-            onClicked: Settings.openDataFolder()
+            onClicked: Settings.act("openDataFolder", {})
         }
     }
 
     AppLabel {
         objectName: "dataFolderPath"
-        text: Settings.dataFolder
+        text: Settings.snapshot.dataFolder
         role: "detail"
         color: Theme.textMuted
         elide: Text.ElideMiddle

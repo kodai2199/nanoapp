@@ -9,12 +9,12 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, QUrl, Signal
+from PySide6.QtCore import QObject, QUrl
 from PySide6.QtGui import QDesktopServices
 
 from nanoapp_core.settings import write_settings
 from nanoapp_core.problems import Problem
-from nanoapp.bridges.base import Bridge, action, problem_of, reason, refuse, said
+from nanoapp.bridges.base import Domain, acts, problem_of, reason, refuse, said
 from nanoapp.bridges.context import AppContext, no_writer
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import Users
@@ -62,25 +62,11 @@ def folder_problem(folder: Path) -> tuple[str, str]:
     return "", ""
 
 
-class Settings(Bridge):
-    """The data folder: where it is, moving it, opening it."""
-
-    dataFolderChanged = Signal()
-    problemChanged = Signal()
-    showSimulatedChanged = Signal()
-    queueNotificationsChanged = Signal()
-    introSeenChanged = Signal()
-    exportCsvChanged = Signal()
-    exportPngChanged = Signal()
-    # A setting was written: its scope ("app" or "user") and name.
-    changed = Signal(str, str)
-
-    # The properties above that follow a setting, by (scope, name).
-    _FOLLOWERS = {
-        ("app", "simulated"): ("showSimulatedChanged",),
-        ("app", "queue_notifications"): ("queueNotificationsChanged",),
-        ("app", "intro_seen"): ("introSeenChanged",),
-    }
+class Settings(Domain):
+    """Where the data lives, and the switches. ``snapshot``: ``dataFolder``, ``isDefault``, ``problem``
+    and ``problemDetail`` (whether the folder can be used: failure code or ``""``), ``showSimulated``
+    (open bench reopens when it changes), ``queueNotifications``, ``introSeen`` and the user's
+    ``exportCsv`` and ``exportPng``."""
 
     def __init__(
         self,
@@ -93,43 +79,26 @@ class Settings(Bridge):
         self._shell = shell
         self._users = users
         self._problem = folder_problem(context.data_folder.path)
-        shell.userChanged.connect(self._exports_moved)
-        self._exports_shown = self._exports()
-        self.changed.connect(self._follow)
-        context.write_setting = self.write
-        # Where a refusal the Bench can show goes: (action, problem); the Bench sets it.
+        shell.userChanged.connect(self.publish)
+        self.tie(context, "write_setting", self.write, no_writer)
+        # Bench shows a refusal of the simulated switch: (action, problem); Bench sets it.
         self.report: Callable[[str, Problem], None] | None = None
+        self.publish()
 
-    def release(self) -> None:
-        """Cut the context's hold on this bridge (the app closing)."""
-        self._context.write_setting = no_writer
-
-    def _get_data_folder(self) -> str:
-        return str(self._context.data_folder.path)
-
-    def _get_is_default(self) -> bool:
-        return self._context.data_folder.path == self._context.folders.data
-
-    dataFolder = Property(str, _get_data_folder, notify=dataFolderChanged)
-    # Whether the data folder can be used, said without making it: a failure code or "".
-    problem = Property(str, lambda self: self._problem[0], notify=problemChanged)
-    problemDetail = Property(str, lambda self: self._problem[1], notify=problemChanged)
-    isDefault = Property(bool, _get_is_default, notify=dataFolderChanged)
-    # Whether simulated instruments are offered; the open bench reopens when it changes.
-    showSimulated = Property(
-        bool, lambda self: self._context.settings.simulated, notify=showSimulatedChanged
-    )
-
-    # Whether the app tells (a desktop notification) when the queue holds or ends.
-    queueNotifications = Property(
-        bool,
-        lambda self: self._context.settings.queue_notifications,
-        notify=queueNotificationsChanged,
-    )
-    # Whether the opening animation has been shown once; QML sets it with `set`.
-    introSeen = Property(
-        bool, lambda self: self._context.settings.intro_seen, notify=introSeenChanged
-    )
+    def _build(self) -> dict[str, object]:
+        settings = self._context.settings
+        exports = self._exports()
+        return {
+            "dataFolder": str(self._context.data_folder.path),
+            "isDefault": self._context.data_folder.path == self._context.folders.data,
+            "problem": self._problem[0],
+            "problemDetail": self._problem[1],
+            "showSimulated": settings.simulated,
+            "queueNotifications": settings.queue_notifications,
+            "introSeen": settings.intro_seen,
+            "exportCsv": "csv" in exports,
+            "exportPng": "png" in exports,
+        }
 
     def _exports(self) -> tuple[str, ...]:
         user = self._shell.current_user()
@@ -139,14 +108,11 @@ class Settings(Bridge):
             else ("csv", "png")
         )
 
-    def _get_export(self, kind: str) -> bool:
-        return kind in self._exports()
-
-    @action("setExport", str, bool)
+    @acts("setExport")
     def _set_export(self, kind: str, value: bool) -> None:
         """Write (or stop writing) `kind` after a run; saved in the user's settings, where
         `RunControl`'s `exports` read it from. Nothing happens without a user."""
-        if self._shell.current_user() is None or value == self._get_export(kind):
+        if self._shell.current_user() is None or value == (kind in self._exports()):
             return
         kinds = [k for k in self._exports() if k != kind]
         if value:
@@ -154,10 +120,10 @@ class Settings(Bridge):
         self.write("user", "export_after_run", tuple(kinds))
 
     def write(self, scope: str, name: str, value: object) -> None:
-        """The one place a setting is written: ``name`` of ``scope`` ("app" or "user") becomes
-        ``value``. ValueError when it is not a good value of that setting, OSError when it
+        """The one place a setting is written: ``name`` in ``scope`` ("app" or "user") becomes
+        ``value``. ValueError when not a good value for the setting, OSError when it
         cannot be saved; then nothing changed. The user scope needs a chosen user (without one
-        nothing is written). Tells ``changed`` and the property that follows."""
+        nothing is written). Publishes the snapshot."""
         if scope == "app":
             before = self._context.settings
             after = before.with_value(name, value)
@@ -175,50 +141,19 @@ class Settings(Bridge):
             self._shell.adopt_user(self._context.data_folder.save_settings(user, after))
         else:
             raise ValueError(f"no scope {scope!r}")
-        self.changed.emit(scope, name)
+        self.publish()
 
-    @action("set", str, str, "QVariant")
-    def set(self, scope: str, name: str, value: object) -> None:
-        """What QML calls to change a setting of ``scope`` ("app" or "user"): see `write`."""
+    @acts("set")
+    def _set(self, scope: str, name: str, value: object) -> None:
+        """What QML calls to change a setting ``scope`` ("app" or "user"): see `write`."""
         self.write(scope, name, value)
 
-    def _follow(self, scope: str, name: str) -> None:
-        if (scope, name) == ("user", "export_after_run"):
-            self._exports_moved()
-            return
-        for signal in self._FOLLOWERS.get((scope, name), ()):
-            getattr(self, signal).emit()
-
-    def _exports_moved(self) -> None:
-        """Tell each export switch that changed, and only those."""
-        now = self._exports()
-        for kind, signal in (
-            ("csv", self.exportCsvChanged),
-            ("png", self.exportPngChanged),
-        ):
-            if (kind in now) != (kind in self._exports_shown):
-                signal.emit()
-        self._exports_shown = now
-
-    exportCsv = Property(
-        bool,
-        lambda self: self._get_export("csv"),
-        lambda self, value: self._set_export("csv", bool(value)),
-        notify=exportCsvChanged,
-    )
-    exportPng = Property(
-        bool,
-        lambda self: self._get_export("png"),
-        lambda self, value: self._set_export("png", bool(value)),
-        notify=exportPngChanged,
-    )
-
-    @action("setShowSimulated", bool)
-    def setShowSimulated(self, value: bool) -> None:
+    @acts("setShowSimulated")
+    def _set_show_simulated(self, value: bool) -> None:
         """Offer simulated instruments (or not); saved in the app settings first.
 
-        With a bench open it closes first (see `Shell.gated`) and reopens with the new value.
-        If the save fails nothing changes and it is reported as ``refused`` to the Bench.
+        An open bench closes first (see `Shell.gated`) and reopens with the new value.
+        If the save fails nothing changes and it is reported to Bench.
         """
         if value == self._context.settings.simulated:
             return
@@ -232,22 +167,22 @@ class Settings(Bridge):
         except OSError as error:
             if self.report is not None:
                 self.report(
-                    "setShowSimulated", Problem("os-error", {"reason": reason(error)})
+                    "setShowSimulated",
+                    Problem("os-error", {"reason": reason(error)}),
                 )
             else:
-                self.refusedProblem.emit(
-                    "setShowSimulated", said(problem_of(error, (), "setShowSimulated"))
+                self._tell_refused(
+                    "setShowSimulated",
+                    said(problem_of(error, (), "setShowSimulated")),
                 )
 
-    @action("refreshProblem")
-    def refreshProblem(self) -> None:
-        """Look at the data folder again (the Users screen calls it when it refreshes)."""
-        problem = folder_problem(self._context.data_folder.path)
-        if problem != self._problem:
-            self._problem = problem
-            self.problemChanged.emit()
+    @acts("refreshProblem")
+    def _refresh_problem(self) -> None:
+        """Look at the data folder again (the Users screen calls it)."""
+        self._problem = folder_problem(self._context.data_folder.path)
+        self.publish()
 
-    def _switch(self, folder: Path, chosen: Path | None) -> bool:
+    def _switch(self, folder: Path, chosen: Path | None) -> None:
         """Use ``folder`` as the data folder (``chosen`` is what the settings keep)."""
         same = folder == self._context.data_folder.path
         try:
@@ -255,34 +190,32 @@ class Settings(Bridge):
         except OSError as error:
             refuse("not-writable", reason=reason(error))
         if not same and self._shell.gated(lambda: self._switch(folder, chosen)):
-            return True  # the open bench closes first
+            return  # the open bench closes first
         self.write("app", "data_folder", chosen)
         if same:
-            self.refreshProblem()
-            return True
-        self.write("app", "last_user", None)  # a name that belonged to the old folder
+            self._refresh_problem()
+            return
+        self.write("app", "last_user", None)  # that name belonged to the old folder
         self._shell.data_folder_changed()
         self._users.refresh()
-        self.refreshProblem()
-        self.dataFolderChanged.emit()
-        return True
+        self._refresh_problem()
 
-    @action("setDataFolder", str, result=bool, nothing=False)
-    def setDataFolder(self, path: str) -> bool:
-        """Keep the data in ``path`` (absolute; made if missing; it must be writable)."""
+    @acts("setDataFolder")
+    def _set_data_folder(self, path: str) -> None:
+        """Keep the data in ``path`` (absolute; made if missing; must be writable)."""
         folder = Path(path)
         if not path or not folder.is_absolute():
             refuse("invalid-value", value=path)
-        return self._switch(folder, folder)
+        self._switch(folder, folder)
 
-    @action("resetDataFolder", result=bool, nothing=False)
-    def resetDataFolder(self) -> bool:
+    @acts("resetDataFolder")
+    def _reset_data_folder(self) -> None:
         """Go back to the default data folder."""
-        return self._switch(self._context.folders.data, None)
+        self._switch(self._context.folders.data, None)
 
-    @action("pathFromUrl", str, result=str, nothing="")
-    def pathFromUrl(self, url: str) -> str:
-        """The local path of a ``file:`` URL from a folder dialog; ``""`` for any other."""
+    @acts("pathFromUrl")
+    def _path_from_url(self, url: str) -> dict[str, str]:
+        """The local path of a ``file:`` URL from a folder dialog; refused for any other."""
         parsed = QUrl(url)
         local = parsed.toLocalFile() if parsed.isLocalFile() else ""
         if sys.platform != "win32" and local.startswith("//localhost/"):
@@ -291,10 +224,10 @@ class Settings(Bridge):
             ]  # Qt keeps the host as if it were a server
         if not local:
             refuse("invalid-value", value=url)
-        return str(Path(local))
+        return {"path": str(Path(local))}
 
-    @action("openDataFolder")
-    def openDataFolder(self) -> None:
+    @acts("openDataFolder")
+    def _open_data_folder(self) -> None:
         """Open the data folder in the system's file manager."""
         folder = self._context.data_folder.path
         folder.mkdir(parents=True, exist_ok=True)

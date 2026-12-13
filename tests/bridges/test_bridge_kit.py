@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from nanoapp.app import _release_bridges
 from nanoapp.bridges import Bridges, register
-from nanoapp.bridges.base import Bridge, action, one_line, state
+from nanoapp.bridges.base import Bridge, Domain, acts, action, one_line, state
 from nanoapp.bridges.bench import Bench
 from nanoapp.bridges.compare import Compare
 from nanoapp.bridges.context import AppContext
@@ -41,6 +41,25 @@ class Probe(Bridge):
         if not text:
             raise ValueError("empty")
         return text.upper()
+
+
+class Counter(Domain):
+    def __init__(self, context: Any) -> None:
+        super().__init__(context)
+        self.count = 0
+        self.publish()
+
+    def _build(self) -> dict[str, Any]:
+        return {"count": self.count, "rows": [self.count]}
+
+    @acts("bump")
+    def _bump(self, by: int) -> dict[str, int]:
+        self.count += by
+        return {"now": self.count}
+
+    @acts("boom")
+    def _boom(self) -> None:
+        raise OSError("disk gone")
 
 
 @pytest.fixture
@@ -349,7 +368,7 @@ def test_a_released_bridge_does_nothing(
     for connected in (
         shared.shell.projectChanged,
         shared.shell.userChanged,
-        shared.settings.showSimulatedChanged,
+        shared.settings.snapshotChanged,
     ):
         connected.emit()
     QCoreApplication.processEvents()
@@ -382,3 +401,72 @@ def test_a_bridge_re_words_when_the_language_changes(
     assert told == [name]
     made.close()
     _release_bridges(made)
+
+
+def test_a_domain_snapshot_changes_only_when_something_differs(qapp: Any) -> None:
+    domain = Counter(None)  # type: ignore[arg-type]
+    told: list[int] = []
+    domain.snapshotChanged.connect(lambda: told.append(domain.snapshot["version"]))
+    assert domain.snapshot == {"version": 1, "count": 0, "rows": [0]}
+    domain.act("bump", {"by": 0})
+    domain.publish()
+    assert told == []
+    domain.act("bump", {"by": 2})
+    assert domain.snapshot == {"version": 2, "count": 2, "rows": [2]} and told == [2]
+
+
+def test_an_act_tells_one_event_for_done_and_for_refused(qapp: Any) -> None:
+    domain = Counter(None)  # type: ignore[arg-type]
+    told: list[dict[str, Any]] = []
+    domain.events.connect(told.append)
+    answers = [
+        domain.act("bump", {"by": 3}),
+        domain.act("boom", {}),
+        domain.act("nothing", {}),
+        domain.act("bump", {"by": "x", "extra": 1}),
+    ]
+    assert answers == told
+    assert told[0] == {"action": "bump", "ok": True, "detail": {"now": 3}}
+    codes = [(e["action"], e["ok"], e["problem"]["code"]) for e in told[1:]]
+    assert codes == [
+        ("boom", False, "os-error"),
+        ("nothing", False, "internal"),
+        ("bump", False, "internal"),
+    ]
+    assert told[1]["problem"]["facts"] == {"reason": "disk gone"}
+
+
+def test_a_launch_failure_of_a_domain_is_an_event_and_release_ends_ties(
+    qapp: Any,
+) -> None:
+    class Owner:
+        hook = "kept"
+
+    owner = Owner()
+    domain = Counter(None)  # type: ignore[arg-type]
+    domain.tie(owner, "hook", "mine", "released")
+    assert owner.hook == "mine"
+    told: list[dict[str, Any]] = []
+    domain.events.connect(told.append)
+    domain.launch("k", lambda: 1 / 0, done=lambda _: None)
+    wait_for(lambda: bool(told))
+    assert told[0]["action"] == "k" and not told[0]["ok"]
+    domain.release()
+    assert owner.hook == "released" and not domain.launching()
+
+
+def test_qml_reads_the_snapshot_and_acts(qapp: Any) -> None:
+    domain = Counter(None)  # type: ignore[arg-type]
+    engine = QQmlEngine()
+    engine.rootContext().setContextProperty("Domain", domain)
+    component = QQmlComponent(engine)
+    component.setData(
+        b"import QtQml\nQtObject { property int seen: Domain.snapshot.count\n"
+        b"  function poke() { return Domain.act('bump', {by: 4}).detail.now } }",
+        QUrl("kit.qml"),
+    )
+    item: QObject = component.create()
+    assert item is not None, component.errorString()
+    assert item.property("seen") == 0
+    item.metaObject().invokeMethod(item, "poke")
+    assert item.property("seen") == 4

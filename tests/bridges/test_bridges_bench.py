@@ -16,7 +16,7 @@ from nanoapp.bridges.bench import instruments as bench_bridge
 from nanoapp.bridges.context import AppContext
 from tests.bridges.test_bridges_bench_driver_states import instrument, role, show, shown
 from tests.bridges.test_bridges_bench_actions import seen_problems
-from tests.bridges_support import FakeFactory, Set, enter_project, settle, until
+from tests.bridges_support import act, enter_project, FakeFactory, Set, settle, until
 from tools.fakes.bench import blank_view
 
 pytest_plugins = ("tests.bridges_support",)
@@ -212,7 +212,7 @@ def test_leaving_the_user_or_moving_the_data_closes_the_bench(
     second = opened(bench_set, fake_live)  # the same user and project again
     assert second is not first
     folder = tmp_path / "elsewhere"
-    assert bench_set.settings.setDataFolder(str(folder))
+    assert act(bench_set.settings, "setDataFolder", path=str(folder))["ok"]
     until(lambda: fake_live.live.closed.is_set(), what="close after the move")
     until(lambda: not bench_set.bench.active, what="the bench closed after the move")
 
@@ -242,8 +242,8 @@ def test_showing_simulated_instruments_reopens_the_bench(
 ) -> None:
     first = opened(bench_set, fake_live)
     assert first.kwargs["simulated"] is False
-    assert bench_set.settings.showSimulated is False
-    bench_set.settings.setShowSimulated(True)
+    assert bench_set.settings.snapshot["showSimulated"] is False
+    act(bench_set.settings, "setShowSimulated", value=True)
     until(lambda: len(fake_live.made) == 2, what="the reopened bench")
     until(lambda: bench_set.bench.active and not bench_set.bench.opening)
     assert first.closed.is_set()
@@ -255,9 +255,9 @@ def test_showing_simulated_instruments_reopens_the_bench(
 def test_the_setting_without_a_bench_opens_nothing(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
-    bench_set.settings.setShowSimulated(True)
+    act(bench_set.settings, "setShowSimulated", value=True)
     settle()
-    assert fake_live.made == [] and bench_set.settings.showSimulated is True
+    assert fake_live.made == [] and bench_set.settings.snapshot["showSimulated"] is True
 
 
 def test_quitting_closes_the_bench_and_waits(

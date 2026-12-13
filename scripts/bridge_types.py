@@ -135,7 +135,7 @@ def build() -> dict[str, str]:
         Updates,
         Users,
     )
-    from nanoapp.bridges.base import Bridge
+    from nanoapp.bridges.base import Bridge, Domain
 
     from nanoapp.bridges.compare import Compare
     from nanoapp.bridges.navigator import Navigator
@@ -147,6 +147,7 @@ def build() -> dict[str, str]:
         "Module {",
     ]
     lines += _component(Bridge, None, False)
+    lines += _component(Domain, Bridge, False)
     for cls in (
         Shell,
         Users,
@@ -166,7 +167,7 @@ def build() -> dict[str, str]:
         Compare,
         Navigator,
     ):
-        lines += _component(cls, Bridge, True)
+        lines += _component(cls, Domain if issubclass(cls, Domain) else Bridge, True)
     lines += _component(Notifier, None, True)  # no `failed`: not a `Bridge`
     from nanoapp.formatqml import Format
 

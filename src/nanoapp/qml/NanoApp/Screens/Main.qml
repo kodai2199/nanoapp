@@ -69,7 +69,7 @@ ApplicationWindow {
     }
 
     function readAgain() {
-        Settings.refreshProblem()
+        Settings.act("refreshProblem", {})
         Users.refresh()
         Projects.refresh()
         Finder.refresh()

@@ -9,14 +9,14 @@ from nanoapp.bridges import settings as settings_module
 from nanoapp.bridges.context import AppContext
 from nanoapp_core.settings import AppSettings, read_settings
 
-from tests.bridges_support import Set, collect, make_project
+from tests.bridges_support import act, collect, make_project, Set
 
 pytest_plugins = ("tests.bridges_support",)
 
 
 def test_the_defaults(bridges: Set) -> None:
-    assert bridges.settings.dataFolder == str(bridges.context.folders.data)
-    assert bridges.settings.isDefault
+    assert bridges.settings.snapshot["dataFolder"] == str(bridges.context.folders.data)
+    assert bridges.settings.snapshot["isDefault"]
 
 
 def test_a_good_folder_switches_everything(bridges: Set, tmp_path: Path) -> None:
@@ -29,16 +29,16 @@ def test_a_good_folder_switches_everything(bridges: Set, tmp_path: Path) -> None
     (target.parent).mkdir()
     (target / "found").mkdir(parents=True)
     changes: list[str] = []
-    bridges.settings.dataFolderChanged.connect(lambda: changes.append("settings"))
+    bridges.settings.snapshotChanged.connect(lambda: changes.append("settings"))
     bridges.shell.dataFolderChanged.connect(lambda: changes.append("shell"))
     failures = collect(bridges.settings)
 
-    assert bridges.settings.setDataFolder(str(target))
+    assert act(bridges.settings, "setDataFolder", path=str(target))["ok"]
 
-    assert not failures and sorted(changes) == ["settings", "shell"]
-    assert bridges.settings.dataFolder == str(target)
+    assert not failures and "settings" in changes and "shell" in changes
+    assert bridges.settings.snapshot["dataFolder"] == str(target)
     assert bridges.shell.dataFolder == str(target)
-    assert not bridges.settings.isDefault
+    assert not bridges.settings.snapshot["isDefault"]
     assert bridges.context.data_folder is not old_data_folder
     assert bridges.context.data_folder.path == target
     assert bridges.shell.user == "" and bridges.shell.project == ""
@@ -56,7 +56,7 @@ def test_a_changed_data_folder_clears_the_last_user(
     bridges.shell.chooseUser("Anna")
     other = tmp_path / "other"
     (other / "Anna").mkdir(parents=True)
-    assert bridges.settings.setDataFolder(str(other))
+    assert act(bridges.settings, "setDataFolder", path=str(other))["ok"]
     assert bridges.context.settings.last_user is None
     assert (
         read_settings(AppSettings, bridges.context.folders.settings)[0].last_user
@@ -69,7 +69,7 @@ def test_a_missing_folder_is_made_and_the_probe_is_removed(
     bridges: Set, tmp_path: Path
 ) -> None:
     target = tmp_path / "made" / "here"
-    assert bridges.settings.setDataFolder(str(target))
+    assert act(bridges.settings, "setDataFolder", path=str(target))["ok"]
     assert target.is_dir() and list(target.iterdir()) == []
 
 
@@ -77,16 +77,20 @@ def test_the_same_folder_changes_nothing(bridges: Set) -> None:
     bridges.users.create("a")
     bridges.shell.chooseUser("a")
     failures = collect(bridges.settings)
-    assert bridges.settings.setDataFolder(bridges.settings.dataFolder)
+    assert act(
+        bridges.settings, "setDataFolder", path=bridges.settings.snapshot["dataFolder"]
+    )["ok"]
     assert not failures and bridges.shell.user == "a"
 
 
 def test_the_same_folder_still_saves_the_settings(bridges: Set) -> None:
-    bridges.settings.setDataFolder(bridges.settings.dataFolder)
+    act(bridges.settings, "setDataFolder", path=bridges.settings.snapshot["dataFolder"])
     assert read_settings(AppSettings, bridges.context.folders.settings)[
         0
-    ].data_folder == Path(bridges.settings.dataFolder)
-    assert bridges.settings.resetDataFolder()  # same folder, stored as the default
+    ].data_folder == Path(bridges.settings.snapshot["dataFolder"])
+    assert act(bridges.settings, "resetDataFolder")[
+        "ok"
+    ]  # same folder, stored as the default
     assert (
         read_settings(AppSettings, bridges.context.folders.settings)[0].data_folder
         is None
@@ -95,11 +99,11 @@ def test_the_same_folder_still_saves_the_settings(bridges: Set) -> None:
 
 def test_a_relative_path_is_invalid(bridges: Set, tmp_path: Path) -> None:
     failures = collect(bridges.settings)
-    assert not bridges.settings.setDataFolder("relative/data")
-    assert not bridges.settings.setDataFolder("")
+    assert not act(bridges.settings, "setDataFolder", path="relative/data")["ok"]
+    assert not act(bridges.settings, "setDataFolder", path="")["ok"]
     assert [code for code, _ in failures] == ["invalid-value", "invalid-value"]
     assert failures[0][1] == {"value": "relative/data"}
-    assert bridges.settings.isDefault
+    assert bridges.settings.snapshot["isDefault"]
     assert not (bridges.context.folders.settings / "settings.json").exists()
 
 
@@ -112,8 +116,8 @@ def test_a_path_that_is_a_file_is_refused_with_the_reason(
     afile = tmp_path / "afile"
     afile.write_text("x", encoding="utf-8")
     failures = collect(bridges.settings)
-    assert not bridges.settings.setDataFolder(str(afile))
-    assert not bridges.settings.setDataFolder(str(afile / "inside"))
+    assert not act(bridges.settings, "setDataFolder", path=str(afile))["ok"]
+    assert not act(bridges.settings, "setDataFolder", path=str(afile / "inside"))["ok"]
     assert [code for code, _ in failures] == ["not-writable", "not-writable"]
     assert all(facts["reason"] for _, facts in failures)
     assert afile.read_text(encoding="utf-8") == "x"
@@ -136,7 +140,7 @@ def test_a_read_only_folder_is_refused_with_the_reason(
     target.chmod(0o500)
     try:
         failures = collect(bridges.settings)
-        assert not bridges.settings.setDataFolder(str(target))
+        assert not act(bridges.settings, "setDataFolder", path=str(target))["ok"]
         assert [code for code, _ in failures] == ["not-writable"]
         assert failures[0][1]["reason"]
         assert bridges.shell.user == "a"
@@ -147,12 +151,12 @@ def test_a_read_only_folder_is_refused_with_the_reason(
 
 
 def test_reset_goes_back_to_the_default(bridges: Set, tmp_path: Path) -> None:
-    assert bridges.settings.setDataFolder(str(tmp_path / "other"))
+    assert act(bridges.settings, "setDataFolder", path=str(tmp_path / "other"))["ok"]
     bridges.users.create("a")
     bridges.shell.chooseUser("a")
-    assert bridges.settings.resetDataFolder()
-    assert bridges.settings.isDefault
-    assert bridges.settings.dataFolder == str(bridges.context.folders.data)
+    assert act(bridges.settings, "resetDataFolder")["ok"]
+    assert bridges.settings.snapshot["isDefault"]
+    assert bridges.settings.snapshot["dataFolder"] == str(bridges.context.folders.data)
     assert bridges.shell.user == ""
     assert bridges.context.settings.data_folder is None
     assert (
@@ -165,13 +169,13 @@ def test_reset_goes_back_to_the_default(bridges: Set, tmp_path: Path) -> None:
 def test_reset_refuses_when_the_default_cannot_be_used(
     bridges: Set, tmp_path: Path
 ) -> None:
-    assert bridges.settings.setDataFolder(str(tmp_path / "other"))
+    assert act(bridges.settings, "setDataFolder", path=str(tmp_path / "other"))["ok"]
     bridges.context.folders.documents.mkdir(parents=True)
     bridges.context.folders.data.write_text("a file", encoding="utf-8")
     failures = collect(bridges.settings)
-    assert not bridges.settings.resetDataFolder()
+    assert not act(bridges.settings, "resetDataFolder")["ok"]
     assert [code for code, _ in failures] == ["not-writable"]
-    assert bridges.settings.dataFolder == str(tmp_path / "other")
+    assert bridges.settings.snapshot["dataFolder"] == str(tmp_path / "other")
 
 
 def test_the_probe_file_is_the_only_one_removed_and_leaves_nothing(
@@ -180,7 +184,7 @@ def test_the_probe_file_is_the_only_one_removed_and_leaves_nothing(
     target = tmp_path / "probed"
     target.mkdir()
     (target / "mine.txt").write_text("keep", encoding="utf-8")
-    assert bridges.settings.setDataFolder(str(target))
+    assert act(bridges.settings, "setDataFolder", path=str(target))["ok"]
     assert [p.name for p in target.iterdir()] == ["mine.txt"]
 
 
@@ -197,7 +201,7 @@ def test_the_probe_file_is_the_only_one_removed_and_leaves_nothing(
 )
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX paths")
 def test_a_posix_url_becomes_a_local_path(bridges: Set, url: str, path: str) -> None:
-    assert bridges.settings.pathFromUrl(url) == path
+    assert act(bridges.settings, "pathFromUrl", url=url)["detail"] == {"path": path}
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows paths")
@@ -209,13 +213,13 @@ def test_a_posix_url_becomes_a_local_path(bridges: Set, url: str, path: str) -> 
     ],
 )
 def test_a_windows_url_becomes_a_local_path(bridges: Set, url: str, path: str) -> None:
-    assert bridges.settings.pathFromUrl(url) == path
+    assert act(bridges.settings, "pathFromUrl", url=url)["detail"] == {"path": path}
 
 
 @pytest.mark.parametrize("url", ["", "https://example.org/x", "not a url"])
 def test_a_url_that_is_not_a_local_file_is_invalid(bridges: Set, url: str) -> None:
     failures = collect(bridges.settings)
-    assert bridges.settings.pathFromUrl(url) == ""
+    assert not act(bridges.settings, "pathFromUrl", url=url)["ok"]
     assert failures == [("invalid-value", {"value": url})]
 
 
@@ -227,7 +231,7 @@ def test_open_data_folder_goes_through_the_module_function(
         settings_module, "open_folder", lambda path: opened.append(path) or True
     )
     failures = collect(bridges.settings)
-    bridges.settings.openDataFolder()
+    act(bridges.settings, "openDataFolder")
     assert opened == [bridges.context.data_folder.path] and not failures
 
 
@@ -236,7 +240,7 @@ def test_open_data_folder_reports_a_desktop_that_refuses(
 ) -> None:
     monkeypatch.setattr(settings_module, "open_folder", lambda path: False)
     failures = collect(bridges.settings)
-    bridges.settings.openDataFolder()
+    act(bridges.settings, "openDataFolder")
     assert failures == [
         ("cannot-open", {"path": str(bridges.context.data_folder.path)})
     ]
@@ -245,9 +249,9 @@ def test_open_data_folder_reports_a_desktop_that_refuses(
 @pytest.mark.parametrize("path", ["/tmp/a\0b", "\0", "/" + "x" * 5000])
 def test_a_hostile_path_is_refused_not_raised(bridges: Set, path: str) -> None:
     failures = collect(bridges.settings)
-    assert not bridges.settings.setDataFolder(path)
+    assert not act(bridges.settings, "setDataFolder", path=path)["ok"]
     assert len(failures) == 1 and failures[0][0] in ("invalid-value", "not-writable")
-    assert bridges.settings.isDefault
+    assert bridges.settings.snapshot["isDefault"]
 
 
 def test_the_probe_has_a_name_of_its_own_each_time(
@@ -257,7 +261,7 @@ def test_the_probe_has_a_name_of_its_own_each_time(
     target.mkdir()
     stale = target / f".nanoapp-probe-{os.getpid()}"
     stale.write_text("left by a crash", encoding="utf-8")
-    assert bridges.settings.setDataFolder(str(target))
+    assert act(bridges.settings, "setDataFolder", path=str(target))["ok"]
     assert stale.read_text(encoding="utf-8") == "left by a crash"
 
 
@@ -269,67 +273,38 @@ def test_a_probe_that_cannot_be_removed_is_not_writable(
 
     monkeypatch.setattr(Path, "unlink", refuse)
     failures = collect(bridges.settings)
-    assert not bridges.settings.setDataFolder(str(tmp_path / "target"))
+    assert not act(bridges.settings, "setDataFolder", path=str(tmp_path / "target"))[
+        "ok"
+    ]
     assert [code for code, _ in failures] == ["not-writable"]
-    assert bridges.settings.isDefault
+    assert bridges.settings.snapshot["isDefault"]
 
 
-def test_queue_notifications_are_on_by_default_and_the_switch_is_saved(
-    bridges: Set,
+@pytest.mark.parametrize(
+    ("name", "field", "default"),
+    [
+        ("queue_notifications", "queueNotifications", True),
+        ("intro_seen", "introSeen", False),
+    ],
+)
+def test_an_app_switch_is_saved_and_tells_the_snapshot_once(
+    bridges: Set, name: str, field: str, default: bool
 ) -> None:
-    assert bridges.settings.queueNotifications is True
+    assert bridges.settings.snapshot[field] is default
     told: list[int] = []
-    bridges.settings.queueNotificationsChanged.connect(lambda: told.append(1))
-    bridges.settings.set("app", "queue_notifications", True)  # no change: nothing told
+    bridges.settings.snapshotChanged.connect(lambda: told.append(1))
+    act(bridges.settings, "set", scope="app", name=name, value=default)  # no change
     assert told == []
-    bridges.settings.set("app", "queue_notifications", False)
-    assert bridges.settings.queueNotifications is False and told == [1]
-    assert (
-        read_settings(AppSettings, bridges.context.folders.settings)[
-            0
-        ].queue_notifications
-        is False
-    )
-    again = AppContext.load(bridges.context.folders)
-    assert again.settings.queue_notifications is False
-    bridges.settings.set("app", "queue_notifications", True)
-    assert (
-        read_settings(AppSettings, bridges.context.folders.settings)[
-            0
-        ].queue_notifications
-        is True
+    act(bridges.settings, "set", scope="app", name=name, value=not default)
+    assert bridges.settings.snapshot[field] is not default and told == [1]
+    saved = read_settings(AppSettings, bridges.context.folders.settings)[0]
+    assert getattr(saved, name) is not default
+    assert getattr(AppContext.load(bridges.context.folders).settings, name) is (
+        not default
     )
 
 
-def test_a_queue_notifications_switch_that_cannot_be_saved_changes_nothing(
-    bridges: Set, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def refuse(folder: Path, settings: object) -> None:
-        raise OSError("disk full")
-
-    monkeypatch.setattr(settings_module, "write_settings", refuse)
-    failures = collect(bridges.settings)
-    bridges.settings.set("app", "queue_notifications", False)
-    assert bridges.settings.queueNotifications is True
-    assert failures and failures[0][0] == "os-error"
-
-
-def test_the_intro_is_unseen_until_marked_and_the_mark_is_saved(bridges: Set) -> None:
-    assert bridges.settings.introSeen is False
-    told: list[int] = []
-    bridges.settings.introSeenChanged.connect(lambda: told.append(1))
-    bridges.settings.set("app", "intro_seen", True)
-    assert bridges.settings.introSeen is True and told == [1]
-    assert (
-        read_settings(AppSettings, bridges.context.folders.settings)[0].intro_seen
-        is True
-    )
-    assert AppContext.load(bridges.context.folders).settings.intro_seen is True
-    bridges.settings.set("app", "intro_seen", True)  # already seen: nothing told
-    assert told == [1]
-
-
-def test_an_intro_mark_that_cannot_be_saved_changes_nothing(
+def test_an_app_switch_that_cannot_be_saved_changes_nothing(
     bridges: Set, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def refuse(folder: Path, settings: object) -> None:
@@ -338,7 +313,7 @@ def test_an_intro_mark_that_cannot_be_saved_changes_nothing(
     monkeypatch.setattr(settings_module, "write_settings", refuse)
     failures = collect(bridges.settings)
     told: list[int] = []
-    bridges.settings.introSeenChanged.connect(lambda: told.append(1))
-    bridges.settings.set("app", "intro_seen", True)
-    assert bridges.settings.introSeen is False and told == []
+    bridges.settings.snapshotChanged.connect(lambda: told.append(1))
+    act(bridges.settings, "set", scope="app", name="intro_seen", value=True)
+    assert bridges.settings.snapshot["introSeen"] is False and told == []
     assert failures and failures[0][0] == "os-error"

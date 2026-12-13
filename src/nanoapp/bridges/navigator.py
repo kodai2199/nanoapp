@@ -79,7 +79,7 @@ class Navigator(Bridge):
             shell.sectionChanged,
             users.usersChanged,
             run.experimentChanged,
-            settings.problemChanged,
+            settings.snapshotChanged,
         ):
             signal.connect(self._refresh)
         experiments.done.connect(self._experiments_done)
@@ -124,7 +124,7 @@ class Navigator(Bridge):
             showsExperimentPage=bool(
                 self._run.experiment.get("ref") is not None and not self._page_closed
             ),
-            blocked=self._settings.problem != "",
+            blocked=self._settings.snapshot["problem"] != "",
             guidePage=guide,
         )
         if in_project and self.toUsers:

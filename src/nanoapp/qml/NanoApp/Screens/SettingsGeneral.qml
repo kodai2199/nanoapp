@@ -113,11 +113,11 @@ ColumnLayout {
             id: simulated
             objectName: "settingsSimulated"
             label: qsTr("Simulated instruments")
-            currentValue: Settings.showSimulated ? "on" : "off"  // lint-ok: a code or a format, not shown
+            currentValue: Settings.snapshot.showSimulated ? "on" : "off"  // lint-ok: a code or a format, not shown
             model: [{ value: "off", text: qsTr("Off") },  // lint-ok: off is a code or a format, not shown
                     { value: "on", text: qsTr("On") }]  // lint-ok: on is a code or a format, not shown
             implicitWidth: Theme.settingChoiceWidth
-            onActivated: value => Settings.setShowSimulated(value === "on")
+            onActivated: value => Settings.act("setShowSimulated", {value: value === "on"})
         }
     }
     Rectangle {
@@ -133,14 +133,14 @@ ColumnLayout {
         AppSwitch {
             objectName: "settingsExportCsv"
             label: qsTr("CSV")
-            checked: Settings.exportCsv
-            onToggled: Settings.exportCsv = checked
+            checked: Settings.snapshot.exportCsv
+            onToggled: Settings.act("setExport", {kind: "csv", value: checked})
         }
         AppSwitch {
             objectName: "settingsExportPng"
             label: qsTr("PNG")
-            checked: Settings.exportPng
-            onToggled: Settings.exportPng = checked
+            checked: Settings.snapshot.exportPng
+            onToggled: Settings.act("setExport", {kind: "png", value: checked})
         }
     }
     Rectangle {
@@ -155,8 +155,8 @@ ColumnLayout {
         AppSwitch {
             objectName: "queueNotificationsSwitch"
             label: qsTr("Tell me when the queue holds or ends")
-            checked: Settings.queueNotifications
-            onToggled: Settings.set("app", "queue_notifications", checked) // lint-ok: a setting name, not shown
+            checked: Settings.snapshot.queueNotifications
+            onToggled: Settings.act("set", {scope: "app", name: "queue_notifications", value: checked})
         }
     }
 }

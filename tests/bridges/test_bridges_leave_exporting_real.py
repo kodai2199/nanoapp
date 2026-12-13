@@ -13,7 +13,7 @@ import pytest
 
 from nanoapp_core import runcontrol, table
 
-from tests.bridges_support import gone, until
+from tests.bridges_support import act, gone, until
 from tests.run_support import RunSet
 from tests.bridges.test_bridges_run_real import REF, fill, rig
 
@@ -41,7 +41,7 @@ def test_leaving_while_the_exports_are_written_does_not_wait_for_them_and_loses_
     bench = rig(run_set)
     shell, run = run_set.base.shell, run_set.run
     pids = list(run_set.base.context.live_factory.live.pids())
-    run_set.base.settings.exportPng = False
+    act(run_set.base.settings, "setExport", kind="png", value=False)
     run_set.experiments.open(REF)
     until(lambda: run.experiment.get("ref") == REF, what="the form")
     fill(run_set, start="0", stop="1", step="0.5")

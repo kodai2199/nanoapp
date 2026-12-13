@@ -25,6 +25,8 @@ from tests.screens.test_screens import (
 )
 
 
+from tests.bridges_support import act
+
 pytest_plugins = ("tests.bridges_support",)
 
 
@@ -327,7 +329,7 @@ def test_changing_the_data_folder_lands_on_the_select_screen(
     populate(other)
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
     assert app.bridges.shell.user == "Alice"
-    app.bridges.settings.setDataFolder(str(other))
+    act(app.bridges.settings, "setDataFolder", path=str(other))
     app.wait_until(
         lambda: app.bridges.shell.user == "" and on_select(app), "the select screen"
     )

@@ -137,6 +137,9 @@ _NOT_TEXT_CALLS = (
         r"|openUrlExternally|binding)\s*\("
     ),
     re.compile(
+        r"\b[A-Z]\w*\s*\.\s*act\s*\("
+    ),  # a bridge's action: its name and args are commands
+    re.compile(
         r"\.\s*(?:toLocale(?:Date|Time)?String|indexOf|lastIndexOf|startsWith|endsWith|includes"
         r"|replace|split|join|hasOwnProperty|setProperty|get)\s*\("
     ),
@@ -389,7 +392,7 @@ def untranslated(source: str) -> list[tuple[int, str]]:
       (`ENUM_VALUE`). `ALWAYS_TRANSLATED` names are never left out;
     - a literal compared with `==`, `!=`, `===` or `!==`, a `case` label, an index `x["k"]`;
     - arguments of `console.*`, `Qt.formatDate/formatTime/formatDateTime`, `Qt.createComponent`,
-      `Qt.resolvedUrl`, `Qt.openUrlExternally`, `Qt.binding`, and the methods `toLocale*String`,
+      `Qt.resolvedUrl`, `Qt.openUrlExternally`, `Qt.binding`, `X.act(...)` (a bridge's action), and the methods `toLocale*String`,
       `indexOf`, `lastIndexOf`, `startsWith`, `endsWith`, `includes`, `replace`, `split`, `join`,
       `hasOwnProperty`, `setProperty`, `get`;
     - a literal that `colour_violations` reports, and "transparent" in a colour context;

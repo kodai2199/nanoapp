@@ -69,9 +69,22 @@ def make_project(bridges: Set, path: str) -> str:
     return made.relative_to(user.folder).as_posix()
 
 
+def act(bridge: Any, name: str, /, **args: Any) -> dict[str, Any]:
+    """Do action ``name`` of a `Domain` as QML does; the event it told."""
+    return bridge.act(name, args)
+
+
 def collect(bridge: Any) -> list[tuple[str, dict[str, Any]]]:
     """The ``(code, facts)`` pairs of the problems the bridge refuses with from now on."""
     seen: list[tuple[str, dict[str, Any]]] = []
+    if hasattr(bridge, "events"):
+        bridge.events.connect(
+            lambda event: (
+                event["ok"]
+                or seen.append((event["problem"]["code"], event["problem"]["facts"]))
+            )
+        )
+        return seen
     bridge.refusedProblem.connect(
         lambda _action, problem: seen.append((problem["code"], problem["facts"]))
     )

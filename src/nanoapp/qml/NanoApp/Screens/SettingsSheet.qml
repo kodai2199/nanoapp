@@ -23,16 +23,17 @@ AppDialog {
     // Use the folder the picker returned (a URL); the same folder changes nothing.
     function useFolder(url) {
         root.message = ""
-        const before = Settings.dataFolder
-        const path = Settings.pathFromUrl(url)
-        if (path !== "" && Settings.setDataFolder(path) && Settings.dataFolder !== before)
+        const before = Settings.snapshot.dataFolder
+        const picked = Settings.act("pathFromUrl", {url})
+        if (picked.ok && Settings.act("setDataFolder", {path: picked.detail.path}).ok
+                && Settings.snapshot.dataFolder !== before)
             root.folderChanged()
     }
 
     function useDefault() {
         root.message = ""
-        const before = Settings.dataFolder
-        if (Settings.resetDataFolder() && Settings.dataFolder !== before)
+        const before = Settings.snapshot.dataFolder
+        if (Settings.act("resetDataFolder", {}).ok && Settings.snapshot.dataFolder !== before)
             root.folderChanged()
     }
 

@@ -1,8 +1,12 @@
-"""The bridge kit: state properties, guarded actions, background launches, one refusal signal.
+"""The bridge kit: state properties, guarded actions, background launches, and the domain bridge.
 
 A bridge says it did not do something with ``refusedProblem(action, problem)``: the problem as the
 catalog says it, never a sentence built in the bridge. ``state`` makes a property that notifies by itself, ``action``
 guards a slot and ``launch`` runs work off the GUI thread, the latest launch of a key winning.
+
+A `Domain` is the one way state reaches the screen: ``snapshot`` (a versioned map built by one method and
+diffed in Python), ``act(name, args)`` (one slot for every action, declared with ``@acts``) and ``events``
+(each action's end, done or refused). Streaming feeds stay separate signals.
 """
 
 from __future__ import annotations
@@ -184,7 +188,7 @@ def action(
             try:
                 return method(self, *args)
             except Exception as error:
-                self.refusedProblem.emit(name, said(problem_of(error, args, name)))
+                self._tell_refused(name, said(problem_of(error, args, name)))
             return nothing
 
         slot = Slot(*types, result=result) if result is not None else Slot(*types)
@@ -214,18 +218,24 @@ def _state_property(name: str, state_: _State, notify: Signal) -> Property:
 
 
 class _Kit(type(QObject)):  # type: ignore[misc]
-    """Turns each ``state(...)`` of a class into a Qt Property and its notify signal."""
+    """Turns each ``state(...)`` of a class into a Qt Property and its notify signal, and collects
+    the methods marked ``@acts``."""
 
     def __new__(mcs, name: str, bases: tuple, space: dict, **options: Any) -> type:
         states = {}
+        verbs = {}
         for base in bases:
             states.update(getattr(base, "_states", {}))
+            verbs.update(getattr(base, "_acts", {}))
         for key, value in list(space.items()):
+            if hasattr(value, "_act_name"):
+                verbs[value._act_name] = value
             if isinstance(value, _State):
                 states[key] = value
                 notify = space[f"{key}Changed"] = Signal()
                 space[key] = _state_property(key, value, notify)
         space["_states"] = states
+        space["_acts"] = verbs
         return super().__new__(mcs, name, bases, space, **options)
 
 
@@ -281,6 +291,7 @@ class Bridge(QObject, metaclass=_Kit):
         # a launch -> what lands it; held here, never by the thread, which must not keep the bridge
         self._flying: dict[_Launch, tuple[Any, Any]] = {}
         self._landed.connect(self._land, Qt.ConnectionType.QueuedConnection)
+        self._ties: list[tuple[Any, str, Any]] = []
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name in self._states:
@@ -336,6 +347,22 @@ class Bridge(QObject, metaclass=_Kit):
         self.drop_launches()
         self._flying.clear()
 
+    def tie(self, owner: Any, name: str, value: Any, released: Any) -> None:
+        """Set ``owner.name`` to ``value`` now, and to ``released`` when the bridge is released."""
+        setattr(owner, name, value)
+        self._ties.append((owner, name, released))
+
+    def release(self) -> None:
+        """For a closing bridge: nothing in flight lands, and what `tie` set is set back."""
+        self.release_launches()
+        for owner, name, released in self._ties:
+            setattr(owner, name, released)
+        self._ties.clear()
+
+    def _tell_refused(self, name: str, problem: dict[str, Any]) -> None:
+        """Say an action did not work; a `Domain` says it on ``events`` instead."""
+        self.refusedProblem.emit(name, problem)
+
     def launching(self, key: str | None = None) -> bool:
         """Whether a launch (of ``key``, or any) has not landed yet."""
         return any(key in (None, job.key) for job in self._flying)
@@ -371,4 +398,74 @@ class Bridge(QObject, metaclass=_Kit):
         except (
             Exception
         ) as error:  # a slot's exception is only printed: tell the window
-            self.refusedProblem.emit(job.key, said(problem_of(error, (), job.key)))
+            self._tell_refused(job.key, said(problem_of(error, (), job.key)))
+
+
+def acts(name: str) -> Callable[[Callable], Callable]:
+    """Mark a `Domain` method as the action ``name`` for ``act``. It takes the QML map's keys as
+    keywords, and returns a map for the event's ``detail`` (or nothing)."""
+
+    def mark(method: Callable) -> Callable:
+        method._act_name = name  # type: ignore[attr-defined]
+        return method
+
+    return mark
+
+
+class Domain(Bridge):
+    """A bridge QML reads as one ``snapshot`` and drives with ``act``.
+
+    ``snapshot`` is a map of ``version`` and what `_build` returns; `publish` builds it again and
+    changes it (version up, one ``snapshotChanged``) only when something differs. ``act(name, args)``
+    runs the method marked ``@acts(name)`` with the args as keywords, publishes, and tells ``events``
+    `{action, ok, detail}` or `{action, ok, problem}` (a problem said by the catalog); it
+    returns that same event, for the caller that needs the answer in place. A subclass calls
+    `publish` at the end of its ``__init__`` and whenever what it shows may have changed.
+    """
+
+    snapshotChanged = Signal()
+    events = Signal("QVariantMap")
+
+    def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
+        super().__init__(context, parent)
+        self._shown: dict[str, Any] = {"version": 0}
+
+    def _build(self) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def _get_snapshot(self) -> dict[str, Any]:
+        return self._shown
+
+    snapshot = Property("QVariantMap", _get_snapshot, notify=snapshotChanged)
+
+    def publish(self) -> None:
+        """Build the snapshot again; tell QML only if it differs."""
+        built = self._build()
+        if built == {k: v for k, v in self._shown.items() if k != "version"}:
+            return
+        self._shown = {"version": self._shown["version"] + 1, **built}
+        self.snapshotChanged.emit()
+
+    @Slot(str, "QVariantMap", result="QVariantMap")
+    def act(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        method = self._acts.get(name)
+        try:
+            if method is None:
+                refuse("internal", detail=f"no action {name}")
+            event: dict[str, Any] = {
+                "action": name,
+                "ok": True,
+                "detail": method(self, **args) or {},
+            }
+        except Exception as error:
+            event = {
+                "action": name,
+                "ok": False,
+                "problem": said(problem_of(error, tuple(args.values()), name)),
+            }
+        self.publish()
+        self.events.emit(event)
+        return event
+
+    def _tell_refused(self, name: str, problem: dict[str, Any]) -> None:
+        self.events.emit({"action": name, "ok": False, "problem": problem})

@@ -13,6 +13,8 @@ from tests.harness.page import open_run, PageScreen
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_queue import core_says
 
+from tests.bridges_support import act
+
 pytest_plugins = (
     "tests.bridges_support",
     "tests.harness.bench",
@@ -142,7 +144,13 @@ def test_the_switch_off_keeps_the_alert_and_drops_the_notification(
 ) -> None:
     page = open_run(experiments_screen, "queue")
     sent = listen(page)
-    page.screen.shown.bridges.settings.set("app", "queue_notifications", False)
+    act(
+        page.screen.shown.bridges.settings,
+        "set",
+        scope="app",
+        name="queue_notifications",
+        value=False,
+    )
     core_says(page, held=Problem("held-stopped"))
     settle(page)
     assert sent == [] and alerts(page) == 1

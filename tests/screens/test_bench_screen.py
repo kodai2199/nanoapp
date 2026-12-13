@@ -261,9 +261,9 @@ def test_with_no_driver_the_body_explains_and_offers_the_simulated_ones(
     assert not screen.handle("banners.steps").shown()
     button = screen.handle("banners.showSimulated")
     assert button.property("text") == "Show simulated instruments"
-    assert screen.shown.bridges.settings.showSimulated is False
+    assert screen.shown.bridges.settings.snapshot["showSimulated"] is False
     screen.shown.click(button)
-    until(lambda: screen.shown.bridges.settings.showSimulated)
+    until(lambda: screen.shown.bridges.settings.snapshot["showSimulated"])
 
 
 def test_with_simulated_instruments_on_and_no_driver_there_is_no_button(

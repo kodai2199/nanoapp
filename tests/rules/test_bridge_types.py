@@ -102,7 +102,7 @@ def test_the_real_members_are_clean(tmp_path: Path) -> None:
         '        Users.create("x")\n'
         '        Language.setLanguage("it")\n'
         '        Projects.create("a")\n'
-        "        Settings.openDataFolder()\n"
+        '        Settings.act("openDataFolder", {})\n'
         '        Users.openFolder("x")\n'
         '        Projects.openFolder("x")\n'
         '        Finder.setCommands([{"id": "a", "title": "b"}])\n'

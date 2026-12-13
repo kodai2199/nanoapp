@@ -25,6 +25,8 @@ from tests.screens.test_screens import (
     rows,
 )
 
+from tests.bridges_support import act
+
 pytest_plugins = ("tests.bridges_support",)
 
 REPO = Path(__file__).resolve().parent.parent.parent
@@ -228,7 +230,7 @@ def test_the_new_project_card_is_disabled_with_its_reason_when_the_folder_is_unu
     # The folder turns unusable while the app runs: the warning, the button and the card follow.
     shutil.rmtree(tmp_path / "data")
     (tmp_path / "data").write_text("x", encoding="utf-8")
-    app.bridges.settings.refreshProblem()
+    act(app.bridges.settings, "refreshProblem")
     app.wait_until(
         lambda: app.find("mainButton").property("text") == "Settings", "settings"
     )
@@ -244,7 +246,7 @@ def test_the_warning_says_our_sentence_then_the_systems_reason_on_a_muted_line(
     app = blocked_app(start_app, tmp_path)
     warning = app.find("folderWarning")
     detail = descend(warning, "messageDetail")[0]
-    reason = app.bridges.settings.problemDetail
+    reason = app.bridges.settings.snapshot["problemDetail"]
     assert reason != "" and detail.property("text") == reason
     assert reason not in warning.property("text")
     assert warning.property("text").startswith("NanoApp cannot use the data folder")

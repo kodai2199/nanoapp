@@ -14,7 +14,7 @@ from nanoapp_core.settings import (
     write_settings,
 )
 
-from tests.bridges_support import Set, collect, make_project
+from tests.bridges_support import act, collect, make_project, Set
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -264,7 +264,9 @@ def test_the_session_scheme_survives_a_data_folder_change(
     bridges: Set, tmp_path: Path
 ) -> None:
     assert bridges.shell.setScheme("dark")
-    assert bridges.settings.setDataFolder(str(tmp_path / "elsewhere"))
+    assert act(bridges.settings, "setDataFolder", path=str(tmp_path / "elsewhere"))[
+        "ok"
+    ]
     assert bridges.shell.scheme == "dark"
 
 

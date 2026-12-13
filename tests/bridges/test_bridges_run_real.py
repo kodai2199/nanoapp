@@ -8,7 +8,7 @@ from core_support import live as core_live
 from nanoapp_core.runcontrol import RunControl
 from nanoapp_core.runner import RunSettings
 
-from tests.bridges_support import enter_project, gone, real_factory, until
+from tests.bridges_support import act, enter_project, gone, real_factory, until
 from tests.run_support import collect_refusals, RunSet
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -92,7 +92,7 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
 ) -> None:
     bench = rig(run_set)
     pids = list(run_set.base.context.live_factory.live.pids())
-    run_set.base.settings.exportPng = False
+    act(run_set.base.settings, "setExport", kind="png", value=False)
     run_set.experiments.open(REF)
     until(lambda: run_set.run.experiment.get("ref") == REF, what="the form")
     assert run_set.run.plots == []

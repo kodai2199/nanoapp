@@ -16,7 +16,7 @@ from nanoapp_core.settings import (
     read_settings,
 )
 
-from tests.bridges_support import Set
+from tests.bridges_support import act, Set
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -35,7 +35,10 @@ def test_a_usable_folder_has_no_problem_and_nothing_is_made(
     make_set, context: AppContext, tmp_path: Path
 ) -> None:
     bridges: Set = make_set(with_data(context, tmp_path / "new" / "deeper"))
-    assert bridges.settings.problem == "" and bridges.settings.problemDetail == ""
+    assert (
+        bridges.settings.snapshot["problem"] == ""
+        and bridges.settings.snapshot["problemDetail"] == ""
+    )
     assert not (tmp_path / "new").exists()  # looking made nothing
 
 
@@ -44,9 +47,9 @@ def test_a_folder_under_a_file_is_a_problem_at_once(
 ) -> None:
     (tmp_path / "file").write_text("x", encoding="utf-8")
     bridges: Set = make_set(with_data(context, tmp_path / "file" / "data"))
-    assert bridges.settings.problem == "not-writable"
-    assert "Not a directory" in bridges.settings.problemDetail
-    assert str(tmp_path / "file" / "data") in bridges.settings.problemDetail
+    assert bridges.settings.snapshot["problem"] == "not-writable"
+    assert "Not a directory" in bridges.settings.snapshot["problemDetail"]
+    assert str(tmp_path / "file" / "data") in bridges.settings.snapshot["problemDetail"]
     assert not (tmp_path / "file" / "data").exists()
 
 
@@ -55,7 +58,7 @@ def test_a_data_folder_that_is_a_file_is_a_problem(
 ) -> None:
     (tmp_path / "file").write_text("x", encoding="utf-8")
     bridges: Set = make_set(with_data(context, tmp_path / "file"))
-    assert bridges.settings.problem == "not-writable"
+    assert bridges.settings.snapshot["problem"] == "not-writable"
 
 
 @can_chmod
@@ -67,12 +70,12 @@ def test_a_read_only_folder_is_a_problem_even_when_not_made_yet(
     locked.chmod(0o500)
     try:
         existing: Set = make_set(with_data(context, locked))
-        assert existing.settings.problem == "not-writable"
+        assert existing.settings.snapshot["problem"] == "not-writable"
         missing: Set = make_set(
             with_data(AppContext.load(context.folders), locked / "data")
         )
-        assert missing.settings.problem == "not-writable"
-        assert "Permission denied" in missing.settings.problemDetail
+        assert missing.settings.snapshot["problem"] == "not-writable"
+        assert "Permission denied" in missing.settings.snapshot["problemDetail"]
         assert not (locked / "data").exists()
     finally:
         locked.chmod(0o700)
@@ -83,21 +86,28 @@ def test_the_problem_follows_the_folder_and_the_refresh(
 ) -> None:
     bridges: Set = make_set(context)
     changes: list[str] = []
-    bridges.settings.problemChanged.connect(
-        lambda: changes.append(bridges.settings.problem)
+    bridges.settings.snapshotChanged.connect(
+        lambda: (
+            changes.append(bridges.settings.snapshot["problem"])
+            if bridges.settings.snapshot["problem"] != (changes[-1:] or [""])[0]
+            else None
+        )
     )
-    assert bridges.settings.problem == ""
+    assert bridges.settings.snapshot["problem"] == ""
     # The folder goes bad behind the app's back; the Users screen refresh finds out.
     (tmp_path / "file").write_text("x", encoding="utf-8")
     context.settings = replace(context.settings, data_folder=tmp_path / "file" / "data")
-    assert bridges.settings.problem == ""
-    bridges.settings.refreshProblem()
-    assert bridges.settings.problem == "not-writable"
-    bridges.settings.refreshProblem()  # no change: no new signal
+    assert bridges.settings.snapshot["problem"] == ""
+    act(bridges.settings, "refreshProblem")
+    assert bridges.settings.snapshot["problem"] == "not-writable"
+    act(bridges.settings, "refreshProblem")  # no change: no new snapshot
     assert changes == ["not-writable"]
     # Choosing a good folder clears it.
-    assert bridges.settings.setDataFolder(str(tmp_path / "good"))
-    assert bridges.settings.problem == "" and bridges.settings.problemDetail == ""
+    assert act(bridges.settings, "setDataFolder", path=str(tmp_path / "good"))["ok"]
+    assert (
+        bridges.settings.snapshot["problem"] == ""
+        and bridges.settings.snapshot["problemDetail"] == ""
+    )
     assert changes == ["not-writable", ""]
 
 

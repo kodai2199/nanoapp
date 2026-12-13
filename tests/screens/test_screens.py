@@ -17,7 +17,7 @@ from nanoapp.bridges import AppContext
 from nanoapp_core.names import SystemFolders
 from nanoapp_core.settings import AppSettings
 from nanoapp_core.datafolder import DataFolder
-from tests.bridges_support import make_run
+from tests.bridges_support import act, make_run
 from tests.conftest import ShownApp
 from tests.harness.items import walk
 from tests.harness.screen import ctrl_cap
@@ -246,7 +246,7 @@ def test_the_frame_has_the_same_geometry_in_every_state_and_overlay(
     )
     check("no projects")
     app.find("findField")  # exists in every state
-    app.bridges.settings.setDataFolder(str(tmp_path / "empty"))
+    act(app.bridges.settings, "setDataFolder", path=str(tmp_path / "empty"))
     app.wait_until(
         lambda: app.find("startScreen").property("welcome") is True, "welcome"
     )
@@ -816,7 +816,9 @@ def test_the_settings_sheet_has_the_two_export_switches(
     populate(tmp_path / "data")
     ctx = context(tmp_path, tmp_path / "data", "Alice")
     app = start_app(context=ctx)
-    app.bridges.settings.exportPng = False  # stored before the sheet opens
+    act(
+        app.bridges.settings, "setExport", kind="png", value=False
+    )  # stored before the sheet opens
     ctrl(app, Key.Key_Comma)
     app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
     csv, png = app.find("settingsExportCsv"), app.find("settingsExportPng")
@@ -824,14 +826,16 @@ def test_the_settings_sheet_has_the_two_export_switches(
     assert csv.property("label") != "" and png.property("label") != ""
     csv.forceActiveFocus()
     app.key(Key.Key_Space)  # a key reaches the bridge
-    app.wait_until(lambda: not app.bridges.settings.exportCsv, "CSV off")
+    app.wait_until(lambda: not app.bridges.settings.snapshot["exportCsv"], "CSV off")
     png.forceActiveFocus()
     app.key(Key.Key_Space)
-    app.wait_until(lambda: app.bridges.settings.exportPng, "PNG on")
+    app.wait_until(lambda: app.bridges.settings.snapshot["exportPng"], "PNG on")
     assert csv.property("checked") is False and png.property("checked") is True
     saved = ctx.data_folder.user("Alice").settings.export_after_run
     assert tuple(saved) == ("png",)
-    app.bridges.settings.exportCsv = True  # the bridge moves, the switch follows
+    act(
+        app.bridges.settings, "setExport", kind="csv", value=True
+    )  # the bridge moves, the switch follows
     app.wait_until(lambda: csv.property("checked") is True, "the switch follows")
 
 
@@ -848,10 +852,12 @@ def test_the_settings_sheet_has_the_queue_notifications_switch(
     assert switch.property("checked") is True and switch.property("label") != ""
     switch.forceActiveFocus()
     app.key(Key.Key_Space)  # a key reaches the bridge
-    app.wait_until(lambda: not app.bridges.settings.queueNotifications, "off")
+    app.wait_until(
+        lambda: not app.bridges.settings.snapshot["queueNotifications"], "off"
+    )
     assert switch.property("checked") is False
-    app.bridges.settings.set(
-        "app", "queue_notifications", True
+    act(
+        app.bridges.settings, "set", scope="app", name="queue_notifications", value=True
     )  # the bridge moves, the switch follows
     app.wait_until(lambda: switch.property("checked") is True, "the switch follows")
 
@@ -871,9 +877,9 @@ def test_a_refused_data_folder_gives_its_reason_and_a_good_one_starts_again(
         QUrl.fromLocalFile(str(tmp_path / "file" / "data")).toString()
     )
     app.wait_until(lambda: app.find("settingsMessage").isVisible(), "the reason")
-    assert app.bridges.settings.dataFolder == str(tmp_path / "data") and open_state(
-        app, "settingsSheet"
-    )
+    assert app.bridges.settings.snapshot["dataFolder"] == str(
+        tmp_path / "data"
+    ) and open_state(app, "settingsSheet")
     app.find("settingsSheet").useFolder(
         QUrl.fromLocalFile(str(tmp_path / "good")).toString()
     )

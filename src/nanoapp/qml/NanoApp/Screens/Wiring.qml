@@ -76,7 +76,7 @@ Item {
     }
     Connections {
         target: Settings
-        function onRefusedProblem(action, problem) { root.win.fail(problem, "settings") }  // lint-ok: the name of a bridge, not shown
+        function onEvents(event) { if (!event.ok) root.win.fail(event.problem, "settings") }  // lint-ok: the name of a bridge, not shown
     }
     Connections {
         target: Finder

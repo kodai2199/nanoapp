@@ -70,13 +70,13 @@ def test_the_tools_lines_reach_the_app_apart_and_stripped() -> None:
 CAUSES = {
     "lock-outdated": (
         "",
-        "Not reachable: Its lock file is out of date. Run “uv lock” in its folder, then prepare it again.",
-        "Non raggiungibile: Il file di blocco non è aggiornato. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.",
+        "Not reachable: The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again.",
+        "Non raggiungibile: Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.",
     ),
     "lock-missing": (
         "",
-        "Not reachable: It has no lock file. Run “uv lock” in its folder, then prepare it again.",
-        "Non raggiungibile: Manca il file di blocco. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.",
+        "Not reachable: The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.",
+        "Non raggiungibile: Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.",
     ),
     "uv-missing": (
         "",
@@ -85,13 +85,13 @@ CAUSES = {
     ),
     "build-failed": (
         "Using CPython 3.14\nCreating virtual environment\nerror: no luck\nsecond line",
-        "Not reachable: Its environment could not be built. uv says: “error: no luck / second line”",
-        "Non raggiungibile: Non si è potuto costruire il suo ambiente. uv riporta: “error: no luck / second line”",
+        "Not reachable: The plugin’s environment could not be built. uv says: “error: no luck / second line”",
+        "Non raggiungibile: Non si è potuto costruire l’ambiente del plugin. uv riporta: “error: no luck / second line”",
     ),
     "build-timeout": (
         "downloading",
-        "Not reachable: Building its environment took too long and was stopped. uv says: “downloading”",
-        "Non raggiungibile: La costruzione dell’ambiente è durata troppo ed è stata interrotta. uv riporta: “downloading”",
+        "Not reachable: Building the plugin’s environment took too long and was stopped. uv says: “downloading”",
+        "Non raggiungibile: La costruzione dell’ambiente del plugin è durata troppo ed è stata interrotta. uv riporta: “downloading”",
     ),
 }
 

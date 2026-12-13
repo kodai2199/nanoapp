@@ -353,7 +353,7 @@ def test_rename_asks_in_a_small_dialog_and_refuses_in_place(bench_screen: Make) 
     assert dialog.property("title") == "Rename smu1"
     assert dialog.property("value") == "smu1"
     screen.live.refuse["rename_instrument"] = Refused(
-        Problem("exists", {"name": "smu9"})
+        Problem("exists", {"name": "smu9", "what": "instrument"})
     )
     screen.type_into(dialog.part("field"), "smu9", replace=True)
     screen.key(Qt.Key.Key_Return)

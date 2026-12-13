@@ -46,8 +46,8 @@ KINDS = [
         "connect-timeout",
         lost(Problem("connect-timeout", {"seconds": 5})),
         (
-            "Not reachable: Nothing answered within 5 s.",
-            "Non raggiungibile: Nessuna risposta entro 5 s.",
+            "Not reachable: The instrument did not answer within 5 s.",
+            "Non raggiungibile: Lo strumento non ha risposto entro 5 s.",
         ),
         (
             "Not reachable: No answer in time",
@@ -73,6 +73,7 @@ KINDS = [
             Problem(
                 "died-waiting",
                 {
+                    "name": "sim",
                     "method": "call",
                     "exit_code": 3,
                     "tail": [
@@ -84,8 +85,8 @@ KINDS = [
             )
         ),
         (
-            'Not reachable: The plugin’s process ended while it was asked “call” (exit code 3). The process says: “Traceback (most recent call last): / File "x.py", line 3 / RuntimeError: boom”',
-            'Non raggiungibile: Il processo del plugin è terminato mentre gli si chiedeva “call” (codice di uscita 3). Il processo riporta: “Traceback (most recent call last): / File "x.py", line 3 / RuntimeError: boom”',
+            'Not reachable: The plugin’s process (sim) ended while it was asked “call” (exit code 3). The process says: “Traceback (most recent call last): / File "x.py", line 3 / RuntimeError: boom”',
+            'Non raggiungibile: Il processo del plugin (sim) è terminato mentre gli si chiedeva “call” (codice di uscita 3). Il processo riporta: “Traceback (most recent call last): / File "x.py", line 3 / RuntimeError: boom”',
         ),
         ("Not reachable: Process ended", "Non raggiungibile: Processo terminato"),
     ),

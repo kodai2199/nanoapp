@@ -166,21 +166,24 @@ def test_a_worker_that_ended_is_worded_in_the_language_on_the_leaving_sheet(
 ) -> None:
     from nanoapp_core.live.views import NotSafe
 
-    why = Problem("died-waiting", {"method": "set", "exit_code": 3, "tail": ""})
+    why = Problem(
+        "died-waiting", {"name": "smu1", "method": "set", "exit_code": 3, "tail": ""}
+    )
     screen, gate = gated(bench_screen)
     screen.live.zero_not_safe = (NotSafe("drain", "smu1:b", why),)
     stuck(screen, gate)
     entry = screen.bench.notSafe[0]
-    assert (entry["reason"], entry["reasonCode"]) == (str(why), "died-waiting")
+    assert entry["problem"]["code"] == "died-waiting"
+    assert entry["problem"]["words"]["en"] == sentence(why)
     assert rows(screen) == [
-        "drain could not be brought to zero: The plugin’s process ended while it was asked “set” (exit code 3)."
+        "drain could not be brought to zero: The plugin’s process (smu1) ended while it was asked “set” (exit code 3)."
     ]
     screen.shown.bridges.language.setLanguage("it")
     until(
         lambda: (
             rows(screen)
             == [
-                "Non è stato possibile portare drain a zero: Il processo del plugin è terminato mentre gli si chiedeva “set” (codice di uscita 3)."
+                "Non è stato possibile portare drain a zero: Il processo del plugin (smu1) è terminato mentre gli si chiedeva “set” (codice di uscita 3)."
             ]
         ),
         what="Italian",

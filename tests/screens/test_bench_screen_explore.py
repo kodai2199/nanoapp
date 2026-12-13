@@ -332,7 +332,11 @@ REASON = "the worker process exited with code 1 while it read the gate channel"
 def test_a_silent_instrument_is_not_responding_everywhere_with_its_reason_whole(
     bench_screen: Make,
 ) -> None:
-    lost = bench_fake.instrument(state="not responding", reason=REASON, channels=())
+    lost = bench_fake.instrument(
+        state="not responding",
+        reason=Problem("error", {"detail": REASON}),
+        channels=(),
+    )
     view = bench_fake.view(
         instruments=(lost,),
         ready=False,
@@ -421,7 +425,9 @@ def test_the_banner_goes_when_the_thing_it_waits_for_is_over(
 def test_the_banner_goes_when_the_instrument_it_names_is_connected(
     bench_screen: Make,
 ) -> None:
-    down = bench_fake.instrument(state="not reachable", reason="no answer", channels=())
+    down = bench_fake.instrument(state="not reachable",
+        reason=Problem("error", {"detail": "no answer"}),
+        channels=(),)
     screen = ready(
         bench_screen, bench_fake.view(instruments=(down,), ready=False, next="connect")
     )
@@ -703,7 +709,7 @@ def test_a_zero_that_could_not_end_says_which_close_reason_in_words(
     bench_screen: Make, reason: str, words: str
 ) -> None:
     screen, gate = gated(bench_screen, stuck=True)
-    screen.live.zero_not_safe = (NotSafe("", "", reason),)
+    screen.live.zero_not_safe = (NotSafe("", "", Problem(reason)),)
     stuck(screen, gate)
     assert rows(screen) == [words]
     assert screen.shown.warnings == []
@@ -720,7 +726,7 @@ def test_a_close_that_failed_says_which_reason_in_words_on_the_next_screen(
     bench_screen: Make, reason: str, words: str
 ) -> None:
     screen, gate = gated(bench_screen)
-    screen.live.not_safe = (NotSafe("", "", reason),)
+    screen.live.not_safe = (NotSafe("", "", Problem(reason)),)
     gate.set()
     screen.to_overview()
     screen.key(Qt.Key.Key_Escape)

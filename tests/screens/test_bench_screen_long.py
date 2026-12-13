@@ -30,7 +30,7 @@ def long_view() -> Any:
         name="B" * 60,
         address="SIM::7",
         state="not reachable",
-        reason="R" * 60,
+        reason=Problem("error", {"detail": "R" * 60}),
         channels=(),
     )
     choices = (

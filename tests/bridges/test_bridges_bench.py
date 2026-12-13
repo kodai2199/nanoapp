@@ -158,7 +158,7 @@ def test_a_bench_that_could_not_be_made_safe_keeps_the_project(
     assert entry["problem"]["code"] == "not-brought-to-zero"
     assert (
         entry["problem"]["words"]["en"]
-        == "gate could not be brought to zero: did not answer"
+        == "gate could not be brought to zero: The plugin says: “did not answer”"
     )
     assert shell.project == "g" and not left and not bench.closing
     assert bench.active and bench.stuck and live.called("close") == []

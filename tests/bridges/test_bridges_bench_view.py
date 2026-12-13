@@ -214,7 +214,7 @@ def test_the_instruments_and_the_status_items() -> None:
         "system": "linux",
         "systems": [],
     }
-    assert one["problem"]["words"]["en"].startswith("ghost is not for linux")
+    assert one["problem"]["words"]["en"].startswith("ghost is not made for Linux")
 
 
 def test_the_roles() -> None:

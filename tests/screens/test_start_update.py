@@ -14,10 +14,12 @@ import pytest
 from nanoapp_core import updates as core_updates
 from PySide6.QtCore import QObject
 from nanoapp_core.names import SystemFolders
+from nanoapp_core.problems import Problem
 from nanoapp_core.settings import AppSettings
 
 from nanoapp.bridges import AppContext
 from nanoapp.bridges import updates as updates_module
+from nanoapp.bridges.base import said
 from tests.conftest import ShownApp
 
 Start = Callable[..., ShownApp]
@@ -225,9 +227,9 @@ def test_an_install_that_cannot_update_itself_shows_the_page_or_the_command(
 
 def test_a_refusal_is_worded_under_the_line(app: ShownApp) -> None:
     bridge = offer(app)
-    bridge.refused.emit("update", "not-prepared", "")
+    bridge.refusedProblem.emit("update", said(Problem("not-prepared")))
     app.wait_until(lambda: shown(app, "updateMessage"), "the refusal")
-    assert "Press Update again" in app.find("updateMessage").property("text")
+    assert "Try Update again" in app.find("updateMessage").property("text")
 
 
 def test_a_cross_that_cannot_save_says_why_under_the_line(

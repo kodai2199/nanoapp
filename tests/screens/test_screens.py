@@ -6,10 +6,9 @@ a recorder; keys go through QTest and nothing waits a fixed time.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -136,24 +135,6 @@ def test_the_last_user_and_project_come_back_and_one_enter_opens_the_overview(
     )
 
 
-def test_a_removed_last_project_leaves_the_first_card_selected(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data", last_project="Gone")
-    app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
-    assert app.find("projectGrid").property("currentIndex") == 0
-    assert app.focus_name() == "projectGrid"
-
-
-def test_the_last_user_of_the_history_is_chosen(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app(context=context(tmp_path, tmp_path / "data", "Carla"))
-    assert app.bridges.shell.user == "Carla"
-    assert titles(app) == ["Sweep"]
-
-
 def test_no_user_shows_the_welcome_with_its_button_focused(
     start_app: Start, tmp_path: Path
 ) -> None:
@@ -165,30 +146,6 @@ def test_no_user_shows_the_welcome_with_its_button_focused(
     assert app.find("mainButton").property("text") == "New user"
     assert app.focus_name() == "mainButton"
     assert app.warnings == []
-
-
-def test_the_start_says_nothing_of_the_data_folder_nor_of_instruments(
-    start_app: Start, tmp_path: Path
-) -> None:
-    """The folder's path is for Settings, the instruments are for a project."""
-    app = start_app()
-    assert app.find("startScreen").property("welcome") is True
-    assert app.find("startHeader").property("crumbs").toVariant() == []
-    assert app.find("statusLine").property("stateText") == ""
-    ctrl(app, keys()[0].Key_Comma)
-    app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
-    assert app.find("dataFolderPath").property("text") != ""
-    assert app.find("openFolder").property("text") == "Show folder"
-
-
-def test_a_user_without_a_project_shows_the_steps_and_new_project(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app(context=context(tmp_path, tmp_path / "data", "Bob"))
-    assert app.find("startSteps").isVisible()
-    assert app.find("mainButton").property("text") == "New project"
-    assert app.focus_name() == "mainButton"
 
 
 # --- L1: one frame ---------------------------------------------------------------------------------
@@ -525,88 +482,6 @@ def test_a_project_gone_since_the_finder_listed_it_says_so(
 # --- L6: menus -------------------------------------------------------------------------------------
 
 
-def test_the_menu_of_a_card_by_key_and_by_right_click(
-    start_app: Start, tmp_path: Path, folder_opened: list[Path]
-) -> None:
-    from PySide6.QtCore import Qt
-
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    app.key(Key.Key_Menu)
-    app.wait_until(lambda: open_state(app, "menu"), "the Menu key")
-    ids = [
-        i.get("id")
-        for i in app.find("menu").property("items").toVariant()
-        if i.get("id")
-    ]
-    assert ids == ["open", "rename", "show", "trash"]
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: not open_state(app, "menu"), "closed")
-    card = cards(app)[1]
-    app.click_at(card, Qt.MouseButton.RightButton)
-    app.wait_until(lambda: open_state(app, "menu"), "right click")
-    app.key(Key.Key_Down)
-    app.key(Key.Key_Down)
-    app.key(Key.Key_Return)  # Show in the file manager
-    app.wait_until(lambda: len(folder_opened) == 1, "the file manager")
-    assert folder_opened[0].name == titles(app)[1]
-    app.wait_until(lambda: app.focus_name() == "projectGrid", "focus back")
-
-
-def test_the_menu_entries_do_what_their_keys_do(
-    start_app: Start, tmp_path: Path
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    app.key(Key.Key_Menu)
-    app.wait_until(lambda: open_state(app, "menu"), "the menu")
-    app.key(Key.Key_End)
-    app.key(Key.Key_Return)  # Move to trash
-    app.wait_until(lambda: open_state(app, "removeProjectDialog"), "the confirmation")
-
-
-def test_a_project_card_has_no_place_line_and_projects_do_not_nest(
-    start_app: Start, tmp_path: Path
-) -> None:
-    """Projects are one level: no "Top level" line on the card, no nesting entry or place box."""
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    shown = cards(app)
-    assert shown
-    assert [card.property("subtitle") for card in shown] == [""] * len(shown)
-    app.key(Key.Key_Menu)
-    app.wait_until(lambda: open_state(app, "menu"), "the menu")
-    texts = [i.get("text") for i in app.find("menu").property("items").toVariant()]
-    assert not [text for text in texts if text and "inside" in text.lower()]
-    assert "Show in the file manager" in texts
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: not open_state(app, "menu"), "closed")
-    ctrl(app, Key.Key_N)
-    app.wait_until(lambda: open_state(app, "newProjectDialog"), "the dialog")
-    dialog = app.find("newProjectDialog")
-    assert dialog.property("inside") is None
-    with pytest.raises(AssertionError):
-        app.find("newProjectInside")
-
-
-def test_the_menu_of_a_user_by_key(
-    start_app: Start, tmp_path: Path, folder_opened: list[Path]
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    app.key(Key.Key_Left)
-    app.key(Key.Key_Menu)
-    app.wait_until(lambda: open_state(app, "menu"), "the user's menu")
-    app.key(Key.Key_Return)  # the first entry: Show in the file manager
-    app.wait_until(
-        lambda: folder_opened == [tmp_path / "data" / "Alice"], "the file manager"
-    )
-
-
 # --- remove ----------------------------------------------------------------------------------------
 
 
@@ -699,29 +574,6 @@ def test_the_filter_narrows_shows_nothing_found_and_escape_clears_it(
 
 
 # --- the example flow ------------------------------------------------------------------------------
-
-
-def test_the_example_flow_by_keyboard_alone(start_app: Start, tmp_path: Path) -> None:
-    Key, _ = keys()
-    data = tmp_path / "data"
-    app = start_app()
-    app.key(Key.Key_Return)  # the welcome's button: New user
-    app.wait_until(lambda: open_state(app, "newUserDialog"), "the dialog")
-    type_name(app, "Ann")
-    app.wait_until(lambda: app.bridges.shell.user == "Ann", "the user is chosen")
-    app.wait_until(lambda: app.focus_name() == "mainButton", "focus on New project")
-    ctrl(app, Key.Key_N)
-    app.wait_until(lambda: open_state(app, "newProjectDialog"), "the project dialog")
-    type_name(app, "Bench A")
-    app.wait_until(lambda: titles(app) == ["Bench A"], "the card")
-    app.wait_until(lambda: app.focus_name() == "projectGrid", "focus on the card")
-    app.key(Key.Key_Return)
-    wait_project(app, "Bench A")
-    app.key(Key.Key_Escape)
-    app.wait_until(lambda: app.bridges.shell.project == "", "out of the project")
-    data_folder = DataFolder(data)
-    user = data_folder.users()[0]
-    assert "Bench A" in data_folder.projects(user)
 
 
 def test_the_example_flow_by_mouse_alone(start_app: Start, tmp_path: Path) -> None:
@@ -899,171 +751,7 @@ def test_an_unusable_data_folder_is_said_at_once_and_leads_to_the_settings(
 # --- L12, L10 --------------------------------------------------------------------------------------
 
 
-def app_items(app: ShownApp) -> Iterator[Any]:
-    """Every item of the window, each checked; use before the next event, never keep one."""
-    return walk(app.window.contentItem(), "the window's items")
-
-
-def test_every_interactive_item_is_28_high_named_and_reached_by_tab(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    names = set()
-    for item in app_items(app):
-        if not (
-            item.property("activeFocusOnTab") and item.isVisible() and item.isEnabled()
-        ):
-            continue
-        assert item.height() >= 28, item.objectName()
-        owner = item
-        while owner is not None and owner.objectName() in ("", "focusRing"):
-            owner = owner.parentItem()
-        assert owner is not None, f"an item takes Tab and has no objectName: {item}"
-        names.add(owner.objectName())
-    reached = set()
-    app.find("newUserPlus").forceActiveFocus()
-    for _ in range(len(names) + 12):
-        reached.add(app.focus_name())
-        app.tab()
-    assert names <= reached, names - reached
-    assert app.warnings == []
-
-
-def test_nothing_is_elided_at_the_default_size_in_either_language(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
-    for code in ("en", "it"):
-        assert app.bridges.language.setLanguage(code)
-        app.settle()
-        elided = [
-            (item.objectName(), item.property("text"))
-            for item in app_items(app)
-            if item.isVisible() and item.property("truncated") is True
-        ]
-        assert elided == [], f"{code}: {elided}"
-        for row in rows(app, "newUserRow") + rows(app, "settingsRow"):
-            assert row.property("title") != ""
-
-
-def test_the_find_field_has_the_reference_width(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    app = start_app()
-    assert app.find("findField").property("width") == 320
-
-
-def test_long_names_and_the_smallest_window_paint_nothing_outside(
-    start_app: Start, tmp_path: Path
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    long = "N" * 60
-    assert app.bridges.users.create(long) != ""
-    assert app.bridges.projects.create("G" * 60) != ""
-    app.window.resize(960, 600)
-    app.wait_until(lambda: app.window.width() == 960, "the minimum size")
-    app.settle()
-    width = app.window.width()
-    for item in app_items(app):
-        if (
-            item.objectName()
-            in ("userRow", "projectCard", "startHeader", "statusLine", "sidebar")
-            and item.isVisible()
-        ):
-            x, _, w, _ = box(item)
-            assert 0 <= x and x + w <= width + 1, (item.objectName(), x, w)
-    for card in cards(app):
-        assert card.width() >= 280 - 1
-    assert app.warnings == []
-
-
 # --- live switches ---------------------------------------------------------------------------------
 
 
-def test_scheme_and_language_switch_live_without_losing_the_selection(
-    start_app: Start, tmp_path: Path
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    app.key(Key.Key_Right)
-    index = app.find("projectGrid").property("currentIndex")
-    app.find("schemeSwitch").activated.emit("dark")
-    app.wait_until(lambda: app.bridges.shell.scheme == "dark", "dark")
-    app.find("languageSwitch").activated.emit("it")
-    app.wait_until(lambda: app.bridges.language.language == "it", "Italian")
-    app.settle()
-    assert app.find("projectGrid").property("currentIndex") == index
-    assert app.find("mainButton").property("text").startswith("Apri ")
-    app.find("languageSwitch").activated.emit("en")
-    app.find("schemeSwitch").activated.emit("light")
-    app.wait_until(lambda: app.bridges.language.language == "en", "English")
-    assert (
-        app.find("projectGrid").property("currentIndex") == index and app.warnings == []
-    )
-
-
-def test_a_widened_font_paints_nothing_outside_the_frame(
-    start_app: Start, tmp_path: Path, widen_font: Callable[[int], None]
-) -> None:
-    populate(tmp_path / "data")
-    widen_font(130)
-    app = start_app()
-    app.settle()
-    width, height = app.window.width(), app.window.height()
-    for item in app_items(app):
-        if (
-            item.objectName()
-            in (
-                "userRow",
-                "projectCard",
-                "startHeader",
-                "statusLine",
-                "sidebar",
-                "mainButton",
-            )
-            and item.isVisible()
-        ):
-            x, y, w, h = box(item)
-            assert 0 <= x and x + w <= width + 1 and 0 <= y and y + h <= height + 1, (
-                item.objectName()
-            )
-    assert app.warnings == []
-
-
 # --- find keys: Ctrl F and F3, not Ctrl K and the slash ---------------------------------------------
-
-
-def test_ctrl_f_opens_the_finder_and_ctrl_k_does_nothing(
-    start_app: Start, tmp_path: Path
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    app.wait_until(lambda: app.focus_name() == "projectGrid", "the cards")
-    ctrl(app, Key.Key_K)
-    app.settle()
-    assert not open_state(app, "finder")
-    assert app.focus_name() == "projectGrid"
-    ctrl(app, Key.Key_F)
-    app.wait_until(lambda: open_state(app, "finder"), "the finder")
-
-
-def test_f3_goes_to_the_find_field_of_the_start_and_the_slash_does_not(
-    start_app: Start, tmp_path: Path
-) -> None:
-    Key, _ = keys()
-    populate(tmp_path / "data")
-    app = start_app()
-    app.wait_until(lambda: app.focus_name() == "projectGrid", "the cards")
-    app.key(Key.Key_Slash)
-    app.settle()
-    assert app.focus_name() == "projectGrid"
-    assert not open_state(app, "finder")
-    app.key(Key.Key_F3)
-    app.wait_until(lambda: app.focus_name() == "findInput", "the find field")

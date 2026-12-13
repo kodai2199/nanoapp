@@ -922,3 +922,25 @@ def test_show_export_and_runs_errors_are_one_plain_line_and_exit_1(
     assert err.startswith("error: ") and words in err
     assert len(err.splitlines()) == 1
     assert "Traceback" not in err
+
+
+def test_run_with_data_and_a_role_without_limits_needs_the_flag(env, tmp_path):
+    cfg = write_files(tmp_path, limits={})
+    code, out, err = cli_run(env, "run", SWEEP, *composed_args(tmp_path, cfg))
+    assert code == 1 and "limits" in err and err.startswith("error: ")
+    code, out, err = cli_run(
+        env, "run", SWEEP, *composed_args(tmp_path, cfg), "--accept-no-limits"
+    )
+    assert code == 0, err
+
+
+def test_run_with_data_refuses_a_value_beyond_the_limit_the_project_saved(
+    env, tmp_path
+):
+    cfg = write_files(tmp_path)
+    code, out, err = cli_run(
+        env, "run", SWEEP, *composed_args(tmp_path, cfg), "--set", "stop=20"
+    )
+    assert code != 0
+    assert "max_voltage" in err
+    assert max([abs(v) for _, v in filemeter.voltages(tmp_path / "m")] or [0]) <= 10

@@ -265,3 +265,33 @@ def test_abandon_calls_the_ending_listeners_and_a_queue_on_holds_not_safe(
 
 
 # notes and once-per-run logs -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("where", ["init", "connect"])
+def test_abandon_during_the_start_stops_it_before_anything_begins(
+    control, monkeypatch, where
+):
+    b = control()
+    hang = Hang()
+    hang_start(monkeypatch, where, hang)
+    out = []
+    thread = start_in_thread(b, endless(), out)
+    assert hang.inside.wait(WAIT)
+    answers = []
+    abandoner = threading.Thread(target=lambda: answers.append(b.rc.abandon("stuck")))
+    abandoner.start()
+    if where == "init":
+        until(lambda: b.rc._actor.snapshot().slot.stop_early, "the Stop to be asked")
+    else:
+        until(lambda: b.rc._go.runner._stop_early, "the runner to remember the Stop")
+    hang.release.set()
+    thread.join(WAIT)
+    abandoner.join(WAIT)
+    assert len(out) == 1 and out[0][0] == "error"
+    assert isinstance(out[0][1], StoppedBeforeStart)
+    assert answers == [True]
+    assert b.spy.given == [None]
+    assert not b.rig.view().lent
+    assert support.filemeter.voltages(b.tmp_path / "m") == []  # nothing ran
+    assert holds_balance(b)
+    assert len(b.closed) == 1

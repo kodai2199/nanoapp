@@ -432,3 +432,46 @@ def test_no_plugin_code_is_loaded_into_the_app(tmp_path):
     assert done.returncode == 0, done.stderr[-2000:]
     answer = json.loads(done.stdout.strip().splitlines()[-1])
     assert answer == {"state": "done", "modules": [], "paths": []}
+
+
+def test_each_run_obeys_its_own_limits(make, tmp_path):
+    data = bench_data(tmp_path, limits={"a": {"max_step": 0.5}, "b": {"max_step": 0.1}})
+    rig = make(data)
+    directory = tmp_path / "m"
+    for drain_v in (0.4, 0.2):
+        result = rig.run(exp("sweep"), {"drain_v": drain_v, "stop": 1})
+        assert result.state is RunState.DONE
+    by_channel = {"a": [], "b": []}
+    last = {"a": 0.0, "b": 0.0}
+    for channel, volts in filemeter.voltages(directory):
+        by_channel[channel].append(abs(volts - last[channel]))
+        last[channel] = volts
+    assert max(by_channel["a"]) <= 0.5 + 1e-9
+    assert 0.25 < max(by_channel["a"])
+    assert max(by_channel["b"]) <= 0.1 + 1e-9
+
+
+def test_stop_during_a_slow_run(make, tmp_path):
+    rig = slow_rig(make, tmp_path)
+    rig.runner.start(exp("sweep"), {"stop": 20, "step": 1})
+    rig.wait_for(lambda events: rig.count_points() >= 1)
+    assert rig.runner.stop() is True
+    result = rig.finish()
+    directory = tmp_path / "m"
+    assert result.state is RunState.STOPPED and result.safe
+    assert filemeter.last(directory) == {"a": 0.0, "b": 0.0}
+    assert steps_within(filemeter.voltages(directory), SLOW["max_step"])
+    assert 1 <= len(rig.points()) < 21
+    assert rig.runner.stop() is False  # nothing is running now
+
+
+def test_stop_while_paused(make, tmp_path):
+    rig = slow_rig(make, tmp_path)
+    rig.runner.start(exp("sweep"), PAUSE_PARAMS)
+    rig.wait_for(lambda events: rig.count_points() >= 1)
+    rig.runner.pause()
+    rig.wait_event("paused", paused=True)
+    assert rig.runner.stop() is True
+    result = rig.finish()
+    assert result.state is RunState.STOPPED and result.safe
+    assert filemeter.last(tmp_path / "m") == {"a": 0.0, "b": 0.0}

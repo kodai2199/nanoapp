@@ -446,3 +446,13 @@ def test_an_instrument_lost_while_made_safe_is_kept_for_the_verdict():
 def test_an_instrument_lost_with_no_run_going_is_ignored():
     machine = in_phase(Phase.IDLE)
     assert apply(machine, rs.InstrumentLost("r1", "gone")) == (machine, [])
+
+
+def test_stop_with_the_worker_up_but_start_not_returned_arms_the_grace_once():
+    """Phase "worker_up": the process exists, `start` has not returned."""
+    machine, _ = apply(in_phase(Phase.STARTING), rs.WorkerSpawned("r1"))
+    machine, effects = stop(machine)
+    assert [e for e in effects if isinstance(e, rs.ArmGrace)] == [rs.ArmGrace("r1")]
+    machine, effects = apply(machine, rs.WorkerUp("r1", TICKET))
+    assert not [e for e in effects if isinstance(e, rs.ArmGrace)]
+    assert machine.slot.phase is Phase.STOPPING

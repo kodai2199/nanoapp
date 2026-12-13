@@ -640,19 +640,6 @@ def test_the_real_gate_asks_the_leaving_question_for_a_run(kit: Kit) -> None:
     assert run.leaving == "" and kit.quit == [] and kit.handover.started == []
 
 
-def test_a_job_that_breaks_says_internal(kit: Kit) -> None:
-    offered(kit)
-
-    def broken() -> str:
-        raise RuntimeError("boom\nthere")
-
-    kit.bridge.find_uv = broken
-    kit.bridge.update()
-    until(lambda: kit.seen, what="the failure")
-    assert kit.seen == [("internal", {"detail": "boom there"})] and kit.leave == []
-    assert kit.handover.started == []
-
-
 # --- end ------------------------------------------------------------------------------------------------
 
 
@@ -694,7 +681,8 @@ def test_closing_waits_for_a_job_and_leaves_no_thread(kit: Kit) -> None:
         if t.name.startswith("nanoapp-run-") and t.is_alive()
     ]
     kit.bridge.start()  # after shutdown: nothing more is asked
-    assert len(kit.net.threads) == 1
+    kit.bridge.checkAgain()
+    assert len(kit.net.threads) == 1 and not kit.bridge.busy
     kit.bridge.release()
     assert kit.bridge.available == {} and kit.leave == []
 

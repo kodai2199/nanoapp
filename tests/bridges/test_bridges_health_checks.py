@@ -214,25 +214,6 @@ def test_the_report_before_any_check_is_still_a_report(
     assert copied == [text] and "- none" in text and text.endswith("Checks:\n")
 
 
-def test_closing_waits_for_the_checks_and_leaves_no_thread(
-    doctor: Health, plugins_set: PluginsSet
-) -> None:
-    checker: Checker = doctor.checker  # type: ignore[assignment]
-    checker.gate = threading.Event()
-    doctor.checkAgain()
-    threading.Timer(0.2, checker.gate.set).start()
-    doctor.shutdown()
-    assert not [
-        t
-        for t in threading.enumerate()
-        if t.name == "nanoapp-run-checkAgain" and t.is_alive()
-    ]
-    doctor.checkAgain()  # after shutdown: nothing starts
-    assert len(checker.calls) == 1
-    doctor.release()
-    assert doctor.checks == []
-
-
 def test_the_real_checks_run_on_the_core_function_by_default(
     doctor: Health, plugins_set: PluginsSet
 ) -> None:

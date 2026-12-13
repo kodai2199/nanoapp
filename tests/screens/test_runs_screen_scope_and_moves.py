@@ -182,9 +182,6 @@ def going_run(runs_screen: Make) -> tuple[RunsScreen, int]:
     return screen, [row["outcome"] for row in screen.rows()].index("running")
 
 
-# --- scope -----------------------------------------------------------------------------------
-
-
 def test_the_scope_switch_and_key_a_change_the_list_and_a_field_keeps_its_letter(
     runs_screen: Make,
 ) -> None:
@@ -259,9 +256,6 @@ def test_the_columns_of_all_projects_fit_at_the_three_widths_in_both_languages(
             )
 
 
-# --- selection -------------------------------------------------------------------------------
-
-
 def test_clicks_select_one_add_or_take_away_and_extend_and_the_header_counts(
     runs_screen: Make,
 ) -> None:
@@ -326,9 +320,6 @@ def test_the_keys_extend_select_all_and_esc_clears_before_it_goes_back(
     assert selected(screen) == [] and screen.runs.filter == "S"
     screen.key(Qt.Key.Key_Escape)
     screen.wait(lambda: screen.runs.filter == "", "the filter cleared")
-
-
-# --- menu ------------------------------------------------------------------------------------
 
 
 def test_the_menu_acts_on_the_selection_edit_and_open_are_off_with_several_and_trash_takes_all(
@@ -397,9 +388,6 @@ def test_a_run_that_is_going_has_edit_move_and_trash_off_with_the_reason(
     # an off entry does nothing: Enter on it is never reached by the keys
     screen.key(Qt.Key.Key_Escape)
     screen.wait(lambda: not screen.handle("rowMenu").property("visible"), "closed")
-
-
-# --- edit details ----------------------------------------------------------------------------
 
 
 def test_f2_opens_the_sheet_with_every_field_and_enter_saves_and_renames_the_folder(
@@ -515,9 +503,6 @@ def test_the_opened_runs_page_has_the_edit_button_and_f2(runs_screen: Make) -> N
     assert screen.is_opened()
 
 
-# --- move ------------------------------------------------------------------------------------
-
-
 def test_the_move_sheet_offers_the_other_projects_and_the_keys_choose_and_move(
     runs_screen: Make,
 ) -> None:
@@ -595,9 +580,6 @@ def test_with_no_other_project_the_sheet_goes_straight_to_the_new_name(
     screen.wait(lambda: screen.focus_name() == "moveNewNameInput", "the name field")
     screen.key(Qt.Key.Key_Escape)
     sheet_gone(screen, "moveRunsSheet")
-
-
-# --- the opened run's page -------------------------------------------------------------------
 
 
 def test_a_run_of_another_project_names_its_project_and_waits_for_its_experiment(

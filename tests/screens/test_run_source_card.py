@@ -96,9 +96,6 @@ def opened(screen: RunsScreen, folder: str) -> RunsScreen:
     return screen
 
 
-# --- a run keeps its instruments card ------------------------------------------------------------
-
-
 def test_a_run_shows_its_instruments_and_no_input_runs(
     runs_screen: Make, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -114,9 +111,6 @@ def test_a_run_shows_its_instruments_and_no_input_runs(
         screen.runs.opened["kind"] == "experiment"
         and screen.runs.opened["inputs"] == []
     )
-
-
-# --- an analysis lists the runs it read ----------------------------------------------------------
 
 
 def written(project: Path) -> None:
@@ -184,9 +178,6 @@ def test_a_trashed_and_a_lost_input_are_shown_muted_and_do_not_open(
     assert texts(screen, "inputState") == ["In the trash", "Not found"]
 
 
-# --- the analyses of a run -----------------------------------------------------------------------
-
-
 def test_the_analyses_of_a_run_are_listed_newest_first_a_few_and_a_count(
     runs_screen: Make, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -208,12 +199,6 @@ def test_the_analyses_of_a_run_are_listed_newest_first_a_few_and_a_count(
     screen.wait(lambda: screen.present("view.analysesCard"), "the analyses")
     assert texts(screen, "analysisOpen") == [f"Mean {n}" for n in (6, 5, 4, 3, 2)]
     assert texts(screen, "analysesMore") == ["and 2 more"]
-
-
-# --- an analysis that really ran -----------------------------------------------------------------
-
-
-# --- the bridge ----------------------------------------------------------------------------------
 
 
 def test_open_linked_opens_a_run_of_another_project_and_refuses_a_stranger(

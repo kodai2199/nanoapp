@@ -100,9 +100,6 @@ def lines(shown: Any) -> list[Any]:
     return shown.find("plot").property("lines").toVariant()
 
 
-# --- several curves ---------------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("scheme", SCHEMES)
 def test_two_y_columns_are_two_curves_with_a_legend(
     show_window: Any, scheme: str
@@ -141,9 +138,6 @@ def test_a_family_is_a_curve_for_each_value_in_arrival_order(
     assert len(colours) == 3
     assert shown.find("plot").property("count") == 15
     assert shown.warnings == []
-
-
-# --- the legend hides and shows curves --------------------------------------------------------------
 
 
 def hidden(bundle: CurvesFeed) -> list[bool]:
@@ -248,9 +242,6 @@ def test_the_pointer_reads_the_nearest_point_of_the_nearest_curve(
     assert shown.warnings == []
 
 
-# --- the axes ---------------------------------------------------------------------------------------
-
-
 def test_a_log_x_axis_is_drawn_in_decades_and_shift_l_turns_it_off(
     show_window: Any,
 ) -> None:
@@ -303,12 +294,6 @@ def test_l_turns_every_curve_log_and_a_curve_that_arrives_after_follows(
     shown.key(Qt.Key.Key_L)
     assert [e["feed"].logY for e in bundle.series()] == [False, False, False]
     assert shown.warnings == []
-
-
-# --- a curve that arrives ---------------------------------------------------------------------------
-
-
-# --- the run's plot card ----------------------------------------------------------------------------
 
 
 def legend_words(page: Any) -> list[str]:

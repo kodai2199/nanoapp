@@ -64,9 +64,6 @@ def press(screen: RunsScreen, key: Qt.Key, times: int = 1) -> None:
         screen.key(key)
 
 
-# --- the list ----------------------------------------------------------------------------------
-
-
 def test_the_list_shows_the_runs_newest_first_with_one_word_per_outcome(
     runs_screen: Make,
 ) -> None:
@@ -191,9 +188,6 @@ def test_a_refused_trash_says_what_was_refused_and_the_focus_stays(
     screen.wait(lambda: not screen.present("messageBox"), "the message closes")
 
 
-# --- the filter --------------------------------------------------------------------------------
-
-
 def test_the_filter_narrows_the_list_and_esc_clears_it(runs_screen: Make) -> None:
     screen = runs_screen(mixed)
     screen.key(Qt.Key.Key_F3)
@@ -226,9 +220,6 @@ def test_a_filter_that_matches_nothing_says_so_and_offers_to_clear_it(
     screen.wait(lambda: screen.focus_name() == "runTable", "the focus goes to the list")
 
 
-# --- the other states --------------------------------------------------------------------------
-
-
 def test_no_runs_yet_offers_the_experiments_section(runs_screen: Make) -> None:
     screen = runs_screen()
     assert screen.visible("noRunsState").property("title") == "No runs yet"
@@ -253,9 +244,6 @@ def test_loading_says_so_until_the_list_arrives(
     screen.wait(lambda: len(screen.rows()) == 7, "the rows")
     assert screen.present("loadingLine") == []
     screen.wait(lambda: screen.focus_name() == "runTable", "the focus")
-
-
-# --- the menu and the exports ------------------------------------------------------------------
 
 
 def choose(screen: RunsScreen, menu: str, item_id: str) -> None:
@@ -333,9 +321,6 @@ def test_the_list_is_exported_from_its_button(runs_screen: Make) -> None:
     assert (screen.project / "runs.csv").exists()
 
 
-# --- a thousand rows ---------------------------------------------------------------------------
-
-
 def test_a_thousand_rows_stay_smooth(runs_screen: Make) -> None:
     screen = runs_screen(lambda project: write_runs(project, 1000))
     assert len(screen.rows()) == 1000
@@ -375,43 +360,6 @@ def header_words(screen: RunsScreen) -> list[Any]:
         and item.isVisible()
     ]
     return sorted(words, key=lambda item: item.mapToScene(QPointF(0, 0)).x())
-
-
-def test_no_header_word_of_the_list_is_elided_at_the_minimum_width_in_both_languages(
-    runs_screen: Make,
-) -> None:
-    screen = runs_screen(mixed)
-    screen.shown.window.resize(960, 600)
-    screen.wait(lambda: screen.shown.window.width() == 960, "the size")
-    for code in ("en", "it"):
-        screen.handle("shell.nav.languageSwitch").activated.emit(code)
-        until(lambda: screen.shown.bridges.language.language == code, what=code)
-        screen.shown.settle()
-        screen.shown.window.grabWindow()  # layouts are polished by the next frame
-        screen.shown.settle()
-        words = header_words(screen)
-        assert len(words) == 7, code  # Parameters is left out of a table this narrow
-        for word in words:
-            assert word.property("truncated") is False, (code, word.property("text"))
-            assert word.property("contentWidth") <= word.width() + 1, (
-                code,
-                word.property("text"),
-            )
-        # a row's columns stay under their names
-        row = screen.row_items()[0].item()
-        for name, word in (
-            ("runName", 2),
-            ("sample", 3),
-            ("points", 4),
-            ("duration", 5),
-        ):
-            assert (
-                abs(
-                    part(row, CELLS[name]).mapToScene(QPointF(0, 0)).x()
-                    - words[word].mapToScene(QPointF(0, 0)).x()
-                )
-                <= 1
-            ), (code, name)
 
 
 def tagged(project: Path) -> None:

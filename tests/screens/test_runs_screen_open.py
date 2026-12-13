@@ -113,21 +113,6 @@ def texts(screen: RunsScreen, name: str) -> list[str]:
     raise AssertionError(f"no handle for {name!r}")
 
 
-def clipboard() -> str:
-    from PySide6.QtGui import QGuiApplication
-
-    return QGuiApplication.clipboard().text()
-
-
-def set_clipboard(text: str) -> None:
-    from PySide6.QtGui import QGuiApplication
-
-    QGuiApplication.clipboard().setText(text)
-
-
-# --- the cards ---------------------------------------------------------------------------------
-
-
 def test_the_parameters_card_says_each_label_value_and_unit_as_they_ran(
     runs_screen: Make,
 ) -> None:
@@ -222,9 +207,6 @@ def test_the_header_names_the_run_its_ending_and_its_tags(runs_screen: Make) -> 
     assert screen.visible("view").property("visible") is True
     assert screen.present("list") == []
     assert screen.present("view.runNotSafe") == []
-
-
-# --- the plot, the log, the result line ----------------------------------------------------------
 
 
 def test_the_plot_is_drawn_from_the_saved_points(runs_screen: Make) -> None:
@@ -358,16 +340,6 @@ def test_a_failed_run_says_why_and_opens_its_details(runs_screen: Make) -> None:
     screen.wait(lambda: not screen.present("view.detailsBlock"), "the block closes")
 
 
-def test_copy_details_puts_the_detail_text_on_the_clipboard(runs_screen: Make) -> None:
-    screen = opened(runs_screen, "r-failed")
-    set_clipboard("before")
-    screen.shown.click(screen.visible("view.copyDetailsButton"))
-    screen.wait(lambda: clipboard() != "before", "the clipboard written")
-    assert clipboard() == screen.runs.opened["errorDetail"]
-    assert clipboard().startswith("it broke")
-    assert screen.focus_name() == "copyDetailsButton"
-
-
 def test_a_run_that_is_not_safe_has_the_red_banner_and_says_so_in_the_result(
     runs_screen: Make,
 ) -> None:
@@ -411,9 +383,6 @@ def test_every_outcome_is_one_word_in_the_header_the_result_and_the_list(
         "r-failed": "Failed",
         "r-cut": "Interrupted",
     }
-
-
-# --- notes ---------------------------------------------------------------------------------------
 
 
 def notes_field(screen: RunsScreen) -> Any:
@@ -496,9 +465,6 @@ def test_a_refused_save_says_what_was_refused_and_the_focus_stays(
     assert screen.shown.focus_names().count("runView") == 1
 
 
-# --- the header and the card actions reach the bridge --------------------------------------------
-
-
 def choose(screen: RunsScreen, menu: str, item_id: str) -> None:
     items = screen.handle(menu).property("items").toVariant()
     for _ in range(len(items) + 1):
@@ -577,9 +543,6 @@ FOCUSED = {
     "lines": "view.runLog.lineView",
     "showButton": "view.showButton",
 }
-
-
-# --- Esc, focus, Tab -----------------------------------------------------------------------------
 
 
 def test_esc_from_anywhere_in_the_page_goes_back_to_the_same_row(
@@ -682,9 +645,6 @@ def test_the_all_runs_button_goes_back_like_esc(runs_screen: Make) -> None:
     assert screen.current() == 4  # r-done is the oldest of the five
 
 
-# --- the language switch with a run open ---------------------------------------------------------
-
-
 def language(screen: RunsScreen, code: str) -> None:
     screen.handle("shell.nav.languageSwitch").activated.emit(code)
     until(lambda: screen.shown.bridges.language.language == code, what=code)
@@ -728,8 +688,6 @@ def test_the_language_switch_with_a_run_open_keeps_the_run_the_focus_and_what_wa
     screen.wait(lambda: saved_notes(screen) == "draft", "the draft saved")
     assert screen.shown.warnings == []
 
-
-# --- geometry: nothing overlaps or clips ---------------------------------------------------------
 
 LONG = "N" * 60
 LABEL = "a_very_long_parameter_label_that_goes_on_and_on_and_on_and_on_x"

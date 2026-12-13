@@ -124,9 +124,6 @@ def test_the_axes_are_the_whole_curves_not_a_part() -> None:
     assert bundle.feed.xTitle == "Vg (V)"
 
 
-# --- drawn ------------------------------------------------------------------------------------------
-
-
 def test_the_plot_draws_backward_parts_dashed_and_later_cycles_lighter(
     show_window: Any,
 ) -> None:
@@ -169,9 +166,6 @@ def test_hiding_a_curve_hides_all_its_parts(show_window: Any) -> None:
     assert [
         (s["colour"], s["feed"]._series.property("visible")) for s in bundle.series()
     ] == [(0, False), (1, True), (0, False), (1, True)]
-
-
-# --- a stored run, and the prefix of each axis ---------------------------------------------------------
 
 
 def test_a_stored_run_is_drawn_there_and_back(rig: Callable[..., Rig]) -> None:  # noqa: F811

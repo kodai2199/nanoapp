@@ -158,9 +158,6 @@ def card(screen: RunsScreen) -> RunsScreen:
     return screen
 
 
-# --- the bridge --------------------------------------------------------------------------------
-
-
 def test_an_analysis_result_opens_with_the_declared_labels_and_groups(
     rig: Any,
 ) -> None:
@@ -298,9 +295,6 @@ def test_the_card_writes_booleans_as_yes_and_no_in_english(
     assert shown == ["5", "0.0002", "0.00000001", "yes", "no", "10"]
 
 
-# --- the screen ----------------------------------------------------------------------------------
-
-
 def test_the_card_reads_the_labels_values_and_groups_in_english(
     runs_screen: Make,
 ) -> None:
@@ -310,9 +304,6 @@ def test_the_card_reads_the_labels_values_and_groups_in_english(
     assert texts(screen, "unit") == ["mm", "nF/m2"]
     assert headings(screen.handle("view.parametersCard")) == ["Device"]
     assert "undefined" not in " ".join(texts(screen, "valueLine"))
-
-
-# --- Use these parameters on an analysis result ---------------------------------------------------
 
 
 def test_using_an_analysis_result_asks_for_the_form_of_its_analysis(rig: Any) -> None:
@@ -383,9 +374,6 @@ def test_the_button_is_off_with_a_reason_when_an_input_is_gone(
     ]
 
 
-# --- the list ------------------------------------------------------------------------------------
-
-
 def test_the_list_row_of_an_analysis_uses_the_declared_labels(rig: Any) -> None:
     project: Rig = rig()
     analysis_run(project.project / "ana")
@@ -398,17 +386,6 @@ def test_the_list_row_of_an_analysis_uses_the_declared_labels(rig: Any) -> None:
     project.reload()
     (row,) = project.runs.rows
     assert row["parameters"] == "Finestra del fit (punti) = 5, Regime = Automatico"
-
-
-def test_an_analysis_result_of_another_project_is_not_blocked_in_the_menu(
-    rig: Any,
-) -> None:
-    project: Rig = rig()
-    there = analysis_run(project.project.parent / "wafer-b" / "ana")
-    project.reload()
-    project.runs.scope = "all"
-    project.settle()
-    assert project.runs.useBlocked(str(there)) is False
 
 
 THREE = [

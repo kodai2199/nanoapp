@@ -33,9 +33,6 @@ pytest_plugins = (
 )
 
 
-# the world and what the walk does to it ------------------------------------------------------
-
-
 def world(project: Path) -> None:
     for k in range(2):
         make_record_run(
@@ -126,9 +123,6 @@ def sheet_said(screen: RunsScreen) -> str:
     return str(sheet.property("error"))
 
 
-# the sheet ------------------------------------------------------------------------------------
-
-
 def test_the_sheet_says_why_a_run_cannot_be_analysed_and_rewords_it(
     runs_screen: Make, real: Path
 ) -> None:
@@ -141,9 +135,6 @@ def test_the_sheet_says_why_a_run_cannot_be_analysed_and_rewords_it(
     )
     language(screen, "it")
     screen.wait(lambda: "in registrazione" in sheet_said(screen), "the Italian words")
-
-
-# the form -------------------------------------------------------------------------------------
 
 
 def test_a_language_switch_keeps_the_cause_the_form_said(
@@ -175,9 +166,6 @@ def test_a_language_switch_keeps_the_cause_the_form_said(
     )
 
 
-# the Use notice -------------------------------------------------------------------------------
-
-
 def test_the_notice_after_use_is_reworded_when_the_language_changes(
     runs_screen: Make, real: Path
 ) -> None:
@@ -206,9 +194,6 @@ def test_the_notice_after_use_is_reworded_when_the_language_changes(
         lambda: str(note.property("text")).startswith("Non esiste nessun plugin"),
         "the notice in Italian",
     )
-
-
-# a failed analysis ----------------------------------------------------------------------------
 
 
 def failed(project: Path, error: str, source: str) -> None:

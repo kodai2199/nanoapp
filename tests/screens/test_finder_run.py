@@ -66,9 +66,6 @@ def queue_calls(screen: ExperimentsScreen, name: str) -> list[tuple[Any, ...]]:
     return [c for c in screen.seams.queues[-1].calls if c[0] == name]
 
 
-# --- which commands exist, in each state ------------------------------------------------------
-
-
 def test_with_no_experiment_open_it_offers_to_start_and_open_each_one(
     experiments_screen: Make,
 ) -> None:
@@ -102,10 +99,18 @@ EXPORTS = {"Export as CSV", "Export as Feather", "Export as PNG"}
 @pytest.mark.parametrize(
     ("state", "offered", "withheld"),
     [
-        ("form", {"Start", "Add to queue"}, {"Stop the run", "Pause", "Run the queue"} | EXPORTS),
+        (
+            "form",
+            {"Start", "Add to queue"},
+            {"Stop the run", "Pause", "Run the queue"} | EXPORTS,
+        ),
         ("running", {"Stop the run", "Pause", "Add to queue"}, {"Start", "Resume"}),
         ("paused", {"Stop the run", "Resume"}, {"Pause", "Start"}),
-        ("done", {"Start"} | EXPORTS, {"Stop the run", "Pause", "Resume", "Run the queue"}),
+        (
+            "done",
+            {"Start"} | EXPORTS,
+            {"Stop the run", "Pause", "Resume", "Run the queue"},
+        ),
         ("queue-idle", {"Run the queue"}, {"Stop the run"}),
         ("queue", {"Stop the run"}, {"Run the queue", "Start"}),
     ],
@@ -143,9 +148,6 @@ def test_a_project_not_open_has_none_of_them(experiments_screen: Make) -> None:
     screen.shown.bridges.bench.leave()
     until(lambda: screen.shown.bridges.shell.project == "", what="the projects")
     until(lambda: commands(screen) == [], what="no run commands")
-
-
-# --- each one reaches its bridge slot ---------------------------------------------------------
 
 
 def test_start_opens_the_page_and_starts_with_the_forms_present_values(
@@ -233,9 +235,6 @@ def test_export_reaches_the_bridge(
     until(lambda: written == [kind.lower()], what="the export")
 
 
-# a run opened in the Runs section -----------------------------------------------------
-
-
 def _one_run(project: Path) -> None:
     make_record_run(project / "r-done", started=stamp(0), name="S12", points=5)
 
@@ -264,9 +263,6 @@ def test_a_run_opened_in_runs_offers_its_exports_and_the_list_does_not(
     choose(screen, "Export as Feather")
     until(lambda: written == ["feather"], what="the opened run exported")
     assert "Stop the run" not in commands(screen)
-
-
-# the status line's hints follow the page ---------------------------------------------
 
 
 def hints(screen: ExperimentsScreen) -> list[str]:

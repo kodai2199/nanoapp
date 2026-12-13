@@ -35,7 +35,7 @@ Module {
         Property { name: "dataFolder"; type: "QString"; notify: "dataFolderChanged"; index: 11; isReadonly: true }
         Property { name: "guideFile"; type: "QString"; index: 12; isReadonly: true; isConstant: true }
         Property { name: "version"; type: "QString"; index: 13; isReadonly: true; isConstant: true }
-        Property { name: "settingsProblem"; type: "QString"; index: 14; isReadonly: true; isConstant: true }
+        Property { name: "settingsProblem"; type: "QString"; notify: "settingsProblemChanged"; index: 14; isReadonly: true }
         Signal { name: "userChanged" }
         Signal { name: "userNameChanged" }
         Signal { name: "projectChanged" }
@@ -47,6 +47,7 @@ Module {
         Signal { name: "fontChanged" }
         Signal { name: "fontFamilyChanged" }
         Signal { name: "dataFolderChanged" }
+        Signal { name: "settingsProblemChanged" }
         Signal {
             name: "userChosen"
             Parameter { name: "arg1"; type: "QString" }
@@ -200,15 +201,21 @@ Module {
         Signal { name: "introSeenChanged" }
         Signal { name: "exportCsvChanged" }
         Signal { name: "exportPngChanged" }
+        Signal {
+            name: "changed"
+            Parameter { name: "arg1"; type: "QString" }
+            Parameter { name: "arg2"; type: "QString" }
+        }
+        Method {
+            name: "set"
+            Parameter { name: "scope"; type: "QString" }
+            Parameter { name: "name"; type: "QString" }
+            Parameter { name: "value"; type: "QVariant" }
+        }
         Method {
             name: "setShowSimulated"
             Parameter { name: "value"; type: "bool" }
         }
-        Method {
-            name: "setQueueNotifications"
-            Parameter { name: "value"; type: "bool" }
-        }
-        Method { name: "markIntroSeen" }
         Method { name: "refreshProblem" }
         Method {
             name: "setDataFolder"

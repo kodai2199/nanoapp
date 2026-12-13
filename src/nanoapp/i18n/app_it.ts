@@ -3059,10 +3059,6 @@
         <translation>Un nome non può contenere una barra o una barra rovesciata.</translation>
     </message>
     <message>
-        <source>The settings file %1 cannot be read, so the choice was not saved. Repair or remove that file.</source>
-        <translation>Il file delle impostazioni %1 non si può leggere, quindi la scelta non è stata salvata. Riparare o rimuovere quel file.</translation>
-    </message>
-    <message>
         <source>The system reported a problem: %1. Nothing was changed. Try again, or check the folder.</source>
         <translation>Il sistema ha segnalato un problema: %1. Non è stato modificato nulla. Riprovare o controllare la cartella.</translation>
     </message>

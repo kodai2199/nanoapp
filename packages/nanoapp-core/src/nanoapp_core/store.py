@@ -52,7 +52,15 @@ class Store:
     kind: str = "json"  # "json" or "toml"; the format ``read`` parses
 
     def read(self) -> dict | None:
-        """The file's content; None when it is missing or was damaged (then set aside).
+        """The file's content; None when it is missing or damaged (then set aside).
+
+        See ``read_kept`` for what is damaged and what is refused.
+        """
+        return self.read_kept()[0]
+
+    def read_kept(self) -> tuple[dict | None, Path | None]:
+        """``(content, kept)``: the file's content, or None when it is missing or damaged,
+        and where a damaged file was set aside (None when nothing moved).
 
         Damaged is: not UTF-8, not parseable, or not an object. A folder in the file's place
         or a file that cannot be read raises OSError and nothing is moved. A version other
@@ -64,19 +72,17 @@ class Store:
             else:
                 data = read_json(self.path)
         except FileNotFoundError:
-            return None
+            return None, None
         except ValueError:  # UnicodeDecodeError, JSONDecodeError and TOMLDecodeError
-            self.set_aside()
-            return None
+            return None, self.set_aside()
         if not isinstance(data, dict):
-            self.set_aside()
-            return None
+            return None, self.set_aside()
         found = data.get(VERSION_KEY)
         if self.version is not None and (
             found != self.version or isinstance(found, bool)
         ):
             raise StoreRefused(self.path, found, self.version)
-        return data
+        return data, None
 
     def write(self, data: Mapping) -> None:
         """Write ``data`` as JSON, whole or not at all; the version, when set, comes first."""

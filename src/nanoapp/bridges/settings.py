@@ -12,9 +12,9 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 
-from nanoapp_core.settings import save_settings
+from nanoapp_core.settings import write_settings
 from nanoapp.bridges.base import Bridge, action, reason, refusal, refuse
-from nanoapp.bridges.context import AppContext
+from nanoapp.bridges.context import AppContext, no_writer
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import Users
 
@@ -71,6 +71,15 @@ class Settings(Bridge):
     introSeenChanged = Signal()
     exportCsvChanged = Signal()
     exportPngChanged = Signal()
+    # A setting was written: its scope ("app" or "user") and name.
+    changed = Signal(str, str)
+
+    # The properties above that follow a setting, by (scope, name).
+    _FOLLOWERS = {
+        ("app", "simulated"): ("showSimulatedChanged",),
+        ("app", "queue_notifications"): ("queueNotificationsChanged",),
+        ("app", "intro_seen"): ("introSeenChanged",),
+    }
 
     def __init__(
         self,
@@ -84,8 +93,15 @@ class Settings(Bridge):
         self._users = users
         self._problem = folder_problem(context.data_folder.path)
         shell.userChanged.connect(self._exports_moved)
+        self._exports_shown = self._exports()
+        self.changed.connect(self._follow)
+        context.write_setting = self.write
         # Where a refusal the Bench can show goes: (action, code, detail); the Bench sets it.
         self.report: Callable[[str, str, str], None] | None = None
+
+    def release(self) -> None:
+        """Cut the context's hold on this bridge (the app closing)."""
+        self._context.write_setting = no_writer
 
     def _get_data_folder(self) -> str:
         return str(self._context.data_folder.path)
@@ -109,7 +125,7 @@ class Settings(Bridge):
         lambda self: self._context.settings.queue_notifications,
         notify=queueNotificationsChanged,
     )
-    # Whether the opening animation has been shown once; `markIntroSeen` sets it.
+    # Whether the opening animation has been shown once; QML sets it with `set`.
     introSeen = Property(
         bool, lambda self: self._context.settings.intro_seen, notify=introSeenChanged
     )
@@ -127,19 +143,61 @@ class Settings(Bridge):
 
     @action("setExport", str, bool)
     def _set_export(self, kind: str, value: bool) -> None:
-        """Write (or stop writing) `kind` after a run; saved in the user's settings, which is where
+        """Write (or stop writing) `kind` after a run; saved in the user's settings, where
         `RunControl`'s `exports` read it from. Nothing happens without a user."""
         if self._shell.current_user() is None or value == self._get_export(kind):
             return
         kinds = [k for k in self._exports() if k != kind]
         if value:
             kinds.append(kind)
-        self._shell.update_settings(export_after_run=tuple(kinds))
-        getattr(self, f"export{kind.capitalize()}Changed").emit()
+        self.write("user", "export_after_run", tuple(kinds))
+
+    def write(self, scope: str, name: str, value: object) -> None:
+        """The one place a setting is written: ``name`` of ``scope`` ("app" or "user") becomes
+        ``value``. ValueError when it is not a good value of that setting, OSError when it
+        cannot be saved; then nothing changed. The user scope needs a chosen user (without one
+        nothing is written). Tells ``changed`` and the property that follows."""
+        if scope == "app":
+            before = self._context.settings
+            after = before.with_value(name, value)
+            if after == before:
+                return
+            write_settings(self._context.folders.settings, after)
+            self._context.settings = after
+        elif scope == "user":
+            user = self._shell.current_user()
+            if user is None:
+                return
+            after = user.settings.with_value(name, value)
+            if after == user.settings:
+                return
+            self._shell.adopt_user(self._context.data_folder.save_settings(user, after))
+        else:
+            raise ValueError(f"no scope {scope!r}")
+        self.changed.emit(scope, name)
+
+    @action("set", str, str, "QVariant")
+    def set(self, scope: str, name: str, value: object) -> None:
+        """What QML calls to change a setting of ``scope`` ("app" or "user"): see `write`."""
+        self.write(scope, name, value)
+
+    def _follow(self, scope: str, name: str) -> None:
+        if (scope, name) == ("user", "export_after_run"):
+            self._exports_moved()
+            return
+        for signal in self._FOLLOWERS.get((scope, name), ()):
+            getattr(self, signal).emit()
 
     def _exports_moved(self) -> None:
-        self.exportCsvChanged.emit()
-        self.exportPngChanged.emit()
+        """Tell each export switch that changed, and only those."""
+        now = self._exports()
+        for kind, signal in (
+            ("csv", self.exportCsvChanged),
+            ("png", self.exportPngChanged),
+        ):
+            if (kind in now) != (kind in self._exports_shown):
+                signal.emit()
+        self._exports_shown = now
 
     exportCsv = Property(
         bool,
@@ -159,7 +217,7 @@ class Settings(Bridge):
         """Offer simulated instruments (or not); saved in the app settings first.
 
         With a bench open it closes first (see `Shell.gated`) and reopens with the new value.
-        A save that fails changes nothing and is reported as ``refused`` of the Bench.
+        If the save fails nothing changes and it is reported as ``refused`` to the Bench.
         """
         if value == self._context.settings.simulated:
             return
@@ -168,48 +226,13 @@ class Settings(Bridge):
         self._save_simulated(value)
 
     def _save_simulated(self, value: bool) -> None:
-        settings = self._context.settings
-        before, settings.simulated = settings.simulated, value
         try:
-            save_settings(self._context.folders.settings, settings)
+            self.write("app", "simulated", value)
         except OSError as error:
-            settings.simulated = before
             if self.report is not None:
                 self.report("setShowSimulated", "os-error", reason(error))
             else:
                 self.refused.emit("setShowSimulated", *refusal(error))
-            return
-        self.showSimulatedChanged.emit()
-
-    @action("setQueueNotifications", bool)
-    def setQueueNotifications(self, value: bool) -> None:
-        """Tell (or not) when the queue holds or ends; saved in app settings first. A save
-        that fails changes nothing and says ``failed``."""
-        settings = self._context.settings
-        if value == settings.queue_notifications:
-            return
-        before, settings.queue_notifications = settings.queue_notifications, value
-        try:
-            save_settings(self._context.folders.settings, settings)
-        except OSError:
-            settings.queue_notifications = before
-            raise
-        self.queueNotificationsChanged.emit()
-
-    @action("markIntroSeen")
-    def markIntroSeen(self) -> None:
-        """Remember the opening animation was shown; saved in app settings first. A save
-        that fails changes nothing and says ``failed``."""
-        settings = self._context.settings
-        if settings.intro_seen:
-            return
-        settings.intro_seen = True
-        try:
-            save_settings(self._context.folders.settings, settings)
-        except OSError:
-            settings.intro_seen = False
-            raise
-        self.introSeenChanged.emit()
 
     @action("refreshProblem")
     def refreshProblem(self) -> None:
@@ -228,13 +251,11 @@ class Settings(Bridge):
             refuse("not-writable", reason(error))
         if not same and self._shell.gated(lambda: self._switch(folder, chosen)):
             return True  # the open bench closes first
-        self._context.settings.data_folder = chosen
+        self.write("app", "data_folder", chosen)
         if same:
-            self._context.save()
             self.refreshProblem()
             return True
-        self._context.settings.last_user = None  # the name belonged to the old folder
-        self._context.save()
+        self.write("app", "last_user", None)  # a name that belonged to the old folder
         self._shell.data_folder_changed()
         self._users.refresh()
         self.refreshProblem()

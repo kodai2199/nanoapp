@@ -1,5 +1,6 @@
 """The Experiments and Run bridges on the real core: the simulated source meter, off-screen (M6 step 8a)."""
 
+from dataclasses import replace
 import json
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,7 @@ def real_control(live: Any, folders: Any, **kwargs: Any) -> RunControl:
 def rig(rs: RunSet, limits: bool = True) -> Any:
     """Open a project on the simulated source meter with roles gate/drain bound (limits set)."""
     context = rs.base.context
-    context.settings.simulated = True
+    context.settings = replace(context.settings, simulated=True)
     context.live_factory = real_factory()
     context.control_factory = real_control
     enter_project(rs.base)

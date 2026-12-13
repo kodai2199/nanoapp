@@ -1,25 +1,28 @@
-"""The app's settings file and its JSON-lines log."""
+"""The settings document (two scopes), the app's JSON-lines log and the plugin folders."""
 
 from __future__ import annotations
 
 import json
 import logging
+from dataclasses import fields
 from pathlib import Path
 
 import pytest
 
-from nanoapp_core.store import DAMAGED_SUFFIX
 from nanoapp_core.settings import (
+    APP_FORMAT,
     LOG_FILE,
     SETTINGS_FILE,
+    USER_FORMAT,
     AppSettings,
-    is_damaged,
+    UserSettings,
     instruments_path,
-    load_settings,
     plugin_folders,
-    save_settings,
+    read_settings,
     setup_app_log,
+    write_settings,
 )
+from nanoapp_core.store import DAMAGED_SUFFIX
 
 _WARNINGS = "nanoapp.core.settings"
 
@@ -34,7 +37,7 @@ def _warnings(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
 
 @pytest.fixture
 def app_logger():
-    """The "nanoapp" logger, put back as found whatever a test added."""
+    """The "nanoapp" logger, put back as found after a test added handlers."""
     logger = logging.getLogger("nanoapp")
     handlers, level = list(logger.handlers), logger.level
     yield logger
@@ -45,226 +48,271 @@ def app_logger():
     logger.setLevel(level)
 
 
-def test_round_trip(tmp_path: Path) -> None:
-    saved = AppSettings(
-        data_folder=tmp_path / "data", last_user="elodie", window=(1280, 800)
+def _app(folder: Path) -> tuple[AppSettings, Path | None]:
+    return read_settings(AppSettings, folder)
+
+
+def _user(folder: Path) -> tuple[UserSettings, Path | None]:
+    return read_settings(UserSettings, folder, name="anna")
+
+
+def _file(folder: Path, data: dict) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
+
+
+# --- one declaration per scope ---
+
+
+def test_a_setting_has_one_scope() -> None:
+    app = {field.name for field in fields(AppSettings)}
+    user = {field.name for field in fields(UserSettings)}
+    assert app & user == set()
+    # `last_language` is the computer's, `language` is the person's: two different settings
+    assert {"last_language"} <= app and {"language", "other_language"} <= user
+
+
+def test_every_field_has_a_check_and_the_defaults_are_good() -> None:
+    for scope, required in ((AppSettings, {}), (UserSettings, {"name": "anna"})):
+        defaults = scope(**required)
+        assert {field.name for field in fields(scope)} == set(scope.checks)
+        for name, check in scope.checks.items():
+            assert check(getattr(defaults, name)) == getattr(defaults, name)
+
+
+def test_defaults() -> None:
+    assert AppSettings() == AppSettings(
+        data_folder=None,
+        last_user=None,
+        window=None,
+        last_language="en",
+        font="inter",
+        simulated=False,
+        queue_notifications=True,
+        intro_seen=False,
+        update_check=True,
     )
-    save_settings(tmp_path / "cfg", saved)
-    assert load_settings(tmp_path / "cfg") == saved
+    assert UserSettings(name="anna") == UserSettings(
+        "anna", "en", None, "system", None, ("csv", "png"), "overview"
+    )
 
 
-def test_defaults_are_none() -> None:
-    assert AppSettings() == AppSettings(data_folder=None, last_user=None, window=None)
+# --- reading ---
 
 
-def test_missing_file_gives_defaults_without_a_log(tmp_path: Path, caplog) -> None:
-    with caplog.at_level(logging.DEBUG):
-        assert load_settings(tmp_path / "nowhere") == AppSettings()
-    assert not caplog.records
+def test_a_missing_file_gives_defaults_without_a_log(tmp_path: Path, caplog) -> None:
+    with caplog.at_level(logging.DEBUG, logger=_WARNINGS):
+        assert _app(tmp_path) == (AppSettings(), None)
+        assert _user(tmp_path) == (UserSettings(name="anna"), None)
+    assert _warnings(caplog) == []
 
 
-def test_save_writes_the_documented_shape(tmp_path: Path) -> None:
-    save_settings(tmp_path, AppSettings(data_folder=tmp_path / "d", last_user="a"))
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert data == {
-        "format": 1,
-        "data_folder": str(tmp_path / "d"),
-        "last_user": "a",
-        "window": None,
-    }
-    save_settings(tmp_path, AppSettings(window=(1024, 768)))
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert data == {
-        "format": 1,
-        "data_folder": None,
-        "last_user": None,
-        "window": [1024, 768],
-    }
+def test_a_bad_field_falls_back_alone_and_is_reported_once(
+    tmp_path: Path, caplog
+) -> None:
+    _file(
+        tmp_path,
+        {
+            "format": APP_FORMAT,
+            "data_folder": "relative/x",
+            "last_user": "anna",
+            "window": [1280, 100],
+            "font": "arial",
+            "simulated": "yes",
+            "unknown": 1,
+        },
+    )
+    with caplog.at_level(logging.WARNING, logger=_WARNINGS):
+        settings, kept = _app(tmp_path)
+    assert kept is None
+    assert settings == AppSettings(last_user="anna")
+    (record,) = _warnings(caplog)
+    for name in ("data_folder", "window", "font", "simulated"):
+        assert name in record.getMessage()
+    assert "last_user" not in record.getMessage()
 
 
-def test_save_creates_missing_parents_and_leaves_no_temp_file(tmp_path: Path) -> None:
-    folder = tmp_path / "a" / "b" / "c"
-    save_settings(folder, AppSettings(last_user="x"))
-    assert [p.name for p in folder.iterdir()] == [SETTINGS_FILE]
-
-
-def test_not_json_gives_defaults_and_one_warning(tmp_path: Path, caplog) -> None:
-    (tmp_path / SETTINGS_FILE).write_text("{not json", encoding="utf-8")
-    assert load_settings(tmp_path) == AppSettings()
-    (warning,) = _warnings(caplog)
-    assert SETTINGS_FILE in warning.getMessage()
-
-
-def test_binary_file_gives_defaults_and_one_warning(tmp_path: Path, caplog) -> None:
-    (tmp_path / SETTINGS_FILE).write_bytes(b"\xff\xfe\x00")
-    assert load_settings(tmp_path) == AppSettings()
-    assert len(_warnings(caplog)) == 1
-
-
-def test_unreadable_file_gives_defaults_and_one_warning(tmp_path: Path, caplog) -> None:
-    (tmp_path / SETTINGS_FILE).mkdir()  # a folder where the file should be
-    assert load_settings(tmp_path) == AppSettings()
-    (warning,) = _warnings(caplog)
-    assert SETTINGS_FILE in warning.getMessage()
-
-
-def test_a_json_list_gives_defaults_and_one_warning(tmp_path: Path, caplog) -> None:
-    (tmp_path / SETTINGS_FILE).write_text("[1, 2]", encoding="utf-8")
-    assert load_settings(tmp_path) == AppSettings()
-    (warning,) = _warnings(caplog)
-    assert SETTINGS_FILE in warning.getMessage()
-
-
-def test_a_wrong_type_drops_only_that_field(tmp_path: Path, caplog) -> None:
-    data = {"format": 1, "data_folder": 12, "last_user": "elodie"}
-    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
-    assert load_settings(tmp_path) == AppSettings(data_folder=None, last_user="elodie")
-    (warning,) = _warnings(caplog)
-    message = warning.getMessage()
-    assert SETTINGS_FILE in message
-    assert "data_folder" in message
-
-
-def test_two_wrong_fields_give_one_warning(tmp_path: Path, caplog) -> None:
-    data = {"data_folder": ["a"], "last_user": 3}
-    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
-    assert load_settings(tmp_path) == AppSettings()
-    assert len(_warnings(caplog)) == 1
-
-
-def test_a_relative_data_folder_is_a_wrong_type(tmp_path: Path, caplog) -> None:
-    data = {"data_folder": "relative/data", "last_user": "a"}
-    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
-    assert load_settings(tmp_path) == AppSettings(last_user="a")
-    (warning,) = _warnings(caplog)
-    assert SETTINGS_FILE in warning.getMessage()
-
-
-def test_unknown_keys_are_ignored(tmp_path: Path, caplog) -> None:
-    data = {"format": 7, "theme": "dark", "last_user": "a"}
-    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
-    assert load_settings(tmp_path) == AppSettings(last_user="a")
-    assert not _warnings(caplog)
-
-
-def test_an_old_file_without_window_loads_silently(tmp_path: Path, caplog) -> None:
-    data = {"format": 1, "data_folder": None, "last_user": "a"}
-    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
-    assert load_settings(tmp_path) == AppSettings(last_user="a")
-    assert not _warnings(caplog)
+def test_a_bad_user_field_falls_back_alone(tmp_path: Path, caplog) -> None:
+    _file(
+        tmp_path,
+        {
+            "format": USER_FORMAT,
+            "name": "",
+            "language": "en us",
+            "other_language": "de",
+            "theme": "dark",
+            "landing": "elsewhere",
+            "export_after_run": ["csv", 4],
+            "last_project": 5,
+        },
+    )
+    with caplog.at_level(logging.WARNING, logger=_WARNINGS):
+        settings, _ = _user(tmp_path)
+    assert settings == UserSettings(name="anna", other_language="de", theme="dark")
+    (record,) = _warnings(caplog)
+    for name in ("name", "language", "landing", "export_after_run", "last_project"):
+        assert name in record.getMessage()
 
 
 @pytest.mark.parametrize("window", [[200, 200], [20000, 20000], [1280, 800]])
-def test_a_good_window_loads_as_a_tuple(tmp_path: Path, caplog, window) -> None:
-    (tmp_path / SETTINGS_FILE).write_text(
-        json.dumps({"window": window}), encoding="utf-8"
-    )
-    assert load_settings(tmp_path).window == tuple(window)
-    assert not _warnings(caplog)
+def test_a_good_window_reads_as_a_tuple(tmp_path: Path, window) -> None:
+    _file(tmp_path, {"format": APP_FORMAT, "window": window})
+    assert _app(tmp_path)[0].window == tuple(window)
 
 
 @pytest.mark.parametrize(
-    "window",
-    [
-        [199, 800],
-        [800, 20001],
-        [800],
-        [800, 600, 400],
-        [],
-        [800.0, 600],
-        ["800", "600"],
-        [True, 600],
-        [None, 600],
-        "800x600",
-        {"w": 800, "h": 600},
-        800,
-    ],
+    "bad", [[1280], [199, 800], [1280, 20001], ["a", "b"], [True, 800], "1280x800", 5]
 )
-def test_a_bad_window_is_dropped_with_one_warning(
-    tmp_path: Path, caplog, window
-) -> None:
-    data = {"window": window, "last_user": "a"}
-    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
-    assert load_settings(tmp_path) == AppSettings(last_user="a", window=None)
-    (warning,) = _warnings(caplog)
-    assert SETTINGS_FILE in warning.getMessage() and "window" in warning.getMessage()
-
-
-def test_language_defaults_to_none_and_round_trips(tmp_path: Path) -> None:
-    assert AppSettings().language is None
-    saved = AppSettings(language="it")
-    save_settings(tmp_path, saved)
-    assert load_settings(tmp_path) == saved
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert data["language"] == "it"
-
-
-def test_an_old_file_without_language_loads_silently(tmp_path: Path, caplog) -> None:
-    data = {"format": 1, "last_user": "a", "window": [800, 600]}
-    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
-    assert load_settings(tmp_path).language is None
-    assert not _warnings(caplog)
+def test_a_bad_window_is_dropped(tmp_path: Path, bad) -> None:
+    _file(tmp_path, {"format": APP_FORMAT, "window": bad})
+    assert _app(tmp_path)[0].window is None
 
 
 @pytest.mark.parametrize("code", ["en", "it", "pt_BR", "zh-Hans", "abcdefgh"])
-def test_a_good_language_loads(tmp_path: Path, caplog, code) -> None:
-    (tmp_path / SETTINGS_FILE).write_text(
-        json.dumps({"language": code}), encoding="utf-8"
-    )
-    assert load_settings(tmp_path).language == code
-    assert not _warnings(caplog)
+def test_a_good_language_code_reads(tmp_path: Path, code) -> None:
+    _file(tmp_path, {"format": USER_FORMAT, "language": code, "other_language": code})
+    settings, _ = _user(tmp_path)
+    assert (settings.language, settings.other_language) == (code, code)
+
+
+@pytest.mark.parametrize("code", ["e", "en us", "../x", 5, ["it"], True])
+def test_a_bad_language_code_is_dropped(tmp_path: Path, code) -> None:
+    _file(tmp_path, {"format": USER_FORMAT, "language": code, "other_language": code})
+    assert _user(tmp_path)[0] == UserSettings(name="anna")
+
+
+# --- a file that cannot be used ---
 
 
 @pytest.mark.parametrize(
-    "code", ["e", "abcdefghi", "", "en us", "it/x", "../x", "en1", 5, ["en"], True]
+    "content",
+    [b"{not json", b"\xff\xfe\x00\x01", b"[1, 2]"],
+    ids=["not json", "not utf-8", "not an object"],
 )
-def test_a_bad_language_is_dropped_with_one_warning(
-    tmp_path: Path, caplog, code
+def test_a_damaged_file_is_set_aside_and_reported(
+    tmp_path: Path, caplog, content: bytes
 ) -> None:
-    data = {"language": code, "last_user": "a"}
-    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
-    assert load_settings(tmp_path) == AppSettings(last_user="a", language=None)
-    (warning,) = _warnings(caplog)
-    assert SETTINGS_FILE in warning.getMessage()
-    assert "language" in warning.getMessage()
+    (tmp_path / SETTINGS_FILE).write_bytes(content)
+    with caplog.at_level(logging.WARNING, logger=_WARNINGS):
+        settings, kept = _app(tmp_path)
+    assert settings == AppSettings()
+    assert kept == tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)
+    assert kept.read_bytes() == content
+    assert not (tmp_path / SETTINGS_FILE).exists()
+    assert len(_warnings(caplog)) == 1
 
 
-def test_font_defaults_to_inter_and_is_saved_only_when_not_the_default(
-    tmp_path: Path,
+@pytest.mark.parametrize("found", [1, 3, "2", True, None])
+def test_a_file_of_another_format_is_set_aside_and_reported(
+    tmp_path: Path, caplog, found
 ) -> None:
-    assert AppSettings().font == "inter"
-    save_settings(tmp_path, AppSettings())
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert "font" not in data
-    save_settings(tmp_path, AppSettings(font="system"))
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert data["font"] == "system"
-    assert load_settings(tmp_path) == AppSettings(font="system")
+    data = {"language": "it", "theme": "dark"}
+    if found is not None:
+        data["format"] = found
+    _file(tmp_path, data)
+    with caplog.at_level(logging.WARNING, logger=_WARNINGS):
+        settings, kept = _user(tmp_path)
+    assert settings == UserSettings(name="anna")
+    assert json.loads(kept.read_text(encoding="utf-8")) == data
+    assert not (tmp_path / SETTINGS_FILE).exists()
+    assert len(_warnings(caplog)) == 1
 
 
-def test_an_old_file_without_font_loads_silently(tmp_path: Path, caplog) -> None:
-    data = {"format": 1, "last_user": "a", "language": "it"}
-    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
-    assert load_settings(tmp_path).font == "inter"
-    assert not _warnings(caplog)
+def test_a_file_that_cannot_be_read_is_not_moved(tmp_path: Path, caplog) -> None:
+    (tmp_path / SETTINGS_FILE).mkdir()  # a folder where the file should be
+    with caplog.at_level(logging.WARNING, logger=_WARNINGS):
+        assert _app(tmp_path) == (AppSettings(), None)
+    assert (tmp_path / SETTINGS_FILE).is_dir()
+    assert len(_warnings(caplog)) == 1
 
 
-@pytest.mark.parametrize("font", ["inter", "system"])
-def test_a_good_font_loads(tmp_path: Path, caplog, font) -> None:
-    (tmp_path / SETTINGS_FILE).write_text(json.dumps({"font": font}), encoding="utf-8")
-    assert load_settings(tmp_path).font == font
-    assert not _warnings(caplog)
+def test_a_damaged_copy_already_there_is_kept_too(tmp_path: Path) -> None:
+    (tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)).write_text("older")
+    (tmp_path / SETTINGS_FILE).write_text("{bad", encoding="utf-8")
+    _, kept = _app(tmp_path)
+    assert kept == tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX + ".2")
+    assert (tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)).read_text() == "older"
 
 
-@pytest.mark.parametrize("font", ["Inter", "arial", "", 5, ["inter"], True, ["a"]])
-def test_a_bad_font_loads_as_inter_with_one_warning(
-    tmp_path: Path, caplog, font
+# --- writing ---
+
+
+def test_the_app_scope_round_trips(tmp_path: Path) -> None:
+    settings = AppSettings(
+        data_folder=tmp_path / "data",
+        last_user="anna",
+        window=(1280, 800),
+        last_language="it",
+        font="system",
+        simulated=True,
+        queue_notifications=False,
+        intro_seen=True,
+        update_check=False,
+    )
+    write_settings(tmp_path / "new" / "folder", settings)  # the folder is made
+    assert _app(tmp_path / "new" / "folder") == (settings, None)
+
+
+def test_the_user_scope_round_trips(tmp_path: Path) -> None:
+    settings = UserSettings(
+        "Élodie",
+        language="fr",
+        other_language="it",
+        theme="dark",
+        last_project="a/b",
+        export_after_run=("csv",),
+        landing="runs",
+    )
+    write_settings(tmp_path, settings)
+    assert _user(tmp_path) == (settings, None)
+
+
+def test_the_file_is_json_with_its_format_first(tmp_path: Path) -> None:
+    write_settings(tmp_path, AppSettings(data_folder=tmp_path / "d", window=(300, 400)))
+    write_settings(tmp_path / "u", UserSettings(name="anna"))
+    written = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert next(iter(written)) == "format"
+    assert written["format"] == APP_FORMAT
+    assert written["data_folder"] == str(tmp_path / "d")
+    assert written["window"] == [300, 400]
+    user = json.loads((tmp_path / "u" / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert user["format"] == USER_FORMAT
+    assert user["export_after_run"] == ["csv", "png"]
+    assert sorted(p.name for p in (tmp_path / "u").iterdir()) == [SETTINGS_FILE]
+
+
+# --- changing one setting ---
+
+
+def test_with_value_checks_and_changes_only_that_field() -> None:
+    settings = AppSettings(last_user="anna")
+    assert settings.with_value("simulated", True) == AppSettings(
+        last_user="anna", simulated=True
+    )
+    assert settings.with_value("window", [640, 480]).window == (640, 480)
+    assert settings.simulated is False  # frozen: the old one is untouched
+
+
+@pytest.mark.parametrize(
+    ("scope", "name", "value"),
+    [
+        (AppSettings, "simulated", "yes"),
+        (AppSettings, "data_folder", "relative"),
+        (AppSettings, "language", "it"),  # the person's, not the computer's
+        (UserSettings, "last_language", "it"),  # the computer's, not the person's
+        (UserSettings, "theme", "blue"),
+        (UserSettings, "nothing", 1),
+    ],
+)
+def test_with_value_refuses_a_bad_value_or_another_scopes_setting(
+    scope, name, value
 ) -> None:
-    data = {"font": font, "last_user": "a"}
-    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
-    assert load_settings(tmp_path) == AppSettings(last_user="a", font="inter")
-    (warning,) = _warnings(caplog)
-    assert SETTINGS_FILE in warning.getMessage() and "font" in warning.getMessage()
+    settings = scope(**({"name": "anna"} if scope is UserSettings else {}))
+    with pytest.raises(ValueError, match=name):
+        settings.with_value(name, value)
+
+
+# --- the app's log ---
 
 
 def _lines(folder: Path) -> list[dict]:
@@ -358,85 +406,7 @@ def test_setup_creates_the_folder(tmp_path: Path, app_logger) -> None:
     assert (folder / LOG_FILE).exists()
 
 
-# --- a damaged file is never lost ---
-
-
-@pytest.mark.parametrize(
-    "content", [b"{not json", b"[1, 2]", b"\xff\xfe", b"", b"null"]
-)
-def test_a_file_that_is_not_a_json_object_is_damaged(
-    tmp_path: Path, content: bytes
-) -> None:
-    (tmp_path / SETTINGS_FILE).write_bytes(content)
-    assert is_damaged(tmp_path)
-
-
-def test_a_good_or_missing_file_is_not_damaged(tmp_path: Path) -> None:
-    assert not is_damaged(tmp_path)
-    assert not is_damaged(tmp_path / "no-such-folder")
-    save_settings(tmp_path, AppSettings(language="it"))
-    assert not is_damaged(tmp_path)
-    # A well-formed object with a wrong field is loaded with that field ignored: not damaged.
-    (tmp_path / SETTINGS_FILE).write_text('{"window": "wide"}', encoding="utf-8")
-    assert not is_damaged(tmp_path)
-
-
-def test_saving_over_a_damaged_file_keeps_its_bytes_beside_it(tmp_path: Path) -> None:
-    (tmp_path / SETTINGS_FILE).write_bytes(b'{"data_folder": "/lab/data", oops')
-    save_settings(tmp_path, AppSettings(language="it"))
-    kept = tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)
-    assert kept.read_bytes() == b'{"data_folder": "/lab/data", oops'
-    assert load_settings(tmp_path).language == "it"
-    assert not is_damaged(tmp_path)
-
-
-def test_an_existing_damaged_copy_is_kept_not_overwritten(tmp_path: Path) -> None:
-    kept = tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)
-    kept.write_bytes(b"the first one")
-    (tmp_path / SETTINGS_FILE).write_bytes(b"{second")
-    save_settings(tmp_path, AppSettings())
-    assert kept.read_bytes() == b"the first one"
-
-
-def test_saving_over_a_good_file_makes_no_copy(tmp_path: Path) -> None:
-    save_settings(tmp_path, AppSettings(language="it"))
-    save_settings(tmp_path, AppSettings(language="en"))
-    assert not (tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)).exists()
-
-
-def test_simulated_defaults_to_off_is_saved_only_when_on_and_round_trips(
-    tmp_path: Path,
-) -> None:
-    assert AppSettings().simulated is False
-    save_settings(tmp_path, AppSettings())
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert "simulated" not in data
-    save_settings(tmp_path, AppSettings(simulated=True))
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert data["simulated"] is True
-    assert load_settings(tmp_path) == AppSettings(simulated=True)
-
-
-def test_an_old_file_without_simulated_loads_silently(tmp_path: Path, caplog) -> None:
-    (tmp_path / SETTINGS_FILE).write_text(
-        json.dumps({"format": 1, "last_user": "a"}), encoding="utf-8"
-    )
-    with caplog.at_level(logging.DEBUG):
-        assert load_settings(tmp_path) == AppSettings(last_user="a")
-    assert not caplog.records
-
-
-@pytest.mark.parametrize("value", ["yes", 1, 0, [True], {}])
-def test_a_bad_simulated_loads_as_off_with_one_warning(
-    tmp_path: Path, caplog, value: object
-) -> None:
-    (tmp_path / SETTINGS_FILE).write_text(
-        json.dumps({"format": 1, "last_user": "a", "simulated": value}),
-        encoding="utf-8",
-    )
-    assert load_settings(tmp_path) == AppSettings(last_user="a", simulated=False)
-    (warning,) = _warnings(caplog)
-    assert "simulated" in warning.getMessage()
+# --- where plugins are looked for ---
 
 
 def test_instruments_path_is_beside_the_settings_file(tmp_path: Path) -> None:
@@ -462,101 +432,3 @@ def test_plugin_folders_name_a_folder_once(tmp_path: Path) -> None:
     assert plugin_folders(tmp_path, tmp_path) == [tmp_path / "plugins"]
     (tmp_path / "plugins" / "x").write_text("a file is not a folder", encoding="utf-8")
     assert plugin_folders(tmp_path, tmp_path / "plugins") == [tmp_path / "plugins"]
-
-
-def test_other_language_defaults_to_none_and_round_trips(tmp_path: Path) -> None:
-    assert AppSettings().other_language is None
-    save_settings(tmp_path, AppSettings())
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert "other_language" not in data
-    saved = AppSettings(language="en", other_language="de")
-    save_settings(tmp_path, saved)
-    assert load_settings(tmp_path) == saved
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert data["other_language"] == "de"
-
-
-@pytest.mark.parametrize("code", ["e", "en us", "../x", 5, ["it"], True])
-def test_a_bad_other_language_is_dropped_alone(tmp_path: Path, caplog, code) -> None:
-    data = {"other_language": code, "language": "it", "last_user": "a"}
-    (tmp_path / SETTINGS_FILE).write_text(json.dumps(data), encoding="utf-8")
-    assert load_settings(tmp_path) == AppSettings(last_user="a", language="it")
-    (warning,) = _warnings(caplog)
-    assert "other_language" in warning.getMessage()
-
-
-def test_queue_notifications_default_to_on_are_saved_only_when_off_and_round_trip(
-    tmp_path: Path,
-) -> None:
-    assert AppSettings().queue_notifications is True
-    save_settings(tmp_path, AppSettings())
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert "queue_notifications" not in data
-    save_settings(tmp_path, AppSettings(queue_notifications=False))
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert data["queue_notifications"] is False
-    assert load_settings(tmp_path) == AppSettings(queue_notifications=False)
-
-
-@pytest.mark.parametrize("value", ["no", 0, [False]])
-def test_a_bad_queue_notifications_loads_as_on_with_one_warning(
-    tmp_path: Path, caplog, value: object
-) -> None:
-    (tmp_path / SETTINGS_FILE).write_text(
-        json.dumps({"format": 1, "queue_notifications": value}), encoding="utf-8"
-    )
-    with caplog.at_level(logging.WARNING):
-        assert load_settings(tmp_path).queue_notifications is True
-    assert len(caplog.records) == 1
-
-
-def test_intro_seen_defaults_to_false_is_saved_only_when_true_and_round_trips(
-    tmp_path: Path,
-) -> None:
-    assert AppSettings().intro_seen is False
-    save_settings(tmp_path, AppSettings())
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert "intro_seen" not in data
-    assert load_settings(tmp_path).intro_seen is False
-    save_settings(tmp_path, AppSettings(intro_seen=True))
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert data["intro_seen"] is True
-    assert load_settings(tmp_path) == AppSettings(intro_seen=True)
-
-
-@pytest.mark.parametrize("value", ["yes", 1, [True]])
-def test_a_bad_intro_seen_loads_as_false_with_one_warning(
-    tmp_path: Path, caplog, value: object
-) -> None:
-    (tmp_path / SETTINGS_FILE).write_text(
-        json.dumps({"format": 1, "intro_seen": value}), encoding="utf-8"
-    )
-    with caplog.at_level(logging.WARNING):
-        assert load_settings(tmp_path).intro_seen is False
-    assert len(caplog.records) == 1
-    assert "intro_seen" in caplog.records[0].getMessage()
-
-
-def test_update_check_defaults_to_on_is_saved_only_when_off_and_round_trips(
-    tmp_path: Path,
-) -> None:
-    assert AppSettings().update_check is True
-    save_settings(tmp_path, AppSettings())
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert "update_check" not in data
-    save_settings(tmp_path, AppSettings(update_check=False))
-    data = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert data["update_check"] is False
-    assert load_settings(tmp_path) == AppSettings(update_check=False)
-
-
-@pytest.mark.parametrize("value", ["no", 0, [False]])
-def test_a_bad_update_check_loads_as_on_with_one_warning(
-    tmp_path: Path, caplog, value: object
-) -> None:
-    (tmp_path / SETTINGS_FILE).write_text(
-        json.dumps({"format": 1, "update_check": value}), encoding="utf-8"
-    )
-    with caplog.at_level(logging.WARNING):
-        assert load_settings(tmp_path).update_check is True
-    assert len(caplog.records) == 1

@@ -16,7 +16,6 @@ from typing import IO
 from nanoapp_core.store import Store, read_json
 
 RECORD_FORMAT = 4
-SETTINGS_FORMAT = 1  # settings.json files, which are not records
 RUN_FILE = "run.json"
 JOURNAL = "points.jsonl"
 LOG = "log.jsonl"

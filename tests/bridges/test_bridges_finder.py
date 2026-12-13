@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 import pytest
-from nanoapp_core.datafolder import SETTINGS
+from nanoapp_core.settings import SETTINGS_FILE
 
 from tests.bridges_support import Set, collect, make_project, make_run
 
@@ -273,8 +273,8 @@ def test_the_search_is_fast_on_a_large_folder(bridges: Set) -> None:
     for number in range(50):
         folder = data / f"user {number:02d}"
         folder.mkdir(parents=True)
-        (folder / SETTINGS).write_text(
-            f'{{"format": 1, "name": "User {number:02d}"}}', encoding="utf-8"
+        (folder / SETTINGS_FILE).write_text(
+            f'{{"format": 2, "name": "User {number:02d}"}}', encoding="utf-8"
         )
         for project in range(40):
             path = folder / f"project {project % 8} sub {project}"

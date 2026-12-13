@@ -880,7 +880,7 @@ def _draw_steps(
         data_folder=data,
         last_user={"full": "Anna Rossi", "noprojects": "Chiara Neri"}.get(view.sample),
         window=(view.width, view.height),
-        language=language,
+        last_language=language,
     )
     folders = SystemFolders(work / "cfg", work / "logs", work / "docs")
     if view.run:  # the experiments are looked for in a folder that exists, as in use
@@ -894,7 +894,9 @@ def _draw_steps(
     benches: list[Any] = []
     running_bench: list[Any] = []  # the Bench bridge, once there is one
     if bench_name:
-        settings.simulated = view.simulated and bench_name != "nodriver"
+        context.settings = replace(
+            settings, simulated=view.simulated and bench_name != "nodriver"
+        )
         context.live_factory, benches = _fake_bench(bench_name)
         if bench_name == "preparing":
             # The time of the picture is fixed: the driver has been preparing for 42 seconds. The

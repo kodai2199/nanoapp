@@ -359,7 +359,7 @@ Item {
             ready: root.win.drawn
             onFinished: {
                 if (full)
-                    Settings.markIntroSeen()
+                    Settings.set("app", "intro_seen", true) // lint-ok: a setting name, not shown
                 splashLoader.active = false
             }
         }

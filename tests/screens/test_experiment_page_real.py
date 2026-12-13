@@ -5,6 +5,7 @@ from the Experiments section on, only keys. Waits are on properties, never fixed
 
 from __future__ import annotations
 
+from dataclasses import replace
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -30,7 +31,7 @@ def make_context(tmp_path: Path) -> AppContext:
         SystemFolders(tmp_path / "cfg", tmp_path / "logs", tmp_path / "docs"),
         AppSettings(data_folder=tmp_path / "data"),
     )
-    made.settings.simulated = True
+    made.settings = replace(made.settings, simulated=True)
     made.live_factory = real_factory()
     made.control_factory = real_control
     return made

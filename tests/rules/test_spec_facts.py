@@ -284,10 +284,9 @@ FACTS: dict[str, Callable[[], Found]] = {
     "exports-dir": lambda: _fact(
         record.EXPORTS_DIR + "/", "nanoapp_core/record.py EXPORTS_DIR"
     ),
-    "settings-file": lambda: [
-        (datafolder.SETTINGS, "nanoapp_core/datafolder.py SETTINGS"),
-        (settings.SETTINGS_FILE, "nanoapp_core/settings.py SETTINGS_FILE"),
-    ],
+    "settings-file": lambda: _fact(
+        settings.SETTINGS_FILE, "nanoapp_core/settings.py SETTINGS_FILE"
+    ),
     "instruments-file": lambda: _fact(
         settings.INSTRUMENTS_FILE, "nanoapp_core/settings.py INSTRUMENTS_FILE"
     ),

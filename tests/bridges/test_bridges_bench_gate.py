@@ -610,7 +610,7 @@ def test_a_simulated_switch_that_cannot_be_saved_changes_nothing(
     def broken(*args: Any) -> None:
         raise PermissionError(13, "read-only")
 
-    monkeypatch.setattr(settings_module, "save_settings", broken)
+    monkeypatch.setattr(settings_module, "write_settings", broken)
     bench_set.settings.setShowSimulated(True)
     until(lambda: refused, what="the refusal")
     assert refused == [("setShowSimulated", "os-error", "read-only")]
@@ -630,7 +630,7 @@ def test_a_simulated_switch_that_cannot_be_saved_with_no_bench(
     def broken(*args: Any) -> None:
         raise OSError(28, "no space")
 
-    monkeypatch.setattr(settings_module, "save_settings", broken)
+    monkeypatch.setattr(settings_module, "write_settings", broken)
     bench_set.settings.setShowSimulated(True)
     assert refused == [("setShowSimulated", "os-error", "no space")]
     assert bench_set.context.settings.simulated is False

@@ -1,5 +1,6 @@
 """The users bridge: the list, creating and removing users (M4 spec, F2, F3)."""
 
+from dataclasses import replace
 import json
 import os
 import sys
@@ -8,8 +9,8 @@ from pathlib import Path
 import pytest
 from nanoapp.bridges import settings as settings_module
 from nanoapp_core.record import RecordWriter
-from nanoapp_core.store import Store
-from nanoapp_core.datafolder import SETTINGS, DataFolder
+from nanoapp_core.datafolder import DataFolder
+from nanoapp_core.settings import SETTINGS_FILE, UserSettings, write_settings
 
 from tests.bridges_support import Set, collect, make_run
 
@@ -107,7 +108,7 @@ def test_the_last_used_user_is_first_then_by_name_ignoring_case(bridges: Set) ->
         "Dario",
     ]
     assert not any(u["last"] for u in bridges.users.users)
-    bridges.context.settings.last_user = "carla"
+    bridges.context.settings = replace(bridges.context.settings, last_user="carla")
     bridges.users.refresh()
     assert [u["name"] for u in bridges.users.users] == [
         "carla",
@@ -145,9 +146,7 @@ def test_runs_and_last_run_count_every_run_below_the_user(bridges: Set) -> None:
 
 def test_the_language_of_the_settings_is_listed(bridges: Set) -> None:
     folder = bridges.users.create("a")
-    Store(data(bridges) / folder / SETTINGS, None).write(
-        {"format": 1, "name": "a", "language": "it"}
-    )
+    write_settings(data(bridges) / folder, UserSettings(name="a", language="it"))
     bridges.users.refresh()
     assert bridges.users.users[0]["language"] == "it"
 
@@ -214,7 +213,7 @@ def test_a_refusing_trash_leaves_everything_in_place(
     assert not bridges.users.remove(folder, 0)
     assert failures == [("no-trash", "no trash here")]
     assert refusing_trash == [data(bridges) / folder]
-    assert (data(bridges) / folder / SETTINGS).is_file()
+    assert (data(bridges) / folder / SETTINGS_FILE).is_file()
     assert bridges.shell.user == folder
     assert bridges.context.settings.last_user == folder
     assert not left
@@ -268,7 +267,7 @@ def test_a_read_only_data_folder_is_not_writable(bridges: Set) -> None:
 def test_a_user_made_in_the_window_has_the_current_language(bridges: Set) -> None:
     first = bridges.users.create("a")
     assert DataFolder(data(bridges)).user(first).settings.language == "en"
-    bridges.context.settings.language = "it"
+    bridges.context.write_setting("app", "last_language", "it")
     second = bridges.users.create("b")
     assert DataFolder(data(bridges)).user(second).settings.language == "it"
     assert {u["folder"]: u["language"] for u in bridges.users.users} == {

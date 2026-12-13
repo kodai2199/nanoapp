@@ -141,7 +141,7 @@ def test_the_switch_off_keeps_the_alert_and_drops_the_notification(
 ) -> None:
     page = open_run(experiments_screen, "queue")
     sent = listen(page)
-    page.screen.shown.bridges.settings.setQueueNotifications(False)
+    page.screen.shown.bridges.settings.set("app", "queue_notifications", False)
     core_says(page, held=("stopped", ()))
     settle(page)
     assert sent == [] and alerts(page) == 1

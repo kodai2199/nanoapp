@@ -1,7 +1,8 @@
 """`Shell.landing`: where a project opens, per user (M6.5, O7 and Q1)."""
 
 import pytest
-from nanoapp_core.datafolder import LANDINGS, SETTINGS, DataFolder
+from nanoapp_core.datafolder import DataFolder
+from nanoapp_core.settings import LANDINGS, SETTINGS_FILE
 
 from nanoapp.bridges.shell import Shell
 from tests.bridges_support import Set, collect, make_project
@@ -118,7 +119,7 @@ def test_it_is_saved_in_the_users_settings_and_only_theirs(
     data = DataFolder(bridges.context.data_folder.path)
     assert data.user(user).settings.landing == "experiments"
     assert data.user(other).settings.landing == "overview"
-    assert (bridges.context.data_folder.path / user / SETTINGS).is_file()
+    assert (bridges.context.data_folder.path / user / SETTINGS_FILE).is_file()
     assert bridges.shell.chooseUser(other)
     assert bridges.shell.landing == "overview"
     assert bridges.shell.chooseUser(user)

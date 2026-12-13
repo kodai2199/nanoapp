@@ -41,6 +41,15 @@ def test_a_damaged_json_file_is_set_aside_and_reads_as_none(tmp_path, content):
     assert (tmp_path / "x.json.damaged").read_bytes() == content
 
 
+def test_read_kept_says_where_a_damaged_file_went(tmp_path):
+    store = Store(tmp_path / "x.json", 1)
+    assert store.read_kept() == (None, None)  # missing: nothing moved
+    store.write({"a": 1})
+    assert store.read_kept() == ({"format": 1, "a": 1}, None)
+    store.path.write_text("{bad", encoding="utf-8")
+    assert store.read_kept() == (None, tmp_path / "x.json.damaged")
+
+
 @pytest.mark.parametrize(
     "content", [b"a = [", b"\xff\xfe\x00"], ids=["not parseable", "not UTF-8"]
 )

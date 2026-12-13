@@ -19,18 +19,19 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from nanoapp_core.names import folder_name, plain_text, unique_folder
 from nanoapp_core.record import (
     RUN_FILE,
-    SETTINGS_FORMAT,
     RecordFormatError,
     check_format,
     read_record,
 )
+from nanoapp_core.settings import (
+    SETTINGS_FILE,
+    UserSettings,
+    read_settings,
+    write_settings,
+)
 from nanoapp_core.store import Store, read_json
 
 __all__ = [
-    "SETTINGS",
-    "Settings",
-    "SettingsDamaged",
-    "THEMES",
     "RunStats",
     "RunSummary",
     "User",
@@ -41,122 +42,8 @@ __all__ = [
     "set_notes",
 ]
 
-SETTINGS = "settings.json"
 _BENCH_FILE = "bench.toml"
-THEMES = ("system", "light", "dark")
-# Where a project opens: its overview, a section, or the section left last ("last").
-LANDINGS = ("overview", "bench", "experiments", "runs", "last")
 log = logging.getLogger("nanoapp.core.datafolder")
-
-
-@dataclass(frozen=True)
-class Settings:
-    """A user's settings: the name as typed, language, theme, last project, exports after a run,
-    where a project opens.
-
-    ``theme`` is one of ``THEMES``; anything else in a file falls back to ``"system"``. ``landing``
-    is one of ``LANDINGS``; anything else falls back to ``"overview"``.
-    """
-
-    name: str
-    language: str = "en"
-    theme: str = "system"
-    last_project: str | None = None
-    export_after_run: tuple[str, ...] = ("csv", "png")
-    other_language: str | None = None
-    landing: str = "overview"
-
-    def to_json(self) -> dict:
-        """The ``settings.json`` content, ``export_after_run`` as a list."""
-        data: dict = {
-            "format": SETTINGS_FORMAT,
-            "name": self.name,
-            "language": self.language,
-            "theme": self.theme,
-            "last_project": self.last_project,
-            "export_after_run": list(self.export_after_run),
-            "landing": self.landing,
-        }
-        if self.other_language is not None:  # absent until one is chosen
-            data["other_language"] = self.other_language
-        return data
-
-    @classmethod
-    def from_json(cls, data: Mapping, *, name: str) -> Settings:
-        """Read ``data``; a bad or missing field falls back alone to its default.
-
-        ``name`` is the default for the name (the folder's). A missing field is silent
-        (the person never set it); one warning lists the invalid ones.
-        """
-        default = cls(name=name)
-        bad: list[str] = []
-
-        def text(key: str, fallback: str) -> str:
-            value = data.get(key)
-            if isinstance(value, str) and value:
-                return value
-            if key in data:
-                bad.append(key)
-            return fallback
-
-        settings_name = text("name", default.name)
-        language = text("language", default.language)
-        theme = text("theme", default.theme)
-        landing = text("landing", default.landing)
-        if landing not in LANDINGS:
-            if "landing" not in bad:
-                bad.append("landing")
-            landing = default.landing
-        other_language = data.get("other_language")
-        if not (isinstance(other_language, str) and other_language):
-            if other_language is not None:
-                bad.append("other_language")
-            other_language = None
-        if theme not in THEMES:
-            if "theme" not in bad:
-                bad.append("theme")
-            theme = default.theme
-        last_project = data.get("last_project", ...)
-        if (
-            last_project is not ...
-            and last_project is not None
-            and not isinstance(last_project, str)
-        ):
-            bad.append("last_project")
-            last_project = default.last_project
-        exports = data.get("export_after_run")
-        if isinstance(exports, list) and all(isinstance(e, str) for e in exports):
-            export_after_run = tuple(exports)
-        else:
-            if "export_after_run" in data:
-                bad.append("export_after_run")
-            export_after_run = default.export_after_run
-        if bad:
-            log.warning(
-                "Settings of %r: invalid %s, defaults used",
-                name,
-                ", ".join(bad),
-            )
-        return cls(
-            settings_name,
-            language,
-            theme,
-            default.last_project if last_project is ... else last_project,
-            export_after_run,
-            other_language,
-            landing,
-        )
-
-
-class SettingsDamaged(Exception):
-    """A ``settings.json`` exists but cannot be read or is not an object; ``path`` is the file.
-
-    Raised instead of overwriting it: what is in it may be worth more than the defaults.
-    """
-
-    def __init__(self, path: Path, reason: object) -> None:
-        super().__init__(f"Settings {path} is unusable: {reason}")
-        self.path = path
 
 
 @dataclass(frozen=True)
@@ -164,7 +51,7 @@ class User:
     """A user: the folder in the data folder and the settings read from it."""
 
     folder: Path
-    settings: Settings
+    settings: UserSettings
 
 
 def is_run(folder: Path) -> bool:
@@ -364,21 +251,14 @@ class DataFolder:
 
     def __init__(self, path: Path) -> None:
         self.path = Path(path)
+        # Settings files of users that were damaged and set aside, where they went.
+        self.kept: list[Path] = []
 
     def _load(self, folder: Path) -> User:
-        path = folder / SETTINGS
-        fallback = Settings(name=folder.name)
-        try:
-            data = read_json(path)
-        except FileNotFoundError:
-            return User(folder, fallback)
-        except (OSError, ValueError) as error:  # includes JSONDecodeError
-            log.warning("Settings %s unusable, defaults: %s", path, error)
-            return User(folder, fallback)
-        if not isinstance(data, dict):
-            log.warning("Settings %s unusable, defaults: not a JSON object", path)
-            return User(folder, fallback)
-        return User(folder, Settings.from_json(data, name=folder.name))
+        settings, kept = read_settings(UserSettings, folder, name=folder.name)
+        if kept is not None:
+            self.kept.append(kept)
+        return User(folder, settings)
 
     def users(self) -> list[User]:
         """Every folder of the data folder that is not hidden and not a run, by name.
@@ -407,40 +287,31 @@ class DataFolder:
             raise LookupError(f"No user {folder_name!r} in {self.path}")
         return self._load(folder)
 
-    def create_user(self, name: str) -> User:
+    def create_user(self, name: str, language: str = "en") -> User:
         """Make a user: a folder named from ``name`` (never one that exists) and its settings.
 
         The data folder is made if needed. The settings keeps ``name`` as typed.
         """
         self.path.mkdir(parents=True, exist_ok=True)
         folder = unique_folder(self.path, folder_name(name))
-        settings = Settings(name=name)
-        Store(folder / SETTINGS, None).write(settings.to_json())
+        settings = UserSettings(name=name, language=language)
+        write_settings(folder, settings)
         return User(folder, settings)
 
     def use(self, user: User) -> User:
         """Mark a first use: write the settings if the folder has none. Returns the user as stored."""
-        if not (user.folder / SETTINGS).exists():
-            Store(user.folder / SETTINGS, None).write(user.settings.to_json())
+        if not (user.folder / SETTINGS_FILE).exists():
+            write_settings(user.folder, user.settings)
         return self._load(user.folder)
 
-    def save_settings(self, user: User, settings: Settings) -> User:
-        """Write ``settings`` into the user's folder and return the user with it.
+    def save_settings(self, user: User, settings: UserSettings) -> User:
+        """Write ``settings`` into the user's folder and return the user with them.
 
-        SettingsDamaged, with nothing written, when the folder already holds a ``settings.json``
-        that cannot be read or is not an object. A missing one is written.
+        OSError when the folder is gone: a user removed behind our back is not brought back.
         """
-        path = user.folder / SETTINGS
-        try:
-            current = read_json(path)
-        except FileNotFoundError:
-            pass
-        except (OSError, ValueError) as error:  # includes JSONDecodeError
-            raise SettingsDamaged(path, error) from error
-        else:
-            if not isinstance(current, dict):
-                raise SettingsDamaged(path, "not a JSON object")
-        Store(user.folder / SETTINGS, None).write(settings.to_json())
+        if not user.folder.is_dir():
+            raise FileNotFoundError(f"{user.folder}: the user's folder is gone")
+        write_settings(user.folder, settings)
         return User(user.folder, settings)
 
     def projects(self, user: User) -> list[str]:

@@ -850,8 +850,8 @@ def test_the_settings_sheet_has_the_queue_notifications_switch(
     app.key(Key.Key_Space)  # a key reaches the bridge
     app.wait_until(lambda: not app.bridges.settings.queueNotifications, "off")
     assert switch.property("checked") is False
-    app.bridges.settings.setQueueNotifications(
-        True
+    app.bridges.settings.set(
+        "app", "queue_notifications", True
     )  # the bridge moves, the switch follows
     app.wait_until(lambda: switch.property("checked") is True, "the switch follows")
 

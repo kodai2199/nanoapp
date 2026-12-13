@@ -1,5 +1,6 @@
 """The bench bridge on the real live bench: the simulated source meter and the file source meter."""
 
+from dataclasses import replace
 import threading
 import time
 from pathlib import Path
@@ -34,7 +35,7 @@ def reading(bridge: Any, name: str, which: str = "voltage") -> dict[str, str]:
 
 
 def simulated_bench(bridges: Set) -> Any:
-    bridges.context.settings.simulated = True
+    bridges.context.settings = replace(bridges.context.settings, simulated=True)
     bridges.context.live_factory = real_factory()
     enter_project(bridges)
     bridge = bridges.bench

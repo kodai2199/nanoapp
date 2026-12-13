@@ -123,32 +123,19 @@ def test_show_lists_the_runs_an_analysis_read(env, runs):
     )
 
 
-def test_an_unknown_analysis_is_one_plain_error(env, runs):
-    code, out, err = analyse(env, "nope", *runs)
-    assert code == 1 and out == ""
-    assert err.startswith("error: ") and "no plugin named “nope”" in err
-    assert "Traceback" not in err
-
-
-def test_an_analysis_that_does_not_fit_the_runs_says_why(env, project):
+def test_a_refused_analysis_is_one_plain_error(env, runs, project, tmp_path):
     odd = make_run(project, "run-x", [{"x": 1.0}], {"x": "ohm"}, run="x")
-    code, _, err = analyse(env, MEAN, odd)
-    assert code == 1
-    assert "No run has a column “vg” in V" in err
-
-
-def test_a_folder_that_is_not_a_run_is_refused(env, tmp_path):
-    code, _, err = analyse(env, MEAN, tmp_path)
-    assert code == 1 and "is not a run" in err and "Traceback" not in err
-
-
-def test_a_bad_map_or_form_value_is_one_plain_error(env, runs):
-    code, _, err = analyse(env, MEAN, *runs, "--map", "ids")
-    assert code == 1 and "--map needs input=column" in err
-    code, _, err = analyse(env, MEAN, *runs, "--map", "zz=vg")
-    assert code == 1 and "no input “zz”" in err
-    code, _, err = analyse(env, MEAN, *runs, "--set", "scale=-1")
-    assert code == 1 and "scale" in err
+    for ref, folders, extra, said in [
+        ("nope", runs, (), "no plugin named “nope”"),
+        (MEAN, [odd], (), "No run has a column “vg” in V"),
+        (MEAN, [tmp_path], (), "is not a run"),
+        (MEAN, runs, ("--map", "ids"), "--map needs input=column"),
+        (MEAN, runs, ("--map", "zz=vg"), "no input “zz”"),
+        (MEAN, runs, ("--set", "scale=-1"), "scale"),
+    ]:
+        code, out, err = analyse(env, ref, *folders, *extra)
+        assert code == 1 and out == "" and err.startswith("error: ") and said in err
+        assert "Traceback" not in err
 
 
 def test_a_failing_analysis_exits_1_and_says_what_broke(env, runs):

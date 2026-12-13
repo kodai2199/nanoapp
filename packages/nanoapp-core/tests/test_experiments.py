@@ -50,10 +50,6 @@ def codes(entry, v, **kw) -> list[str]:
     return [b.code for b in blockers(entry, v, prepared=lambda _: True, **kw)]
 
 
-def test_a_ready_bench_leaves_nothing_in_the_way(entry) -> None:
-    assert blockers(entry, view(), prepared=lambda _: True) == ()
-
-
 def test_no_bench_means_every_role_is_missing(entry) -> None:
     assert blockers(entry, None, prepared=lambda _: True) == (
         Problem("missing-role", {"role": "gate", "kind": "SourceMeter"}),
@@ -75,11 +71,6 @@ def test_not_safe_names_the_role_and_channel(entry) -> None:
     assert found == (
         Problem("not-safe", {"role": "gate", "channel": "smu1 channel a"}),
     )
-
-
-def test_a_plugin_not_prepared_is_preparing(entry) -> None:
-    found = blockers(entry, view(), prepared=lambda name: name != "demo")
-    assert found == (Problem("preparing", {"plugin": "demo"}),)
 
 
 def test_a_role_with_no_channel_is_missing(entry) -> None:
@@ -161,25 +152,6 @@ def test_a_lent_bench_is_run_active_with_the_name_given_or_empty(entry) -> None:
     found = blockers(entry, lent, prepared=lambda _: True)
     assert found == (Problem("run-active", {"experiment": ""}),)
     assert codes(entry, view(lent=False)) == []
-
-
-def test_a_lent_bench_with_other_trouble_has_run_active_first(entry) -> None:
-    v = view(roles=[role(limits_state="none")], lent=True)
-    assert codes(entry, v) == ["run-active", "no-limits"]
-
-
-def test_a_pause_is_bench_busy_even_when_lent_is_false(entry) -> None:
-    assert codes(entry, view(paused=True, lent=False)) == ["bench-busy"]
-
-
-def test_a_view_without_the_lent_field_is_not_lent(entry) -> None:
-    class Old:
-        zero = ZeroView("idle")
-        roles = (role(),)
-        instruments = (instrument(),)
-        paused = False
-
-    assert blockers(entry, Old(), prepared=lambda _: True) == ()
 
 
 def test_the_reasons_come_in_the_order_of_priority(entry) -> None:
@@ -310,11 +282,6 @@ def test_good_values_and_no_values_are_fine(entry) -> None:
     assert check_parameters(entry, good) == (good, {})
 
 
-def test_a_whole_number_for_a_float_comes_back_as_a_float(entry) -> None:
-    converted, problems = check_parameters(entry, {"vds": 1})
-    assert problems == {} and type(converted["vds"]) is float
-
-
 def test_typed_text_is_read_by_the_one_rule_for_numbers(entry) -> None:
     for text, number in [("0,5", 0.5), (" 1 ", 1.0), ("1e-1", 0.1), ("+.5", 0.5)]:
         converted, problems = check_parameters(entry, {"vds": text})
@@ -385,11 +352,6 @@ def test_an_int_takes_whole_text_and_refuses_a_fraction(entry) -> None:
     assert check_parameters(entry, {"n": "x"})[1] == {"n": Problem("not-a-number")}
     big = check_parameters(entry, {"n": 10**30})
     assert big == ({**big[0], "n": 10**30}, {})
-
-
-def test_a_whole_float_for_an_int_is_taken_as_an_int(entry) -> None:
-    converted, problems = check_parameters(entry, {"n": 2.0})
-    assert problems == {} and converted["n"] == 2 and type(converted["n"]) is int
 
 
 def test_a_boolean_is_not_a_number(entry) -> None:

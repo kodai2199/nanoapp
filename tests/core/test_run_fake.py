@@ -66,11 +66,11 @@ RUNS: dict[str, tuple[str, int]] = {
     "map-symmetric": ("running", 231),
 }
 HELD = {
-    "queue-held-stopped": "stopped",
-    "queue-held-failed": "failed",
-    "queue-held-refused": "refused",
-    "queue-held-notsafe": "not-safe",
-    "queue-held-point": "point",
+    "queue-held-stopped": "held-stopped",
+    "queue-held-failed": "held-failed",
+    "queue-held-refused": "held-refused",
+    "queue-held-notsafe": "held-not-safe",
+    "queue-held-point": "held-point",
 }
 
 
@@ -101,7 +101,7 @@ def test_a_state_is_a_view_the_core_could_produce(name: str) -> None:
     else:
         assert queue.position is None and queue.total is None and queue.held is None
     if queue.held is not None:
-        assert queue.held[0] == HELD[name]
+        assert queue.held.code == HELD[name]
     # While a run goes the core offers its experiment as run-active, and nothing else.
     going = [o for o in scene.offers if o.ref == view.experiment and o.blockers]
     assert bool(going) == (view.busy or bool(going))
@@ -422,13 +422,12 @@ def test_a_held_queue_gives_its_reason(name: str, real_queue_set: QueueSet) -> N
     held = queue.held
     assert held["code"] == HELD[name] and queue.waiting == 3 and queue.on
     if name == "queue-held-failed":
-        assert held["sentence"] == run_fake.RAISED
+        assert held["facts"]["error"] == run_fake.RAISED
     if name == "queue-held-refused":
-        assert held["blockers"] == [
-            {"code": "output-not-zero", "detail": ["gate", 2.0]}
-        ]
+        assert [b["code"] for b in held["blockers"]] == ["output-not-zero"]
+        assert held["blockers"][0]["facts"] == {"role": "gate", "value": 2.0}
     if name == "queue-held-notsafe":
-        assert held["notSafe"] == [run_fake.UNSAFE]
+        assert held["facts"]["names"] == [run_fake.UNSAFE]
     assert queue.holdAfter == (name == "queue-held-point")
 
 

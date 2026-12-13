@@ -6,12 +6,12 @@
 by = "unit"
 
 [above-max.en]
-none = "at most {max}"
-some = "at most {max} {unit}"
+none = "at most {max:short}"
+some = "at most {max:short} {unit}"
 
 [above-max.it]
-none = "al massimo {max}"
-some = "al massimo {max} {unit}"
+none = "al massimo {max:short}"
+some = "al massimo {max:short} {unit}"
 
 [address-in-use]
 en = "{instrument} is already at this address."
@@ -50,12 +50,12 @@ it = "Un intervallo è fatto di tre numeri, da:a:passo, per esempio 0.1:0.5:0.1"
 by = "unit"
 
 [below-min.en]
-none = "at least {min}"
-some = "at least {min} {unit}"
+none = "at least {min:short}"
+some = "at least {min:short} {unit}"
 
 [below-min.it]
-none = "almeno {min}"
-some = "almeno {min} {unit}"
+none = "almeno {min:short}"
+some = "almeno {min:short} {unit}"
 
 [below-output]
 by = "value"
@@ -841,31 +841,31 @@ short_it = "Nessuna risposta in tempo"
 by = "unit"
 
 [series-above-max.en]
-none = "{value} is above the highest value, {max}"
-some = "{value} {unit} is above the highest value, {max} {unit}"
+none = "{value:short} is above the highest value, {max:short}"
+some = "{value:short} {unit} is above the highest value, {max:short} {unit}"
 
 [series-above-max.it]
-none = "{value} è sopra il valore massimo, {max}"
-some = "{value} {unit} è sopra il valore massimo, {max} {unit}"
+none = "{value:short} è sopra il valore massimo, {max:short}"
+some = "{value:short} {unit} è sopra il valore massimo, {max:short} {unit}"
 
 [series-below-min]
 by = "unit"
 
 [series-below-min.en]
-none = "{value} is below the lowest value, {min}"
-some = "{value} {unit} is below the lowest value, {min} {unit}"
+none = "{value:short} is below the lowest value, {min:short}"
+some = "{value:short} {unit} is below the lowest value, {min:short} {unit}"
 
 [series-below-min.it]
-none = "{value} è sotto il valore minimo, {min}"
-some = "{value} {unit} è sotto il valore minimo, {min} {unit}"
+none = "{value:short} è sotto il valore minimo, {min:short}"
+some = "{value:short} {unit} è sotto il valore minimo, {min:short} {unit}"
 
 [series-empty]
 en = "Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)"
 it = "Scrivere un elenco (0.1, 0.2, 0.5) o un intervallo (0.1:0.5:0.1)"
 
 [series-not-a-choice]
-en = "{value} is not one of: {choices:list}"
-it = "{value} non è tra i valori ammessi: {choices:list}"
+en = "{value:short} is not one of: {choices:shorts}"
+it = "{value:short} non è tra i valori ammessi: {choices:shorts}"
 
 [series-not-a-number]
 en = "“{value}” is not a number"

@@ -526,7 +526,9 @@ def test_edit_gives_the_form_the_whole_request_picks_included(
         confirmation=("Heats.",),
     )
     filled: list[Request] = []
-    monkeypatch.setattr(queue_set.rs.run, "fill_form", lambda r: filled.append(r) or "")
+    monkeypatch.setattr(
+        queue_set.rs.run, "fill_form", lambda r: filled.append(r) or None
+    )
     queue_set.rs.run.present_request = lambda: request
     seen = dones(queue_set.queue)
     queue_set.queue.add()

@@ -7,6 +7,7 @@ from __future__ import annotations
 import pytest
 
 from tools.fakes import run as run_fake
+from nanoapp_sdk.problem import Problem
 from tests.harness.page import open_run
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_queue import core_says
@@ -86,8 +87,10 @@ def test_the_tag_keeps_its_run_while_a_point_hold_holds_the_queue(
     shown = page.screen.shown
     core_says(page, entries=run_fake.entries(0.3), on=True, position=1, total=3)
     shown.wait_until(lambda: page.text("stateTag") == "Done · Run 1 of 3", "run 1 of 3")
-    core_says(page, on=False, position=None, total=None, held=("point", ()))
-    shown.wait_until(lambda: shown.bridges.queue.held == {"code": "point"}, "the hold")
+    core_says(page, on=False, position=None, total=None, held=Problem("held-point"))
+    shown.wait_until(
+        lambda: shown.bridges.queue.held.get("code") == "held-point", "the hold"
+    )
     assert page.text("stateTag") == "Done · Run 1 of 3"
     core_says(page, on=True, position=1, total=3, held=None)
     assert page.text("stateTag") == "Done · Run 1 of 3"

@@ -134,7 +134,7 @@ def test_held_point_reads_code_point(queue_set: QueueSet) -> None:
         entries=(make_hold(9), make_entry(1)), on=False, held=Problem("held-point")
     )
     until(lambda: queue_set.queue.held, what="the hold")
-    assert queue_set.queue.held == {"code": "point"}
+    assert queue_set.queue.held["code"] == "held-point"
 
 
 def test_a_point_hold_keeps_the_place_the_queue_stood_at(queue_set: QueueSet) -> None:
@@ -147,7 +147,9 @@ def test_a_point_hold_keeps_the_place_the_queue_stood_at(queue_set: QueueSet) ->
     )
     until(lambda: (queue.position, queue.total) == (1, 3), what="run 1 of 3")
     queue_set.fake.show(on=False, position=None, total=None, held=Problem("held-point"))
-    until(lambda: queue.held == {"code": "point"} and not queue.on, what="the hold")
+    until(
+        lambda: queue.held.get("code") == "held-point" and not queue.on, what="the hold"
+    )
     assert (queue.position, queue.total) == (1, 3)
     queue_set.fake.show(on=True, position=1, total=3, held=None)
     until(lambda: queue.on and not queue.held, what="Continue")
@@ -164,8 +166,8 @@ def test_any_other_hold_or_the_end_of_the_queue_resets_the_place(
     queue_set.fake.show(
         on=False, position=None, total=None, held=Problem("held-stopped")
     )
-    until(lambda: queue.held == {"code": "stopped"}, what="the hold")
+    until(lambda: queue.held.get("code") == "held-stopped", what="the hold")
     assert (queue.position, queue.total) == (0, 0)
     queue_set.fake.show(held=Problem("held-point"))
-    until(lambda: queue.held == {"code": "point"}, what="a point after a stop")
+    until(lambda: queue.held.get("code") == "held-point", what="a point after a stop")
     assert (queue.position, queue.total) == (0, 0)  # no run went since: nothing to keep

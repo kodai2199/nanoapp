@@ -6,7 +6,6 @@ series dialog. Built on the fake's queue states (`tools.fakes.run`: `queue`, `qu
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
 from typing import Any
 
@@ -14,6 +13,8 @@ import pytest
 from PySide6.QtCore import QObject, Qt
 
 from tools.fakes import run as run_fake
+from nanoapp_sdk.problem import Problem
+from nanoapp.bridges.base import said
 from tests.bridges_support import until
 from tests.harness.page import open_run, PageScreen
 from tests.harness.experiments import Make
@@ -48,10 +49,13 @@ def core_says(page: PageScreen, **changes: Any) -> None:
     page.screen.shown.settle()
 
 
-def refuse(page: PageScreen, action: str, code: str, detail: Any = "") -> str:
-    """The bridge refuses `action`: what the page's message line says."""
-    page.screen.shown.bridges.queue.refused.emit(
-        action, code, detail if code == "internal" else json.dumps(detail)
+def refuse(
+    page: PageScreen, action: str, code: str, facts: dict[str, Any] | None = None
+) -> str:
+    """The bridge refuses `action` with the problem `code` and `facts`: what the page's message
+    line says."""
+    page.screen.shown.bridges.queue.refusedProblem.emit(
+        action, said(Problem(code, facts or {}))
     )
     page.screen.shown.settle()
     return message(page)
@@ -280,23 +284,27 @@ def test_adding_works_after_a_run(experiments_screen: Make) -> None:
 
 
 @pytest.mark.parametrize(
-    ("code", "detail", "words"),
+    ("code", "facts", "words"),
     [
-        ("no-experiment", "", "No experiment is open"),
-        ("no-bench", "", "The bench is not open"),
-        ("field", ["vds"], "Drain voltage Vds is not valid"),
-        ("missing-role", ["gate"], "gate needs a channel"),
-        ("no-limits", ["gate"], "gate has no limits"),
-        ("refused", ["The gate is out of range"], "The gate is out of range"),
-        ("leaving", "", "the project is being left"),
-        ("internal", "boom", "something went wrong inside NanoApp"),
+        ("no-experiment", {}, "No experiment is open"),
+        ("closed", {}, "The bench is not open."),
+        (
+            "field",
+            {"field": "vds", "problem": "not-a-number", "label": "Drain voltage Vds"},
+            "Drain voltage Vds is not valid",
+        ),
+        ("missing-role", {"role": "gate"}, "gate needs a channel"),
+        ("no-limits", {"role": "gate"}, "gate has no limits"),
+        ("error", {"detail": "The gate is out of range"}, "The gate is out of range"),
+        ("leaving", {}, "The project is being left"),
+        ("internal", {}, "Something went wrong inside NanoApp."),
     ],
 )
 def test_a_refused_add_is_said_as_the_page_says_refusals(
-    experiments_screen: Make, code: str, detail: Any, words: str
+    experiments_screen: Make, code: str, facts: dict[str, Any], words: str
 ) -> None:
     page = form_page(experiments_screen)
-    assert refuse(page, "add", code, detail) == f"Could not add to the queue: {words}"
+    assert refuse(page, "add", code, facts) == f"Could not add to the queue: {words}"
 
 
 def test_the_refusal_goes_with_its_close_button_and_with_the_next_add(
@@ -398,46 +406,46 @@ def test_edit_while_a_run_goes_is_refused_and_says_so(
     focus_row(page, 1)
     page.screen.shown.key(Qt.Key.Key_Return)
     until(lambda: message(page) != "", what="the refusal")
-    assert message(page) == "Cannot edit while a run goes: the form is locked"
+    assert message(page) == "The form cannot be changed while a run goes"
     assert queue_calls(page, "take") == []
     assert len(rows(page)) == 3
 
 
 @pytest.mark.parametrize("action", ["edit", "move", "remove"])
 @pytest.mark.parametrize(
-    ("code", "detail", "words"),
+    ("code", "facts", "words"),
     [
-        ("not-found", 4, "That entry is not in the queue any more"),
-        ("no-bench", "", "The bench is not open"),
-        ("leaving", "", "The project is being left: the queue cannot change"),
-        ("internal", "boom", "Something went wrong inside NanoApp"),
+        ("unknown-entry", {}, "That entry is not in the queue any more"),
+        ("closed", {}, "The bench is not open."),
+        ("leaving", {}, "The project is being left: the queue cannot change"),
+        ("internal", {}, "Something went wrong inside NanoApp."),
     ],
 )
 def test_a_refused_move_remove_or_edit_says_why(
-    experiments_screen: Make, action: str, code: str, detail: Any, words: str
+    experiments_screen: Make, action: str, code: str, facts: dict[str, Any], words: str
 ) -> None:
     page = form_page(experiments_screen, "queue-idle")
-    assert refuse(page, action, code, detail) == words
+    assert refuse(page, action, code, facts) == words
 
 
 @pytest.mark.parametrize(
-    ("code", "detail", "words"),
+    ("code", "facts", "words"),
     [
-        ("locked", "", "Cannot edit while a run goes: the form is locked"),
+        ("locked", {}, "The form cannot be changed while a run goes"),
         (
             "entry-lost",
-            "",
+            {},
             "The entry could not be put back into the queue and is lost",
         ),
-        ("unknown-experiment", ["gone"], "This experiment is not there any more"),
-        ("unavailable", ["Runs are off"], "Runs are off"),
+        ("unknown-experiment", {}, "This experiment is not there any more"),
+        ("unavailable", {"detail": "Runs are off"}, "Runs are off"),
     ],
 )
 def test_the_refusals_only_edit_has_are_said(
-    experiments_screen: Make, code: str, detail: Any, words: str
+    experiments_screen: Make, code: str, facts: dict[str, Any], words: str
 ) -> None:
     page = form_page(experiments_screen, "queue-idle")
-    assert refuse(page, "edit", code, detail) == words
+    assert refuse(page, "edit", code, facts) == words
 
 
 def test_the_arrows_without_alt_walk_the_entries_and_stop_at_the_ends(
@@ -888,7 +896,7 @@ def test_a_hold_that_the_core_sets_shows_and_clears_with_the_queue(
     experiments_screen: Make,
 ) -> None:
     page = form_page(experiments_screen, "queue")
-    core_says(page, held=("stopped", ()))
+    core_says(page, held=Problem("held-stopped"))
     assert text_of(page, "queueCard.heldText") == "Stopped by you"
     core_says(page, held=None)
     assert page.present("queueCard.heldText") == []
@@ -899,21 +907,21 @@ def test_a_hold_that_the_core_sets_shows_and_clears_with_the_queue(
     [
         (
             (),
-            {"vds": ("above-max", (1.0, "V"))},
+            {"vds": Problem("above-max", {"max": 1.0, "unit": "V"})},
             "Cannot start: Drain voltage Vds: at most 1 V",
         ),
         (
             (),
-            {"vds": ("not-a-number", ())},
+            {"vds": Problem("not-a-number")},
             "Cannot start: Drain voltage Vds: not a number",
         ),
         (
-            (run_fake.Blocker("no-limits", ("gate",)),),
+            (Problem("no-limits", {"role": "gate"}),),
             {},
             "Cannot start: gate has no limits",
         ),
         (
-            (run_fake.Blocker("not-connected", ("smu1", "smu1")),),
+            (Problem("not-connected", {"instrument": "smu1"}),),
             {},
             "Cannot start: smu1 is not connected",
         ),
@@ -926,7 +934,14 @@ def test_a_cannot_start_hold_says_the_blocker_or_the_field_in_words(
     words: str,
 ) -> None:
     page = form_page(experiments_screen, "queue-held-stopped")
-    core_says(page, held=("refused", (blockers, problems)))
+    held = Problem(
+        "held-refused",
+        {
+            "blockers": [b.to_json() for b in blockers],
+            "problems": {name: p.to_json() for name, p in problems.items()},
+        },
+    )
+    core_says(page, held=held)
     assert text_of(page, "queueCard.heldText") == words
 
 
@@ -979,30 +994,30 @@ def test_clear_does_not_ask_when_one_entry_waits(experiments_screen: Make) -> No
 
 
 @pytest.mark.parametrize(
-    ("action", "code", "detail", "words"),
+    ("action", "code", "facts", "words"),
     [
         (
             "run",
             "missing-role",
-            ["gate"],
+            {"role": "gate"},
             "Could not run the queue: gate needs a channel",
         ),
-        ("run", "no-bench", "", "The bench is not open"),
+        ("run", "closed", {}, "The bench is not open."),
         (
             "proceed",
             "output-not-zero",
-            ["gate", "2.0"],
+            {"role": "gate", "value": 2.0},
             "Could not continue: gate is at 2.000 V: bring outputs to zero first",
         ),
-        ("run", "leaving", "", "The project is being left: the queue cannot change"),
-        ("proceed", "internal", "boom", "Something went wrong inside NanoApp"),
+        ("run", "leaving", {}, "The project is being left: the queue cannot change"),
+        ("proceed", "internal", {}, "Something went wrong inside NanoApp."),
     ],
 )
 def test_a_refused_run_or_continue_says_why(
-    experiments_screen: Make, action: str, code: str, detail: Any, words: str
+    experiments_screen: Make, action: str, code: str, facts: dict[str, Any], words: str
 ) -> None:
     page = form_page(experiments_screen, "queue-idle")
-    assert refuse(page, action, code, detail) == words
+    assert refuse(page, action, code, facts) == words
 
 
 # 4. the series dialog
@@ -1046,7 +1061,7 @@ def test_add_a_series_opens_the_dialog_with_the_numeric_parameters_and_the_focus
     experiments_screen: Make,
 ) -> None:
     page = form_page(experiments_screen)
-    series_says(page, ((), ("empty", ())))
+    series_says(page, ((), Problem("series-empty")))
     open_series(page)
     assert page.has_focus("dialogs.seriesDialog.valuesField.field")
     combo = page.handle("dialogs.seriesDialog.parameterBox")
@@ -1127,34 +1142,57 @@ def test_one_run_and_more_than_the_preview_shows(experiments_screen: Make) -> No
 @pytest.mark.parametrize(
     ("problem", "words"),
     [
-        (("empty", ()), "Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)"),
-        (("not-a-number", ("abc",)), "\u201cabc\u201d is not a number"),
         (
-            ("bad-range", ("1:2",)),
+            Problem("series-empty"),
+            "Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)",
+        ),
+        (
+            Problem("series-not-a-number", {"value": "abc"}),
+            "\u201cabc\u201d is not a number",
+        ),
+        (
+            Problem("bad-range", {"text": "1:2"}),
             "A range is three numbers, from:to:step, for example 0.1:0.5:0.1",
         ),
-        (("step-zero", ()), "The step cannot be zero"),
-        (("step-away", ()), "The step goes away from the end of the range"),
-        (("too-many", (500,)), "That makes 500 runs: too many for one series"),
-        (("not-an-integer", (1.5,)), "1.5 is not a whole number"),
-        (("below-min", (0.0, 0.001, "V")), "0 V is below the lowest value, 0.001 V"),
-        (("above-max", (2.0, 1.0, "V")), "2 V is above the highest value, 1 V"),
+        (Problem("step-zero"), "The step cannot be zero"),
+        (Problem("step-away"), "The step goes away from the end of the range"),
         (
-            ("not-a-choice", (3.0, (1.0, 2.0), "")),
+            Problem("series-too-many", {"count": 500}),
+            "That makes 500 runs: too many for one series",
+        ),
+        (
+            Problem("series-not-an-integer", {"value": 1.5}),
+            "1.5 is not a whole number",
+        ),
+        (
+            Problem("series-below-min", {"value": 0.0, "min": 0.001, "unit": "V"}),
+            "0 V is below the lowest value, 0.001 V",
+        ),
+        (
+            Problem("series-above-max", {"value": 2.0, "max": 1.0, "unit": "V"}),
+            "2 V is above the highest value, 1 V",
+        ),
+        (
+            Problem(
+                "series-not-a-choice", {"value": 3.0, "choices": [1.0, 2.0], "unit": ""}
+            ),
             "3 is not one of: 1, 2",
         ),
-        (("not-numeric", ("mode",)), "mode is not a number parameter"),
         (
-            ("unknown-parameter", ("zzz",)),
+            Problem("not-numeric", {"parameter": "mode"}),
+            "mode is not a number parameter",
+        ),
+        (
+            Problem("series-unknown-parameter", {"parameter": "zzz"}),
             "zzz is not a parameter of this experiment",
         ),
-        (("no-experiment", ()), "No experiment is open"),
-        (("no-bench", ()), "The bench is not open"),
-        (("internal", ("boom",)), "Something went wrong inside NanoApp"),
+        (Problem("no-experiment"), "No experiment is open"),
+        (Problem("closed"), "The bench is not open."),
+        (Problem("internal"), "Something went wrong inside NanoApp."),
     ],
 )
 def test_each_problem_of_a_series_is_said_and_keeps_add_off(
-    experiments_screen: Make, problem: tuple[Any, ...], words: str
+    experiments_screen: Make, problem: Problem, words: str
 ) -> None:
     page = form_page(experiments_screen)
     series_says(page, ((), problem))
@@ -1189,7 +1227,7 @@ def test_enter_in_the_values_adds_only_a_good_series(
     experiments_screen: Make,
 ) -> None:
     page = form_page(experiments_screen)
-    series_says(page, ((), ("empty", ())))
+    series_says(page, ((), Problem("series-empty")))
     open_series(page)
     page.screen.shown.key(Qt.Key.Key_Return)
     page.screen.shown.settle()
@@ -1228,27 +1266,31 @@ def test_the_series_dialog_opens_with_nothing_left_of_the_last_time(
         lambda: not page.handle("dialogs.seriesDialog").property("opened"),
         what="closed",
     )
-    series_says(page, ((), ("empty", ())))
+    series_says(page, ((), Problem("series-empty")))
     open_series(page)
     assert str(page.handle("dialogs.seriesDialog.valuesField").property("text")) == ""
     assert not add_enabled(page)
 
 
 @pytest.mark.parametrize(
-    ("code", "detail", "words"),
+    ("code", "facts", "words"),
     [
-        ("step-zero", [], "The step cannot be zero"),
-        ("below-min", [0.0, 0.001, "V"], "0 V is below the lowest value, 0.001 V"),
-        ("not-a-number", ["abc"], "\u201cabc\u201d is not a number"),
-        ("missing-role", ["gate"], "gate needs a channel"),
-        ("leaving", "", "the project is being left"),
+        ("step-zero", {}, "The step cannot be zero"),
+        (
+            "series-below-min",
+            {"value": 0.0, "min": 0.001, "unit": "V"},
+            "0 V is below the lowest value, 0.001 V",
+        ),
+        ("series-not-a-number", {"value": "abc"}, "\u201cabc\u201d is not a number"),
+        ("missing-role", {"role": "gate"}, "gate needs a channel"),
+        ("leaving", {}, "The project is being left"),
     ],
 )
 def test_a_refused_series_is_said_on_the_page(
-    experiments_screen: Make, code: str, detail: Any, words: str
+    experiments_screen: Make, code: str, facts: dict[str, Any], words: str
 ) -> None:
     page = form_page(experiments_screen)
-    said = refuse(page, "addSeries", code, detail)
+    said = refuse(page, "addSeries", code, facts)
     assert said.endswith(words)
     assert said.startswith("Could not add")
 

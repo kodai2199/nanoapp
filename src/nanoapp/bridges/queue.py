@@ -464,7 +464,7 @@ class Queue(Bridge):
     def _follows(self) -> bool:
         """The form is another experiment's than the run that goes: Start waits for the run's
         end, so what is lined up from here goes on after it."""
-        return self._run.busy and not self._run.runShown
+        return self._run.view["busy"] and not self._run.runShown
 
     @staticmethod
     def _then_run(queue: Any, follow: bool, added: Any) -> Any:

@@ -116,7 +116,7 @@ def test_the_form_unlocks_and_the_plot_stays_when_the_run_is_over(
     experiments_screen: Make, state: str
 ) -> None:
     page = open_run(experiments_screen, state)
-    assert not page.run.locked and not page.run.busy
+    assert not page.run.locked and not page.run.view["busy"]
     assert all(h.property("enabled") for h in page.inputs())
     assert page.visible("details.nameField.field").property("enabled")
     assert page.present("header.startLine") == [] or state == "lost"
@@ -135,7 +135,7 @@ def test_a_failure_has_details_and_copy_details(
     screen.click(page.visible("plotCard.detailsButton"))
     block = page.visible("plotCard.detailsBlock")
     assert block.property("visible")
-    assert "ZeroDivisionError" in page.run.result["errorDetail"]
+    assert "ZeroDivisionError" in page.run.view["errorDetail"]
     # the error itself is only here, never in the headline
     assert "division by zero" in str(page.visible("plotCard").property("details"))
     assert "division" not in verdict(page)
@@ -180,7 +180,7 @@ def test_the_export_problems_are_told_instead_of_the_files(
     control.on_change()
     until(
         lambda: (
-            page.run.result["exportProblems"]
+            page.run.view["exportProblems"]
             == ["Could not write the PNG: no space left"]
         ),
         what="the export problem",
@@ -202,12 +202,12 @@ def test_the_result_line_says_exporting_until_the_files_are_written(
         control.on_change()
 
     show(exporting=True, exported=())
-    until(lambda: page.run.result["exporting"] is True, what="the exports going")
+    until(lambda: page.run.view["exporting"] is True, what="the exports going")
     page.screen.shown.settle()
     assert detail(page).endswith("Exporting…")
     assert "saved as" not in detail(page)
     show(exporting=False)
-    until(lambda: page.run.result["exporting"] is False, what="the exports done")
+    until(lambda: page.run.view["exporting"] is False, what="the exports done")
     page.screen.shown.settle()
     assert detail(page).endswith("saved as CSV and PNG")
     assert "Exporting" not in detail(page)
@@ -228,7 +228,7 @@ def test_the_awake_warning_is_said_quietly_on_the_page_and_in_the_status_line(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "awake")
-    sentence = page.run.awakeProblem
+    sentence = page.run.view["awake"]
     assert sentence.startswith("The PC could not be kept awake")
     assert page.texts_at("awakeLine") == [sentence]
     assert page.visible("shell.statusLine.awakeLabel").property("text") == sentence
@@ -336,7 +336,7 @@ def test_export_offers_csv_feather_and_png_and_reaches_the_bridge(
 ) -> None:
     page = open_run(experiments_screen, "done")
     screen = page.screen
-    assert not page.run.busy
+    assert not page.run.view["busy"]
     screen.click(page.visible("side.exportButton"))
     screen.shown.wait_until(
         lambda: page.handle("dialogs.exportMenu").property("opened"), "the menu"
@@ -467,7 +467,7 @@ def test_start_is_off_with_its_reason_while_the_bench_is_not_safe(
         == "NOT safe: gate may still be live"
     )
     assert page.visible("header.startAction").property("text") == "Go to the bench"
-    assert calls(page, "start") == 0 and not page.run.busy
+    assert calls(page, "start") == 0 and not page.run.view["busy"]
 
 
 def test_lost_is_a_failure_with_the_outputs_safe_and_no_red_banner(
@@ -603,7 +603,7 @@ def test_a_failed_run_says_the_kept_channel_it_brought_to_zero(
     view = replace(control.scene.view, keep_zeroed=("gate",))
     control.scene = replace(control.scene, view=view)
     control.on_change()
-    screen.shown.wait_until(lambda: page.run.result.get("keepZeroed") == ["gate"], "it")
+    screen.shown.wait_until(lambda: page.run.view["keepZeroed"] == ["gate"], "it")
     screen.shown.wait_until(lambda: detail(page) == line, f"the line in {code}")
 
 

@@ -1214,7 +1214,10 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
             "no experiment page",
         )
         seams.replay()
-        _wait(lambda: run.state == scene.view.state, "the run did not show its state")
+        _wait(
+            lambda: run.view["state"] == scene.view.state,
+            "the run did not show its state",
+        )
         _wait(lambda: run.log.rowCount() == len(scene.log), "the log did not arrive")
         _wait(
             lambda: all(_arrived(p, scene.view.points) for p in run.plots),
@@ -1227,7 +1230,7 @@ def _after_run_step(window, running, view: AppView, seams, step: str) -> None:  
             "the queue did not arrive",
         )
     elif step == "leave":
-        _wait(lambda: run.busy == scene.view.busy, "the run was not read")
+        _wait(lambda: run.view["busy"] == scene.view.busy, "the run was not read")
         seams.drive(run)
         _wait(lambda: seams.driven(run), f"the way out did not become {scene.leaving}")
     elif step == "click:detailsButton":

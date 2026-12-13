@@ -118,7 +118,11 @@ class RunLeave:
         changing = self._hub.changing_names() if quitting else []
         if control is None and not changing:
             return None
-        running, title, waiting = bool(self._get("busy")), self._get("runTitle"), 0
+        running, title, waiting = (
+            bool(self._get("view")["busy"]),
+            self._get("view")["title"],
+            0,
+        )
         queue_on = False
         try:
             if control is not None:
@@ -188,7 +192,7 @@ class RunLeave:
                 self._apply(control.view())
             except Exception:  # defensive, the way out goes on without the view: logged
                 log.exception("The run view was not read")
-        if control is None or not (self._get("busy") or self._queue_starting()):
+        if control is None or not (self._get("view")["busy"] or self._queue_starting()):
             self._hand_over()
             return
         self._leave_since = self._clock()
@@ -210,7 +214,7 @@ class RunLeave:
     def check(self) -> None:
         if (
             self._get("leaving") == "stopping"
-            and not self._get("busy")
+            and not self._get("view")["busy"]
             and not self._queue_starting()
         ):
             self._hand_over()
@@ -275,7 +279,7 @@ class RunLeave:
         its close waits for nothing)."""
         if self._abandoning:
             return
-        control, title = self._hub.control, self._get("runTitle")
+        control, title = self._hub.control, self._get("view")["title"]
         if control is None:
             self._go_through(title, LeftBehind())
             return

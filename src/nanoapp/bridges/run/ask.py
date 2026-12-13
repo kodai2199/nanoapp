@@ -12,7 +12,7 @@ from nanoapp_core.errors import Refused
 from nanoapp_core.export import EXPORT_KINDS
 from nanoapp_core.problems import Problem
 
-from nanoapp.bridges.run.parts import drop_callbacks
+from nanoapp.bridges.run.parts import FINAL, drop_callbacks
 
 log = logging.getLogger("nanoapp.run")
 
@@ -85,7 +85,7 @@ class RunAsk:
             return False
 
     def _folder(self) -> Path:
-        folder = self._get("folder")
+        folder = self._get("view")["folder"]
         if not folder:
             raise Refused(Problem("no-run"))
         return Path(folder)
@@ -105,7 +105,7 @@ class RunAsk:
         if kind not in EXPORT_KINDS:
             raise Refused(Problem("unknown-format", {"format": kind}))
         folder = self._folder()
-        if self._get("busy"):
+        if self._get("view")["busy"]:
             raise Refused(Problem("in-run", {"name": str(folder)}))
         self._launch("export", lambda: self._write_export(folder, kind), self.exported)
 
@@ -118,8 +118,8 @@ class RunAsk:
 
     def copy_details(self) -> None:
         """Put the failure's details on the clipboard."""
-        result = self._get("result")
-        if not result:
+        run = self._get("view")
+        if run["state"] not in FINAL:
             raise Refused(Problem("no-run"))
-        self._copy("\n".join(t for t in (result["error"], result["errorDetail"]) if t))
+        self._copy("\n".join(t for t in (run["error"], run["errorDetail"]) if t))
         self._done("copyDetails", "")

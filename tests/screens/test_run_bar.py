@@ -94,8 +94,8 @@ def test_the_bar_names_the_run_its_points_and_its_time(
     progress = text(screen, "runBarProgress")
     run = screen.shown.bridges.run
     assert (
-        f"{run.doneCount} of {run.total} points" in progress
-        or str(run.points) in progress
+        f"{run.view['done']} of {run.view['total']} points" in progress
+        or str(run.view["points"]) in progress
     )
     assert ":" in progress, "the time"
 
@@ -249,7 +249,7 @@ def test_a_queue_that_is_on_keeps_the_bar_between_two_runs(
     held.on_change()
     queue = screen.shown.bridges.queue
     screen.shown.wait_until(lambda: queue.on, "the queue is on")
-    assert not screen.shown.bridges.run.busy, "between two runs"
+    assert not screen.shown.bridges.run.view["busy"], "between two runs"
     screen.shown.bridges.shell.setSection("bench")
     screen.shown.wait_until(lambda: bar_shown(screen), "the bar")
     laid_out(screen)

@@ -26,13 +26,17 @@ def test_leaving_during_a_run_stops_it_zeroes_and_leaves_no_worker(
         dict
     ] = []  # the project's end clears the result: read it as the run ends
     run.ended.connect(ended.append)
-    run.ended.connect(lambda _state: results.append(dict(run.result)))
+    run.ended.connect(lambda _state: results.append(dict(run.view)))
     refused = collect_refusals(run.refusedProblem)
     bench_refused = collect_refusals(bench.refusedProblem)
     left = collect_pairs(bench.left, 0)
     run.start()
-    until(lambda: run.state == "running" and run.points > 0, timeout=60, what="points")
-    folder = Path(run.folder)
+    until(
+        lambda: run.view["state"] == "running" and run.view["points"] > 0,
+        timeout=60,
+        what="points",
+    )
+    folder = Path(run.view["folder"])
     run_set.base.shell.leaveProject()
     assert run.leaving == "asking" and run.leaveFacts["running"] is True
     assert run.leaveFacts["waiting"] == 0 and run_set.base.shell.project != ""

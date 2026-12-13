@@ -220,7 +220,7 @@ FocusScope {
                 }
                 Repeater {
                     id: tagList
-                    model: RunWords.tags(root.run.tags ? root.run : { tags: [], outcome: "" }, Run.state)
+                    model: RunWords.tags(root.run.tags ? root.run : { tags: [], outcome: "" }, Run.view.state)
 
                     AppTag {
                         required property var modelData

@@ -57,7 +57,7 @@ def test_the_form_of_another_experiment_takes_edits_and_checks_them(
     # the notes were this form's: the running record is not touched
     assert control.called("set_notes") == []
     # the run goes on, and its own form stays what runs
-    assert (run.busy, run.locked, run.runShown) == (True, True, False)
+    assert (run.view["busy"], run.locked, run.runShown) == (True, True, False)
     show(queue_set.rs, REF)
     run.setValue("vds", "0.9")
     assert [s[:2] for s in seen] == [("setValue", "locked")]
@@ -79,7 +79,7 @@ def test_the_start_of_another_experiment_is_refused_while_a_run_goes(
     until(lambda: control.called("start"), what="the start")
     until(lambda: seen, what="the refusal")
     assert seen[0][:2] == ("start", "run-active")
-    assert run.busy and run.runRef == REF
+    assert run.view["busy"] and run.runRef == REF
 
 
 def test_add_to_queue_queues_the_shown_form_to_follow_the_run(
@@ -98,7 +98,7 @@ def test_add_to_queue_queues_the_shown_form_to_follow_the_run(
     assert request.values["vds"] == "0.7"
     assert queue_set.fake.called("run") == [()]
     until(lambda: ("add", 1) in seen, what="the queue telling it added")
-    assert queue.waiting == 1 and run.runRef == REF and run.busy
+    assert queue.waiting == 1 and run.runRef == REF and run.view["busy"]
 
 
 def test_add_to_queue_on_the_running_page_only_adds(queue_set: QueueSet) -> None:
@@ -118,7 +118,7 @@ def test_the_edits_stay_and_start_opens_when_the_run_ends(
     run.setValue("vds", "0.7")
     control.blockers = ()
     control.show(state="done", busy=False, run="r1", experiment=REF, started=100.0)
-    until(lambda: not run.busy, what="the ending")
+    until(lambda: not run.view["busy"], what="the ending")
     until(lambda: run.canStart, what="startable")
     assert run.values["vds"] == "0.7"
 

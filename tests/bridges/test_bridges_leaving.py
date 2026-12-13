@@ -69,7 +69,7 @@ class Leave:
         self.control.show(
             busy=True, state="running", title=TITLE, started=1.0, run="r1"
         )
-        until(lambda: self.run.busy, what="the run going")
+        until(lambda: self.run.view["busy"], what="the run going")
 
     def ends(self) -> None:
         """The run ended (stopped)."""
@@ -506,10 +506,10 @@ def a_run_starts_and_ends(leave: Leave, name: str) -> None:
     leave.run.start()
     until(lambda: len(leave.control.called("start")) == starts + 1, what="the start")
     leave.control.show(busy=True, state="running", title=TITLE, started=2.0, run=name)
-    until(lambda: leave.run.state == "running", what="the run going")
+    until(lambda: leave.run.view["state"] == "running", what="the run going")
     leave.control.show(busy=False, state="done", title=TITLE, started=2.0, run=name)
     until(lambda: ended, what="the run ended")
-    assert ended == ["done"] and not leave.run.busy
+    assert ended == ["done"] and not leave.run.view["busy"]
     assert refused == []
 
 
@@ -622,9 +622,9 @@ def test_cancel_at_the_zero_sheet_after_leave_anyway_gives_a_fresh_control_and_q
     leave.run.start()
     until(lambda: len(new.called("start")) == 1, what="the start")
     new.show(busy=True, state="running", title=TITLE, started=2.0, run="r2")
-    until(lambda: leave.run.state == "running", what="the run going")
+    until(lambda: leave.run.view["state"] == "running", what="the run going")
     new.show(busy=False, state="done", title=TITLE, started=2.0, run="r2")
-    until(lambda: not leave.run.busy, what="the run ended")
+    until(lambda: not leave.run.view["busy"], what="the run ended")
     seen = []
     leave.qs.queue.done.connect(lambda action, detail: seen.append(action))
     leave.qs.queue.add()
@@ -642,7 +642,7 @@ def test_a_queue_that_is_on_between_two_runs_asks_before_leaving(
     leave: Leave, way: Way
 ) -> None:
     leave.fake.show(entries=(), on=True, position=1, total=2)  # popped, not yet busy
-    assert not leave.run.busy
+    assert not leave.run.view["busy"]
     way.ask(leave)
     assert leave.run.leaving == "asking"
     assert leave.run.leaveFacts == {
@@ -728,7 +728,7 @@ def test_leaving_while_the_queue_checks_its_next_entry_starts_nothing(
     # popped, `start` not yet asked; the events keep running: the run may wait its turn
     # behind the adds, and starts when their jobs end on the GUI thread
     until(checking.is_set, what="the entry being checked")
-    assert not real_leave.run.busy
+    assert not real_leave.run.view["busy"]
     _shell(real_leave).leaveProject()
     assert real_leave.run.leaving == "asking"
     assert real_leave.run.leaveFacts["queueOn"] is True

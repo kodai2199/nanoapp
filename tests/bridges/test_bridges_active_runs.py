@@ -82,14 +82,14 @@ def test_a_real_run_going_is_shown_read_only_by_runs_and_ends_done(
     run_set.run.start()
     until(
         lambda: (
-            run_set.run.state == "running"
-            and run_set.run.points > 0
-            and run_set.run.folder
+            run_set.run.view["state"] == "running"
+            and run_set.run.view["points"] > 0
+            and run_set.run.view["folder"]
         ),
         timeout=60,
         what="points",
     )
-    folder = Path(run_set.run.folder)
+    folder = Path(run_set.run.view["folder"])
     assert run_set.base.context.active_runs() == [folder]
     runs = run_set.runs
     until(lambda: not runs.loading, what="the list")

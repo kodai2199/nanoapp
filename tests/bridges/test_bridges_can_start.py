@@ -22,11 +22,11 @@ def test_a_start_the_queue_made_clears_can_start_at_once(queue_set: QueueSet) ->
     run = queue_set.rs.run
     assert run.canStart
     control.show(busy=True, state="running", title=TITLE, started=1.0, run="r1")
-    until(lambda: run.busy, what="the run going")
+    until(lambda: run.view["busy"], what="the run going")
     assert run.canStart is False
     assert run.locked  # `locked` is true whenever `busy`
     control.show(busy=False, state="stopped", title=TITLE, started=1.0)
-    until(lambda: not run.busy, what="the run over")
+    until(lambda: not run.view["busy"], what="the run over")
     until(lambda: run.canStart, what="startable again")
     assert not run.locked
 

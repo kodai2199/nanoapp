@@ -14,6 +14,7 @@ from PySide6.QtCore import Q_ARG, QMetaObject, QPointF, Qt
 from PySide6.QtTest import QTest
 
 from nanoapp.bridges.base import said as bridge_said
+from nanoapp.bridges.run.parts import IDLE
 from nanoapp_core.problems import Problem
 from nanoapp_core.store import read_json
 from tests.bridges_support import until
@@ -924,10 +925,10 @@ def test_the_row_of_the_run_that_is_going_counts_its_points_live(
 
     assert points() == "0", "nothing counted yet"
     run = screen.shown.bridges.run
-    run._set(busy=True, state="running", points=2700, doneCount=2700, total=20001)
-    run._set(progress=2700 / 20001)
+    running = {**IDLE, "busy": True, "state": "running", "total": 20001}
+    run._set(view={**running, "points": 2700, "done": 2700})
     screen.wait(lambda: points() == "2700", "the live count")
-    run._set(doneCount=2800, points=2800)
+    run._set(view={**running, "points": 2800, "done": 2800})
     screen.wait(lambda: points() == "2800", "the count follows")
     other = [i for i, one in enumerate(screen.rows()) if one["outcome"] != "running"][0]
     old = screen.row_items()[other].item()

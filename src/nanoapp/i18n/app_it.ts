@@ -1308,10 +1308,6 @@
         <translation>Esportazione…</translation>
     </message>
     <message>
-        <source>%1 of %2 points</source>
-        <translation>%1 di %2 punti</translation>
-    </message>
-    <message>
         <source>%1 elapsed</source>
         <translation>%1 trascorsi</translation>
     </message>
@@ -2770,10 +2766,6 @@
         <translation>In pausa: %1</translation>
     </message>
     <message>
-        <source>%1 of %2 points</source>
-        <translation>%1 di %2 punti</translation>
-    </message>
-    <message>
         <source>Show</source>
         <translation>Mostra</translation>
     </message>
@@ -3194,6 +3186,10 @@
     <message>
         <source>%1 against %2 and %3</source>
         <translation>%1 in funzione di %2 e %3</translation>
+    </message>
+    <message>
+        <source>%1 of %2 points</source>
+        <translation>%1 di %2 punti</translation>
     </message>
     <message>
         <source>open the run</source>

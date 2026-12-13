@@ -33,7 +33,7 @@ def tell_kept(page: PageScreen, kept: tuple, safe: bool | None = True) -> None:
     view = replace(control.scene.view, kept=kept, safe=safe)
     control.scene = replace(control.scene, view=view)
     control.on_change()
-    until(lambda: page.run.result.get("kept") == _plain(kept), what="the kept list")
+    until(lambda: page.run.view["kept"] == _plain(kept), what="the kept list")
     page.screen.shown.settle()
 
 
@@ -48,7 +48,7 @@ def test_the_result_line_says_where_a_channel_was_left(
     experiments_screen: Make,
 ) -> None:
     page = open_run(experiments_screen, "done-kept")
-    assert page.run.result["kept"] == [
+    assert page.run.view["kept"] == [
         {"role": "gate", "channel": "smu1:a", "value": 1.2, "unit": "V"}
     ]
     text = detail(page)

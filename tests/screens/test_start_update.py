@@ -19,6 +19,7 @@ from nanoapp_core.settings import AppSettings
 
 from nanoapp.bridges import AppContext
 from nanoapp.bridges import updates as updates_module
+from nanoapp.bridges.run.parts import IDLE
 from nanoapp.bridges.base import said
 from tests.conftest import ShownApp
 
@@ -159,12 +160,12 @@ def test_update_is_off_while_a_run_goes_with_the_reason_and_does_nothing(
     app: ShownApp, outside: Outside
 ) -> None:
     offer(app)
-    app.bridges.run._set(busy=True)
+    app.bridges.run._set(view={**IDLE, "busy": True})
     app.wait_until(lambda: not app.find("updateButton").property("enabled"), "off")
     assert app.find("updateReason").property("text")
     app.click(app.find("updateButton"))
     assert not app.bridges.updates.busy and outside.started == []
-    app.bridges.run._set(busy=False)
+    app.bridges.run._set(view=IDLE)
     app.wait_until(lambda: app.find("updateButton").property("enabled"), "on again")
 
 

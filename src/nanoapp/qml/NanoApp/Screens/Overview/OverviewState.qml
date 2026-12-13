@@ -9,7 +9,7 @@ QtObject {
     id: root
     // What the project has: a run (going, queued or saved) and an instrument on the bench. A card is live once
     // its step is done, else it is a step of the checklist.
-    readonly property bool going: Run.busy || Queue.on
+    readonly property bool going: Run.view.busy || Queue.on
     // The experiment the run belongs to (the shown one when the run does not say).
     readonly property string runExperiment: Run.runExperiment !== "" ? Run.runExperiment : (Run.experiment.name ?? "")
     readonly property bool hasRuns: Runs.runCount > 0 || root.going

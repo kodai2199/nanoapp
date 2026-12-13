@@ -229,18 +229,18 @@ def test_an_author_changes_an_experiment_and_sees_it_after_a_reload(
     flow.wait(lambda: flow.run.canStart, "the new values checked")
     assert flow.run.values["offset"] == "0.3"
     flow.ctrl(Qt.Key.Key_Return)
-    flow.wait(lambda: flow.run.state == "done", "Done", SLOW)
-    flow.wait(lambda: not flow.run.busy, "the run over")
+    flow.wait(lambda: flow.run.view["state"] == "done", "Done", SLOW)
+    flow.wait(lambda: not flow.run.view["busy"], "the run over")
     flow.track()
     record = json.loads(
-        (Path(flow.run.folder) / "run.json").read_text(encoding="utf-8")
+        (Path(flow.run.view["folder"]) / "run.json").read_text(encoding="utf-8")
     )
     recorded = {p["name"]: p for p in record["parameters"]}
     assert recorded["offset"]["value"] == 0.3 and recorded["offset"]["unit"] == "V", (
         recorded
     )
     assert recorded["vds"]["value"] == 0.2
-    assert flow.run.points == 5
+    assert flow.run.view["points"] == 5
 
     flow.leave(keys=True)
     until(lambda: not flow.bench.active, what="left")

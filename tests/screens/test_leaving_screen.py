@@ -35,7 +35,7 @@ def going(make: Make, state: str) -> ExperimentsScreen:
     screen.seams.replay()
     run = screen.shown.bridges.run
     want = screen.seams.scene.view.state
-    screen.shown.wait_until(lambda: run.state == want, f"the run to say {want}")
+    screen.shown.wait_until(lambda: run.view["state"] == want, f"the run to say {want}")
     screen.shown.wait_until(
         lambda: (
             screen.shown.bridges.queue.waiting == len(screen.seams.scene.queue.entries)
@@ -53,7 +53,7 @@ def ends(screen: ExperimentsScreen, state: str = "stopped") -> None:
     control.scene = replace(control.scene, view=scene.view, offers=scene.offers)
     control.on_change()
     run = screen.shown.bridges.run
-    until(lambda: not run.busy, what="the run to end")
+    until(lambda: not run.view["busy"], what="the run to end")
     screen.shown.settle()
 
 

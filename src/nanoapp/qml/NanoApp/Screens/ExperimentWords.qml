@@ -70,8 +70,8 @@ QtObject {
     }
 
     // The run is over for the window (it ended or was stopped) but the core may still be finishing it.
-    function finished(busy, state) {
-        return !busy && RunWords.outcome(state) !== ""
+    function finished(busy, outcome) {
+        return !busy && outcome !== ""
     }
 
     // Why an experiment cannot start, one sentence: the bridge's problem `blocker` in the app's language.

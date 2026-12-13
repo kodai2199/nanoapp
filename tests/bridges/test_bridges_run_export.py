@@ -43,7 +43,7 @@ def finished(rs: RunSet, **changes: object) -> tuple[FakeControl, Path]:
     }
     base.update(changes)
     control.show(**base)
-    until(lambda: rs.run.result.get("state") == "done", what="the ending")
+    until(lambda: rs.run.view["state"] == "done", what="the ending")
     return control, folder
 
 
@@ -60,7 +60,7 @@ def test_the_page_export_writes_the_file_with_the_real_writer(
     ((action, path),) = done
     assert action == "export" and Path(path).parent == folder / "exports"
     assert Path(path).suffix == f".{kind}" and Path(path).stat().st_size > 0
-    assert run_set.run.result["exported"][-1]["path"] == path
+    assert run_set.run.view["exported"][-1]["path"] == path
 
 
 def test_a_job_that_raises_is_told_not_swallowed(
@@ -95,8 +95,8 @@ def test_the_result_says_while_the_exports_are_being_written(
     run_set: RunSet, tmp_path: Path
 ) -> None:
     control, folder = finished(run_set, exporting=True)
-    assert run_set.run.result["exporting"] is True
-    assert run_set.run.result["exported"] == []
+    assert run_set.run.view["exporting"] is True
+    assert run_set.run.view["exported"] == []
     written = folder / "exports" / "points.csv"
     written.parent.mkdir()
     written.write_text("x\n")
@@ -110,16 +110,16 @@ def test_the_result_says_while_the_exports_are_being_written(
         folder=folder,
         exported=(written,),
     )
-    until(lambda: run_set.run.result["exported"], what="the exports")
-    assert run_set.run.result["exporting"] is False
-    assert run_set.run.result["exported"][0]["name"] == "points.csv"
+    until(lambda: run_set.run.view["exported"], what="the exports")
+    assert run_set.run.view["exporting"] is False
+    assert run_set.run.view["exported"][0]["name"] == "points.csv"
 
 
 def test_the_ending_is_told_once_the_exports_are_written(run_set: RunSet) -> None:
     control, folder = finished(run_set, exporting=True)
     ended: list[str] = []
     run_set.run.ended.connect(ended.append)
-    assert ended == [] and run_set.run.result["exporting"] is True
+    assert ended == [] and run_set.run.view["exporting"] is True
     control.show(
         state="done",
         busy=False,
@@ -130,4 +130,4 @@ def test_the_ending_is_told_once_the_exports_are_written(run_set: RunSet) -> Non
         folder=folder,
     )
     until(lambda: ended, what="the ending")
-    assert ended == ["done"] and run_set.run.result["exporting"] is False
+    assert ended == ["done"] and run_set.run.view["exporting"] is False

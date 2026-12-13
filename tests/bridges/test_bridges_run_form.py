@@ -344,7 +344,7 @@ def test_start_reaches_the_control_in_a_job_with_the_form_as_text(
     until(lambda: run_set.run.folderName == "run-go", what="the check")
     gate = control.start_gate = threading.Event()
     run_set.run.start()
-    assert run_set.run.busy and run_set.run.locked and not run_set.run.canStart
+    assert run_set.run.view["busy"] and run_set.run.locked and not run_set.run.canStart
     until(lambda: control.called("start"), what="the start")
     assert control.called("start")[0][0] == Request(
         REF,
@@ -359,7 +359,7 @@ def test_start_reaches_the_control_in_a_job_with_the_form_as_text(
     run_set.run.start()
     assert [s[:2] for s in seen] == [("setValue", "locked"), ("start", "run-active")]
     gate.set()
-    until(lambda: not run_set.run.busy, what="the start returned")
+    until(lambda: not run_set.run.view["busy"], what="the start returned")
     assert not run_set.run.locked
 
 
@@ -404,7 +404,7 @@ def test_a_refused_start_is_a_code_with_structured_detail(run_set: RunSet) -> No
             lambda: len(seen) == cases.index((error, expected)) + 1, what="the refusal"
         )
         assert seen[-1] == expected
-        assert not run_set.run.locked and not run_set.run.busy
+        assert not run_set.run.locked and not run_set.run.view["busy"]
 
 
 def test_start_without_a_bench_is_refused(run_set: RunSet) -> None:
@@ -437,7 +437,7 @@ def _ran(run_set: RunSet, **typed: str) -> Request:
         started=1.0,
         busy=False,
     )
-    until(lambda: run_set.run.state == "done", what="the view")
+    until(lambda: run_set.run.view["state"] == "done", what="the view")
     until(lambda: not run_set.run.locked, what="the unlock")
     return request
 

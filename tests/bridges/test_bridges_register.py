@@ -116,7 +116,7 @@ QtObject {
     property int offers: Experiments.offers.length
     property bool loading: Experiments.loading
     property string last: Experiments.lastUsed
-    property string state: Run.state
+    property string state: Run.view.state
     property bool locked: Run.locked
     property int rows: Run.log.rowCount()
     property var experiment: Run.experiment

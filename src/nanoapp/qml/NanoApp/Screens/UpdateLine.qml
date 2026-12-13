@@ -14,7 +14,7 @@ ColumnLayout {
     objectName: "updateLine"
 
     // A run goes, the queue is on or entries wait: an update would end them.
-    readonly property bool working: Run.busy || Run.leaving !== "" || Queue.on || Queue.waiting > 0
+    readonly property bool working: Run.view.busy || Run.leaving !== "" || Queue.on || Queue.waiting > 0
     readonly property bool offered: Updates.available.version !== undefined
     readonly property bool hasOutcome: Updates.outcome.version !== undefined
     readonly property var refusal: Updates.message

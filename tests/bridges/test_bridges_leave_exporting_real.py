@@ -47,12 +47,12 @@ def test_leaving_while_the_exports_are_written_does_not_wait_for_them_and_loses_
     fill(run_set, start="0", stop="1", step="0.5")
     run.start()
     until(
-        lambda: begun.is_set() and run.state == "done" and not run.busy,
+        lambda: begun.is_set() and run.view["state"] == "done" and not run.view["busy"],
         timeout=60,
         what="the run over, its exports begun",
     )
-    assert run.result["exporting"] is True and run.result["exported"] == []
-    folder = Path(run.folder)
+    assert run.view["exporting"] is True and run.view["exported"] == []
+    folder = Path(run.view["folder"])
 
     began = time.monotonic()
     shell.leaveProject()

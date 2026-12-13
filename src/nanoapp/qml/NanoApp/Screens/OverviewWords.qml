@@ -68,7 +68,7 @@ QtObject {
         if (going && paused)
             parts.push(qsTr("Paused: %1").arg(title))
         else if (going)
-            parts.push(left >= 0 ? qsTr("Running: %1 · %2 left").arg(title).arg(Format.elapsed(left)) : qsTr("Running: %1").arg(title))
+            parts.push(left !== null ? qsTr("Running: %1 · %2 left").arg(title).arg(Format.elapsed(left)) : qsTr("Running: %1").arg(title))
         if (waiting > 0)
             parts.push(qsTr("%n more in the queue", "", waiting))
         return parts.length > 0 ? parts.join(" · ") : qsTr("Nothing running · queue empty")

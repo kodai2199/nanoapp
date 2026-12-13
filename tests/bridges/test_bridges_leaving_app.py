@@ -63,7 +63,7 @@ def opened(start_app: Any, tmp_path: Path) -> tuple[Any, FakeControls, Any]:
         busy=True, state="running", title="Transfer curve", started=1.0, run="r1"
     )
     queues.queue.show(entries=(make_entry(1), make_entry(2)), on=True)
-    until(lambda: bridges.run.busy, what="the run going")
+    until(lambda: bridges.run.view["busy"], what="the run going")
     return shown, controls, fake
 
 

@@ -45,14 +45,9 @@ QtObject {
         }
     }
 
-    // The outcome a run's last `state` says: "" while the run is not over.
-    function outcome(state) {
-        return ["done", "stopped", "failed"].includes(state) ? state : ""  // lint-ok: codes, not shown
-    }
-
     // What the window title starts with while a run or the queue goes ("" otherwise): the queue holds,
     // the run is paused, queue run n of m (also between two runs), a run on its own. `held` is
-    // `Queue.held`, `state` is `Run.state`, `busy` `Run.busy`, the rest the Queue's.
+    // `Queue.held`, `state` is `Run.view.state`, `busy` `Run.view.busy`, the rest the Queue's.
     function titlePrefix(held, state, busy, queueOn, position, total) {
         if (held.code !== undefined)
             return qsTr("Held · ")
@@ -144,7 +139,7 @@ QtObject {
     }
 
     // The tags of a row or of an opened run, as AppRunRow takes them: NOT safe first, a run that is going
-    // as a tag of its own (its outcome has no word yet); `state` is `Run.state`: a paused run says "Paused".
+    // as a tag of its own (its outcome has no word yet); `state` is `Run.view.state`: a paused run says "Paused".
     function tags(item, state) {
         const found = []
         for (const code of item.tags)
@@ -171,6 +166,14 @@ QtObject {
         return qsTr("%1 against %2 and %3").arg(z).arg(x).arg(y)
     }
 
+    // "40 of 100 points" while the experiment says how many it will take, else "40 points".
+    function progressText(run) {
+        return run.total ? qsTr("%1 of %2 points").arg(run.done ?? 0).arg(run.total) : pointsText(run.points)
+    }
+    // How far a run is, 0 to 1; -1 while the experiment does not say how many points it will take.
+    function progress(run) {
+        return run.total ? Math.min((run.done ?? 0) / run.total, 1) : -1
+    }
     function pointsText(count) {
         return qsTr("%n point(s)", "", count)
     }
@@ -313,7 +316,7 @@ QtObject {
         return qsTr("Could not %1: %2.").arg(verb(action)).arg(reason(code, detail))
     }
 
-    // The label of one fact of a failure (`Run.result.errorFacts`); a code nobody named shows as it is.
+    // The label of one fact of a failure (`Run.view.errorFacts`); a code nobody named shows as it is.
     function factLabel(code) {
         switch (code) {
         case "type": return qsTr("Error")
@@ -358,7 +361,7 @@ QtObject {
         const facts = args ?? {}
         switch (key ?? "") {
         case "state": {
-            const word = outcomeText(outcome(facts.state)) || going(facts.state)
+            const word = outcomeText(facts.state) || going(facts.state)
             return word !== "" ? qsTr("State: %1").arg(word.charAt(0).toLowerCase() + word.slice(1)) : text
         }
         case "outputs-zeroed":
@@ -396,13 +399,13 @@ QtObject {
         }
     }
 
-    // The channels a run left on (`Run.result.kept`), as the result line says them; `midLine` when the line
+    // The channels a run left on (`Run.view.kept`), as the result line says them; `midLine` when the line
     // has something before them (the later ones always follow a comma).
     function keptList(kept, midLine) {
         return (kept ?? []).map((item, i) => keptText(item.role, item.value, item.unit, midLine === true || i > 0)).join(", ")
     }
 
-    // Channels meant to stay on (`Run.result.keepZeroed`) that the ending brought to zero instead, for the result line.
+    // Channels meant to stay on (`Run.view.keepZeroed`) that the ending brought to zero instead, for the result line.
     function keepZeroed(roles) {
         return qsTr("%1 not kept on, brought to zero").arg(roles.join(", "))
     }

@@ -130,7 +130,7 @@ FocusScope {
     }
 
     function pauseOrResume() {
-        if (Run.state === "paused")
+        if (Run.view.state === "paused")
             Run.resume()
         else if (pageInfo.canPause)
             Run.pause()
@@ -185,7 +185,7 @@ FocusScope {
 
     // this run's page in Runs: the record is read there
     function openInRuns() {
-        Runs.open(Run.folder)
+        Runs.open(Run.view.folder)
         root.goTo("runs") // lint-ok: code, not shown
     }
 
@@ -317,7 +317,7 @@ FocusScope {
             { id: "start", key: "Ctrl+Return", label: qsTr("start"), run: () => root.start() }, // lint-ok: keys and ids, not shown: Ctrl+Return, start
             { id: "export", key: "Ctrl+E", label: qsTr("export"), enabled: pageInfo.afterRun, run: () => dialogs.exportMenu.openAt(side.exportButton, Qt.point(0, side.exportButton.height)) }, // lint-ok: keys and ids, not shown: Ctrl+E, export
             { id: "stop", key: "Ctrl+.", label: qsTr("stop"), enabled: root.going, run: () => Run.stop() }, // lint-ok: keys and ids, not shown: Ctrl+., stop
-            { id: "pause", key: "Space", label: Run.state === "paused" ? qsTr("resume") : qsTr("pause"), enabled: root.going && !root.inField, shown: root.going, run: () => root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
+            { id: "pause", key: "Space", label: Run.view.state === "paused" ? qsTr("resume") : qsTr("pause"), enabled: root.going && !root.inField, shown: root.going, run: () => root.pauseOrResume() }, // lint-ok: keys and ids, not shown: Space, pause
             { id: "hold", key: "Ctrl+H", label: pageInfo.holdAfterShown ? qsTr("hold after") : qsTr("undo hold"), global: true, enabled: root.visible && (pageInfo.holdAfterShown || pageInfo.holdsAfterShown), run: () => Queue.setHoldAfter(pageInfo.holdAfterShown) } // lint-ok: keys and ids, not shown: Ctrl+H, hold
         ].concat(Array.from({ length: 9 }, (_, index) => ({
             id: "plot-" + (index + 1), key: "Alt+" + (index + 1), silent: true, global: true, // lint-ok: an action id and a key, not shown
@@ -392,8 +392,8 @@ FocusScope {
         AppLabel {
             id: awakeLine
             objectName: "awakeLine"
-            visible: pageInfo.mine && Run.awakeProblem !== ""
-            text: Run.awakeProblem
+            visible: pageInfo.mine && !!Run.view.awake
+            text: Run.view.awake ?? ""
             role: "detail"
             color: Theme.textSecondary
             wrap: true

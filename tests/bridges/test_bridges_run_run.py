@@ -8,8 +8,8 @@ import pytest
 from nanoapp.bridges import run as run_module
 from nanoapp.bridges.run import lines as log_module
 from nanoapp.bridges.run import view as view_module
+from nanoapp.bridges.run.parts import IDLE
 from nanoapp.plot import PlotFeed
-from nanoapp_core.problems import sentence
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
@@ -21,7 +21,6 @@ from tests.run_support import (
     open_project,
 )
 from tools.fakes.run import FakeControl, make_offer, make_view
-from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -54,20 +53,13 @@ def going(control: FakeControl, rs: RunSet, **changes: object) -> None:
     }
     base.update(changes)
     control.show(**base)
-    until(lambda: rs.run.started == base["started"], what="the view")
+    until(lambda: rs.run.view["started"] == base["started"], what="the view")
 
 
-def test_every_property_follows_the_view(run_set: RunSet) -> None:
+def test_the_view_reaches_the_screen_as_the_snapshot_says(run_set: RunSet) -> None:
     control = ready(run_set)
     run = run_set.run
-    assert (
-        run.state,
-        run.busy,
-        run.points,
-        run.progress,
-        run.elapsed,
-        run.remaining,
-    ) == ("idle", False, 0, -1.0, -1.0, -1.0)
+    assert run.view == IDLE
     going(
         control,
         run_set,
@@ -80,21 +72,22 @@ def test_every_property_follows_the_view(run_set: RunSet) -> None:
         no_limits=("gate",),
         simulated=True,
     )
-    assert (run.state, run.busy, run.locked) == ("running", True, True)
-    assert (run.runTitle, run.runName, run.points) == ("Transfer curve", "my run", 40)
-    assert (run.doneCount, run.total, run.progress) == (40, 100, 0.4)
-    assert (run.elapsed, run.remaining, run.started, run.folder) == (
+    view = run.view
+    assert (view["state"], view["busy"], run.locked) == ("running", True, True)
+    assert (view["title"], view["name"], view["points"]) == (
+        "Transfer curve",
+        "my run",
+        40,
+    )
+    assert (view["done"], view["total"]) == (40, 100)
+    assert (view["elapsed"], view["remaining"], view["started"], view["folder"]) == (
         12.5,
         20.0,
         100.0,
         native("/data/u/g/r1"),
     )
-    assert (
-        run.awakeProblem == "No keep-awake."
-        and run.noLimits == ["gate"]
-        and run.simulated
-    )
-    assert run.usedRoles == ["gate", "drain"] and run.result == {}
+    assert view["awake"] == "No keep-awake." and view["noLimits"] == ["gate"]
+    assert view["simulated"] and run.usedRoles == ["gate", "drain"]
     control.show(
         state="paused",
         busy=True,
@@ -105,24 +98,8 @@ def test_every_property_follows_the_view(run_set: RunSet) -> None:
         done=None,
         total=None,
     )
-    until(lambda: run.state == "paused", what="paused")
-    assert run.progress == -1.0 and run.remaining == -1.0 and run.doneCount == 0
-
-
-def test_a_shared_notify_signal_is_told_once_all_its_values_are_set(
-    run_set: RunSet,
-) -> None:
-    control = ready(run_set)
-    run = run_set.run
-    triples: list[tuple[int, int, float]] = []
-    states: list[tuple[str, bool, bool]] = []
-    run.progressChanged.connect(
-        lambda: triples.append((run.doneCount, run.total, run.progress))
-    )
-    run.stateChanged.connect(lambda: states.append((run.state, run.busy, run.locked)))
-    going(control, run_set, done=40, total=100)
-    assert triples and set(triples) == {(40, 100, 0.4)}
-    assert states and set(states) == {("running", True, True)}
+    until(lambda: run.view["state"] == "paused", what="paused")
+    assert run.view["done"] is None and run.view["remaining"] is None
 
 
 def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again(
@@ -152,14 +129,19 @@ def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again
     )
     until(lambda: ended, what="the ending")
     run = run_set.run
-    assert ended == ["done"] and asked == ["runs"] and not run.locked and not run.busy
-    assert run.result == {
+    assert (
+        ended == ["done"]
+        and asked == ["runs"]
+        and not run.locked
+        and not run.view["busy"]
+    )
+    expected = {
         "state": "done",
         "points": 7,
-        "duration": 9.0,
+        "elapsed": 9.0,
         "safe": True,
         "notSafe": [],
-        "error": "",
+        "error": None,
         "errorDetail": "",
         "errorFacts": [],
         "exported": [
@@ -170,6 +152,7 @@ def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again
         "keepZeroed": [],
         "exporting": False,
     }
+    assert {key: run.view[key] for key in expected} == expected
     until(lambda: len(control.called("offers")) > before, what="offers again")
     control.show(
         state="failed",
@@ -183,62 +166,15 @@ def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again
         not_safe=("gate",),
         safe=False,
     )
-    until(lambda: run.result.get("state") == "failed", what="failed")
+    until(lambda: run.view["state"] == "failed", what="failed")
     assert (
-        run.result["error"] == "It broke."
-        and run.result["notSafe"] == ["gate"]
-        and run.result["safe"] is False
+        run.view["error"] == "It broke."
+        and run.view["notSafe"] == ["gate"]
+        and run.view["safe"] is False
     )
-    assert run.result["errorDetail"] == "driver"
-    assert run.result["errorFacts"] == [{"code": "where", "value": "driver"}]
+    assert run.view["errorDetail"] == "driver"
+    assert run.view["errorFacts"] == [{"code": "where", "value": "driver"}]
     assert ended == ["done"]  # the same run: told once
-
-
-def test_a_run_that_failed_with_a_code_gives_it_beside_the_sentence(
-    run_set: RunSet,
-) -> None:
-
-    control = ready(run_set)
-    going(control, run_set)
-    cause = Problem("died-waiting", {"method": "call", "exit_code": 3, "tail": ""})
-    lost = Problem(
-        "stopped-answering",
-        {
-            "name": "smu",
-            "reason": sentence(cause),
-            "reasonCode": cause.code,
-            "reasonFacts": dict(cause.facts),
-        },
-    )
-    control.show(
-        state="failed",
-        busy=False,
-        run="r1",
-        experiment=REF,
-        request=REQUEST,
-        started=100.0,
-        error=lost,
-        safe=True,
-    )
-    run = run_set.run
-    until(lambda: run.result.get("state") == "failed", what="failed")
-    reason = run.result["reason"]
-    assert reason["code"] == "stopped-answering"
-    assert reason["facts"]["reasonFacts"]["exit_code"] == 3
-    assert run.result["error"] == f"smu stopped answering: {sentence(cause)}"
-    assert reason["words"]["en"] == run.result["error"]
-    control.show(
-        state="failed",
-        busy=False,
-        run="r2",
-        experiment=REF,
-        request=REQUEST,
-        started=100.0,
-        error="It broke.",
-        safe=True,
-    )
-    until(lambda: run.result.get("error") == "It broke.", what="a plain error")
-    assert "reason" not in run.result  # nothing to word: the sentence stands
 
 
 def test_elapsed_ticks_from_the_bridges_own_clock_and_stops_at_the_ending(
@@ -254,10 +190,10 @@ def test_elapsed_ticks_from_the_bridges_own_clock_and_stops_at_the_ending(
     )
     now[0] = 1003.0
     run_set.run._watch.tick()
-    assert (run_set.run.elapsed, run_set.run.remaining) == (13.0, 27.0)
+    assert (run_set.run.view["elapsed"], run_set.run.view["remaining"]) == (13.0, 27.0)
     now[0] = 1100.0
     run_set.run._watch.tick()
-    assert run_set.run.remaining == 0.0
+    assert run_set.run.view["remaining"] == 0.0
     control.show(
         state="done",
         busy=False,
@@ -267,8 +203,11 @@ def test_elapsed_ticks_from_the_bridges_own_clock_and_stops_at_the_ending(
         started=100.0,
         elapsed=15.0,
     )
-    until(lambda: run_set.run.state == "done", what="the ending")
-    assert not run_set.run._watch.tick_timer.isActive() and run_set.run.elapsed == 15.0
+    until(lambda: run_set.run.view["state"] == "done", what="the ending")
+    assert (
+        not run_set.run._watch.tick_timer.isActive()
+        and run_set.run.view["elapsed"] == 15.0
+    )
 
 
 def test_a_run_without_an_estimate_keeps_remaining_unknown(run_set: RunSet) -> None:
@@ -278,7 +217,7 @@ def test_a_run_without_an_estimate_keeps_remaining_unknown(run_set: RunSet) -> N
     going(control, run_set, elapsed=1.0, remaining=None)
     now[0] = 9.0
     run_set.run._watch.tick()
-    assert run_set.run.elapsed == 5.0 and run_set.run.remaining == -1.0
+    assert run_set.run.view["elapsed"] == 5.0 and run_set.run.view["remaining"] is None
 
 
 def test_plots_are_one_feed_per_declared_plot_fed_in_order_and_kept_after_the_ending(
@@ -320,7 +259,7 @@ def test_plots_are_one_feed_per_declared_plot_fed_in_order_and_kept_after_the_en
         request=REQUEST,
         started=100.0,
     )
-    until(lambda: run_set.run.state == "done", what="the ending")
+    until(lambda: run_set.run.view["state"] == "done", what="the ending")
     assert (
         run_set.run.plots[0]["feed"] is plots[0]["feed"] and plots[0]["feed"].count == 6
     )
@@ -511,14 +450,14 @@ def test_export_and_copy_details(
         error="It broke.",
         error_detail={"a": "line"},
     )
-    until(lambda: run_set.run.result.get("state") == "failed", what="the ending")
+    until(lambda: run_set.run.view["state"] == "failed", what="the ending")
     run_set.run.export("csv")
     until(lambda: written, what="the export")
     until(lambda: done, what="done")
     assert written == [(Path("/data/u/g/r1"), "csv")] and done == [
         ("export", native("/d/r1/exports/r1.csv"))
     ]
-    assert run_set.run.result["exported"][-1] == {
+    assert run_set.run.view["exported"][-1] == {
         "kind": "csv",
         "name": "r1.csv",
         "path": native("/d/r1/exports/r1.csv"),
@@ -533,7 +472,7 @@ def test_the_notifier_is_never_touched_from_a_core_thread(run_set: RunSet) -> No
     control = ready(run_set)
     main = threading.get_ident()
     seen: list[int] = []
-    run_set.run.stateChanged.connect(lambda: seen.append(threading.get_ident()))
+    run_set.run.viewChanged.connect(lambda: seen.append(threading.get_ident()))
     run_set.run.plots  # noqa: B018
     worker = threading.Thread(
         target=lambda: (
@@ -552,7 +491,7 @@ def test_the_notifier_is_never_touched_from_a_core_thread(run_set: RunSet) -> No
     worker.start()
     worker.join()
     assert seen == []  # nothing ran on the worker thread
-    until(lambda: run_set.run.state == "running", what="the view")
+    until(lambda: run_set.run.view["state"] == "running", what="the view")
     assert seen and set(seen) == {main}
 
 
@@ -565,21 +504,10 @@ def test_a_project_change_clears_the_run(run_set: RunSet) -> None:
     assert run_set.run.leaving == "asking"  # a run goes: asked first
     run_set.run.leaveConfirm()
     control.show(state="stopped", busy=False, started=100.0)  # the run ends
-    until(lambda: run_set.run.state == "idle", what="the reset")
+    until(lambda: run_set.run.view["state"] == "idle", what="the reset")
     run = run_set.run
-    assert (run.busy, run.locked, run.points, run.folder, run.result, run.plots) == (
-        False,
-        False,
-        0,
-        "",
-        {},
-        [],
-    )
-    assert (
-        run.log.rowCount() == 0
-        and run.elapsed == -1.0
-        and not run._watch.tick_timer.isActive()
-    )
+    assert run.view == IDLE and not run.locked and run.plots == []
+    assert run.log.rowCount() == 0 and not run._watch.tick_timer.isActive()
     _ = make_view
 
 

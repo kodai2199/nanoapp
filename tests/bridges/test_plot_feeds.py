@@ -459,7 +459,7 @@ def begin(control: FakeControl, rs: RunSet) -> None:
         started=100.0,
         folder=Path("/data/u/g/r1"),
     )
-    until(lambda: rs.run.started == 100.0, what="the run to begin")
+    until(lambda: rs.run.view["started"] == 100.0, what="the run to begin")
 
 
 LAYOUT = {

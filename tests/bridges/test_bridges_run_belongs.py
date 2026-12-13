@@ -55,7 +55,7 @@ def test_the_run_is_shown_only_on_the_experiment_it_started_from(
         False,
     )
     # the run itself goes on, whatever page is shown
-    assert (run.busy, run.state, run.locked) == (True, "running", True)
+    assert (run.view["busy"], run.view["state"], run.locked) == (True, "running", True)
     assert [p["feed"] for p in run.plots] == [p["feed"] for p in plots]
     show(run_set, REF)
     assert run.runShown
@@ -67,10 +67,10 @@ def test_the_ended_run_stays_with_its_experiment(run_set: RunSet) -> None:
     run = run_set.run
     going(control, run_set)
     control.show(state="done", busy=False, run="r1", experiment=REF, started=100.0)
-    until(lambda: run.result.get("state") == "done", what="the ending")
+    until(lambda: run.view["state"] == "done", what="the ending")
     show(run_set, OTHER)
     assert (run.runRef, run.runShown) == (REF, False)
-    assert run.result["state"] == "done"
+    assert run.view["state"] == "done"
     show(run_set, REF)
     assert run.runShown
     # a run of the other experiment takes the page it started from
@@ -103,7 +103,7 @@ def test_a_refused_start_leaves_the_last_run_with_its_experiment(
     run = run_set.run
     going(control, run_set)
     control.show(state="done", busy=False, run="r1", experiment=REF, started=100.0)
-    until(lambda: run.result.get("state") == "done", what="the ending")
+    until(lambda: run.view["state"] == "done", what="the ending")
     show(run_set, OTHER)
     until(lambda: run.folderName, what="the check")
     control.refuse["start"] = RuntimeError("boom")

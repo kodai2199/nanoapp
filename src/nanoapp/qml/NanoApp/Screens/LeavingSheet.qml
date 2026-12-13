@@ -166,7 +166,7 @@ readonly property string changing: root.facts.changing ?? ""
     AppLabel {
         objectName: "leavingState"
         visible: root.stopping
-        text: RunWords.going(Run.state)
+        text: RunWords.going(Run.view.state)
         color: Theme.textSecondary
         Layout.fillWidth: true
     }

@@ -9,7 +9,7 @@ from nanoapp_sdk.problem import Problem
 from nanoapp_core.settings import AppSettings
 
 from nanoapp.bridges import AppContext, register
-from tests.bridges_support import FakeFactory, until
+from tests.bridges_support import FakeFactory, settle, until
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -189,3 +189,31 @@ def test_a_window_close_during_the_open_does_not_wait_for_it(
     assert not fake.live.called("close")  # the open is still blocked
     gate.set()
     until(lambda: fake.live.called("close"), what="the half-opened bench to close")
+
+
+def test_a_window_close_with_channels_not_safe_stays_open_until_leave_anyway(
+    qapp: Any, start_app: Any, tmp_path: Path
+) -> None:
+    from nanoapp_core.live.views import NotSafe
+
+    fake = FakeFactory()
+    context = context_for(tmp_path, fake)
+    shown = start_app(context=context)
+    bridges = in_project(shown, context)
+    fake.live.zero_not_safe = (
+        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "did not answer"})),
+    )
+    stuck: list[tuple] = []
+    bridges.bench.leaveStuck.connect(lambda: stuck.append(()))
+    window = shown.running.window
+    window.close()
+    until(lambda: stuck, what="leaveStuck")
+    settle()
+    assert window.isVisible() and bridges.bench.notSafe[0]["role"] == "gate"
+    window.close()  # asked again: the zero is tried again, still stuck, still open
+    until(lambda: len(stuck) == 2)
+    assert window.isVisible() and fake.live.called("zero") == [(), ()]
+    assert fake.live.called("close") == [] and bridges.bench.active
+    bridges.bench.leaveAnyway()
+    until(lambda: not window.isVisible(), what="the window to close")
+    assert fake.live.called("close") == [()]

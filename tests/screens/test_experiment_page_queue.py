@@ -968,3 +968,22 @@ def test_the_checkbox_goes_to_the_queue_with_the_series(
     page.screen.click(page.handle("dialogs.seriesDialog.submitButton"))
     until(lambda: queue_calls(page, "add_series"), what="the series added")
     assert queue_calls(page, "add_series")[0][4] is True
+
+
+def test_a_queue_held_after_a_run_that_was_not_safe_has_a_red_hold_and_a_plain_continue(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue-held-notsafe")
+    assert visible_one(page, "queueCard.heldText").property("color").name() == RED
+    assert visible_one(page, "queueCard.continueButton").property("variant") == "plain"
+    assert visible_one(page, "queueCard.continueButton").property("enabled")
+
+
+def test_a_queue_held_after_a_run_that_was_not_safe_says_so(
+    experiments_screen: Make,
+) -> None:
+    page = form_page(experiments_screen, "queue-held-notsafe")
+    held = text_of(page, "queueCard.heldText")
+    assert held.startswith("NOT safe: ")
+    assert "smu1 did not answer" in held
+    assert "may still be live" in held

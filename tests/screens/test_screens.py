@@ -613,3 +613,18 @@ def test_a_refused_data_folder_gives_its_reason_and_a_good_one_starts_again(
 
 
 # --- find keys: Ctrl F and F3, not Ctrl K and the slash ---------------------------------------------
+
+
+def test_a_refusing_trash_shows_the_sentence_and_nothing_goes(
+    start_app: Start, tmp_path: Path, refusing_trash: list[Path]
+) -> None:
+    Key, _ = keys()
+    populate(tmp_path / "data")
+    app = start_app()
+    app.key(Key.Key_Delete)
+    app.wait_until(lambda: open_state(app, "removeProjectDialog"), "the confirmation")
+    app.tab()
+    app.key(Key.Key_Return)
+    app.wait_until(lambda: app.find("startMessage").isVisible(), "the message")
+    assert "never deletes outright" in app.find("startMessage").property("text")
+    assert len(titles(app)) == 3 and (tmp_path / "data" / "Alice" / "Curves").is_dir()

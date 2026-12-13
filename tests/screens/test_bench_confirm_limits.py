@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from PySide6.QtCore import Qt
 
+from tools.fakes import bench as fake
 from tests.harness.bench import Make, ready
 from tests.bridges_support import until
 from tests.harness.items import Handle, walk
@@ -78,3 +79,20 @@ def test_leaving_the_field_still_confirms_and_hides_the_button(
     )
     _bench_takes(screen, "gate", "max_step", 2.0)
     until(lambda: _shown(card) == 0, what="the button gone")
+
+
+def test_a_list_channel_row_has_the_button_too(bench_screen: Make) -> None:
+    screen = ready(bench_screen, fake.lists_view())
+    screen.shown.click(screen.each("editLimits")[0])
+    screen.wait(lambda: len(screen.limits("sources[0]")) == 3, "the limit fields")
+    screen.type_into(screen.limits("sources[0]")[0], "4")
+    (confirm,) = screen.each("confirmLimits")
+    screen.shown.click(confirm)
+    until(
+        lambda: (
+            screen.live.called("set_limit")[-1:] == [("sources[0]", "max_level", "4")]
+        ),
+        what="the limit sent",
+    )
+    _bench_takes(screen, "sources[0]", "max_level", 4.0)
+    until(lambda: screen.each("confirmLimits") == [], what="the button gone")

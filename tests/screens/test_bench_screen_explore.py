@@ -18,6 +18,7 @@ from PySide6.QtCore import Qt
 from tools.fakes import bench as bench_fake
 from tests.harness.bench import BenchScreen, Make, open_add, ready
 from tests.harness.screen import fits
+from tests.harness.items import Handle
 from tests.bridges_support import until
 from tests.screens.test_bench_screen_leave import (
     at_the_projects,
@@ -40,6 +41,10 @@ def switch(screen: BenchScreen, language: str) -> None:
 
 def banner(screen: BenchScreen) -> bool:
     return screen.handle("banners.messageBanner").shown()
+
+
+def set_field(screen: BenchScreen, role: str = "gate") -> Handle:
+    return screen.card(role).part("setField")
 
 
 # --- A.3: zeroing can be left, and says how long it takes ----------------------------------------------
@@ -312,3 +317,27 @@ def test_turning_simulated_instruments_off_closes_the_add_sheet_first(
 
 
 # --- the words of the two reasons a close can fail ------------------------------------------------------
+
+
+def test_the_set_field_is_empty_after_a_stop(bench_screen: Make) -> None:
+    screen = ready(bench_screen, bench_fake.walking_view())
+    screen.type_into(set_field(screen), "3")
+    assert set_field(screen).property("text") == "3"
+    screen.shown.click(screen.each("setButton")[0])  # Stop
+    until(lambda: ("stop", "gate") in screen.live.calls, what="Stop")
+    assert set_field(screen).property("text") == ""
+
+
+def test_the_set_field_is_empty_after_outputs_to_zero(bench_screen: Make) -> None:
+    screen = ready(bench_screen, bench_fake.away_view())
+    screen.type_into(set_field(screen), "3")
+    screen.type_into(set_field(screen, "drain"), "4")
+    screen.shown.click(screen.handle("header.zeroButton"))
+    until(lambda: ("zero",) in screen.live.calls, what="the zero")
+    until(
+        lambda: (
+            set_field(screen).property("text") == ""
+            and set_field(screen, "drain").property("text") == ""
+        ),
+        what="both fields emptied",
+    )

@@ -217,3 +217,21 @@ def test_the_instrument_with_kinds_is_one_full_width_card_holding_its_rows(
     for name in ("nameLabel", "kindsLabel"):
         xs = {round(h.rect_in(card).x()) for h in screen.row_parts(name)}
         assert len(xs) == 1, name
+
+
+def test_a_kept_channel_says_so_and_zero_walks_it_back(bench_screen: Make) -> None:
+    screen = ready(bench_screen, fake.lists_view())
+    assert texts(screen.row_readings(True)) == ["kept on at 0.500 V"]
+    assert len(screen.row_parts("zeroKept")) == 1
+    screen.shown.click(screen.row_parts("zeroKept")[0])
+    screen.wait(lambda: ("stop", "sources[0]") in screen.live.calls, "the stop call")
+
+
+def test_a_kept_member_says_so_in_its_row_and_its_zero_walks_it_back(
+    bench_screen: Make,
+) -> None:
+    screen = ready(bench_screen, fake.lists_view())
+    assert texts(screen.member_readings(True)) == ["kept on at 0.500 V"]
+    assert len(screen.each("zeroButton")) == 1
+    screen.shown.click(screen.each("zeroButton")[0])
+    screen.wait(lambda: ("stop", "sources[0]") in screen.live.calls, "the stop call")

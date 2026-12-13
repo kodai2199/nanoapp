@@ -13,6 +13,7 @@ import pytest
 
 from nanoapp_core import bench, errors
 from nanoapp_core.problems import reason_text
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.runstate import RunResult, RunState
 from nanoapp_core.runner import Runner, RunSettings
 from nanoapp_core.errors import Refused

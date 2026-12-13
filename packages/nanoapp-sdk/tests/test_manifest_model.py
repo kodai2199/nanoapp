@@ -60,7 +60,7 @@ def test_a_driver_says_which_channel_plays_which_kind():
     assert driver.plays("a", "Meter", ["read"]) is None
     assert driver.plays("a", "Other", ()).code == "wrong-kind"
     assert driver.plays("z", "Meter", ()).code == "unknown-channel"
-    assert driver.plays("a", "Meter", ["read", "zap"]).detail == ("zap",)
+    assert driver.plays("a", "Meter", ["read", "zap"]).facts["lacking"] == ["zap"]
 
 
 @pytest.mark.parametrize(

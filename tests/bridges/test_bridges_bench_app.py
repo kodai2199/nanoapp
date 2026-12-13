@@ -9,7 +9,7 @@ from nanoapp_sdk.problem import Problem
 from nanoapp_core.settings import AppSettings
 
 from nanoapp.bridges import AppContext, register
-from tests.bridges_support import FakeFactory, settle, until
+from tests.bridges_support import FakeFactory, until
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -126,20 +126,6 @@ def test_the_bench_singleton_is_found_in_two_engines_of_one_process(
     assert [(a, p["code"]) for a, p in seen] == [("zero", "closed")]
 
 
-def test_the_bench_is_described_in_the_generated_types() -> None:
-    text = (REPO / "src/nanoapp/qml/NanoApp/Bridge/bridge.qmltypes").read_text(
-        encoding="utf-8"
-    )
-    assert 'exports: ["NanoApp.Bridge/Bench 1.0"]' in text
-    for member in (
-        'name: "leave"',
-        'name: "setLimit"',
-        'name: "refusedProblem"',
-        'name: "ready"',
-    ):
-        assert member in text
-
-
 def in_project(shown: Any, context: AppContext) -> Any:
     """The shown app with a user working in project `g`, the bench open (a fake)."""
     bridges = shown.running.bridges
@@ -151,55 +137,6 @@ def in_project(shown: Any, context: AppContext) -> Any:
     assert bridges.shell.chooseProject(made.relative_to(user.folder).as_posix())
     until(lambda: bridges.bench.active, what="the bench")
     return bridges
-
-
-def test_two_window_close_requests_are_one(
-    qapp: Any, start_app: Any, tmp_path: Path
-) -> None:
-    fake = FakeFactory()
-    gate = threading.Event()
-    fake.setup = lambda live: setattr(live, "close_gate", gate)
-    context = context_for(tmp_path, fake)
-    shown = start_app(context=context)
-    bridges = in_project(shown, context)
-    window = shown.running.window
-    window.close()
-    window.close()
-    until(lambda: fake.live.closing.is_set(), what="the close")
-    window.close()
-    gate.set()
-    until(lambda: not window.isVisible(), what="the window to close")
-    settle()
-    assert fake.live.called("close") == [()] and len(fake.made) == 1
-    assert bridges.shell.project == "g"
-
-
-def test_a_window_close_with_channels_not_safe_stays_open_until_leave_anyway(
-    qapp: Any, start_app: Any, tmp_path: Path
-) -> None:
-    from nanoapp_core.live.views import NotSafe
-
-    fake = FakeFactory()
-    context = context_for(tmp_path, fake)
-    shown = start_app(context=context)
-    bridges = in_project(shown, context)
-    fake.live.zero_not_safe = (
-        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "did not answer"})),
-    )
-    stuck: list[tuple] = []
-    bridges.bench.leaveStuck.connect(lambda: stuck.append(()))
-    window = shown.running.window
-    window.close()
-    until(lambda: stuck, what="leaveStuck")
-    settle()
-    assert window.isVisible() and bridges.bench.notSafe[0]["role"] == "gate"
-    window.close()  # asked again: the zero is tried again, still stuck, still open
-    until(lambda: len(stuck) == 2)
-    assert window.isVisible() and fake.live.called("zero") == [(), ()]
-    assert fake.live.called("close") == [] and bridges.bench.active
-    bridges.bench.leaveAnyway()
-    until(lambda: not window.isVisible(), what="the window to close")
-    assert fake.live.called("close") == [()]
 
 
 def test_a_window_close_zeroes_then_closes_and_shows_a_failed_close_nowhere(

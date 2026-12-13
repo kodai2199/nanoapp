@@ -55,36 +55,23 @@ def release_later(gate: threading.Event, seconds: float) -> None:
 def test_the_loop_ticks_while_open_blocks(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
+    """Open and close each block for a second, one after the other."""
+
     def attempt(number: int) -> tuple[float, float]:
-        gate = threading.Event()
-        fake_live.setup = lambda live: setattr(live, "open_gate", gate)
+        opening, closing = threading.Event(), threading.Event()
+        fake_live.setup = lambda live: (
+            setattr(live, "open_gate", opening),
+            setattr(live, "close_gate", closing),
+        )
         baseline = quiet_gap()
-        release_later(gate, 1.0)
+        release_later(opening, 1.0)
         enter_project(bench_set, f"g{number}")
         gap = max_gap(lambda: bench_set.bench.active)
         left: list[int] = []
         bench_set.bench.left.connect(lambda: left.append(1))
+        release_later(closing, 1.0)
         bench_set.bench.leave()
-        until(lambda: left, what="left")
-        return gap, baseline
-
-    best_of_three(attempt)
-
-
-def test_the_loop_ticks_while_close_blocks(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    def attempt(number: int) -> tuple[float, float]:
-        gate = threading.Event()
-        fake_live.setup = lambda live: setattr(live, "close_gate", gate)
-        enter_project(bench_set, f"g{number}")
-        until(lambda: bench_set.bench.active)
-        left: list[int] = []
-        bench_set.bench.left.connect(lambda: left.append(1))
-        baseline = quiet_gap()
-        release_later(gate, 1.0)
-        bench_set.bench.leave()
-        return max_gap(lambda: left), baseline
+        return max(gap, max_gap(lambda: left)), baseline
 
     best_of_three(attempt)
 

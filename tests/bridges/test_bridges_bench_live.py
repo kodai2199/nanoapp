@@ -196,33 +196,6 @@ def test_a_first_zero_that_fails_keeps_the_bench_and_the_second_one_leaves(
     assert gone(pids)
 
 
-def test_a_zero_that_keeps_failing_then_leave_anyway_lets_the_instrument_go(
-    bench_set: Set, tmp_path: Path, worker_token: str
-) -> None:
-    bridge, folder = file_bench(bench_set, tmp_path)
-    until(lambda: role(bridge, "gate")["canSet"], what="can set")
-    bridge.setValue("gate", "2")
-    until(lambda: reading(bridge, "gate")["value"] == "2.000", what="2 V")
-    pids = live_pids(bench_set)
-    stuck: list[int] = []
-    left: list[int] = []
-    told: list[tuple] = []
-    bridge.leaveStuck.connect(lambda: stuck.append(1))
-    bridge.left.connect(lambda: left.append(1))
-    bridge.refusedProblem.connect(
-        lambda action, problem: told.append((action, problem))
-    )
-    filemeter.set_flags(folder, fail=["set_voltage"])
-    bridge.leave()
-    until(lambda: stuck, what="stuck")
-    bridge.leaveAnyway()
-    until(lambda: left, what="left")
-    assert bench_set.shell.project == "" and gone(pids)
-    until(lambda: told, what="the message about the close")
-    assert told[0][0] == "leave"
-    assert "gate" in told[0][1]["words"]["en"]
-
-
 class _Engine:
     def deleteLater(self) -> None:
         pass

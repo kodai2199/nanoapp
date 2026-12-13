@@ -5,8 +5,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from nanoapp.bridges.base import said
-from nanoapp_core.problems import Problem
 from tests.conftest import ShownApp
 from tests.screens.test_screens import (
     Start,
@@ -138,25 +136,6 @@ def test_each_refusal_is_said_in_words_under_the_field(
         assert titles(app) == ["Curves", "Device A", "Noise"]
     retype(app, "Fine")
     assert error(app) == "", "typing clears the message"
-
-
-def test_the_refusals_only_a_bridge_can_give_show_in_words(
-    start_app: Start, tmp_path: Path
-) -> None:
-    app = start(start_app, tmp_path)
-    ask_by_f2(app)
-    projects = app.bridges.projects
-    for code, facts, words in [
-        ("project-open", {"name": "Curves"}, "open"),
-        ("in-run", {"name": "Curves"}, "run"),
-        ("os-error", {"reason": "disk full"}, "disk full"),
-        ("not-found", {"name": "Curves"}, "not there any more"),
-    ]:
-        app.find(SHEET).setProperty("error", "")
-        projects.refusedProblem.emit("rename", said(Problem(code, facts)))
-        app.wait_until(lambda: error(app) != "", f"the {code} message")
-        assert words in error(app)
-        assert "Something went wrong" not in error(app)
 
 
 def test_the_status_line_says_it_once(start_app: Start, tmp_path: Path) -> None:

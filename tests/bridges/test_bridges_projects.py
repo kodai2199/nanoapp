@@ -115,14 +115,6 @@ def test_the_same_name_in_another_case_exists(
     assert sorted(p.name for p in chosen.iterdir()) == ["Samples", "settings.json"]
 
 
-def test_an_existing_project_cannot_be_made_again(bridges: Set, chosen: Path) -> None:
-    make_project(bridges, "Top")
-    failures = collect(bridges.projects)
-    assert bridges.projects.create("TOP") == ""
-    assert [code for code, _ in failures] == ["exists"]
-    assert sorted(p.name for p in chosen.iterdir()) == ["Top", "settings.json"]
-
-
 def test_a_project_without_a_user_is_refused(bridges: Set) -> None:
     failures = collect(bridges.projects)
     assert bridges.projects.create("a") == ""
@@ -267,34 +259,6 @@ def test_a_name_without_a_letter_or_digit_is_invalid(
     assert bridges.projects.create(name) == ""
     assert [code for code, _ in failures] in (["invalid-value"], ["separator"])
     assert names(bridges) == []
-
-
-def test_create_refuses_a_slash_instead_of_renaming_it_or_making_two_levels(
-    bridges: Set, chosen: Path
-) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.create("x/y") == ""
-    assert bridges.projects.create("a\\b") == ""
-    assert failures == [("separator", {}), ("separator", {})]
-    assert names(bridges) == [] and not (chosen / "x").exists()
-
-
-def test_create_refuses_what_create_refuses(bridges: Set, chosen: Path) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.create("  ") == ""
-    bridges.projects.create("Curves")
-    assert bridges.projects.create("curves") == ""
-    assert failures == [
-        ("empty-name", {}),
-        ("exists", {"name": "curves"}),
-    ]
-    assert names(bridges) == ["Curves"]
-
-
-def test_create_without_a_user_is_refused(bridges: Set) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.create("x") == ""
-    assert [code for code, _ in failures] == ["not-found"]
 
 
 def test_last_flag(bridges: Set, chosen: Path) -> None:

@@ -190,6 +190,9 @@ def test_the_probe_file_is_the_only_one_removed_and_leaves_nothing(
         ("file:///home/elodie/My%20data", "/home/elodie/My data"),
         ("file:///home/elodie/data/", "/home/elodie/data"),
         ("file:///home/elodie/%C3%89lodie", "/home/elodie/Élodie"),
+        ("file://localhost/home/elodie/data", "/home/elodie/data"),
+        ("FILE:///home/elodie/data", "/home/elodie/data"),
+        ("File:///home/elodie/My%20data/", "/home/elodie/My data"),
     ],
 )
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX paths")
@@ -269,19 +272,6 @@ def test_a_probe_that_cannot_be_removed_is_not_writable(
     assert not bridges.settings.setDataFolder(str(tmp_path / "target"))
     assert [code for code, _ in failures] == ["not-writable"]
     assert bridges.settings.isDefault
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="POSIX paths")
-@pytest.mark.parametrize(
-    ("url", "path"),
-    [
-        ("file://localhost/home/elodie/data", "/home/elodie/data"),
-        ("FILE:///home/elodie/data", "/home/elodie/data"),
-        ("File:///home/elodie/My%20data/", "/home/elodie/My data"),
-    ],
-)
-def test_other_forms_of_a_file_url(bridges: Set, url: str, path: str) -> None:
-    assert bridges.settings.pathFromUrl(url) == path
 
 
 def test_queue_notifications_are_on_by_default_and_the_switch_is_saved(

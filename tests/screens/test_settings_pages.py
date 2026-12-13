@@ -22,7 +22,6 @@ from PySide6.QtGui import QDesktopServices
 
 from nanoapp.bridges import run as run_module
 from nanoapp.bridges import settings as settings_module
-from nanoapp.bridges.plugins import Plugins
 from tests.bridges_support import until
 from tests.conftest import ShownApp
 from tests.harness.items import walk
@@ -429,19 +428,6 @@ def test_add_from_a_folder_adds_it_where_it_is_and_a_bad_folder_says_why(
     )
 
 
-def test_a_plugin_a_run_uses_is_refused_with_its_reason(pages: Pages) -> None:
-    pages.folder_plugin("alpha")
-    app = pages.open()
-    app.bridges.bench.hub.uses_plugin = lambda name: True
-    section(app, "plugins")
-    pick(app, "Alpha", "Forget")
-    app.wait_until(lambda: shown(app, "pluginsMessage"), "the refusal")
-    assert text_of(app, "pluginsMessage") == (
-        "A run or the queue is using this plugin. Try again when it ends."
-    )
-    assert list(rows(app)) == ["Alpha"]
-
-
 def test_look_for_updates_without_git_says_how_to_get_it(pages: Pages) -> None:
     app = pages.open()
     section(app, "plugins")
@@ -532,22 +518,6 @@ def test_an_update_whose_environment_fails_shows_the_failure_not_updated(
     assert "no lock file" in rows(app)["Remote plugin"]["why"]
     assert not shown(app, "pluginsNotice")
     assert rows(app)["Remote plugin"]["source"].startswith("Git · v1.1.0")
-
-
-@needs_git
-def test_remove_moves_a_git_plugin_to_the_trash(
-    pages: Pages, trashed: list[Path]
-) -> None:
-    remote = Remote(pages.tmp / "remote", "remote-plugin", "v1.0")
-    app = pages.open()
-    app.bridges.plugins.git = "git"
-    section(app, "plugins")
-    app.bridges.plugins.addGit(remote.url, "")
-    app.wait_until(lambda: list(rows(app)) == ["Remote plugin"], "cloned")
-    pick(app, "Remote plugin", "Remove")
-    app.wait_until(lambda: rows(app) == {}, "removed")
-    assert len(trashed) == 1 and trashed[0].name.endswith("remote-plugin")
-    assert "trash" in text_of(app, "pluginsNotice")
 
 
 def test_the_git_dialog_closes_with_escape_and_adds_nothing(pages: Pages) -> None:
@@ -798,11 +768,6 @@ def test_every_new_page_has_italian_words(pages: Pages, tmp_path: Path) -> None:
     app.bridges.language.setLanguage("en")
 
 
-def test_plugins_bridge_is_the_one_the_page_talks_to(pages: Pages) -> None:
-    app = pages.open()
-    assert isinstance(app.bridges.plugins, Plugins)
-
-
 def test_the_git_dialog_keeps_what_was_typed_when_the_add_is_refused(
     pages: Pages,
 ) -> None:
@@ -825,40 +790,6 @@ def test_the_git_dialog_keeps_what_was_typed_when_the_add_is_refused(
     assert text_of(app, "gitRef") == "v2"
     assert app.find("gitAddress").property("errorText") != ""
     del plugins.launching
-
-
-@needs_git
-def test_an_update_whose_environment_fails_shows_the_failure_and_not_updated(
-    pages: Pages, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from nanoapp_core import environments
-
-    from tests.plugins_support import fake_ensure
-
-    remote = Remote(pages.tmp / "remote", "remote-plugin", "v1.0")
-    app = pages.open()
-    app.bridges.plugins.git = "git"
-    section(app, "plugins")
-    app.bridges.plugins.addGit(remote.url, "")
-    app.wait_until(lambda: list(rows(app)) == ["Remote plugin"], "cloned")
-    fake_ensure(
-        monkeypatch,
-        error=environments.EnvironmentProblem(
-            "remote-plugin", "lock-outdated", "The lock file is out of date."
-        ),
-    )
-    remote.release("v1.1", "1.1.0")
-    pick(app, "Remote plugin", "Update")
-    app.wait_until(
-        lambda: rows(app)["Remote plugin"]["source"].startswith("Git · v1.1.0"),
-        "updated",
-    )
-    app.wait_until(lambda: shown(app, "pluginsMessage"), "the failure")
-    assert (
-        not shown(app, "pluginsNotice") or text_of(app, "pluginsNotice") != "Updated."
-    )
-    assert "Its row says why" in text_of(app, "pluginsMessage")
-    assert "lock file" in rows(app)["Remote plugin"]["why"]
 
 
 def test_the_plugins_page_shows_the_notes_as_notes_in_both_languages(

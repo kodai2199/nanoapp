@@ -37,3 +37,26 @@ def test_a_problem_can_be_a_dict_key():
 def test_from_json_refuses_what_is_not_a_problem(data):
     with pytest.raises(ValueError):
         Problem.from_json(data)
+
+
+def test_the_facts_may_hold_lists_and_maps_and_are_frozen_all_the_way_down():
+    facts = {"found": ["a", "b"], "cause": {"code": "x", "facts": {"names": ["c"]}}}
+    problem = Problem("no-plugin", facts)
+    facts["found"].append("c")
+    assert problem.facts["found"] == ["a", "b"]
+    with pytest.raises(TypeError):
+        problem.facts["cause"]["facts"]["other"] = 1  # type: ignore[index]
+    with pytest.raises(TypeError):
+        problem.facts["found"].append("c")
+    assert json.loads(json.dumps(dict(problem.facts)))["found"] == ["a", "b"]
+    assert problem.to_json() == {
+        "code": "no-plugin",
+        "facts": {"found": ["a", "b"], "cause": {"code": "x", "facts": {"names": ["c"]}}},
+    }
+    assert Problem.from_json(json.loads(json.dumps(problem.to_json()))) == problem
+    assert hash(problem) == hash(Problem("no-plugin"))
+
+
+def test_the_facts_must_be_a_map():
+    with pytest.raises(TypeError):
+        Problem("no-plugin", ("a", "b"))  # type: ignore[arg-type]

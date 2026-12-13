@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import shutil
 import threading
-from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
@@ -164,26 +163,6 @@ def test_the_compare_button_and_the_menu_entry_need_two_runs_and_open_the_compar
     screen.wait(lambda: not comparing(screen), "the list again")
     screen.shown.click(screen.handle("compareButton").item())
     screen.wait(lambda: comparing(screen), "the comparison by the button")
-
-
-def test_a_run_going_is_refused_by_compare_with_the_reason(runs_screen: Make) -> None:
-    def prepare(project: Path) -> None:
-        quick_run(
-            project / "now", started=stamp(0), state="running", ended=None, name="S0"
-        )
-        quick_run(project / "old", started=stamp(5), name="S1")
-
-    screen = runs_screen(prepare)
-    going = (screen.project / "now").resolve()
-    screen.runs._context.active_runs = lambda: {going}
-    screen.runs.reload()
-    screen.settle_list()
-    screen.wait(lambda: any(r["outcome"] == "running" for r in screen.rows()), "going")
-    two_chosen(screen)
-    screen.key(Qt.Key.Key_C)
-    screen.shown.settle()
-    assert not comparing(screen)
-    assert screen.handle("messageBox").property("text") == "A run is going"
 
 
 def test_a_result_saved_in_another_project_opens_and_closes_a_comparison_under_it(

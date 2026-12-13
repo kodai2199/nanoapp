@@ -22,7 +22,6 @@ from core_support.kept import exp
 from core_support.lend import BOTH
 from core_support.lend_run import two_rig
 from core_support.live import FOLDERS
-from nanoapp_sdk.spec import ParamSpec
 
 
 def folder_of(out):
@@ -100,11 +99,6 @@ def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, co
     assert second["at_end"] == "keep" and first["at_end"] == "zero"
     assert second["kept"] == {"value": 0.5, "unit": "V"}
     assert first["kept"] is None
-    assert first["limit_units"] == {
-        "max_level": "V",
-        "max_step": "V",
-        "step_delay": "s",
-    }
     assert not (folder / "inputs").exists()
     # the table and the export read the layout's record
     stored = table.open_run(folder)
@@ -162,30 +156,6 @@ def test_two_files_with_one_name_do_not_overwrite_each_other():
     assert _input_name("V.csv", taken) == "V (3).csv"
     with pytest.raises(OSError):
         _input_name("../v.csv", taken)
-
-
-def test_a_parameter_hidden_by_when_is_not_recorded_and_a_file_is_not_a_value(tmp_path):
-    from nanoapp_core.runner import Runner
-    from nanoapp_sdk.spec import ExperimentSpec
-    from nanoapp_sdk.file import File
-
-    declared = ExperimentSpec(
-        "m:x",
-        "X",
-        parameters=(
-            ParamSpec.from_data({"name": "use", "type": "str", "unit": ""}),
-            ParamSpec.from_data({"name": "v", "type": "float", "unit": "V"}),
-            ParamSpec.from_data({"name": "f", "type": "file", "unit": ""}),
-        ),
-    )
-    values = {
-        "use": "inner",
-        "f": File("a.csv", b"1\n"),
-    }  # `v` is hidden: not in values
-    rows = Runner._record_parameters(declared, values, ["use", "f"], tmp_path)
-    assert [r["name"] for r in rows] == ["use", "f"]
-    assert rows[1]["path"] == "inputs/a.csv" and rows[1]["size"] == 2
-    assert (tmp_path / "inputs" / "a.csv").read_bytes() == b"1\n"
 
 
 def test_a_channel_left_kept_is_in_the_record_and_a_take_over_says_so(

@@ -485,7 +485,6 @@ class _Run:
         self.sources: list[Input] = []
         self.by_sample: dict[str, dict[str, object]] = {}  # field -> {sample: value}
         self.actor: Actor | None = None  # the runner's: the model's facts of this run
-        self.seen: RunStatus | None = None  # the last of them
         self.points_total = 0
 
     def touched(self) -> list[str]:
@@ -516,33 +515,15 @@ class _Run:
         path is the only way out."""
         return bool(self.begun) or self.beginning is not None or self.worker is not None
 
-    def facts(self) -> RunStatus | None:
+    def status(self) -> RunStatus | None:
         """The model's status of this run, while it is the current or the previous one."""
         if self.actor is None:
             return None
         slot = self.actor.snapshot().slot
         for status in (slot.run, slot.previous):
             if status is not None and status.id == self.id:
-                self.seen = status
                 return status
-        return self.seen
-
-    def claimed(self) -> bool:
-        """The ending of the run's body has been claimed."""
-        facts = self.facts()
-        return facts is not None and facts.claim is not None
-
-    @property
-    def lost(self) -> str | None:
-        """Why an instrument was lost during the run (the first one's text), if one was."""
-        facts = self.facts()
-        return None if facts is None else facts.lost
-
-    @property
-    def overdue(self) -> bool:
-        """The experiment ignored Stop for the whole grace and was killed."""
-        facts = self.facts()
-        return facts is not None and facts.overdue
+        return None
 
 
 class Runner:
@@ -1713,7 +1694,9 @@ class Runner:
             return  # already logged when the write failed
         detail = data.get("error_detail")
         detail = detail if isinstance(detail, Mapping) else {}
-        core = run.lost is not None or not detail or detail.get("type") in _CORE_ERRORS
+        status = run.status()
+        lost = status is not None and status.lost is not None
+        core = lost or not detail or detail.get("type") in _CORE_ERRORS
         where = None
         if detail.get("file"):
             where = f"{Path(str(detail['file'])).name}:{detail.get('line')}"
@@ -1839,7 +1822,9 @@ class Runner:
                 f"{', '.join(run.roles) or 'none'}",
             )
         instrument = target[0]
-        if run.ending or run.claimed():  # cheap: the model decides what is close
+        status = run.status()
+        claimed = status is not None and status.claim is not None
+        if run.ending or claimed:  # cheap: the model decides what is close
             raise RemoteError("StaleRun", f"run {run.id!r} is ending")
         added = instrument not in run.routed
         run.routed.add(instrument)  # before the model is asked: the ending must see it
@@ -1952,8 +1937,10 @@ class Runner:
         worker = run.worker
         if worker is None:
             return
-        facts = run.facts()
-        if facts is not None and facts.overdue:  # not for an abandon: no grace ran out
+        status = run.status()
+        if (
+            status is not None and status.overdue
+        ):  # not for an abandon: no grace ran out
             self._emit(
                 "log",
                 run.id,
@@ -1972,8 +1959,8 @@ class Runner:
         if run.ending or not run.live:
             return
         tail = run.worker.stderr_tail()[-_STDERR_LINES:] if run.worker else []
-        facts = run.facts()
-        if facts is not None and facts.overdue:
+        status = run.status()
+        if status is not None and status.overdue:
             text = Problem(
                 "worker-overdue", {"seconds": f"{self._settings.stop_grace:g}"}
             )
@@ -2041,8 +2028,8 @@ class Runner:
                 self._guard(run, notes, "kill the experiment", run.worker.kill)
             run.started.wait(_STARTED_WAIT)
             timer = run.timer
-            facts = run.facts()
-            failure = None if facts is None else facts.lost  # an instrument was lost
+            status = run.status()
+            failure = None if status is None else status.lost  # an instrument was lost
             if timer is not None:
                 self._guard(run, notes, "cancel the stop timer", timer.cancel)
             crashed = outcome == "crashed"

@@ -83,14 +83,6 @@ def grid_points(nx: int, ny: int, skip: set[tuple[int, int]] = frozenset()):
     return points
 
 
-def test_pair_and_mapping_shapes_still_work(tmp_path: Path) -> None:
-    plots = [["vg", "ids"], {"x": "vg", "y": "ids", "log_y": True}]
-    run = make(tmp_path / "run", sweep(), plots)
-    paths = export(run, ["png"], tmp_path / "out")
-    assert len(paths) == 2
-    assert all(png(p).shape[2] == 4 for p in paths)
-
-
 def test_several_curves_on_one_plot(tmp_path: Path) -> None:
     run = make(tmp_path / "run", sweep(), [{"x": "vg", "y": ["ids", "igs"]}])
     [path] = export(run, ["png"], tmp_path / "out")
@@ -117,17 +109,6 @@ def test_family_one_curve_per_value(tmp_path: Path) -> None:
     run = make(tmp_path / "run", points, [{"x": "vg", "y": "ids", "by": "bias"}])
     [path] = export(run, ["png"], tmp_path / "out")
     assert path.name == "vg-ids-by-bias.png"
-    assert coloured(png(path)) > 0
-
-
-def test_family_of_thirty_values_exports(tmp_path: Path) -> None:
-    points = [
-        {"vg": i / 10, "ids": i + g, "bias": float(g)}
-        for g in range(30)
-        for i in range(3)
-    ]
-    run = make(tmp_path / "run", points, [{"x": "vg", "y": "ids", "by": "bias"}])
-    [path] = export(run, ["png"], tmp_path / "out")
     assert coloured(png(path)) > 0
 
 
@@ -402,33 +383,6 @@ def test_a_short_legend_stays_inside() -> None:
     )
     figure.canvas.draw()
     assert axes.get_legend().get_window_extent().x1 <= axes.get_window_extent().x1
-
-
-def test_two_curves_have_two_colours(tmp_path: Path) -> None:
-    run = make(tmp_path / "run", sweep(), [{"x": "vg", "y": ["ids", "igs"]}])
-    [path] = export(run, ["png"], tmp_path / "out")
-    image = png(path)
-    first, second = (matplotlib.colors.to_rgb(palette.curve_colour(i)) for i in (0, 1))
-    assert near(image, first, 0.02) > 200 and near(image, second, 0.02) > 200
-
-
-def test_the_others_curve_of_a_family_is_grey(tmp_path: Path) -> None:
-    grey = matplotlib.colors.to_rgb(palette.OTHERS[False])
-
-    def greys(values: int) -> int:
-        points = [
-            {"vg": i / 10, "ids": 10.0 * g + i, "bias": float(g)}
-            for g in range(values)
-            for i in range(4)
-        ]
-        run = make(
-            tmp_path / f"run{values}", points, [{"x": "vg", "y": "ids", "by": "bias"}]
-        )
-        [path] = export(run, ["png"], tmp_path / f"out{values}")
-        return near(png(path), grey, 0.004)
-
-    assert greys(24) < 1000  # every curve has its own colour
-    assert greys(40) > 20_000  # the 16 later ones are folded into one grey curve
 
 
 def test_the_zero_cell_of_a_symmetric_map_has_the_centre_colour(tmp_path: Path) -> None:

@@ -954,7 +954,7 @@ def test_the_menu_button_of_a_filtered_row_never_covers_its_ending(
 def drawn_right_edges(row: Any) -> list[float]:
     """Right edge of every visible tag or outcome word in the row's outcome cell, in scene x."""
     outcome = checked(cell(row, "outcome"), "the outcome")
-    flow = next(i for i in outcome.childItems() if i.property("need") is not None)
+    (flow,) = outcome.childItems()
     return [
         scene_x(checked(tag, "a tag")) + tag.width()
         for tag in flow.childItems()

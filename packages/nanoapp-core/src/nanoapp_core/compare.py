@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from nanoapp_core import palette
-from nanoapp_core.analyses import same_unit, scale
-from nanoapp_core.errors import Refused
-from nanoapp_core.export import _numbers, _write_csv, free_path
+from nanoapp_core.analyses import column_numbers, going, same_unit
+from nanoapp_core.errors import ProblemValueError, Refused
+from nanoapp_core.export import _no_numbers, write_table, free_path
 from nanoapp_core.names import folder_name, natural_key, plain_text
 from nanoapp_core.numbers import number_text
 from nanoapp_core import plotmodel
@@ -28,7 +28,6 @@ from nanoapp_core.plotmodel import (
     plot_spec,
 )
 from nanoapp_core.table import StoredRun
-from nanoapp_sdk.problem import Problem
 
 log = logging.getLogger("nanoapp.core.compare")
 
@@ -263,13 +262,13 @@ def _segments(spec: LineSpec, xs: list[float], by_values: list | None) -> list[S
     return found
 
 
-def _converted(values: list[float], power: int) -> list[float]:
-    """`values` times ten to `power` (divided for a negative one, so it stays exact)."""
-    if power == 0:
-        return values
-    if power > 0:
-        return [v * 10**power for v in values]
-    return [v / 10**-power for v in values]
+def _points(run: StoredRun, table, name: str, units: Mapping[str, str]) -> list[float]:
+    """The floats of `name` in the first run's unit, a gap NaN: the analyses' read.
+    ProblemValueError when the column is missing or not numbers."""
+    found = column_numbers(
+        table, name, run.units.get(name, ""), units.get(name, ""), _name(run)
+    )
+    return [math.nan if v is None else v for v in found]
 
 
 def _unit_note(x: str, y: str, found: list[tuple[str, str, str]]) -> str:
@@ -298,8 +297,7 @@ def compare(
     runs = list(runs)
     for run in runs:
         if run.record.get("state") == "running":
-            label = run.record.get("name") or run.record.get("run") or "a run"
-            raise Refused(Problem("still-recording", {"run": str(label)}))
+            raise Refused(going(run.record))
     labels = legend(runs, parameter_labels, shown, run_names)
     tables = [run.table() for run in runs]
     plots = []
@@ -323,20 +321,12 @@ def compare(
             continue
         series = []
         for n, (run, table) in enumerate(zip(runs, tables)):
-            xs, ys = _numbers(table, spec.x), _numbers(table, y)
-            if xs is None or ys is None:
-                log.warning(
-                    "Run %s has no numbers for %s against %s.",
-                    run.record.get("name"),
-                    y,
-                    spec.x,
-                )
+            try:
+                xs = _points(run, table, spec.x, units)
+                ys = _points(run, table, y, units)
+            except ProblemValueError as error:  # a column that is text, or missing
+                _no_numbers(y, spec.x, error.problem.facts["column"])
                 xs, ys = [], []
-            else:
-                xs = _converted(
-                    xs, scale(run.units.get(spec.x, ""), units.get(spec.x, ""))
-                )
-                ys = _converted(ys, scale(run.units.get(y, ""), units.get(y, "")))
             by_values = None
             if spec.by is not None and spec.by in table.schema.names and xs:
                 by_values = table.column(spec.by).to_pylist()
@@ -408,11 +398,9 @@ def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:
     return written
 
 
-def write_csv(comparison: Comparison, out_folder: Path) -> Path:
+def write_csv(comparison: Comparison, out_folder: Path) -> list[Path]:
     """``compare.csv`` in long format: run, plot, x, y, direction, cycle. Direction and
     cycle are empty for a plot without directions. Returns the file written."""
-    out = Path(out_folder)
-    out.mkdir(parents=True, exist_ok=True)
     rows = []
     for plot in comparison.plots:
         for s in plot.series:
@@ -428,6 +416,5 @@ def write_csv(comparison: Comparison, out_folder: Path) -> Path:
                             seg.cycle if plot.directions else "",
                         ]
                     )
-    path = free_path(out, "compare.csv")
-    _write_csv(path, ["run", "plot", "x", "y", "direction", "cycle"], rows)
-    return path
+    names = ["run", "plot", "x", "y", "direction", "cycle"]
+    return [write_table(out_folder, "compare.csv", "csv", names, rows)]

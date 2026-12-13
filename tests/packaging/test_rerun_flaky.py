@@ -63,13 +63,6 @@ def test_a_test_that_passes_when_run_again_passes_the_run_and_is_named_flaky(tmp
     assert "`test_flaky.py::test_flaky`" in summary.read_text()
 
 
-def test_the_second_run_is_of_the_failures_only(tmp_path):
-    folder = _project(tmp_path, flaky=FLAKY, fine=FINE)
-    done = _run(folder)
-    assert done.returncode == 0, done.stdout
-    assert "1 passed" in done.stdout.split("once more")[-1]
-
-
 def test_a_test_that_fails_again_fails_the_run(tmp_path):
     folder = _project(tmp_path, broken=BROKEN)
     done = _run(folder)

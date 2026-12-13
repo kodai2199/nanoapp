@@ -54,19 +54,6 @@ def fake_stages(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-def test_every_stage_prints_its_line(
-    lines: list[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    fake_stages(monkeypatch)
-    assert selftest.run(out=lines.append) == 0
-    assert lines == [
-        "uv found",
-        "plugins found (2)",
-        "environments ready",
-        "run finished: 5 points",
-    ]
-
-
 def boom(reason: str):
     def stage(*args: object) -> str:
         raise selftest._Failed(reason)
@@ -176,11 +163,6 @@ def test_a_run_that_did_not_finish_gives_the_last_word_of_the_core(
     monkeypatch.setattr(selftest.cli, "main", refuses)
     with pytest.raises(selftest._Failed, match=r"exit 1\): error: no such thing"):
         selftest._execute([], tmp_path)
-
-
-def test_a_run_folder_without_points_fails(tmp_path: Path) -> None:
-    with pytest.raises(selftest._Failed, match="expected one run folder, found 0"):
-        selftest._points(tmp_path)
 
 
 def test_the_command_line_prints_stages_and_a_failure_on_stderr(

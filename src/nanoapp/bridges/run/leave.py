@@ -165,7 +165,7 @@ class RunLeave:
     def stay(self) -> None:
         """Drop the way out that was asked: the project stays as it is."""
         if self._get("leaving") != "asking":
-            raise Refused(Problem("not-asking"))
+            raise Refused(Problem("impossible-state"))
         self._kept = None
         self._publish(leaving="", leaveFacts={})
 
@@ -173,7 +173,7 @@ class RunLeave:
         """Leave: the queue is switched off and cleared, a going run is asked to end (the window's
         thread never waits for it); the way out goes on through the bench once nothing is busy."""
         if self._get("leaving") != "asking":
-            raise Refused(Problem("not-asking"))
+            raise Refused(Problem("impossible-state"))
         core_queue = self._hub.queue  # (named so: not a call on the Queue bridge)
         if core_queue is not None:
             try:
@@ -252,7 +252,7 @@ class RunLeave:
         regardless through the bench's own "Leave anyway", saying what was left behind."""
         state = self._get("leaving")
         if state not in ("stopping", "stuck"):
-            raise Refused(Problem("not-leaving"))
+            raise Refused(Problem("impossible-state"))
         if not self._get("leaveCanForce"):
             raise Refused(Problem("too-early"))
         if state == "stuck":

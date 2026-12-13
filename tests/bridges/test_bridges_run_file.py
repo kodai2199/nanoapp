@@ -224,9 +224,9 @@ def test_read_again_of_an_unknown_or_empty_field_is_refused(run_set: RunSet) -> 
     run_set.run.chooseFile("vds", "x.csv")  # not a file field
     run_set.run.chooseFile("nope", "x.csv")
     assert [item[:2] for item in seen] == [
-        ("readFileAgain", "no-file"),
+        ("readFileAgain", "impossible-state"),
         ("readFileAgain", "not-found"),
-        ("chooseFile", "not-a-file"),
+        ("chooseFile", "impossible-state"),
         ("chooseFile", "not-found"),
     ]
 
@@ -256,7 +256,7 @@ def test_set_value_clears_a_file_and_refuses_text_for_it(
     chosen(run_set, write(tmp_path / "rows.csv", "1\n"))
     seen = collect_refusals(run_set.run.refusedProblem)
     run_set.run.setValue("table", "something")
-    assert [item[:2] for item in seen] == [("setValue", "not-a-file")]
+    assert [item[:2] for item in seen] == [("setValue", "impossible-state")]
     assert "table" in run_set.run.files
     run_set.run.setValue("table", None)
     assert run_set.run.files == {} and run_set.run.values["table"] is None

@@ -80,11 +80,11 @@ def _missing(role: RoleView) -> dict[str, Any]:
 
 
 _CANNOT_SET = {
-    "no-setting": "cannot-set-no-setting",
-    "not-bound": "cannot-set-not-bound",
+    "no-setting": "no-setting",
+    "not-bound": "no-channel",
     "busy": "cannot-set-busy",
-    "not-connected": "cannot-set-not-connected",
-    "no-limits": "cannot-set-no-limits",
+    "not-connected": "not-connected",
+    "no-limits": "no-limits",
 }
 
 

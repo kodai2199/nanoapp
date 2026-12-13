@@ -106,7 +106,7 @@ class Updates(Bridge):
     `dismiss()`, `openPage()`, `update()`, `askToLeave()`, `leave()`, `cancelUpdate()`,
     `showLog()` and `dismissOutcome()`. `update()` is refused with `update-busy` while a run goes or
     a queue holds entries (or a job runs), `no-update` without an available release, `not-self`
-    unless `how` is `"self"`; the core's `no-previous` and `no-constraints` and `os-error` say
+    unless `how` is `"self"`; the core's `no-constraints` and `os-error` say
     why it could not be prepared. When it is prepared `readyToLeave()` is emitted and nothing
     is started. `askToLeave()` puts the leaving question (`gate`, set by `register`; without one,
     or when nothing is open, it leaves at once). `leave()` starts the prepared hand-over and quits

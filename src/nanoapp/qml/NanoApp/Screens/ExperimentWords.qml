@@ -321,7 +321,7 @@ QtObject {
     readonly property var seriesCodes: [
         "series-empty", "series-not-a-number", "bad-range", "step-zero", "step-away", "series-too-many", // lint-ok: codes, not shown
         "series-not-an-integer", "series-below-min", "series-above-max", "series-not-a-choice", "not-numeric", // lint-ok: codes, not shown
-        "series-unknown-parameter", "series-hidden", "series-unknown-setting", "series-not-picked" // lint-ok: codes, not shown
+        "series-unknown-parameter", "series-invalid" // lint-ok: codes, not shown
     ]
 
     // The line under the values of the series dialog: the problem, or "That makes 5 runs: 0.1, 0.2, ...";

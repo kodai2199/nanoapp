@@ -326,7 +326,7 @@ def test_a_parameter_out_of_bounds_is_refused(make):
     rig = make()
     with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"), {"drain_v": 5})
-    assert caught.value.problem.code == "parameter"
+    assert caught.value.problem.code == "error"
     assert "drain_v" in caught.value.problem.facts["detail"]
     with pytest.raises(Refused) as caught:
         rig.runner.start(exp("sweep"), {"bogus": 1})

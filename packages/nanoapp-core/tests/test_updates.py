@@ -343,7 +343,7 @@ def test_prepare_refuses_a_running_version_it_cannot_name(
             current=current,
             fetch_text=fetch_text,
         )
-    assert caught.value.code == "no-previous"
+    assert caught.value.code == "no-constraints"
     assert not asked
 
 
@@ -366,7 +366,7 @@ def test_prepare_without_the_previous_files_is_no_previous(
             current="v0.7.0",
             fetch_text=fetch_text,
         )
-    assert caught.value.code == "no-previous"
+    assert caught.value.code == "no-constraints"
     assert caught.value.detail
 
 
@@ -385,7 +385,7 @@ def test_prepare_with_previous_requirements_missing_a_wheel_is_no_previous(
             current="0.7.0",
             fetch_text=fetch_text,
         )
-    assert caught.value.code == "no-previous"
+    assert caught.value.code == "no-constraints"
     assert "nanoapp-core" in caught.value.detail
 
 

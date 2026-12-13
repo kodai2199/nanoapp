@@ -285,7 +285,7 @@ class RunForm:
         if _kind(spec) == "file":
             # a file is chosen with `chooseFile`; here it is only cleared
             if value not in (None, ""):
-                raise Refused(Problem("not-a-file", {"name": name}))
+                raise Refused(Problem("impossible-state", {"name": name}))
             self.files.drop(form, name)
             self.touch()
             self.files.moved(form)

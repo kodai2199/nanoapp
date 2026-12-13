@@ -651,7 +651,7 @@ def test_the_form_on_the_real_core_and_the_lockin_sweep_plugin(
     assert [g["name"] for g in experiment["groups"]] == ["Reference", "Timing"]
     # no instrument on this bench: the core says so on the role, and no worker starts
     until(lambda: run_set.run.problems, what="the core's problems")
-    assert run_set.run.problems["lockin"]["code"] == "no-bench-channel"
+    assert run_set.run.problems["lockin"]["code"] == "not-picked"
     assert not run_set.run.canStart
 
 

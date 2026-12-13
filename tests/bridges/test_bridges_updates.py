@@ -462,14 +462,14 @@ def test_a_run_that_begins_while_the_files_are_fetched_stops_the_update(
 
 
 @pytest.mark.parametrize(
-    ("version", "code"), [("0.7.0", "no-constraints"), ("dev", "no-previous")]
+    ("version", "code"), [("0.7.0", "no-constraints"), ("dev", "no-constraints")]
 )
 def test_what_could_not_be_fetched_is_a_code_and_nothing_starts(
     kit: Kit, monkeypatch: pytest.MonkeyPatch, version: str, code: str
 ) -> None:
     offered(kit)
     monkeypatch.setattr(updates_module, "__version__", version)
-    if code == "no-constraints":
+    if version == "0.7.0":
         real = kit.net.fetch_text
         kit.bridge.fetch_text = lambda url: "" if "v0.8.0" in url else real(url)
     kit.bridge.update()

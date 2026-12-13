@@ -941,7 +941,7 @@ class Runner:
         try:
             values = fill_values(entry.spec.parameters, dict(params or {}))
         except ParameterError as exc:
-            raise Refused(Problem("parameter", {"detail": str(exc)})) from None
+            raise Refused(Problem("error", {"detail": str(exc)})) from None
         bench = self._bench
         roles: dict[str, tuple[str, str | None]] = {}
         chosen: dict[str, Chosen] = {}
@@ -1030,7 +1030,7 @@ class Runner:
         try:
             values = fill_values(entry.spec.parameters, dict(params or {}))
         except ParameterError as exc:
-            raise Refused(Problem("parameter", {"detail": str(exc)})) from None
+            raise Refused(Problem("error", {"detail": str(exc)})) from None
         return entry, {}, [], values, {}
 
     def _allowed_at_ends(self, item, channel: str) -> tuple[str, ...]:

@@ -38,6 +38,8 @@ __all__ = [
     "Resolved",
     "Unfit",
     "analyses_of",
+    "column_numbers",
+    "going",
     "offer_for",
     "offers",
     "prepare",
@@ -206,7 +208,7 @@ def _columns(record: Mapping) -> dict[str, str]:
     }
 
 
-def _going(record: Mapping, folder: object = None) -> Problem:
+def going(record: Mapping, folder: object = None) -> Problem:
     """The problem of a run still being recorded: it is read once it has ended."""
     label = record.get("name") or record.get("run") or folder or "a run"
     return Problem("still-recording", {"run": str(label)})
@@ -219,7 +221,7 @@ def _fit(
 ) -> _Fit:
     for record in records:
         if record.get("state") == "running":
-            raise Refused(_going(record))
+            raise Refused(going(record))
     common: dict[str, str] | None = None
     for record in records:
         units = {name: _split(unit)[1] for name, unit in _columns(record).items()}
@@ -463,7 +465,7 @@ def _chosen(offer: Offer, mapping: Mapping[str, str] | None) -> dict[str, str]:
     return chosen
 
 
-def _numbers(
+def column_numbers(
     data, column: str, unit: str, wanted: str, label: str
 ) -> list[float | None]:
     """The values of `column` as floats in the unit `wanted` (they are in `unit`)."""
@@ -511,7 +513,7 @@ def _read(
                 folder=str(folder),
             ) from None
         if head.get("state") == "running":
-            raise ProblemValueError(_going(head, folder.name))
+            raise ProblemValueError(going(head, folder.name))
         stored = table.open_run(folder)
         record = stored.record
         label = str(record.get("name") or folder.name)
@@ -532,7 +534,7 @@ def _read(
                     run=label,
                     column=source,
                 )
-            columns[column.name] = _numbers(
+            columns[column.name] = column_numbers(
                 data, source, units.get(source, ""), column.unit, label
             )
             used[column.name] = source

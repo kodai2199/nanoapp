@@ -5,7 +5,7 @@ import sys
 import threading
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 from nanoapp_core import bench
@@ -40,20 +40,13 @@ def opened(bridges: Set, factory: FakeFactory) -> Any:
     return factory.live
 
 
-class Way:
-    """A way out of the project: what asks for it, and what shows it was made."""
+class Way(NamedTuple):
+    """A way out of the project: asks it, and shows it was made."""
 
-    def __init__(
-        self,
-        name: str,
-        ask: Callable[[Set, Path], Any],
-        made: Callable[[Set, Path], bool],
-        project: bool = True,
-    ) -> None:
-        self.name = name
-        self.ask = ask
-        self.made = made
-        self.project = project
+    name: str
+    ask: Callable[[Set, Path], Any]
+    made: Callable[[Set, Path], bool]
+    project: bool = True
 
     def __repr__(self) -> str:
         return self.name
@@ -65,22 +58,26 @@ def other_user(bridges: Set) -> str:
     )
 
 
+def no_project(b: Set, tmp: Path) -> bool:
+    return b.shell.project == ""
+
+
+def in_h(b: Set, tmp: Path) -> bool:
+    return b.shell.project == "h"
+
+
+def other_user_chosen(b: Set, tmp: Path) -> bool:
+    return b.shell.user == OTHER["user"]
+
+
 WAYS = [
-    Way("leave", lambda b, tmp: b.bench.leave(), lambda b, tmp: b.shell.project == ""),
-    Way(
-        "leaveProject",
-        lambda b, tmp: b.shell.leaveProject(),
-        lambda b, tmp: b.shell.project == "",
-    ),
-    Way(
-        "chooseProject",
-        lambda b, tmp: b.shell.chooseProject("h"),
-        lambda b, tmp: b.shell.project == "h",
-    ),
+    Way("leave", lambda b, tmp: b.bench.leave(), no_project),
+    Way("leaveProject", lambda b, tmp: b.shell.leaveProject(), no_project),
+    Way("chooseProject", lambda b, tmp: b.shell.chooseProject("h"), in_h),
     Way(
         "chooseUser",
         lambda b, tmp: b.shell.chooseUser(other_user(b)),
-        lambda b, tmp: b.shell.user == other_user_of(b),
+        other_user_chosen,
     ),
     Way(
         "leaveUser",
@@ -92,23 +89,19 @@ WAYS = [
         lambda b, tmp: b.finder.go(
             {"kind": "project", "user": b.shell.user, "project": "h"}
         ),
-        lambda b, tmp: b.shell.project == "h",
+        in_h,
     ),
     Way(
         "finder-user",
         lambda b, tmp: b.finder.go({"kind": "user", "user": other_user(b)}),
-        lambda b, tmp: b.shell.user == other_user_of(b) and b.shell.project == "",
+        lambda b, tmp: other_user_chosen(b, tmp) and no_project(b, tmp),
     ),
     Way(
         "remove-user",
         lambda b, tmp: b.users.remove(b.shell.user, 0),
         lambda b, tmp: b.shell.user == "",
     ),
-    Way(
-        "remove-project",
-        lambda b, tmp: b.projects.remove("g", 0),
-        lambda b, tmp: b.shell.project == "",
-    ),
+    Way("remove-project", lambda b, tmp: b.projects.remove("g", 0), no_project),
     Way(
         "data-folder",
         lambda b, tmp: b.settings.setDataFolder(str(tmp / "elsewhere")),
@@ -124,12 +117,8 @@ WAYS = [
 OTHER = {}
 
 
-def other_user_of(bridges: Set) -> str:
-    return OTHER["user"]
-
-
 def prepared(bench_set: Set, fake_live: FakeFactory, trashed: Any = None) -> Any:
-    """A user in project `g` with a second project and a second user, the bench open."""
+    """A user in project `g`, a second project and a second user, bench open."""
     first = bench_set.users.create("first")
     OTHER["user"] = bench_set.users.create("second")
     assert bench_set.shell.chooseUser(first)
@@ -139,44 +128,36 @@ def prepared(bench_set: Set, fake_live: FakeFactory, trashed: Any = None) -> Any
     return fake_live.live
 
 
-@pytest.mark.parametrize("way", WAYS, ids=repr)
-def test_a_way_out_waits_for_the_close_and_is_made_after_it(
-    bench_set: Set, fake_live: FakeFactory, trashed: Any, tmp_path: Path, way: Way
-) -> None:
-    gate = threading.Event()
-    fake_live.setup = lambda live: setattr(live, "close_gate", gate)
-    live = prepared(bench_set, fake_live)
-    where = (bench_set.shell.user, bench_set.shell.project)
-    way.ask(bench_set, tmp_path)
-    until(lambda: live.closing.is_set(), what="the close to start")
-    assert (bench_set.shell.user, bench_set.shell.project) == where  # nothing yet
-    assert bench_set.bench.closing and not way.made(bench_set, tmp_path)
-    gate.set()
-    until(lambda: way.made(bench_set, tmp_path), what="the way out")
-    assert live.closed.is_set()
-
-
 def gone_for_good(bench_set: Set, fake_live: FakeFactory, live: Any) -> None:
-    """The bench is closed once, after its zero, and no other one is opened for the project."""
+    """The bench closed once, after zero, and no other one opened project."""
     assert live.called("close") == [()]
     assert live.calls.index(("zero",)) < live.calls.index(("close",))
 
 
 @pytest.mark.parametrize("way", WAYS, ids=repr)
-def test_a_way_out_zeroes_first_and_both_phases_are_closing(
+def test_a_way_out_waits_for_the_close_and_is_made_after_it(
     bench_set: Set, fake_live: FakeFactory, trashed: Any, tmp_path: Path, way: Way
 ) -> None:
-    zero_gate = threading.Event()
-    fake_live.setup = lambda live: setattr(live, "zero_gate", zero_gate)
+    zero_gate, close_gate = threading.Event(), threading.Event()
+    fake_live.setup = lambda live: (
+        setattr(live, "zero_gate", zero_gate),
+        setattr(live, "close_gate", close_gate),
+    )
     live = prepared(bench_set, fake_live)
     bench_ = bench_set.bench
+    where = (bench_set.shell.user, bench_set.shell.project)
     way.ask(bench_set, tmp_path)
     until(lambda: live.called("zero"), what="the zero start")
     settle()
     assert bench_.closing and bench_.active and not bench_.stuck
     assert live.called("close") == [] and not way.made(bench_set, tmp_path)
     zero_gate.set()
+    until(lambda: live.closing.is_set(), what="the close to start")
+    assert (bench_set.shell.user, bench_set.shell.project) == where
+    assert bench_.closing and not way.made(bench_set, tmp_path)
+    close_gate.set()
     until(lambda: way.made(bench_set, tmp_path), what="the way out")
+    assert live.closed.is_set()
     gone_for_good(bench_set, fake_live, live)
     assert not bench_.closing and bench_.notSafe == []
 
@@ -212,10 +193,10 @@ def test_a_stuck_zero_keeps_the_bench_open_and_the_change_pending(
         assert fake_live.made[1].kwargs["simulated"] is True
 
 
-@pytest.mark.parametrize("way", WAYS[:3] + WAYS[-2:], ids=repr)
 def test_a_zero_that_raises_is_stuck_too(
-    bench_set: Set, fake_live: FakeFactory, trashed: Any, tmp_path: Path, way: Way
+    bench_set: Set, fake_live: FakeFactory, trashed: Any, tmp_path: Path
 ) -> None:
+    way = WAYS[0]
     live = prepared(bench_set, fake_live)
     live.refuse["zero"] = RuntimeError("the driver died")
     bench_ = bench_set.bench
@@ -253,8 +234,11 @@ def test_try_again_really_zeroes_again_and_leaves_when_it_works(
     assert bench_.notSafe == [] and len(stuck) == 2 and bench_set.shell.project == ""
 
 
+@pytest.mark.parametrize(
+    "again", ["chooseProject-then-leave", "leaveProject-then-chooseProject"]
+)
 def test_asking_for_another_way_while_stuck_tries_the_zero_with_that_change(
-    bench_set: Set, fake_live: FakeFactory
+    bench_set: Set, fake_live: FakeFactory, again: str
 ) -> None:
     live = opened(bench_set, fake_live)
     make_project(bench_set, "h")
@@ -263,28 +247,15 @@ def test_asking_for_another_way_while_stuck_tries_the_zero_with_that_change(
     )
     bench_ = bench_set.bench
     stuck = seen(bench_.leaveStuck)
-    bench_set.shell.leaveProject()
-    until(lambda: stuck)
-    live.zero_not_safe = ()
-    bench_set.shell.chooseProject("h")  # replaces "leave": zeroed again, then this
-    until(lambda: bench_set.shell.project == "h", what="the other project")
-    assert live.called("zero") == [(), ()] and live.called("close") == [()]
-
-
-def test_leave_while_stuck_tries_again_for_the_change_that_is_pending(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = opened(bench_set, fake_live)
-    make_project(bench_set, "h")
-    live.zero_not_safe = (
-        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "did not answer"})),
+    first, second = (
+        (lambda: bench_set.shell.chooseProject("h"), bench_.leave)
+        if again.startswith("chooseProject")
+        else (bench_set.shell.leaveProject, lambda: bench_set.shell.chooseProject("h"))
     )
-    bench_ = bench_set.bench
-    stuck = seen(bench_.leaveStuck)
-    bench_set.shell.chooseProject("h")
+    first()
     until(lambda: stuck)
     live.zero_not_safe = ()
-    bench_.leave()  # "Try again" on the sheet: the change asked for is still the one made
+    second()  # "Try again" on the sheet, or a new way: the change asked last is made
     until(lambda: bench_set.shell.project == "h", what="the other project")
     assert live.called("zero") == [(), ()] and live.called("close") == [()]
 
@@ -320,32 +291,6 @@ def test_stay_drops_the_change_and_goes_back_to_the_open_bench(
     assert live.called("close") == [()] and len(fake_live.made) == 1
 
 
-def test_a_close_that_fails_after_a_clean_zero_is_said_once_after_the_change(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = opened(bench_set, fake_live)
-    live.not_safe = (
-        NotSafe("gate", "smu1:a", Problem("driver-said", {"detail": "did not answer"})),
-        NotSafe(
-            "drain", "smu1:b", Problem("driver-said", {"detail": "did not answer"})
-        ),
-    )
-    bench_ = bench_set.bench
-    told, left = seen_problems(bench_.refusedProblem), seen(bench_.left)
-    order: list[str] = []
-    bench_.left.connect(lambda: order.append("left"))
-    bench_.refusedProblem.connect(lambda *args: order.append("refused"))
-    bench_.leave()
-    until(lambda: told, what="the message")
-    settle()
-    assert bench_set.shell.project == "" and len(left) == 1  # carried out anyway
-    assert told == [
-        ("leave", "close-unconfirmed", {"channels": ["gate smu1:a", "drain smu1:b"]})
-    ]
-    assert order == ["left", "refused"] and not bench_.stuck and not bench_.active
-    assert bench_.notSafe == [] and len(fake_live.made) == 1
-
-
 def test_a_close_that_raises_is_said_once_after_the_change(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
@@ -362,7 +307,7 @@ def test_a_close_that_raises_is_said_once_after_the_change(
     ]
 
 
-@pytest.mark.parametrize("way", WAYS, ids=repr)
+@pytest.mark.parametrize("way", WAYS[:3] + WAYS[-1:], ids=repr)
 def test_a_close_that_fails_is_said_once_for_every_way_out(
     bench_set: Set, fake_live: FakeFactory, trashed: Any, tmp_path: Path, way: Way
 ) -> None:

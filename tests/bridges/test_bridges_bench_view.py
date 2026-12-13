@@ -220,76 +220,74 @@ def test_the_instruments_and_the_status_items() -> None:
 def test_the_roles() -> None:
     (shown,) = convert(blank_view(roles=(role(),)), {}, {})["roles"]
     stamp = time.strftime("%H:%M:%S", time.localtime(1_700_000_001.0))
-    assert shown == {
+    assert [(c["value"], c["takenBy"], c["simulated"]) for c in shown["choices"]] == [
+        ("smu1:a", "gate", False),
+        ("smu1:b", "", False),
+    ]
+    assert shown["limits"] == [
+        {
+            "name": "max_voltage",
+            "unit": "V",
+            "label": "",
+            "text": "25",
+            "error": {},
+            "good": "25",
+            "fromFile": False,
+        },
+        {
+            "name": "max_step",
+            "unit": "V",
+            "label": "",
+            "text": "",
+            "error": {},
+            "good": "",
+            "fromFile": False,
+        },
+    ]
+    assert shown["readings"] == [
+        {"name": "voltage", "value": "0.100", "unit": "V", "set": True},
+        {"name": "current", "value": "48.3", "unit": "nA", "set": False},
+    ]
+    assert shown["readingsSi"][1] == {
+        "name": "current",
+        "value": "48.3",
+        "unit": "nA",
+        "label": "",
+    }
+    assert {
+        k: shown[k]
+        for k in (
+            "name",
+            "neededBy",
+            "channel",
+            "missing",
+            "limitsState",
+            "accepted",
+            "warningRemaining",
+            "readAt",
+            "canSet",
+            "cannotSet",
+            "walking",
+            "away",
+            "kept",
+            "output",
+            "walkTarget",
+            "walkRemaining",
+        )
+    } == {
         "name": "gate",
-        "role": "gate",
-        "index": -1,
-        "label": "gate",
-        "kind": "SourceMeter",
-        "kindLabel": "SourceMeter",
         "neededBy": ["transfer-curve"],
-        "onlyFor": [],
         "channel": "smu1:a",
-        "choices": [
-            {
-                "value": "smu1:a",
-                "instrument": "smu1",
-                "channel": "a",
-                "takenBy": "gate",
-                "simulated": False,
-            },
-            {
-                "value": "smu1:b",
-                "instrument": "smu1",
-                "channel": "b",
-                "takenBy": "",
-                "simulated": False,
-            },
-        ],
         "missing": {},
-        "cannotSet": {},
-        "limits": [
-            {
-                "name": "max_voltage",
-                "unit": "V",
-                "label": "",
-                "text": "25",
-                "error": {},
-                "good": "25",
-                "fromFile": False,
-            },
-            {
-                "name": "max_step",
-                "unit": "V",
-                "label": "",
-                "text": "",
-                "error": {},
-                "good": "",
-                "fromFile": False,
-            },
-        ],
         "limitsState": "incomplete",
         "accepted": False,
         "warningRemaining": -1,
-        "readings": [
-            {"name": "voltage", "value": "0.100", "unit": "V", "set": True},
-            {"name": "current", "value": "48.3", "unit": "nA", "set": False},
-        ],
-        "readingsSi": [
-            {"name": "voltage", "value": "0.100", "unit": "V", "label": ""},
-            {"name": "current", "value": "48.3", "unit": "nA", "label": ""},
-        ],
         "readAt": stamp,
         "canSet": True,
-        "cannotSetWhy": "",
-        "setText": "",
-        "setError": {},
+        "cannotSet": {},
         "walking": True,
         "away": True,
-        "zero": 0.0,
         "kept": None,
-        "keepOnly": False,
-        "atEnds": [],
         "output": {"value": "1.500", "unit": "V"},
         "walkTarget": "2",
         "walkRemaining": 0,

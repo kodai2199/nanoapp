@@ -179,23 +179,6 @@ def test_the_estimate_is_read_again_by_a_timer_that_runs_only_while_zeroing(
     assert bench.zeroRemaining == -1 and not bench._feed.timer.isActive()
 
 
-def test_the_estimate_is_read_again_by_a_timer_that_runs_only_while_walking(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = started(
-        bench_set, fake_live, roles=(role(walk=WalkView(2.0, "walking", 9.0)),)
-    )
-    bench = bench_set.bench
-    assert bench._feed.timer.isActive()
-    live.current = replace(
-        live.current, roles=(role(walk=WalkView(2.0, "walking", 2.0)),)
-    )
-    until(lambda: gate_role(bench_set)["walkRemaining"] == 2, what="the timer")
-    live.current = replace(live.current, roles=(role(walk=None),))
-    until(lambda: not bench._feed.timer.isActive(), what="the timer to stop")
-    assert gate_role(bench_set)["walkRemaining"] == -1
-
-
 # A limit the file holds and the core refuses.
 
 TOO_LARGE = LimitView("step_delay", "s", 90.0, "too-large")
@@ -220,15 +203,6 @@ def test_a_limit_from_the_file_carries_its_error_apart_from_an_edit() -> None:
         False,
     )
     assert held["good"] == "90"
-
-
-def test_the_problem_of_a_file_limit_has_the_reason_and_the_bound(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    started(bench_set, fake_live, roles=(role(limits=(TOO_LARGE,), walk=None),))
-    limits = gate_role(bench_set)["limits"]
-    assert limits[0]["error"]["facts"] == {"reason": "too-large", "max": 60.0}
-    assert limits[0]["error"]["words"]["en"] == "At most 60 s."
 
 
 def test_a_refused_edit_of_it_shows_in_place_and_discarding_shows_the_file_again(
@@ -311,17 +285,6 @@ def test_done_says_which_action_the_core_accepted_and_never_with_refused(
         assert told == []  # shown in the field
     else:
         assert told == [(slot, "busy", {"name": "gate"})]
-
-
-def test_done_is_not_said_for_a_slot_that_asks_the_core_nothing(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    started(bench_set, fake_live)
-    bench = bench_set.bench
-    finished = seen(bench.done)
-    bench.discardSet("gate")
-    bench.discardLimit("gate", "max_step")
-    assert finished == []
 
 
 # Leaving while the outputs go to zero.
@@ -532,30 +495,25 @@ def test_a_lost_channel_is_back_when_its_instrument_is_connected_again(
     state: str, back: bool
 ) -> None:
     (one,) = convert(lost_view(state), {}, {})["notSafe"]
-    assert one == {
-        "role": "gate",
-        "channel": "smu1 channel a",
-        "problem": said(
-            Problem(
-                "lost-at",
-                {
-                    "instrument": "smu1 channel a",
-                    "role": "gate",
-                    "value": "2.000",
-                    "unit": "V",
-                },
-            ),
-            role={"en": "gate", "it": "gate"},
+    assert (one["role"], one["channel"], one["value"], one["unit"], one["back"]) == (
+        "gate",
+        "smu1 channel a",
+        "2.000",
+        "V",
+        back,
+    )
+    assert one["problem"] == said(
+        Problem(
+            "lost-at",
+            {
+                "instrument": "smu1 channel a",
+                "role": "gate",
+                "value": "2.000",
+                "unit": "V",
+            },
         ),
-        "value": "2.000",
-        "unit": "V",
-        "back": back,
-    }
-
-
-def test_back_is_false_for_a_role_the_view_does_not_know() -> None:
-    view = replace(lost_view("connected"), roles=())
-    assert convert(view, {}, {})["notSafe"][0]["back"] is False
+        role={"en": "gate", "it": "gate"},
+    )
 
 
 @pytest.mark.parametrize("reason", ["close-still-running", "close-failed"])

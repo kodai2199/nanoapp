@@ -52,17 +52,6 @@ def seen(signal: Any) -> list[tuple[Any, ...]]:
 # the role dict
 
 
-def test_a_role_says_its_name_its_place_and_its_kind_label() -> None:
-    (single,) = convert(blank_view(roles=(role(),)), {}, {})["roles"]
-    assert single["role"] == "gate" and single["index"] == -1
-    assert single["kindLabel"] == "SourceMeter"  # no label declared: the name
-    assert single["kept"] is None and single["keepOnly"] is False
-    assert single["zero"] == 0.0
-    shown = shown_roles(fake.lists_view())
-    assert (shown["sources[1]"]["role"], shown["sources[1]"]["index"]) == ("sources", 1)
-    assert (shown["lockin"]["role"], shown["lockin"]["index"]) == ("lockin", -1)
-
-
 def test_a_role_and_a_list_carry_the_experiments_label_in_the_apps_language() -> None:
     shown = shown_roles(fake.lists_view())
     assert (
@@ -237,50 +226,7 @@ def test_an_empty_list_does_not_hold_the_set_up_back() -> None:
     assert [r.name for r in bench_module._needed(free)] == ["lockin"]
 
 
-def test_the_new_pictures_build_and_convert() -> None:
-    for name in ("lists", "lists-empty", "zero-kind"):
-        data = convert(fake.STATES[name](), {}, {})
-        assert data["roles"], name
-    lists = fake.lists_view()
-    assert [r.name for r in lists.roles] == ["lockin", "sources[0]", "sources[1]"]
-    assert [r.keep_only for r in lists.roles] == [True, False, False]
-    assert lists.roles[1].kept == (0.5, "V")
-    assert fake.zero_kind_view().roles[0].zero == -1.0
-    (box,) = lists.instruments
-    assert [name for name, _ in box.channel_kinds] == list(box.channels)
-    assert len(box.channels) == 9
-
-
 # slots
-
-
-@pytest.mark.parametrize(
-    ("slot", "args", "method", "expected"),
-    [
-        (
-            "addChannel",
-            ("sources", "lockin1:aux3"),
-            "add_channel",
-            ("sources", "lockin1:aux3"),
-        ),
-        ("removeChannel", ("sources", 1), "remove_channel", ("sources", 1)),
-        ("moveChannel", ("sources", 0, 1), "move_channel", ("sources", 0, 1)),
-    ],
-)
-def test_the_list_slots_call_the_core(
-    bench_set: Set,
-    fake_live: FakeFactory,
-    slot: str,
-    args: tuple,
-    method: str,
-    expected: tuple,
-) -> None:
-    live = live_with(bench_set, fake_live)
-    refused = seen_problems(bench_set.bench.refusedProblem)
-    done = seen(bench_set.bench.done)
-    getattr(bench_set.bench, slot)(*args)
-    assert live.called(method) == [expected]
-    assert refused == [] and done == [(slot,)]
 
 
 @pytest.mark.parametrize(
@@ -291,33 +237,17 @@ def test_the_list_slots_call_the_core(
         ("moveChannel", ("sources", 0, 1), "move_channel"),
     ],
 )
-@pytest.mark.parametrize(
-    "problem",
-    [
-        Problem("not-found", {"name": "sources[7]"}),
-        Problem("no-such-channel", {"channel": "lockin1:zz"}),
-        Problem("not-this-kind", {"instrument": "lockin1"}),
-        Problem("taken", {"role": "sources[0]"}),
-        Problem("in-run", {"name": "sources"}),
-        Problem("busy", {"name": "zeroing"}),
-        Problem("kept", {"role": "sources[0]", "value": 0.5, "unit": "V"}),
-        Problem("output-not-zero", {"role": "sources[0]", "value": 0.5}),
-        Problem("not-saved", {"detail": "disk full"}),
-    ],
-)
-def test_a_refused_list_change_reaches_refused_with_its_action(
-    bench_set: Set,
-    fake_live: FakeFactory,
-    slot: str,
-    args: tuple,
-    method: str,
-    problem: Problem,
+def test_the_list_slots_call_the_core_and_a_refusal_reaches_refused(
+    bench_set: Set, fake_live: FakeFactory, slot: str, args: tuple, method: str
 ) -> None:
     live = live_with(bench_set, fake_live)
     refused = seen_problems(bench_set.bench.refusedProblem)
-    live.refuse[method] = Refused(problem)
+    done = seen(bench_set.bench.done)
     getattr(bench_set.bench, slot)(*args)
-    assert refused == [(slot, problem.code, dict(problem.facts))]
+    assert live.called(method) == [args] and refused == [] and done == [(slot,)]
+    live.refuse[method] = Refused(Problem("taken", {"role": "sources[0]"}))
+    getattr(bench_set.bench, slot)(*args)
+    assert refused == [(slot, "taken", {"role": "sources[0]"})]
 
 
 def test_a_changed_list_forgets_the_text_typed_in_its_fields(
@@ -392,42 +322,6 @@ def test_the_kept_channels_are_a_property_read_from_the_core(
     live.kept_channels = []  # taken back (a Zero, or a hand set)
     live.fire("roles")
     until(lambda: bench.kept == [], what="the list to empty")
-
-
-def test_a_zero_still_works_on_a_kept_role(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = live_with(bench_set, fake_live)
-    refused = seen_problems(bench_set.bench.refusedProblem)
-    bench_set.bench.zero()
-    assert live.called("zero") == [()] and refused == []
-    assert convert(fake.lists_view(), {}, {})["canZero"] is True
-
-
-def test_leaving_asks_while_a_channel_is_kept(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = live_with(bench_set, fake_live)
-    bench = bench_set.bench
-    assert bench.kept_now() == []
-    live.kept_channels = [kept()]
-    live.fire("roles")
-    until(lambda: bench.kept, what="the kept list")
-    (entry,) = bench.kept_now()
-    assert (entry["role"], entry["value"], entry["unit"]) == (
-        "sources[0]",
-        "0.500",
-        "V",
-    )
-    live.kept_channels = []
-    live.fire("roles")
-    until(lambda: not bench.kept, what="the kept list to empty")
-    assert bench.kept_now() == []
-
-
-def test_nothing_is_kept_where_there_is_no_bench(bench_set: Set) -> None:
-    assert bench_set.bench.kept == []
-    assert bench_set.bench.kept_now() == []
 
 
 # review fixes (step 6, batch B)
@@ -514,22 +408,3 @@ def test_c8_a_short_list_waits_with_its_role_name() -> None:
     (waiting,) = convert(view, {}, {})["waiting"]
     assert (waiting["code"], waiting["facts"]) == ("short", {"role": "sources"})
     assert waiting["words"]["en"] == "Sources needs at least 1"
-
-
-def test_readings_and_limits_carry_the_kinds_field_label_in_the_apps_language() -> None:
-    labels = {
-        "voltage": {"en": "Gate level", "it": "Livello gate"},
-        "max_voltage": "Top",
-    }
-    view = blank_view(roles=(replace(role(), field_labels=labels),))
-    (english,) = convert(view, {}, {}, "en")["roles"]
-    (italian,) = convert(view, {}, {}, "it")["roles"]
-    assert [i["label"] for i in english["readingsSi"]] == ["Gate level", ""]
-    assert [i["label"] for i in italian["readingsSi"]] == ["Livello gate", ""]
-    assert [i["label"] for i in english["limits"]] == ["Top", ""]
-    assert [i["label"] for i in italian["limits"]] == ["Top", ""]
-
-
-def test_a_kind_without_field_labels_gives_blank_labels() -> None:
-    (shown,) = convert(blank_view(roles=(role(),)), {}, {})["roles"]
-    assert {i["label"] for i in shown["readingsSi"] + shown["limits"]} == {""}

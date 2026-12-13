@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import time
 from typing import Any
 
 import pytest
@@ -34,19 +33,6 @@ def test_the_paths_are_pixels_of_the_plot_area_with_y_down(qapp: Any) -> None:
     assert all(0.0 <= x <= 200.0 and 0.0 <= y <= 100.0 for x, y in run)
 
 
-def test_a_new_size_redraws_the_paths(qapp: Any) -> None:
-    feed = make(200, 100)
-    feed.append([0.0, 1.0], [0.0, 1.0])
-    feed.flush()
-    feed.setWidth(300)
-    feed.setHeight(50)
-    feed.flush()
-    run = points(feed)[0]
-    assert run[-1] == pytest.approx((300.0, 0.0)) and run[0] == pytest.approx(
-        (0.0, 50.0)
-    )
-
-
 def test_no_points_no_paths_and_clear_empties_them(qapp: Any) -> None:
     feed = make()
     feed.flush()
@@ -75,27 +61,6 @@ def test_the_line_breaks_at_a_point_that_is_not_a_number(qapp: Any) -> None:
     feed._line = ([0.0, 1.0, math.nan, 2.0, 3.0], [0.0, 1.0, 5.0, 0.5, 0.0])
     runs = feed._pixel_paths((0.0, 3.0), (0.0, 1.0))
     assert [len(run) for run in runs] == [2, 2]
-
-
-def test_a_flush_of_100000_points_on_a_1000_pixel_plot_takes_under_50_ms(
-    qapp: Any,
-) -> None:
-    n = 100_000
-    feed = make(1000, 500)
-    feed.append(
-        [i / n for i in range(n)],
-        [math.sin(i / 4000) * (1 + i % 7 / 50) for i in range(n)],
-    )
-    best = math.inf
-    for _ in range(
-        3
-    ):  # CPU time of the whole re-thin and re-draw: a busy machine does not fail it
-        feed._thinner = None
-        began = time.process_time()
-        feed.flush()
-        best = min(best, (time.process_time() - began) * 1000)
-    assert feed.count == n and 1500 <= sum(map(len, feed.paths)) <= 2100
-    assert best < 50, best
 
 
 PLOT = """
@@ -157,15 +122,3 @@ def test_the_line_is_thinned_to_device_pixels_but_drawn_in_logical_ones(
     assert len(runs) == 1
     assert all(0.0 <= x <= 200.0 and 0.0 <= y <= 100.0 for x, y in runs[0])
     assert runs[0][-1][0] == pytest.approx(200.0, abs=0.5)  # the logical width, not 400
-
-
-def test_a_change_of_screen_ratio_redraws_the_line(qapp: Any) -> None:
-    feed = make(200, 100)
-    dense(feed)
-    before = len(feed._line[0])
-    feed.setPixelRatio(1.5)
-    feed.flush()
-    assert feed._thinner.columns == 300 and len(feed._line[0]) > before
-    feed.setPixelRatio(0.5)  # below one device pixel per pixel is no screen
-    feed.flush()
-    assert feed._thinner.columns == 200

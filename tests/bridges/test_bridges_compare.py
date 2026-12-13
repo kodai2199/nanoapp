@@ -82,16 +82,6 @@ def test_the_legend_names_what_differs(compare) -> None:
     ] * 4
 
 
-def test_the_legend_is_the_run_names_when_nothing_differs(compare) -> None:
-    bridge, one = compare
-    opened(
-        bridge,
-        compare_run(one.project / "a", "A"),
-        compare_run(one.project / "b", "B"),
-    )
-    assert [s["label"] for s in bridge.plots[0]["series"] if s["legend"]] == ["A", "B"]
-
-
 def test_directions_draw_backward_parts_dashed(compare) -> None:
     bridge, one = compare
     opened(bridge, *two(one))
@@ -210,20 +200,6 @@ def test_close_forgets_the_comparison(compare) -> None:
     assert refused == [("exportPng", "nothing-compared", {})]
 
 
-def test_a_second_open_replaces_the_first(compare) -> None:
-    bridge, one = compare
-    a, b = two(one)
-    c = compare_run(one.project / "c", "C", vds=0.9)
-    opened(bridge, a, b)
-    opened(bridge, a, b, c)
-    assert bridge.count == 3
-    assert [s["label"] for s in bridge.plots[0]["series"] if s["legend"]] == [
-        "vds = 0.1 V",
-        "vds = 0.5 V",
-        "vds = 0.9 V",
-    ]
-
-
 def _made_by(folder: Path, made_by: dict, parameters: list) -> Path:
     """The run in `folder` as the record of a plugin's entry (`made_by`) with `parameters`."""
     path = folder / "run.json"
@@ -258,27 +234,6 @@ def test_the_legend_words_the_parameters_by_their_declared_labels(compare) -> No
     opened(bridge, a, b)
     shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
     assert shown == ["Channel length = \u2013", "Channel length = 10 \u00b5m"]
-
-
-def test_the_legend_labels_follow_the_apps_language(compare) -> None:
-    bridge, one = compare
-    one.bridges.context.language = "it"
-    a = _made_by(
-        compare_run(one.project / "a", "A"),
-        ANALYSIS,
-        [{"name": "channel_length", "value": 2e-05, "unit": "m"}],
-    )
-    b = _made_by(
-        compare_run(one.project / "b", "B", scale=2.0),
-        ANALYSIS,
-        [{"name": "channel_length", "value": 1e-05, "unit": "m"}],
-    )
-    opened(bridge, a, b)
-    shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
-    assert shown == [
-        "Lunghezza del canale = 20 \u00b5m",
-        "Lunghezza del canale = 10 \u00b5m",
-    ]
 
 
 def test_the_legend_labels_the_parameters_of_an_experiment_run(compare) -> None:

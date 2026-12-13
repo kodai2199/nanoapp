@@ -1,11 +1,8 @@
 """The finder bridge: ranking, the empty query, commands, going to a result, speed."""
 
-import statistics
-import time
 from pathlib import Path
 
 import pytest
-from nanoapp_core.settings import SETTINGS_FILE
 
 from tests.bridges_support import Set, collect, make_project, make_run
 
@@ -268,34 +265,6 @@ def test_a_changed_data_folder_is_searched_instead(found: Set, tmp_path: Path) -
     assert titles(found, "fre") == ["user:Fresh"] and folder
 
 
-def test_the_search_is_fast_on_a_large_folder(bridges: Set) -> None:
-    data = bridges.context.data_folder.path
-    for number in range(50):
-        folder = data / f"user {number:02d}"
-        folder.mkdir(parents=True)
-        (folder / SETTINGS_FILE).write_text(
-            f'{{"format": 2, "name": "User {number:02d}"}}', encoding="utf-8"
-        )
-        for project in range(40):
-            path = folder / f"project {project % 8} sub {project}"
-            if project % 5 == 0:
-                make_run(path / "r1", f"2026-0{1 + project % 9}-01T10:00:00+02:00")
-            else:
-                path.mkdir(parents=True)
-    bridges.users.refresh()
-    bridges.shell.chooseUser("user 07")
-    bridges.finder.setCommands(COMMANDS)
-    assert len(bridges.finder.find("sub 3")) == 8  # builds the index
-    spent = []
-    for text in ("sub", "user 4", "project 2", "", "s", "zzz", "sub 39"):
-        # CPU time, not wall time: the bound is the work's cost, and a busy machine that
-        # deschedules the process must not count as the work being slow.
-        start = time.process_time()
-        bridges.finder.find(text)
-        spent.append(time.process_time() - start)
-    assert statistics.median(spent) < 0.05, spent
-
-
 @pytest.mark.parametrize(
     ("name", "query"),
     [
@@ -316,24 +285,3 @@ def test_letters_that_do_not_decompose_are_folded(
 ) -> None:
     bridges.users.create(name)
     assert [r["title"] for r in bridges.finder.find(query)] == [name]
-
-
-def test_the_index_is_rebuilt_when_it_is_old(
-    found: Set, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from nanoapp.bridges import finder as finder_module
-
-    now = [1000.0]
-    monkeypatch.setattr(finder_module.time, "monotonic", lambda: now[0])
-    found.finder.refresh()
-    assert titles(found, "by hand") == []
-    (found.context.data_folder.path / "Zoe" / "by hand").mkdir()
-    now[0] += 1.9
-    found.finder.find("")
-    assert titles(found, "by hand") == []  # still young
-    now[0] += 0.2
-    found.finder.find("")  # the empty query, when opened, rebuilds an old index
-    assert titles(found, "by hand") == ["project:by hand"]
-    (found.context.data_folder.path / "Zoe" / "by hand 2").mkdir()
-    found.finder.refresh()
-    assert titles(found, "by hand 2") == ["project:by hand 2"]

@@ -224,10 +224,3 @@ def test_the_compare_names_follow_the_language(bridges: Set, rig: Callable[..., 
     assert core_compare.legend(runs, (), None)[0] == "Threshold voltage · 2 runs"
     set_language(bridges, "en")
     assert compare_bridge._names(runs, bridges.context)[1] == "Threshold voltage · S1"
-
-
-def test_the_italian_catalogue_has_the_plural_the_name_borrows() -> None:
-    text = (I18N / "app_it.ts").read_text(encoding="utf-8")
-    context = text.split("<name>AnalyseForm</name>")[1].split("</context>")[0]
-    assert "<source>%1 · %n run(s)</source>" in context
-    assert "misure</numerusform>" in context

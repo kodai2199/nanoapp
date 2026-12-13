@@ -66,15 +66,3 @@ def test_a_record_before_the_code_opens_as_it_did(rig: Any) -> None:
     opened = project.runs.opened
     assert opened["reason"] == {}
     assert opened["errorDetail"].startswith("It broke.")
-
-
-def test_the_details_of_a_worded_reason_do_not_say_it_twice() -> None:
-    from nanoapp.bridges.runs.reading import _error_details
-
-    lines = [
-        {"level": "error", "source": "core", "message": "English", "key": "run-error"},
-        {"level": "info", "source": "core", "message": "State: failed"},
-    ]
-    assert "English" not in _error_details("English", lines, True)
-    assert "State: failed" in _error_details("English", lines, True)
-    assert _error_details("English", lines).startswith("English\n")

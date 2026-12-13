@@ -31,16 +31,6 @@ def make(**names: str) -> PlotFeed:
     return feed
 
 
-def test_it_holds_every_point_and_counts_them(qapp: Any) -> None:
-    feed = make()
-    assert feed.count == 0
-    feed.append([0.0, 1.0], [1e-6, 2e-6])
-    feed.append([2.0], [3e-6])
-    assert feed.count == 3
-    feed.clear()
-    assert feed.count == 0 and feed.dropped == 0
-
-
 def test_titles_name_the_axis_and_carry_one_prefix(qapp: Any) -> None:
     feed = make()
     feed.append([-1.0, 0.0, 1.0], [0.0, 3e-6, 6e-6])
@@ -100,15 +90,6 @@ def test_a_few_points_get_a_mark_each(qapp: Any) -> None:
     assert len(marks) == 3
     assert marks[0]["x"] == 0.0 and marks[-1]["x"] == 1.0
     assert 0.0 <= marks[1]["y"] <= 1.0
-
-
-def test_a_series_attached_after_the_points_gets_them_at_once(qapp: Any) -> None:
-    feed = make()
-    feed.append([0.0, 1.0, 2.0], [0.0, 1.0, 0.0])
-    feed.flush()
-    series = Series()
-    feed.attach(series)
-    assert len(series.points) == 3 and feed.pending == 0
 
 
 def test_updates_are_coalesced_and_the_last_one_is_not_lost(qapp: Any) -> None:

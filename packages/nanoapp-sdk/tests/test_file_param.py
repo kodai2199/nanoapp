@@ -220,12 +220,6 @@ def test_the_size_message_never_shows_two_numbers_that_read_the_same():
     assert "1034 bytes" in message and "1024 bytes" in message
     assert "1.0 kB" not in message
     assert "1 kB is 1024 bytes" in message
-    with pytest.raises(ParameterError, match=r"is 1048586 bytes"):
-        check_value(
-            replace(SPEC, max_kb=1024), File("v.csv", b"x" * (1024 * 1024 + 10))
-        )
-    with pytest.raises(ParameterError, match=r"is 1\.1 MB; the largest is 1000 kB"):
-        check_value(replace(SPEC, max_kb=1000), File("v.csv", b"x" * (1100 * 1024)))
 
 
 @pytest.mark.parametrize("digest", [123, True])

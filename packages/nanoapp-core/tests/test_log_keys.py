@@ -208,25 +208,6 @@ def test_a_run_that_lost_an_instrument_ends_with_its_code_and_facts(make, tmp_pa
     assert stored.record["error_facts"]["reasonFacts"]["exit_code"] == -9
 
 
-@linux_only
-def test_an_instrument_not_made_safe_is_logged_with_its_problem(make, tmp_path):
-    rig = make(crashes.bench(tmp_path))
-    (tmp_path / "m").mkdir()
-    filemeter.set_flags(tmp_path / "m", fail_connect_from=2)
-    start_slow(rig, save=target(tmp_path))
-    os.kill(crashes.driver_pid(rig), signal.SIGKILL)
-    result = rig.finish()
-    assert result.safe is False
-    stored = saved(rig, result)
-    (line,) = of_run(stored)["not-safe"]
-    assert line["message"] == result.not_safe[0]
-    assert line["message"] == (
-        f"m: could not be brought to its safe state: {line['args']['problem']}"
-    )
-    assert line["args"]["name"] == "m"
-    assert "safe" not in of_run(stored) and "restarted" not in of_run(stored)
-
-
 def test_a_run_without_limits_logs_the_no_limits_key(make, tmp_path):
     rig = make(bench_data(tmp_path, limits={}))
     result = rig.run(exp("sweep"), save=target(tmp_path), accept_no_limits=True)

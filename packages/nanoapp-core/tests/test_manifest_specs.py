@@ -42,11 +42,13 @@ def _driver(**extra):
 
 def _simple_driver(**extra):
     return _driver(
-        entry="m:D",
-        name="D",
-        kinds=[dict(KIND)],
-        channels=[{"name": "a", "kinds": ["volt"]}],
-        **extra,
+        **{
+            "entry": "m:D",
+            "name": "D",
+            "kinds": [dict(KIND)],
+            "channels": [{"name": "a", "kinds": ["volt"]}],
+            **extra,
+        }
     )
 
 

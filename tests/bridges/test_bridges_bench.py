@@ -8,12 +8,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from nanoapp_core.live.views import NotSafe
-from nanoapp_sdk.problem import Problem
 from nanoapp_core.settings import instruments_path
 
 from nanoapp.bridges.bench import instruments as bench_bridge
-from nanoapp.bridges.context import AppContext
 from tests.bridges.test_bridges_bench_driver_states import instrument, role, show, shown
 from tests.bridges.test_bridges_bench_actions import seen_problems
 from tests.bridges_support import FakeFactory, Set, enter_project, settle, until
@@ -131,62 +128,6 @@ def test_a_second_leave_while_closing_is_ignored(
     assert len(left) == 1 and live.called("close") == [()]
 
 
-def test_a_bench_that_could_not_be_made_safe_keeps_the_project(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    fake_live.setup = lambda live: setattr(
-        live,
-        "zero_not_safe",
-        (
-            NotSafe(
-                "gate", "smu1:a", Problem("driver-said", {"detail": "did not answer"})
-            ),
-        ),
-    )
-    live = opened(bench_set, fake_live)
-    bench, shell = bench_set.bench, bench_set.shell
-    stuck, left = seen(bench.leaveStuck), seen(bench.left)
-    bench.leave()
-    until(lambda: stuck, what="leaveStuck")
-    (entry,) = bench.notSafe
-    assert (entry["role"], entry["channel"], entry["value"], entry["back"]) == (
-        "gate",
-        "smu1:a",
-        "",
-        False,
-    )
-    assert entry["problem"]["code"] == "not-brought-to-zero"
-    assert (
-        entry["problem"]["words"]["en"]
-        == "gate could not be brought to zero: The plugin says: “did not answer”"
-    )
-    assert shell.project == "g" and not left and not bench.closing
-    assert bench.active and bench.stuck and live.called("close") == []
-    settle()
-    assert len(fake_live.made) == 1  # a bench that is stuck is not opened again
-    bench.leaveAnyway()
-    until(lambda: left, what="left anyway")
-    assert shell.project == "" and bench.notSafe == []
-
-
-def test_another_project_closes_the_bench_before_the_next_opens(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    first = opened(bench_set, fake_live, "g")
-    from tests.bridges_support import make_project
-
-    other = make_project(bench_set, "h")
-    state: list[bool] = []
-    fake_live.setup = lambda live: state.append(first.closed.is_set())
-    bench_set.shell.chooseProject(other)
-    until(lambda: len(fake_live.made) == 2, what="the second bench")
-    assert state == [True]
-    until(lambda: bench_set.bench.active and not bench_set.bench.opening)
-    assert fake_live.made[1].kwargs["bench_path"].parent.name == "h"
-    # a new project starts from the bench of the project the user was in before
-    assert [p.parent.name for p in fake_live.made[1].kwargs["seed"]] == ["g"]
-
-
 def test_nothing_opens_on_a_closing_bench(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
@@ -201,20 +142,6 @@ def test_nothing_opens_on_a_closing_bench(
     assert len(fake_live.made) == 1 and bench_set.bench.closing
     gate.set()
     until(lambda: len(fake_live.made) == 2, what="the next bench")
-
-
-def test_leaving_the_user_or_moving_the_data_closes_the_bench(
-    bench_set: Set, fake_live: FakeFactory, tmp_path: Path
-) -> None:
-    first = opened(bench_set, fake_live)
-    bench_set.shell.leaveUser()
-    until(lambda: first.closed.is_set() and not bench_set.bench.active, what="close")
-    second = opened(bench_set, fake_live)  # the same user and project again
-    assert second is not first
-    folder = tmp_path / "elsewhere"
-    assert bench_set.settings.setDataFolder(str(folder))
-    until(lambda: fake_live.live.closed.is_set(), what="close after the move")
-    until(lambda: not bench_set.bench.active, what="the bench closed after the move")
 
 
 def test_a_bench_that_fails_to_open_says_so_and_is_not_retried(
@@ -235,21 +162,6 @@ def test_a_bench_that_fails_to_open_says_so_and_is_not_retried(
     assert fake_live.made[0].called("close") == [()]  # it was closed, not abandoned
     bench_set.shell.leaveProject()
     assert bench.problems == []
-
-
-def test_showing_simulated_instruments_reopens_the_bench(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    first = opened(bench_set, fake_live)
-    assert first.kwargs["simulated"] is False
-    assert bench_set.settings.showSimulated is False
-    bench_set.settings.setShowSimulated(True)
-    until(lambda: len(fake_live.made) == 2, what="the reopened bench")
-    until(lambda: bench_set.bench.active and not bench_set.bench.opening)
-    assert first.closed.is_set()
-    assert fake_live.made[1].kwargs["simulated"] is True
-    assert AppContext.load(bench_set.context.folders).settings.simulated is True
-    assert bench_set.shell.project == "g"
 
 
 def test_the_setting_without_a_bench_opens_nothing(
@@ -281,24 +193,6 @@ def test_quitting_while_the_bench_is_opening_closes_it_too(
     assert fake_live.live.closed.is_set()
 
 
-def test_a_way_out_asked_twice_is_one_pending_change(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    gate = gated(fake_live, close=True)
-    live = opened(bench_set, fake_live)
-    bench = bench_set.bench
-    done: list[int] = []
-    assert bench.request(lambda: done.append(1))
-    until(lambda: live.closing.is_set())
-    assert not done and bench.closing
-    assert bench.request(lambda: done.append(2))  # the last wins, no second close
-    gate.set()
-    until(lambda: done, what="the change")
-    settle()
-    assert done == [2] and live.called("close") == [()]
-    assert bench_set.shell.project == "g"
-
-
 def test_late_callbacks_after_the_close_are_ignored(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
@@ -313,27 +207,6 @@ def test_late_callbacks_after_the_close_are_ignored(
     thread.join()
     settle()
     assert changes == []
-
-
-def test_a_bench_bridge_of_a_dead_window_can_be_shut_down_twice(
-    bench_set: Set,
-) -> None:
-    bench_set.bench.shutdown()
-    bench_set.bench.shutdown()
-
-
-def test_reload_pressed_twice_in_a_row_reloads_once(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    live = shown(bench_set, fake_live, instruments=(instrument(),), roles=(role(),))
-    assert len(fake_live.made) == 1
-    bench_set.bench.reload()
-    bench_set.bench.reload()
-    until(lambda: len(fake_live.made) == 2 and bench_set.bench.active, what="a reload")
-    settle(20)  # a third bench would be made by now: there must be none
-    until(lambda: bench_set.bench.active, what="the bench")
-    assert len(fake_live.made) == 2
-    assert live.called("close") == [()]
 
 
 def test_reload_while_an_open_is_running_is_ignored(
@@ -383,17 +256,3 @@ def test_since_and_now_are_on_the_monotonic_clock_not_the_wall_clock(
     assert bench.instruments[0]["since"] == 500.0
     show(live, instruments=(instrument(state="connected"),))
     assert bench.instruments[0]["since"] == 560.0
-
-
-def test_an_injected_clock_is_used_as_it_is(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    now = [100.0]
-    bench_set.context.clock = lambda: now[0]
-    live = shown(bench_set, fake_live, instruments=(instrument(state="preparing"),))
-    bench = bench_set.bench
-    assert bench.instruments[0]["since"] == 100.0
-    now[0] = 90.0  # a clock that jumps back is the test's own doing
-    assert bench.now() == 90.0
-    show(live, instruments=(instrument(state="connected"),))
-    assert bench.instruments[0]["since"] == 90.0

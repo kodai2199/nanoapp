@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from nanoapp_sdk.problem import Problem
 from nanoapp.bridges.experiments import _haystack
 from tests.bridges_support import until
 from tests.run_support import RunSet, open_project
@@ -16,7 +17,10 @@ OFFERS = [
     make_offer("Output characteristic", "output.curve", "m:o"),
     make_offer("Écho de spin", "spin-echo", "m:e"),
     make_offer(
-        name="old-tools", plugin="old-tools", entry="old:o", problem="Cannot read it."
+        name="old-tools",
+        plugin="old-tools",
+        entry="old:o",
+        problem=Problem("manifest", {"detail": "Cannot read it."}),
     ),
 ]
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 import time
 
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.experiments import Offer
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
@@ -23,7 +24,11 @@ FEW = (
     offer("Transfer curve"),
     offer("Resistance over time", roles=(("probe", "SourceMeter"),)),
     offer("Output characteristic"),
-    offer("old-tools", version="", problem="Cannot read it."),
+    offer(
+        "old-tools",
+        version="",
+        problem=Problem("manifest", {"detail": "Cannot read it."}),
+    ),
 )
 KINDS = ("Transfer curve", "Output curve", "Resistance", "Noise", "Gate pulses")
 MANY = 150

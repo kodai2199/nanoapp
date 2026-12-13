@@ -9,6 +9,9 @@ from dataclasses import replace
 
 from PySide6.QtCore import Qt
 
+from nanoapp.bridges.base import said
+from nanoapp_sdk.problem import Problem
+
 from tools.fakes import run as run_fake
 from tests.bridges_support import until
 from tests.harness.page import open_run, PageScreen, ready_other
@@ -204,6 +207,6 @@ def test_a_stop_that_finds_no_run_says_nothing(experiments_screen: Make) -> None
     """The run ended as Ctrl+. was pressed: there was nothing to stop, which is no fault."""
     other = other_while_running(experiments_screen, ready=True)
     screen = other.screen
-    other.run.refused.emit("stop", "no-run", "")
+    other.run.refusedProblem.emit("stop", said(Problem("no-run", {"action": "stop"})))
     screen.shown.settle()
     assert not other.present("messageLine")

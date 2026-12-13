@@ -16,7 +16,9 @@ from typing import Any
 
 import pytest
 
+from nanoapp.bridges.base import said
 from nanoapp_core.record import Input
+from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import QRectF
 
 from tests.bridges_support import until
@@ -443,7 +445,9 @@ def test_the_button_is_off_with_a_reason_when_an_input_is_gone(
 
 def test_a_refused_use_of_parameters_is_never_silent(runs_screen: Make) -> None:
     screen = runs_screen(written)
-    screen.shown.bridges.run.refused.emit("useParameters", "not-found", "x:y")
+    screen.shown.bridges.run.refusedProblem.emit(
+        "useParameters", said(Problem("not-found", {"name": "x:y"}))
+    )
     screen.wait(lambda: screen.present("messageBox"), "the refusal")
     assert "use the parameters" in screen.visible("messageBox").property("text")
     assert screen.visible("messageBox").property("tone") == "error"

@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt
 from tests.harness.screen import TEXT_SLACK
 from tests.harness.experiments import blocked, ExperimentsScreen, Make, offer
 from tests.harness.items import walk
+from nanoapp.bridges.base import said
 from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
@@ -38,6 +39,13 @@ BROKEN = offer(
     problem=Problem("manifest", {"detail": "line 14"}),
 )
 LISTED = (TRANSFER, RESISTANCE, BROKEN)
+
+
+def build_refused(cause: str, detail: str = "") -> dict[str, Any]:
+    """What `prepareFailed` carries when the build of the environment of "plug" fails."""
+    return said(
+        Problem("environment", {"plugin": "plug", "cause": cause, "detail": detail})
+    )
 
 
 def stays_in_screen(screen: ExperimentsScreen) -> None:
@@ -258,10 +266,7 @@ def test_a_damaged_plugin_says_so_and_has_details_by_mouse_and_by_keys(
     assert not fault_shown(screen)
     screen.click(screen.part(2, "actionButton"))
     assert screen.action(2) == "Hide details"
-    assert (
-        screen.says(2, "faultLabel")
-        == "Its manifest cannot be read. The manifest reader says: “line 14”"
-    )
+    assert screen.says(2, "faultLabel") == "Its manifest cannot be read: line 14"
     assert screen.says(2, "fileLabel") == str(Path("/plugins/old-tools/pyproject.toml"))
     assert not screen.part(2, "problemLabel").shown()
     screen.click(screen.part(2, "actionButton"))
@@ -556,7 +561,7 @@ def test_a_run_going_leads_to_the_page_of_that_run(experiments_screen: Make) -> 
     ("code", "facts", "text"),
     [
         ("unknown-experiment", {}, "This experiment is not there any more"),
-        ("closed", {}, "The project is closing"),
+        ("closed", {}, "The bench is not open."),
         ("unavailable", {"detail": "No uv here"}, "No uv here"),
         ("unavailable", {}, "Runs are not available"),
     ],
@@ -600,7 +605,7 @@ def test_a_refusal_of_the_bridge_is_said_on_the_screen(
     experiments_screen: Make,
 ) -> None:
     screen = experiments_screen(LISTED)
-    screen.experiments.prepareFailed.emit("plug", "uv-missing", "")
+    screen.experiments.prepareFailed.emit("plug", build_refused("uv-missing"))
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
@@ -608,19 +613,23 @@ def test_a_refusal_of_the_bridge_is_said_on_the_screen(
         ),
         "the refusal",
     )
-    screen.experiments.prepareFailed.emit("plug", "build-failed", "no network")
+    screen.experiments.prepareFailed.emit(
+        "plug", build_refused("build-failed", "no network")
+    )
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
-            == "The plugin “plug” could not be prepared. Its environment could not be built. uv says: “no network”"
+            == "The plugin “plug” could not be prepared. The plugin’s environment could not be built. uv says: “no network”"
         ),
         "the second refusal",
     )
-    screen.experiments.refused.emit("open", "not-found", "x")
+    screen.experiments.refusedProblem.emit(
+        "open", said(Problem("unknown-experiment", {"experiment": "x"}))
+    )
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
-            == "That experiment is not there any more: refresh"
+            == "This experiment is not there any more"
         ),
         "the third",
     )
@@ -629,9 +638,12 @@ def test_a_refusal_of_the_bridge_is_said_on_the_screen(
 # Geometry.
 
 LONG = "Transfer curve of a field effect transistor measured at low temperature"[:60]
-LONG_PROBLEM = (
-    "The manifest is not valid: line 14, expected a comma or a closing brace after the "
-    "value of the entry called experiments. This plugin cannot be opened until it is fixed."
+LONG_PROBLEM = Problem(
+    "manifest",
+    {
+        "detail": "line 14, expected a comma or a closing brace after the value of the entry "
+        "called experiments. This plugin cannot be opened until it is fixed."
+    },
 )
 LONG_BLOCK = blocked(
     "not-connected",
@@ -822,14 +834,16 @@ def test_the_empty_state_says_plainly_when_no_folder_is_known(
 def test_a_refusal_is_worded_again_when_the_language_changes(
     experiments_screen: Make,
 ) -> None:
-    """The message keeps the refusal's code and detail, not a sentence in the language of the day."""
+    """The message keeps the refusal's words in every language, not one sentence."""
     screen = experiments_screen(LISTED)
     language = screen.shown.bridges.language
-    screen.experiments.prepareFailed.emit("plug", "build-failed", "no network")
+    screen.experiments.prepareFailed.emit(
+        "plug", build_refused("build-failed", "no network")
+    )
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
-            == "The plugin “plug” could not be prepared. Its environment could not be built. uv says: “no network”"
+            == "The plugin “plug” could not be prepared. The plugin’s environment could not be built. uv says: “no network”"
         ),
         "the refusal in English",
     )
@@ -837,7 +851,7 @@ def test_a_refusal_is_worded_again_when_the_language_changes(
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
-            == "Il plugin “plug” non si è potuto preparare. Non si è potuto costruire il suo ambiente. uv riporta: “no network”"
+            == "Il plugin “plug” non si è potuto preparare. Non si è potuto costruire l’ambiente del plugin. uv riporta: “no network”"
         ),
         "the refusal in Italian",
     )
@@ -853,19 +867,19 @@ def test_a_refusal_is_worded_again_when_the_language_changes(
 def test_the_lock_file_has_one_name_in_italian(experiments_screen: Make) -> None:
     screen = experiments_screen(LISTED)
     screen.shown.bridges.language.setLanguage("it")
-    screen.experiments.prepareFailed.emit("plug", "lock-outdated", "")
+    screen.experiments.prepareFailed.emit("plug", build_refused("lock-outdated"))
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
-            == "Il plugin “plug” non si è potuto preparare. Il file di blocco non è aggiornato. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
+            == "Il plugin “plug” non si è potuto preparare. Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
         ),
         "the outdated lock",
     )
-    screen.experiments.prepareFailed.emit("plug", "lock-missing", "")
+    screen.experiments.prepareFailed.emit("plug", build_refused("lock-missing"))
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
-            == "Il plugin “plug” non si è potuto preparare. Manca il file di blocco. Eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
+            == "Il plugin “plug” non si è potuto preparare. Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo."
         ),
         "the missing lock",
     )
@@ -880,7 +894,8 @@ def test_the_header_reads_every_cause_whole_at_both_sizes(
         "elsewhere",
         roles=(),
         problem=Problem(
-            "x", "wrong-system", plugin="elsewhere", system="win32", systems=["linux"]
+            "wrong-system",
+            {"plugin": "elsewhere", "system": "win32", "systems": ["linux"]},
         ),
     )
     screen = experiments_screen((*_bad_plugins(12), BROKEN, other), size=size)

@@ -23,7 +23,7 @@ from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import RemoteError
 
 from core_support import filemeter
 from core_support.crashes import ZERO

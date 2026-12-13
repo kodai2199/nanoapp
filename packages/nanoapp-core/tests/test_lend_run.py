@@ -17,7 +17,7 @@ from nanoapp_sdk.problem import Problem
 from nanoapp_core.runstate import RunResult, RunState
 from nanoapp_core.runner import Runner, RunSettings
 from nanoapp_core.errors import Refused
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import RemoteError
 
 from core_support.live import WAIT
 from core_support import filemeter

@@ -17,7 +17,7 @@ from pathlib import Path
 
 from nanoapp_sdk._text import DEFAULT_LANGUAGE, plain, readable
 from nanoapp_sdk.declare.params import _choice_key
-from nanoapp_sdk.tooling.manifest_model import ManifestError
+from nanoapp_sdk.spec import ManifestError
 
 __all__ = ["FILE", "merge", "read", "translated"]
 

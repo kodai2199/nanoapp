@@ -50,7 +50,7 @@ from nanoapp_core.runstate import (
     transition,
 )
 from nanoapp_core.worker import WorkerDied, WorkerRefused, WorkerTimeout
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import RemoteError
 
 from core_support.runner import ENV, PLUGINS, SLOW, bench_data
 from core_support.stress import (

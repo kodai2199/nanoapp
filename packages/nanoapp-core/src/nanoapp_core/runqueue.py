@@ -18,13 +18,13 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
-from nanoapp_sdk.declare.form import _check_each
+from nanoapp_sdk.spec import ParamSpec
+from nanoapp_sdk.values import as_number, parse_number, shown_values
 
 from nanoapp_core import awake
 from nanoapp_core.actor import Actor, Effectors, LaneEffectors
 from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.formcheck import Pick
-from nanoapp_core.numtext import parse_number
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runstate import (
     Ended,
@@ -208,12 +208,12 @@ class RunQueue:
             if problem is not None:
                 return (), problem
         else:
-            spec = next((p for p in found[1] if p["name"] == parameter), None)
+            spec = next((p for p in found[1] if p.name == parameter), None)
             if spec is None:
                 return (), Problem("series-unknown-parameter", {"parameter": parameter})
             if _hidden(found[1], request.values, parameter):
                 return (), Problem("series-hidden", {"parameter": parameter})
-        kind = spec["type"]
+        kind = spec.type
         if kind not in ("int", "float"):
             return (), Problem("not-numeric", {"parameter": parameter})
         values, problem = _read_series(text)
@@ -348,7 +348,7 @@ class RunQueue:
             decl = next((r for r in found.roles if r.name == role), None)
         spec = None
         if decl is not None and (decl.shape == "list") == (index is not None):
-            spec = next((s for s in decl.settings if s["name"] == setting), None)
+            spec = next((s for s in decl.settings if s.name == setting), None)
         if spec is None:
             return None, Problem("series-unknown-setting", {"target": target})
         pick = _pick_of(request, role, index)
@@ -357,7 +357,7 @@ class RunQueue:
                 "series-not-picked", {"target": target.partition(".")[0]}
             )
         try:
-            shown, _ = _check_each(decl.settings, dict(pick.settings))
+            shown = shown_values(decl.settings, dict(pick.settings), form=False)
         except Exception:
             shown = {setting: None}
         if setting not in shown:
@@ -695,11 +695,11 @@ def _round(value: float) -> float:
     return float(f"{value:.12g}") + 0.0
 
 
-def _fit(values: list[float], spec: Mapping) -> tuple[tuple, Problem | None]:
+def _fit(values: list[float], spec: ParamSpec) -> tuple[tuple, Problem | None]:
     """The values as the parameter's type, and the first problem with its bounds."""
-    whole = spec["type"] == "int"
-    unit = spec.get("unit") or ""
-    low, high, choices = spec.get("min"), spec.get("max"), spec.get("choices")
+    whole = spec.type == "int"
+    unit = spec.unit or ""
+    low, high, choices = spec.min, spec.max, spec.choices
     fitted: list[float | int] = []
     problem = None
     for value in values:
@@ -758,7 +758,7 @@ def _series_request(request: Request, target: str, value: float | int) -> Reques
 def _hidden(parameters, values: Mapping[str, object], name: str) -> bool:
     """Whether `name`'s `when` does not hold with `values` as they stand."""
     try:
-        shown, _ = _check_each(list(parameters), dict(values))
+        shown = shown_values(list(parameters), dict(values), form=False)
     except Exception:
         return False
     return name not in shown
@@ -767,15 +767,11 @@ def _hidden(parameters, values: Mapping[str, object], name: str) -> bool:
 # what differs
 
 
-def _normal(spec: Mapping, value: object) -> object:
-    if spec.get("type") in ("int", "float") and isinstance(value, str):
-        number = parse_number(value)
-        if number is not None:
-            return (
-                int(number)
-                if spec["type"] == "int" and number == int(number)
-                else number
-            )
+def _normal(spec: ParamSpec, value: object) -> object:
+    """A number typed as text, read as the number the parameter takes."""
+    if spec.type in ("int", "float") and isinstance(value, str):
+        number, problem = as_number(spec.type, value, True)
+        return value if problem is not None else number
     return value
 
 
@@ -786,7 +782,7 @@ def _pick_facts(request: Request, decls: Mapping) -> dict[str, tuple]:
     facts: dict[str, tuple] = {}
     for role, given in (request.roles or {}).items():
         decl = decls.get(role)
-        specs = {s["name"]: s for s in decl.settings} if decl is not None else {}
+        specs = {s.name: s for s in decl.settings} if decl is not None else {}
         listed = isinstance(given, (tuple, list))
         picks = list(given) if listed else [given]
         channels = tuple(getattr(p, "channel", None) for p in picks if p is not None)
@@ -797,7 +793,7 @@ def _pick_facts(request: Request, decls: Mapping) -> dict[str, tuple]:
             label = f"{role}[{index}]" if listed else role
             for name, value in dict(getattr(pick, "settings", {}) or {}).items():
                 spec = specs.get(name)
-                unit = (spec.get("unit") or None) if spec is not None else None
+                unit = (spec.unit or None) if spec is not None else None
                 facts[f"{label}.{name}"] = (
                     _normal(spec, value) if spec is not None else value,
                     unit,
@@ -808,17 +804,17 @@ def _pick_facts(request: Request, decls: Mapping) -> dict[str, tuple]:
 
 
 def _differs(
-    parameters: tuple[Mapping, ...],
+    parameters: tuple[ParamSpec, ...],
     in_name: tuple[str, ...],
     request: Request,
     before: Request | None,
     decls: Mapping | None = None,
 ) -> tuple[tuple[str, object, str | None], ...]:
-    def get(request: Request, spec: Mapping) -> object:
-        return _normal(spec, request.values.get(spec["name"], spec.get("default")))
+    def get(request: Request, spec: ParamSpec) -> object:
+        return _normal(spec, request.values.get(spec.name, spec.default))
 
-    def line(spec: Mapping) -> tuple[str, object, str | None]:
-        return spec["name"], get(request, spec), spec.get("unit") or None
+    def line(spec: ParamSpec) -> tuple[str, object, str | None]:
+        return spec.name, get(request, spec), spec.unit or None
 
     found = []
     picked: list[
@@ -833,7 +829,7 @@ def _differs(
             if value != was.get(name, (None, None))[0]:
                 picked.append((name, value, unit or was.get(name, (None, None))[1]))
     if not found and not picked:
-        found = [s for s in parameters if s["name"] in in_name]
+        found = [s for s in parameters if s.name in in_name]
     if not found and not picked:
         found = list(parameters[:1])
     return tuple(line(spec) for spec in found) + tuple(picked)

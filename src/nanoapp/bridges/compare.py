@@ -35,7 +35,8 @@ from nanoapp.bridges.labels import (
 )
 from nanoapp.bridges.shell import Shell
 from nanoapp.bridges.users import show_folder
-from nanoapp.plot import BuiltPlot, LineSpec
+from nanoapp_core.plotmodel import LineSpec
+from nanoapp.plot import BuiltPlot
 
 log = logging.getLogger("nanoapp.compare")
 

@@ -17,6 +17,7 @@ from nanoapp_core.record import RUN_FILE, BenchSnapshot, Inputs, read_record
 from nanoapp_core.store import read_json
 from nanoapp_core.table import StoredRun, open_run
 
+from nanoapp_core.plotmodel import MapSpec, plot_spec
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.labels import (
     column_labels,
@@ -33,8 +34,7 @@ from nanoapp.bridges.runs.wording import (
     _value_and_unit,
     _value_text,
 )
-from nanoapp.formatting import DASH
-from nanoapp.plot import MapSpec, plot_spec
+from nanoapp_core.numbers import DASH
 
 
 def _read_record(path: Path) -> dict[str, Any] | None:

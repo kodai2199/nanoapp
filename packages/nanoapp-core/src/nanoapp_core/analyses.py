@@ -20,7 +20,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from nanoapp_sdk.tooling.manifest import AnalysisSpec
+from nanoapp_sdk.spec import AnalysisSpec
 
 from nanoapp_core import names, samples, table
 from nanoapp_core.datafolder import RunSummary, _subfolders, _summary, is_run
@@ -486,7 +486,7 @@ def _numbers(
 
 def sample_fields(decl: AnalysisSpec) -> list[str]:
     """The names of the analysis's ``remember="sample"`` parameters, in declared order."""
-    return [str(p["name"]) for p in decl.parameters if p.get("remember") == "sample"]
+    return [p.name for p in decl.parameters if p.remember == "sample"]
 
 
 def _read(

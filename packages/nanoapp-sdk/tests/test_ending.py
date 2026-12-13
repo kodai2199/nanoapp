@@ -4,6 +4,7 @@ import io
 
 import pytest
 
+from nanoapp_sdk.wire import Connect, Call, RunBegin, Safe
 from nanoapp_sdk import ParameterError, Role, Roles, driver, experiment, kinds, testing
 from nanoapp_sdk.transport import driver_dispatch
 from nanoapp_sdk.transport.driver_dispatch import _DriverWorker
@@ -217,8 +218,8 @@ def test_a_keep_only_kind_with_no_setting_reports_nothing_kept():
 
 def worker(cls):
     made = _DriverWorker("m:Drv", cls, io.BytesIO(), io.BytesIO())
-    made.notify = lambda method, **params: None
-    made._connect({"address": "x"})
+    made.send = lambda message: None
+    made._connect(Connect(address="x"))
     return made
 
 
@@ -227,23 +228,27 @@ def item(name, kind="DC", channel="c1", **extra):
 
 
 def call(made, name, method, *args, run=1):
-    return made._call({"run": run, "name": name, "method": method, "args": list(args)})
+    return made._call(
+        Call.from_json({"run": run, "name": name, "method": method, "args": list(args)})
+    )
 
 
 def test_safe_keeps_what_the_binding_says_and_reports_it():
     made = worker(Rack)
     made._begin(
-        {
-            "run": 1,
-            "bindings": [
-                item("a"),
-                item("b", channel="c2", at_end="keep"),
-            ],
-        }
+        RunBegin.from_json(
+            {
+                "run": 1,
+                "bindings": [
+                    item("a"),
+                    item("b", channel="c2", at_end="keep"),
+                ],
+            }
+        )
     )
     call(made, "a", "set_level", 1.0)
     call(made, "b", "set_level", 2.0)
-    reply = made._safe({"run": 1})
+    reply = made._safe(Safe.from_json({"run": 1}))
     rack = made._driver
     assert reply == {
         "results": {"a": None, "b": None},
@@ -255,36 +260,52 @@ def test_safe_keeps_what_the_binding_says_and_reports_it():
 def test_a_kept_binding_nothing_set_is_read_with_level():
     made = worker(Rack)
     made._driver.levels["c2"] = 0.4
-    made._begin({"run": 1, "bindings": [item("b", channel="c2", at_end="keep")]})
-    assert made._safe({"run": 1})["kept"] == {"b": {"value": 0.4, "unit": "V"}}
+    made._begin(
+        RunBegin.from_json(
+            {"run": 1, "bindings": [item("b", channel="c2", at_end="keep")]}
+        )
+    )
+    assert made._safe(Safe.from_json({"run": 1}))["kept"] == {
+        "b": {"value": 0.4, "unit": "V"}
+    }
 
 
 def test_a_reply_without_a_keep_has_no_kept_key():
     made = worker(Rack)
-    made._begin({"run": 1, "bindings": [item("a")]})
-    assert made._safe({"run": 1}) == {"results": {"a": None}}
+    made._begin(RunBegin.from_json({"run": 1, "bindings": [item("a")]}))
+    assert made._safe(Safe.from_json({"run": 1})) == {"results": {"a": None}}
 
 
 def test_the_default_at_end_of_a_binding_is_the_kinds_first():
     made = worker(Gen)
-    made._begin({"run": 1, "bindings": [item("g", kind="Sine", channel="g")]})
+    made._begin(
+        RunBegin.from_json(
+            {"run": 1, "bindings": [item("g", kind="Sine", channel="g")]}
+        )
+    )
     call(made, "g", "set_frequency", 50.0)
-    assert made._safe({"run": 1})["kept"] == {"g": {"value": 50.0, "unit": "Hz"}}
+    assert made._safe(Safe.from_json({"run": 1}))["kept"] == {
+        "g": {"value": 50.0, "unit": "Hz"}
+    }
 
 
 def test_a_keep_on_a_kind_that_does_not_allow_it_is_refused_naming_the_binding():
     made = worker(Reader)
     text = refused(
         lambda: made._begin(
-            {
-                "run": 1,
-                "bindings": [item("r", kind="Plain", channel="r", at_end="keep")],
-            }
+            RunBegin.from_json(
+                {
+                    "run": 1,
+                    "bindings": [item("r", kind="Plain", channel="r", at_end="keep")],
+                }
+            )
         )
     )
     assert "'r'" in text and "keep" in text
     text = refused(
-        lambda: worker(Rack)._begin({"run": 1, "bindings": [item("a", at_end="park")]})
+        lambda: worker(Rack)._begin(
+            RunBegin.from_json({"run": 1, "bindings": [item("a", at_end="park")]})
+        )
     )
     assert "'a'" in text and "park" in text
 
@@ -294,7 +315,9 @@ def test_the_end_of_input_makes_a_kept_channel_safe_too(monkeypatch, capsys):
     monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 3600)
     made = worker(Rack)
     made._begin(
-        {"run": 1, "bindings": [item("a"), item("b", channel="c2", at_end="keep")]}
+        RunBegin.from_json(
+            {"run": 1, "bindings": [item("a"), item("b", channel="c2", at_end="keep")]}
+        )
     )
     call(made, "a", "set_level", 1.0)
     call(made, "b", "set_level", 2.0)
@@ -315,7 +338,11 @@ def test_the_end_of_input_makes_a_kept_channel_safe_with_stderr_gone(monkeypatch
     monkeypatch.setattr(driver_dispatch, "_LAST_RESORT", 3600)
     monkeypatch.setattr(driver_dispatch.sys, "stderr", _DeadPipe())
     made = worker(Rack)
-    made._begin({"run": 1, "bindings": [item("b", channel="c2", at_end="keep")]})
+    made._begin(
+        RunBegin.from_json(
+            {"run": 1, "bindings": [item("b", channel="c2", at_end="keep")]}
+        )
+    )
     call(made, "b", "set_level", 2.0)
     made._end_of_input()
     assert made._driver.levels == {"c1": 0.0, "c2": 0.0}

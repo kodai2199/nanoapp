@@ -21,8 +21,8 @@ from nanoapp_sdk import (
     kinds,
     testing,
 )
-from nanoapp_sdk.transport import protocol as _protocol
-from nanoapp_sdk.transport.protocol import Channel, RemoteError
+from nanoapp_sdk import wire as _protocol
+from nanoapp_sdk.wire import Channel, RemoteError
 from nanoapp_sdk.declare.analysis import InputRun, Segment
 from nanoapp_sdk.tooling.cli import main
 
@@ -368,7 +368,7 @@ def item(name, vg, ids=None, **more):
 
 
 def test_the_protocol_documents_inputs():
-    assert "inputs" in _protocol.__doc__ and "analysis" in _protocol.__doc__
+    assert "inputs" in _protocol.Start.__doc__ and "analysis" in _protocol.Start.__doc__
 
 
 def test_hello_says_kind_analysis_and_the_protocol(start):

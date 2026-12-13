@@ -5,12 +5,15 @@ import hashlib
 from nanoapp_core import experiments
 from tests.harness.entries import experiment_entry
 from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.spec import ParamSpec
 
 CSV = b"0.0\n1.0\n"
 
 
 def entry(**spec):
-    spec = {"name": "f", "type": "file", "suffixes": [".csv"], "max_kb": 1, **spec}
+    spec = ParamSpec.from_data(
+        {"name": "f", "type": "file", "suffixes": [".csv"], "max_kb": 1, **spec}
+    )
     return experiment_entry(spec)
 
 

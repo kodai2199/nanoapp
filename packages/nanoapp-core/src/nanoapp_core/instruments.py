@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import Connect, Disconnect, Identify, Message, RemoteError
 
 from nanoapp_core import environments, plugins
 from nanoapp_core.bench import Bench, Instrument
@@ -438,8 +438,8 @@ class Instruments:
         if conn is not None and self._peek(slot).state is State.CONNECTED:
             conn.closing = True
             try:
-                conn.worker.request(
-                    "disconnect",
+                conn.worker.ask(
+                    Disconnect(),
                     timeout=min(_DISCONNECT_WAIT, slot.instrument.call_timeout),
                 )
             except Exception:
@@ -532,10 +532,9 @@ class Instruments:
                 attempt
             )  # the last look before the instrument is touched
             try:
-                answer = conn.worker.request(
-                    "connect",
+                answer = conn.worker.ask(
+                    Connect(address=instrument.address),
                     timeout=instrument.connect_timeout,
-                    address=instrument.address,
                 )
             except WorkerTimeout:
                 raise _Failed(
@@ -646,6 +645,24 @@ class Instruments:
             with self._lock:
                 slot.next_check = time.monotonic() + slot.instrument.check_every
             return result
+
+    def ask(
+        self,
+        name: str,
+        message: Message,
+        /,
+        *,
+        timeout: float | None = None,
+        quiet: float | None = None,
+    ) -> object:
+        """`request` for a message."""
+        return self.request(
+            name, message.wire, timeout=timeout, quiet=quiet, **message.to_json()
+        )
+
+    def send(self, name: str, message: Message) -> None:
+        """`notify` for a message."""
+        self.notify(name, message.wire, **message.to_json())
 
     def notify(self, name: str, method: str, /, **params: object) -> None:
         """Send a notice; dropped when the instrument is not connected.
@@ -797,7 +814,7 @@ class Instruments:
                 return True
             limit = slot.instrument.connect_timeout
             try:
-                conn.worker.request("identify", timeout=limit)
+                conn.worker.ask(Identify(), timeout=limit)
             except WorkerTimeout:
                 self._lost(
                     slot,

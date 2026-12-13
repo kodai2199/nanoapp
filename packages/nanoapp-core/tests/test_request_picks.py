@@ -10,7 +10,7 @@ from nanoapp_core.formcheck import Pick, check_roles, roles_payload
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
-from nanoapp_sdk.tooling.manifest import RoleSpec
+from nanoapp_sdk.spec import RoleSpec
 
 from core_support.roles import REAL_PLUGINS, TEST_PLUGINS, compose
 from nanoapp_sdk.problem import Problem
@@ -378,7 +378,7 @@ def test_a_bench_that_does_not_give_the_role_refuses_with_the_blockers_code(
 
 def test_the_experiments_own_refusal_is_quoted_without_the_sdks_prefix():
     from nanoapp_core.runner import _wrapped
-    from nanoapp_sdk.transport.protocol import RemoteError
+    from nanoapp_sdk.wire import RemoteError
 
     problems = RemoteError(
         "ParameterError", "the form has problems: vg: too high; vd: negative"

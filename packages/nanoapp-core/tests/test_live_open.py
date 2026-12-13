@@ -7,7 +7,7 @@ import pytest
 from nanoapp_core import bench
 from nanoapp_core.plugins import current_system
 from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.tooling.manifest import RoleSpec
+from nanoapp_sdk.spec import RoleSpec
 
 from core_support import live as support
 from core_support.live import instrument, project

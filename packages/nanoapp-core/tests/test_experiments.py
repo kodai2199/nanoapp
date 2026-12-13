@@ -12,8 +12,9 @@ from nanoapp_core.live.views import (
     WalkView,
     ZeroView,
 )
-from nanoapp_sdk.declare.params import ParameterError, check_values
-from nanoapp_sdk.tooling import manifest
+from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.values import fill_values
+from nanoapp_sdk.spec import FORMAT
 
 from core_support.bench_views import declare, instrument, make, role, view
 from nanoapp_sdk.problem import Problem
@@ -218,7 +219,7 @@ def test_offers_list_every_experiment_with_what_the_manifest_says(tmp_path) -> N
     assert two.roles == (("a", "SourceMeter"), ("b", "SourceMeter"))
     assert one.columns == {"vg": "V", "ids": "A"}
     assert one.plots == (["vg", "ids"],)
-    assert [p["name"] for p in one.parameters] == [p["name"] for p in PARAMETERS]
+    assert [p.name for p in one.parameters] == [p["name"] for p in PARAMETERS]
     assert one.blockers == () and one.problem is None
     assert [b.facts["role"] for b in two.blockers] == ["a", "b"]
 
@@ -233,7 +234,7 @@ def test_a_name_and_labels_in_several_languages_pass_through_an_offer(tmp_path) 
     (offer,) = offers([tmp_path], view(), prepared=lambda _: True)
     assert offer.problem is None
     assert offer.name == name
-    assert offer.parameters[0]["label"] == name
+    assert offer.parameters[0].label == name
     assert offer.column_labels == {"vg": name}  # a column without a label has none
 
 
@@ -278,7 +279,7 @@ def test_a_plugin_without_a_built_environment_is_preparing(tmp_path) -> None:
 
 def test_a_driver_plugin_gives_no_offer(tmp_path) -> None:
     block = {
-        "format": manifest.FORMAT,
+        "format": FORMAT,
         "entry": "m:d",
         "kind": "driver",
         "name": "D",
@@ -295,7 +296,7 @@ def test_a_driver_plugin_gives_no_offer(tmp_path) -> None:
 def sdk_accepts(entry, values) -> bool:
     specs = entry.spec.parameters
     try:
-        check_values(specs, values)
+        fill_values(specs, values)
     except ParameterError:
         return False
     return True

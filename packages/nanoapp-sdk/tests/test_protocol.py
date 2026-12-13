@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from nanoapp_sdk.transport.protocol import (
+from nanoapp_sdk.wire import (
     PROTOCOL,
     CallTimeout,
     Channel,
@@ -77,7 +77,7 @@ def echo(method, params):
 
 
 def test_the_protocol_version():
-    assert PROTOCOL == 6
+    assert PROTOCOL == 7
 
 
 # encode / decode

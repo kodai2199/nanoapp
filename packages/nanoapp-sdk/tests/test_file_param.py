@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+from dataclasses import replace
 
 import pytest
 
@@ -13,20 +14,31 @@ from nanoapp_sdk import (
     experiment,
     testing,
 )
-from nanoapp_sdk.declare.params import check_value, check_values
+from nanoapp_sdk.spec import ParamSpec
+from nanoapp_sdk.values import fill_values
 
-SPEC = {
-    "name": "voltages",
-    "type": "file",
-    "suffixes": [".csv"],
-    "max_kb": 512,
-}
+
+def check_value(spec, value):
+    """What `fill_values` makes of one given value: the converted value, or the refusal."""
+    return fill_values([spec], {spec.name: value})[spec.name]
+
+
+SPEC = ParamSpec.from_data(
+    {
+        "name": "voltages",
+        "type": "file",
+        "suffixes": [".csv"],
+        "max_kb": 512,
+    }
+)
 
 
 def test_a_file_parameter_is_plain_data_without_a_default():
-    spec = Param(
-        suffixes=(".csv", ".txt"), max_kb=8, label="Voltages", help="One per row"
-    ).describe("voltages", File)
+    spec = (
+        Param(suffixes=(".csv", ".txt"), max_kb=8, label="Voltages", help="One per row")
+        .describe("voltages", File)
+        .to_data()
+    )
     assert spec == {
         "name": "voltages",
         "type": "file",
@@ -39,8 +51,10 @@ def test_a_file_parameter_is_plain_data_without_a_default():
 
 
 def test_group_and_when_follow_help():
-    spec = Param(suffixes=(".csv",), group="Pulses", when=("mode", "file")).describe(
-        "v", File
+    spec = (
+        Param(suffixes=(".csv",), group="Pulses", when=("mode", "file"))
+        .describe("v", File)
+        .to_data()
     )
     assert list(spec)[-2:] == ["group", "when"]
     assert spec["max_kb"] == 512
@@ -48,7 +62,7 @@ def test_group_and_when_follow_help():
 
 def test_a_file_parameter_has_no_default():
     with pytest.raises(DeclarationError) as caught:
-        Param("a.csv", suffixes=(".csv",)).describe("voltages", File)
+        Param("a.csv", suffixes=(".csv",)).describe("voltages", File).to_data()
     assert (
         "argument 'voltages': a File parameter has no default; write Param(suffixes="
         in str(caught.value)
@@ -57,7 +71,7 @@ def test_a_file_parameter_has_no_default():
 
 def test_another_type_needs_a_default():
     with pytest.raises(DeclarationError, match="argument 'x': needs a default"):
-        Param(unit="V").describe("x", float)
+        Param(unit="V").describe("x", float).to_data()
 
 
 @pytest.mark.parametrize(
@@ -80,15 +94,15 @@ def test_another_type_needs_a_default():
 )
 def test_wrong_file_parameters_are_refused(kwargs, word):
     with pytest.raises(DeclarationError, match="argument 'v'") as caught:
-        Param(**kwargs).describe("v", File)
+        Param(**kwargs).describe("v", File).to_data()
     assert word in str(caught.value)
 
 
 def test_suffixes_and_max_kb_are_for_files_only():
     with pytest.raises(DeclarationError, match="suffixes"):
-        Param(1.0, suffixes=(".csv",)).describe("x", float)
+        Param(1.0, suffixes=(".csv",)).describe("x", float).to_data()
     with pytest.raises(DeclarationError, match="max_kb"):
-        Param(1.0, max_kb=3).describe("x", float)
+        Param(1.0, max_kb=3).describe("x", float).to_data()
 
 
 def test_a_file_exposes_name_data_text_sha256_and_size():
@@ -125,7 +139,7 @@ def test_a_wrong_suffix_is_refused():
         match=r"parameter 'voltages' must be a \.csv file; got notes\.txt",
     ):
         check_value(SPEC, File("notes.txt", b""))
-    spec = {**SPEC, "suffixes": [".csv", ".tsv"]}
+    spec = replace(SPEC, suffixes=(".csv", ".tsv"))
     with pytest.raises(ParameterError, match=r"\.csv or \.tsv file"):
         check_value(spec, File("a.txt", b""))
 
@@ -164,8 +178,8 @@ def test_what_is_not_a_file_is_refused_naming_the_parameter(value):
 
 def test_a_file_parameter_without_a_value_needs_a_file():
     with pytest.raises(ParameterError, match="parameter 'voltages' needs a file"):
-        check_values([SPEC], None)
-    got = check_values([SPEC], {"voltages": File("v.csv", b"1")})
+        fill_values([SPEC], None)
+    got = fill_values([SPEC], {"voltages": File("v.csv", b"1")})
     assert isinstance(got["voltages"], File)
 
 
@@ -174,7 +188,7 @@ def test_a_file_parameter_in_an_experiment_declaration():
     def pulses(run, voltages: File = Param(suffixes=(".csv",), label="Voltages")):
         run.emit(v=float(voltages.text.split()[0]))
 
-    assert pulses.__nanoapp__.parameters[0]["type"] == "file"
+    assert pulses.__nanoapp__.spec.parameters[0].type == "file"
     with pytest.raises(ParameterError, match="needs a file"):
         testing.start(pulses).wait()
 
@@ -248,7 +262,7 @@ def test_an_empty_file_is_accepted_when_the_name_fits():
 
 
 def test_the_size_message_never_shows_two_numbers_that_read_the_same():
-    spec = {**SPEC, "max_kb": 1}
+    spec = replace(SPEC, max_kb=1)
     with pytest.raises(ParameterError) as caught:
         check_value(spec, File("v.csv", b"x" * 1034))
     message = str(caught.value)
@@ -256,9 +270,11 @@ def test_the_size_message_never_shows_two_numbers_that_read_the_same():
     assert "1.0 kB" not in message
     assert "1 kB is 1024 bytes" in message
     with pytest.raises(ParameterError, match=r"is 1048586 bytes"):
-        check_value({**SPEC, "max_kb": 1024}, File("v.csv", b"x" * (1024 * 1024 + 10)))
+        check_value(
+            replace(SPEC, max_kb=1024), File("v.csv", b"x" * (1024 * 1024 + 10))
+        )
     with pytest.raises(ParameterError, match=r"is 1\.1 MB; the largest is 1000 kB"):
-        check_value({**SPEC, "max_kb": 1000}, File("v.csv", b"x" * (1100 * 1024)))
+        check_value(replace(SPEC, max_kb=1000), File("v.csv", b"x" * (1100 * 1024)))
 
 
 def test_a_sha256_is_compared_in_any_case():

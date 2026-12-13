@@ -17,9 +17,9 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nanoapp_sdk.declare.form import _check_each
-from nanoapp_sdk.transport.protocol import RemoteError
-from nanoapp_sdk.tooling.manifest import RoleSpec
+from nanoapp_sdk.values import convert_values, sentences, shown_values
+from nanoapp_sdk.wire import Confirm, Form, RemoteError
+from nanoapp_sdk.spec import RoleSpec
 
 from nanoapp_core import environments, experiments, plugins
 from nanoapp_core.problems import sentence
@@ -115,8 +115,7 @@ def check_roles(
     that fits. A role's `code`: `unknown-role`, `not-a-pick`, `not-on-bench`, `used-twice`,
     `bad-at-end`, `too-few`, `too-many`, `not-a-list`, `not-one`, `not-picked`,
     `no-bench-channel`; a setting's: `bad-settings` (not an object), `no-settings`,
-    `unknown-setting`, and the parameter code of the fault (`not-a-number`, `below-min`, ...)
-    or `bad-setting`.
+    `unknown-setting`, and the parameter code of the fault (`not-a-number`, `below-min`, ...).
     """
     chosen: list[Chosen] = []
     problems: list[dict] = []
@@ -302,7 +301,7 @@ def _settings(role: RoleSpec, label: str, given: object) -> tuple[dict, list[dic
                 got=type(given).__name__,
             )
         ]
-    names = [spec["name"] for spec in role.settings]
+    names = [spec.name for spec in role.settings]
     if not role.settings:
         if given:
             return {}, [
@@ -315,33 +314,24 @@ def _settings(role: RoleSpec, label: str, given: object) -> tuple[dict, list[dic
             ]
         return {}, []
     # settings are read as parameters are: text "1.5" or a whole float for an int is taken
-    converted, codes = experiments.check_parameter_specs(role.settings, dict(given))
-    values, found = _check_each(role.settings, {**given, **converted})
+    converted, problems = convert_values(role.settings, dict(given))
+    values = shown_values(role.settings, {**given, **converted}, form=False)
     flaws = []
-    for name, message in found:
-        if name not in names:
-            flaws.append(
-                _flaw(label, f"'{label}': {message}", "unknown-setting", setting=name)
-            )
-        elif name in codes:
+    for name, message in sentences(role.settings, given, problems):
+        if name in names:
             flaws.append(
                 _flaw(
                     f"{label}.{name}",
                     f"'{label}': {message}",
-                    codes[name].code,
-                    **codes[name].facts,
+                    problems[name].code,
+                    **problems[name].facts,
                 )
             )
         else:
             flaws.append(
-                _flaw(
-                    f"{label}.{name}",
-                    f"'{label}': {message}",
-                    "bad-setting",
-                    message=message,
-                )
+                _flaw(label, f"'{label}': {message}", "unknown-setting", setting=name)
             )
-    return dict(values), flaws
+    return values, flaws
 
 
 def roles_payload(
@@ -484,7 +474,7 @@ class FormCheck:
         chosen, problems = self._core(entry, request)
         if problems:
             return FormResult(tuple(problems), self._kept(key, entry), request=request)
-        answer, error = self._ask(plugin, entry, "form", request, chosen)
+        answer, error = self._ask(plugin, entry, Form, request, chosen)
         if error is not None:
             return FormResult((), self._kept(key, entry), error, request)
         layout = answer.get("layout")
@@ -516,7 +506,7 @@ class FormCheck:
         chosen, problems = self._core(entry, request)
         if problems:
             return ConfirmResult((), tuple(problems), request=request)
-        answer, error = self._ask(plugin, entry, "confirm", request, chosen)
+        answer, error = self._ask(plugin, entry, Confirm, request, chosen)
         if error is not None:
             return ConfirmResult((), (), error, request)
         return ConfirmResult(
@@ -616,7 +606,7 @@ class FormCheck:
         return chosen, parameters + problems
 
     def _ask(
-        self, plugin, entry, method: str, request, chosen
+        self, plugin, entry, message: type[Form | Confirm], request, chosen
     ) -> tuple[dict, dict | None]:
         """`(answer, error)`: the worker's reply, or the error that kept one from coming."""
         key = f"{plugin.name}:{entry.ref}"
@@ -635,8 +625,8 @@ class FormCheck:
             return {}, {"type": type(exc).__name__, "message": str(exc)}
         with held.lock:
             try:
-                answer = held.worker.request(
-                    method, timeout=self._timeout, params=params, roles=roles
+                answer = held.worker.ask(
+                    message(params=params, roles=roles), timeout=self._timeout
                 )
             except RemoteError as exc:
                 return {}, {"type": exc.type, "message": exc.message}

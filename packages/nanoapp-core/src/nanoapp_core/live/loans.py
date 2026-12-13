@@ -23,6 +23,8 @@ from nanoapp_core.live.views import (
 )
 from nanoapp_core.runstate import RunResult
 from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.wire import RunReadings, Safe
 
 if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
@@ -591,13 +593,14 @@ class Loans:
         """`run.readings` of a lent instrument's driver: what the run set and read, shown
         like the bench's own. Anything else, anything malformed and the bench's own runs
         (`bench-N`) are ignored, and so is everything once the loan has ended."""
-        if method != "run.readings" or not isinstance(params, dict):
+        if method != RunReadings.wire:
             return
-        run = params.get("run")
+        try:
+            message = RunReadings.from_json(params)
+        except ParameterError:
+            return
+        run, items = message.run, message.readings
         if not isinstance(run, str) or not run or run.startswith("bench-"):
-            return
-        items = params.get("readings")
-        if not isinstance(items, list):
             return
         changed = False
         with self._lock:
@@ -614,7 +617,7 @@ class Loans:
     def _on_run_request(self, name: str, method: str) -> None:
         """A request goes to a lent instrument: from the run's `safe`, the notices that
         come are what the outputs were left at."""
-        if method != "safe":
+        if method != Safe.wire:
             return
         with self._lock:
             loan = self.loan

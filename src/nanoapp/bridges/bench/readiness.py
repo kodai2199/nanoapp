@@ -8,11 +8,10 @@ from typing import Any
 
 from nanoapp_core.live.views import BenchView, RoleView
 
+from nanoapp_core.numbers import reading_parts
 from nanoapp_core.problems import LANGUAGES, Problem
-
 from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import said
-from nanoapp.formatting import reading_parts
 
 # a reason the bench is not ready, said as a few words for the header: the entry of each code
 _WAITING = {

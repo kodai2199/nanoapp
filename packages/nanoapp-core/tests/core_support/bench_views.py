@@ -13,12 +13,13 @@ from nanoapp_core.live.views import (
     SearchView,
     ZeroView,
 )
+from nanoapp_sdk.spec import FORMAT
 from nanoapp_sdk.tooling import manifest
 
 
 def declare(ref: str, name: str, roles, parameters=()) -> dict:
     return {
-        "format": manifest.FORMAT,
+        "format": FORMAT,
         "entry": ref,
         "kind": "experiment",
         "name": name,

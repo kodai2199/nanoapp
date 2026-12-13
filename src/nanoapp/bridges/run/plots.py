@@ -11,7 +11,8 @@ from PySide6.QtCore import QObject, QTimer
 
 from nanoapp.bridges.labels import column_labels
 from nanoapp.bridges.run.parts import Face, drop_callbacks
-from nanoapp.plot import BuiltPlot, plot_spec
+from nanoapp_core.plotmodel import plot_spec
+from nanoapp.plot import BuiltPlot
 
 GREW_MS = 100  # new curves are told to QML at most ten times a second
 

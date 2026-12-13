@@ -13,10 +13,11 @@ from nanoapp_core.plugins import Plugin
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runqueue import RunQueue
 from nanoapp_core.errors import RunRefused
-from nanoapp_sdk.tooling.manifest import RoleSpec
+from nanoapp_sdk.spec import RoleSpec
 from tests.harness.entries import experiment_entry
 
 from core_support.queue_requests import Control, request
+from nanoapp_sdk.spec import ParamSpec
 
 WAIT = 10.0
 
@@ -213,7 +214,9 @@ ENTRY = experiment_entry(
             "source",
             ("a",),
             shape="list",
-            settings=({"name": "level", "type": "float", "unit": "V"},),
+            settings=(
+                ParamSpec.from_data({"name": "level", "type": "float", "unit": "V"}),
+            ),
         ),
         RoleSpec("gate", "source", ("a",), shape="one"),
     ),
@@ -226,15 +229,15 @@ BENCH = Bench({}, {"gate": ("sim", "a")}, {"src": [("sim", "a"), ("sim", "b")]},
     [([], ["nope=keep"], "--at-end"), (["nope.x=1"], [], "--setting")],
 )
 def test_an_unknown_role_names_the_roles(settings, at_ends, flag):
-    with pytest.raises(cli._CliError, match="unknown role 'nope'.*src, gate"):
+    with pytest.raises(cli.CliError, match="unknown role 'nope'.*src, gate"):
         cli._roles_of(ENTRY, BENCH, [], settings, at_ends)
 
 
 def test_an_end_that_is_not_zero_or_keep_keeps_its_own_message():
-    with pytest.raises(cli._CliError, match="--at-end needs role"):
+    with pytest.raises(cli.CliError, match="--at-end needs role"):
         cli._roles_of(ENTRY, BENCH, [], [], ["gate=bogus"])
 
 
 def test_the_old_at_end_name_is_refused_and_the_message_names_keep():
-    with pytest.raises(cli._CliError, match=r"zero\|keep; got 'gate=hold'"):
+    with pytest.raises(cli.CliError, match=r"zero\|keep; got 'gate=hold'"):
         cli._roles_of(ENTRY, BENCH, [], [], ["gate=hold"])

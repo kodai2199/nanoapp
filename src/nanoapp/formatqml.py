@@ -1,6 +1,6 @@
 """The QML singleton `Format`: how a number, a duration or a date is written.
 
-Qt-free arithmetic lives in `formatting`; this adds the dates (they need the language's month
+Qt-free arithmetic lives in `nanoapp_core.numbers`; this adds the dates (they need the language's month
 names) and offers it all to QML as `NanoApp.Bridge` 1.0 `Format`. It holds no state and no text.
 """
 
@@ -12,8 +12,8 @@ from typing import Any
 from PySide6.QtCore import QDate, QDateTime, QLocale, QObject, QTime, Slot
 from PySide6.QtQml import QQmlEngine, qmlRegisterSingletonType
 
-from nanoapp import formatting
-from nanoapp.formatting import local_time
+from nanoapp_core import numbers
+from nanoapp_core.numbers import local_time
 
 URI = "NanoApp.Bridge"
 WHEN = "yyyy-MM-dd HH:mm"
@@ -41,35 +41,36 @@ class Format(QObject):
 
     @Slot("QVariant", str, result=str)
     def reading(self, value: Any, unit: str) -> str:
-        return formatting.reading(value, unit)
+        return numbers.reading(value, unit)
 
     @Slot("QVariant", str, result=str)
     def amount(self, value: Any, unit: str) -> str:
-        return formatting.amount(value, unit)
+        return numbers.amount(value, unit)
 
     @Slot("QVariant", str, result=str)
     def quantity(self, value: Any, unit: str) -> str:
-        return formatting.quantity(value, unit)
+        return numbers.quantity(value, unit)
 
     @Slot(float, int, result=str)
     def fixed(self, value: float, places: int) -> str:
-        return formatting.fixed(value, places)
+        return numbers.fixed(value, places)
 
     @Slot(str, result=str)
     def minus(self, text: str) -> str:
-        return formatting.minus(text)
+        return numbers.minus(text)
 
     @Slot(str, result=str)
     def fileName(self, path: str) -> str:
-        return formatting.file_name(path)
+        """The last part of a path, whichever slash it uses."""
+        return path.split("/")[-1].split("\\")[-1]
 
     @Slot(float, result=str)
     def elapsed(self, seconds: float) -> str:
-        return formatting.elapsed(seconds)
+        return numbers.elapsed(seconds)
 
     @Slot(float, result=str)
     def duration(self, seconds: float) -> str:
-        return formatting.duration(seconds)
+        return numbers.duration(seconds)
 
     @Slot("QVariant", str, result=str)
     def when(self, stamp: Any, language: str) -> str:
@@ -88,7 +89,7 @@ class Format(QObject):
 
     @Slot("QVariant", str, result=str)
     def clock(self, stamp: Any, language: str) -> str:
-        return formatting.clock(stamp)
+        return numbers.clock(stamp)
 
     @Slot("QVariant", bool, str, result=str)
     def day(self, stamp: Any, withYear: bool, language: str) -> str:

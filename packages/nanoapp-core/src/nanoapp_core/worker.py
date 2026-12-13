@@ -7,12 +7,21 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, fields
+from dataclasses import fields
 from pathlib import Path
 
-from nanoapp_sdk.transport import protocol as _protocol
-from nanoapp_sdk.transport.protocol import CallTimeout, Channel, ChannelClosed
-from nanoapp_sdk.tooling.manifest import ManifestError, Spec, spec_from_data
+from nanoapp_sdk import wire as _protocol
+from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.wire import (
+    CallTimeout,
+    Channel,
+    ChannelClosed,
+    Describe,
+    Hello,
+    Message,
+    Shutdown,
+)
+from nanoapp_sdk.spec import ManifestError, Spec, spec_from_data
 
 from nanoapp_core.errors import ProblemError
 from nanoapp_core.service import Service
@@ -40,15 +49,6 @@ def said(error: BaseException) -> Problem:
     if isinstance(error, ProblemError):
         return error.problem
     return Problem("unexpected", {"type": type(error).__name__, "detail": str(error)})
-
-
-@dataclass(frozen=True)
-class Hello:
-    protocol: int
-    sdk: str
-    kind: str
-    pid: int
-    entry: str
 
 
 def worker_command(python: Path, entry: str) -> list[str]:
@@ -244,14 +244,8 @@ class WorkerProcess:
                 )
             )
         try:
-            self._hello = Hello(
-                protocol=protocol,
-                sdk=str(params["sdk"]),
-                kind=str(params["kind"]),
-                pid=int(params["pid"]),
-                entry=str(params["entry"]),
-            )
-        except (KeyError, TypeError, ValueError) as exc:
+            self._hello = Hello.from_json(params)
+        except ParameterError as exc:
             self.kill()
             raise WorkerRefused(
                 Problem("bad-hello", {"name": self.name, "detail": repr(exc)})
@@ -263,7 +257,7 @@ class WorkerProcess:
 
         On a difference the process is killed and WorkerRefused raised.
         """
-        answer = self.request("describe", timeout=timeout)
+        answer = self.ask(Describe(), timeout=timeout)
         try:
             found: object = spec_from_data(answer)
         except ManifestError:
@@ -337,6 +331,21 @@ class WorkerProcess:
                 )
             ) from exc
 
+    def ask(
+        self,
+        message: Message,
+        timeout: float | None = 30.0,
+        quiet: float | None = None,
+    ) -> object:
+        """`request` for a message."""
+        return self.request(
+            message.wire, timeout=timeout, quiet=quiet, **message.to_json()
+        )
+
+    def send(self, message: Message) -> None:
+        """`notify` for a message."""
+        self.notify(message.wire, **message.to_json())
+
     def notify(self, method: str, /, **params: object) -> None:
         """Send a notice; raises WorkerDied if the worker is gone."""
         channel = self._channel
@@ -366,7 +375,7 @@ class WorkerProcess:
             return None
         if self._channel is not None and proc.poll() is None:
             try:
-                self._channel.request("shutdown", timeout=1.0)
+                self._channel.ask(Shutdown(), timeout=1.0)
             except Exception:
                 pass
             self._channel.close()  # closes the worker's stdin

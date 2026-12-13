@@ -11,8 +11,8 @@ import time
 
 import pytest
 
-from nanoapp_sdk.transport import protocol as _protocol
-from nanoapp_sdk.transport.protocol import Channel, decode
+from nanoapp_sdk import wire as _protocol
+from nanoapp_sdk.wire import Channel, decode
 
 WAIT = 5
 
@@ -168,7 +168,7 @@ GOOD = {"sources": [pick("A:1"), pick("A:2")], "gate": pick("B:1")}
 
 
 def test_the_protocol_describes_form_and_confirm():
-    assert "form" in _protocol.__doc__ and "confirm" in _protocol.__doc__
+    assert "form" in _protocol.Form.__doc__ and "confirm" in _protocol.Form.__doc__
 
 
 def test_the_hello_says_the_protocol(start):

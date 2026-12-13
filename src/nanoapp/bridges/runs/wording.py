@@ -17,7 +17,7 @@ from nanoapp_core.record import (
 )
 
 from nanoapp.bridges._text import every_text, in_language
-from nanoapp.formatting import DASH, quantity
+from nanoapp_core.numbers import DASH, duration, quantity
 
 
 def _value_text(value: object) -> str:
@@ -81,11 +81,7 @@ def _value_and_unit(value: object, unit: object, by_sample: object = None) -> di
 
 
 def _duration_text(seconds: float | None) -> str:
-    if seconds is None:
-        return ""
-    hours, rest = divmod(int(round(seconds)), 3600)
-    minutes, secs = divmod(rest, 60)
-    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes:02d}:{secs:02d}"
+    return "" if seconds is None else duration(round(seconds))
 
 
 def _tags(

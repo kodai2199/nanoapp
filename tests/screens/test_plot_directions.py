@@ -9,7 +9,9 @@ from typing import Any
 import pytest
 from nanoapp_core import palette
 from PySide6.QtCore import QPointF
-from nanoapp.plot import BuiltPlot, CurvesFeed, LineSpec, plot_spec
+from nanoapp_core.plotmodel import LineSpec, plot_spec
+
+from nanoapp.plot import BuiltPlot, CurvesFeed
 
 from tests.harness.compare import BACK, compare_run
 from tests.harness.items import walk

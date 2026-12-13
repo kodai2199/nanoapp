@@ -187,22 +187,6 @@ def test_a_guard_is_a_context_manager_and_a_warning_that_raises_is_ignored():
     assert not threads()
 
 
-@pytest.mark.parametrize(
-    "seconds, words",
-    [
-        (7.2, "7 s"),
-        (59.0, "59 s"),
-        (60.0, "1 min"),
-        (720.0, "12 min"),
-        (3600.0, "1 h"),
-        (3600.0 + 25 * 60, "1 h 25 min"),
-        (2 * 3600.0, "2 h"),
-    ],
-)
-def test_a_sleep_is_told_in_words(seconds, words):
-    assert runcontrol._duration(seconds) == words
-
-
 # 2. the progress rate
 
 

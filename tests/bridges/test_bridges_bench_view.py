@@ -26,7 +26,7 @@ from nanoapp_sdk.problem import Problem
 from nanoapp.bridges.base import said
 from nanoapp.bridges.bench.convert import convert
 from nanoapp.bridges.bench.words import short_number
-from nanoapp.formatting import DASH, reading_parts
+from nanoapp_core.numbers import DASH, reading_parts
 from tests.bridges_support import FakeFactory, Set, enter_project, until
 from tools.fakes.bench import blank_view
 

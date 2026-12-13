@@ -19,11 +19,26 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from nanoapp_sdk.declare.form import _check_each
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk import wire
 from nanoapp_sdk.errors import ParameterError
-from nanoapp_sdk.tooling.manifest import KindSpec
-from nanoapp_sdk.declare.params import File, check_values, file_name_problem
+from nanoapp_sdk.spec import KindSpec
+from nanoapp_sdk.file import File, file_name_problem
+from nanoapp_sdk.values import fill_values, shown_values
+from nanoapp_sdk.wire import (
+    Call,
+    KindCall,
+    RemoteError,
+    RunBegin,
+    RunEnd,
+    RunLayout,
+    RunLog,
+    RunPaused,
+    RunPoints,
+    RunProgress,
+    Safe,
+    Start,
+    parse,
+)
 
 from nanoapp_core import environments, names, plugins, table
 from nanoapp_core.actor import Actor, Lane, LaneEffectors
@@ -306,7 +321,7 @@ def _start_roles(entry, run) -> dict:
                 "settings": (
                     dict(chosen.settings)
                     if chosen is not None
-                    else {s["name"]: s.get("default") for s in item.settings}
+                    else {s.name: s.default for s in item.settings}
                 ),
                 "binding": name,
             }
@@ -673,25 +688,33 @@ class Runner:
 
     def _notice(self, source: str | None, method: str, params: dict) -> None:
         """A notice of a worker: `source` is an instrument name, None for the experiment."""
+        try:
+            message = parse(method, params)
+        except LookupError, ParameterError:
+            return  # not a notice this core knows
         run = self._run
-        if run is None or params.get("run") != run.id or run.finished.is_set():
+        if (
+            run is None
+            or getattr(message, "run", None) != run.id
+            or run.finished.is_set()
+        ):
             return  # another run's, or none
         label = "experiment" if source is None else source
-        if method == "run.log":
-            self._emit("log", run.id, source=label, text=params.get("text"))
-        elif method == "run.paused":
-            self._emit("paused", run.id, source=label, paused=params.get("paused"))
+        if isinstance(message, RunLog):
+            self._emit("log", run.id, source=label, text=message.text)
+        elif isinstance(message, RunPaused):
+            self._emit("paused", run.id, source=label, paused=message.paused)
         elif source is not None:
             return  # a driver says no more than that
-        elif method == "run.points":
+        elif isinstance(message, RunPoints):
             run.points_seen = True
-            points = list(params.get("points") or [])
+            points = list(message.points)
             run.points_total += len(points)
             self._actor.send(
                 Observed(run.id, "points", run.points_total)
             )  # one per batch
             self._emit("points", run.id, points=points)
-        elif method == "run.layout":
+        elif isinstance(message, RunLayout):
             if run.layout_seen or run.points_seen:  # the columns never change in a run
                 self._emit(
                     "log",
@@ -708,30 +731,26 @@ class Runner:
             self._emit(
                 "layout",
                 run.id,
-                columns=list(params.get("columns") or []),
-                plots=list(params.get("plots") or []),
+                columns=list(message.columns),
+                plots=list(message.plots),
             )
             self._actor.send(
                 Observed(
                     run.id,
                     "layout",
                     {
-                        "columns": list(params.get("columns") or []),
-                        "plots": list(params.get("plots") or []),
+                        "columns": list(message.columns),
+                        "plots": list(message.plots),
                     },
                 )
             )
-        elif method == "run.progress":
-            self._emit(
-                "progress", run.id, done=params.get("done"), total=params.get("total")
-            )
+        elif isinstance(message, RunProgress):
+            self._emit("progress", run.id, done=message.done, total=message.total)
             self._actor.send(
-                Observed(run.id, "progress", (params.get("done"), params.get("total")))
+                Observed(run.id, "progress", (message.done, message.total))
             )
-        elif method == "run.state":
-            self._notice_state(
-                run, params.get("state"), params.get("error"), params.get("started")
-            )
+        elif isinstance(message, wire.RunState):
+            self._notice_state(run, message.state, message.error, message.started)
 
     # instruments
 
@@ -940,7 +959,7 @@ class Runner:
         warned: set[str] = set()
         self._warn(entry.plugin, warned)
         try:
-            values = check_values(entry.spec.parameters, dict(params or {}))
+            values = fill_values(entry.spec.parameters, dict(params or {}))
         except ParameterError as exc:
             raise Refused(Problem("parameter", {"detail": str(exc)})) from None
         bench = self._bench
@@ -1029,7 +1048,7 @@ class Runner:
             raise _not_found(exc) from None
         self._warn(entry.plugin, set())
         try:
-            values = check_values(entry.spec.parameters, dict(params or {}))
+            values = fill_values(entry.spec.parameters, dict(params or {}))
         except ParameterError as exc:
             raise Refused(Problem("parameter", {"detail": str(exc)})) from None
         return entry, {}, [], values, {}
@@ -1203,9 +1222,7 @@ class Runner:
             run.bindings[name] = bindings
             run.beginning = name  # sent, not answered: it may have begun
             try:
-                self._instruments.request(
-                    name, "run.begin", run=run.id, bindings=bindings
-                )
+                self._instruments.ask(name, RunBegin(run=run.id, bindings=bindings))
             except RemoteError as exc:
                 run.beginning = None  # it answered: it did not begin
                 raise Refused(
@@ -1240,12 +1257,9 @@ class Runner:
             else {"inputs": run.inputs}
         )
         try:
-            worker.request(
-                "start",
+            worker.ask(
+                Start(run=run.id, params=_wire(values), **sent),
                 timeout=self._settings.start_timeout,
-                run=run.id,
-                params=_wire(values),
-                **sent,
             )
         except RemoteError as exc:
             problems = _problems_of(exc)
@@ -1390,9 +1404,9 @@ class Runner:
     ) -> None:
         """Make the run folder and its run.json; refuse the run if that fails."""
         spec = entry.spec
-        units = {p["name"]: p.get("unit", "") for p in spec.parameters}
+        units = {p.name: p.unit or "" for p in spec.parameters}
         # a parameter its `when` hides is not in `values`: it is not recorded (R14)
-        shown = [p["name"] for p in spec.parameters if p["name"] in values]
+        shown = [p.name for p in spec.parameters if p.name in values]
         in_name = [n for n in spec.in_name if n in values]
         folder_name = names.run_folder_name(
             datetime.now(),
@@ -1527,12 +1541,12 @@ class Runner:
     ) -> list[dict]:
         """The parameters the run used; each file is copied to `inputs/` first (F7) and
         recorded with the hash of the bytes written."""
-        specs = {p["name"]: p for p in spec.parameters}
+        specs = {p.name: p for p in spec.parameters}
         taken: set[str] = set()
         rows = []
         for name in shown:
             value = values[name]
-            row = {"name": name, "value": value, "unit": specs[name].get("unit", "")}
+            row = {"name": name, "value": value, "unit": specs[name].unit or ""}
             if value is None and by_sample and by_sample.get(name):
                 row["by_sample"] = dict(by_sample[name])
             if isinstance(value, File):
@@ -1566,7 +1580,7 @@ class Runner:
             if chosen is not None:
                 settings = dict(chosen.settings)
             else:
-                settings, _ = _check_each(items[argument].settings, {})
+                settings = shown_values(items[argument].settings, {}, form=False)
             kind_decl = decls.get(argument)
             at_end = kind_decl[1] if kind_decl is not None else None
             if chosen is not None and chosen.at_end is not None:
@@ -1812,11 +1826,12 @@ class Runner:
 
     def _serve(self, run: _Run, method: str, params: dict) -> object:
         """A request of the experiment worker: `kind.call`, passed to the instrument."""
-        if method != "kind.call":
+        message = parse(method, params)
+        if not isinstance(message, KindCall):
             raise LookupError(f"no method {method!r}")
-        if params.get("run") != run.id:
-            raise RemoteError("StaleRun", f"run {params.get('run')!r} is not active")
-        name = params.get("name")
+        if message.run != run.id:
+            raise RemoteError("StaleRun", f"run {message.run!r} is not active")
+        name = message.name
         target = run.roles.get(name)
         if target is None:
             raise RemoteError(
@@ -1836,14 +1851,10 @@ class Runner:
                 run.routed.discard(instrument)
             raise RemoteError("StaleRun", str(exc)) from None
         try:
-            return self._instruments.request(
+            return self._instruments.ask(
                 instrument,
-                "call",
+                Call(run=run.id, name=name, method=message.method, args=message.args),
                 quiet=self._bench.instruments[instrument].call_timeout,
-                run=run.id,
-                name=name,
-                method=params.get("method"),
-                args=params.get("args", []),
             )
         except InstrumentLost as exc:
             lost = self._note_lost(run, instrument, exc)
@@ -1852,14 +1863,15 @@ class Runner:
 
     def _signal(self, run: _Run, method: str) -> None:
         """Tell the experiment worker and every instrument in use (no answer awaited)."""
+        message = parse(method, {"run": run.id})
         worker = run.worker
         if worker is not None:
             try:
-                worker.notify(method, run=run.id)
+                worker.send(message)
             except WorkerDied:
                 pass
         for name in run.used:
-            self._instruments.notify(name, method, run=run.id)
+            self._instruments.send(name, message)
 
     def _current(self, action: str) -> _Run:
         run = self._run
@@ -2060,7 +2072,7 @@ class Runner:
                 if name in run.lost_names:
                     continue  # its run ended in `_recover`, or it is not there
                 try:
-                    self._instruments.request(name, "run.end", run=run.id)
+                    self._instruments.ask(name, RunEnd(run=run.id))
                 except Exception as exc:
                     if (
                         getattr(exc, "type", None) == "StaleRun"
@@ -2274,12 +2286,13 @@ class Runner:
 
     def _ask_safe(self, run: _Run, name: str) -> list[Problem]:
         """One `safe` call; the texts of the roles that did not reach it."""
-        reply = self._instruments.request(
+        reply = self._instruments.ask(
             name,
-            "safe",
+            Safe(
+                run=run.id,
+                failed=self._ends_failed(run),  # a kept channel goes to zero too
+            ),
             quiet=self._bench.instruments[name].call_timeout,
-            run=run.id,
-            failed=self._ends_failed(run),  # a kept channel goes to zero too
         )
         results = reply.get("results") if isinstance(reply, dict) else None
         if isinstance(reply, dict):  # channels the driver left as they are (step 3b-2)
@@ -2371,11 +2384,11 @@ class Runner:
                 args={"name": name},
             )
             try:
-                self._instruments.request(
-                    name, "run.begin", run=run.id, bindings=run.bindings[name]
+                self._instruments.ask(
+                    name, RunBegin(run=run.id, bindings=run.bindings[name])
                 )
                 texts = self._ask_safe(run, name)
-                self._instruments.request(name, "run.end", run=run.id)
+                self._instruments.ask(name, RunEnd(run=run.id))
             except InstrumentLost as exc:
                 problem = str(exc)
             except RemoteError as exc:

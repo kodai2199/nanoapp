@@ -21,7 +21,7 @@ from nanoapp_sdk import __version__, driver, kinds, testing
 
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.runtime.engine import Result
-from nanoapp_sdk.transport.protocol import PROTOCOL, Channel, RemoteError, decode
+from nanoapp_sdk.wire import PROTOCOL, Channel, RemoteError, decode
 from nanoapp_sdk.transport.driver_dispatch import READINGS_EVERY
 from nanoapp_sdk.transport.run_dispatch import _StreamSink
 
@@ -409,7 +409,7 @@ def test_describe_is_what_the_manifest_computes(start, folder):
     }
     for entry, obj in mine.items():
         core = start(entry)
-        expected = json.loads(json.dumps(manifest.describe(entry, obj)))
+        expected = json.loads(json.dumps(manifest.block_of(entry, obj)))
         assert core.request("describe") == expected
 
 
@@ -1025,7 +1025,7 @@ def test_describe_reports_discover_and_simulated_as_the_manifest_does(start, fol
     finder = load(folder / "finder.py").Finder
     core = start("finder:Finder")
     answer = core.request("describe")
-    assert answer == json.loads(json.dumps(manifest.describe("finder:Finder", finder)))
+    assert answer == json.loads(json.dumps(manifest.block_of("finder:Finder", finder)))
     assert answer["discover"] is True and answer["simulated"] is True
     plain = start("file_meter:FileMeter").request("describe")
     assert "discover" not in plain and "simulated" not in plain

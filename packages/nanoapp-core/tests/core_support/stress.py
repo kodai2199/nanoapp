@@ -9,7 +9,7 @@ import threading
 from nanoapp_core.instruments import InstrumentLost, State, Status
 from nanoapp_core.worker import Hello, WorkerDied, WorkerTimeout
 from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import RemoteError
 
 EXPERIMENT = "scenarios:scenarios:sweep"
 NAMES = ("m",)
@@ -133,6 +133,11 @@ class FakeWorkerProcess:
         if method == "start":
             self._run = params["run"]
             self._spawn("body", self._body)
+
+    def ask(self, message, timeout=30.0, quiet=None):
+        return self.request(
+            message.wire, timeout=timeout, quiet=quiet, **message.to_json()
+        )
 
     def notify(self, method, /, **params):
         if not self.alive:
@@ -306,6 +311,12 @@ class FakeInstruments:
 
     def notify(self, name, method, /, **params):
         pass
+
+    def send(self, name, message):
+        self.notify(name, message.wire, **message.to_json())
+
+    def ask(self, name, message, /, *, timeout=None, quiet=None):
+        return self.request(name, message.wire, **message.to_json())
 
     def close(self):
         pass

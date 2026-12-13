@@ -10,6 +10,7 @@ from pathlib import Path
 
 from nanoapp_core import plugins, table
 from nanoapp_core.record import RECORD_FORMAT, RecordWriter
+from nanoapp_sdk.spec import FORMAT
 from nanoapp_sdk.tooling import manifest
 
 TESTS = Path(__file__).resolve().parents[1]
@@ -44,7 +45,7 @@ def analysis_block(
     return {
         "entry": ref,
         "kind": "analysis",
-        "format": manifest.FORMAT,
+        "format": FORMAT,
         "name": name,
         "runs": runs,
         "columns": [{"name": "run", "unit": ""}],
@@ -57,7 +58,7 @@ def experiment_block(ref: str, name: str, analyses: tuple[str, ...] = ()) -> dic
     block = {
         "entry": ref,
         "kind": "experiment",
-        "format": manifest.FORMAT,
+        "format": FORMAT,
         "name": name,
         "roles": [],
         "columns": [{"name": "vg", "unit": "V"}],

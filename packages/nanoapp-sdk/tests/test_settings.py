@@ -6,6 +6,7 @@ import pytest
 
 from nanoapp_sdk import DeclarationError, File, Param, ParameterError
 from nanoapp_sdk.declare.params import Settings
+from nanoapp_sdk.spec import ParamSpec, When
 
 
 class Source(Settings):
@@ -19,16 +20,18 @@ class Source(Settings):
 
 def test_describe_lists_the_fields_in_class_order_as_plain_data():
     specs = Source.describe()
-    assert [s["name"] for s in specs] == ["use", "value", "start", "points"]
-    assert specs[0] == {
-        "name": "use",
-        "type": "str",
-        "default": "fixed",
-        "choices": ["fixed", "inner", "outer"],
-        "label": "Use",
-    }
-    assert specs[1]["when"] == {"name": "use", "values": ["fixed"]}
-    assert specs[2]["group"] == "Sweep" and specs[2]["unit"] == "V"
+    assert [s.name for s in specs] == ["use", "value", "start", "points"]
+    assert specs[0] == ParamSpec.from_data(
+        {
+            "name": "use",
+            "type": "str",
+            "default": "fixed",
+            "choices": ["fixed", "inner", "outer"],
+            "label": "Use",
+        }
+    )
+    assert specs[1].when == When("use", ("fixed",))
+    assert specs[2].group == "Sweep" and specs[2].unit == "V"
 
 
 def test_from_values_gives_attributes_and_as_dict_for_the_fields_that_show():
@@ -59,7 +62,7 @@ def test_a_subclass_adds_to_the_fields():
     class Plus(Source):
         extra: bool = Param(True)
 
-    assert [s["name"] for s in Plus.describe()] == [
+    assert [s.name for s in Plus.describe()] == [
         "use",
         "value",
         "start",
@@ -114,7 +117,7 @@ def test_when_values_of_a_float_field_are_stored_as_floats():
         gain: float = Param(1.0, choices=(1, 10))
         trim: float = Param(0.0, when=("gain", 10))
 
-    assert Level.describe()[1]["when"] == {"name": "gain", "values": [10.0]}
+    assert Level.describe()[1].when == When("gain", (10.0,))
     assert Level.from_values({"gain": 10}).as_dict() == {"gain": 10.0, "trim": 0.0}
     assert Level.from_values({}).as_dict() == {"gain": 1.0}
 
@@ -220,8 +223,8 @@ def test_a_subclass_that_redeclares_a_field_replaces_it_and_keeps_its_place():
         extra: int = Param(1)
 
     specs = Child.describe()
-    assert [s["name"] for s in specs] == ["use", "value", "extra"]
-    assert specs[1]["default"] == 5.0 and "when" not in specs[1]
+    assert [s.name for s in specs] == ["use", "value", "extra"]
+    assert specs[1].default == 5.0 and specs[1].when is None
     assert Child.from_values({"use": "inner"}).as_dict() == {
         "use": "inner",
         "value": 5.0,

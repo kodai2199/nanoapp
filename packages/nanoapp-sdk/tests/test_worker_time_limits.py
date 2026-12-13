@@ -12,7 +12,7 @@ import time
 
 import pytest
 
-from nanoapp_sdk.transport.protocol import Channel, ChannelClosed, RemoteError
+from nanoapp_sdk.wire import Channel, ChannelClosed, RemoteError
 
 WAIT = 5
 

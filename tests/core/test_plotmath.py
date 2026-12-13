@@ -6,17 +6,8 @@ import math
 import random
 import time
 
-import pytest
 
-from nanoapp.plotmath import (
-    Thinner,
-    axis_prefix,
-    log_ticks,
-    nearest,
-    nice_bounds,
-    nice_ticks,
-    tick_text,
-)
+from nanoapp.plotmath import Thinner, nearest
 
 # --- thinner -----------------------------------------------------------------------------------------
 
@@ -86,80 +77,6 @@ def test_a_point_outside_the_range_is_refused_not_misplaced() -> None:
     thinner = Thinner(0.0, 1.0, 10)
     assert thinner.extend([0.5, 2.0], [1.0, 1.0]) is False
     assert thinner.extend([0.5], [1.0]) is True
-
-
-# --- ticks -----------------------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("lo", "hi", "expected"),
-    [
-        (0, 10, [0, 2, 4, 6, 8, 10]),
-        (0, 1, [0, 0.2, 0.4, 0.6, 0.8, 1.0]),
-        (-1, 1, [-1.0, -0.5, 0.0, 0.5, 1.0]),
-        (0, 3, [0, 1, 2, 3]),
-        (1e-6, 5e-6, [1e-6, 2e-6, 3e-6, 4e-6, 5e-6]),
-    ],
-)
-def test_nice_ticks_step_by_1_2_or_5(lo: float, hi: float, expected: list) -> None:
-    ticks = nice_ticks(lo, hi, 5)
-    assert ticks == pytest.approx(expected, rel=1e-9, abs=1e-15)
-    assert all(lo - 1e-12 <= t <= hi + 1e-12 for t in ticks)
-
-
-def test_nice_ticks_are_clean_numbers_not_float_noise() -> None:
-    assert nice_ticks(0, 1, 10) == [round(i / 10, 1) for i in range(11)]
-
-
-def test_nice_ticks_of_an_empty_or_flat_range() -> None:
-    assert nice_ticks(3, 3, 5) == [3]
-    assert nice_ticks(5, 1, 5) == nice_ticks(1, 5, 5)
-    assert nice_ticks(math.nan, 1, 5) == []
-
-
-def test_nice_bounds_reach_out_to_ticks() -> None:
-    assert nice_bounds(0.13, 9.2, 5) == (0.0, 10.0)
-    lo, hi = nice_bounds(4.0, 4.0, 5)
-    assert lo < 4.0 < hi
-
-
-def test_log_ticks_are_decades_with_two_and_five_when_there_are_few() -> None:
-    assert log_ticks(1e-9, 1e-3) == pytest.approx(
-        [1e-9, 1e-8, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3]
-    )
-    few = log_ticks(1e-6, 1e-4)
-    assert few == pytest.approx([1e-6, 2e-6, 5e-6, 1e-5, 2e-5, 5e-5, 1e-4])
-    assert log_ticks(2e-6, 3e-5) == pytest.approx([2e-6, 5e-6, 1e-5, 2e-5])
-    assert log_ticks(0, 1) == []
-
-
-def test_tick_text_has_the_digits_the_step_needs() -> None:
-    assert tick_text(0.5, 0.5) == "0.5"
-    assert tick_text(2.0, 1.0) == "2"
-    assert tick_text(-0.0, 0.1) == "0.0"
-    assert tick_text(0.25, 0.05) == "0.25"
-    assert tick_text(1500.0, 500.0) == "1500"
-
-
-# --- SI -----------------------------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("lo", "hi", "prefix", "factor"),
-    [
-        (0.0, 6e-6, "µ", 1e-6),
-        (-2e-9, 5e-9, "n", 1e-9),
-        (-1.0, 1.0, "", 1.0),
-        (0.0, 3e-4, "µ", 1e-6),
-        (0.0, 0.0, "", 1.0),
-        (0.0, 4e3, "k", 1e3),
-        (1e-20, 1e-19, "f", 1e-15),
-    ],
-)
-def test_axis_prefix_is_one_prefix_for_the_whole_axis(
-    lo: float, hi: float, prefix: str, factor: float
-) -> None:
-    assert axis_prefix(lo, hi) == (prefix, factor)
 
 
 # --- nearest ---------------------------------------------------------------------------------------

@@ -10,7 +10,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import RemoteError
+from nanoapp_sdk.wire import Discover
 
 from nanoapp_core import environments
 from nanoapp_core.environments import EnvironmentProblem
@@ -358,7 +359,7 @@ class Search:
                 )
             if self._cancelled:
                 return "failed", _CANCELLED
-            answer = worker.request("discover", timeout=self._timeout)
+            answer = worker.ask(Discover(), timeout=self._timeout)
         except WorkerTimeout:
             worker.kill()
             return "timeout", Problem("search-timeout", {"seconds": self._timeout})

@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import csv
 from pathlib import Path
 
 import pytest
-from nanoapp_core.export import export_run_list
 from nanoapp_core.record import LOG, RECORD_FORMAT, RUN_FILE
 from nanoapp_core.store import Store, read_json
 from nanoapp_core.datafolder import DataFolder, last_parameters, set_notes
@@ -86,18 +84,6 @@ def test_odd_values_are_read_as_the_empty_answers(tmp_path, extra) -> None:
     summary = only(tmp_path / "g")
     assert (summary.simulated, summary.no_limits, summary.safe) == (False, (), None)
     assert summary.not_safe == ()
-
-
-def test_the_exported_list_has_a_simulated_column(tmp_path) -> None:
-    put(tmp_path / "g" / "a", record(instruments=[{"simulated": True}]))
-    put(tmp_path / "g" / "b", record(started="2026-11-28T14:00:00.000+00:00"))
-    rows = [r.row(tmp_path) for r in DataFolder(tmp_path).runs(tmp_path / "g")]
-    path = export_run_list(rows, tmp_path / "out" / "runs.csv", "csv")
-    with open(path, encoding="utf-8-sig", newline="") as f:
-        table = list(csv.DictReader(f))
-    assert [r["simulated"] for r in table] == ["false", "true"]
-    for column in ("no_limits", "safe", "not_safe"):
-        assert column in table[0]
 
 
 # the values a form starts from

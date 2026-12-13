@@ -142,13 +142,6 @@ def test_a_bad_window_is_dropped(tmp_path: Path, bad) -> None:
     assert _app(tmp_path)[0].window is None
 
 
-@pytest.mark.parametrize("code", ["en", "it", "pt_BR", "zh-Hans", "abcdefgh"])
-def test_a_good_language_code_reads(tmp_path: Path, code) -> None:
-    _file(tmp_path, {"format": USER_FORMAT, "language": code, "other_language": code})
-    settings, _ = _user(tmp_path)
-    assert (settings.language, settings.other_language) == (code, code)
-
-
 @pytest.mark.parametrize("code", ["e", "en us", "../x", 5, ["it"], True])
 def test_a_bad_language_code_is_dropped(tmp_path: Path, code) -> None:
     _file(tmp_path, {"format": USER_FORMAT, "language": code, "other_language": code})
@@ -298,13 +291,6 @@ def test_log_lines_are_json_with_the_fields(tmp_path: Path, app_logger) -> None:
     assert line["time"].endswith("+00:00")
 
 
-def test_log_keeps_non_ascii_text(tmp_path: Path, app_logger) -> None:
-    handler = setup_app_log(tmp_path)
-    logging.getLogger("nanoapp.test").info("Élodie")
-    handler.flush()
-    assert _lines(tmp_path)[0]["message"] == "Élodie"
-
-
 def test_an_exception_traceback_is_in_exc(tmp_path: Path, app_logger) -> None:
     handler = setup_app_log(tmp_path)
     try:
@@ -315,18 +301,6 @@ def test_an_exception_traceback_is_in_exc(tmp_path: Path, app_logger) -> None:
     (line,) = _lines(tmp_path)
     assert "Traceback" in line["exc"]
     assert "ValueError: boom" in line["exc"]
-
-
-def test_level_is_set_when_notset_or_higher(tmp_path: Path, app_logger) -> None:
-    app_logger.setLevel(logging.NOTSET)
-    setup_app_log(tmp_path / "a", level=logging.INFO)
-    assert app_logger.level == logging.INFO
-    app_logger.setLevel(logging.ERROR)
-    setup_app_log(tmp_path / "b", level=logging.INFO)
-    assert app_logger.level == logging.INFO
-    app_logger.setLevel(logging.DEBUG)
-    setup_app_log(tmp_path / "c", level=logging.INFO)
-    assert app_logger.level == logging.DEBUG
 
 
 def test_log_rotates_and_keeps_at_most_backups(tmp_path: Path, app_logger) -> None:

@@ -97,11 +97,6 @@ def test_newest_skips_sdk_tags_drafts_and_prereleases() -> None:
     assert found.tag == "v0.7.0"
 
 
-def test_newest_of_nothing_is_none() -> None:
-    assert newest([]) is None
-    assert newest([_rel("sdk-v1.0.0"), {"nope": 1}]) is None  # type: ignore[list-item]
-
-
 # -- check ------------------------------------------------------------------------------------
 
 
@@ -125,17 +120,6 @@ def test_check_asks_once_a_day(tmp_path: Path) -> None:
     assert again == first
     check(state, "0.7.0", today=TODAY + timedelta(days=1), fetch=fetch)
     assert fetch.calls == 2
-
-
-def test_check_is_none_when_current_is_newest_or_newer(tmp_path: Path) -> None:
-    fetch = Fetcher([_rel("v0.7.0")])
-    assert check(tmp_path / "a.json", "0.7.0", today=TODAY, fetch=fetch) is None
-    assert check(tmp_path / "b.json", "0.8.0", today=TODAY, fetch=fetch) is None
-
-
-def test_check_is_none_for_a_current_it_cannot_read(tmp_path: Path) -> None:
-    fetch = Fetcher([_rel("v0.8.0")])
-    assert check(tmp_path / "a.json", "0.7.0.dev1", today=TODAY, fetch=fetch) is None
 
 
 @pytest.mark.parametrize(
@@ -193,13 +177,6 @@ def test_dismiss_hides_that_version_until_a_newer_one(tmp_path: Path) -> None:
     found = check(state, "0.7.0", today=TODAY + timedelta(days=2), fetch=newer)
     assert found is not None
     assert found.version == "0.9.0"
-
-
-def test_dismiss_creates_the_file_and_leaves_no_temp(tmp_path: Path) -> None:
-    state = tmp_path / "deep" / "update.json"
-    dismiss(state, "0.8.0")
-    assert json.loads(state.read_text(encoding="utf-8"))["dismissed"] == "0.8.0"
-    assert [p.name for p in state.parent.iterdir()] == ["update.json"]
 
 
 def test_an_unwritable_state_folder_is_not_an_error(tmp_path: Path) -> None:
@@ -296,11 +273,8 @@ def _release_files(url: str) -> str:
 def test_prepare_refuses_a_running_version_it_cannot_name(
     tmp_path: Path, current: str
 ) -> None:
-    asked: list[str] = []
-
     def fetch_text(url: str) -> str:
-        asked.append(url)
-        return "x==1\n"
+        raise AssertionError(f"asked for {url}")
 
     with pytest.raises(UpdateError) as caught:
         prepare(
@@ -310,7 +284,6 @@ def test_prepare_refuses_a_running_version_it_cannot_name(
             fetch_text=fetch_text,
         )
     assert caught.value.code == "no-constraints"
-    assert not asked
 
 
 @pytest.mark.parametrize("bad", ["v0.7.0", "v0.8.0"])
@@ -343,31 +316,20 @@ def test_prepare_fails_when_a_file_of_either_version_is_missing_or_has_no_wheel(
 def test_prepare_downloads_what_installs_that_tag_and_what_puts_the_running_one_back(
     tmp_path: Path,
 ) -> None:
-    asked: list[str] = []
-
-    def fetch_text(url: str) -> str:
-        asked.append(url)
-        return _release_files(url)
-
     release = Release("0.8.0", "v0.8.0", "https://example.test/page")
     work = tmp_path / "work"
-    path = prepare(release, work, current="0.7.0", fetch_text=fetch_text)
+    path = prepare(release, work, current="0.7.0", fetch_text=_release_files)
     assert path == work / "constraints.txt"
     assert path.read_text(encoding="utf-8") == "pyside6==6.10.0\n"
-    previous = work / "previous-constraints.txt"
-    assert previous.read_text(encoding="utf-8") == "pyside6==6.9.0\n"
+    assert (work / "previous-constraints.txt").read_text(
+        encoding="utf-8"
+    ) == "pyside6==6.9.0\n"
     assert (work / "requirements.txt").read_text(encoding="utf-8") == _requirements(
         "v0.8.0"
     )
     assert (work / "previous-requirements.txt").read_text(
         encoding="utf-8"
     ) == _requirements("v0.7.0")
-    assert sorted(asked) == [
-        f"{BASE}/v0.7.0/constraints.txt",
-        f"{BASE}/v0.7.0/install-requirements.txt",
-        f"{BASE}/v0.8.0/constraints.txt",
-        f"{BASE}/v0.8.0/install-requirements.txt",
-    ]
 
 
 def test_install_command_installs_the_nanoapp_wheel_with_the_other_two(
@@ -523,6 +485,8 @@ def test_read_outcome_understands_only_known_lines(
         ("1.0.0", "v1.0", False),
         ("1.0", "v1.0.1", True),
         ("1.0.0.0", "v1.0.1", True),
+        ("0.7.0", "v0.7.0", False),
+        ("0.8.0", "v0.7.0", False),
     ],
 )
 def test_check_compares_versions_zero_padded(

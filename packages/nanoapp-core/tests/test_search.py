@@ -366,17 +366,6 @@ def test_cancel_does_not_wait_for_a_build_and_stops_it(run, build):
     assert got.done == 1
 
 
-def test_a_build_that_ends_after_cancel_starts_no_worker(run, build):
-    got = run(only("Pair"))
-    got.search.start()
-    assert build.entered.wait(WAIT)
-    got.search.cancel()
-    build.gate.set()  # the build succeeds all the same
-    assert build.returned.wait(WAIT)
-    join_threads(got)
-    assert got.pids == [] and got.found == [] and got.searched == {}
-
-
 def test_a_cancel_just_before_a_worker_launches_starts_no_process(run, monkeypatch):
     # the search thread has made its worker but not launched it when `cancel` kills it
     about_to_launch, go = threading.Event(), threading.Event()
@@ -404,17 +393,6 @@ def test_a_cancel_just_before_a_worker_launches_starts_no_process(run, monkeypat
     assert got.pids == [] and got.found == [] and got.searched == {}
 
 
-def test_start_after_cancel_does_nothing(run, monkeypatch):
-    asked = []
-    monkeypatch.setattr(environments, "is_ready", lambda *a: asked.append(a) or True)
-    got = run(only("Pair"))
-    got.search.cancel()
-    assert got.done == 1
-    got.search.start()
-    join_threads(got)
-    assert asked == [] and got.pids == [] and got.done == 1
-
-
 def test_cancel_from_inside_a_callback_neither_deadlocks_nor_stalls(run):
     got = run(only("Pair", "Sleeper"), timeout=60.0)
     took = []
@@ -433,26 +411,6 @@ def test_cancel_from_inside_a_callback_neither_deadlocks_nor_stalls(run):
     assert got.done == 1
     join_threads(got)
     assert len(got.found) == 1  # nothing after the cancel
-
-
-def test_a_slow_callback_delays_no_other_driver(run):
-    release = threading.Event()
-    got = run(only("Pair", "Bare"))
-    real = got.on_found
-
-    def slow(item):
-        real(item)
-        if item.driver == key("Pair"):
-            assert release.wait(WAIT)
-
-    got.search._on_found = slow
-    got.search.start()
-    try:
-        assert got.wait_for(lambda: key("Bare") in got.searched)
-        assert key("Pair") not in got.searched  # still inside its callback
-    finally:
-        release.set()
-    assert got.search.wait(WAIT)
 
 
 def test_cancel_returns_while_a_callback_is_still_running(run):

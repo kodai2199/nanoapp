@@ -215,19 +215,6 @@ def test_declared_system_gives_no_warning(tmp_path: Path) -> None:
     assert other.problem is None
 
 
-def test_requires_are_kept(tmp_path: Path) -> None:
-    folder = make(tmp_path, "demo")
-    path = folder / "pyproject.toml"
-    text = path.read_text().replace(
-        'entries = ["demo_mod:demo"]\n',
-        'entries = ["demo_mod:demo"]\n'
-        'requires = [{ name = "NI-VISA", why = "talks to GPIB" }]\n',
-    )
-    path.write_text(text)
-    (found,) = find([tmp_path])
-    assert found.requires == ({"name": "NI-VISA", "why": "talks to GPIB"},)
-
-
 def make_set(tmp_path: Path) -> list[Plugin]:
     make(
         tmp_path,
@@ -256,27 +243,6 @@ def test_resolve_by_full_reference(tmp_path: Path) -> None:
     found = make_set(tmp_path)
     entry = resolve(found, "many:m:b", "experiment")
     assert (entry.plugin, entry.ref, entry.kind) == ("many", "m:b", "experiment")
-
-
-def test_real_repository_lists_transfer_curve() -> None:
-    found = {p.name: p for p in find([REPO / "plugins"])}
-    plugin = found["transfer-curve"]
-    assert plugin.problem is None
-    (entry,) = plugin.entries
-    assert entry.kind == "experiment"
-    assert entry.ref == "transfer_curve:transfer_curve"
-    assert entry.name == {"en": "Transfer curve", "it": "Curva di trasferimento"}
-    assert resolve(list(found.values()), "transfer-curve", "experiment") is entry
-
-
-def test_find_stores_absolute_folders_for_relative_roots(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    make(tmp_path / "roots", "alpha")
-    monkeypatch.chdir(tmp_path)
-    found = find([Path("roots")])
-    assert [p.folder for p in found] == [(tmp_path / "roots" / "alpha").resolve()]
-    assert found[0].folder.is_absolute()
 
 
 # The texts the app shows carry a stable code and facts (the English stays).

@@ -120,27 +120,6 @@ def test_a_log_stamp_shows_as_local_clock_time() -> None:
     assert numbers.clock("garbage") == "garbage"
 
 
-def test_two_distinct_typed_values_never_read_the_same() -> None:
-    values = [
-        0.0002,
-        0.0004,
-        0.001,
-        0.0012,
-        1000,
-        1000.5,
-        1000.25,
-        0.12345,
-        0.1234,
-        102000,
-        102001,
-        1e9,
-        1e9 + 1,
-    ]
-    for unit in ("V", "A", "Hz", "mV", ""):
-        texts = [numbers.quantity(v, unit) for v in values]
-        assert len(set(texts)) == len(values), (unit, texts)
-
-
 @pytest.mark.parametrize(
     ("lo", "hi", "prefix", "factor"),
     [

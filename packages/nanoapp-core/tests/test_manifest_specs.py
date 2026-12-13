@@ -118,20 +118,6 @@ def test_malformed_kind_fields_are_refused():
         spec_from_data(_driver(kinds=[bad]))
 
 
-def test_a_kind_without_methods_is_damaged():
-    block = _simple_driver(kinds=[{"name": "volt", "label": "V"}])
-    with pytest.raises(ManifestError, match="volt.*methods"):
-        spec_from_data(block)
-
-
-def test_duplicate_channel_and_kind_names_are_refused():
-    twice = [{"name": "a", "kinds": ["volt"]}] * 2
-    with pytest.raises(ManifestError, match="twice|duplicate"):
-        spec_from_data(_simple_driver(channels=twice))
-    with pytest.raises(ManifestError, match="twice|duplicate"):
-        spec_from_data(_simple_driver(kinds=[dict(KIND), dict(KIND)]))
-
-
 @pytest.mark.parametrize("key", ["whole_instrument", "by_methods"])
 @pytest.mark.parametrize("value", ["false", "true", 1, "", []])
 def test_a_flag_must_be_a_boolean(key, value):

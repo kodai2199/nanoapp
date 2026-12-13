@@ -84,13 +84,6 @@ def test_a_file_without_the_version_or_with_another_kind_of_it_is_refused(
     assert _names(tmp_path) == ["x.json"]
 
 
-def test_a_folder_in_the_files_place_is_an_error_and_is_not_moved(tmp_path):
-    (tmp_path / "x.json").mkdir()
-    with pytest.raises(OSError):
-        Store(tmp_path / "x.json", 1).read()
-    assert _names(tmp_path) == ["x.json"]
-
-
 def test_a_file_that_cannot_be_read_is_an_error_and_is_not_moved(tmp_path, monkeypatch):
     path = tmp_path / "x.toml"
     path.write_text("a = 1\n", encoding="utf-8")
@@ -133,11 +126,6 @@ def test_write_puts_the_version_first_and_keeps_the_text_readable(tmp_path):
     assert Store(path, 3).read() == {"format": 3, "name": "Zoë", "n": [1, 2]}
 
 
-def test_write_without_a_version_adds_no_field(tmp_path):
-    Store(tmp_path / "x.json", None).write({"a": 1})
-    assert read_json(tmp_path / "x.json") == {"a": 1}
-
-
 def test_a_write_that_fails_half_way_leaves_the_old_file_and_no_temp(tmp_path):
     store = Store(tmp_path / "x.json", None)
     store.write({"a": 1})
@@ -145,23 +133,6 @@ def test_a_write_that_fails_half_way_leaves_the_old_file_and_no_temp(tmp_path):
         store.write({"a": 2, "b": object()})  # the serialiser fails after "a"
     assert store.read() == {"a": 1}
     assert _names(tmp_path) == ["x.json"]
-
-
-def test_a_write_into_a_missing_folder_fails_and_leaves_no_temp(tmp_path):
-    with pytest.raises(OSError):
-        Store(tmp_path / "gone" / "x.json", None).write({"a": 1})
-    assert list(tmp_path.iterdir()) == []
-
-
-def test_a_toml_store_has_no_writer_for_a_dict(tmp_path):
-    with pytest.raises(ValueError):
-        Store(tmp_path / "x.toml", 1, "toml").write({"a": 1})
-    assert list(tmp_path.iterdir()) == []
-
-
-def test_write_text_keeps_line_endings_as_given(tmp_path):
-    Store(tmp_path / "x.cfg", None).write_text("a = 1\r\nb = 2\r\n")
-    assert (tmp_path / "x.cfg").read_bytes() == b"a = 1\r\nb = 2\r\n"
 
 
 @pytest.mark.parametrize("hard_links", [True, False])

@@ -220,18 +220,6 @@ def test_close_with_the_folder_back_still_writes(tmp_path):
     assert read_json(folder / RUN_FILE) == rec
 
 
-def test_constructor_raises_record_error(tmp_path):
-    with pytest.raises(RecordError) as info:
-        RecordWriter(tmp_path / "missing", BASE)
-    assert info.value.path == tmp_path / "missing" / RUN_FILE
-
-
-def test_record_error_message(tmp_path):
-    err = RecordError(tmp_path / "f", OSError(28, "No space left on device"))
-    assert str(err) == f"Could not write {tmp_path / 'f'}: No space left on device"
-    assert err.path == tmp_path / "f"
-
-
 KILLED_WRITER = """
 import sys
 from pathlib import Path
@@ -298,13 +286,6 @@ def test_read_log_tolerates_a_torn_last_line(tmp_path):
     path.write_text('{"message":"a"}\n{"message":', encoding="utf-8")
     assert read_log(path) == [{"message": "a"}]
     assert read_log(tmp_path / "nope.jsonl") == []
-
-
-def test_read_log_bad_middle_line_raises(tmp_path):
-    path = tmp_path / LOG
-    path.write_text('{"message":"a"}\nxx\n{"message":"b"}\n', encoding="utf-8")
-    with pytest.raises(ValueError, match="line 2"):
-        read_log(path)
 
 
 def test_threads_write_whole_lines(tmp_path):

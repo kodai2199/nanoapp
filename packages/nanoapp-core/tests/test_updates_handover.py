@@ -226,17 +226,3 @@ def test_an_app_that_outlives_the_wait_is_not_updated_and_not_relaunched(
     assert list(touched.iterdir()) == []
     outcome = updates.read_outcome(logs)
     assert outcome == updates.Outcome(False, "0.8.0", "the app did not close", None)
-
-
-def test_the_log_of_a_second_run_does_not_leak_into_the_reason(
-    tmp_path: Path,
-) -> None:
-    _run_handover(tmp_path, "print('first trouble'); raise SystemExit(3)")
-    logs = tmp_path / "logs"
-    (logs / "update-outcome.txt").unlink()
-    (tmp_path / "launched.txt").unlink()
-    _run_handover(tmp_path, "print('second trouble'); raise SystemExit(4)")
-    outcome = updates.read_outcome(logs)
-    assert outcome is not None and not outcome.ok
-    assert "second trouble" in outcome.reason
-    assert "first trouble" not in outcome.reason

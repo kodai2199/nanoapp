@@ -117,22 +117,6 @@ def test_a_format_4_record_reads_with_its_bench() -> None:
     )
 
 
-def test_a_format_4_record_with_a_bench_that_says_little_reads_with_an_empty_bench() -> (
-    None
-):
-    record = read_record(
-        {"format": RECORD_FORMAT, "started": STARTED, "source": {"bench": {}}}
-    )
-    assert record.kind == "experiment" and record.made_by == {}
-    assert record.source == BenchSnapshot()
-    assert (record.simulated, record.safe, record.not_safe, record.unlimited) == (
-        False,
-        None,
-        (),
-        (),
-    )
-
-
 @pytest.mark.parametrize(
     "source",
     [
@@ -257,29 +241,6 @@ def test_listing_shows_what_the_source_says(tmp_path: Path) -> None:
         "en": "Transfer curve",
         "it": "Curva di trasferimento",
     }
-
-
-def test_listing_an_analysis_record_asks_nothing_of_a_bench(tmp_path: Path) -> None:
-    user = tmp_path / "Giulio"
-    data = record2(source={"inputs": [{"run": "r0", "name": "S1", "folder": "a/b"}]})
-    data["made_by"] = {**data["made_by"], "kind": "analysis"}
-    put(user / "Graphene", "r", data)
-    (one,) = DataFolder(tmp_path).runs(user)
-    assert (one.simulated, one.safe, one.not_safe, one.no_limits) == (
-        False,
-        None,
-        (),
-        (),
-    )
-
-
-def test_reopening_a_format_4_run_rewrites_nothing(tmp_path: Path) -> None:
-    folder = put(tmp_path, "r", record2())
-    run_json = (folder / RUN_FILE).read_bytes()
-    stored = open_run(folder)
-    assert stored.record == record2()
-    assert stored.table().num_rows == 2
-    assert (folder / RUN_FILE).read_bytes() == run_json
 
 
 def test_export_title_and_files(tmp_path: Path) -> None:

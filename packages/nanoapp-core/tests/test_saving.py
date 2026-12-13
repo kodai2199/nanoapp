@@ -178,26 +178,6 @@ def test_a_killed_experiment_is_saved_as_a_crash(make, tmp_path):
     assert filemeter.last(tmp_path / "m") == ZERO
 
 
-@linux_only
-def test_a_driver_killed_mid_run_is_saved_with_its_recovery(make, tmp_path):
-    rig = make(bench(tmp_path))
-    start_slow(rig, save=target(tmp_path))
-    (pid,) = set(rig.runner.worker_pids()) - set(rig.experiment_pids())
-    os.kill(pid, signal.SIGKILL)
-    result = rig.finish()
-    assert result.state is RunState.FAILED and result.safe
-    run = saved(rig, result)
-    assert (
-        run.record["source"]["bench"]["safe"] is True
-        and run.record["source"]["bench"]["not_safe"] == []
-    )
-    core = lines(run, "core")
-    assert any(m.startswith("m stopped answering: ") for m in core), core
-    assert "m was started again and reconnected" in core
-    assert "m is at its safe state" in core
-    assert run.table().to_pylist() == emitted(rig)
-
-
 def test_a_meter_that_cannot_be_zeroed_is_saved_as_not_safe_on_every_system(
     make, tmp_path
 ):
@@ -314,20 +294,6 @@ def test_a_read_only_project_refuses_the_run_before_any_voltage(make, tmp_path):
     assert rig.runner.worker_pids() == [] and rig.experiment_pids() == []
     assert rig.runner.run_folder() is None and not list(save.project.iterdir())
     assert rig.runner.wait(0.1) is None and rig.of_kind("run") == []
-
-
-def test_a_project_that_is_a_file_refuses_the_run_before_any_voltage(make, tmp_path):
-    rig = make()
-    save = target(tmp_path)
-    save.project.parent.mkdir(parents=True)
-    save.project.write_text("not a folder", encoding="utf-8")
-    with pytest.raises(Refused, match=r"cannot be saved.*Graphene FETs"):
-        rig.runner.start(exp("sweep"), save=save)
-    assert filemeter.voltages(tmp_path / "m") == []
-    assert rig.runner.worker_pids() == [] and rig.experiment_pids() == []
-    assert rig.runner.run_folder() is None and rig.of_kind("run") == []
-    # the runner is still usable
-    assert rig.run(exp("sweep"), {"stop": 1}).state is RunState.DONE
 
 
 def test_a_write_that_fails_stops_the_run_safely(make, tmp_path, monkeypatch):

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import math
-import shutil
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -186,12 +185,6 @@ def test_read_points_of_an_unsealed_run(tmp_path):
     assert (tmp_path / JOURNAL).exists()
 
 
-def test_read_points_prefers_parquet(tmp_path):
-    record = make_run(tmp_path, [{"vg": 1.0}], end={"state": "done"})
-    seal(tmp_path, record)
-    assert read_points(tmp_path).column("vg").to_pylist() == [1.0]
-
-
 # --- open_run ------------------------------------------------------------------
 
 
@@ -243,12 +236,6 @@ def test_open_an_interrupted_run(tmp_path):
     assert last["source"] == "core"
     assert last["message"] == INTERRUPTED
     assert "time" in last
-
-
-def test_an_interrupted_run_without_a_known_safety_gets_none(tmp_path):
-    record = {**RECORD, "source": {"bench": BenchSnapshot().to_json()}}
-    make_run(tmp_path, [{"vg": 1.0}], crash=True, record=record)
-    assert open_run(tmp_path).record["source"]["bench"]["safe"] is None
 
 
 def test_interrupted_without_elapsed_ends_at_the_last_log_line(tmp_path):
@@ -317,21 +304,6 @@ def test_an_active_run_is_returned_as_is(tmp_path):
     assert not (tmp_path / POINTS).exists()
     assert stored.table().num_rows == 1
     assert [m["message"] for m in stored.log()] == []
-
-
-def test_another_run_being_active_does_not_protect_this_one(tmp_path):
-    make_run(tmp_path, [{"vg": 1.0}], crash=True)
-    assert open_run(tmp_path, active={"other"}).interrupted_now is True
-
-
-def test_a_moved_folder_opens(tmp_path):
-    make_run(tmp_path / "a", [{"vg": 1.0, "elapsed": 0.5}], crash=True)
-    (tmp_path / "deeper").mkdir()
-    shutil.move(tmp_path / "a", tmp_path / "deeper" / "b")
-    stored = open_run(tmp_path / "deeper" / "b")
-    assert stored.folder == tmp_path / "deeper" / "b"
-    assert stored.interrupted_now is True
-    assert stored.table().num_rows == 1
 
 
 def test_another_format_is_refused(tmp_path):

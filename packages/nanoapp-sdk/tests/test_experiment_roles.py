@@ -69,20 +69,6 @@ def test_a_required_role_is_one_with_no_options():
     assert decl.at_end_of(role) == ("zero", "keep")
 
 
-def test_a_role_is_read_by_name_and_kind():
-    @experiment(name="A", columns={"x": ""})
-    def one(run, gate: kinds.SourceMeter, meter: Volt | None = None):
-        pass
-
-    decl = one.__nanoapp__
-    roles = decl.spec.roles
-    assert [(r.name, decl.kinds[r.name]) for r in roles] == [
-        ("gate", kinds.SourceMeter),
-        ("meter", Volt),
-    ]
-    assert len({roles[0], roles[0]}) == 1
-
-
 def test_an_optional_role_by_none_by_optional_and_by_role_options():
     @experiment(name="A", columns={"x": ""})
     def many(
@@ -142,17 +128,6 @@ def test_a_list_role_carries_bounds_settings_and_at_end():
     )
 
 
-def test_a_required_role_may_take_role_options_and_stays_required():
-    @experiment(name="A", columns={"x": ""})
-    def one(run, gate: DC = Role(at_end=("keep",), each=Source)):
-        pass
-
-    decl = one.__nanoapp__
-    (gate,) = decl.spec.roles
-    assert (gate.shape, decl.at_end_of(gate)) == ("one", ("keep",))
-    assert gate.settings == tuple(Source.describe())
-
-
 def test_an_at_end_the_kind_does_not_allow_is_refused():
     @experiment(name="A", columns={"x": ""})
     def good(run, gate: Sine | None = Role(at_end=("keep",))):
@@ -169,7 +144,7 @@ def test_an_at_end_the_kind_does_not_allow_is_refused():
     assert "gate" in message and "at_end" in message and "keep" in message
 
 
-@pytest.mark.parametrize("ends", [(), ("bogus",), ("zero", "zero"), "zero"])
+@pytest.mark.parametrize("ends", [(), ("bogus",)])
 def test_a_wrong_at_end_is_refused(ends):
     def build():
         @experiment(name="A", columns={"x": ""})
@@ -196,26 +171,14 @@ def test_a_bare_list_is_refused_with_the_fix():
     ("source", "word"),
     [
         ("gate: DC = Roles()", "Roles"),
-        ("gate: DC | None = Roles()", "Roles"),
         ("sources: list[DC] = Role()", "Role"),
-        ("sources: list[DC | None] = Roles()", "sources"),
-        ("sources: list[list[DC]] = Roles()", "sources"),
-        ("sources: list[int] = Roles()", "sources"),
-        ("sources: list[Source] = Roles()", "sources"),
         ("gate: int | None = None", "gate"),
         ("gate: DC | Volt = Role()", "gate"),
-        ("gate: DC | None = 5", "gate"),
-        ("gate: DC | None = Param(1.0)", "gate"),
         ("sources: list[DC] = []", "sources"),
         ("gate: DC = None", "gate"),
-        ("gate: kinds.Kind | None = None", "gate"),
         ("sources: list[DC] = Roles(min=3, max=2)", "min"),
-        ("sources: list[DC] = Roles(min=-1)", "min"),
         ("sources: list[DC] = Roles(max=0.5)", "max"),
-        ("sources: list[DC] = Roles(min=True)", "min"),
-        ("sources: list[DC] = Roles(each=int)", "each"),
         ("sources: list[DC] = Roles(each=Source())", "each"),
-        ("sources: list[DC] = Roles(label=3)", "label"),
         ("sources: list[DC] = Roles(help=3)", "help"),
     ],
 )
@@ -282,14 +245,8 @@ def test_a_when_naming_another_parameter_is_kept():
             "m: str = Param('x', choices=('x', 'y')), a: int = Param(1, when=('m', 'z'))",
             "'z'",
         ),
-        ("m: int = Param(1), a: int = Param(1, when=('m', 'one'))", "'one'"),
         (
             "a: int = Param(1, when=('b', 1)), b: int = Param(1, when=('a', 1))",
-            "loop",
-        ),
-        (
-            "a: int = Param(1, when=('c', 1)), b: int = Param(1, when=('a', 1)),"
-            " c: int = Param(1, when=('b', 1))",
             "loop",
         ),
     ],

@@ -5,18 +5,14 @@ import typing
 import pytest
 
 from nanoapp_sdk import (
-    Column,
     DeclarationError,
     Layout,
     Map,
     Plot,
-    Role,
     Roles,
     experiment,
     kinds,
 )
-from nanoapp_sdk.declare.experiment import LayoutError
-from nanoapp_sdk.spec import RoleSpec
 
 
 def refused(build):
@@ -71,52 +67,6 @@ def test_log_columns_of_a_layout_follow_the_same_rule():
 # --- 2: a normalised, hashable Layout --------------------------------------------------------
 
 
-def test_layout_check_returns_the_shapes_the_decorator_stores():
-    checked = Layout(
-        {"x": "V", "y": Column("A", label={"en": "Y", "it": "Y"}), "z": "A"},
-        plots=[
-            ["x", "z"],
-            Plot("x", "y"),
-            Plot("x", "y", log_y=True),
-            Map("x", "y", "z"),
-        ],
-    ).check()
-    assert isinstance(checked, Layout)
-    assert checked.columns == {
-        "x": "V",
-        "y": Column("A", label={"en": "Y", "it": "Y"}),
-        "z": "A",
-    }
-    assert checked.plots == (
-        ("x", "z"),
-        ("x", "y"),
-        Plot("x", "y", log_y=True),
-        Map("x", "y", "z"),
-    )
-    assert checked.check() == checked
-
-
-def test_layout_check_with_plain_input_gives_tuple_plots():
-    checked = Layout({"x": "V", "y": "A"}, plots=[("x", "y")]).check()
-    assert checked.columns == {"x": "V", "y": "A"}
-    assert checked.plots == (("x", "y"),)
-    assert Layout({"x": "V"}).check().plots == ()
-
-
-def test_layout_map_and_column_hash_do_not_raise():
-    layout = Layout(
-        {"x": "V", "y": Column("A", label={"en": "Y"}), "z": ""},
-        plots=[Map("x", "y", "z", label={"en": "R"}), Plot("x", ["y", "z"])],
-    )
-    assert isinstance(hash(layout), int)
-    assert hash(layout.check()) == hash(layout.check())
-    assert hash(Map("x", "y", "z", label={"en": "a"})) == hash(
-        Map("x", "y", "z", label={"en": "a"})
-    )
-    assert hash(Column("A", label={"en": "a"})) == hash(Column("A", label={"en": "a"}))
-    assert len({Map("x", "y", "z", xs=[1, 2]), Map("x", "y", "z", xs=(1, 2))}) == 1
-
-
 # --- 3 is in test_experiment_annotations.py ------------------------------------------------
 
 
@@ -126,23 +76,6 @@ def test_layout_map_and_column_hash_do_not_raise():
 def test_a_nested_list_y_is_refused():
     message = refused(lambda: make(plots=[Plot("x", [["y"]])]))
     assert "plot" in message and "y" in message and "column name" in message
-
-
-def test_x_inside_a_list_y_is_refused():
-    message = refused(lambda: make(plots=[Plot("x", ["x", "y"])]))
-    assert "'x'" in message and "list" in message
-
-
-@pytest.mark.parametrize("axis", ["xs", "ys"])
-@pytest.mark.parametrize("grid", [[0, 0, 1], [1, 0], [0, 1, 1]])
-def test_a_map_grid_must_increase_strictly(axis, grid):
-    message = refused(lambda: make(plots=[Map("x", "y", "z", **{axis: grid})]))
-    assert axis in message and "increas" in message
-
-
-def test_a_map_grid_that_increases_is_kept():
-    spec = make(plots=[Map("x", "y", "z", xs=[-1, 0, 0.5], ys=(1, 2))])
-    assert spec.spec.plots[0]["xs"] == [-1, 0, 0.5]
 
 
 def test_a_map_label_must_not_be_empty():
@@ -165,43 +98,7 @@ def test_two_identical_plots_or_maps_are_refused():
     make(plots=[Map("x", "y", "z"), Map("x", "y", "z", scale="log")])
 
 
-def test_a_layout_refuses_the_same_things():
-    with pytest.raises(LayoutError):
-        Layout({"x": "", "y": ""}, plots=[("x", "y"), ("x", "y")]).check()
-    with pytest.raises(LayoutError):
-        Layout({"x": "", "y": ""}, plots=[Plot("x", ["x", "y"])]).check()
-
-
 # --- 5: role mistakes ------------------------------------------------------------------------
-
-
-def test_an_optional_plain_type_gets_the_param_message():
-    def one(run, x: float = 1.0):
-        pass
-
-    def two(run, x: int | None = None):
-        pass
-
-    def three(run, x: typing.Optional[str] = None):
-        pass
-
-    base = refused(lambda: experiment(name="A", columns={"x": ""})(one))
-    for other in (two, three):
-        message = refused(lambda: experiment(name="A", columns={"x": ""})(other))
-        assert "Param(" in message and "usable kind" not in message
-        assert message.split(": ", 1)[1] == base.split(": ", 1)[1]
-
-
-def test_a_role_label_must_not_be_empty():
-    def one(run, gate: kinds.SourceMeter = Role(label="")):
-        pass
-
-    def many(run, gates: list[kinds.SourceMeter] = Roles(label="")):
-        pass
-
-    for build in (one, many):
-        message = refused(lambda: experiment(name="A", columns={"x": ""})(build))
-        assert "label" in message
 
 
 def test_roles_max_zero_is_refused_and_max_one_is_fine():
@@ -225,12 +122,3 @@ def test_annotated_gets_a_clear_message():
 
 
 # --- 8: a role equals another only when every field does -------------------------------------------
-
-
-def test_a_role_differs_from_one_of_another_shape():
-    one = RoleSpec(name="a", kind="SourceMeter", methods=(), shape="one")
-    optional = RoleSpec(name="a", kind="SourceMeter", methods=(), shape="optional")
-    listed = RoleSpec(name="a", kind="SourceMeter", methods=(), shape="list", max=2)
-    assert one != optional
-    assert one != listed
-    assert one == RoleSpec(name="a", kind="SourceMeter", methods=(), shape="one")

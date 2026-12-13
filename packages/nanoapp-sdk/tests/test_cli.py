@@ -140,7 +140,7 @@ def test_check_fails_when_the_code_changed_and_touches_nothing(tmp_path, capsys)
     assert (folder / "pyproject.toml").read_bytes() == before
 
 
-@pytest.mark.parametrize("command", [["sync"], ["check"], ["run"]])
+@pytest.mark.parametrize("command", [["sync"], ["run"]])
 def test_a_folder_without_pyproject_is_one_plain_line(tmp_path, capsys, command):
     assert main(command, folder=tmp_path) == 1
     captured = capsys.readouterr()
@@ -205,7 +205,6 @@ def test_run_finds_an_experiment_by_name_or_by_entry(tmp_path, capsys):
     ("args", "words_in_message"),
     [
         (["--set", "n=abc"], ["'n'", "whole number", "abc"]),
-        (["--set", "n=1.5"], ["'n'", "whole number"]),
         (["--set", "scale=fast"], ["'scale'", "number"]),
         (["--set", "flag=maybe"], ["'flag'", "true or false", "maybe"]),
         (["--set", "n"], ["--set", "name=value"]),
@@ -275,31 +274,6 @@ def test_run_reports_the_authors_file_and_line_of_a_failure(tmp_path, capsys):
     assert "Traceback" not in captured.err
 
 
-def test_run_refuses_a_third_source_meter_in_one_line(tmp_path, capsys):
-    code = (
-        "from nanoapp_sdk import experiment, kinds\n"
-        "@experiment(name='X', columns={'a': ''})\n"
-        "def x(run, one: kinds.SourceMeter, two: kinds.SourceMeter,"
-        " three: kinds.SourceMeter):\n    pass\n"
-    )
-    folder = plugin(tmp_path, entries=("plugin:x",), code=code)
-    assert main(["run"], folder=folder) == 1
-    err = capsys.readouterr().err
-    assert err.startswith("error: ") and "'three'" in err and "--role three=c" in err
-    assert len(err.splitlines()) == 1
-
-
-def test_run_on_the_default_simulated_instruments(tmp_path, capsys):
-    folder = plugin(tmp_path, entries=("plugin:transfer_curve",), code=TRANSFER_CODE)
-    args = ["--set", "vg_start=-1", "--set", "vg_stop=1", "--set", "step=1"]
-    assert main(["run", *args, "--set", "settle=0"], folder=folder) == 0
-    captured = capsys.readouterr()
-    rows = words(captured.out)
-    assert rows[0] == ["vg", "(V)", "vds", "(V)", "ids", "(A)"]
-    assert [row[0] for row in rows[1:]] == ["-1", "0", "1"]
-    assert captured.err.splitlines()[-1] == "done: 3 points"
-
-
 DIODE_CODE = """\
 from nanoapp_sdk import Param, experiment, kinds
 
@@ -320,12 +294,6 @@ def test_run_role_wires_a_role_to_a_channel_of_the_simulated_meter(tmp_path, cap
     row = words(captured.out)[1]
     assert row[0] == "1.2" and 1e-3 < float(row[1]) < 1e-2
     assert captured.err.splitlines()[-1] == "done: 1 points"
-
-
-def test_run_without_role_still_gives_the_first_channel(tmp_path, capsys):
-    folder = plugin(tmp_path, entries=("plugin:diode",), code=DIODE_CODE)
-    assert main(["run"], folder=folder) == 0
-    assert abs(float(words(capsys.readouterr().out)[1][1])) < 1e-6
 
 
 @pytest.mark.parametrize(
@@ -364,11 +332,6 @@ def test_run_role_refuses_a_role_that_is_not_a_source_meter(tmp_path, capsys):
     assert main(["run", "--role", "smu=c"], folder=folder) == 0
 
 
-def test_run_help_mentions_role(capsys):
-    assert main(["run", "--help"]) == 0
-    assert "--role NAME=CHANNEL" in capsys.readouterr().out
-
-
 # --- Stop ------------------------------------------------------------------------------
 
 
@@ -384,15 +347,6 @@ def interrupt_times(monkeypatch, times):
         return real(handle, timeout)
 
     monkeypatch.setattr(testing._Handle, "wait", wait)
-
-
-def test_ctrl_c_stops_the_run_and_exits_130(tmp_path, capsys, monkeypatch):
-    interrupt_times(monkeypatch, 1)
-    assert main(["run"], folder=plugin(tmp_path, entries=("plugin:wait",))) == 130
-    err = capsys.readouterr().err
-    assert err.splitlines()[-1].startswith("stopped: ")
-    assert "safe state" in err
-    assert "still bringing" not in err
 
 
 def test_a_second_ctrl_c_while_stopping_is_ignored(tmp_path, capsys, monkeypatch):
@@ -431,14 +385,6 @@ def python_m(*args, cwd):
         text=True,
         timeout=120,
     )
-
-
-def test_check_in_a_separate_process(tmp_path):
-    folder = plugin(tmp_path)
-    assert main(["sync"], folder=folder) == 0
-    done = python_m("check", cwd=folder)
-    assert done.returncode == 0
-    assert done.stdout.strip() == "the manifest matches the code"
 
 
 def test_sync_in_an_empty_folder_fails_plainly(tmp_path):

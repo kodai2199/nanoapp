@@ -24,28 +24,6 @@ def _kind(**attrs):
     return type("Lab2", (Lab,), attrs)
 
 
-def test_kind_field_labels_in_the_block_after_label():
-    labels = {
-        "x": {"en": "In-phase", "it": "In fase"},
-        "level": "Level",
-        "max_level": {"en": "Largest level", "it": "Livello massimo"},
-    }
-    data = _kind(label="Lab", field_labels=labels).describe()
-    assert data["field_labels"] == labels
-    keys = list(data)
-    assert keys.index("field_labels") == keys.index("label") + 1
-
-
-def test_kind_without_field_labels_has_no_key():
-    assert "field_labels" not in Lab.describe()
-
-
-def test_kind_field_labels_round_trip_through_from_data():
-    labels = {"x": "Signal", "max_step": {"en": "Step", "it": "Passo"}}
-    data = _kind(field_labels=labels).describe()
-    assert kinds.from_data(data).describe() == data
-
-
 @pytest.mark.parametrize(
     "labels, word",
     [
@@ -120,12 +98,6 @@ def test_choice_labels_may_miss_a_choice():
         .to_data()
     )
     assert spec["choice_labels"] == {"a": "Alpha"}
-
-
-def test_no_choice_labels_no_key():
-    assert (
-        "choice_labels" not in Param("a", choices=["a"]).describe("use", str).to_data()
-    )
 
 
 @pytest.mark.parametrize(

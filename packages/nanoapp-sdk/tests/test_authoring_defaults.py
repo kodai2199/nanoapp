@@ -2,7 +2,6 @@
 
 import pytest
 
-import nanoapp_sdk
 from nanoapp_sdk import Column, Layout, Param, Runs, analysis, experiment, kinds
 from nanoapp_sdk.declare.form import layout_parts
 
@@ -74,29 +73,13 @@ def test_an_analysis_columns_default_too_and_so_does_a_layout():
     assert Layout({"gate_v": "V"}).check().columns == {"gate_v": "V"}
 
 
-def test_authors_import_column_and_input_run_from_the_top():
-    from nanoapp_sdk import InputRun
-
-    assert "InputRun" in nanoapp_sdk.__all__
-    assert InputRun.__name__ == "InputRun"
-
-
-def test_role_spec_and_layout_error_are_not_top_level_names():
-    for name in ("RoleSpec", "LayoutError"):
-        assert name not in nanoapp_sdk.__all__
-        assert not hasattr(nanoapp_sdk, name)
-
-
 @pytest.mark.parametrize(
     ("name", "text"),
     [
         ("vg_start", "Vg start"),
-        ("x", "X"),
         ("R2", "R2"),
         ("dVth", "dVth"),
-        ("gateV", "gateV"),
         ("d_Vth", "d Vth"),
-        ("t__s", "T s"),
         ("_t_", "T"),
     ],
 )

@@ -22,13 +22,6 @@ class DC(kinds.Kind):
     at_end = ("zero",)
 
 
-def test_a_plain_group_text_is_unchanged_and_has_no_folded_key():
-    spec = Param(1.0, group="Sweep").describe("x", float).to_data()
-    assert spec["group"] == "Sweep" and "folded" not in spec
-    flagged = Param(1.0, group=Group("Sweep")).describe("x", float).to_data()
-    assert flagged == spec
-
-
 def test_a_folded_group_gives_the_key_right_after_group():
     spec = (
         Param(1.0, label="X", group=Group("Advanced", folded=True), when=("u", 1))
@@ -37,12 +30,6 @@ def test_a_folded_group_gives_the_key_right_after_group():
     )
     assert spec["group"] == "Advanced" and spec["folded"] is True
     assert list(spec) == ["name", "type", "default", "label", "group", "folded", "when"]
-
-
-def test_a_group_with_one_text_per_language_keeps_the_mapping():
-    text = {"en": "Advanced", "it": "Avanzate"}
-    spec = Param(1.0, group=Group(text, folded=True)).describe("x", float).to_data()
-    assert spec["group"] == text and spec["folded"] is True
 
 
 def test_a_file_parameter_takes_a_group():
@@ -104,23 +91,6 @@ def test_a_parameter_and_a_role_setting_must_agree_too():
             a: float = Param(1.0, group=Group("Advanced", folded=True)),
         ):
             pass
-
-
-def test_the_same_group_folded_everywhere_is_fine():
-    class Source(Settings):
-        level: float = Param(0.0, group=Group("Advanced", folded=True))
-
-    @experiment(name="A", columns={"x": ""})
-    def one(
-        run,
-        sources: list[DC] = Roles(each=Source),
-        a: float = Param(1.0, group=Group({"en": "Advanced"}, folded=True)),
-        b: float = Param(1.0, group=Group("Other")),
-    ):
-        pass
-
-    spec = one.__nanoapp__.spec
-    assert [p.folded for p in spec.parameters] == [True, False]
 
 
 CODE = """

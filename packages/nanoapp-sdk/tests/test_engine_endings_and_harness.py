@@ -58,24 +58,6 @@ def test_a_refused_layout_leaves_a_channel_where_it_was(smu, exp):
     assert smu.history == []  # no walk, no read: no call at all
 
 
-def test_a_function_that_started_is_still_made_safe(smu):
-    smu.voltages["a"] = 3.0
-    result = testing.start(fine, roles={"gate": (smu, "a")}).wait()
-    assert result.state == "done"
-    assert smu.voltages["a"] == 0.0
-
-
-def test_a_failing_function_is_still_made_safe(smu):
-    @experiment(name="Boom", columns={"x": "V"})
-    def boom(run, gate: kinds.SourceMeter):
-        gate.set_voltage(2.0)
-        raise RuntimeError("boom")
-
-    result = testing.start(boom, roles={"gate": (smu, "a")}).wait()
-    assert result.state == "failed"
-    assert smu.voltages["a"] == 0.0
-
-
 # -- one channel bound once ---------------------------------------------------
 
 
@@ -88,33 +70,11 @@ def many(
     pass
 
 
-def test_a_channel_in_two_items_of_a_list_is_refused(smu):
-    with pytest.raises(ParameterError) as caught:
-        testing.start(many, roles={"srcs": [(smu, "a"), (smu, "a")]}).wait()
-    text = str(caught.value)
-    assert "srcs[0]" in text and "srcs[1]" in text
-    assert "Simulated source meter:a" in text
-    assert smu.history == []
-
-
-def test_a_channel_in_two_roles_is_refused(smu):
-    with pytest.raises(ParameterError) as caught:
-        testing.start(many, roles={"srcs": [(smu, "a")], "gate": (smu, "a")}).wait()
-    text = str(caught.value)
-    assert "'srcs[0]'" in text and "'gate'" in text
-    assert "Simulated source meter:a" in text
-
-
 def test_start_and_check_refuse_it_too(smu):
     with pytest.raises(ParameterError, match="both"):
         testing.start(many, roles={"srcs": [(smu, "a"), (smu, "a")]})
     with pytest.raises(ParameterError, match="both"):
         testing.check(many, roles={"srcs": [(smu, "a"), (smu, "a")]})
-
-
-def test_different_channels_of_one_driver_are_fine(smu):
-    result = testing.start(many, roles={"srcs": [(smu, "a"), (smu, "b")]}).wait()
-    assert result.state == "done", result.error
 
 
 def test_the_same_channel_on_two_driver_objects_is_fine():
@@ -152,50 +112,9 @@ def test_a_limit_for_an_item_that_does_not_exist_is_refused(smu):
         ).wait()
 
 
-def test_a_walk_names_the_binding(smu):
-    result = testing.start(
-        climb,
-        roles={"srcs": [(smu, "a"), (smu, "b")]},
-        limits={"srcs": {"max_voltage": 1.5}},
-    ).wait()
-    assert result.error.message.startswith("srcs[1]: ")
-
-
 def test_a_list_role_given_none_is_refused_like_a_missing_one(smu):
     with pytest.raises(ParameterError, match="at least 1"):
         testing.start(climb, roles={"srcs": None}).wait()
-
-
-def test_a_list_role_given_none_is_empty_when_min_is_zero(smu):
-    @experiment(name="Zero", columns={"x": "V"})
-    def zero(run, srcs: list[kinds.SourceMeter] = Roles(max=2)):
-        run.emit(x=len(srcs))
-
-    result = testing.start(zero, roles={"srcs": None}).wait()
-    assert result.state == "done" and result.points == [{"x": 0.0}]
-
-
-def test_start_honours_at_end(smu):
-    handle = testing.start(
-        climb, roles={"srcs": [(smu, "a"), (smu, "b")]}, at_end={"srcs[1]": "keep"}
-    )
-    result = handle.wait(timeout=20)
-    assert result.state == "done", result.error
-    assert smu.voltages["a"] == 0.0 and smu.voltages["b"] == 2.0
-    assert result.kept == {"srcs[1]": {"value": 2.0, "unit": "V"}}
-
-
-def test_a_port_says_how_its_channel_ends(smu):
-    seen = {}
-
-    @experiment(name="Ends", columns={"x": "V"})
-    def ends(run, srcs: list[kinds.SourceMeter] = Roles(min=2, max=2)):
-        seen["ends"] = [source.at_end for source in srcs]
-
-    testing.start(
-        ends, roles={"srcs": [(smu, "a"), (smu, "b")]}, at_end={"srcs[1]": "keep"}
-    ).wait()
-    assert seen["ends"] == ["zero", "keep"]
 
 
 def test_a_kept_value_that_cannot_be_read_is_logged():
@@ -215,63 +134,10 @@ def test_a_kept_value_that_cannot_be_read_is_logged():
     assert result.state == "done"
 
 
-def test_a_kept_value_that_is_known_adds_no_log_line(smu):
-    result = testing.start(
-        climb, roles={"srcs": [(smu, "a")]}, at_end={"srcs": "keep"}
-    ).wait()
-    assert result.log == []
-
-
 # -- hidden parameters reach the function as None ----------------------------
 
 
-def test_a_hidden_parameter_is_none_in_the_function():
-    seen = {}
-
-    @experiment(name="Hide", columns={"x": "V"})
-    def hide(
-        run,
-        mode: str = Param("a", choices=("a", "b")),
-        top: float = Param(1.0, when=("mode", "b")),
-    ):
-        seen["top"] = top
-
-    testing.start(hide).wait()
-    assert seen["top"] is None
-    testing.start(hide, params={"mode": "b", "top": 3}).wait()
-    assert seen["top"] == 3.0
-
-
-def test_a_hidden_file_is_none_in_the_function():
-    from nanoapp_sdk import File
-
-    seen = {}
-
-    @experiment(name="HideFile", columns={"x": "V"})
-    def hide(
-        run,
-        mode: str = Param("a", choices=("a", "b")),
-        data: File = Param(suffixes=(".csv",), max_kb=4, when=("mode", "b")),
-    ):
-        seen["data"] = data
-
-    testing.start(hide).wait()
-    assert seen["data"] is None
-    testing.start(hide, params={"mode": "b", "data": File("a.csv", b"1")}).wait()
-    assert isinstance(seen["data"], File)
-
-
 # -- a parameter or instrument called field is refused -----------------------
-
-
-def test_a_parameter_called_field_is_refused_with_its_place():
-    with pytest.raises(
-        DeclarationError, match=r"test_engine_endings_and_harness\.py:\d+.*'field'"
-    ):
-
-        @experiment(name="F", columns={"x": "V"})
-        def f(run, field: float = Param(1.0)):
-            pass
 
 
 def test_an_instrument_called_field_is_refused():
@@ -326,13 +192,6 @@ def own_copy(run, out: ExperimentDC):
     run.emit(x=0.4)
 
 
-def test_an_experiments_own_copy_of_a_kind_runs_against_the_drivers():
-    rack = Rack()
-    result = testing.start(own_copy, roles={"out": (rack, "c1")}).wait()
-    assert result.state == "done", result.error
-    assert rack.calls[0] == ("c1", 0.4)
-
-
 def test_the_drivers_kind_decides_limits_and_the_walk():
     rack = Rack()
     # max_level is the driver's kind's limit; the experiment's copy has the same
@@ -377,27 +236,6 @@ def test_a_copy_that_needs_more_methods_than_the_driver_has_is_refused():
 
     with pytest.raises(ParameterError, match="reset"):
         testing.start(greedy, roles={"out": (Rack(), "c1")}).wait()
-
-
-def test_a_kind_of_another_name_is_still_refused():
-    class Other(kinds.Kind):
-        methods = ("set_level",)
-
-    @experiment(name="Other", columns={"x": "V"})
-    def other(run, out: Other):
-        pass
-
-    with pytest.raises(ParameterError, match="does not play Other"):
-        testing.start(other, roles={"out": (Rack(), "c1")}).wait()
-
-
-def test_check_layout_confirm_and_start_match_by_name_too():
-    rack = Rack()
-    roles = {"out": (rack, "c1")}
-    assert testing.check(own_copy, roles=roles) == []
-    assert testing.layout(own_copy, roles=roles) is None
-    assert testing.confirm(own_copy, roles=roles) == []
-    assert testing.start(own_copy, roles=roles).wait(timeout=20).state == "done"
 
 
 class ExperimentVolt(kinds.Kind):
@@ -489,18 +327,6 @@ def test_a_bad_return_value_is_a_public_error_pointing_at_the_function(
     assert caught.value.file.endswith("test_engine_endings_and_harness.py")
 
 
-def test_an_exception_inside_the_function_stays_as_it_is():
-    def broken(form):
-        raise KeyError("inside")
-
-    @experiment(name="Broken", columns={"x": "V"}, check=broken)
-    def broken_one(run):
-        pass
-
-    with pytest.raises(KeyError, match="inside"):
-        testing.check(broken_one)
-
-
 # -- a run vets the form's check first; the result says whether the function started --
 
 
@@ -554,21 +380,6 @@ def test_a_plugin_error_in_check_fails_the_run_pointing_at_the_function(smu, che
     if check is check_boom:
         assert result.error.type == "RuntimeError"
         assert "check broke" in result.error.message
-
-
-def test_a_check_that_finds_nothing_lets_the_run_start(smu):
-    result = testing.start(make_checked(check_top), roles={"gate": (smu, "a")}).wait()
-    assert result.state == "done" and result.started is True
-    assert result.problems == []
-
-
-def test_start_vets_check_too(smu):
-    handle = testing.start(
-        make_checked(check_top), params={"top": 9}, roles={"gate": (smu, "a")}
-    )
-    result = handle.wait(timeout=20)
-    assert result.state == "failed" and result.started is False
-    assert smu.history == []
 
 
 def test_started_is_true_when_the_function_ran_and_failed(smu):

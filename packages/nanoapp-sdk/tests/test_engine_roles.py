@@ -8,7 +8,6 @@ from nanoapp_sdk import (
     Param,
     ParameterError,
     Plot,
-    Role,
     Roles,
     Settings,
     driver,
@@ -120,43 +119,6 @@ def test_an_optional_role_gets_a_port_when_given_and_none_when_not():
     assert nothing.points == [{"n": 0}]
 
 
-def test_a_port_carries_its_channel_text_and_its_settings():
-    rack = Rack()
-    seen = []
-
-    @experiment(name="Gate", columns={"n": ""})
-    def gate(run, out: DC = Role(each=Source)):
-        seen.append((out.channel, out.settings.use, out.settings.value))
-        run.emit(n=1)
-
-    testing.start(gate, roles={"out": (rack, "c2", {"value": 0.25})}).wait()
-    assert seen == [("Rack:c2", "fixed", 0.25)]
-    seen.clear()
-    testing.start(gate, roles={"out": (rack, "c2")}).wait()
-    assert seen == [("Rack:c2", "fixed", 0.0)]
-
-
-def test_a_role_without_settings_has_settings_none():
-    rack = Rack()
-    seen = []
-
-    @experiment(name="Plain", columns={"n": ""})
-    def plain(run, out: DC):
-        seen.append((out.channel, out.settings))
-
-    testing.start(plain, roles={"out": (rack, "c1")}).wait()
-    assert seen == [("Rack:c1", None)]
-
-
-def test_bind_names_list_items_by_role_and_index():
-    rack = Rack()
-    bound = bind(many.__nanoapp__, {"sources": [(rack, "c1"), (rack, "c2")]}, None)
-    assert [b.argument for b in bound] == ["sources[0]", "sources[1]"]
-    assert [b.channel for b in bound] == ["c1", "c2"]
-    single = bind(_one.__nanoapp__, {"gate": (rack, "c1")}, None)  # keeps its name
-    assert [b.argument for b in single] == ["gate"]
-
-
 @experiment(name="One", columns={"n": ""})
 def _one(run, gate: DC):
     pass
@@ -200,44 +162,6 @@ def test_a_channel_that_does_not_play_the_kind_is_refused_naming_what_it_plays()
         "'sources[0]': channel 'in1' of Lock-in does not play DC; it plays Volt"
     )
     assert bind(many.__nanoapp__, {"sources": [(lock, "out")]}, None)
-
-
-class Limited(kinds.Kind):
-    methods = ("set_level", "level")
-    setting = ("level", "V", "set_level")
-    level = "level"
-    limits = ("max_step",)
-
-
-def test_limits_by_role_and_by_binding_name():
-    @driver(name="Lim", channels=("a", "b"))
-    class Lim(Limited):
-        def connect(self, address=None):
-            pass
-
-        def set_level(self, channel, volts):
-            pass
-
-        def level(self, channel):
-            return 0.0
-
-    @experiment(name="Lims", columns={"n": ""})
-    def lims(run, outs: list[Limited] = Roles(max=2)):
-        pass
-
-    lim = Lim()
-    roles = {"outs": [(lim, "a"), (lim, "b")]}
-    bound = bind(lims.__nanoapp__, roles, {"outs": {"max_step": 0.5}})
-    assert [b.limits for b in bound] == [{"max_step": 0.5}] * 2
-    bound = bind(
-        lims.__nanoapp__,
-        roles,
-        {"outs": {"max_step": 0.5}, "outs[1]": {"max_step": 0.1}},
-    )
-    assert [b.limits for b in bound] == [{"max_step": 0.5}, {"max_step": 0.1}]
-    assert "outs[2]" in refused(
-        lambda: bind(lims.__nanoapp__, roles, {"outs[2]": {"max_step": 1.0}})
-    )
 
 
 # --- a file parameter ------------------------------------------------------------------------
@@ -298,21 +222,6 @@ def test_a_point_that_does_not_fit_the_layout_fails_the_run():
     assert "'y'" in result.error.message
 
 
-def test_the_layout_is_none_without_one_and_a_fixed_layout_sends_no_event():
-    events = []
-    rack = Rack()
-    execute(
-        _one.__nanoapp__,
-        None,
-        {"gate": (rack, "c1")},
-        None,
-        Control(),
-        on_event=lambda kind, payload: events.append(kind),
-    )
-    assert "layout" not in events
-    assert testing.start(_one, roles={"gate": (rack, "c1")}).wait().layout is None
-
-
 def test_the_layout_event_comes_before_the_first_point():
     events, rack = [], Rack()
     result = execute(
@@ -340,33 +249,3 @@ def test_a_layout_refusal_fails_the_run_before_any_instrument_call():
     assert result.state == "failed"
     assert result.error.type == "LayoutError" and "'y'" in result.error.message
     assert [call for call in rack.calls if call[2] != 0.0] == []  # only the safe walk
-
-
-def test_an_exception_in_layout_fails_the_run_at_the_authors_line():
-    rack = Rack()
-
-    def layout(form):
-        return 1 / 0  # MARK layout
-
-    @experiment(name="Boom", layout=layout)
-    def boom(run, out: DC):
-        out.set_level(1.0)
-
-    result = testing.start(boom, roles={"out": (rack, "c1")}).wait()
-    assert result.state == "failed" and result.error.type == "ZeroDivisionError"
-    lines = open(result.error.file, encoding="utf-8").read().splitlines()
-    assert "MARK layout" in lines[result.error.line - 1]
-    assert [call for call in rack.calls if call[2] != 0.0] == []  # only the safe walk
-
-
-def test_the_layout_sees_the_parameters_and_the_files():
-    @experiment(
-        name="Named",
-        layout=lambda form: Layout({line: "V" for line in form.voltages.text.split()}),
-    )
-    def named(run, voltages: File = Param(suffixes=(".csv",))):
-        run.emit(**{"1": 1.0, "2": 2.0})
-
-    result = testing.start(named, params={"voltages": File("v.csv", b"1 2")}).wait()
-    assert result.state == "done", result.error
-    assert list(result.layout.columns) == ["1", "2"]

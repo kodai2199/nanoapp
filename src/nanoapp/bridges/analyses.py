@@ -203,7 +203,6 @@ class Analyses(Bridge):
     or the system's.
     """
 
-    tells_problems = True
     running = state(bool, False)
     finished = Signal(
         str, str, "QVariantMap"

@@ -213,7 +213,6 @@ class Experiments(Bridge):
     prepareFailed = Signal(
         str, "QVariantMap"
     )  # plugin, problem: a build of its environment failed
-    tells_problems = True  # its refusals go as `refusedProblem`
 
     def __init__(
         self,

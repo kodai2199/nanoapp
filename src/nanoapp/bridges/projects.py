@@ -59,7 +59,6 @@ class Projects(Bridge):
     selects with `Shell.lastProject` and `Shell.startState`.
     """
 
-    tells_problems = True
     projects = state("QVariantList", [])
     renamed = Signal(str, str)  # old path, new path
     done = Signal(str, str)  # action ("rename"), detail ("old\tnew")

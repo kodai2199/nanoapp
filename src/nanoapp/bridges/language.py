@@ -50,8 +50,6 @@ def _scan(i18n_dir: Path) -> list[dict[str, str]]:
 class Language(Bridge):
     """The interface language. ``engine`` is set by the app and may stay None."""
 
-    tells_problems = True
-
     language = state(str, "en")
     languages = state("QVariantList", [])
     # English and one other language, the side bar's switch (the language in use if not English,

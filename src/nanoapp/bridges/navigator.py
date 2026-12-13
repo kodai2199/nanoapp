@@ -34,8 +34,6 @@ SHEETS = (
 class Navigator(Bridge):
     """`screen`: select, start, overview, bench, runs, experiments or experiment (a page open)."""
 
-    tells_problems = True
-
     opening = Signal(str, "QVariantMap")
 
     screen = state(str, "start")

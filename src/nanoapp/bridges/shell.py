@@ -28,8 +28,6 @@ GUIDE_PAGES = ("start", "bench", "experiments", "run", "runs", "settings")
 class Shell(Bridge):
     """Who is working and where. The other bridges follow its signals."""
 
-    tells_problems = True
-
     userChanged = Signal()
     userNameChanged = Signal()
     projectChanged = Signal()

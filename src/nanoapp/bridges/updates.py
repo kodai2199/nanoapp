@@ -114,8 +114,6 @@ class Updates(Bridge):
     prepared script. `cancelUpdate()` forgets the prepared script.
     """
 
-    tells_problems = True
-
     available = state("QVariantMap", {})
     checking = state(bool, False)
     busy = state(bool, False)

@@ -109,9 +109,6 @@ def test_no_slot_raises_and_none_fails_more_than_once(
     all_bridges = [b for b in vars(bridges).values() if hasattr(b, "metaObject")]
     seen: list[tuple[str, Any]] = []
     for bridge in all_bridges:
-        bridge.refused.connect(
-            lambda _action, code, detail: seen.append((code, detail))
-        )
         bridge.refusedProblem.connect(
             lambda _action, problem: seen.append((problem["code"], problem["facts"]))
         )

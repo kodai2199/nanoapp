@@ -136,8 +136,6 @@ def level(query: str, entry: Entry) -> int | None:
 class Finder(Bridge):
     """Search for the user, project or command to go to; the QML runs the commands."""
 
-    tells_problems = True
-
     def __init__(
         self,
         context: AppContext,

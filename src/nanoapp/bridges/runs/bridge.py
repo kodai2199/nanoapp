@@ -79,7 +79,6 @@ class Runs(Bridge):
     filterChanged = Signal()
     scopeChanged = Signal()
     done = Signal(str, str)  # action, detail
-    tells_problems = True
     # experiment, parameters, sample, and the record's picks: role -> [{channel, settings,
     # atEnd}] ({} for a record without any)
     parametersWanted = Signal(str, "QVariantMap", str, "QVariantMap")

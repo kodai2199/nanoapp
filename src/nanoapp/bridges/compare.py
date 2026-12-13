@@ -156,8 +156,6 @@ class Compare(Bridge):
     ``refusedProblem(action, said)``; ``done("compare", "")`` says the runs were read.
     """
 
-    tells_problems = True
-
     plotsChanged = Signal()
     runsChanged = Signal()
     loading = state(bool, False)

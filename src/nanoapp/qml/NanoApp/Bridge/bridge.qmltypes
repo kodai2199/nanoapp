@@ -7,12 +7,6 @@ Module {
         accessSemantics: "reference"
         prototype: "QObject"
         Signal {
-            name: "refused"
-            Parameter { name: "arg1"; type: "QString" }
-            Parameter { name: "arg2"; type: "QString" }
-            Parameter { name: "arg3"; type: "QString" }
-        }
-        Signal {
             name: "refusedProblem"
             Parameter { name: "arg1"; type: "QString" }
             Parameter { name: "arg2"; type: "QVariantMap" }

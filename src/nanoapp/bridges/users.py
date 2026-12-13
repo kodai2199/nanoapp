@@ -58,7 +58,6 @@ class Users(Bridge):
     """One dict per user: ``folder``, ``name``, ``initials``, ``runs``, ``lastRun``,
     ``language``, ``last``."""
 
-    tells_problems = True
     users = state("QVariantList", [])
 
     def __init__(

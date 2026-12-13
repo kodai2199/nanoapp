@@ -65,8 +65,6 @@ def folder_problem(folder: Path) -> tuple[str, str]:
 class Settings(Bridge):
     """The data folder: where it is, moving it, opening it."""
 
-    tells_problems = True
-
     dataFolderChanged = Signal()
     problemChanged = Signal()
     showSimulatedChanged = Signal()

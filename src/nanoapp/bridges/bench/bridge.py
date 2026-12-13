@@ -56,8 +56,6 @@ class Bench(Bridge):
     change, as `refusedProblem("leave", problem)`.
     """
 
-    tells_problems = True  # its refusals go as `refusedProblem`
-
     # An action the core did; `refused` is one it did not. The screen drops a refusal's banner on it.
     done = Signal(str)
     left = Signal()

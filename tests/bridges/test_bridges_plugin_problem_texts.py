@@ -13,7 +13,7 @@ from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.plugins import environment_problem
 from nanoapp_core.search import Searched
 
-from nanoapp.bridges.base import environment_refusal
+from nanoapp.bridges.base import said
 
 from tests.harness.bench import BenchScreen, Make, open_add, ready
 from tests.bridges_support import until
@@ -54,14 +54,12 @@ def test_an_environment_problem_carries_its_cause_and_uvs_words() -> None:
     assert dict(slow.facts)["detail"] == "downloading"
 
 
-def test_the_tools_lines_reach_the_app_apart_and_stripped() -> None:
-    """uv's lines are not glued with spaces by the bridge: the screen joins them in its one line."""
+def test_the_tools_lines_are_said_stripped_and_joined_in_one_line() -> None:
     error = EnvironmentProblem(
         "p", "build-failed", "English.", "  × No solution:\n  ╰─▶ Because x\n\n"
     )
-    assert environment_refusal(error) == (
-        "build-failed",
-        "× No solution:\n╰─▶ Because x",
+    assert said(environment_problem(error))["words"]["en"].endswith(
+        "uv says: “× No solution: / ╰─▶ Because x”"
     )
 
 

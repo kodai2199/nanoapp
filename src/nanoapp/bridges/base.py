@@ -1,7 +1,7 @@
-"""The bridge kit: state properties, guarded actions, background launches, one `refused` signal.
+"""The bridge kit: state properties, guarded actions, background launches, one refusal signal.
 
-A bridge says it did not do something with ``refused(action, code, detail)``: a code and a
-detail, never a sentence. ``state`` makes a property that notifies by itself, ``action``
+A bridge says it did not do something with ``refusedProblem(action, problem)``: the problem as the
+catalog says it, never a sentence built in the bridge. ``state`` makes a property that notifies by itself, ``action``
 guards a slot and ``launch`` runs work off the GUI thread, the latest launch of a key winning.
 """
 
@@ -59,16 +59,6 @@ def coded(text: object, key: str = "problem") -> dict[str, Any]:
         f"{key}Code": getattr(text, "code", "") or "",
         f"{key}Facts": dict(facts) if isinstance(facts, dict) else {},
     }
-
-
-def environment_refusal(error: BaseException) -> tuple[str, str]:
-    """The `(code, detail)` a failed environment build is told as: the cause (`build-timeout`
-    when the build ran out of time) and what the tool said, nothing of the core's English. The
-    tool's lines stay apart (stripped, one per line); the screen joins them in its one line."""
-    timed_out = getattr(error, "timeout", None) is not None
-    code = "build-timeout" if timed_out else str(getattr(error, "cause", ""))
-    lines = str(getattr(error, "detail", "")).splitlines()
-    return code, "\n".join(line.strip() for line in lines if line.strip())
 
 
 def reason(error: OSError) -> str:
@@ -165,34 +155,6 @@ def problem_of(error: BaseException, args: tuple = (), action: str = "") -> Prob
     return Problem("internal", {"detail": one_line(error)})
 
 
-def refusal(
-    error: BaseException, args: tuple = (), action: str = ""
-) -> tuple[str, str]:
-    """The ``(code, detail)`` an exception is told as; the one place it is decided.
-
-    A ``Refused`` with a code keeps it; a damaged settings, a refusal of the system
-    (``not-writable``), another OSError (``os-error``) and a ``ValueError`` (``invalid``, the
-    first text argument as detail) have theirs; any other exception that carries a text ``code``
-    and a ``detail`` (a core's ``SourceError``, ``UpdateError``) keeps them; anything else is
-    ``internal`` and logged.
-    """
-    if isinstance(error, (Refused, ProblemError)) and error.problem is not None:
-        detail = error.problem.facts.get("detail", "")
-        return error.problem.code, detail if isinstance(detail, str) else one_line(
-            detail
-        )
-    if isinstance(error, OSError):
-        code = "not-writable" if isinstance(error, PermissionError) else "os-error"
-        return code, reason(error)
-    code = getattr(error, "code", None)
-    if isinstance(code, str) and code and not isinstance(error, ValueError):
-        return code, one_line(getattr(error, "detail", ""))
-    if isinstance(error, ValueError):
-        return "invalid", args[0] if args and isinstance(args[0], str) else ""
-    log.error("Bridge %s failed: %s", action, error, exc_info=error)
-    return "internal", one_line(error)
-
-
 def refuse(code: str, **facts: Any) -> NoReturn:
     """Say, from inside an action, that it did not work: `refusedProblem(action, said)` (the
     catalog says `code` with the named `facts`)."""
@@ -202,7 +164,7 @@ def refuse(code: str, **facts: Any) -> NoReturn:
 def action(
     name: str, *types: Any, result: Any = None, nothing: Any = None
 ) -> Callable[[Callable], Callable]:
-    """A slot for QML whose exception becomes ``refused(name, code, detail)``.
+    """A slot for QML whose exception becomes ``refusedProblem(name, problem)``.
 
     ``types`` and ``result`` are the slot's signature; ``nothing`` is what a refused call
     returns. The one guard of the bridges: no exception leaves an action.
@@ -214,10 +176,7 @@ def action(
             try:
                 return method(self, *args)
             except Exception as error:
-                if self.tells_problems:
-                    self.refusedProblem.emit(name, said(problem_of(error, args, name)))
-                else:
-                    self.refused.emit(name, *refusal(error, args, name))
+                self.refusedProblem.emit(name, said(problem_of(error, args, name)))
             return nothing
 
         slot = Slot(*types, result=result) if result is not None else Slot(*types)
@@ -297,14 +256,11 @@ def _run_launch(relay: weakref.ref, job: _Launch) -> None:
 class Bridge(QObject, metaclass=_Kit):
     """A QObject the QML talks to.
 
-    ``refused(action, code, detail)`` is how an action says it did not work.
+    ``refusedProblem(action, problem)`` is how an action says it did not work: the problem said
+    from the catalog (`said`).
     """
 
-    refused = Signal(str, str, str)
-    # The same, said as a problem (`said`), from a bridge that has moved to the catalog: while
-    # some have not, `tells_problems` says which signal its guarded actions use.
     refusedProblem = Signal(str, "QVariantMap")
-    tells_problems = False
     _landed = Signal(object)
 
     def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
@@ -348,7 +304,7 @@ class Bridge(QObject, metaclass=_Kit):
         """Run ``work`` off the GUI thread; then ``done(outcome)`` or ``failed(error)`` on it.
 
         The latest launch of a ``key`` wins: an older one's result is dropped. Without
-        ``failed`` an error is told as ``refused(key, code, detail)``.
+        ``failed`` an error is told as ``refusedProblem(key, problem)``.
         """
         stamp = self._stamps[key] = self._stamps.get(key, 0) + 1
         job = _Launch(key, stamp, work)
@@ -407,7 +363,4 @@ class Bridge(QObject, metaclass=_Kit):
         except (
             Exception
         ) as error:  # a slot's exception is only printed: tell the window
-            if self.tells_problems:
-                self.refusedProblem.emit(job.key, said(problem_of(error, (), job.key)))
-            else:
-                self.refused.emit(job.key, *refusal(error, (), job.key))
+            self.refusedProblem.emit(job.key, said(problem_of(error, (), job.key)))

@@ -187,7 +187,6 @@ class Queue(Bridge):
     `done(action, detail)`.
     """
 
-    tells_problems = True  # its refusals go as `refusedProblem`
     seriesTargetsChanged = Signal()
     done = Signal(str, "QVariant")  # action, detail
 

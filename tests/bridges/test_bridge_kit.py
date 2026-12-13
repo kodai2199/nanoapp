@@ -99,11 +99,16 @@ def test_state_is_a_qml_property_that_qml_reads_and_cannot_write(
 
 def test_an_action_that_raises_is_refused_and_returns_nothing(probe: Probe) -> None:
     told: list[tuple] = []
-    probe.refused.connect(lambda *args: told.append(args))
+    probe.refusedProblem.connect(
+        lambda action, problem: told.append((action, problem["code"], problem["facts"]))
+    )
     assert probe.pick("ab") == "AB"
     assert probe.pick("") == "none"
     probe.boom()
-    assert told == [("pick", "invalid", ""), ("boom", "os-error", "disk gone")]
+    assert told == [
+        ("pick", "invalid-value", {"value": ""}),
+        ("boom", "os-error", {"reason": "disk gone"}),
+    ]
 
 
 def test_an_error_with_a_code_and_a_detail_keeps_them(probe: Probe) -> None:
@@ -112,7 +117,9 @@ def test_an_error_with_a_code_and_a_detail_keeps_them(probe: Probe) -> None:
         detail = "not\nthere"
 
     told: list[tuple] = []
-    probe.refused.connect(lambda *args: told.append(args))
+    probe.refusedProblem.connect(
+        lambda action, problem: told.append((action, problem["code"], problem["facts"]))
+    )
     probe.launch(
         "k",
         lambda: 1 / 0,
@@ -120,7 +127,7 @@ def test_an_error_with_a_code_and_a_detail_keeps_them(probe: Probe) -> None:
         failed=lambda _: (_ for _ in ()).throw(Coded()),
     )
     wait_for(lambda: bool(told))
-    assert told == [("k", "no-manifest", "not there")]
+    assert told == [("k", "no-manifest", {"detail": "not there"})]
 
 
 def test_launch_runs_off_the_gui_thread_and_lands_on_it(probe: Probe) -> None:
@@ -168,20 +175,24 @@ def test_dropped_launches_land_nowhere(probe: Probe) -> None:
 
 def test_a_launch_that_raises_is_refused_under_its_key(probe: Probe) -> None:
     told: list[tuple] = []
-    probe.refused.connect(lambda *args: told.append(args))
+    probe.refusedProblem.connect(
+        lambda action, problem: told.append((action, problem["code"], problem["facts"]))
+    )
 
     def work() -> None:
         raise PermissionError(13, "no way")
 
     probe.launch("save", work, done=lambda _: None)
     wait_for(lambda: bool(told))
-    assert told == [("save", "not-writable", "no way")]
+    assert told == [("save", "not-writable", {"reason": "no way"})]
 
 
 def test_a_launch_that_raises_goes_to_its_own_failed(probe: Probe) -> None:
     errors: list[BaseException] = []
     told: list[tuple] = []
-    probe.refused.connect(lambda *args: told.append(args))
+    probe.refusedProblem.connect(
+        lambda action, problem: told.append((action, problem["code"], problem["facts"]))
+    )
 
     def work() -> None:
         raise RuntimeError("bad")
@@ -193,14 +204,16 @@ def test_a_launch_that_raises_goes_to_its_own_failed(probe: Probe) -> None:
 
 def test_a_done_that_raises_is_refused_not_lost(probe: Probe) -> None:
     told: list[tuple] = []
-    probe.refused.connect(lambda *args: told.append(args))
+    probe.refusedProblem.connect(
+        lambda action, problem: told.append((action, problem["code"], problem["facts"]))
+    )
 
     def done(_: Any) -> None:
         raise RuntimeError("in  done")
 
     probe.launch("k", lambda: 1, done=done)
     wait_for(lambda: bool(told))
-    assert told == [("k", "internal", "in done")]
+    assert told == [("k", "internal", {"detail": "in done"})]
 
 
 def test_assign_notifies_after_every_value_is_in_place(probe: Probe) -> None:

@@ -104,8 +104,6 @@ class Doctor(Bridge):
     `zip-install`, `checks-running`; failed `os-error`; made: `done("makeShortcuts", count)`).
     """
 
-    tells_problems = True
-
     checks = state("QVariantList", [])
     busy = state(bool, False)
     message = state("QVariantMap", {})

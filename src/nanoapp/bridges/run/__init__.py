@@ -89,7 +89,6 @@ class Run(Bridge):
     """
 
     done = Signal(str, str)  # action, detail
-    tells_problems = True  # its refusals go as `refusedProblem`
     ended = Signal(str)  # state
 
     experiment = state("QVariantMap", {})

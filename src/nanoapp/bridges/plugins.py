@@ -106,7 +106,6 @@ class Plugins(Bridge):
     refused with `in-use` while a run or a queued entry uses it, and with `busy` while a job runs.
     """
 
-    tells_problems = True
     items = state("QVariantList", [])
     busy = state(bool, False)
     message = state("QVariantMap", {})

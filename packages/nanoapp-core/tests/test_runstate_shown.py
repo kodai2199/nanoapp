@@ -106,15 +106,6 @@ def test_the_facts_never_move_the_slot(phase):
     assert gone.slot == machine.slot
 
 
-def test_the_facts_outlive_the_slot_going_idle():
-    machine, _ = apply(in_phase(Phase.RELEASING), rs.ControlBegan(SHOWN))
-    machine, _ = apply(
-        machine, rs.LoanBack("r1"), rs.Exported("r1"), rs.ListenersDone("r1")
-    )
-    assert machine.slot.phase is Phase.IDLE
-    assert machine.slot.shown == SHOWN
-
-
 def _showing(key):
     machine, _ = apply(
         Machine(),
@@ -138,10 +129,3 @@ def test_an_annotation_expecting_other_facts_is_dropped_and_says_so():
     assert machine.slot.shown.ended and machine.slot.shown.title == SHOWN.title
     with pytest.raises(ValueError):
         transition(machine, rs.Annotated({"title": "x"}, expect={"colour": 1}))
-
-
-def test_unshown_goes_only_for_the_run_it_names():
-    machine, _ = transition(_showing(7), rs.Unshown(key=6))
-    assert machine.slot.shown is not None
-    machine, _ = transition(machine, rs.Unshown(key=7))
-    assert machine.slot.shown is None

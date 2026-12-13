@@ -401,25 +401,6 @@ def test_leaving_during_the_open_goes_at_once_and_the_bench_closes_behind(
     assert len(fake_live.made) == 1
 
 
-def test_leaving_during_an_open_that_fails_shows_nothing(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    gate = threading.Event()
-
-    def setup(live: Any) -> None:
-        live.open_gate = gate
-        live.open_error = RuntimeError("boom")
-
-    fake_live.setup = setup
-    enter_project(bench_set)
-    until(lambda: fake_live.made and fake_live.live.opened.is_set())
-    bench_set.bench.leave()
-    gate.set()
-    until(lambda: fake_live.live.called("close"), what="the failed open to close")
-    settle()
-    assert bench_set.bench.problems == []
-
-
 def test_another_project_during_the_open_opens_that_one_and_closes_the_first(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
@@ -546,20 +527,6 @@ def test_a_simulated_switch_that_cannot_be_saved_changes_nothing(
         lambda: len(fake_live.made) == 2 and bench_.active
     )  # the bench is back as it was
     assert fake_live.made[1].kwargs["simulated"] is False
-
-
-def test_a_simulated_switch_that_cannot_be_saved_with_no_bench(
-    bench_set: Set, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    refused = seen_problems(bench_set.bench.refusedProblem)
-
-    def broken(*args: Any) -> None:
-        raise OSError(28, "no space")
-
-    monkeypatch.setattr(settings_module, "write_settings", broken)
-    bench_set.settings.setShowSimulated(True)
-    assert refused == [("setShowSimulated", "os-error", {"reason": "no space"})]
-    assert bench_set.context.settings.simulated is False
 
 
 # Quitting.

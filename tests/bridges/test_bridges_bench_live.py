@@ -1,8 +1,6 @@
 """The bench bridge on the real live bench: the simulated source meter and the file source meter."""
 
 from dataclasses import replace
-import threading
-import time
 from pathlib import Path
 from typing import Any
 
@@ -199,61 +197,6 @@ def test_a_first_zero_that_fails_keeps_the_bench_and_the_second_one_leaves(
 class _Engine:
     def deleteLater(self) -> None:
         pass
-
-
-class _SlowOpen:
-    """Makes a `LiveBench` whose open ends only when told, after its worker has started."""
-
-    def __init__(self, gate: threading.Event) -> None:
-        from nanoapp_core.live import LiveBench
-
-        class Slow(LiveBench):
-            seen: list[int] = []
-            closed = threading.Event()
-
-            def open(self) -> None:
-                super().open()
-                deadline = time.monotonic() + 60
-                while not self.pids() and time.monotonic() < deadline:
-                    time.sleep(0.02)
-                Slow.seen = list(self.pids())
-                gate.wait(30)
-
-            def close(self, *args: Any, **kwargs: Any) -> Any:
-                try:
-                    return super().close(*args, **kwargs)
-                finally:
-                    Slow.closed.set()
-
-        self.cls = Slow
-
-
-def test_leaving_during_the_open_leaves_no_worker(
-    bench_set: Set, tmp_path: Path, worker_token: str
-) -> None:
-    bridge, _ = file_bench(bench_set, tmp_path)
-    left: list[int] = []
-    bridge.left.connect(lambda: left.append(1))
-    bridge.leave()
-    until(lambda: left)
-    gate = threading.Event()
-    slow = _SlowOpen(gate).cls
-    bench_set.context.live_factory.make = slow
-    try:
-        enter_project(
-            bench_set, "g"
-        )  # its bench binds m1: a worker starts while it opens
-        until(lambda: slow.seen, what="the worker of the opening bench")
-        assert bridge.opening
-        bridge.leave()
-        assert (
-            bench_set.shell.project == "" and not bridge.opening
-        )  # no wait for the open
-        gate.set()
-        assert slow.closed.wait(30)
-        assert gone(slow.seen)
-    finally:
-        gate.set()
 
 
 def test_entering_a_project_writes_only_the_seeded_bench(

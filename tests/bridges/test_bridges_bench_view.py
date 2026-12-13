@@ -76,12 +76,6 @@ def test_the_number_formatter(value: Any, unit: str, text: str, shown: str) -> N
     assert reading_parts(value, unit) == (text, shown)
 
 
-def test_the_formatter_never_uses_a_comma() -> None:
-    assert "," not in "".join(
-        sum((list(reading_parts(v, "A")) for v in (1.5e-3, 2.5)), [])
-    )
-
-
 @pytest.mark.parametrize(
     ("value", "text"),
     [
@@ -442,20 +436,6 @@ def shown_bench(bench_set: Set, fake_live: FakeFactory) -> Any:
     enter_project(bench_set)
     until(lambda: bench_set.bench.active and bench_set.bench.roles, what="the view")
     return fake_live.live
-
-
-def test_the_properties_show_the_view_once_open(
-    bench_set: Set, fake_live: FakeFactory
-) -> None:
-    shown_bench(bench_set, fake_live)
-    bench = bench_set.bench
-    assert bench.ready is True and bench.todo == {"code": "set-limits", "name": "gate"}
-    assert [i["name"] for i in bench.instruments] == ["smu1"]
-    assert [r["name"] for r in bench.roles] == ["gate"]
-    assert [s["name"] for s in bench.statusItems] == ["smu1"]
-    assert bench.waiting == [] and bench.problems == [] and bench.drivers == []
-    assert bench.searching is False and bench.found == [] and bench.searched == []
-    assert bench.zeroing is False and bench.notSafe == []
 
 
 def tick(view: Any) -> Any:

@@ -8,9 +8,9 @@ import math
 
 import pytest
 
-from nanoapp import formatting
+from nanoapp_core import numbers
 from nanoapp.formatqml import Format
-from nanoapp.plotmath import tick_text
+from nanoapp_core.plotmodel import tick_text
 
 VALUES = [
     0.0,
@@ -43,13 +43,11 @@ UNITS = ["V", "A", "m", "Ohm", "mV", "nA", "kOhm", "Hz", "s", ""]
 @pytest.mark.parametrize("unit", UNITS)
 @pytest.mark.parametrize("value", VALUES)
 def test_every_path_writes_a_reading_the_same(value: float | None, unit: str) -> None:
-    number, shown = formatting.reading_parts(value, unit)
-    text = formatting.reading(value, unit)
+    number, shown = numbers.reading_parts(value, unit)
+    text = numbers.reading(value, unit)
     assert text.split(" ")[0] == number
     # a missing or not finite value is a lone dash, like `amount`
-    assert (
-        text == formatting.DASH if number == formatting.DASH else text.endswith(shown)
-    )
+    assert text == numbers.DASH if number == numbers.DASH else text.endswith(shown)
     assert Format().reading(value, unit) == text
 
 
@@ -57,8 +55,8 @@ def test_every_path_writes_a_reading_the_same(value: float | None, unit: str) ->
 @pytest.mark.parametrize("value", VALUES)
 def test_a_plot_scales_the_way_the_bench_does(value: float | None, unit: str) -> None:
     """The unscaled-volts variant (a lock-in's 3 µV on a map) is the same function with a flag."""
-    assert formatting.reading_parts(value, unit, fixed_volts=False) == (
-        formatting.reading_parts(value, unit)
+    assert numbers.reading_parts(value, unit, fixed_volts=False) == (
+        numbers.reading_parts(value, unit)
     )
 
 
@@ -77,8 +75,8 @@ def test_a_plot_scales_the_way_the_bench_does(value: float | None, unit: str) ->
 def test_volts_are_three_decimals_with_ties_away_from_zero(
     value: float, text: str
 ) -> None:
-    assert formatting.reading_parts(value, "V") == (text, "V")
-    assert formatting.fixed(value, 3) == text
+    assert numbers.reading_parts(value, "V") == (text, "V")
+    assert numbers.fixed(value, 3) == text
 
 
 @pytest.mark.parametrize(
@@ -97,7 +95,7 @@ def test_volts_are_three_decimals_with_ties_away_from_zero(
 def test_three_significant_digits_with_ties_away_from_zero(
     value: float, unit: str, parts: tuple[str, str]
 ) -> None:
-    assert formatting.reading_parts(value, unit) == parts
+    assert numbers.reading_parts(value, unit) == parts
 
 
 @pytest.mark.parametrize(
@@ -113,7 +111,7 @@ def test_three_significant_digits_with_ties_away_from_zero(
 )
 def test_an_axis_tick_rounds_as_a_reading_does(value: float, step: float) -> None:
     places = max(0, -math.floor(math.log10(step) + 1e-9))
-    assert tick_text(value, step) == formatting.fixed(value, places)
+    assert tick_text(value, step) == numbers.fixed(value, places)
     assert (
         not tick_text(value, step).startswith("-0")
         or float(tick_text(value, step)) != 0

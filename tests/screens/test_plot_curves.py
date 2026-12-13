@@ -10,7 +10,9 @@ import pytest
 from PySide6.QtCore import QPointF, Qt
 
 from tools.fakes import run as run_fake
-from nanoapp.plot import MAX_CURVES, CurvesFeed
+from nanoapp_core.plotmodel import MAX_CURVES
+
+from nanoapp.plot import CurvesFeed
 from tests.bridges_support import until
 from tests.harness.page import open_run
 from tests.harness.items import walk

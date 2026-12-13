@@ -11,19 +11,12 @@ from typing import Any
 
 import pytest
 from nanoapp_core import table
-from nanoapp_core.export import _map_grid
+from nanoapp_core.plotmodel import MAX_CELLS, LineSpec, MapSpec, map_grid, plot_spec
 from nanoapp_core.record import RecordWriter
 from PySide6.QtCore import QCoreApplication
 
-from nanoapp.mapfeed import MAX_CELLS, MapFeed
-from nanoapp.plot import (
-    BuiltPlot,
-    CurvesFeed,
-    LineSpec,
-    MapSpec,
-    PlotFeed,
-    plot_spec,
-)
+from nanoapp.mapfeed import MapFeed
+from nanoapp.plot import BuiltPlot, CurvesFeed, PlotFeed
 from tests.bridges_support import until
 from tests.run_support import RunSet, open_project
 from tools.fakes.run import FakeControl, make_offer
@@ -283,7 +276,7 @@ def test_placing_points_on_a_declared_grid_agrees_with_exports(
     ]
     feed = MapFeed(xs=gx, ys=gy)
     fill(feed, pts)
-    ex, ey, cells, off = _map_grid(
+    ex, ey, cells, off = map_grid(
         [p[0] for p in pts], [p[1] for p in pts], [p[2] for p in pts], gx, gy
     )
     assert feed.xs == ex and feed.ys == ey and feed.off == off

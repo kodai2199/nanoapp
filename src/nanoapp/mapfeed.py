@@ -4,8 +4,8 @@
 every cell that has one, and what a painted item needs to draw them: the size, the axes, a cell's
 value, the range of z for the scale, and the cell under the mouse. `changed` comes at most ten
 times a second however fast the points arrive. The placing of points on a declared grid is the
-same rule as Export's (`nanoapp_core.export._within`), mirrored here because the export module
-needs pyarrow to import; `tests/bridges/test_plot_feeds.py` holds the two to the same answers.
+same rule as the export's (`nanoapp_core.plotmodel.GridAxis`); `tests/bridges/test_plot_feeds.py`
+holds the two to the same answers.
 """
 
 from __future__ import annotations
@@ -18,63 +18,32 @@ from typing import Any
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
-from nanoapp.formatting import reading_parts
+from nanoapp_core.numbers import reading_parts
+from nanoapp_core.plotmodel import MAX_CELLS, SCALES, GridAxis
 
 UPDATE_MS = 100  # at most ten `changed` a second
-MAX_CELLS = (
-    400 * 400
-)  # a map whose grid is not declared past this many cells is skipped
-SCALES = ("linear", "log", "symmetric")
-
-
-def _nearest(order: list[int], ordered: list[float], value: float) -> int:
-    """The index (in the grid as given) of the grid value closest to `value` (the lower on a tie)."""
-    at = bisect.bisect_left(ordered, value)
-    if at == 0:
-        pick = 0
-    elif at == len(ordered) or value - ordered[at - 1] <= ordered[at] - value:
-        pick = at - 1
-    else:
-        pick = at
-    return order[pick]
 
 
 class _Axis:
-    """One axis of the grid: declared (in the order given) or growing (sorted, distinct)."""
+    """One axis grid: declared (in the order given) or growing (sorted, distinct)."""
 
     def __init__(self, declared: Sequence[float] | None) -> None:
         self.declared = declared is not None
-        if declared is not None:
-            self.values: list[float] = list(dict.fromkeys(float(v) for v in declared))
-            self.order = sorted(range(len(self.values)), key=self.values.__getitem__)
-            self.ordered = [self.values[i] for i in self.order]
-            self.low = (
-                self.ordered[1] - self.ordered[0] if len(self.ordered) > 1 else math.inf
-            )
-            self.high = (
-                self.ordered[-1] - self.ordered[-2]
-                if len(self.ordered) > 1
-                else math.inf
-            )
-        else:
-            self.values = []
-            self.known: set[float] = set()
+        self._grid = GridAxis(declared) if declared is not None else None
+        self.values: list[float] = self._grid.values if self._grid else []
+        self.known: set[float] = set()
 
     def place(self, value: float) -> float | None:
-        """The grid value this point lands on; None when it is past an end of a declared grid by
-        more than the end's gap (Export's rule), or the axis is growing and `value` is new (then
+        """The grid value a point lands on; None past an end of a declared grid by more than that
+        end's gap (the export's rule, `GridAxis.place`), or on a growing axis `value` is new (then
         it is added)."""
-        if not self.declared:
+        if self._grid is None:
             if value not in self.known:
                 self.known.add(value)
                 bisect.insort(self.values, value)
             return value
-        if not self.ordered:
-            return None
-        pick = _nearest(self.order, self.ordered, value)
-        past_low = self.ordered[0] - value > self.low * (1 + 1e-9)
-        past_high = value - self.ordered[-1] > self.high * (1 + 1e-9)
-        return None if past_low or past_high else self.values[pick]
+        pick = self._grid.place(value)
+        return None if pick is None else self.values[pick]
 
 
 class _Stats:

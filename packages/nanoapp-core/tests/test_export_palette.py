@@ -5,7 +5,7 @@ from __future__ import annotations
 import matplotlib.colors
 import pyarrow as pa
 from nanoapp_core import export as export_module
-from nanoapp_core import palette
+from nanoapp_core import palette, plotmodel
 
 
 def _line_colours(table: pa.Table, spec) -> list[str]:
@@ -20,14 +20,14 @@ def _line_colours(table: pa.Table, spec) -> list[str]:
 def test_several_curves_take_the_screens_palette_in_order() -> None:
     names = [f"y{i}" for i in range(12)]
     table = pa.table({"x": [0.0, 1.0], **{n: [1.0, 2.0] for n in names}})
-    spec = export_module._Lines("x", names, None, False, False)
+    spec = plotmodel.LineSpec("x", names, None, False, False)
     assert _line_colours(table, spec) == [palette.curve_colour(i) for i in range(12)]
 
 
 def test_a_family_takes_the_palette_not_a_ramp_and_its_others_are_the_grey() -> None:
     values = [float(v) for v in range(30) for _ in range(2)]
     table = pa.table({"x": [float(i) for i in range(60)], "y": [1.0] * 60, "g": values})
-    spec = export_module._Lines("x", ["y"], "g", False, False)
+    spec = plotmodel.LineSpec("x", ["y"], "g", False, False)
     colours = _line_colours(table, spec)
     assert colours[:24] == [palette.curve_colour(i) for i in range(24)]
     assert set(colours[24:]) == {palette.OTHERS[False]}
@@ -41,7 +41,7 @@ def test_a_family_of_four_has_the_fourth_hue_of_the_screen() -> None:
             "g": [0.0] * 2 + [1.0] * 2 + [2.0] * 2 + [3.0] * 2,
         }
     )
-    spec = export_module._Lines("x", ["y"], "g", False, False)
+    spec = plotmodel.LineSpec("x", ["y"], "g", False, False)
     assert _line_colours(table, spec)[3] == palette.CURVE_HUES[False][3]
 
 

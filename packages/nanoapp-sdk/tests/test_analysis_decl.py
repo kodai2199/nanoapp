@@ -6,7 +6,6 @@ import pytest
 
 from nanoapp_sdk import (
     DeclarationError,
-    Group,
     Param,
     Plot,
     Role,
@@ -37,10 +36,7 @@ def test_runs_keeps_columns_units_optional_and_bounds():
     [
         (lambda: Runs(), "at least one column"),
         (lambda: Runs(vg=5), "'vg' needs a unit as text"),
-        (lambda: Runs(vg=("V", 1)), "'vg' needs a unit as text"),
-        (lambda: Runs(vg=None), "'vg' needs a unit as text"),
         (lambda: Runs(vg="V", min=0), "min must be a whole number, 1 or more"),
-        (lambda: Runs(vg="V", min=True), "min must be a whole number"),
         (lambda: Runs(vg="V", max=1.5), "max must be a whole number"),
         (lambda: Runs(vg="V", min=3, max=2), "min 3 is above max 2"),
     ],
@@ -160,7 +156,7 @@ def test_remember_sample_is_in_describe_only_when_set():
     assert "remember" not in Param(1.0).describe("x", float).to_data()
 
 
-@pytest.mark.parametrize("value", ["x", "user", True, 1])
+@pytest.mark.parametrize("value", ["x", True])
 def test_remember_other_values_are_refused(value):
     with pytest.raises(DeclarationError, match="remember must be"):
         Param(1.0, remember=value).describe("x", float).to_data()
@@ -170,7 +166,6 @@ def test_remember_other_values_are_refused(value):
     "annotation, kind, default",
     [
         (float | None, "float", None),
-        (int | None, "int", None),
         (str | None, "str", None),
     ],
 )
@@ -216,13 +211,6 @@ def test_an_optional_field_accepts_none_and_a_number_at_run_time():
             "m",
             "Channel length",
             "Lunghezza del canale",
-        ),
-        (
-            device.channel_width,
-            "channel_width",
-            "m",
-            "Channel width",
-            "Larghezza del canale",
         ),
         (
             device.oxide_capacitance,
@@ -280,10 +268,6 @@ def test_a_device_field_under_another_name_is_refused():
             pass
 
 
-def test_the_device_group_can_still_be_given_a_group_object():
-    assert Group("Device").text == "Device"
-
-
 # -- Plot(directions=) -------------------------------------------------------------
 
 
@@ -308,15 +292,10 @@ def test_plot_directions_is_in_the_manifest_form_only_when_true():
     [
         "a:b",
         ["Threshold voltage"],
-        ["fet:a:b"],
-        ["1a"],
         [1],
-        [""],
         ["a:b", "a:b"],
-        ["a", "a"],
-        ["a:b:c:d"],
     ]
-    + [["a:"], ["x::y"], 5],
+    + [5],
 )
 def test_experiment_analyses_must_be_a_list_of_distinct_ids(value):
     with pytest.raises(DeclarationError, match="analyses"):

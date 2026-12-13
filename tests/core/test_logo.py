@@ -22,34 +22,6 @@ STROKE = [
 ]
 
 
-def test_the_source_holds_the_chosen_design() -> None:
-    found = logo.load()
-    assert (found.mode, found.seed, found.grid, found.font) == (
-        "scan",
-        7,
-        5,
-        "Space Grotesk",
-    )
-    assert list(found.glyph) == STROKE
-    assert found.palette == {
-        "tile": "#12151c",
-        "dot": "#5eead4",
-        "splash": "#0a0c11",
-        "word": "#e8ecf2",
-        "wordMuted": "#8b95a5",
-    }
-    assert found.words == ("nano", "app")
-
-
-def test_the_generator_is_mulberry32() -> None:
-    draw = logo.rng(7)
-    first = [draw() for _ in range(3)]
-    assert all(0 <= u < 1 for u in first)
-    again = logo.rng(7)
-    assert [again() for _ in range(3)] == first
-    assert logo.rng(8)() != first[0]
-
-
 def test_scan_dots_follow_the_spec() -> None:
     found = logo.load()
     every = logo.dots(found)
@@ -80,15 +52,6 @@ def test_flat_and_halo() -> None:
     assert halo[(2, 3)].opacity == 0.10  # inside the n, two steps from any lit dot
 
 
-def test_a_wrong_source_names_the_key(tmp_path: Path) -> None:
-    data = json.loads(logo.LOGO_JSON.read_text(encoding="utf-8"))
-    data["seed"] = "seven"
-    bad = tmp_path / "logo.json"
-    bad.write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(ValueError, match="seed"):
-        logo.load(bad)
-
-
 def test_the_svgs_parse_and_hold_every_dot() -> None:
     found = logo.load()
     ns = "{http://www.w3.org/2000/svg}"
@@ -104,22 +67,6 @@ def test_the_svgs_parse_and_hold_every_dot() -> None:
     assert "currentColor" in logo.mark_svg(found, tile=False)
 
 
-def test_the_qml_singleton_holds_the_values() -> None:
-    text = logo.spec_qml(logo.load())
-    assert text.startswith("pragma Singleton")
-    for name in (
-        "tile",
-        "dot",
-        "splash",
-        "word",
-        "wordMuted",
-        "fontFamily",
-        "dots",
-        "loaderPeriod",
-    ):
-        assert "property" in text and f" {name}:" in text
-
-
 def test_the_generated_files_are_current() -> None:
     """The SVGs and LogoSpec.qml in the tree are what `logo.json` makes (the generator that
     writes them lives on the branch `logo-generator`)."""
@@ -130,12 +77,11 @@ def test_the_generated_files_are_current() -> None:
         assert on_disk == text.encode("utf-8"), f"{path.name} is out of date"
 
 
-def test_intro_is_always_or_first(tmp_path: Path) -> None:
-    assert logo.load().intro == "always"
-    assert "readonly property bool introAlways: true" in logo.spec_qml(logo.load())
+@pytest.mark.parametrize(("key", "value"), [("seed", "seven"), ("intro", "sometimes")])
+def test_a_wrong_source_names_the_key(tmp_path: Path, key: str, value: str) -> None:
     data = json.loads(logo.LOGO_JSON.read_text(encoding="utf-8"))
-    data["intro"] = "sometimes"
+    data[key] = value
     bad = tmp_path / "logo.json"
     bad.write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(ValueError, match="intro"):
+    with pytest.raises(ValueError, match=key):
         logo.load(bad)

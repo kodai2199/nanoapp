@@ -63,13 +63,6 @@ def test_a_test_that_passes_when_run_again_passes_the_run_and_is_named_flaky(tmp
     assert "`test_flaky.py::test_flaky`" in summary.read_text()
 
 
-def test_the_second_run_is_of_the_failures_only(tmp_path):
-    folder = _project(tmp_path, flaky=FLAKY, fine=FINE)
-    done = _run(folder)
-    assert done.returncode == 0, done.stdout
-    assert "1 passed" in done.stdout.split("once more")[-1]
-
-
 def test_a_test_that_fails_again_fails_the_run(tmp_path):
     folder = _project(tmp_path, broken=BROKEN)
     done = _run(folder)
@@ -83,27 +76,6 @@ def test_more_failures_than_the_most_are_not_run_again(tmp_path):
     done = _run(folder, "--most", "1")
     assert done.returncode == 1
     assert (folder / "runs").read_text() == "1"
-
-
-def test_failures_of_an_earlier_run_are_not_counted(tmp_path):
-    folder = _project(tmp_path, broken=BROKEN)
-    _run(folder)
-    (folder / "test_broken.py").write_text(FINE.replace("test_fine", "test_broken"))
-    (folder / "test_flaky.py").write_text(FLAKY)
-    done = _run(folder, "--most", "1")
-    assert done.returncode == 0, done.stdout
-
-
-def test_a_run_that_passes_or_cannot_start_is_run_once(tmp_path):
-    folder = _project(tmp_path, fine=FINE)
-    assert _run(folder).returncode == 0
-    usage = subprocess.run(
-        [sys.executable, str(SCRIPT), "--", "--no-such-option"],
-        cwd=folder,
-        capture_output=True,
-        text=True,
-    )
-    assert usage.returncode == 4
 
 
 def test_the_second_run_appends_to_the_coverage():

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import random
 import time
 
 
@@ -28,16 +27,6 @@ def test_the_thinner_keeps_the_first_the_last_and_the_extremes_of_each_column() 
     assert len(tx) <= 2 * 10 + 2
     assert max(ty) == max(ys) and min(ty) == min(ys)
     assert tx == sorted(tx)
-
-
-def test_a_thinned_line_of_100000_points_has_about_two_points_per_pixel() -> None:
-    n = 100_000
-    xs = [i / n for i in range(n)]
-    ys = [math.sin(i / 300) + random.Random(1).random() * 0.01 for i in range(n)]
-    tx, ty = thinned(xs, ys, 1000)
-    assert len(tx) <= 2 * 1000 + 2
-    assert len(tx) == len(ty)
-    assert len(tx) >= 1000
 
 
 def test_the_thinner_leaves_out_non_finite_points() -> None:

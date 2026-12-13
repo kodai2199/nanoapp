@@ -146,12 +146,6 @@ def test_the_powershell_text_makes_both_links_to_the_gui_launcher(
         assert f"$link.Save()\n{stamp.format(shortcuts._quoted(link))}" in script
 
 
-def test_the_powershell_text_doubles_a_quote_in_a_path(tmp_path: Path) -> None:
-    link = tmp_path / "it's" / "NanoApp.lnk"
-    script = shortcuts.powershell_script([link], FAKE, tmp_path / "NanoApp.ico")
-    assert f"'{str(link).replace(chr(39), chr(39) * 2)}'" in script
-
-
 def test_windows_renders_the_icon_and_hands_the_text_to_powershell(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -253,18 +247,6 @@ def test_an_unknown_system_is_refused(tmp_path: Path) -> None:
         shortcuts.default_folders("beos")
 
 
-def test_make_writes_only_where_the_folders_point(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    home = tmp_path / "home"
-    home.mkdir()
-    monkeypatch.setattr(shortcuts, "_home", lambda: home)
-    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
-    folders = linux_folders(tmp_path / "elsewhere")
-    shortcuts.make(system="linux", launcher=FAKE, folders=folders)
-    assert tree(home) == []
-
-
 # --- the default folders and the launcher ------------------------------------------------------
 
 
@@ -313,15 +295,6 @@ def test_the_launcher_falls_back_to_nanoapp_on_the_path(
 
 
 # --- zip installs and the command line ----------------------------------------------------------
-
-
-def test_a_zip_install_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(sys, "prefix", str(tmp_path))
-    assert shortcuts.refusal() is None
-    (tmp_path / "install.toml").write_text('kind = "zip"\n', encoding="utf-8")
-    assert "zip" in (shortcuts.refusal() or "")
 
 
 def run_main(

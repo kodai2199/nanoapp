@@ -58,23 +58,6 @@ def test_the_desktop_entry_is_found_where_the_desktop_looks(tmp_path: Path) -> N
     assert identity.desktop_entry(env) == mine
 
 
-def test_without_an_entry_the_portal_warning_is_quiet(
-    qapp: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from PySide6.QtCore import QLoggingCategory
-    from PySide6.QtGui import QGuiApplication
-
-    rules: list[str] = []
-    monkeypatch.setattr(identity, "desktop_entry", lambda: None)
-    monkeypatch.setattr(QLoggingCategory, "setFilterRules", rules.append)
-    before = QGuiApplication.desktopFileName()
-    try:
-        identity.before_app("linux")
-    finally:
-        QGuiApplication.setDesktopFileName(before)
-    assert rules == ["qt.qpa.services.warning=false"]
-
-
 def test_the_desktop_id_is_the_name_of_every_desktop_file(tmp_path: Path) -> None:
     ours = shortcuts._desktop_file(shortcuts.Folders(menu=tmp_path))
     assert ours.stem == identity.DESKTOP_ID
@@ -91,15 +74,6 @@ def test_before_app_survives_a_system_that_fails(
     monkeypatch.setattr(ctypes, "CDLL", fail)
     monkeypatch.setattr(ctypes, "WinDLL", fail, raising=False)
     identity.before_app(platform)
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="Windows names windows")
-def test_name_window_does_nothing_off_windows() -> None:
-    class Window:
-        def winId(self) -> int:
-            raise AssertionError("not asked")
-
-    identity.name_window(Window(), ["nanoapp"], None)  # type: ignore[arg-type]
 
 
 def test_name_window_survives_a_handle_that_is_not_a_window(

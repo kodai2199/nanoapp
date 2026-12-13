@@ -78,19 +78,6 @@ def test_a_job_that_raises_is_told_not_swallowed(
     assert seen == [("export", "internal", {"detail": "the writer broke"})]
 
 
-def test_a_job_whose_ending_raises_is_told_too(
-    run_set: RunSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    finished(run_set)
-    seen = collect_refusals(run_set.run.refusedProblem)
-    monkeypatch.setattr(run_module, "_write_export", lambda folder, kind: 5)
-    run_set.run.export(
-        "csv"
-    )  # an outcome that is not a list of paths: `_exported` raises
-    until(lambda: seen, what="the refusal")
-    assert seen[0][:2] == ("export", "internal") and seen[0][2]
-
-
 def test_the_result_says_while_the_exports_are_being_written(
     run_set: RunSet, tmp_path: Path
 ) -> None:

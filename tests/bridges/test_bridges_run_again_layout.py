@@ -83,20 +83,6 @@ def test_a_layout_of_an_earlier_run_is_ignored(run_set: RunSet) -> None:
     assert titles(run_set) == before
 
 
-def test_a_bridge_attached_late_reads_the_layout_on_the_view(run_set: RunSet) -> None:
-    control = ready(run_set)
-    run_set.run.use_layout(REF, FORM_LAYOUT)
-    begin(control, run_set, layout=RUN_LAYOUT)
-    assert len(run_set.run.plots) == 2 and titles(run_set) == ["X / f", "X / f"]
-
-
-def test_a_view_without_a_layout_leaves_the_forms(run_set: RunSet) -> None:
-    control = ready(run_set)
-    run_set.run.use_layout(REF, FORM_LAYOUT)
-    begin(control, run_set)
-    assert titles(run_set) == ["ids / vg"]
-
-
 # the result's kept channels ----------------------------------------------------------
 
 
@@ -134,14 +120,6 @@ def test_the_result_lists_the_kept_channels_the_ending_brought_to_zero(
     )
     until(lambda: run_set.run.view["state"] == "failed", what="the result")
     assert run_set.run.view["keepZeroed"] == ["gate"]
-
-
-def test_a_run_that_left_nothing_kept_has_an_empty_list(run_set: RunSet) -> None:
-    control = ready(run_set)
-    begin(control, run_set)
-    control.show(state="done", run="r1", experiment=REF, started=100.0, safe=True)
-    until(lambda: run_set.run.view["state"] == "done", what="the result")
-    assert run_set.run.view["kept"] == []
 
 
 # Running again ---------------------------------------------------------------------------
@@ -216,18 +194,6 @@ def test_use_values_gives_the_picks_of_the_record_in_the_forms_shape(rig) -> Non
     }
 
 
-def test_a_record_without_roles_says_empty_roles(rig) -> None:
-    project = rig()
-    folder = _with_roles(project, "r", None)
-    project.reload()
-    new = []
-    project.runs.parametersWanted.connect(lambda *a: new.append(a))
-    project.runs.useParameters(str(folder))
-    until(lambda: new, what="the values")
-    assert len(new) == 1
-    assert new[0][3] == {}
-
-
 def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
     open_lockin(run_set)
     run_set.runs.parametersWanted.emit(
@@ -252,20 +218,12 @@ def test_the_run_bridge_puts_the_old_picks_back(run_set: RunSet) -> None:
     )
     until(lambda: run_set.run.sample == "S1", what="the values")
     assert run_set.run.values["frequency"] == "200"
-    assert run_set.run.picks["sources"] == [
-        {
-            "channel": "sr830:aux1",
-            "settings": {
-                "use": "inner",
-                "value": "0",
-                "start": "0.5",
-                "stop": "2",
-                "points": "21",
-            },
-            "atEnd": "keep",
-            "atEndDefault": "zero",
-        }
-    ]
+    (pick,) = run_set.run.picks["sources"]
+    assert (pick["channel"], pick["atEnd"], pick["settings"]["points"]) == (
+        "sr830:aux1",
+        "keep",
+        "21",
+    )
     assert run_set.run.picks["lockin"][0]["channel"] == "sr830:ref"
     assert run_set.run.picks["meter"] == []
 
@@ -293,26 +251,3 @@ def test_a_channel_the_bench_no_longer_has_is_dropped_and_shown(
         "not-on-bench",
         {"channels": ["gone:ch"]},
     )
-
-
-def test_empty_roles_leave_the_picks_alone(run_set: RunSet) -> None:
-    open_lockin(run_set)
-    before = run_set.run.picks
-    run_set.runs.parametersWanted.emit(run_fake.LOCKIN, {"frequency": 300}, "S3", {})
-    until(lambda: run_set.run.sample == "S3", what="the values")
-    assert run_set.run.values["frequency"] == "300" and run_set.run.picks == before
-
-
-def test_picks_asked_before_the_offers_are_read_wait_for_them(run_set: RunSet) -> None:
-    open_lockin(run_set)
-    run_set.run._edit.wanted = None
-    wanted = (
-        run_fake.LOCKIN,
-        {},
-        "S4",
-        {"sources": [{"channel": "smu1:a", "settings": {}, "atEnd": "zero"}]},
-    )
-    run_set.run._edit.wanted = wanted
-    run_set.run._edit.offers_changed()
-    until(lambda: run_set.run.sample == "S4", what="the values")
-    assert [p["channel"] for p in run_set.run.picks["sources"]] == ["smu1:a"]

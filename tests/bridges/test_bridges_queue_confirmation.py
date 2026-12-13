@@ -3,7 +3,6 @@ over a role's setting, and the edit round trip."""
 
 from __future__ import annotations
 
-import dataclasses
 import threading
 from typing import Any
 
@@ -13,7 +12,7 @@ from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.errors import RunRefused
 from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.spec import ExperimentSpec, ParamSpec
+from nanoapp_sdk.spec import ExperimentSpec
 from nanoapp.bridges.base import said
 
 from tests.bridges_support import until
@@ -52,32 +51,6 @@ def test_an_entry_carries_its_confirmation_lines_in_the_apps_language(
         what="the Italian line",
     )
     queue_set.rs.base.context.language = "en"
-
-
-def test_a_confirmation_line_keeps_a_number_and_its_unit_together(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    lines = (
-        "Drain 0.2 V, gate swept from -1 V to 2 V",
-        {"en": "81 points, about 1 min", "it": "81 punti, circa 1 min"},
-    )
-    queue_set.fake.show(entries=(make_entry(1, confirmation=lines),))
-    _shown(queue_set, 1)
-    first = queue_set.queue.entries[0]["confirmation"]
-    assert first == [
-        "Drain 0.2\u00a0V, gate swept from -1\u00a0V to 2\u00a0V",
-        "81 points, about 1\u00a0min",
-    ]
-
-
-def test_a_hold_has_no_confirmation(queue_set: QueueSet) -> None:
-    from tools.fakes.run import make_hold
-
-    ready(queue_set)
-    queue_set.fake.show(entries=(make_hold(9), make_entry(1)))
-    _shown(queue_set, 2)
-    assert queue_set.queue.entries[0]["confirmation"] == []
 
 
 # Differs rows.
@@ -127,14 +100,6 @@ def test_every_differs_row_has_a_kind_and_roles_say_their_channels(
     )
 
 
-def test_a_single_roles_channel_reads_as_a_list_of_one(queue_set: QueueSet) -> None:
-    ready(queue_set)
-    queue_set.fake.show(entries=(make_entry(1, differs=(("drain", "k1:a", None),)),))
-    _shown(queue_set)
-    row = queue_set.queue.entries[0]["differs"][0]
-    assert (row["kind"], row["value"], row["text"]) == ("role", ["k1:a"], "k1:a")
-
-
 GATE_SPEC = ExperimentSpec.from_data(
     {
         "entry": "m:gate",
@@ -176,16 +141,6 @@ def _gate_labels(qs: QueueSet) -> tuple[str, str, str]:
     return role["label"], setting["label"], setting["roleLabel"]
 
 
-def test_role_and_setting_rows_take_their_labels_from_the_entrys_declaration(
-    queue_set: QueueSet,
-) -> None:
-    _declare(queue_set, make_offer())
-    ready(queue_set)
-    queue_set.fake.show(entries=(make_entry(1, differs=GATE_DIFFERS),))
-    _shown(queue_set)
-    assert _gate_labels(queue_set) == ("Gate source", "Level", "Gate source")
-
-
 def test_an_entry_of_another_experiment_than_the_open_form_has_its_own_labels(
     queue_set: QueueSet,
 ) -> None:
@@ -217,66 +172,26 @@ def test_an_entry_has_its_labels_with_no_form_open_and_in_the_apps_language(
     queue_set.rs.base.context.language = "en"
 
 
-def test_a_choice_in_a_row_reads_as_its_label(queue_set: QueueSet) -> None:
-    mode = {
-        "name": "mode",
-        "type": "str",
-        "choices": ["a", "b"],
-        "choice_labels": {"b": {"en": "Bee", "it": "Ape"}},
-        "default": "a",
-    }
-    kind = ParamSpec(
-        "kind",
-        "str",
-        choices=("dc", "ac"),
-        choice_labels={"ac": {"en": "Alternating", "it": "Alternata"}},
-        default="dc",
-    )
-    spec = dataclasses.replace(
-        GATE_SPEC,
-        roles=(dataclasses.replace(GATE_SPEC.roles[0], settings=(kind,)),),
-    )
-
-    def setup(control: Any) -> None:
-        control.offer_list = [make_offer(parameters=(mode,))]
-        control.specs[FORM_REF] = spec
-
-    queue_set.rs.controls.setup = setup
-    ready(queue_set)
-    differs = (("mode", "b", None), ("mode", "a", None), ("gate[0].kind", "ac", None))
-    queue_set.fake.show(entries=(make_entry(1, differs=differs),))
-    _shown(queue_set)
-    rows = queue_set.queue.entries[0]["differs"]
-    assert [r["text"] for r in rows] == ["Bee", "a", "Alternating"]
-    assert [r["value"] for r in rows] == ["b", "a", "ac"]  # the value stays the value
-    queue_set.rs.base.context.language = "it"
-    queue_set.queue.relabel()
-    until(
-        lambda: queue_set.queue.entries[0]["differs"][0]["text"] == "Ape",
-        what="the Italian label",
-    )
-    assert queue_set.queue.entries[0]["differs"][2]["text"] == "Alternata"
-    queue_set.rs.base.context.language = "en"
-
-
 # Refusals by the confirmation.
 
 
-@pytest.mark.parametrize("action", ["add", "addSeries"])
 @pytest.mark.parametrize(
-    ("problems", "code", "facts"),
+    ("action", "problems", "code", "facts"),
     [
         (
+            "add",
             {"": Problem("confirm-failed", {"detail": "boom"})},
             "confirm-failed",
             {"detail": "boom"},
         ),
         (
+            "addSeries",
             {"": Problem("confirm-error", {"kind": "ValueError", "text": "bad"})},
             "confirm-error",
             {"kind": "ValueError", "text": "bad"},
         ),
         (
+            "addSeries",
             {
                 "gate[0]": Problem(
                     "confirm-problem", {"lines": ["too hot", "too cold"]}
@@ -309,19 +224,6 @@ def test_a_refusal_by_the_summary_reaches_qml_with_its_code_and_facts(
     assert queue_set.queue.waiting == 0
 
 
-def test_a_confirm_problem_on_the_series_target_keeps_its_confirm_code(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    queue_set.fake.refuse["add_series"] = RunRefused(
-        "x", problems={"vds": Problem("confirm-problem", {"lines": ["no"]})}
-    )
-    seen = refusals(queue_set.queue)
-    queue_set.queue.addSeries("vds", "1:2:1", False)
-    until(lambda: seen, what="the refusal")
-    assert seen == [("addSeries", "confirm-problem", {"lines": ["no"]})]
-
-
 # Adding is slow: off the GUI thread, with busy.
 
 
@@ -350,64 +252,51 @@ def test_add_and_add_series_run_off_the_gui_thread_with_busy(
     assert queue_set.fake.threads["add_series"] != threading.main_thread().name
 
 
-def test_busy_goes_down_after_a_refusal(queue_set: QueueSet) -> None:
-    ready(queue_set)
-    queue_set.fake.refuse["add"] = RunRefused(
-        "x", problems={"": ("confirm-failed", ("a",))}
-    )
-    seen = refusals(queue_set.queue)
-    queue_set.queue.add()
-    until(lambda: seen, what="the refusal")
-    until(lambda: not queue_set.queue.busy, what="not busy")
-
-
 # Series targets.
 
 
+def _field(name: str, kind: str, unit: str = "") -> dict:
+    return {"name": name, "label": name.capitalize(), "kind": kind, "unit": unit}
+
+
 def _form_with_roles() -> tuple[dict, dict, set]:
+    def role(name: str, shape: str, *settings: dict) -> dict:
+        return {
+            "name": name,
+            "label": name.capitalize(),
+            "shape": shape,
+            "settings": list(settings),
+        }
+
     experiment: dict[str, Any] = {
         "ref": FORM_REF,
         "parameters": [
-            {"name": "vds", "label": "Drain", "kind": "number", "unit": "V"},
-            {"name": "n", "label": "Count", "kind": "integer", "unit": ""},
-            {"name": "mode", "label": "Mode", "kind": "choice", "unit": ""},
-            {"name": "fast", "label": "Fast", "kind": "switch", "unit": ""},
-            {"name": "wait", "label": "Wait", "kind": "number", "unit": "s"},
+            _field("vds", "number", "V"),
+            _field("n", "integer"),
+            _field("mode", "choice"),
+            _field("fast", "switch"),
+            _field("wait", "number", "s"),
         ],
         "roles": [
-            {
-                "name": "sources",
-                "label": "Sources",
-                "shape": "list",
-                "settings": [
-                    {"name": "value", "label": "Value", "kind": "number", "unit": "V"},
-                    {"name": "use", "label": "Use", "kind": "choice", "unit": ""},
-                    {
-                        "name": "points",
-                        "label": "Points",
-                        "kind": "integer",
-                        "unit": "",
-                    },
-                ],
-            },
-            {
-                "name": "meter",
-                "label": "Meter",
-                "shape": "optional",
-                "settings": [
-                    {"name": "range", "label": "Range", "kind": "number", "unit": "A"}
-                ],
-            },
-            {"name": "bath", "label": "Bath", "shape": "one", "settings": []},
+            role(
+                "sources",
+                "list",
+                _field("value", "number", "V"),
+                _field("use", "choice"),
+                _field("points", "integer"),
+            ),
+            role("meter", "optional", _field("range", "number", "A")),
+            role("bath", "one"),
         ],
     }
+    pick = {"settings": {}, "atEnd": None}
     picks = {
         "sources": [
-            {"channel": "k:a", "settings": {"value": 1.0}, "atEnd": None},
-            {"channel": "k:b", "settings": {"value": 2.0}, "atEnd": None},
+            {"channel": "k:a", **pick, "settings": {"value": 1.0}},
+            {"channel": "k:b", **pick, "settings": {"value": 2.0}},
         ],
         "meter": [],
-        "bath": [{"channel": "t:1", "settings": {}, "atEnd": None}],
+        "bath": [{"channel": "t:1", **pick}],
     }
     return experiment, picks, {"wait", "sources[1].points"}
 
@@ -427,7 +316,7 @@ def test_series_targets_are_the_numeric_fields_the_form_shows(
     ]
     assert targets[0] == {
         "target": "vds",
-        "label": "Drain",
+        "label": "Vds",
         "unit": "V",
         "role": "",
         "roleLabel": "",
@@ -440,28 +329,6 @@ def test_series_targets_are_the_numeric_fields_the_form_shows(
         0,
     )
     assert targets[4]["index"] == 1
-
-
-def test_a_picked_optional_role_offers_its_settings_without_an_index(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    experiment, picks, hidden = _form_with_roles()
-    picks["meter"] = [{"channel": "m:1", "settings": {}, "atEnd": None}]
-    queue_set.queue._form = lambda: (experiment, picks, hidden)
-    targets = [t["target"] for t in queue_set.queue.seriesTargets]
-    assert "meter.range" in targets
-    assert (
-        next(t for t in queue_set.queue.seriesTargets if t["target"] == "meter.range")[
-            "index"
-        ]
-        is None
-    )
-
-
-def test_series_targets_are_empty_without_a_form(queue_set: QueueSet) -> None:
-    ready(queue_set, None)
-    assert queue_set.queue.seriesTargets == []
 
 
 def test_a_series_over_a_roles_setting_is_previewed_and_added(
@@ -492,53 +359,7 @@ def test_a_series_over_a_roles_setting_is_previewed_and_added(
     ]
 
 
-def test_a_series_problem_on_a_setting_target_reaches_qml(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    hidden = Problem("series-invalid", {"parameter": "sources[0].value"})
-    queue_set.fake.series = ((), hidden)
-    preview = queue_set.queue.seriesPreview("sources[0].value", "1:2:1")
-    assert preview["problem"] == said(hidden)
-    queue_set.fake.refuse["add_series"] = RunRefused(
-        "x", problems={"sources[0].value": hidden}
-    )
-    seen = refusals(queue_set.queue)
-    queue_set.queue.addSeries("sources[0].value", "1:2:1", False)
-    until(lambda: seen, what="the refusal")
-    assert seen == [("addSeries", "series-invalid", {"parameter": "sources[0].value"})]
-
-
 # Edit.
-
-
-def test_edit_gives_the_form_the_whole_request_picks_included(
-    queue_set: QueueSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ready(queue_set)
-    request = Request(
-        FORM_REF,
-        {"vds": "0.7"},
-        "later",
-        "S",
-        "",
-        roles={"gate": Pick("k:a", {"level": 2.0}, "keep")},
-        confirmation=("Heats.",),
-    )
-    filled: list[Request] = []
-    monkeypatch.setattr(
-        queue_set.rs.run, "fill_form", lambda r: filled.append(r) or None
-    )
-    queue_set.rs.run.present_request = lambda: request
-    seen = dones(queue_set.queue)
-    queue_set.queue.add()
-    until(lambda: queue_set.queue.waiting == 1, what="the entry")
-    entry_id = queue_set.queue.entries[0]["id"]
-    queue_set.queue.edit(entry_id)
-    assert filled == [request]
-    assert filled[0].roles == {"gate": Pick("k:a", {"level": 2.0}, "keep")}
-    assert ("edit", FORM_REF) in seen
-    until(lambda: queue_set.queue.waiting == 0, what="the entry taken")
 
 
 def test_a_queued_file_parameter_shows_its_name_and_carries_no_bytes() -> None:

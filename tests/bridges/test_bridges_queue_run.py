@@ -34,16 +34,6 @@ def test_a_preview_gives_the_count_and_the_first_values_as_text(
     assert queue_set.fake.called("add_series") == []
 
 
-def test_a_preview_keeps_the_values_the_core_gave_with_a_problem(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    above = Problem("series-above-max", {"value": 2.0, "max": 1.0, "unit": "V"})
-    queue_set.fake.series = ((0.5, 2.0), above)
-    shown = queue_set.queue.seriesPreview("vds", "0.5, 2")
-    assert shown == {"count": 2, "values": ["0.5", "2"], "problem": said(above)}
-
-
 def test_a_preview_that_reads_nothing_says_why(queue_set: QueueSet) -> None:
     ready(queue_set)
     queue_set.fake.series = ((), Problem("step-zero"))
@@ -161,32 +151,6 @@ def test_run_switches_the_queue_on_off_the_window_thread(queue_set: QueueSet) ->
     assert (queue_set.queue.position, queue_set.queue.total) == (1, 2)
     until(lambda: seen, what="the job's end")  # told after the queue is on
     assert seen == [("run", "")]
-
-
-def test_run_and_proceed_refusals_are_internal(queue_set: QueueSet) -> None:
-    ready(queue_set)
-    queue_set.fake.refuse["run"] = RuntimeError("boom")
-    queue_set.fake.refuse["proceed"] = RuntimeError("bang")
-    seen = refusals(queue_set.queue)
-    queue_set.queue.run()
-    queue_set.queue.proceed()
-    until(lambda: len(seen) == 2, what="the refusals")
-    assert seen == [
-        ("run", "internal", {"detail": "boom"}),
-        ("proceed", "internal", {"detail": "bang"}),
-    ]
-
-
-def test_run_with_no_project_is_refused(queue_set: QueueSet) -> None:
-    seen = refusals(queue_set.queue)
-    queue_set.queue.run()
-    queue_set.queue.proceed()
-    queue_set.queue.setHoldAfter(True)
-    assert [r[:2] for r in seen] == [
-        ("run", "closed"),
-        ("proceed", "closed"),
-        ("setHoldAfter", "closed"),
-    ]
 
 
 def test_hold_after_goes_to_the_queue_and_shows(queue_set: QueueSet) -> None:

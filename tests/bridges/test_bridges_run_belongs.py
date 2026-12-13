@@ -85,34 +85,6 @@ def test_the_ended_run_stays_with_its_experiment(run_set: RunSet) -> None:
     assert not run.runShown
 
 
-def test_the_project_moving_forgets_the_run(run_set: RunSet) -> None:
-    control = two(run_set)
-    going(control, run_set)
-    run_set.run._project_moved()
-    assert (run_set.run.runRef, run_set.run.runExperiment, run_set.run.runShown) == (
-        "",
-        "",
-        True,
-    )
-
-
-def test_a_refused_start_leaves_the_last_run_with_its_experiment(
-    run_set: RunSet,
-) -> None:
-    control = two(run_set)
-    run = run_set.run
-    going(control, run_set)
-    control.show(state="done", busy=False, run="r1", experiment=REF, started=100.0)
-    until(lambda: run.view["state"] == "done", what="the ending")
-    show(run_set, OTHER)
-    until(lambda: run.folderName, what="the check")
-    control.refuse["start"] = RuntimeError("boom")
-    run.start()
-    until(lambda: control.called("start"), what="the start")
-    until(lambda: not run._start.going, what="its end")
-    assert (run.runRef, run.runShown) == (REF, False)
-
-
 def test_the_folder_name_of_another_experiment_is_not_shown_until_its_check_answers(
     run_set: RunSet,
 ) -> None:

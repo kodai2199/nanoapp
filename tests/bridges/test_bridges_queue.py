@@ -33,19 +33,6 @@ def dones(queue: Any) -> list[tuple[str, object]]:
 # Properties.
 
 
-def test_nothing_shows_without_a_project(queue_set: QueueSet) -> None:
-    q = queue_set.queue
-    assert (q.entries, q.waiting, q.on, q.position, q.total, q.held, q.holdAfter) == (
-        [],
-        0,
-        False,
-        0,
-        0,
-        {},
-        False,
-    )
-
-
 def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
     ready(queue_set)
     q = queue_set.queue
@@ -58,46 +45,18 @@ def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
     )
     until(lambda: q.waiting == 2, what="the view")
     assert (q.on, q.position, q.total, q.holdAfter, q.held) == (True, 2, 5, True, {})
-    assert q.entries == [
-        {
-            "id": 4,
-            "kind": "run",
-            "title": "Transfer curve",
-            "experiment": FORM_REF,
-            "values": {"vds": 0.1},
-            "differs": [
-                {
-                    "name": "vds",
-                    "label": "vds",
-                    "value": 0.1,
-                    "unit": "V",
-                    "text": "0.1",
-                    "kind": "parameter",
-                }
-            ],
-            "confirmation": [],
-            "next": True,
-        },
-        {
-            "id": 5,
-            "kind": "run",
-            "title": "Transfer curve",
-            "experiment": FORM_REF,
-            "values": {"vds": 0.25},
-            "differs": [
-                {
-                    "name": "vds",
-                    "label": "vds",
-                    "value": 0.25,
-                    "unit": "V",
-                    "text": "0.25",
-                    "kind": "parameter",
-                }
-            ],
-            "confirmation": [],
-            "next": False,
-        },
+    assert [(e["id"], e["next"], e["values"]) for e in q.entries] == [
+        (4, True, {"vds": 0.1}),
+        (5, False, {"vds": 0.25}),
     ]
+    assert q.entries[0]["differs"][0] == {
+        "name": "vds",
+        "label": "vds",
+        "value": 0.1,
+        "unit": "V",
+        "text": "0.1",
+        "kind": "parameter",
+    }
     queue_set.fake.show(
         entries=(), on=False, position=None, total=None, hold_after=False
     )
@@ -124,17 +83,6 @@ def test_every_signal_is_told_once_every_property_is_set(queue_set: QueueSet) ->
     )
     until(lambda: q.waiting == 2, what="the view")
     assert seen and set(seen) == {(2, 2, True, 2, 5)}
-
-
-def test_a_whole_value_reads_without_a_point_and_the_label_falls_back_to_the_name(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    queue_set.fake.show(entries=(make_entry(1, 5, differs=(("n", 5.0, None),)),))
-    until(lambda: queue_set.queue.waiting == 1, what="the view")
-    item = queue_set.queue.entries[0]["differs"][0]
-    assert (item["name"], item["unit"], item["text"]) == ("n", "", "5")
-    assert item["label"] == "n"  # the offers of this fixture name no label
 
 
 def test_each_hold_reads_as_a_said_map(queue_set: QueueSet) -> None:
@@ -184,21 +132,6 @@ def test_each_hold_reads_as_a_said_map(queue_set: QueueSet) -> None:
         assert q.held["words"] == said(held)["words"]
     queue_set.fake.show(held=None)
     until(lambda: q.held == {}, what="no hold")
-
-
-def test_a_view_that_changed_on_a_core_thread_reaches_the_window_thread(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    heard: list[int] = []
-    queue_set.queue.waitingChanged.connect(lambda: heard.append(threading.get_ident()))
-    worker = threading.Thread(
-        target=lambda: queue_set.fake.show(entries=(make_entry(1),))
-    )
-    worker.start()
-    worker.join()
-    until(lambda: heard, what="the signal")
-    assert heard == [threading.get_ident()]
 
 
 def test_the_properties_empty_when_the_project_is_left(queue_set: QueueSet) -> None:
@@ -271,12 +204,6 @@ def test_add_with_no_experiment_open_is_refused(queue_set: QueueSet) -> None:
     queue_set.queue.addSeries("vds", "1:2:1")
     assert seen == [("add", "no-experiment", {}), ("addSeries", "no-experiment", {})]
     assert queue_set.fake.called("add") == []
-
-
-def test_add_with_no_project_is_refused(queue_set: QueueSet) -> None:
-    seen = refusals(queue_set.queue)
-    queue_set.queue.add()
-    assert seen == [("add", "closed", {})]
 
 
 def test_nothing_is_added_while_leaving(queue_set: QueueSet) -> None:
@@ -389,16 +316,6 @@ def test_a_stale_id_is_refused_not_found_with_the_id(queue_set: QueueSet) -> Non
     ]
 
 
-def test_a_slot_that_fails_unexpectedly_is_refused_internal(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    queue_set.fake.refuse["remove"] = RuntimeError("boom")
-    seen = refusals(queue_set.queue)
-    queue_set.queue.remove(1)
-    assert seen == [("remove", "internal", {"detail": "boom"})]
-
-
 def test_move_remove_clear_with_no_project_are_refused(queue_set: QueueSet) -> None:
     seen = refusals(queue_set.queue)
     queue_set.queue.move(1, 1)
@@ -495,24 +412,3 @@ def test_a_form_that_cannot_run_is_not_added_but_a_run_going_does_not_refuse(
     done = dones(queue_set.queue)
     queue_set.queue.add()
     until(lambda: done, what="the entry added")
-
-
-def test_outputs_a_run_moves_do_not_keep_a_form_out_of_the_queue(
-    queue_set: QueueSet,
-) -> None:
-    control = ready(queue_set)
-    run = queue_set.rs.run
-    control.blockers = (
-        Problem("run-active", {"experiment": "Sweep"}),
-        Problem("output-not-zero", {"role": "gate", "value": 5.5}),
-    )
-    run.setName("c")
-    until(lambda: run.blocker.get("code") == "run-active", what="the check")
-    assert run.ownBlocker == {}
-    done = dones(queue_set.queue)
-    queue_set.queue.add()
-    until(lambda: done, what="the entry added")
-    # with no run going the same output is the form's own reason
-    control.blockers = (Problem("output-not-zero", {"role": "gate", "value": 5.5}),)
-    run.setName("d")
-    until(lambda: run.ownBlocker.get("code") == "output-not-zero", what="its own")

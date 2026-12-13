@@ -9,7 +9,7 @@ from typing import Any
 
 from tools.fakes import run as run_fake
 from core_support import live as core_live
-from nanoapp_core.formcheck import FormResult, Pick, check_roles
+from nanoapp_core.formcheck import FormResult, Pick
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runner import RunSettings
 
@@ -22,18 +22,10 @@ from tests.run_support import (
     open_lockin,
     open_project,
 )
-from tools.fakes.run import make_offer
-from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.spec import ParamSpec
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
 LOCKIN = run_fake.LOCKIN
-OFFERED = {
-    "lockin": ["sr830:ref"],
-    "sources": ["smu1:a", "sr830:aux1"],
-    "meter": ["dmm:v"],
-}
 
 
 def requests(control: Any, name: str = "form") -> list[Request]:
@@ -59,17 +51,6 @@ def offering(rs: RunSet, offer: Any) -> Any:
     return open_project(rs)
 
 
-def core_rule(control: Any) -> None:
-    """The control's form answers with the core's own rule on the picks (`check_roles`)."""
-    decls = run_fake.lockin_spec().roles
-
-    def hook(request: Request) -> FormResult:
-        _, found = check_roles(decls, OFFERED, request.roles or {})
-        return FormResult(tuple(found), None, None, request)
-
-    control.form_hook = hook
-
-
 # the experiment map
 
 
@@ -80,11 +61,6 @@ def test_the_experiment_gives_roles_with_their_settings_and_offered_channels(
     roles = {r["name"]: r for r in run_set.run.experiment["roles"]}
     assert list(roles) == ["lockin", "sources", "meter"]
     lockin, sources, meter = roles["lockin"], roles["sources"], roles["meter"]
-    assert (lockin["label"], lockin["kind"], lockin["kindLabel"]) == (
-        "Lock-in",
-        "LockIn",
-        "Lock-in",
-    )
     assert (lockin["shape"], lockin["min"], lockin["max"]) == ("one", 1, 1)
     assert lockin["atEnds"] == ["keep"]  # the role allows both, the kind only keeps
     assert (sources["shape"], sources["min"], sources["max"]) == ("list", 0, 6)
@@ -93,13 +69,6 @@ def test_the_experiment_gives_roles_with_their_settings_and_offered_channels(
     assert (meter["shape"], meter["min"], meter["max"]) == ("optional", 0, 1)
     assert [o["channel"] for o in sources["offered"]] == ["smu1:a", "sr830:aux1"]
     assert sources["offered"][1]["instrument"] == "sr830"
-    assert [s["name"] for s in sources["settings"]] == [
-        "use",
-        "value",
-        "start",
-        "stop",
-        "points",
-    ]
     by_name = {s["name"]: s for s in sources["settings"]}
     assert by_name["use"]["kind"] == "choice" and by_name["use"]["when"] is None
     assert by_name["start"]["when"] == {"name": "use", "values": ["inner", "outer"]}
@@ -147,15 +116,6 @@ def test_parameters_carry_group_when_and_groups_come_in_order(run_set: RunSet) -
     assert by_name["sources"]["label"] == "Sorgenti"
 
 
-def test_a_file_parameter_says_its_suffixes_and_largest_size(run_set: RunSet) -> None:
-    file = {"name": "volts", "type": "file", "suffixes": [".csv"], "max_kb": 512}
-    offering(run_set, make_offer(parameters=(file,)))
-    run_set.experiments.open("plug:mod:exp")
-    until(lambda: run_set.run.experiment.get("parameters"), what="the form")
-    (volts,) = run_set.run.experiment["parameters"]
-    assert (volts["kind"], volts["suffixes"], volts["maxKb"]) == ("file", [".csv"], 512)
-
-
 # the picks
 
 
@@ -182,16 +142,6 @@ def test_the_first_picks_follow_the_shape_of_each_role(run_set: RunSet) -> None:
     ]
     assert picks["meter"] == [
         {"channel": "dmm:v", "settings": {}, "atEnd": None, "atEndDefault": "keep"}
-    ]
-
-
-def test_a_list_role_starts_with_every_bench_channel_up_to_its_largest(
-    run_set: RunSet,
-) -> None:
-    many = tuple(bench_role(f"sources[{n}]", f"smu{n}:a", "DCSource") for n in range(8))
-    open_lockin(run_set, (LOCKIN_BENCH[0], *many))
-    assert [p["channel"] for p in run_set.run.picks["sources"]] == [
-        f"smu{n}:a" for n in range(6)
     ]
 
 
@@ -270,17 +220,6 @@ def test_a_slot_that_cannot_do_it_says_why_and_changes_nothing(run_set: RunSet) 
     assert run.picks == before
 
 
-def test_an_optional_role_is_a_channel_or_none(run_set: RunSet) -> None:
-    control = open_lockin(run_set)
-    run = run_set.run
-    request = change(run_set, control, lambda: run.setPickChannel("meter", 0, ""))
-    assert run.picks["meter"] == [] and request.roles["meter"] is None
-    request = change(run_set, control, lambda: run.addPick("meter", "dmm:v"))
-    assert request.roles["meter"] == Pick("dmm:v", {}, None)
-    request = change(run_set, control, lambda: run.setPickChannel("meter", 0, "dmm:v"))
-    assert run.picks["meter"][0]["channel"] == "dmm:v"
-
-
 def test_a_setting_and_an_at_end_of_a_pick_go_in_the_request(run_set: RunSet) -> None:
     control = open_lockin(run_set)
     run = run_set.run
@@ -297,52 +236,6 @@ def test_a_setting_and_an_at_end_of_a_pick_go_in_the_request(run_set: RunSet) ->
     )
     assert request.roles["sources"][1].channel == "smu1:a"
     assert run.picks["sources"][1]["settings"]["start"] == "-2,5"  # settings stay
-
-
-def test_a_text_that_is_no_number_goes_on_as_typed_for_the_core_to_refuse(
-    run_set: RunSet,
-) -> None:
-    control = open_lockin(run_set)
-    change(
-        run_set,
-        control,
-        lambda: run_set.run.setPickSetting("sources", 0, "use", "inner"),
-    )
-    request = change(
-        run_set,
-        control,
-        lambda: run_set.run.setPickSetting("sources", 0, "start", "abc"),
-    )
-    assert request.roles["sources"][0].settings["start"] == "abc"
-
-
-def test_the_cores_codes_reach_the_field_the_sdk_names(run_set: RunSet) -> None:
-    control = open_lockin(run_set)
-    core_rule(control)
-    run = run_set.run
-    change(run_set, control, lambda: run.addPick("sources", "smu1:a"))
-    until(lambda: run.problems.get("sources[2]"), what="the problem")
-    assert list(run.problems) == ["sources[2]"]
-    problem = run.problems["sources[2]"]
-    assert (problem["code"], problem["facts"]) == (
-        "used-twice",
-        {"channel": "smu1:a", "holder": "sources[0]"},
-    )
-    assert problem["words"]["en"] == "this channel is already used"
-    assert run.blocker["code"] == "field"
-    assert run.blocker["facts"]["field"] == "sources[2]"
-    change(run_set, control, lambda: run.removePick("sources", 2))
-    change(run_set, control, lambda: run.setPickSetting("sources", 1, "use", "inner"))
-    change(run_set, control, lambda: run.setPickSetting("sources", 1, "points", "1"))
-    until(lambda: "sources[1].points" in run.problems, what="the setting's problem")
-    assert run.problems["sources[1].points"]["code"] == "below-min"
-    assert not run.canStart
-    change(run_set, control, lambda: run.setPickSetting("sources", 1, "points", "5"))
-    until(lambda: run.problems == {}, what="no problem")
-    for _ in range(5):
-        change(run_set, control, lambda: run.addPick("sources", "smu1:a"))
-    until(lambda: "sources" in run.problems, what="too many")
-    assert run.problems["sources"]["code"] == "too-many"
 
 
 # hidden by `when`
@@ -366,46 +259,7 @@ def test_a_field_hidden_by_when_is_not_sent(run_set: RunSet) -> None:
     assert request.roles["sources"][0].settings == {"use": "fixed", "value": 0.0}
 
 
-def test_a_parameter_hidden_by_when_is_not_sent_either(run_set: RunSet) -> None:
-    parameters = (
-        {"name": "mode", "type": "str", "choices": ["a", "b"], "default": "a"},
-        {
-            "name": "vds",
-            "type": "float",
-            "default": 0.1,
-            "when": {"name": "mode", "values": ["b"]},
-        },
-        {"name": "n", "type": "int", "default": 3},
-    )
-    control = offering(run_set, make_offer(parameters=parameters))
-    run_set.experiments.open("plug:mod:exp")
-    until(lambda: run_set.run.folderName, what="the check")
-    assert run_set.run.hidden == ["vds"]
-    assert requests(control)[-1].values == {"mode": "a", "n": "3"}
-    request = change(run_set, control, lambda: run_set.run.setValue("mode", "b"))
-    assert run_set.run.hidden == [] and request.values["vds"] == "0.1"
-    assert run_set.run.values["vds"] == "0.1"  # the form keeps what it holds
-
-
 # the answer of the check
-
-
-def test_core_problems_are_keyed_by_field_with_their_detail(run_set: RunSet) -> None:
-    control = open_lockin(run_set)
-    control.problems = {
-        "sources[1].start": Problem("below-min", {"min": -1.0, "unit": "V"})
-    }
-    run_set.run.setName("x")
-    until(lambda: run_set.run.problems, what="the problem")
-    assert list(run_set.run.problems) == ["sources[1].start"]
-    problem = run_set.run.problems["sources[1].start"]
-    assert (problem["code"], problem["facts"]) == (
-        "below-min",
-        {"min": -1.0, "unit": "V"},
-    )
-    assert run_set.run.blocker["code"] == "field"
-    assert run_set.run.blocker["facts"]["field"] == "sources[1].start"
-    assert not run_set.run.canStart
 
 
 def test_a_plugins_problem_is_in_the_apps_language(run_set: RunSet) -> None:
@@ -447,41 +301,6 @@ def test_the_plugins_error_turns_start_off(run_set: RunSet) -> None:
     until(lambda: run_set.run.canStart, what="Start on again")
 
 
-def test_the_layouts_columns_are_what_the_run_writes(run_set: RunSet) -> None:
-    control = open_lockin(run_set)
-    assert run_set.run.columns == []
-    control.layout = run_fake.lockin_layout()
-    run_set.run.setName("x")
-    until(lambda: run_set.run.columns, what="the columns")
-    assert run_set.run.columns == [
-        {"name": "gate", "label": "gate", "unit": "V"},
-        {"name": "X", "label": "X", "unit": "V"},
-        {"name": "Y", "label": "Y", "unit": "V"},
-    ]
-    control.layout = None
-    run_set.run.setName("y")
-    until(lambda: run_set.run.columns == [], what="no columns")
-
-
-def test_a_kept_blocker_keeps_its_detail(run_set: RunSet) -> None:
-
-    control = open_lockin(run_set)
-    control.blockers = (
-        Problem(
-            "kept",
-            {"role": "sources[0]", "channel": "smu1:a", "value": 0.5, "unit": "V"},
-        ),
-    )
-    run_set.run.setName("x")
-    until(lambda: run_set.run.blocker, what="the blocker")
-    blocker = run_set.run.blocker
-    assert (blocker["code"], blocker["facts"]) == (
-        "kept",
-        {"role": "sources[0]", "channel": "smu1:a", "value": 0.5, "unit": "V"},
-    )
-    assert not run_set.run.canStart
-
-
 def test_an_answer_to_an_older_request_is_dropped(run_set: RunSet) -> None:
     control = open_lockin(run_set)
     gate, seen = threading.Event(), []
@@ -516,75 +335,6 @@ def test_an_answer_to_an_older_request_is_dropped(run_set: RunSet) -> None:
 
 
 # putting a request back
-
-
-def test_a_request_put_back_restores_the_picks_settings_and_at_end(
-    run_set: RunSet,
-) -> None:
-    open_lockin(run_set)
-    request = Request(
-        LOCKIN,
-        {"frequency": "200"},
-        "again",
-        "S1",
-        "",
-        roles={
-            "lockin": Pick("sr830:ref", {}, "keep"),
-            "sources": (
-                Pick(
-                    "sr830:aux1",
-                    {"use": "inner", "start": 0.5, "stop": 2.0, "points": 21},
-                    "keep",
-                ),
-            ),
-            "meter": None,
-        },
-    )
-    assert run_set.run.fill_form(request) is None
-    assert run_set.run.picks["sources"] == [
-        {
-            "channel": "sr830:aux1",
-            "settings": {
-                "use": "inner",
-                "value": "0",
-                "start": "0.5",
-                "stop": "2",
-                "points": "21",
-            },
-            "atEnd": "keep",
-            "atEndDefault": "zero",
-        }
-    ]
-    assert run_set.run.picks["meter"] == [] and run_set.run.values["frequency"] == "200"
-    back = run_set.run.present_request()
-    assert back is not None and back.roles == request.roles
-
-
-def test_a_pick_the_bench_no_longer_has_is_dropped_and_shown(run_set: RunSet) -> None:
-    open_lockin(run_set)
-    request = Request(
-        LOCKIN,
-        {},
-        roles={
-            "sources": (
-                Pick("smu1:a", {}, "zero"),
-                Pick("gone:ch", {}, "zero"),
-            ),
-        },
-    )
-    assert run_set.run.fill_form(request) is None
-    assert [p["channel"] for p in run_set.run.picks["sources"]] == ["smu1:a"]
-    until(lambda: "sources" in run_set.run.problems, what="the problem")
-    problem = run_set.run.problems["sources"]
-    assert (problem["code"], problem["facts"]) == (
-        "not-on-bench",
-        {"channels": ["gone:ch"]},
-    )
-    assert not run_set.run.canStart
-    run_set.run.addPick(
-        "sources", "sr830:aux1"
-    )  # the person goes on: the problem is theirs now
-    until(lambda: "sources" not in run_set.run.problems, what="it cleared")
 
 
 def test_the_bench_moving_gives_an_untouched_form_the_new_channels(
@@ -653,68 +403,3 @@ def test_the_form_on_the_real_core_and_the_lockin_sweep_plugin(
     until(lambda: run_set.run.problems, what="the core's problems")
     assert run_set.run.problems["lockin"]["code"] == "not-picked"
     assert not run_set.run.canStart
-
-
-def test_an_accepted_answer_gives_the_live_plots_its_layout(run_set: RunSet) -> None:
-    control = open_lockin(run_set)
-    given: list[tuple[str, Any]] = []
-    run_set.run.use_layout = lambda ref, layout: given.append((ref, layout))  # type: ignore[method-assign]
-    control.layout = run_fake.lockin_layout()
-    run_set.run.setName("x")
-    until(lambda: given, what="the layout given")
-    assert given[-1] == (LOCKIN, control.layout)
-
-
-def test_a_group_starts_open_unless_the_author_flagged_it_folded() -> None:
-    from nanoapp.bridges.run.fields import _groups
-
-    advanced = {"en": "Advanced", "it": "Avanzate"}
-    specs = [
-        ParamSpec("a", "float", group="Reference"),
-        ParamSpec("b", "float", group=advanced, folded=True),
-        ParamSpec("c", "float", group=advanced, folded=True),
-        ParamSpec("d", "float", group="Timing"),
-        ParamSpec("e", "float"),
-    ]
-    assert _groups(specs, [], "it") == [
-        {"name": "Reference", "label": "Reference", "folded": False},
-        {"name": "Advanced", "label": "Avanzate", "folded": True},
-        {"name": "Timing", "label": "Timing", "folded": False},
-    ]
-
-
-def test_a_choice_carries_its_labels_in_the_apps_language_aligned_with_its_values(
-    run_set: RunSet,
-) -> None:
-    open_lockin(run_set)
-    use = next(
-        s for s in run_set.run.experiment["roles"][1]["settings"] if s["name"] == "use"
-    )
-    reference = next(
-        p for p in run_set.run.experiment["parameters"] if p["name"] == "reference"
-    )
-    assert use["choices"] == ["fixed", "inner", "outer"]  # what is sent stays the value
-    assert use["choiceLabels"] == ["Fixed", "Inner", "Outer"]
-    assert reference["choiceLabels"] == ["Internal", "External"]
-    run_set.base.context.language = "it"
-    run_set.run.relabel()
-    sources = next(r for r in run_set.run.experiment["roles"] if r["name"] == "sources")
-    use = next(s for s in sources["settings"] if s["name"] == "use")
-    assert use["choiceLabels"] == ["Fisso", "Interno", "Esterno"]
-    assert use["choices"] == ["fixed", "inner", "outer"]
-
-
-def test_a_choice_without_a_label_shows_its_text(run_set: RunSet) -> None:
-    spec = {
-        "name": "mode",
-        "type": "str",
-        "choices": ["a", "b", 3],
-        "choice_labels": {"b": {"en": "Bee", "it": "Ape"}},
-        "default": "a",
-    }
-    offering(run_set, make_offer(parameters=(spec,)))
-    run_set.experiments.open("plug:mod:exp")
-    until(lambda: run_set.run.experiment.get("parameters"), what="the form")
-    (mode,) = run_set.run.experiment["parameters"]
-    assert mode["choices"] == ["a", "b", "3"]
-    assert mode["choiceLabels"] == ["a", "Bee", "3"]

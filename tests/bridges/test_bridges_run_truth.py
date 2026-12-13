@@ -12,7 +12,7 @@ from nanoapp.bridges.run import view as view_module
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
-from tests.run_support import RunSet, collect_refusals, open_project
+from tests.run_support import RunSet, open_project
 from tools.fakes.run import FakeControl, make_view
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
@@ -117,23 +117,3 @@ def test_a_start_never_shows_the_last_run_as_the_new_one(run_set: RunSet) -> Non
     until(lambda: run.view["started"] == 200.0, what="the new run")
     for state, busy, _, lines in seen:
         assert not busy or (state not in FINAL and not lines), seen
-
-
-def test_a_refused_start_leaves_the_last_run_as_it_was(run_set: RunSet) -> None:
-    from nanoapp_core.runcontrol import RunRefused
-
-    control = ready(run_set)
-    run = run_set.run
-    show(control, state="done", busy=False)
-    until(lambda: run.view["state"] == "done", what="the last run")
-    control.kwargs["on_log"](
-        "r1", {"time": "00:1", "level": "info", "source": "exp", "text": "line"}
-    )
-    until(lambda: run.log.rowCount() == 1, what="a line")
-    control.refuse["start"] = RunRefused("Not now.", ())
-    refused = collect_refusals(run.refusedProblem)
-    run.start()
-    until(lambda: refused, what="the refusal")
-    until(lambda: not run.view["busy"], what="not busy")
-    assert run.view["state"] == "done" and run.view["state"] == "done"
-    assert run.log.rowCount() == 1

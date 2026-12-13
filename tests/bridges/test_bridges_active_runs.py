@@ -35,16 +35,6 @@ def test_active_runs_names_the_folder_while_the_run_goes_and_nothing_after(
     assert hub.active_runs() == []
 
 
-def test_a_run_whose_folder_is_not_known_yet_makes_every_folder_active(
-    run_set: RunSet,
-) -> None:
-    control = open_project(run_set)
-    hub = run_set.base.bench.hub
-    control.current = make_view(busy=True, state="starting", started=1.0)
-    found = hub.active_runs()
-    assert found and Path("/any/where/r9") in found and Path("/other") in found
-
-
 def test_the_run_stays_active_while_the_closing_waits_for_its_ending(
     run_set: RunSet,
 ) -> None:

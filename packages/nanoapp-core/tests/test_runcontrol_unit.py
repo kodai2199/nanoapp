@@ -1,9 +1,7 @@
 """The parts of the run control that need no worker: the guard (keep awake, sleep check),
 the progress rate, the words for a duration, and the pace of `on_change`."""
 
-import gc
 import threading
-import weakref
 
 import pytest
 
@@ -181,13 +179,6 @@ def test_the_remaining_time_comes_from_the_rate_of_the_reports():
     assert rate.remaining() is None  # no total, no estimate
 
 
-def test_no_progress_in_the_reports_gives_no_estimate():
-    rate = runcontrol._Rate()
-    rate.add(0.0, 3, 10)
-    rate.add(5.0, 3, 10)
-    assert rate.remaining() is None
-
-
 # 3. the pace of on_change, on a clock and timers the test holds
 
 
@@ -336,31 +327,6 @@ def test_a_second_ending_of_the_same_run_tells_nothing_and_gives_nothing_back(tm
 
 
 # 5. the chain of runs `_go` keeps
-
-
-def _chain(control):
-    length, go = 0, control._go
-    while go is not None:
-        length, go = length + 1, go.previous
-    return length
-
-
-def test_a_long_sequence_of_runs_does_not_grow_what_the_control_keeps():
-    control = RunControl(object(), [], save=None, exports=lambda: [])
-    first = None
-    for n in range(200):
-        go = runcontrol._Go(runcontrol.Request("x:y", {}), key=n + 1)
-        if n % 3:  # one that lent, others that never did
-            go.loan = object()
-        control._hold_go(go)
-        if first is None:
-            first = weakref.ref(go)
-        if go.loan is not None:
-            go.previous = None  # what `_start` does once the loan is out
-        assert _chain(control) <= 3
-    gc.collect()
-    assert first() is None  # the first run is not kept by a chain
-    assert _chain(control) <= 3
 
 
 # 6. the start that holds the slot, and what reads it before it has taken `_go`

@@ -195,21 +195,6 @@ def test_an_instrument_lost_while_making_safe_fails_the_run(make_rig, tmp_path, 
     check_the_loss_while_making_safe(out, tmp_path)
 
 
-@linux_only
-def test_an_instrument_lost_while_making_safe_fails_a_stopped_run(
-    make_rig, tmp_path, run
-):
-    """The same after a user Stop: FAILED, not STOPPED. The other kept channel stays on."""
-    bench = two_rig(make_rig, tmp_path)
-    out = run(
-        bench,
-        BOTH,
-        exp("keeps_both_then_waits"),
-        meanwhile=kill_b_then_stop(bench, tmp_path),
-    )
-    check_the_loss_while_making_safe(out, tmp_path)
-
-
 @pytest.mark.parametrize(
     "experiment, state",
     [

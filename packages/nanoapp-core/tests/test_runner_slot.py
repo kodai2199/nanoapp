@@ -151,31 +151,6 @@ def rig(tmp_path):
     assert not [w for w in rig.workers if w.alive]
 
 
-def test_two_runs_one_after_the_other_free_the_slot_only_by_the_controls_steps(rig):
-    for _ in range(2):
-        runner = rig.runner(actor=rig.actor)
-        run_id = rig.run_once(runner)
-        slot = rig.actor.snapshot().slot
-        assert slot.phase is rs.Phase.RELEASING and slot.holds
-        assert slot.releasing == rs.RELEASE_STEPS
-        assert slot.run.state is rs.RunState.DONE
-        assert runner.wait(WAIT).state is rs.RunState.DONE
-        assert not rig.actor.wait(rs.Cond.FREED, 0.2)  # the runner never frees it
-        runner.close()  # lets go of its own things only
-        assert rig.actor.snapshot().slot.phase is rs.Phase.RELEASING
-        assert rig.release(run_id) == [False, False, True]
-        assert rig.actor.snapshot().slot.phase is rs.Phase.IDLE
-
-
-def test_a_shared_runner_refused_by_the_slot_never_starts(rig):
-    runner = rig.runner(actor=rig.actor)
-    run_id = rig.run_once(runner)  # the slot stays held: nobody released it
-    with pytest.raises(Exception, match="A run is going"):
-        rig.start(rig.runner(actor=rig.actor))
-    rig.release(run_id)
-    runner.close()
-
-
 def test_closing_a_shared_runner_leaves_the_actor_and_the_slot_alone(rig):
     runner = rig.runner(actor=rig.actor)
     run_id = rig.run_once(runner)

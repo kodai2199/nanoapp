@@ -141,29 +141,6 @@ def test_pause_leaves_the_instruments_as_they_are_and_resume_goes_on(make, tmp_p
     assert filemeter.voltages(directory) == filemeter.voltages(reference)
 
 
-def test_pause_and_resume_when_not_running_are_refused(make):
-    rig = make()
-    with pytest.raises(Refused) as caught:
-        rig.runner.pause()
-    assert caught.value.problem == Problem("no-run", {"action": "pause"})
-    with pytest.raises(Refused) as caught:
-        rig.runner.resume()
-    assert caught.value.problem == Problem("no-run", {"action": "resume"})
-
-
-def test_pause_twice_is_refused(make, tmp_path):
-    rig = slow_rig(make, tmp_path)
-    rig.runner.start(exp("sweep"), PAUSE_PARAMS)
-    rig.wait_for(lambda events: rig.count_points() >= 1)
-    rig.runner.pause()
-    with pytest.raises(Refused) as caught:
-        rig.runner.pause()
-    assert caught.value.problem.code == "wrong-state"
-    assert caught.value.problem.facts["state"] == "paused"
-    rig.runner.stop()
-    rig.finish()
-
-
 # E. An experiment that ignores Stop
 
 

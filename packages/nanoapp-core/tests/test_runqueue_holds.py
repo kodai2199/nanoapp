@@ -20,16 +20,6 @@ def ids(queue):
     return [e.id for e in queue.view().entries]
 
 
-class _Hold:
-    def __init__(self):
-        self.released = 0
-        self.done = threading.Event()
-
-    def release(self):
-        self.released += 1
-        self.done.set()
-
-
 def test_add_hold_above_a_hold_returns_the_same_hold(made):
     changes = []
     queue = made(on_change=lambda: changes.append(1))

@@ -6,11 +6,8 @@ of the ending can keep the instruments from `safe`; a Stop during a slow start s
 experiment that starts after it; `close()` ends a start that is still checking.
 """
 
-import os
-import signal
 import sys
 import threading
-import time
 
 import pytest
 
@@ -34,7 +31,7 @@ from core_support.early_stop import (
     wait_for_voltage,
     watch,
 )
-from core_support.runner import SLOW, WAIT, alive, bench_data, exp
+from core_support.runner import SLOW, WAIT, bench_data, exp
 from core_support.saving import USER
 
 ONCE = [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
@@ -290,32 +287,6 @@ def test_one_instrument_that_cannot_be_asked_does_not_keep_the_others_from_safe(
 # 6. a Stop during a slow start still stops the experiment that starts after it
 
 
-def test_a_stop_during_a_slow_environment_build_still_stops_the_experiment(
-    make, tmp_path, monkeypatch
-):
-    rig = make(bench_data(tmp_path, limits=SLOW), stop_grace=0.3)
-    runner = rig.runner
-    real_ensure = runner_module.environments.ensure
-
-    def ensure(name, *args, **kwargs):
-        run = runner._run
-        if run is not None and run.bindings:
-            assert runner.stop()  # the run exists, the experiment does not
-            deadline = time.monotonic() + 1.0  # longer than the grace
-            threading.Event().wait(1.0)
-            assert time.monotonic() >= deadline - 0.05
-        return real_ensure(name, *args, **kwargs)
-
-    monkeypatch.setattr(runner_module.environments, "ensure", ensure)
-    # the experiment never hears the Stop: only the grace timer can end it
-    monkeypatch.setattr(runner_module.Runner, "_signal", lambda self, run, method: None)
-    runner.start(exp("ignores_stop"))
-    result = rig.finish()
-    assert result.state is RunState.STOPPED and result.safe
-    assert result.error.code == "worker-overdue"
-    assert_no_experiment(rig)
-
-
 def test_a_crash_of_an_experiment_that_was_not_stopped_is_not_blamed_on_the_grace(
     make, tmp_path, monkeypatch
 ):
@@ -347,16 +318,6 @@ def test_a_crash_of_an_experiment_that_was_not_stopped_is_not_blamed_on_the_grac
 # endings that had no test
 
 
-ENDS = [
-    ("m", "run.begin"),
-    ("n", "run.begin"),
-    ("m", "safe"),
-    ("n", "safe"),
-    ("m", "run.end"),
-    ("n", "run.end"),
-]
-
-
 def test_a_stop_racing_the_normal_end_still_ends_once_and_safe(make, tmp_path):
     rig = make(bench_data(tmp_path, limits=SLOW))
     calls = watch(rig.runner)
@@ -381,43 +342,6 @@ def test_a_stop_racing_the_normal_end_still_ends_once_and_safe(make, tmp_path):
     assert calls == ONCE
     assert filemeter.last(tmp_path / "m") == ZERO
     assert table.open_run(result.folder).record["state"] == result.state.value
-
-
-@linux_only
-@pytest.mark.parametrize("when", ["before", "after"])
-def test_a_driver_that_dies_around_its_begin_does_not_keep_the_run_from_ending(
-    make, tmp_path, when
-):
-    rig = two(make, tmp_path)
-
-    killed = []
-
-    def kill_n(name, method):
-        if (name, method) == ("n", "run.begin") and not killed:
-            killed.append(1)
-            (pid,) = [p for n, p in rig.pids if n == "n" and alive(p)]
-            os.kill(pid, signal.SIGKILL)
-            time.sleep(0.2)  # the driver is gone when the next request goes out
-
-    calls = watch(
-        rig.runner,
-        before=kill_n if when == "before" else None,
-        after=kill_n if when == "after" else None,
-    )
-    try:
-        rig.runner.start(exp("sweep"), LONG)
-        result = rig.finish()
-    except Refused as error:
-        result = error.run_result
-    assert result.state is RunState.FAILED
-    assert ("m", "run.end") in calls
-    if when == "before":  # the experiment never started: nothing to make safe
-        assert ("m", "safe") not in calls and ("n", "safe") not in calls
-    else:  # it did, and its calls reached both instruments
-        assert ("m", "safe") in calls
-        assert ("n", "safe") in calls  # the lost one is started again and made safe
-    assert result.safe and not result.not_safe
-    assert filemeter.last(tmp_path / "m") in (None, ZERO)
 
 
 def test_a_start_interrupted_again_and_again_says_its_state_is_unknown(

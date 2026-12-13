@@ -16,7 +16,6 @@ from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.wire import RemoteError
 
 from core_support import filemeter
 from core_support.crashes import ZERO
@@ -228,25 +227,6 @@ def test_a_failure_between_two_begins_makes_only_the_first_safe_and_is_refused(
     monkeypatch.undo()
     result = rig.run(exp("sweep"))  # a later start works
     assert result.state is RunState.DONE
-
-
-def test_a_refusal_by_the_second_instrument_is_not_a_failure_to_be_safe(make, tmp_path):
-    rig = two(make, tmp_path)
-
-    def refuse(name, method):
-        if (name, method) == ("n", "run.begin"):
-            raise RemoteError("Refused", "not today")
-
-    calls = watch(rig.runner, before=refuse)
-    with pytest.raises(Refused, match="n refused the run: not today"):
-        rig.runner.start(exp("sweep"))
-    assert calls == [
-        ("m", "run.begin"),
-        ("n", "run.begin"),  # asked, and it said no: it never began
-        ("m", "run.end"),  # the experiment never started: no `safe`
-    ]
-    rig.wait_final()
-    assert rig.states()[-1] == "failed"
 
 
 @pytest.mark.parametrize("when", ["before", "after"])

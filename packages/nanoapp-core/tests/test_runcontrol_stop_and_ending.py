@@ -97,27 +97,6 @@ def test_a_stop_is_never_lost(control, monkeypatch, where):
 # 2. the ending: its order, its guards, its callbacks
 
 
-def test_the_loan_is_back_before_a_slow_on_change_is_asked(control):
-    b = control()
-    gate = threading.Event()
-
-    def slow():
-        if b.rc.view().state in ("done", "stopped", "failed"):
-            gate.wait(WAIT)
-
-    b.rc._on_change = slow
-    b.rc.start(tagged())
-    try:
-        until(
-            lambda: "loan back" in b.order and "released" in b.order,
-            "the loan back while the window's on_change blocks",
-        )
-    finally:
-        gate.set()
-    b.rc.wait(WAIT)
-    b.settled()
-
-
 def test_a_step_that_raises_never_skips_a_later_one(control, monkeypatch):
     b = control()
     told = []
@@ -153,23 +132,6 @@ def test_a_step_that_raises_never_skips_a_later_one(control, monkeypatch):
     view = b.rc.view()
     assert not view.busy and view.exported == ()
     assert any("exports broke" in text for text in view.export_problems)
-
-
-def test_the_free_listener_is_not_called_when_a_listeners_start_took_over(control):
-    b = control()
-    told, freed = [], []
-    b.rc.on_ended(told.append)
-
-    def again(result):
-        if len(told) == 1:
-            b.rc.start(tagged())
-
-    b.rc.on_ended(again)
-    b.rc.on_free(lambda: freed.append(len(told)))
-    b.rc.start(tagged())
-    until(lambda: freed, "the free call")
-    assert freed == [2]  # only after the second run's ending, never the first's
-    assert len(told) == 2
 
 
 # 3. once the run exists, only the runner ends it

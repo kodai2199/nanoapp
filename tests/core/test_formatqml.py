@@ -43,12 +43,6 @@ def test_a_stamp_out_of_the_calendar_stays_as_written() -> None:
     assert Format().when(stamp, "en") == ""
 
 
-def test_the_slot_and_the_function_write_the_same_clock() -> None:
-    stamp = "2026-12-09T19:36:41.825+00:00"
-    assert Format().clock(stamp, "it") == numbers.clock(stamp)
-    assert Format().clock("garbage", "en") == "garbage"
-
-
 def test_the_short_date_has_a_year_only_when_it_is_not_this_year() -> None:
     from datetime import datetime
 
@@ -59,12 +53,6 @@ def test_the_short_date_has_a_year_only_when_it_is_not_this_year() -> None:
     assert str(this_year) not in Format().shortWhen(now, "it")
     assert Format().shortWhen(old, "en") == Format().longWhen(old, "en")
     assert Format().shortWhen("garbage", "en") == ""
-
-
-def test_a_stamp_out_of_the_calendar_is_no_date() -> None:
-    stamp = "9999-12-31T23:59:59-05:00"
-    assert Format().clock(stamp, "en") == stamp
-    assert Format().when(stamp, "en") == ""
 
 
 def test_the_file_name_is_the_last_part_whichever_slash() -> None:

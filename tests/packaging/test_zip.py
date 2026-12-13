@@ -58,63 +58,38 @@ def _touch(path: Path, size: int = 10) -> Path:
     return path
 
 
+KEPT_BY_THE_TRIM = (
+    "QtCore.abi3.so QtCore.pyi QtQuick.abi3.so QtQuickControls2.abi3.so QtSvg.abi3.so "
+    "QtWidgets.abi3.so Qt/lib/libQt6Core.so.6 Qt/lib/libQt6Quick.so.6 "
+    "Qt/lib/libQt6QuickShapes.so.6 Qt/lib/libQt6QuickDialogs2.so.6 Qt/libexec/rcc "
+    "Qt/plugins/platforms/libqxcb.so Qt/plugins/imageformats/libqsvg.so "
+    "Qt/qml/QtQuick/Controls/Basic/Button.qml Qt/qml/QtQuick/Shapes/qmldir "
+    "Qt/qml/QtQml/Models/qmldir Qt/qml/Qt/labs/assetdownloader/qmldir Qt/modules/Core.json "
+    "Qt/metatypes/qt6core_metatypes.json Qt/translations/qtbase_en.qm "
+    "Qt/translations/qtbase_it.qm"
+).split()
+
+GONE_IN_THE_TRIM = (
+    "QtPdf.abi3.so QtPdf.pyi Qt3DCore.abi3.so QtWebEngineCore.abi3.so QtMultimedia.pyi "
+    "Qt/lib/libQt6Quick3DRuntimeRender.so.6 Qt/lib/libQt6Pdf.so.6.11.1 "
+    "Qt/lib/libQt6PdfQuick.so.6 Qt/lib/libQt6Graphs.so.6 Qt/lib/libQt6Designer.so.6 "
+    "Qt/lib/libQt6Positioning.so.6 Qt/lib/Qt6Pdf.framework/Qt6Pdf Qt/libexec/designer "
+    "Qt/libexec/lupdate Qt/plugins/multimedia/libffmpeg.so Qt/plugins/position/libqtposition.so "
+    "Qt/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.so "
+    "Qt/qml/QtQuick/VirtualKeyboard/qmldir Qt/qml/QtQuick/Pdf/qmldir "
+    "Qt/qml/QtQml/StateMachine/qmldir Qt/qml/Qt3D/Core/qmldir Qt/qml/QtQuick3D/qmldir "
+    "Qt/qml/QtMultimedia/qmldir Qt/qml/QtGraphs/qmldir "
+    "Qt/qml/Qt/labs/assetdownloader/objects-Debug/X_resources_1/.qt/rcc/qrc_X_init.cpp.obj "
+    "Qt/qml/Qt/labs/assetdownloader/objects-RelWithDebInfo/X_init/X_init.cpp.obj "
+    "Qt/modules/Pdf.json Qt/metatypes/qt6pdf_metatypes.json Qt/translations/qtbase_de.qm "
+    "Qt/translations/qt_fr.qm Qt/translations/qtdeclarative_pt_BR.qm "
+    "Qt/translations/qt_help_ru.qm"
+).split()
+
+
 def _fake_pyside(root: Path) -> Path:
     pyside = root / "PySide6"
-    for name in (
-        "QtCore.abi3.so",
-        "QtCore.pyi",
-        "QtQuick.abi3.so",
-        "QtQuickControls2.abi3.so",
-        "QtSvg.abi3.so",
-        "QtWidgets.abi3.so",
-        "QtPdf.abi3.so",
-        "QtPdf.pyi",
-        "Qt3DCore.abi3.so",
-        "QtWebEngineCore.abi3.so",
-        "QtMultimedia.pyi",
-        "Qt/lib/libQt6Core.so.6",
-        "Qt/lib/libQt6Quick.so.6",
-        "Qt/lib/libQt6QuickShapes.so.6",
-        "Qt/lib/libQt6Quick3DRuntimeRender.so.6",
-        "Qt/lib/libQt6Pdf.so.6.11.1",
-        "Qt/lib/libQt6PdfQuick.so.6",
-        "Qt/lib/libQt6Graphs.so.6",
-        "Qt/lib/libQt6Designer.so.6",
-        "Qt/lib/libQt6Positioning.so.6",
-        "Qt/lib/libQt6QuickDialogs2.so.6",
-        "Qt/lib/Qt6Pdf.framework/Qt6Pdf",
-        "Qt/libexec/designer",
-        "Qt/libexec/lupdate",
-        "Qt/libexec/rcc",
-        "Qt/plugins/platforms/libqxcb.so",
-        "Qt/plugins/multimedia/libffmpeg.so",
-        "Qt/plugins/position/libqtposition.so",
-        "Qt/plugins/imageformats/libqsvg.so",
-        "Qt/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.so",
-        "Qt/qml/QtQuick/Controls/Basic/Button.qml",
-        "Qt/qml/QtQuick/Shapes/qmldir",
-        "Qt/qml/QtQuick/VirtualKeyboard/qmldir",
-        "Qt/qml/QtQuick/Pdf/qmldir",
-        "Qt/qml/QtQml/StateMachine/qmldir",
-        "Qt/qml/QtQml/Models/qmldir",
-        "Qt/qml/Qt3D/Core/qmldir",
-        "Qt/qml/QtQuick3D/qmldir",
-        "Qt/qml/QtMultimedia/qmldir",
-        "Qt/qml/QtGraphs/qmldir",
-        "Qt/qml/Qt/labs/assetdownloader/objects-Debug/X_resources_1/.qt/rcc/qrc_X_init.cpp.obj",
-        "Qt/qml/Qt/labs/assetdownloader/objects-RelWithDebInfo/X_init/X_init.cpp.obj",
-        "Qt/qml/Qt/labs/assetdownloader/qmldir",
-        "Qt/modules/Pdf.json",
-        "Qt/modules/Core.json",
-        "Qt/metatypes/qt6pdf_metatypes.json",
-        "Qt/metatypes/qt6core_metatypes.json",
-        "Qt/translations/qtbase_en.qm",
-        "Qt/translations/qtbase_it.qm",
-        "Qt/translations/qtbase_de.qm",
-        "Qt/translations/qt_fr.qm",
-        "Qt/translations/qtdeclarative_pt_BR.qm",
-        "Qt/translations/qt_help_ru.qm",
-    ):
+    for name in KEPT_BY_THE_TRIM + GONE_IN_THE_TRIM:
         _touch(pyside / name)
     return pyside
 
@@ -125,68 +100,8 @@ def _tree(root: Path) -> set[str]:
 
 def test_the_trim_removes_the_denied_parts_and_keeps_the_rest(tmp_path: Path):
     pyside = _fake_pyside(tmp_path)
-    removed = build_zip.trim_qt(pyside)
-    left = _tree(pyside)
-    assert removed
-    for gone in (
-        "QtPdf.abi3.so",
-        "QtPdf.pyi",
-        "Qt3DCore.abi3.so",
-        "QtWebEngineCore.abi3.so",
-        "QtMultimedia.pyi",
-        "Qt/lib/libQt6Quick3DRuntimeRender.so.6",
-        "Qt/lib/libQt6Pdf.so.6.11.1",
-        "Qt/lib/libQt6PdfQuick.so.6",
-        "Qt/lib/libQt6Graphs.so.6",
-        "Qt/lib/libQt6Designer.so.6",
-        "Qt/lib/libQt6Positioning.so.6",
-        "Qt/lib/Qt6Pdf.framework/Qt6Pdf",
-        "Qt/libexec/designer",
-        "Qt/libexec/lupdate",
-        "Qt/plugins/multimedia/libffmpeg.so",
-        "Qt/plugins/position/libqtposition.so",
-        "Qt/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.so",
-        "Qt/qml/QtQuick/VirtualKeyboard/qmldir",
-        "Qt/qml/QtQuick/Pdf/qmldir",
-        "Qt/qml/QtQml/StateMachine/qmldir",
-        "Qt/qml/Qt3D/Core/qmldir",
-        "Qt/qml/QtQuick3D/qmldir",
-        "Qt/qml/QtMultimedia/qmldir",
-        "Qt/qml/QtGraphs/qmldir",
-        "Qt/qml/Qt/labs/assetdownloader/objects-Debug/X_resources_1/.qt/rcc/qrc_X_init.cpp.obj",
-        "Qt/qml/Qt/labs/assetdownloader/objects-RelWithDebInfo/X_init/X_init.cpp.obj",
-        "Qt/modules/Pdf.json",
-        "Qt/metatypes/qt6pdf_metatypes.json",
-        "Qt/translations/qtbase_de.qm",
-        "Qt/translations/qt_fr.qm",
-        "Qt/translations/qtdeclarative_pt_BR.qm",
-        "Qt/translations/qt_help_ru.qm",
-    ):
-        assert gone not in left, gone
-    for kept in (
-        "QtCore.abi3.so",
-        "QtCore.pyi",
-        "QtQuick.abi3.so",
-        "QtQuickControls2.abi3.so",
-        "QtSvg.abi3.so",
-        "QtWidgets.abi3.so",
-        "Qt/lib/libQt6Core.so.6",
-        "Qt/lib/libQt6Quick.so.6",
-        "Qt/lib/libQt6QuickShapes.so.6",
-        "Qt/lib/libQt6QuickDialogs2.so.6",
-        "Qt/libexec/rcc",
-        "Qt/plugins/platforms/libqxcb.so",
-        "Qt/plugins/imageformats/libqsvg.so",
-        "Qt/qml/QtQuick/Controls/Basic/Button.qml",
-        "Qt/qml/QtQuick/Shapes/qmldir",
-        "Qt/qml/QtQml/Models/qmldir",
-        "Qt/qml/Qt/labs/assetdownloader/qmldir",
-        "Qt/modules/Core.json",
-        "Qt/metatypes/qt6core_metatypes.json",
-        "Qt/translations/qtbase_en.qm",
-        "Qt/translations/qtbase_it.qm",
-    ):
-        assert kept in left, kept
+    assert build_zip.trim_qt(pyside)
+    assert _tree(pyside) == set(KEPT_BY_THE_TRIM)
 
 
 def test_paths_past_the_windows_limit_are_named_longest_first(tmp_path: Path):
@@ -236,11 +151,6 @@ def test_python_imports_are_read_with_ast_every_name():
     }
     with pytest.raises(SystemExit, match="Pdf"):
         build_zip.check_imports(build_zip.python_qt_modules(source))
-
-
-def test_the_script_stops_when_the_app_imports_a_trimmed_module():
-    with pytest.raises(SystemExit, match="Pdf"):
-        build_zip.check_imports({"Quick", "Pdf"})
 
 
 # -- the relocation -----------------------------------------------------------------------------------

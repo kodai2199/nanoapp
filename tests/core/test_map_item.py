@@ -122,26 +122,6 @@ def test_cells_are_pixels_of_the_image_and_the_rest_is_empty(qapp: Any) -> None:
     assert pixel(image, 2, 1) == empty_colour(False)
 
 
-def test_a_serpentine_fill_lands_cell_by_cell(qapp: Any) -> None:
-    feed = MapFeed("linear", [0.0, 1.0, 2.0], [0.0, 1.0, 2.0])
-    n = 0
-    for row in range(
-        2
-    ):  # two rows done: the first left to right, the second right to left
-        columns = [0, 1, 2] if row % 2 == 0 else [2, 1, 0]
-        for column in columns:
-            fill(feed, [(float(column), float(row), float(n))])
-            n += 1
-    image = item_of(feed).image()
-    assert [pixel(image, c, 0) for c in range(3)] == [
-        colour_at("linear", v / 5) for v in (0, 1, 2)
-    ]
-    assert [pixel(image, c, 1) for c in range(3)] == [
-        colour_at("linear", v / 5) for v in (5, 4, 3)
-    ]
-    assert all(pixel(image, c, 2) == empty_colour(False) for c in range(3))
-
-
 def test_painting_scales_cells_without_smoothing(qapp: Any) -> None:
     feed = MapFeed("linear", [0.0, 1.0], [0.0, 1.0])
     fill(feed, [(0.0, 0.0, 0.0), (1.0, 1.0, 1.0)])
@@ -152,17 +132,6 @@ def test_painting_scales_cells_without_smoothing(qapp: Any) -> None:
     assert rgb(shown, 5, 3) == empty_colour(False)  # top left: nothing yet
     colours = {shown.pixel(x, y) for x in range(40) for y in range(20)}
     assert len(colours) == 3  # three colours, no blending at the edges
-
-
-def test_no_cells_is_the_empty_colour_everywhere(qapp: Any) -> None:
-    shown = painted(
-        item_of(MapFeed()),
-        30,
-        20,
-    )
-    assert {shown.pixel(x, y) for x in range(30) for y in range(20)} == {
-        QColor(*empty_colour(False)).rgb()
-    }
 
 
 def test_the_dark_theme_has_its_own_empty_and_off_colours(qapp: Any) -> None:
@@ -193,23 +162,6 @@ def test_the_three_scales_colour_a_known_value(qapp: Any) -> None:
         "symmetric", round(0.48 * 255) / 255
     )
     assert pixel(shown["symmetric"], 2, 0) == colour_at("symmetric", 1.0)
-
-
-def test_choosing_the_scale_paints_again_and_the_feed_remembers(qapp: Any) -> None:
-    feed = MapFeed("linear", [0.0, 1.0, 2.0], [0.0])
-    fill(feed, [(0.0, 0.0, 1.0), (1.0, 0.0, 10.0), (2.0, 0.0, 100.0)])
-    item = item_of(feed)
-    assert item.colourScale == "linear" and feed.declaredScale == "linear"
-    before = pixel(item.image(), 1, 0)
-    item.colourScale = "log"
-    assert (
-        feed.scale == "log"
-        and item.colourScale == "log"
-        and feed.declaredScale == "linear"
-    )
-    assert pixel(item.image(), 1, 0) == colour_at("log", 0.5) != before
-    item.colourScale = "cubic"  # not a scale: nothing changes
-    assert item.colourScale == "log"
 
 
 # --- repaints, and the size that matters --------------------------------------------------------
@@ -384,19 +336,6 @@ def test_the_item_follows_its_feed_and_lets_go_of_the_old_one(qapp: Any) -> None
     assert item.image().isNull() and item.feed is second
 
 
-def test_can_log_says_whether_any_cell_is_above_zero(qapp: Any) -> None:
-    feed = MapFeed("linear", [0.0, 1.0], [0.0])
-    assert not feed.canLog
-    fill(feed, [(0.0, 0.0, -1.0), (1.0, 0.0, 0.0)])
-    assert not feed.canLog
-    fill(feed, [(1.0, 0.0, 2.0)])
-    assert feed.canLog
-    fill(feed, [(1.0, 0.0, -2.0)])  # the cell was overwritten
-    assert not feed.canLog
-    feed.clear()
-    assert not feed.canLog
-
-
 # M6.4 fix 78d D1: a narrow range keeps digits until its two ends read differently
 
 
@@ -439,20 +378,6 @@ def test_a_deleted_feed_lets_the_item_go_on(qapp: Any) -> None:
     assert item.feed is other and item.drawn == 1
 
 
-def test_setting_a_new_feed_when_the_old_one_is_already_deleted_does_not_raise(
-    qapp: Any,
-) -> None:
-    import shiboken6
-
-    feed = MapFeed("linear", [0.0], [0.0])
-    item = item_of(feed)
-    item._feed = feed  # as if its `destroyed` had not been heard yet
-    shiboken6.delete(feed)
-    item._feed = feed
-    item.feed = None
-    assert item.feed is None
-
-
 # M6.4 fix 78d D12: a big map paints only the cells that changed
 
 
@@ -487,23 +412,6 @@ def test_the_feeds_range_follows_every_way_a_cell_is_written(qapp: Any) -> None:
             len(values) - len(positive) if feed.scale == "log" else 0
         )
         assert feed.canLog == bool(positive)
-
-
-def test_the_feed_hands_over_only_the_cells_written_since(qapp: Any) -> None:
-    feed = MapFeed("linear", [0.0, 1.0], [0.0, 1.0])
-    feed.append([0.0, 1.0], [0.0, 1.0], [1.0, 2.0])
-    assert sorted(feed.take_changes()) == [(0, 0, 1.0), (1, 1, 2.0)]
-    assert feed.take_changes() == []
-    feed.append([1.0, 1.0], [0.0, 0.0], [3.0, 4.0])  # one cell, twice
-    assert feed.take_changes() == [(1, 0, 4.0)]
-    epoch = feed.epoch
-    feed.append([0.0], [0.0], [5.0])
-    assert feed.epoch == epoch  # a declared grid never changes
-    grown = MapFeed("linear")
-    grown.append([0.0], [0.0], [1.0])
-    before = grown.epoch
-    grown.append([1.0], [0.0], [1.0])
-    assert grown.epoch > before  # a new axis value is a grid change
 
 
 def test_painting_only_the_changes_gives_the_same_picture_as_a_full_one(

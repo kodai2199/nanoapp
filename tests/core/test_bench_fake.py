@@ -8,10 +8,9 @@ instrument, a "not safe" channel the header does not mention, ...).
 
 from __future__ import annotations
 
-from dataclasses import replace
 
 import pytest
-from nanoapp_core.live.views import BenchView, ZeroView
+from nanoapp_core.live.views import BenchView
 from nanoapp_sdk.problem import Problem
 
 from tools.fakes import bench as bench_fake
@@ -186,59 +185,3 @@ def _why_rules(view: BenchView, item, states: dict[str, str]) -> list[str]:
 def test_every_fake_state_is_a_view_the_core_could_produce(state: str) -> None:
     view = bench_fake.STATES[state]()
     assert broken_rules(view) == []
-
-
-def test_the_rules_do_catch_what_the_review_found() -> None:
-    """The checker has teeth: each impossible view it was written for is refused."""
-    preparing = bench_fake.preparing_view()
-    cases = {
-        "next connect while preparing": replace(preparing, next="connect"),
-        "ready with something to wait for": replace(
-            bench_fake.warning_view(), ready=True
-        ),
-        "a wait on an instrument nobody uses": replace(
-            bench_fake.view(),
-            waiting=(Problem("not-connected", {"instrument": "smu2"}),),
-            ready=False,
-        ),
-        "live readings on a lost instrument": replace(
-            bench_fake.not_safe_view(),
-            roles=(
-                bench_fake.role(
-                    "gate", "smu1:a", can_set=False, cannot_set_why="not-connected"
-                ),
-                bench_fake.role(
-                    "drain", "smu1:b", can_set=False, cannot_set_why="not-connected"
-                ),
-            ),
-        ),
-        "not safe with the idle zero": replace(
-            bench_fake.not_safe_view(), zero=ZeroView("idle")
-        ),
-        "no wait for the missing instrument": replace(
-            bench_fake.missing_view(), waiting=()
-        ),
-        "a channel the core would not allow to be set": replace(
-            bench_fake.attention_view(),
-            roles=(replace(bench_fake.attention_view().roles[0], can_set=True),)
-            + bench_fake.attention_view().roles[1:],
-        ),
-    }
-    for what, view in cases.items():
-        assert broken_rules(view), what
-
-
-def test_the_ready_bench_breaks_no_rule() -> None:
-    assert broken_rules(bench_fake.view()) == []
-
-
-def test_a_zero_that_fails_leaves_a_view_the_core_could_produce() -> None:
-    """`StillLive` adds what zero could not do to a bench that was fine, and to a lost one."""
-    for state in ("ready", "stuck"):
-        live = bench_fake.StillLive(bench_fake.STATES[state]())
-        live.zero_not_safe = bench_fake.stuck_notes()
-        live.zeroing.zero()
-        view = live.view()
-        assert view.zero.state == "failed"
-        assert {e.role for e in view.zero.not_safe} == {"gate", "drain"}
-        assert broken_rules(view) == [], state

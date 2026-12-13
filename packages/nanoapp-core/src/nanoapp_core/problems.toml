@@ -84,6 +84,10 @@ it = "Il processo del plugin non ha detto nulla per {seconds} s mentre gli si ch
 en = "The plugin’s process did not answer “{method}” within {seconds} s."
 it = "Il processo del plugin non ha risposto a “{method}” entro {seconds} s."
 
+[cannot-search]
+en = "This driver cannot search; add the instrument by its address."
+it = "Questo driver non può cercare: aggiungere lo strumento dal suo indirizzo."
+
 [cancelled]
 en = "The search was cancelled."
 it = "La ricerca è stata annullata."

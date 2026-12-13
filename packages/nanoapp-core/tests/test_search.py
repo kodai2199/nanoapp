@@ -10,9 +10,12 @@ from pathlib import Path
 import pytest
 from nanoapp_core import environments, plugins, search
 from nanoapp_core.environments import EnvironmentProblem
+from nanoapp_core.problems import sentence
 from nanoapp_core.search import Search, drivers
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk.problem import Problem
+
+DAMAGED = Problem("manifest", {"detail": "damaged"})
 
 HERE = Path(__file__).resolve().parent
 PLUGINS = HERE / "search_plugins"
@@ -210,10 +213,8 @@ def test_a_good_driver_reports_while_a_sleeping_one_is_still_running(run):
     assert got.searched[key("Pair")].outcome == "found"
     assert got.search.wait(WAIT)
     sleeper = got.searched[key("Sleeper")]
-    assert (sleeper.outcome, sleeper.driver_name) == Problem(
-        "timeout", {"seconds": "Sleeping finder"}
-    )
-    assert "no answer within 5 s" in sleeper.detail
+    assert (sleeper.outcome, sleeper.driver_name) == ("timeout", "Sleeping finder")
+    assert sleeper.detail == Problem("search-timeout", {"seconds": 5.0})
     assert got.done == 1
     assert not any(alive(pid) for pid in got.pids)  # the sleeper was killed
 
@@ -231,10 +232,10 @@ def test_every_way_a_driver_can_end(run):
         "Plain": "cannot-search",
     }
     assert [(f.address, f.description) for f in got.found] == [("BARE::1", None)]
-    assert "the bus is on fire" in outcomes["Raiser"].detail
-    assert "exit code 3" in outcomes["Crasher"].detail
-    assert "add the instrument by its address" in outcomes["Plain"].detail
-    assert outcomes["Empty"].detail == ""
+    assert "the bus is on fire" in sentence(outcomes["Raiser"].detail)
+    assert "exit code 3" in sentence(outcomes["Crasher"].detail)
+    assert outcomes["Plain"].detail == Problem("cannot-search")
+    assert outcomes["Empty"].detail is None
     assert len(got.pids) == 4  # the driver that cannot search got no worker
     assert got.done == 1
 
@@ -273,19 +274,18 @@ def test_a_plugin_not_for_this_system_starts_no_worker(run, monkeypatch):
     assert got.search.wait(WAIT)
     (result,) = got.searched.values()
     assert result.outcome == "unsupported-system"
-    assert f"not for {plugins.current_system()}" in result.detail
+    assert result.detail.code == "wrong-system"
+    assert result.detail.facts["system"] == plugins.current_system()
     assert got.pids == [] and got.found == []
 
 
 def test_a_plugin_with_a_problem_is_reported_failed(run):
-    broken = dataclasses.replace(
-        only("Pair")[0], entries=(), problem="its manifest is damaged"
-    )
+    broken = dataclasses.replace(only("Pair")[0], entries=(), problem=DAMAGED)
     got = run([broken])
     got.search.start()
     assert got.search.wait(WAIT)
     (result,) = got.searched.values()
-    assert (result.outcome, result.detail) == ("failed", "its manifest is damaged")
+    assert (result.outcome, result.detail) == ("failed", DAMAGED)
     assert got.pids == []
 
 
@@ -312,7 +312,9 @@ def test_a_failed_build_ends_that_driver_with_the_reason(run, monkeypatch):
     (result,) = got.searched.values()
     assert (result.outcome, result.detail) == (
         "preparing-failed",
-        "uv was not found; install it",
+        Problem(
+            "environment", {"plugin": "finders", "cause": "uv-missing", "detail": ""}
+        ),
     )
     assert got.pids == []
 
@@ -329,10 +331,10 @@ def test_a_failed_build_detail_carries_its_cause_and_uvs_words(run, monkeypatch)
     got.search.start()
     assert got.search.wait(WAIT)
     (result,) = got.searched.values()
-    assert result.detail == "the uv.lock is old"
-    assert result.detail.code == "environment"
-    assert result.detail.facts["cause"] == "lock-outdated"
-    assert result.detail.facts["detail"] == "error: uv said"
+    assert result.detail == Problem(
+        "environment",
+        {"plugin": "finders", "cause": "lock-outdated", "detail": "error: uv said"},
+    )
 
 
 def test_a_failed_build_is_tried_once_per_plugin(run, monkeypatch):
@@ -348,7 +350,12 @@ def test_a_failed_build_is_tried_once_per_plugin(run, monkeypatch):
     got.search.start()
     assert got.search.wait(WAIT)
     outcomes = {s.driver: (s.outcome, s.detail) for s in got.searched.values()}
-    assert outcomes[key("Pair")] == ("preparing-failed", "the build broke")
+    assert outcomes[key("Pair")] == (
+        "preparing-failed",
+        Problem(
+            "environment", {"plugin": "finders", "cause": "build-failed", "detail": ""}
+        ),
+    )
     assert outcomes[key("Bare")] == outcomes[key("Empty")] == outcomes[key("Pair")]
     assert outcomes[key("Plain")][0] == "cannot-search"
     assert len(calls) == 1
@@ -503,7 +510,7 @@ def test_a_slow_start_is_no_discover_timeout(run):
     assert got.search.wait(WAIT)
     (result,) = got.searched.values()
     assert result.outcome == "failed"
-    assert "did not start within" in result.detail
+    assert result.detail.code == "start-timeout"
 
 
 def test_the_discover_timeout_is_for_discover_only(run):
@@ -512,7 +519,9 @@ def test_the_discover_timeout_is_for_discover_only(run):
     assert got.search.wait(WAIT)
     assert got.searched[key("Pair")].outcome == "found"
     assert got.searched[key("Sleeper")].outcome == "timeout"
-    assert "no answer within 2 s" in got.searched[key("Sleeper")].detail
+    assert got.searched[key("Sleeper")].detail == Problem(
+        "search-timeout", {"seconds": 2.0}
+    )
 
 
 def test_nothing_to_search_is_done_at_once(run):
@@ -600,9 +609,7 @@ def test_drivers_says_what_is_wrong_with_a_plugin():
         s for s in ("linux", "windows", "macos") if s != plugins.current_system()
     )
     elsewhere = dataclasses.replace(plugin, systems=other)
-    broken = dataclasses.replace(
-        plugin, name="broken", entries=(), problem="its manifest is damaged"
-    )
+    broken = dataclasses.replace(plugin, name="broken", entries=(), problem=DAMAGED)
     needing = dataclasses.replace(
         plugin,
         name="needy",
@@ -613,8 +620,9 @@ def test_drivers_says_what_is_wrong_with_a_plugin():
     listed = {
         d.plugin: d for d in drivers([elsewhere, broken, needing], simulated=True)
     }
-    assert f"not for {plugins.current_system()}" in listed["finders"].problem
-    assert listed["broken"].problem == "its manifest is damaged"
+    assert listed["finders"].problem.code == "wrong-system"
+    assert listed["finders"].problem.facts["system"] == plugins.current_system()
+    assert listed["broken"].problem == DAMAGED
     assert listed["broken"].can_search is False
     assert listed["needy"].problem is None
     assert listed["needy"].needs == ("VISA: talks to GPIB (https://x.example)",)

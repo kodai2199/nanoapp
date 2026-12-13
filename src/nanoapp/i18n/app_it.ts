@@ -1367,7 +1367,7 @@
     </message>
     <message>
         <source>%1: the queue cannot change</source>
-        <translation type="unfinished"></translation>
+        <translation>%1: la coda non può essere modificata</translation>
     </message>
     <message>
         <source>%1: %2</source>

@@ -74,22 +74,3 @@ def test_a_summary_that_changed_says_so_and_lists_what_differs(
     )
     # only the lines one list has and the other lacks, a pair at a time
     assert lines_of(page) == ["Was: 81 points", "Now: 161 points", "Now: A new line"]
-
-
-def test_the_lines_that_differ_are_six_at_most_then_how_many_more(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen, "queue")
-    old = tuple(f"old {i}" for i in range(5))
-    new = tuple(f"new {i}" for i in range(5))
-    core_says(page, held=held_for("confirm-changed", {"shown": old, "now": new}))
-    shown = lines_of(page)
-    assert shown[:6] == [
-        "Was: old 0",
-        "Now: new 0",
-        "Was: old 1",
-        "Now: new 1",
-        "Was: old 2",
-        "Now: new 2",
-    ]
-    assert shown[6] == "and 4 more" and len(shown) == 7

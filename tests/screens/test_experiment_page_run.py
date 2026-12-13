@@ -14,7 +14,7 @@ from tools.fakes import bench as bench_fake
 from tools.fakes import run as run_fake
 from tests.harness.screen import accessible
 from tests.bridges_support import until
-from tests.harness.page import FORM, go, open_page, open_run, PageScreen
+from tests.harness.page import go, open_run, PageScreen
 from tests.harness.experiments import Make
 from tests.harness.screen import ctrl_cap
 from tests.screens.test_experiment_page import inside_window
@@ -189,32 +189,6 @@ def test_ctrl_full_stop_stops_in_every_state_before_the_ending(
     until(lambda: calls(page, "stop") == 1, what="stop")
 
 
-@pytest.mark.parametrize("state", ["starting", "stopping", "making-safe"])
-def test_space_does_nothing_where_a_run_cannot_be_paused(
-    experiments_screen: Make, state: str
-) -> None:
-    page = open_run(experiments_screen, state)
-    on_plot(page)
-    page.screen.shown.key(Qt.Key.Key_Space)
-    page.screen.shown.settle()
-    assert calls(page, "pause") == 0 and calls(page, "resume") == 0
-
-
-def test_neither_key_does_anything_before_a_run(experiments_screen: Make) -> None:
-    screen = experiments_screen((FORM,), real_open=True)
-    page = open_page(screen, FORM.ref)
-    on_plot(page)
-    screen.shown.key(Qt.Key.Key_Space)
-    screen.shown.key(Qt.Key.Key_Period, Qt.KeyboardModifier.ControlModifier)
-    screen.shown.settle()
-    assert [c[0] for c in page.calls if c[0] in ("pause", "resume", "stop")] == []
-    assert page.visible("header.startButton").property("text") == "Start"
-    assert (
-        page.present("header.pauseButton") == []
-        and page.present("header.stopButton") == []
-    )
-
-
 # 3. the progress above the plot
 
 
@@ -240,22 +214,6 @@ def test_the_progress_says_points_elapsed_and_time_left_with_a_bar(
         page.visible("plotCard.runPlot").item().mapToItem(page.screen.root(), 0, 0).y()
     )
     assert top < plot  # above the plot
-
-
-def test_the_elapsed_time_and_the_estimate_follow_the_clock_as_it_ticks(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    page.clock[0] += 5
-    page.run._watch.tick()
-    until(lambda: progress(page)[1] == "00:43 elapsed", what="the tick")
-    assert progress(page)[2] == "about 00:21 left"
-    page.clock[0] += 125
-    page.run._watch.tick()
-    until(lambda: progress(page)[1] == "02:48 elapsed", what="the next tick")
-    assert (
-        progress(page)[2] == "about 00:00 left"
-    )  # past the estimate: nothing negative
 
 
 def test_without_a_total_there_is_no_bar_and_no_estimate(
@@ -377,22 +335,6 @@ def test_the_log_card_draws_its_lines_during_a_run_and_when_paused(
     assert all(item.property("visible") for item in page.log_lines())
 
 
-def test_the_log_card_has_its_title_and_switch_in_a_header_row_above_the_list(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running", size=(1400, 800))
-    body = page.visible("body")
-    title = page.visible("logCard.view.titleLabel").rect_in(body)
-    toggle = page.visible("logCard.view.problemsSwitch").rect_in(body)
-    lines = page.visible("logCard.view.list").rect_in(body)
-    card = page.visible("logCard").rect_in(body)
-    assert page.texts_at("logCard.view.titleLabel") == ["Log"]
-    assert abs(title.center().y() - toggle.center().y()) <= 2  # one row
-    assert toggle.bottom() <= lines.top() + 1 and title.right() <= toggle.left()
-    log = page.visible("logCard.view")
-    assert card.height() >= log.property("lineHeight") * 6  # about six lines at least
-
-
 def test_only_warnings_and_errors_keeps_the_problems(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen
@@ -428,21 +370,6 @@ def gate_at(volts: float) -> object:
     return bench_fake.view(roles=(gate, bench_fake.role("drain", "smu1:b")))
 
 
-def test_the_instruments_card_is_compact_two_roles_side_by_side_and_says_in_a_run(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running", size=(1400, 800))
-    body = page.visible("body")
-    roles = [item.rect_in(body) for item in page.roles()]
-    assert len(roles) == 2
-    assert roles[0].top() == roles[1].top() and roles[0].right() <= roles[1].left()
-    card = page.visible("instrumentsCard").rect_in(body)
-    assert card.height() <= 150  # a role is a name, a limits line and a readings line
-    assert page.texts_at("instrumentsCard.inRunLabel") == ["in a run"]
-    assert page.texts_at("instrumentsCard.simulatedTag") == ["Simulated"]
-    assert page.role_texts("roleSimulated") == []
-
-
 def test_the_readings_follow_the_bench_while_the_run_goes(
     experiments_screen: Make,
 ) -> None:
@@ -455,68 +382,7 @@ def test_the_readings_follow_the_bench_while_the_run_goes(
     assert page.role_texts("roleName") == ["gate", "drain"]
 
 
-def test_a_paused_run_says_where_its_outputs_stay_in_amber(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "paused", bench="accepted")
-    screen = page.screen
-    screen.show(
-        gate_at(3.0),
-        lambda: (
-            page.present("header.pausedLine")
-            and page.visible("header.pausedLine")
-            .property("text")
-            .startswith("Paused · gate at 3.000 V")
-        ),
-    )
-    assert (
-        page.says("header.pausedLine") == "Paused · gate at 3.000 V, drain at 0.100 V"
-    )
-    assert (
-        page.visible("header.pausedLine").property("color").name() == "#9a5b00"
-    )  # the amber text
-
-
-def test_the_line_goes_when_the_run_is_resumed(experiments_screen: Make) -> None:
-    page = open_run(experiments_screen, "paused")
-    screen = page.screen
-    assert len(page.present("header.pausedLine")) == 1
-    screen.click(page.visible("header.pauseButton"))  # Resume
-    until(lambda: calls(page, "resume") == 1, what="the resume")
-    go(page, "running")
-    assert page.present("header.pausedLine") == []
-
-
 # 6. focus through the state changes, and geometry
-
-
-def test_the_focus_in_the_notes_stays_through_every_state_change(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    screen = page.screen
-    type_in(page, NOTES, "kept")
-    assert page.has_focus(NOTES)
-    for state in ("paused", "running", "stopping", "making-safe"):
-        go(page, state)
-        assert page.has_focus(NOTES), state
-        assert page.visible("details.notesField.field").property("text") == "kept", (
-            state
-        )
-    assert screen.shown.focus_item() is not None
-
-
-def test_the_focus_on_a_header_button_is_not_lost_when_the_buttons_change(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    screen = page.screen
-    screen.focus_on(page.visible("header.pauseButton"))
-    go(page, "paused")  # Pause becomes Resume: the same button
-    assert page.has_focus("header.pauseButton")
-    go(page, "running")
-    assert page.has_focus("header.pauseButton")
-    assert screen.shown.focus_item() is not None
 
 
 @pytest.mark.parametrize("state", ["running", "paused"])

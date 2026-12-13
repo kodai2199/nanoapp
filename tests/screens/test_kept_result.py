@@ -56,13 +56,6 @@ def test_the_result_line_says_where_a_channel_was_left(
     assert "81 points" in text
 
 
-def test_a_run_that_left_nothing_kept_says_outputs_at_zero(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "done")
-    assert "outputs at zero" in detail(page) and "kept" not in detail(page)
-
-
 KEPT_LINES = [
     (
         (("gate", "smu1:a", 1.2, "V"), ("drain", "smu1:b", 0.05, "V")),

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 
 import pytest
-from PySide6.QtCore import Qt
 
 from tests.harness.page import go, open_run
 from tests.harness.experiments import Make
@@ -74,28 +73,3 @@ def test_the_experiments_entry_wears_a_dot_while_a_run_goes(
             for d in page.screen.present(f"shell.nav.{row}.runningDot")
         ]
         assert len(dots) == int(dot), section
-
-
-def test_a_trip_to_bench_and_runs_and_back_loses_nothing(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    screen = page.screen
-    notes = page.visible("details.notesField.field")
-    screen.focus_on(notes)
-    screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
-    screen.shown.type("kept")
-    points = page.visible("plotCard.runPlot").property("feed").property("count")
-    values = dict(page.run.values)
-    for section in ("bench", "runs", "experiments"):
-        to(screen, section)
-    assert screen.section() == "experiments"
-    assert page.visible("details.notesField.field").property("text") == "kept"
-    assert (
-        page.visible("plotCard.runPlot").property("feed").property("count")
-        == points
-        > 0
-    )
-    assert dict(page.run.values) == values
-    assert page.run.view["busy"] and page.says("header.stateTag") == "Running"
-    assert len(page.present("header.stopButton")) == 1

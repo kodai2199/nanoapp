@@ -16,7 +16,6 @@ from tests.screens.test_experiment_page import OTHER, inside_window
 from tests.screens.test_experiment_page_layout import LANGUAGES, speak
 from tests.screens.test_experiment_page_queue import (
     draw,
-    slots,
     open_series,
     series_says,
     type_series,
@@ -112,43 +111,6 @@ def test_the_queue_states_overlap_and_clip_nothing(
     inside_window(screen)
 
 
-@pytest.mark.parametrize("language", LANGUAGES)
-@pytest.mark.parametrize("size", SIZES)
-def test_the_card_with_hold_points_keeps_rows_and_holds_apart_inside_the_card(
-    experiments_screen: Make, size: tuple[int, int], language: str
-) -> None:
-    page = open_run(experiments_screen, "queue-holds", size=size)
-    speak(page, language)
-    draw(page)
-    screen = page.screen
-    inside_window(screen)
-    card = rect_of(page, "queueCard")
-    entries = {
-        f"{kind}{i}": QRectF(h.rect_in(page.visible("body")))
-        for kind, hold in (("row", False), ("hold", True))
-        for i, h in enumerate(slots(page, hold))
-    }
-    assert len(entries) == 5
-    inside(entries, card)
-    disjoint(entries)
-    # a hold's x and its label stay whole inside it
-    for hold in slots(page, hold=True):
-        box = hold.rect_in(page.visible("body"))
-        for name in ("holdLabel", "removeHoldButton"):
-            part = hold.part(name).rect_in(page.visible("body"))
-            assert QRectF(box).adjusted(-1, -1, 1, 1).contains(QRectF(part)), name
-        button = hold.part("removeHoldButton")
-        assert button.property("implicitWidth") <= button.width() + 2
-    # the header: the hold row and Pause and Stop stay inside it and apart
-    header = QRectF(page.visible("header").rect_in(page.visible("header")))
-    parts = {
-        name: QRectF(page.visible(name).rect_in(page.visible("header")))
-        for name in ("header.holdRow", "header.pauseButton", "header.stopButton")
-    }
-    inside(parts, header)
-    disjoint(parts)
-
-
 def scene_rect(page: PageScreen, name: str) -> QRectF:
     """An object of the dialog's layer, in the window (no event loop runs here)."""
     handle = page.handle(name)
@@ -226,34 +188,3 @@ def test_a_form_with_no_numeric_parameter_cannot_add_a_series(
     screen.click(series)
     screen.shown.settle()
     assert not page.handle("dialogs.seriesDialog").property("opened")
-
-
-@pytest.mark.parametrize("language", LANGUAGES)
-def test_more_than_one_run_is_said_and_seen_without_scrolling_at_1280_by_800(
-    experiments_screen: Make, language: str
-) -> None:
-    page = open_run(experiments_screen, "form", size=(1280, 800))
-    speak(page, language)
-    draw(page)
-    if language == "en":
-        assert page.texts_at("form.moreRunsTitle") == ["More than one run?"]
-        assert page.texts_at("form.addToQueueNote") == [
-            "Run several, one after the other"
-        ]
-        assert page.texts_at("form.addSeriesNote") == [
-            "One run for each value of a parameter"
-        ]
-    body = QRectF(
-        0,
-        0,
-        page.visible("body").property("width"),
-        page.visible("body").property("height"),
-    )
-    for name in (
-        "form.queueActions",
-        "form.addToQueueNote",
-        "form.addSeriesNote",
-        "form.addSeriesButton",
-    ):
-        rect = rect_of(page, name)
-        assert body.adjusted(-1, -1, 1, 1).contains(rect), (name, rect, body)

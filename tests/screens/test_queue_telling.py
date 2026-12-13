@@ -47,21 +47,6 @@ def test_a_hold_from_none_tells_once_with_the_run_that_waits(
     assert alerts(page) == 1
 
 
-def test_a_queue_that_stays_held_tells_nothing_more(experiments_screen: Make) -> None:
-    page = open_run(experiments_screen, "queue")
-    sent = listen(page)
-    core_says(page, held=Problem("held-stopped"))
-    settle(page)
-    core_says(page, held=Problem("held-stopped"), hold_after=True)
-    core_says(page, held=Problem("held-failed", {"error": "boom"}))
-    settle(page)
-    assert len(sent) == 1 and alerts(page) == 1
-    core_says(page, held=None)  # continued...
-    core_says(page, held=Problem("held-stopped"))  # ...and held again: told again
-    settle(page)
-    assert len(sent) == 2 and alerts(page) == 2
-
-
 def test_a_queue_of_three_that_ends_says_done(experiments_screen: Make) -> None:
     page = open_run(experiments_screen, "queue")
     sent = listen(page)

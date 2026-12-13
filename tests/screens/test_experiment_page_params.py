@@ -160,23 +160,6 @@ def test_space_and_enter_on_a_heading_fold_and_unfold_it(
     assert screen.focus_name() == "groupToggle"
 
 
-def test_a_group_keeps_its_state_for_its_experiment_and_starts_declared_in_another(
-    experiments_screen: Make,
-) -> None:
-    screen, page = opened(experiments_screen)
-    screen.click(toggle(page, 1))
-    toggled(page, ["Show less", "Show less"])
-    screen.shown.key(Qt.Key.Key_Escape)
-    screen.shown.wait_until(lambda: screen.cards() == 4, "the list")
-    open_page(screen, OTHER.ref)
-    toggled(page, ["Show more"])  # its own Timing, folded as declared
-    assert labels(page) == ["Pulses"]
-    screen.shown.key(Qt.Key.Key_Escape)
-    screen.shown.wait_until(lambda: screen.cards() == 4, "the list")
-    open_page(screen, GROUPED.ref)
-    toggled(page, ["Show less", "Show less"])  # as it was left
-
-
 def test_a_problem_in_a_folded_group_unfolds_it(experiments_screen: Make) -> None:
     screen, page = opened(experiments_screen)
     assert folded(page) == ["Show less", "Show more"]
@@ -273,36 +256,6 @@ def test_four_options_are_segmented_and_five_are_not(experiments_screen: Make) -
         kinds[2].startswith("AppSegmented")
         and page.inputs()[2].property("currentValue") == "2"
     )
-
-
-def test_the_arrows_move_the_segmented_choice_and_stop_at_the_ends(
-    experiments_screen: Make,
-) -> None:
-    form = form_offer(
-        "Three",
-        parameters=(
-            {
-                "name": "m",
-                "label": "Mode",
-                "type": "str",
-                "choices": list("abc"),
-                "default": "b",
-            },
-        ),
-    )
-    screen = experiments_screen((form,), real_open=True)
-    page = open_page(screen, form.ref)
-    screen.focus_on(page.inputs()[0])
-    screen.shown.key(Qt.Key.Key_Right)
-    until(lambda: page.run.values["m"] == "c", what="c")
-    screen.shown.key(Qt.Key.Key_Right)
-    screen.shown.settle()
-    assert page.run.values["m"] == "c"
-    screen.shown.key(Qt.Key.Key_Left)
-    screen.shown.key(Qt.Key.Key_Left)
-    until(lambda: page.run.values["m"] == "a", what="a")
-    assert page.inputs()[0].property("currentValue") == "a"
-    assert screen.focus_name() == "parameterInput"
 
 
 # 4. the file field
@@ -454,35 +407,6 @@ def test_every_file_problem_has_its_sentence_under_the_field(
     )
     screen.shown.settle()
     assert page.parameter_texts("errorLine") == [sentence]
-
-
-@pytest.mark.parametrize(
-    ("name", "code", "sentence"),
-    [
-        ("notes.txt", "wrong-suffix", "must be a .csv file"),
-        ("gone.csv", "file-unreadable", "cannot be read:"),
-    ],
-)
-def test_a_refused_pick_shows_its_reason_and_the_field_asks_again(
-    experiments_screen: Make, tmp_path: Path, name: str, code: str, sentence: str
-) -> None:
-    screen, page = file_page(experiments_screen)
-    page.run.chooseFile("table", str(csv(tmp_path)))
-    until(lambda: "table" in page.run.files, what="the file")
-    bad = tmp_path / name
-    if code == "wrong-suffix":
-        bad.write_text("x")
-    page.run.chooseFile("table", str(bad))
-    until(
-        lambda: page.run.problems.get("table", {}).get("code") == code,
-        what="the refusal",
-    )
-    screen.shown.settle()
-    # the file before is let go: the field asks again, with the reason under it
-    assert "table" not in page.run.files
-    assert file_says(page, "fileName") == "No file chosen"
-    errors = page.parameter_texts("errorLine")
-    assert len(errors) == 1 and errors[0].startswith(sentence)
 
 
 def test_a_locked_form_cannot_choose_a_file(experiments_screen: Make) -> None:

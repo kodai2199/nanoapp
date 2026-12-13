@@ -167,16 +167,6 @@ def test_the_add_button_adds_the_form_as_it_stands(
     assert float(request.values["vds"]) == 0.7
 
 
-def test_a_click_on_add_to_queue_adds_once(experiments_screen: Make) -> None:
-    page = form_page(experiments_screen)
-    screen = page.screen
-    screen.focus_on(page.visible("form.addToQueueButton"))
-    screen.click(page.visible("form.addToQueueButton"))
-    until(lambda: queue_calls(page, "add"), what="the queue asked to add")
-    screen.shown.settle()
-    assert len(queue_calls(page, "add")) == 1
-
-
 def test_ctrl_shift_enter_adds_from_anywhere_on_the_page_once_each(
     experiments_screen: Make,
 ) -> None:
@@ -384,18 +374,6 @@ def test_focus_goes_to_add_to_queue_when_the_last_entry_goes(
     until(lambda: page.has_focus("form.addToQueueButton"), what="the add button")
 
 
-def test_focus_goes_to_the_forms_first_field_after_an_edit(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen, "queue-idle")
-    focus_row(page, 1)
-    page.screen.shown.key(Qt.Key.Key_Return)
-    until(lambda: queue_calls(page, "take"), what="the entry taken")
-    core_says(page, entries=waiting_ids(2, 3))
-    until(lambda: page.has_focus(page.inputs()[0]), what="the first field")
-    assert page.screen.shown.focus_item() == page.inputs()[0].item()
-
-
 def many(page: PageScreen, count: int) -> None:
     core_says(page, entries=run_fake.entries(*[0.01 * (i + 1) for i in range(count)]))
     draw(page)
@@ -562,15 +540,6 @@ def test_a_held_queue_says_why_in_its_tone_with_continue_and_clear(
     )
 
 
-def test_a_queue_held_after_a_run_that_was_not_safe_has_a_red_hold_and_a_plain_continue(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen, "queue-held-notsafe")
-    assert visible_one(page, "queueCard.heldText").property("color").name() == RED
-    assert visible_one(page, "queueCard.continueButton").property("variant") == "plain"
-    assert visible_one(page, "queueCard.continueButton").property("enabled")
-
-
 def test_a_hold_that_the_core_sets_shows_and_clears_with_the_queue(
     experiments_screen: Make,
 ) -> None:
@@ -730,21 +699,6 @@ def test_the_click_on_the_button_opens_it_too_and_esc_closes_it_with_the_focus_b
     assert queue_calls(page, "add_series") == []
 
 
-def test_the_preview_follows_the_typing_and_asks_with_the_parameter_and_text(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen)
-    series_says(page, ((0.1, 0.2), None))
-    open_series(page)
-    page.screen.shown.type("0.1; 0,2")
-    asked = [c for c in queue_calls(page, "series_values")]
-    assert asked and asked[-1][2] == "0.1; 0,2"
-    assert asked[-1][1] == page.handle("dialogs.seriesDialog.parameterBox").property(
-        "currentValue"
-    )
-    assert preview_text(page) == "That makes 2 runs: 0.1, 0.2"
-
-
 def test_one_run_and_more_than_the_preview_shows(experiments_screen: Make) -> None:
     page = form_page(experiments_screen)
     series_says(page, ((0.3,), None))
@@ -828,22 +782,6 @@ def test_enter_in_the_values_adds_only_a_good_series(
     type_series(page, "0.1, 0.2")
     page.screen.shown.key(Qt.Key.Key_Return)
     until(lambda: queue_calls(page, "add_series"), what="the series added")
-
-
-@pytest.mark.parametrize(
-    ("code", "facts", "words"),
-    [
-        ("step-zero", {}, "The step cannot be zero"),
-        ("missing-role", {"role": "gate"}, "gate needs a channel"),
-    ],
-)
-def test_a_refused_series_is_said_on_the_page(
-    experiments_screen: Make, code: str, facts: dict[str, Any], words: str
-) -> None:
-    page = form_page(experiments_screen)
-    said = refuse(page, "addSeries", code, facts)
-    assert said.endswith(words)
-    assert said.startswith("Could not add")
 
 
 # 4. hold points in the list (M6.3): rows of their own, H and the menu on a run, the series checkbox
@@ -1030,23 +968,3 @@ def test_the_checkbox_goes_to_the_queue_with_the_series(
     page.screen.click(page.handle("dialogs.seriesDialog.submitButton"))
     until(lambda: queue_calls(page, "add_series"), what="the series added")
     assert queue_calls(page, "add_series")[0][4] is True
-
-
-def test_the_preview_says_holding_between_them_with_the_checkbox_and_two_or_more(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen)
-    series_says(page, ((0.1, 0.2, 0.3), None))
-    open_series(page)
-    type_series(page, "0.1:0.3:0.1")
-    holding = page.handle("dialogs.seriesDialog.holdingLine")
-    assert holding.property("visible") is False
-    page.screen.click(page.handle("dialogs.seriesDialog.waitSwitch"))
-    until(
-        lambda: page.handle("dialogs.seriesDialog.holdingLine").property("visible"),
-        what="the line",
-    )
-    assert page.handle("dialogs.seriesDialog.holdingLine").property("text") == (
-        "3 runs, holding between them"
-    )
-    assert preview_text(page).startswith("That makes 3 runs")

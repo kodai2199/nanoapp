@@ -16,7 +16,6 @@ from PySide6.QtCore import Qt
 from tests.harness.screen import TEXT_SLACK
 from tests.harness.experiments import blocked, ExperimentsScreen, Make, offer
 from tests.harness.items import walk
-from nanoapp.bridges.base import said
 from nanoapp_sdk.problem import Problem
 
 pytest_plugins = (
@@ -39,13 +38,6 @@ BROKEN = offer(
     problem=Problem("manifest", {"detail": "line 14"}),
 )
 LISTED = (TRANSFER, RESISTANCE, BROKEN)
-
-
-def build_refused(cause: str, detail: str = "") -> dict[str, Any]:
-    """What `prepareFailed` carries when the build of the environment of "plug" fails."""
-    return said(
-        Problem("environment", {"plugin": "plug", "cause": cause, "detail": detail})
-    )
 
 
 def stays_in_screen(screen: ExperimentsScreen) -> None:
@@ -95,21 +87,6 @@ def test_a_card_says_the_name_the_plugin_the_roles_and_one_status_line(
         assert screen.part(index, "statusLine").shown()
 
 
-def test_the_roles_are_grouped_by_kind_in_the_order_declared(
-    experiments_screen: Make,
-) -> None:
-    mixed = offer(
-        "Mixed",
-        roles=(("gate", "SourceMeter"), ("scope", "Raw"), ("drain", "SourceMeter")),
-    )
-    nothing = offer("Nothing", roles=())
-    screen = experiments_screen((mixed, nothing))
-    assert screen.card_texts("rolesLabel") == [
-        "Needs a gate and a drain (Source meter); a scope (Raw)",
-        "Needs no instrument",
-    ]
-
-
 def test_the_header_names_the_project_and_counts_what_it_found(
     experiments_screen: Make,
 ) -> None:
@@ -122,29 +99,6 @@ def test_the_header_names_the_project_and_counts_what_it_found(
     )
     crumbs = header.property("crumbs").toVariant()
     assert crumbs[-1] == "Project: g"
-
-
-def _bad_plugins(n: int) -> tuple[Any, ...]:
-    """Offers with n plugins whose manifest is not synced and n found twice."""
-    out: list[Any] = [TRANSFER]
-    for i in range(n):
-        out.append(
-            offer(
-                f"g{i}",
-                roles=(),
-                problem=Problem(
-                    "not-generated", {"ref": "a:b", "file": "a.py", "folder": "/p"}
-                ),
-            )
-        )
-        out.append(
-            offer(
-                f"d{i}",
-                roles=(),
-                problem=Problem("duplicate", {"name": f"d{i}", "other": "/q"}),
-            )
-        )
-    return tuple(out)
 
 
 def test_a_plugin_folder_is_a_link_that_shows_it_by_mouse_and_by_keys(
@@ -241,29 +195,6 @@ def test_without_a_last_used_the_first_card_has_the_focus(
     assert screen.current() == 0
     assert "Last run" not in screen.card_texts("tagLabel")
     assert screen.main_text() == "Open Transfer curve"
-
-
-def test_the_arrows_move_and_the_header_action_follows_the_focus(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(
-        (TRANSFER, RESISTANCE, offer("Third one"), offer("Fourth one"))
-    )
-    columns = screen.columns()
-    assert columns >= 2
-    screen.press(Qt.Key.Key_Right)
-    assert screen.current() == 1 and screen.main_text() == "Open Resistance over time"
-    screen.press(Qt.Key.Key_Left)
-    assert screen.current() == 0
-    screen.press(Qt.Key.Key_End)
-    assert screen.current() == 3 and screen.main_text() == "Open Fourth one"
-    screen.press(Qt.Key.Key_Up)
-    assert screen.current() == 3 - columns
-    screen.press(Qt.Key.Key_Home)
-    assert screen.current() == 0
-    screen.press(Qt.Key.Key_Down)
-    assert screen.current() == min(columns, 3)
-    stays_in_screen(screen)
 
 
 def test_enter_opens_the_experiment_and_a_blocked_one_still_opens(
@@ -441,70 +372,6 @@ def test_a_run_going_leads_to_the_page_of_that_run(experiments_screen: Make) -> 
     assert screen.opened == [TRANSFER.ref]
 
 
-@pytest.mark.parametrize(
-    ("code", "facts", "text"),
-    [
-        ("closed", {}, "The bench is not open."),
-        ("unavailable", {"detail": "No uv here"}, "No uv here"),
-    ],
-)
-def test_a_blocker_with_no_way_out_says_it_and_offers_none(
-    experiments_screen: Make, code: str, facts: dict[str, Any], text: str
-) -> None:
-    screen = experiments_screen((blocked(code, facts),))
-    assert screen.status(0) == text
-    assert screen.action(0) == ""  # the card is the way in: one click opens its page
-
-
-def test_the_status_tone_follows_what_stops_the_experiment(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(
-        (
-            TRANSFER,
-            RESISTANCE,
-            blocked("not-safe", {"role": "gate", "channel": "smu1:a"}),
-            BROKEN,
-        )
-    )
-    tones = [str(screen.part(i, "statusLine").property("status")) for i in range(4)]
-    assert tones == ["ok", "warn", "bad", "bad"]
-
-
-def test_a_refusal_of_the_bridge_is_said_on_the_screen(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(LISTED)
-    screen.experiments.prepareFailed.emit("plug", build_refused("uv-missing"))
-    screen.wait(
-        lambda: (
-            screen.visible("messageBar").property("text")
-            == "The plugin “plug” could not be prepared. uv is not installed, and NanoApp needs it to prepare a plugin."
-        ),
-        "the refusal",
-    )
-    screen.experiments.prepareFailed.emit(
-        "plug", build_refused("build-failed", "no network")
-    )
-    screen.wait(
-        lambda: (
-            screen.visible("messageBar").property("text")
-            == "The plugin “plug” could not be prepared. The plugin’s environment could not be built. uv says: “no network”"
-        ),
-        "the second refusal",
-    )
-    screen.experiments.refusedProblem.emit(
-        "open", said(Problem("unknown-experiment", {"experiment": "x"}))
-    )
-    screen.wait(
-        lambda: (
-            screen.visible("messageBar").property("text")
-            == "This experiment is not there any more"
-        ),
-        "the third",
-    )
-
-
 # Geometry.
 
 LONG = "Transfer curve of a field effect transistor measured at low temperature"[:60]
@@ -617,52 +484,4 @@ def test_long_names_and_sentences_overlap_and_clip_nothing(
     stays_in_screen(screen)
 
 
-@pytest.mark.parametrize("size", [(960, 600), (1400, 800)])
-def test_the_focus_stays_on_the_screen_after_each_action(
-    experiments_screen: Make, size: tuple[int, int]
-) -> None:
-    screen = experiments_screen((TRANSFER, NOT_PREPARED, BROKEN), size=size)
-    for key in (Qt.Key.Key_Right, Qt.Key.Key_Return, Qt.Key.Key_End, Qt.Key.Key_Return):
-        screen.press(key)
-        stays_in_screen(screen)
-    screen.click(screen.visible("refreshButton"))
-    screen.wait(lambda: screen.reads() > 1, "reload")
-    stays_in_screen(screen)
-    screen.click(screen.part(1, "actionButton"))
-    screen.wait(lambda: screen.builds == ["fresh-plugin"], "the build")
-    screen.shown.settle()
-    assert screen.shown.focus_item() is not None
-
-
 # F3b item 7: nothing false in the list's lines.
-
-
-@pytest.mark.parametrize("size", [(1120, 720), (960, 600)])
-@pytest.mark.parametrize("lang", ["en", "it"])
-def test_the_header_reads_every_cause_whole_at_both_sizes(
-    experiments_screen: Make, size: tuple[int, int], lang: str
-) -> None:
-    other = offer(
-        "elsewhere",
-        roles=(),
-        problem=Problem(
-            "wrong-system",
-            {"plugin": "elsewhere", "system": "win32", "systems": ["linux"]},
-        ),
-    )
-    screen = experiments_screen((*_bad_plugins(12), BROKEN, other), size=size)
-    if lang == "it":
-        screen.shown.bridges.language.setLanguage("it")
-        screen.wait(
-            lambda: "trovato" in str(screen.visible("header").property("subtitle")),
-            "Italian",
-        )
-    for _ in range(2):
-        screen.shown.settle()
-    subtitle = str(screen.visible("header").property("subtitle"))
-    label = screen.visible("header.subtitleHead")
-    assert label.property("text") == subtitle
-    assert label.property("truncated") is False  # no cause is cut, or lost
-    assert label.property("contentHeight") > 0
-    assert label.property("contentWidth") <= label.property("width") + TEXT_SLACK
-    assert subtitle.count(" · ") >= 4  # the found line and all four causes

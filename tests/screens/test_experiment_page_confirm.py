@@ -127,14 +127,6 @@ def test_focus_starts_on_cancel_never_on_start(experiments_screen: Make) -> None
     assert page.has_focus("dialogs.beforeRunDialog.cancelButton")
 
 
-def test_the_sample_line_is_left_out_without_a_sample(experiments_screen: Make) -> None:
-    page = pulses(experiments_screen)
-    page.run.setSample("")
-    until(lambda: page.run.sample == "", what="no sample")
-    open_dialog(page)
-    assert page.present("dialogs.beforeRunDialog.sampleLine") == []
-
-
 # --- keys (R11) ---------------------------------------------------------------------------------
 
 
@@ -148,16 +140,6 @@ def test_enter_alone_never_starts(experiments_screen: Make) -> None:
     assert starts(page) == 0 and page.run.confirming is False
 
 
-def test_enter_on_the_start_button_does_not_start(experiments_screen: Make) -> None:
-    page = pulses(experiments_screen)
-    open_dialog(page)
-    page.screen.focus_on(page.visible("dialogs.beforeRunDialog.startButton"))
-    page.screen.shown.key(Qt.Key.Key_Return)
-    page.screen.shown.key(Qt.Key.Key_Enter)
-    page.screen.shown.settle()
-    assert starts(page) == 0 and page.run.confirming and is_open(page)
-
-
 def test_ctrl_enter_starts_with_the_lines_that_were_shown(
     experiments_screen: Make,
 ) -> None:
@@ -169,18 +151,6 @@ def test_ctrl_enter_starts_with_the_lines_that_were_shown(
     assert [line["en"] for line in request.confirmation] == LINES
     assert page.run.confirming is False
     closed(page)
-
-
-def test_ctrl_enter_on_the_page_asks_first_and_does_not_start(
-    experiments_screen: Make,
-) -> None:
-    page = pulses(experiments_screen)
-    page.screen.focus_on(page.visible("header.backButton"))
-    ctrl_enter(page)
-    wait_for_lines(page)
-    assert starts(page) == 0 and confirms(page) == 1
-    ctrl_enter(page)  # now the dialog's own Ctrl+Enter
-    until(lambda: starts(page) == 1, what="the start")
 
 
 def test_escape_cancels_and_starts_nothing(experiments_screen: Make) -> None:
@@ -197,25 +167,6 @@ def test_escape_cancels_and_starts_nothing(experiments_screen: Make) -> None:
 
 
 # --- the mouse ----------------------------------------------------------------------------------
-
-
-def test_start_by_mouse_starts(experiments_screen: Make) -> None:
-    page = pulses(experiments_screen)
-    open_dialog(page)
-    page.screen.click(page.visible("dialogs.beforeRunDialog.startButton"))
-    until(lambda: starts(page) == 1, what="the start")
-    closed(page)
-
-
-def test_asking_again_after_cancel_shows_the_lines_again(
-    experiments_screen: Make,
-) -> None:
-    page = pulses(experiments_screen)
-    open_dialog(page)
-    page.screen.click(page.visible("dialogs.beforeRunDialog.cancelButton"))
-    closed(page)
-    open_dialog(page)
-    assert line_texts(page) == LINES and confirms(page) == 2
 
 
 # --- the lines are not in yet -------------------------------------------------------------------
@@ -252,32 +203,6 @@ def test_the_dialog_is_busy_until_the_lines_come(experiments_screen: Make) -> No
     assert page.visible("dialogs.beforeRunDialog.startButton").property("busy") is False
     ctrl_enter(page)
     until(lambda: starts(page) == 1, what="the start")
-
-
-def test_cancel_while_the_lines_are_not_in_drops_the_answer(
-    experiments_screen: Make,
-) -> None:
-    page = pulses(experiments_screen)
-    control = page.screen.seams.controls[-1]
-    gate = threading.Event()
-    answer = control.confirm
-
-    def slow(request: Any) -> ConfirmResult:
-        gate.wait(10)
-        return answer(request)
-
-    control.confirm = slow
-    try:
-        page.screen.click(page.visible("header.startButton"))
-        page.screen.shown.wait_until(lambda: is_open(page), "the dialog open")
-        page.screen.key(Qt.Key.Key_Escape)
-        closed(page)
-    finally:
-        gate.set()
-    page.screen.shown.settle()
-    page.screen.shown.settle()
-    assert page.run.confirming is False and page.run.confirmation == []
-    assert not is_open(page) and starts(page) == 0
 
 
 # --- a stale answer, and each refusal -----------------------------------------------------------

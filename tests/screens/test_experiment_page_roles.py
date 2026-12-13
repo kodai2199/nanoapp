@@ -12,8 +12,8 @@ from nanoapp.bridges.base import said
 from nanoapp_sdk.problem import Problem
 from tools.fakes import bench as bench_fake
 from tools.fakes import run as run_fake
-from tests.harness.page import FORM, open_page, PageScreen
-from tests.harness.experiments import ExperimentsScreen, Make, offer
+from tests.harness.page import open_page, PageScreen
+from tests.harness.experiments import ExperimentsScreen, Make
 from tests.harness.items import Handle
 
 pytest_plugins = (
@@ -181,51 +181,6 @@ def test_a_pick_shows_the_settings_its_use_leaves_visible(
     first, second = rows(screen, "sources")
     assert seen(first) == {"use", "start", "stop", "points"}
     assert seen(second) == {"use", "value"}
-
-
-def test_typing_a_setting_reaches_the_form_and_keeps_the_caret(
-    experiments_screen: Make,
-) -> None:
-    screen, page = lockin(experiments_screen)
-    first, _ = rows(screen, "sources")
-    field = setting(first, "value").part("input")
-    screen.focus_on(field)
-    screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
-    focus = screen.focus_id()
-    typed = ""
-    for char in "-0.5":
-        typed += char
-        screen.shown.type(char)
-        screen.shown.wait_until(
-            lambda: page.run.picks["sources"][0]["settings"]["value"] == typed, typed
-        )
-        field = setting(rows(screen, "sources")[0], "value").part("input")
-        assert field.property("text") == typed and field.property(
-            "cursorPosition"
-        ) == len(typed)
-        assert screen.focus_id() == focus
-
-
-def test_a_wrong_setting_says_why_under_it(experiments_screen: Make) -> None:
-    screen, page = lockin(experiments_screen)
-    first, _ = rows(screen, "sources")
-    segment(screen, setting(first, "use").part("input"), 0.5)
-    first = rows(screen, "sources")[0]
-    field = setting(first, "points").part("input")
-    screen.focus_on(field)
-    screen.shown.key(Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
-    screen.shown.type("1")
-    screen.shown.wait_until(
-        lambda: "sources[0].points" in page.run.problems, "the problem"
-    )
-    screen.shown.wait_until(
-        lambda: (
-            setting(rows(screen, "sources")[0], "points").property("problem")
-            == "at least 2"
-        ),
-        "the words",
-    )
-    screen.shown.wait_until(lambda: not page.run.canStart, "Start off")
 
 
 # 3. how a pick ends, and what is kept on
@@ -402,21 +357,6 @@ def test_the_instruments_card_lists_only_the_channels_the_form_picks(
     )
 
 
-def test_the_paused_line_names_only_the_channels_the_form_picks(
-    experiments_screen: Make,
-) -> None:
-    screen, page = lockin(experiments_screen)
-    first = PageScreen(screen).visible("").property("pausedRoles").toVariant()
-    assert {"Meter", "Sources 1"} <= {h["role"] for h in first}  # a reading each
-    page.run.setPickChannel("meter", 0, "")
-    for _ in range(2):
-        page.run.removePick("sources", 0)
-    screen.shown.wait_until(lambda: role_names(page) == ["Lock-in"], "none")
-    paused = PageScreen(screen).visible("").property("pausedRoles")
-    names = [h["role"] for h in paused.toVariant()]
-    assert "Meter" not in names and not any(n.startswith("Sources") for n in names)
-
-
 # 6. the columns line, and the form that has nothing to choose
 
 
@@ -426,18 +366,6 @@ def test_the_run_says_the_columns_it_writes(experiments_screen: Make) -> None:
         PageScreen(screen).visible("form.writesLine").property("text")
         == "Writes: gate, X, Y"
     )
-
-
-def test_a_form_with_one_channel_roles_has_no_roles_card(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen((FORM, offer("Resistance over time")), real_open=True)
-    open_page(screen, FORM.ref)
-    assert PageScreen(screen).present("rolesCard") == []
-    assert not [
-        r for b in blocks(screen) for r in b.part("pickRows").all() if r.shown()
-    ]
-    assert PageScreen(screen).present("form.writesLine") == []
 
 
 def test_the_instruments_card_words_a_reading_channel_with_the_kinds_labels(

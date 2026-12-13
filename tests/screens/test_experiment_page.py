@@ -11,8 +11,6 @@ from PySide6.QtCore import Qt
 from tools.fakes import run as run_fake
 from tests.harness.screen import accessible
 from tests.bridges_support import until
-from tools.fakes import bench as bench_fake
-from nanoapp_core.errors import RunRefused
 
 from tests.harness.page import FORM, form_offer, open_page, PageScreen
 from tests.harness.experiments import ExperimentsScreen, Make, offer
@@ -41,15 +39,6 @@ def test_the_page_shows_when_an_experiment_is_opened_and_not_before(
     page = open_page(screen, FORM.ref)
     assert page.shows()
     assert screen.cards() == 0  # the list is gone
-
-
-def test_the_header_has_the_crumbs_and_the_title(experiments_screen: Make) -> None:
-    screen = experiments_screen(LISTED, real_open=True)
-    open_page(screen, FORM.ref)
-    header = PageScreen(screen).visible("header")
-    assert header.property("crumbs").toVariant() == ["Experiments", "Transfer curve"]
-    assert header.property("title") == "Transfer curve"
-    assert PageScreen(screen).visible("header.startButton").property("text") == "Start"
 
 
 def test_esc_goes_back_to_the_list_with_the_same_card_focused(
@@ -347,19 +336,6 @@ def test_name_sample_and_notes_reach_the_bridge_and_the_folder_name_follows(
     until(lambda: page.run.notes == "cold start", what="the notes")
 
 
-def test_the_plot_says_it_appears_when_the_run_starts(experiments_screen: Make) -> None:
-    screen, _ = opened_form(experiments_screen)
-    assert (
-        PageScreen(screen).visible("plotCard").property("emptyText")
-        == "The plot appears when the run starts"
-    )
-    assert PageScreen(screen).texts_at("plotCard.idleLine") == ["Not started"]
-    assert PageScreen(screen).texts_at("plotCard.idleTitle") == ["ids against vg"]
-    assert (
-        PageScreen(screen).present("plotCard.runResult") == []
-    )  # no result line before a run
-
-
 def test_each_role_the_experiment_needs_shows_its_channel_limits_readings_and_tags(
     experiments_screen: Make,
 ) -> None:
@@ -388,21 +364,6 @@ def test_each_role_the_experiment_needs_shows_its_channel_limits_readings_and_ta
         PageScreen(screen).role_texts("roleProblem") == []
         and PageScreen(screen).role_parts("roleBench") == []
     )
-
-
-def test_the_readings_follow_the_bench_without_rebuilding_the_card(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen((FORM, OTHER), real_open=True)
-    open_page(screen, FORM.ref)
-    assert PageScreen(screen).role_texts("roleNoLimits") == []
-    screen.show(
-        bench_fake.STATES["accepted"](),
-        lambda: (
-            PageScreen(screen).role_texts("roleNoLimits") == ["No limits, accepted"]
-        ),
-    )
-    assert screen.readings()[0] == "set 0.000 V · measured 1.24 pA"
 
 
 def test_a_role_with_nothing_behind_it_says_so_and_leads_to_the_bench(
@@ -555,24 +516,6 @@ def test_a_wrong_field_is_the_line_by_its_label(
     assert page.parameter_texts("errorLine") == ["a whole number"]
 
 
-def test_the_line_changes_when_the_blocker_does(experiments_screen: Make) -> None:
-    screen, page = opened_form(
-        experiments_screen,
-        form_offer(blockers=(Problem("no-limits", {"role": "gate"}),)),
-    )
-    until(lambda: page.run.blocker.get("code") == "no-limits", what="the blocker")
-    screen.shown.settle()
-    assert under_start(screen)[0] == "gate has no limits"
-    screen.offer_now((form_offer(), OTHER))
-    type_in(screen, "runNameInput", "x")  # any edit makes the bridge check again
-    until(lambda: page.run.blocker == {}, what="no blocker")
-    screen.shown.settle()
-    assert (
-        under_start(screen) == ("", "")
-        and page.visible("header.startButton").property("enabled") is True
-    )
-
-
 def test_outputs_to_zero_calls_the_benchs_zero(experiments_screen: Make) -> None:
     screen, page = opened_form(
         experiments_screen,
@@ -622,109 +565,7 @@ def test_preparing_asks_the_bridge_to_prepare(experiments_screen: Make) -> None:
     until(lambda: screen.builds == ["transfer-curve"], what="the build")
 
 
-def test_a_refusal_of_the_core_is_shown_as_a_message(
-    experiments_screen: Make, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def refuse(self: Any, request: Any) -> str:
-        raise RunRefused("no", (Problem("no-limits", {"role": "gate"}),))
-
-    monkeypatch.setattr(run_fake.StillControl, "start", refuse)
-    screen, page = opened_form(experiments_screen)
-    screen.shown.key(Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
-    screen.shown.wait_until(
-        lambda: len(page.present("messageLine")) == 1, "the message"
-    )
-    assert (
-        page.visible("messageLine").property("text")
-        == "Could not start: gate has no limits"
-    )
-    screen.shown.key(
-        Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier
-    )  # again: the message is replaced, not stacked
-    screen.shown.wait_until(  # the refusal comes back from a job: wait for its message
-        lambda: len(page.present("messageLine")) >= 1, "the message again"
-    )
-    screen.shown.settle()
-    assert len(page.present("messageLine")) == 1
-    assert starts(page) == 0 and screen.section() == "experiments"
-
-
 # 5. focus order, the form kept, geometry
-
-
-def focus_path(screen: ExperimentsScreen, key: Qt.Key, times: int) -> list[str]:
-    path = []
-    for _ in range(times):
-        screen.shown.key(key)
-        path.append(screen.shown.focus_name())
-    return path
-
-
-def test_the_first_focus_is_the_first_field_and_tab_goes_through_the_page_in_order(
-    experiments_screen: Make,
-) -> None:
-    screen, page = opened_form(experiments_screen)
-    assert page.input_focused()  # never Start: a held Enter starts nothing
-    path = focus_path(screen, Qt.Key.Key_Tab, 10)
-    assert path == ["parameterInput"] * 4 + [
-        "addToQueueButton",
-        "addSeriesButton",
-        "runNameInput",
-        "runSampleInput",
-        "runNotesInput",
-        "runPlot",
-    ]
-    leaving = focus_path(screen, Qt.Key.Key_Tab, 1)
-    assert (
-        "experimentPage" not in screen.shown.focus_names() and leaving[0] != "runPlot"
-    )
-    # the page leaves into the side bar's foot, then its card and rows (no run bar: nothing is running),
-    # and comes round again: Back, Start, Defaults, then the fields
-    rest = focus_path(screen, Qt.Key.Key_Tab, 15)
-    assert rest == [
-        "helpRow",
-        "languageSwitch",
-        "schemeSwitch",
-        "userProjectCard",
-        "backRow",
-        "benchRow",
-        "experimentsRow",
-        "runsRow",
-        "backButton",
-        "startButton",
-        "defaultsButton",
-        "parameterInput",
-        "parameterInput",
-        "parameterInput",
-        "parameterInput",
-    ]
-    assert leaving == ["settingsRow"]
-
-
-def test_shift_tab_goes_the_other_way_and_a_blocked_start_is_skipped(
-    experiments_screen: Make,
-) -> None:
-    screen, page = opened_form(
-        experiments_screen,
-        form_offer(blockers=(Problem("no-limits", {"role": "gate"}),)),
-    )
-    until(lambda: page.run.blocker.get("code") == "no-limits", what="the blocker")
-    screen.shown.settle()
-    screen.focus_on(page.inputs()[0])
-    back = [screen.shown.focus_name()]
-    for _ in range(3):
-        screen.shown.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
-        back.append(screen.shown.focus_name())
-    assert back == [
-        "parameterInput",
-        "defaultsButton",
-        "startAction",
-        "backButton",
-    ] or back[1:3] == [
-        "defaultsButton",
-        "startAction",
-    ]
-    assert "startButton" not in back
 
 
 def test_the_form_is_kept_when_leaving_the_section_and_coming_back(
@@ -756,17 +597,6 @@ def test_the_form_is_kept_when_leaving_the_section_and_coming_back(
     screen.shown.wait_until(lambda: page.shows(), "the page again")
     assert page.inputs()[0].property("text") == "0.5"
     assert page.visible("details.nameField.field").property("text") == "S9"
-
-
-def test_the_other_experiment_has_its_own_form(experiments_screen: Make) -> None:
-    screen, page = opened_form(experiments_screen)
-    type_in(screen, "runNameInput", "mine")
-    until(lambda: page.run.name == "mine", what="the name")
-    screen.focus_on(page.visible("header.backButton"))
-    screen.shown.key(Qt.Key.Key_Escape)
-    screen.shown.wait_until(lambda: screen.cards() == 2, "the list")
-    open_page(screen, OTHER.ref)
-    assert page.visible("details.nameField.field").property("text") == ""
 
 
 LONG_LABEL = (

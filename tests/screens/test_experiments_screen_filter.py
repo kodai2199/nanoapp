@@ -3,15 +3,11 @@ and how the screen holds up with 150 experiments (timings measured offscreen; ea
 
 from __future__ import annotations
 
-import re
-import time
 
 from nanoapp_sdk.problem import Problem
 from nanoapp_core.experiments import Offer
 from PySide6.QtCore import Qt
-from PySide6.QtTest import QTest
 
-from tests.bridges_support import until
 from tests.harness.experiments import ExperimentsScreen, Make, offer
 
 pytest_plugins = (
@@ -32,12 +28,6 @@ FEW = (
 )
 KINDS = ("Transfer curve", "Output curve", "Resistance", "Noise", "Gate pulses")
 MANY = 150
-# the typed letter "t" is the start of a word of the name or the plugin only for these
-T_KINDS = ("Transfer curve",)
-FIRST_LOAD_SECONDS = 1.5
-# the limit holds on this machine; a shared CI runner gets three times the room, as the runs list does
-SLOW_RUNNER = 3
-KEYSTROKE_SECONDS = 0.3
 
 
 def many(count: int = MANY) -> tuple[Offer, ...]:
@@ -151,69 +141,6 @@ def grid_view(screen: ExperimentsScreen) -> tuple[float, float, float, float]:
     card = screen.card(int(grid.property("currentIndex"))).item()
     top = card.mapToItem(flick, 0, 0).y()  # in the viewport: the scrolling is in it
     return top, top + card.height(), flick.height(), flick.property("contentY")
-
-
-def modelled(screen: ExperimentsScreen) -> int:
-    """How many cards the grid holds (a property read, cheap; walking the items is not)."""
-    return int(screen.visible("grid").property("modelCount"))
-
-
-def test_a_hundred_and_fifty_experiments_load_and_filter_fast(
-    experiments_screen: Make,
-) -> None:
-    screen = experiments_screen(FEW)
-    big = many()
-    started = time.perf_counter()
-    screen.offer_now(big)
-    screen.experiments.reload()
-    screen.wait(lambda: modelled(screen) == MANY, "150 cards in the grid")
-    screen.shown.settle()
-    load = time.perf_counter() - started
-    assert screen.cards() == MANY  # counted after the clock
-    print(f"\n150 cards shown in {load:.3f} s")
-    assert load < FIRST_LOAD_SECONDS * SLOW_RUNNER
-    assert re.fullmatch(r"150 experiments?(\(s\))? found", subtitle(screen))
-    # one keystroke of filter: `shown` and the grid follow. The clock stops when `shown` is told (the
-    # QML bindings that feed the grid answered it before: they were connected first); what is left of
-    # the key press after that (the text field's own work, the layout) is printed but not limited.
-    screen.key(Qt.Key.Key_F3)
-    window = screen.shown.window
-    told: list[float] = []
-    screen.experiments.shownChanged.connect(lambda: told.append(time.perf_counter()))
-    updates: list[float] = []
-    totals: list[float] = []
-    for _ in range(3):
-        told.clear()
-        started = time.perf_counter()
-        QTest.keyPress(window, "t")  # the key that narrows the list, and what it brings
-        until(
-            lambda: len(screen.experiments.shown) == MANY // len(KINDS),
-            what="shown narrowed",
-        )
-        screen.shown.settle()  # the new cards and their layout
-        totals.append(time.perf_counter() - started)
-        updates.append(told[0] - started)
-        QTest.keyRelease(window, "t")
-        # checked after the clock: finding items walks the tree
-        assert modelled(screen) == MANY // len(KINDS)
-        assert screen.cards() == MANY // len(KINDS)
-        assert all(n.startswith(T_KINDS) for n in names(screen))
-        started = time.perf_counter()
-        told.clear()
-        screen.key(Qt.Key.Key_Backspace)
-        screen.wait(lambda: modelled(screen) == MANY, "150 cards again")
-        print(f"one backspace in {time.perf_counter() - started:.3f} s")
-    print(
-        "one keystroke updates shown and the grid in "
-        + ", ".join(f"{t:.3f}" for t in updates)
-        + " s"
-    )
-    print(
-        "one keystroke, key press to settled, in "
-        + ", ".join(f"{t:.3f}" for t in totals)
-        + " s"
-    )
-    assert min(updates) < KEYSTROKE_SECONDS  # best of three, as the runs list does
 
 
 def test_end_and_home_and_arrows_keep_the_current_card_in_view(

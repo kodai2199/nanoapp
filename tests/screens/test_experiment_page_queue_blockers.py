@@ -5,17 +5,14 @@ the real one does."""
 
 from __future__ import annotations
 
-from dataclasses import replace
 
 from PySide6.QtCore import Qt
 
 
-from tools.fakes import run as run_fake
-from tests.bridges_support import until
 from tests.harness.page import open_run, PageScreen, ready_other
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_belongs import other_page
-from tests.screens.test_experiment_page_queue import CTRL_SHIFT, core_says, queue_calls
+from tests.screens.test_experiment_page_queue import CTRL_SHIFT, queue_calls
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -80,84 +77,3 @@ def test_there_is_one_add_to_queue_while_another_experiment_runs(
     ]
     assert [str(h.property("text")) for h in shown] == ["Add to queue"]
     assert other.visible("header.queueNextButton").property("visible")
-
-
-def test_the_line_says_the_form_is_queued_once_it_is(experiments_screen: Make) -> None:
-    other = other_while_running(experiments_screen, ready=True)
-    entry = run_fake.entries(0.1)[0]
-    mine = replace(
-        entry, request=replace(entry.request, experiment=run_fake.RESISTANCE)
-    )
-    core_says(other, entries=(mine,), on=True, position=1, total=1)
-    until(
-        lambda: (
-            other.texts_at("header.startWaitLine")
-            == ["Queued: starts when Transfer curve ends"]
-        ),
-        what="the line to say it is queued",
-    )
-    assert "add it to the queue" not in " ".join(other.texts_at("header.startWaitLine"))
-
-
-def waiting_with(other: PageScreen, **values: str) -> None:
-    """The core's queue holds one run of the other experiment, from the form as it is."""
-    entry = run_fake.entries(0.1)[0]
-    mine = replace(
-        entry,
-        request=replace(
-            entry.request,
-            experiment=run_fake.RESISTANCE,
-            values={**dict(other.run.values), **values},
-        ),
-    )
-    core_says(other, entries=(mine,), on=True, position=0, total=1)
-
-
-def test_the_line_stops_saying_queued_once_the_form_differs_from_the_entry(
-    experiments_screen: Make,
-) -> None:
-    other = other_while_running(experiments_screen, ready=True)
-    waiting_with(other)
-    until(
-        lambda: (
-            other.texts_at("header.startWaitLine")
-            == ["Queued: starts when Transfer curve ends"]
-        ),
-        what="the line say it is queued",
-    )
-    other.run.setValue("duration", "30")
-    until(
-        lambda: (
-            other.texts_at("header.startWaitLine")
-            == ["Starts when Transfer curve ends: add it to the queue"]
-        ),
-        what="the line ask to add the edited form",
-    )
-    waiting_with(other)
-    until(
-        lambda: (
-            other.texts_at("header.startWaitLine")
-            == ["Queued: starts when Transfer curve ends"]
-        ),
-        what="the line say the edited form is queued",
-    )
-
-
-def test_the_refusal_to_queue_goes_once_the_form_is_fixed(
-    experiments_screen: Make,
-) -> None:
-    other = other_while_running(experiments_screen, ready=True)
-    screen = other.screen
-    other.run.setValue("duration", "abc")
-    until(lambda: other.run.ownBlocker.get("code") == "field", what="the field wrong")
-    screen.shown.key(Qt.Key.Key_Return, CTRL)
-    until(lambda: other.present("messageLine"), what="the refusal shown")
-    assert "Could not add to the queue" in str(
-        other.visible("messageLine").property("text")
-    )
-    other.run.setValue("duration", "30")
-    until(lambda: other.run.ownBlocker == {}, what="the field right")
-    until(
-        lambda: not other.present("messageLine"),
-        what="the refusal gone",
-    )

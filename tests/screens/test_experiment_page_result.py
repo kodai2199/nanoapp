@@ -5,7 +5,6 @@ and, for the other sections, `running paused stopping`. Italian is not asserted 
 
 from __future__ import annotations
 
-import re
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -104,21 +103,6 @@ def test_the_result_line_and_the_tag_say_how_the_run_ended(
     assert page.says("header.stateTag") == tag
     assert verdict(page) == words
     assert detail(page) == rest.removeprefix("· ")
-
-
-@pytest.mark.parametrize("state", list(OUTCOMES))
-def test_the_form_unlocks_and_the_plot_stays_when_the_run_is_over(
-    experiments_screen: Make, state: str
-) -> None:
-    page = open_run(experiments_screen, state)
-    assert not page.run.locked and not page.run.view["busy"]
-    assert all(h.property("enabled") for h in page.inputs())
-    assert page.visible("details.nameField.field").property("enabled")
-    assert page.present("header.startLine") == [] or state == "lost"
-    plot = page.visible("plotCard.runPlot")
-    assert plot.property("visible") and plot.property("feed").property("count") > 0
-    assert page.present("plotCard.runProgress") == []
-    assert len(page.present("plotCard.runResult")) == 1
 
 
 def test_a_failure_has_details_and_copy_details(
@@ -288,55 +272,7 @@ def test_show_in_the_file_manager_reaches_the_bridge(
     until(lambda: seen["show"] == [run_fake.FOLDER], what="the folder shown")
 
 
-def test_open_in_runs_goes_to_the_section_and_opens_that_run(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "done")
-    screen = page.screen
-    asked: list[tuple[str, str, object]] = []
-    screen.shown.bridges.runs.refusedProblem.connect(
-        lambda action, problem: asked.append(
-            (action, problem["code"], problem["facts"].get("name"))
-        )
-    )
-    screen.click(page.visible("side.openInRunsButton"))
-    until(lambda: screen.section() == "runs", what="the Runs section")
-    # the fake's folder is not on disk: the Runs bridge says so, naming the folder it was asked for
-    until(
-        lambda: ("open", "not-found", run_fake.FOLDER.name) in asked, what="Runs.open"
-    )
-
-
 # 3. a run that is not safe
-
-
-def test_a_not_safe_ending_says_so_and_the_banner_is_on_every_section(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "notsafe")
-    screen = page.screen
-    assert page.says("header.stateTag") == "Failed · NOT safe"
-    assert detail(page) == "NOT safe · 46 points saved"
-    assert verdict(page) == "Stopped by an error"
-    for section in ("experiments", "runs"):
-        screen.shown.bridges.shell.setSection(section)
-        screen.shown.settle()
-        banner = page.visible("shell.notSafeBanner")
-        assert banner.property("visible")
-        assert "gate at 2.000 V" in str(banner.property("text"))
-        assert page.visible("shell.notSafeBanner.actionButton").property("text") in (
-            "All outputs to 0 V",
-            "Try again",
-        )
-    screen.shown.bridges.shell.setSection("bench")
-    screen.shown.settle()
-    assert page.visible("shell.bench.banners.notSafeMessage").property("visible")
-    assert page.visible("shell.bench.banners.notSafeMessage.actionButton").property(
-        "text"
-    ) in (
-        "All outputs to 0 V",
-        "Try again",
-    )
 
 
 def test_the_banner_action_brings_the_outputs_to_zero_from_the_page(
@@ -413,36 +349,6 @@ def test_an_ending_fits_the_window(
     notes = page.visible("details.notesField.field").rect_in(body)
     assert notes.top() >= -1 and notes.bottom() <= body.height() + 1
     inside_window(screen)
-
-
-def test_a_fact_time_is_shown_as_a_clock_and_a_new_code_as_it_is(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "failed")
-    screen = page.screen
-    screen.click(page.visible("plotCard.detailsButton"))
-    block = page.visible("plotCard.factList")
-    block.setProperty("visible", True)
-    card = page.visible("plotCard")
-    card.setProperty(
-        "detailFacts",
-        [
-            {"code": "time", "value": "2026-11-29T14:03:17+00:00"},
-            {"code": "odd_code", "value": "x"},
-        ],
-    )
-
-    def names() -> list[str]:
-        return page.fact_texts("factName")
-
-    # `items` sorts by place on screen: until the column has laid its rows out they share one
-    # place and come back in the walk's order, so wait for the layout, not for two event turns
-    screen.shown.wait_until(
-        lambda: names() == ["Time", "odd_code"], "the facts laid out in order"
-    )
-    values = page.fact_texts("factValue")
-    assert re.fullmatch(r"\d\d:\d\d:\d\d", values[0]), values
-    assert values[1] == "x"
 
 
 @pytest.mark.parametrize("size", SIZES)

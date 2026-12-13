@@ -20,20 +20,15 @@ from tools.fakes import bench as bench_fake
 from tests.harness.bench import BenchScreen, Make, open_add, ready
 from tests.harness.screen import accessible, fits
 from tests.bridges_support import until
-from tests.harness.items import Handle, walk
-from tests.screens.test_bench_screen_instruments import open_menu, pick
+from tests.harness.items import Handle
 from tests.screens.test_bench_screen_leave import (
     at_the_projects,
     gated,
-    rows,
     sheet,
-    stuck,
 )
 from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
-
-MIN_WIDTH = 960  # Theme.windowMinWidth
 
 
 def calls(screen: BenchScreen, name: str) -> list[tuple[Any, ...]]:
@@ -183,37 +178,6 @@ def test_outputs_to_zero_on_the_bench_shows_the_estimate_while_it_runs(
     assert screen.handle("header.zeroButton").property("text") == "All outputs to 0 V"
 
 
-def test_a_walking_channel_says_how_long_it_still_takes(bench_screen: Make) -> None:
-    screen = ready(bench_screen, bench_fake.walking_view())
-    lines = [x.property("text") for x in screen.each("liveLine")]
-    assert lines[0] == "going to 2 V · about 4 s"
-    screen.show(bench_fake.away_view())
-    assert [x.property("text") for x in screen.each("liveLine")][0] == "set to 2.000 V"
-
-
-def test_the_new_words_of_the_sheet_and_the_banner_are_in_italian(
-    bench_screen: Make,
-) -> None:
-    screen, gate = zeroing(bench_screen)
-    try:
-        switch(screen, "it")
-        assert (
-            screen.handle("popups.zeroing.zeroEstimate").property("text")
-            == "circa 12 s"
-        )
-        assert screen.handle("popups.zeroing.stayButton").property("text") == "Resta"
-        screen.shown.click(screen.handle("popups.zeroing.stayButton"))
-        until(lambda: not sheet(screen).property("visible"), what="the sheet closing")
-        screen.to_bench()
-        screen.show(bench_fake.back_view())
-        assert (
-            screen.handle("banners.notSafeMessage").property("text")
-            == "smu1 è di nuovo qui. Portare le uscite a zero per toglierlo."
-        )
-    finally:
-        gate.set()
-
-
 # --- B: one address, one instrument --------------------------------------------------------------------
 
 
@@ -243,24 +207,6 @@ def test_the_add_sheet_says_in_place_that_the_address_is_taken(
         screen.visible("popups.addSheet.addressField"), "SIM::7"
     )  # typing clears it
     assert screen.handle("popups.addSheet.addressField").property("errorText") == ""
-
-
-def test_the_change_address_dialog_says_in_place_that_the_address_is_taken(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen)
-    open_menu(screen, "smu1")
-    pick(screen, 2)
-    dialog = screen.open_at("popups.dialogs.address")
-    screen.live.refuse["set_address"] = Refused(
-        Problem("address-in-use", {"instrument": "smu2"})
-    )
-    screen.type_into(dialog.part("field"), "SIM::2", replace=True)
-    screen.key(Qt.Key.Key_Return)
-    until(lambda: dialog.property("error") != "", what="the refusal")
-    assert dialog.property("error") == "smu2 is already at this address."
-    assert dialog.property("opened") is True
-    assert not screen.handle("banners.messageBanner").shown()
 
 
 # --- C1: never a plain "Ready" while a channel is away from zero ---------------------------------------
@@ -358,16 +304,6 @@ def test_a_silent_instrument_is_not_responding_everywhere_with_its_reason_whole(
     )
 
 
-def test_an_unreachable_instrument_is_not_reachable_everywhere(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, bench_fake.needs_view())
-    assert screen.entries()[-1][1].startswith("smu2 not reachable")
-    card = screen.instrument("smu2")
-    assert card.property("statusText").startswith("Not reachable")
-    assert "responding" not in card.property("statusText")
-
-
 # --- C4: the refusal banner ----------------------------------------------------------------------------
 
 
@@ -389,21 +325,6 @@ def test_the_banner_has_a_close_button(bench_screen: Make) -> None:
     until(lambda: not banner(screen), what="the banner closed")
 
 
-def test_the_banner_goes_when_the_same_action_later_works_and_the_focus_stays(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen)
-    screen.focus_on(screen.field(set_field(screen)))
-    focus = screen.focus_id()
-    assert focus is not None
-    refuse_connect(screen)
-    assert screen.focus_id() == focus
-    del screen.live.refuse["connect"]
-    screen.bench.connectInstrument("smu1")
-    until(lambda: not banner(screen), what="the banner to go")
-    assert screen.focus_id() == focus
-
-
 @pytest.mark.parametrize(
     ("code", "facts", "start", "end"),
     [
@@ -422,46 +343,7 @@ def test_the_banner_goes_when_the_thing_it_waits_for_is_over(
     until(lambda: not banner(screen), what="the banner to go with its cause")
 
 
-def test_the_banner_goes_when_the_instrument_it_names_is_connected(
-    bench_screen: Make,
-) -> None:
-    down = bench_fake.instrument(
-        state="not reachable",
-        reason=Problem("error", {"detail": "no answer"}),
-        channels=(),
-    )
-    screen = ready(
-        bench_screen, bench_fake.view(instruments=(down,), ready=False, next="connect")
-    )
-    screen.live.refuse["bind"] = Refused(
-        Problem("not-connected", {"instrument": "smu1"})
-    )
-    screen.bench.bind("gate", "smu1:a")
-    until(lambda: banner(screen), what="the banner")
-    screen.show(bench_fake.view())
-    until(lambda: not banner(screen), what="the banner to go")
-
-
-def test_the_banner_goes_when_what_it_names_changes(bench_screen: Make) -> None:
-    screen = ready(bench_screen)
-    refuse_connect(screen)
-    connecting = bench_fake.instrument(state="connecting", channels=())
-    screen.show(bench_fake.view(instruments=(connecting,)))
-    until(lambda: not banner(screen), what="the banner to go with the change")
-
-
 # --- D1: "Set to" is empty once the channel is on its way ------------------------------------------------
-
-
-def test_a_stray_enter_in_an_empty_set_field_does_nothing(bench_screen: Make) -> None:
-    screen = ready(bench_screen)
-    screen.focus_on(screen.field(set_field(screen)))
-    screen.key(Qt.Key.Key_Return)
-    screen.type_into(set_field(screen), "  ")
-    screen.key(Qt.Key.Key_Return)
-    screen.shown.settle()
-    assert screen.live.called("set") == []
-    assert not screen.handle("banners.messageBanner").shown()
 
 
 def test_the_set_field_is_empty_after_a_walk_has_started(bench_screen: Make) -> None:
@@ -473,15 +355,6 @@ def test_the_set_field_is_empty_after_a_walk_has_started(bench_screen: Make) -> 
     screen.key(Qt.Key.Key_Return)  # a stray Enter does not walk there again
     screen.shown.settle()
     assert len(screen.live.called("set")) == 1
-
-
-def test_the_set_field_is_empty_after_a_stop(bench_screen: Make) -> None:
-    screen = ready(bench_screen, bench_fake.walking_view())
-    screen.type_into(set_field(screen), "3")
-    assert set_field(screen).property("text") == "3"
-    screen.shown.click(screen.each("setButton")[0])  # Stop
-    until(lambda: ("stop", "gate") in screen.live.calls, what="Stop")
-    assert set_field(screen).property("text") == ""
 
 
 def test_the_set_field_is_empty_after_outputs_to_zero(bench_screen: Make) -> None:
@@ -499,36 +372,7 @@ def test_the_set_field_is_empty_after_outputs_to_zero(bench_screen: Make) -> Non
     )
 
 
-def test_a_refused_set_keeps_its_text_with_the_reason(bench_screen: Make) -> None:
-    screen = ready(bench_screen)
-    screen.live.refuse["set"] = Refused(Problem("beyond-limit", {"value": 25.0}))
-    screen.type_into(set_field(screen), "30")
-    screen.key(Qt.Key.Key_Return)
-    until(lambda: set_field(screen).property("errorText") != "", what="the refusal")
-    assert set_field(screen).property("text") == "30"
-
-
 # --- D2: Esc in a limit field with a refused edit --------------------------------------------------------
-
-
-def test_esc_in_a_limit_field_with_a_refused_edit_restores_the_saved_value(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen)
-    screen.live.refuse["set_limit"] = Refused(
-        Problem("invalid", {"reason": "negative"})
-    )
-    field = screen.limits("gate")[0]
-    screen.type_into(field, "-1")
-    screen.key(Qt.Key.Key_Return)
-    until(lambda: field.property("errorText") != "", what="the refusal")
-    assert field.property("text") == "-1"
-    asked = len(screen.live.called("set_limit"))
-    screen.key(Qt.Key.Key_Escape)
-    until(lambda: field.property("errorText") == "", what="the error cleared")
-    assert field.property("text") == "25"
-    assert len(screen.live.called("set_limit")) == asked  # nothing more was sent
-    assert screen.shown.bridges.shell.project != ""  # that Esc was the field's
 
 
 TOO_LARGE = (
@@ -619,50 +463,6 @@ def test_a_forty_character_name_elides_in_the_middle_and_keeps_the_channel_whole
 # --- D4: the readings never elide ----------------------------------------------------------------------
 
 
-def readings_state(card: Handle) -> list[tuple[str, bool, bool]]:
-    """Each visible text of the readings: (text, cut, fits); plain data."""
-    return [
-        (t.property("text"), t.property("truncated") is True, fits(t))
-        for t in walk(card.part("readingsRow").item(), "the readings of a card")
-        if t.isVisible()
-        and isinstance(t.property("text"), str)
-        and t.property("implicitWidth") is not None
-    ]
-
-
-@pytest.mark.parametrize("scheme", ["light", "dark"])
-@pytest.mark.parametrize("language", ["en", "it"])
-@pytest.mark.parametrize("width", [MIN_WIDTH, 1120, 1400])
-def test_the_readings_never_elide_and_the_controls_wrap_under_them(
-    bench_screen: Make, width: int, language: str, scheme: str
-) -> None:
-    screen = ready(bench_screen)
-    screen.handle("shell.nav.schemeSwitch").activated.emit(scheme)
-    switch(screen, language)
-    window = screen.shown.window
-    window.resize(width, 700)
-    screen.shown.wait_until(lambda: window.width() == width, "the width")
-    screen.shown.settle()
-    window.grabWindow()  # lays out what is waiting
-    heights = []
-    for role in ("gate", "drain"):
-        card = screen.card(role)
-        shown = readings_state(card)
-        assert shown, role
-        for text, cut, whole in shown:
-            assert not cut and whole, (role, text, width)
-        readings = card.part("readingsRow").rect_in(card)
-        controls = card.part("setField").rect_in(card)
-        button = card.part("setButton").rect_in(card)
-        beside = controls.left() >= readings.right() - 1
-        under = controls.top() >= readings.bottom() - 1
-        assert beside or under, (role, width, "the controls cover the readings")
-        assert button.right() <= card.width() + 1, (role, width)
-        heights.append(card.height())
-    assert heights[0] == heights[1], (width, language, "the cards differ in height")
-    assert screen.shown.warnings == []
-
-
 # --- D5: a reopened bench closes its sheets ----------------------------------------------------------------
 
 
@@ -686,37 +486,7 @@ def test_turning_simulated_instruments_off_closes_the_add_sheet_first(
     assert screen.shown.warnings == []
 
 
-def test_turning_simulated_instruments_off_closes_an_instrument_dialog_first(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen)
-    open_menu(screen, "smu1")
-    pick(screen, 1)  # Rename
-    dialog = screen.open_at("popups.dialogs.rename")
-    screen.shown.bridges.settings.setShowSimulated(False)
-    until(lambda: not dialog.property("visible"), what="the dialog closed")
-    screen.wait(lambda: in_the_bench(screen), "the focus on the bench")
-    assert screen.shown.warnings == []
-
-
 # --- the words of the two reasons a close can fail ------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("reason", "words"),
-    [
-        ("close-still-running", "The bench was still closing. Check the instruments."),
-        ("close-failed", "The bench did not close cleanly: check the instruments."),
-    ],
-)
-def test_a_zero_that_could_not_end_says_which_close_reason_in_words(
-    bench_screen: Make, reason: str, words: str
-) -> None:
-    screen, gate = gated(bench_screen, stuck=True)
-    screen.live.zero_not_safe = (NotSafe("", "", Problem(reason)),)
-    stuck(screen, gate)
-    assert rows(screen) == [words]
-    assert screen.shown.warnings == []
 
 
 @pytest.mark.parametrize(

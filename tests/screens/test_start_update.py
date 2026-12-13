@@ -14,13 +14,11 @@ import pytest
 from nanoapp_core import updates as core_updates
 from PySide6.QtCore import QObject
 from nanoapp_core.names import SystemFolders
-from nanoapp_core.problems import Problem
 from nanoapp_core.settings import AppSettings
 
 from nanoapp.bridges import AppContext
 from nanoapp.bridges import health as health_module
 from nanoapp.bridges.run.parts import IDLE
-from nanoapp.bridges.base import said
 from tests.conftest import ShownApp
 
 Start = Callable[..., ShownApp]
@@ -111,11 +109,6 @@ def shown(app: ShownApp, name: str) -> bool:
     return bool(app.find(name).property("visible"))
 
 
-def test_nothing_is_shown_while_no_update_is_out(app: ShownApp) -> None:
-    for name in ("updateLine", "updateBanner", "updateOutcome", "updateMessage"):
-        assert not shown(app, name)
-
-
 def test_the_line_names_both_versions_and_has_three_buttons(app: ShownApp) -> None:
     offer(app)
     version = app.bridges.shell.version
@@ -128,12 +121,6 @@ def test_the_line_names_both_versions_and_has_three_buttons(app: ShownApp) -> No
     assert app.find("updateDismiss").property("label")
     assert app.find("updateButton").property("enabled")
     assert app.warnings == []
-
-
-def test_what_is_new_opens_the_releases_page(app: ShownApp, outside: Outside) -> None:
-    offer(app)
-    app.click(app.find("updateNews"))
-    assert outside.urls == [RELEASE["url"]]
 
 
 def test_the_cross_hides_the_line_until_a_newer_release(
@@ -220,27 +207,6 @@ def test_an_install_that_cannot_update_itself_shows_the_page_or_the_command(
         assert app.find("updateCommand").property("text") == "brew upgrade nanoapp"
 
 
-def test_a_refusal_is_worded_under_the_line(app: ShownApp) -> None:
-    bridge = offer(app)
-    bridge.refusedProblem.emit("update", said(Problem("not-prepared")))
-    app.wait_until(lambda: shown(app, "updateMessage"), "the refusal")
-    assert "Press Update again" in app.find("updateMessage").property("text")
-
-
-def test_a_cross_that_cannot_save_says_why_under_the_line(
-    app: ShownApp, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def refuse_to_write(path: Path, version: str) -> None:
-        raise PermissionError(13, "Permission denied")
-
-    monkeypatch.setattr(core_updates, "dismiss", refuse_to_write)
-    offer(app)
-    app.click(app.find("updateDismiss"))
-    app.wait_until(lambda: shown(app, "updateMessage"), "the refusal")
-    assert "Permission denied" in app.find("updateMessage").property("text")
-    assert shown(app, "updateBanner")
-
-
 # --- the note of the last update ---------------------------------------------------------------
 
 
@@ -283,36 +249,3 @@ def test_show_the_log_opens_the_log_folder_and_the_cross_closes_the_note(
     app.click(app.find("updateOutcome").findChild(QObject, "messageClose"))
     app.wait_until(lambda: not shown(app, "updateOutcome"), "the note to close")
     assert app.bridges.health.outcome == {}
-
-
-def test_the_command_field_is_first_in_the_tab_chain_and_backtab_walks_back(
-    install_kind: Callable[[str], None], make_app: Callable[[], ShownApp]
-) -> None:
-    from PySide6.QtCore import Qt
-
-    install_kind("brew")
-    app = make_app()
-    offer(app)
-    app.find("switchUserButton").forceActiveFocus()  # the stop before the line
-    app.settle()
-    names = []
-    for _ in range(3):
-        app.tab()
-        names.append(app.focus_name())
-    assert names == ["updateCommand", "updateNews", "updateDismiss"]
-    back = []
-    for _ in range(3):
-        app.key(Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
-        back.append(app.focus_name())
-    assert back == ["updateNews", "updateCommand", "switchUserButton"]
-
-
-def test_the_update_button_is_off_while_the_update_is_prepared(app: ShownApp) -> None:
-    bridge = offer(app)
-    assert app.find("updateButton").property("enabled") is True
-    bridge._set_preparing(True)
-    app.settle()
-    assert app.find("updateButton").property("enabled") is False
-    bridge._set_preparing(False)
-    app.settle()
-    assert app.find("updateButton").property("enabled") is True

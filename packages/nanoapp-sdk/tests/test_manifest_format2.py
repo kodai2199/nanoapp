@@ -16,6 +16,7 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
+from nanoapp_sdk.manifest import read_table
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk.tooling.manifest import BEGIN, END
 
@@ -262,7 +263,7 @@ def test_check_calls_a_manifest_without_format_out_of_date_and_sync_rewrites_it(
     assert any("sync" in problem for problem in problems)
     assert manifest.sync(folder) is True
     assert manifest.check(folder) == []
-    assert manifest._read(folder)["declared"][0]["format"] == 2
+    assert read_table(folder)["declared"][0]["format"] == 2
     text = (folder / "pyproject.toml").read_text(encoding="utf-8")
     assert text.startswith(AUTHOR)
 
@@ -293,7 +294,7 @@ class Two(kinds.SourceMeter, Aux):
     (tmp_path / "demo_plugin.py").write_text(code, encoding="utf-8", newline="\n")
     assert manifest.sync(tmp_path) is True
     assert manifest.check(tmp_path) == []
-    (block,) = manifest._read(tmp_path)["declared"]
+    (block,) = read_table(tmp_path)["declared"]
     assert block["channels"] == [
         {"name": "a", "kinds": ["SourceMeter", "Aux"]},
         {"name": "b", "kinds": ["Aux"]},

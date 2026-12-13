@@ -15,6 +15,8 @@ import pytest
 CORE = Path(__file__).resolve().parents[2] / "packages" / "nanoapp-core" / "src"
 PUBLIC = {
     "nanoapp_sdk",
+    "nanoapp_sdk.InputRun",
+    "nanoapp_sdk.manifest",
     "nanoapp_sdk.spec",
     "nanoapp_sdk.problem",
     "nanoapp_sdk.errors",

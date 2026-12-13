@@ -6,7 +6,7 @@ import pytest
 from nanoapp_core import experiments, plugins
 from nanoapp_sdk import kinds as sdk_kinds
 from nanoapp_sdk.tooling import manifest
-from nanoapp_sdk.tooling.manifest import KindSpec, ManifestError, spec_from_data
+from nanoapp_sdk.spec import KindSpec, ManifestError, ParamSpec, spec_from_data
 
 LOCKIN = {
     "name": "LockIn",
@@ -181,7 +181,7 @@ def test_roles_are_read_with_their_defaults():
             "min": 1,
             "max": 3,
             "at_end": ["keep"],
-            "settings": [{"name": "f"}],
+            "settings": [{"name": "f", "type": "float", "default": 0.0}],
             "label": "Lock",
             "help": "h",
         },
@@ -192,7 +192,7 @@ def test_roles_are_read_with_their_defaults():
     assert out.settings == () and out.label is None and out.help is None
     assert (lock.shape, lock.min, lock.max) == ("list", 1, 3)
     assert lock.at_end == ("keep",)
-    assert lock.settings == ({"name": "f"},)
+    assert lock.settings == (ParamSpec("f", "float", default=0.0),)
     assert (lock.label, lock.help) == ("Lock", "h")
 
 

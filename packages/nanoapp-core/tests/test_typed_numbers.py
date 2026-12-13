@@ -6,7 +6,7 @@ import math
 
 import pytest
 from nanoapp_core.live import limits
-from nanoapp_core.numbers import parse_number
+from nanoapp_sdk.spec import parse_number
 
 # the text, and the number it is (None: refused)
 ACCEPTED = [

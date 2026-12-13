@@ -15,6 +15,7 @@ from nanoapp_sdk import (
     kinds,
 )
 from nanoapp_sdk.declare.experiment import RoleSpec
+from nanoapp_sdk.spec import When
 
 
 class DC(kinds.Kind):
@@ -250,10 +251,8 @@ def test_a_when_naming_another_parameter_is_kept():
         pass
 
     gain, scale = good.__nanoapp__.parameters[1:]
-    assert gain["when"] == {"name": "use", "values": ["fixed"]}
-    assert scale["when"] == {"name": "gain", "values": [1.0, 2.0]} or scale["when"][
-        "values"
-    ] == [1, 2]
+    assert gain.when == When("use", ("fixed",))
+    assert scale.when == When("gain", (1.0, 2.0))
 
 
 @pytest.mark.parametrize(

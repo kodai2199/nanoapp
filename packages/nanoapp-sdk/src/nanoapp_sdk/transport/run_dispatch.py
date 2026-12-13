@@ -34,7 +34,7 @@ from nanoapp_sdk.wire import (
 )
 from nanoapp_sdk.errors import Aborted, LimitError, ParameterError
 from nanoapp_sdk.tooling.manifest import _plot
-from nanoapp_sdk.declare.params import check_values
+from nanoapp_sdk.spec import fill_values
 from nanoapp_sdk.transport.supervision import Busy, _need, _remote, _Watcher, _Worker
 
 _POINTS_EVERY = 0.05  # how often waiting points are sent
@@ -258,7 +258,7 @@ class _ExperimentWorker(_Worker):
 
     def _arrange(self, spec, params) -> tuple:
         """``(values, form, plan)`` of a ``start``; ``plan`` is what ``_ports`` turns to ports."""
-        values = check_values(spec.parameters, params.get("params"))
+        values = fill_values(spec.parameters, params.get("params"))
         roles = params.get("roles")
         if not isinstance(roles, dict):
             raise ParameterError("'roles' must be an object")
@@ -498,7 +498,7 @@ class _AnalysisWorker(_ExperimentWorker):
             raise ParameterError("'params' must be an object")
         values, forms, plan = [], [], []
         for fields, runs in input_sets(spec.runs, params.get("inputs")):
-            values.append(check_values(spec.parameters, {**(given or {}), **fields}))
+            values.append(fill_values(spec.parameters, {**(given or {}), **fields}))
             forms.append(build_form(spec, values[-1], {}))
             plan.append(runs)
         return values, forms, plan

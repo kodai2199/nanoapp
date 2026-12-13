@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from nanoapp_core import bench, experiments
 from nanoapp_core.problems import sentence
-from nanoapp_sdk.tooling.manifest import RoleSpec
+from nanoapp_sdk.spec import RoleSpec
 
 from tests.harness.entries import experiment_entry
 
@@ -368,7 +368,7 @@ def test_the_core_itself_plans_no_walk_from_an_unusable_level(junk, max_step):
     """The worker checks a level as well, but the core must not plan from junk."""
     from nanoapp_core.live.walk import Walks, _Walk
     from nanoapp_sdk.errors import LimitError
-    from nanoapp_sdk.tooling.manifest import KindSpec
+    from nanoapp_sdk.spec import KindSpec
 
     kind = KindSpec(
         "SM",

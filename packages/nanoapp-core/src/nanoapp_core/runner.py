@@ -19,11 +19,15 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from nanoapp_sdk.spec import check_each
-from nanoapp_sdk.wire import RemoteError
 from nanoapp_sdk.errors import ParameterError
-from nanoapp_sdk.spec import KindSpec
-from nanoapp_sdk.spec import File, check_values, file_name_problem
+from nanoapp_sdk.spec import (
+    File,
+    KindSpec,
+    file_name_problem,
+    fill_values,
+    shown_values,
+)
+from nanoapp_sdk.wire import RemoteError
 
 from nanoapp_core import environments, names, plugins, table
 from nanoapp_core.actor import Actor, Lane, LaneEffectors
@@ -306,7 +310,7 @@ def _start_roles(entry, run) -> dict:
                 "settings": (
                     dict(chosen.settings)
                     if chosen is not None
-                    else {s["name"]: s.get("default") for s in item.settings}
+                    else {s.name: s.default for s in item.settings}
                 ),
                 "binding": name,
             }
@@ -940,7 +944,7 @@ class Runner:
         warned: set[str] = set()
         self._warn(entry.plugin, warned)
         try:
-            values = check_values(entry.spec.parameters, dict(params or {}))
+            values = fill_values(entry.spec.parameters, dict(params or {}))
         except ParameterError as exc:
             raise Refused(Problem("parameter", {"detail": str(exc)})) from None
         bench = self._bench
@@ -1029,7 +1033,7 @@ class Runner:
             raise _not_found(exc) from None
         self._warn(entry.plugin, set())
         try:
-            values = check_values(entry.spec.parameters, dict(params or {}))
+            values = fill_values(entry.spec.parameters, dict(params or {}))
         except ParameterError as exc:
             raise Refused(Problem("parameter", {"detail": str(exc)})) from None
         return entry, {}, [], values, {}
@@ -1390,9 +1394,9 @@ class Runner:
     ) -> None:
         """Make the run folder and its run.json; refuse the run if that fails."""
         spec = entry.spec
-        units = {p["name"]: p.get("unit", "") for p in spec.parameters}
+        units = {p.name: p.unit or "" for p in spec.parameters}
         # a parameter its `when` hides is not in `values`: it is not recorded (R14)
-        shown = [p["name"] for p in spec.parameters if p["name"] in values]
+        shown = [p.name for p in spec.parameters if p.name in values]
         in_name = [n for n in spec.in_name if n in values]
         folder_name = names.run_folder_name(
             datetime.now(),
@@ -1527,12 +1531,12 @@ class Runner:
     ) -> list[dict]:
         """The parameters the run used; each file is copied to `inputs/` first (F7) and
         recorded with the hash of the bytes written."""
-        specs = {p["name"]: p for p in spec.parameters}
+        specs = {p.name: p for p in spec.parameters}
         taken: set[str] = set()
         rows = []
         for name in shown:
             value = values[name]
-            row = {"name": name, "value": value, "unit": specs[name].get("unit", "")}
+            row = {"name": name, "value": value, "unit": specs[name].unit or ""}
             if value is None and by_sample and by_sample.get(name):
                 row["by_sample"] = dict(by_sample[name])
             if isinstance(value, File):
@@ -1566,7 +1570,7 @@ class Runner:
             if chosen is not None:
                 settings = dict(chosen.settings)
             else:
-                settings, _ = check_each(items[argument].settings, {})
+                settings = shown_values(items[argument].settings, {}, form=False)
             kind_decl = decls.get(argument)
             at_end = kind_decl[1] if kind_decl is not None else None
             if chosen is not None and chosen.at_end is not None:

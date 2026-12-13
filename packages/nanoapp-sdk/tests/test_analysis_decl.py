@@ -16,6 +16,8 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
+from nanoapp_sdk.spec import FORMAT, ManifestError
+from nanoapp_sdk.manifest import read_table
 from nanoapp_sdk.tooling import manifest
 
 # -- Runs --------------------------------------------------------------------------
@@ -87,7 +89,7 @@ def test_a_valid_analysis_declares_and_keeps_what_it_was_given():
     assert spec.runs.optional == ("vds",)
     assert spec.columns == {"run": "", "vth": "V"}
     assert spec.plots[0] == ("run", "vth") and spec.plots[1].directions is True
-    assert [p["name"] for p in spec.parameters] == ["window"]
+    assert [p.name for p in spec.parameters] == ["window"]
     assert spec.in_name == ("window",)
     assert spec.func is threshold
 
@@ -182,14 +184,17 @@ def test_columns_plots_and_in_name_are_checked_as_for_an_experiment():
 
 
 def test_remember_sample_is_in_describe_only_when_set():
-    assert Param(1.0, remember="sample").describe("x", float)["remember"] == "sample"
-    assert "remember" not in Param(1.0).describe("x", float)
+    assert (
+        Param(1.0, remember="sample").describe("x", float).to_data()["remember"]
+        == "sample"
+    )
+    assert "remember" not in Param(1.0).describe("x", float).to_data()
 
 
 @pytest.mark.parametrize("value", ["x", "user", True, 1])
 def test_remember_other_values_are_refused(value):
     with pytest.raises(DeclarationError, match="remember must be"):
-        Param(1.0, remember=value).describe("x", float)
+        Param(1.0, remember=value).describe("x", float).to_data()
 
 
 @pytest.mark.parametrize(
@@ -201,36 +206,36 @@ def test_remember_other_values_are_refused(value):
     ],
 )
 def test_an_optional_field_has_no_default_and_says_so(annotation, kind, default):
-    spec = Param(None, label="X").describe("x", annotation)
+    spec = Param(None, label="X").describe("x", annotation).to_data()
     assert spec["type"] == kind and spec["optional"] is True
     assert "default" not in spec
 
 
 def test_an_optional_field_may_have_a_default_and_bounds_still_apply():
-    spec = Param(2.0, min=1).describe("x", float | None)
+    spec = Param(2.0, min=1).describe("x", float | None).to_data()
     assert spec["default"] == 2.0 and spec["optional"] is True
     with pytest.raises(DeclarationError, match="below min"):
-        Param(0.5, min=1).describe("x", float | None)
+        Param(0.5, min=1).describe("x", float | None).to_data()
 
 
 def test_none_default_needs_an_optional_annotation():
     with pytest.raises(DeclarationError, match="needs an optional annotation"):
-        Param(None).describe("x", float)
+        Param(None).describe("x", float).to_data()
     with pytest.raises(
         DeclarationError, match="only a float, int or str can be optional"
     ):
-        Param(None).describe("x", bool | None)
+        Param(None).describe("x", bool | None).to_data()
 
 
 def test_an_optional_field_accepts_none_and_a_number_at_run_time():
-    from nanoapp_sdk.declare.params import check_value, check_values
+    from nanoapp_sdk.spec import check_value, fill_values
 
     spec = Param(None, min=0).describe("x", float | None)
     assert check_value(spec, None) is None
     assert check_value(spec, 3) == 3.0
     with pytest.raises(Exception, match="at least 0"):
         check_value(spec, -1)
-    assert check_values([spec], {}) == {"x": None}
+    assert fill_values([spec], {}) == {"x": None}
     # a field that is not optional still refuses None
     plain = Param(1.0).describe("y", float)
     with pytest.raises(Exception, match="must be a finite number"):
@@ -267,7 +272,7 @@ def test_an_optional_field_accepts_none_and_a_number_at_run_time():
     ],
 )
 def test_device_fields_carry_unit_labels_and_remember(factory, name, unit, en, it):
-    spec = factory().describe(name, float | None)
+    spec = factory().describe(name, float | None).to_data()
     assert spec["unit"] == unit and spec["optional"] is True
     assert spec["label"] == {"en": en, "it": it}
     assert spec["remember"] == "sample"
@@ -286,9 +291,9 @@ def test_device_fields_work_in_an_analysis_under_their_own_names():
     ):
         pass
 
-    names = [p["name"] for p in peak.__nanoapp__.parameters]
+    names = [p.name for p in peak.__nanoapp__.parameters]
     assert names == ["channel_length", "channel_width", "oxide_capacitance"]
-    assert all(p["remember"] == "sample" for p in peak.__nanoapp__.parameters)
+    assert all(p.remember == "sample" for p in peak.__nanoapp__.parameters)
 
 
 def test_a_device_field_under_another_name_is_refused():
@@ -444,7 +449,7 @@ def test_sync_writes_an_analysis_block_and_check_passes(tmp_path):
     ]["declared"]
     exp, ana = declared
     assert exp["kind"] == "experiment" and exp["analyses"] == ["threshold"]
-    assert ana["kind"] == "analysis" and ana["format"] == manifest.FORMAT
+    assert ana["kind"] == "analysis" and ana["format"] == FORMAT
     assert ana["name"] == {"en": "Threshold voltage", "it": "Tensione di soglia"}
     assert ana["runs"] == {
         "argument": "runs",
@@ -466,14 +471,14 @@ def test_sync_writes_an_analysis_block_and_check_passes(tmp_path):
     assert names["channel_length"]["remember"] == "sample"
     assert names["channel_length"]["optional"] is True
     assert "default" not in names["channel_length"]
-    assert manifest._read(tmp_path)["declared"] == declared
+    assert read_table(tmp_path)["declared"] == declared
     assert manifest.sync(tmp_path) is False  # nothing left to change
 
 
 def test_the_unbounded_runs_leaves_max_out(tmp_path):
     make_plugin(tmp_path, CODE.replace(", max=9", ""))
     manifest.sync(tmp_path)
-    ana = manifest._read(tmp_path)["declared"][1]
+    ana = read_table(tmp_path)["declared"][1]
     assert "max" not in ana["runs"]
 
 
@@ -507,7 +512,7 @@ def test_ids_of_another_plugin_and_of_this_one_are_accepted(tmp_path):
 
 def test_sync_and_check_refuse_a_name_this_plugin_does_not_declare(tmp_path):
     make_plugin(tmp_path, CODE.replace('["threshold"]', '["thresold"]'))
-    with pytest.raises(manifest.ManifestError, match="'thresold'.*'threshold'"):
+    with pytest.raises(ManifestError, match="'thresold'.*'threshold'"):
         manifest.sync(tmp_path)
     (problem,) = manifest.check(tmp_path)
     assert "measure" in problem and "did you mean 'threshold'" in problem
@@ -515,14 +520,14 @@ def test_sync_and_check_refuse_a_name_this_plugin_does_not_declare(tmp_path):
 
 def test_this_plugins_own_name_in_front_is_a_second_form_and_refused(tmp_path):
     make_plugin(tmp_path, CODE.replace('["threshold"]', '["demo:threshold"]'))
-    with pytest.raises(manifest.ManifestError, match="'threshold' alone"):
+    with pytest.raises(ManifestError, match="'threshold' alone"):
         manifest.sync(tmp_path)
 
 
 @pytest.mark.parametrize("written", ["Demo", "DEMO"])
 def test_a_near_miss_of_this_plugins_name_in_front_is_refused_too(tmp_path, written):
     make_plugin(tmp_path, CODE.replace('["threshold"]', f'["{written}:threshold"]'))
-    with pytest.raises(manifest.ManifestError, match="'threshold' alone") as caught:
+    with pytest.raises(ManifestError, match="'threshold' alone") as caught:
         manifest.sync(tmp_path)
     assert f"'{written}' is spelled 'demo'" in str(caught.value)
 
@@ -532,7 +537,7 @@ def test_an_underscore_for_a_hyphen_in_this_plugins_name_is_refused(tmp_path):
     (tmp_path / "pyproject.toml").write_text(
         PYPROJECT.replace('"demo"', '"gate-sweep"')
     )
-    with pytest.raises(manifest.ManifestError, match="'threshold' alone"):
+    with pytest.raises(ManifestError, match="'threshold' alone"):
         manifest.sync(tmp_path)
     assert "'gate_sweep' is spelled 'gate-sweep'" in manifest.check(tmp_path)[0]
     # a different plugin whose name only looks alike is still another plugin
@@ -549,7 +554,7 @@ def test_two_analyses_with_the_same_function_name_are_refused(tmp_path):
             '"demo_plugin:threshold"]', '"demo_plugin:threshold", "second:threshold"]'
         )
     )
-    with pytest.raises(manifest.ManifestError, match="both called 'threshold'"):
+    with pytest.raises(ManifestError, match="both called 'threshold'"):
         manifest.sync(tmp_path)
     assert "both called 'threshold'" in manifest.check(tmp_path)[0]
 
@@ -557,4 +562,4 @@ def test_two_analyses_with_the_same_function_name_are_refused(tmp_path):
 def test_a_manifest_reads_back_as_format_2(tmp_path):
     make_plugin(tmp_path)
     manifest.sync(tmp_path)
-    assert {b["format"] for b in manifest._read(tmp_path)["declared"]} == {2}
+    assert {b["format"] for b in read_table(tmp_path)["declared"]} == {2}

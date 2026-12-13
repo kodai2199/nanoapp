@@ -9,6 +9,7 @@ from tests.harness.entries import experiment_entry
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.runstate import RunState, RunResult
 from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.spec import ParamSpec
 
 SWEEP = "p:sweep"
 
@@ -18,21 +19,37 @@ OTHER = "p:other"
 
 PARAMETERS = {
     SWEEP: (
-        {"name": "start", "type": "float", "default": 0.0, "unit": "V"},
-        {"name": "stop", "type": "float", "default": 2.0, "unit": "V"},
-        {"name": "step", "type": "float", "default": 0.5, "unit": "V", "min": 0.001},
-        {
-            "name": "vds",
-            "type": "float",
-            "default": 0.1,
-            "unit": "V",
-            "min": -1,
-            "max": 1,
-        },
-        {"name": "points", "type": "int", "default": 5, "min": 1, "max": 100},
-        {"name": "mode", "type": "str", "default": "a", "choices": ["a", "b"]},
+        ParamSpec.from_data(
+            {"name": "start", "type": "float", "default": 0.0, "unit": "V"}
+        ),
+        ParamSpec.from_data(
+            {"name": "stop", "type": "float", "default": 2.0, "unit": "V"}
+        ),
+        ParamSpec.from_data(
+            {"name": "step", "type": "float", "default": 0.5, "unit": "V", "min": 0.001}
+        ),
+        ParamSpec.from_data(
+            {
+                "name": "vds",
+                "type": "float",
+                "default": 0.1,
+                "unit": "V",
+                "min": -1,
+                "max": 1,
+            }
+        ),
+        ParamSpec.from_data(
+            {"name": "points", "type": "int", "default": 5, "min": 1, "max": 100}
+        ),
+        ParamSpec.from_data(
+            {"name": "mode", "type": "str", "default": "a", "choices": ["a", "b"]}
+        ),
     ),
-    OTHER: ({"name": "gate", "type": "float", "default": 0.0, "unit": "V"},),
+    OTHER: (
+        ParamSpec.from_data(
+            {"name": "gate", "type": "float", "default": 0.0, "unit": "V"}
+        ),
+    ),
 }
 
 

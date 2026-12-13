@@ -12,8 +12,9 @@ from nanoapp_core.plugins import (
     resolve,
 )
 from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.spec import FORMAT
 from nanoapp_sdk.tooling import manifest
-from nanoapp_sdk.tooling.manifest import spec_from_data
+from nanoapp_sdk.spec import spec_from_data
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -21,7 +22,7 @@ REPO = Path(__file__).resolve().parents[3]
 def block(ref: str, kind: str = "experiment", name: str = "Demo") -> dict:
     if kind == "experiment":
         return {
-            "format": manifest.FORMAT,
+            "format": FORMAT,
             "entry": ref,
             "kind": kind,
             "name": name,
@@ -31,7 +32,7 @@ def block(ref: str, kind: str = "experiment", name: str = "Demo") -> dict:
             "parameters": [],
         }
     return {
-        "format": manifest.FORMAT,
+        "format": FORMAT,
         "entry": ref,
         "kind": kind,
         "name": name,
@@ -394,7 +395,7 @@ def test_a_language_the_app_lacks_is_a_note_with_a_code() -> None:
 
 def _entry_with_name(name: dict):
     from nanoapp_core.plugins import PluginEntry
-    from nanoapp_sdk.tooling.manifest import spec_from_data
+    from nanoapp_sdk.spec import spec_from_data
 
     data = block("m:f")
     data["name"] = name

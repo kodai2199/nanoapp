@@ -12,11 +12,12 @@ from pathlib import Path
 from nanoapp_sdk import kinds
 from nanoapp_sdk.declare.analysis import input_sets
 from nanoapp_sdk.declare.form import layout_parts
-from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk import testing
+from nanoapp_sdk.errors import ParameterError
+from nanoapp_sdk.manifest import read_table
+from nanoapp_sdk.spec import ManifestError, ParamSpec, as_number
 from nanoapp_sdk.testing import SimSourceMeter, _with_defaults
 from nanoapp_sdk.tooling import manifest
-from nanoapp_sdk.tooling.manifest import ManifestError
 from nanoapp_sdk.transport import worker
 
 PROGRAM = "python -m nanoapp_sdk"
@@ -164,7 +165,7 @@ def _sync(folder) -> int:
 
 
 def _check(folder) -> int:
-    manifest._read(folder)  # a mistake in the author's part is one "error:" line
+    read_table(folder)  # a mistake in the author's part is one "error:" line
     problems = manifest.check(folder)
     if not problems:
         print("the manifest matches the code")
@@ -220,14 +221,14 @@ def _pick(loaded: dict, entry, wanted="experiment") -> tuple:
 
 def _input_fields(spec, folders, given) -> dict:
     """``{folder text: {name: value}}`` of the ``--field FOLDER NAME=VALUE`` options."""
-    sample_fields = [p for p in spec.parameters if p.get("remember") == "sample"]
+    sample_fields = [p for p in spec.parameters if p.remember == "sample"]
     found = {text: {} for text in folders}
     for text, assignment in given:
         if text not in found:
             raise CliError(f"--field: '{text}' is not one of the --runs folders")
         name = assignment.partition("=")[0]
-        if name not in [p["name"] for p in sample_fields]:
-            names = ", ".join(p["name"] for p in sample_fields) or "none"
+        if name not in [p.name for p in sample_fields]:
+            names = ", ".join(p.name for p in sample_fields) or "none"
             raise CliError(
                 f"--field: '{name}' is not a sample field; the sample fields are: {names}"
             )
@@ -292,16 +293,14 @@ def _read_runs(spec, folders, given=()) -> list:
     return input_sets(spec.runs, inputs)
 
 
-def convert_text(spec: dict, text: str):
-    name, kind = spec["name"], spec["type"]
-    try:
-        if kind == "float":
-            return float(text)
-        if kind == "int":
-            return int(text)
-    except ValueError:
-        word = "a number" if kind == "float" else "a whole number"
-        raise CliError(f"parameter '{name}' needs {word}; got '{text}'") from None
+def convert_text(spec: ParamSpec, text: str):
+    name, kind = spec.name, spec.type
+    if kind in ("float", "int"):
+        value, problem = as_number(kind, text, True)
+        if problem is not None:
+            word = "a number" if kind == "float" else "a whole number"
+            raise CliError(f"parameter '{name}' needs {word}; got '{text}'")
+        return value
     if kind == "bool":
         if text.lower() in _TRUE:
             return True
@@ -317,7 +316,7 @@ def convert_text(spec: dict, text: str):
 
 
 def params_from(spec, assignments) -> dict:
-    by_name = {p["name"]: p for p in spec.parameters}
+    by_name = {p.name: p for p in spec.parameters}
     params = {}
     for item in assignments:
         name, equals, text = item.partition("=")

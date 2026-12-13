@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from nanoapp_sdk import testing
-from nanoapp_sdk.tooling.manifest import Manifest
+from nanoapp_sdk.manifest import Manifest
 
 from output_curve import check_gate_voltages, output_curve, parse_gate_voltages
 

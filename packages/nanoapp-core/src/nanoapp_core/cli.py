@@ -484,7 +484,7 @@ class _Printer:
 
 def _files(spec, assignments) -> tuple[dict, list]:
     """`(file parameters, the other assignments)`: `--set NAME=@PATH` reads a file."""
-    kinds = {p["name"]: p["type"] for p in spec.parameters}
+    kinds = {p.name: p.type for p in spec.parameters}
     files, rest = {}, []
     for item in assignments:
         name, equals, text = item.partition("=")
@@ -551,9 +551,9 @@ def _roles_of(entry, bench, picks, role_settings, at_ends):
             raise CliError(
                 f"--setting: '{name}' takes several channels; give an index: {name}[0]"
             )
-        spec = next((s for s in role.settings if s["name"] == setting), None)
+        spec = next((s for s in role.settings if s.name == setting), None)
         if spec is None:
-            known = ", ".join(s["name"] for s in role.settings) or "none"
+            known = ", ".join(s.name for s in role.settings) or "none"
             raise CliError(
                 f"'{name}' has no setting '{setting}'; its settings: {known}"
             )

@@ -10,7 +10,7 @@ from nanoapp_core.formcheck import Pick, check_roles, roles_payload
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.runstate import RunState
-from nanoapp_sdk.tooling.manifest import RoleSpec
+from nanoapp_sdk.spec import RoleSpec
 
 from core_support.roles import REAL_PLUGINS, TEST_PLUGINS, compose
 from nanoapp_sdk.problem import Problem

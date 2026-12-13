@@ -17,7 +17,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nanoapp_sdk.spec import check_each
+from nanoapp_sdk.spec import convert_values, sentences, shown_values
 from nanoapp_sdk.wire import RemoteError
 from nanoapp_sdk.spec import RoleSpec
 
@@ -279,7 +279,7 @@ def _settings(role: RoleSpec, label: str, given: object) -> tuple[dict, list[dic
                 "bad-settings",
             )
         ]
-    names = [spec["name"] for spec in role.settings]
+    names = [spec.name for spec in role.settings]
     if not role.settings:
         if given:
             return {}, [
@@ -291,17 +291,15 @@ def _settings(role: RoleSpec, label: str, given: object) -> tuple[dict, list[dic
             ]
         return {}, []
     # settings are read as parameters are: text "1.5" or a whole float for an int is taken
-    converted, codes = experiments.check_parameter_specs(role.settings, dict(given))
-    values, found = check_each(role.settings, {**given, **converted})
-    return dict(values), [
+    converted, problems = convert_values(role.settings, dict(given))
+    values = shown_values(role.settings, {**given, **converted}, form=False)
+    return values, [
         _flaw(
             label if name not in names else f"{label}.{name}",
             f"'{label}': {message}",
-            (codes[name].code if name in codes else "bad-setting")
-            if name in names
-            else "unknown-setting",
+            problems[name].code if name in names else "unknown-setting",
         )
-        for name, message in found
+        for name, message in sentences(role.settings, given, problems)
     ]
 
 

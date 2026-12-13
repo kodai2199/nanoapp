@@ -36,7 +36,7 @@ from nanoapp_sdk.declare.experiment import (
     _check_plots,
     log_columns_of,
 )
-from nanoapp_sdk.declare.params import check_each
+from nanoapp_sdk.spec import convert_values, sentences
 
 
 class PluginError(Exception):
@@ -154,8 +154,10 @@ def _settings(spec, role, given, label: str) -> tuple:
     if given is not None and not isinstance(given, dict):
         return None, [(label, f"'{label}': settings must be an object; got {given!r}")]
     given = given or {}
-    names = [s["name"] for s in role.settings]
-    _values, found = check_each(role.settings, given)
+    names = [s.name for s in role.settings]
+    found = sentences(
+        role.settings, given, convert_values(role.settings, given, form=False)[1]
+    )
     if found:
         return None, [
             (
@@ -205,7 +207,8 @@ def collect_form(spec, values, roles) -> tuple:
         add(None, "'roles' must be an object")
     if problems:
         return None, problems
-    checked, found = check_each(spec.parameters, given)
+    checked, bad = convert_values(spec.parameters, given, form=False)
+    found = sentences(spec.parameters, given, bad)
     for name, message in found:
         add(name, message)
     names = [role.name for role in spec.roles]
@@ -221,15 +224,15 @@ def collect_form(spec, values, roles) -> tuple:
     }
     if found:
         return None, problems
-    parameters = {p["name"]: checked.get(p["name"]) for p in spec.parameters}
-    hidden = [p["name"] for p in spec.parameters if p["name"] not in checked]
+    parameters = {p.name: checked.get(p.name) for p in spec.parameters}
+    hidden = [p.name for p in spec.parameters if p.name not in checked]
     return Form(parameters, picks, hidden), problems
 
 
 def build_form(spec, values: dict | None, roles: dict | None) -> Form:
     """The ``Form`` of ``spec`` for these parameter values and picked channels.
 
-    ``values`` are checked like a run's (``check_values``: defaults fill in, a hidden
+    ``values`` are checked like a run's (``fill_values``: defaults fill in, a hidden
     parameter is left out). Refused with a ``ParameterError`` naming the first fault: a role
     that does not exist, a required one not picked, a pick of the wrong shape or kind, a
     list outside its ``min`` and ``max``, a pick without ``channel`` and ``kind``, settings
@@ -313,7 +316,7 @@ def _pick(spec, role, index, item, add) -> Pick | None:
         add(field, message)
     if found:
         return None
-    fields = tuple(s["name"] for s in role.settings)
+    fields = tuple(s.name for s in role.settings)
     return Pick(
         role.name, index, item["channel"], item["kind"], settings, fields, at_end
     )

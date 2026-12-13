@@ -1,11 +1,11 @@
 """One way to build a `PluginEntry` for a test: from a spec, or from the few fields a test
 cares about (the rest is the model's default)."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from typing import Any
 
 from nanoapp_core.plugins import PluginEntry
-from nanoapp_sdk.tooling.manifest import ExperimentSpec, RoleSpec, Spec
+from nanoapp_sdk.spec import ExperimentSpec, ParamSpec, RoleSpec, Spec
 
 
 def entry_of(spec: Spec, plugin: str = "p") -> PluginEntry:
@@ -14,7 +14,7 @@ def entry_of(spec: Spec, plugin: str = "p") -> PluginEntry:
 
 
 def experiment_entry(
-    *parameters: Mapping[str, Any],
+    *parameters: ParamSpec,
     roles: Iterable[RoleSpec] = (),
     entry: str = "m:x",
     plugin: str = "p",
@@ -25,7 +25,7 @@ def experiment_entry(
         entry,
         fields.pop("name", "X"),
         roles=tuple(roles),
-        parameters=tuple(dict(p) for p in parameters),
+        parameters=parameters,
         **fields,
     )
     return entry_of(spec, plugin)

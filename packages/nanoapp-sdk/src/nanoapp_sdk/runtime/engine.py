@@ -23,7 +23,7 @@ from nanoapp_sdk.runtime.run import Run
 from nanoapp_sdk._text import plain
 from nanoapp_sdk.declare.driver import DriverSpec
 from nanoapp_sdk.errors import Aborted, ParameterError
-from nanoapp_sdk.declare.params import check_values
+from nanoapp_sdk.spec import fill_values
 
 _SDK_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + os.sep
 
@@ -519,7 +519,7 @@ def play(
             sink.layout(layout)
         run = Run(control, columns, sink, stop_after, log_columns)
         # a parameter its ``when`` hides is None, as the form sees it
-        given = {p["name"]: values.get(p["name"]) for p in spec.parameters}
+        given = {p.name: values.get(p.name) for p in spec.parameters}
         result.started = True  # before the call: nothing that ends it can unsay it
         spec.func(run, **ports, **given)
     except Aborted:
@@ -659,7 +659,7 @@ def _analyse(spec, params, inputs, control, stop_after, on_event) -> Result:
     """``execute`` of an analysis: one call per set of input runs (see ``play_sets``)."""
     sets = []
     for fields, runs in inputs:
-        values = check_values(spec.parameters, {**(params or {}), **fields})
+        values = fill_values(spec.parameters, {**(params or {}), **fields})
         form = (
             build_form(spec, values, {})
             if spec.layout is not None or spec.check is not None
@@ -728,7 +728,7 @@ def execute(
     """
     if inputs is not None:
         return _analyse(spec, params, inputs, control, stop_after, on_event)
-    values = check_values(spec.parameters, params)
+    values = fill_values(spec.parameters, params)
     bindings = bind(spec, roles, limits, at_end)
     form = (
         build_form(spec, values, _roles_data(spec, bindings))

@@ -530,7 +530,7 @@ class RunControl:
         converted, _ = experiments.check_parameters(entry, request.values)
         values = {**request.values, **converted}
         spec = entry.spec
-        units = {p["name"]: p.get("unit", "") for p in spec.parameters}
+        units = {p.name: p.unit or "" for p in spec.parameters}
         return names.run_folder_name(
             None,
             names.plain_text(entry.name) or entry.ref,

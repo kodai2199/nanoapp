@@ -20,13 +20,13 @@ from nanoapp_core.errors import ProblemError
 from nanoapp_sdk.problem import Problem
 
 from nanoapp_sdk.spec import (
-    Manifest,
     ManifestError,
     AnalysisSpec,
     DriverSpec,
     ExperimentSpec,
     RoleSpec,
 )
+from nanoapp_sdk.manifest import Manifest
 
 __all__ = [
     "ExperimentSpec",  # the types the app reads an entry by: it imports the core only

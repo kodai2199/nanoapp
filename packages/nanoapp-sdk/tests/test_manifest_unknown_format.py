@@ -2,8 +2,10 @@
 
 import pytest
 
+from nanoapp_sdk import spec
+from nanoapp_sdk.manifest import Manifest, read_table
+from nanoapp_sdk.spec import FORMAT, ManifestError
 from nanoapp_sdk.tooling import manifest
-from nanoapp_sdk.tooling.manifest import ManifestError
 
 PROJECT = """\
 [project]
@@ -44,8 +46,8 @@ def project(tmp_path, format_line):
 
 
 def test_format_is_public():
-    assert manifest.FORMAT == 2
-    assert "FORMAT" in manifest.__all__
+    assert FORMAT == 2
+    assert "FORMAT" in spec.__all__
 
 
 @pytest.mark.parametrize(
@@ -63,7 +65,7 @@ def test_format_is_public():
 def test_read_refuses_another_format_and_names_it(tmp_path, value, shown):
     folder = project(tmp_path, f"format = {value}\n")
     with pytest.raises(ManifestError) as caught:
-        manifest.Manifest.read(folder)
+        Manifest.read(folder)
     message = str(caught.value)
     assert "out of date" in message and "demo_plugin:demo" in message
     assert shown in message and "sync" in message
@@ -71,12 +73,12 @@ def test_read_refuses_another_format_and_names_it(tmp_path, value, shown):
 
 def test_read_refuses_a_block_without_format(tmp_path):
     with pytest.raises(ManifestError, match="out of date.*None.*sync"):
-        manifest.Manifest.read(project(tmp_path, ""))
+        Manifest.read(project(tmp_path, ""))
 
 
 def test_read_accepts_the_current_format(tmp_path):
-    folder = project(tmp_path, f"format = {manifest.FORMAT}\n")
-    assert manifest._read(folder)["declared"][0]["format"] == manifest.FORMAT
+    folder = project(tmp_path, f"format = {FORMAT}\n")
+    assert read_table(folder)["declared"][0]["format"] == FORMAT
 
 
 def test_check_reports_another_format_as_one_problem_and_sync_rewrites_it(tmp_path):

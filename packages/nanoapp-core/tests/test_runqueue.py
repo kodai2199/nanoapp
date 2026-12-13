@@ -15,6 +15,7 @@ from core_support.queue_rig import OTHER, SWEEP, sweep
 from nanoapp_core.runqueue import RunQueue, _hidden
 from core_support.queue_requests import Control, FOLDERS, REF, hold, request
 from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.spec import ParamSpec
 
 NOT_ZEROED = Problem("held-not-safe", {"names": ["n: could not be zeroed"]})
 
@@ -851,13 +852,15 @@ def test_a_role_nobody_picked_is_not_a_target(queue):
 
 def test_a_parameter_its_when_hides_is_refused_and_a_shown_one_is_not():
     parameters = (
-        {"name": "use", "type": "str", "default": "fixed"},
-        {
-            "name": "v",
-            "type": "float",
-            "default": 1.0,
-            "when": {"name": "use", "values": ["fixed"]},
-        },
+        ParamSpec.from_data({"name": "use", "type": "str", "default": "fixed"}),
+        ParamSpec.from_data(
+            {
+                "name": "v",
+                "type": "float",
+                "default": 1.0,
+                "when": {"name": "use", "values": ["fixed"]},
+            }
+        ),
     )
     assert _hidden(parameters, {"use": "inner"}, "v") is True
     assert _hidden(parameters, {"use": "fixed"}, "v") is False

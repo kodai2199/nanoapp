@@ -563,7 +563,7 @@ def _check_in_name(in_name, parameters, refuse) -> list:
             f'in_name must be a tuple of parameter names such as ("vds",); got {in_name!r}'
         )
     listed = []
-    types_of = {p["name"]: p["type"] for p in parameters}
+    types_of = {p.name: p.type for p in parameters}
     for item in in_name:
         names = list(types_of)
         if item not in types_of:
@@ -790,17 +790,17 @@ def _check_map(plot, columns, refuse):
 
 def _check_when_values(parameters, refuse):
     """Each ``when`` value must be one of the choices of the parameter it names."""
-    by_name = {p["name"]: p for p in parameters}
+    by_name = {p.name: p for p in parameters}
     for spec in parameters:
-        when = spec.get("when")
+        when = spec.when
         if when is None:
             continue
-        choices = by_name[when["name"]].get("choices")
-        for value in when["values"]:
+        choices = by_name[when.name].choices
+        for value in when.values:
             if choices is not None and value not in choices:
                 refuse(
-                    f"argument '{spec['name']}': when value {value!r} is not one of "
-                    f"the choices of '{when['name']}' ({', '.join(map(repr, choices))})"
+                    f"argument '{spec.name}': when value {value!r} is not one of "
+                    f"the choices of '{when.name}' ({', '.join(map(repr, choices))})"
                 )
 
 

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_sdk import ParameterError, testing
-from nanoapp_sdk.tooling.manifest import Manifest
+from nanoapp_sdk.manifest import Manifest
 
 from transfer_curve import transfer_curve
 

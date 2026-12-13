@@ -22,6 +22,7 @@ from core_support.kept import exp
 from core_support.lend import BOTH
 from core_support.lend_run import two_rig
 from core_support.live import FOLDERS
+from nanoapp_sdk.spec import ParamSpec
 
 
 def folder_of(out):
@@ -165,16 +166,16 @@ def test_two_files_with_one_name_do_not_overwrite_each_other():
 
 def test_a_parameter_hidden_by_when_is_not_recorded_and_a_file_is_not_a_value(tmp_path):
     from nanoapp_core.runner import Runner
-    from nanoapp_sdk.tooling.manifest import ExperimentSpec
-    from nanoapp_sdk.declare.params import File
+    from nanoapp_sdk.spec import ExperimentSpec
+    from nanoapp_sdk.spec import File
 
     declared = ExperimentSpec(
         "m:x",
         "X",
         parameters=(
-            {"name": "use", "type": "str", "unit": ""},
-            {"name": "v", "type": "float", "unit": "V"},
-            {"name": "f", "type": "file", "unit": ""},
+            ParamSpec.from_data({"name": "use", "type": "str", "unit": ""}),
+            ParamSpec.from_data({"name": "v", "type": "float", "unit": "V"}),
+            ParamSpec.from_data({"name": "f", "type": "file", "unit": ""}),
         ),
     )
     values = {

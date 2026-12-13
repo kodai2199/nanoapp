@@ -8,7 +8,7 @@ from nanoapp_sdk.declare.form import layout_parts
 
 
 def _labels(function):
-    return {p["name"]: p.get("label") for p in function.__nanoapp__.parameters}
+    return {p.name: p.label for p in function.__nanoapp__.parameters}
 
 
 def test_a_parameters_label_defaults_to_its_readable_name():

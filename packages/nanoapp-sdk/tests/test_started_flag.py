@@ -3,7 +3,7 @@
 import pytest
 from nanoapp_sdk.runtime.control import Control
 from nanoapp_sdk.runtime.engine import Result, play
-from nanoapp_sdk.declare.params import file_name_problem
+from nanoapp_sdk.spec import file_name_problem
 
 
 class _Sink:

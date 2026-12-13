@@ -16,6 +16,7 @@ from nanoapp_sdk import (
     kinds,
 )
 from nanoapp_sdk.declare.experiment import ExperimentSpec, LayoutError
+from nanoapp_sdk.spec import ParamSpec
 
 
 @experiment(
@@ -49,23 +50,27 @@ def test_the_function_is_returned_unchanged_and_carries_its_declaration():
     assert spec.columns == {"vg": "V", "vds": "V", "ids": "A"}
     assert list(spec.columns) == ["vg", "vds", "ids"]
     assert spec.plots == (("vg", "ids"),)
-    assert [p["name"] for p in spec.parameters] == ["vds", "step", "repeats"]
-    assert spec.parameters[0] == {
-        "name": "vds",
-        "type": "float",
-        "unit": "V",
-        "default": 0.1,
-        "min": -1.0,
-        "max": 1.0,
-        "label": "Vds",
-    }
-    assert spec.parameters[2] == {
-        "name": "repeats",
-        "type": "int",
-        "default": 1,
-        "min": 1,
-        "label": "Repeats",
-    }
+    assert [p.name for p in spec.parameters] == ["vds", "step", "repeats"]
+    assert spec.parameters[0] == ParamSpec.from_data(
+        {
+            "name": "vds",
+            "type": "float",
+            "unit": "V",
+            "default": 0.1,
+            "min": -1.0,
+            "max": 1.0,
+            "label": "Vds",
+        }
+    )
+    assert spec.parameters[2] == ParamSpec.from_data(
+        {
+            "name": "repeats",
+            "type": "int",
+            "default": 1,
+            "min": 1,
+            "label": "Repeats",
+        }
+    )
 
 
 def test_an_experiment_needs_neither_instruments_nor_parameters_nor_plots():
@@ -198,7 +203,7 @@ def test_annotations_written_as_text_are_understood():
     spec = namespace["late"].__nanoapp__
     assert [(r.name, r.kind) for r in spec.roles] == [("gate", kinds.SourceMeter)]
     assert spec.parameters == (
-        {"name": "n", "type": "int", "default": 2, "label": "N"},
+        ParamSpec.from_data({"name": "n", "type": "int", "default": 2, "label": "N"}),
     )
 
 

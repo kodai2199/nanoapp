@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from nanoapp_sdk import testing
-from nanoapp_sdk.tooling.manifest import Manifest
+from nanoapp_sdk.manifest import Manifest
 from nanoapp_sdk.tooling.simfet import FetModel, drain_current, gate_current
 from nanoapp_sdk.declare.analysis import AnalysisSpec
 

@@ -13,7 +13,7 @@ from nanoapp_core import cli, formcheck, plugins, runqueue
 from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
 from nanoapp_core.runcontrol import Pick, Request
 from nanoapp_core.runqueue import RunQueue
-from nanoapp_sdk.tooling.manifest import RoleSpec
+from nanoapp_sdk.spec import RoleSpec
 from nanoapp_core.errors import RunRefused
 
 from core_support import live
@@ -22,6 +22,7 @@ from core_support.queue_requests import Control, REF, lockin_sweep_spec, request
 from core_support.roles import ENV, REAL_PLUGINS, SWEEP, TEST_PLUGINS, sweep
 from core_support.runner import alive
 from nanoapp_sdk.problem import Problem
+from nanoapp_sdk.spec import ParamSpec
 
 
 FOLDERS = [TEST_PLUGINS, REAL_PLUGINS]
@@ -184,7 +185,11 @@ def test_pick_problems_carry_a_stable_code():
 
 def test_setting_problems_carry_the_codes_of_the_parameters():
     decl = _role(
-        settings=({"name": "level", "type": "float", "default": 0.0, "min": 0.0},)
+        settings=(
+            ParamSpec.from_data(
+                {"name": "level", "type": "float", "default": 0.0, "min": 0.0}
+            ),
+        )
     )
     assert _codes(decl, ["a:1"], Pick("a:1", {"level": -1.0})) == ["below-min"]
     assert _codes(decl, ["a:1"], Pick("a:1", {"level": "x"})) == ["not-a-number"]
@@ -467,8 +472,8 @@ def test_one_instrument_is_not_a_whole_and_a_channel_in_one_run():
 def test_role_settings_given_as_text_or_a_whole_float_are_converted_as_parameters_are():
     decl = _role(
         settings=(
-            {"name": "level", "type": "float", "default": 0.0},
-            {"name": "count", "type": "int", "default": 1},
+            ParamSpec.from_data({"name": "level", "type": "float", "default": 0.0}),
+            ParamSpec.from_data({"name": "count", "type": "int", "default": 1}),
         )
     )
     chosen, problems = check_roles(

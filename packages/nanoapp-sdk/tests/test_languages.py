@@ -3,6 +3,7 @@
 import pytest
 
 from nanoapp_sdk import Column, DeclarationError, Param, driver, experiment, kinds
+from nanoapp_sdk.manifest import read_table
 from nanoapp_sdk.tooling import manifest
 from nanoapp_sdk._text import plain
 
@@ -78,13 +79,19 @@ def test_a_mapping_name_needs_english_in_a_driver_too():
 
 
 def test_param_label_and_help_accept_text_or_a_mapping():
-    spec = Param(1, label={"en": "A", "it": "B"}, help="Plain").describe("n", int)
+    spec = (
+        Param(1, label={"en": "A", "it": "B"}, help="Plain")
+        .describe("n", int)
+        .to_data()
+    )
     assert spec["label"] == {"en": "A", "it": "B"} and spec["help"] == "Plain"
 
 
 @pytest.mark.parametrize("key", ["label", "help"])
 def test_param_text_without_english_is_refused_naming_the_argument(key):
-    message = refused(lambda: Param(1, **{key: {"it": "x"}}).describe("n", int))
+    message = refused(
+        lambda: Param(1, **{key: {"it": "x"}}).describe("n", int).to_data()
+    )
     assert "'n'" in message and key in message and '"en"' in message
 
 
@@ -122,7 +129,7 @@ def test_the_manifest_stores_text_as_written_and_sync_and_check_agree(tmp_path):
     assert manifest.sync(tmp_path) is True
     assert manifest.sync(tmp_path) is False
     assert manifest.check(tmp_path) == []
-    blocks = {b["entry"]: b for b in manifest._read(tmp_path)["declared"]}
+    blocks = {b["entry"]: b for b in read_table(tmp_path)["declared"]}
     experiment_block = blocks["demo_plugin:demo"]
     assert experiment_block["name"] == {"en": "Demo", "it": "Prova"}
     assert experiment_block["columns"] == [

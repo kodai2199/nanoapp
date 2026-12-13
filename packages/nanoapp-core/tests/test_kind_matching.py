@@ -15,7 +15,7 @@ from nanoapp_core.live.views import (
 from nanoapp_core.runner import Runner, RunSettings
 from nanoapp_sdk import kinds as sdk_kinds
 from nanoapp_sdk.tooling import manifest
-from nanoapp_sdk.tooling.manifest import spec_from_data
+from nanoapp_sdk.spec import spec_from_data
 
 from tests.harness.entries import entry_of
 
@@ -214,7 +214,7 @@ class _Say:
 
 def _run_of(decls, roles, begun, kept):
     from nanoapp_core.runner import _Run
-    from nanoapp_sdk.tooling.manifest import KindSpec
+    from nanoapp_sdk.spec import KindSpec
 
     run = _Run("r", roles, list(begun))
     run.begun = list(begun)
@@ -300,7 +300,7 @@ def test_the_result_names_the_keep_channels_the_safe_state_zeroed():
 
 def test_a_live_kind_comes_from_the_drivers_declaration():
     from nanoapp_core.live import limits
-    from nanoapp_sdk.tooling.manifest import spec_from_data
+    from nanoapp_sdk.spec import spec_from_data
 
     block = {
         "entry": "drv:Drv",

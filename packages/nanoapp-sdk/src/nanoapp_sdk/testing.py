@@ -23,7 +23,7 @@ from nanoapp_sdk.errors import ParameterError
 from nanoapp_sdk.declare.analysis import AnalysisSpec, input_sets
 from nanoapp_sdk.declare.experiment import ExperimentSpec
 from nanoapp_sdk.tooling.manifest import check_plugin
-from nanoapp_sdk.declare.params import check_values
+from nanoapp_sdk.spec import fill_values
 
 __all__ = [
     "FormError",
@@ -155,11 +155,11 @@ def _launch(
     layout as it happens (see ``engine.execute``).
     """
     if inputs is None:
-        check_values(spec.parameters, params)
+        fill_values(spec.parameters, params)
         bind(spec, roles, limits, at_end)
     else:
         for fields, _runs in inputs:
-            check_values(spec.parameters, {**(params or {}), **fields})
+            fill_values(spec.parameters, {**(params or {}), **fields})
     if before is not None:
         before()
     return _Handle(spec, params, roles, limits, stop_after, at_end, inputs, on_event)
@@ -168,7 +168,7 @@ def _launch(
 def _form_of(experiment, params, roles):
     """The ``spec`` and ``Form`` of an experiment for these values and instruments."""
     spec = _spec_of(experiment)
-    values = check_values(spec.parameters, params)
+    values = fill_values(spec.parameters, params)
     bindings = bind(spec, _with_defaults(spec, roles), None)
     return spec, build_form(spec, values, _roles_data(spec, bindings))
 

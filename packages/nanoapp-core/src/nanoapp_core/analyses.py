@@ -486,7 +486,7 @@ def _numbers(
 
 def sample_fields(decl: AnalysisSpec) -> list[str]:
     """The names of the analysis's ``remember="sample"`` parameters, in declared order."""
-    return [str(p["name"]) for p in decl.parameters if p.get("remember") == "sample"]
+    return [p.name for p in decl.parameters if p.remember == "sample"]
 
 
 def _read(

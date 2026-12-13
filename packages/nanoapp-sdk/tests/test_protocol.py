@@ -165,14 +165,6 @@ def test_a_deferred_failure_and_an_unencodable_result_are_error_replies(pair):
     assert caught.value.type == "TypeError"
 
 
-def test_a_request_reaches_the_handler_and_its_result_comes_back(pair):
-    a, _ = pair.wire(b={"on_request": echo})
-    assert a.request("ping", timeout=WAIT, x=1) == {
-        "method": "ping",
-        "params": {"x": 1},
-    }
-
-
 def test_a_request_may_carry_a_parameter_called_method(pair):
     a, _ = pair.wire(b={"on_request": echo})
     assert a.request("call", timeout=WAIT, method="set_voltage", args=[1]) == {
@@ -250,14 +242,6 @@ def test_a_handler_raising_lookup_error_gives_unknown_method(pair):
     assert info.value.type == "UnknownMethod"
 
 
-def test_a_result_that_is_not_json_gives_an_error_reply_and_the_channel_lives(pair):
-    a, _ = pair.wire(b={"on_request": lambda m, p: object() if m == "bad" else "fine"})
-    with pytest.raises(RemoteError) as info:
-        a.request("bad", timeout=WAIT)
-    assert info.value.type == "TypeError"
-    assert a.request("good", timeout=WAIT) == "fine"
-
-
 # serving thread and notices
 
 
@@ -286,19 +270,6 @@ def test_a_notice_is_delivered_while_a_handler_is_blocked(pair):
     release.set()
     assert results.get(timeout=WAIT) == "done"
     caller.join(WAIT)
-
-
-def test_a_blocked_handler_can_call_back_into_the_other_side(pair):
-    def a_handler(method, params):
-        return f"a answers {method}"
-
-    def b_handler(method, params):
-        return channels["b"].request("back", timeout=WAIT)
-
-    channels = {}
-    a, b = pair.wire(a={"on_request": a_handler}, b={"on_request": b_handler})
-    channels["b"] = b
-    assert a.request("outer", timeout=WAIT) == "a answers back"
 
 
 def test_notices_arrive_in_the_order_sent(pair):

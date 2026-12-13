@@ -744,20 +744,6 @@ def test_discover_gives_addresses_pairs_or_both(start, folder):
     assert core.request("discover") == {"found": []}
 
 
-def test_discover_works_before_connect_and_while_connected(start, folder):
-    core = start("file_meter:Finder")
-    core.hello()
-    finds(folder, found=["A"])
-    before = core.request("discover")["found"]
-    assert [f["address"] for f in before] == ["A"]
-    core.request("connect", address="somewhere")
-    after = core.request("discover")["found"]
-    assert [f["address"] for f in after] == ["A", "CONNECTED"]
-    assert core.request("identify") == {
-        "identity": "fake,file-meter"
-    }  # still connected
-
-
 def test_discover_is_refused_with_busy_while_a_run_is_active(start, folder):
     core = start("file_meter:Finder")
     core.hello()

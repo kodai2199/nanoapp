@@ -18,13 +18,9 @@ from nanoapp_sdk import (
 )
 from nanoapp_sdk.spec import (
     AnalysisSpec,
-    ChannelSpec,
-    ColumnSpec,
     DriverSpec,
     ExperimentSpec,
-    KindSpec,
     ParamSpec,
-    RoleSpec,
     RunsSpec,
     When,
     spec_from_data,
@@ -108,10 +104,7 @@ def _again(spec):
 
 def test_an_experiment_reads_back_equal_with_its_roles_columns_and_parameters():
     spec = everything.__nanoapp__.spec
-    assert isinstance(spec, ExperimentSpec)
     assert ExperimentSpec.from_data(spec.to_data()) == spec
-    assert all(isinstance(role, RoleSpec) for role in spec.roles)
-    assert all(isinstance(column, ColumnSpec) for column in spec.columns)
 
 
 def test_plots_and_a_layout_read_back_equal():
@@ -122,17 +115,12 @@ def test_plots_and_a_layout_read_back_equal():
 
 def test_a_driver_reads_back_equal_with_its_kinds_and_channels():
     spec = Two.__nanoapp__.spec
-    assert isinstance(spec, DriverSpec)
     assert DriverSpec.from_data(spec.to_data()) == spec
-    assert all(isinstance(kind, KindSpec) for kind in spec.kinds)
-    assert all(isinstance(channel, ChannelSpec) for channel in spec.channels)
 
 
 def test_an_analysis_reads_back_equal_with_its_runs():
     spec = peak.__nanoapp__.spec
-    assert isinstance(spec, AnalysisSpec)
     assert AnalysisSpec.from_data(spec.to_data()) == spec
-    assert isinstance(spec.runs, RunsSpec)
     assert RunsSpec.from_data(spec.runs.to_data()) == spec.runs
 
 

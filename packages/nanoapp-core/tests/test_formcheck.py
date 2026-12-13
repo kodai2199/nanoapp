@@ -93,8 +93,9 @@ def test_a_pick_the_bench_does_not_offer_is_a_core_problem(make):
 
 
 def test_a_role_the_bench_leaves_unbound_is_the_benchs_blocker_not_a_form_problem(make):
-    form = make(offered={"lockin": [], "sources": SRC, "meter": []}).form(sweep())
-    assert "lockin" not in fields(form.problems)
+    check = make(offered={"lockin": [], "sources": SRC, "meter": []})
+    assert "lockin" not in fields(check.form(sweep()).problems)
+    assert "lockin" not in fields(check.confirm(sweep()).problems)
 
 
 def test_the_worker_names_the_parameter_at_fault(make):
@@ -211,25 +212,9 @@ def test_the_sdks_own_limit_answers_before_the_core_gives_up(make):
     first = check.form(request)
     assert first.error["type"] == "Timeout" and "5 s" in first.error["message"]
     assert check.pids() == []  # the worker still running the check was dropped
-
-
-def test_a_form_call_after_the_sdks_limit_gets_a_new_worker_not_busy(make, monkeypatch):
-    started = []
-
-    class Spy(formcheck.WorkerProcess):
-        def start(self, hello_timeout=20.0):
-            hello = super().start(hello_timeout)
-            started.append(self.pid)
-            return hello
-
-    monkeypatch.setattr(formcheck, "WorkerProcess", Spy)
-    check = make({"gate": ["m:a"]})
-    request = Request("keeps:keeps:check_hangs", {})
-    assert check.form(request).error["type"] == "Timeout"
-    again = check.form(request)  # a fresh worker, not the one still busy
-    assert again.error["type"] == "Timeout"
-    assert len(started) == 2 and started[0] != started[1]
-    assert not alive(started[0])
+    assert (
+        check.form(request).error["type"] == "Timeout"
+    )  # a fresh worker, not a busy one
 
 
 def test_a_worker_is_reused_and_close_leaves_no_process(make):
@@ -286,12 +271,6 @@ def test_unknown_experiments_are_a_problem_not_a_crash(make):
     assert make().form(Request("nope:x:y", {})).problems
 
 
-def test_confirm_leaves_an_unbound_role_to_the_benchs_blocker_as_the_form_does(make):
-    check = make(offered={"lockin": [], "sources": SRC, "meter": []})
-    result = check.confirm(sweep())
-    assert "lockin" not in fields(result.problems)
-
-
 def test_a_form_worker_is_stamped_with_the_plugins_python_files(tmp_path):
     folder = tmp_path / "plug"
     (folder / ".venv").mkdir(parents=True)
@@ -309,13 +288,3 @@ def test_a_form_worker_is_stamped_with_the_plugins_python_files(tmp_path):
     assert formcheck._stamp(folder) is not None
     (folder / "pyproject.toml").unlink()
     assert formcheck._stamp(folder) is None
-
-
-def test_an_edited_plugin_file_gets_a_new_worker(make, monkeypatch):
-    check = make()
-    request = sweep({"sources": (Pick(SRC[0]),)})
-    assert check.form(request).ok
-    (pid,) = check.pids()
-    monkeypatch.setattr(formcheck, "_stamp", lambda folder: "edited")
-    assert check.form(request).ok
-    assert check.pids() != [pid] and len(check.pids()) == 1

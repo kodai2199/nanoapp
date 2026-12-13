@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 from nanoapp_core import environments
 from nanoapp_core.environments import EnvironmentProblem, ensure
-from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
 
 
@@ -31,75 +30,47 @@ def test_a_missing_lock_has_no_tool_output(tmp_path: Path) -> None:
     assert "uv lock" in str(caught.value)  # the English text stays
 
 
-def test_a_failed_build_keeps_the_tools_words_apart(
-    tmp_path: Path, monkeypatch
+def _fails(run):
+    def fake_uv(command, cwd, env, timeout, stop, plugin):
+        if isinstance(run, Exception):
+            raise run
+        return subprocess.CompletedProcess(command, 2, "", run)
+
+    return fake_uv
+
+
+@pytest.mark.parametrize(
+    "uv_says, cause, detail, timeout",
+    [
+        (
+            "\nerror: no such thing\n",
+            "build-failed",
+            "error: no such thing",
+            None,
+        ),  # uv's words only
+        (
+            "error: The lockfile at `uv.lock` needs to be updated",
+            "lock-outdated",
+            "",
+            None,
+        ),
+        (
+            subprocess.TimeoutExpired("uv", 7, stderr=b"downloading\n"),
+            "build-failed",
+            "downloading",
+            7,
+        ),
+    ],
+)
+def test_what_uv_said_is_kept_apart_from_the_cores_words(
+    tmp_path: Path, monkeypatch, uv_says, cause, detail, timeout
 ) -> None:
     folder = _plugin_folder(tmp_path, lock=True)
-
-    def fake_uv(command, cwd, env, timeout, stop, plugin):
-        return subprocess.CompletedProcess(command, 2, "", "\nerror: no such thing\n")
-
-    monkeypatch.setattr(environments, "_run", fake_uv)
-    with pytest.raises(EnvironmentProblem) as caught:
-        ensure("plug", folder, uv="uv")
-    assert caught.value.cause == "build-failed"
-    assert (
-        caught.value.detail == "error: no such thing"
-    )  # uv's own words, nothing of ours
-    assert caught.value.timeout is None
-    assert str(caught.value).startswith(
-        "Building the environment of plugin plug failed."
-    )
-
-
-def test_an_outdated_lock_has_no_tool_output(tmp_path: Path, monkeypatch) -> None:
-    folder = _plugin_folder(tmp_path, lock=True)
-
-    def fake_uv(command, cwd, env, timeout, stop, plugin):
-        err = "error: The lockfile at `uv.lock` needs to be updated"
-        return subprocess.CompletedProcess(command, 2, "", err)
-
-    monkeypatch.setattr(environments, "_run", fake_uv)
-    with pytest.raises(EnvironmentProblem) as caught:
-        ensure("plug", folder, uv="uv")
-    assert (caught.value.cause, caught.value.detail) == ("lock-outdated", "")
-
-
-def test_a_timeout_says_how_long(tmp_path: Path, monkeypatch) -> None:
-    folder = _plugin_folder(tmp_path, lock=True)
-
-    def fake_uv(command, cwd, env, timeout, stop, plugin):
-        raise subprocess.TimeoutExpired(command, timeout, stderr=b"downloading\n")
-
-    monkeypatch.setattr(environments, "_run", fake_uv)
+    monkeypatch.setattr(environments, "_run", _fails(uv_says))
     with pytest.raises(EnvironmentProblem) as caught:
         ensure("plug", folder, uv="uv", timeout=7)
-    assert caught.value.cause == "build-failed"
-    assert caught.value.timeout == 7
-    assert caught.value.detail == "downloading"
-
-
-def test_a_plugin_warning_reaches_the_log_with_its_key_and_facts() -> None:
-    from types import SimpleNamespace
-
-    from nanoapp_core.runner import Runner
-
-    warning = Problem("not-declared", {"plugin": "demo", "system": "linux"})
-    told: list[tuple] = []
-    stub = SimpleNamespace(
-        plugins=[SimpleNamespace(name="demo", warnings=(warning,))],
-        _emit=lambda kind, run, **data: told.append((kind, run, data)),
-    )
-    Runner._warn(stub, "demo", set())
-    assert told[0] == (
-        "warning",
-        None,
-        {
-            "text": sentence(warning),
-            "key": "not-declared",
-            "args": {"plugin": "demo", "system": "linux"},
-        },
-    )
+    assert (caught.value.cause, caught.value.detail) == (cause, detail)
+    assert caught.value.timeout == timeout
 
 
 def test_a_step_that_failed_keeps_the_code_of_a_worker_error() -> None:

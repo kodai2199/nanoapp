@@ -3,31 +3,48 @@
 import dataclasses
 import threading
 from collections.abc import Mapping
+from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-from nanoapp_core import bench, search
-from nanoapp_core.bench import Instrument
+from nanoapp_sdk.spec import DriverSpec
+
+from nanoapp_core import bench, plugins, search
+from nanoapp_core.bench import BenchError, Instrument
 from nanoapp_core.errors import Refused
 from nanoapp_core.instruments import Instruments, State, Status
+from nanoapp_core.live.limits import _NAME
 from nanoapp_core.live.walk import _Agent
+from nanoapp_core.plugins import Plugin, PluginEntry, PluginNotFound
+from nanoapp_core.store import Store
 from nanoapp_sdk.problem import Problem
 
 if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
-    from nanoapp_core.live.levels import Levels
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
-    from nanoapp_core.live.registry import Registry
     from nanoapp_core.live.walk import Walks
     from nanoapp_core.live.zero import Zeroing
 
 
 class Connections:
-    """The instruments of the PC: the `Instruments` handle, the latest status of each, the search in progress and its findings, the drivers installed and the names being removed. It owns that state; the instrument threads report into it and the actions on instruments go through it."""
+    """The instruments of the PC: the `Instruments` handle, the latest status of each, the search in progress and its findings, the drivers installed and the names being removed, the instruments file of the PC (`instruments.toml`), the plugins that supply their drivers and the problems found reading the bench's files. It owns that state; the instrument threads report into it and the actions on instruments go through it."""
 
-    def __init__(self, lock: threading.RLock, env: Mapping[str, object] | None):
+    def __init__(
+        self,
+        lock: threading.RLock,
+        env: Mapping[str, object] | None,
+        instruments_path,
+        plugins,
+        simulated,
+    ):
         self._lock = lock
+        self._instruments_path = Path(instruments_path)
+        self._plugins = sorted(plugins, key=lambda p: p.name)
+        self._simulated = simulated
+        self._file: dict[str, Instrument] = {}
+        self._problems: list[Problem] = []
         self.env = dict(env or {})
         self.status: dict[str, Status] = {}
         self.current_search: search.Search | None = None
@@ -42,38 +59,30 @@ class Connections:
         self,
         *,
         channels: "Channels",
-        levels: "Levels",
         life: "Lifecycle",
         loans: "Loans",
         notify: "Notifier",
-        registry: "Registry",
         walks: "Walks",
         zeroing: "Zeroing",
     ) -> None:
         """The parts this one calls: set once, before `open`."""
         self._channels = channels
-        self._levels = levels
         self._life = life
         self._loans = loans
         self._notify = notify
-        self._registry = registry
         self._walks = walks
         self._zeroing = zeroing
 
     def open(self) -> dict[str, Instrument]:
         """Find the drivers, make the `Instruments` for the shown items of the file and
         read their first status; returns those items. Called once, by `open`."""
-        self.drivers = tuple(
-            search.drivers(self._registry.plugins, simulated=self._registry.simulated)
-        )
+        self.drivers = tuple(search.drivers(self.plugins, simulated=self.simulated))
         shown = {
-            name: item
-            for name, item in self._registry.file.items()
-            if not self._registry.hidden(item)
+            name: item for name, item in self.file.items() if not self.hidden(item)
         }
         self.instruments = Instruments(
             bench.Bench(shown, {}),
-            self._registry.plugins,
+            self.plugins,
             on_change=self.on_status,
             env=self.env,
         )
@@ -84,17 +93,17 @@ class Connections:
         """Add an instrument (name, driver, address) to this PC's file and to the bench."""
         with self._lock:
             self._life.check_open()
-            text = self._registry.check_name(name)
+            text = self.check_name(name)
             ref = driver.strip() if isinstance(driver, str) else ""
-            entry, _, _ = self._registry.lookup(ref) if ref else (None, None, None)
-            if entry is None or (entry.simulated and not self._registry.simulated):
+            entry, _, _ = self.lookup(ref) if ref else (None, None, None)
+            if entry is None or (entry.simulated and not self.simulated):
                 raise Refused(Problem("unknown-driver", {"driver": ref}))
             place = address.strip() if isinstance(address, str) else ""
             if not place:
                 raise Refused(Problem("empty-address"))
             self._check_address(text, ref, place)
             item = Instrument(text, ref, place, {}, {})
-            self._registry.put(item)
+            self.put(item)
             pending = self.removing.get(text)
             if pending is None:
                 self.instruments.add(item)
@@ -112,7 +121,7 @@ class Connections:
     def _check_address(self, name: str, driver: str, address: str) -> None:
         """Refuse an address another instrument of this PC has under the same driver,
         the hidden simulated ones included."""
-        for other in self._registry.file.values():
+        for other in self.file.values():
             if (
                 other.name != name
                 and other.driver == driver
@@ -135,10 +144,10 @@ class Connections:
         """Rename an instrument; the roles bound to it follow, and the old name stays an alias."""
         with self._lock:
             self._life.check_open()
-            old = self._registry.instrument(name)
+            old = self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
-            text = self._registry.check_name(new, besides=name)
+            text = self.check_name(new, besides=name)
             if text == name:
                 raise Refused(Problem("exists", {"name": text, "what": "instrument"}))
             same = text.casefold() == name.casefold()
@@ -147,13 +156,13 @@ class Connections:
                 aliases += (name,)
             item = dataclasses.replace(old, name=text, aliases=aliases)
             known = {name.casefold(), *(a.casefold() for a in old.aliases)}
-            before_file = self._registry.put(item, replacing=name)
+            before_file = self.put(item, replacing=name)
             try:
                 self._channels.rename_instrument(known, text)
             except Refused:
-                self._registry.restore(before_file)
+                self.restore(before_file)
                 raise
-            self._levels.rename_instrument(name, text)  # what runs left on follows it
+            self._channels.rename_kept(name, text)  # what runs left on follows it
             agent = self._walks.rename_agent(name, text)
             if name in self.status:
                 self.status[text] = dataclasses.replace(
@@ -166,7 +175,7 @@ class Connections:
         """Give an instrument another address, saved at once; refused while a role on it is away from zero."""
         with self._lock:
             self._life.check_open()
-            old = self._registry.instrument(name)
+            old = self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
             place = address.strip() if isinstance(address, str) else ""
@@ -177,8 +186,8 @@ class Connections:
             self._check_address(name, old.driver, place)
             self._channels.check_detach([name])
             item = dataclasses.replace(old, address=place)
-            self._registry.put(item)
-            self._levels.forget(
+            self.put(item)
+            self._channels.forget(
                 self._channels.roles_on(name)
             )  # another address, another instrument
             agent = self._walks.agents[name]
@@ -204,13 +213,13 @@ class Connections:
         """Take an instrument off this PC's file; refused while a role on it is away from zero."""
         with self._lock:
             self._life.check_open()
-            self._registry.instrument(name)
+            self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
             self._channels.check_detach([name])
             roles = self._channels.roles_on(name)
-            self._registry.remove(name)
-            self._levels.forget(roles)
+            self.remove(name)
+            self._channels.forget(roles)
             agent = self._walks.take_agent(name)
             self.status.pop(name, None)
             gone = self.removing[name] = threading.Event()
@@ -270,7 +279,7 @@ class Connections:
         with self._lock:
             self._life.check_open()
             if name is not None:
-                self._registry.instrument(name)
+                self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
             names = [name] if name is not None else self._channels.used_instruments()
@@ -293,7 +302,7 @@ class Connections:
         with self._lock:
             self._life.check_open()
             if name is not None:
-                self._registry.instrument(name)
+                self.instrument(name)
             self._loans.check_lent(name)
             self._zeroing.check_idle()
             names = [name] if name is not None else list(self._walks.agents)
@@ -325,8 +334,8 @@ class Connections:
             self.searching = True
             self.found, self.searched = [], []
             current = search.Search(
-                self._registry.plugins,
-                simulated=self._registry.simulated,
+                self.plugins,
+                simulated=self.simulated,
                 on_found=self._on_found,
                 on_searched=self._on_searched,
                 on_done=self._on_done,
@@ -388,6 +397,137 @@ class Connections:
     def note_lost(self, name: str) -> None:
         """An instrument was lost: say so for every channel it left away from zero."""
         for role in self._channels.roles_on(name):
-            value = self._levels.out_of(role)
-            if self._levels.off(role, value):
-                self._levels.lose(role)
+            value = self._channels.out_of(role)
+            if self._channels.off(role, value):
+                self._channels.lose(role)
+
+    # the instruments file of this PC and the plugins' drivers
+    @property
+    def file(self) -> Mapping[str, Instrument]:
+        """The instruments of this PC by name, as the file has them (read-only)."""
+        return MappingProxyType(self._file)
+
+    @property
+    def plugins(self) -> tuple[Plugin, ...]:
+        """The installed plugins, by name."""
+        return tuple(self._plugins)
+
+    @property
+    def simulated(self) -> bool:
+        """The simulated instruments are on."""
+        return self._simulated
+
+    @property
+    def problems(self) -> tuple[Problem, ...]:
+        """What was wrong in the files when they were read."""
+        return tuple(self._problems)
+
+    def add_problem(self, problem: Problem) -> None:
+        """Note a problem of the files, for the view."""
+        self._problems.append(problem)
+
+    def load(self) -> None:
+        """Read the instruments file; a damaged one is kept as `.damaged`."""
+        try:
+            self._file = bench.load_instruments(self._instruments_path)
+        except BenchError:
+            self._file = {}
+            self.set_aside("damaged-instruments", self._instruments_path)
+
+    def put(
+        self, item: Instrument, replacing: str | None = None
+    ) -> dict[str, Instrument]:
+        """Save `item` under its name, in place of the instrument `replacing` (a rename) or
+        of one of its name; returns the file as it was, for `restore`. Refused "not-saved"
+        (and nothing changes) when the file cannot be written."""
+        before = dict(self._file)
+        old = item.name if replacing is None else replacing
+        if old in self._file:
+            self._file = {
+                (item.name if key == old else key): (item if key == old else value)
+                for key, value in self._file.items()
+            }
+        else:
+            self._file[item.name] = item
+        self._save(before)
+        return before
+
+    def remove(self, name: str) -> None:
+        """Take the instrument off the file; refused "not-saved" when it cannot be written."""
+        before = dict(self._file)
+        del self._file[name]
+        self._save(before)
+
+    def restore(self, before: dict[str, Instrument]) -> None:
+        """Put the file back as `put` returned it (the file on disk is not rewritten)."""
+        self._file = before
+
+    def hidden(self, instrument: Instrument) -> bool:
+        """A simulated instrument, while the simulated ones are off."""
+        if self._simulated:
+            return False
+        entry, _, _ = self.lookup(instrument.driver)
+        return entry is not None and entry.simulated
+
+    def lookup(
+        self, driver: str
+    ) -> tuple[PluginEntry | None, Plugin | None, Problem | None]:
+        """The entry and plugin a driver text names, else why not: a `Problem`."""
+        try:
+            entry = plugins.resolve(self._plugins, driver, "driver")
+        except PluginNotFound as error:
+            return None, None, error.problem
+        plugin = next(p for p in self._plugins if p.name == entry.plugin)
+        return entry, plugin, plugins.wrong_system(plugin, plugins.current_system())
+
+    def names(self) -> dict[str, str]:
+        """Every name and alias, lower case, to the instrument's current name."""
+        names: dict[str, str] = {}
+        for name in self._file:
+            names[name.casefold()] = name
+        for name, item in self._file.items():
+            for alias in item.aliases:
+                names.setdefault(alias.casefold(), name)
+        return names
+
+    def instrument(self, name: str) -> Instrument:
+        item = self._file.get(name) if isinstance(name, str) else None
+        if item is None or self.hidden(item):
+            raise Refused(Problem("not-found", {"name": name}))
+        return item
+
+    def check_name(self, new: str, *, besides: str | None = None) -> str:
+        text = new.strip() if isinstance(new, str) else ""
+        if not text:
+            raise Refused(Problem("empty-name"))
+        if not _NAME.fullmatch(text):
+            raise Refused(Problem("bad-name", {"name": text}))
+        taken = {}
+        for name, item in self._file.items():
+            if name == besides:
+                continue
+            taken[name.casefold()] = name
+            for alias in item.aliases:
+                taken[alias.casefold()] = name
+        if text.casefold() in taken:
+            raise Refused(Problem("exists", {"name": text, "what": "instrument"}))
+        return text
+
+    def _save(self, before: dict[str, Instrument]) -> None:
+        try:
+            bench.save_instruments(self._instruments_path, self._file)
+        except (BenchError, OSError) as error:
+            self._file = before
+            raise Refused(Problem("not-saved", {"detail": str(error)})) from None
+
+    def declares(self, entry: PluginEntry | None) -> DriverSpec | None:
+        """What a driver entry declares, or None (no driver)."""
+        return None if entry is None else entry.spec
+
+    def set_aside(self, code: str, path: Path) -> None:
+        """Keep a file the bench cannot read beside itself; say where it went."""
+        try:
+            moved = Store(path, None, "toml").set_aside()
+        except OSError:
+            moved = None
+        self._problems.append(Problem(code, {"moved": str(moved) if moved else ""}))

@@ -16,11 +16,9 @@ from nanoapp_sdk.wire import Safe
 if TYPE_CHECKING:
     from nanoapp_core.live.channels import Channels
     from nanoapp_core.live.connections import Connections
-    from nanoapp_core.live.levels import Levels
     from nanoapp_core.live.life import Lifecycle
     from nanoapp_core.live.loans import Loans
     from nanoapp_core.live.notify import Notifier
-    from nanoapp_core.live.registry import Registry
     from nanoapp_core.live.walk import Walks
 
 
@@ -40,21 +38,17 @@ class Zeroing:
         *,
         channels: "Channels",
         connections: "Connections",
-        levels: "Levels",
         life: "Lifecycle",
         loans: "Loans",
         notify: "Notifier",
-        registry: "Registry",
         walks: "Walks",
     ) -> None:
         """The parts this one calls: set once, before `open`."""
         self._channels = channels
         self._connections = connections
-        self._levels = levels
         self._life = life
         self._loans = loans
         self._notify = notify
-        self._registry = registry
         self._walks = walks
 
     def zero(self) -> None:
@@ -150,8 +144,8 @@ class Zeroing:
                             if role not in failed:  # a failed walk stays flagged
                                 zero = self._channels.zero_of(role, binding["kind"])
                                 self._walks.level_known(a, role, zero)
-                                self._levels.set_out(role, zero)
-                            self._levels.clear_kept(
+                                self._channels.set_out(role, zero)
+                            self._channels.clear_kept(
                                 role
                             )  # the run's keep is over either way
                         self._walks.set_due_in(
@@ -176,7 +170,7 @@ class Zeroing:
                 role,
                 self._channel_text(role, a),
                 reason,
-                self._levels.out_of(role),
+                self._channels.out_of(role),
                 self.unit_of(role),
             )
             for role, reason in failed.items()
@@ -196,13 +190,13 @@ class Zeroing:
         if level != zero:
             return False
         self._walks.level_known(a, role, zero)
-        self._levels.set_out(role, zero)  # clears it from the lost
-        self._levels.clear_kept(role)
+        self._channels.set_out(role, zero)  # clears it from the lost
+        self._channels.clear_kept(role)
         return True
 
     def _call_timeout(self, a: _Agent) -> float:
         with self._lock:
-            item = self._registry.file.get(a.name)
+            item = self._connections.file.get(a.name)
         return item.call_timeout if item is not None else 30.0
 
     def unit_of(self, role: str) -> str:
@@ -228,12 +222,12 @@ class Zeroing:
         self._walks.zero_inactive(a)
         with self._lock:
             roles = self._channels.roles_on(a.name)
-            values = {role: self._levels.out_of(role) for role in roles}
+            values = {role: self._channels.out_of(role) for role in roles}
         report = []
         for role in roles:
             if role in failed:
                 reason = failed[role]
-            elif self._levels.off(role, values[role]):
+            elif self._channels.off(role, values[role]):
                 reason = Problem("lost")
             else:
                 continue
@@ -266,8 +260,8 @@ class Zeroing:
         """Every channel not known to be at zero: the zero's failures, then the lost."""
         found = list(self._unsafe)
         seen = {entry.role for entry in found}
-        for role in self._levels.lost_roles():
-            value = self._levels.lost_value(role)
+        for role in self._channels.lost_roles():
+            value = self._channels.lost_value(role)
             if role in seen:
                 continue
             target = self._channels.target(role)
@@ -276,7 +270,7 @@ class Zeroing:
                 NotSafe(
                     role,
                     text,
-                    self._levels.lost_reason(role) or Problem("lost"),
+                    self._channels.lost_reason(role) or Problem("lost"),
                     value,
                     self.unit_of(role),
                 )

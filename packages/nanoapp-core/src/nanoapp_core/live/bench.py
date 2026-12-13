@@ -28,11 +28,9 @@ from pathlib import Path
 from nanoapp_core.instruments import Instruments
 from nanoapp_core.live.channels import Channels
 from nanoapp_core.live.connections import Connections
-from nanoapp_core.live.levels import Levels
 from nanoapp_core.live.life import Lifecycle
 from nanoapp_core.live.loans import Loans
 from nanoapp_core.live.notify import Notifier
-from nanoapp_core.live.registry import Registry
 from nanoapp_core.live.view import Viewing
 from nanoapp_core.live.views import BenchView, KeptChannel, Loan, NotSafe
 from nanoapp_core.live.walk import Walks
@@ -56,7 +54,7 @@ class LiveBench:
     returns. `close()` waits up to its `timeout`.
 
     Locks, and the order to take them in. The bench has one `RLock`, `_lock`, made here
-    and handed to every part (`Notifier`, `Lifecycle`, `Registry`, `Levels`, `Channels`,
+    and handed to every part (`Notifier`, `Lifecycle`, `Channels`,
     `Zeroing`, `Loans`, `Connections`, `Walks`, `Viewing`): each part keeps its own
     state, and a section that changes the state of several parts at once runs under that
     one lock. It is never held across a call out to an instrument, a plugin, a file
@@ -66,8 +64,8 @@ class LiveBench:
     keeps two `on_change` calls apart and is taken with no other lock held. Order:
     `_lock` first, then an agent's `plock`, never the reverse. A section that holds a
     `plock` takes no `_lock` it does not already hold, directly or through a helper
-    (`Channels.kind_for`, `Channels.zero_of`, `Levels.kept_for`, `Levels.set_out`,
-    `Levels.clear_kept`, ...): what it needs is computed before the `plock` is taken, or
+    (`Channels.kind_for`, `Channels.zero_of`, `Channels.kept_for`, `Channels.set_out`,
+    `Channels.clear_kept`, ...): what it needs is computed before the `plock` is taken, or
     read from the agent, which its own thread owns. (`Walks.stop` reads `zero_of` under a
     `plock` only inside its caller's `_lock`, which the RLock re-enters.) Only `Walks`
     writes an agent record: the other parts call its methods (`request_zero`,
@@ -99,17 +97,21 @@ class LiveBench:
 
         self._notify = Notifier(self._lock, on_change=on_change)
         self._life = Lifecycle(self._lock)
-        self._registry = Registry(
+        self._channels = Channels(
             self._lock,
+            bench_path=bench_path,
+            seed=seed,
+            warning_seconds=warning_seconds,
+        )
+        self._zeroing = Zeroing(self._lock)
+        self._loans = Loans(self._lock)
+        self._connections = Connections(
+            self._lock,
+            env=env,
             instruments_path=instruments_path,
             plugins=plugins,
             simulated=simulated,
         )
-        self._levels = Levels(self._lock, warning_seconds=warning_seconds)
-        self._channels = Channels(self._lock, bench_path=bench_path, seed=seed)
-        self._zeroing = Zeroing(self._lock)
-        self._loans = Loans(self._lock)
-        self._connections = Connections(self._lock, env=env)
         self._walks = Walks(self._lock, read_every=read_every, clock=clock, wait=wait)
         self._viewing = Viewing(self._lock)
         self._wire_parts()
@@ -124,7 +126,7 @@ class LiveBench:
             self._life.end_open()
 
     def _open(self) -> None:
-        self._registry.load()
+        self._connections.load()
         self._channels.load()
         self._channels.read_roles()
         shown = self._connections.open()
@@ -138,19 +140,19 @@ class LiveBench:
     def kept(self) -> list[KeptChannel]:
         """The channels a run left on that the bench has not taken back, for the quit
         question; a kind that only keeps is left out (it is always in that state)."""
-        return self._levels.kept()
+        return self._channels.kept()
 
     def warn(self, role: str) -> None:
         """Start the countdown before working without limits is accepted."""
-        return self._levels.warn(role)
+        return self._channels.warn(role)
 
     def accept(self, role: str) -> None:
         """Accept working without limits, once `warning_seconds` have passed since `warn`."""
-        return self._levels.accept(role)
+        return self._channels.accept(role)
 
     def cancel_warning(self, role: str) -> None:
         """Drop the 10-second warning of a role that was asked to work without limits."""
-        return self._levels.cancel_warning(role)
+        return self._channels.cancel_warning(role)
 
     def bind(self, role: str, channel: str | None) -> None:
         """Choose the channel a role plays, saved at once; None leaves the role unbound.
@@ -308,22 +310,11 @@ class LiveBench:
 
     def _wire_parts(self) -> None:
         """Tell each part which others it calls."""
-        self._levels.wire(
-            channels=self._channels,
-            life=self._life,
-            loans=self._loans,
-            notify=self._notify,
-            viewing=self._viewing,
-            walks=self._walks,
-            zeroing=self._zeroing,
-        )
         self._channels.wire(
             connections=self._connections,
-            levels=self._levels,
             life=self._life,
             loans=self._loans,
             notify=self._notify,
-            registry=self._registry,
             viewing=self._viewing,
             walks=self._walks,
             zeroing=self._zeroing,
@@ -331,38 +322,31 @@ class LiveBench:
         self._zeroing.wire(
             channels=self._channels,
             connections=self._connections,
-            levels=self._levels,
             life=self._life,
             loans=self._loans,
             notify=self._notify,
-            registry=self._registry,
             walks=self._walks,
         )
         self._loans.wire(
             channels=self._channels,
             connections=self._connections,
-            levels=self._levels,
             life=self._life,
             notify=self._notify,
-            registry=self._registry,
             viewing=self._viewing,
             walks=self._walks,
             zeroing=self._zeroing,
         )
         self._connections.wire(
             channels=self._channels,
-            levels=self._levels,
             life=self._life,
             loans=self._loans,
             notify=self._notify,
-            registry=self._registry,
             walks=self._walks,
             zeroing=self._zeroing,
         )
         self._walks.wire(
             channels=self._channels,
             connections=self._connections,
-            levels=self._levels,
             life=self._life,
             loans=self._loans,
             notify=self._notify,
@@ -372,10 +356,8 @@ class LiveBench:
         self._viewing.wire(
             channels=self._channels,
             connections=self._connections,
-            levels=self._levels,
             loans=self._loans,
             notify=self._notify,
-            registry=self._registry,
             walks=self._walks,
             zeroing=self._zeroing,
         )
@@ -445,7 +427,7 @@ class LiveBench:
             return []
         with self._lock:
             self._loans.clear_pause()
-            self._levels.end_notices()
+            self._channels.end_notices()
         searching = self._connections.end_search()
         agents = self._walks.stand_down()
         with self._lock:
@@ -465,7 +447,7 @@ class LiveBench:
                                 role,
                                 text,
                                 Problem("zero-late"),
-                                self._levels.out_of(role),
+                                self._channels.out_of(role),
                                 self._zeroing.unit_of(role),
                             )
                         )

@@ -462,6 +462,13 @@ class Analyses(Bridge):
             return
         if isinstance(error, StoppedBeforeStart):
             refuse("stopped")
+        problem = getattr(error, "problem", None)
+        if problem is not None and problem.code == "not-a-run":
+            # one cause, one wording: the run's name, never its folder
+            gone = Problem(
+                "not-found", {"name": _name_of(problem.facts.get("folder", ""))}
+            )
+            raise Refused(gone) from None
         raise error
 
     # links

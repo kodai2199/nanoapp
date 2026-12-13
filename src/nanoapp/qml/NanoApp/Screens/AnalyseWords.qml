@@ -16,13 +16,10 @@ QtObject {
         return qsTr("%n more need columns these runs lack", "", count)
     }
 
-    // What an analysis that ended with an error says, under its form: a plugin's own text (the
-    // `error` code) is quoted apart and never inside a sentence of ours; a problem is its sentence.
+    // What an analysis that ended with an error says, under its form: the error is the plugin's own
+    // text, so it is quoted apart and never inside a sentence of ours.
     function failure(error) {
-        const said = error.code === "error"
-            ? SettingsWords.toolSaid(error.facts.detail, qsTr("The plugin"))
-            : " " + Messages.said(error)
-        return qsTr("The analysis failed.") + said
+        return qsTr("The analysis failed.") + SettingsWords.toolSaid(error, qsTr("The plugin"))
     }
 
     // What `said` (a problem the bridge said, or `{kind: "failure", error}`; null: nothing) reads as, in
@@ -30,6 +27,11 @@ QtObject {
     function say(said) {
         if (said === null || said === undefined)
             return ""
-        return said.kind === "failure" ? root.failure(said.error) : Messages.said(said)
+        if (said.kind !== "failure")
+            return Messages.said(said)
+        // a plugin's own text (the `error` code) is quoted apart; any other problem is its sentence
+        return said.error.code === "error"
+            ? root.failure(said.error.facts.detail)
+            : qsTr("The analysis failed.") + " " + Messages.said(said.error)
     }
 }

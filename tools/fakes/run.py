@@ -395,7 +395,7 @@ def make_offer(
     plugin: str = "plug",
     entry: str = "mod:exp",
     blockers: tuple = (),
-    problem: str | None = None,
+    problem: Problem | None = None,
     parameters: tuple = FORM_PARAMETERS,
     **more: Any,
 ) -> Offer:

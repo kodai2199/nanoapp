@@ -26,7 +26,6 @@ from nanoapp.bridges._text import in_language
 from nanoapp.bridges.base import (
     Bridge,
     action,
-    coded,
     problem_of,
     said,
     state,
@@ -66,9 +65,14 @@ def _kind_label(kind: str, language: str, labels: Mapping[str, Any] | None) -> s
     )
 
 
-def _kind_words(kind: str, labels: Mapping[str, Any] | None) -> dict[str, str]:
-    """The kind said in each language, for a sentence that names it."""
-    return {language: _kind_label(kind, language, labels) for language in LANGUAGES}
+def _kind_words(kinds: object, labels: Mapping[str, Any] | None) -> dict[str, str]:
+    """The kind (or the kinds a role may be bound to) said in each language, for a sentence that
+    names it."""
+    names = [kinds] if isinstance(kinds, str) else list(kinds)  # type: ignore[call-overload]
+    return {
+        language: ", ".join(_kind_label(str(name), language, labels) for name in names)
+        for language in LANGUAGES
+    }
 
 
 def blocker_said(
@@ -80,8 +84,7 @@ def blocker_said(
     shown: dict[str, Any] = {}
     if blocker.code == "wrong-kind":
         shown = {
-            name: _kind_words(str(blocker.facts[name]), labels)
-            for name in ("kind", "bound")
+            name: _kind_words(blocker.facts[name], labels) for name in ("kind", "bound")
         }
     told = said(blocker, **shown)
     if blocker.code == "run-active" and blocker.facts.get("experiment"):
@@ -120,7 +123,7 @@ def _offer_map(
         "canStart": not blockers and not offer.problem and not building,
         "blocker": blockers[0] if blockers else {},
         "blockers": blockers,
-        **coded(offer.problem),
+        "problem": said(offer.problem) if offer.problem else {},
         "file": str(Path(offer.folder) / "pyproject.toml") if offer.problem else "",
         "preparing": building,
         "since": preparing.get(offer.plugin, 0.0) if building else 0.0,

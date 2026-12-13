@@ -75,7 +75,7 @@ class Offer:
     plots: tuple
     in_name: tuple[str, ...]
     blockers: tuple[Problem, ...]
-    problem: str | None = None
+    problem: Problem | None = None
     # column name -> the label people read, as written (a text or one per language); only those
     # that have one
     column_labels: Mapping[str, str | Mapping[str, str]] = field(default_factory=dict)

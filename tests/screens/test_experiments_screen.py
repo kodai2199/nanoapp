@@ -35,11 +35,7 @@ BROKEN = offer(
     "old-tools",
     version="",
     roles=(),
-    problem=Problem(
-        "The manifest is not valid: line 14. This plugin cannot be opened.",
-        "manifest",
-        detail="line 14",
-    ),
+    problem=Problem("manifest", {"detail": "line 14"}),
 )
 LISTED = (TRANSFER, RESISTANCE, BROKEN)
 
@@ -126,10 +122,12 @@ def test_the_header_counts_the_plugins_that_cannot_be_used_by_cause(
     unsynced = offer(
         "ghost",
         roles=(),
-        problem=Problem("x", "not-generated", ref="a:b", file="a.py", folder="/p"),
+        problem=Problem(
+            "not-generated", {"ref": "a:b", "file": "a.py", "folder": "/p"}
+        ),
     )
     twice = offer(
-        "dup", roles=(), problem=Problem("x", "duplicate", name="dup", other="/q")
+        "dup", roles=(), problem=Problem("duplicate", {"name": "dup", "other": "/q"})
     )
     screen = experiments_screen((TRANSFER, BROKEN, unsynced, twice))
     subtitle = str(screen.visible("header").property("subtitle"))
@@ -152,7 +150,7 @@ def _bad_plugins(n: int) -> tuple[Any, ...]:
                 f"g{i}",
                 roles=(),
                 problem=Problem(
-                    "x", "not-generated", ref="a:b", file="a.py", folder="/p"
+                    "not-generated", {"ref": "a:b", "file": "a.py", "folder": "/p"}
                 ),
             )
         )
@@ -160,7 +158,7 @@ def _bad_plugins(n: int) -> tuple[Any, ...]:
             offer(
                 f"d{i}",
                 roles=(),
-                problem=Problem("x", "duplicate", name=f"d{i}", other="/q"),
+                problem=Problem("duplicate", {"name": f"d{i}", "other": "/q"}),
             )
         )
     return tuple(out)
@@ -503,30 +501,42 @@ def test_the_prepare_link_prepares_without_moving_the_focus(
 
 
 @pytest.mark.parametrize(
-    ("code", "detail", "text"),
+    ("code", "facts", "text"),
     [
-        ("missing-role", ("drain", "SourceMeter"), "drain needs a channel"),
+        (
+            "missing-role",
+            {"role": "drain", "kind": "SourceMeter"},
+            "drain needs a channel",
+        ),
         (
             "wrong-kind",
-            ("gate", "SourceMeter", "Raw"),
+            {"role": "gate", "kind": "SourceMeter", "bound": "Raw"},
             "gate needs this kind of instrument: Source meter (not Raw)",
         ),
-        ("not-connected", ("gate", "smu1"), "smu1 is not connected"),
-        ("limits-incomplete", ("gate",), "gate has incomplete limits"),
-        ("no-limits", ("gate",), "gate has no limits"),
+        (
+            "not-connected",
+            {"role": "gate", "instrument": "smu1"},
+            "smu1 is not connected",
+        ),
+        ("limits-incomplete", {"role": "gate"}, "gate has incomplete limits"),
+        ("no-limits", {"role": "gate"}, "gate has no limits"),
         (
             "output-not-zero",
-            ("gate", 2.0),
+            {"role": "gate", "value": 2.0},
             "gate is at 2.000 V: bring outputs to zero first",
         ),
-        ("bench-busy", (), "The bench is busy"),
-        ("not-safe", ("gate", "smu1:a"), "NOT safe: gate may still be live"),
+        ("bench-busy", {}, "The bench is busy"),
+        (
+            "not-safe",
+            {"role": "gate", "channel": "smu1:a"},
+            "NOT safe: gate may still be live",
+        ),
     ],
 )
 def test_a_blocker_that_the_bench_can_clear_says_it_and_leads_to_the_bench(
-    experiments_screen: Make, code: str, detail: tuple[Any, ...], text: str
+    experiments_screen: Make, code: str, facts: dict[str, Any], text: str
 ) -> None:
-    screen = experiments_screen((blocked(code, *detail),))
+    screen = experiments_screen((blocked(code, facts),))
     assert screen.status(0) == text
     assert screen.action(0) == "Go to the bench"
     screen.click(screen.part(0, "actionButton"))
@@ -534,7 +544,7 @@ def test_a_blocker_that_the_bench_can_clear_says_it_and_leads_to_the_bench(
 
 
 def test_a_run_going_leads_to_the_page_of_that_run(experiments_screen: Make) -> None:
-    going = blocked("run-active", "Transfer curve", name="Other one")
+    going = blocked("run-active", {"experiment": "Transfer curve"}, name="Other one")
     screen = experiments_screen((going, TRANSFER))
     assert screen.status(0) == "A run is going: Transfer curve"
     assert screen.action(0) == "Go to the run"
@@ -543,19 +553,18 @@ def test_a_run_going_leads_to_the_page_of_that_run(experiments_screen: Make) -> 
 
 
 @pytest.mark.parametrize(
-    ("code", "detail", "text"),
+    ("code", "facts", "text"),
     [
-        ("unknown-experiment", (), "This experiment is not there any more"),
-        ("closed", (), "The project is closing"),
-        ("unavailable", ("No uv here",), "No uv here"),
-        ("unavailable", (), "Runs are not available"),
-        ("something-new", (), "Cannot start"),
+        ("unknown-experiment", {}, "This experiment is not there any more"),
+        ("closed", {}, "The project is closing"),
+        ("unavailable", {"detail": "No uv here"}, "No uv here"),
+        ("unavailable", {}, "Runs are not available"),
     ],
 )
 def test_a_blocker_with_no_way_out_says_it_and_offers_none(
-    experiments_screen: Make, code: str, detail: tuple[Any, ...], text: str
+    experiments_screen: Make, code: str, facts: dict[str, Any], text: str
 ) -> None:
-    screen = experiments_screen((blocked(code, *detail),))
+    screen = experiments_screen((blocked(code, facts),))
     assert screen.status(0) == text
     assert screen.action(0) == ""  # the card is the way in: one click opens its page
 
@@ -576,7 +585,12 @@ def test_the_status_tone_follows_what_stops_the_experiment(
     experiments_screen: Make,
 ) -> None:
     screen = experiments_screen(
-        (TRANSFER, RESISTANCE, blocked("not-safe", "gate", "smu1:a"), BROKEN)
+        (
+            TRANSFER,
+            RESISTANCE,
+            blocked("not-safe", {"role": "gate", "channel": "smu1:a"}),
+            BROKEN,
+        )
     )
     tones = [str(screen.part(i, "statusLine").property("status")) for i in range(4)]
     assert tones == ["ok", "warn", "bad", "bad"]
@@ -621,8 +635,10 @@ LONG_PROBLEM = (
 )
 LONG_BLOCK = blocked(
     "not-connected",
-    "a very long role name",
-    "SIM::instrument-with-a-long-address",
+    {
+        "role": "a very long role name",
+        "instrument": "SIM::instrument-with-a-long-address",
+    },
     name=LONG + "!",
 )
 

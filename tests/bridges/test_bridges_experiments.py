@@ -7,7 +7,7 @@ import pytest
 from nanoapp_core import environments
 
 
-from nanoapp.bridges.experiments import _offer_map, blocker_detail
+from nanoapp.bridges.experiments import _offer_map, blocker_said
 
 from tests.bridges_support import until
 from tests.run_support import (
@@ -47,9 +47,7 @@ def test_an_offer_is_a_map_the_screen_can_read(run_set: RunSet) -> None:
         "canStart": True,
         "blocker": {},
         "blockers": [],
-        "problem": "",
-        "problemCode": "",
-        "problemFacts": {},
+        "problem": {},
         "file": "",
         "preparing": False,
         "since": 0.0,
@@ -69,15 +67,24 @@ def test_blockers_are_codes_with_a_list_of_details_and_the_first_one_leads(
                     Problem("no-limits", {"role": "drain"}),
                 )
             ),
-            make_offer(name="Broken", plugin="bad", problem="Cannot read it."),
+            make_offer(
+                name="Broken",
+                plugin="bad",
+                problem=Problem("manifest", {"detail": "line 3"}),
+            ),
         ],
     )
     open_project(run_set)
     ok, bad = run_set.experiments.offers
     assert not ok["canStart"]
-    assert ok["blocker"] == {"code": "missing-role", "detail": ["gate", "SourceMeter"]}
+    assert (ok["blocker"]["code"], ok["blocker"]["facts"]) == (
+        "missing-role",
+        {"role": "gate", "kind": "SourceMeter"},
+    )
     assert [b["code"] for b in ok["blockers"]] == ["missing-role", "no-limits"]
-    assert bad["problem"] == "Cannot read it." and not bad["canStart"]
+    assert bad["problem"]["code"] == "manifest" and not bad["canStart"]
+    assert bad["problem"]["facts"] == {"detail": "line 3"}
+    assert "line 3" in bad["problem"]["words"]["en"]
     assert bad["file"].endswith("pyproject.toml") and "bad" in bad["file"]
 
 
@@ -161,13 +168,22 @@ def test_open_makes_the_experiment_the_run_bridges_and_shows_its_page(
 
 def test_open_refuses_an_unknown_and_an_unreadable_experiment(run_set: RunSet) -> None:
     run_set.controls.setup = lambda control: setattr(
-        control, "offer_list", [make_offer("Broken", "bad", "m:x", problem="no")]
+        control,
+        "offer_list",
+        [
+            make_offer(
+                "Broken", "bad", "m:x", problem=Problem("manifest", {"detail": "no"})
+            )
+        ],
     )
     open_project(run_set)
     seen = collect_refusals(run_set.experiments.refusedProblem)
     run_set.experiments.open("nope")
     run_set.experiments.open("bad:m:x")
-    assert seen == [("open", "not-found", "nope"), ("open", "unreadable", "bad:m:x")]
+    assert seen == [
+        ("open", "unknown-experiment", {"experiment": "nope"}),
+        ("open", "plugin-damaged", {"experiment": "bad:m:x"}),
+    ]
     assert run_set.base.shell.section != "experiments"
 
 
@@ -214,12 +230,17 @@ def test_a_failed_build_is_a_refusal_with_the_cores_code_and_sentence(
 
     monkeypatch.setattr(environments, "ensure", ensure)
     open_project(run_set)
-    seen = collect_pairs(run_set.experiments.prepareFailed, 3)
+    seen = collect_pairs(run_set.experiments.prepareFailed)
     run_set.experiments.prepare("plug:mod:exp")
     until(lambda: seen, what="the refusal")
-    assert seen == [
-        ("plug", "build-failed", "error: no\nsuch thing")
-    ]  # the plugin, and the tool's words only
+    ((plugin, problem),) = seen  # the plugin, and the tool's words only
+    assert plugin == "plug" and problem["code"] == "environment"
+    assert problem["facts"] == {
+        "plugin": "plug",
+        "cause": "build-failed",
+        "detail": "error: no\nsuch thing",
+    }
+    assert "error: no / such thing" in problem["words"]["en"]
     assert not run_set.experiments.offers[0]["preparing"]
 
 
@@ -247,7 +268,7 @@ def test_cancel_prepare_stops_the_build(
     until(lambda: ("cancelPrepare", "plug:mod:exp") in done, what="the cancel")
     assert not refused and not run_set.experiments.offers[0]["preparing"]
     run_set.experiments.cancelPrepare("nope")
-    assert refused == [("cancelPrepare", "not-found", "nope")]
+    assert refused == [("cancelPrepare", "unknown-experiment", {"experiment": "nope"})]
 
 
 def test_the_plugin_folders_are_texts(run_set: RunSet) -> None:
@@ -278,7 +299,7 @@ def test_a_plugin_folder_can_be_shown_but_no_other(
     assert folder_opened == [places] and done == [("showPluginFolder", str(places))]
     run_set.experiments.showPluginFolder(str(places.parent))
     assert folder_opened == [places]
-    assert refused == [("showPluginFolder", "not-found", str(places.parent))]
+    assert refused == [("showPluginFolder", "not-found", {"name": str(places.parent)})]
 
 
 def test_shutdown_stops_a_build_and_leaves_no_thread(
@@ -327,7 +348,14 @@ def test_a_role_of_a_plugin_kind_has_the_label_its_driver_declares(
     open_project(run_set)
     (offer,) = run_set.experiments.offers
     assert [r["kindLabel"] for r in offer["roles"]] == ["DC source", "Source meter"]
-    assert offer["blocker"]["detail"] == ["sources", "Voltmeter", "DC source"]
+    assert offer["blocker"]["facts"] == {
+        "role": "sources",
+        "kind": "Voltmeter",
+        "bound": "DCSource",
+    }
+    assert offer["blocker"]["words"]["en"] == (
+        "sources needs this kind of instrument: Voltmeter (not DC source)"
+    )
 
 
 def test_a_plugin_kind_is_labelled_in_italian_and_a_stranger_shows_its_name() -> None:
@@ -339,12 +367,10 @@ def test_a_plugin_kind_is_labelled_in_italian_and_a_stranger_shows_its_name() ->
     blocker = Problem(
         "wrong-kind", {"role": "sources", "kind": "Odd", "bound": "DCSource"}
     )
-    assert blocker_detail(blocker, "it", offer.kind_labels) == [
-        "sources",
-        "Odd",
-        "Sorgente DC",
-    ]
-    assert blocker_detail(blocker, "it") == ["sources", "Odd", "DCSource"]
+    said = blocker_said(blocker, offer.kind_labels)["words"]["it"]
+    assert said == "sources richiede questo tipo di strumento: Odd (non Sorgente DC)"
+    said = blocker_said(blocker)["words"]["it"]
+    assert said == "sources richiede questo tipo di strumento: Odd (non DCSource)"
 
 
 def test_a_build_that_ran_out_of_time_is_told_as_a_timeout(
@@ -357,9 +383,9 @@ def test_a_build_that_ran_out_of_time_is_told_as_a_timeout(
 
     monkeypatch.setattr(environments, "ensure", ensure)
     open_project(run_set)
-    seen = collect_pairs(run_set.experiments.prepareFailed, 3)
+    seen = collect_pairs(run_set.experiments.prepareFailed)
     run_set.experiments.prepare("plug:mod:exp")
     until(lambda: seen, what="the refusal")
-    assert seen == [
-        ("plug", "build-timeout", "downloading")
-    ]  # the plugin, the cause, uv's words
+    ((plugin, problem),) = seen  # the plugin, the cause, uv's words
+    assert plugin == "plug" and problem["facts"]["cause"] == "build-timeout"
+    assert problem["facts"]["detail"] == "downloading"

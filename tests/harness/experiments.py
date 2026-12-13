@@ -54,7 +54,7 @@ def offer(
         ("gate", "SourceMeter"),
         ("drain", "SourceMeter"),
     ),
-    problem: str | None = None,
+    problem: Problem | None = None,
 ) -> Offer:
     """An offer the control could make: the plugin's name is `name`'s slug."""
     slug = plugin or name.lower().replace(" ", "-")

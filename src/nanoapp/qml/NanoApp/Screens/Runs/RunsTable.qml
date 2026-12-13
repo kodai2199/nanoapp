@@ -7,7 +7,7 @@ import NanoApp.Controls
 import NanoApp.Bridge
 import NanoApp.Screens
 
-// The runs as a table: the columns (measured in `RunsColumns`) over the rows, virtualised. What a row asks for
+// The runs as a table: the column names (`RunsColumns`) over the rows, virtualised. What a row asks for
 // goes out as a signal; the screen decides.
 Rectangle {
     id: root
@@ -19,6 +19,8 @@ Rectangle {
     readonly property alias list: list
     readonly property alias columns: columns
     readonly property var current: Runs.rows[list.currentIndex]
+    // Room for the Parameters column and the date whole.
+    readonly property bool roomy: width >= Theme.runRoomyWidth
     // The list's selection follows through changes of the list (by folder).
     property string currentFolder
     // Where the selection was: a list read again starts at the top, so this is what it goes back to.
@@ -87,17 +89,16 @@ Rectangle {
         anchors.margins: Theme.borderWidth
         spacing: 0
 
-    RunsColumns {
-        id: columns
-        all: root.all
-        listWidth: list.width
-        // columns follow the width of the list, never the other way round
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        Layout.leftMargin: Theme.space4
-        Layout.rightMargin: columns.rightInset
-        Layout.preferredHeight: Theme.controlHeight
-    }
+        RunsColumns {
+            id: columns
+            all: root.all
+            roomy: root.roomy
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.leftMargin: Theme.space4
+            Layout.rightMargin: Theme.runRowInset
+            Layout.preferredHeight: Theme.controlHeight
+        }
         Rectangle {
             color: Theme.divider
             Layout.fillWidth: true
@@ -213,38 +214,19 @@ Rectangle {
 
                     objectName: "runRow"
                     width: list.width
-                    when: columns.whenCompact ? Format.shortWhen(modelData.when, Language.language) : Format.when(modelData.when, Language.language)
-                    whenLong: columns.whenCompact ? Format.longWhen(modelData.when, Language.language) : ""
-                    whenCompact: columns.whenCompact
-                    whenFullWidth: columns.whenFullWidth
-                    whenShortWidth: columns.whenShortWidth
-                    experimentOn: columns.experimentOn
+                    roomy: root.roomy
+                    minimums: columns.minimums
+                    when: root.roomy ? Format.when(modelData.when, Language.language) : Format.shortWhen(modelData.when, Language.language)
+                    whenLong: root.roomy ? "" : Format.longWhen(modelData.when, Language.language)
                     experiment: modelData.experiment
                     analysis: modelData.kind === "analysis"
                     showProject: root.all
                     projectName: modelData.project
-                    projectWidth: columns.projectWant
-                    projectMinWidth: columns.projectMinWidth
-                    projectKeep: columns.projectKeeps[modelData.project] ?? 0
-                    nameKeep: columns.nameKeeps[modelData.name] ?? 0
-                    parametersOn: columns.parametersFit
-                    columnGap: columns.columnGap
                     runName: modelData.name
                     sample: modelData.sample
                     parameters: RunWords.parameterSummary(modelData.values, Experiments.offers, modelData.experiment)
-                    // the file has no count until the run ends: the one going says what the run bar says
+                    // The file has no count until the run ends: the one going says what the run bar says.
                     points: String(modelData.outcome === "running" && Run.busy ? (Run.progress >= 0 ? Run.doneCount : Run.points) : modelData.points)
-                    nameNeed: columns.nameNeed
-                    nameMinWidth: columns.nameMinWidth
-                    pointsOn: columns.pointsFit
-                    sampleWidth: columns.sampleColumn
-                    pointsWidth: columns.pointsColumn
-                    durationWidth: columns.durationColumn
-                    experimentMinWidth: columns.experimentFloor
-                    outcomeNeed: columns.outcomeNeed
-                    outcomeSingle: columns.outcomeSingle
-                    experimentNeed: columns.experimentNeed
-                    parametersMinWidth: columns.parametersMinWidth
                     duration: modelData.duration
                     outcome: modelData.outcome === "running" ? "" : modelData.outcome
                     outcomeText: RunWords.outcomeText(modelData.outcome === "running" ? "" : modelData.outcome)

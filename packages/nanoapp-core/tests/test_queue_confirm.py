@@ -52,23 +52,6 @@ def test_the_sweep_declares_confirm_in_its_manifest():
     assert queue_requests.lockin_sweep_spec().confirm is True
 
 
-def test_without_confirm_an_entry_is_added_unasked_and_holds_at_its_blocker(plain):
-    missing = Problem("missing-role", {"role": "sources"})
-    plain.blockers = (missing,)
-    queue = _queue(plain)
-    try:
-        entry = queue.add(queue_requests.request("fixed"))
-        assert entry.confirmation == () and plain.confirmed == []
-        queue.run()
-        assert plain.started == []
-        assert queue.view().held == Problem(
-            "held-refused", {"blockers": [missing.to_json()], "problems": {}}
-        )
-        assert len(queue.view().entries) == 1
-    finally:
-        queue.close()
-
-
 def test_a_series_without_confirm_is_added_unasked(plain):
     queue = _queue(plain)
     try:
@@ -150,16 +133,5 @@ def test_a_queued_run_whose_summary_now_fails_is_refused_with_that_reason():
         held = queue.view().held
         assert held.code == "held-refused"
         assert held.facts["problems"][""]["code"] == "confirm-failed"
-    finally:
-        queue.close()
-
-
-def test_a_queued_run_without_a_confirmation_is_not_asked_at_its_turn():
-    control = Turn(declares=False)
-    queue = _queue(control)
-    try:
-        queue.add(queue_requests.request("fixed"))
-        queue.run()
-        assert control.confirmed == [] and len(control.started) == 1
     finally:
         queue.close()

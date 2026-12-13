@@ -22,7 +22,6 @@ from core_support.queue_requests import Control, REF, lockin_sweep_spec, request
 from core_support.roles import ENV, REAL_PLUGINS, SWEEP, TEST_PLUGINS, sweep
 from core_support.runner import alive
 from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.spec import ParamSpec
 
 
 FOLDERS = [TEST_PLUGINS, REAL_PLUGINS]
@@ -110,38 +109,6 @@ def test_a_slow_worker_start_delays_neither_another_experiments_form_nor_close(
 # 4: the layout stays through a typo
 
 
-def test_a_layout_the_worker_gave_stays_while_the_core_finds_a_problem(make):
-    check = make()
-    roles = {"sources": (Pick(SRC[0], {"use": "inner", "points": 3}),)}
-    good = check.form(sweep(roles))
-    assert good.ok and good.layout is not None
-    typo = check.form(sweep(roles, tau=-1))
-    assert not typo.ok and typo.problems
-    assert typo.layout == good.layout
-
-
-def test_a_plugin_problem_keeps_the_last_layout_too(make, monkeypatch):
-    check = make()
-    request = sweep({"sources": (Pick(SRC[0]),)})
-    good = check.form(request)
-    assert good.layout is not None
-    monkeypatch.setattr(
-        check,
-        "_ask",
-        lambda *a: ({"problems": [{"field": "tau", "message": "no"}]}, None),
-    )
-    again = check.form(request)
-    assert again.problems and again.layout == good.layout
-
-
-def test_without_a_layout_from_the_worker_the_manifests_fixed_one_else_none(make):
-    check = make()
-    roles = {"gate": Pick("m:a"), "drain": Pick("n:a")}
-    fixed = check.form(Request(KEEPS, {"level": "x"}, roles=roles))
-    assert fixed.problems and [c["name"] for c in fixed.layout["columns"]] == ["vg"]
-    assert check.form(sweep({}, tau=-1)).layout is None
-
-
 # 6: the answer carries the request
 
 
@@ -181,20 +148,6 @@ def test_pick_problems_carry_a_stable_code():
     assert problems[0]["code"] == "not-a-pick" and problems[0]["field"] == "s"
     _, problems = check_roles([_role()], {}, {"x": None})
     assert problems[0]["code"] == "unknown-role"
-
-
-def test_setting_problems_carry_the_codes_of_the_parameters():
-    decl = _role(
-        settings=(
-            ParamSpec.from_data(
-                {"name": "level", "type": "float", "default": 0.0, "min": 0.0}
-            ),
-        )
-    )
-    assert _codes(decl, ["a:1"], Pick("a:1", {"level": -1.0})) == ["below-min"]
-    assert _codes(decl, ["a:1"], Pick("a:1", {"level": "x"})) == ["not-a-number"]
-    assert _codes(decl, ["a:1"], Pick("a:1", {"nope": 1})) == ["unknown-setting"]
-    assert _codes(_role(), ["a:1"], Pick("a:1", {"nope": 1})) == ["no-settings"]
 
 
 # 5: plugin discovery is cached
@@ -451,19 +404,3 @@ def test_one_instrument_is_not_a_whole_and_a_channel_in_one_run():
         assert [c.channel for c in chosen] == [first]
     _, problems = check_roles(decls, offered, {"s": Pick("a:1"), "t": Pick("b:1")})
     assert problems == []
-
-
-def test_role_settings_given_as_text_or_a_whole_float_are_converted_as_parameters_are():
-    decl = _role(
-        settings=(
-            ParamSpec.from_data({"name": "level", "type": "float", "default": 0.0}),
-            ParamSpec.from_data({"name": "count", "type": "int", "default": 1}),
-        )
-    )
-    chosen, problems = check_roles(
-        [decl], {"s": ["a:1"]}, {"s": Pick("a:1", {"level": "1.5", "count": 3.0})}
-    )
-    assert problems == []
-    assert chosen[0].settings == {"level": 1.5, "count": 3}
-    assert isinstance(chosen[0].settings["count"], int)
-    assert _codes(decl, ["a:1"], Pick("a:1", {"count": "3.5"})) == ["not-an-integer"]

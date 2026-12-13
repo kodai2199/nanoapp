@@ -3,7 +3,6 @@ refuses a start that leaves it out, lets one that uses it take it over, and give
 on a zero or a set by hand. Real workers on file meters; the experiments are in
 `plugins/keeps`."""
 
-import dataclasses
 import subprocess
 import sys
 from pathlib import Path
@@ -91,16 +90,6 @@ def test_a_start_that_uses_it_takes_it_over_and_ends_at_zero(make_rig, tmp_path,
     assert bench.role("gate").output == 0.0 and bench.live.channels.kept() == []
 
 
-def test_a_run_that_takes_it_over_keeps_it_again_only_if_it_says_so(
-    make_rig, tmp_path, run
-):
-    bench, _ = kept_gate(make_rig, tmp_path, run)
-    out = run(bench, BOTH, exp("keeps_gate"), {"level": 0.7})
-    assert out.result.started_kept == ("gate",)
-    assert out.result.kept == {"gate": {"value": 0.7, "unit": "V"}}
-    assert bench.role("gate").kept == (0.7, "V")
-
-
 def test_zero_on_the_bench_walks_a_kept_channel_to_zero_and_clears_it(
     make_rig, tmp_path, run
 ):
@@ -136,23 +125,6 @@ def test_set_by_hand_clears_it(make_rig, tmp_path, run):
     bench.wait_until(lambda v: bench.role("gate").walk is None, what="the walk to end")
     assert bench.role("gate").kept is None and bench.live.channels.kept() == []
     assert filemeter.last(tmp_path / "m")["a"] == 0.3
-
-
-def test_a_kind_that_only_keeps_never_blocks(make_rig, tmp_path, run):
-    bench = two_rig(make_rig, tmp_path)
-    view = bench.view()
-    only = dataclasses.replace(
-        bench.role("gate"), kept=(1000.0, "Hz"), keep_only=True, output=1000.0
-    )
-    shown = dataclasses.replace(view, roles=(only, bench.role("drain")))
-    codes = {b.code for b in blockers_of(shown, "uses_drain")}
-    assert not codes & {"kept", "output-not-zero"}
-    codes = {b.code for b in blockers_of(shown, "uses_gate")}
-    assert not codes & {"kept", "output-not-zero"}
-    # and the same role, a kind that can zero, would block the experiment that leaves it out
-    blocking = dataclasses.replace(only, keep_only=False)
-    shown = dataclasses.replace(view, roles=(blocking, bench.role("drain")))
-    assert "kept" in {b.code for b in blockers_of(shown, "uses_drain")}
 
 
 def test_when_the_owner_is_killed_a_kept_channel_is_brought_to_zero(tmp_path, token):

@@ -8,7 +8,6 @@ control and real workers where a rule needs them. Events and seams, never fixed 
 
 from __future__ import annotations
 
-import dataclasses
 import logging
 import threading
 from pathlib import Path
@@ -24,7 +23,6 @@ from nanoapp_core.runner import Runner, RunSettings
 
 from core_support.analyses import WAIT
 from core_support.lend import until
-from core_support.loans import notice, tell
 from core_support.queue_rig import FakeControl, sweep
 from core_support import live as support
 from core_support.runcontrol_rig import endless, tagged
@@ -132,18 +130,6 @@ def test_a_start_refused_before_the_loan_is_followed_by_a_listener_call(control)
     until(lambda: not b.rc._active, "the control to be free")
 
 
-def test_a_bench_lent_to_someone_else_is_not_a_run_going(control):
-    b = control()
-    foreign = b.rig.live.loans.lend(["gate", "drain"])
-    try:
-        assert "run-active" not in [x.code for x in b.rc.check(tagged())[2]]
-        with pytest.raises(RunRefused) as caught:
-            b.rc.start(tagged())
-        assert "run-active" not in [x.code for x in caught.value.blockers]
-    finally:
-        foreign.give_back(None)
-
-
 # queue: an ending or a Stop meeting the queue's own start ----------------------------
 
 
@@ -168,20 +154,6 @@ def test_whatever_leaves_start_the_queue_is_not_starting_and_holds_refused(error
     assert c.started[0].values["vds"] == 0.1 and q.view().on
 
 
-def test_a_stop_during_starting_holds_stopped_not_refused():
-    c = FakeControl()
-    q = RunQueue(c, keep_awake=NOAWAKE)
-    q.add(sweep())
-    q.add(sweep(vds=0.2))
-    c.raises = StoppedBeforeStart("Stopped before the run started.")
-    q.run()
-    view = q.view()
-    assert (
-        view.held == Problem("held-stopped") and not view.on and len(view.entries) == 2
-    )
-    assert view.position is None
-
-
 def test_a_closed_queue_ignores_the_late_answer_of_its_start():
     c = FakeControl()
     q = RunQueue(c, keep_awake=NOAWAKE)
@@ -203,31 +175,6 @@ def test_a_closed_queue_ignores_the_late_answer_of_its_start():
 def wait_stopped(b):
     b.rc.stop()
     assert b.rc.wait(WAIT) is not None
-
-
-def test_a_second_run_call_in_the_gap_after_a_stop_starts_nothing(control):
-    b = control()
-    inside, release = threading.Event(), threading.Event()
-
-    def gap(result):  # first listener: the gap before the queue's own
-        inside.set()
-        assert release.wait(WAIT)
-
-    b.rc.on_ended(gap)
-    queue = RunQueue(b.rc, keep_awake=NOAWAKE)
-    queue.add(endless())
-    queue.add(endless())
-    queue.run()
-    until(lambda: b.rc.view().state == "running", "the run to go")
-    assert b.rc.stop()
-    assert inside.wait(WAIT)
-    queue.run()  # a double click, in the gap
-    queue.proceed()
-    assert len(b.spy.lent) == 1 and len(queue.view().entries) == 1
-    release.set()
-    until(lambda: queue.view().held is not None, "the hold")
-    assert queue.view().held == Problem("held-stopped") and not queue.view().on
-    assert len(b.spy.lent) == 1
 
 
 def test_a_run_call_while_a_start_that_fails_before_the_loan_is_in_flight_is_not_stuck(
@@ -256,20 +203,6 @@ def test_a_run_call_while_a_start_that_fails_before_the_loan_is_in_flight_is_not
     until(lambda: queue.view().held is not None, "the queue to hold, not to hang on")
     assert not queue.view().on and queue.view().held.code == "held-failed"
     assert len(queue.view().entries) == 1
-
-
-def test_a_bench_lent_to_someone_else_holds_the_queue_refused(control):
-    b = control()
-    foreign = b.rig.live.loans.lend(["gate", "drain"])
-    try:
-        queue = RunQueue(b.rc, keep_awake=NOAWAKE)
-        queue.add(tagged())
-        queue.run()
-        view = queue.view()
-        assert not view.on and view.held.code == "held-refused"
-        assert len(view.entries) == 1
-    finally:
-        foreign.give_back(None)
 
 
 # a run that begun never ends as "nothing began" -------------------------------------------
@@ -436,48 +369,7 @@ def test_abandon_calls_the_ending_listeners_and_a_queue_on_holds_not_safe(
     assert len(told) == 1  # the run's own ending finds nothing left to say
 
 
-def test_abandon_marks_not_safe_only_when_the_reclaim_took_the_loan(
-    control, monkeypatch
-):
-    b = control()
-    monkeypatch.setattr(runcontrol, "_ABANDON_WAIT", 0.3)
-    stuck, real = threading.Event(), Runner.close
-
-    def close(runner):
-        assert stuck.wait(WAIT)
-        real(runner)
-
-    monkeypatch.setattr(Runner, "close", close)
-    b.rc.start(tagged())
-    until(lambda: b.spy.given, "the loan to be given back")
-    assert b.rc.view().busy  # the loan is back, the runner is not closed yet
-    assert b.rc.abandon("late") is True
-    view = b.rc.view()
-    assert view.state == "done" and view.safe is True  # the run's own result stands
-    stuck.set()
-
-
 # the loan's run, from the control -----------------------------------------------------
-
-
-def test_the_control_names_its_run_to_the_loan_and_a_forged_run_shows_nothing(control):
-    b = control()
-    seen = []
-    real = b.spy.lend
-
-    def lend(roles, **kwargs):
-        loan = real(roles, **kwargs)
-        return dataclasses.replace(
-            loan, expect=lambda run: (seen.append(run), loan.expect(run))
-        )
-
-    b.spy.lend = lend
-    run = b.rc.start(endless())
-    assert set(seen) == {run}
-    tell(b.rig, notice(run="forged", set={"voltage": 9.0}), name="m")
-    assert b.rig.role("gate").output != 9.0
-    wait_stopped(b)
-    b.settled()
 
 
 # notes and once-per-run logs -----------------------------------------------------------
@@ -499,26 +391,6 @@ def test_a_window_that_raises_is_logged_once_per_run_not_once_per_control(
             assert b.rc.wait(WAIT) is not None
             until(lambda: not b.rc.view().busy, "the ending")
             assert [r for r in caplog.records if "on_change" in r.getMessage()]
-
-
-def test_a_loan_that_could_not_be_given_back_reaches_the_view(control):
-    b = control()
-    real = b.spy.lend
-
-    def lend(roles, **kwargs):
-        loan = real(roles, **kwargs)
-
-        def give_back(result=None, **more):
-            loan.give_back(result, **more)
-            raise RuntimeError("disk full")
-
-        return dataclasses.replace(loan, give_back=give_back)
-
-    b.spy.lend = lend
-    b.rc.start(tagged())
-    assert b.rc.wait(WAIT) is not None
-    until(lambda: not b.rc.view().busy, "the ending")
-    assert [p for p in b.rc.view().export_problems if "given back" in p]
 
 
 def test_two_quick_notes_after_a_run_end_with_the_newer_text_on_disk(

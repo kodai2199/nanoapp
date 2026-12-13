@@ -399,14 +399,20 @@ class Instruments:
 
     # connecting
 
-    def connect(self, name: str) -> Status:
-        """Connect an instrument (nothing happens when it is connected); returns its state."""
+    def connect(self, name: str, *, wanted: Callable[[], bool] | None = None) -> Status:
+        """Connect an instrument (nothing happens when it is connected); returns its state.
+
+        `wanted` is asked once the instrument is free: a connect that waited behind
+        others and is no longer wanted starts no worker.
+        """
         slot = self._slot(name)
         with slot.op:
             self._check_open()
             if slot.removed:
                 raise self._gone(name)
             if self._peek(slot).state is State.CONNECTED:
+                return self._peek(slot)
+            if wanted is not None and not wanted():
                 return self._peek(slot)
             self._drop(slot)
             return self._connect(slot)
@@ -622,12 +628,12 @@ class Instruments:
         """
         slot = self._slot(name)
         self._asked(name, method)
+        if self._connected(slot) is None:
+            raise self._lost_call(name, slot)  # not queued behind a connection
         with slot.op:
             conn = self._connected(slot)
             if conn is None:
-                raise InstrumentLost(
-                    name, self._not_connected(slot), self._peek(slot).reason
-                )
+                raise self._lost_call(name, slot)
             if timeout is None and quiet is None:
                 timeout = slot.instrument.call_timeout
             try:
@@ -685,6 +691,9 @@ class Instruments:
             if slot.status.state is State.CONNECTED and conn and not conn.closing:
                 return conn
             return None
+
+    def _lost_call(self, name: str, slot: _Slot) -> InstrumentLost:
+        return InstrumentLost(name, self._not_connected(slot), self._peek(slot).reason)
 
     def _not_connected(self, slot: _Slot) -> str:
         status = self._peek(slot)

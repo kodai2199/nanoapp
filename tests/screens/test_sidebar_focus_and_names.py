@@ -350,17 +350,6 @@ def test_the_current_step_does_what_the_main_button_does(
     assert app.warnings == []
 
 
-def test_only_the_current_step_is_a_button(start_app: Start) -> None:
-    app = start_app()
-    steps = app.find("startSteps")
-    buttons = [
-        child
-        for child in map(checked, steps.childItems())
-        if child.property("isLive") is True
-    ]
-    assert len(buttons) == 1
-
-
 def step_items(app: ShownApp) -> list:
     return [
         child

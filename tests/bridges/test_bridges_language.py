@@ -236,31 +236,8 @@ def install(tmp_path: Path, *codes: str) -> Path:
     return tmp_path / "i18n"
 
 
-def test_the_pair_is_english_alone_when_nothing_else_is_installed(
-    make_set, tmp_path: Path
-) -> None:
-    assert make_set(i18n=tmp_path / "missing").language.pair == [EN]
-
-
-def test_the_pair_is_english_and_italian(make_set, tmp_path: Path) -> None:
-    one = make_set(i18n=install(tmp_path, "it"))
-    assert one.language.pair == [EN, IT]
-
-
-def test_the_pair_defaults_to_italian_among_many(make_set, tmp_path: Path) -> None:
-    one = make_set(i18n=install(tmp_path, "it", "de", "fr"))
-    assert one.language.pair == [EN, IT]
-
-
-def test_the_pair_without_italian_takes_the_first_by_code(
-    make_set, tmp_path: Path
-) -> None:
-    one = make_set(i18n=install(tmp_path, "fr", "de"))
-    assert one.language.pair == [EN, DE]
-
-
 def user_with(one, **fields: str) -> None:
-    """A user "a" holding ``fields`` in the settings, chosen."""
+    """A user "a" holding ``fields`` in settings, chosen."""
     folder = one.users.create("a")
     ws = DataFolder(one.context.data_folder.path)
     user = ws.user(folder)
@@ -268,26 +245,26 @@ def user_with(one, **fields: str) -> None:
     one.shell.chooseUser(folder)
 
 
-def test_the_pair_holds_the_remembered_language(make_set, tmp_path: Path) -> None:
-    one = make_set(i18n=install(tmp_path, "it", "de", "fr"))
-    user_with(one, other_language="de")
-    assert one.language.pair == [EN, DE]
-
-
-def test_the_pair_holds_the_current_language_when_not_english(
-    make_set, tmp_path: Path
+@pytest.mark.parametrize(
+    ("installed", "fields", "expected"),
+    [
+        ((), {}, [EN]),
+        (("it",), {}, [EN, IT]),
+        (("it", "de", "fr"), {}, [EN, IT]),
+        (("fr", "de"), {}, [EN, DE]),  # no Italian: the first by code
+        (("it", "de", "fr"), {"other_language": "de"}, [EN, DE]),
+        (("it", "de", "fr"), {"language": "fr", "other_language": "de"}, [EN, FR]),
+        (("it", "de"), {"other_language": "pl"}, [EN, IT]),  # no longer installed
+    ],
+)
+def test_the_pair_is_english_and_one_other(
+    make_set, tmp_path: Path, installed: tuple, fields: dict, expected: list
 ) -> None:
-    one = make_set(i18n=install(tmp_path, "it", "de", "fr"))
-    user_with(one, language="fr", other_language="de")
-    assert one.language.pair == [EN, FR]
-
-
-def test_a_remembered_language_no_longer_installed_gives_italian(
-    make_set, tmp_path: Path
-) -> None:
-    one = make_set(i18n=install(tmp_path, "it", "de"))
-    user_with(one, other_language="pl")
-    assert one.language.pair == [EN, IT]
+    folder = install(tmp_path, *installed) if installed else tmp_path / "missing"
+    one = make_set(i18n=folder)
+    if fields:
+        user_with(one, **fields)
+    assert one.language.pair == expected
 
 
 def test_choosing_a_language_puts_it_on_the_pair_and_english_keeps_it(

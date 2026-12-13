@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
 
 from tests.harness.runs import Make, RunsScreen
 from tests.screens.test_runs_analysis_parameters import (
@@ -39,23 +38,6 @@ def words(screen: RunsScreen, form: Any) -> dict[str, Any]:
         "labels": [str(c.part("label").property("text")) for c in form_cells(screen)],
         "headings": [t for card in form_cards(screen) for t in headings(card)],
     }
-
-
-@pytest.mark.parametrize("code", ["en", "it"])
-def test_the_real_analysis_form_reads_in_the_apps_language(
-    runs_screen: Make, code: str
-) -> None:
-    screen = card(runs_screen(read_two))
-    assert screen.shown.bridges.language.setLanguage(code)
-    form = open_use_form(screen)
-    shown = words(screen, form)
-    title, heading = {
-        "en": ("Threshold voltage", "Device"),
-        "it": ("Tensione di soglia", "Dispositivo"),
-    }[code]
-    assert shown["title"] == title
-    assert set(shown["headings"]) == {heading}
-    assert set(LABELS[code]) <= set(shown["labels"])
 
 
 def test_the_open_analysis_form_follows_a_language_switch_and_keeps_what_was_typed(

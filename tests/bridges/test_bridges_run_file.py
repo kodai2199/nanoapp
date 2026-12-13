@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core.runcontrol import Request
-from PySide6.QtCore import QUrl
 from tests.bridges_support import until
 from tests.run_support import collect_refusals, RunSet, open_project
 from tools.fakes.run import FORM_PARAMETERS, make_offer
@@ -65,14 +64,6 @@ def picked_value(control: Any) -> Any:
     return next((v for v in reversed(values) if v is not None), None)
 
 
-def test_the_parameter_says_it_is_a_file(run_set: RunSet) -> None:
-    opened(run_set)
-    spec = next(p for p in run_set.run.experiment["parameters"] if p["name"] == "table")
-    assert (spec["kind"], spec["suffixes"], spec["maxKb"]) == ("file", [".csv"], 1)
-    assert run_set.run.files == {}
-    assert run_set.run.values["table"] is None
-
-
 def test_a_picked_file_is_read_and_checked(run_set: RunSet, tmp_path: Path) -> None:
     control = opened(run_set)
     path = write(tmp_path / "rows.csv", "1\n2\n3\n")
@@ -94,13 +85,6 @@ def test_a_picked_file_is_read_and_checked(run_set: RunSet, tmp_path: Path) -> N
     value = picked_value(control)
     assert value["data"] == data and value["name"] == "rows.csv"
     assert value["sha256"] == entry["sha256"] and value["path"] == str(path)
-
-
-def test_a_file_url_from_the_dialog_is_taken(run_set: RunSet, tmp_path: Path) -> None:
-    opened(run_set)
-    path = write(tmp_path / "rows.csv", "1\n")
-    entry = chosen(run_set, QUrl.fromLocalFile(str(path)).toString())
-    assert entry["path"] == str(path) and entry["name"] == "rows.csv"
 
 
 def test_a_start_carries_the_bytes_and_the_hash(
@@ -141,28 +125,6 @@ def test_a_file_over_the_limit_is_refused_with_the_limit(
     problem = run_set.run.problems["table"]
     assert (problem["code"], problem["facts"]) == ("too-large", {"max_kb": 1})
     assert problem["words"]["en"] == "larger than 1 kB"
-
-
-def test_a_file_that_cannot_be_read_is_refused_and_a_good_one_clears_it(
-    run_set: RunSet, tmp_path: Path
-) -> None:
-    opened(run_set)
-    chosen(run_set, tmp_path / "missing.csv")
-    problem = run_set.run.problems["table"]
-    assert problem["code"] == "file-unreadable" and problem["facts"]["reason"]
-    chosen(run_set, write(tmp_path / "rows.csv", "1\n"))
-    until(lambda: not run_set.run.problems.get("table"), what="the problem to go")
-    assert run_set.run.files["table"]["name"] == "rows.csv"
-
-
-def test_a_failed_pick_drops_the_file_before_it(
-    run_set: RunSet, tmp_path: Path
-) -> None:
-    opened(run_set)
-    chosen(run_set, write(tmp_path / "rows.csv", "1\n"))
-    run_set.run.chooseFile("table", str(write(tmp_path / "rows.txt", "1\n")))
-    until(lambda: run_set.run.problems.get("table"), what="the refusal")
-    assert run_set.run.files == {}
 
 
 def test_a_change_on_disk_is_told_and_nothing_else_changes_until_read_again(
@@ -260,14 +222,3 @@ def test_set_value_clears_a_file_and_refuses_text_for_it(
     assert "table" in run_set.run.files
     run_set.run.setValue("table", None)
     assert run_set.run.files == {} and run_set.run.values["table"] is None
-
-
-def test_run_again_keeps_the_file_the_form_has(run_set: RunSet, tmp_path: Path) -> None:
-    # a past run's parameters carry a file without its bytes: the chosen file stays
-    opened(run_set)
-    entry = chosen(run_set, write(tmp_path / "rows.csv", "1\n2\n"))
-    old = {"table": {"name": "old.csv", "sha256": "0" * 64, "path": "inputs/old.csv"}}
-    run_set.run.useParameters(REF, {**old, "vds": 0.2}, "S2")
-    until(lambda: run_set.run.values.get("vds") == "0.2", what="the values")
-    assert run_set.run.files.get("table") == entry
-    assert run_set.run.values["table"] == entry

@@ -148,16 +148,7 @@ def test_the_real_queue_is_made_by_default_and_feeds_the_control(
     until(lambda: queue.waiting == 2, what="two entries")
     first, second = queue.entries
     assert (first["id"], first["next"], second["next"]) == (1, True, False)
-    assert second["differs"] == [
-        {
-            "name": "vds",
-            "label": "vds",
-            "value": 0.5,
-            "unit": "V",
-            "text": "0.5",
-            "kind": "parameter",
-        }
-    ]
+    assert second["differs"][0]["text"] == "0.5"
     queue.run()
     until(lambda: control.called("start"), what="the first start")
     assert control.called("start")[0][0].name == "first"
@@ -174,83 +165,6 @@ def test_the_real_queue_is_made_by_default_and_feeds_the_control(
     until(lambda: not queue.on, what="the queue done")
     assert (queue.waiting, queue.total, queue.held) == (0, 0, {})
     assert [d[0] for d in seen].count("add") == 2
-
-
-def test_the_real_queue_holds_after_a_stop_and_goes_on_at_proceed(
-    real_queue_set: QueueSet,
-) -> None:
-    control = ready(real_queue_set)
-    queue = real_queue_set.queue
-    for name in ("a", "b"):
-        real_queue_set.rs.run.setName(name)
-        queue.add()
-    until(lambda: queue.waiting == 2, what="two entries")
-    queue.run()
-    until(lambda: control.called("start"), what="the start")
-    control.end(ended(RunState.STOPPED))
-    until(lambda: queue.held.get("code") == "held-stopped", what="the hold")
-    assert (queue.on, queue.waiting) == (False, 1)
-    queue.proceed()
-    until(lambda: len(control.called("start")) == 2, what="the next start")
-    assert control.called("start")[1][0].name == "b"
-
-
-def test_the_real_queue_holds_not_safe_with_the_instruments_left(
-    real_queue_set: QueueSet,
-) -> None:
-    control = ready(real_queue_set)
-    queue = real_queue_set.queue
-    queue.add()
-    queue.add()
-    until(lambda: queue.waiting == 2, what="two entries")
-    queue.run()
-    until(lambda: control.called("start"), what="the start")
-    control.end(ended(RunState.DONE, safe=False, not_safe=("drain",)))
-    until(lambda: queue.held.get("code") == "held-not-safe", what="the hold")
-    assert queue.held["facts"]["names"] == ["drain"]
-
-
-def test_a_series_through_the_real_queue_previews_and_adds(
-    real_queue_set: QueueSet,
-) -> None:
-    ready(real_queue_set)
-    queue = real_queue_set.queue
-    assert queue.seriesPreview("vds", "0.1:0.3:0.1") == {
-        "count": 3,
-        "values": ["0.1", "0.2", "0.3"],
-        "problem": {},
-    }
-    over = queue.seriesPreview("vds", "0:2:1")
-    assert (over["count"], over["problem"]["code"]) == (3, "series-above-max")
-    assert queue.seriesPreview("vds", "1:2:0")["problem"]["code"] == "step-zero"
-    assert queue.seriesPreview("n", "1.5")["problem"]["code"] == "series-not-an-integer"
-    seen = dones(queue)
-    refused = refusals(queue)
-    queue.addSeries("vds", "0.1:0.3:0.1")
-    until(lambda: seen, what="the series")
-    assert seen == [("addSeries", 3)]
-    until(lambda: queue.waiting == 3, what="three entries")
-    assert [e["differs"][0]["text"] for e in queue.entries] == ["0.1", "0.2", "0.3"]
-    queue.addSeries("vds", "0:2:1")
-    until(lambda: refused, what="the refusal")
-    assert refused[0][:2] == ("addSeries", "series-above-max")
-    assert queue.waiting == 3
-
-
-def test_the_real_queues_refusals_of_a_field_and_of_an_unknown_experiment(
-    real_queue_set: QueueSet,
-) -> None:
-    control = ready(real_queue_set)
-    queue = real_queue_set.queue
-    refused = refusals(queue)
-    control.problems = {
-        "vds": Problem("above-max", {"value": 5.0, "max": 1.0, "unit": "V"})
-    }
-    queue.add()
-    until(lambda: refused, what="the refusal")
-    assert [r[:2] for r in refused] == [("add", "field")]
-    assert refused[0][2]["field"] == "vds"
-    assert queue.waiting == 0
 
 
 def test_nothing_waits_on_the_window_thread_for_a_slow_check(

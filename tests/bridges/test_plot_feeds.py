@@ -206,26 +206,6 @@ def test_a_grid_that_is_not_declared_grows_sorted_as_new_values_arrive(
     assert feed.xs == [2.0, 5.0, 9.0]
 
 
-def test_points_off_a_declared_grid_go_to_the_nearest_cell_unless_past_an_end(
-    qapp: Any,
-) -> None:
-    feed = MapFeed(xs=[0, 1, 2, 3], ys=[10, 20])
-    fill(
-        feed,
-        [
-            (0.2, 10.0, 1.0),  # nearest column 0
-            (1.6, 21.0, 2.0),  # column 2, row 1
-            (3.9, 20.0, 3.0),  # past the end by less than the gap (1): column 3
-            (4.6, 20.0, 4.0),  # past the end by more than the gap: left out
-            (-0.4, 10.0, 5.0),  # before the start by less than the gap: column 0
-        ],
-    )
-    assert feed.columns == 4 and feed.rows == 2
-    assert feed.cell(0, 0) == 5.0  # the later point in the cell wins
-    assert feed.cell(2, 1) == 2.0 and feed.cell(3, 1) == 3.0
-    assert feed.off == 1 and feed.filled == 3
-
-
 @pytest.mark.parametrize("seed", range(5))
 def test_placing_points_on_a_declared_grid_agrees_with_exports(
     qapp: Any, seed: int

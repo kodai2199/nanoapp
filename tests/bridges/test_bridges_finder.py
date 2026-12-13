@@ -198,22 +198,13 @@ def test_bad_commands_fail_and_change_nothing(found: Set) -> None:
     assert titles(found, "settings") == ["command:Settings"]
 
 
-def test_go_to_a_user(found: Set) -> None:
-    result = next(r for r in found.finder.find("zoe"))
-    assert found.finder.go(result)
+def test_go_to_a_user_or_a_project_chooses_the_user_first(found: Set) -> None:
+    assert found.finder.go(next(r for r in found.finder.find("zoe")))
     assert found.shell.user == "Zoe"
-
-
-def test_go_to_a_project_of_another_user_chooses_the_user_first(found: Set) -> None:
-    result = next(r for r in found.finder.find("annex"))
-    assert found.finder.go(result)
+    assert found.finder.go(next(r for r in found.finder.find("annex")))
     assert found.shell.user == "Marco Annan" and found.shell.project == "annex"
     assert found.shell.lastProject == "annex"
-
-
-def test_go_to_a_project_of_the_current_user(found: Set) -> None:
-    result = next(r for r in found.finder.find("banna"))
-    assert found.finder.go(result)
+    assert found.finder.go(next(r for r in found.finder.find("banna")))
     assert found.shell.user == "Anna Rossi" and found.shell.project == "Banna"
 
 

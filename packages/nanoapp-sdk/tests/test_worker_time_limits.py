@@ -349,3 +349,18 @@ def test_a_port_carries_the_chosen_at_end_and_the_state_says_it_started(plugin):
     core.request("start", run=1, params={}, roles=GOOD)
     core.wait_notice("run.state")
     assert [p["text"] for m, p in core.notices if m == "run.log"] == ["ends zero"]
+
+
+def test_start_refuses_two_bindings_with_one_name(plugin):
+    core = plugin("top")
+    roles = {
+        "out": dict(pick("A:1"), binding="x"),
+        "other": dict(pick("A:2"), binding="x"),
+    }
+    with pytest.raises(RemoteError) as caught:
+        core.request("start", run=1, params={}, roles=roles)
+    assert caught.value.type == "ParameterError" and "'x'" in caught.value.message
+    clash = {"out": pick("A:1"), "other": dict(pick("A:2"), binding="out")}
+    with pytest.raises(RemoteError) as caught:
+        core.request("start", run=1, params={}, roles=clash)
+    assert "'out'" in caught.value.message

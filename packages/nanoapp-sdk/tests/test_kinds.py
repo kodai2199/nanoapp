@@ -507,3 +507,14 @@ def test_by_name_finds_a_role_and_lists_the_known_names_when_it_cannot():
     message = str(caught.value)
     assert "Frobnicator" in message
     assert "SourceMeter" in message and "Raw" in message
+
+
+def test_limits_are_given_with_each_run():
+    meter = Recorder()
+    run_go(meter, limits={"max_step": 1.0})
+    first = meter.sent_to("a")
+    meter.sent.clear()
+    run_go(meter, limits={"max_step": 5.0})
+    second = meter.sent_to("a")
+    assert max(steps(0.0, first)) <= 1.0 + 1e-9
+    assert 1.0 + 1e-9 < max(steps(0.0, second)) <= 5.0 + 1e-9

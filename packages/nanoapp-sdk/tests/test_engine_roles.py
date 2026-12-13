@@ -249,3 +249,41 @@ def test_a_layout_refusal_fails_the_run_before_any_instrument_call():
     assert result.state == "failed"
     assert result.error.type == "LayoutError" and "'y'" in result.error.message
     assert [call for call in rack.calls if call[2] != 0.0] == []  # only the safe walk
+
+
+class Limited(kinds.Kind):
+    methods = ("set_level", "level")
+    setting = ("level", "V", "set_level")
+    level = "level"
+    limits = ("max_step",)
+
+
+def test_limits_by_role_and_by_binding_name():
+    @driver(name="Lim", channels=("a", "b"))
+    class Lim(Limited):
+        def connect(self, address=None):
+            pass
+
+        def set_level(self, channel, volts):
+            pass
+
+        def level(self, channel):
+            return 0.0
+
+    @experiment(name="Lims", columns={"n": ""})
+    def lims(run, outs: list[Limited] = Roles(max=2)):
+        pass
+
+    lim = Lim()
+    roles = {"outs": [(lim, "a"), (lim, "b")]}
+    bound = bind(lims.__nanoapp__, roles, {"outs": {"max_step": 0.5}})
+    assert [b.limits for b in bound] == [{"max_step": 0.5}] * 2
+    bound = bind(
+        lims.__nanoapp__,
+        roles,
+        {"outs": {"max_step": 0.5}, "outs[1]": {"max_step": 0.1}},
+    )
+    assert [b.limits for b in bound] == [{"max_step": 0.5}, {"max_step": 0.1}]
+    assert "outs[2]" in refused(
+        lambda: bind(lims.__nanoapp__, roles, {"outs[2]": {"max_step": 1.0}})
+    )

@@ -135,7 +135,13 @@ def test_the_line_under_start_names_the_kept_channel_and_offers_the_bench(
 
 def test_the_way_out_goes_to_the_bench(experiments_screen: Make) -> None:
     screen, page = opened(
-        experiments_screen, (Problem("kept", {"role": "aux1", "channel": "lockin1:aux1", "value": 0.5, "unit": "V"}),)
+        experiments_screen,
+        (
+            Problem(
+                "kept",
+                {"role": "aux1", "channel": "lockin1:aux1", "value": 0.5, "unit": "V"},
+            ),
+        ),
     )
     until(lambda: page.run.blocker.get("code") == "kept", what="the blocker")
     screen.shown.settle()
@@ -153,7 +159,20 @@ def test_a_start_the_core_refuses_for_a_kept_channel_says_so(
     control = screen.seams.controls[-1]
 
     def refuse(request: Any) -> str:
-        raise RunRefused("kept", (Problem("kept", {"role": "aux1", "channel": "lockin1:aux1", "value": 0.5, "unit": "V"}),))
+        raise RunRefused(
+            "kept",
+            (
+                Problem(
+                    "kept",
+                    {
+                        "role": "aux1",
+                        "channel": "lockin1:aux1",
+                        "value": 0.5,
+                        "unit": "V",
+                    },
+                ),
+            ),
+        )
 
     control.start = refuse
     screen.click(screen.one("startButton"))

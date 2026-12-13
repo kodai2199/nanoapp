@@ -939,7 +939,9 @@ STATES: dict[str, Callable[[], Scene]] = {
         file={"name": "gate-pulses.csv", "path": "/data/Anna/gate-pulses.csv"},
     ),
     "form-wrong": lambda: _form(vds=2.0),
-    "form-blocked": lambda: _form((Problem("no-limits", {"role": "gate"}),), bench="warning"),
+    "form-blocked": lambda: _form(
+        (Problem("no-limits", {"role": "gate"}),), bench="warning"
+    ),
     "form-away": lambda: _form(
         (Problem("output-not-zero", {"role": "gate", "value": 2.0}),), bench="away"
     ),

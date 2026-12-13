@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 from nanoapp_core.live.views import NotSafe
+from nanoapp_sdk.problem import Problem
 from nanoapp_core.runcontrol import LeftBehind
 from PySide6.QtCore import QObject
 from PySide6.QtGui import QCloseEvent
@@ -482,7 +483,7 @@ def test_the_project_going_away_ends_the_question_for_good(leave: Leave) -> None
 
 
 def stuck_zero(leave: Leave) -> None:
-    leave.live.zero_not_safe = (NotSafe("gate", "smu1:a", "lost", 2.0),)
+    leave.live.zero_not_safe = (NotSafe("gate", "smu1:a", Problem("lost"), 2.0),)
 
 
 def leave_and_cancel(leave: Leave, *, run: bool = True) -> None:

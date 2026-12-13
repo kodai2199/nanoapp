@@ -265,7 +265,17 @@ def test_the_result_line_names_a_kept_role_by_its_label(
 
 def test_a_kept_refusal_is_worded_from_its_parts(bench_screen: BenchMake) -> None:
     screen = ready(bench_screen, bench_fake.lists_view())
-    screen.live.refuse["remove_channel"] = Refused(Problem("kept", {"role": "sources[0]", "channel": "lockin1:aux1", "value": 0.5, "unit": "V"}))
+    screen.live.refuse["remove_channel"] = Refused(
+        Problem(
+            "kept",
+            {
+                "role": "sources[0]",
+                "channel": "lockin1:aux1",
+                "value": 0.5,
+                "unit": "V",
+            },
+        )
+    )
     seen: list[Any] = []
     screen.bench.refused.connect(lambda action, code, info: seen.append((code, info)))
     screen.shown.click(screen.items("removeChannel")[0])

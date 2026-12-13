@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
-from nanoapp_core.live.views import Reason
+from nanoapp_sdk.problem import Problem
 from PySide6.QtCore import Qt
 
 from tests.bridges_support import until
@@ -117,7 +117,7 @@ def test_the_bench_names_a_run_that_goes_in_its_words(experiments_screen: Make) 
     page = open_run(experiments_screen, "running")
     screen = page.screen
     live = screen.fake.live
-    live.current = replace(live.current, ready=False, waiting=(Reason("in-run"),))
+    live.current = replace(live.current, ready=False, waiting=(Problem("in-run"),))
     live.fire()
     to(screen, "bench")
     until(

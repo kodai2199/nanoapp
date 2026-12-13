@@ -31,7 +31,10 @@ def test_a_control_that_could_not_be_made_is_told_to_the_window(
     until(lambda: run_set.base.bench.active, what="the bench")
     until(lambda: run.unavailable, what="the sentence")
     assert run.unavailable == "no control"
-    assert run.blocker == {"code": "unavailable", "detail": ["no control"]}
+    assert (run.blocker["code"], run.blocker["facts"]) == (
+        "unavailable",
+        {"detail": "no control"},
+    )
     assert run.canStart is False
     refused = collect_refusals(run.refusedProblem)
     run.start()
@@ -50,7 +53,10 @@ def test_the_reason_goes_with_it_when_the_control_goes_after_the_project(
     hub = run._hub
     hub.unavailable = "no control"
     run._watch.control_moved(None, None)
-    assert run.blocker == {"code": "unavailable", "detail": ["no control"]}
+    assert (run.blocker["code"], run.blocker["facts"]) == (
+        "unavailable",
+        {"detail": "no control"},
+    )
     hub.unavailable = ""
     run._watch.control_moved(None, None)
     assert run.unavailable == ""
@@ -66,12 +72,15 @@ def test_a_queue_that_could_not_be_made_is_told_and_the_queue_refuses(
     until(lambda: rs.controls.made and rs.base.bench.active, what="the control")
     until(lambda: rs.run.unavailable, what="the sentence")
     assert rs.run.unavailable == "no queue"
-    assert rs.run.blocker == {"code": "unavailable", "detail": ["no queue"]}
+    assert (rs.run.blocker["code"], rs.run.blocker["facts"]) == (
+        "unavailable",
+        {"detail": "no queue"},
+    )
     assert rs.run.canStart is False
     refused = collect_refusals(queue_set.queue.refusedProblem)
     queue_set.queue.add()
     queue_set.queue.run()
-    assert refused[0] == ("add", "unavailable", '["no queue"]')  # JSON text
+    assert refused[0] == ("add", "unavailable", {"detail": "no queue"})
     assert refused[1][:2] == ("run", "unavailable")
 
 
@@ -91,7 +100,7 @@ def test_a_refusal_because_the_control_is_closed_reaches_the_window_as_a_code(
     )
     queue_set.rs.run.start()
     until(lambda: refused, what="the refusal")
-    assert [r[:2] for r in refused] == [("start", "closed")]
+    assert [r[:2] for r in refused] == [("start", "project-closing")]
 
 
 def test_the_queue_refuses_with_the_same_code(queue_set: QueueSet) -> None:
@@ -100,4 +109,4 @@ def test_the_queue_refuses_with_the_same_code(queue_set: QueueSet) -> None:
     queue_set.fake.refuse = {"add": RunRefused("x", (Problem("project-closing"),))}
     queue_set.queue.add()
     until(lambda: refused, what="the refusal")
-    assert [r[:2] for r in refused] == [("add", "closed")]
+    assert [r[:2] for r in refused] == [("add", "project-closing")]

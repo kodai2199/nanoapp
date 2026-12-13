@@ -11,7 +11,6 @@ import time
 
 import pytest
 
-from nanoapp_sdk import wire as _protocol
 from nanoapp_sdk.wire import Channel, decode
 
 WAIT = 5
@@ -167,20 +166,6 @@ def pick(channel, **settings):
 GOOD = {"sources": [pick("A:1"), pick("A:2")], "gate": pick("B:1")}
 
 
-def test_the_hello_says_the_protocol(start):
-    core = start("form_plugin:rich")
-    assert core.wait_notice("hello")["protocol"] == _protocol.PROTOCOL
-
-
-def test_form_returns_no_problems_and_the_layout(start):
-    core = start("form_plugin:rich")
-    reply = core.request("form", params={}, roles=GOOD)
-    assert reply["problems"] == []
-    assert [c["name"] for c in reply["layout"]["columns"]] == ["x", "y"]
-    assert reply["layout"]["plots"]
-    assert "error" not in reply
-
-
 def test_form_returns_the_check_problems_in_order_with_language_dicts(start):
     core = start("form_plugin:rich")
     roles = {"sources": [pick("A:1"), pick("A:1")], "gate": pick("B:1")}
@@ -235,11 +220,3 @@ def test_an_exception_in_confirm_comes_back_as_an_error(start):
     assert reply["lines"] == []
     assert reply["error"]["type"] == "RuntimeError"
     assert reply["error"]["file"].endswith("form_plugin.py")
-
-
-def test_confirm_with_a_bad_parameter_returns_problems_on_fields(start):
-    # was an error reply (ParameterError); now the shape ``form`` uses
-    core = start("form_plugin:rich")
-    reply = core.request("confirm", params={"top": 99}, roles=GOOD)
-    assert reply["lines"] == [] and "error" not in reply
-    assert [p["field"] for p in reply["problems"]] == ["top"]

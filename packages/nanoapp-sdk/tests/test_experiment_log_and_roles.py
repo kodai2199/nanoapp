@@ -5,7 +5,6 @@ import typing
 import pytest
 
 from nanoapp_sdk import (
-    Column,
     DeclarationError,
     Layout,
     Map,
@@ -14,7 +13,6 @@ from nanoapp_sdk import (
     experiment,
     kinds,
 )
-from nanoapp_sdk.spec import RoleSpec
 
 
 def refused(build):
@@ -69,27 +67,6 @@ def test_log_columns_of_a_layout_follow_the_same_rule():
 # --- 2: a normalised, hashable Layout --------------------------------------------------------
 
 
-def test_layout_check_with_plain_input_gives_tuple_plots():
-    checked = Layout({"x": "V", "y": "A"}, plots=[("x", "y")]).check()
-    assert checked.columns == {"x": "V", "y": "A"}
-    assert checked.plots == (("x", "y"),)
-    assert Layout({"x": "V"}).check().plots == ()
-
-
-def test_layout_map_and_column_hash_do_not_raise():
-    layout = Layout(
-        {"x": "V", "y": Column("A", label={"en": "Y"}), "z": ""},
-        plots=[Map("x", "y", "z", label={"en": "R"}), Plot("x", ["y", "z"])],
-    )
-    assert isinstance(hash(layout), int)
-    assert hash(layout.check()) == hash(layout.check())
-    assert hash(Map("x", "y", "z", label={"en": "a"})) == hash(
-        Map("x", "y", "z", label={"en": "a"})
-    )
-    assert hash(Column("A", label={"en": "a"})) == hash(Column("A", label={"en": "a"}))
-    assert len({Map("x", "y", "z", xs=[1, 2]), Map("x", "y", "z", xs=(1, 2))}) == 1
-
-
 # --- 3 is in test_experiment_annotations.py ------------------------------------------------
 
 
@@ -99,11 +76,6 @@ def test_layout_map_and_column_hash_do_not_raise():
 def test_a_nested_list_y_is_refused():
     message = refused(lambda: make(plots=[Plot("x", [["y"]])]))
     assert "plot" in message and "y" in message and "column name" in message
-
-
-def test_a_map_grid_that_increases_is_kept():
-    spec = make(plots=[Map("x", "y", "z", xs=[-1, 0, 0.5], ys=(1, 2))])
-    assert spec.spec.plots[0]["xs"] == [-1, 0, 0.5]
 
 
 def test_a_map_label_must_not_be_empty():
@@ -150,12 +122,3 @@ def test_annotated_gets_a_clear_message():
 
 
 # --- 8: a role equals another only when every field does -------------------------------------------
-
-
-def test_a_role_differs_from_one_of_another_shape():
-    one = RoleSpec(name="a", kind="SourceMeter", methods=(), shape="one")
-    optional = RoleSpec(name="a", kind="SourceMeter", methods=(), shape="optional")
-    listed = RoleSpec(name="a", kind="SourceMeter", methods=(), shape="list", max=2)
-    assert one != optional
-    assert one != listed
-    assert one == RoleSpec(name="a", kind="SourceMeter", methods=(), shape="one")

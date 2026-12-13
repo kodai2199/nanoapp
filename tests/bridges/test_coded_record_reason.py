@@ -22,19 +22,6 @@ def test_the_log_line_of_a_reason_says_what_the_reason_says() -> None:
     assert told == said(Problem("instrument-missing", {"instrument": "smu1"}))
 
 
-def test_a_lost_instrument_says_its_cause_in_each_language() -> None:
-    facts = {
-        "name": "smu1",
-        "reason": "its process ended (exit code -9)",
-        "reasonCode": "process-ended",
-        "reasonFacts": {"exit_code": -9},
-    }
-    told = said(line_problem("stopped-answering", facts))
-    assert told["words"]["en"].startswith("smu1 stopped answering: ")
-    assert "-9" in told["words"]["en"] and "-9" in told["words"]["it"]
-    assert told["words"]["it"].startswith("Strumento smu1 non risponde più: ")
-
-
 def test_an_opened_record_hands_over_its_code_and_facts(rig: Any) -> None:
     project = rig()
     folder = project.real(

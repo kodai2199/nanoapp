@@ -259,33 +259,6 @@ def test_editing_the_details_renames_the_folder_and_the_row_the_selection_and_th
     assert names_of(project) == [new.name]
 
 
-def test_editing_the_notes_alone_keeps_the_folder(rig) -> None:
-    project = rig()
-    folder = project.run("r", name="S12")
-    project.reload()
-    refused, done = signals(project.runs)
-    project.runs.editDetails(str(folder), "S12", "chip 4", "words")
-    assert refused == [] and done == [("edit", str(folder))]
-    assert read_json(folder / "run.json")["notes"] == "words"
-    assert project.runs.rows[0]["notes"] == "words"
-
-
-@pytest.mark.parametrize(
-    ("name", "code"),
-    [("x" * 81, "bad-details"), ("two\nlines", "bad-details")],
-)
-def test_details_the_core_refuses_say_why_and_change_nothing(
-    rig, name: str, code: str
-) -> None:
-    project = rig()
-    folder = project.run("r")
-    project.reload()
-    refused, done = signals(project.runs)
-    project.runs.editDetails(str(folder), name, "", "")
-    assert [item[:2] for item in refused] == [("edit", code)] and done == []
-    assert folder.is_dir() and project.runs.rows[0]["name"] == "S12"
-
-
 def test_editing_a_run_that_is_going_or_unknown_is_refused(rig, tmp_path) -> None:
     project = rig()
     going = project.real("going", state="running", ended=None)

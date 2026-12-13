@@ -151,8 +151,13 @@ none = "{name}: terminato durante “{method}” (codice di uscita {exit_code})"
 some = "{name}: terminato durante “{method}” (codice di uscita {exit_code}). Le sue ultime righe: {tail:lines}"
 
 [driver-said]
-en = "{detail}"
-it = "{detail}"
+by = "role"
+[driver-said.en]
+none = "{detail}"
+some = "{role} ({where}): {detail}"
+[driver-said.it]
+none = "{detail}"
+some = "{role} ({where}): {detail}"
 
 [duplicate]
 en = "{name} is already provided by {other}; this folder is ignored"

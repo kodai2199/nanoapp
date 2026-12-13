@@ -1154,7 +1154,9 @@ class Runner:
                         {
                             "instrument": name,
                             "state": status.state.value,
-                            "reason": status.reason.to_json() if status.reason else None,
+                            "reason": status.reason.to_json()
+                            if status.reason
+                            else None,
                         },
                     )
                 )
@@ -1705,7 +1707,7 @@ class Runner:
         self._core_line(
             run,
             "error",
-            str(data["error"]),
+            reason_text(data["error"]),
             source="core" if core else "experiment",
             where=where,
             **_error_key(data["error"]),
@@ -1772,7 +1774,9 @@ class Runner:
                 "source": bench_changed(
                     writer.record,
                     safe=safe,
-                    not_safe=list(not_safe),
+                    not_safe=[
+                        reason_text(item) for item in not_safe
+                    ],  # the record holds text
                     roles=_with_kept(
                         writer.record["source"]["bench"]["roles"], run.kept_channels
                     ),

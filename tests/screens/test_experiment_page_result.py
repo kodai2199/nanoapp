@@ -389,14 +389,18 @@ def test_open_in_runs_goes_to_the_section_and_opens_that_run(
 ) -> None:
     page = open_run(experiments_screen, "done")
     screen = page.screen
-    asked: list[tuple[str, str]] = []
+    asked: list[tuple[str, str, object]] = []
     screen.shown.bridges.runs.refusedProblem.connect(
-        lambda action, problem: asked.append((action, problem["code"]))
+        lambda action, problem: asked.append(
+            (action, problem["code"], problem["facts"].get("name"))
+        )
     )
     screen.click(page.visible("side.openInRunsButton"))
     until(lambda: screen.section() == "runs", what="the Runs section")
-    # the fake's folder is not on disk: the Runs bridge says so
-    until(lambda: ("open", "not-found") in asked, what="Runs.open")
+    # the fake's folder is not on disk: the Runs bridge says so, naming the folder it was asked for
+    until(
+        lambda: ("open", "not-found", run_fake.FOLDER.name) in asked, what="Runs.open"
+    )
 
 
 def test_a_refused_action_is_said_in_words(experiments_screen: Make) -> None:

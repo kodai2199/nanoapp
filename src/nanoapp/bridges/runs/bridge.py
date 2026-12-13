@@ -378,7 +378,10 @@ class Runs(Bridge):
         """Read the run in `folder` (table and log) and show it as `opened`."""
         path = self._run_folder(folder)
         if path is None:
-            self._tell("open", Problem("not-found", {"what": "thing"}))
+            self._tell(
+                "open",
+                Problem("not-found", {"what": "folder", "name": Path(folder).name}),
+            )
             return
         self._start_open(path)
 
@@ -395,7 +398,10 @@ class Runs(Bridge):
             or path.parent.name.startswith(".")
             or not is_run(path)
         ):
-            self._tell("open", Problem("not-found", {"what": "thing"}))
+            self._tell(
+                "open",
+                Problem("not-found", {"what": "folder", "name": Path(folder).name}),
+            )
             return
         self._start_open(path)
 

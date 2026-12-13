@@ -119,14 +119,6 @@ def _load(folders: list[Path], context: AppContext) -> _Loaded:
     return _Loaded(comparison, labels, folders)
 
 
-def _write_png(comparison: core_compare.Comparison, folder: Path) -> list[str]:
-    return [str(path) for path in core_compare.write_png(comparison, folder)]
-
-
-def _write_csv(comparison: core_compare.Comparison, folder: Path) -> list[str]:
-    return [str(core_compare.write_csv(comparison, folder))]
-
-
 def _problem_of(error: BaseException) -> Problem:
     """What a read that failed says in the catalog: the core's own problem (a run still
     recording), a format this version does not read, a run that is gone, or a record that
@@ -397,7 +389,7 @@ class Compare(Bridge):
             return Path(folder)
         return self._folders[0] / EXPORTS if self._folders else None
 
-    def _export(self, name: str, folder: str, work: Callable[..., list[str]]) -> None:
+    def _export(self, name: str, folder: str, work: Callable[..., list[Path]]) -> None:
         comparison, target = self._comparison, self._target(folder)
         if comparison is None or target is None:
             refuse("nothing-compared")
@@ -410,17 +402,17 @@ class Compare(Bridge):
             if not self._shut:
                 self.done.emit(name, shown)
 
-        self.launch(name, lambda: work(comparison, target), done)
+        self.launch(name, lambda: [str(p) for p in work(comparison, target)], done)
 
     @action("exportPng", str)
     def exportPng(self, folder: str) -> None:
         """Write one PNG per shared plot into `folder` (``""``: the first run's ``exports``)."""
-        self._export("exportPng", folder, _write_png)
+        self._export("exportPng", folder, core_compare.write_png)
 
     @action("exportCsv", str)
     def exportCsv(self, folder: str) -> None:
         """Write ``compare.csv``, the plot's points of every run, into `folder` (as ``exportPng``)."""
-        self._export("exportCsv", folder, _write_csv)
+        self._export("exportCsv", folder, core_compare.write_csv)
 
     @action("show", str)
     def show(self, folder: str) -> None:

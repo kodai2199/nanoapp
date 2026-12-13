@@ -16,7 +16,7 @@ from pathlib import Path
 from nanoapp_core import palette
 from nanoapp_core.analyses import same_unit, scale
 from nanoapp_core.errors import Refused
-from nanoapp_core.export import _numbers, _write_csv, free_path
+from nanoapp_core.export import _numbers, write_table, free_path
 from nanoapp_core.names import folder_name, natural_key, plain_text
 from nanoapp_core.numbers import number_text
 from nanoapp_core import plotmodel
@@ -408,11 +408,9 @@ def write_png(comparison: Comparison, out_folder: Path) -> list[Path]:
     return written
 
 
-def write_csv(comparison: Comparison, out_folder: Path) -> Path:
+def write_csv(comparison: Comparison, out_folder: Path) -> list[Path]:
     """``compare.csv`` in long format: run, plot, x, y, direction, cycle. Direction and
     cycle are empty for a plot without directions. Returns the file written."""
-    out = Path(out_folder)
-    out.mkdir(parents=True, exist_ok=True)
     rows = []
     for plot in comparison.plots:
         for s in plot.series:
@@ -428,6 +426,5 @@ def write_csv(comparison: Comparison, out_folder: Path) -> Path:
                             seg.cycle if plot.directions else "",
                         ]
                     )
-    path = free_path(out, "compare.csv")
-    _write_csv(path, ["run", "plot", "x", "y", "direction", "cycle"], rows)
-    return path
+    names = ["run", "plot", "x", "y", "direction", "cycle"]
+    return [write_table(out_folder, "compare.csv", "csv", names, rows)]

@@ -8,7 +8,6 @@ from pathlib import Path
 import matplotlib.image
 import pytest
 
-from nanoapp_core import compare as compare_module
 from nanoapp_core import export as export_module
 from nanoapp_core import palette
 from nanoapp_core.compare import compare, legend, shared_plots, write_csv, write_png
@@ -248,7 +247,7 @@ def test_csv_columns_and_rows(tmp_path: Path) -> None:
         make(tmp_path / "a", name="A", vg=BACK, plots=plots),
         make(tmp_path / "b", name="B", vg=BACK, plots=plots, vds=0.2),
     ]
-    path = write_csv(compare(runs), tmp_path / "out")
+    (path,) = write_csv(compare(runs), tmp_path / "out")
     with open(path, encoding="utf-8-sig", newline="") as f:
         rows = list(csv.reader(f))
     assert rows[0] == ["run", "plot", "x", "y", "direction", "cycle"]
@@ -280,12 +279,6 @@ def test_run_png_directions_dashed_and_per_axis_prefixes(
     assert first.get_xlabel() == "vg [V]"
     assert max(first.get_lines()[0].get_ydata()) < 1000
     assert max(second.get_lines()[0].get_ydata()) < 1000
-
-
-def test_module_exposes_the_api() -> None:
-    assert {"shared_plots", "legend", "compare", "write_png", "write_csv"} <= set(
-        dir(compare_module)
-    )
 
 
 def test_compare_by_plot_keeps_each_family_apart(tmp_path: Path) -> None:

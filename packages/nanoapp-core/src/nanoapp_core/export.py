@@ -29,7 +29,7 @@ from nanoapp_core.plotmodel import (
 )
 from nanoapp_core.record import EXPORTS_DIR, read_record
 from nanoapp_core.store import Store
-from nanoapp_core.table import StoredRun, append_log, open_run
+from nanoapp_core.table import StoredRun, append_log, numbers, open_run
 
 log = logging.getLogger("nanoapp.core.export")
 
@@ -91,16 +91,44 @@ def _cell(value: object) -> str:
     return str(value)
 
 
-def _write_csv(
-    path: Path, header: Sequence[str], rows: Sequence[Sequence[object]]
-) -> None:
-    with (
-        Store(path, None).writing() as part,
-        open(part, "w", encoding=_ENCODING, newline="") as f,
-    ):
-        writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(header)
-        writer.writerows([_cell(value) for value in row] for row in rows)
+def write_table(
+    folder: Path,
+    filename: str,
+    kind: str,
+    names: Sequence[str],
+    rows: Sequence[Sequence[object]],
+) -> Path:
+    """One table written as ``csv`` or ``feather`` in ``folder``, under a name made free
+    (see ``free_path``); return the path written. Every export of rows goes through here:
+    the run's points, the list of runs and the comparison."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = free_path(folder, filename)
+    if kind == "csv":
+        with (
+            Store(path, None).writing() as part,
+            open(part, "w", encoding=_ENCODING, newline="") as f,
+        ):
+            writer = csv.writer(f, lineterminator="\n")
+            writer.writerow(names)
+            writer.writerows([_cell(value) for value in row] for row in rows)
+    else:
+        columns = [_column([row[i] for row in rows]) for i in range(len(names))]
+        with Store(path, None).writing() as part:
+            feather.write_feather(
+                pa.Table.from_arrays(columns, names=list(names)), part
+            )
+    return path
+
+
+def _column(values: list[object]) -> pa.Array:
+    """Values as an Arrow array, or as text when Arrow cannot hold them together."""
+    try:
+        return pa.array(values)
+    except pa.ArrowInvalid, pa.ArrowTypeError:
+        return pa.array(
+            [None if v is None else str(v) for v in values], type=pa.string()
+        )
 
 
 class _Csv:
@@ -115,9 +143,7 @@ class _Csv:
             for name in table.schema.names
         ]
         columns = [column.to_pylist() for column in table.columns]
-        path = free_path(out, "points.csv")
-        _write_csv(path, header, list(zip(*columns)) if columns else [])
-        return [path]
+        return [write_table(out, "points.csv", "csv", header, list(zip(*columns)))]
 
 
 class _Feather:
@@ -133,12 +159,10 @@ class _Feather:
 
 def _numbers(table: pa.Table, name: str) -> list[float] | None:
     """A column as floats (null as NaN), or None when it is missing or not numeric."""
-    if name not in table.schema.names:
+    try:
+        return [math.nan if v is None else v for v in numbers(table, name)]
+    except ValueError:
         return None
-    column = table.column(name)
-    if not (pa.types.is_floating(column.type) or pa.types.is_integer(column.type)):
-        return None
-    return [math.nan if v is None else float(v) for v in column.to_pylist()]
 
 
 def _title(record: Mapping) -> str:
@@ -233,6 +257,15 @@ def _family_label(
     return family_label(name, value, units.get(by, ""))
 
 
+def _no_numbers(y: str, x: str, column: str) -> None:
+    log.warning(
+        "Plot %s against %s has no numbers to draw: column '%s' is text or missing.",
+        y,
+        x,
+        column,
+    )
+
+
 def _draw_lines(
     axes,
     table: pa.Table,
@@ -246,12 +279,7 @@ def _draw_lines(
     """
     xs = _numbers(table, spec.x)
     if xs is None:
-        log.warning(
-            "Plot %s against %s has no numbers to draw: column '%s' is text or missing.",
-            spec.ys[0],
-            spec.x,
-            spec.x,
-        )
+        _no_numbers(spec.ys[0], spec.x, spec.x)
         xs = []
     curves: list[tuple[str, list[float], list[float], str | None]] = []
     # label, x, y, colour (the screen's palette, in order)
@@ -263,12 +291,7 @@ def _draw_lines(
         )
         if ys is None or by_values is None:
             bad = y if ys is None else spec.by
-            log.warning(
-                "Plot %s against %s has no numbers to draw: column '%s' is text or missing.",
-                y,
-                spec.x,
-                bad,
-            )
+            _no_numbers(y, spec.x, bad)
         elif xs:
             try:
                 found, others = families(by_values)
@@ -309,12 +332,7 @@ def _draw_lines(
         for y in spec.ys:
             ys = _numbers(table, y)
             if ys is None:
-                log.warning(
-                    "Plot %s against %s has no numbers to draw: column '%s' is text or missing.",
-                    y,
-                    spec.x,
-                    y,
-                )
+                _no_numbers(y, spec.x, y)
             elif xs:
                 curves.append(
                     (
@@ -434,9 +452,6 @@ class _Png:
         names the column's label. A map keeps the colour scale the plot declares: a scale
         picked on the screen is a view state, and is not saved with the run.
         """
-        from matplotlib.backends.backend_agg import FigureCanvasAgg
-        from matplotlib.figure import Figure
-
         table = run.table()
         units = run.units
         labels = {
@@ -458,9 +473,7 @@ class _Png:
         shared_z = {z for z in z_names if z_names.count(z) > 1}
         written = []
         for spec in specs:
-            figure = Figure(figsize=_FIGURE_SIZE, layout="tight")
-            FigureCanvasAgg(figure)
-            axes = figure.subplots()
+            figure, axes = _new_axes()
             name = _png_name(spec, shared_z)
             try:  # one plot that cannot be drawn must not lose the others
                 if isinstance(spec, MapSpec):
@@ -473,8 +486,7 @@ class _Png:
                     shown = title
                 axes.set_title(shown)
                 path = free_path(out, name + ".png")
-                with Store(path, None).writing() as part:
-                    figure.savefig(part, dpi=_DPI, format="png")
+                _save_figure(figure, path)
             except Exception as error:
                 log.warning("Plot %s skipped: it cannot be drawn (%s).", name, error)
                 continue
@@ -485,6 +497,9 @@ class _Png:
 EXPORTERS: dict[str, Exporter] = {
     exporter.name: exporter for exporter in (_Csv(), _Feather(), _Png())
 }
+
+EXPORT_KINDS = tuple(EXPORTERS)
+LIST_KINDS = ("csv", "feather")  # what a list of runs can be written as
 
 
 def export(run: StoredRun, kinds: Sequence[str], out: Path | None = None) -> list[Path]:
@@ -527,16 +542,6 @@ def after_run(folder: Path, kinds: Sequence[str]) -> tuple[list[Path], list[str]
     return written, problems
 
 
-def _column(values: list[object]) -> pa.Array:
-    """Values as an Arrow array, or as text when Arrow cannot hold them together."""
-    try:
-        return pa.array(values)
-    except pa.ArrowInvalid, pa.ArrowTypeError:
-        return pa.array(
-            [None if v is None else str(v) for v in values], type=pa.string()
-        )
-
-
 def export_run_list(
     rows: Sequence[Mapping[str, object]], path: Path, kind: str
 ) -> Path:
@@ -546,19 +551,14 @@ def export_run_list(
     a key a row lacks is empty (null in Feather). ``path`` is made free, never overwritten.
     Any other ``kind`` raises ValueError.
     """
-    if kind not in ("csv", "feather"):
+    if kind not in LIST_KINDS:
         raise ValueError(f"Unknown list format '{kind}'; use csv or feather.")
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path = free_path(path.parent, path.name)
     keys = list(dict.fromkeys(key for row in rows for key in row))
-    columns = [[row.get(key) for row in rows] for key in keys]
-    if kind == "csv":
-        _write_csv(path, keys, list(zip(*columns)) if rows else [])
-    else:
-        table = pa.Table.from_arrays(
-            [_column(values) for values in columns], names=keys
-        )
-        with Store(path, None).writing() as part:
-            feather.write_feather(table, part)
-    return path
+    return write_table(
+        path.parent,
+        path.name,
+        kind,
+        keys,
+        [[row.get(key) for key in keys] for row in rows],
+    )

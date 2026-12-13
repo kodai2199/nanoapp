@@ -518,15 +518,6 @@ class ShownApp(ShownWindow):
             found, key=lambda row: row.mapToScene(row.boundingRect().topLeft()).y()
         )
 
-    def row_titles(self, list_name: str) -> list[str]:
-        """The titles of the rows a list shows, top to bottom."""
-        return [row.property("title") for row in self.rows(list_name)]
-
-    def current_row(self, list_name: str) -> str:
-        titles = self.row_titles(list_name)
-        index = self.find(list_name).property("currentIndex")
-        return titles[index] if 0 <= index < len(titles) else ""
-
 
 @pytest.fixture
 def start_app(qapp: Any, tmp_path: Path) -> Iterator[Callable[..., ShownApp]]:

@@ -4,7 +4,6 @@ import os
 import shutil
 import sys
 from datetime import datetime
-from pathlib import Path
 
 import pytest
 
@@ -24,8 +23,6 @@ from core_support.crashes import (
 )
 from core_support.runner import SLOW, WAIT, bench_data, exp, steps_within
 from core_support.saving import USER, saved, target
-
-HERE = Path(__file__).resolve().parent
 
 
 linux_only = pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")

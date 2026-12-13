@@ -27,7 +27,6 @@ from core_support.runcontrol_rig import Bundle, FakeAwake, long_run, tagged
 from core_support.runner import exp
 
 
-QUICK = {"stop": 1.0, "step": 0.5}
 RUNS_WAIT = 3 * WAIT  # for whole runs to end, see `QueueOverControlRig.over`
 
 

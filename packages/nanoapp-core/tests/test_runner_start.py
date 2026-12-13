@@ -34,7 +34,6 @@ from nanoapp_sdk.problem import Problem
 
 
 PULSES = "pulses:pulses:pulses"
-GATE_ONLY = "keeps:keeps:uses_gate"
 LIM = {"max_voltage": 10.0, "max_step": 0.5, "step_delay": 0.0}
 _ENDED = Problem("not-running", {"name": "experiment", "exit_code": -9, "tail": []})
 _NO_ANSWER = Problem(

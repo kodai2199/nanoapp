@@ -31,7 +31,6 @@ from tests.screens.test_whole_flow import Whole
 
 pytest_plugins = ("tests.bridges_support",)
 
-CTRL = Qt.KeyboardModifier.ControlModifier
 SHIFT = Qt.KeyboardModifier.ShiftModifier
 PERSON = "Anna Rossi"
 OTHER_PERSON = "Aldo Bianchi"
@@ -100,21 +99,6 @@ class Tidy(Whole):
 
     def subtitle(self) -> str:
         return str(self.prop("runsHeader", "subtitle"))
-
-    def row_item(self, name: str) -> Any:
-        """The drawn row of run `name`, once there."""
-        found: list[Any] = []
-
-        def there() -> bool:
-            found[:] = [
-                row
-                for row in self.named_items("runRow")
-                if row.property("runName") == name
-            ]
-            return bool(found)
-
-        self.wait(there, f"the row of {name}")
-        return found[0]
 
     def menu_choose(self, entry: str) -> None:
         """The row menu by the Menu key, Down to `entry`, Enter."""

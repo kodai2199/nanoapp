@@ -67,32 +67,6 @@ class MySourceMeter(kinds.SourceMeter):
     def query(self, command): return ""
 """
 
-TRANSFER_CODE = """\
-from nanoapp_sdk import Param, experiment, kinds
-
-
-@experiment(
-    name="Transfer curve",
-    columns={"vg": "V", "vds": "V", "ids": "A"},
-    plots=[("vg", "ids")],
-)
-def transfer_curve(
-    run,
-    gate: kinds.SourceMeter,
-    drain: kinds.SourceMeter,
-    vds: float = Param(0.1, unit="V", min=-1, max=1),
-    vg_start: float = Param(-20, unit="V"),
-    vg_stop: float = Param(20, unit="V"),
-    step: float = Param(0.5, unit="V", min=0.001),
-    settle: float = Param(0.02, unit="s", min=0),
-):
-    for vg in run.sweep(vg_start, vg_stop, step):
-        gate.set_voltage(vg)
-        drain.set_voltage(vds)
-        run.sleep(settle)
-        run.emit(vg=vg, vds=vds, ids=drain.measure_current())
-"""
-
 
 def plugin(tmp_path, entries=("plugin:count",), code=CODE):
     listed = "[" + ", ".join(f'"{entry}"' for entry in entries) + "]"

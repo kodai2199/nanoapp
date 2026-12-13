@@ -15,7 +15,6 @@ from nanoapp_core.runstate import RunState, StopRequested, WorkerUp
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
-from nanoapp_sdk.problem import Problem
 
 from core_support import filemeter
 from core_support.crashes import ZERO
@@ -30,10 +29,6 @@ from core_support.early_stop import (
     two,
     wait_for_voltage,
     watch,
-)
-
-NO_ANSWER = Problem(
-    "call-timeout", {"name": "experiment", "method": "start", "seconds": 30}
 )
 
 

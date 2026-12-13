@@ -25,8 +25,6 @@ pytest_plugins = (
     "tests.harness.experiments",
 )
 
-NOTES = "details.notesField.field"
-
 
 def verdict(page: PageScreen) -> str:
     return str(page.visible("plotCard.runResult.verdictLabel").property("text"))

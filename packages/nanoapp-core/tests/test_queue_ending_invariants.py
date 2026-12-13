@@ -9,7 +9,6 @@ control and real workers where a rule needs them. Events and seams, never fixed 
 from __future__ import annotations
 
 import threading
-from pathlib import Path
 
 import pytest
 
@@ -26,8 +25,6 @@ from core_support.queue_rig import FakeControl, sweep
 from core_support import live as support
 from core_support.runcontrol_rig import endless, tagged
 from core_support.runner import exp
-
-HERE = Path(__file__).resolve().parent
 
 
 NOAWAKE = lambda *a, **k: (None, None)  # noqa: E731

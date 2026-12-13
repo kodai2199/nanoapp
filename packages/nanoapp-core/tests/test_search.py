@@ -21,7 +21,6 @@ HERE = Path(__file__).resolve().parent
 PLUGINS = HERE / "search_plugins"
 WAIT = 10.0
 ENV = {"offline": True, "python": sys.executable}
-SLEEPY = 1.5  # how long a search waits for a driver in the tests that need a timeout
 
 
 def alive(pid):

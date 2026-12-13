@@ -172,11 +172,6 @@ class BenchScreen(Screen):
         hold a kept value."""
         return self._reading_lines(self.rows(), "readingLabel", kept)
 
-    def member_readings(self, kept: bool) -> list[Handle]:
-        """The same for each list member's reading."""
-        members = [h for h in self._holders() if h.part("memberReading").exists()]
-        return self._reading_lines(members, "memberReading", kept)
-
     @staticmethod
     def _reading_lines(holders: list[Handle], part: str, kept: bool) -> list[Handle]:
         """The shown `part` of each holder that does (`kept`) or does not hold a kept

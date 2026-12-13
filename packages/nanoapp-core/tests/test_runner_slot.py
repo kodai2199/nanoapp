@@ -21,9 +21,6 @@ from nanoapp_core.runner import Runner, RunSettings, _RunEffects
 from core_support.stress import EXPERIMENT, FakeInstruments, FakeWorkerProcess, Script
 
 
-HERE = Path(__file__).resolve().parent
-
-
 PARAMS = {"stop": 1, "step": 0.5}
 
 

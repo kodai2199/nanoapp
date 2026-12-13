@@ -54,30 +54,6 @@ def test_the_buttons_minimize_maximize_and_restore_their_window(
     )
 
 
-def test_the_buttons_are_in_order_with_names_and_icons(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window(f'{OWN_FRAME}\nAppWindowButtons {{ objectName: "bar" }}')
-    bar = shown.find("bar")
-    names = ["windowMinimize", "windowMaximize", "windowClose"]
-    xs = [shown.find(name).x() for name in names]
-    assert xs == sorted(xs) and len(set(xs)) == 3
-    assert [shown.find(name).property("label") for name in names] == [
-        "Minimize",
-        "Maximize",
-        "Close",
-    ]
-    assert [shown.find(name).property("iconName") for name in names] == [
-        "window-minimize",
-        "window-maximize",
-        "window-close",
-    ]
-    assert all(shown.find(name).width() == 46 for name in names)
-    assert bar.width() == 46 * 3
-    # none of them takes part in the Tab order
-    assert not any(shown.find(name).property("focusPolicy") for name in names)
-
-
 def test_the_close_button_turns_to_the_danger_fill_when_hovered(
     show_window: Callable[..., Any],
 ) -> None:

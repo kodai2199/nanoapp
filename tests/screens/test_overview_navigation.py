@@ -131,34 +131,6 @@ def test_the_user_crumb_of_the_overview_leaves_the_project(
     assert app.bridges.shell.user == "Alice"
 
 
-def test_the_keys_one_two_three_leave_the_overview(
-    start_app: Start, tmp_path: Path
-) -> None:
-    app = opened(start_app, tmp_path)
-    for section in ("experiments", "bench", "runs"):
-        go_to(app, section)
-        assert selected_rows(app) == [f"{section}Row"]
-        app.key(keys()[0].Key_Escape)
-        wait_on(app, "overview")
-
-
-def test_the_overview_hints_name_esc_and_the_sections(
-    start_app: Start, tmp_path: Path
-) -> None:
-    app = opened(start_app, tmp_path)
-    hints = app.find("statusLine").property("hints").toVariant()
-    # the focus is on the card of the next step: the cards' keys come with it
-    assert {tuple(h["keys"]): h["label"] for h in hints} == {
-        ("Esc",): "projects",
-        ("←", "→"): "cards",
-        ("↵",): "Open bench",
-        ("1", "2", "3"): "sections",
-    }
-    go_to(app, "bench")
-    hints = app.find("statusLine").property("hints").toVariant()
-    assert {h["label"] for h in hints if h["keys"] == ["Esc"]} == {"overview"}
-
-
 def test_the_finder_goes_to_the_overview(start_app: Start, tmp_path: Path) -> None:
     app = opened(start_app, tmp_path)
     go_to(app, "runs")

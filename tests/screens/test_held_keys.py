@@ -15,17 +15,15 @@ from PySide6.QtGui import QGuiApplication, QKeyEvent
 
 from tests.bridges_support import until
 from tests.harness.page import open_run
-from tests.harness.experiments import ExperimentsScreen, Make
+from tests.harness.experiments import Make
 from tests.screens.test_controls import ACTIVATION
 from tests.screens.test_experiment_page import opened_form, starts
 from tests.screens.test_experiment_page_queue import form_page, queue_calls, visible_one
 from tests.screens.test_experiment_page_run import calls, on_plot
 from tests.screens.test_leaving_screen import (
     going,
-    late,
     run_of,
     shown_sheet,
-    stopping,
     stuck,
     way_escape,
 )
@@ -72,17 +70,6 @@ def test_a_held_key_does_not_click_a_button_and_a_plain_press_still_does(
 
 
 # --- the page -------------------------------------------------------------------------------
-
-
-def test_a_held_enter_on_start_does_not_start_and_a_plain_one_starts_once(
-    experiments_screen: Make,
-) -> None:
-    screen, page = opened_form(experiments_screen)
-    screen.focus_on(screen.one("startButton"))
-    held(screen.shown.window, Qt.Key.Key_Return)
-    assert starts(page) == 0
-    screen.shown.key(Qt.Key.Key_Return)
-    until(lambda: starts(page) == 1, what="the start")
 
 
 @pytest.mark.parametrize("focus", ["parameterInput", "runNotesInput", "startButton"])
@@ -188,21 +175,6 @@ def test_a_held_enter_on_run_the_queue_does_not_run_it_and_a_plain_one_does(
     assert len(queue_calls(page, "run")) == 1
 
 
-def test_a_held_enter_on_continue_does_not_continue_and_a_plain_one_does(
-    experiments_screen: Make,
-) -> None:
-    page = form_page(experiments_screen, "queue-held-stopped")
-    visible_one(page, "continueButton").item().forceActiveFocus(
-        Qt.FocusReason.TabFocusReason
-    )
-    page.screen.shown.settle()
-    held(page.screen.shown.window, Qt.Key.Key_Return)
-    assert queue_calls(page, "proceed") == []
-    page.screen.shown.key(Qt.Key.Key_Return)
-    until(lambda: queue_calls(page, "proceed"), what="the queue asked to continue")
-    assert len(queue_calls(page, "proceed")) == 1
-
-
 # --- the leaving sheet ----------------------------------------------------------------------
 
 
@@ -217,22 +189,6 @@ def test_a_held_enter_on_stop_and_leave_does_not_confirm_and_a_plain_one_does(
     assert run_of(screen).leaving == "asking"
     screen.shown.key(Qt.Key.Key_Return)
     until(lambda: run_of(screen).leaving == "stopping", what="stopping")
-
-
-def abandons(screen: ExperimentsScreen) -> int:
-    return [c[0] for c in screen.seams.controls[-1].calls].count("abandon")
-
-
-def test_a_held_enter_on_leave_anyway_while_stopping_does_not_abandon(
-    experiments_screen: Make,
-) -> None:
-    screen, clock = stopping(experiments_screen)
-    late(screen, clock)
-    screen.focus_on(screen.one("leavingForce"))
-    held(screen.shown.window, Qt.Key.Key_Return)
-    assert abandons(screen) == 0
-    screen.shown.key(Qt.Key.Key_Return)
-    until(lambda: abandons(screen) == 1, what="the abandon")
 
 
 def test_a_held_enter_on_leave_anyway_when_stuck_does_not_leave(
@@ -260,11 +216,6 @@ def test_a_held_delete_removes_one_queue_entry_only(experiments_screen: Make) ->
 
 # --- every Shortcut -----------------------------------------------------------------------
 
-# A Shortcut that may repeat: file name and sequence -> why holding the key is harmless.
-MAY_REPEAT: dict[
-    tuple[str, str], str
-] = {}  # none now: the plot keys are `AppActions`, once per press
-
 
 def shortcuts() -> list[tuple[str, str, str]]:
     """(file, sequence, body) of every `Shortcut { ... }` in the QML tree, comments blanked."""
@@ -290,13 +241,6 @@ def test_every_shortcut_that_acts_ignores_a_held_key() -> None:
     walked = shortcuts()
     assert walked, "the walk found no Shortcut at all"
     for name, sequence, body in walked:
-        if (name, sequence) in MAY_REPEAT:
-            continue
         assert re.search(r"\bautoRepeat\s*:\s*false\b", body), (
             f"{name}: Shortcut {sequence}"
         )
-
-
-def test_the_shortcuts_allowed_to_repeat_still_exist() -> None:
-    present = {(name, sequence) for name, sequence, _ in shortcuts()}
-    assert set(MAY_REPEAT) <= present

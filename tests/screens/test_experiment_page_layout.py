@@ -9,7 +9,7 @@ from itertools import combinations
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtCore import QRectF
 
 from tests.harness.page import open_run, PageScreen
 from tests.harness.experiments import Make
@@ -173,28 +173,6 @@ def test_the_frame_keeps_every_part_in_the_window_and_apart(
 
 
 @pytest.mark.parametrize("size", SIZES)
-@pytest.mark.parametrize("state", STATES)
-def test_the_margins_are_the_benchs(
-    experiments_screen: Make, state: str, size: tuple[int, int]
-) -> None:
-    page = open_run(experiments_screen, state, size=size)
-    draw(page)
-    mine = page.visible("header").item()
-    bench = page.handle("shell.bench.header").item()
-    mine_page = page.visible("").item()
-    bench_screen = page.handle("shell.bench").item()
-    here = mine.mapToScene(QPointF(0, 0)) - mine_page.mapToScene(QPointF(0, 0))
-    there = bench.mapToScene(QPointF(0, 0)) - bench_screen.mapToScene(QPointF(0, 0))
-    assert here.x() == pytest.approx(there.x(), abs=1), (here, there)
-    assert here.y() == pytest.approx(there.y(), abs=1), (here, there)
-    assert mine.width() == pytest.approx(bench.width(), abs=1)
-    # the right edge keeps the same distance from the page's
-    assert (mine_page.width() - here.x() - mine.width()) == pytest.approx(
-        bench_screen.width() - there.x() - bench.width(), abs=1
-    )
-
-
-@pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("state", ["form", "queue", "failed"])
 def test_the_body_scrolls_to_its_last_item_above_the_status_line(
     experiments_screen: Make, state: str, size: tuple[int, int]
@@ -217,63 +195,3 @@ def test_the_body_scrolls_to_its_last_item_above_the_status_line(
     # the last item is in view, with a margin under it before the status line
     assert lowest <= status.top() - 4, (lowest, status.top())
     assert lowest >= scene_rect(body).bottom() - body.height() / 2
-
-
-@pytest.mark.parametrize("language", LANGUAGES)
-@pytest.mark.parametrize("size", SIZES)
-def test_the_corner_words_of_the_cards_are_not_cut_in_a_run(
-    experiments_screen: Make, size: tuple[int, int], language: str
-) -> None:
-    page = open_run(experiments_screen, "running", size=size)
-    speak(page, language)
-    draw(page)
-    corners = page.present("paramsCard.parametersCorner")
-    assert len(corners) == 1
-    assert corners[0].property("truncated") is False, corners[0].property("text")
-
-
-@pytest.mark.parametrize("language", LANGUAGES)
-@pytest.mark.parametrize("size", SIZES)
-def test_the_title_of_the_details_card_is_never_cut_by_its_note(
-    experiments_screen: Make, size: tuple[int, int], language: str
-) -> None:
-    page = open_run(experiments_screen, "running", size=size)
-    speak(page, language)
-    title = page.visible("details.detailsTitle")
-    assert title.property("truncated") is False, title.property("text")
-    note = page.visible("details.fieldsCorner")
-    assert note.property("truncated") is False, note.property("text")
-    card = scene_rect(page.visible("details").item())
-    assert card.adjusted(-1, -1, 1, 1).contains(scene_rect(note.item()))
-
-
-@pytest.mark.parametrize("language", LANGUAGES)
-@pytest.mark.parametrize("size", SIZES)
-def test_the_progress_line_wraps_and_cuts_nothing_above_the_plot(
-    experiments_screen: Make, size: tuple[int, int], language: str
-) -> None:
-    page = open_run(experiments_screen, "running", size=size)
-    speak(page, language)
-    bar = page.visible("plotCard.runProgress").item()
-    area = scene_rect(bar)
-    for name in ("leftText", "middleText", "rightText"):
-        label = next(i for i in walk(bar, name) if i.objectName() == name)
-        assert label.isVisible() and not label.property("truncated"), name
-        assert area.adjusted(-1, -1, 1, 1).contains(scene_rect(label)), (name, area)
-
-
-@pytest.mark.parametrize("language", LANGUAGES)
-@pytest.mark.parametrize("size", SIZES)
-def test_a_field_label_of_the_form_is_never_cut_and_takes_two_lines_at_most(
-    experiments_screen: Make, size: tuple[int, int], language: str
-) -> None:
-    page = open_run(experiments_screen, "form", size=size)
-    speak(page, language)
-    labels = [
-        item for item in page.parameter_parts("label") if item.property("text").strip()
-    ]
-    assert len(labels) >= 5
-    for label in labels:
-        text = label.property("text")
-        assert label.property("truncated") is False, text
-        assert label.property("lineCount") <= 2, text

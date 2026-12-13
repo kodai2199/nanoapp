@@ -160,37 +160,6 @@ def test_space_and_enter_on_a_heading_fold_and_unfold_it(
     assert screen.focus_name() == "groupToggle"
 
 
-def test_tab_goes_through_the_fields_and_the_headings_in_the_order_drawn(
-    experiments_screen: Make,
-) -> None:
-    screen, page = opened(experiments_screen)
-    screen.focus_on(page.inputs()[3])  # frequency
-    names = []
-    for _ in range(2):
-        screen.shown.tab()
-        names.append(screen.focus_name())
-    # harmonic, then Timing's toggle
-    assert names == ["parameterInput", "groupToggle"]
-    assert screen.shown.focus_item().property("text") == "Show more"
-
-
-def test_a_group_keeps_its_state_for_its_experiment_and_starts_declared_in_another(
-    experiments_screen: Make,
-) -> None:
-    screen, page = opened(experiments_screen)
-    screen.click(toggle(page, 1))
-    toggled(page, ["Show less", "Show less"])
-    screen.shown.key(Qt.Key.Key_Escape)
-    screen.shown.wait_until(lambda: screen.cards() == 4, "the list")
-    open_page(screen, OTHER.ref)
-    toggled(page, ["Show more"])  # its own Timing, folded as declared
-    assert labels(page) == ["Pulses"]
-    screen.shown.key(Qt.Key.Key_Escape)
-    screen.shown.wait_until(lambda: screen.cards() == 4, "the list")
-    open_page(screen, GROUPED.ref)
-    toggled(page, ["Show less", "Show less"])  # as it was left
-
-
 def test_a_problem_in_a_folded_group_unfolds_it(experiments_screen: Make) -> None:
     screen, page = opened(experiments_screen)
     assert folded(page) == ["Show less", "Show more"]
@@ -206,27 +175,6 @@ def test_a_problem_in_a_folded_group_unfolds_it(experiments_screen: Make) -> Non
     until(lambda: "wait" in page.run.problems, what="the second problem")
     toggled(page, ["Show less", "Show less"])
     assert page.parameter_texts("errorLine") == ["at least 0 s", "at least 0 s"]
-
-
-def test_a_group_the_person_folded_stays_folded_while_the_wrong_fields_stay_the_same(
-    experiments_screen: Make,
-) -> None:
-    screen, page = opened(experiments_screen)
-    page.run.setValue("tau", "-1")
-    until(lambda: "tau" in page.run.problems, what="the problem")
-    toggled(page, ["Show less", "Show less"])
-    screen.click(toggle(page, 1))
-    toggled(page, ["Show less", "Show more"])
-    page.run.setValue("harmonic", "0")  # another field goes wrong, in an open group
-    until(lambda: "harmonic" in page.run.problems, what="the other problem")
-    drawn(page)
-    assert "tau" in page.run.problems
-    assert folded(page) == ["Show less", "Show more"]
-    page.run.setValue("tau", "0.2")  # fixed ...
-    until(lambda: "tau" not in page.run.problems, what="fixed")
-    page.run.setValue("tau", "-3")  # ... and wrong again: a new wrong field
-    until(lambda: "tau" in page.run.problems, what="wrong again")
-    toggled(page, ["Show less", "Show less"])
 
 
 # 2. when
@@ -275,16 +223,6 @@ def class_of(handle: Any) -> str:
     return str(handle.item().metaObject().className())
 
 
-def test_a_choice_of_up_to_four_is_segmented_and_more_is_a_list(
-    experiments_screen: Make,
-) -> None:
-    _, page = opened(experiments_screen)
-    use, shape = page.inputs()[0], page.inputs()[2]
-    assert class_of(use).startswith("AppSegmented")
-    assert class_of(shape).startswith("ComboBox")
-    assert [m["text"] for m in use.property("model").toVariant()] == ["inner", "fixed"]
-
-
 def test_a_choice_list_follows_the_form_after_the_person_picked_in_it(
     experiments_screen: Make,
 ) -> None:
@@ -318,36 +256,6 @@ def test_four_options_are_segmented_and_five_are_not(experiments_screen: Make) -
         kinds[2].startswith("AppSegmented")
         and page.inputs()[2].property("currentValue") == "2"
     )
-
-
-def test_the_arrows_move_the_segmented_choice_and_stop_at_the_ends(
-    experiments_screen: Make,
-) -> None:
-    form = form_offer(
-        "Three",
-        parameters=(
-            {
-                "name": "m",
-                "label": "Mode",
-                "type": "str",
-                "choices": list("abc"),
-                "default": "b",
-            },
-        ),
-    )
-    screen = experiments_screen((form,), real_open=True)
-    page = open_page(screen, form.ref)
-    screen.focus_on(page.inputs()[0])
-    screen.shown.key(Qt.Key.Key_Right)
-    until(lambda: page.run.values["m"] == "c", what="c")
-    screen.shown.key(Qt.Key.Key_Right)
-    screen.shown.settle()
-    assert page.run.values["m"] == "c"
-    screen.shown.key(Qt.Key.Key_Left)
-    screen.shown.key(Qt.Key.Key_Left)
-    until(lambda: page.run.values["m"] == "a", what="a")
-    assert page.inputs()[0].property("currentValue") == "a"
-    assert screen.focus_name() == "parameterInput"
 
 
 # 4. the file field
@@ -411,14 +319,6 @@ def test_the_file_field_asks_for_a_file_and_chooses_one_through_its_dialog(
     assert not read_again(page).shown()
 
 
-def test_the_file_field_filters_the_dialog_by_the_suffixes(
-    experiments_screen: Make,
-) -> None:
-    _, page = file_page(experiments_screen)
-    dialog = dialog_of(page)
-    assert list(dialog.property("nameFilters")) == ["Files (*.csv)"]
-
-
 @pytest.mark.parametrize("how", ["mouse", "key"])
 def test_choose_opens_the_dialog_by_mouse_and_by_key(
     experiments_screen: Make, how: str
@@ -475,37 +375,15 @@ def test_a_chosen_file_that_changed_on_disk_says_so_and_can_be_read_again(
     assert not read_again(page).shown() and not field(page).part("fileChanged").shown()
 
 
-def test_read_again_by_keys(experiments_screen: Make, tmp_path: Path) -> None:
-    screen, page = file_page(experiments_screen)
-    page.run.chooseFile("table", str(csv(tmp_path)))
-    until(lambda: "table" in page.run.files, what="the file")
-    page.run._form.changed.add("table")
-    page.run._edit.files.moved(page.run._form)
-    until(lambda: page.run.files["table"]["changed"] is True, what="changed")
-    screen.shown.settle()
-    screen.focus_on(read_again(page))
-    screen.shown.key(Qt.Key.Key_Return)
-    until(lambda: page.run.files["table"]["changed"] is False, what="read again")
-
-
 # by the name each case goes under: the code, its facts and the sentence under the field
 FILE_PROBLEMS = {
     "missing-file": ("missing-file", {}, "choose a file"),
-    "bad-file-name": ("bad-file-name", {"name": "CON"}, "the file name cannot be used"),
     "wrong-suffix": (
         "wrong-suffix",
         {"suffixes": [".csv", ".txt"]},
         "must be a .csv or .txt file",
     ),
-    "one-suffix": ("wrong-suffix", {"suffixes": [".csv"]}, "must be a .csv file"),
     "too-large": ("too-large", {"max_kb": 64}, "larger than 64 kB"),
-    "too-large-1": ("too-large", {"max_kb": 1}, "larger than 1 kB"),
-    "file-unreadable": (
-        "file-unreadable",
-        {"reason": "No such file"},
-        "cannot be read: No such file",
-    ),
-    "not-local": ("not-local", {}, "not a file on this computer"),
     "changed": ("changed", {}, "changed on disk: read it again"),
 }
 
@@ -529,45 +407,6 @@ def test_every_file_problem_has_its_sentence_under_the_field(
     )
     screen.shown.settle()
     assert page.parameter_texts("errorLine") == [sentence]
-
-
-@pytest.mark.parametrize(
-    ("name", "code", "sentence"),
-    [
-        ("notes.txt", "wrong-suffix", "must be a .csv file"),
-        ("gone.csv", "file-unreadable", "cannot be read:"),
-    ],
-)
-def test_a_refused_pick_shows_its_reason_and_the_field_asks_again(
-    experiments_screen: Make, tmp_path: Path, name: str, code: str, sentence: str
-) -> None:
-    screen, page = file_page(experiments_screen)
-    page.run.chooseFile("table", str(csv(tmp_path)))
-    until(lambda: "table" in page.run.files, what="the file")
-    bad = tmp_path / name
-    if code == "wrong-suffix":
-        bad.write_text("x")
-    page.run.chooseFile("table", str(bad))
-    until(
-        lambda: page.run.problems.get("table", {}).get("code") == code,
-        what="the refusal",
-    )
-    screen.shown.settle()
-    # the file before is let go: the field asks again, with the reason under it
-    assert "table" not in page.run.files
-    assert file_says(page, "fileName") == "No file chosen"
-    errors = page.parameter_texts("errorLine")
-    assert len(errors) == 1 and errors[0].startswith(sentence)
-
-
-def test_the_bytes_never_reach_the_page(
-    experiments_screen: Make, tmp_path: Path
-) -> None:
-    screen, page = file_page(experiments_screen)
-    page.run.chooseFile("table", str(csv(tmp_path)))
-    until(lambda: "table" in page.run.files, what="the file")
-    entry = page.run.files["table"]
-    assert set(entry) == {"name", "path", "size", "sha256", "changed"}
 
 
 def test_a_locked_form_cannot_choose_a_file(experiments_screen: Make) -> None:

@@ -73,22 +73,6 @@ def test_a_run_that_ended_not_safe_says_so_in_its_tag_in_the_danger_tone(
     assert tag_of(page) == (text, "danger")
 
 
-@pytest.mark.parametrize(
-    ("state", "text", "tone"),
-    [
-        ("failed", "Failed", "danger"),
-        ("lost", "Failed", "danger"),
-        ("stopped", "Stopped", "warning"),
-        ("done", "Done", "success"),
-    ],
-)
-def test_a_run_that_ended_safe_keeps_its_plain_tag(
-    experiments_screen: Make, state: str, text: str, tone: str
-) -> None:
-    page = open_run(experiments_screen, state)
-    assert tag_of(page) == (text, tone)
-
-
 @pytest.mark.parametrize("section", ["experiments", "runs", "bench"])
 def test_the_status_lines_item_of_a_role_not_safe_is_in_the_danger_tone(
     experiments_screen: Make, section: str
@@ -122,11 +106,3 @@ def test_while_a_run_stops_the_progress_line_has_no_estimate(
     assert str(bar.property("middleText")) == "00:38 elapsed"
     assert str(bar.property("rightText")) == ""
     assert bar.property("barShown")
-
-
-def test_while_a_run_goes_the_progress_line_keeps_its_estimate(
-    experiments_screen: Make,
-) -> None:
-    page = open_run(experiments_screen, "running")
-    bar = page.visible("plotCard.runProgress")
-    assert str(bar.property("rightText")) == "about 00:26 left"

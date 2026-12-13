@@ -23,7 +23,7 @@ ColumnLayout {
     readonly property var problemTexts: {
         const found = {}
         for (const name of Object.keys(Run.problems))
-            found[name] = ExperimentWords.problem(Run.problems[name])
+            found[name] = Messages.said(Run.problems[name])
         return found
     }
     readonly property alias rolesCard: rolesCard

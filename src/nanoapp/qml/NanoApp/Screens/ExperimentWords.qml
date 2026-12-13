@@ -32,11 +32,11 @@ QtObject {
 
     // How many experiments the list holds and how many plugins could not be read.
     function count(offers) {
-        const faulty = offers.filter(offer => offer.problem !== "")
+        const faulty = offers.filter(offer => Messages.has(offer.problem))
         const found = offers.length - faulty.length
         const line = qsTr("%n experiment(s) found", "", found)
         // by cause: a duplicate or a manifest not synced is not an unreadable one
-        const count = code => faulty.filter(offer => (offer.problemCode ?? "") === code).length
+        const count = code => faulty.filter(offer => offer.problem.code === code).length
         const unreadable = count("manifest") // lint-ok: a problem code, not shown
         const unsynced = count("not-generated") // lint-ok: a problem code, not shown
         const twice = count("duplicate") // lint-ok: a problem code, not shown
@@ -69,137 +69,16 @@ QtObject {
         return list.length === 0 ? qsTr("No plugins folder exists yet") : qsTr("Plugins are looked for in")
     }
 
-    // A plugin that cannot be read: its experiment cannot be opened.
-    function damaged() {
-        return qsTr("This experiment cannot be opened: its plugin is damaged")
-    }
-
     // The run is over for the window (it ended or was stopped) but the core may still be finishing it.
     function finished(busy, state) {
         return !busy && RunWords.outcome(state) !== ""
     }
 
-    // Why an experiment cannot start, as one sentence; `blocker` is {code, detail: [..]}.
+    // Why an experiment cannot start, one sentence: the bridge's problem `blocker` in the app's language.
+    // `ended`: the run is over for the window (stopped, done) and the core still finishes it (safe,
+    // exports): the problem then carries what it says of that in `ending`.
     function blocker(blocker, ended) {
-        const detail = blocker.detail ?? []
-        switch (blocker.code) {
-        case "run-active":
-            // `ended`: the run is over for the window (stopped, done) and the core still finishes it (safe, exports)
-            return ended && detail[0] ? qsTr("Finishing the last run: %1").arg(detail[0]) : qsTr("A run is going: %1").arg(detail[0])
-        case "not-safe":
-            return qsTr("NOT safe: %1 may still be live").arg(detail[0])
-        case "preparing":
-            return qsTr("Plugin not prepared yet (first time only)")
-        case "missing-role":
-            return qsTr("%1 needs a channel").arg(detail[0])
-        case "wrong-kind": {
-            // the right kind, without methods the experiment calls (a list: a refusal's last item is its sentence), or
-            // not one the channel plays (the kinds it does play: a list from a refusal, one name from a blocker)
-            const lacking = typeof detail[3] === "object" ? Array.from(detail[3]) : []
-            if (lacking.length > 0)
-                return qsTr("The instrument for %1 lacks what the experiment needs: %2").arg(detail[0]).arg(lacking.join(", "))
-            const played = typeof detail[2] === "object" ? Array.from(detail[2]).join(", ") : detail[2]
-            return qsTr("%1 needs this kind of instrument: %2 (not %3)").arg(detail[0]).arg(detail[1]).arg(played)
-        }
-        case "not-connected":
-            return qsTr("%1 is not connected").arg(detail[1])
-        case "limits-incomplete":
-            return qsTr("%1 has incomplete limits").arg(detail[0])
-        case "no-limits":
-            return qsTr("%1 has no limits").arg(detail[0])
-        case "output-not-zero":
-            return qsTr("%1 is at %2 V: bring outputs to zero first").arg(detail[0]).arg(Format.fixed(Number(detail[1]), 3))
-        case "kept":
-            return typeof detail[2] === "number"
-                ? qsTr("%1 kept on at %2: zero it on the bench").arg(RunWords.keptName(detail[0])).arg(Format.reading(detail[2], detail[3] ?? ""))
-                : qsTr("%1 is kept on: zero it on the bench").arg(RunWords.keptName(detail[0]))
-        case "bench-busy":
-            return qsTr("The bench is busy")
-        case "worker-exited": {
-            // the record's reason: the exit code, the process's last lines (empty when it said none), and what ran
-            const ended = detail[2] === "analysis"
-                ? qsTr("The analysis's process ended unexpectedly (exit code %1).").arg(detail[0])
-                : qsTr("The experiment's process ended unexpectedly (exit code %1).").arg(detail[0])
-            return detail[1] ? ended + " " + qsTr("Its last lines: %1").arg(detail[1]) : ended
-        }
-        case "worker-overdue":
-            return qsTr("The experiment did not stop within %1 s and its process was killed.").arg(detail[0])
-        case "unknown-experiment":
-            return qsTr("This experiment is not there any more")
-        case "closed":
-            return qsTr("The project is closing")
-        case "plugin-changing":
-            return qsTr("%1 is being changed in Settings; try again when it is done").arg(detail[0])
-        case "unavailable":
-            return detail.length > 0 && detail[0] !== "" ? detail[0] : qsTr("Runs are not available")
-        case "wrong-shape":
-            return detail[1] === "list"
-                ? qsTr("%1 is a list of channels in this experiment; the bench gives it one").arg(detail[0])
-                : qsTr("%1 is one channel in this experiment; the bench gives it a list").arg(detail[0])
-        case "list-too-short":
-            return qsTr("%1 needs at least %2 channels; the bench gives %3").arg(detail[0]).arg(detail[2]).arg(detail[1])
-        case "list-too-long":
-            return qsTr("%1 takes at most %2 channels; the bench gives %3").arg(detail[0]).arg(detail[2]).arg(detail[1])
-        case "unknown-channel": {
-            const have = Array.from(detail[3] ?? [])
-            return have.length > 0
-                ? qsTr("%1 points at channel “%2” of %3, which has: %4").arg(detail[0]).arg(detail[1]).arg(detail[2]).arg(have.join(", "))
-                : qsTr("%1 points at channel “%2” of %3, which has none").arg(detail[0]).arg(detail[1]).arg(detail[2])
-        }
-        case "role-driver":
-            return qsTr("%1 points at %2, whose driver cannot be used: %3").arg(detail[0]).arg(detail[1])
-                .arg(SettingsWords.problemText({ problemCode: String(detail[2] ?? ""), problemFacts: detail[3] ?? {} }))
-        case "plugin-unusable":
-        case "no-plugin":
-        case "no-entry":
-        case "many-entries":
-            return SettingsWords.problemText({ problemCode: blocker.code, problemFacts: detail[0] ?? {} })
-        case "lock-outdated":
-        case "lock-missing":
-        case "uv-missing":
-        case "build-failed":
-        case "build-timeout":
-            return SettingsWords.envText(blocker.code, String(detail[0] ?? "")) // the core's refusal names no plugin: the cause and what to do, as Settings says it
-        case "borrowed":
-            return qsTr("The instruments are on loan from the bench: connect them there")
-        case "instrument-in-run":
-            return qsTr("%1 is in use by the run that is going").arg(detail[0])
-        case "instrument-missing":
-            return qsTr("%1 is not on this bench").arg(detail[0])
-        case "instrument-absent":
-            return qsTr("%1 is bound to %2, which this PC does not have").arg(detail[0]).arg(detail[1])
-        case "instrument-not-connected":
-            return qsTr("%1 is not connected").arg(detail[0])
-        case "instrument-refused-run":
-            return qsTr("%1 refused the run.").arg(detail[0]) + SettingsWords.toolSaid(String(detail[1] ?? ""), qsTr("The instrument"))
-        case "parameter":
-            return qsTr("A value is not valid.") + SettingsWords.toolSaid(String(detail[0] ?? ""), qsTr("The check"))
-        case "picks":
-            return qsTr("The channels chosen do not fit: see the form")
-        case "interrupted-unsafe":
-            return qsTr("Interrupted again and again while the run was being ended: the instruments may NOT be at their safe state")
-        case "still-unsafe":
-            return qsTr("The run is still being brought to its safe state and the instruments may NOT be safe")
-        case "experiment-refused":
-            return qsTr("The experiment refused to start.") + SettingsWords.toolSaid(String(detail[0] ?? ""), qsTr("The experiment"))
-        case "save-folder":
-            return qsTr("The run cannot be saved: no folder could be made in “%1”.").arg(detail[0]) + SettingsWords.toolSaid(String(detail[1] ?? ""), qsTr("The system"))
-        case "save-record":
-            return qsTr("The run cannot be saved.") + SettingsWords.toolSaid(String(detail[0] ?? ""), qsTr("The record"))
-        case "save-inputs":
-            return qsTr("The run cannot be saved: the input files could not be written in “%1”.").arg(detail[0]) + SettingsWords.toolSaid(String(detail[1] ?? ""), qsTr("The system"))
-        case "record-closed":
-            return qsTr("The run is not saved, or its record is already closed")
-        case "notes-not-written":
-            return qsTr("The notes could not be written: the record is closed")
-        case "no-run":
-            return qsTr("No run is going")
-        default: {
-            // a code nobody worded: the core's sentence, which a coded refusal gives last
-            const last = detail.length > 0 ? detail[detail.length - 1] : ""
-            return typeof last === "string" && last !== "" ? last : qsTr("Cannot start")
-        }
-        }
+        return Messages.said(ended && blocker.ending ? blocker.ending : blocker)
     }
 
     // The way out of a blocker: "bench" (the Bench section), "run" (the page of the run that goes),
@@ -254,7 +133,7 @@ QtObject {
     // AppStateDot status; `action` a way out (see `blockerAction`, or "cancel" while preparing). `now`
     // is the clock in seconds, as `offer.since` is.
     function status(offer, now, ended) {
-        if (offer.problem !== "")
+        if (Messages.has(offer.problem))
             return { tone: "bad", text: qsTr("Not listed as an experiment"), action: "" }
         if (offer.preparing)
             return { tone: "busy", text: qsTr("Preparing plugin (first time only) · %1").arg(Format.elapsed(now - offer.since)), action: "cancel" } // lint-ok: cancel is a code, not shown
@@ -264,25 +143,10 @@ QtObject {
         return { tone: first.code === "not-safe" ? "bad" : "warn", text: blocker(first, ended), action: blockerAction(first, ended) }
     }
 
-    // A refused action of the list, as one sentence.
-    function refusal(action, code, detail, plugin) {
-        switch (code) {
-        case "not-found":
-            return qsTr("That experiment is not there any more: refresh")
-        case "unreadable":
-            return damaged()
-        case "plugin-changing":
-            return qsTr("That plugin is being changed in Settings; try again when it is done")
-        case "uv-missing":
-        case "lock-outdated":
-        case "lock-missing":
-        case "build-failed":
-        case "build-timeout":
-            // the plugin by name and what to do, as Settings says it
-            return qsTr("The plugin “%1” could not be prepared. %2").arg(plugin ?? "").arg(SettingsWords.envText(code, detail))
-        default:
-            return detail !== "" ? qsTr("Something went wrong: %1").arg(detail) : qsTr("Something went wrong")
-        }
+    // A refused action of the list, one sentence; `plugin` names the one whose build failed.
+    function refusal(problem, plugin) {
+        const said = Messages.said(problem)
+        return plugin !== undefined ? qsTr("The plugin “%1” could not be prepared. %2").arg(plugin).arg(said) : said
     }
 
     // Why a field's value is wrong, under the field; `problem` {code, detail: [..]} from `Run.problems`.
@@ -348,6 +212,11 @@ QtObject {
         return at < 0 ? String(channel ?? "") : qsTr("%1 · %2").arg(channel.slice(0, at)).arg(channel.slice(at + 1))
     }
 
+    // A pick whose channel the bench no longer offers, under its row: the row knows it, the bridge does not.
+    function notOnBench(channel) {
+        return qsTr("%1 is not on the bench").arg(channelText(channel))
+    }
+
     // The heading of a list role: "Sources (0 to 6)"; no largest count: "Sources (2 or more)".
     function listHeading(role) {
         const max = role.max ?? -1
@@ -403,87 +272,9 @@ QtObject {
         return qsTr("Writes: %1").arg(columns.map(item => item.label).join(", "))
     }
 
-    // Why a role or one of its picks is wrong, under it; `issue` {code, detail} of `Run.problems`, `role` its
-    // declaration (the counts). Setting codes ("below-min") are the parameters' words.
-    function roleProblem(issue, role) {
-        const detail = issue.detail ?? []
-        switch (issue.code) {
-        case "plugin":
-            return String(detail[0] ?? "")
-        case "not-on-bench":
-            return detail.length > 0 ? qsTr("%1 is not on the bench").arg(Array.from(detail).map(channelText).join(", ")) : qsTr("not on the bench")
-        case "used-twice":
-            return qsTr("this channel is already used")
-        case "too-few":
-            return qsTr("pick at least %1").arg(role.min)
-        case "too-many":
-            return qsTr("pick at most %1").arg(role.max)
-        case "bad-at-end":
-            return qsTr("this channel cannot end that way")
-        case "not-picked":
-        case "no-bench-channel":
-            return qsTr("choose a channel")
-        default:
-            return problem(issue)
-        }
-    }
-
-    // A pick slot refused, one sentence (`pageRefusal` hands the role slots here).
-    function pickRefusal(code, detail) {
-        switch (code) {
-        case "not-on-bench":
-            return qsTr("%1 is not on the bench").arg(channelText(listOf(detail)[0]))
-        case "full":
-            return qsTr("That instrument has its channel already")
-        case "not-optional":
-            return qsTr("That instrument cannot be left out")
-        case "bad-at-end":
-            return qsTr("That channel cannot end that way")
-        case "locked":
-            return qsTr("The form cannot be changed while a run goes")
-        default:
-            return qsTr("Something went wrong inside NanoApp")
-        }
-    }
-
     // The label of parameter `name` among the declared `parameters`.
     function labelOf(parameters, name) {
         return (parameters ?? []).find(item => item.name === name)?.label ?? name
-    }
-
-    // The line under Start: why it is off, one sentence; `blocker` {code, detail: [..]}.
-    function startLine(blocker, parameters, ended) {
-        const detail = blocker.detail ?? []
-        switch (blocker.code) {
-        case "field":
-            return qsTr("%1 is not valid").arg(labelOf(parameters, detail[0]))
-        case "refused":
-            return detail.length > 0 && detail[0] !== "" ? detail[0] : qsTr("Cannot start")
-        case "no-experiment":
-            return qsTr("No experiment is open")
-        case "no-bench":
-            return qsTr("The bench is not open")
-        case "confirm-failed":
-            return qsTr("The summary could not be made: %1").arg(detail[0])
-        case "confirm-error":
-            return qsTr("The summary stopped with an error: %1").arg(detail[1] !== "" && detail[1] !== undefined ? detail[1] : detail[0])
-        case "confirm-problem": {
-            // {field, messages} from a refused Start; a hold at the turn gives the messages alone
-            const found = (detail ?? []).map(item => typeof item === "string" ? item
-                : (item.field !== "" ? labelOf(parameters, item.field) + ": " : "") + (item.messages ?? []).join(", "))
-            return qsTr("The summary was refused: %1").arg(found.join("; "))
-        }
-        case "confirm-changed":
-            return qsTr("What it would run changed since it was queued")
-        case "confirming":
-            return qsTr("A summary is already waiting for your answer")
-        case "stale":
-            return qsTr("The form changed while the summary was made: start again")
-        case "no-confirmation":
-            return qsTr("There is no summary to confirm")
-        default:
-            return ExperimentWords.blocker(blocker, ended)
-        }
     }
 
     // The way out of the line under Start: as the list's, and "zero" for outputs that are not at zero.
@@ -491,45 +282,27 @@ QtObject {
         return blocker.code === "output-not-zero" ? "zero" : blockerAction(blocker, ended) // lint-ok: a code, not shown
     }
 
-    // A detail of `Run.refused` as a list: the JSON text of one (a blocker's), else the text alone in a list.
-    function listFrom(text) {
-        try {
-            const found = JSON.parse(text)
-            if (Array.isArray(found))
-                return found
-        } catch (error) {
-            // a sentence or a name, not JSON
-        }
-        return [text]
-    }
-
     // The start refused, with its cause: what the red message says (and the line under Start, when it is the same).
     function couldNotStart(cause) {
         return qsTr("Could not start: %1").arg(cause)
     }
-    // A refusal of the page, as one sentence; `action` the slot refused, `detail` the text `Run.refused` gave.
-    function pageRefusal(action, code, detail, parameters) {
+
+    // A refused action of the run, with what it was: "Could not export the run: <the problem>".
+    function couldNot(action, problem) {
+        return qsTr("Could not %1: %2").arg(RunWords.verb(action)).arg(Messages.said(problem))
+    }
+
+    // A refusal of the page, as one sentence; `action` is the slot refused, `problem` what the bridge said.
+    function pageRefusal(action, problem) {
         // a Stop, Pause or Resume that finds the run over (it ended as the key was pressed): nothing to say
-        if (["stop", "pause", "resume"].includes(action) && code === "no-run") // lint-ok: codes, not shown
+        if (["stop", "pause", "resume"].includes(action) && problem.code === "no-run") // lint-ok: codes, not shown
             return ""
-        if (action === "start" || action === "confirmStart") {
-            const list = listFrom(detail)
-            switch (code) {
-            case "run-active":
-                return qsTr("Could not start: a run is going")
-            case "internal":
-                return qsTr("Could not start: something went wrong inside NanoApp")
-            default:
-                return couldNotStart(startLine({ code: code, detail: list }, parameters))
-            }
-        }
-        if (["export", "showFolder", "copyDetails"].includes(action) && code !== "locked")  // lint-ok: actions, not shown
-            return RunWords.refusal(action, code, listOf(detail).join(" "))
-        if (["addPick", "removePick", "movePick", "setPickChannel", "setPickSetting", "setPickAtEnd"].includes(action)) // lint-ok: actions, not shown
-            return pickRefusal(code, detail)
-        if (code === "locked")
-            return qsTr("The form cannot be changed while a run goes")
-        return qsTr("Something went wrong inside NanoApp")
+        const said = Messages.said(problem)
+        if (action === "start" || action === "confirmStart")
+            return couldNotStart(said)
+        if (["export", "showFolder", "copyDetails"].includes(action) && problem.code !== "locked") // lint-ok: actions, not shown
+            return couldNot(action, problem)
+        return said
     }
 
     // "vds = 0.2 V" for each parameter that differs, one entry of the queue.
@@ -611,7 +384,7 @@ QtObject {
             case "internal":
                 return qsTr("Could not add to the queue: something went wrong inside NanoApp")
             default:
-                return qsTr("Could not add to the queue: %1").arg(startLine({ code: code, detail: list }, parameters))
+                return qsTr("Could not add to the queue: %1").arg(blocker({ code: code, detail: list }))
             }
         }
         switch (code) {
@@ -633,9 +406,9 @@ QtObject {
             return qsTr("Something went wrong inside NanoApp")
         default:
             if (action === "run")
-                return qsTr("Could not run the queue: %1").arg(startLine({ code: code, detail: list }, parameters))
+                return qsTr("Could not run the queue: %1").arg(blocker({ code: code, detail: list }))
             if (action === "proceed")
-                return qsTr("Could not continue: %1").arg(startLine({ code: code, detail: list }, parameters))
+                return qsTr("Could not continue: %1").arg(blocker({ code: code, detail: list }))
             return qsTr("Something went wrong inside NanoApp")
         }
     }
@@ -672,7 +445,7 @@ QtObject {
         case "refused":
             // a summary that changed is no failure to start: it stands as its own sentence
             if (held.confirm?.code === "confirm-changed" && (held.blockers ?? []).length === 0 && Object.keys(held.problems ?? {}).length === 0)
-                return startLine(held.confirm, parameters)
+                return blocker(held.confirm)
             return qsTr("Cannot start: %1").arg(heldCause(held, parameters))
         case "not-safe":
             return blocker({ code: "not-safe", detail: [(held.notSafe ?? []).join(", ")] }) // lint-ok: a code, not shown
@@ -688,14 +461,14 @@ QtObject {
     function heldCause(held, parameters) {
         const blockers = held.blockers ?? []
         if (blockers.length > 0)
-            return startLine(blockers[0], parameters)
+            return blocker(blockers[0])
         const names = Object.keys(held.problems ?? {})
         if (names.length > 0)
             return qsTr("%1: %2").arg(labelOf(parameters, names[0])).arg(problem(held.problems[names[0]]))
         if (held.refusal?.code !== undefined)
-            return startLine(held.refusal, parameters)
+            return blocker(held.refusal)
         if (held.confirm?.code !== undefined)
-            return startLine(held.confirm, parameters)
+            return blocker(held.confirm)
         return held.sentence ?? qsTr("Cannot start")
     }
 
@@ -721,7 +494,7 @@ QtObject {
         return shown
     }
 
-    // Leaving the project while a run goes or entries wait (`Run.leaveFacts`, `leaveReason`).
+    // Leaving the project while a run goes or entries wait (`Run.leaveFacts`, `Run.leaveReason`).
     function leaveRun(title) {
         return qsTr("A run is going: %1. Stop it and leave?").arg(title)
     }
@@ -763,15 +536,6 @@ QtObject {
     }
     function leaveConfirm(running, changing) {
         return running ? qsTr("Stop and leave") : changing ? qsTr("Quit anyway") : qsTr("Leave")
-    }
-
-    function leaveReason(code) {
-        return code === "abandon-failed" ? qsTr("The run's program would not end.") : ""
-    }
-
-    // What the forced way out left behind (`refused("leaveAnyway", "abandoned", ...)`).
-    function leftRun(title) {
-        return qsTr("The project was closed and the run %1 was abandoned.").arg(title)
     }
 
     function leftWorkers(count) {

@@ -23,7 +23,7 @@ QtObject {
                 list.push({ id: "experiment-start:" + offer.ref, title: qsTr("Start %1").arg(offer.name) }) // lint-ok: experiment-start: is a command's id, not shown
         }
         for (const offer of Experiments.offers) {
-            if (offer.problem === "")
+            if (!Messages.has(offer.problem))
                 list.push({ id: "experiment-open:" + offer.ref, title: qsTr("Open %1").arg(offer.name) }) // lint-ok: experiment-open: is a command's id, not shown
         }
         const asking = Run.leaving !== ""

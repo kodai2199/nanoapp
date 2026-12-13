@@ -199,9 +199,9 @@ FocusScope {
     // The experiment of a run is gone: the page that would show the refusal is not there.
     Connections {
         target: Run
-        function onRefused(action, code, detail) {
+        function onRefusedProblem(action, problem) {
             if (action === "useParameters") {
-                root.message = RunWords.refusal(action, code, detail)
+                root.message = ExperimentWords.couldNot(action, problem)
                 root.messageIsDone = false
             }
         }

@@ -1552,188 +1552,8 @@
         <translation>La cartella dei plugin non esiste ancora</translation>
     </message>
     <message>
-        <source>A run is going: %1</source>
-        <translation>Una misura è in corso: %1</translation>
-    </message>
-    <message>
-        <source>Finishing the last run: %1</source>
-        <translation>Si sta concludendo l’ultima misura: %1</translation>
-    </message>
-    <message>
-        <source>NOT safe: %1 may still be live</source>
-        <translation>NON in sicurezza: %1 potrebbe essere ancora sotto tensione</translation>
-    </message>
-    <message>
-        <source>Plugin not prepared yet (first time only)</source>
-        <translation>Plugin non ancora preparato (solo la prima volta)</translation>
-    </message>
-    <message>
-        <source>%1 needs this kind of instrument: %2 (not %3)</source>
-        <translation>%1 richiede questo tipo di strumento: %2 (non %3)</translation>
-    </message>
-    <message>
-        <source>%1 is not connected</source>
-        <translation>Nessuna connessione con %1</translation>
-    </message>
-    <message>
-        <source>%1 has incomplete limits</source>
-        <translation>%1 ha limiti incompleti</translation>
-    </message>
-    <message>
-        <source>%1 has no limits</source>
-        <translation>%1 non ha limiti</translation>
-    </message>
-    <message>
-        <source>%1 is at %2 V: bring outputs to zero first</source>
-        <translation>%1 è a %2 V: portare prima le uscite a zero</translation>
-    </message>
-    <message>
-        <source>The bench is busy</source>
-        <translation>Il banco di misura è occupato</translation>
-    </message>
-    <message>
-        <source>The analysis&apos;s process ended unexpectedly (exit code %1).</source>
-        <translation>Il processo dell’analisi si è interrotto all’improvviso (codice di uscita %1).</translation>
-    </message>
-    <message>
-        <source>The experiment&apos;s process ended unexpectedly (exit code %1).</source>
-        <translation>Il processo dell’esperimento si è interrotto all’improvviso (codice di uscita %1).</translation>
-    </message>
-    <message>
-        <source>Its last lines: %1</source>
-        <translation>Le sue ultime righe: %1</translation>
-    </message>
-    <message>
-        <source>The experiment did not stop within %1 s and its process was killed.</source>
-        <translation>L’esperimento non si è fermato entro %1 s e il suo processo è stato terminato.</translation>
-    </message>
-    <message>
         <source>This experiment is not there any more</source>
         <translation>Questo esperimento non c’è più</translation>
-    </message>
-    <message>
-        <source>The project is closing</source>
-        <translation>Il progetto si sta chiudendo</translation>
-    </message>
-    <message>
-        <source>%1 is being changed in Settings; try again when it is done</source>
-        <translation>%1 è in modifica nelle Impostazioni; riprovare quando ha finito</translation>
-    </message>
-    <message>
-        <source>Runs are not available</source>
-        <translation>Le misure non sono disponibili</translation>
-    </message>
-    <message>
-        <source>%1 is a list of channels in this experiment; the bench gives it one</source>
-        <translation>%1 è un elenco di canali in questo esperimento; il banco di misura ne dà uno solo</translation>
-    </message>
-    <message>
-        <source>%1 is one channel in this experiment; the bench gives it a list</source>
-        <translation>%1 è un solo canale in questo esperimento; il banco di misura ne dà un elenco</translation>
-    </message>
-    <message>
-        <source>%1 needs at least %2 channels; the bench gives %3</source>
-        <translation>%1 richiede almeno %2 canali; il banco di misura ne dà %3</translation>
-    </message>
-    <message>
-        <source>%1 takes at most %2 channels; the bench gives %3</source>
-        <translation>%1 accetta al massimo %2 canali; il banco di misura ne dà %3</translation>
-    </message>
-    <message>
-        <source>%1 points at channel “%2” of %3, which has: %4</source>
-        <translation>%1 indica il canale “%2” di %3, che ha: %4</translation>
-    </message>
-    <message>
-        <source>%1 points at channel “%2” of %3, which has none</source>
-        <translation>%1 indica il canale “%2” di %3, che non ne ha</translation>
-    </message>
-    <message>
-        <source>%1 points at %2, whose driver cannot be used: %3</source>
-        <translation>%1 indica %2, il cui driver non si può usare: %3</translation>
-    </message>
-    <message>
-        <source>The instruments are on loan from the bench: connect them there</source>
-        <translation>Gli strumenti sono prestati dal banco di misura: si collegano da lì</translation>
-    </message>
-    <message>
-        <source>%1 is in use by the run that is going</source>
-        <translation>%1 è in uso nella misura in corso</translation>
-    </message>
-    <message>
-        <source>%1 is not on this bench</source>
-        <translation>%1 non è su questo banco di misura</translation>
-    </message>
-    <message>
-        <source>%1 is bound to %2, which this PC does not have</source>
-        <translation>%1 indica %2, che questo computer non ha</translation>
-    </message>
-    <message>
-        <source>%1 refused the run.</source>
-        <translation>%1 ha rifiutato la misura.</translation>
-    </message>
-    <message>
-        <source>The instrument</source>
-        <translation>Lo strumento</translation>
-    </message>
-    <message>
-        <source>A value is not valid.</source>
-        <translation>Un valore non è valido.</translation>
-    </message>
-    <message>
-        <source>The check</source>
-        <translation>Il controllo</translation>
-    </message>
-    <message>
-        <source>The channels chosen do not fit: see the form</source>
-        <translation>I canali scelti non vanno bene: si veda il modulo</translation>
-    </message>
-    <message>
-        <source>Interrupted again and again while the run was being ended: the instruments may NOT be at their safe state</source>
-        <translation>Interrotta più volte mentre la misura veniva conclusa: gli strumenti potrebbero NON essere allo stato sicuro</translation>
-    </message>
-    <message>
-        <source>The run is still being brought to its safe state and the instruments may NOT be safe</source>
-        <translation>La misura viene ancora portata allo stato sicuro e gli strumenti potrebbero NON essere sicuri</translation>
-    </message>
-    <message>
-        <source>The experiment refused to start.</source>
-        <translation>L’esperimento ha rifiutato di partire.</translation>
-    </message>
-    <message>
-        <source>The experiment</source>
-        <translation>L’esperimento</translation>
-    </message>
-    <message>
-        <source>The run cannot be saved: no folder could be made in “%1”.</source>
-        <translation>La misura non si può salvare: non si è potuta creare una cartella in “%1”.</translation>
-    </message>
-    <message>
-        <source>The system</source>
-        <translation>Il sistema</translation>
-    </message>
-    <message>
-        <source>The run cannot be saved.</source>
-        <translation>La misura non si può salvare.</translation>
-    </message>
-    <message>
-        <source>The record</source>
-        <translation>Il registro</translation>
-    </message>
-    <message>
-        <source>The run cannot be saved: the input files could not be written in “%1”.</source>
-        <translation>La misura non si può salvare: non si sono potuti scrivere i file di ingresso in “%1”.</translation>
-    </message>
-    <message>
-        <source>The run is not saved, or its record is already closed</source>
-        <translation>La misura non è salvata, oppure il suo registro è già chiuso</translation>
-    </message>
-    <message>
-        <source>The notes could not be written: the record is closed</source>
-        <translation>Non si sono potute scrivere le note: il registro è chiuso</translation>
-    </message>
-    <message>
-        <source>No run is going</source>
-        <translation>Nessuna misura in corso</translation>
     </message>
     <message>
         <source>Cannot start</source>
@@ -1770,18 +1590,6 @@
     <message>
         <source>Ready</source>
         <translation>Pronto</translation>
-    </message>
-    <message>
-        <source>That plugin is being changed in Settings; try again when it is done</source>
-        <translation>Quel plugin è in modifica nelle Impostazioni; riprovare quando ha finito</translation>
-    </message>
-    <message>
-        <source>Something went wrong: %1</source>
-        <translation>Qualcosa è andato storto: %1</translation>
-    </message>
-    <message>
-        <source>Something went wrong</source>
-        <translation>Qualcosa è andato storto</translation>
     </message>
     <message>
         <source>enter a value</source>
@@ -1904,46 +1712,6 @@
         <translation>%1 non è sul banco</translation>
     </message>
     <message>
-        <source>not on the bench</source>
-        <translation>non è sul banco</translation>
-    </message>
-    <message>
-        <source>this channel is already used</source>
-        <translation>questo canale è già usato</translation>
-    </message>
-    <message>
-        <source>pick at least %1</source>
-        <translation>sceglierne almeno %1</translation>
-    </message>
-    <message>
-        <source>pick at most %1</source>
-        <translation>sceglierne al massimo %1</translation>
-    </message>
-    <message>
-        <source>this channel cannot end that way</source>
-        <translation>questo canale non può finire così</translation>
-    </message>
-    <message>
-        <source>choose a channel</source>
-        <translation>scegliere un canale</translation>
-    </message>
-    <message>
-        <source>That instrument has its channel already</source>
-        <translation>Quello strumento ha già il suo canale</translation>
-    </message>
-    <message>
-        <source>That instrument cannot be left out</source>
-        <translation>Quello strumento non può essere escluso</translation>
-    </message>
-    <message>
-        <source>That channel cannot end that way</source>
-        <translation>Quel canale non può finire così</translation>
-    </message>
-    <message>
-        <source>%1 is not valid</source>
-        <translation>%1: valore non valido</translation>
-    </message>
-    <message>
         <source>No experiment is open</source>
         <translation>Nessun esperimento è aperto</translation>
     </message>
@@ -1952,56 +1720,8 @@
         <translation>Il banco di misura non è aperto</translation>
     </message>
     <message>
-        <source>The summary could not be made: %1</source>
-        <translation>Non è stato possibile preparare il riepilogo: %1</translation>
-    </message>
-    <message>
-        <source>The summary stopped with an error: %1</source>
-        <translation>Il riepilogo si è fermato con un errore: %1</translation>
-    </message>
-    <message>
-        <source>The summary was refused: %1</source>
-        <translation>Il riepilogo è stato rifiutato: %1</translation>
-    </message>
-    <message>
-        <source>What it would run changed since it was queued</source>
-        <translation>Quello che verrebbe eseguito è cambiato da quando è in coda</translation>
-    </message>
-    <message>
-        <source>A summary is already waiting for your answer</source>
-        <translation>Un riepilogo aspetta già una risposta</translation>
-    </message>
-    <message>
-        <source>The form changed while the summary was made: start again</source>
-        <translation>Il modulo è cambiato mentre si preparava il riepilogo: ricominciare</translation>
-    </message>
-    <message>
-        <source>There is no summary to confirm</source>
-        <translation>Non c’è nessun riepilogo da confermare</translation>
-    </message>
-    <message>
-        <source>Could not start: a run is going</source>
-        <translation>Non è stato possibile avviare: una misura è in corso</translation>
-    </message>
-    <message>
-        <source>Could not start: something went wrong inside NanoApp</source>
-        <translation>Non è stato possibile avviare: qualcosa è andato storto dentro NanoApp</translation>
-    </message>
-    <message>
         <source>Could not start: %1</source>
         <translation>Non è stato possibile avviare: %1</translation>
-    </message>
-    <message>
-        <source>The form cannot be changed while a run goes</source>
-        <translation>Il modulo non si può cambiare mentre una misura è in corso</translation>
-    </message>
-    <message>
-        <source>%1 kept on at %2: zero it on the bench</source>
-        <translation>Il canale %1 è lasciato acceso a %2: azzerarlo dal banco</translation>
-    </message>
-    <message>
-        <source>%1 is kept on: zero it on the bench</source>
-        <translation>Il canale %1 è lasciato acceso: azzerarlo dal banco</translation>
     </message>
     <message>
         <source>Keep on</source>
@@ -2022,6 +1742,10 @@
     <message>
         <source>%1 = %2</source>
         <translation>%1 = %2</translation>
+    </message>
+    <message>
+        <source>Could not %1: %2</source>
+        <translation>Non è stato possibile %1: %2</translation>
     </message>
     <message>
         <source>Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)</source>
@@ -2123,10 +1847,6 @@
         <translation>Con “Esci comunque” il progetto si chiude senza aspettare; il programma e gli strumenti possono restare come sono.</translation>
     </message>
     <message>
-        <source>The project was closed and the run %1 was abandoned.</source>
-        <translation>Il progetto è stato chiuso e la misura %1 è stata abbandonata.</translation>
-    </message>
-    <message>
         <source>Could not add to the queue: something went wrong inside NanoApp</source>
         <translation>Non è stato possibile aggiungere alla coda: qualcosa è andato storto dentro NanoApp</translation>
     </message>
@@ -2168,28 +1888,12 @@
         <translation>I plugin si cercano in</translation>
     </message>
     <message>
-        <source>This experiment cannot be opened: its plugin is damaged</source>
-        <translation>Questo esperimento non si può aprire: il suo plugin è danneggiato</translation>
-    </message>
-    <message>
-        <source>%1 needs a channel</source>
-        <translation>Per %1 serve un canale</translation>
-    </message>
-    <message>
-        <source>The instrument for %1 lacks what the experiment needs: %2</source>
-        <translation>Allo strumento per %1 manca quanto serve all’esperimento: %2</translation>
-    </message>
-    <message>
         <source>Last run</source>
         <translation>Ultima misura</translation>
     </message>
     <message>
         <source>All outputs to 0 V</source>
         <translation>Tutte le uscite a 0 V</translation>
-    </message>
-    <message>
-        <source>That experiment is not there any more: refresh</source>
-        <translation>Quell&apos;esperimento non c&apos;è più: aggiornare</translation>
     </message>
     <message>
         <source>The plugin “%1” could not be prepared. %2</source>
@@ -2292,10 +1996,6 @@
     <message>
         <source>Quit anyway</source>
         <translation>Esci comunque</translation>
-    </message>
-    <message>
-        <source>The run&apos;s program would not end.</source>
-        <translation>Il programma della misura non si è fermato.</translation>
     </message>
     <message numerus="yes">
         <source>%n program(s) of the run may still be alive.</source>

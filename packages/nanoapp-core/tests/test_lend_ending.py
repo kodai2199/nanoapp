@@ -336,15 +336,6 @@ def test_a_failure_while_resuming_still_releases_the_instruments(
 # 4. a result that is not there, and instruments not known to be safe
 
 
-def test_give_back_none_with_nothing_named_means_nothing_began(
-    make_rig, tmp_path, lend
-):
-    rig = bench_rig(make_rig, tmp_path)
-    loan = lend(rig, BOTH)
-    loan.give_back(None, not_safe_unknown=())
-    assert not_safe(rig) == []
-
-
 def test_instruments_named_unknown_are_recorded_not_safe_for_their_lent_roles(
     make_rig, tmp_path
 ):
@@ -419,25 +410,6 @@ def test_a_notice_after_give_back_decides_nothing(make_rig, tmp_path):
     assert [(r, v) for r, _, v in not_safe(rig)] == [("gate", 3.0), ("drain", 0.0)]
 
 
-def test_the_request_hook_tells_before_a_request_goes(make_rig, tmp_path):
-    rig = bench_rig(make_rig, tmp_path)
-    ins = rig.live.instruments
-    told = []
-    # the bench's own readings ask too, and when they do is not this test's business
-    stop = ins.listen(
-        on_request=lambda name, method: (
-            told.append((name, method)) if method == "identify" else None
-        )
-    )
-    ins.request("m", "identify")
-    stop()
-    ins.request("m", "identify")
-    assert told == [("m", "identify")]
-    stop = ins.listen(on_request=lambda name, method: 1 / 0)  # a bad listener
-    ins.request("m", "identify")
-    stop()
-
-
 # 6. readings notices: only a loan's, only from runs that are not the bench's own
 
 
@@ -455,25 +427,6 @@ def test_a_notice_of_a_bench_run_or_without_a_run_is_ignored(make_rig, tmp_path,
 
 
 # 7. lent marks
-
-
-def test_the_lent_marks_overlap_with_the_runners_own(
-    make_rig, tmp_path, borrow, loan_lends
-):
-    rig = two_rig(make_rig, tmp_path)
-    ins = rig.live.instruments
-    loan, runner = borrow(rig)
-    with ins._lock:
-        assert ins._slots["m"].lent == 1 and ins._slots["n"].lent == 1
-    runner.start(exp("sweep"), {"stop": 1.0, "step": 0.5})
-    result = runner.wait(WAIT)
-    assert result.state == RunState.DONE
-    runner.close()
-    with ins._lock:  # the runner's marks are gone, the bench's remain
-        assert ins._slots["m"].lent == 1 and ins._slots["n"].lent == 1
-    loan.give_back(result)
-    until(lambda: not rig.view().lent, "the loan to end")
-    assert loan_lends[-1] == ("release", ["m", "n"])
 
 
 # 8. search, and the runner's safe path

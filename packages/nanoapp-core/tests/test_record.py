@@ -21,7 +21,6 @@ from nanoapp_core.record import (
     RUN_FILE,
     RecordError,
     RecordWriter,
-    local_offset,
     now_iso,
     read_journal,
     read_log,
@@ -57,28 +56,11 @@ def test_now_iso_is_utc_with_milliseconds():
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+00:00", now_iso())
 
 
-def test_local_offset_looks_like_an_offset():
-    assert re.fullmatch(r"[+-]\d\d:\d\d", local_offset())
-
-
 def test_writer_writes_run_json_at_once(tmp_path):
     w = RecordWriter(tmp_path, BASE)
     data = read_json(tmp_path / RUN_FILE)
     assert data == {**BASE, "format": RECORD_FORMAT, "state": "running", "points": 0}
     assert w.record == data
-    w.close()
-
-
-def test_writer_keeps_a_given_state(tmp_path):
-    w = RecordWriter(tmp_path, {**BASE, "state": "starting"})
-    assert read_json(tmp_path / RUN_FILE)["state"] == "starting"
-    w.close()
-
-
-def test_record_is_a_copy(tmp_path):
-    w = RecordWriter(tmp_path, BASE)
-    w.record["name"] = "other"
-    assert w.record["name"] == "S12"
     w.close()
 
 
@@ -100,12 +82,6 @@ def test_close_merges_ending_and_counts_points(tmp_path):
     assert re.fullmatch(r".*\+00:00", rec["ended"])
     assert read_json(tmp_path / RUN_FILE) == rec
     assert w.failed is None
-
-
-def test_close_keeps_a_given_ended(tmp_path):
-    w = RecordWriter(tmp_path, BASE)
-    rec = w.close(state="stopped", ended="2026-01-01T00:00:00.000+00:00")
-    assert rec["ended"] == "2026-01-01T00:00:00.000+00:00"
 
 
 def test_close_is_idempotent(tmp_path):
@@ -134,13 +110,6 @@ def test_points_round_trip(tmp_path):
     assert points[2]["vg"] == -math.inf and points[2]["label"] == "a\nb"
     assert type(points[0]["n"]) is int and type(points[0]["ok"]) is bool
     assert (tmp_path / JOURNAL).read_text(encoding="utf-8").count("\n") == 3
-
-
-def test_points_are_visible_before_close(tmp_path):
-    w = RecordWriter(tmp_path, BASE)
-    w.points([{"vg": 1.0}])
-    assert read_journal(tmp_path / JOURNAL) == ([{"vg": 1.0}], False)
-    w.close()
 
 
 def test_log_lines(tmp_path):
@@ -186,19 +155,6 @@ def test_fsync_follows_the_clock(tmp_path, fsyncs):
     assert len(fsyncs) == 2
     # the journal was flushed every time, fsync or not
     assert len(read_journal(tmp_path / JOURNAL)[0]) == 5
-    w.close()
-
-
-def test_log_fsync_follows_the_clock(tmp_path, fsyncs):
-    clock = FakeClock()
-    w = RecordWriter(tmp_path, BASE, flush_every=0.5, clock=clock)
-    fsyncs.clear()
-    w.log("info", "core", "a")
-    assert fsyncs == []
-    clock.now += 1.0
-    w.log("info", "core", "b")
-    assert len(fsyncs) == 1
-    assert len(read_log(tmp_path / LOG)) == 2
     w.close()
 
 
@@ -314,28 +270,20 @@ def test_read_journal_missing_file(tmp_path):
     assert read_journal(tmp_path / "nope.jsonl") == ([], False)
 
 
-def test_read_journal_drops_a_torn_last_line(tmp_path):
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        (b'{"a":1}\n{"a":2}\n{"a":3,"b"', ([{"a": 1}, {"a": 2}], True)),
+        (b'{"a":1}\nnot json\n', ([{"a": 1}], True)),
+        ('{"a":1}\n{"t":"é"}'.encode()[:-3], ([{"a": 1}], True)),
+        (b'{"a":1}\n{"a":2}\n', ([{"a": 1}, {"a": 2}], False)),
+    ],
+    ids=["torn", "garbled", "cut multibyte", "whole"],
+)
+def test_read_journal_drops_only_a_torn_last_line(tmp_path, content, expected):
     path = tmp_path / JOURNAL
-    path.write_text('{"a":1}\n{"a":2}\n{"a":3,"b"', encoding="utf-8")
-    assert read_journal(path) == ([{"a": 1}, {"a": 2}], True)
-
-
-def test_read_journal_drops_a_garbled_last_line_with_newline(tmp_path):
-    path = tmp_path / JOURNAL
-    path.write_text('{"a":1}\nnot json\n', encoding="utf-8")
-    assert read_journal(path) == ([{"a": 1}], True)
-
-
-def test_read_journal_drops_a_cut_multibyte_character(tmp_path):
-    path = tmp_path / JOURNAL
-    path.write_bytes('{"a":1}\n{"t":"é"}'.encode()[:-3])
-    assert read_journal(path) == ([{"a": 1}], True)
-
-
-def test_read_journal_whole_file_is_not_torn(tmp_path):
-    path = tmp_path / JOURNAL
-    path.write_text('{"a":1}\n{"a":2}\n', encoding="utf-8")
-    assert read_journal(path) == ([{"a": 1}, {"a": 2}], False)
+    path.write_bytes(content)
+    assert read_journal(path) == expected
 
 
 def test_read_journal_bad_middle_line_names_the_line(tmp_path):

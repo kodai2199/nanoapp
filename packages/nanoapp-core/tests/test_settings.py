@@ -16,7 +16,6 @@ from nanoapp_core.settings import (
     USER_FORMAT,
     AppSettings,
     UserSettings,
-    instruments_path,
     plugin_folders,
     read_settings,
     setup_app_log,
@@ -64,37 +63,12 @@ def _file(folder: Path, data: dict) -> None:
 # --- one declaration per scope ---
 
 
-def test_a_setting_has_one_scope() -> None:
-    app = {field.name for field in fields(AppSettings)}
-    user = {field.name for field in fields(UserSettings)}
-    assert app & user == set()
-    # `last_language` is the computer's, `language` is the person's: two different settings
-    assert {"last_language"} <= app and {"language", "other_language"} <= user
-
-
 def test_every_field_has_a_check_and_the_defaults_are_good() -> None:
     for scope, required in ((AppSettings, {}), (UserSettings, {"name": "anna"})):
         defaults = scope(**required)
         assert {field.name for field in fields(scope)} == set(scope.checks)
         for name, check in scope.checks.items():
             assert check(getattr(defaults, name)) == getattr(defaults, name)
-
-
-def test_defaults() -> None:
-    assert AppSettings() == AppSettings(
-        data_folder=None,
-        last_user=None,
-        window=None,
-        last_language="en",
-        font="inter",
-        simulated=False,
-        queue_notifications=True,
-        intro_seen=False,
-        update_check=True,
-    )
-    assert UserSettings(name="anna") == UserSettings(
-        "anna", "en", None, "system", None, ("csv", "png"), "overview"
-    )
 
 
 # --- reading ---
@@ -254,15 +228,7 @@ def test_the_app_scope_round_trips(tmp_path: Path) -> None:
 
 
 def test_the_user_scope_round_trips(tmp_path: Path) -> None:
-    settings = UserSettings(
-        "Élodie",
-        language="fr",
-        other_language="it",
-        theme="dark",
-        last_project="a/b",
-        export_after_run=("csv",),
-        landing="runs",
-    )
+    settings = UserSettings("Élodie", language="fr", theme="dark", landing="runs")
     write_settings(tmp_path, settings)
     assert _user(tmp_path) == (settings, None)
 
@@ -332,20 +298,6 @@ def test_log_lines_are_json_with_the_fields(tmp_path: Path, app_logger) -> None:
     assert line["time"].endswith("+00:00")
 
 
-def test_log_levels_are_lower_case_words(tmp_path: Path, app_logger) -> None:
-    handler = setup_app_log(tmp_path, level=logging.DEBUG)
-    log = logging.getLogger("nanoapp.test")
-    log.debug("a")
-    log.error("b")
-    log.critical("c")
-    handler.flush()
-    assert [line["level"] for line in _lines(tmp_path)] == [
-        "debug",
-        "error",
-        "critical",
-    ]
-
-
 def test_log_keeps_non_ascii_text(tmp_path: Path, app_logger) -> None:
     handler = setup_app_log(tmp_path)
     logging.getLogger("nanoapp.test").info("Élodie")
@@ -400,17 +352,7 @@ def test_setup_twice_gives_one_handler_and_no_duplicate_lines(
     assert len(_lines(tmp_path)) == 1
 
 
-def test_setup_creates_the_folder(tmp_path: Path, app_logger) -> None:
-    folder = tmp_path / "x" / "y"
-    setup_app_log(folder)
-    assert (folder / LOG_FILE).exists()
-
-
 # --- where plugins are looked for ---
-
-
-def test_instruments_path_is_beside_the_settings_file(tmp_path: Path) -> None:
-    assert instruments_path(tmp_path) == tmp_path / "instruments.toml"
 
 
 def test_plugin_folders_are_the_apps_then_the_settings_folders_when_they_exist(

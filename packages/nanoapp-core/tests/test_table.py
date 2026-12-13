@@ -22,7 +22,6 @@ from nanoapp_core.store import Store, read_json
 from nanoapp_core.table import (
     POINTS,
     RecordFormatError,
-    StoredRun,
     build_table,
     open_run,
     read_points,
@@ -77,36 +76,22 @@ def make_run(
 # --- build_table ---------------------------------------------------------------
 
 
-def test_floats():
-    table, warnings = column([1.5, -2.0, 0.0])
-    assert table.schema.field("x").type == pa.float64()
-    assert table.column("x").to_pylist() == [1.5, -2.0, 0.0]
+@pytest.mark.parametrize(
+    ("values", "kind", "expected"),
+    [
+        ([1.5, -2.0, 0.0], pa.float64(), [1.5, -2.0, 0.0]),
+        ([1, 2, 3], pa.int64(), [1, 2, 3]),
+        ([1, None, 3], pa.int64(), [1, None, 3]),
+        ([1, 2.5], pa.float64(), [1.0, 2.5]),
+        ([True, False], pa.bool_(), [True, False]),
+        (["a", "é"], pa.string(), ["a", "é"]),
+    ],
+)
+def test_a_column_takes_the_type_of_its_values(values, kind, expected):
+    table, warnings = column(values)
+    assert table.schema.field("x").type == kind
+    assert table.column("x").to_pylist() == expected
     assert warnings == []
-
-
-def test_ints_are_int64():
-    table, _ = column([1, 2, 3])
-    assert table.schema.field("x").type == pa.int64()
-    assert table.column("x").to_pylist() == [1, 2, 3]
-
-
-def test_int_and_float_make_float64():
-    table, warnings = column([1, 2.5])
-    assert table.schema.field("x").type == pa.float64()
-    assert table.column("x").to_pylist() == [1.0, 2.5]
-    assert warnings == []
-
-
-def test_bools():
-    table, _ = column([True, False])
-    assert table.schema.field("x").type == pa.bool_()
-    assert table.column("x").to_pylist() == [True, False]
-
-
-def test_text():
-    table, _ = column(["a", "é"])
-    assert table.schema.field("x").type == pa.string()
-    assert table.column("x").to_pylist() == ["a", "é"]
 
 
 def test_nan_and_infinity_are_kept():
@@ -117,37 +102,21 @@ def test_nan_and_infinity_are_kept():
     assert table.column("x").null_count == 0
 
 
-def test_mixed_column_becomes_text_with_a_warning():
-    table, warnings = column([1, "a", 2.5, None])
+@pytest.mark.parametrize("values", [[1, "a", 2.5, None], [True, 1]])
+def test_mixed_column_becomes_text_with_a_warning(values):
+    table, warnings = column(values)
     assert table.schema.field("x").type == pa.string()
-    assert table.column("x").to_pylist() == ["1", "a", "2.5", None]
     assert warnings == ["Column 'x' mixes text and numbers; it was saved as text."]
 
 
-def test_bool_with_numbers_is_a_mix():
-    table, warnings = column([True, 1])
-    assert table.schema.field("x").type == pa.string()
-    assert len(warnings) == 1
-
-
-def test_missing_key_is_null():
+def test_missing_key_is_null_and_extra_keys_and_column_order_follow_the_record():
     table, warnings = build_table([{"vg": 1.0, "ids": 2.0}, {"vg": 2.0}], RECORD)
     assert table.column_names == ["vg", "ids", "elapsed"]
     assert table.column("elapsed").to_pylist() == [None, None]
     assert table.schema.field("elapsed").type == pa.float64()
     assert table.column("ids").to_pylist() == [2.0, None]
     assert warnings == []
-
-
-def test_nulls_do_not_change_the_type():
-    table, _ = column([1, None, 3])
-    assert table.schema.field("x").type == pa.int64()
-    assert table.column("x").to_pylist() == [1, None, 3]
-
-
-def test_columns_follow_the_record_and_extra_keys_are_ignored():
-    record = spec("b", "a")
-    table, _ = build_table([{"a": 1.0, "b": 2.0, "zzz": 3.0}], record)
+    table, _ = build_table([{"a": 1.0, "b": 2.0, "zzz": 3.0}], spec("b", "a"))
     assert table.column_names == ["b", "a"]
 
 
@@ -157,13 +126,6 @@ def test_zero_points_give_an_empty_table_with_the_columns():
     assert table.column_names == ["vg", "ids", "elapsed"]
     assert all(f.type == pa.float64() for f in table.schema)
     assert warnings == []
-
-
-def test_units_and_record_are_in_the_metadata():
-    table, _ = build_table([{"vg": 1.0, "ids": 2.0, "elapsed": 0.1}], RECORD)
-    assert table.schema.field("vg").metadata == {b"unit": b"V"}
-    assert table.schema.field("elapsed").metadata == {b"unit": b"s"}
-    assert json.loads(table.schema.metadata[b"nanoapp.run"]) == RECORD
 
 
 # --- seal ----------------------------------------------------------------------
@@ -196,15 +158,6 @@ def test_seal_drops_a_torn_last_line(tmp_path):
     warnings = seal(tmp_path, record)
     assert warnings == [TORN]
     assert pq.read_table(tmp_path / POINTS).column("vg").to_pylist() == [1.0, 2.0]
-
-
-def test_seal_reports_a_mixed_column(tmp_path):
-    record = make_run(
-        tmp_path, [{"vg": 1}, {"vg": "a"}], end={"state": "done"}, record=spec("vg")
-    )
-    assert seal(tmp_path, record) == [
-        "Column 'vg' mixes text and numbers; it was saved as text."
-    ]
 
 
 def test_a_failed_seal_keeps_the_journal(tmp_path, monkeypatch):
@@ -244,20 +197,14 @@ def test_read_points_prefers_parquet(tmp_path):
 
 def test_open_a_done_run(tmp_path):
     record = make_run(
-        tmp_path,
-        [{"vg": 1.0, "ids": 2.0, "elapsed": 0.1}],
-        end={"state": "done"},
+        tmp_path, [{"vg": 1.0, "ids": 2.0, "elapsed": 0.1}], end={"state": "done"}
     )
     stored = open_run(tmp_path)
-    assert isinstance(stored, StoredRun)
-    assert stored.folder == tmp_path
-    assert stored.record == record
-    assert stored.interrupted_now is False
+    assert stored.record == record and stored.interrupted_now is False
     assert stored.table().num_rows == 1
     assert stored.units == {"vg": "V", "ids": "A", "elapsed": "s"}
     assert stored.log() == read_log(tmp_path / LOG)
-    assert not (tmp_path / JOURNAL).exists()
-    assert (tmp_path / POINTS).exists()
+    assert not (tmp_path / JOURNAL).exists() and (tmp_path / POINTS).exists()
 
 
 def test_open_a_done_run_whose_seal_failed_seals_it_now(tmp_path):

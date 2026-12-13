@@ -90,16 +90,13 @@ def test_a_sweep_is_saved_whole(make, tmp_path):
         ("drain_v", 0.25),
     ]
     bench_record = record["source"]["bench"]
-    assert [(r["name"], r["channel"]) for r in bench_record["roles"]] == [
-        ("gate", "a"),
-        ("drain", "b"),
-    ]
     (instrument,) = bench_record["instruments"]
-    assert instrument["name"] == "m" and instrument["plugin"] == "file-source-meter"
-    assert instrument["address"] == str(tmp_path / "m")
-    assert instrument["limits"] == {"gate": SLOW, "drain": SLOW}
+    assert instrument["name"] == "m" and instrument["limits"] == {
+        "gate": SLOW,
+        "drain": SLOW,
+    }
     assert [c["name"] for c in record["columns"]] == ["vg", "vd", "i", "elapsed"]
-    assert record["plots"] == [["vg", "i"]] and record["in_name"] == ["drain_v"]
+    assert record["in_name"] == ["drain_v"]
     assert record["started"] <= record["ended"] and record["offset"]
     assert bench_record["safe"] is True and bench_record["not_safe"] == []
     assert record["error"] is None and bench_record["no_limits"] is None

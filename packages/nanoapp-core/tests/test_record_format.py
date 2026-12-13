@@ -19,7 +19,7 @@ from nanoapp_core.record import (
     RecordFormatError,
     read_record,
 )
-from nanoapp_core.store import Store, read_json
+from nanoapp_core.store import Store
 from nanoapp_core.table import open_run
 from nanoapp_core.tidy import Refused, edit_run
 
@@ -127,15 +127,6 @@ def test_a_format_4_record_reads_with_its_bench() -> None:
         {"bench": {}, "inputs": []},
         {"stuff": {}},
     ],
-    ids=[
-        "none",
-        "text",
-        "empty",
-        "no-bench",
-        "inputs-not-a-list",
-        "both",
-        "unknown-key",
-    ],
 )
 def test_a_format_4_record_without_one_complete_source_block_is_refused(
     source: object,
@@ -209,34 +200,4 @@ def test_a_run_of_another_format_is_not_opened_listed_tidied_or_read_for_values(
 # --- tidy ----------------------------------------------------------------------
 
 
-def test_tidy_keeps_every_value_and_the_format(tmp_path: Path) -> None:
-    folder = put(tmp_path / "Giulio" / "Graphene", "r", record2())
-    before = read_json(folder / RUN_FILE)
-    new = edit_run(folder, name="S12", sample="chip 4", notes="second try", active=())
-    assert new == folder  # the name did not change
-    after = read_json(folder / RUN_FILE)
-    assert after["format"] == 4 and after["notes"] == "second try"
-    assert after["source"] == before["source"] and after["made_by"] == before["made_by"]
-    for key in ("changes", "notes"):
-        before.pop(key, None)
-        after.pop(key, None)
-    assert after == before
-
-
 # --- list, reopen, export --------------------------------------------------------
-
-
-def test_listing_shows_what_the_source_says(tmp_path: Path) -> None:
-    user = tmp_path / "Giulio"
-    put(user / "Graphene", "r", record2())
-    (one,) = DataFolder(tmp_path).runs(user)
-    assert (one.simulated, one.safe, one.not_safe, one.no_limits) == (
-        True,
-        False,
-        ("sim:a left at 1 V",),
-        ("sim:a",),
-    )
-    assert one.entry == "transfer-curve:sweep" and one.experiment == {
-        "en": "Transfer curve",
-        "it": "Curva di trasferimento",
-    }

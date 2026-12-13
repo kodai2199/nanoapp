@@ -21,6 +21,8 @@ from nanoapp_core.runstate import MadeSafe, RunState, WorkerUp
 from nanoapp_core.runner import SaveTo
 from nanoapp_core.errors import Refused
 from nanoapp_core.worker import WorkerProcess
+from nanoapp_core.problems import sentence
+from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.transport.protocol import RemoteError
 
 from core_support import filemeter
@@ -38,6 +40,10 @@ from core_support.saving import USER
 ONCE = [("m", "run.begin"), ("m", "safe"), ("m", "run.end")]
 LONG = {"stop": 20, "step": 1}
 linux_only = pytest.mark.skipif(sys.platform != "linux", reason="uses os.kill")
+
+NO_ANSWER = Problem(
+    "call-timeout", {"name": "experiment", "method": "start", "seconds": 30}
+)
 
 
 @pytest.fixture(autouse=True)
@@ -104,7 +110,7 @@ def test_a_ctrl_c_inside_the_claim_cannot_leave_a_run_without_a_finisher(
 # 2. a run stays the current run until its finisher has ended
 
 
-def a_start_that_fails_after_begin(monkeypatch, message="no answer to start"):
+def a_start_that_fails_after_begin(monkeypatch, problem=NO_ANSWER):
     real = WorkerProcess.request
 
     def request(self, method, /, **params):
@@ -120,7 +126,7 @@ def a_start_that_fails_after_begin(monkeypatch, message="no answer to start"):
                     "args": [0.0],
                 },
             )
-            raise runner_module.WorkerTimeout(message)  # ... and we never heard
+            raise runner_module.WorkerTimeout(problem)  # ... and we never heard
         return real(self, method, **params)
 
     monkeypatch.setattr(WorkerProcess, "request", request)
@@ -173,15 +179,15 @@ def test_a_start_that_fails_after_begin_carries_how_the_instruments_ended(
 
         monkeypatch.setattr(runner_module.Runner, "_ask_safe", refuse)
     a_start_that_fails_after_begin(monkeypatch)
-    with pytest.raises(Refused, match="no answer to start") as caught:
+    with pytest.raises(Refused, match="did not answer “start”") as caught:
         rig.runner.start(exp("sweep"), LONG)
     result = caught.value.run_result
     assert result is not None and not caught.value.not_safe_unknown
     assert result.state is RunState.FAILED
     assert result.safe is (not unsafe)
     if unsafe:
-        assert (
-            len(result.not_safe) == 1 and "cannot be set to zero" in result.not_safe[0]
+        assert len(result.not_safe) == 1 and "cannot be set to zero" in sentence(
+            result.not_safe[0]
         )
     else:
         assert result.not_safe == ()
@@ -306,7 +312,7 @@ def test_a_stop_during_a_slow_environment_build_still_stops_the_experiment(
     runner.start(exp("ignores_stop"))
     result = rig.finish()
     assert result.state is RunState.STOPPED and result.safe
-    assert "did not stop within" in (result.error or "")
+    assert result.error.code == "worker-overdue"
     assert_no_experiment(rig)
 
 

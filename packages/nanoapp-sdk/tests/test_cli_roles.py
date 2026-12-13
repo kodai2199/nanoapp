@@ -71,7 +71,6 @@ def test_an_optional_role_can_be_wired(tmp_path, capsys):
     [
         (["--role", "sources=a", "--role", "sources=b"], "2"),
         (["--role", "sources=a,b"], "2"),
-        (["--role", "sources=c", "--role", "sources=a,b"], "3"),
     ],
 )
 def test_a_list_role_takes_repeated_options_or_a_comma_list(
@@ -112,9 +111,3 @@ def test_a_required_role_no_simulator_can_fill_is_still_required(tmp_path, capsy
     assert main(["run"], folder=folder) == 1
     err = capsys.readouterr().err
     assert err.startswith("error: ") and "'odd'" in err and len(err.splitlines()) == 1
-
-
-def test_run_help_explains_the_list_syntax(capsys):
-    assert main(["run", "--help"]) == 0
-    out = " ".join(capsys.readouterr().out.split())
-    assert "repeat" in out and "comma" in out

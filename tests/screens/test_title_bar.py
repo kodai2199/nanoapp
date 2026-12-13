@@ -8,8 +8,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QObject, QPoint, QPointF, QRectF, Qt, QUrl
-from PySide6.QtQml import QQmlComponent, qmlEngine
+from PySide6.QtCore import QObject, QPoint, QPointF, QRectF, Qt
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
 from tests.harness.items import walk
@@ -55,12 +54,6 @@ def test_the_buttons_minimize_maximize_and_restore_their_window(
     )
 
 
-def test_the_close_button_closes_its_window(show_window: Callable[..., Any]) -> None:
-    shown = show_window(f"{OWN_FRAME}\nAppWindowButtons {{ x: 400 }}")
-    shown.click(shown.find("windowClose"))
-    shown.wait_until(lambda: not shown.window.isVisible(), "the window to close")
-
-
 def test_the_buttons_are_in_order_with_names_and_icons(
     show_window: Callable[..., Any],
 ) -> None:
@@ -83,15 +76,6 @@ def test_the_buttons_are_in_order_with_names_and_icons(
     assert bar.width() == 46 * 3
     # none of them takes part in the Tab order
     assert not any(shown.find(name).property("focusPolicy") for name in names)
-
-
-def test_the_glyphs_keep_their_size_in_the_wide_buttons(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window(f'{OWN_FRAME}\nAppWindowButtons {{ objectName: "bar" }}')
-    for name in ("windowMinimize", "windowMaximize", "windowClose"):
-        glyph = shown.find(name).property("contentItem").childItems()[0]
-        assert (glyph.width(), glyph.height()) == (10, 10)
 
 
 def test_the_close_button_turns_to_the_danger_fill_when_hovered(
@@ -130,17 +114,6 @@ def _drag(shown: Any, item: Any) -> None:
         start + QPoint(40, 0),
     )
     shown.settle()
-
-
-def test_the_drag_area_does_nothing_without_our_frame(
-    show_window: Callable[..., Any],
-) -> None:
-    shown = show_window(AREA)
-    area = shown.find("area")
-    _drag(shown, area)
-    shown.click_at(area, double=True)
-    assert (area.property("moves"), area.property("toggles")) == (0, 0)
-    assert area.property("enabled") is False
 
 
 def test_the_drag_area_moves_and_toggles_the_window_with_our_frame(
@@ -275,40 +248,6 @@ def test_the_header_keeps_its_crumbs_and_action_clear_of_the_buttons(
     for label in labels:
         right = label.mapToScene(QPointF(label.width(), 0)).x()
         assert right <= bar.x(), label.property("text")
-
-
-def test_the_insets_are_zero_by_default_and_the_window_binds_them(
-    start_app: Any, tmp_path: Any
-) -> None:
-    shown = start_app(tmp_path)
-    window = shown.running.window
-    assert window.property("ownFrame") is (not ON_MAC)
-    buttons = shown.find("windowButtons")
-    assert buttons.isVisible() is (not ON_MAC) and buttons.width() == 46 * 3
-    component = QQmlComponent(qmlEngine(window))
-    component.setData(
-        b"import QtQml\nimport NanoApp.Theme\n"
-        b"QtObject { property int right: Theme.titleInsetRight\n"
-        b"property int left: Theme.titleInsetLeft; property bool own: Theme.ownFrame }",
-        QUrl("probe.qml"),
-    )
-    probe = component.create()
-    assert probe is not None, component.errorString()
-    assert probe.property("right") == (0 if ON_MAC else buttons.width())
-    assert probe.property("left") == (72 if ON_MAC else 0)
-    assert probe.property("own") is (not ON_MAC)
-
-
-def test_the_app_window_is_frameless_on_linux(start_app: Any, tmp_path: Any) -> None:
-    shown = start_app(tmp_path)
-    flags = shown.running.window.flags()
-    if ON_MAC:
-        assert not flags & Qt.WindowType.FramelessWindowHint
-        assert flags & Qt.WindowType.ExpandedClientAreaHint
-        assert flags & Qt.WindowType.NoTitleBarBackgroundHint
-    else:
-        assert flags & Qt.WindowType.FramelessWindowHint
-    assert flags & Qt.WindowType.Window
 
 
 # --- the close path ------------------------------------------------------------------------

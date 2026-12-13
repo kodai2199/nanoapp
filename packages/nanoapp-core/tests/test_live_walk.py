@@ -8,6 +8,7 @@ from __future__ import annotations
 import time
 from nanoapp_core import bench
 from nanoapp_core.live.views import NotSafe
+from nanoapp_core.problems import sentence
 from core_support import live as support
 from core_support.live import (
     FULL,
@@ -65,13 +66,13 @@ def test_a_voltage_beyond_the_maximum_never_reaches_the_instrument(make_rig, tmp
         "beyond-limit", {"value": 10.0}
     )
     assert refused(rig.live.set, "gate", "abc") == Problem(
-        "invalid", {"detail": "not-a-number"}
+        "invalid", {"reason": "not-a-number"}
     )
     assert refused(rig.live.set, "gate", "nan") == Problem(
-        "invalid", {"detail": "not-finite"}
+        "invalid", {"reason": "not-finite"}
     )
     assert refused(rig.live.set, "gate", "") == Problem(
-        "invalid", {"detail": "not-a-number"}
+        "invalid", {"reason": "not-a-number"}
     )
     assert rig.voltages("m1") == []
     assert rig.role("gate").walk is None
@@ -178,7 +179,7 @@ def test_set_and_stop_are_refused_while_zeroing(make_rig, tmp_path):
     role = rig.role("gate")
     assert not role.can_set and role.cannot_set_why == "busy"
     view = rig.view()
-    assert ("zeroing", "") in [r for r in view.waiting] and not view.ready
+    assert Problem("zeroing") in view.waiting and not view.ready
     rig.waits.release()
     rig.wait_until(lambda v: v.zero.state == "idle", what="the zero to end")
     assert volts(rig)[-1] == 0.0 and rig.view().zero.not_safe == ()
@@ -235,7 +236,7 @@ def test_a_channel_that_cannot_be_made_safe_is_reported_and_the_others_still_go_
     rig.live.zero()
     view = rig.wait_until(lambda v: v.zero.state == "failed", what="the zero to fail")
     assert [(n.role, n.channel) for n in view.zero.not_safe] == [("drain", "m2:a")]
-    assert "told to fail" in view.zero.not_safe[0].reason
+    assert "told to fail" in sentence(view.zero.not_safe[0].reason)
     assert volts(rig)[-1] == 0.0  # the other one went to zero
     assert support.filemeter.last(tmp_path / "m2")["a"] == 1.0
     support.filemeter.set_flags(tmp_path / "m2")
@@ -386,9 +387,7 @@ def test_limits_channels_and_the_rule_are_refused_while_a_role_walks(
     assert refused(rig.live.set_limit, "gate", "max_voltage", "1") == Problem(
         "busy", {"name": "gate"}
     )
-    assert refused(rig.live.bind, "gate", "m1:b").code in Problem(
-        "busy", {"name": "taken"}
-    )
+    assert refused(rig.live.bind, "gate", "m1:b").code in ("busy", "taken")
     assert refused(rig.live.bind, "gate", None) == Problem("busy", {"name": "gate"})
     assert refused(rig.live.warn, "gate") == Problem("busy", {"name": "gate"})
     assert refused(rig.live.accept, "gate") == Problem("busy", {"name": "gate"})
@@ -566,13 +565,9 @@ def test_zero_and_actions_are_refused_while_zeroing_and_set_cannot_slip_in(
     rig.live.zero()
     rig.waits.wait_for_steps(rig.waits.steps + 1)
     assert refused(rig.live.set, "gate", "5") == Problem("busy", {"name": "gate"})
-    assert refused(rig.live.set_limit, "gate", "max_step", "1") == Problem(
-        "busy", {"name": "zeroing"}
-    )
-    assert refused(rig.live.bind, "gate", None) == Problem("busy", {"name": "zeroing"})
-    assert refused(rig.live.warn, "gate").code in Problem(
-        "busy", {"name": "limits-set"}
-    )
+    assert refused(rig.live.set_limit, "gate", "max_step", "1") == Problem("zeroing")
+    assert refused(rig.live.bind, "gate", None) == Problem("zeroing")
+    assert refused(rig.live.warn, "gate").code in ("zeroing", "limits-set")
     rig.waits.release()
     rig.wait_until(lambda v: v.zero.state == "idle")
     assert volts(rig)[-1] == 0.0 and max(volts(rig)) == 2.0
@@ -603,10 +598,19 @@ def test_an_unexpected_error_in_an_instrument_thread_is_shown_and_can_be_tried_a
         lambda v: rig.instrument_view("m1").state == "not responding",
         what="the instrument to be marked",
     )
-    assert "boom" in rig.instrument_view("m1").reason
-    assert Problem(
-        "thread-failed", {"instrument": "m1", "detail": "TypeError: boom"}
-    ) in [p for p in view.problems]
+    assert "boom" in sentence(rig.instrument_view("m1").reason)
+    assert (
+        Problem(
+            "thread-failed",
+            {
+                "instrument": "m1",
+                "detail": Problem(
+                    "unexpected", {"type": "TypeError", "detail": "boom"}
+                ),
+            },
+        )
+        in view.problems
+    )
     assert not view.ready and view.next == "connect"
     assert "TypeError: boom" in capfd.readouterr().err  # logged
     (agent,) = rig.live._walks.agents.values()
@@ -820,7 +824,11 @@ def test_a_walk_step_that_fails_in_a_zero_is_reported_not_safe(
     view = rig.view()
     assert view.zero.state == "failed" and not view.ready
     assert [(n.role, n.channel, n.reason) for n in view.zero.not_safe] == [
-        ("gate", "m1:a", "step boom")
+        (
+            "gate",
+            "m1:a",
+            Problem("unexpected", {"type": "RuntimeError", "detail": "step boom"}),
+        )
     ]
     assert Problem("not-safe", {"role": "gate"}) in [r for r in view.waiting]
     # the close's zero reads the level back: the driver's own safe had put it at zero
@@ -853,10 +861,11 @@ def test_a_safe_request_that_raises_marks_every_bound_role_not_safe(
     spy(rig, monkeypatch, lambda m, k: "safe boom" if m == "safe" else None)
     rig.live.zero()
     view = rig.wait_until(lambda v: v.zero.state != "running", what="the zero to end")
+    boom = Problem("unexpected", {"type": "RuntimeError", "detail": "safe boom"})
     assert view.zero.state == "failed" and not view.ready
     assert sorted((n.role, n.reason) for n in view.zero.not_safe) == [
-        ("drain", "safe boom"),
-        ("gate", "safe boom"),
+        ("drain", boom),
+        ("gate", boom),
     ]
     assert sorted(n.role for n in rig.close()) == ["drain", "gate"]
 
@@ -896,7 +905,7 @@ def test_a_zero_where_no_run_could_be_begun_is_a_failure_not_a_success(
     rig.wait_until(lambda v: v.problems != (), what="the run refused")
     rig.live.zero()
     view = rig.wait_until(lambda v: v.zero.state != "running", what="the zero to end")
-    reason = "no run could be begun on the instrument"
+    reason = Problem("no-run-begun")
     assert view.zero.state == "failed" and not view.ready
     assert sorted((n.role, n.reason) for n in view.zero.not_safe) == [
         ("drain", reason),

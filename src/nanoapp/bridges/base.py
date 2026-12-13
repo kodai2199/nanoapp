@@ -115,7 +115,7 @@ def told_line(key: str, args: Mapping[str, Any]) -> dict[str, Any]:
     """The problem a log line carries, said (`told`): `{}` for a line that tells none."""
     if key == "run-error":
         return told(str(args.get("code") or ""), args.get("facts") or {})
-    if key == "stopped-answering":
+    if key in ("stopped-answering", "not-declared"):
         return told(key, args)
     if key == "not-safe":
         return told(str(args.get("problemCode") or ""), args.get("problemFacts") or {})

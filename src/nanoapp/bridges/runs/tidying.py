@@ -264,7 +264,11 @@ class Tidy:
             reason = failed[0]
             if gone:
                 # The job stops at the first run that cannot go: the rest was never tried.
-                facts = {"moved": len(gone), "left": total - len(gone), "reason": reason}
+                facts = {
+                    "moved": len(gone),
+                    "left": total - len(gone),
+                    "reason": reason,
+                }
                 self._desk.refuse("trash", Problem("trash-partial", facts))
             else:
                 self._desk.refuse("trash", Problem("no-trash", {"reason": reason}))

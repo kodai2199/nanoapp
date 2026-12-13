@@ -378,7 +378,7 @@ QtObject {
         case "run-error":
             return saidOr(said, text)
         case "not-declared": // a plugin's warning, before the run exists
-            return facts.plugin !== undefined ? SettingsWords.problemText({ problem: text, problemCode: key, problemFacts: facts }) : text
+            return saidOr(said, text)
         case "no-limits":
             return qsTr("The user accepted a run without limits and takes responsibility for any damage.")
         case "layout-again":

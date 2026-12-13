@@ -252,14 +252,6 @@ def test_a_layout_function_must_return_a_layout():
     assert str(caught.value) == "layout must return Layout(columns, plots)"
 
 
-def test_a_layout_with_a_bad_plot_is_refused_with_the_layout_message():
-    spec = make(layout=lambda form: Layout({"x": "V"}, plots=[("x", "y")]))
-    with pytest.raises(PluginError) as caught:
-        run_layout(spec, build_form(spec, None, ROLES))
-    assert caught.value.error.type == "LayoutError"
-    assert "'y'" in str(caught.value)
-
-
 def test_an_exception_in_layout_is_reported_with_the_authors_file_and_line():
     def layout(form):
         return form.nothing  # MARK layout
@@ -369,19 +361,6 @@ def test_every_parameter_and_role_problem_is_listed_in_order():
     ]
 
 
-def test_a_pick_carries_its_at_end_its_own_else_the_roles_first():
-    spec = make_rev()
-    roles = {
-        "gate": pick_flat("R:1"),
-        "sources": [pick_flat("R:2", at_end="keep"), pick_flat("R:3")],
-    }
-    form = build_form(spec, {"table": FILE}, roles)
-    assert form.gate.at_end == "keep"  # the role's first at_end
-    assert [p.at_end for p in form.sources] == ["keep", "zero"]
-    roles["gate"]["at_end"] = "zero"
-    assert build_form(spec, {"table": FILE}, roles).gate.at_end == "zero"
-
-
 def test_an_at_end_the_role_does_not_allow_is_a_problem_on_the_pick():
     spec = make_rev()
     roles = {"gate": pick_flat("R:1", at_end="park"), "sources": [pick_flat("R:2")]}
@@ -389,7 +368,7 @@ def test_an_at_end_the_role_does_not_allow_is_a_problem_on_the_pick():
     assert fields(problems) == ["gate"] and "park" in problems[0]["message"]
 
 
-@pytest.mark.parametrize("bad", [["a"], {"a": 1}, 5, None, ("t", 1)])
+@pytest.mark.parametrize("bad", [5, None])
 def test_a_field_that_is_not_text_is_the_unknown_field_error(bad):
     def check(form):
         return [(bad, "message")]

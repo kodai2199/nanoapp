@@ -156,13 +156,13 @@ def test_the_refusals_of_a_start_read_in_the_apps_language(
 
     # a run already going
     run.start()
-    keys.wait(lambda: run.busy or run.going, "the run begins", SLOW)
+    keys.wait(lambda: run.view["busy"] or run.going, "the run begins", SLOW)
     clear(keys)
     run.start()
     keys.wait(lambda: message(keys) != "", "a message")
     refused_in_both(keys, "run-going", message(keys), "Non è stato possibile")
     run.stop()
-    keys.wait(lambda: not run.busy, "the run ends", SLOW)
+    keys.wait(lambda: not run.view["busy"], "the run ends", SLOW)
 
     shown.bridges.shell.leaveProject()
     if run.leaving == "asking":

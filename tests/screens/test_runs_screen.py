@@ -673,9 +673,9 @@ def test_the_running_runs_chip_says_paused_while_the_run_is_paused(
         return row["tags"]
 
     screen.wait(lambda: chip() == [going], f"the {going!r} chip")
-    bridges.run.state = "paused"
+    bridges.run.view["state"] = "paused"
     screen.wait(lambda: chip() == [paused], f"the {paused!r} chip")
-    bridges.run.state = "running"
+    bridges.run.view["state"] = "running"
     screen.wait(lambda: chip() == [going], f"the {going!r} chip again")
 
 

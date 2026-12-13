@@ -251,7 +251,7 @@ def test_a_run_ending_leaves_the_checklist_without_a_reload(
 
     go(found, "done")
     shown.wait_until(lambda: shown.bridges.runs.runCount == 1, "the run counted")
-    shown.wait_until(lambda: not shown.bridges.run.busy, "the run over")
+    shown.wait_until(lambda: not shown.bridges.run.view["busy"], "the run over")
     shown.settle()
     assert not shown_(screen, "runsPlaceholder")
     assert not shown_(screen, "benchStep")
@@ -296,7 +296,7 @@ def test_run_again_opens_the_page_with_the_focus_on_start(overview: Overview) ->
     assert shown.bridges.run.experiment.get("ref") == screen.offers[0].ref
     # one more Enter would run it: nothing has started
     assert not [c for c in screen.seams.controls[-1].calls if c[0] == "start"]
-    assert not shown.bridges.run.busy
+    assert not shown.bridges.run.view["busy"]
 
 
 def test_the_header_s_main_action_is_run_again(overview: Overview) -> None:
@@ -305,7 +305,7 @@ def test_the_header_s_main_action_is_run_again(overview: Overview) -> None:
     screen.shown.wait_until(
         lambda: screen.shown.focus_name() == "startButton", "Start in focus"
     )
-    assert not screen.shown.bridges.run.busy
+    assert not screen.shown.bridges.run.view["busy"]
 
 
 # NOT safe.

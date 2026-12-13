@@ -82,7 +82,7 @@ def test_a_start_the_bench_cannot_take_is_refused_with_its_blocker(
     run_set.run.start()
     until(lambda: seen, what="the refusal")
     assert seen[0][:2] == ("start", "missing-role") and isinstance(seen[0][2], dict)
-    assert not run_set.run.busy and not run_set.run.locked
+    assert not run_set.run.view["busy"] and not run_set.run.locked
     run_set.base.shell.leaveProject()  # the form's worker goes with the control
     until(lambda: not run_set.base.bench.active, what="left")
 
@@ -98,7 +98,7 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
     assert run_set.run.plots == []
     fill(run_set, start="0", stop="1", step="0.5")
     states: list[str] = []
-    run_set.run.stateChanged.connect(lambda: states.append(run_set.run.state))
+    run_set.run.stateChanged.connect(lambda: states.append(run_set.run.view["state"]))
     ended: list[str] = []
     run_set.run.ended.connect(ended.append)
     run_set.run.setName("real")
@@ -106,13 +106,13 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
     refusals = collect_refusals(run_set.run.refusedProblem)
     run_set.run.start()
     until(
-        lambda: ended or refusals, timeout=60, what=f"the ending ({run_set.run.state})"
+        lambda: ended or refusals, timeout=60, what=f"the ending ({run_set.run.view["state"]})"
     )
     assert not refusals, refusals
     until(
         lambda: ended,
         timeout=60,
-        what=f"the ending ({run_set.run.state} {run_set.run.result})",
+        what=f"the ending ({run_set.run.view["state"]} {run_set.run.result})",
     )
 
     run = run_set.run
@@ -123,16 +123,16 @@ def test_a_run_from_the_form_to_the_record_with_exports_following_the_settings(
     assert all(s in order for s in states)
     assert [order.index(s) for s in states] == sorted(order.index(s) for s in states)
     assert (
-        run.result["state"] == "done"
-        and run.result["points"] == 3
-        and run.result["safe"] is True
+        run.view["state"] == "done"
+        and run.view["points"] == 3
+        and run.view["safe"] is True
     )
-    assert [e["kind"] for e in run.result["exported"]] == ["csv"]  # png is off
-    assert run.points == 3 and run.simulated and run.usedRoles == ["gate", "drain"]
+    assert [e["kind"] for e in run.view["exported"]] == ["csv"]  # png is off
+    assert run.view["points"] == 3 and run.simulated and run.usedRoles == ["gate", "drain"]
     assert run.plots and run.plots[0]["feed"].count == 3
-    folder = Path(run.folder)
+    folder = Path(run.view["folder"])
     assert (folder / "run.json").exists() and (folder / "exports").is_dir()
-    assert not run.locked and not run.busy
+    assert not run.locked and not run.view["busy"]
     until(
         lambda: any(folder.name in str(r) for r in run_set.runs.rows),
         what="Runs lists it",
@@ -157,19 +157,19 @@ def test_pause_resume_and_stop_on_a_long_run(
     run_set.run.ended.connect(ended.append)
     run_set.run.start()
     until(
-        lambda: run_set.run.state == "running" and run_set.run.points > 0,
+        lambda: run_set.run.view["state"] == "running" and run_set.run.view["points"] > 0,
         timeout=60,
         what="points",
     )
     assert (
-        run_set.run.busy and run_set.run.locked and run_set.base.context.active_runs()
+        run_set.run.view["busy"] and run_set.run.locked and run_set.base.context.active_runs()
     )
     run_set.run.pause()
-    until(lambda: run_set.run.state == "paused", what="paused")
-    held = run_set.run.points
+    until(lambda: run_set.run.view["state"] == "paused", what="paused")
+    held = run_set.run.view["points"]
     run_set.run.resume()
     until(
-        lambda: run_set.run.state == "running" and run_set.run.points > held,
+        lambda: run_set.run.view["state"] == "running" and run_set.run.view["points"] > held,
         what="resumed",
     )
     run_set.run.start()  # a second start while one goes: the core says run-active
@@ -179,10 +179,10 @@ def test_pause_resume_and_stop_on_a_long_run(
     until(lambda: ended, timeout=60, what="the ending")
     assert (
         ended == ["stopped"]
-        and run_set.run.result["state"] == "stopped"
-        and run_set.run.result["safe"] is True
+        and run_set.run.view["state"] == "stopped"
+        and run_set.run.view["safe"] is True
     )
-    assert not run_set.run.busy and run_set.base.context.active_runs() == []
+    assert not run_set.run.view["busy"] and run_set.base.context.active_runs() == []
     run_set.base.shell.leaveProject()
     until(lambda: not run_set.base.bench.active, what="left")
     assert gone(pids)

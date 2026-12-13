@@ -204,7 +204,7 @@ Item {
                     Layout.preferredWidth: need
                     outcome: modelData.outcome === "running" ? "" : modelData.outcome
                     outcomeText: RunWords.outcomeText(modelData.outcome === "running" ? "" : modelData.outcome)
-                    tags: RunWords.tags(modelData, Run.state)
+                    tags: RunWords.tags(modelData, Run.view.state)
                 }
             }
         }
@@ -221,7 +221,7 @@ Item {
                     Layout.preferredWidth: widest
                     outcome: modelData.outcome === "running" ? "" : modelData.outcome
                     outcomeText: RunWords.outcomeText(modelData.outcome === "running" ? "" : modelData.outcome)
-                    tags: RunWords.tags(modelData, Run.state)
+                    tags: RunWords.tags(modelData, Run.view.state)
                 }
             }
         }

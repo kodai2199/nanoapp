@@ -266,12 +266,12 @@ def test_tidy_last_weeks_runs_by_keys_and_mouse(
         flow.wait(lambda: flow.run.canStart, "the values checked")
         flow.ctrl(Qt.Key.Key_Return)
         flow.wait(
-            lambda: flow.run.state == "done" and flow.text("stateTag") == "Done",
+            lambda: flow.run.view["state"] == "done" and flow.text("stateTag") == "Done",
             "Done",
             SLOW,
         )
-        flow.wait(lambda: not flow.run.busy, "the run over")
-        real = Path(flow.run.folder)
+        flow.wait(lambda: not flow.run.view["busy"], "the run over")
+        real = Path(flow.run.view["folder"])
         assert real.parent == anna / GRAPHENE
         flow.track()
         flow.key(Qt.Key.Key_3)

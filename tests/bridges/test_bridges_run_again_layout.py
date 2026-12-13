@@ -50,7 +50,7 @@ def begin(control: FakeControl, rs: RunSet, **more: Any) -> None:
         folder=Path("/data/u/g/r1"),
         **more,
     )
-    until(lambda: rs.run.started == 100.0, what="the run to begin")
+    until(lambda: rs.run.view["started"] == 100.0, what="the run to begin")
 
 
 def titles(rs: RunSet) -> list[str]:
@@ -112,8 +112,8 @@ def test_the_result_lists_what_the_run_left_kept(run_set: RunSet) -> None:
         safe=True,
         kept=(("gate", "m:a", 0.5, "V"), ("sources[1]", "smu1:b", None, "V")),
     )
-    until(lambda: run_set.run.result.get("state") == "done", what="the result")
-    assert run_set.run.result["kept"] == [
+    until(lambda: run_set.run.view["state"] == "done", what="the result")
+    assert run_set.run.view["kept"] == [
         {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"},
         {"role": "sources[1]", "channel": "smu1:b", "value": None, "unit": "V"},
     ]
@@ -132,16 +132,16 @@ def test_the_result_lists_the_kept_channels_the_ending_brought_to_zero(
         safe=True,
         keep_zeroed=("gate",),
     )
-    until(lambda: run_set.run.result.get("state") == "failed", what="the result")
-    assert run_set.run.result["keepZeroed"] == ["gate"]
+    until(lambda: run_set.run.view["state"] == "failed", what="the result")
+    assert run_set.run.view["keepZeroed"] == ["gate"]
 
 
 def test_a_run_that_left_nothing_kept_has_an_empty_list(run_set: RunSet) -> None:
     control = ready(run_set)
     begin(control, run_set)
     control.show(state="done", run="r1", experiment=REF, started=100.0, safe=True)
-    until(lambda: run_set.run.result.get("state") == "done", what="the result")
-    assert run_set.run.result["kept"] == []
+    until(lambda: run_set.run.view["state"] == "done", what="the result")
+    assert run_set.run.view["kept"] == []
 
 
 # Running again ---------------------------------------------------------------------------

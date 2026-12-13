@@ -48,13 +48,13 @@ AppContentHeader {
     linkName: "backButton" // lint-ok: an item's name, not shown
     onCrumbClicked: root.backRequested()
     title: root.experiment.name ?? ""
-    subtitle: root.info.mine && Run.runName !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.runName).arg(Shell.userName).arg(root.projectName)
+    subtitle: root.info.mine && Run.view.name !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.view.name).arg(Shell.userName).arg(root.projectName)
         : qsTr("%1 · %2").arg(Shell.userName).arg(root.projectName)
     beside: AppTag {
         id: stateTag
         objectName: "stateTag"
         text: root.info.stateText
-        tone: root.info.going ? RunWords.goingTone(Run.state) : root.info.ended ? (root.info.notSafe ? "danger" : RunWords.outcomeTone(root.info.outcome)) : "accent"
+        tone: root.info.going ? RunWords.goingTone(Run.view.state) : root.info.ended ? (root.info.notSafe ? "danger" : RunWords.outcomeTone(root.info.outcome)) : "accent"
     }
 
     ColumnLayout {
@@ -156,10 +156,10 @@ AppContentHeader {
                 AppButton {
                     id: pauseButton
                     objectName: "pauseButton"
-                    text: Run.state === "paused" ? qsTr("Resume") : qsTr("Pause")
+                    text: Run.view.state === "paused" ? qsTr("Resume") : qsTr("Pause")
                     // stays on until Run says it is over (`going`), or the focus on it would fall
                     // before the page has read it
-                    enabled: root.info.canPause || (root.showGoing && RunWords.outcome(Run.state) !== "")
+                    enabled: root.info.canPause || (root.showGoing && RunWords.outcome(Run.view.state) !== "")
                     keys: [KeyLabels.space]
                     Layout.minimumWidth: implicitWidth
                     onClicked: root.pauseRequested()

@@ -233,7 +233,7 @@ Rectangle {
                     sample: modelData.sample
                     parameters: RunWords.parameterSummary(modelData.values, Experiments.offers, modelData.experiment)
                     // the file has no count until the run ends: the one going says what the run bar says
-                    points: String(modelData.outcome === "running" && Run.busy ? (Run.progress >= 0 ? Run.doneCount : Run.points) : modelData.points)
+                    points: String(modelData.outcome === "running" && Run.view.busy ? (RunWords.progress(Run.view) >= 0 ? Run.view.done : Run.view.points) : modelData.points)
                     nameNeed: columns.nameNeed
                     nameMinWidth: columns.nameMinWidth
                     pointsOn: columns.pointsFit
@@ -248,7 +248,7 @@ Rectangle {
                     duration: modelData.duration
                     outcome: modelData.outcome === "running" ? "" : modelData.outcome
                     outcomeText: RunWords.outcomeText(modelData.outcome === "running" ? "" : modelData.outcome)
-                    tags: RunWords.tags(modelData, Run.state)
+                    tags: RunWords.tags(modelData, Run.view.state)
                     focusPolicy: Qt.NoFocus
                     selected: root.selectedCount > 0 ? Runs.selection.includes(modelData.folder) : list.currentIndex === index
                     marked: root.selectedCount > 1 && selected

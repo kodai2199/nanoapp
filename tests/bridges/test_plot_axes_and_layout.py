@@ -96,7 +96,7 @@ def begin(
         folder=Path("/data/u/g/r1"),
         **more,
     )
-    until(lambda: rs.run.started == started, what="the run to begin")
+    until(lambda: rs.run.view["started"] == started, what="the run to begin")
 
 
 def titles(rs: RunSet) -> list[str]:

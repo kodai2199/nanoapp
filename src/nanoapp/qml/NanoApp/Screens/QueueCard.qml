@@ -276,7 +276,7 @@ AppCard {
     AppButton {
         id: runQueueButton
         objectName: "runQueueButton"
-        visible: !Queue.on && !Run.busy && Queue.waiting > 0
+        visible: !Queue.on && !Run.view.busy && Queue.waiting > 0
         text: qsTr("Run the queue")
         variant: "accent"
         keys: [KeyLabels.enter]

@@ -195,11 +195,11 @@ def test_a_series_of_three_runs_from_the_queue_on_the_simulated_meter(
         # tag for it): not every one is seen, only that they come in order. The words
         # of the tag are covered in test_experiment_page_queue.
         keys.wait(lambda: queue.waiting == 0, "the last entry taken")
-        keys.wait(lambda: not queue.on and not run.busy, "the queue ends")
+        keys.wait(lambda: not queue.on and not run.view["busy"], "the queue ends")
         positions = [p for p, _ in seen if p > 0]
         assert positions == sorted(positions) and set(positions) <= {1, 2, 3}
         assert all(t == 3 for p, t in seen if p > 0)
-        assert run.state == "done" and run.points == POINTS[-1]
+        assert run.view["state"] == "done" and run.view["points"] == POINTS[-1]
         assert "· outputs at zero" in page_of(keys).says(
             "plotCard.runResult.detailLabel"
         )
@@ -257,8 +257,8 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
         keys.key(Qt.Key.Key_Return)
         # run 1 goes, then the queue holds at the point
         keys.wait(lambda: queue.held.get("code") == "held-point", "the queue holds")
-        keys.wait(lambda: not run.busy, "run 1 over")
-        assert run.state == "done" and run.points == POINTS[0]
+        keys.wait(lambda: not run.view["busy"], "run 1 over")
+        assert run.view["state"] == "done" and run.view["points"] == POINTS[0]
         assert page_of(keys).says("queueCard.heldText") == "Held here, as you asked"
         assert queue.waiting == 1
         # Continue by key starts run 2, which is the last
@@ -267,8 +267,8 @@ def test_a_series_that_waits_for_me_holds_between_its_runs_and_goes_on_by_keys(
         # (run 2 lasts about a second: a slow machine may look only when it is over,
         # so its being taken from the queue is what is waited for, not its running)
         keys.wait(lambda: not queue.held and queue.waiting == 0, "run 2 goes")
-        keys.wait(lambda: not queue.on and not run.busy, "the queue ends")
-        assert run.state == "done" and run.points == POINTS[1]
+        keys.wait(lambda: not queue.on and not run.view["busy"], "the queue ends")
+        assert run.view["state"] == "done" and run.view["points"] == POINTS[1]
         assert queue.waiting == 0 and not queue.held
         keys.wait(lambda: slots(page_of(keys), hold=True) == [], "no hold left")
     finally:

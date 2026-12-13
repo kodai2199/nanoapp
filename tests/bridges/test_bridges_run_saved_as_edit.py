@@ -38,12 +38,12 @@ def test_an_edit_before_the_exports_end_stays_the_users_form(
     fill(run_set, start="0", stop="1", step="0.5")
     run.start()
     until(
-        lambda: begun.is_set() and run.state == "done" and not run.busy,
+        lambda: begun.is_set() and run.view["state"] == "done" and not run.view["busy"],
         timeout=60,
         what="the run over, exports begun",
     )
-    assert run.result["exporting"] is True
-    name = Path(run.folder).name
+    assert run.view["exporting"] is True
+    name = Path(run.view["folder"]).name
     assert run.folderName == name
 
     shown: list[str] = []
@@ -51,7 +51,7 @@ def test_an_edit_before_the_exports_end_stays_the_users_form(
     run.setName("edited")
     assert run.folderName != name, "the edit leaves the run's folder at once"
     gate.set()
-    until(lambda: run.result["exporting"] is False, timeout=30, what="the exports end")
+    until(lambda: run.view["exporting"] is False, timeout=30, what="the exports end")
     until(lambda: "edited" in run.folderName, what="the check of the new inputs")
     assert name not in shown and run.folderName != name
     assert START_STAMP in run.folderName

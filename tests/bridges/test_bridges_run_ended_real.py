@@ -20,7 +20,7 @@ def test_the_run_blocker_clears_when_a_real_run_ends(
     run.ended.connect(ended.append)
     run.start()
     until(lambda: ended, timeout=60, what="the ending")
-    until(lambda: not run.busy, what="the run over")
+    until(lambda: not run.view["busy"], what="the run over")
     until(
         lambda: run.canStart and not run.blocker,
         what=f"Start live again (blocker {dict(run.blocker)})",

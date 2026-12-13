@@ -195,7 +195,7 @@ def test_the_bridges_say_what_the_state_promises(
     state, drawn = RUNS[name]
     view, held = scene.view, scene.queue
 
-    until(lambda: run.state == state, what=f"the run to say {state}")
+    until(lambda: run.view["state"] == state, what=f"the run to say {state}")
     until(lambda: run.log.rowCount() == len(scene.log), what="the log lines")
     counts = (
         [41, drawn] if name == "family" else [drawn, drawn]
@@ -217,7 +217,7 @@ def test_the_bridges_say_what_the_state_promises(
     )
     assert refusals == []
     assert [o["ref"] for o in experiments.offers] == [o.ref for o in scene.offers]
-    assert run.busy == view.busy and run.points == view.points
+    assert run.view["busy"] == view.busy and run.view["points"] == view.points
     assert len(run.plots) == (len(counts) if drawn or state == "starting" else 0)
     assert run.log.rowCount() == len(scene.log)
     assert queue.total == (held.total or 0) and queue.position == (held.position or 0)
@@ -242,8 +242,8 @@ def start(name: str, qs: QueueSet) -> run_fake.Seams:
     qs.rs.base.context.queue_factory = seams.queue_factory
     open_project(qs, seams)
     seams.replay()
-    until(lambda: qs.rs.run.state == RUNS[name][0], what="the run's state")
-    until(lambda: qs.rs.run.points == seams.scene.view.points, what="the points")
+    until(lambda: qs.rs.run.view["state"] == RUNS[name][0], what="the run's state")
+    until(lambda: qs.rs.run.view["points"] == seams.scene.view.points, what="the points")
     return seams
 
 
@@ -318,10 +318,10 @@ def test_running_says_47_of_81_and_has_a_log(real_queue_set: QueueSet) -> None:
     start("running", real_queue_set)
     run = real_queue_set.rs.run
     until(lambda: run.log.rowCount() == 4, what="the log")
-    assert (run.doneCount, run.total) == (47, 81)
+    assert (run.view["done"], run.view["total"]) == (47, 81)
     assert run.progress == pytest.approx(47 / 81)
-    assert (run.elapsed, run.remaining) == (38.0, 26.0)
-    assert run.runName == "S12" and run.result == {} and run.locked
+    assert (run.view["elapsed"], run.view["remaining"]) == (38.0, 26.0)
+    assert run.view["name"] == "S12" and run.result == {} and run.locked
     last = run.log.data(run.log.index(3), run.log.TEXT)
     assert last == "Point 47 of 81 · Vg 3.0 V · Ids 6.7 µA"
     assert [p["title"] for p in run.plots] == ["ids / vg", "ig / vg"]
@@ -330,32 +330,32 @@ def test_running_says_47_of_81_and_has_a_log(real_queue_set: QueueSet) -> None:
 def test_running_without_progress_has_no_fraction(real_queue_set: QueueSet) -> None:
     start("running-noprogress", real_queue_set)
     run = real_queue_set.rs.run
-    assert (run.doneCount, run.total, run.progress) == (0, 0, -1.0)
-    assert run.remaining == -1.0 and run.points == 47
+    assert (run.view["done"], run.view["total"], run.progress) == (0, 0, -1.0)
+    assert run.view["remaining"] == -1.0 and run.view["points"] == 47
 
 
 def test_done_names_its_exports(real_queue_set: QueueSet) -> None:
     start("done", real_queue_set)
-    result = real_queue_set.rs.run.result
+    result = real_queue_set.rs.run.view
     assert result["state"] == "done" and result["points"] == 81 and result["safe"]
     assert [(e["kind"], e["name"]) for e in result["exported"]] == [
         ("csv", "transfer-curve.csv"),
         ("png", "ids-against-vg.png"),
     ]
-    assert result["duration"] == 64.0 and result["error"] == ""
+    assert result["elapsed"] == 64.0 and result["error"] is None
 
 
 def test_stopped_ends_the_run_with_the_points_it_kept(
     real_queue_set: QueueSet,
 ) -> None:
     start("stopped", real_queue_set)
-    result = real_queue_set.rs.run.result
+    result = real_queue_set.rs.run.view
     assert (result["state"], result["points"], result["safe"]) == ("stopped", 47, True)
 
 
 def test_failed_has_details(real_queue_set: QueueSet) -> None:
     start("failed", real_queue_set)
-    result = real_queue_set.rs.run.result
+    result = real_queue_set.rs.run.view
     assert result["state"] == "failed" and result["error"] == run_fake.RAISED
     assert "ZeroDivisionError" in result["errorDetail"] and result["safe"]
     assert "transfer_curve.py" in result["errorDetail"]
@@ -366,7 +366,7 @@ def test_notsafe_is_a_run_that_left_an_output_not_known_to_be_at_zero(
 ) -> None:
     start("notsafe", real_queue_set)
     run = real_queue_set.rs.run
-    assert run.result["safe"] is False and run.result["notSafe"] == [run_fake.UNSAFE]
+    assert run.view["safe"] is False and run.view["notSafe"] == [run_fake.UNSAFE]
     until(lambda: run.blocker, what="the blocker")
     assert (run.canStart, run.blocker["code"]) == (False, "not-safe")
 
@@ -375,7 +375,7 @@ def test_lost_is_a_run_whose_instrument_stopped_answering(
     real_queue_set: QueueSet,
 ) -> None:
     start("lost", real_queue_set)
-    result = real_queue_set.rs.run.result
+    result = real_queue_set.rs.run.view
     assert result["state"] == "failed" and "smu2 stopped answering" in result["error"]
     assert result["safe"] is True and result["notSafe"] == []
 
@@ -383,13 +383,13 @@ def test_lost_is_a_run_whose_instrument_stopped_answering(
 def test_awake_could_not_keep_the_pc_awake(real_queue_set: QueueSet) -> None:
     start("awake", real_queue_set)
     run = real_queue_set.rs.run
-    until(lambda: run.awakeProblem, what="the awake problem")
-    assert run.state == "running" and "awake" in run.awakeProblem
+    until(lambda: run.view["awake"], what="the awake problem")
+    assert run.view["state"] == "running" and "awake" in run.view["awake"]
 
 
 def test_nosave_could_not_save_the_run(real_queue_set: QueueSet) -> None:
     start("nosave", real_queue_set)
-    result = real_queue_set.rs.run.result
+    result = real_queue_set.rs.run.view
     assert result["state"] == "failed" and result["error"] == run_fake.UNSAVED
     assert result["exported"] == [] and result["points"] == 47
 
@@ -401,7 +401,7 @@ def test_queue_has_a_run_going_and_three_waiting(real_queue_set: QueueSet) -> No
     assert (queue.on, queue.position, queue.total, queue.held) == (True, 2, 5, {})
     assert [e["differs"][0]["text"] for e in queue.entries][:3] == ["0.2", "0.5", "1"]
     assert [e["next"] for e in queue.entries] == [True, False, False]
-    assert real_queue_set.rs.run.state == "running"
+    assert real_queue_set.rs.run.view["state"] == "running"
 
 
 def test_queue_idle_has_entries_waiting_and_nothing_going(
@@ -411,7 +411,7 @@ def test_queue_idle_has_entries_waiting_and_nothing_going(
     queue = real_queue_set.queue
     until(lambda: queue.waiting == 3, what="the queue")
     assert (queue.on, queue.position, queue.total) == (False, 0, 0)
-    assert real_queue_set.rs.run.state == "idle" and not real_queue_set.rs.run.busy
+    assert real_queue_set.rs.run.view["state"] == "idle" and not real_queue_set.rs.run.view["busy"]
 
 
 @pytest.mark.parametrize("name", sorted(HELD))

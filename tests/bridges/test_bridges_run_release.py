@@ -25,7 +25,7 @@ def test_the_run_blocker_clears_when_the_control_is_released_after_the_ending(
     # the run ends: the view says Done at once, the core still holds the control
     control.show(state="done", busy=False, run="r1", started=100.0)
     control.end(SimpleNamespace(run="r1", state="done"))
-    until(lambda: run.state == "done" and not run.busy, what="the ending")
+    until(lambda: run.view["state"] == "done" and not run.view["busy"], what="the ending")
     until(lambda: run.blocker.get("code") == "run-active", what="the check at the end")
     settle()
     control.blockers = ()  # the listeners returned: the core releases and sends a change notice
@@ -78,7 +78,7 @@ def test_start_stays_off_from_the_ending_until_a_fresh_check_says_yes(
     )  # the core holds it for the ending's listeners
     control.show(state="done", busy=False, run="r1", started=100.0)
     control.end(SimpleNamespace(run="r1", state="done"))
-    until(lambda: run.state == "done" and not run.busy, what="the ending")
+    until(lambda: run.view["state"] == "done" and not run.view["busy"], what="the ending")
     until(lambda: run.blocker.get("code") == "run-active", what="the check at the end")
     settle()
     # the check from before the run is not taken for this one: Start never blinked on

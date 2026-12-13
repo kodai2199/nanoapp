@@ -14,7 +14,7 @@ from nanoapp_core.runcontrol import Request
 
 from nanoapp.bridges.base import problem_of, said
 from nanoapp.bridges.experiments import blocker_said
-from nanoapp.bridges.run.parts import Face, drop_callbacks
+from nanoapp.bridges.run.parts import IDLE, Face, drop_callbacks
 
 log = logging.getLogger("nanoapp.run")
 
@@ -144,14 +144,13 @@ class RunStart:
         # this start is refused (`_start_ended`)
         self._before = (
             self._shown_started(),
-            self._get("state"),
-            self._get("result"),
+            self._get("view"),
             self._log.keep(),
         )
         self._log.clear()
         self._own_run(request.experiment)
         self._ran()
-        self._publish(busy=True, locked=True, state="starting", result={})
+        self._publish(view={**IDLE, "busy": True, "state": "starting"}, locked=True)
         self._launch(
             "start",
             lambda: control.start(request),
@@ -167,9 +166,9 @@ class RunStart:
         if error is None:
             return
         if before is not None and self._shown_started() == before[0]:  # no run began
-            self._log.restore(before[3])
-            if not self._get("busy"):
-                self._publish(state=before[1], result=before[2])
+            self._log.restore(before[2])
+            if not self._get("view")["busy"]:
+                self._publish(view=before[1])
         # no run of ours began: the last one, or the one that goes (it refused us), stays the
         # page's it was
         view = self._view()

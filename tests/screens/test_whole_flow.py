@@ -130,13 +130,13 @@ def drive(start_app: Start, tmp_path: Path, again: bool) -> None:
         assert flow.run.values["vds"] == "0.2"
         flow.ctrl(Qt.Key.Key_Return)
         flow.wait(
-            lambda: flow.run.state == "done" and flow.text("stateTag") == "Done",
+            lambda: flow.run.view["state"] == "done" and flow.text("stateTag") == "Done",
             "Done",
             SLOW,
         )
-        flow.wait(lambda: not flow.run.busy, "the run over")
-        assert flow.run.points == POINTS and flow.text("verdict") == "Done"
-        folder = Path(flow.run.folder)
+        flow.wait(lambda: not flow.run.view["busy"], "the run over")
+        assert flow.run.view["points"] == POINTS and flow.text("verdict") == "Done"
+        folder = Path(flow.run.view["folder"])
         flow.track()
 
         # The user's defaults (CSV and PNG after a run) have written the files already; the page

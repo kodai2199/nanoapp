@@ -18,11 +18,11 @@ def test_the_run_bridge_shows_nothing_going_once_the_control_is_gone(
     """Between `closing()` and the project's move the old run must not stay "running"."""
     control = open_project(run_set)
     control.show(busy=True, state="running", title="T", started=1.0, run="r1")
-    until(lambda: run_set.run.busy, what="the run going")
+    until(lambda: run_set.run.view["busy"], what="the run going")
     assert run_set.run.locked
     run_set.base.bench.hub.closing()  # the bench is closing: nobody sees the control
-    assert run_set.run.busy is False and run_set.run.locked is False
-    assert run_set.run.state == "idle" and run_set.run.canStart is False
+    assert run_set.run.view["busy"] is False and run_set.run.locked is False
+    assert run_set.run.view["state"] == "idle" and run_set.run.canStart is False
 
 
 def test_the_closing_step_holds_the_control_and_not_the_hub(run_set: RunSet) -> None:

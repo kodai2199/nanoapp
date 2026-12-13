@@ -22,7 +22,7 @@ def test_a_chain_does_not_hide_the_ending_of_the_run_before(run_set: RunSet) -> 
     control.show(state="stopped", busy=False, run="rA", started=100.0)
     control.show(state="running", busy=True, run="rB", started=200.0)
     control.end(SimpleNamespace(run="rA", state="stopped"))
-    until(lambda: run_set.run.started == 200.0 and ended, what="the chain")
+    until(lambda: run_set.run.view["started"] == 200.0 and ended, what="the chain")
     assert ended == ["stopped"]
     control.show(state="done", busy=False, run="rB", started=200.0)
     control.end(SimpleNamespace(run="rB", state="done"))

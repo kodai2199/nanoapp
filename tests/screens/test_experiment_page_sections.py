@@ -110,7 +110,7 @@ def test_a_trip_to_bench_and_runs_and_back_loses_nothing(
         > 0
     )
     assert dict(page.run.values) == values
-    assert page.run.busy and page.says("header.stateTag") == "Running"
+    assert page.run.view["busy"] and page.says("header.stateTag") == "Running"
     assert len(page.present("header.stopButton")) == 1
 
 

@@ -32,8 +32,8 @@ def watch(run: run_module.Run) -> list[tuple[str, bool, str | None, bool | None,
         result = run.result or {}
         seen.append(
             (
-                run.state,
-                run.busy,
+                run.view["state"],
+                run.view["busy"],
                 result.get("state"),
                 result.get("exporting"),
                 run.log.rowCount(),
@@ -76,16 +76,16 @@ def test_a_run_ending_never_shows_its_result_before_the_exports_are_told(
     control = ready(run_set)
     run = run_set.run
     show(control, state="making safe", busy=True)
-    until(lambda: run.state == "making safe", what="making safe")
+    until(lambda: run.view["state"] == "making safe", what="making safe")
     seen = watch(run)
     show(control, state="done", busy=True)  # the runner's last event, the loan not back
     settle()
     show(control, state="done", busy=True, exporting=True)  # the ending's own view
     settle()
     show(control, state="done", busy=False, exporting=True)  # the loan is back
-    until(lambda: run.result.get("exporting") is True, what="the exports going")
+    until(lambda: run.view["exporting"] is True, what="the exports going")
     show(control, state="done", busy=False)
-    until(lambda: run.result.get("exporting") is False, what="the exports written")
+    until(lambda: run.view["exporting"] is False, what="the exports written")
     assert seen
     for state, busy, result_state, exporting, _ in seen:
         assert not (busy and state in FINAL), seen  # the tag would be blank
@@ -101,7 +101,7 @@ def test_a_start_never_shows_the_last_run_as_the_new_one(run_set: RunSet) -> Non
     control = ready(run_set)
     run = run_set.run
     show(control, state="done", busy=False)
-    until(lambda: run.result.get("state") == "done", what="the last run")
+    until(lambda: run.view["state"] == "done", what="the last run")
     control.kwargs["on_log"](
         "r1", {"time": "00:1", "level": "info", "source": "exp", "text": "line"}
     )
@@ -111,11 +111,11 @@ def test_a_start_never_shows_the_last_run_as_the_new_one(run_set: RunSet) -> Non
     gate = threading.Event()
     control.start_gate = gate
     run.start()
-    until(lambda: run.busy, what="busy")
-    assert run.state not in FINAL and run.result == {} and run.log.rowCount() == 0
+    until(lambda: run.view["busy"], what="busy")
+    assert run.view["state"] not in FINAL and run.result == {} and run.log.rowCount() == 0
     gate.set()
     show(control, state="starting", busy=True, started=200.0, run="r2")
-    until(lambda: run.started == 200.0, what="the new run")
+    until(lambda: run.view["started"] == 200.0, what="the new run")
     for state, busy, result_state, _, lines in seen:
         assert not busy or (
             state not in FINAL and result_state is None and not lines
@@ -128,7 +128,7 @@ def test_a_refused_start_leaves_the_last_run_as_it_was(run_set: RunSet) -> None:
     control = ready(run_set)
     run = run_set.run
     show(control, state="done", busy=False)
-    until(lambda: run.result.get("state") == "done", what="the last run")
+    until(lambda: run.view["state"] == "done", what="the last run")
     control.kwargs["on_log"](
         "r1", {"time": "00:1", "level": "info", "source": "exp", "text": "line"}
     )
@@ -137,6 +137,6 @@ def test_a_refused_start_leaves_the_last_run_as_it_was(run_set: RunSet) -> None:
     refused = collect_refusals(run.refusedProblem)
     run.start()
     until(lambda: refused, what="the refusal")
-    until(lambda: not run.busy, what="not busy")
-    assert run.state == "done" and run.result.get("state") == "done"
+    until(lambda: not run.view["busy"], what="not busy")
+    assert run.view["state"] == "done" and run.view["state"] == "done"
     assert run.log.rowCount() == 1

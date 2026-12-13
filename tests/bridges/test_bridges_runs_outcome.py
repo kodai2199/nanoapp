@@ -71,11 +71,11 @@ def test_the_list_is_read_again_when_the_run_is_over_not_only_when_its_exports_a
     reads: list[str] = []
     run_set.runs.reload = lambda: reads.append("reload")  # type: ignore[method-assign]
     show(control, state="running", busy=True)
-    until(lambda: run_set.run.state == "running", what="running")
+    until(lambda: run_set.run.view["state"] == "running", what="running")
     assert reads == []
     show(control, state="done", busy=False, exporting=True)
-    until(lambda: run_set.run.result.get("exporting") is True, what="the exports going")
+    until(lambda: run_set.run.view["exporting"] is True, what="the exports going")
     assert reads == ["reload"]
     show(control, state="done", busy=False)
-    until(lambda: run_set.run.result.get("exporting") is False, what="written")
+    until(lambda: run_set.run.view["exporting"] is False, what="written")
     assert reads == ["reload", "reload"]

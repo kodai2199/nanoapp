@@ -35,8 +35,8 @@ def test_a_real_run_shows_in_the_log_card_what_the_saved_log_holds(
     run_set.run.start()
     until(lambda: ended, timeout=60, what="the ending")
     run = run_set.run
-    folder = Path(run.folder)
-    until(lambda: not run.busy, what="the run over")
+    folder = Path(run.view["folder"])
+    until(lambda: not run.view["busy"], what="the run over")
     saved = [
         (line["level"], line["source"], line["message"])
         for line in read_log(folder / "log.jsonl")

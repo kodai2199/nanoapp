@@ -49,7 +49,7 @@ from nanoapp.bridges.run.fields import (
 from nanoapp.bridges.run.form import RunForm
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
-from nanoapp.bridges.run.parts import Face, cut
+from nanoapp.bridges.run.parts import IDLE, Face, cut
 from nanoapp.bridges.run.plots import RunPlots
 from nanoapp.bridges.run.start import RunStart
 from nanoapp.bridges.run.view import RunView
@@ -76,9 +76,8 @@ class Run(Bridge):
     Form: `experiment`, `values`, `problems` (name -> problem), `name`, `sample`, `notes`,
     `folderName`, `canStart`, `blocker` (a problem; a wrong field is code "field", facts {field},
     before a bench blocker), `ownBlocker` (the same without a run going or the bench moving: what is
-    wrong with the form itself, which the queue will not take), `locked`. Run: `state`, `busy`, `runTitle`, `runName`, `points`,
-    `doneCount`, `total`, `progress`, `elapsed`, `remaining`, `started`, `folder`, `result`,
-    `awakeProblem`, `noLimits`, `simulated`, `usedRoles`, `plots`, `plot`, `log`. The run is one,
+    wrong with the form itself, which the queue will not take), `locked`. Run: `view` (the run's snapshot, as `RunSnapshot.to_json` says it, with
+    `name`, `errorFacts`, `exported` and `kept` as rows), `usedRoles`, `plots`, `plot`, `log`. The run is one,
     whatever experiment is shown: `runRef` (the experiment it started from, kept after its end until
     another run starts or the project moves), `runExperiment` (its name) and `runShown` (the form
     shown is the run's, or there is no run yet); another experiment's page shows its own form, and
@@ -107,21 +106,7 @@ class Run(Bridge):
     blocker = state("QVariantMap", {})
     ownBlocker = state("QVariantMap", {})
     locked = state(bool, False)
-    busy = state(bool, False)
-    runTitle = state(str, "")
-    runName = state(str, "")
-    points = state(int, 0)
-    doneCount = state(int, 0)
-    total = state(int, 0)
-    progress = state(float, -1.0)
-    elapsed = state(float, -1.0)
-    remaining = state(float, -1.0)
-    started = state(float, 0.0)
-    folder = state(str, "")
-    result = state("QVariantMap", {})
-    awakeProblem = state(str, "")
-    noLimits = state("QVariantList", [])
-    simulated = state(bool, False)
+    view = state("QVariantMap", IDLE)
     usedRoles = state("QVariantList", [])
     plots = state("QVariantList", [])
     plot = state(int, 0)
@@ -137,8 +122,6 @@ class Run(Bridge):
     confirmReady = state(bool, False)
     files = state("QVariantMap", {})
     log = Property(QObject, lambda s: s._log.model, constant=True)
-    # declared last: in this class body it hides the kit's `state`
-    state = state(str, "idle")
 
     def __init__(
         self,
@@ -209,7 +192,7 @@ class Run(Bridge):
             launch=self.launch,
             launching=self.launching,
             unavailable=lambda: self.unavailable,
-            busy=lambda: self.busy,
+            busy=lambda: self.view["busy"],
             use_layout=lambda ref, layout: self.use_layout(ref, layout),
         )
         self._log = RunLog(self)
@@ -347,12 +330,12 @@ class Run(Bridge):
         preview, which changes only when the form's inputs do (see `RunCheck`)."""
         start = getattr(self, "_start", None)
         if (
-            self.folder
+            self.view["folder"]
             and self.runShown
             and (self.locked or self._edit.since_run)
             and not (start is not None and start.going)
         ):
-            return Path(self.folder).name
+            return Path(self.view["folder"]).name
         return self._preview
 
     def _sync_can_start(self) -> None:
@@ -361,7 +344,9 @@ class Run(Bridge):
         there is a control. Computed from the views, so a queue start or a leave clears it too."""
         can = (
             self._check.form_ok
-            and not (self.busy or self.locked or self.confirming or self._start.going)
+            and not (
+                self.view["busy"] or self.locked or self.confirming or self._start.going
+            )
             and not (self.leaving or self.unavailable or self.is_leaving())
             and not self.queue_on()
         )

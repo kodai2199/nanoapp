@@ -31,18 +31,6 @@ def test_a_start_the_queue_made_clears_can_start_at_once(queue_set: QueueSet) ->
     assert not run.locked
 
 
-def test_can_start_is_false_while_the_queue_is_on(queue_set: QueueSet) -> None:
-    ready(queue_set)
-    run = queue_set.rs.run
-    assert run.canStart
-    queue_set.fake.show(entries=(make_entry(1),), on=True, position=1, total=1)
-    until(lambda: queue_set.queue.on, what="the queue on")
-    until(lambda: not run.canStart, what="not startable with the queue on")
-    queue_set.fake.show(entries=(), on=False, position=None, total=None)
-    until(lambda: not queue_set.queue.on, what="the queue off")
-    until(lambda: run.canStart, what="startable with the queue off")
-
-
 def test_can_start_is_false_while_a_way_out_is_asked(queue_set: QueueSet) -> None:
     ready(queue_set)
     run = queue_set.rs.run

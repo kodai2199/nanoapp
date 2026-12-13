@@ -1,4 +1,4 @@
-"""The Runs bridge's list: order, rows, endings, tags, filter and timing (M6 step 7a)."""
+"""The Runs bridge's list: order, rows, outcomes, tags, filter and timing (M6 step 7a)."""
 
 from __future__ import annotations
 

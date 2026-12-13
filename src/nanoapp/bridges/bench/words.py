@@ -7,7 +7,7 @@ import re
 from decimal import Decimal
 from typing import Any
 
-from nanoapp.formatting import finite
+from nanoapp_core.numbers import finite
 
 _URL_END = re.compile(r" \((\S+://\S+)\)$")
 

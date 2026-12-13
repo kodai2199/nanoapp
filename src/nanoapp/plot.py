@@ -11,24 +11,30 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any, NamedTuple
+from typing import Any
 
 import shiboken6
 from PySide6.QtCore import Property, QObject, QPointF, QTimer, Signal, Slot
 from PySide6.QtQml import qmlRegisterType
 
-from nanoapp.formatting import PREFIXES, prefixed, reading_parts, significant
+from nanoapp_core.numbers import (
+    axis_title,
+    reading_parts,
+)
+from nanoapp_core.plotmodel import (
+    MAX_CURVES,
+    LineSpec,
+    MapSpec,
+    decades,
+    family_label,
+    linear_ticks,
+    log_labels,
+    nice_bounds,
+)
+
 from nanoapp.mapfeed import MapFeed
 from nanoapp.mapitem import register as register_map_types
-from nanoapp.plotmath import (
-    Thinner,
-    axis_prefix,
-    log_ticks,
-    nearest,
-    nice_bounds,
-    nice_ticks,
-    tick_text,
-)
+from nanoapp.plotmath import Thinner, nearest
 
 URI = "NanoApp.Bridge"
 UPDATE_MS = 100  # at most ten updates of the line a second
@@ -312,7 +318,7 @@ class PlotFeed(QObject):
         if xmin > xmax:
             return (-1.0, 0.0) if self._log_x else (0.0, 1.0)
         if self._log_x:
-            return _decades(xmin, xmax)
+            return decades(xmin, xmax)
         return nice_bounds(xmin, xmax, 6)
 
     def _yrange(self) -> tuple[float, float]:
@@ -320,49 +326,12 @@ class PlotFeed(QObject):
         if ymin > ymax:
             return (-1.0, 0.0) if self._log else (0.0, 1.0)
         if self._log:
-            return _decades(ymin, ymax)
+            return decades(ymin, ymax)
         return nice_bounds(ymin, ymax, 5)
 
     def _y_axis(self) -> tuple[str, str]:
         """The name and unit of the y axis: the curve's own, or what all the curves share."""
         return self._axis_y or (self._names["y"], self._names["yu"])
-
-    def _title(self, name: str, unit: str, lo: float, hi: float, log: bool) -> str:
-        if not unit:
-            return name
-        if log or prefixed(unit):
-            return f"{name} ({unit})"
-        return f"{name} ({axis_prefix(lo, hi)[0]}{unit})"
-
-    def _linear_ticks(self, lo: float, hi: float, unit: str) -> list[dict[str, Any]]:
-        ticks = nice_ticks(lo, hi, 6)
-        factor = 1.0 if (not unit or prefixed(unit)) else axis_prefix(lo, hi)[1]
-        step = (ticks[1] - ticks[0]) if len(ticks) > 1 else (hi - lo)
-        span = hi - lo or 1.0
-        return [
-            {
-                "at": (t - lo) / span,
-                "label": tick_text(t / factor, step / factor),
-            }
-            for t in ticks
-        ]
-
-    def _log_labels(self, lo: float, hi: float, unit: str) -> list[dict[str, Any]]:
-        out = []
-        plain = bool(unit) and not prefixed(unit)  # only a plain unit takes a prefix
-        for value in log_ticks(10.0**lo, 10.0**hi):
-            group = (
-                max(-15, min(9, math.floor(math.log10(value) / 3 + 1e-9) * 3))
-                if plain
-                else 0
-            )
-            scaled = value / 10.0**group
-            shown = significant(scaled)
-            label = shown + (PREFIXES[group] if plain else "")
-            out.append(
-                {"at": (math.log10(value) - lo) / ((hi - lo) or 1.0), "label": label}
-            )
-        return out
 
     @Property(int, notify=countChanged)
     def count(self) -> int:
@@ -399,28 +368,30 @@ class PlotFeed(QObject):
     @Property(str, notify=axesChanged)
     def xTitle(self) -> str:
         lo, hi = self._xrange()
-        return self._title(self._names["x"], self._names["xu"], lo, hi, self._log_x)
+        return axis_title(
+            self._names["x"], self._names["xu"], lo, hi, prefix=not self._log_x
+        )
 
     @Property(str, notify=axesChanged)
     def yTitle(self) -> str:
         lo, hi = self._yrange()
         name, unit = self._y_axis()
-        return self._title(name, unit, lo, hi, self._log)
+        return axis_title(name, unit, lo, hi, prefix=not self._log)
 
     @Property("QVariantList", notify=axesChanged)
     def xTicks(self) -> list[dict[str, Any]]:
         lo, hi = self._xrange()
         if self._log_x:
-            return self._log_labels(lo, hi, self._names["xu"])
-        return self._linear_ticks(lo, hi, self._names["xu"])
+            return log_labels(lo, hi, self._names["xu"])
+        return linear_ticks(lo, hi, self._names["xu"])
 
     @Property("QVariantList", notify=axesChanged)
     def yTicks(self) -> list[dict[str, Any]]:
         lo, hi = self._yrange()
         unit = self._y_axis()[1]
         if self._log:
-            return self._log_labels(lo, hi, unit)
-        return self._linear_ticks(lo, hi, unit)
+            return log_labels(lo, hi, unit)
+        return linear_ticks(lo, hi, unit)
 
     @Property("QVariantList", notify=axesChanged)
     def marks(self) -> list[dict[str, float]]:
@@ -531,12 +502,6 @@ class PlotFeed(QObject):
         return self.reading(found)
 
 
-def _decades(lo: float, hi: float) -> tuple[float, float]:
-    """The whole decades (as exponents) that hold `lo` to `hi`, both drawn as log10."""
-    a, b = math.floor(lo + 1e-9), math.ceil(hi - 1e-9)
-    return (float(a), float(b if b > a else a + 1))
-
-
 def _fraction(value: float, span: tuple[float, float]) -> float:
     lo, hi = span
     return (value - lo) / ((hi - lo) or 1.0)
@@ -552,7 +517,6 @@ def _say(name: str, parts: tuple[str, str]) -> str:
 _SAME = (
     1e-9  # relative: a step this small is no step (as the SDK's `InputRun.segments`)
 )
-MAX_CURVES = 24  # a family past this many curves folds the rest into one "others" curve
 _OTHERS = object()  # the key of that curve
 
 
@@ -560,10 +524,6 @@ def _number(value: object) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return math.nan
     return float(value)
-
-
-def _number_text(value: object) -> str:
-    return format(value, ".6g") if isinstance(value, float) else str(value)
 
 
 class _Curve:
@@ -885,9 +845,7 @@ class CurvesFeed(QObject):
     def _family_label(self, value: object) -> str:
         assert self.by is not None
         unit = self._units.get(self.by, "")
-        return f"{self._label(self.by)} {_number_text(value)}" + (
-            f" {unit}" if unit else ""
-        )
+        return family_label(self._label(self.by), value, unit)
 
     def retext(self, texts: Sequence[str]) -> None:
         """Compare: the legend's texts, one per whole curve in the order `add_run` made them."""
@@ -906,76 +864,6 @@ class CurvesFeed(QObject):
 
 
 # --- the plots a run or a record declares, as feeds ---------------------------------------------------
-
-_SCALES = ("linear", "log", "symmetric")
-
-
-class LineSpec(NamedTuple):
-    """The curves of one plot: the `ys` one by one, or one per value of `by`."""
-
-    x: str
-    ys: list[str]
-    by: str | None
-    log_x: bool
-    log_y: bool
-    directions: bool = False  # drawn there and back: forward solid, backward dashed
-
-
-class MapSpec(NamedTuple):
-    x: str
-    y: str
-    z: str
-    scale: str
-    xs: list[float] | None
-    ys: list[float] | None
-    label: object
-
-
-def _grid(value: object) -> list[float] | None | bool:
-    """A declared grid as floats; None when absent, False when it is not a list of numbers."""
-    if value is None:
-        return None
-    if not isinstance(value, (list, tuple)) or not value:
-        return False
-    if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in value):
-        return False
-    grid = [float(v) for v in value]
-    return grid if all(math.isfinite(v) for v in grid) else False
-
-
-def plot_spec(plot: object) -> LineSpec | MapSpec | None:
-    """A declared plot (as the manifest, the layout and the record give it); None when it is none.
-    The same reading as Export's, so a plot is drawn the same live, saved and exported."""
-    if isinstance(plot, (list, tuple)) and len(plot) == 2:
-        x, y = plot
-        if isinstance(x, str) and isinstance(y, str):
-            return LineSpec(x, [y], None, False, False)
-        return None
-    if not isinstance(plot, Mapping):
-        return None
-    x, y = plot.get("x"), plot.get("y")
-    if not isinstance(x, str):
-        return None
-    if plot.get("map"):
-        z, scale = plot.get("z"), plot.get("scale", "linear")
-        xs, ys = _grid(plot.get("xs")), _grid(plot.get("ys"))
-        if not isinstance(y, str) or not isinstance(z, str) or scale not in _SCALES:
-            return None
-        if xs is False or ys is False:
-            return None
-        return MapSpec(x, y, z, scale, xs, ys, plot.get("label"))  # type: ignore[arg-type]
-    log_x, log_y = bool(plot.get("log_x")), bool(plot.get("log_y"))
-    directions = bool(plot.get("directions"))
-    by = plot.get("by")
-    if by is not None:
-        if not isinstance(by, str) or not isinstance(y, str):
-            return None
-        return LineSpec(x, [y], by, log_x, log_y, directions)
-    if isinstance(y, str):
-        return LineSpec(x, [y], None, log_x, log_y, directions)
-    if isinstance(y, list) and y and all(isinstance(n, str) for n in y):
-        return LineSpec(x, list(y), None, log_x, log_y, directions)
-    return None
 
 
 def title_ids(spec: LineSpec | MapSpec) -> dict[str, Any]:

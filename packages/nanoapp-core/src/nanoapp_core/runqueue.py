@@ -24,7 +24,7 @@ from nanoapp_core import awake
 from nanoapp_core.actor import Actor, Effectors, LaneEffectors
 from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.formcheck import Pick
-from nanoapp_core.numtext import parse_number
+from nanoapp_core.numbers import parse_number
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runstate import (
     Ended,

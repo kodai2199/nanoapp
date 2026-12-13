@@ -16,7 +16,8 @@ from nanoapp_core.plugins import ExperimentSpec, RoleSpec
 
 from nanoapp.bridges._text import column_label, group_name, in_language
 from nanoapp.bridges.run.files import _is_file
-from nanoapp.plot import MapSpec, plot_spec, title_ids
+from nanoapp_core.plotmodel import MapSpec, plot_spec
+from nanoapp.plot import title_ids
 
 
 def _text(value: object) -> str:

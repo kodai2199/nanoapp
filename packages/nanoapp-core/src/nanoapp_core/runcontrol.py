@@ -37,6 +37,7 @@ from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
 from nanoapp_core.experiments import Offer
 from nanoapp_core.formcheck import ConfirmResult, FormCheck, FormResult, check_roles
 from nanoapp_core.live.views import Loan
+from nanoapp_core.numbers import span_words
 from nanoapp_core.record import now_iso
 from nanoapp_core.store import read_json
 from nanoapp_core.runner import Event, Pick, Runner, RunSettings, SaveTo, _RunEffects
@@ -174,18 +175,6 @@ class LeftBehind:
 # the guard: keep awake, notice a sleep
 
 
-def _duration(seconds: float) -> str:
-    """ "7 s", "12 min", "1 h 25 min"."""
-    if seconds < 60:
-        return f"{round(seconds)} s"
-    if seconds < 3600:
-        return f"{round(seconds / 60)} min"
-    hours, minutes = int(seconds // 3600), round((seconds % 3600) / 60)
-    if minutes == 60:
-        hours, minutes = hours + 1, 0
-    return f"{hours} h {minutes} min" if minutes else f"{hours} h"
-
-
 class Guard:
     """Keeps the PC awake and notices that it slept, for as long as it is open.
 
@@ -316,7 +305,7 @@ class Guard:
             except Exception:
                 continue
             if slept and not self._stop.is_set():
-                self._tell(f"This PC slept for {_duration(slept)} during this run")
+                self._tell(f"This PC slept for {span_words(slept)} during this run")
 
 
 # the progress rate

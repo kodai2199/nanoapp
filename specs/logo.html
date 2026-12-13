@@ -123,9 +123,9 @@ shots and the gallery never see it.</p>
 <li>R3. <code>AppMark</code> and <code>AppBusy</code> keep their names and properties; every place that
 uses them is unchanged.</li>
 <li>R4. QML computes no noise; it reads <code>LogoSpec</code>. qmllint has no warnings.</li>
-<li>R5. <code>intro_seen</code> is an app setting (core <code>settings.py</code>, written only when
-true, like <code>queue_notifications</code> is only when false); the Settings bridge shows it as
-<code>introSeen</code> and saves it with <code>markIntroSeen()</code>. A save that fails is logged and
+<li>R5. <code>intro_seen</code> is an app setting (core <code>settings.py</code>, a flag that is false until
+set, saved with the other fields); the Settings bridge shows it as <code>introSeen</code>, and the splash
+saves it with <code>Settings.set("app", "intro_seen", true)</code>. A save that fails is logged and
 changes nothing else.</li>
 <li>R6. <code>fonts.load()</code> also adds Space Grotesk; if it is missing the wordmark falls back to the
 app font with one warning, and the function's result (Inter or "") is unchanged.</li>

@@ -245,8 +245,10 @@ def test_the_columns_of_all_projects_fit_at_the_three_widths_in_both_languages(
             assert abs(scene_x(name) - scene_x(words[3])) <= 1, (width, code)
             assert project.width() <= item.width() / 3, (width, code)
             # the columns after it are where the header says
-            ending = cell(item, "outcome")
-            assert scene_x(ending) + ending.width() <= scene_x(item) + item.width() + 1
+            outcome = cell(item, "outcome")
+            assert (
+                scene_x(outcome) + outcome.width() <= scene_x(item) + item.width() + 1
+            )
 
 
 # --- selection -------------------------------------------------------------------------------
@@ -931,16 +933,16 @@ def test_the_menu_button_of_a_filtered_row_never_covers_its_ending(
     (only,) = screen.row_items()  # the one row, as `one` demanded
     row = checked(only.item(), "the row")
     more = checked(cell(row, "moreButton"), "the menu button")
-    ending = checked(cell(row, "outcome"), "the ending")
-    assert scene_x(ending) + ending.width() <= scene_x(more)
+    outcome = checked(cell(row, "outcome"), "the outcome")
+    assert scene_x(outcome) + outcome.width() <= scene_x(more)
     header = checked(screen.visible("columns").item(), "the header")
     assert scene_x(header) + header.width() <= scene_x(more)
 
 
 def drawn_right_edges(row: Any) -> list[float]:
-    """Right edge of every visible tag or ending word in the row's ending cell, in scene x."""
-    ending = checked(cell(row, "outcome"), "the ending")
-    flow = next(i for i in ending.childItems() if i.property("need") is not None)
+    """Right edge of every visible tag or outcome word in the row's outcome cell, in scene x."""
+    outcome = checked(cell(row, "outcome"), "the outcome")
+    flow = next(i for i in outcome.childItems() if i.property("need") is not None)
     return [
         scene_x(checked(tag, "a tag")) + tag.width()
         for tag in flow.childItems()
@@ -970,14 +972,14 @@ def test_no_ending_word_or_tag_runs_under_the_menu_button_or_past_the_table(
     screen.shown.settle()
     rows = screen.row_items()
     assert len(rows) >= 3
-    endings = set()
+    outcomes = set()
     for one in rows:
         row = checked(one.item(), "a row")
         more = checked(cell(row, "moreButton"), "the menu button")
         edges = drawn_right_edges(row)
-        assert edges, "an ending"
-        endings.add(str(row.property("outcome")))
+        assert edges, "an outcome"
+        outcomes.add(str(row.property("outcome")))
         for edge in edges:
             assert edge <= scene_x(more), (language, scope, row.property("outcomeText"))
             assert edge <= scene_x(row) + row.width(), (language, scope)
-    assert {"done", "failed", "stopped"} <= endings, endings
+    assert {"done", "failed", "stopped"} <= outcomes, outcomes

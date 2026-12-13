@@ -67,7 +67,7 @@ def press(screen: RunsScreen, key: Qt.Key, times: int = 1) -> None:
 # --- the list ----------------------------------------------------------------------------------
 
 
-def test_the_list_shows_the_runs_newest_first_with_one_word_per_ending(
+def test_the_list_shows_the_runs_newest_first_with_one_word_per_outcome(
     runs_screen: Make,
 ) -> None:
     screen = runs_screen(mixed)
@@ -449,7 +449,7 @@ def test_no_header_word_of_the_list_is_elided_at_the_minimum_width_in_both_langu
 
 
 def tagged(project: Path) -> None:
-    """The widest ending there is (done, simulated, no limits), a long experiment name beside it."""
+    """The widest outcome there is (done, simulated, no limits), a long experiment name beside it."""
     quick_run(
         project / "a",
         started=stamp(0),
@@ -610,28 +610,28 @@ def test_the_ending_takes_what_its_tags_need_and_no_tag_is_ever_cut(
                 xs = {round(scene_x(cell(row, name))) for row in rows}
                 assert len(xs) == 1, (where, name, xs)
             for row in rows:
-                ending = cell(row, "outcome")
+                outcome = cell(row, "outcome")
                 # no tag is wider than its cell nor outside it: the ones that do not fit wrap under
-                for tag in walk(checked(ending, "the ending")):
+                for tag in walk(checked(outcome, "the outcome")):
                     if tag.objectName() == "" and isinstance(tag.property("tone"), str):
-                        assert scene_x(tag) >= scene_x(ending) - 1, where
+                        assert scene_x(tag) >= scene_x(outcome) - 1, where
                         assert (
                             scene_x(tag) + tag.width()
-                            <= scene_x(ending) + ending.width() + 1
+                            <= scene_x(outcome) + outcome.width() + 1
                         ), (where, tag.property("text"))
                         assert tag.property("text") != ""
                 # the cell and the row grow with the tags
-                assert ending.height() + 2 <= row.height() + 1, where
-                assert scene_x(ending) + ending.width() <= scene_x(row) + row.width(), (
-                    where
-                )
+                assert outcome.height() + 2 <= row.height() + 1, where
+                assert (
+                    scene_x(outcome) + outcome.width() <= scene_x(row) + row.width()
+                ), where
                 assert scene_x(row) + row.width() <= width, (
                     where
                 )  # nothing runs out of the window
-            # the widest row: ending and both tags are drawn, the ending column is not wider than a share
+            # the widest row: outcome and both tags are drawn, the outcome column is not wider than a share
             widest = rows[-1] if rows[-1].property("tags").toVariant() else rows[0]
-            ending = cell(widest, "outcome")
-            assert ending.width() <= widest.width() * 0.4 + 1, where
+            outcome = cell(widest, "outcome")
+            assert outcome.width() <= widest.width() * 0.4 + 1, where
             # the experiment is the last to elide: the parameters are at their least first, and from 1120
             # a name of ordinary length is shown in full (only the long one is cut, at its share)
             for row in rows:

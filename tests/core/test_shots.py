@@ -359,7 +359,7 @@ def test_the_runs_views_say_what_they_show() -> None:
     assert shots.VIEWS["sections"].steps[-1] == "left"
 
 
-def test_the_runs_fake_writes_runs_of_every_ending_and_puts_the_bridge_back(
+def test_the_runs_fake_writes_runs_of_every_outcome_and_puts_the_bridge_back(
     tmp_path: Path,
 ) -> None:
     from tools.fakes import runs as runs_fake

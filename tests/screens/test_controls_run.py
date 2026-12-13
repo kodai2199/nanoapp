@@ -648,14 +648,14 @@ OUTCOMES = {
 }
 
 
-def row_source(ending: str, long: bool = False, width: int = 672) -> str:
-    word, tags = OUTCOMES[ending]
+def row_source(outcome: str, long: bool = False, width: int = 672) -> str:
+    word, tags = OUTCOMES[outcome]
     text = LONG if long else "Transfer curve"
     return (
         ROW.replace("@W@", str(width))
         .replace("@EXP@", text)
         .replace("@PAR@", f"vds=0.1V {LONG}" if long else "vds=0.1V")
-        .replace("@END@", ending)
+        .replace("@END@", outcome)
         .replace("@WORD@", word)
         .replace("@TAGS@", tags)
     )
@@ -681,18 +681,18 @@ def columns(shown: Any) -> list[tuple[str, float, float]]:
     return out
 
 
-@pytest.mark.parametrize("ending", sorted(OUTCOMES))
+@pytest.mark.parametrize("outcome", sorted(OUTCOMES))
 @pytest.mark.parametrize("scheme", SCHEMES)
 def test_a_run_row_shows_its_columns_and_how_it_ended(
-    show_window: Show, scheme: str, ending: str
+    show_window: Show, scheme: str, outcome: str
 ) -> None:
-    shown = show_window(row_source(ending), scheme=scheme, width=MIN_WIDTH, height=200)
+    shown = show_window(row_source(outcome), scheme=scheme, width=MIN_WIDTH, height=200)
     shown.wait_images()
     subject = shown.find("subject")
     assert child_named(subject, "runName").property("text") == "S12"
     assert child_named(subject, "points").property("text") == "81"
     tag = child_named(subject, "outcomeTag")
-    assert tag.isVisible() == (ending != "done")
+    assert tag.isVisible() == (outcome != "done")
     assert subject.property("accessibleTitle").startswith(
         "2026-11-29 14:02, Transfer curve, S12"
     )
@@ -700,7 +700,7 @@ def test_a_run_row_shows_its_columns_and_how_it_ended(
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("ending", sorted(OUTCOMES))
+@pytest.mark.parametrize("outcome", sorted(OUTCOMES))
 @pytest.mark.parametrize("spacing", SPACINGS)
 @pytest.mark.parametrize("scheme", SCHEMES)
 def test_a_run_row_elides_without_overlap_at_the_minimum_width(
@@ -708,11 +708,11 @@ def test_a_run_row_elides_without_overlap_at_the_minimum_width(
     widen_font: Callable[[int], None],
     scheme: str,
     spacing: int,
-    ending: str,
+    outcome: str,
 ) -> None:
     widen_font(spacing)
     shown = show_window(
-        row_source(ending, long=True), scheme=scheme, width=MIN_WIDTH, height=200
+        row_source(outcome, long=True), scheme=scheme, width=MIN_WIDTH, height=200
     )
     shown.wait_images()
     assert paints_outside(shown.find("subject")) == []

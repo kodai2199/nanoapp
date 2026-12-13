@@ -308,7 +308,7 @@ def test_start_is_not_started_by_a_plain_enter_in_a_field(
 
 
 @pytest.mark.parametrize("state", ["done", "stopped", "failed"])
-def test_the_actions_are_beside_the_result_in_every_ending(
+def test_the_actions_are_beside_the_result_in_every_outcome(
     experiments_screen: Make, state: str
 ) -> None:
     page = open_run(experiments_screen, state)

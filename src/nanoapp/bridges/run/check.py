@@ -256,7 +256,7 @@ class RunCheck:
             language: in_language(labels.get(name), language) or name
             for language in LANGUAGES
         }
-        return said(Problem("field", {"field": name, "problem": code}), label=label)
+        return said(Problem("field", {"field": name, "problem": code, "label": label}))
 
     def show(self, outcome: Any, error: BaseException | None) -> None:
         if error is not None:

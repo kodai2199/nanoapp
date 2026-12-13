@@ -19,11 +19,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from nanoapp_sdk.declare.form import _check_each
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.spec import check_each
+from nanoapp_sdk.wire import RemoteError
 from nanoapp_sdk.errors import ParameterError
-from nanoapp_sdk.tooling.manifest import KindSpec
-from nanoapp_sdk.declare.params import File, check_values, file_name_problem
+from nanoapp_sdk.spec import KindSpec
+from nanoapp_sdk.spec import File, check_values, file_name_problem
 
 from nanoapp_core import environments, names, plugins, table
 from nanoapp_core.actor import Actor, Lane, LaneEffectors
@@ -1566,7 +1566,7 @@ class Runner:
             if chosen is not None:
                 settings = dict(chosen.settings)
             else:
-                settings, _ = _check_each(items[argument].settings, {})
+                settings, _ = check_each(items[argument].settings, {})
             kind_decl = decls.get(argument)
             at_end = kind_decl[1] if kind_decl is not None else None
             if chosen is not None and chosen.at_end is not None:

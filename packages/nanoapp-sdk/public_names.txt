@@ -29,9 +29,12 @@ nanoapp_sdk.analysis
 nanoapp_sdk.declare.params.File
 nanoapp_sdk.declare.params.Group
 nanoapp_sdk.declare.params.Param
+nanoapp_sdk.declare.params.ParamSpec
 nanoapp_sdk.declare.params.Settings
+nanoapp_sdk.declare.params.check_each
 nanoapp_sdk.declare.params.check_value
 nanoapp_sdk.declare.params.check_values
+nanoapp_sdk.declare.params.resolve
 nanoapp_sdk.device
 nanoapp_sdk.driver
 nanoapp_sdk.experiment

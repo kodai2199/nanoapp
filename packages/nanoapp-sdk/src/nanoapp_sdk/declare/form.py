@@ -36,7 +36,7 @@ from nanoapp_sdk.declare.experiment import (
     _check_plots,
     log_columns_of,
 )
-from nanoapp_sdk.declare.params import _matches, check_value
+from nanoapp_sdk.declare.params import check_each
 
 
 class PluginError(Exception):
@@ -139,56 +139,6 @@ def _refuse(message: str, field: str | None):
     return error
 
 
-def _check_each(specs, given: dict) -> tuple:
-    """Check every one of ``specs`` on its own: ``(values, [(name, message)])``.
-
-    ``check_values`` stops at the first fault without saying which value it was; a form
-    needs the field at fault, and all of them. An unknown name is a problem on itself; a
-    parameter whose ``when`` does not hold is left out and what was given for it ignored,
-    as ``check_values`` does; a file parameter with no value is a problem on itself. A bad
-    value is a problem on its parameter, which then counts as its default (None for a file).
-    """
-    by_name = {spec["name"]: spec for spec in specs}
-    problems = [
-        (key, f"unknown parameter '{key}'; parameters are: {', '.join(by_name)}")
-        for key in given
-        if key not in by_name
-    ]
-    found: dict = {}  # name -> (shown, value)
-
-    def resolve(spec):
-        name = spec["name"]
-        if name in found:
-            return found[name]
-        found[name] = (False, None)  # a loop shows nothing; declarations refuse loops
-        when = spec.get("when")
-        if when is not None:
-            other = by_name.get(when["name"])
-            shown, value = resolve(other) if other is not None else (False, None)
-            if not shown or not _matches(value, when["values"]):
-                return found[name]
-        if name in given:
-            try:
-                value = check_value(spec, given[name])
-            except ParameterError as error:
-                problems.append((name, str(error)))
-                value = spec.get("default")
-        elif spec["type"] == "file":
-            problems.append((name, f"parameter '{name}' needs a file"))
-            value = None
-        else:
-            value = spec.get("default")
-        found[name] = (True, value)
-        return found[name]
-
-    values = {}
-    for spec in specs:
-        shown, value = resolve(spec)
-        if shown:
-            values[spec["name"]] = value
-    return values, problems
-
-
 def _settings(spec, role, given, label: str) -> tuple:
     """``(settings, [(field, message)])`` for one pick: the object, or every fault."""
     each = settings_class(spec, role.name) if role.settings else None
@@ -205,7 +155,7 @@ def _settings(spec, role, given, label: str) -> tuple:
         return None, [(label, f"'{label}': settings must be an object; got {given!r}")]
     given = given or {}
     names = [s["name"] for s in role.settings]
-    _values, found = _check_each(role.settings, given)
+    _values, found = check_each(role.settings, given)
     if found:
         return None, [
             (
@@ -255,7 +205,7 @@ def collect_form(spec, values, roles) -> tuple:
         add(None, "'roles' must be an object")
     if problems:
         return None, problems
-    checked, found = _check_each(spec.parameters, given)
+    checked, found = check_each(spec.parameters, given)
     for name, message in found:
         add(name, message)
     names = [role.name for role in spec.roles]

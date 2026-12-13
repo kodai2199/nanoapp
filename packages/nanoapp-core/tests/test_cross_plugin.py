@@ -2,7 +2,7 @@
 
 from nanoapp_core import bench
 from nanoapp_core.runstate import RunState
-from nanoapp_sdk.transport.protocol import PROTOCOL
+from nanoapp_sdk.wire import PROTOCOL
 
 from core_support.roles import REAL_PLUGINS, TEST_PLUGINS, compose
 

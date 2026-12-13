@@ -331,7 +331,7 @@ def _roles(*picks, settings=(), at_ends=()):
 def test_an_empty_pick_leaves_an_optional_role_empty_and_is_refused_for_a_one_role():
     roles = _roles("meter=", "sources=lockin1:aux1", "lockin=lockin1:ref")
     assert roles["meter"] is None and roles["lockin"].channel == "lockin1:ref"
-    with pytest.raises(cli._CliError, match="lockin"):
+    with pytest.raises(cli.CliError, match="lockin"):
         _roles("lockin=", "sources=lockin1:aux1")
 
 
@@ -343,7 +343,7 @@ def test_an_empty_pick_leaves_an_optional_role_empty_and_is_refused_for_a_one_ro
     ],
 )
 def test_an_at_end_or_setting_on_a_list_role_needs_an_index(extra):
-    with pytest.raises(cli._CliError, match=r"give an index: sources\[0\]"):
+    with pytest.raises(cli.CliError, match=r"give an index: sources\[0\]"):
         _roles("sources=lockin1:aux1,lockin1:aux2", **extra)
 
 

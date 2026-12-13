@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from nanoapp_sdk.errors import LimitError
 from nanoapp_sdk.kinds import MAX_STEPS, usable_level
-from nanoapp_sdk.tooling.manifest import KindSpec
+from nanoapp_sdk.spec import KindSpec
 
 from nanoapp_core.bench import ProjectRole
 from nanoapp_core.errors import Refused

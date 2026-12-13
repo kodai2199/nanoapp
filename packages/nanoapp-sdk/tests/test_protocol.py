@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from nanoapp_sdk.transport.protocol import (
+from nanoapp_sdk.wire import (
     PROTOCOL,
     CallTimeout,
     Channel,

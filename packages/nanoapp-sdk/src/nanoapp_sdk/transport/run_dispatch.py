@@ -28,7 +28,7 @@ from nanoapp_sdk.declare.form import (
 )
 from nanoapp_sdk._text import plain
 from nanoapp_sdk.declare.analysis import input_sets
-from nanoapp_sdk.transport.protocol import (
+from nanoapp_sdk.wire import (
     Deferred,
     RemoteError,
 )

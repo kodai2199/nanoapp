@@ -22,7 +22,7 @@ from nanoapp_core.live.records import _Kept
 from nanoapp_core.runner import Runner, SaveTo
 from nanoapp_core.runstate import RunState
 from nanoapp_core.worker import WorkerDied, WorkerProcess, WorkerRefused, WorkerTimeout
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import RemoteError
 from core_support import filemeter
 from core_support.kept import exp
 from core_support.lend import BOTH

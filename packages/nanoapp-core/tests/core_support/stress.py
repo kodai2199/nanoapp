@@ -9,7 +9,7 @@ import threading
 from nanoapp_core.instruments import InstrumentLost, State, Status
 from nanoapp_core.worker import Hello, WorkerDied, WorkerTimeout
 from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import RemoteError
 
 EXPERIMENT = "scenarios:scenarios:sweep"
 NAMES = ("m",)

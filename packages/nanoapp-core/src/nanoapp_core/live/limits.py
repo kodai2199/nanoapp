@@ -5,7 +5,7 @@ import re
 from collections.abc import Mapping
 
 from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.tooling.manifest import KindSpec
+from nanoapp_sdk.spec import KindSpec
 
 from nanoapp_core import numbers
 

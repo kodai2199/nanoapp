@@ -13,9 +13,15 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nanoapp_sdk.declare.params import ParameterError, check_value, file_name_problem
+from nanoapp_sdk.spec import (
+    ParameterError,
+    ParamSpec,
+    check_value,
+    file_name_problem,
+    resolve,
+)
 from nanoapp_sdk.kinds import by_name
-from nanoapp_sdk.tooling.manifest import KindSpec, ManifestError
+from nanoapp_sdk.spec import KindSpec, ManifestError
 
 from nanoapp_core import environments, plugins
 
@@ -385,57 +391,33 @@ def check_parameter_specs(
 ) -> tuple[dict[str, object], dict[str, Problem]]:
     """`check_parameters` for parameter declarations that belong to no entry (a role's
     settings)."""
-    specs = list(parameters)
+    specs = [
+        spec if isinstance(spec, ParamSpec) else ParamSpec(spec) for spec in parameters
+    ]
     names = {spec["name"] for spec in specs}
     problems: dict[str, Problem] = {
         str(key): Problem("unknown-parameter") for key in values if key not in names
     }
-    converted: dict[str, object] = {}
-    by_name = {spec["name"]: spec for spec in specs}
-    seen: dict[str, tuple[bool, object, Problem | None]] = {}
 
-    def resolve(spec: Mapping, trail: tuple = ()):
-        """`(shown, value, problem)`; a parameter its `when` hides is not checked."""
+    def take(spec: ParamSpec) -> tuple[object, Problem | None]:
+        """The converted value (a bad one counts as its default for the `when`s that
+        read it) and what is wrong with it."""
         name = spec["name"]
-        if name in seen:
-            return seen[name]
-        when = spec.get("when")
-        other = by_name.get(when["name"]) if when and name not in trail else None
-        if other is not None:
-            shown, value, problem = resolve(other, (*trail, name))
-            if problem is None and not (shown and _matches(value, when["values"])):
-                seen[name] = (False, None, None)
-                return seen[name]
-        if name not in values:
-            if spec["type"] == "file":  # a file has no default: one must be chosen
-                seen[name] = (True, None, Problem("missing-file"))
-            else:
-                seen[name] = (True, spec["default"], None)
+        if name in values:
+            value, problem = _convert(spec, values[name])
+        elif spec["type"] == "file":  # a file has no default: one must be chosen
+            value, problem = None, Problem("missing-file")
         else:
-            seen[name] = (True, *_convert(spec, values[name]))
-        return seen[name]
+            value, problem = spec["default"], None
+        return (value if problem is None else spec.get("default")), problem
 
-    for spec in specs:
-        shown, value, problem = resolve(spec)
-        if not shown:
-            continue
+    converted: dict[str, object] = {}
+    for name, (value, problem) in resolve(specs, take).items():
         if problem is None:
-            converted[spec["name"]] = value
+            converted[name] = value
         else:
-            problems[spec["name"]] = problem
+            problems[name] = problem
     return converted, problems
-
-
-def _matches(value: object, values: Iterable) -> bool:
-    """`value` is one of `values`, the type as well (the SDK's rule: `True` is not `1`,
-    `"1"` is not `1`; an int matches an equal float)."""
-
-    def family(item):
-        if isinstance(item, bool):
-            return "bool"
-        return "text" if isinstance(item, str) else "number"
-
-    return any(family(item) == family(value) and item == value for item in values)
 
 
 def _convert(spec: Mapping, value: object) -> tuple[object, Problem | None]:

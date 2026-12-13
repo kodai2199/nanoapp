@@ -32,16 +32,28 @@ from __future__ import annotations
 
 import base64
 import binascii
+import copy
 import hashlib
 import math
 import types
 import typing
 import unicodedata
+from collections.abc import Callable, Iterator, Mapping
 
 from nanoapp_sdk._text import check_text, plain, readable
 from nanoapp_sdk.errors import DeclarationError, ParameterError
 
-__all__ = ["File", "Group", "Param", "Settings", "check_value", "check_values"]
+__all__ = [
+    "File",
+    "Group",
+    "Param",
+    "ParamSpec",
+    "Settings",
+    "check_each",
+    "check_value",
+    "check_values",
+    "resolve",
+]
 
 _MISSING = object()  # Param(...) written without a default
 DEFAULT_MAX_KB = (
@@ -373,7 +385,7 @@ class Param:
         ):
             if value is not None:
                 spec[key] = value
-        return spec
+        return ParamSpec(spec)
 
     def _choice_labels(self, choices, convert, refuse):
         """``choice_labels`` as ``{text form of the choice: text}``, or None when not given."""
@@ -489,7 +501,7 @@ class Param:
         ):
             if value is not None:
                 spec[key] = value
-        return spec
+        return ParamSpec(spec)
 
 
 def _optional_of(annotation):
@@ -662,7 +674,7 @@ def _check_file(spec: dict, value) -> File:
 
 
 def _matches(value, values) -> bool:
-    """Whether ``value`` is one of ``values``, by type as well as value.
+    """``value`` is one of ``values``, type included.
 
     A bool, a number and a text never match one another (``True`` is not ``1``, ``"1"``
     is not ``1``); an int matches an equal float.
@@ -678,15 +690,112 @@ def _matches(value, values) -> bool:
     return any(family(item) == family(value) and item == value for item in values)
 
 
-def check_values(specs, given: dict | None) -> dict:
-    """Return every parameter's value: the given one if any, else the default.
+class ParamSpec(Mapping):
+    """One parameter as the manifest holds it: its table, read-only.
 
-    ``specs`` is a sequence of plain-data parameters. A name in ``given`` that no
-    parameter has is refused with ``ParameterError`` naming it and listing the real names.
-    The result keeps the order of ``specs``. A file parameter has no default: without a
-    value it is refused. A parameter with a ``when`` whose condition is false is left
-    out: not checked, not defaulted, and a value given for it is ignored. The condition
-    looks at the final value of the other parameter, given or default.
+    It reads like the dictionary in the module's docstring (``spec["name"]``,
+    ``spec.get("when")``) and compares equal to it. What a parameter decides lives here:
+    ``applies`` says whether its ``when`` lets it show, and ``to_data`` gives the plain
+    table a manifest or a message writes.
+
+    Example:
+
+        >>> use = ParamSpec({"name": "use", "type": "str", "default": "fixed"})
+        >>> value = ParamSpec({"name": "value", "type": "float", "default": 1.0,
+        ...                    "when": {"name": "use", "values": ["fixed"]}})
+        >>> value.applies({"use": "fixed"}), value.applies({"use": "inner"})
+        (True, False)
+        >>> use.applies({})
+        True
+    """
+
+    __slots__ = ("_data",)
+
+    def __init__(self, data: Mapping):
+        self._data = copy.deepcopy(dict(data))
+
+    def __getitem__(self, key):
+        return self._data[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._data)
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+    def __repr__(self) -> str:
+        return f"ParamSpec({self._data!r})"
+
+    def to_data(self) -> dict:
+        """The plain table, a copy."""
+        return copy.deepcopy(self._data)
+
+    def applies(self, shown: Mapping[str, object]) -> bool:
+        """True when this parameter has no ``when``, or the field it names is in
+        ``shown`` (name -> value of the fields shown so far) with one of its values."""
+        when = self._data.get("when")
+        if when is None:
+            return True
+        return when["name"] in shown and _matches(shown[when["name"]], when["values"])
+
+
+def resolve(specs, value_of: Callable) -> dict:
+    """``{name: (value, problem)}`` for the parameters shown, in ``specs`` order.
+
+    The one place ``when`` is followed, for the SDK, the core and the CLI. A parameter is
+    asked for (``value_of(spec) -> (value, problem)``) only after the field its ``when``
+    names, and only when that field is shown with one of the listed values; one that
+    stays hidden is left out. ``value`` is what the others' ``when`` compare against (a
+    bad value counts as its default), ``problem`` whatever ``value_of`` reports about it.
+    A ``when`` that loops or names nothing hides its field (declarations refuse both).
+
+    Example:
+
+        >>> from nanoapp_sdk.declare.params import resolve
+        >>> use = {"name": "use", "type": "str", "default": "fixed"}
+        >>> value = {"name": "value", "type": "float", "default": 1.0,
+        ...          "when": {"name": "use", "values": ["fixed"]}}
+        >>> list(resolve([use, value], lambda spec: (spec["default"], None)))
+        ['use', 'value']
+        >>> list(resolve([use, value], lambda spec: ("inner", None)))
+        ['use']
+    """
+    specs = [spec if isinstance(spec, ParamSpec) else ParamSpec(spec) for spec in specs]
+    by_name = {spec["name"]: spec for spec in specs}
+    found: dict = {}
+
+    def visit(spec):
+        name = spec["name"]
+        if name in found:
+            return found[name]
+        found[name] = None  # a loop shows nothing
+        when = spec.get("when")
+        if when is not None:
+            other = by_name.get(when["name"])
+            seen = visit(other) if other is not None else None
+            if seen is None or not spec.applies({when["name"]: seen[0]}):
+                return None
+        found[name] = value_of(spec)
+        return found[name]
+
+    for spec in specs:
+        visit(spec)
+    return {
+        spec["name"]: found[spec["name"]]
+        for spec in specs
+        if found[spec["name"]] is not None
+    }
+
+
+def check_values(specs, given: dict | None) -> dict:
+    """Return each parameter's value: the one given, or its default.
+
+    ``specs`` is a sequence of parameters. A name in ``given`` that is no parameter is
+    refused with ``ParameterError`` naming it and the real names. The result keeps the
+    order of ``specs``. A file parameter has no default: without a value it is refused.
+    A parameter whose ``when`` is false is left out: not checked, not defaulted, and a
+    value given for it is ignored. The condition looks at the final value of the other
+    field, given or default.
 
     Example:
 
@@ -704,51 +813,72 @@ def check_values(specs, given: dict | None) -> dict:
     """
     given = {} if given is None else given
     specs = list(specs)
-    by_name = {spec["name"]: spec for spec in specs}
+    names = [spec["name"] for spec in specs]
     for key in given:
-        if key not in by_name:
+        if key not in names:
             raise ParameterError(
-                f"unknown parameter '{key}'; the parameters are: {', '.join(by_name)}"
+                f"unknown parameter '{key}'; the parameters are: {', '.join(names)}"
             )
-    found = {}  # name -> (shown, value)
-
-    def resolve(spec, trail=()):
-        name = spec["name"]
-        if name in found:
-            return found[name]
-        if name in trail:
-            raise ParameterError(
-                f"parameters {', '.join(trail)} show only when each other has a value: "
-                "a 'when' cannot loop"
-            )
-        when = spec.get("when")
-        if when is not None:
-            other = by_name.get(when["name"])
-            if other is None:
-                raise ParameterError(
-                    f"parameter '{name}' shows only when '{when['name']}' has a value, "
-                    f"but there is no such parameter; the parameters are: "
-                    f"{', '.join(by_name)}"
-                )
-            shown, value = resolve(other, (*trail, name))
-            if not shown or not _matches(value, when["values"]):
-                found[name] = (False, None)
-                return found[name]
-        if name in given:
-            value = check_value(spec, given[name])
-        elif spec["type"] == "file":
-            raise ParameterError(f"parameter '{name}' needs a file")
-        else:
-            value = spec.get("default")
-        found[name] = (True, value)
-        return found[name]
-
-    result = {}
     for spec in specs:
-        shown, value = resolve(spec)
-        if shown:
-            result[spec["name"]] = value
-    return result
+        when = spec.get("when")
+        if when is not None and when["name"] not in names:
+            raise ParameterError(
+                f"parameter '{spec['name']}' shows only when '{when['name']}' has a value, "
+                f"but there is no such parameter; the parameters are: "
+                f"{', '.join(names)}"
+            )
+
+    def take(spec):
+        name = spec["name"]
+        if name in given:
+            return check_value(spec, given[name]), None
+        if spec["type"] == "file":
+            raise ParameterError(f"parameter '{name}' needs a file")
+        return spec.get("default"), None
+
+    return {name: value for name, (value, _) in resolve(specs, take).items()}
+
+
+def check_each(specs, given: dict) -> tuple:
+    """Check every one of ``specs`` on its own: ``(values, [(name, message)])``.
+
+    ``check_values`` stops at the first fault without saying which value it was; a form
+    needs the field at fault, and all of them. An unknown name is a problem on itself;
+    a parameter whose ``when`` does not hold is left out, and a value given for it is
+    ignored, as ``check_values`` does; a file parameter with no value is a problem on
+    itself. A bad value is a problem on its parameter, which then counts as its default
+    (None for a file).
+
+    Example:
+
+        >>> from nanoapp_sdk.declare.params import check_each
+        >>> n = {"name": "n", "type": "int", "default": 1, "min": 0}
+        >>> check_each([n], {"n": -1})
+        ({'n': 1}, [('n', "parameter 'n' must be at least 0; got -1")])
+    """
+    names = [spec["name"] for spec in specs]
+    problems = [
+        (key, f"unknown parameter '{key}'; parameters are: {', '.join(names)}")
+        for key in given
+        if key not in names
+    ]
+
+    def take(spec):
+        name = spec["name"]
+        if name in given:
+            try:
+                return check_value(spec, given[name]), None
+            except ParameterError as error:
+                problems.append((name, str(error)))
+                return spec.get("default"), str(error)
+        if spec["type"] == "file":
+            message = f"parameter '{name}' needs a file"
+            problems.append((name, message))
+            return None, message
+        return spec.get("default"), None
+
+    values = {name: value for name, (value, _) in resolve(specs, take).items()}
+    return values, problems
 
 
 def _check_folding(specs: list, where: str) -> None:
@@ -808,7 +938,9 @@ def _check_when(specs: list, where: str) -> list:
                     f"a {_describe_type(other['type'])}"
                 )
             values.append(float(value) if other["type"] == "float" else value)
-        checked.append({**spec, "when": {"name": other_name, "values": values}})
+        checked.append(
+            ParamSpec({**spec, "when": {"name": other_name, "values": values}})
+        )
     for spec in checked:
         trail, current = [spec["name"]], spec
         while current.get("when") is not None:

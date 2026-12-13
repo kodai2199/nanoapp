@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from nanoapp_sdk.tooling.manifest import KindSpec
+from nanoapp_sdk.spec import KindSpec
 
 from nanoapp_core import bench
 from nanoapp_core.bench import BenchError, ProjectRole

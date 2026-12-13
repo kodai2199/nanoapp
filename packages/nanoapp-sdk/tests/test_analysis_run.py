@@ -21,8 +21,8 @@ from nanoapp_sdk import (
     kinds,
     testing,
 )
-from nanoapp_sdk.transport import protocol as _protocol
-from nanoapp_sdk.transport.protocol import Channel, RemoteError
+from nanoapp_sdk import wire as _protocol
+from nanoapp_sdk.wire import Channel, RemoteError
 from nanoapp_sdk.declare.analysis import InputRun, Segment
 from nanoapp_sdk.tooling.cli import main
 

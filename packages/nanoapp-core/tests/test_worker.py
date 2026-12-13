@@ -25,15 +25,15 @@ from nanoapp_core.worker import (
     WorkerTimeout,
     worker_command,
 )
-from nanoapp_sdk.transport import protocol as _protocol
+from nanoapp_sdk import wire as _protocol
 from nanoapp_sdk.tooling.manifest import spec_from_data
-from nanoapp_sdk.transport.protocol import RemoteError
+from nanoapp_sdk.wire import RemoteError
 
 WAIT = 5.0
 
 PRELUDE = """
 import os, sys, threading, time
-from nanoapp_sdk.transport.protocol import PROTOCOL, Channel
+from nanoapp_sdk.wire import PROTOCOL, Channel
 
 stop = threading.Event()
 ch = None

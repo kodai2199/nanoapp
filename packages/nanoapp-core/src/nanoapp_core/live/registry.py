@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
 
-from nanoapp_sdk.tooling.manifest import DriverSpec
+from nanoapp_sdk.spec import DriverSpec
 
 from nanoapp_core import bench, plugins
 from nanoapp_core.bench import BenchError, Instrument

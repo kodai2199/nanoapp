@@ -17,9 +17,9 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nanoapp_sdk.declare.form import _check_each
-from nanoapp_sdk.transport.protocol import RemoteError
-from nanoapp_sdk.tooling.manifest import RoleSpec
+from nanoapp_sdk.spec import check_each
+from nanoapp_sdk.wire import RemoteError
+from nanoapp_sdk.spec import RoleSpec
 
 from nanoapp_core import environments, experiments, plugins
 from nanoapp_core.problems import sentence
@@ -292,7 +292,7 @@ def _settings(role: RoleSpec, label: str, given: object) -> tuple[dict, list[dic
         return {}, []
     # settings are read as parameters are: text "1.5" or a whole float for an int is taken
     converted, codes = experiments.check_parameter_specs(role.settings, dict(given))
-    values, found = _check_each(role.settings, {**given, **converted})
+    values, found = check_each(role.settings, {**given, **converted})
     return dict(values), [
         _flaw(
             label if name not in names else f"{label}.{name}",

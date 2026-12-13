@@ -18,7 +18,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
-from nanoapp_sdk.declare.form import _check_each
+from nanoapp_sdk.spec import check_each
 
 from nanoapp_core import awake
 from nanoapp_core.actor import Actor, Effectors, LaneEffectors
@@ -355,7 +355,7 @@ class RunQueue:
         if pick is None:
             return None, Problem("not-picked", {"target": target.partition(".")[0]})
         try:
-            shown, _ = _check_each(decl.settings, dict(pick.settings))
+            shown, _ = check_each(decl.settings, dict(pick.settings))
         except Exception:
             shown = {setting: None}
         if setting not in shown:
@@ -756,7 +756,7 @@ def _series_request(request: Request, target: str, value: float | int) -> Reques
 def _hidden(parameters, values: Mapping[str, object], name: str) -> bool:
     """Whether `name`'s `when` does not hold with `values` as they stand."""
     try:
-        shown, _ = _check_each(list(parameters), dict(values))
+        shown, _ = check_each(list(parameters), dict(values))
     except Exception:
         return False
     return name not in shown

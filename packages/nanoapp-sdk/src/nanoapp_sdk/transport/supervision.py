@@ -15,7 +15,7 @@ from nanoapp_sdk.runtime.engine import (
     _SDK_FOLDER,
     _run_error,
 )
-from nanoapp_sdk.transport.protocol import (
+from nanoapp_sdk.wire import (
     PROTOCOL,
     Channel,
     ChannelClosed,

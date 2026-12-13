@@ -29,7 +29,7 @@ from typing import Any
 
 import nanoapp_core
 import nanoapp_sdk
-import nanoapp_sdk.transport.protocol
+import nanoapp_sdk.wire
 import pytest
 from nanoapp_core import (
     bench,
@@ -176,8 +176,8 @@ FACTS: dict[str, Callable[[], Found]] = {
     ],
     "install-python": _install_pythons,
     "protocol": lambda: _fact(
-        nanoapp_sdk.transport.protocol.PROTOCOL,
-        "nanoapp_sdk/transport/protocol.py PROTOCOL",
+        nanoapp_sdk.wire.PROTOCOL,
+        "nanoapp_sdk/wire.py PROTOCOL",
     ),
     "record-format": lambda: _fact(
         record.RECORD_FORMAT, "nanoapp_core/record.py RECORD_FORMAT"

@@ -353,7 +353,7 @@ def _channel_kinds(spec) -> list:
 
 
 def _parameters(spec) -> tuple[dict, ...]:
-    return tuple(copy.deepcopy(dict(p)) for p in spec.parameters)
+    return tuple(spec.parameters)
 
 
 def _role(role) -> RoleSpec:
@@ -366,7 +366,7 @@ def _role(role) -> RoleSpec:
         min=role.min,
         max=role.max,
         at_end=None if ends == tuple(role.kind.at_end) else ends,
-        settings=tuple(copy.deepcopy(list(role.settings))),
+        settings=tuple(role.settings),
         label=copy.deepcopy(role.label),
         help=copy.deepcopy(role.help),
     )

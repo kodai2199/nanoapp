@@ -22,16 +22,16 @@ from nanoapp_sdk.transport import worker
 PROGRAM = "python -m nanoapp_sdk"
 _TRUE = ("true", "yes", "on", "1")
 _FALSE = ("false", "no", "off", "0")
-_MIN_WIDTH = 12
+MIN_WIDTH = 12
 
 
-class _CliError(Exception):
+class CliError(Exception):
     """A usage mistake; the message is printed as the one ``error:`` line."""
 
 
-class _Parser(argparse.ArgumentParser):
+class Parser(argparse.ArgumentParser):
     def error(self, message):
-        raise _CliError(message)
+        raise CliError(message)
 
 
 def main(argv=None, folder=None) -> int:
@@ -59,7 +59,7 @@ def main(argv=None, folder=None) -> int:
     try:
         if words[:1] == ["worker"]:  # the app core's, not the author's: no help text
             if len(words) != 2:
-                raise _CliError("worker needs one argument, module:object")
+                raise CliError("worker needs one argument, module:object")
             return worker.main(words[1])
         args = parser.parse_args(argv)
         if args.command is None:
@@ -79,13 +79,13 @@ def main(argv=None, folder=None) -> int:
         )
     except SystemExit as stop:  # --help
         return stop.code if isinstance(stop.code, int) else 0
-    except (_CliError, ManifestError, ParameterError) as error:
-        print(f"error: {_one_line(error)}", file=sys.stderr)
+    except (CliError, ManifestError, ParameterError) as error:
+        print(f"error: {one_line(error)}", file=sys.stderr)
         return 1
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = _Parser(prog=PROGRAM, description="Work on a NanoApp plugin folder.")
+    parser = Parser(prog=PROGRAM, description="Work on a NanoApp plugin folder.")
     commands = parser.add_subparsers(dest="command", metavar="command")
     commands.add_parser("sync", help="rewrite the generated part of the manifest")
     commands.add_parser("check", help="change nothing; exit 1 and list what differs")
@@ -151,7 +151,7 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _one_line(text) -> str:
+def one_line(text) -> str:
     return str(text).replace("\r", " ").replace("\n", " ")
 
 
@@ -170,7 +170,7 @@ def _check(folder) -> int:
         print("the manifest matches the code")
         return 0
     for problem in problems:
-        print(_one_line(problem), file=sys.stderr)
+        print(one_line(problem), file=sys.stderr)
     return 1
 
 
@@ -180,19 +180,19 @@ def _pick(loaded: dict, entry, wanted="experiment") -> tuple:
         experiments = [e for e, obj in loaded.items() if obj.__nanoapp__.kind == wanted]
         if wanted == "analysis":
             if not experiments:
-                raise _CliError("this plugin has no analysis to run on --runs")
+                raise CliError("this plugin has no analysis to run on --runs")
             if len(experiments) > 1:
-                raise _CliError(
+                raise CliError(
                     f"this plugin has analyses ({', '.join(experiments)}); say which to run"
                 )
         if not experiments:
-            raise _CliError(
+            raise CliError(
                 "this plugin has no experiment to run; to try a driver in an "
                 "experiment, call testing.start(experiment, roles={...}).wait() from a test "
                 "or script (see help(nanoapp_sdk.testing.start))"
             )
         if len(experiments) > 1:
-            raise _CliError(
+            raise CliError(
                 f"this plugin has several experiments ({', '.join(experiments)}); "
                 "say which one to run"
             )
@@ -200,21 +200,21 @@ def _pick(loaded: dict, entry, wanted="experiment") -> tuple:
     elif entry not in loaded:
         matches = [e for e in loaded if e.partition(":")[2] == entry]
         if not matches:
-            raise _CliError(f"no entry '{entry}'; the entries are: {', '.join(loaded)}")
+            raise CliError(f"no entry '{entry}'; the entries are: {', '.join(loaded)}")
         if len(matches) > 1:
-            raise _CliError(
+            raise CliError(
                 f"'{entry}' is ambiguous ({', '.join(matches)}); write module:object"
             )
         entry = matches[0]
     kind = loaded[entry].__nanoapp__.kind
     if kind != wanted:
         if kind == "analysis":
-            raise _CliError(
+            raise CliError(
                 f"'{entry}' is an analysis; run it on stored runs: --runs FOLDER..."
             )
         article = "an" if kind == "analysis" else "a"
         only = "analyses" if wanted == "analysis" else "experiments"
-        raise _CliError(f"'{entry}' is {article} {kind}; only {only} can be run")
+        raise CliError(f"'{entry}' is {article} {kind}; only {only} can be run")
     return entry, loaded[entry]
 
 
@@ -224,14 +224,14 @@ def _input_fields(spec, folders, given) -> dict:
     found = {text: {} for text in folders}
     for text, assignment in given:
         if text not in found:
-            raise _CliError(f"--field: '{text}' is not one of the --runs folders")
+            raise CliError(f"--field: '{text}' is not one of the --runs folders")
         name = assignment.partition("=")[0]
         if name not in [p["name"] for p in sample_fields]:
             names = ", ".join(p["name"] for p in sample_fields) or "none"
-            raise _CliError(
+            raise CliError(
                 f"--field: '{name}' is not a sample field; the sample fields are: {names}"
             )
-        found[text].update(_params(spec, [assignment]))
+        found[text].update(params_from(spec, [assignment]))
     return found
 
 
@@ -248,10 +248,10 @@ def _read_runs(spec, folders, given=()) -> list:
         try:
             record = json.loads((folder / "run.json").read_text(encoding="utf-8"))
         except (OSError, ValueError) as error:
-            raise _CliError(f"{folder}: cannot read run.json: {error}") from None
+            raise CliError(f"{folder}: cannot read run.json: {error}") from None
         csv_path = folder / "points.csv"
         if not csv_path.is_file():
-            raise _CliError(
+            raise CliError(
                 f"{folder}: no points.csv; the SDK cannot read Parquet. Export the run's "
                 "points to CSV into its folder, or use python -m nanoapp_core analyse"
             )
@@ -259,7 +259,7 @@ def _read_runs(spec, folders, given=()) -> list:
             with open(csv_path, encoding="utf-8-sig", newline="") as stream:
                 rows = list(csv.reader(stream))
         except (OSError, UnicodeDecodeError) as error:
-            raise _CliError(f"{folder}: cannot read points.csv: {error}") from None
+            raise CliError(f"{folder}: cannot read points.csv: {error}") from None
         names = [head.partition(" [")[0].strip() for head in (rows[0] if rows else [])]
         by_name = {name.casefold(): index for index, name in enumerate(names)}
         columns = {}
@@ -272,7 +272,7 @@ def _read_runs(spec, folders, given=()) -> list:
                         for row in rows[1:]
                     ]
                 except (ValueError, IndexError):
-                    raise _CliError(
+                    raise CliError(
                         f"{csv_path}: column '{names[index]}' holds a value that is no number"
                     ) from None
         parameters = record.get("parameters") or []
@@ -292,7 +292,7 @@ def _read_runs(spec, folders, given=()) -> list:
     return input_sets(spec.runs, inputs)
 
 
-def _convert(spec: dict, text: str):
+def convert_text(spec: dict, text: str):
     name, kind = spec["name"], spec["type"]
     try:
         if kind == "float":
@@ -301,34 +301,34 @@ def _convert(spec: dict, text: str):
             return int(text)
     except ValueError:
         word = "a number" if kind == "float" else "a whole number"
-        raise _CliError(f"parameter '{name}' needs {word}; got '{text}'") from None
+        raise CliError(f"parameter '{name}' needs {word}; got '{text}'") from None
     if kind == "bool":
         if text.lower() in _TRUE:
             return True
         if text.lower() in _FALSE:
             return False
-        raise _CliError(
+        raise CliError(
             f"parameter '{name}' needs true or false (or yes, no, on, off, 1, 0); "
             f"got '{text}'"
         )
     if kind == "str":
         return text
-    raise _CliError(f"parameter '{name}' has the type '{kind}', which --set cannot set")
+    raise CliError(f"parameter '{name}' has the type '{kind}', which --set cannot set")
 
 
-def _params(spec, assignments) -> dict:
+def params_from(spec, assignments) -> dict:
     by_name = {p["name"]: p for p in spec.parameters}
     params = {}
     for item in assignments:
         name, equals, text = item.partition("=")
         if not equals:
-            raise _CliError(f"--set needs name=value; got '{item}'")
+            raise CliError(f"--set needs name=value; got '{item}'")
         if name not in by_name:
-            raise _CliError(
+            raise CliError(
                 f"unknown parameter '{name}'; "
                 f"parameters are: {', '.join(by_name) or 'none'}"
             )
-        params[name] = _convert(by_name[name], text)
+        params[name] = convert_text(by_name[name], text)
     return params
 
 
@@ -347,46 +347,46 @@ def _roles(spec, wirings) -> dict:
     for item in wirings:
         name, equals, text = item.partition("=")
         if not (equals and name and text):
-            raise _CliError(f"--role needs NAME=CHANNEL; got '{item}'")
+            raise CliError(f"--role needs NAME=CHANNEL; got '{item}'")
         if name not in by_name:
-            raise _CliError(
+            raise CliError(
                 f"unknown role '{name}'; roles are: {', '.join(by_name) or 'none'}"
             )
         role = by_name[name]
         if not issubclass(role.kind, kinds.SourceMeter):
-            raise _CliError(
+            raise CliError(
                 f"role '{name}' is not a source meter; --role wires only those"
             )
         if role.shape == "list":
             given = text.split(",")
         elif "," in text:
-            raise _CliError(
+            raise CliError(
                 f"role '{name}' takes one channel; got '{text}' "
                 "(only a list role takes several)"
             )
         else:
             given = [text]
             if name in roles:
-                raise _CliError(f"role '{name}' is given twice")
+                raise CliError(f"role '{name}' is given twice")
         for channel in given:
             if not channel:
-                raise _CliError(f"role '{name}': empty channel in '{text}'")
+                raise CliError(f"role '{name}': empty channel in '{text}'")
             if channel not in channels:
-                raise _CliError(
+                raise CliError(
                     f"the simulated source meter has no channel '{channel}'; "
                     f"its channels are: {', '.join(channels)}"
                 )
             wired = roles.setdefault(name, []) if role.shape == "list" else None
             if wired is not None:
                 if (sim, channel) in wired:
-                    raise _CliError(f"role '{name}' lists channel '{channel}' twice")
+                    raise CliError(f"role '{name}' lists channel '{channel}' twice")
                 wired.append((sim, channel))
             else:
                 roles[name] = (sim, channel)
     return roles
 
 
-def _cell(value) -> str:
+def cell_text(value) -> str:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return format(value, ".6g")
     return str(value)
@@ -397,12 +397,12 @@ def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> in
         manifest.load(folder), entry, "analysis" if runs else "experiment"
     )
     spec = experiment.__nanoapp__
-    params = _params(spec, assignments)
+    params = params_from(spec, assignments)
     inputs = None
     if runs:
         roles = {}
         if wirings:
-            raise _CliError("--role is for experiments; an analysis has no instruments")
+            raise CliError("--role is for experiments; an analysis has no instruments")
         inputs = _read_runs(spec, runs, input_fields)
     else:
         roles = _with_defaults(spec, _roles(spec, wirings))
@@ -413,7 +413,7 @@ def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> in
         """Print the header of ``columns`` (name -> unit) and remember how to lay rows."""
         shown["columns"] = columns
         heads = [f"{name} ({unit})" if unit else name for name, unit in columns.items()]
-        shown["widths"] = [max(len(head), _MIN_WIDTH) for head in heads]
+        shown["widths"] = [max(len(head), MIN_WIDTH) for head in heads]
         print(line(heads), flush=True)
 
     def line(cells):
@@ -425,7 +425,10 @@ def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> in
         if kind == "layout":  # the columns come from the experiment's own function
             header(layout_parts(payload)[0])
         elif kind == "point":
-            print(line([_cell(payload[name]) for name in shown["columns"]]), flush=True)
+            print(
+                line([cell_text(payload[name]) for name in shown["columns"]]),
+                flush=True,
+            )
         elif kind == "log":
             print(f"log: {payload}", file=sys.stderr, flush=True)
         elif kind == "progress" and show_progress:
@@ -473,7 +476,7 @@ def _run(folder, entry, assignments, wirings=(), runs=(), input_fields=()) -> in
         )
         return 130
     if result.state == "failed":
-        print(f"failed: {_one_line(result.error)}", file=sys.stderr)
+        print(f"failed: {one_line(result.error)}", file=sys.stderr)
         return 1
     print(f"done: {count} points", file=sys.stderr)
     return 0

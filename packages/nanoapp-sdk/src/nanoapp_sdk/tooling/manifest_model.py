@@ -15,6 +15,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from nanoapp_sdk.declare.params import ParamSpec
 from nanoapp_sdk.problem import Problem
 
 __all__ = [
@@ -87,6 +88,10 @@ def _tables(value: object, what: str) -> tuple[dict, ...]:
     ):
         raise _fail(f"{what} must be a list of tables")
     return tuple(value)
+
+
+def _params(value: object, what: str) -> tuple[ParamSpec, ...]:
+    return tuple(ParamSpec(table) for table in _tables(value, what))
 
 
 def _flag(data: dict, key: str, where: str) -> bool:
@@ -346,7 +351,7 @@ class RoleSpec:
     min: int = 0
     max: int | None = None
     at_end: tuple[str, ...] | None = None  # None: the kind's own
-    settings: tuple[dict, ...] = ()
+    settings: tuple[ParamSpec, ...] = ()
     label: str | dict | None = None
     help: str | dict | None = None
 
@@ -386,7 +391,7 @@ class RoleSpec:
             min=low,
             max=high,
             at_end=None if at_end is None else _at_ends(at_end, where),
-            settings=_tables(item.get("settings", ()), f"{where} settings"),
+            settings=_params(item.get("settings", ()), f"{where} settings"),
             label=item.get("label"),
             help=item.get("help"),
         )
@@ -406,7 +411,7 @@ class RoleSpec:
         if self.at_end is not None:
             data["at_end"] = list(self.at_end)
         if self.settings:
-            data["settings"] = [dict(s) for s in self.settings]
+            data["settings"] = [s.to_data() for s in self.settings]
         for key in ("label", "help"):
             if getattr(self, key) is not None:
                 data[key] = getattr(self, key)
@@ -473,7 +478,7 @@ class ExperimentSpec:
     roles: tuple[RoleSpec, ...] = ()
     columns: tuple[ColumnSpec, ...] = ()
     plots: tuple[Any, ...] = ()
-    parameters: tuple[dict, ...] = ()
+    parameters: tuple[ParamSpec, ...] = ()
     layout: bool = False
     check: bool = False
     confirm: bool = False
@@ -499,7 +504,7 @@ class ExperimentSpec:
             roles=tuple(found),
             columns=_columns(block),
             plots=_plots(block),
-            parameters=_tables(block.get("parameters", ()), "parameters"),
+            parameters=_params(block.get("parameters", ()), "parameters"),
             layout=bool(block.get("layout", False)),
             check=bool(block.get("check", False)),
             confirm=bool(block.get("confirm", False)),
@@ -525,7 +530,7 @@ class ExperimentSpec:
             data["in_name"] = list(self.in_name)
         if self.analyses:
             data["analyses"] = list(self.analyses)
-        data["parameters"] = [dict(p) for p in self.parameters]
+        data["parameters"] = [p.to_data() for p in self.parameters]
         return data
 
 
@@ -592,7 +597,7 @@ class AnalysisSpec:
     runs: RunsSpec
     columns: tuple[ColumnSpec, ...] = ()
     plots: tuple[Any, ...] = ()
-    parameters: tuple[dict, ...] = ()
+    parameters: tuple[ParamSpec, ...] = ()
     layout: bool = False
     check: bool = False
     in_name: tuple[str, ...] = ()
@@ -607,7 +612,7 @@ class AnalysisSpec:
             runs=RunsSpec.from_data(block.get("runs")),
             columns=_columns(block),
             plots=_plots(block),
-            parameters=_tables(block.get("parameters", ()), "parameters"),
+            parameters=_params(block.get("parameters", ()), "parameters"),
             layout=bool(block.get("layout", False)),
             check=bool(block.get("check", False)),
             in_name=_strings(block.get("in_name", ()), "in_name"),
@@ -629,7 +634,7 @@ class AnalysisSpec:
                 data[key] = True
         if self.in_name:
             data["in_name"] = list(self.in_name)
-        data["parameters"] = [dict(p) for p in self.parameters]
+        data["parameters"] = [p.to_data() for p in self.parameters]
         return data
 
 

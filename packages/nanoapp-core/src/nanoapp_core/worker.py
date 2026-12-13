@@ -10,9 +10,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, fields
 from pathlib import Path
 
-from nanoapp_sdk.transport import protocol as _protocol
-from nanoapp_sdk.transport.protocol import CallTimeout, Channel, ChannelClosed
-from nanoapp_sdk.tooling.manifest import ManifestError, Spec, spec_from_data
+from nanoapp_sdk import wire as _protocol
+from nanoapp_sdk.wire import CallTimeout, Channel, ChannelClosed
+from nanoapp_sdk.spec import ManifestError, Spec, spec_from_data
 
 from nanoapp_core.errors import ProblemError
 from nanoapp_core.service import Service

@@ -19,8 +19,9 @@ from nanoapp_core.languages import APP_LANGUAGES, DEFAULT_LANGUAGE
 from nanoapp_core.errors import ProblemError
 from nanoapp_sdk.problem import Problem
 
-from nanoapp_sdk.tooling import manifest
-from nanoapp_sdk.tooling.manifest import (
+from nanoapp_sdk.spec import (
+    Manifest,
+    ManifestError,
     AnalysisSpec,
     DriverSpec,
     ExperimentSpec,
@@ -370,8 +371,8 @@ def _is_plugin(folder: Path) -> bool:
 
 def _read(folder: Path, system: str) -> Plugin:
     try:
-        found = manifest.Manifest.read(folder)
-    except manifest.ManifestError as error:
+        found = Manifest.read(folder)
+    except ManifestError as error:
         return Plugin(
             folder.name,
             "",

@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nanoapp_sdk.tooling.manifest import ExperimentSpec
+from nanoapp_sdk.spec import ExperimentSpec
 
 from nanoapp_core import (
     awake,

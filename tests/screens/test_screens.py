@@ -89,11 +89,6 @@ def open_state(app: ShownApp, name: str) -> bool:
     return bool(app.find(name).property("opened"))
 
 
-def type_name(app: ShownApp, text: str) -> None:
-    app.type(text)
-    app.key(keys()[0].Key_Return)
-
-
 def wait_project(app: ShownApp, project: str) -> None:
     app.wait_until(
         lambda: app.bridges.shell.project == project, f"the project {project!r}"

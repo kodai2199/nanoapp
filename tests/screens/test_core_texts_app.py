@@ -55,14 +55,16 @@ def open_plugins(pages: Pages) -> ShownApp:
 def test_a_broken_manifest_reads_in_english_and_italian(pages: Pages) -> None:
     app = open_plugins(pages)
     text = why(app, "Broken")
-    assert text.startswith("Its manifest cannot be read: ")
-    assert "entries" in text  # the SDK's own sentence, after the colon
+    assert text.startswith("Its manifest cannot be read. The manifest reader says: “")
+    assert "entries" in text  # the SDK's own sentence, quoted
     switch(app, "it")
     text = why(app, "Broken")
-    assert text.startswith("Il manifesto non si può leggere: ")
+    assert text.startswith(
+        "Il manifesto non si può leggere. Il lettore del manifesto riporta: “"
+    )
     assert "Its manifest" not in text
     switch(app, "en")  # and back
-    assert why(app, "Broken").startswith("Its manifest cannot be read: ")
+    assert why(app, "Broken").startswith("Its manifest cannot be read. The manifest")
 
 
 def test_a_failed_build_quotes_what_uv_said_apart(pages: Pages) -> None:
@@ -100,8 +102,8 @@ CODED = {
     ),
     "duplicate": (
         {"name": "ghost", "other": "/a/ghost"},
-        "ghost is already provided by /a/ghost; this folder is ignored",
-        "ghost è già fornito da /a/ghost: questa cartella viene ignorata",
+        "ghost is already provided by /a/ghost; this folder is ignored.",
+        "ghost è già fornito da /a/ghost: questa cartella viene ignorata.",
     ),
     "not-generated": (
         {"ref": "m:f", "file": "/a/pyproject.toml", "folder": "/a"},
@@ -115,18 +117,18 @@ CODED = {
     ),
     "no-plugin": (
         {"plugin": "ghost", "found": ["a", "b"]},
-        "There is no plugin named “ghost”. Plugins found: a and b.",
-        "Non esiste nessun plugin chiamato “ghost”. Plugin trovati: a e b.",
+        "There is no plugin named “ghost”. Plugins found: a, b.",
+        "Non esiste nessun plugin chiamato “ghost”. Plugin trovati: a, b.",
     ),
     "no-entry": (
         {"plugin": "ghost", "kind": "driver", "entry": "", "have": ["m:a"]},
-        "The plugin ghost has no driver entry. Its entries: m:a.",
-        "Il plugin ghost non ha voci di tipo driver. Voci presenti: m:a.",
+        "The plugin “ghost” has no driver entry. Its entries: m:a.",
+        "Il plugin “ghost” non ha voci di tipo driver. Voci presenti: m:a.",
     ),
     "many-entries": (
         {"plugin": "ghost", "kind": "experiment", "refs": ["m:a", "m:b"]},
-        "The plugin ghost has several experiment entries; name one as ghost:<module>:<object>. They are: m:a and m:b.",
-        "Il plugin ghost ha più voci di tipo experiment: indicarne una come ghost:<modulo>:<oggetto>. Sono: m:a e m:b.",
+        "The plugin “ghost” has several experiment entries; name one as “ghost:module:object”. They are: m:a, m:b.",
+        "Il plugin “ghost” ha più voci di tipo esperimento: indicarne una come “ghost:modulo:oggetto”. Sono: m:a, m:b.",
     ),
 }
 

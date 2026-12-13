@@ -1,5 +1,5 @@
 # The catalog of problems: every code the core, the SDK and the bridges can raise, said in each
-# language. See problems.py for the placeholders ({name}, {names:list}, {lines:lines}) and `by`.
+# language. See problems.py for the placeholders ({name}, {names:commas}, {lines:lines}) and `by`.
 # English and Italian come from what the user reads in the windows; Italian is impersonal.
 
 [above-max]
@@ -210,8 +210,8 @@ none = "Il plugin riporta: “{detail}”"
 some = "{role} ({where}): il plugin riporta: “{detail}”"
 
 [duplicate]
-en = "{name} is already provided by {other}; this folder is ignored"
-it = "{name} è già fornito da {other}: questa cartella viene ignorata"
+en = "{name} is already provided by {other}; this folder is ignored."
+it = "{name} è già fornito da {other}: questa cartella viene ignorata."
 short_en = "Duplicate plugin"
 short_it = "Plugin duplicato"
 
@@ -476,22 +476,29 @@ en = "Its instrument was lost while it was not at zero."
 it = "Lo strumento è andato perso mentre il canale non era a zero."
 
 [manifest]
-en = "Its manifest cannot be read: {detail}"
-it = "Il manifesto non si può leggere: {detail}"
+by = "detail"
 short_en = "Manifest cannot be read"
 short_it = "Manifesto illeggibile"
 
+[manifest.en]
+none = "Its manifest cannot be read."
+some = "Its manifest cannot be read. The manifest reader says: “{detail:tool}”"
+
+[manifest.it]
+none = "Il manifesto non si può leggere."
+some = "Il manifesto non si può leggere. Il lettore del manifesto riporta: “{detail:tool}”"
+
 [manifest-differs]
-en = "The manifest of “{name}” no longer matches its code (differs in: {fields:list}). Run “python -m nanoapp_sdk sync” in {folder}."
-it = "Il manifesto di “{name}” non corrisponde più al suo codice (differisce in: {fields:list}). Va eseguito “python -m nanoapp_sdk sync” in {folder}."
+en = "The manifest of “{name}” no longer matches its code (differs in: {fields:commas}). Run “python -m nanoapp_sdk sync” in {folder}."
+it = "Il manifesto di “{name}” non corrisponde più al suo codice (differisce in: {fields:commas}). Va eseguito “python -m nanoapp_sdk sync” in {folder}."
 short_en = "Manifest out of date"
 short_it = "Manifesto non aggiornato"
 
 [many-entries]
-en = "The plugin {plugin} has several {kind} entries; name one as {plugin}:<module>:<object>. They are: {refs:list}."
-it = "Il plugin {plugin} ha più voci di tipo {kind}: indicarne una come {plugin}:<modulo>:<oggetto>. Sono: {refs:list}."
-short_en = "Several {kind} entries"
-short_it = "Più voci di tipo {kind}"
+en = "The plugin “{plugin}” has several {kind:kind} entries; name one as “{plugin}:module:object”. They are: {refs:commas}."
+it = "Il plugin “{plugin}” ha più voci di tipo {kind:kind}: indicarne una come “{plugin}:modulo:oggetto”. Sono: {refs:commas}."
+short_en = "Several {kind:kind} entries"
+short_it = "Più voci di tipo {kind:kind}"
 
 [many-runs]
 en = "This analysis takes at most {count} runs."
@@ -508,8 +515,8 @@ en = "choose a file"
 it = "scegliere un file"
 
 [missing-methods]
-en = "The instrument lacks what the experiment needs: {lacking:list}"
-it = "Allo strumento manca quanto serve all’esperimento: {lacking:list}"
+en = "The instrument lacks what the experiment needs: {lacking:commas}"
+it = "Allo strumento manca quanto serve all’esperimento: {lacking:commas}"
 
 [missing-role]
 en = "{role} needs a channel"
@@ -531,20 +538,20 @@ it = "Non è stata scelta nessuna colonna per “{column}”."
 by = "entry"
 
 [no-entry.short_en]
-none = "No {kind} entry"
-some = "No {kind} entry"
+none = "No {kind:kind} entry"
+some = "No {kind:kind} entry"
 
 [no-entry.short_it]
-none = "Nessuna voce di tipo {kind}"
-some = "Nessuna voce di tipo {kind}"
+none = "Nessuna voce di tipo {kind:kind}"
+some = "Nessuna voce di tipo {kind:kind}"
 
 [no-entry.en]
-none = "The plugin {plugin} has no {kind} entry. Its entries: {have:list}."
-some = "The plugin {plugin} has no {kind} entry “{entry}”. Its entries: {have:list}."
+none = "The plugin “{plugin}” has no {kind:kind} entry. Its entries: {have:commas}."
+some = "The plugin “{plugin}” has no {kind:kind} entry “{entry}”. Its entries: {have:commas}."
 
 [no-entry.it]
-none = "Il plugin {plugin} non ha voci di tipo {kind}. Voci presenti: {have:list}."
-some = "Il plugin {plugin} non ha voci di tipo {kind} “{entry}”. Voci presenti: {have:list}."
+none = "Il plugin “{plugin}” non ha voci di tipo {kind:kind}. Voci presenti: {have:commas}."
+some = "Il plugin “{plugin}” non ha voci di tipo {kind:kind} “{entry}”. Voci presenti: {have:commas}."
 
 [no-hello]
 by = "tail"
@@ -566,8 +573,8 @@ none = "{name}: nessuna risposta di avvio entro {seconds} s"
 some = "{name}: nessuna risposta di avvio entro {seconds} s. Le sue ultime righe: {tail:lines}"
 
 [no-input-column]
-en = "The analysis has no input “{column}”; its inputs are: {columns:list}."
-it = "L’analisi non ha l’ingresso “{column}”: gli ingressi sono {columns:list}."
+en = "The analysis has no input “{column}”; its inputs are: {columns:commas}."
+it = "L’analisi non ha l’ingresso “{column}”: gli ingressi sono {columns:commas}."
 
 [no-instrument]
 en = "no instrument"
@@ -582,11 +589,11 @@ by = "found"
 
 [no-plugin.en]
 none = "There is no plugin named “{plugin}”. Plugins found: none."
-some = "There is no plugin named “{plugin}”. Plugins found: {found:list}."
+some = "There is no plugin named “{plugin}”. Plugins found: {found:commas}."
 
 [no-plugin.it]
 none = "Non esiste nessun plugin chiamato “{plugin}”. Plugin trovati: nessuno."
-some = "Non esiste nessun plugin chiamato “{plugin}”. Plugin trovati: {found:list}."
+some = "Non esiste nessun plugin chiamato “{plugin}”. Plugin trovati: {found:commas}."
 
 [no-plugin.short_en]
 none = "Plugin “{plugin}” is missing"
@@ -889,8 +896,8 @@ en = "Type a list (0.1, 0.2, 0.5) or a range (0.1:0.5:0.1)"
 it = "Scrivere un elenco (0.1, 0.2, 0.5) o un intervallo (0.1:0.5:0.1)"
 
 [series-not-a-choice]
-en = "{value} is not one of: {choices:list}"
-it = "{value} non è tra i valori ammessi: {choices:list}"
+en = "{value} is not one of: {choices:commas}"
+it = "{value} non è tra i valori ammessi: {choices:commas}"
 
 [series-not-a-number]
 en = "“{value}” is not a number"
@@ -994,11 +1001,11 @@ by = "channels"
 
 [unknown-channel.en]
 none = "{role} points at channel “{channel}” of {instrument}, which has none"
-some = "{role} points at channel “{channel}” of {instrument}, which has: {channels:list}"
+some = "{role} points at channel “{channel}” of {instrument}, which has: {channels:commas}"
 
 [unknown-channel.it]
 none = "{role} indica il canale “{channel}” di {instrument}, che non ne ha"
-some = "{role} indica il canale “{channel}” di {instrument}, che ha: {channels:list}"
+some = "{role} indica il canale “{channel}” di {instrument}, che ha: {channels:commas}"
 
 [unknown-driver]
 en = "Choose a model first."
@@ -1054,12 +1061,12 @@ it = "L’esperimento non si è fermato entro {seconds} s e il suo processo è s
 by = "lacking"
 
 [wrong-kind.en]
-none = "{role} needs this kind of instrument: {kind} (not {bound:list})"
-some = "The instrument for {role} lacks what the experiment needs: {lacking:list}"
+none = "{role} needs this kind of instrument: {kind} (not {bound:commas})"
+some = "The instrument for {role} lacks what the experiment needs: {lacking:commas}"
 
 [wrong-kind.it]
-none = "{role} richiede questo tipo di strumento: {kind} (non {bound:list})"
-some = "Allo strumento per {role} manca quanto serve all’esperimento: {lacking:list}"
+none = "{role} richiede questo tipo di strumento: {kind} (non {bound:commas})"
+some = "Allo strumento per {role} manca quanto serve all’esperimento: {lacking:commas}"
 
 [wrong-shape]
 by = "shape"
@@ -1565,8 +1572,8 @@ en = "NanoApp cannot update itself here. Use the command or the page shown."
 it = "NanoApp qui non può aggiornarsi da solo. Usare il comando o la pagina indicati."
 
 [not-prepared]
-en = "No update was ready to start. Try Update again."
-it = "Nessun aggiornamento era pronto a partire. Riprovare ad aggiornare."
+en = "No update was ready to start. Press Update again."
+it = "Nessun aggiornamento era pronto. Premere di nuovo Aggiorna."
 
 [update-busy]
 en = "A run or the queue is going. Update when it ends."

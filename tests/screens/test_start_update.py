@@ -229,7 +229,7 @@ def test_a_refusal_is_worded_under_the_line(app: ShownApp) -> None:
     bridge = offer(app)
     bridge.refusedProblem.emit("update", said(Problem("not-prepared")))
     app.wait_until(lambda: shown(app, "updateMessage"), "the refusal")
-    assert "Try Update again" in app.find("updateMessage").property("text")
+    assert "Press Update again" in app.find("updateMessage").property("text")
 
 
 def test_a_cross_that_cannot_save_says_why_under_the_line(

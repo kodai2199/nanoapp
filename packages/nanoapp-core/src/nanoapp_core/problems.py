@@ -3,7 +3,6 @@
 `problems.toml` holds, per code, one sentence for each language in `LANGUAGES` with the
 facts as `{name}` placeholders (`str.format` rules). Two things go beyond that:
 
-- `{names:list}` says a list of names ("a, b and c"; "a, b e c").
 - `by = "fact"` makes the entry's sentences a table, one per variant of that fact: `none`
   when it is absent, None, empty or an empty list; its own text when that is a key of the
   table (`by = "reason"`); `one` for a list of one item, when the table has that key; `some` for any other value; a variant with no sentence of its own takes `other`. `by = "a,b"`
@@ -12,7 +11,8 @@ facts as `{name}` placeholders (`str.format` rules). Two things go beyond that:
 - `{names:or}` says a list with "or" between ("a or b"; "a o b").
 - `{channels:channels}` says channels ("smu1:a" as "smu1 · a") with a comma between.
 - `{names:quoted}` says a list with each name in “ ”, `{names:commas}` says it with a comma
-  between.
+  between ("none" for an empty one).
+- `{kind:kind}` says an entry's kind ("experiment" as "esperimento").
 - `{value:short}` says a number in the fewest digits (25.0 as “25”).
 - `{lines:lines}` says a list of lines on one line, stripped, with " / " between them.
 - `{lines:joined}` says a list of lines (each text, or the author's own words in each language) on
@@ -42,8 +42,12 @@ from nanoapp_sdk.problem import Problem
 __all__ = ["CODES", "LANGUAGES", "Problem", "reason_text", "sentence", "short", "words"]
 
 LANGUAGES = ("en", "it")
-_AND = {"en": "and", "it": "e"}
+_NONE = {"en": "none", "it": "nessuno"}
 _OR = {"en": "or", "it": "o"}
+_KINDS = {
+    "en": {"driver": "driver", "analysis": "analysis", "experiment": "experiment"},
+    "it": {"driver": "driver", "analysis": "analisi", "experiment": "esperimento"},
+}
 _SYSTEMS = {"windows": "Windows", "macos": "macOS", "linux": "Linux"}
 _NO_SYSTEM = {"en": "no system", "it": "nessun sistema"}
 
@@ -89,11 +93,6 @@ class _Said(string.Formatter):
     def format_field(self, value, format_spec):
         if value is None:  # a fact that is missing or None: a mark, never a crash
             return "?"
-        if format_spec == "list":
-            names = [str(value)] if isinstance(value, str) else [str(i) for i in value]
-            if len(names) < 2:
-                return "".join(names)
-            return f"{', '.join(names[:-1])} {_AND[self._language]} {names[-1]}"
         if format_spec == "or":
             names = [str(value)] if isinstance(value, str) else [str(i) for i in value]
             return f" {_OR[self._language]} ".join(names)
@@ -102,7 +101,12 @@ class _Said(string.Formatter):
         if format_spec == "channels":
             return ", ".join(str(one).replace(":", " · ") for one in value)
         if format_spec == "commas":
-            return ", ".join(str(one) for one in value)
+            if not value:
+                return _NONE[self._language]
+            names = [value] if isinstance(value, str) else value
+            return ", ".join(str(one) for one in names)
+        if format_spec == "kind":
+            return _KINDS[self._language].get(str(value), str(value))
         if format_spec == "system":
             return _SYSTEMS.get(str(value), str(value))
         if format_spec == "systems":

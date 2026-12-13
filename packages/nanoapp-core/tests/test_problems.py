@@ -94,12 +94,12 @@ def test_a_fact_that_is_none_or_missing_is_a_mark_not_a_crash() -> None:
     assert "?" in sentence(Problem("above-max", {"unit": "V"}))
 
 
-def test_a_list_of_names_is_said_with_and() -> None:
+def test_a_list_of_names_is_said_with_commas() -> None:
     problem = Problem(
-        "many-entries", {"plugin": "p", "kind": "k", "refs": ["a", "b", "c"]}
+        "many-entries", {"plugin": "p", "kind": "experiment", "refs": ["a", "b", "c"]}
     )
-    assert words(problem)["en"].endswith("a, b and c.")
-    assert words(problem)["it"].endswith("a, b e c.")
+    assert words(problem)["en"].endswith("a, b, c.")
+    assert words(problem)["it"].endswith("a, b, c.")
 
 
 def test_a_variant_is_picked_by_its_fact() -> None:
@@ -117,7 +117,8 @@ def test_a_problem_inside_a_fact_is_said_in_the_language_asked() -> None:
     cause = Problem("manifest", {"detail": "bad"}).to_json()
     problem = Problem("plugin-unusable", {"plugin": "p", "cause": cause})
     assert words(problem)["en"] == (
-        "The plugin “p” cannot be used: Its manifest cannot be read: bad"
+        "The plugin “p” cannot be used: Its manifest cannot be read. "
+        "The manifest reader says: “bad”"
     )
     assert words(problem)["it"].startswith(
         "Il plugin “p” non si può usare: Il manifesto"

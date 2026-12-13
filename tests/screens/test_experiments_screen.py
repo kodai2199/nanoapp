@@ -266,7 +266,10 @@ def test_a_damaged_plugin_says_so_and_has_details_by_mouse_and_by_keys(
     assert not fault_shown(screen)
     screen.click(screen.part(2, "actionButton"))
     assert screen.action(2) == "Hide details"
-    assert screen.says(2, "faultLabel") == "Its manifest cannot be read: line 14"
+    assert (
+        screen.says(2, "faultLabel")
+        == "Its manifest cannot be read. The manifest reader says: “line 14”"
+    )
     assert screen.says(2, "fileLabel") == str(Path("/plugins/old-tools/pyproject.toml"))
     assert not screen.part(2, "problemLabel").shown()
     screen.click(screen.part(2, "actionButton"))

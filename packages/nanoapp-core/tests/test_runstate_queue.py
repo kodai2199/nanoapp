@@ -170,7 +170,10 @@ def test_a_refused_entry_goes_back_to_the_top_and_holds_the_queue():
     machine, first, _ = step(filled(2), rs.QRun())
     detail = Problem(
         "held-refused",
-        {"blockers": [], "problems": {"": Problem("error", {"detail": "boom"}).to_json()}},
+        {
+            "blockers": [],
+            "problems": {"": Problem("error", {"detail": "boom"}).to_json()},
+        },
     )
     machine, answer, _ = step(machine, rs.EntryOutcome(first.item.id, "held", detail))
     queue = machine.queue

@@ -1,5 +1,6 @@
 """The catalog says every code in both languages, and its fill-in does what the sentences need."""
 
+import ast
 import string
 import tomllib
 from pathlib import Path
@@ -108,3 +109,76 @@ def test_a_code_the_catalog_lacks_is_an_error() -> None:
 def test_a_reason_is_a_problem_or_the_text_it_already_is() -> None:
     assert reason_text("Interrupted before the run.") == "Interrupted before the run."
     assert reason_text(Problem("zeroing")) == sentence(Problem("zeroing"))
+
+
+# the catalog and the code that builds problems agree: found by reading the sources, so a new
+# `Problem("code", {...})` with no entry, a placeholder nobody gives or an entry nobody uses
+# fails here
+
+
+def _sources() -> list[Path]:
+    return sorted(Path(__file__).parents[2].glob("*/src/**/*.py"))
+
+
+def _constructions() -> dict[str, list[set[str] | None]]:
+    """Each literal code of a `Problem("code", {...})`: the fact names of every construction
+    (None when the facts are not a plain dict literal)."""
+    found: dict[str, list[set[str] | None]] = {}
+    for path in _sources():
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not (
+                isinstance(node, ast.Call)
+                and getattr(node.func, "id", getattr(node.func, "attr", ""))
+                == "Problem"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+                and isinstance(node.args[0].value, str)
+            ):
+                continue
+            facts = node.args[1] if len(node.args) > 1 else None
+            if facts is None:
+                names: set[str] | None = set()
+            elif isinstance(facts, ast.Dict) and all(
+                isinstance(key, ast.Constant) for key in facts.keys
+            ):
+                names = {key.value for key in facts.keys}
+            else:
+                names = None
+            found.setdefault(node.args[0].value, []).append(names)
+    return found
+
+
+def _strings() -> set[str]:
+    return {
+        node.value
+        for path in _sources()
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    }
+
+
+def test_every_code_the_sources_build_has_an_english_and_an_italian_entry() -> None:
+    missing = set(_constructions()) - CODES
+    assert not missing, f"codes built with no entry in problems.toml: {sorted(missing)}"
+
+
+def test_every_placeholder_is_a_fact_the_constructions_give() -> None:
+    wrong = {}
+    for code, given in _constructions().items():
+        if code not in CATALOG or None in given:
+            continue  # facts built elsewhere (a variable, a spread) cannot be read here
+        asked = {
+            name.split(".")[0].split("[")[0]
+            for language in LANGUAGES
+            for template in templates(CATALOG[code], language).values()
+            for name, _ in fields_of(template)
+        }
+        left = asked - set().union(*given)
+        if left:
+            wrong[code] = sorted(left)
+    assert not wrong, f"placeholders no construction gives: {wrong}"
+
+
+def test_no_entry_is_unused() -> None:
+    unused = CODES - _strings()
+    assert not unused, f"entries no source names: {sorted(unused)}"

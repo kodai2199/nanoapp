@@ -60,7 +60,10 @@ def test_a_keep_at_end_leaves_the_channel_kept(make_rig, tmp_path, run):
 def test_a_start_that_leaves_it_out_is_blocked_and_refused(make_rig, tmp_path, run):
     bench, out = kept_gate(make_rig, tmp_path, run)
     blockers = blockers_of(bench.view(), "uses_drain")
-    assert Problem("kept", {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"}) in blockers
+    assert (
+        Problem("kept", {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"})
+        in blockers
+    )
     for name in ("uses_gate", "keeps_gate"):
         codes = {b.code for b in blockers_of(bench.view(), name)}
         assert not codes & {"kept", "output-not-zero"}, name

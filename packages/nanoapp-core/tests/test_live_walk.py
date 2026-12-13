@@ -265,7 +265,9 @@ def test_a_lost_instrument_with_an_output_away_from_zero_is_reported_until_zeroe
     assert view.zero.not_safe[0].role == "gate"
     rig.live.connect("m1")
     rig.connected("m1")
-    assert rig.view().zero.not_safe[0].reason == Problem("lost")  # connected is not enough
+    assert rig.view().zero.not_safe[0].reason == Problem(
+        "lost"
+    )  # connected is not enough
     rig.live.zero()
     view = rig.wait_until(lambda v: v.zero.state == "idle", what="the zero")
     assert view.zero.not_safe == () and view.ready
@@ -568,7 +570,9 @@ def test_zero_and_actions_are_refused_while_zeroing_and_set_cannot_slip_in(
         "busy", {"name": "zeroing"}
     )
     assert refused(rig.live.bind, "gate", None) == Problem("busy", {"name": "zeroing"})
-    assert refused(rig.live.warn, "gate").code in Problem("busy", {"name": "limits-set"})
+    assert refused(rig.live.warn, "gate").code in Problem(
+        "busy", {"name": "limits-set"}
+    )
     rig.waits.release()
     rig.wait_until(lambda v: v.zero.state == "idle")
     assert volts(rig)[-1] == 0.0 and max(volts(rig)) == 2.0

@@ -312,7 +312,9 @@ def test_reclaim_while_the_lend_still_waits_ends_that_lend(
         release.set()
         thread.join(WAIT)
     assert len(caught) == 1 and isinstance(caught[0], Refused)
-    assert caught[0].problem == Problem("busy", {"name": "reclaimed"})  # at once, not after its timeout
+    assert caught[0].problem == Problem(
+        "busy", {"name": "reclaimed"}
+    )  # at once, not after its timeout
     assert not rig.view().lent and rig.live.instruments._listeners == []
 
 

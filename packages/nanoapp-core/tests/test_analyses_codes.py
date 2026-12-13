@@ -11,7 +11,6 @@ from nanoapp_core.errors import ProblemValueError, Refused
 
 from core_support import analyses as support
 from core_support.analyses import analysis_block as block, make_run, plugin_of
-from nanoapp_sdk.problem import Problem
 
 
 FET = {"vg": "V", "ids": "A", "elapsed": "s"}

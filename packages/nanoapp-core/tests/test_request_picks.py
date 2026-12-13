@@ -338,9 +338,27 @@ def test_the_refusal_of_a_start_has_a_code_and_its_facts(rig_for):
     "shape, roles, lists, code, facts",
     [
         ("list", {"x": ("a", "1")}, {}, "wrong-shape", {"role": "x", "shape": "list"}),
-        ("single", {}, {"x": [("a", "1")]}, "wrong-shape", {"role": "x", "shape": "single"}),
-        ("list", {}, {"x": [("a", "1")]}, "list-too-short", {"role": "x", "have": 1, "min": 2}),
-        ("list", {}, {"x": [("a", "1")] * 4}, "list-too-long", {"role": "x", "have": 4, "max": 3}),
+        (
+            "single",
+            {},
+            {"x": [("a", "1")]},
+            "wrong-shape",
+            {"role": "x", "shape": "single"},
+        ),
+        (
+            "list",
+            {},
+            {"x": [("a", "1")]},
+            "list-too-short",
+            {"role": "x", "have": 1, "min": 2},
+        ),
+        (
+            "list",
+            {},
+            {"x": [("a", "1")] * 4},
+            "list-too-long",
+            {"role": "x", "have": 4, "max": 3},
+        ),
         ("single", {}, {}, "missing-role", {"role": "x", "kind": "DCSource"}),
     ],
 )

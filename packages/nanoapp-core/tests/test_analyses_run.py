@@ -249,9 +249,7 @@ def test_an_analysis_that_does_not_fit_the_runs_is_refused_and_writes_nothing(
 ):
     a = make_run(project, "run-a", [{"x": 1.0}], {"x": "ohm"}, run="a")
     r = rig()
-    with pytest.raises(
-        Refused, match="No run has a column “vg” in V"
-    ):
+    with pytest.raises(Refused, match="No run has a column “vg” in V"):
         analyses.run_analysis(r.runner, MEAN, [a])
     assert sorted(p.name for p in project.iterdir()) == ["run-a"]
     assert r.pids == []  # no worker was started

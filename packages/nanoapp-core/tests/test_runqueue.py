@@ -162,9 +162,7 @@ def test_a_series_has_at_most_200_values(made):
 def test_a_value_outside_the_bounds_is_named(made):
     values, problem = made().series_values(sweep(), "vds", "0.5; 1.5; 2.5; -3")
     assert values == floats(0.5, 1.5, 2.5, -3)
-    assert problem == Problem(
-        "series-above-max", {"value": 1.5, "max": 1, "unit": "V"}
-    )
+    assert problem == Problem("series-above-max", {"value": 1.5, "max": 1, "unit": "V"})
     values, problem = made().series_values(sweep(), "vds", "-0.5:-1.5:-0.5")
     assert problem == Problem(
         "series-below-min", {"value": -1.5, "min": -1, "unit": "V"}
@@ -556,7 +554,11 @@ def test_a_hold_by_a_parameter_problem_keeps_the_checks_own_mapping(fake, made):
     queue.add(sweep())
     second = queue.add(sweep(vds="0.2"))
     queue.run()
-    fake.check = lambda request: ({}, {"step": Problem("below-min", {"min": 0.001, "unit": "V"})}, ())
+    fake.check = lambda request: (
+        {},
+        {"step": Problem("below-min", {"min": 0.001, "unit": "V"})},
+        (),
+    )
     fake.end()
     held = queue.view().held
     assert held == hold(
@@ -621,7 +623,9 @@ def test_a_stop_in_the_gap_holds_the_queue_as_stopped_and_the_next_run_never_sta
     assert queue.view().on and fake.started == []
     assert queue.stop() is True
     view = queue.view()
-    assert view.held == Problem("held-stopped") and not view.on and len(view.entries) == 2
+    assert (
+        view.held == Problem("held-stopped") and not view.on and len(view.entries) == 2
+    )
     fake.blockers = ()
     fake.end()
     assert fake.started == [] and queue.view().held == Problem("held-stopped")
@@ -750,7 +754,9 @@ def test_a_series_whose_last_value_is_refused_adds_nothing_and_names_it():
     try:
         with pytest.raises(RunRefused, match=r"= 1\.0") as refused:
             queue.add_series(request("fixed"), "sources[0].value", "0:1:0.5")
-        assert refused.value.problems == {"sources[0].value": Problem("above-max", {"max": 0.75})}
+        assert refused.value.problems == {
+            "sources[0].value": Problem("above-max", {"max": 0.75})
+        }
         assert queue.view().entries == () and control.confirmed == []
     finally:
         queue.close()

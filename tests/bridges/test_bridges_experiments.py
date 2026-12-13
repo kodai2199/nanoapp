@@ -314,7 +314,12 @@ def test_a_role_of_a_plugin_kind_has_the_label_its_driver_declares(
             make_offer(
                 roles=(("sources", "DCSource"), ("gate", "SourceMeter")),
                 kind_labels={"DCSource": DC},
-                blockers=(Problem("wrong-kind", {"role": "sources", "kind": "Voltmeter", "bound": "DCSource"}),),
+                blockers=(
+                    Problem(
+                        "wrong-kind",
+                        {"role": "sources", "kind": "Voltmeter", "bound": "DCSource"},
+                    ),
+                ),
             )
         ],
     )
@@ -330,7 +335,9 @@ def test_a_plugin_kind_is_labelled_in_italian_and_a_stranger_shows_its_name() ->
     )
     roles = _offer_map(offer, {}, "it")["roles"]
     assert [r["kindLabel"] for r in roles] == ["Sorgente DC", "Odd"]
-    blocker = Problem("wrong-kind", {"role": "sources", "kind": "Odd", "bound": "DCSource"})
+    blocker = Problem(
+        "wrong-kind", {"role": "sources", "kind": "Odd", "bound": "DCSource"}
+    )
     assert blocker_detail(blocker, "it", offer.kind_labels) == [
         "sources",
         "Odd",

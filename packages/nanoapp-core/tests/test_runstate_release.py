@@ -7,7 +7,6 @@ import pytest
 
 from nanoapp_core import runstate as rs
 from nanoapp_core.runstate import Denied, Machine, Phase, Reply, transition
-from nanoapp_sdk.problem import Problem
 
 TICKET = object()
 
@@ -118,7 +117,10 @@ def test_a_closing_control_refuses_a_listeners_start_too():
         rs.StartRequested(by_listener=True, ticket=TICKET),
     )
     (denied,) = [v for v in answers(effects) if isinstance(v, Denied)]
-    assert denied.problem.code == "project-closing" and machine.slot.phase is Phase.RELEASING
+    assert (
+        denied.problem.code == "project-closing"
+        and machine.slot.phase is Phase.RELEASING
+    )
 
 
 def test_a_new_start_clears_what_the_old_one_was_owed():
@@ -183,7 +185,10 @@ def test_a_refused_start_is_owed_a_free_whatever_the_phase_held(phase):
     assert machine.slot.phase is phase and not machine.slot.contended
     machine, effects = apply(machine, rs.StartRequested(ticket=TICKET))
     (denied,) = answers(effects)
-    assert isinstance(denied, Denied) and denied.problem.code in ("run-active", "ending")
+    assert isinstance(denied, Denied) and denied.problem.code in (
+        "run-active",
+        "ending",
+    )
     assert machine.slot.contended and machine.slot.phase is phase
 
 

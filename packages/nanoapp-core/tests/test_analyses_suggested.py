@@ -247,4 +247,3 @@ def test_a_note_is_its_sentence_and_the_facts_it_is_made_of(tmp_path):
     assert gone.code == "plugin-missing" and gone.facts["refs"] == ["gone:x"]
     for same in (copy.deepcopy(gone), pickle.loads(pickle.dumps(gone))):
         assert same == gone and sentence(same) == sentence(gone)
-

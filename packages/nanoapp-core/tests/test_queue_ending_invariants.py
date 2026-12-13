@@ -216,7 +216,9 @@ def test_a_stop_during_starting_holds_stopped_not_refused():
     c.raises = StoppedBeforeStart("Stopped before the run started.")
     q.run()
     view = q.view()
-    assert view.held == Problem("held-stopped") and not view.on and len(view.entries) == 2
+    assert (
+        view.held == Problem("held-stopped") and not view.on and len(view.entries) == 2
+    )
     assert view.position is None
 
 

@@ -27,7 +27,6 @@ from core_support.lend_run import two_rig
 from core_support.live import WAIT
 from core_support.runcontrol_rig import Bundle, FakeAwake, long_run, tagged
 from core_support.runner import exp
-from nanoapp_sdk.problem import Problem
 
 
 QUICK = {"stop": 1.0, "step": 0.5}
@@ -116,7 +115,9 @@ class QueueOverControlRig:
         self.q.proceed()
 
     def held(self, reason):
-        view = self.wait(lambda v: v.held and v.held.code == f"held-{reason}", f"hold {reason}")
+        view = self.wait(
+            lambda v: v.held and v.held.code == f"held-{reason}", f"hold {reason}"
+        )
         assert not view.on and view.position is None and view.total is None
         self.effects_done()
         return view
@@ -432,7 +433,10 @@ def test_a_start_that_raises_is_a_refused_hold_not_an_exception(rig, monkeypatch
     monkeypatch.setattr(r.b.rc, "start", start)
     r.q.run()
     view = r.held("refused")
-    assert view.held == ("refused", ((), {"": Problem("error", {"detail": "RuntimeError: boom"})}))
+    assert view.held == (
+        "refused",
+        ((), {"": Problem("error", {"detail": "RuntimeError: boom"})}),
+    )
     assert [e.id for e in view.entries] == [second.id]
     monkeypatch.setattr(r.b.rc, "start", real)
     r.proceed()

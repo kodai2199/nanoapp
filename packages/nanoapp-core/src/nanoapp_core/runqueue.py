@@ -565,7 +565,9 @@ class RunQueue:
             self._control.start(request)
             return "started"
         except StoppedBeforeStart:
-            return Problem("held-stopped")  # a Stop pressed while the run was "Starting"
+            return Problem(
+                "held-stopped"
+            )  # a Stop pressed while the run was "Starting"
         except RunRefused as error:
             if any(b.code == "run-active" for b in error.blockers):
                 return "busy"

@@ -104,14 +104,17 @@ def test_a_channel_that_does_not_play_the_kind_is_refused(start):
         [("a", ["SourceMeter"]), ("b", ["DCSource"])],
     )
     with pytest.raises(
-        Refused, match=r"src needs this kind of instrument: DCSource \(not SourceMeter\)"
+        Refused,
+        match=r"src needs this kind of instrument: DCSource \(not SourceMeter\)",
     ):
         start(drv, experiment_block(["set_level"]))
 
 
 def test_a_kind_the_driver_does_not_have_is_refused(start):
     drv = driver_block([LEVEL], [("a", ["DCSource"])])
-    with pytest.raises(Refused, match=r"needs this kind of instrument: Gate \(not DCSource\)"):
+    with pytest.raises(
+        Refused, match=r"needs this kind of instrument: Gate \(not DCSource\)"
+    ):
         start(drv, experiment_block([], kind="Gate"))
 
 
@@ -128,7 +131,12 @@ def test_blockers_name_the_missing_methods():
     assert found == (
         Problem(
             "wrong-kind",
-            {"role": "src", "kind": "DCSource", "bound": "DCSource", "lacking": ("level",)},
+            {
+                "role": "src",
+                "kind": "DCSource",
+                "bound": "DCSource",
+                "lacking": ("level",),
+            },
         ),
     )
     bound = role(name="src", kind="DCSource", kind_methods=("set_level", "level"))

@@ -278,7 +278,9 @@ def test_a_stop_in_the_gap_between_two_runs_holds_the_real_queue_as_stopped(
         run.setName(name)
         queue.add()
     until(lambda: queue.waiting == 2, what="two entries")
-    control.blockers = (Problem("run-active", {"experiment": "a"}),)  # the last run is still ending
+    control.blockers = (
+        Problem("run-active", {"experiment": "a"}),
+    )  # the last run is still ending
     control.stop = lambda: False  # type: ignore[method-assign]  # nothing to stop
     seen = refusals(run)
     queue.run()

@@ -129,7 +129,10 @@ def test_a_queued_run_whose_summary_changed_is_refused_at_its_turn():
         reason, (blockers, problems) = queue.view().held
         assert reason == "refused" and blockers == ()
         assert problems == {
-            "": Problem("confirm-changed", {"shown": ("Sources go to 1 V",), "now": ("Sources go to 2 V",)})
+            "": Problem(
+                "confirm-changed",
+                {"shown": ("Sources go to 1 V",), "now": ("Sources go to 2 V",)},
+            )
         }
         assert len(queue.view().entries) == 1  # it waits, not dropped
     finally:

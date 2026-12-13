@@ -67,7 +67,9 @@ def test_a_run_going_comes_first(entry) -> None:
 
 
 def test_not_safe_names_the_role_and_channel(entry) -> None:
-    zero = ZeroView("failed", (NotSafe("gate", "smu1 channel a", Problem("lost"), 2.0),))
+    zero = ZeroView(
+        "failed", (NotSafe("gate", "smu1 channel a", Problem("lost"), 2.0),)
+    )
     found = blockers(entry, view(zero=zero), prepared=lambda _: True)
     assert found == (
         Problem("not-safe", {"role": "gate", "channel": "smu1 channel a"}),
@@ -142,7 +144,9 @@ def test_a_walk_on_a_role_the_experiment_does_not_use_still_makes_the_bench_busy
 
 
 def test_a_not_safe_item_of_a_role_the_experiment_does_not_use_blocks(entry) -> None:
-    zero = ZeroView("failed", (NotSafe("spare", "smu1 channel b", Problem("lost"), 2.0),))
+    zero = ZeroView(
+        "failed", (NotSafe("spare", "smu1 channel b", Problem("lost"), 2.0),)
+    )
     found = blockers(entry, view(zero=zero), prepared=lambda _: True)
     assert found == (
         Problem("not-safe", {"role": "spare", "channel": "smu1 channel b"}),
@@ -182,7 +186,9 @@ def test_the_reasons_come_in_the_order_of_priority(entry) -> None:
     v = view(
         roles=[role(limits_state="none", output=1.0, walk=walk)],
         instruments=[instrument(state="not connected")],
-        zero=ZeroView("failed", (NotSafe("gate", "smu1 channel a", Problem("lost"), 1.0),)),
+        zero=ZeroView(
+            "failed", (NotSafe("gate", "smu1 channel a", Problem("lost"), 1.0),)
+        ),
     )
     assert codes(entry, v, running="X") == [
         "run-active",
@@ -389,7 +395,9 @@ def test_a_boolean_is_not_a_number(entry) -> None:
     assert check_parameters(entry, {"vds": True})[1] == {
         "vds": Problem("wrong-type", {"type": "float"})
     }
-    assert check_parameters(entry, {"n": False})[1] == {"n": Problem("wrong-type", {"type": "int"})}
+    assert check_parameters(entry, {"n": False})[1] == {
+        "n": Problem("wrong-type", {"type": "int"})
+    }
     assert check_parameters(entry, {"fast": "true"})[1] == {
         "fast": Problem("wrong-type", {"type": "bool"})
     }

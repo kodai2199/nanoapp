@@ -788,7 +788,11 @@ def test_a_ready_environment_skips_preparing(make, monkeypatch):
 @pytest.mark.parametrize(
     "cause, message, words",
     [
-        ("uv-missing", "uv was not found; install uv and try again", "uv is not installed"),
+        (
+            "uv-missing",
+            "uv was not found; install uv and try again",
+            "uv is not installed",
+        ),
         ("lock-outdated", "the uv.lock is old; run `uv lock` in the folder", "uv lock"),
         ("build-failed", "Building the environment failed.\nerror: no", "error: no"),
     ],

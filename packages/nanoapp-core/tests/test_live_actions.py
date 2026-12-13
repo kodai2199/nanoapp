@@ -79,7 +79,8 @@ def test_a_name_that_is_another_instruments_alias_is_taken(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
     rig.live.rename_instrument("m1", "first")
     assert (
-        refused(rig.live.add_instrument, "m1", "file-source-meter", "x").code == "exists"
+        refused(rig.live.add_instrument, "m1", "file-source-meter", "x").code
+        == "exists"
     )
 
 
@@ -341,7 +342,9 @@ def test_a_zero_delay_and_a_zero_maximum_are_allowed(make_rig, tmp_path):
 
 def test_limits_refuse_what_is_not_there(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
-    assert refused(rig.live.set_limit, "nothing", "max_voltage", "1").code == "not-found"
+    assert (
+        refused(rig.live.set_limit, "nothing", "max_voltage", "1").code == "not-found"
+    )
     assert refused(rig.live.set_limit, "gate", "max_current", "1").code == "not-found"
     assert refused(rig.live.set_limit, "stage", "anything", "1").code == "not-found"
 

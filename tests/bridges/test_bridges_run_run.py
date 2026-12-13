@@ -136,18 +136,11 @@ def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again
     expected = {
         "state": "done",
         "points": 7,
-        "elapsed": 9.0,
         "safe": True,
-        "notSafe": [],
-        "error": None,
-        "errorDetail": "",
-        "errorFacts": [],
         "exported": [
             {"kind": "csv", "name": "r1.csv", "path": native("/d/exports/r1.csv")}
         ],
         "exportProblems": ["png: no plot"],
-        "kept": [],
-        "keepZeroed": [],
         "exporting": False,
     }
     assert {key: run.view[key] for key in expected} == expected

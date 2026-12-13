@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import functools
 import logging
+import re
 import threading
 import time
 import weakref
@@ -20,7 +21,7 @@ from nanoapp_core.environments import EnvironmentProblem
 from nanoapp_core.errors import ProblemError, Refused
 from nanoapp_core.plugins import environment_problem
 from nanoapp_core.problems import CODES as CATALOG
-from nanoapp_core.problems import Problem, short, words
+from nanoapp_core.problems import LANGUAGES, Problem, short, words
 from nanoapp_core.sources import SourceError
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
@@ -72,8 +73,15 @@ def said(problem: Problem, **shown: Any) -> dict[str, Any]:
     the code and the facts are for its logic (which button, which field).
 
     ``shown`` replaces facts in the words only (the facts stay the core's): the name a screen
-    gives a role, as ``{"en": ..., "it": ...}``, where the core knew only its binding name.
+    gives a role, as ``{"en": ..., "it": ...}``, where the core knew only its binding name; a
+    list role's ``name[0]`` is said as its place, "Name 1", where `shown` gives no other.
     """
+    role = problem.facts.get("role")
+    if "role" not in shown and isinstance(role, str):
+        if place := re.fullmatch(r"(.+)\[(\d+)\]", role):
+            # a list role's channel is its place, never brackets: "Sources 1"
+            name = f"{place[1][:1].upper()}{place[1][1:]} {int(place[2]) + 1}"
+            shown = {**shown, "role": dict.fromkeys(LANGUAGES, name)}
     spoken = Problem(problem.code, {**problem.facts, **shown}) if shown else problem
     return {
         "code": problem.code,

@@ -65,7 +65,7 @@ class Offer:
     version: str
     folder: Path
     roles: tuple[tuple[str, str], ...]
-    parameters: tuple[Mapping, ...]
+    parameters: tuple[ParamSpec, ...]
     columns: Mapping[str, str]
     plots: tuple
     in_name: tuple[str, ...]

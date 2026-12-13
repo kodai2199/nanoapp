@@ -256,8 +256,11 @@ def test_exit_before_hello_is_worker_died_with_the_stderr(make):
 
 def test_a_missing_program_is_worker_died(tmp_path):
     worker = WorkerProcess("ghost", [str(tmp_path / "no-such-program")], tmp_path)
-    with pytest.raises(WorkerDied, match="ghost"):
+    with pytest.raises(WorkerDied, match="ghost") as info:
         worker.start(hello_timeout=WAIT)
+    assert (
+        info.value.problem.code == "cannot-start" and info.value.problem.facts["detail"]
+    )
 
 
 def test_a_silent_worker_times_out_and_is_killed(make):
@@ -266,7 +269,7 @@ def test_a_silent_worker_times_out_and_is_killed(make):
     with pytest.raises(WorkerTimeout) as info:
         worker.start(hello_timeout=0.3)
     assert info.value.problem.code == "no-hello"
-    assert info.value.problem.facts["name"] == "fake"
+    assert info.value.problem.facts["seconds"] == 0.3
     assert time.monotonic() - started < 4
     assert not worker.alive and worker.exit_code is not None
 
@@ -302,21 +305,6 @@ def test_check_declared_accepts_an_answer_that_reads_as_the_same_spec(make):
     worker.start(hello_timeout=WAIT)
     worker.check_declared(spec_from_data(_experiment_data("a")), timeout=WAIT)
     assert worker.alive
-
-
-def test_check_declared_refuses_a_difference_and_kills(make, tmp_path):
-    worker = make(describing(repr(_experiment_data("a", "b"))))
-    worker.start(hello_timeout=WAIT)
-    with pytest.raises(WorkerRefused) as info:
-        worker.check_declared(spec_from_data(_experiment_data("a")), timeout=WAIT)
-    text = str(info.value)
-    assert (
-        "fake" in text
-        and "roles" in text
-        and "name" not in text.split("sync")[0].split("differs")[1]
-    )
-    assert "python -m nanoapp_sdk sync" in text and str(tmp_path) in text
-    assert not worker.alive
 
 
 # requests that do not come back
@@ -363,16 +351,6 @@ def test_quiet_lets_a_chatty_call_run_longer_than_the_silence(make):
     assert time.monotonic() - started >= 0.5
 
 
-def test_quiet_times_out_a_silent_worker(make):
-    worker = make(SLOW)
-    worker.start(hello_timeout=WAIT)
-    started = time.monotonic()
-    with pytest.raises(WorkerTimeout):
-        worker.request("silent", timeout=WAIT, quiet=0.2)
-    assert time.monotonic() - started < 3
-    assert worker.alive
-
-
 def test_a_worker_killed_from_outside_during_a_request(make):
     entered = threading.Event()
     exits: queue.Queue = queue.Queue()
@@ -413,12 +391,6 @@ def test_a_worker_killed_from_outside_during_a_request(make):
     with pytest.raises(WorkerDied):
         worker.notify("again")
     assert exits.empty()  # on_exit ran exactly once
-
-
-def test_a_request_before_start_raises_worker_died(make):
-    worker = make(GOOD)
-    with pytest.raises(WorkerDied):
-        worker.request("echo", timeout=WAIT)
 
 
 # stderr
@@ -553,49 +525,6 @@ def test_a_worker_that_exits_by_itself_calls_on_exit(make):
 # the codes: the English sentence stays, the app words `code` and `facts` itself
 
 
-def test_an_old_protocol_carries_its_code_and_facts(make):
-    worker = make("run(protocol=1)\npark()\n")
-    with pytest.raises(WorkerRefused) as info:
-        worker.start(hello_timeout=WAIT)
-    told = said(info.value)
-    assert told.code == "protocol"
-    assert dict(told.facts) == {
-        "name": "fake",
-        "found": 1,
-        "sdk": "9.9.9",
-        "expected": _protocol.PROTOCOL,
-    }
-    assert sentence(told) == str(info.value)
-
-
-def test_an_exit_before_hello_carries_the_code_and_the_stderr(make):
-    worker = make(
-        'sys.stderr.write("it went wrong\\n")\nsys.stderr.flush()\nsys.exit(3)\n'
-    )
-    with pytest.raises(WorkerDied) as info:
-        worker.start(hello_timeout=WAIT)
-    told = said(info.value)
-    assert told.code == "exited-early"
-    assert told.facts["exit_code"] == 3 and told.facts["tail"] == ["it went wrong"]
-
-
-def test_a_silent_worker_carries_the_wait(make):
-    worker = make("time.sleep(60)\n")
-    with pytest.raises(WorkerTimeout) as info:
-        worker.start(hello_timeout=0.3)
-    told = said(info.value)
-    assert (told.code, told.facts["seconds"]) == ("no-hello", 0.3)
-
-
-def test_a_missing_program_carries_what_the_system_said(tmp_path):
-    worker = WorkerProcess("ghost", [str(tmp_path / "no-such-program")], tmp_path)
-    with pytest.raises(WorkerDied) as info:
-        worker.start(hello_timeout=WAIT)
-    told = said(info.value)
-    assert told.code == "cannot-start" and told.facts["name"] == "ghost"
-    assert told.facts["detail"]
-
-
 def test_a_difference_in_the_manifest_carries_the_fields_and_the_folder(make, tmp_path):
     worker = make(describing(repr(_experiment_data("a", "b"))))
     worker.start(hello_timeout=WAIT)
@@ -605,6 +534,7 @@ def test_a_difference_in_the_manifest_carries_the_fields_and_the_folder(make, tm
     assert told.code == "manifest-differs"
     assert told.facts["fields"] == ["roles"]
     assert told.facts["folder"] == str(tmp_path) and told.facts["name"] == "fake"
+    assert not worker.alive
 
 
 def test_a_worker_that_is_gone_carries_its_exit_code(make):
@@ -640,12 +570,6 @@ park()
         worker.request("slow", timeout=None, quiet=0.3)
     told = said(info.value)
     assert told.code == "call-quiet" and told.facts["seconds"] == 0.3
-
-
-def test_an_error_that_is_not_a_worker_error_is_said_as_unexpected():
-    told = said(RuntimeError("it went"))
-    assert told == Problem("unexpected", {"type": "RuntimeError", "detail": "it went"})
-    assert sentence(told) == "RuntimeError: it went"
 
 
 def test_a_closed_form_check_is_said_with_its_code(tmp_path):

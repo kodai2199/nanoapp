@@ -34,7 +34,7 @@ from nanoapp_core.bench import (
 )
 from nanoapp_core.datafolder import DataFolder, User
 from nanoapp_core.errors import Refused, StoppedBeforeStart
-from nanoapp_core.export import after_run, export, export_run_list
+from nanoapp_core.export import LIST_KINDS, after_run, export, export_run_list
 from nanoapp_core.instruments import State
 from nanoapp_core.names import folder_name, plain_text, system_folders
 from nanoapp_core.plugins import PluginNotFound, find, resolve
@@ -271,9 +271,7 @@ def _parser() -> Parser:
     runs.add_argument("--data", required=True, metavar="DIR", help="the data folder")
     runs.add_argument("--user", help="only this user's runs")
     runs.add_argument("--project", help="only this project's runs")
-    runs.add_argument(
-        "--to", choices=("csv", "feather"), help="write the list to a file"
-    )
+    runs.add_argument("--to", choices=LIST_KINDS, help="write the list to a file")
     runs.add_argument("--out", metavar="FILE", help="with --to: the file to write")
     show = commands.add_parser(
         "show", help="show a run: its record, first points and the end of its log"

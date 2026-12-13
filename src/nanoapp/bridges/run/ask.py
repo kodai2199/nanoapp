@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core.errors import Refused
+from nanoapp_core.export import EXPORT_KINDS
 from nanoapp_core.problems import Problem
 
 from nanoapp.bridges.run.parts import drop_callbacks
-from nanoapp.bridges.runs import EXPORT_KINDS
 
 log = logging.getLogger("nanoapp.run")
 

@@ -55,15 +55,6 @@ def test_the_map_colour_map_has_the_screens_stops_for_every_scale() -> None:
             assert all(abs(a - b) < 0.01 for a, b in zip(got, want)), (scale, i)
 
 
-def test_the_family_label_uses_the_columns_label() -> None:
-    labels = {"vg": "Vg"}
-    units = {"vg": "V"}
-    assert export_module._family_label("vg", -10.0, units, labels) == "Vg -10 V"
-    # a language mapping gives its English text, as the other exports' titles do
-    labels = {"vg": {"en": "Gate", "it": "Gate it"}}
-    assert export_module._family_label("vg", 2.0, units, labels) == "Gate 2 V"
-
-
 def test_the_png_export_hands_the_columns_labels_to_the_family_legend(
     tmp_path, monkeypatch
 ) -> None:

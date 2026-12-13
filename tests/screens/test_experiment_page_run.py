@@ -409,3 +409,11 @@ def test_a_run_going_fits_the_window(
     notes = page.visible("details.notesField.field").rect_in(body)
     assert notes.top() >= -1 and notes.bottom() <= body.height() + 1
     inside_window(screen)
+
+
+def test_ctrl_full_stop_works_from_the_notes_too(experiments_screen: Make) -> None:
+    page = open_run(experiments_screen, "running")
+    type_in(page, NOTES, "x")
+    page.screen.shown.key(Qt.Key.Key_Period, Qt.KeyboardModifier.ControlModifier)
+    until(lambda: calls(page, "stop") == 1, what="stop")
+    assert page.visible("details.notesField.field").property("text") == "x"

@@ -674,3 +674,19 @@ def test_quit_anyway_closes_and_a_job_that_ends_first_lets_it_through(
     assert leave.run.leaving == "asking"
     hub.set_changing("plug", False)
     until(lambda: leave.window.closed > 0, what="the window closed")
+
+
+def test_leave_anyway_abandons_off_the_window_thread_and_goes_on(leave: Leave) -> None:
+    now = stopping(leave)
+    now[0] += 10
+    leave.run._leave.tick()
+    leave.run.leaveAnyway()
+    until(lambda: _shell(leave).project == "", what="the project left")
+    assert leave.control.threads["abandon"] != threading.current_thread().name
+    assert leave.control.called("abandon") == [(app_reason(),)]
+    assert leave.run.leaving == "" and not leave.run.leaveCanForce
+    order = leave.order
+    assert order.index("queue cleared") < order.index("control stop")
+    assert order.index("control stop") < order.index("control abandoned")
+    assert order.index("control abandoned") < order.index("live closing")
+    assert leave.live.closed.is_set()

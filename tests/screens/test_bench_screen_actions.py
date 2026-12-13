@@ -346,3 +346,12 @@ def test_choosing_none_unbinds(bench_screen: Make) -> None:
     screen.key(Qt.Key.Key_Return)
     until(lambda: binds(screen) != [], what="the bind")
     assert binds(screen)[0][:2] == ("bind", "gate") and not binds(screen)[0][2]
+
+
+def test_cancel_closes_the_warning_and_cancels_it(bench_screen: Make) -> None:
+    screen, _ = warned(bench_screen)
+    open_warning(screen)
+    screen.key(Qt.Key.Key_Return)  # Cancel is focused
+    until(lambda: ("cancel_warning", "gate") in screen.live.calls, what="the cancel")
+    assert screen.handle("popups.warning").property("opened") is False
+    assert not [c for c in screen.live.calls if c[0] == "accept"]

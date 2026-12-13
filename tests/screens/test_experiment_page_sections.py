@@ -152,4 +152,4 @@ def test_the_bench_words_a_reload_refused_in_run_like_its_other_refusals(
         what="the refusal",
     )
     text = str(screen.visible("shell.bench.banners.messageBanner").property("text"))
-    assert text == "A run goes: wait for it to end."
+    assert text == "A run is going: wait for it to end."

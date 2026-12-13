@@ -8,6 +8,8 @@ from __future__ import annotations
 from dataclasses import replace
 from PySide6.QtCore import Qt
 
+from nanoapp.bridges.base import said
+from nanoapp_sdk.problem import Problem
 from tools.fakes import bench as bench_fake
 from tools.fakes import run as run_fake
 from tests.harness.page import FORM, open_page, PageScreen
@@ -409,8 +411,10 @@ def test_a_problem_of_a_pick_and_of_a_list_shows_under_it(
     screen, page = lockin(experiments_screen)
     page.run._set(
         problems={
-            "sources[1]": {"code": "plugin", "detail": ["Both sources on one axis."]},
-            "sources": {"code": "too-many", "detail": []},
+            "sources[1]": said(
+                Problem("plugin-said", {"message": "Both sources on one axis."})
+            ),
+            "sources": said(Problem("too-many", {"max": 6})),
         }
     )
     screen.shown.wait_until(lambda: pick_problems(screen), "the problem")

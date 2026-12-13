@@ -989,21 +989,6 @@ class Runner:
                 self._check_pick(item, pick.binding, *target, warned)
                 roles[pick.binding] = target
                 chosen[pick.binding] = pick
-            # the experiment's copy of a kind may allow more than the bound driver does
-            for pick in found:
-                if pick.at_end is None:
-                    continue
-                allowed = self._allowed_at_ends(by_name[pick.role], pick.channel)
-                if pick.at_end not in allowed:
-                    problems.append(
-                        {
-                            "field": pick.binding,
-                            "message": f"'{pick.binding}': cannot end {pick.at_end!r}; "
-                            f"choose from: {', '.join(allowed) or 'none'}",
-                        }
-                    )
-            if problems:
-                raise _picks_refused(problems)
         if isinstance(accept_no_limits, bool | type(None)):
             accepted = set(roles) if accept_no_limits else set()
         else:

@@ -609,28 +609,6 @@ def _roles_of(entry, bench, picks, role_settings, at_ends):
     return roles
 
 
-def _refuse_absent(entry, bench, roles) -> None:
-    """Refuse a run that would use a list item bound to an instrument this PC lacks
-    (`bench.absent`); an item the picks leave out does not matter."""
-    for item in entry.spec.roles:
-        if item.shape != "list":
-            continue
-        given = None if roles is None else roles.get(item.name)
-        if roles is not None and item.name in roles:
-            used = {pick.channel for pick in given or ()}
-        else:
-            used = None  # an omitted list role takes every bench channel
-        for index, target in enumerate(bench.lists.get(item.name, ())):
-            label = f"{item.name}[{index}]"
-            if label in bench.absent and (
-                used is None or _channel_text(*target) in used
-            ):
-                raise Refused(
-                    f"{label} is bound to {bench.absent[label]}, "
-                    f"which this PC does not have"
-                )
-
-
 def _run(
     folders,
     experiment,
@@ -682,7 +660,6 @@ def _run(
     files, assignments = _files(spec, assignments)
     params = {**params_from(spec, assignments), **files}
     roles = _roles_of(entry, bench, picks, role_settings, at_ends)
-    _refuse_absent(entry, bench, roles)
     save = None
     if datafolder is not None:
         if found is None:

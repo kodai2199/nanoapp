@@ -550,10 +550,15 @@ class Loans:
                 self._notify.mark("roles", "zero", "ready")
 
     @staticmethod
-    def _unsafe_names(loan: _Lent, texts: Iterable[str]) -> set[str]:
-        """The lent instruments a not-safe run names (all of them when it names none)."""
+    def _unsafe_names(loan: _Lent, texts: Iterable[Problem | str]) -> set[str]:
+        """The lent instruments a not-safe run names (all of them when it names none): a
+        problem names its `instrument`, a sentence starts with it or has it in parentheses."""
         names: set[str] = set()
         for text in texts:
+            if isinstance(text, Problem):
+                found = {text.facts.get("instrument")} & set(loan.instruments)
+                names |= found or loan.instruments
+                continue
             found = {
                 name
                 for name in loan.instruments
@@ -566,7 +571,10 @@ class Loans:
         return names or set(loan.instruments)
 
     def _note_not_safe(
-        self, loan: _Lent, texts: Iterable[str], only: Collection[str] | None = None
+        self,
+        loan: _Lent,
+        texts: Iterable[Problem | str],
+        only: Collection[str] | None = None,
     ) -> None:
         """A run ended not safe: say, as for an instrument lost with an output up, that
         its channels are not known to be at zero. The value shown is the last one the

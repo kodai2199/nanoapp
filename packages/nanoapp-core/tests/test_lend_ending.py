@@ -72,7 +72,7 @@ def test_lend_is_refused_busy_while_a_disconnect_is_queued(
     assert rig.instrument_view("m").state == "connected"  # the op has not run yet
     with pytest.raises(Refused) as caught:
         rig.live.lend(BOTH)
-    assert caught.value == Problem("busy", {"name": "m"})
+    assert caught.value.problem == Problem("busy", {"name": "m"})
     assert not rig.view().lent and not rig.view().paused
     release.set()
     rig.wait_until(lambda v: rig.instrument_view("m").state != "connected")
@@ -88,7 +88,7 @@ def test_lend_is_refused_busy_while_a_replace_or_a_connect_is_queued(
     assert entered.wait(WAIT)
     with pytest.raises(Refused) as caught:
         rig.live.lend(BOTH)
-    assert caught.value == Problem("busy", {"name": "m2"})
+    assert caught.value.problem == Problem("busy", {"name": "m2"})
     release.set()
     until(lambda: rig.live._walks.agents["m2"].ops == 0, "the replace to end")
     rig.connected("m2")
@@ -126,7 +126,7 @@ def test_the_check_and_the_loan_are_one_step_under_the_lock(
         try:
             rig.live.disconnect("m")
         except Refused as error:
-            seen.append(error.code)
+            seen.append(error.problem.code)
 
     def lend(self, loan):
         racers.append(threading.Thread(target=racer))
@@ -312,7 +312,7 @@ def test_reclaim_while_the_lend_still_waits_ends_that_lend(
         release.set()
         thread.join(WAIT)
     assert len(caught) == 1 and isinstance(caught[0], Refused)
-    assert str(caught[0]) == "busy: reclaimed"  # at once, not after its timeout
+    assert caught[0].problem == Problem("busy", {"name": "reclaimed"})  # at once, not after its timeout
     assert not rig.view().lent and rig.live.instruments._listeners == []
 
 
@@ -763,7 +763,7 @@ def test_a_close_meeting_a_give_back_in_the_middle_is_refused_then_goes_through(
     assert seam.inside.wait(WAIT)
     with pytest.raises(Refused) as caught:
         rig.live.close(timeout=30.0)  # the ending is half done: the loan is still out
-    assert caught.value.code == "in-run"
+    assert caught.value.problem.code == "in-run"
     seam.release.set()
     thread.join(WAIT)
     result = rig.live.close(timeout=30.0)

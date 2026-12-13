@@ -58,8 +58,8 @@ class Change:
     )
     safe: bool | None = None  # None until the final change
     not_safe: tuple[
-        str, ...
-    ] = ()  # on the final change: one text per instrument left unsafe
+        Problem | str, ...
+    ] = ()  # on the final change: one reason per instrument left unsafe
 
 
 @dataclass(frozen=True)
@@ -69,7 +69,7 @@ class RunResult:
     error: Problem | str | None
     error_detail: Mapping | None
     safe: bool
-    not_safe: tuple[str, ...]
+    not_safe: tuple[Problem | str, ...]
     folder: Path | None = None  # the run folder, when the run was saved
     # binding -> {"value", "unit"}: channels the run left on (its `safe` reply's `kept`)
     kept: Mapping[str, Mapping] = field(default_factory=dict)
@@ -163,7 +163,7 @@ class RunStatus:
     routed: frozenset[str] = frozenset()  # instruments an instrument call was sent to
     never_started: bool = False
     safe: bool | None = None
-    not_safe: tuple[str, ...] = ()
+    not_safe: tuple[Problem | str, ...] = ()
     result: RunResult | None = None
     view: ViewFacts = ViewFacts()
 
@@ -196,7 +196,7 @@ class Shown:
     total: int | None = None
     remaining: float | None = None
     safe: bool | None = None
-    not_safe: tuple[str, ...] = ()
+    not_safe: tuple[Problem | str, ...] = ()
     error: Problem | str | None = None
     error_detail: Mapping | None = None
     layout: Mapping | None = None
@@ -483,7 +483,7 @@ class BodyEnded(Event):
 @dataclass(frozen=True)
 class MadeSafe(Event):
     run: str
-    not_safe: tuple[str, ...] = ()
+    not_safe: tuple[Problem | str, ...] = ()
     ticket: object = None
     failed: str | None = None  # the ending's own verdict: the run failed, this is why
 

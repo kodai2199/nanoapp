@@ -23,7 +23,7 @@ def test_a_lost_instrument_is_returned_by_close(make_rig, tmp_path):
     finished(rig)
     support.kill(rig.live.pids()[0])
     rig.wait_until(lambda v: v.zero.not_safe != ())
-    assert rig.close() == (NotSafe("gate", "m1:a", "lost", 1.0),)
+    assert rig.close() == (NotSafe("gate", "m1:a", Problem("lost"), 1.0),)
 
 
 def test_close_brings_the_output_to_zero_first_and_leaves_no_worker(make_rig, tmp_path):

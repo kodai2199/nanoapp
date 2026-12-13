@@ -1745,7 +1745,7 @@ class Runner:
         state: str,
         error: Problem | str | None,
         safe: bool,
-        not_safe: Sequence[str],
+        not_safe: Sequence[Problem | str],
     ) -> None:
         """Write the ending of a saved run and seal its table; never raises. Done on the io
         lane, so after every point emitted before it and before the caller goes on."""
@@ -1757,7 +1757,7 @@ class Runner:
         state: str,
         error: Problem | str | None,
         safe: bool,
-        not_safe: Sequence[str],
+        not_safe: Sequence[Problem | str],
     ) -> None:
         """On the io lane."""
         writer = run.writer
@@ -2018,7 +2018,7 @@ class Runner:
         """The one ending of a run. No step may stop the others: each is guarded, and the
         instruments' `safe` comes before anything that can fail for another reason."""
         notes: list[str] = []  # errors of the ending itself
-        not_safe: tuple[str, ...] = ()
+        not_safe: tuple[Problem | str, ...] = ()
         made_safe = False
         failure: str | None = None  # why the ending says the run failed, if it does
         try:
@@ -2161,7 +2161,7 @@ class Runner:
         Nothing an instrument (or the bookkeeping around it) raises keeps `safe` from the
         ones after it.
         """
-        not_safe: list[str] = []
+        not_safe: list[Problem | str] = []
         for name in run.safe_targets():
             try:
                 not_safe += self._safe_one(run, name)
@@ -2233,7 +2233,7 @@ class Runner:
                     args={"name": binding, "value": value, "unit": unit},
                 )
 
-    def _safe_one(self, run: _Run, name: str) -> list[str]:
+    def _safe_one(self, run: _Run, name: str) -> list[Problem | str]:
         if name not in run.lost_names:
             try:
                 return self._ask_safe(run, name)
@@ -2269,7 +2269,7 @@ class Runner:
             return True
         return status.outcome not in (RunState.DONE, RunState.STOPPED)
 
-    def _ask_safe(self, run: _Run, name: str) -> list[str]:
+    def _ask_safe(self, run: _Run, name: str) -> list[Problem]:
         """One `safe` call; the texts of the roles that did not reach it."""
         reply = self._instruments.request(
             name,
@@ -2319,7 +2319,7 @@ class Runner:
                 "problemFacts": facts,
             },
         )
-        return Problem("driver-said", {**facts})
+        return Problem("driver-said", {**facts, "instrument": name})
 
     def _note_lost(self, run: _Run, name: str, exc: InstrumentLost) -> Problem:
         """Remember (once) that `name` is lost in this run, and say so. Returns why the run

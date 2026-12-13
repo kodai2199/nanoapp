@@ -511,8 +511,8 @@ def test_b5_a_not_safe_channel_carries_the_unit_of_its_kind(make_rig):
         shown = rig.live._zeroing.not_safe()
     (one,) = shown
     assert (one.role, one.value, one.unit) == ("sources[1]", 0.3, "V")
-    assert one == NotSafe("sources[1]", one.channel, "lost", 0.3)  # the unit is no key
-    assert NotSafe("a", "b", "lost").unit == ""
+    assert one == NotSafe("sources[1]", one.channel, Problem("lost"), 0.3)  # the unit is no key
+    assert NotSafe("a", "b", Problem("lost")).unit == ""
 
 
 def test_a_role_view_carries_the_at_ends_its_kind_declares(make_rig):

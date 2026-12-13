@@ -19,6 +19,7 @@ from nanoapp_core.instruments import (
     Instruments,
     State,
 )
+from nanoapp_core.problems import sentence
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_sdk.transport.protocol import RemoteError
 
@@ -265,7 +266,7 @@ def test_an_instrument_that_never_answers_is_not_reachable(make):
     rig.flags("m", hang=["connect"])
     status = rig.instruments.connect("m")
     assert status.state is State.NOT_REACHABLE
-    assert "no answer within" in status.reason
+    assert "did not answer within" in sentence(status.reason)
     assert rig.states("m") == [State.CONNECTING, State.NOT_REACHABLE]
     assert len(rig.pids) == 1
     rig.assert_gone()
@@ -276,7 +277,7 @@ def test_a_driver_whose_connect_fails_is_not_reachable(make):
     rig.flags("m", fail=["connect"])
     status = rig.instruments.connect("m")
     assert status.state is State.NOT_REACHABLE
-    assert "connect told to fail" in status.reason
+    assert "connect told to fail" in sentence(status.reason)
     rig.assert_gone()
 
 
@@ -284,8 +285,8 @@ def test_a_missing_driver_plugin_is_not_reachable(make):
     rig = make({"m": {"plugin": "no-such-driver"}})
     status = rig.instruments.connect("m")
     assert status.state is State.NOT_REACHABLE
-    assert "no-such-driver" in status.reason
-    assert "file-source-meter" in status.reason
+    assert "no-such-driver" in sentence(status.reason)
+    assert "file-source-meter" in sentence(status.reason)
     assert rig.pids == []
 
 
@@ -294,7 +295,7 @@ def test_an_instrument_that_stops_answering_is_not_responding(make):
     rig.connected()
     rig.flags("m", hang=["identify"])
     assert rig.wait_for("m", State.NOT_RESPONDING)
-    assert "identify" in rig.instruments.status("m").reason
+    assert "identify" in sentence(rig.instruments.status("m").reason)
     rig.assert_gone()
     assert rig.states("m")[-1] is State.NOT_RESPONDING
 
@@ -305,7 +306,7 @@ def test_a_worker_killed_from_outside_is_not_responding(make):
     rig.connected()
     os.kill(rig.pids[0], signal.SIGKILL)
     assert rig.wait_for("m", State.NOT_RESPONDING)
-    assert "exit code" in rig.instruments.status("m").reason
+    assert "exit code" in sentence(rig.instruments.status("m").reason)
     assert rig.states("m") == [
         State.CONNECTING,
         State.CONNECTED,
@@ -415,7 +416,7 @@ def test_reconnect_makes_one_attempt(make):
     rig.flags("m", fail_connect_from=before + 1)
     status = rig.instruments.reconnect("m")
     assert status.state is State.NOT_REACHABLE
-    assert "connect told to fail" in status.reason
+    assert "connect told to fail" in sentence(status.reason)
     assert filemeter.connects(rig.directory("m")) == before
     rig.assert_gone()
 
@@ -739,7 +740,7 @@ def test_the_idle_check_watches_an_instrument_added_later(make):
     rig.connected("n")
     rig.flags("n", hang=["identify"])
     assert rig.wait_for("n", State.NOT_RESPONDING)
-    assert "identify" in rig.instruments.status("n").reason
+    assert "identify" in sentence(rig.instruments.status("n").reason)
     rig.assert_gone()
 
 
@@ -787,7 +788,7 @@ def test_a_ready_environment_skips_preparing(make, monkeypatch):
 @pytest.mark.parametrize(
     "cause, message, words",
     [
-        ("uv-missing", "uv was not found; install uv and try again", "install uv"),
+        ("uv-missing", "uv was not found; install uv and try again", "uv is not installed"),
         ("lock-outdated", "the uv.lock is old; run `uv lock` in the folder", "uv lock"),
         ("build-failed", "Building the environment failed.\nerror: no", "error: no"),
     ],
@@ -796,14 +797,14 @@ def test_a_failed_build_is_not_reachable_with_the_reason(
     make, monkeypatch, cause, message, words
 ):
     def broken(plugin, folder, **kwargs):
-        raise EnvironmentProblem(plugin, cause, message)
+        raise EnvironmentProblem(plugin, cause, message, "error: no")
 
     monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: False)
     monkeypatch.setattr(environments, "ensure", broken)
     rig = make()
     status = rig.instruments.connect("m")
     assert status.state is State.NOT_REACHABLE
-    assert status.reason == message and words in status.reason
+    assert status.reason.facts["cause"] == cause and words in sentence(status.reason)
     assert rig.states("m") == [State.PREPARING, State.NOT_REACHABLE]
     assert rig.pids == []
 
@@ -827,7 +828,6 @@ def test_a_failed_build_reason_carries_its_cause_and_uvs_words(
     monkeypatch.setattr(environments, "is_ready", lambda plugin, folder: False)
     monkeypatch.setattr(environments, "ensure", broken)
     status = make().instruments.connect("m")
-    assert status.reason == "English."
     assert status.reason.code == "environment"
     assert dict(status.reason.facts) == {
         "plugin": "file-source-meter",

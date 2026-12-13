@@ -256,7 +256,7 @@ def test_a_lost_instrument_with_an_output_away_from_zero_is_reported_until_zeroe
     view = rig.wait_until(
         lambda v: v.zero.not_safe != (), what="the lost channel to be reported"
     )
-    assert view.zero.not_safe == (NotSafe("gate", "m1:a", "lost", 1.0),)
+    assert view.zero.not_safe == (NotSafe("gate", "m1:a", Problem("lost"), 1.0),)
     assert view.zero.state == "failed" and not view.ready
     assert Problem("not-safe", {"role": "gate"}) in [r for r in view.waiting]
     assert rig.role("gate").output == 1.0
@@ -265,7 +265,7 @@ def test_a_lost_instrument_with_an_output_away_from_zero_is_reported_until_zeroe
     assert view.zero.not_safe[0].role == "gate"
     rig.live.connect("m1")
     rig.connected("m1")
-    assert rig.view().zero.not_safe[0].reason == "lost"  # connected is not enough
+    assert rig.view().zero.not_safe[0].reason == Problem("lost")  # connected is not enough
     rig.live.zero()
     view = rig.wait_until(lambda v: v.zero.state == "idle", what="the zero")
     assert view.zero.not_safe == () and view.ready
@@ -875,7 +875,7 @@ def test_a_zero_ended_early_reports_a_channel_left_up_as_lost(
     rig.live.zero()
     view = rig.wait_until(lambda v: v.zero.state != "running", what="the zero to end")
     assert view.zero.state == "failed"
-    assert view.zero.not_safe == (NotSafe("gate", "m1:a", "lost", 1.0),)
+    assert view.zero.not_safe == (NotSafe("gate", "m1:a", Problem("lost"), 1.0),)
 
 
 def test_a_zero_where_no_run_could_be_begun_is_a_failure_not_a_success(

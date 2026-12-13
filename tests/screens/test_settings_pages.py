@@ -26,7 +26,7 @@ from tests.bridges_support import until
 from tests.conftest import ShownApp
 from tests.harness.items import walk
 from tests.plugins_support import Remote, fake_ensure, make_plugin, needs_git
-from tests.bridges.test_bridges_updates import Handover, Net
+from tests.bridges.test_bridges_health_updates import Handover, Net
 from tests.screens.test_screens import context, ctrl, keys, open_state, populate
 
 pytest_plugins = ("tests.bridges_support",)
@@ -757,8 +757,7 @@ def test_every_new_page_has_italian_words(pages: Pages, tmp_path: Path) -> None:
         "Generale",
         "Cartella dei dati",
         "Plugin",
-        "Diagnostica",
-        "Aggiornamenti",
+        "Stato",
     ]
     app.bridges.language.setLanguage("en")
 

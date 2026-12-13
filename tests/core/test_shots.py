@@ -177,7 +177,7 @@ def test_the_new_pictures_say_what_they_show() -> None:
     assert query.dialog == "finder" and any(s.startswith("type:") for s in query.steps)
     message = shots.VIEWS["settings-message"]
     assert message.dialog == "settingsSheet" and "refuse-folder" in message.steps
-    for page in ("plugins", "doctor", "updates"):
+    for page in ("plugins", "health"):
         view = shots.VIEWS[f"settings-{page}"]
         assert view.dialog == "settingsSheet" and f"section:{page}" in view.steps
         assert (

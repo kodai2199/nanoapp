@@ -634,3 +634,13 @@ def test_save_settings_does_not_bring_back_a_removed_user(
     with pytest.raises(OSError):
         datafolder.save_settings(user, UserSettings(name="Giulio", theme="dark"))
     assert not user.folder.exists()
+
+
+def test_users_settings_that_is_not_an_object(
+    datafolder: DataFolder, data: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger=_LOGGER)
+    (data / "x").mkdir()
+    (data / "x" / SETTINGS_FILE).write_text("[1, 2]", encoding="utf-8")
+    assert [u.settings for u in datafolder.users()] == [UserSettings(name="x")]
+    assert len(datafolder.kept) == 1

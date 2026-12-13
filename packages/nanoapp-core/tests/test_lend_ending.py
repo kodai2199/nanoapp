@@ -651,3 +651,11 @@ def test_a_close_meeting_a_give_back_in_the_middle_is_refused_then_goes_through(
     result = rig.live.close(timeout=30.0)
     assert isinstance(result, tuple)
     assert loan_lends.count(("release", ["m"])) == 1
+
+
+def test_the_unknown_ones_are_not_cleared_by_a_safe_result(make_rig, tmp_path):
+    rig = bench_rig(make_rig, tmp_path)
+    loan = rig.live.loans.lend(BOTH)
+    loan.expect("r1")
+    loan.give_back(OK, not_safe_unknown=["m"])
+    assert {role for role, _, _ in not_safe(rig)} == {"gate", "drain"}

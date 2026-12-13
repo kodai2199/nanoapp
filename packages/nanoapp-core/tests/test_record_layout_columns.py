@@ -9,6 +9,7 @@ import pytest
 from nanoapp_core import cli, table
 from nanoapp_core.record import RECORD_FORMAT
 from nanoapp_core.store import read_json
+from nanoapp_core.runner import _input_name
 
 from core_support.cli_rig import (
     PULSES,
@@ -161,3 +162,12 @@ def test_the_confirmed_lines_go_into_the_record(make_rig, tmp_path, run):
     lines = ("Gate goes to 0.2 V", "Check the cable")
     out = run(bench, BOTH, exp("uses_gate"), confirmation=lines)
     assert read(folder_of(out))["confirmation"] == list(lines)
+
+
+def test_two_files_with_one_name_do_not_overwrite_each_other():
+    taken: set[str] = set()
+    assert _input_name("v.csv", taken) == "v.csv"
+    assert _input_name("v.csv", taken) == "v (2).csv"
+    assert _input_name("V.csv", taken) == "V (3).csv"
+    with pytest.raises(OSError):
+        _input_name("../v.csv", taken)

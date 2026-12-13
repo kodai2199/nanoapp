@@ -340,3 +340,19 @@ def test_role_splits_at_first_colon():
     data = bench_of()
     data["roles"] = {"gate": "smu1:ch:1"}
     assert parse(data).roles == {"gate": ("smu1", "ch:1")}
+
+
+def test_limits_for_returns_a_new_dict():
+    smu = parse(example()).instruments["smu1"]
+    got = smu.limits_for("a")
+    got["max_voltage"] = 0.0
+    smu.limits_for(None).clear()
+    assert smu.limits_for("a") == {"max_voltage": 25.0, "max_step": 0.5}
+    assert smu.limits == {"max_voltage": 25.0, "max_step": 1.0}
+
+
+def test_limit_zero_is_allowed():
+    data = bench_of(limits={"max_voltage": 0, "a": {"max_voltage": 0}})
+    smu = parse(data).instruments["smu1"]
+    assert smu.limits == {"max_voltage": 0.0}
+    assert smu.limits_for("a") == {"max_voltage": 0.0}

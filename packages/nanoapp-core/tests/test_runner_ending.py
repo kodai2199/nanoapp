@@ -8,6 +8,7 @@ experiment that starts after it; `close()` ends a start that is still checking.
 
 import sys
 import threading
+import time
 
 import pytest
 
@@ -16,7 +17,7 @@ from nanoapp_core.instruments import InstrumentLost
 from nanoapp_core.actor import Actor
 from nanoapp_core.runstate import MadeSafe, RunState, WorkerUp
 from nanoapp_core.runner import SaveTo
-from nanoapp_core.errors import Refused
+from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.worker import WorkerProcess
 from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
@@ -361,3 +362,68 @@ def test_a_start_interrupted_again_and_again_says_its_state_is_unknown(
     monkeypatch.undo()
     runner_module.Runner._start_over(rig.runner, False, {})
     assert rig.run(exp("sweep")).state is RunState.DONE
+
+
+def test_a_stop_during_a_slow_environment_build_still_stops_the_experiment(
+    make, tmp_path, monkeypatch
+):
+    rig = make(bench_data(tmp_path, limits=SLOW), stop_grace=0.3)
+    runner = rig.runner
+    real_ensure = runner_module.environments.ensure
+
+    def ensure(name, *args, **kwargs):
+        run = runner._run
+        if run is not None and run.bindings:
+            assert runner.stop()  # the run exists, the experiment does not
+            deadline = time.monotonic() + 1.0  # longer than the grace
+            threading.Event().wait(1.0)
+            assert time.monotonic() >= deadline - 0.05
+        return real_ensure(name, *args, **kwargs)
+
+    monkeypatch.setattr(runner_module.environments, "ensure", ensure)
+    # the experiment never hears the Stop: only the grace timer can end it
+    monkeypatch.setattr(runner_module.Runner, "_signal", lambda self, run, method: None)
+    runner.start(exp("ignores_stop"))
+    result = rig.finish()
+    assert result.state is RunState.STOPPED and result.safe
+    assert result.error.code == "worker-overdue"
+    assert_no_experiment(rig)
+
+
+@pytest.mark.parametrize("phase", ["connect", "record"])
+def test_close_during_a_start_ends_it_before_anything_begins(
+    make, tmp_path, monkeypatch, phase
+):
+    rig = make(bench_data(tmp_path, limits=SLOW))
+    runner = rig.runner
+    calls = watch(runner)
+    inside, release = threading.Event(), threading.Event()
+    name = "_connect_used" if phase == "connect" else "_record_instruments"
+    real = getattr(runner_module.Runner, name)
+
+    def slow(self, *args):
+        inside.set()
+        assert release.wait(WAIT)
+        return real(self, *args)
+
+    monkeypatch.setattr(runner_module.Runner, name, slow)
+    closer = threading.Thread(target=runner.close)
+
+    def close_when_inside():
+        assert inside.wait(WAIT)
+        closer.start()
+        deadline = time.monotonic() + WAIT
+        while not runner._stop_early:  # `close` has said it
+            assert time.monotonic() < deadline
+            time.sleep(0.005)
+        release.set()
+
+    helper = threading.Thread(target=close_when_inside)
+    helper.start()
+    with pytest.raises(StoppedBeforeStart):
+        runner.start(exp("sweep"), save=save_to(tmp_path))
+    helper.join(WAIT)
+    closer.join(WAIT)
+    assert not closer.is_alive()
+    assert calls == []
+    assert rig.experiment_pids() == []

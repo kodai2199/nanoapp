@@ -260,3 +260,23 @@ def test_set_aside_that_cannot_move_the_file_says_so(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         Store(path, 1).set_aside()
     assert path.read_text(encoding="utf-8") == "{"
+
+
+def test_set_aside_takes_a_free_name_and_never_overwrites_an_earlier_copy(tmp_path):
+    path = tmp_path / "x.json"
+    store = Store(path, 1)
+    where = []
+    for text in ("first", "second", "third"):
+        path.write_text(text, encoding="utf-8")
+        where.append(store.set_aside())
+    assert [p.name for p in where] == [
+        "x.json.damaged",
+        "x.json.damaged.2",
+        "x.json.damaged.3",
+    ]
+    assert {p.name: p.read_text(encoding="utf-8") for p in where} == {
+        "x.json.damaged": "first",
+        "x.json.damaged.2": "second",
+        "x.json.damaged.3": "third",
+    }
+    assert _names(tmp_path) == sorted(p.name for p in where)

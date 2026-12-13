@@ -312,3 +312,9 @@ def test_another_format_is_refused(tmp_path):
 def test_a_folder_without_run_json_is_not_a_run(tmp_path):
     with pytest.raises(FileNotFoundError, match="not a run"):
         open_run(tmp_path)
+
+
+def test_an_interrupted_run_without_a_known_safety_gets_none(tmp_path):
+    record = {**RECORD, "source": {"bench": BenchSnapshot().to_json()}}
+    make_run(tmp_path, [{"vg": 1.0}], crash=True, record=record)
+    assert open_run(tmp_path).record["source"]["bench"]["safe"] is None

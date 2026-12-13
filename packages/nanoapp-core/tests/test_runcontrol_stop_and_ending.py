@@ -331,3 +331,20 @@ def test_leaving_while_the_exports_are_written_never_waits_past_the_grace_and_lo
     assert not view.exporting and [p.suffix for p in view.exported] == [".csv"]
     assert all(p.exists() for p in view.exported)
     b.settled()
+
+
+def test_a_finishing_thread_that_cannot_start_is_replaced_by_the_caller(
+    control, monkeypatch
+):
+    b = control()
+
+    def launch(self, go):
+        raise RuntimeError("no more threads")
+
+    monkeypatch.setattr(RunControl, "_launch", launch)
+    with pytest.raises(RuntimeError):
+        b.rc.start(endless())
+    result = b.rc.wait(0)  # the caller waited for the ending itself
+    assert result is not None and result.state is RunState.STOPPED
+    b.settled()
+    assert b.spy.given == [result]

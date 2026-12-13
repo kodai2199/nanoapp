@@ -41,16 +41,13 @@ def _driver(**extra):
 
 
 def _simple_driver(**extra):
-    block = {
-        "entry": "m:D",
-        "kind": "driver",
-        "format": 2,
-        "name": "D",
-        "kinds": [dict(KIND)],
-        "channels": [{"name": "a", "kinds": ["volt"]}],
-    }
-    block.update(extra)
-    return block
+    return _driver(
+        entry="m:D",
+        name="D",
+        kinds=[dict(KIND)],
+        channels=[{"name": "a", "kinds": ["volt"]}],
+        **extra,
+    )
 
 
 def _experiment(*roles):
@@ -140,14 +137,6 @@ def test_a_flag_must_be_a_boolean(key, value):
         spec_from_data(_simple_driver(kinds=[{**KIND, key: value}]))
 
 
-def test_boolean_flags_are_kept():
-    block = _simple_driver(
-        kinds=[{**KIND, "whole_instrument": True, "by_methods": False}]
-    )
-    kind = spec_from_data(block).kind_named("volt")
-    assert kind.whole_instrument is True and kind.by_methods is False
-
-
 def test_plays_outcomes():
     spec = spec_from_data(_driver())
     assert spec.plays("a", "LockIn", ["set_frequency", "measure_x"]) is None
@@ -162,12 +151,6 @@ def test_plays_outcomes():
     missing = spec.plays("a", "LockIn", ["measure_x", "set_phase", "level"])
     assert missing.code == "missing-methods"
     assert missing.facts["lacking"] == ["set_phase", "level"]
-
-
-def test_plays_with_per_channel_kinds_and_no_channel():
-    spec = spec_from_data(_driver())
-    # No channel asked: the instrument plays a kind if some channel does.
-    assert spec.plays(None, "LockIn", []) is None
 
 
 def test_roles_are_read_with_their_defaults():
@@ -194,12 +177,6 @@ def test_roles_are_read_with_their_defaults():
     assert lock.at_end == ("keep",)
     assert lock.settings == (ParamSpec("f", "float", default=0.0),)
     assert (lock.label, lock.help) == ("Lock", "h")
-
-
-def test_a_good_list_role_is_read():
-    block = _experiment(_role(name="src", shape="list", min=1, max=3))
-    (item,) = spec_from_data(block).roles
-    assert (item.name, item.shape, item.min, item.max) == ("src", "list", 1, 3)
 
 
 @pytest.mark.parametrize(

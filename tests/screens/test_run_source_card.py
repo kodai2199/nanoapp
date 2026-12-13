@@ -288,7 +288,7 @@ def test_open_linked_opens_a_run_of_another_project_and_refuses_a_stranger(
         lambda action, problem: seen.append((action, problem["code"], problem["facts"]))
     )
     one.runs.openLinked(str(stray))
-    assert seen == [("open", "not-found", {"what": "thing"})]
+    assert seen == [("open", "not-found", {"what": "folder", "name": stray.name})]
     one.runs.openLinked(str(other / "r"))
     until(lambda: one.runs.opened.get("name") == "Far", what="the run")
     assert one.runs.opened["here"] is False

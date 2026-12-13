@@ -50,7 +50,7 @@ def form_offer(
     """An offer whose form has a number, an integer, a choice, a switch and a text."""
     base = offer(name, blockers=blockers)
     return replace(
-        base, parameters=parameters, columns={"vg": "V", "ids": "A"}, plots=(("vg", "ids"),),
+        base, parameters=run_fake.specs(parameters), columns={"vg": "V", "ids": "A"}, plots=(("vg", "ids"),),
         in_name=("vds",), **more,
     )  # fmt: skip
 

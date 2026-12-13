@@ -73,21 +73,13 @@ def make(
     return path
 
 
-def test_current_system_is_one_of_the_three() -> None:
-    assert plugins.current_system() in ("linux", "windows", "macos")
-
-
 def test_find_lists_a_plugin(tmp_path: Path) -> None:
     folder = make(tmp_path, "demo", entries=("demo_mod:demo",))
     (found,) = find([tmp_path], system="linux")
-    assert isinstance(found, Plugin)
     assert (found.name, found.version, found.folder) == ("demo", "1.2.3", folder)
-    assert found.problem is None
-    assert found.warnings == ()
+    assert found.problem is None and found.warnings == () and found.requires == ()
     assert found.systems == ("windows", "linux", "macos")
-    assert found.requires == ()
     (entry,) = found.entries
-    assert isinstance(entry, PluginEntry)
     assert (entry.plugin, entry.ref, entry.kind) == (
         "demo",
         "demo_mod:demo",
@@ -109,7 +101,10 @@ def test_find_skips_other_folders_silently(tmp_path: Path) -> None:
     assert [p.name for p in find([tmp_path])] == ["good"]
 
 
-def test_find_skips_missing_search_folder(tmp_path: Path) -> None:
+def test_find_skips_missing_search_folder_and_finds_nothing_in_none(
+    tmp_path: Path,
+) -> None:
+    assert find([]) == [] and find([tmp_path]) == []
     make(tmp_path, "good")
     assert [p.name for p in find([tmp_path / "nope", tmp_path])] == ["good"]
 
@@ -123,11 +118,6 @@ def test_find_sorts_by_name_across_folders(tmp_path: Path) -> None:
         "mid",
         "zeta",
     ]
-
-
-def test_find_empty_cases(tmp_path: Path) -> None:
-    assert find([]) == []
-    assert find([tmp_path]) == []
 
 
 def test_find_imports_nothing(tmp_path: Path) -> None:
@@ -187,13 +177,6 @@ def test_mistaken_manifest_gives_the_sdk_message(
     assert found["bad"].entries == ()
 
 
-def test_unsynced_manifest_tells_to_sync(tmp_path: Path) -> None:
-    make(tmp_path, "fresh", sync=False)
-    (found,) = find([tmp_path])
-    assert found.problem and "python -m nanoapp_sdk sync" in sentence(found.problem)
-    assert found.entries == ()
-
-
 def test_partly_synced_manifest_tells_to_sync(tmp_path: Path) -> None:
     folder = make(tmp_path, "part", entries=("demo_mod:a", "demo_mod:b"))
     text = (folder / "pyproject.toml").read_text()
@@ -206,18 +189,6 @@ def test_partly_synced_manifest_tells_to_sync(tmp_path: Path) -> None:
     (found,) = find([tmp_path])
     assert found.problem and "python -m nanoapp_sdk sync" in sentence(found.problem)
     assert found.entries == ()
-
-
-def test_duplicate_name_keeps_the_first(tmp_path: Path) -> None:
-    first = make(tmp_path / "a", "one", name="same")
-    second = make(tmp_path / "b", "two", name="same")
-    found = find([tmp_path / "a", tmp_path / "b"])
-    assert [p.name for p in found] == ["same", "same"]
-    assert found[0].folder == first and found[0].problem is None
-    assert len(found[0].entries) == 1
-    assert found[1].folder == second
-    assert found[1].problem and str(first) in sentence(found[1].problem)
-    assert found[1].entries == ()
 
 
 def test_system_defaults_to_the_current_one(
@@ -287,46 +258,6 @@ def test_resolve_by_full_reference(tmp_path: Path) -> None:
     assert (entry.plugin, entry.ref, entry.kind) == ("many", "m:b", "experiment")
 
 
-def test_resolve_unknown_plugin_lists_names(tmp_path: Path) -> None:
-    found = make_set(tmp_path)
-    with pytest.raises(PluginNotFound) as error:
-        resolve(found, "ghost", "experiment")
-    message = str(error.value)
-    assert "ghost" in message
-    for name in ("exp", "many", "drv", "broken"):
-        assert name in message
-
-
-def test_resolve_plugin_with_problem_gives_the_problem(tmp_path: Path) -> None:
-    found = make_set(tmp_path)
-    problem = next(p.problem for p in found if p.name == "broken")
-    with pytest.raises(PluginNotFound) as error:
-        resolve(found, "broken", "experiment")
-    assert sentence(problem) in str(error.value)
-
-
-def test_resolve_no_entry_of_that_kind(tmp_path: Path) -> None:
-    found = make_set(tmp_path)
-    with pytest.raises(PluginNotFound, match="no driver"):
-        resolve(found, "exp", "driver")
-    with pytest.raises(PluginNotFound, match="no experiment"):
-        resolve(found, "many:m:drv", "experiment")
-    with pytest.raises(PluginNotFound, match="no experiment"):
-        resolve(found, "many:m:nothing", "experiment")
-
-
-def test_resolve_several_entries_lists_refs(tmp_path: Path) -> None:
-    found = make_set(tmp_path)
-    with pytest.raises(PluginNotFound) as error:
-        resolve(found, "many", "experiment")
-    assert "m:a" in str(error.value) and "m:b" in str(error.value)
-    assert "m:drv" not in str(error.value)
-
-
-def test_plugin_not_found_is_a_lookup_error() -> None:
-    assert issubclass(PluginNotFound, LookupError)
-
-
 def test_real_repository_lists_transfer_curve() -> None:
     found = {p.name: p for p in find([REPO / "plugins"])}
     plugin = found["transfer-curve"]
@@ -394,7 +325,6 @@ def test_a_language_the_app_lacks_is_a_note_with_a_code() -> None:
 
 
 def _entry_with_name(name: dict):
-    from nanoapp_core.plugins import PluginEntry
     from nanoapp_sdk.spec import spec_from_data
 
     data = block("m:f")

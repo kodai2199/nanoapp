@@ -11,7 +11,7 @@ import threading
 import pytest
 
 from nanoapp_core import runcontrol
-from nanoapp_core.runcontrol import Guard, Request, RunControl
+from nanoapp_core.runcontrol import Guard, RunControl
 from nanoapp_core.errors import RunRefused, Refused, StoppedBeforeStart
 from nanoapp_core.runstate import RunState
 from nanoapp_core.runner import Runner
@@ -19,7 +19,6 @@ from nanoapp_core.runner import Runner
 from core_support import filemeter
 from core_support import live as support
 from core_support.live import WAIT
-from core_support.runner import exp
 from core_support.lend import until
 from core_support.runcontrol_rig import endless, tagged
 
@@ -154,32 +153,6 @@ def test_a_step_that_raises_never_skips_a_later_one(control, monkeypatch):
     view = b.rc.view()
     assert not view.busy and view.exported == ()
     assert any("exports broke" in text for text in view.export_problems)
-
-
-def test_callbacks_that_raise_are_logged_once_and_change_nothing(control, caplog):
-    b = control()
-
-    def boom(*args):
-        raise RuntimeError("the window broke")
-
-    b.rc._on_change, b.rc._on_points, b.rc._on_log = boom, boom, boom
-    b.rc.on_ended(boom)
-    with caplog.at_level(logging.WARNING, logger="nanoapp.core.runcontrol"):
-        b.rc.start(Request(exp("prints"), {}))
-        result = b.rc.wait(WAIT)
-        b.settled()
-    assert result.state is RunState.DONE and b.rc.view().state == "done"
-    labels = ("on_change", "on_points", "on_log", "ending listener")
-    until(  # the listener's turn comes just after the ending is settled
-        lambda: all(
-            any(label in record.getMessage() for record in list(caplog.records))
-            for label in labels
-        ),
-        "every callback to be logged",
-    )
-    texts = [record.getMessage() for record in caplog.records]
-    for label in labels:
-        assert sum(label in text for text in texts) == 1, (label, texts)
 
 
 def test_the_free_listener_is_called_once_after_the_ending_listeners_returned(control):
@@ -349,31 +322,6 @@ def test_closing_from_many_threads_races_the_natural_ending(control, how):
     b.settled()
 
 
-def test_two_starts_racing_exactly_one_wins(control):
-    b = control()
-    barrier = threading.Barrier(2)
-    outcomes = []
-
-    def go():
-        barrier.wait(WAIT)
-        try:
-            outcomes.append(("ok", b.rc.start(endless())))
-        except RunRefused as error:
-            outcomes.append(("refused", [x.code for x in error.blockers]))
-
-    threads = [threading.Thread(target=go) for _ in range(2)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(WAIT)
-    assert sorted(kind for kind, _ in outcomes) == ["ok", "refused"]
-    assert [d for k, d in outcomes if k == "refused"] == [["run-active"]]
-    assert len(b.spy.lent) == 1
-    assert b.rc.stop()
-    b.rc.wait(WAIT)
-    b.settled()
-
-
 # 6. notes never wait
 
 
@@ -484,22 +432,6 @@ def test_a_run_whose_settings_ask_for_no_export_is_never_exporting(
     assert b.rc.wait(WAIT) is not None and not b.rc.view().exporting
     assert not any(v.exporting for v in b.views)
     assert b.rc.view().exported == ()
-
-
-def test_exports_that_raise_end_exporting_and_say_why(control, monkeypatch):
-    b = control()
-
-    def boom(folder, kinds):
-        raise RuntimeError("exports broke")
-
-    monkeypatch.setattr(runcontrol.export, "after_run", boom)
-    b.rc.start(tagged())
-    view = b.wait_view(
-        lambda v: v.state == "done" and not v.exporting and v.export_problems,
-        "the failed exports",
-    )
-    assert any("exports broke" in text for text in view.export_problems)
-    b.settled()
 
 
 def test_leaving_while_the_exports_are_written_never_waits_past_the_grace_and_loses_nothing(

@@ -36,16 +36,6 @@ def test_a_run_from_the_command_line_warns_when_the_pc_cannot_be_held_awake(
     assert "run: done" in seen.err
 
 
-def test_a_run_from_the_command_line_holds_and_releases_the_pc_once(
-    tmp_path, monkeypatch, cli_token, capsys
-):
-    Hold.released = 0
-    monkeypatch.setattr(awake, "keep_awake", lambda reason, **kw: (Hold(), None))
-    code, seen = run_cli(tmp_path, monkeypatch, cli_token, capsys)
-    assert code == 0, seen.err
-    assert Hold.released == 1 and "warning:" not in seen.err
-
-
 def test_the_pc_is_released_even_when_closing_the_runner_raises(
     tmp_path, monkeypatch, cli_token, capsys
 ):

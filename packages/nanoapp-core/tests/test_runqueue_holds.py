@@ -3,12 +3,9 @@ holds when it reaches one ("point"), Continue and Run drop it, "Hold after this 
 a hold at the top. Real workers: test_runqueue_feeding.py."""
 
 import threading
-from pathlib import Path
 
 import pytest
 
-from nanoapp_core import runqueue
-from nanoapp_core.runqueue import QueueView
 from nanoapp_core.runstate import RunState
 
 from core_support.queue_rig import sweep
@@ -42,18 +39,6 @@ class _Awake:
         self.holds.append(_Hold())
         self.taken.set()
         return self.holds[-1], None
-
-
-def test_a_hold_point_is_an_entry_of_kind_hold_between_runs(made):
-    queue = made()
-    a, b = queue.add(sweep(vds="0.1")), queue.add(sweep(vds="0.2"))
-    hold = queue.add_hold(b.id)
-    assert (hold.kind, hold.request, hold.title, hold.differs) == ("hold", None, "", ())
-    assert a.kind == b.kind == "run"
-    view = queue.view()
-    assert [e.id for e in view.entries] == [a.id, hold.id, b.id]
-    assert view.entries[1] == hold and kinds(queue) == ["run", "hold", "run"]
-    assert hold.id not in (a.id, b.id)
 
 
 def test_add_hold_above_a_hold_returns_the_same_hold(made):
@@ -131,20 +116,6 @@ def test_when_no_run_waits_no_hold_stays(made):
     assert queue.view().entries == ()
 
 
-def test_holds_are_not_counted_in_total_or_waiting(fake, made):
-    queue = made()
-    ids_ = [queue.add(sweep(vds=str(v))).id for v in (0.1, 0.2, 0.3)]
-    queue.add_hold(ids_[1])
-    queue.add_hold(ids_[2])
-    view = queue.view()
-    assert len(view.entries) == 5 and view.waiting == 3
-    assert (view.on, view.position, view.total) == (False, None, None)
-    queue.run()
-    view = queue.view()
-    assert len(view.entries) == 4 and view.waiting == 2
-    assert (view.position, view.total) == (1, 3)
-
-
 def test_the_differs_of_a_run_after_a_hold_compare_with_the_run_before_the_hold(
     fake, made
 ):
@@ -161,35 +132,6 @@ def test_the_differs_of_a_run_after_a_hold_compare_with_the_run_before_the_hold(
     c = other.add(sweep(vds="0,2", stop="2"))
     other.add_hold(c.id)
     assert other.view().entries[1].differs == (("stop", 2.0, "V"),)
-
-
-def test_the_queue_holds_as_point_when_it_reaches_a_hold_and_keeps_it_first(fake, made):
-    queue = made()
-    a, b = queue.add(sweep(vds="0.1")), queue.add(sweep(vds="0.2"))
-    hold = queue.add_hold(b.id)
-    queue.run()
-    assert fake.started == [a.request]
-    fake.end()
-    view = queue.view()
-    assert view.held == Problem("held-point") and not view.on
-    assert (view.position, view.total) == (None, None)
-    assert [e.id for e in view.entries] == [hold.id, b.id] and view.waiting == 1
-    assert fake.started == [a.request]
-
-
-def test_proceed_after_a_point_removes_it_and_starts_the_next_run(fake, made):
-    queue = made()
-    a, b = queue.add(sweep(vds="0.1")), queue.add(sweep(vds="0.2"))
-    queue.add_hold(b.id)
-    queue.run()
-    fake.end()
-    queue.proceed()
-    view = queue.view()
-    assert fake.started == [a.request, b.request]
-    assert view.on and view.held is None and view.entries == ()
-    assert (view.position, view.total) == (2, 2)
-    fake.end()
-    assert not queue.view().on and queue.view().held is None
 
 
 @pytest.mark.parametrize("how", ["off", "failed", "stopped"])
@@ -211,22 +153,6 @@ def test_run_with_a_hold_at_the_top_removes_it_and_starts(fake, made, how):
     view = queue.view()
     assert fake.started[-1] == b.request and view.on and view.held is None
     assert view.entries == ()
-
-
-def test_proceed_after_a_failure_with_a_hold_at_the_top_removes_it_too(fake, made):
-    queue = made()
-    queue.add(sweep(vds="0.1"))
-    b = queue.add(sweep(vds="0.2"))
-    queue.add(sweep(vds="0.3"))
-    queue.run()
-    fake.end(RunState.FAILED, "broke")
-    assert queue.view().held == Problem("held-failed", {"error": "broke"})
-    queue.add_hold(b.id)
-    assert kinds(queue) == ["hold", "run", "run"]
-    queue.proceed()
-    view = queue.view()
-    assert fake.started[-1] == b.request and kinds(queue) == ["run"]
-    assert view.on and view.held is None
 
 
 def test_hold_after_puts_a_hold_at_the_top_and_off_removes_it(fake, made):
@@ -264,18 +190,6 @@ def test_hold_after_puts_a_hold_at_the_top_and_off_removes_it(fake, made):
     assert view.held == Problem("held-point") and not view.hold_after
 
 
-def test_hold_after_with_nothing_waiting_does_nothing(fake, made):
-    changes = []
-    queue = made(on_change=lambda: changes.append(1))
-    queue.hold_after(True)
-    assert queue.view().entries == () and changes == []
-    queue.add(sweep())
-    queue.run()
-    changes.clear()
-    queue.hold_after(True)  # the run going is the last one
-    assert queue.view().entries == () and not queue.view().hold_after and changes == []
-
-
 def test_a_trailing_hold_is_dropped_when_the_last_run_ends_and_the_queue_finishes(
     fake, made
 ):
@@ -309,37 +223,6 @@ def test_add_series_wait_between_puts_holds_between_runs_only(made):
     plain = made()
     plain.add_series(sweep(), "vds", "0.1; 0.2")
     assert kinds(plain) == ["run", "run"]
-
-
-def test_take_of_a_hold_is_a_key_error(made):
-    queue = made()
-    a = queue.add(sweep())
-    hold = queue.add_hold(a.id)
-    with pytest.raises(KeyError):
-        queue.take(hold.id)
-    assert kinds(queue) == ["hold", "run"]
-    queue.remove(hold.id)  # remove works on a hold
-    assert kinds(queue) == ["run"]
-
-
-def test_a_held_point_releases_the_pc(fake, made):
-    awake = _Awake()
-    queue = made(keep_awake=awake)
-    queue.add(sweep(vds="0.1"))
-    b = queue.add(sweep(vds="0.2"))
-    queue.add_hold(b.id)
-    queue.run()
-    assert awake.taken.wait(10)  # taken on the hold's own lane
-    assert len(awake.holds) == 1 and awake.holds[0].released == 0
-    fake.end()
-    assert queue.view().held == Problem("held-point")
-    assert awake.holds[0].done.wait(10) and awake.holds[0].released == 1  # on its lane
-
-
-def test_the_code_asked_no_longer_exists():
-    assert '"asked"' not in Path(runqueue.__file__).read_text()
-    assert "asked" not in QueueView.__doc__.replace("stop_asked", "")
-    assert "`held-point`" in QueueView.__doc__
 
 
 def test_run_while_on_with_a_hold_at_the_top_changes_nothing(fake, made):

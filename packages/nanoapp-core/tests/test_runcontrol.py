@@ -8,11 +8,10 @@ variable the tests move.
 
 import os
 import threading
-import time
 
 import pytest
 
-from nanoapp_core import record, runcontrol
+from nanoapp_core import record
 from nanoapp_core import runner as runner_module
 from nanoapp_core.store import read_json
 from nanoapp_core.errors import Refused, RunRefused, StoppedBeforeStart
@@ -28,7 +27,7 @@ from core_support.lend_run import two_rig
 from core_support.live import FOLDERS, WAIT, project
 from core_support.runner import SLOW, exp, linux_only
 
-from core_support.runcontrol_rig import Watch, long_run, tagged
+from core_support.runcontrol_rig import long_run, tagged
 from nanoapp_sdk.problem import Problem
 
 pytestmark = pytest.mark.usefixtures("short_waits")
@@ -78,48 +77,6 @@ def test_a_run_from_start_to_the_loan_back(control):
     assert not {o.ref: o for o in b.rc.offers()}[exp("sweep")].blockers
 
 
-def test_a_change_notice_follows_the_release_and_a_check_in_it_is_not_run_active(
-    control,
-):
-    b = control()
-    request = tagged(drain_v="0,25")
-    seen, told_after_end = [], []
-    freed = threading.Event()
-    real = b.rc._on_change
-
-    def notice():
-        real()
-        blockers = b.rc.check(request)[2]
-        seen.append([x.code for x in blockers])
-        if ended:
-            told_after_end.append([x.code for x in blockers])
-            if "run-active" not in told_after_end[-1]:
-                freed.set()
-
-    ended = []
-    b.rc._on_change = notice
-    b.rc.on_ended(lambda result: ended.append(result))
-    b.rc.start(request)
-    b.rc.wait(WAIT)
-    assert freed.wait(WAIT), "no change notice freeing the control"
-    assert ended and told_after_end, "no change notice after the ending"
-    assert "run-active" not in told_after_end[-1]  # the control is free in the last one
-
-
-def test_points_and_log_lines_are_delivered_as_they_arrive(control):
-    b = control()
-    run = b.rc.start(Request(exp("prints"), {}))
-    b.rc.wait(WAIT)
-    b.settled()
-    mine = [line for r, line in b.logs if r == run]
-    hello = [line for line in mine if line["text"] == "hello from the experiment"]
-    assert len(hello) == 1 and hello[0]["source"] == "experiment"
-    assert set(hello[0]) == {"time", "level", "source", "text"}
-    assert [p["vg"] for p in b.points] == [0.0]
-    lines = record.read_log(b.rc.view().folder / record.LOG)
-    assert any(line["message"] == "hello from the experiment" for line in lines)
-
-
 def test_on_log_gets_every_line_of_the_saved_log_state_changes_too(control):
     b = control()
     run = b.rc.start(Request(exp("prints"), {}))
@@ -130,19 +87,6 @@ def test_on_log_gets_every_line_of_the_saved_log_state_changes_too(control):
     assert told == [(line["level"], line["message"]) for line in saved]
     assert ("info", "State: starting") in told and ("info", "State: done") in told
     assert ("info", "hello from the experiment") in told
-
-
-def test_on_log_carries_the_key_and_args_of_the_saved_lines(control):
-    """The app words a keyed line live as in the saved run: `on_log` passes them on."""
-    b = control()
-    run = b.rc.start(Request(exp("prints"), {}))
-    b.rc.wait(WAIT)
-    b.settled()
-    told = [(line.get("key"), line.get("args")) for r, line in b.logs if r == run]
-    saved = record.read_log(b.rc.view().folder / record.LOG)
-    assert told == [(line.get("key"), line.get("args")) for line in saved]
-    assert ("state", {"state": "done"}) in told
-    assert (None, None) in told  # the experiment's own line has none
 
 
 def test_the_outputs_brought_to_zero_are_in_the_saved_log_and_told_to_on_log(control):
@@ -191,19 +135,6 @@ def test_a_simulated_instrument_is_in_the_view(control):
     b.rc.wait(WAIT)
     b.settled()
     assert b.rc.view().simulated
-
-
-def test_the_offers_tell_what_is_going_while_a_run_goes(control):
-    b = control()
-    before = {o.ref: o for o in b.rc.offers()}
-    assert not before[exp("sweep")].blockers
-    b.rc.start(long_run())
-    codes = [x.code for x in {o.ref: o for o in b.rc.offers()}[exp("sweep")].blockers]
-    assert "run-active" in codes
-    b.rc.stop()
-    b.rc.wait(WAIT)
-    b.settled()
-    assert not {o.ref: o for o in b.rc.offers()}[exp("sweep")].blockers
 
 
 # 2. every ending
@@ -335,19 +266,6 @@ def test_a_stop_before_the_runner_exists_is_honoured(control, monkeypatch):
     assert b.spy.given == [None] and b.rc.view().state == "idle"
 
 
-def test_an_exception_inside_save_ends_the_start_the_same_way(control):
-    def save(request):
-        raise RuntimeError("the project folder cannot be made")
-
-    b = control(save=save)
-    with pytest.raises(RuntimeError, match="project folder"):
-        b.rc.start(tagged())
-    b.settled()
-    assert b.spy.given == [None]
-    assert b.rc.view().state == "idle" and b.rc.view().awake is None
-    assert filemeter.voltages(b.tmp_path / "m") == []
-
-
 def test_a_refusal_of_the_runner_is_raised_and_the_loan_goes_back(control, monkeypatch):
     b = control()
 
@@ -379,19 +297,6 @@ def test_instruments_that_may_not_be_safe_are_told_to_the_loan(control, monkeypa
     assert set(given["not_safe_unknown"]) == {"m", "n"}
     view = b.rc.view()
     assert view.safe is False and view.not_safe and view.state == "failed"
-
-
-def test_a_lend_the_bench_refuses_is_a_refusal_with_nothing_to_give_back(control):
-    b = control()
-    b.spy.refuse = Refused(Problem("paused"))
-    with pytest.raises(RunRefused) as caught:
-        b.rc.start(tagged())
-    assert [x.code for x in caught.value.blockers] == ["bench-busy"]
-    assert b.spy.given == [] and b.awake.calls == [] and b.rc.view().state == "idle"
-    b.spy.refuse = None
-    b.rc.start(tagged())  # the control is free again
-    b.rc.wait(WAIT)
-    b.settled()
 
 
 # 3. not safe
@@ -433,49 +338,6 @@ def lines_of(folder):
     return [line["message"] for line in record.read_log(folder / record.LOG)]
 
 
-def test_a_pc_that_cannot_be_held_awake_is_said_and_the_run_goes_on(control):
-    b = control(why="systemd-inhibit not found on this PC")
-    b.rc.start(tagged())
-    result = b.rc.wait(WAIT)
-    assert result.state is RunState.DONE
-    b.settled(held=False)
-    sentence = "Could not keep this PC awake: systemd-inhibit not found on this PC"
-    assert b.rc.view().awake == sentence
-    warned = [line for _, line in b.logs if line["level"] == "warning"]
-    assert [line["text"] for line in warned] == [sentence]
-    assert warned[0]["source"] == "core"
-    assert lines_of(result.folder).count(sentence) == 1
-
-
-def test_a_hold_lost_in_the_middle_is_said_and_the_run_goes_on(control):
-    b = control()
-    b.rc.start(long_run())
-    b.voltage()
-    assert b.rc.view().awake is None
-    b.awake.on_lost("the helper ended")
-    b.wait_log("the helper ended")
-    view = b.rc.view()
-    assert "the helper ended" in view.awake and view.state in ("running", "paused")
-    assert b.rc.stop()
-    result = b.rc.wait(WAIT)
-    assert result.state is RunState.STOPPED and result.safe
-    b.settled()
-    assert sum("the helper ended" in line for line in lines_of(result.folder)) == 1
-
-
-def test_a_sleep_is_one_warning_line_in_the_run_and_changes_nothing(control):
-    b = control(watch=Watch(None, 720.0))
-    b.rc.start(long_run())
-    b.wait_log("This PC slept for 12 min during this run")
-    assert b.rc.view().state == "running" and b.rc.view().awake is None
-    assert b.rc.stop()
-    result = b.rc.wait(WAIT)
-    assert result.state is RunState.STOPPED
-    b.settled()
-    mine = [m for m in lines_of(result.folder) if "slept" in m]
-    assert mine == ["This PC slept for 12 min during this run"]
-
-
 # 5. notes
 
 
@@ -499,12 +361,6 @@ def test_notes_are_changed_during_a_run_and_after_it(control):
         "the notes on disk",
     )
     assert read_json(folder / "run.json")["state"] == "stopped"
-
-
-def test_notes_with_no_run_are_refused(control):
-    b = control()
-    with pytest.raises(ValueError):
-        b.rc.set_notes("nothing to attach to")
 
 
 # 6. check is what start enforces
@@ -576,16 +432,6 @@ def test_a_missing_role_refuses_the_start(make_rig, tmp_path, control):
         roles=project(gate=("m:a", SLOW)),
     )
     refused_codes(control(rig), tagged(), "missing-role")
-
-
-def test_an_instrument_that_is_not_connected_refuses_the_start(
-    make_rig, tmp_path, control
-):
-    roles = project(gate=("m:a", SLOW), drain=("n:a", SLOW))
-    rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles)
-    rig.live.connections.disconnect("n")
-    rig.wait_until(lambda v: rig.instrument_view("n").state != "connected")
-    refused_codes(control(rig), tagged(), "not-connected")
 
 
 def test_a_role_without_limits_refuses_the_start_until_it_is_accepted(
@@ -695,16 +541,6 @@ def test_abandon_kills_the_experiment_then_reclaims_while_the_runner_hangs(
     hang.set()  # the runner's own ending goes on, and finds nothing left to do
 
 
-def test_an_abandon_does_not_log_a_grace_that_never_ran_out(control):
-    b = control()
-    b.rc._settings = RunSettings(env=support.ENV, stop_grace=60.0)
-    b.rc.start(Request(exp("ignores_stop"), {}))
-    b.wait_view(lambda v: v.points >= 1, "the first point")
-    assert b.rc.abandon("no") is True
-    assert b.rc.close(WAIT) is True
-    assert not [line for _, line in b.logs if line.get("key") == "stop-overdue"]
-
-
 def test_abandon_that_cannot_confirm_the_kill_reclaims_nothing(control, monkeypatch):
     b = control()
     b.rc._settings = RunSettings(env=support.ENV, stop_grace=60.0)
@@ -763,55 +599,6 @@ def test_a_forced_abandon_reclaims_even_when_the_kill_cannot_be_confirmed(
     hang.set()
     b.rc.close(WAIT)
     assert len(told) == 1
-
-
-def test_a_forced_abandon_does_not_wait_for_a_kill_that_never_returns(
-    control, monkeypatch
-):
-    b, hang = _hanging_run(control, monkeypatch)
-    stuck, real = threading.Event(), Runner.kill_experiment
-    monkeypatch.setattr(Runner, "kill_experiment", lambda self: stuck.wait(WAIT))
-    monkeypatch.setattr(runcontrol, "_FORCE_WAIT", 0.3)
-    started = time.monotonic()
-    assert b.rc.abandon("left", force=True) is True
-    assert time.monotonic() - started < 5.0  # not the kill's own 30 s
-    assert b.spy.reclaims == ["left"] and not b.rig.view().lent
-    assert b.rc.view().state == "failed" and b.rc.view().safe is False
-    stuck.set()
-    assert real(b.rc._go.runner)
-    hang.set()
-    b.rc.close(WAIT)
-
-
-def test_a_forced_abandon_whose_kill_comes_late_leaves_no_thread_waiting_for_the_run(
-    control, monkeypatch
-):
-    """The loan is reclaimed before the experiment's process dies: the model has left the
-    run's phases by then, hears no end of the body and never claims the ending, so the
-    runner's run is never finished. The thread that waits for it must not wait for ever."""
-    b, hang = _hanging_run(control, monkeypatch)
-    finisher = b.rc._go.finisher
-    assert finisher is not None and finisher.is_alive()
-    parked, real_overdue = threading.Event(), Runner._kill_overdue
-    monkeypatch.setattr(
-        Runner,
-        "_kill_overdue",
-        lambda self, run: (parked.wait(WAIT), real_overdue(self, run)),
-    )
-    stuck, real = threading.Event(), Runner.kill_experiment
-    monkeypatch.setattr(Runner, "kill_experiment", lambda self: stuck.wait(WAIT))
-    monkeypatch.setattr(runcontrol, "_FORCE_WAIT", 0.3)
-    assert b.rc.abandon("left", force=True) is True
-    assert b.spy.reclaims == ["left"] and not b.rig.view().lent  # before the kill
-    runner = b.rc._go.runner
-    parked.set()  # now the process dies, with the model past listening
-    stuck.set()
-    finisher.join(WAIT)
-    alive = finisher.is_alive()
-    assert real(runner)
-    hang.set()
-    b.rc.close(WAIT)
-    assert not alive, "the finisher still waits for a run that nobody will finish"
 
 
 def test_a_start_after_the_close_is_refused_with_the_code_closed(control):

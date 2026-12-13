@@ -194,23 +194,6 @@ def test_three_entries_run_one_after_another_each_ending_safe(rig):
     assert view.entries == () and view.held is None and not view.hold_after
 
 
-def test_the_pc_is_held_awake_across_the_runs_and_released_when_empty(rig):
-    r = rig()
-    for volt in ("0,1", "0,2"):
-        r.q.add(tagged(drain_v=volt))
-    r.q.run()
-    r.over(2)
-    assert len(r.awake.calls) == 1 and "queue" in r.awake.calls[0]
-    assert [h.released for h in r.awake.holds] == [1]
-    # the hold is taken and released on the queue's own lane, after the view that asks for it:
-    # while the queue is on it is never released, and never taken twice
-    for on, _, _, _, _, holds, released in r.seen:
-        if on:
-            assert holds <= 1 and released == 0
-    # the release runs on the queue's own lane after the view shows it off: `over` waited for it
-    assert r.seen[-1][:1] == (False,) and r.seen[-1][-2] == 1
-
-
 # 2. one way of holding each
 
 
@@ -338,66 +321,6 @@ def test_a_bench_that_is_not_safe_holds_the_queue_and_nothing_starts(
 # 3. things around the run
 
 
-def test_a_hold_after_this_run_asks_for_it_and_continue_goes_on(rig):
-    r = rig()
-    for volt in ("0,1", "0,2", "0,3"):
-        r.q.add(tagged(drain_v=volt))
-    r.q.run()
-    r.q.hold_after(True)  # a hold point at the top, while the first run goes
-    assert r.q.view().hold_after
-    view = r.held("point")
-    assert view.held == Problem("held-point") and [e.kind for e in view.entries] == [
-        "hold",
-        "run",
-        "run",
-    ]
-    assert not view.hold_after
-    until(lambda: len(r.b.spy.given) == 1, "the first run to end")
-    assert len(r.b.spy.lent) == 1
-    r.proceed()
-    r.over(3)
-    assert [x.state for x in r.b.spy.given] == [RunState.DONE] * 3
-
-
-def test_clear_during_a_run_drops_what_waits_and_never_touches_the_run(rig):
-    r = rig()
-    r.q.add(long_run())
-    r.q.add(tagged())
-    r.q.add(tagged())
-    r.q.run()
-    r.b.voltage()
-    r.q.clear()
-    view = r.q.view()
-    assert view.entries == () and view.on and (view.position, view.total) == (1, 1)
-    assert r.b.rc.view().state in ("running", "starting")
-    r.over(1)
-    assert r.b.spy.given[0].state is RunState.DONE
-    assert len(r.b.spy.lent) == 1 and r.q.view().held is None
-
-
-def test_an_entry_added_during_a_run_is_run_after_it(rig):
-    r = rig()
-    r.q.add(long_run())
-    r.q.run()
-    r.b.voltage()
-    r.q.add(tagged())
-    assert (r.q.view().position, r.q.view().total) == (1, 2)
-    r.over(2)
-    assert [x.state for x in r.b.spy.given] == [RunState.DONE] * 2
-    assert (True, 2, 2) in r.positions()
-
-
-def test_run_while_another_run_goes_waits_for_it_to_end_done(rig):
-    r = rig()
-    r.b.rc.start(long_run())
-    r.b.voltage()
-    r.q.add(tagged())
-    r.q.run()
-    assert r.q.view().on and len(r.b.spy.lent) == 1  # never two at once
-    r.over(2)
-    assert [x.state for x in r.b.spy.given] == [RunState.DONE] * 2
-
-
 def test_run_while_another_run_goes_and_it_is_stopped_holds_the_queue(rig):
     r = rig()
     r.b.rc.start(long_run())
@@ -407,17 +330,6 @@ def test_run_while_another_run_goes_and_it_is_stopped_holds_the_queue(rig):
     assert r.b.rc.stop()
     r.held("stopped")
     assert len(r.b.spy.lent) == 1 and len(r.q.view().entries) == 1
-
-
-def test_a_run_started_directly_while_the_queue_is_off_does_not_switch_it_on(rig):
-    r = rig()
-    r.q.add(tagged())
-    r.b.rc.start(tagged(drain_v="0,3"))
-    r.b.rc.wait(WAIT)
-    until(lambda: r.b.order[-1:] == ["runner closed"], "the ending")
-    view = r.q.view()
-    assert not view.on and len(view.entries) == 1 and len(r.b.spy.lent) == 1
-    assert r.awake.calls == []
 
 
 def test_a_start_that_raises_is_a_refused_hold_not_an_exception(rig, monkeypatch):

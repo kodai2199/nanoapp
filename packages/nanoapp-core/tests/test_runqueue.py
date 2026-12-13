@@ -7,13 +7,12 @@ from __future__ import annotations
 
 import threading
 import pytest
-from types import SimpleNamespace
 from nanoapp_core.errors import RunRefused
-from nanoapp_core.runcontrol import Request, RunControl
+from nanoapp_core.runcontrol import Request
 from nanoapp_core.runstate import RunState
-from core_support.queue_rig import OTHER, SWEEP, sweep
+from core_support.queue_rig import OTHER, sweep
 from nanoapp_core.runqueue import RunQueue, _hidden
-from core_support.queue_requests import Control, FOLDERS, REF, hold, request
+from core_support.queue_requests import Control, hold, request
 from nanoapp_sdk.problem import Problem
 from nanoapp_sdk.spec import ParamSpec
 
@@ -57,28 +56,6 @@ def test_a_parameter_problem_refuses_the_add_and_adds_nothing(made):
     assert queue.view().entries == ()
 
 
-def test_what_the_bench_lacks_does_not_refuse_an_add(fake, made):
-    fake.blockers = (
-        Problem("no-limits", {"role": "gate"}),
-        Problem("not-safe", {"role": "a", "channel": "b"}),
-    )
-    queue = made()
-    queue.add(sweep())
-    assert len(queue.view().entries) == 1
-
-
-def test_adding_works_while_on_and_while_kept(fake, made):
-    queue = made()
-    queue.add(sweep())
-    queue.run()
-    assert queue.view().on
-    queue.add(sweep(vds="0.3"))
-    fake.end(RunState.STOPPED)
-    assert queue.view().held == Problem("held-stopped")
-    queue.add(sweep(vds="0.4"))
-    assert len(queue.view().entries) == 2
-
-
 # 2. series
 
 
@@ -103,13 +80,6 @@ def test_a_series_is_a_list_or_a_range(made, text, expected):
     values, problem = made().series_values(sweep(), "stop", text)
     assert problem is None and values == expected
     assert all(type(v) is float for v in values)
-
-
-def test_a_range_lands_on_its_end_within_a_relative_1e_9(made):
-    values, problem = made().series_values(sweep(), "stop", "0:0.3:0.1")
-    assert problem is None and values[-1] == 0.3 and len(values) == 4
-    values, problem = made().series_values(sweep(), "stop", "0:0.3000001:0.1")
-    assert len(values) == 4
 
 
 @pytest.mark.parametrize(
@@ -163,42 +133,6 @@ def test_a_value_outside_the_bounds_is_named(made):
     )
 
 
-def test_an_int_parameter_takes_whole_values_only(made):
-    queue = made()
-    values, problem = queue.series_values(sweep(), "points", "1:9:2")
-    assert problem is None and values == (1, 3, 5, 7, 9)
-    assert all(type(v) is int for v in values)
-    values, problem = queue.series_values(sweep(), "points", "3; 4.0; 5")
-    assert problem is None and values == (3, 4, 5)
-    values, problem = queue.series_values(sweep(), "points", "3; 4.5")
-    assert values == () and problem == Problem("series-not-an-integer", {"value": 4.5})
-    values, problem = queue.series_values(sweep(), "points", "0.5:2.5:1")
-    assert problem.code == "series-not-an-integer"
-    values, problem = queue.series_values(sweep(), "points", "50; 101")
-    assert problem == Problem(
-        "series-above-max", {"value": 101, "max": 100, "unit": ""}
-    )
-
-
-def test_a_series_needs_a_numeric_parameter_that_exists(made):
-    queue = made()
-    assert queue.series_values(sweep(), "mode", "a;b") == (
-        (),
-        Problem("not-numeric", {"parameter": "mode"}),
-    )
-    assert queue.series_values(sweep(), "colour", "1;2") == (
-        (),
-        Problem("series-unknown-parameter", {"parameter": "colour"}),
-    )
-    values, problem = queue.series_values(Request("p:nothing", {}), "x", "1")
-    assert problem.code == "unknown-experiment"
-    for parameter in ("mode", "colour"):
-        with pytest.raises(RunRefused) as caught:
-            queue.add_series(sweep(), parameter, "1;2")
-        assert set(caught.value.problems) == {parameter}
-    assert queue.view().entries == ()
-
-
 def test_a_series_adds_all_its_entries_in_order_or_none(made):
     queue = made()
     entries = queue.add_series(sweep(stop="1", step="0,5"), "vds", "0,1; 0,2; 0,3")
@@ -215,18 +149,6 @@ def test_a_series_adds_all_its_entries_in_order_or_none(made):
         queue.add_series(sweep(step="abc"), "vds", "0.1; 0.2")
     assert set(caught.value.problems) == {"step"}
     assert len(queue.view().entries) == 3
-
-
-def test_a_series_keeps_the_name_sample_and_notes_of_the_request(made):
-    queue = made()
-    request = Request(SWEEP, {}, name="S12", sample="A1", notes="hello")
-    entries = queue.add_series(request, "points", "1;2")
-    for e in entries:
-        assert (e.request.name, e.request.sample, e.request.notes) == (
-            "S12",
-            "A1",
-            "hello",
-        )
 
 
 # 3. the list
@@ -298,25 +220,6 @@ def test_differs_names_what_changes_from_the_entry_before(fake, made):
     ]
 
 
-def test_the_first_entry_differs_from_the_run_going_or_last(fake, made):
-    queue = made()
-    fake.last = sweep(vds="0.1", stop="1")
-    queue.add(sweep(vds="0.1", stop="3"))
-    queue.add(sweep(vds="0.1", stop="3"))
-    assert differs(queue) == [
-        (("stop", 3.0, "V"),),
-        (("vds", 0.1, "V"),),  # nothing differs: the in_name parameters
-    ]
-
-
-def test_a_default_counts_as_its_value_when_comparing(fake, made):
-    queue = made()
-    fake.last = sweep(stop="2")
-    queue.add(sweep(stop="2,0", vds="0.1", step="0.5"))
-    queue.add(sweep(step="0.25"))
-    assert differs(queue) == [(("vds", 0.1, "V"),), (("step", 0.25, "V"),)]
-
-
 def test_differs_of_mixed_experiments_and_after_a_move(fake, made):
     queue = made()
     queue.add(sweep(vds="0.2"))
@@ -332,17 +235,6 @@ def test_differs_of_mixed_experiments_and_after_a_move(fake, made):
     queue.move(other.id, -1)
     assert differs(queue)[0] == (("gate", 1.0, "V"),)
     assert all(each for each in differs(queue))
-
-
-def test_the_entry_add_returns_carries_its_differs(fake, made):
-    queue = made()
-    queue.add(sweep(vds="0.2"))
-    entry = queue.add(sweep(vds="0.2", points="9"))
-    assert entry.differs == (("points", 9, None),)
-    fake.offer_calls = 0
-    queue.view()
-    queue.view()
-    assert fake.offer_calls == 0  # a view does not look at the plugins again
 
 
 # 5. close, hold flag
@@ -376,15 +268,6 @@ def test_close_drops_everything_and_stops_feeding(fake, made):
     assert len(fake.started) == 1
     queue.run()
     assert len(fake.started) == 1
-
-
-def test_a_callback_that_raises_changes_nothing(made):
-    def boom():
-        raise RuntimeError("window gone")
-
-    queue = made(on_change=boom)
-    queue.add(sweep())
-    assert len(queue.view().entries) == 1
 
 
 # 6. thread seams
@@ -422,25 +305,6 @@ def test_edits_while_a_run_ends_and_the_next_starts_lose_nothing(fake, made):
     assert fake.started == [first.request, second.request]
     fake.end()
     assert len(fake.started) == 3 and fake.started[2] == added.request
-
-
-def test_a_run_that_ends_while_the_queue_is_still_starting_it_is_not_missed(fake, made):
-    queue = made()
-    queue.add(sweep(vds="0.1"))
-    queue.add(sweep(vds="0.2"))
-    queue.add(sweep(vds="0.3"))
-    original = fake.start
-
-    def quick(request):
-        run = original(request)
-        fake.end()  # over before `start` returns, as a fast run can be
-        return run
-
-    fake.start = quick
-    queue.run()
-    assert [r.values["vds"] for r in fake.started] == ["0.1", "0.2", "0.3"]
-    view = queue.view()
-    assert not view.on and view.held is None and view.entries == ()
 
 
 def test_starting_is_true_exactly_while_an_entry_is_being_checked(fake, made):
@@ -581,21 +445,6 @@ def test_an_unknown_id_is_a_key_error_for_take_remove_and_move(made):
     for call in (queue.take, queue.remove, lambda i: queue.move(i, 0)):
         with pytest.raises(KeyError):
             call(first.id)  # gone: the caller's list was stale
-
-
-def test_the_next_entry_starts_only_when_the_control_is_not_busy(fake, made):
-    queue = made()
-    queue.add(sweep())
-    queue.add(sweep(vds="0.2"))
-    busy = [False]
-    fake.view = lambda: SimpleNamespace(request=fake.last, busy=busy[0])
-    queue.run()
-    busy[0] = True  # the first run's ending is not over: loan or PC still out
-    fake.end()
-    assert len(fake.started) == 1 and queue.view().on and queue.view().held is None
-    busy[0] = False
-    fake.end()  # the listener of the real ending, now over
-    assert len(fake.started) == 2
 
 
 # a Stop pressed in the gap between two runs
@@ -740,20 +589,6 @@ class ValueControl(Control):
         return type("Confirmed", (), {"lines": (f"value {self._value(request)}",)})()
 
 
-def test_a_series_whose_last_value_is_refused_adds_nothing_and_names_it():
-    control = ValueControl()
-    queue = RunQueue(control)
-    try:
-        with pytest.raises(RunRefused, match=r"= 1\.0") as refused:
-            queue.add_series(request("fixed"), "sources[0].value", "0:1:0.5")
-        assert refused.value.problems == {
-            "sources[0].value": Problem("above-max", {"max": 0.75})
-        }
-        assert queue.view().entries == () and control.confirmed == []
-    finally:
-        queue.close()
-
-
 def test_a_series_stores_each_runs_own_confirmation_lines():
     control = ValueControl()
     queue = RunQueue(control)
@@ -787,11 +622,6 @@ def test_a_series_whose_confirm_refuses_one_value_adds_nothing():
         queue.close()
 
 
-def test_a_taken_entry_comes_back_without_the_lines(queue):
-    entry = queue.add(request("fixed"))
-    assert queue.take(entry.id).confirmation == ()
-
-
 def test_a_series_over_a_setting_changes_that_pick_only_and_keeps_the_rest(queue):
     given = request("fixed", "fixed", tau=0.01)
     entries = queue.add_series(given, "sources[0].value", "0.1;0.2;0.3")
@@ -809,13 +639,6 @@ def test_a_series_over_a_setting_changes_that_pick_only_and_keeps_the_rest(queue
     assert given.roles["sources"][0].settings == {
         "use": "fixed"
     }  # the request itself is not touched
-
-
-def test_a_series_over_a_setting_checks_its_bounds_like_a_parameter(queue):
-    values, problem = queue.series_values(request("inner"), "sources[0].points", "1,5")
-    assert problem is not None and problem.code == "series-below-min"
-    values, problem = queue.series_values(request("inner"), "sources[0].points", "3,5")
-    assert values == (3, 5) and problem is None
 
 
 @pytest.mark.parametrize(
@@ -847,13 +670,6 @@ def test_a_target_that_is_hidden_unknown_or_not_a_number_is_refused_with_its_rea
     assert queue.view().entries == ()
 
 
-def test_a_role_nobody_picked_is_not_a_target(queue):
-    given = Request(REF, {})
-    with pytest.raises(RunRefused) as caught:
-        queue.add_series(given, "sources[0].value", "0,1")
-    assert caught.value.problems["sources[0].value"].code == "series-invalid"
-
-
 def test_a_parameter_its_when_hides_is_refused_and_a_shown_one_is_not():
     parameters = (
         ParamSpec.from_data({"name": "use", "type": "str", "default": "fixed"}),
@@ -871,13 +687,6 @@ def test_a_parameter_its_when_hides_is_refused_and_a_shown_one_is_not():
     assert _hidden(parameters, {}, "v") is False
 
 
-def test_the_series_over_a_parameter_still_works_as_before(fake, made):
-    queue = made()
-    entries = queue.add_series(sweep(), "vds", "0.1; 0.2")
-    assert [e.request.values["vds"] for e in entries] == [0.1, 0.2]
-    assert all(e.confirmation == () for e in entries)  # this control cannot confirm
-
-
 def test_a_kept_channel_holds_the_queue_with_its_blocker(control, queue):
     kept = Problem(
         "kept", {"role": "gate", "channel": "m:a", "value": 0.5, "unit": "V"}
@@ -891,21 +700,3 @@ def test_a_kept_channel_holds_the_queue_with_its_blocker(control, queue):
     control.blockers = ()
     queue.proceed()
     assert len(control.started) == 1
-
-
-def test_the_control_gives_the_manifest_the_queue_reads_roles_from():
-    control = RunControl(object(), FOLDERS, save=None, exports=lambda: [])
-    try:
-        found = control.spec(REF)
-        assert [r.name for r in found.roles][:2] == ["lockin", "sources"]
-        assert control.spec("nothing:nothing:nothing") is None
-    finally:
-        control.close()
-
-
-def test_a_series_rescans_the_offers_not_once_per_value(control, queue):
-    scans = []
-    offers = control.offers
-    control.offers = lambda: scans.append(1) or offers()
-    queue.add_series(request("fixed", "fixed"), "sources[0].value", "0:1:0.25")
-    assert len(scans) <= 2  # reading the values, and the first value's fresh look

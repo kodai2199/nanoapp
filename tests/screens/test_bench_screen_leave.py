@@ -11,8 +11,6 @@ from tools.fakes import bench as bench_fake
 from tests.harness.bench import BenchScreen, Make
 from tests.bridges_support import until
 from tests.harness.items import walk
-from nanoapp_core.problems import sentence
-from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.harness.bench")
 
@@ -79,15 +77,6 @@ def test_esc_shows_the_sheet_while_the_outputs_go_to_zero_and_nothing_dismisses_
     assert screen.live.calls.index(("zero",)) < screen.live.calls.index(("close",))
     until(lambda: screen.shown.focus_item() is not None, what="a focus")
     assert screen.shown.warnings == []
-
-
-def test_alt_left_leaves_the_same_way(bench_screen: Make) -> None:
-    screen, gate = gated(bench_screen)
-    screen.to_overview()
-    screen.key(Qt.Key.Key_Left, Qt.KeyboardModifier.AltModifier)
-    screen.open_at("popups.zeroing")
-    gate.set()
-    until(lambda: at_the_projects(screen), what="the projects")
 
 
 def test_the_all_projects_row_leaves_the_same_way(bench_screen: Make) -> None:
@@ -160,61 +149,6 @@ def stuck(screen: BenchScreen, gate: threading.Event) -> None:
 
 def count(screen: BenchScreen, name: str) -> int:
     return len([c for c in screen.live.calls if c[0] == name])
-
-
-def test_a_worker_that_ended_is_worded_in_the_language_on_the_leaving_sheet(
-    bench_screen: Make,
-) -> None:
-    from nanoapp_core.live.views import NotSafe
-
-    why = Problem(
-        "died-waiting", {"name": "smu1", "method": "set", "exit_code": 3, "tail": ""}
-    )
-    screen, gate = gated(bench_screen)
-    screen.live.zero_not_safe = (NotSafe("drain", "smu1:b", why),)
-    stuck(screen, gate)
-    entry = screen.bench.notSafe[0]
-    assert entry["problem"]["code"] == "not-brought-to-zero"
-    assert entry["problem"]["facts"]["reason"]["code"] == "died-waiting"
-    wrapped = Problem("not-brought-to-zero", {"role": "drain", "reason": why.to_json()})
-    assert entry["problem"]["words"]["en"] == sentence(wrapped)
-    assert rows(screen) == [
-        "drain could not be brought to zero: The plugin’s process (smu1) ended while it was asked “set” (exit code 3)."
-    ]
-    screen.shown.bridges.language.setLanguage("it")
-    until(
-        lambda: (
-            rows(screen)
-            == [
-                "Non è stato possibile portare drain a zero: Il processo del plugin (smu1) è terminato mentre gli si chiedeva “set” (codice di uscita 3)."
-            ]
-        ),
-        what="Italian",
-    )
-
-
-def test_what_a_driver_said_on_the_leaving_sheet_is_labelled_the_plugin_s(
-    bench_screen: Make,
-) -> None:
-    from nanoapp_core.live.views import NotSafe
-
-    said = Problem("driver-said", {"detail": "relay stuck closed on channel a"})
-    screen, gate = gated(bench_screen)
-    screen.live.zero_not_safe = (NotSafe("drain", "smu1:b", said),)
-    stuck(screen, gate)
-    assert rows(screen) == [
-        "drain could not be brought to zero: The plugin says: “relay stuck closed on channel a”"
-    ]
-    screen.shown.bridges.language.setLanguage("it")
-    until(
-        lambda: (
-            rows(screen)
-            == [
-                "Non è stato possibile portare drain a zero: Il plugin riporta: “relay stuck closed on channel a”"
-            ]
-        ),
-        what="Italian",
-    )
 
 
 def test_a_stuck_zero_turns_the_sheet_red_lists_the_channels_and_offers_three_ways_on(

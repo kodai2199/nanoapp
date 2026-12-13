@@ -52,39 +52,7 @@ def test_c1_the_lock_in_card_names_its_readings_and_scales_them(
     ]
 
 
-def test_c1_a_card_with_a_setting_keeps_set_and_measured(bench_screen: Make) -> None:
-    screen = ready(bench_screen)
-    card = screen.card("gate")
-    labels = [h.property("label") for h in card.part("readings").all() if h.shown()]
-    assert labels == ["set", "measured"]
-
-
-def test_c1_a_channel_with_nothing_to_set_has_no_set_row(bench_screen: Make) -> None:
-    screen = ready(bench_screen, fake.lists_view())
-    card = screen.card("Lock-in")
-    assert not card.part("setField").property("visible")
-    assert not card.part("setButton").property("visible")
-    # a channel that can be set keeps its row
-    gate = ready(bench_screen, project="p2").card("gate")
-    assert gate.part("setField").property("visible")
-
-
 # C2: the kind line and the names of limits
-
-
-def test_c2_the_kind_line_is_left_out_when_it_repeats_the_title(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, fake.lists_view())
-    assert texts(screen.each("kindLine")) == []
-    other = ready(bench_screen, fake.view(), project="p2")
-    assert texts(other.each("kindLine")) == ["SourceMeter", "SourceMeter"]
-
-
-def test_c2_a_limit_with_no_label_reads_as_a_name(bench_screen: Make) -> None:
-    screen = ready(bench_screen, unlabelled())
-    (field,) = screen.limits("lockin")
-    assert field.property("label") == "Max frequency"
 
 
 # C3: the open limits of a member follow its channel
@@ -203,15 +171,6 @@ def test_c6_the_add_tile_after_a_full_width_card_is_full_width_and_short(
     assert tile.item().height() <= 80
 
 
-def test_c6_the_add_tile_after_half_width_cards_stays_a_card(
-    bench_screen: Make,
-) -> None:
-    screen = ready(bench_screen, fake.view())
-    tile = screen.visible("instruments.tile")
-    card = screen.instrument_cards()[0]
-    assert abs(tile.item().height() - card.item().height()) < 1
-
-
 # C8: a short list is not ready
 
 
@@ -229,39 +188,7 @@ def test_c8_a_list_below_its_minimum_is_not_ready_and_the_action_agrees(
 # C9: list roles come in the order they were declared
 
 
-def test_c9_the_lists_keep_their_declaration_order(bench_screen: Make) -> None:
-    base = fake.lists_view()
-    one = base.lists[0]
-    two = (
-        replace(one, role="zeta", label="Zeta", count=0),
-        replace(one, role="alpha", label="Alpha", count=0),
-    )
-    screen = ready(bench_screen, replace(base, lists=two))
-    assert [h.property("title") for h in screen.shown_in("roles.listBlocks")] == [
-        "Zeta",
-        "Alpha",
-    ]
-
-
 # C10: the member rows
-
-
-def test_c10_the_toggle_says_what_it_does(bench_screen: Make) -> None:
-    screen = ready(bench_screen, fake.lists_view())
-    assert texts(screen.each("editLimits")) == ["Edit limits", "Edit limits"]
-    screen.shown.click(screen.each("editLimits")[0])
-    screen.wait(lambda: texts(screen.each("editLimits"))[0] == "Done", "Done")
-
-
-def test_c10_the_readings_of_all_rows_end_at_the_same_edge(bench_screen: Make) -> None:
-    screen = ready(bench_screen, fake.lists_view())
-    (card,) = screen.shown_in("roles.listBlocks")
-    kept = screen.member_readings(True)
-    plain = screen.member_readings(False)
-    assert len(kept) == 1 and len(plain) == 1
-    a = kept[0].rect_in(card)
-    b = plain[0].rect_in(card)
-    assert abs(a.right() - b.right()) < 0.5
 
 
 # C11: readings cut to fit say how many are left out

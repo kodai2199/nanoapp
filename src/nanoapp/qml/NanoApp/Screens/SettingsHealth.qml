@@ -216,6 +216,13 @@ ColumnLayout {
         }
     }
 
+    Rectangle {
+        color: Theme.divider
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.borderWidth
+        Layout.topMargin: Theme.space2
+    }
+
     AppLabel {
         text: qsTr("Updates")
         role: "name"
@@ -226,7 +233,6 @@ ColumnLayout {
     AppSettingRow {
         title: qsTr("New versions")
         note: qsTr("NanoApp asks GitHub once a day, and says nothing when it cannot. Nothing is installed without your click.")
-        Layout.topMargin: Theme.space3
         Layout.bottomMargin: Theme.space3
 
         AppSwitch {

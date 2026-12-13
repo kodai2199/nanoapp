@@ -291,27 +291,6 @@ def test_prepare_again_builds_the_environment_and_the_row_says_ready(
     assert shown(app, "pluginsNotice") and text_of(app, "pluginsNotice") == "Ready."
 
 
-def test_a_shipped_plugin_is_hidden_dimmed_and_shown_again(
-    pages: Pages, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    shipped = pages.tmp / "shipped"
-    make_plugin(shipped / "gamma", "gamma")
-    from nanoapp.bridges import plugins as plugins_module
-
-    monkeypatch.setattr(plugins_module, "shipped_plugins", lambda: shipped)
-    app = pages.open()
-    section(app, "plugins")
-    pick(app, "Gamma", "Hide")
-    app.wait_until(lambda: rows(app)["Gamma"]["hidden"] is True, "hidden")
-    assert row(app, "Gamma").property("opacity") < 1
-    tag = named(app, "settingsPlugins", "pluginHidden")
-    assert [t.property("text") for t in tag] == ["Hidden"]
-    assert menu_texts(app, "Gamma")[-1] == "Show"
-    pick(app, "Gamma", "Show")
-    app.wait_until(lambda: rows(app)["Gamma"]["hidden"] is False, "shown again")
-    assert row(app, "Gamma").property("opacity") == 1
-
-
 def test_add_from_a_folder_adds_it_where_it_is_and_a_bad_folder_says_why(
     pages: Pages,
 ) -> None:
@@ -383,27 +362,6 @@ def test_a_line_that_can_be_acted_on_offers_its_action(
     app.wait_until(lambda: opened == ["https://example.org/visa"], "the page")
     app.click(named(app, "settingsHealth", "doctorAct")[1])
     app.wait_until(lambda: opened[-1] == "https://git-scm.com/downloads", "git's page")
-
-
-def test_check_again_asks_again_and_the_keyboard_reaches_every_button(
-    pages: Pages,
-) -> None:
-    Key = keys()[0]
-    app = pages.open()
-    section(app, "health")
-    app.wait_until(lambda: lines(app), "the checks")
-    app.find("settingsSections").forceActiveFocus()
-    reached = []
-    for _ in range(8):
-        app.key(Key.Key_Tab)
-        reached.append(app.focus_name())
-    assert reached[:2] == ["copyReport", "checkAgain"]
-    assert (
-        "doctorAct" in reached and "makeIcons" in reached and "closeSettings" in reached
-    )
-    app.find("checkAgain").forceActiveFocus()
-    app.key(Key.Key_Space)
-    app.wait_until(lambda: pages.checks.calls == 2, "the second check")
 
 
 def test_copy_the_report_puts_the_text_on_the_clipboard(

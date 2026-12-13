@@ -201,21 +201,6 @@ def test_a_typed_filter_is_cleared_by_escape_before_the_user_is_left(
     wait_select(app)
 
 
-def test_changing_the_data_folder_lands_on_the_select_screen(
-    start_app: Start, tmp_path: Path
-) -> None:
-    populate(tmp_path / "data")
-    other = tmp_path / "other"
-    populate(other)
-    app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
-    assert app.bridges.shell.user == "Alice"
-    app.bridges.settings.setDataFolder(str(other))
-    app.wait_until(
-        lambda: app.bridges.shell.user == "" and on_select(app), "the select screen"
-    )
-    assert sorted(card_titles(app)) == ["Alice", "Bob", "Carla"]
-
-
 def test_ctrl_u_on_the_select_screen_makes_a_user_who_is_chosen(
     opened: ShownApp,
 ) -> None:

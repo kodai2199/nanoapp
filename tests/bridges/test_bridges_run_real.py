@@ -1,7 +1,6 @@
 """The Experiments and Run bridges on the real core: the simulated source meter, off-screen (M6 step 8a)."""
 
 from dataclasses import replace
-import json
 from pathlib import Path
 from typing import Any
 
@@ -82,9 +81,7 @@ def test_a_start_the_bench_cannot_take_is_refused_with_its_blocker(
     seen = collect_refusals(run_set.run.refusedProblem)
     run_set.run.start()
     until(lambda: seen, what="the refusal")
-    assert seen[0][:2] == ("start", "missing-role") and isinstance(
-        json.loads(seen[0][2]), list
-    )
+    assert seen[0][:2] == ("start", "missing-role") and isinstance(seen[0][2], dict)
     assert not run_set.run.busy and not run_set.run.locked
     run_set.base.shell.leaveProject()  # the form's worker goes with the control
     until(lambda: not run_set.base.bench.active, what="left")
@@ -177,9 +174,7 @@ def test_pause_resume_and_stop_on_a_long_run(
     )
     run_set.run.start()  # a second start while one goes: the core says run-active
     until(lambda: refused, what="the refusal")
-    assert refused[0][:2] == ("start", "run-active") and isinstance(
-        json.loads(refused[0][2]), list
-    )
+    assert refused[0][:2] == ("start", "run-active") and isinstance(refused[0][2], dict)
     run_set.run.stop()
     until(lambda: ended, timeout=60, what="the ending")
     assert (

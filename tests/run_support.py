@@ -164,6 +164,14 @@ def collect_refusals(signal: Any) -> list[tuple[str, str, dict[str, Any]]]:
     return seen
 
 
+def collect_codes(signal: Any) -> list[tuple[str, str]]:
+    """What a refusal signal (`refusedProblem(action, problem)`) emits from now on: the action and
+    the problem's code, for a test that is about which refusal and not about its facts."""
+    seen: list[tuple[str, str]] = []
+    signal.connect(lambda action, problem: seen.append((action, problem["code"])))
+    return seen
+
+
 def bench_role(
     name: str,
     channel: str,

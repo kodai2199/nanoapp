@@ -161,12 +161,18 @@ def convert(
     return value, None
 
 
+def file_limit_kb(spec: ParamSpec) -> int:
+    """The most a file parameter's file may weigh, in KB: its `max_kb`, else the default, never
+    above the ceiling."""
+    return min(spec.max_kb or DEFAULT_MAX_KB, MAX_KB)
+
+
 def _file(spec: ParamSpec, value: object) -> tuple[object, Problem | None]:
     """A `File`, or a dict `{"name", "data", "sha256"?}` (data bytes or base64 text;
     a `path` may come with it and is ignored), as a `File`."""
     if value is None:
         return None, Problem("missing-file")
-    limit = min(spec.max_kb or DEFAULT_MAX_KB, MAX_KB)
+    limit = file_limit_kb(spec)
     sha = None
     if isinstance(value, Mapping):
         data = value.get("data")

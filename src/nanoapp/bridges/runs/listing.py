@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoapp_core import tidy
+from nanoapp_core.plugins import ParamSpec
 from nanoapp_core.datafolder import (
     DataFolder,
     RunSummary,
@@ -140,7 +141,7 @@ def _read_list(
     list[dict[str, Any]],
     list[tuple[str, ...]],
     dict[str, str],
-    list[tuple[Any, list[Mapping[str, Any]]]],
+    list[tuple[Any, list[ParamSpec]]],
 ]:
     """The runs directly in `folder`, newest first (with `user`: every run of every project
     of that user): summaries, rows and filter words, and the analyses the `plugins` offer

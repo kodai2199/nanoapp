@@ -1444,10 +1444,6 @@ it = "le impostazioni devono essere un oggetto, non un valore di tipo {got}"
 en = "this instrument takes no settings; got {names:commas}"
 it = "questo strumento non ha impostazioni; ricevute: {names:commas}"
 
-[bad-setting]
-en = "not a valid value"
-it = "non è un valore valido"
-
 [unknown-setting]
 en = "not a setting of this instrument"
 it = "non è un’impostazione di questo strumento"

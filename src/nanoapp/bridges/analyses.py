@@ -21,7 +21,7 @@ from nanoapp_core.bench import Bench as CoreBench
 from nanoapp_core.datafolder import is_run
 from nanoapp_core.errors import Refused, StoppedBeforeStart
 from nanoapp_core.experiments import check_parameter_specs
-from nanoapp_core.plugins import Plugin
+from nanoapp_core.plugins import ParamSpec, Plugin
 from nanoapp_core.problems import Problem
 from nanoapp_core.record import RecordFormatError, read_record
 from nanoapp_core.runner import Runner
@@ -61,9 +61,7 @@ def _runner(folders: Sequence[Path]) -> Runner:
     return Runner(folders, CoreBench({}, {}))
 
 
-def _single(
-    specs: Sequence[Mapping[str, Any]], field: str, text: object
-) -> object | None:
+def _single(specs: Sequence[ParamSpec], field: str, text: object) -> object | None:
     """What `text` is as the value of `field` (None: left empty, or not valid)."""
     return _checked(specs, {field: text})[0].get(field)
 
@@ -160,34 +158,30 @@ def _unfit_map(item: analyses.Unfit, language: str) -> dict[str, Any]:
     }
 
 
-def _sample_fields(specs: Sequence[Mapping[str, Any]]) -> list[str]:
-    return [str(s["name"]) for s in specs if s.get("remember") == "sample"]
+def _sample_fields(specs: Sequence[ParamSpec]) -> list[str]:
+    return [s.name for s in specs if s.remember == "sample"]
 
 
 def _checked(
-    specs: Sequence[Mapping[str, Any]], values: Mapping[str, Any]
-) -> tuple[dict[str, object], dict[str, tuple]]:
+    specs: Sequence[ParamSpec], values: Mapping[str, Any]
+) -> tuple[dict[str, object], dict[str, Problem]]:
     """`(converted, problems)` of the form's `values` (text, switches as bool) by the core's rule.
 
     A field left empty that is optional is left out; one that is needed stays in (as empty text),
     so the core says it is empty. A field a `when` hides is neither converted nor checked.
     """
     given: dict[str, Any] = {}
-    shaped: list[dict[str, Any]] = []
     for spec in specs:
-        name = str(spec["name"])
-        shaped.append({**spec, "default": spec.get("default")})
-        if name not in values:
+        if spec.name not in values:
             continue
-        value = values[name]
-        if spec.get("optional") and (value is None or str(value).strip() == ""):
+        value = values[spec.name]
+        if spec.optional and (value is None or str(value).strip() == ""):
             continue
-        given[name] = "" if value is None else value
+        given[spec.name] = "" if value is None else value
     for spec in specs:
-        name = str(spec["name"])
-        if name not in given and "default" not in spec and not spec.get("optional"):
-            given[name] = ""
-    return check_parameter_specs(shaped, given)
+        if spec.name not in given and spec.default is None and not spec.optional:
+            given[spec.name] = ""
+    return check_parameter_specs(specs, given)
 
 
 class Analyses(Bridge):
@@ -301,7 +295,7 @@ class Analyses(Bridge):
         language = self._context.language
         specs = list(offer.decl.parameters)
         fields = _sample_fields(specs)
-        values = {str(s["name"]): _typed(s, s.get("default")) for s in specs}
+        values = {s.name: _typed(s, s.default) for s in specs}
         names = [n for n in self._samples_of() if n]
         owner = self._user_folder()
         kept = {n: samples.remembered(owner, n) for n in names} if owner else {}
@@ -319,8 +313,7 @@ class Analyses(Bridge):
             "count": len(runIds),
             "columns": [_column_map(c) for c in offer.columns],
             "parameters": [
-                {**_parameter(s, language), "sample": str(s["name"]) in fields}
-                for s in specs
+                {**_parameter(s, language), "sample": s.name in fields} for s in specs
             ],
             "groups": _groups(specs, (), language),
             "values": values,

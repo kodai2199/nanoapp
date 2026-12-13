@@ -114,11 +114,10 @@ def _offer_map(
         # the declared labels, for a run of this experiment opened in Runs
         "parameters": [
             {
-                "name": str(p["name"]),
-                "label": in_language(p.get("label"), language) or str(p["name"]),
+                "name": p.name,
+                "label": in_language(p.label, language) or p.name,
             }
             for p in offer.parameters
-            if "name" in p
         ],
         "canStart": not blockers and not offer.problem and not building,
         "blocker": blockers[0] if blockers else {},
@@ -137,17 +136,19 @@ def _last_map(
     `values` say them (`name`, `value`, `unit`) and the sample; {} for none. Files are left out."""
     if offer is None or last is None:
         return {}
-    specs = {str(p["name"]): p for p in offer.parameters if "name" in p}
+    specs = {p.name: p for p in offer.parameters}
     shown = []
     for name, value in last["parameters"].items():
-        spec = specs.get(name, {})
-        if spec.get("type") == "file" or value is None:
+        spec = specs.get(name)
+        if (spec is not None and spec.type == "file") or value is None:
             continue
         shown.append(
             {
                 "name": name,
-                **_value_and_unit(value, spec.get("unit")),
-                **_labelled(_choice_label(spec.get("choice_labels"), value, language)),
+                **_value_and_unit(value, spec.unit if spec else None),
+                **_labelled(
+                    _choice_label(spec.choice_labels if spec else None, value, language)
+                ),
             }
         )
     return {"values": shown, "sample": str(last["sample"])}

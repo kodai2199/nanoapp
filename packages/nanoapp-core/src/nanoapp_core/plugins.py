@@ -24,12 +24,16 @@ from nanoapp_sdk.spec import (
     AnalysisSpec,
     DriverSpec,
     ExperimentSpec,
+    ParamSpec,
     RoleSpec,
 )
 from nanoapp_sdk.manifest import Manifest
+from nanoapp_sdk.values import file_limit_kb
 
 __all__ = [
     "ExperimentSpec",  # the types the app reads an entry by: it imports the core only
+    "ParamSpec",
+    "file_limit_kb",
     "RoleSpec",
     "PluginEntry",
     "Plugin",

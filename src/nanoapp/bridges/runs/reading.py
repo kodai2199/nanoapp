@@ -36,6 +36,7 @@ from nanoapp.bridges.runs.wording import (
     _value_text,
 )
 from nanoapp_core.numbers import DASH
+from nanoapp_core.plugins import ParamSpec
 
 
 def _read_record(path: Path) -> dict[str, Any] | None:
@@ -289,14 +290,14 @@ def _read_to_use(
 
 
 def _choice_labels_of(
-    parameters: Sequence[Mapping[str, Any]],
+    parameters: Sequence[ParamSpec],
 ) -> dict[str, Mapping[str, object]]:
     """The declared labels of the values of the choice parameters of a run's entry (`name` ->
     `choice_labels`, one text per language): what words a recorded choice on the card."""
     return {
-        str(item["name"]): item["choice_labels"]
+        item.name: item.choice_labels
         for item in parameters
-        if item.get("name") and isinstance(item.get("choice_labels"), Mapping)
+        if isinstance(item.choice_labels, Mapping)
     }
 
 

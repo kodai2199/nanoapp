@@ -120,7 +120,7 @@ def test_a_kind_the_driver_does_not_have_is_refused(start):
 
 def test_a_channel_the_driver_does_not_have_is_refused(start):
     drv = driver_block([LEVEL], [("a", ["DCSource"]), ("b", ["DCSource"])])
-    with pytest.raises(Refused, match=r"“z”.*a and b"):
+    with pytest.raises(Refused, match=r"“z”.*a, b"):
         start(drv, experiment_block(["set_level"]), role="m:z")
 
 

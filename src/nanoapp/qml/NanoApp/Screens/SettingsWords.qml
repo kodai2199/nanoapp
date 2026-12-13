@@ -85,8 +85,8 @@ QtObject {
 
     // Why a plugin is not ready: its problem, or why its environment failed.
     function stateDetail(item) {
-        if (Messages.has(item.problem))
-            return Messages.said(item.problem)
+        if (Messages.has(item.why))
+            return Messages.said(item.why)
         return item.env === "failed" ? Messages.said(item.envProblem) : ""
     }
 

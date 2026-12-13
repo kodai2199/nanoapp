@@ -68,6 +68,17 @@ def clear_incoming(settings: Path) -> None:
         log.exception("The leftovers of an unfinished add were not removed")
 
 
+def _why(problem: Problem | None) -> dict[str, Any]:
+    """What the row says under its state. The state already says a manifest cannot be read, so
+    its why is only the reader's words; any other problem says all of itself."""
+    if problem is None:
+        return {}
+    detail = problem.facts.get("detail")
+    if problem.code == "manifest" and detail:
+        return said(Problem("manifest-reader", {"detail": detail}))
+    return said(problem)
+
+
 def _label(name: str) -> str:
     """A plugin's name as words: separators become spaces, the first letter a capital."""
     words = re.sub(r"[-_]+", " ", name).strip()
@@ -91,7 +102,7 @@ class Plugins(Bridge):
 
     `items`: a map per plugin, sorted by `label`: name, label, version, `sourceKind`
     ("shipped", "checkout", "folder", "git" or "user": <settings>/plugins by hand), path, url and
-    ref (Git), hidden, systems, `problem` (why it cannot be used, said: `{code, facts, words, short}`;
+    ref (Git), hidden, systems, `why` (what the row says under its state: `problem`, or only the manifest reader's words), `problem` (why it cannot be used, said: `{code, facts, words, short}`;
     `{}` for none), `notes` (what the core found out and is not wrong: a list of said problems),
     `env` ("ready", "to-prepare", "failed" or "preparing"), `envProblem` (why the environment
     failed, said; `{}` for none) and `updateTo` (a newer tag of a Git plugin, "" for none; only
@@ -185,6 +196,7 @@ class Plugins(Bridge):
             "hidden": bool(record is not None and record.hidden),
             "systems": list(plugin.systems),
             "problem": said(plugin.problem) if plugin.problem is not None else {},
+            "why": _why(plugin.problem),
             "notes": [said(note) for note in plugin.notes],
             "env": env,
             "envProblem": failure,

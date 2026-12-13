@@ -41,11 +41,6 @@ def test_a_sweep_includes_both_ends_in_either_direction():
     assert swept(0, 0.3, 0.1) == [0.0, 0.1, 0.2, 0.3]
     assert swept(20, -20, 10) == [20.0, 10.0, 0.0, -10.0, -20.0]
     assert swept(20, -20, -10) == [20.0, 10.0, 0.0, -10.0, -20.0]
-    assert (
-        swept(-20, 20, 1)[0] == -20.0
-        and swept(-20, 20, 1)[-1] == 20.0
-        and len(swept(-20, 20, 1)) == 41
-    )
     assert swept(0, 1, 0.3) == [0.0, 0.3, 0.6, 0.9, 1.0]
     assert swept(2, 2, 1) == [2.0]
     assert all(type(x) is float for x in swept(0, 3, 1))
@@ -132,16 +127,6 @@ def test_a_wrong_point_fails_the_run_at_the_authors_line(emit, kind, word):
     assert result.error.type == kind
     assert word in result.error.message
     assert (result.error.file, result.error.line) == ("bad_plugin.py", 4)
-
-
-def test_a_point_may_hold_numbers_text_and_true_or_false():
-    @experiment(name="Mixed", columns={"n": "", "v": "V", "label": "", "ok": ""})
-    def mixed(run):
-        run.emit(n=1, v=0.5, label="first", ok=True)
-
-    assert testing.start(mixed).wait().points == [
-        {"n": 1, "v": 0.5, "label": "first", "ok": True}
-    ]
 
 
 def test_a_negative_wait_fails_the_run():

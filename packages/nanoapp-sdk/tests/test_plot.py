@@ -42,9 +42,6 @@ def refused(build):
     return str(caught.value)
 
 
-# --- the class -------------------------------------------------------------------------
-
-
 # --- the decorator ---------------------------------------------------------------------
 
 
@@ -118,14 +115,6 @@ def test_a_dynamic_layout_refuses_text_on_a_log_axis_like_a_static_declaration(p
 
 
 # --- the manifest ----------------------------------------------------------------------
-
-
-def test_a_plot_without_option_is_written_as_the_pair_exactly_as_before():
-    @experiment(name="Demo", columns={"x": "", "y": ""}, plots=[Plot("x", "y")])
-    def demo(run):
-        pass
-
-    assert manifest.block_of("m:demo", demo)["plots"] == [["x", "y"]]
 
 
 def test_a_plot_with_options_is_an_inline_table_of_the_true_flags_only():

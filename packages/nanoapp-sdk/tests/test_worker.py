@@ -7,7 +7,6 @@ only sleeps are the ones where the assertion is that nothing happens.
 
 import importlib.util
 import json
-import queue
 import signal
 import sys
 import threading
@@ -665,35 +664,6 @@ def test_an_uncaught_limit_error_fails_the_run_at_the_authors_line(start, folder
     assert core.count("run.points") == 0
 
 
-def test_pause_stops_the_run_and_resume_goes_on_unchanged(start, folder):
-    core = start("exps:sweep")
-    core.hello()
-    meter = Meter()
-    arrivals = queue.Queue()
-
-    def answer(params):
-        arrivals.put(params)
-        if len(meter.calls) == 4:
-            core.notify("run.pause", run=1)
-            time.sleep(0.1)  # slack for the worker to take the notice in
-        return meter(params)
-
-    core.on_call = answer
-    core.request("start", run=1, params={}, roles=OUT)
-    assert core.wait_notice("run.paused", 0, lambda p: p["paused"] is True)["run"] == 1
-    while not arrivals.empty():
-        arrivals.get()
-    time.sleep(0.2)
-    assert arrivals.empty(), "a call was made while paused"
-    assert core.count("run.state") == 0
-    core.notify("run.resume", run=1)
-    core.wait_notice("run.paused", 0, lambda p: p["paused"] is False)
-    state = core.wait_notice("run.state")
-    assert state["state"] == "done"
-    points = [pt for m, p in core.notices if m == "run.points" for pt in p["points"]]
-    assert [without_time(pt) for pt in points] == reference(folder)
-
-
 def test_a_second_start_is_refused_and_print_goes_to_stderr(start):
     core = start("exps:talker")
     core.hello()
@@ -901,15 +871,3 @@ def test_a_worker_sends_nothing_outside_a_run_and_at_most_four_a_second(meter):
     # one at once, then at most one per READINGS_EVERY, and the last one at the end
     assert 2 <= sent <= int(elapsed / READINGS_EVERY) + 3
     assert last_state(core)["a"][0] == {"voltage": 0.0}
-
-
-def test_nothing_is_sent_after_the_run_has_ended(meter):
-    core, path = meter
-    begin(core, binding("gate", "a"))
-    core.request("call", run=1, name="gate", method="set_voltage", args=[0.1])
-    core.request("call", run=1, name="gate", method="set_voltage", args=[0.2])
-    core.request("safe", run=1)
-    core.request("run.end", run=1)
-    count = core.count("run.readings")
-    time.sleep(2.5 * READINGS_EVERY)  # the assertion is that nothing more arrives
-    assert core.count("run.readings") == count

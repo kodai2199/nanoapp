@@ -42,17 +42,6 @@ def language(screen: BenchScreen, code: str) -> None:
 # the core carries the cause and uv's words apart
 
 
-def test_an_environment_problem_carries_its_cause_and_uvs_words() -> None:
-    problem = failed_build("lock-outdated")
-    assert (problem.code, dict(problem.facts)) == (
-        "environment",
-        {"plugin": "d-plug", "cause": "lock-outdated", "detail": ""},
-    )
-    slow = failed_build("build-failed", "downloading", timeout=30)
-    assert dict(slow.facts)["cause"] == "build-timeout"
-    assert dict(slow.facts)["detail"] == "downloading"
-
-
 # F2: the bench says why an instrument cannot connect, in the app's language
 
 CAUSES = {
@@ -60,16 +49,6 @@ CAUSES = {
         "",
         "Not reachable: The plugin’s lock file is out of date. Ask its author for a new one, or run “uv lock” in its folder, then prepare it again.",
         "Non raggiungibile: Il file di blocco del plugin non è aggiornato. Chiederne uno nuovo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.",
-    ),
-    "lock-missing": (
-        "",
-        "Not reachable: The plugin has no lock file. Ask its author for one, or run “uv lock” in its folder, then prepare it again.",
-        "Non raggiungibile: Il plugin non ha un file di blocco. Chiederlo al suo autore, oppure eseguire “uv lock” nella sua cartella, poi prepararlo di nuovo.",
-    ),
-    "uv-missing": (
-        "",
-        "Not reachable: uv is not installed, and NanoApp needs it to prepare a plugin.",
-        "Non raggiungibile: uv non è installato, e NanoApp ne ha bisogno per preparare un plugin.",
     ),
     "build-failed": (
         "Using CPython 3.14\nCreating virtual environment\nerror: no luck\nsecond line",

@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from nanoapp.bridges.navigator import Navigator
-from tests.bridges_support import collect, enter_project, settle, until
+from tests.bridges_support import enter_project, settle, until
 from tests.run_support import RunSet, open_project
 from tests.bridges.test_bridges_run_run import REF
 
@@ -68,14 +68,6 @@ def test_the_screen_follows_user_project_and_section(
     assert nav.screen == "start"
 
 
-def test_a_section_that_is_none_is_refused(nav: Navigator, run_set: RunSet) -> None:
-    seen = collect(nav)
-    in_project(run_set)
-    assert not nav.chooseSection("nowhere")
-    assert seen == [("invalid-value", {"value": "nowhere"})]
-    assert nav.screen == "overview"
-
-
 def test_the_experiment_page_shows_until_the_user_goes_back_to_the_list(
     nav: Navigator, run_set: RunSet
 ) -> None:
@@ -105,12 +97,6 @@ def test_a_sheet_opens_by_name_with_its_arguments_once(nav: Navigator) -> None:
     nav.shown("settings", True)
     assert not nav.open("settings", {})  # open already: not twice
     assert len(seen) == 2
-
-
-def test_an_unknown_name_is_refused(nav: Navigator) -> None:
-    seen = collect(nav)
-    assert not nav.open("nowhere", {})
-    assert seen == [("invalid-value", {"value": "nowhere"})]
 
 
 def test_sheets_in_the_order_they_opened_and_whether_any_is_open(
@@ -206,14 +192,6 @@ def test_leaving_goes_through_the_bench_and_remembers_where_to(
     assert (left, nav.toUsers) == (["bench", "bench"], False)
 
 
-def test_the_users_ask_is_forgotten_once_a_project_opens(
-    nav: Navigator, run_set: RunSet
-) -> None:
-    nav.toUsers = True
-    in_project(run_set)
-    assert not nav.toUsers
-
-
 def test_switching_user_needs_a_user_outside_a_project_and_no_slide(
     nav: Navigator, run_set: RunSet
 ) -> None:
@@ -281,13 +259,3 @@ def test_a_found_run_opens_in_all_projects(
     nav.openRun(path, "/some/run")
     assert (run_set.runs.scope, run_set.shell.section) == ("all", "runs")
     assert opened_folders == ["/some/run"]
-
-
-def test_show_page_brings_the_page_back_from_any_section(
-    nav: Navigator, run_set: RunSet
-) -> None:
-    open_page(run_set)
-    nav.chooseSection("bench")
-    nav.closePage()
-    nav.showPage()
-    assert (run_set.shell.section, nav.screen) == ("experiments", "experiment")

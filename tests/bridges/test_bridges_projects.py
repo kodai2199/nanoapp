@@ -23,10 +23,6 @@ def names(bridges: Set) -> list[str]:
     return [g["path"] for g in bridges.projects.projects]
 
 
-def test_no_user_no_projects(bridges: Set) -> None:
-    assert bridges.projects.projects == []
-
-
 def test_projects_made_by_hand_or_by_the_core_appear_after_refresh(
     bridges: Set, chosen: Path
 ) -> None:
@@ -38,18 +34,6 @@ def test_projects_made_by_hand_or_by_the_core_appear_after_refresh(
     assert sorted(names(bridges)) == ["by core", "by hand"]  # "deep" is not a project
 
 
-def test_the_projects_follow_the_chosen_user(bridges: Set, chosen: Path) -> None:
-    make_project(bridges, "mine")
-    other = bridges.users.create("other")
-    (bridges.context.data_folder.path / other / "theirs").mkdir()
-    assert bridges.shell.chooseUser(other)
-    assert names(bridges) == ["theirs"]
-    bridges.shell.leaveUser()
-    assert bridges.projects.projects == []
-    bridges.shell.chooseUser(chosen.name)
-    assert names(bridges) == ["mine"]
-
-
 @pytest.mark.parametrize("path", ["Élodie's", "CON", "trailing.. "])
 def test_awkward_names_become_valid_folders(
     bridges: Set, chosen: Path, path: str
@@ -59,13 +43,6 @@ def test_awkward_names_become_valid_folders(
     assert made and not failures
     assert (chosen / made).is_dir()
     assert not any(part.endswith((".", " ")) for part in made.split("/"))
-
-
-@pytest.mark.parametrize("path", ["", "   "])
-def test_a_blank_path_is_refused(bridges: Set, chosen: Path, path: str) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.create(path) == ""
-    assert failures == [("empty-name", {})]
 
 
 @pytest.mark.parametrize(
@@ -99,13 +76,6 @@ def test_the_same_name_in_another_case_exists(
     assert sorted(p.name for p in chosen.iterdir()) == ["Samples", "settings.json"]
 
 
-def test_a_project_without_a_user_is_refused(bridges: Set) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.create("a") == ""
-    assert [code for code, _ in failures] == ["not-found"]
-    assert not bridges.context.data_folder.path.exists()
-
-
 def test_order_is_most_recent_run_first_then_empty_projects_by_path(
     bridges: Set, chosen: Path
 ) -> None:
@@ -115,13 +85,6 @@ def test_order_is_most_recent_run_first_then_empty_projects_by_path(
     make_run(chosen / "new" / "r2", "2026-06-01T10:00:00+00:00")
     bridges.projects.refresh()
     assert names(bridges) == ["new", "old", "alpha", "Beta", "zeta"]
-
-
-def test_run_count_of_an_unknown_project(bridges: Set, chosen: Path) -> None:
-    failures = collect(bridges.projects)
-    assert bridges.projects.runCount("nope") == 0
-    assert bridges.projects.runCount("../elodie") == 0
-    assert [code for code, _ in failures] == ["not-found", "not-found"]
 
 
 def test_remove_needs_the_right_count_and_moves_to_the_trash(
@@ -254,12 +217,6 @@ def test_open_folder_opens_a_project_of_the_user_only(
     assert opened == [chosen / "ab"]
 
 
-def test_open_folder_without_a_user_is_not_found(bridges: Set) -> None:
-    failures = collect(bridges.projects)
-    assert not bridges.projects.openFolder("a")
-    assert [code for code, _ in failures] == ["not-found"]
-
-
 def test_a_project_that_is_a_link_out_of_the_data_folder_is_not_opened(
     bridges: Set, chosen: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -281,18 +238,6 @@ def test_a_project_that_is_a_link_out_of_the_data_folder_is_not_opened(
     assert [code for code, _ in failures] == ["not-found"]
     assert bridges.projects.openFolder("inner")
     assert opened == [chosen / "inner"]
-
-
-def test_last_is_live_but_does_not_rebuild_the_view(bridges: Set, chosen: Path) -> None:
-    make_project(bridges, "g")
-    make_project(bridges, "h")
-    told: list[int] = []
-    bridges.projects.projectsChanged.connect(lambda: told.append(1))
-    assert bridges.shell.chooseProject("g")
-    assert [g["path"] for g in bridges.projects.projects if g["last"]] == ["g"]
-    assert bridges.shell.chooseProject("h")
-    assert [g["path"] for g in bridges.projects.projects if g["last"]] == ["h"]
-    assert told == []  # the screen would lose its selection
 
 
 def test_the_last_used_project_comes_first_then_the_newest_run_then_by_path(

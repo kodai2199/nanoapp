@@ -9,14 +9,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from nanoapp_core import environments, sources
+from nanoapp_core import sources
 from nanoapp_core.sources import Source
 
 from nanoapp.bridges import trash
 from nanoapp.bridges.queue import Queue
 from tests.bridges_support import until
 from tools.fakes.bench import blank_view
-from tests.plugins_support import PluginsSet, fake_ensure, make_plugin, use
+from tests.plugins_support import PluginsSet, fake_ensure, make_plugin
 from tools.fakes.run import FORM_REF, make_entry, make_queue_view
 from tests.run_support import open_project
 from tests.bridges.test_bridges_plugins import _instrument

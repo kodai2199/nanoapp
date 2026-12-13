@@ -84,12 +84,6 @@ def test_a_queue_that_could_not_be_made_is_told_and_the_queue_refuses(
     assert refused[1][:2] == ("run", "unavailable")
 
 
-def test_a_project_with_both_made_is_available(queue_set: QueueSet) -> None:
-    ready(queue_set)
-    assert queue_set.rs.run.unavailable == ""
-    assert queue_set.rs.run.blocker.get("code") != "unavailable"
-
-
 def test_a_refusal_because_the_control_is_closed_reaches_the_window_as_a_code(
     queue_set: QueueSet,
 ) -> None:

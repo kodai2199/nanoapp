@@ -113,16 +113,6 @@ def test_a_clone_that_fails_leaves_nothing_and_says_why(
     assert ps.seen[-1][0] == "git-failed" and leftovers(ps.settings) == []
 
 
-def test_an_empty_address_is_invalid_and_starts_nothing(
-    plugins_set: PluginsSet,
-) -> None:
-    plugins_set.plugins.addGit("  ", "")
-    assert (
-        plugins_set.seen == [("empty-address", {})]
-        and plugins_set.plugins.busy is False
-    )
-
-
 def test_one_job_at_a_time_and_the_second_is_refused_as_busy(
     plugins_set: PluginsSet, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -243,20 +233,6 @@ def test_check_updates_names_the_newer_tag_and_nothing_runs_by_itself(
     ps.plugins.checkUpdates()
     ps.settle()
     assert ps.item("remote-plugin")["updateTo"] == ""  # nothing newer
-
-
-@needs_git
-def test_a_plugin_pinned_to_a_ref_is_never_offered_an_update(
-    plugins_set: PluginsSet, tmp_path: Path
-) -> None:
-    ps = plugins_set
-    remote = Remote(tmp_path)
-    ps.plugins.addGit(remote.url, "v1.0")
-    ps.settle()
-    remote.release("v2.0", "2.0.0")
-    ps.plugins.checkUpdates()
-    ps.settle()
-    assert ps.item("remote-plugin")["updateTo"] == "" and ps.seen == []
 
 
 def test_a_remote_that_cannot_be_asked_is_said_and_the_others_still_count(

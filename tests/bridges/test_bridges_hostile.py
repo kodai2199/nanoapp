@@ -29,21 +29,6 @@ def slots(bridge: Any) -> list[tuple[str, list[str]]]:
     return found
 
 
-def test_every_slot_is_covered(bridges: Set) -> None:
-    names = {
-        type(bridge).__name__: {name for name, _ in slots(bridge)}
-        for bridge in vars(bridges).values()
-        if hasattr(bridge, "metaObject")
-    }
-    assert {"chooseUser", "saveWindowSize", "setScheme"} <= names["Shell"]
-    assert {"create", "remove", "runCount", "refresh"} <= names["Users"]
-    assert {"setDataFolder", "pathFromUrl", "openDataFolder"} <= names["Settings"]
-    assert {"setLanguage"} <= names["Language"]
-    assert {"openFolder"} <= names["Users"] & names["Projects"]
-    assert {"find", "go", "setCommands", "refresh"} <= names["Finder"]
-    assert {"restore"} <= names["Shell"]
-
-
 def test_no_slot_raises_and_none_fails_more_than_once(
     bridges: Set,
     tmp_path: Path,

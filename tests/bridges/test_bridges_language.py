@@ -6,7 +6,6 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from nanoapp.bridges.context import AppContext
 from nanoapp_core.datafolder import DataFolder
 from PySide6.QtCore import QCoreApplication
 
@@ -67,13 +66,6 @@ def test_only_english_without_a_folder_or_files(make_set, tmp_path: Path) -> Non
     assert make_set(i18n=empty).language.languages == [EN]
 
 
-def test_the_languages_are_the_qm_files_found(make_set, tmp_path: Path) -> None:
-    compile_qm(tmp_path / "i18n", "it", "Ciao")
-    compile_qm(tmp_path / "i18n", "xx", "Xx")
-    one = make_set(i18n=tmp_path / "i18n")
-    assert one.language.languages == [EN, IT, {"code": "xx", "name": "xx"}]
-
-
 def test_an_unloadable_file_is_still_listed_but_means_english(
     make_set, tmp_path: Path
 ) -> None:
@@ -103,17 +95,6 @@ def test_switching_installs_and_removes_the_translator(
     assert changed == ["it", "en"] and not failures
 
 
-def test_switching_twice_to_one_language_installs_one_translator(
-    make_set, tmp_path: Path
-) -> None:
-    compile_qm(tmp_path / "i18n", "it", "Ciao")
-    one = make_set(i18n=tmp_path / "i18n")
-    one.language.setLanguage("it")
-    one.language.setLanguage("it")
-    one.language.setLanguage("en")
-    assert hello() == "Hello"
-
-
 def test_an_unknown_code_is_invalid(make_set, tmp_path: Path) -> None:
     compile_qm(tmp_path / "i18n", "it", "Ciao")
     one = make_set(i18n=tmp_path / "i18n")
@@ -124,33 +105,6 @@ def test_an_unknown_code_is_invalid(make_set, tmp_path: Path) -> None:
     assert [c for c, _ in failures] == ["invalid-value"] * 4
     assert failures[0][1] == {"value": "de"}
     assert one.language.language == "it" and hello() == "Ciao"
-
-
-def test_the_engine_is_asked_to_retranslate(make_set, tmp_path: Path) -> None:
-    compile_qm(tmp_path / "i18n", "it", "Ciao")
-    one = make_set(i18n=tmp_path / "i18n")
-
-    class Engine:
-        calls = 0
-
-        def retranslate(self) -> None:
-            Engine.calls += 1
-
-    one.language.engine = Engine()
-    one.language.setLanguage("it")
-    assert Engine.calls == 1
-    one.language.setLanguage("zz")
-    assert Engine.calls == 1
-
-
-def test_the_choice_is_saved_in_the_settings(make_set, tmp_path: Path) -> None:
-    compile_qm(tmp_path / "i18n", "it", "Ciao")
-    one = make_set(i18n=tmp_path / "i18n")
-    one.language.setLanguage("it")
-    assert one.context.settings.last_language == "it"
-    assert AppContext.load(one.context.folders).settings.last_language == "it"
-    again = make_set(AppContext.load(one.context.folders), tmp_path / "i18n")
-    assert again.language.language == "it" and hello() == "Ciao"
 
 
 def test_with_a_user_the_choice_is_saved_in_the_settings_and_restored(

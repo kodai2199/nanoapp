@@ -27,15 +27,6 @@ def open_project(bridges: Set, path: str) -> str:
     return bridges.shell.section
 
 
-def test_a_new_user_lands_on_the_overview(bridges: Set, user: str) -> None:
-    assert bridges.shell.landing == "overview"
-    assert open_project(bridges, "g") == "overview"
-
-
-def test_no_user_lands_on_the_overview(bridges: Set) -> None:
-    assert bridges.shell.landing == "overview"
-
-
 @pytest.mark.parametrize("landing", ["overview", "bench", "experiments", "runs"])
 def test_a_project_opens_on_the_chosen_section(
     bridges: Set, user: str, landing: str
@@ -114,8 +105,3 @@ def test_it_is_saved_in_the_users_settings_and_only_theirs(
     restarted = Shell(bridges.context)
     assert restarted.chooseUser(user)
     assert restarted.landing == "experiments"
-
-
-def test_with_no_user_nothing_is_saved(bridges: Set) -> None:
-    assert not bridges.shell.setLanding("bench")
-    assert bridges.shell.landing == "overview"

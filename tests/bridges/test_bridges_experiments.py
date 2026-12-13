@@ -7,8 +7,6 @@ import pytest
 from nanoapp_core import environments
 
 
-from nanoapp.bridges.experiments import _offer_map, blocker_said
-
 from tests.bridges_support import until
 from tests.run_support import (
     RunSet,

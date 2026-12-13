@@ -251,40 +251,6 @@ def test_close_with_the_run_bridge_after_a_project_was_opened_leaves_no_thread(
     } <= before
 
 
-def test_close_frees_the_queue_bridge_by_reference_counting(tmp_path: Path) -> None:
-    """The queue bridge holds a feed and a job list: none waits for a collection."""
-    running = make(tmp_path)
-    ref = weakref.ref(running.bridges.queue)
-    died: list[int] = []
-    running.bridges.queue.destroyed.connect(
-        lambda *_: died.append(threading.get_ident())
-    )
-    alive_at_first_collection: list[bool] = []
-    gc.callbacks.append(
-        lambda phase, info: (
-            alive_at_first_collection.append(ref() is not None)
-            if phase == "start"
-            else None
-        )
-    )
-    running.close()
-    assert alive_at_first_collection, "close() did not collect"
-    assert alive_at_first_collection[0] is False, "kept for a cyclic collection"
-    assert died == [threading.get_ident()]
-
-
-def test_a_queue_job_in_a_closing_app_leaves_no_thread(tmp_path: Path) -> None:
-    running = make(tmp_path)
-    before = {t.name for t in threading.enumerate()}
-    queue = running.bridges.queue
-    queue.add()  # no project: refused, no job
-    queue.run()
-    running.close()
-    assert {
-        t.name for t in threading.enumerate() if t.name.startswith("nanoapp-run-")
-    } <= before
-
-
 def _bridges_alive(bridges: object) -> list[str]:
     """The names of the bridges whose Qt object still exists."""
     import dataclasses

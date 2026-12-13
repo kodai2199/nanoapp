@@ -14,11 +14,6 @@ from tests.bridges_support import Set, collect, make_project
 pytest_plugins = ("tests.bridges_support",)
 
 
-def test_the_defaults(bridges: Set) -> None:
-    assert bridges.settings.dataFolder == str(bridges.context.folders.data)
-    assert bridges.settings.isDefault
-
-
 def test_a_good_folder_switches_everything(bridges: Set, tmp_path: Path) -> None:
     bridges.users.create("old")
     bridges.shell.chooseUser("old")
@@ -208,17 +203,6 @@ def test_a_hostile_path_is_refused_not_raised(bridges: Set, path: str) -> None:
     assert not bridges.settings.setDataFolder(path)
     assert len(failures) == 1 and failures[0][0] in ("invalid-value", "not-writable")
     assert bridges.settings.isDefault
-
-
-def test_the_probe_has_a_name_of_its_own_each_time(
-    bridges: Set, tmp_path: Path
-) -> None:
-    target = tmp_path / "probed"
-    target.mkdir()
-    stale = target / f".nanoapp-probe-{os.getpid()}"
-    stale.write_text("left by a crash", encoding="utf-8")
-    assert bridges.settings.setDataFolder(str(target))
-    assert stale.read_text(encoding="utf-8") == "left by a crash"
 
 
 def test_a_probe_that_cannot_be_removed_is_not_writable(

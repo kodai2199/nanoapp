@@ -16,7 +16,10 @@ import weakref
 from collections.abc import Callable
 from typing import Any, NoReturn
 
-from nanoapp_core.errors import Refused
+from nanoapp_core.environments import EnvironmentProblem
+from nanoapp_core.errors import ProblemError, Refused
+from nanoapp_core.plugins import environment_problem
+from nanoapp_core.problems import Problem, short, words
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from nanoapp.bridges.context import AppContext
@@ -71,6 +74,57 @@ def reason(error: OSError) -> str:
     return error.strerror or str(error)
 
 
+def said(problem: Problem, **shown: Any) -> dict[str, Any]:
+    """A problem as QML reads it: ``{"code", "facts", "words", "short"}``, the words in every
+    language (`problems.words`) and a few words of them for a card (`problems.short`). QML shows ``words[language]`` and never builds a sentence from the facts;
+    the code and the facts are for its logic (which button, which field).
+
+    ``shown`` replaces facts in the words only (the facts stay the core's): the name a screen
+    gives a role, as ``{"en": ..., "it": ...}``, where the core knew only its binding name.
+    """
+    spoken = Problem(problem.code, {**problem.facts, **shown}) if shown else problem
+    return {
+        "code": problem.code,
+        "facts": {
+            name: value.to_json() if isinstance(value, Problem) else value
+            for name, value in problem.facts.items()
+        },
+        "words": words(spoken),
+        "short": short(spoken),
+    }
+
+
+def problem_of(error: BaseException, args: tuple = (), action: str = "") -> Problem:
+    """The `Problem` an exception is told as; the one place it is decided.
+
+    A ``Refused`` or a core error that carries one keeps it; a refusal of the system
+    (``not-writable``), another OSError (``os-error``) and a ``ValueError`` (``invalid``, the
+    first text argument as ``value``) have theirs; a core error that still says a ``code`` and a
+    ``detail`` (a ``SourceError``, ``UpdateError``, a tidy ``Refused``) keeps them; a ``Refused``
+    that is only a sentence is that sentence (``error``); anything else is ``internal`` and
+    logged.
+    """
+    if isinstance(error, (Refused, ProblemError)) and error.problem is not None:
+        return error.problem
+    if isinstance(error, EnvironmentProblem):
+        return environment_problem(error)
+    if isinstance(error, Refused):
+        return Problem("error", {"detail": one_line(error)})
+    if isinstance(error, OSError):
+        code = "not-writable" if isinstance(error, PermissionError) else "os-error"
+        return Problem(code, {"reason": reason(error)})
+    code = getattr(error, "code", None)
+    if isinstance(code, str) and code and not isinstance(error, ValueError):
+        return Problem(code, {"detail": one_line(getattr(error, "detail", ""))})
+    if isinstance(error, ValueError):
+        return Problem(
+            "invalid-value",
+            {"value": args[0] if args and isinstance(args[0], str) else ""},
+        )
+    log.error("Bridge %s failed: %s", action, error, exc_info=error)
+    return Problem("internal", {"detail": one_line(error)})
+
+
 def refusal(
     error: BaseException, args: tuple = (), action: str = ""
 ) -> tuple[str, str]:
@@ -82,9 +136,11 @@ def refusal(
     and a ``detail`` (a core's ``SourceError``, ``UpdateError``) keeps them; anything else is
     ``internal`` and logged.
     """
-    if isinstance(error, Refused) and error.code:
-        detail = error.detail
-        return error.code, detail if isinstance(detail, str) else one_line(detail)
+    if isinstance(error, (Refused, ProblemError)) and error.problem is not None:
+        detail = error.problem.facts.get("detail", "")
+        return error.problem.code, detail if isinstance(detail, str) else one_line(
+            detail
+        )
     if isinstance(error, OSError):
         code = "not-writable" if isinstance(error, PermissionError) else "os-error"
         return code, reason(error)
@@ -99,7 +155,7 @@ def refusal(
 
 def refuse(code: str, detail: str = "") -> NoReturn:
     """Say, from inside an action, that it did not work: ``refused(action, code, detail)``."""
-    raise Refused(code, code, detail)
+    raise Refused(Problem(code, {"detail": detail}))
 
 
 def action(
@@ -117,7 +173,10 @@ def action(
             try:
                 return method(self, *args)
             except Exception as error:
-                self.refused.emit(name, *refusal(error, args, name))
+                if self.tells_problems:
+                    self.refusedProblem.emit(name, said(problem_of(error, args, name)))
+                else:
+                    self.refused.emit(name, *refusal(error, args, name))
             return nothing
 
         slot = Slot(*types, result=result) if result is not None else Slot(*types)
@@ -201,6 +260,10 @@ class Bridge(QObject, metaclass=_Kit):
     """
 
     refused = Signal(str, str, str)
+    # The same, said as a problem (`said`), from a bridge that has moved to the catalog: while
+    # some have not, `tells_problems` says which signal its guarded actions use.
+    refusedProblem = Signal(str, "QVariantMap")
+    tells_problems = False
     _landed = Signal(object)
 
     def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
@@ -303,4 +366,7 @@ class Bridge(QObject, metaclass=_Kit):
         except (
             Exception
         ) as error:  # a slot's exception is only printed: tell the window
-            self.refused.emit(job.key, *refusal(error, (), job.key))
+            if self.tells_problems:
+                self.refusedProblem.emit(job.key, said(problem_of(error, (), job.key)))
+            else:
+                self.refused.emit(job.key, *refusal(error, (), job.key))

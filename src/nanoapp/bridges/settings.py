@@ -13,6 +13,7 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 
 from nanoapp_core.settings import write_settings
+from nanoapp_core.problems import Problem
 from nanoapp.bridges.base import Bridge, action, reason, refusal, refuse
 from nanoapp.bridges.context import AppContext, no_writer
 from nanoapp.bridges.shell import Shell
@@ -96,8 +97,8 @@ class Settings(Bridge):
         self._exports_shown = self._exports()
         self.changed.connect(self._follow)
         context.write_setting = self.write
-        # Where a refusal the Bench can show goes: (action, code, detail); the Bench sets it.
-        self.report: Callable[[str, str, str], None] | None = None
+        # Where a refusal the Bench can show goes: (action, problem); the Bench sets it.
+        self.report: Callable[[str, Problem], None] | None = None
 
     def release(self) -> None:
         """Cut the context's hold on this bridge (the app closing)."""
@@ -230,7 +231,9 @@ class Settings(Bridge):
             self.write("app", "simulated", value)
         except OSError as error:
             if self.report is not None:
-                self.report("setShowSimulated", "os-error", reason(error))
+                self.report(
+                    "setShowSimulated", Problem("os-error", {"reason": reason(error)})
+                )
             else:
                 self.refused.emit("setShowSimulated", *refusal(error))
 

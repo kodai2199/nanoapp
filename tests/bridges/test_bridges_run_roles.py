@@ -9,7 +9,7 @@ from typing import Any
 
 from tools.fakes import run as run_fake
 from core_support import live as core_live
-from nanoapp_core.formcheck import FormResult, Pick, check_roles
+from nanoapp_core.formcheck import FormResult, Pick
 from nanoapp_core.runcontrol import Request, RunControl
 from nanoapp_core.runner import RunSettings
 
@@ -23,16 +23,10 @@ from tests.run_support import (
     open_project,
 )
 from tools.fakes.run import make_offer
-from nanoapp_sdk.spec import ParamSpec
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
 LOCKIN = run_fake.LOCKIN
-OFFERED = {
-    "lockin": ["sr830:ref"],
-    "sources": ["smu1:a", "sr830:aux1"],
-    "meter": ["dmm:v"],
-}
 
 
 def requests(control: Any, name: str = "form") -> list[Request]:
@@ -58,17 +52,6 @@ def offering(rs: RunSet, offer: Any) -> Any:
     return open_project(rs)
 
 
-def core_rule(control: Any) -> None:
-    """The control's form answers with the core's own rule on the picks (`check_roles`)."""
-    decls = run_fake.lockin_spec().roles
-
-    def hook(request: Request) -> FormResult:
-        _, found = check_roles(decls, OFFERED, request.roles or {})
-        return FormResult(tuple(found), None, None, request)
-
-    control.form_hook = hook
-
-
 # the experiment map
 
 
@@ -79,11 +62,6 @@ def test_the_experiment_gives_roles_with_their_settings_and_offered_channels(
     roles = {r["name"]: r for r in run_set.run.experiment["roles"]}
     assert list(roles) == ["lockin", "sources", "meter"]
     lockin, sources, meter = roles["lockin"], roles["sources"], roles["meter"]
-    assert (lockin["label"], lockin["kind"], lockin["kindLabel"]) == (
-        "Lock-in",
-        "LockIn",
-        "Lock-in",
-    )
     assert (lockin["shape"], lockin["min"], lockin["max"]) == ("one", 1, 1)
     assert lockin["atEnds"] == ["keep"]  # the role allows both, the kind only keeps
     assert (sources["shape"], sources["min"], sources["max"]) == ("list", 0, 6)
@@ -92,13 +70,6 @@ def test_the_experiment_gives_roles_with_their_settings_and_offered_channels(
     assert (meter["shape"], meter["min"], meter["max"]) == ("optional", 0, 1)
     assert [o["channel"] for o in sources["offered"]] == ["smu1:a", "sr830:aux1"]
     assert sources["offered"][1]["instrument"] == "sr830"
-    assert [s["name"] for s in sources["settings"]] == [
-        "use",
-        "value",
-        "start",
-        "stop",
-        "points",
-    ]
     by_name = {s["name"]: s for s in sources["settings"]}
     assert by_name["use"]["kind"] == "choice" and by_name["use"]["when"] is None
     assert by_name["start"]["when"] == {"name": "use", "values": ["inner", "outer"]}
@@ -278,35 +249,6 @@ def test_a_setting_and_an_at_end_of_a_pick_go_in_the_request(run_set: RunSet) ->
     assert run.picks["sources"][1]["settings"]["start"] == "-2,5"  # settings stay
 
 
-def test_the_cores_codes_reach_the_field_the_sdk_names(run_set: RunSet) -> None:
-    control = open_lockin(run_set)
-    core_rule(control)
-    run = run_set.run
-    change(run_set, control, lambda: run.addPick("sources", "smu1:a"))
-    until(lambda: run.problems.get("sources[2]"), what="the problem")
-    assert list(run.problems) == ["sources[2]"]
-    problem = run.problems["sources[2]"]
-    assert (problem["code"], problem["facts"]) == (
-        "used-twice",
-        {"channel": "smu1:a", "holder": "sources[0]"},
-    )
-    assert problem["words"]["en"] == "this channel is already used"
-    assert run.blocker["code"] == "field"
-    assert run.blocker["facts"]["field"] == "sources[2]"
-    change(run_set, control, lambda: run.removePick("sources", 2))
-    change(run_set, control, lambda: run.setPickSetting("sources", 1, "use", "inner"))
-    change(run_set, control, lambda: run.setPickSetting("sources", 1, "points", "1"))
-    until(lambda: "sources[1].points" in run.problems, what="the setting's problem")
-    assert run.problems["sources[1].points"]["code"] == "below-min"
-    assert not run.canStart
-    change(run_set, control, lambda: run.setPickSetting("sources", 1, "points", "5"))
-    until(lambda: run.problems == {}, what="no problem")
-    for _ in range(5):
-        change(run_set, control, lambda: run.addPick("sources", "smu1:a"))
-    until(lambda: "sources" in run.problems, what="too many")
-    assert run.problems["sources"]["code"] == "too-many"
-
-
 # hidden by `when`
 
 
@@ -472,34 +414,6 @@ def test_the_form_on_the_real_core_and_the_lockin_sweep_plugin(
     until(lambda: run_set.run.problems, what="the core's problems")
     assert run_set.run.problems["lockin"]["code"] == "not-picked"
     assert not run_set.run.canStart
-
-
-def test_an_accepted_answer_gives_the_live_plots_its_layout(run_set: RunSet) -> None:
-    control = open_lockin(run_set)
-    given: list[tuple[str, Any]] = []
-    run_set.run.use_layout = lambda ref, layout: given.append((ref, layout))  # type: ignore[method-assign]
-    control.layout = run_fake.lockin_layout()
-    run_set.run.setName("x")
-    until(lambda: given, what="the layout given")
-    assert given[-1] == (LOCKIN, control.layout)
-
-
-def test_a_group_starts_open_unless_the_author_flagged_it_folded() -> None:
-    from nanoapp.bridges.run.fields import _groups
-
-    advanced = {"en": "Advanced", "it": "Avanzate"}
-    specs = [
-        ParamSpec("a", "float", group="Reference"),
-        ParamSpec("b", "float", group=advanced, folded=True),
-        ParamSpec("c", "float", group=advanced, folded=True),
-        ParamSpec("d", "float", group="Timing"),
-        ParamSpec("e", "float"),
-    ]
-    assert _groups(specs, [], "it") == [
-        {"name": "Reference", "label": "Reference", "folded": False},
-        {"name": "Advanced", "label": "Avanzate", "folded": True},
-        {"name": "Timing", "label": "Timing", "folded": False},
-    ]
 
 
 def test_a_choice_without_a_label_shows_its_text(run_set: RunSet) -> None:

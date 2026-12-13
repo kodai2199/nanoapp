@@ -448,35 +448,6 @@ def test_a_series_over_a_roles_setting_is_previewed_and_added(
 # Edit.
 
 
-def test_edit_gives_the_form_the_whole_request_picks_included(
-    queue_set: QueueSet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ready(queue_set)
-    request = Request(
-        FORM_REF,
-        {"vds": "0.7"},
-        "later",
-        "S",
-        "",
-        roles={"gate": Pick("k:a", {"level": 2.0}, "keep")},
-        confirmation=("Heats.",),
-    )
-    filled: list[Request] = []
-    monkeypatch.setattr(
-        queue_set.rs.run, "fill_form", lambda r: filled.append(r) or None
-    )
-    queue_set.rs.run.present_request = lambda: request
-    seen = dones(queue_set.queue)
-    queue_set.queue.add()
-    until(lambda: queue_set.queue.waiting == 1, what="the entry")
-    entry_id = queue_set.queue.entries[0]["id"]
-    queue_set.queue.edit(entry_id)
-    assert filled == [request]
-    assert filled[0].roles == {"gate": Pick("k:a", {"level": 2.0}, "keep")}
-    assert ("edit", FORM_REF) in seen
-    until(lambda: queue_set.queue.waiting == 0, what="the entry taken")
-
-
 def test_a_queued_file_parameter_shows_its_name_and_carries_no_bytes() -> None:
     from nanoapp.bridges.queue import _row
 

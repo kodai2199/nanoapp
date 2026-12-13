@@ -28,7 +28,6 @@ pytest_plugins = (
     "tests.queue_support",
 )
 
-DIVIDES = "scenarios:scenarios:divides"
 LONG = {"start": "0", "stop": "5", "step": "0.001"}
 SHORT = {"start": "0", "stop": "1", "step": "0.5"}
 

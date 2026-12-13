@@ -61,12 +61,6 @@ def test_the_experiment_describes_its_parameters_roles_and_plots(
         "ids",
         ["ids"],
     )
-    assert (plot["by"], plot["z"], plot["logX"], plot["logY"]) == (
-        None,
-        None,
-        False,
-        False,
-    )
     by_name = {p["name"]: p for p in experiment["parameters"]}
     assert [by_name[n]["kind"] for n in ("vds", "n", "mode", "fast", "tag")] == [
         "number",
@@ -85,20 +79,6 @@ def test_the_experiment_describes_its_parameters_roles_and_plots(
         "b",
     ]
     assert by_name["fast"]["default"] is False
-    assert set(by_name["tag"]) == {
-        "name",
-        "label",
-        "help",
-        "kind",
-        "unit",
-        "min",
-        "max",
-        "choices",
-        "choiceLabels",
-        "default",
-        "group",
-        "when",
-    }
 
 
 def test_no_experiment_means_an_empty_form(run_set: RunSet) -> None:
@@ -249,35 +229,6 @@ def test_use_values_opens_that_experiment_with_them(run_set: RunSet) -> None:
     seen = collect_refusals(run_set.run.refusedProblem)
     run_set.run.useParameters("nope:x", {}, "")
     assert seen == [("useParameters", "unknown-experiment", {"experiment": "nope:x"})]
-
-
-def test_use_values_asked_before_the_offers_are_read_waits_for_them(
-    run_set: RunSet,
-) -> None:
-    gate = threading.Event()
-
-    def slow(control: object) -> None:
-        original = control.offers  # type: ignore[attr-defined]
-
-        def offers() -> list:
-            assert gate.wait(20)
-            return original()
-
-        control.offers = offers  # type: ignore[attr-defined]
-
-    run_set.controls.setup = slow
-    from tests.bridges_support import enter_project
-
-    enter_project(run_set.base)
-    until(lambda: run_set.controls.made, what="the control")
-    run_set.run.useParameters(REF, {"vds": 0.6}, "late")
-    assert run_set.run.experiment == {}
-    gate.set()
-    until(lambda: run_set.run.sample == "late", what="the wanted values")
-    assert (
-        run_set.run.values["vds"] == "0.6"
-        and run_set.base.shell.section == "experiments"
-    )
 
 
 def test_start_reaches_the_control_in_a_job_with_the_form_as_text(

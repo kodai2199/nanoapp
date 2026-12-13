@@ -892,10 +892,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 is not on this PC</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Connecting</source>
         <translation type="unfinished"></translation>
     </message>
@@ -928,10 +924,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>no instrument</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>no channel chosen</source>
         <translation type="unfinished"></translation>
     </message>
@@ -941,10 +933,6 @@
     </message>
     <message>
         <source>%1 connecting</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 has no limits</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1032,18 +1020,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 has nothing to set</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>wait for the bench to finish</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is not connected</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Next: add an instrument.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1103,30 +1079,6 @@
         <source>Preparing (first time only) · %1</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>%1: limits incomplete</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is not at zero</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 needs at least %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>bringing outputs to zero</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>paused for a run</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>a run goes</source>
-        <translation type="unfinished"></translation>
-    </message>
     <message numerus="yes">
         <source>%n instrument(s) not responding</source>
         <translation>
@@ -1140,118 +1092,6 @@
             <numerusform>%n instrument not reachable</numerusform>
             <numerusform>%n instruments not reachable</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Not below zero.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Above zero.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A finite number.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>At most %1 s.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A number, please.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Below what the channel is at now (%1).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Bring outputs to zero first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Wait for the channel to arrive.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Beyond the safety limit (%1).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The list of instruments could not be read. A copy is kept in %1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Experiments disagree on how many channels %1 takes (%2 to %3). Change one of them.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is one channel in one experiment and a list in another. Change one of them.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is declared as two different kinds: %2.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The bench could not be opened: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 refused to start: %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 could not be set: %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 stopped answering: %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Something went wrong: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 was lost with %2 at %3 %4: check the instrument</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The bench was still closing</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The bench did not close: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The bench did not close</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The bench did not close cleanly: check the instruments</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The outputs could not be brought to zero: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The outputs could not be brought to zero</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 did not reach zero in time</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 could not be brought to zero</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 could not be brought to zero: %2</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>%1 connected</source>
@@ -1278,14 +1118,6 @@
     </message>
     <message>
         <source>%1: %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is simulated, turned off in Settings</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The bench file of this project could not be read. A copy is kept in %1.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2903,134 +2735,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A name can use letters, digits, - and _ (40 at most).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>There is already an instrument called “%1”. Choose another name.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>“%1” is not there any more.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Type an address first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Outputs are going to zero. Try again in a moment.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The bench is paused for a run.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Wait for the channel to arrive.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A run is using %1: wait for it to end.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A run goes: wait for it to end.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is already at this address.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The bench was still closing. Check the instruments.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The bench did not close cleanly: check the instruments.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>NanoApp could not confirm these channels at zero: %1. Check the instruments.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>NanoApp could not confirm that the channels are at zero. Check the instruments.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is kept on at %2: zero it on the bench first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is kept on: zero it on the bench first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Bring outputs to zero first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Below what the channel is at now (%1).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>There is no such channel (%1).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>That instrument cannot do this role.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>That channel is used by %1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 has limits already.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Read the warning first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Not yet: wait for the countdown.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose a channel for %1 first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is not connected.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Set the limits of %1 first.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 has nothing to set.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Beyond the safety limit (%1).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Nothing was changed: the file could not be written (%1).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The bench is not open.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The system reported a problem: %1. Nothing was changed.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>“%1” already exists here. Choose another name.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3080,10 +2784,6 @@
     </message>
     <message>
         <source>Project: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose a model first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

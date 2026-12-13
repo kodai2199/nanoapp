@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import NanoApp.Controls
-import NanoApp.Bridge
 
 // The limit fields of one role, one per limit, laid out by whatever holds them: the card of a
 // role and the open row of a list member. The text typed is the field's own (BenchLimitField);
@@ -65,8 +64,7 @@ Repeater {
         saved: field.shown.text
         good: field.shown.good
         fromFile: field.shown.fromFile
-        code: field.shown.error
-        detail: field.shown.error !== "" && field.owner ? Bench.errorDetail(field.owner.name, field.shown.name) : ""
+        error: field.shown.error
         warn: field.shown.text === "" && !!field.owner && !field.owner.accepted
     }
 }

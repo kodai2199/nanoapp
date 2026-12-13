@@ -892,10 +892,6 @@
         <translation>%1 (%2)</translation>
     </message>
     <message>
-        <source>%1 is not on this PC</source>
-        <translation>%1 non è su questo PC</translation>
-    </message>
-    <message>
         <source>Connecting</source>
         <translation>Connessione in corso</translation>
     </message>
@@ -928,10 +924,6 @@
         <translation>Richiede %1</translation>
     </message>
     <message>
-        <source>no instrument</source>
-        <translation>nessuno strumento</translation>
-    </message>
-    <message>
         <source>no channel chosen</source>
         <translation>nessun canale scelto</translation>
     </message>
@@ -942,10 +934,6 @@
     <message>
         <source>%1 connecting</source>
         <translation>%1: connessione in corso</translation>
-    </message>
-    <message>
-        <source>%1 has no limits</source>
-        <translation>%1 non ha limiti</translation>
     </message>
     <message>
         <source>%1 %2</source>
@@ -1032,18 +1020,6 @@
         <translation>Pronto</translation>
     </message>
     <message>
-        <source>%1 has nothing to set</source>
-        <translation>%1 non ha nulla da impostare</translation>
-    </message>
-    <message>
-        <source>wait for the bench to finish</source>
-        <translation>attendere che il banco di misura finisca</translation>
-    </message>
-    <message>
-        <source>%1 is not connected</source>
-        <translation>Nessuna connessione con %1</translation>
-    </message>
-    <message>
         <source>Next: add an instrument.</source>
         <translation>Prossimo passo: aggiungere uno strumento.</translation>
     </message>
@@ -1103,30 +1079,6 @@
         <source>Preparing (first time only) · %1</source>
         <translation>Preparazione (solo la prima volta) · %1</translation>
     </message>
-    <message>
-        <source>%1: limits incomplete</source>
-        <translation>%1: limiti incompleti</translation>
-    </message>
-    <message>
-        <source>%1 is not at zero</source>
-        <translation>%1 non è a zero</translation>
-    </message>
-    <message>
-        <source>%1 needs at least %2</source>
-        <translation>%1 richiede almeno %2</translation>
-    </message>
-    <message>
-        <source>bringing outputs to zero</source>
-        <translation>uscite a zero in corso</translation>
-    </message>
-    <message>
-        <source>paused for a run</source>
-        <translation>in pausa per una misura</translation>
-    </message>
-    <message>
-        <source>a run goes</source>
-        <translation>una misura è in corso</translation>
-    </message>
     <message numerus="yes">
         <source>%n instrument(s) not responding</source>
         <translation>
@@ -1140,118 +1092,6 @@
             <numerusform>%n&#xa0;strumento non raggiungibile</numerusform>
             <numerusform>%n&#xa0;strumenti non raggiungibili</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Not below zero.</source>
-        <translation>Zero o più.</translation>
-    </message>
-    <message>
-        <source>Above zero.</source>
-        <translation>Maggiore di zero.</translation>
-    </message>
-    <message>
-        <source>A finite number.</source>
-        <translation>Serve un numero finito.</translation>
-    </message>
-    <message>
-        <source>At most %1 s.</source>
-        <translation>Al massimo %1 s.</translation>
-    </message>
-    <message>
-        <source>A number, please.</source>
-        <translation>Serve un numero.</translation>
-    </message>
-    <message>
-        <source>Below what the channel is at now (%1).</source>
-        <translation>Sotto il valore attuale del canale (%1).</translation>
-    </message>
-    <message>
-        <source>Bring outputs to zero first.</source>
-        <translation>Portare prima le uscite a zero.</translation>
-    </message>
-    <message>
-        <source>Wait for the channel to arrive.</source>
-        <translation>Attendere che il canale raggiunga il valore.</translation>
-    </message>
-    <message>
-        <source>Beyond the safety limit (%1).</source>
-        <translation>Oltre il limite di sicurezza (%1).</translation>
-    </message>
-    <message>
-        <source>The list of instruments could not be read. A copy is kept in %1.</source>
-        <translation>Non è stato possibile leggere l’elenco degli strumenti. Una copia è conservata in %1.</translation>
-    </message>
-    <message>
-        <source>Experiments disagree on how many channels %1 takes (%2 to %3). Change one of them.</source>
-        <translation>Gli esperimenti non concordano su quanti canali prende %1 (da %2 a %3). Cambiare uno dei due.</translation>
-    </message>
-    <message>
-        <source>%1 is one channel in one experiment and a list in another. Change one of them.</source>
-        <translation>%1 è un canale in un esperimento e un elenco in un altro. Cambiare uno dei due.</translation>
-    </message>
-    <message>
-        <source>%1 is declared as two different kinds: %2.</source>
-        <translation>Per %1 sono dichiarati due tipi diversi: %2.</translation>
-    </message>
-    <message>
-        <source>The bench could not be opened: %1</source>
-        <translation>Non è stato possibile aprire il banco di misura: %1</translation>
-    </message>
-    <message>
-        <source>%1 refused to start: %2</source>
-        <translation>Avvio di %1 non riuscito: %2</translation>
-    </message>
-    <message>
-        <source>%1 could not be set: %2</source>
-        <translation>Non è stato possibile impostare %1: %2</translation>
-    </message>
-    <message>
-        <source>%1 stopped answering: %2</source>
-        <translation>%1 ha smesso di rispondere: %2</translation>
-    </message>
-    <message>
-        <source>Something went wrong: %1</source>
-        <translation>Si è verificato un errore: %1</translation>
-    </message>
-    <message>
-        <source>%1 was lost with %2 at %3 %4: check the instrument</source>
-        <translation>Contatto con %1 perso: %2 era a %3 %4. Controllare lo strumento</translation>
-    </message>
-    <message>
-        <source>The bench was still closing</source>
-        <translation>Il banco di misura si stava ancora chiudendo</translation>
-    </message>
-    <message>
-        <source>The bench did not close: %1</source>
-        <translation>Il banco di misura non si è chiuso: %1</translation>
-    </message>
-    <message>
-        <source>The bench did not close</source>
-        <translation>Il banco di misura non si è chiuso</translation>
-    </message>
-    <message>
-        <source>The bench did not close cleanly: check the instruments</source>
-        <translation>Il banco di misura non si è chiuso bene: controllare gli strumenti</translation>
-    </message>
-    <message>
-        <source>The outputs could not be brought to zero: %1</source>
-        <translation>Non è stato possibile portare le uscite a zero: %1</translation>
-    </message>
-    <message>
-        <source>The outputs could not be brought to zero</source>
-        <translation>Non è stato possibile portare le uscite a zero</translation>
-    </message>
-    <message>
-        <source>%1 did not reach zero in time</source>
-        <translation>%1 non ha raggiunto lo zero in tempo</translation>
-    </message>
-    <message>
-        <source>%1 could not be brought to zero</source>
-        <translation>Non è stato possibile portare %1 a zero</translation>
-    </message>
-    <message>
-        <source>%1 could not be brought to zero: %2</source>
-        <translation>Non è stato possibile portare %1 a zero: %2</translation>
     </message>
     <message>
         <source>%1 connected</source>
@@ -1279,14 +1119,6 @@
     <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
-    </message>
-    <message>
-        <source>%1 is simulated, turned off in Settings</source>
-        <translation>%1 è uno strumento simulato: gli strumenti simulati sono disattivati nelle Impostazioni</translation>
-    </message>
-    <message>
-        <source>The bench file of this project could not be read. A copy is kept in %1.</source>
-        <translation>Non è stato possibile leggere il file del banco di misura di questo progetto. Una copia è conservata in %1.</translation>
     </message>
     <message>
         <source>%1 not responding</source>
@@ -2903,134 +2735,6 @@
         <translation>Scrivere prima un nome.</translation>
     </message>
     <message>
-        <source>A name can use letters, digits, - and _ (40 at most).</source>
-        <translation>Un nome può usare lettere, cifre, - e _ (al massimo 40).</translation>
-    </message>
-    <message>
-        <source>There is already an instrument called “%1”. Choose another name.</source>
-        <translation>Esiste già uno strumento chiamato “%1”. Scegliere un altro nome.</translation>
-    </message>
-    <message>
-        <source>“%1” is not there any more.</source>
-        <translation>“%1” non c’è più.</translation>
-    </message>
-    <message>
-        <source>Type an address first.</source>
-        <translation>Scrivere prima un indirizzo.</translation>
-    </message>
-    <message>
-        <source>Outputs are going to zero. Try again in a moment.</source>
-        <translation>Le uscite stanno andando a zero. Riprovare tra un momento.</translation>
-    </message>
-    <message>
-        <source>The bench is paused for a run.</source>
-        <translation>Il banco di misura è in pausa per una misura.</translation>
-    </message>
-    <message>
-        <source>Wait for the channel to arrive.</source>
-        <translation>Attendere che il canale raggiunga il valore.</translation>
-    </message>
-    <message>
-        <source>A run is using %1: wait for it to end.</source>
-        <translation>Una misura sta usando %1: attendere che finisca.</translation>
-    </message>
-    <message>
-        <source>A run goes: wait for it to end.</source>
-        <translation>Una misura è in corso: attendere che finisca.</translation>
-    </message>
-    <message>
-        <source>%1 is already at this address.</source>
-        <translation>%1 ha già questo indirizzo.</translation>
-    </message>
-    <message>
-        <source>The bench was still closing. Check the instruments.</source>
-        <translation>Il banco di misura si stava ancora chiudendo. Controllare gli strumenti.</translation>
-    </message>
-    <message>
-        <source>The bench did not close cleanly: check the instruments.</source>
-        <translation>Il banco di misura non si è chiuso bene: controllare gli strumenti.</translation>
-    </message>
-    <message>
-        <source>NanoApp could not confirm these channels at zero: %1. Check the instruments.</source>
-        <translation>NanoApp non ha potuto confermare che questi canali siano a zero: %1. Controllare gli strumenti.</translation>
-    </message>
-    <message>
-        <source>NanoApp could not confirm that the channels are at zero. Check the instruments.</source>
-        <translation>NanoApp non ha potuto confermare che i canali siano a zero. Controllare gli strumenti.</translation>
-    </message>
-    <message>
-        <source>%1 is kept on at %2: zero it on the bench first.</source>
-        <translation>Il canale %1 è lasciato acceso a %2: azzerarlo prima dal banco.</translation>
-    </message>
-    <message>
-        <source>%1 is kept on: zero it on the bench first.</source>
-        <translation>Il canale %1 è lasciato acceso: azzerarlo prima dal banco.</translation>
-    </message>
-    <message>
-        <source>Bring outputs to zero first.</source>
-        <translation>Portare prima le uscite a zero.</translation>
-    </message>
-    <message>
-        <source>Below what the channel is at now (%1).</source>
-        <translation>Sotto il valore attuale del canale (%1).</translation>
-    </message>
-    <message>
-        <source>There is no such channel (%1).</source>
-        <translation>Il canale (%1) non esiste.</translation>
-    </message>
-    <message>
-        <source>That instrument cannot do this role.</source>
-        <translation>Quello strumento non può svolgere questo ruolo.</translation>
-    </message>
-    <message>
-        <source>That channel is used by %1.</source>
-        <translation>Quel canale è usato da %1.</translation>
-    </message>
-    <message>
-        <source>%1 has limits already.</source>
-        <translation>%1 ha già dei limiti.</translation>
-    </message>
-    <message>
-        <source>Read the warning first.</source>
-        <translation>Leggere prima l’avviso.</translation>
-    </message>
-    <message>
-        <source>Not yet: wait for the countdown.</source>
-        <translation>Non ancora: attendere il conto alla rovescia.</translation>
-    </message>
-    <message>
-        <source>Choose a channel for %1 first.</source>
-        <translation>Scegliere prima un canale per %1.</translation>
-    </message>
-    <message>
-        <source>%1 is not connected.</source>
-        <translation>Nessuna connessione con %1.</translation>
-    </message>
-    <message>
-        <source>Set the limits of %1 first.</source>
-        <translation>Impostare prima i limiti di %1.</translation>
-    </message>
-    <message>
-        <source>%1 has nothing to set.</source>
-        <translation>%1 non ha nulla da impostare.</translation>
-    </message>
-    <message>
-        <source>Beyond the safety limit (%1).</source>
-        <translation>Oltre il limite di sicurezza (%1).</translation>
-    </message>
-    <message>
-        <source>Nothing was changed: the file could not be written (%1).</source>
-        <translation>Non è stato modificato nulla: non è stato possibile scrivere il file (%1).</translation>
-    </message>
-    <message>
-        <source>The bench is not open.</source>
-        <translation>Il banco di misura non è aperto.</translation>
-    </message>
-    <message>
-        <source>The system reported a problem: %1. Nothing was changed.</source>
-        <translation>Il sistema ha segnalato un problema: %1. Non è stato modificato nulla.</translation>
-    </message>
-    <message>
         <source>“%1” already exists here. Choose another name.</source>
         <translation>“%1” esiste già qui. Scegliere un altro nome.</translation>
     </message>
@@ -3081,10 +2785,6 @@
     <message>
         <source>Project: %1</source>
         <translation>Progetto: %1</translation>
-    </message>
-    <message>
-        <source>Choose a model first.</source>
-        <translation>Scegliere prima un modello.</translation>
     </message>
     <message>
         <source>The number of runs changed while you were deciding (now %1). Nothing was removed; look again and confirm once more.</source>

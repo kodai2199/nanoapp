@@ -43,7 +43,7 @@ ColumnLayout {
             required property var modelData
 
             tone: "warning"
-            text: BenchWords.problem(modelData)
+            text: Messages.said(modelData)
             Layout.fillWidth: true
         }
     }

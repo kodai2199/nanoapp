@@ -67,11 +67,11 @@ Item {
         function onRolesChanged() { Qt.callLater(root.win.settle) }
         function onDriversChanged() { Qt.callLater(root.win.settle) }
         // A refusal of the switch in Settings shows on the sheet; the others on the bench screen.
-        function onRefused(action, code, detail) {
+        function onRefusedProblem(action, problem) {
             if (action === "setShowSimulated")
-                root.win.overlays.settings.message = Messages.bench(code, detail)
+                root.win.overlays.settings.message = Messages.said(problem)
             else if (action === "leave")  // the bench is left already: the message is for the screen that follows
-                root.win.message = Messages.bench(code, detail)
+                root.win.message = Messages.said(problem)
         }
     }
     Connections {

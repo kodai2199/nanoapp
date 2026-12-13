@@ -50,7 +50,7 @@ Item {
         const entry = Bench.roles.find(item => item.name === name)
         if (!entry || entry.channel === "")
             return { role: BenchWords.roleNameOf(Bench.roles, name), instrument: "", channel: "", limits: "", simulated: false, noLimits: false,
-                readings: "", readingsRich: "", problem: entry && entry.missingCode !== "" ? BenchWords.missingText(entry) : qsTr("no channel chosen") }
+                readings: "", readingsRich: "", problem: entry && Messages.has(entry.missing) ? Messages.said(entry.missing) : qsTr("no channel chosen") }
         const choice = entry.choices.find(item => item.value === entry.channel)
         const limits = entry.limitsState === "set" ? BenchWords.limitsLine(entry.limits) : ""
         return { role: BenchWords.roleNameOf(Bench.roles, name), instrument: choice ? choice.instrument : entry.channel.split(":")[0],

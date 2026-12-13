@@ -27,81 +27,20 @@ QtObject {
         return qsTr("Project: %1").arg(path.split("/").join(" / "))
     }
 
-    // A refusal of the core, as one sentence.
-    function bench(code, detail) {
-        switch (code) {
-        case "empty-name":
-            return qsTr("Type a name first.")
-        case "bad-name":
-            return qsTr("A name can use letters, digits, - and _ (40 at most).")
-        case "exists":
-            return qsTr("There is already an instrument called “%1”. Choose another name.").arg(detail)
-        case "not-found":
-            return qsTr("“%1” is not there any more.").arg(detail)
-        case "unknown-driver":
-            return qsTr("Choose a model first.")
-        case "empty-address":
-            return qsTr("Type an address first.")
-        case "busy":
-            return detail === "zeroing" ? qsTr("Outputs are going to zero. Try again in a moment.")
-                : detail === "paused" ? qsTr("The bench is paused for a run.")
-                : qsTr("Wait for the channel to arrive.")
-        case "in-run":
-            return detail !== "" ? qsTr("A run is using %1: wait for it to end.").arg(detail) : qsTr("A run goes: wait for it to end.")
-        case "address-in-use":
-            return qsTr("%1 is already at this address.").arg(detail)
-        case "close-failed":
-            if (detail === "close-still-running")
-                return qsTr("The bench was still closing. Check the instruments.")
-            if (detail === "close-failed")
-                return qsTr("The bench did not close cleanly: check the instruments.")
-            return detail !== "" ? qsTr("NanoApp could not confirm these channels at zero: %1. Check the instruments.").arg(detail) : qsTr("NanoApp could not confirm that the channels are at zero. Check the instruments.")
-        case "kept": {
-            // detail: JSON of [role, channel, value, unit] (value null when the instrument would not tell)
-            const parts = JSON.parse(detail)
-            const name = BenchWords.roleNameOf(Bench.roles, String(parts[0]))
-            return typeof parts[2] === "number"
-                ? qsTr("%1 is kept on at %2: zero it on the bench first.").arg(name).arg(Format.reading(parts[2], parts[3] ?? ""))
-                : qsTr("%1 is kept on: zero it on the bench first.").arg(name)
-        }
-        case "output-not-zero":
-            return qsTr("Bring outputs to zero first.")
-        case "below-output":
-            return qsTr("Below what the channel is at now (%1).").arg(detail)
-        case "unknown-channel":
-            return qsTr("There is no such channel (%1).").arg(detail)
-        case "wrong-kind":
-            return qsTr("That instrument cannot do this role.")
-        case "taken":
-            return qsTr("That channel is used by %1.").arg(BenchWords.roleNameOf(Bench.roles, detail))
-        case "limits-set":
-            return qsTr("%1 has limits already.").arg(BenchWords.roleNameOf(Bench.roles, detail))
-        case "not-warned":
-            return qsTr("Read the warning first.")
-        case "too-early":
-            return qsTr("Not yet: wait for the countdown.")
-        case "not-bound":
-            return qsTr("Choose a channel for %1 first.").arg(BenchWords.roleNameOf(Bench.roles, detail))
-        case "not-connected":
-            return qsTr("%1 is not connected.").arg(detail)
-        case "no-limits":
-            return qsTr("Set the limits of %1 first.").arg(BenchWords.roleNameOf(Bench.roles, detail))
-        case "no-setting":
-            return qsTr("%1 has nothing to set.").arg(BenchWords.roleNameOf(Bench.roles, detail))
-        case "beyond-limit":
-            return qsTr("Beyond the safety limit (%1).").arg(detail)
-        case "not-saved":
-            return qsTr("Nothing was changed: the file could not be written (%1).").arg(detail)
-        case "closed":
-            return qsTr("The bench is not open.")
-        case "os-error":
-            return qsTr("The system reported a problem: %1. Nothing was changed.").arg(detail)
-        case "open":
-        case "internal":
-            return detail !== "" ? qsTr("Something went wrong: %1").arg(detail) : qsTr("Something went wrong. Nothing was changed.")
-        default:
-            return detail !== "" ? qsTr("Something went wrong: %1").arg(detail) : qsTr("Something went wrong. Nothing was changed.")
-        }
+    // A problem (`{code, facts, words, short}` as a bridge says it) in the app's language: its
+    // sentence, or "" for none (an empty map). QML never builds a sentence from the facts.
+    function said(problem) {
+        return problem?.words?.[Language.language] ?? problem?.words?.en ?? ""
+    }
+
+    // The problem in a few words, for a card of two lines.
+    function saidShort(problem) {
+        return problem?.short?.[Language.language] ?? problem?.short?.en ?? ""
+    }
+
+    // Whether a bridge said a problem here (an empty map: none).
+    function has(problem) {
+        return problem?.code !== undefined
     }
 
     function text(code, detail) {

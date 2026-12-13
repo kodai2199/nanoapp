@@ -16,7 +16,7 @@ ColumnLayout {
     // The instruments are on loan to a run: the core would refuse "in-run".
     property bool locked: false
     readonly property var entry: Bench.roles.find(item => item.role === root.listRole && item.index === root.place) ?? blank
-    readonly property var blank: ({ name: "", role: "", index: -1, label: "", channel: "", limits: [], limitsState: "", missingCode: "", accepted: false, kept: null, readings: [], readingsSi: [], readAt: "" })
+    readonly property var blank: ({ name: "", role: "", index: -1, label: "", channel: "", limits: [], limitsState: "", missing: ({}), accepted: false, kept: null, readings: [], readingsSi: [], readAt: "" })
     readonly property bool member: root.entry.name !== ""
     readonly property bool holdsKept: !!root.entry.kept
     readonly property int count: Bench.lists[root.listRole]?.count ?? 0
@@ -26,7 +26,7 @@ ColumnLayout {
     // channel, so it follows a move and is not handed on to the one that slides up after a take-off.
     property var openChannels: ({})
     readonly property bool needsLimits: root.member && !root.entry.accepted
-        && (root.entry.limitsState === "none" || root.entry.limitsState === "incomplete" || root.entry.limits.some(item => item.error !== ""))
+        && (root.entry.limitsState === "none" || root.entry.limitsState === "incomplete" || root.entry.limits.some(item => Messages.has(item.error)))
     readonly property bool open: root.entry.channel !== "" && root.openChannels[root.entry.channel] === true
     readonly property bool hot: hover.hovered || root.activeFocus || root.within
     readonly property bool within: Window.window !== null && holdsFocus(Window.window.activeFocusItem)

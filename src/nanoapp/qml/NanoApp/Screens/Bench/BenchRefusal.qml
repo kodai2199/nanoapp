@@ -9,19 +9,17 @@ Item {
     id: root
 
     // A message that is not a field's: the last refusal.
-    // Kept as the refusal's code and facts: `message` is worded again when the language changes.
+    // The refusal is kept as the bridge said it: `message` follows the language.
     property bool shown: false
-    readonly property string message: root.shown ? Messages.bench(root.code, root.detail) : ""
+    readonly property string message: root.shown ? Messages.said(root.problem) : ""
     property string action
-    property string code
-    property string detail
+    property var problem: ({})
     property string world
 
-    // The refusal of `action`, with its `code` and `detail`.
-    function show(action, code, detail) {
+    // The refusal of `action`: its `problem`.
+    function show(action, problem) {
         root.action = action
-        root.code = code
-        root.detail = detail
+        root.problem = problem
         root.world = root.worldNow()
         root.shown = true
     }
@@ -39,13 +37,13 @@ Item {
     // The banner goes when its cause is gone: a wait ends, a channel is at zero, an instrument is connected,
     // or what it names changed.
     function causeGone() {
-        switch (root.code) {
+        switch (root.problem.code) {
         case "busy":
             return !Bench.zeroing && !Bench.roles.some(item => item.walking)
         case "output-not-zero":
             return !Bench.roles.some(item => item.away)
         case "not-connected":
-            return Bench.instruments.find(item => item.name === root.detail)?.state === "connected"
+            return Bench.instruments.find(item => item.name === root.problem.facts.instrument)?.state === "connected"
         default:
             return root.worldNow() !== root.world
         }

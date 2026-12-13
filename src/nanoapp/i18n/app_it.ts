@@ -3189,7 +3189,7 @@
     </message>
     <message>
         <source>%1 of %2 points</source>
-        <translation type="unfinished">%1 di %2 punti</translation>
+        <translation>%1 di %2 punti</translation>
     </message>
     <message>
         <source>open the run</source>

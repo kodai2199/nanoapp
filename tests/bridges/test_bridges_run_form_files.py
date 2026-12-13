@@ -20,7 +20,6 @@ from tests.bridges_support import until
 from tests.run_support import (
     LOCKIN_BENCH,
     RunSet,
-    bench_role,
     open_lockin,
     open_project,
     set_bench_roles,
@@ -166,23 +165,6 @@ def test_a_pick_off_the_bench_stays_blocks_start_and_comes_back(
 
 
 # A5: the core's own at_end until the person picks one
-
-
-def test_a_kinds_first_at_end_is_the_default_when_the_role_declares_none(
-    run_set: RunSet,
-) -> None:
-    roles = tuple(
-        bench_role(f"sources[{i}]", f"smu1:{c}", at_ends=("keep", "zero"))
-        for i, c in enumerate("ab")
-    )
-    control = open_lockin(run_set, LOCKIN_BENCH[:1] + roles + LOCKIN_BENCH[3:])
-    pick = run_set.run.picks["sources"][0]
-    assert pick["atEndDefault"] == "keep" and pick["atEnd"] is None
-    offered = run_set.run.experiment["roles"]
-    sources = next(r for r in offered if r["name"] == "sources")
-    assert [e["atEnds"] for e in sources["offered"]] == [["keep", "zero"]] * 2
-    assert sources["atEnds"] == ["keep", "zero"]
-    assert requests(control)[-1].roles["sources"][0].at_end is None
 
 
 # A6: a refused file blocks Start

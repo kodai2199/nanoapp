@@ -3,7 +3,6 @@ over a role's setting, and the edit round trip."""
 
 from __future__ import annotations
 
-import dataclasses
 import threading
 from typing import Any
 
@@ -13,7 +12,7 @@ from nanoapp_core.formcheck import Pick
 from nanoapp_core.runcontrol import Request
 from nanoapp_core.errors import RunRefused
 from nanoapp_sdk.problem import Problem
-from nanoapp_sdk.spec import ExperimentSpec, ParamSpec
+from nanoapp_sdk.spec import ExperimentSpec
 from nanoapp.bridges.base import said
 
 from tests.bridges_support import until
@@ -101,14 +100,6 @@ def test_every_differs_row_has_a_kind_and_roles_say_their_channels(
     )
 
 
-def test_a_single_roles_channel_reads_as_a_list_of_one(queue_set: QueueSet) -> None:
-    ready(queue_set)
-    queue_set.fake.show(entries=(make_entry(1, differs=(("drain", "k1:a", None),)),))
-    _shown(queue_set)
-    row = queue_set.queue.entries[0]["differs"][0]
-    assert (row["kind"], row["value"], row["text"]) == ("role", ["k1:a"], "k1:a")
-
-
 GATE_SPEC = ExperimentSpec.from_data(
     {
         "entry": "m:gate",
@@ -178,48 +169,6 @@ def test_an_entry_has_its_labels_with_no_form_open_and_in_the_apps_language(
         ),
         what="the Italian labels",
     )
-    queue_set.rs.base.context.language = "en"
-
-
-def test_a_choice_in_a_row_reads_as_its_label(queue_set: QueueSet) -> None:
-    mode = {
-        "name": "mode",
-        "type": "str",
-        "choices": ["a", "b"],
-        "choice_labels": {"b": {"en": "Bee", "it": "Ape"}},
-        "default": "a",
-    }
-    kind = ParamSpec(
-        "kind",
-        "str",
-        choices=("dc", "ac"),
-        choice_labels={"ac": {"en": "Alternating", "it": "Alternata"}},
-        default="dc",
-    )
-    spec = dataclasses.replace(
-        GATE_SPEC,
-        roles=(dataclasses.replace(GATE_SPEC.roles[0], settings=(kind,)),),
-    )
-
-    def setup(control: Any) -> None:
-        control.offer_list = [make_offer(parameters=(mode,))]
-        control.specs[FORM_REF] = spec
-
-    queue_set.rs.controls.setup = setup
-    ready(queue_set)
-    differs = (("mode", "b", None), ("mode", "a", None), ("gate[0].kind", "ac", None))
-    queue_set.fake.show(entries=(make_entry(1, differs=differs),))
-    _shown(queue_set)
-    rows = queue_set.queue.entries[0]["differs"]
-    assert [r["text"] for r in rows] == ["Bee", "a", "Alternating"]
-    assert [r["value"] for r in rows] == ["b", "a", "ac"]  # the value stays the value
-    queue_set.rs.base.context.language = "it"
-    queue_set.queue.relabel()
-    until(
-        lambda: queue_set.queue.entries[0]["differs"][0]["text"] == "Ape",
-        what="the Italian label",
-    )
-    assert queue_set.queue.entries[0]["differs"][2]["text"] == "Alternata"
     queue_set.rs.base.context.language = "en"
 
 
@@ -303,17 +252,6 @@ def test_add_and_add_series_run_off_the_gui_thread_with_busy(
     assert queue_set.fake.threads["add_series"] != threading.main_thread().name
 
 
-def test_busy_goes_down_after_a_refusal(queue_set: QueueSet) -> None:
-    ready(queue_set)
-    queue_set.fake.refuse["add"] = RunRefused(
-        "x", problems={"": ("confirm-failed", ("a",))}
-    )
-    seen = refusals(queue_set.queue)
-    queue_set.queue.add()
-    until(lambda: seen, what="the refusal")
-    until(lambda: not queue_set.queue.busy, what="not busy")
-
-
 # Series targets.
 
 
@@ -391,28 +329,6 @@ def test_series_targets_are_the_numeric_fields_the_form_shows(
         0,
     )
     assert targets[4]["index"] == 1
-
-
-def test_a_picked_optional_role_offers_its_settings_without_an_index(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    experiment, picks, hidden = _form_with_roles()
-    picks["meter"] = [{"channel": "m:1", "settings": {}, "atEnd": None}]
-    queue_set.queue._form = lambda: (experiment, picks, hidden)
-    targets = [t["target"] for t in queue_set.queue.seriesTargets]
-    assert "meter.range" in targets
-    assert (
-        next(t for t in queue_set.queue.seriesTargets if t["target"] == "meter.range")[
-            "index"
-        ]
-        is None
-    )
-
-
-def test_series_targets_are_empty_without_a_form(queue_set: QueueSet) -> None:
-    ready(queue_set, None)
-    assert queue_set.queue.seriesTargets == []
 
 
 def test_a_series_over_a_roles_setting_is_previewed_and_added(

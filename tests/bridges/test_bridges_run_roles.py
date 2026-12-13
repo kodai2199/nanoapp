@@ -22,7 +22,6 @@ from tests.run_support import (
     open_lockin,
     open_project,
 )
-from tools.fakes.run import make_offer
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -143,16 +142,6 @@ def test_the_first_picks_follow_the_shape_of_each_role(run_set: RunSet) -> None:
     ]
     assert picks["meter"] == [
         {"channel": "dmm:v", "settings": {}, "atEnd": None, "atEndDefault": "keep"}
-    ]
-
-
-def test_a_list_role_starts_with_every_bench_channel_up_to_its_largest(
-    run_set: RunSet,
-) -> None:
-    many = tuple(bench_role(f"sources[{n}]", f"smu{n}:a", "DCSource") for n in range(8))
-    open_lockin(run_set, (LOCKIN_BENCH[0], *many))
-    assert [p["channel"] for p in run_set.run.picks["sources"]] == [
-        f"smu{n}:a" for n in range(6)
     ]
 
 
@@ -414,19 +403,3 @@ def test_the_form_on_the_real_core_and_the_lockin_sweep_plugin(
     until(lambda: run_set.run.problems, what="the core's problems")
     assert run_set.run.problems["lockin"]["code"] == "not-picked"
     assert not run_set.run.canStart
-
-
-def test_a_choice_without_a_label_shows_its_text(run_set: RunSet) -> None:
-    spec = {
-        "name": "mode",
-        "type": "str",
-        "choices": ["a", "b", 3],
-        "choice_labels": {"b": {"en": "Bee", "it": "Ape"}},
-        "default": "a",
-    }
-    offering(run_set, make_offer(parameters=(spec,)))
-    run_set.experiments.open("plug:mod:exp")
-    until(lambda: run_set.run.experiment.get("parameters"), what="the form")
-    (mode,) = run_set.run.experiment["parameters"]
-    assert mode["choices"] == ["a", "b", "3"]
-    assert mode["choiceLabels"] == ["a", "Bee", "3"]

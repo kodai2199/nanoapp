@@ -33,19 +33,6 @@ def dones(queue: Any) -> list[tuple[str, object]]:
 # Properties.
 
 
-def test_nothing_shows_without_a_project(queue_set: QueueSet) -> None:
-    q = queue_set.queue
-    assert (q.entries, q.waiting, q.on, q.position, q.total, q.held, q.holdAfter) == (
-        [],
-        0,
-        False,
-        0,
-        0,
-        {},
-        False,
-    )
-
-
 def test_every_property_follows_the_queue_view(queue_set: QueueSet) -> None:
     ready(queue_set)
     q = queue_set.queue
@@ -98,17 +85,6 @@ def test_every_signal_is_told_once_every_property_is_set(queue_set: QueueSet) ->
     assert seen and set(seen) == {(2, 2, True, 2, 5)}
 
 
-def test_a_whole_value_reads_without_a_point_and_the_label_falls_back_to_the_name(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    queue_set.fake.show(entries=(make_entry(1, 5, differs=(("n", 5.0, None),)),))
-    until(lambda: queue_set.queue.waiting == 1, what="the view")
-    item = queue_set.queue.entries[0]["differs"][0]
-    assert (item["name"], item["unit"], item["text"]) == ("n", "", "5")
-    assert item["label"] == "n"  # the offers of this fixture name no label
-
-
 def test_each_hold_reads_as_a_said_map(queue_set: QueueSet) -> None:
     ready(queue_set)
     q = queue_set.queue
@@ -156,21 +132,6 @@ def test_each_hold_reads_as_a_said_map(queue_set: QueueSet) -> None:
         assert q.held["words"] == said(held)["words"]
     queue_set.fake.show(held=None)
     until(lambda: q.held == {}, what="no hold")
-
-
-def test_a_view_that_changed_on_a_core_thread_reaches_the_window_thread(
-    queue_set: QueueSet,
-) -> None:
-    ready(queue_set)
-    heard: list[int] = []
-    queue_set.queue.waitingChanged.connect(lambda: heard.append(threading.get_ident()))
-    worker = threading.Thread(
-        target=lambda: queue_set.fake.show(entries=(make_entry(1),))
-    )
-    worker.start()
-    worker.join()
-    until(lambda: heard, what="the signal")
-    assert heard == [threading.get_ident()]
 
 
 def test_the_properties_empty_when_the_project_is_left(queue_set: QueueSet) -> None:

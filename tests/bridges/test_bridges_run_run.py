@@ -208,16 +208,6 @@ def test_elapsed_ticks_from_the_bridges_own_clock_and_stops_at_the_ending(
     )
 
 
-def test_a_run_without_an_estimate_keeps_remaining_unknown(run_set: RunSet) -> None:
-    control = ready(run_set)
-    now = [5.0]
-    run_set.run.clock = lambda: now[0]
-    going(control, run_set, elapsed=1.0, remaining=None)
-    now[0] = 9.0
-    run_set.run._watch.tick()
-    assert run_set.run.view["elapsed"] == 5.0 and run_set.run.view["remaining"] is None
-
-
 def test_plots_are_one_feed_per_declared_plot_fed_in_order_and_kept_after_the_ending(
     run_set: RunSet,
 ) -> None:

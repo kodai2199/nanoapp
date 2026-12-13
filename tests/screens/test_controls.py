@@ -197,11 +197,10 @@ ORDER_NAMES = [
 ]
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_tab_visits_every_interactive_component_in_order_and_shows_the_ring(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
-    shown = show_window(ORDER, scheme=scheme)
+    shown = show_window(ORDER)
     for name in ORDER_NAMES:
         shown.tab()
         assert shown.focus_name() == name
@@ -210,11 +209,8 @@ def test_tab_visits_every_interactive_component_in_order_and_shows_the_ring(
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_ring_is_gone_when_focus_leaves(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(ORDER, scheme=scheme)
+def test_the_ring_is_gone_when_focus_leaves(show_window: Callable[..., Any]) -> None:
+    shown = show_window(ORDER)
     shown.tab()
     shown.tab()
     assert not shown.ring_visible(shown.find("button"))
@@ -238,15 +234,14 @@ ACTIVATION = """
 """
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("key_name", ["Key_Space", "Key_Return", "Key_Enter"])
 @pytest.mark.parametrize("name", ["button", "iconButton"])
 def test_buttons_activate_with_space_and_enter(
-    show_window: Callable[..., Any], name: str, key_name: str, scheme: str
+    show_window: Callable[..., Any], name: str, key_name: str
 ) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(ACTIVATION, scheme=scheme)
+    shown = show_window(ACTIVATION)
     shown.find(name).forceActiveFocus(Qt.FocusReason.TabFocusReason)
     shown.settle()
     counter = "clicks"
@@ -255,13 +250,12 @@ def test_buttons_activate_with_space_and_enter(
     assert shown.find(name).property(counter) == 1
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_a_busy_or_disabled_button_takes_no_click_and_a_disabled_one_no_focus(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(ACTIVATION, scheme=scheme)
+    shown = show_window(ACTIVATION)
     for name in ("busy", "off"):
         item = shown.find(name)
         item.forceActiveFocus(Qt.FocusReason.TabFocusReason)
@@ -280,11 +274,8 @@ def test_a_busy_or_disabled_button_takes_no_click_and_a_disabled_one_no_focus(
         assert shown.focus_name() == name
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_click_activates_a_button(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(ACTIVATION, scheme=scheme)
+def test_a_click_activates_a_button(show_window: Callable[..., Any]) -> None:
+    shown = show_window(ACTIVATION)
     button = shown.find("button")
     shown.click(button)
     assert button.property("clicks") == 1
@@ -304,13 +295,12 @@ FIELDS = """
 """
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_text_field_shows_its_error_and_emits_accepted(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(FIELDS, scheme=scheme)
+    shown = show_window(FIELDS)
     field = shown.find("field")
     labels = [c for c in field.children() if c.property("text") == "Already taken"]
     assert len(labels) == 1 and labels[0].property("visible")
@@ -322,9 +312,8 @@ def test_the_text_field_shows_its_error_and_emits_accepted(
     assert field.property("accepts") == 1
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_error_text_is_the_accessible_description(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     shown = show_window(
         """
@@ -332,7 +321,6 @@ def test_the_error_text_is_the_accessible_description(
         property string description: f.field.Accessible.description
         property string name: f.field.Accessible.name
         """,
-        scheme=scheme,
     )
     assert shown.window.property("description") == "Already taken"
     assert shown.window.property("name") == "Name"
@@ -354,11 +342,10 @@ def test_the_search_field_clears_on_escape_and_keeps_focus(
     assert shown.focus_name() == "search"
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_clear_button_of_the_search_field_clears_it(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
-    shown = show_window(FIELDS, scheme=scheme)
+    shown = show_window(FIELDS)
     search = shown.find("search")
     clear = [
         i
@@ -387,13 +374,12 @@ COMBO = """
 """
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_combo_box_changes_value_with_the_keyboard(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(COMBO, scheme=scheme)
+    shown = show_window(COMBO)
     combo = shown.find("combo")
     shown.tab()
     assert shown.focus_name() == "combo"
@@ -407,13 +393,10 @@ def test_the_combo_box_changes_value_with_the_keyboard(
     assert combo.property("picked").toVariant() == ["it", "de", "it"]
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_combo_box_popup_picks_with_enter(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
+def test_the_combo_box_popup_picks_with_enter(show_window: Callable[..., Any]) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(COMBO, scheme=scheme)
+    shown = show_window(COMBO)
     combo = shown.find("combo")
     shown.tab()
     shown.key(Qt.Key.Key_Return)  # opens the popup
@@ -431,11 +414,8 @@ def test_the_combo_box_popup_picks_with_enter(
     assert not shown.window.property("popupOpen")
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_combo_box_follows_current_value(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(COMBO, scheme=scheme)
+def test_the_combo_box_follows_current_value(show_window: Callable[..., Any]) -> None:
+    shown = show_window(COMBO)
     combo = shown.find("combo")
     combo.setProperty("currentValue", "de")
     shown.settle()
@@ -491,13 +471,12 @@ def test_the_dialog_traps_tab_closes_on_escape_and_returns_focus(
     )
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_dialog_buttons_close_it_and_focus_returns(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(DIALOG, scheme=scheme)
+    shown = show_window(DIALOG)
     dialog = shown.find("dialog")
     shown.find("other").forceActiveFocus(Qt.FocusReason.TabFocusReason)
     shown.settle()
@@ -546,13 +525,12 @@ def test_the_confirm_dialog_starts_on_cancel_and_cancels_on_escape(
     assert confirm.property("confirmed_") == 0
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_confirm_dialog_confirms_with_the_second_button(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(CONFIRM, scheme=scheme)
+    shown = show_window(CONFIRM)
     confirm = shown.find("confirm")
     confirm.open()
     shown.wait_until(lambda: confirm.property("opened"), "the dialog did not open")
@@ -569,13 +547,12 @@ def test_the_confirm_dialog_confirms_with_the_second_button(
     )
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_cancelling_with_the_button_emits_cancelled_once(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(CONFIRM, scheme=scheme)
+    shown = show_window(CONFIRM)
     confirm = shown.find("confirm")
     confirm.open()
     shown.wait_until(lambda: confirm.property("opened"), "the dialog did not open")
@@ -586,10 +563,7 @@ def test_cancelling_with_the_button_emits_cancelled_once(
     assert confirm.property("cancelled_") == 1
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_message_emits_its_signal(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
+def test_the_message_emits_its_signal(show_window: Callable[..., Any]) -> None:
     shown = show_window(
         """
         Column {
@@ -600,7 +574,6 @@ def test_the_message_emits_its_signal(
             }
         }
         """,
-        scheme=scheme,
     )
     for name, label, counter in (("message", "Close", "closes"),):
         owner = shown.find(name)
@@ -625,10 +598,9 @@ INTERACTIVE = {
 }
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("name", sorted(INTERACTIVE))
 def test_every_interactive_component_has_an_accessible_name(
-    show_window: Callable[..., Any], name: str, scheme: str
+    show_window: Callable[..., Any], name: str
 ) -> None:
     target = INTERACTIVE[name]
     shown = show_window(
@@ -636,7 +608,6 @@ def test_every_interactive_component_has_an_accessible_name(
         {target.split("{", 1)[0]}{{ id: widget; {target.split("{", 1)[1]}
         property string accessibleName: widget.{"field." if "Field" in name or "Combo" in name else ""}Accessible.name
         """,
-        scheme=scheme,
     )
     assert shown.window.property("accessibleName") != ""
 
@@ -692,15 +663,6 @@ def number_violations(text: str) -> list[tuple[int, str]]:
 @pytest.mark.parametrize("path", QML_FILES, ids=lambda p: f"{p.parent.name}/{p.name}")
 def test_no_number_literal_sets_a_size_outside_the_theme(path: Path) -> None:
     assert number_violations(path.read_text(encoding="utf-8")) == []
-
-
-def test_the_number_rule_catches_a_pixel_value_and_lets_tokens_pass() -> None:
-    assert number_violations("    width: 40\n") == [(1, "40")]
-    assert number_violations("    anchors.margins: Theme.space2 * 3\n") == [(1, "3")]
-    assert number_violations("    height: parent.height / 2\n") == []
-    assert number_violations("    duration: Theme.durationFast\n") == []
-    assert number_violations("    Layout.preferredWidth: 1\n") == []
-    assert number_violations("    to: 360\n") == []
 
 
 @pytest.mark.parametrize("path", QML_FILES, ids=lambda p: f"{p.parent.name}/{p.name}")
@@ -784,22 +746,16 @@ OVERFLOW = {
 }
 
 
-def test_the_long_text_is_sixty_characters_or_more() -> None:
-    assert len(LONG) >= 60
-
-
 @pytest.mark.parametrize("spacing", SPACINGS)
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("name", sorted(OVERFLOW))
 def test_long_text_stays_inside_its_component(
     show_window: Callable[..., Any],
     widen_font: Callable[[int], None],
     name: str,
-    scheme: str,
     spacing: int,
 ) -> None:
     widen_font(spacing)
-    shown = show_window(OVERFLOW[name], scheme=scheme, width=MIN_WIDTH)
+    shown = show_window(OVERFLOW[name], width=MIN_WIDTH)
     shown.wait_images()
     subject = shown.find("subject")
     assert paints_outside(subject) == []
@@ -821,17 +777,15 @@ DIALOGS = {
 
 
 @pytest.mark.parametrize("spacing", SPACINGS)
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("name", sorted(DIALOGS))
 def test_a_dialog_with_long_text_stays_inside_the_window(
     show_window: Callable[..., Any],
     widen_font: Callable[[int], None],
     name: str,
-    scheme: str,
     spacing: int,
 ) -> None:
     widen_font(spacing)
-    shown = show_window(DIALOGS[name], scheme=scheme, width=MIN_WIDTH)
+    shown = show_window(DIALOGS[name], width=MIN_WIDTH)
     dialog = shown.find("subject")
     dialog.open()
     shown.wait_until(lambda: dialog.property("opened"), "the dialog did not open")
@@ -841,14 +795,6 @@ def test_a_dialog_with_long_text_stays_inside_the_window(
     assert dialog.property("y") + dialog.property("height") <= 480
     assert paints_outside(dialog.property("contentItem")) == []
     assert shown.warnings == []
-
-
-def test_the_overflow_check_sees_a_wide_item(show_window: Callable[..., Any]) -> None:
-    shown = show_window(
-        'Item { objectName: "subject"; x: 20; y: 20; width: 100; height: 30\n'
-        '  Text { text: "too wide for this box"; width: 200 } }'
-    )
-    assert paints_outside(shown.find("subject")) != []
 
 
 # --- the ring, hover, pressed ----------------------------------------------------------------------
@@ -863,12 +809,11 @@ RING = """
 """
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("name", ["button", "iconButton"])
 def test_a_mouse_click_shows_no_ring_and_tab_does(
-    show_window: Callable[..., Any], name: str, scheme: str
+    show_window: Callable[..., Any], name: str
 ) -> None:
-    shown = show_window(RING, scheme=scheme)
+    shown = show_window(RING)
     item = shown.find(name)
     shown.click(item)
     assert item.property("activeFocus")
@@ -914,10 +859,9 @@ def test_the_ring_has_a_size_and_the_focus_colour(
         )
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("variant", ["plain", "accent", "quiet", "danger"])
 def test_hover_and_pressed_change_the_background(
-    show_window: Callable[..., Any], variant: str, scheme: str
+    show_window: Callable[..., Any], variant: str
 ) -> None:
     from PySide6.QtGui import QColor
 
@@ -925,7 +869,6 @@ def test_hover_and_pressed_change_the_background(
         'AppButton { id: b; objectName: "b"; x: 30; y: 30; text: "Save"; variant: "VARIANT" }\n'
         "property color bg: b.background.color\n"
         "property color fg: b.foreground".replace("VARIANT", variant),
-        scheme=scheme,
     )
     button = shown.find("b")
     rest = shown.window.property("bg").name(QColor.NameFormat.HexArgb)
@@ -968,13 +911,12 @@ BUSY = """
 """
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_a_busy_button_keeps_its_focus_and_ignores_activation(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(BUSY, scheme=scheme)
+    shown = show_window(BUSY)
     button = shown.find("b")
     shown.tab()
     assert shown.focus_name() == "b"

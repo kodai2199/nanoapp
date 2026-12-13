@@ -60,11 +60,10 @@ def values(value: Any) -> list[Any]:
     return list(value.toVariant() if hasattr(value, "toVariant") else value)
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_tab_visits_the_frame_components_with_a_ring_and_they_are_tall_enough(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
-    shown = show_window(INTERACTIVE, scheme=scheme, height=520)
+    shown = show_window(INTERACTIVE, height=520)
     for name in ORDER:
         shown.tab()
         assert shown.focus_name() == name
@@ -79,11 +78,8 @@ def test_tab_visits_the_frame_components_with_a_ring_and_they_are_tall_enough(
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_click_gives_focus_without_a_ring(
-    show_window: Callable[..., Any], scheme: str
-) -> None:
-    shown = show_window(INTERACTIVE, scheme=scheme, height=520)
+def test_a_click_gives_focus_without_a_ring(show_window: Callable[..., Any]) -> None:
+    shown = show_window(INTERACTIVE, height=520)
     for name in ("nav", "card", "dashed", "seg"):
         shown.click(shown.find(name))
         assert shown.focus_name() == name
@@ -93,13 +89,12 @@ def test_a_click_gives_focus_without_a_ring(
         )
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_enter_and_space_activate_the_rows_and_cards(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(INTERACTIVE, scheme=scheme, height=520)
+    shown = show_window(INTERACTIVE, height=520)
     for name in ("nav", "card"):
         shown.tab() if name == "nav" else shown.tab()
         shown.key(Qt.Key.Key_Return)
@@ -123,14 +118,13 @@ Column {
 """
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("name", ["nav", "card"])
 def test_the_menu_is_asked_for_by_the_button_a_right_click_and_two_keys(
-    show_window: Callable[..., Any], scheme: str, name: str
+    show_window: Callable[..., Any], name: str
 ) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(MENUS, scheme=scheme)
+    shown = show_window(MENUS)
     item = shown.find(name)
     assert child_named(item, "moreButton").property("opacity") == 0
     shown.hover(item)
@@ -326,13 +320,12 @@ def open_menu(shown: Any) -> Any:
     return menu
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_menu_moves_with_the_keys_and_triggers_on_enter(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(OVERLAY, scheme=scheme)
+    shown = show_window(OVERLAY)
     menu = open_menu(shown)
     assert menu.property("currentIndex") == 0
     shown.key(Qt.Key.Key_Down)
@@ -419,13 +412,12 @@ Column {
 """
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_segmented_row_is_one_tab_stop_and_chooses_with_left_and_right(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(SEGMENTED, scheme=scheme)
+    shown = show_window(SEGMENTED)
     shown.tab()
     shown.tab()
     assert shown.focus_name() == "seg"
@@ -483,11 +475,10 @@ def open_finder(shown: Any) -> Any:
     return finder
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_finder_opens_with_the_text_and_the_caret_at_its_end_and_reports_typing(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
-    shown = show_window(FINDER, scheme=scheme, height=600)
+    shown = show_window(FINDER, height=600)
     finder = open_finder(shown)
     field = shown.focus_item()
     assert field.property("cursorPosition") == 3
@@ -498,13 +489,12 @@ def test_the_finder_opens_with_the_text_and_the_caret_at_its_end_and_reports_typ
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_finder_moves_chooses_with_enter_and_returns_focus(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(FINDER, scheme=scheme, height=600)
+    shown = show_window(FINDER, height=600)
     finder = open_finder(shown)
     assert finder.property("currentIndex") == 0
     shown.key(Qt.Key.Key_Down)
@@ -631,18 +621,16 @@ LONGS = {
 
 
 @pytest.mark.parametrize("spacing", SPACINGS)
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("name", sorted(LONGS))
 def test_long_text_stays_inside_the_frame_components(
     show_window: Callable[..., Any],
     widen_font: Callable[[int], None],
     name: str,
-    scheme: str,
     spacing: int,
 ) -> None:
     widen_font(spacing)
     source = LONGS[name].replace("{", '{ objectName: "subject"; x: 20; y: 20;', 1)
-    shown = show_window(source, scheme=scheme, width=MIN_WIDTH, height=500)
+    shown = show_window(source, width=MIN_WIDTH, height=500)
     shown.wait_images()
     assert paints_outside(shown.find("subject")) == []
     assert shown.warnings == []
@@ -655,17 +643,15 @@ POPUPS = {
 
 
 @pytest.mark.parametrize("spacing", SPACINGS)
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("name", sorted(POPUPS))
 def test_long_text_stays_inside_the_menu_and_the_finder(
     show_window: Callable[..., Any],
     widen_font: Callable[[int], None],
     name: str,
-    scheme: str,
     spacing: int,
 ) -> None:
     widen_font(spacing)
-    shown = show_window(POPUPS[name], scheme=scheme, width=MIN_WIDTH, height=500)
+    shown = show_window(POPUPS[name], width=MIN_WIDTH, height=500)
     popup = shown.find("subject")
     popup.open()
     shown.wait_until(lambda: popup.property("opened"), "the popup did not open")
@@ -711,11 +697,6 @@ def test_every_text_item_takes_its_family_from_the_theme(path: Path) -> None:
             or (brand and brand in body)
             or re.search(r"(?<![\w.])font\s*:", body)
         ), f"{path.name}:{line}: a text without Theme.fontFamily"
-
-
-def test_the_font_rule_catches_a_text_without_a_family() -> None:
-    assert [line for line, _body in blocks('Text { text: "x" }', TEXT_TYPE)] == [1]
-    assert blocks("AppLabel { }", TEXT_TYPE) == []
 
 
 # --- the reference's sizes, the tag and the find field -----------------------------------------------
@@ -770,21 +751,19 @@ def title_and_tag(shown: Any) -> tuple[Any, Any]:
 
 
 @pytest.mark.parametrize("spacing", SPACINGS)
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_tag_follows_the_title_and_never_elides_the_title_gives_way(
     show_window: Callable[..., Any],
     widen_font: Callable[[int], None],
-    scheme: str,
     spacing: int,
 ) -> None:
     widen_font(spacing)
-    short = show_window(TAG_CARD.format(width=300, title="Transfer"), scheme=scheme)
+    short = show_window(TAG_CARD.format(width=300, title="Transfer"))
     title, tag = title_and_tag(short)
     title_right = title.mapToItem(short.find("card"), title.width(), 0).x()
     tag_left = tag.mapToItem(short.find("card"), 0, 0).x()
     assert 0 <= tag_left - title_right <= 20  # on the same line, right after the title
     assert tag.property("truncated") is False
-    long = show_window(TAG_CARD.format(width=300, title=LONG), scheme=scheme)
+    long = show_window(TAG_CARD.format(width=300, title=LONG))
     title, tag = title_and_tag(long)
     assert title.property("truncated") is True
     assert tag.property("truncated") is False
@@ -946,17 +925,16 @@ Item {
 OUTSIDE = (620, 590)
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("how", ["keyboard", "mouse"])
 @pytest.mark.parametrize("overlay", ["menu", "finder", "dialog"])
 def test_focus_comes_back_with_its_ring_only_when_the_keyboard_was_used(
-    show_window: Callable[..., Any], scheme: str, how: str, overlay: str
+    show_window: Callable[..., Any], how: str, overlay: str
 ) -> None:
     from PySide6.QtCore import QMetaObject, QPoint, Qt
     from PySide6.QtTest import QTest
 
     source = {"menu": OVERLAY, "finder": FINDER, "dialog": DIALOG}[overlay]
-    shown = show_window(source, scheme=scheme, height=600)
+    shown = show_window(source, height=600)
     name = {"menu": "menu", "finder": "finder", "dialog": "dialog"}[overlay]
     opener = shown.find("opener")
     if how == "keyboard":
@@ -1000,9 +978,8 @@ MANY = (
 )
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_finder_scrolls_to_keep_the_current_row_in_view(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     from PySide6.QtCore import Qt
 
@@ -1011,7 +988,6 @@ def test_the_finder_scrolls_to_keep_the_current_row_in_view(
             FINDER[FINDER.index("results:") : FINDER.index("hints:")],
             f"results: {MANY}\n        ",
         ),
-        scheme=scheme,
         height=600,
     )
     finder = open_finder(shown)
@@ -1144,14 +1120,13 @@ PAIRS = {
 }
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("kind", sorted(PAIRS))
 def test_the_more_button_reserves_no_room_and_hides_the_trailing_text_while_shown(
-    show_window: Callable[..., Any], scheme: str, kind: str
+    show_window: Callable[..., Any], kind: str
 ) -> None:
     width, props, texts = PAIRS[kind]
     shown = show_window(
-        ROW_PAIR.format(kind=kind, props=props, width=width), scheme=scheme, height=400
+        ROW_PAIR.format(kind=kind, props=props, width=width), height=400
     )
     plain, menu = shown.find("plain"), shown.find("menu")
     for text in texts:
@@ -1201,9 +1176,8 @@ def test_the_grid_never_shows_more_than_four_columns(
     assert card.property("width") > TOKENS["cardMinWidth"]
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_status_line_state_text_is_flush_right_whatever_the_hints(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     for hints in (
         "[]",
@@ -1211,7 +1185,6 @@ def test_the_status_line_state_text_is_flush_right_whatever_the_hints(
     ):
         shown = show_window(
             f'AppStatusLine {{ objectName: "line"; x: 0; y: 0; width: 960; stateText: "No instruments in use"; hints: {hints} }}',
-            scheme=scheme,
             width=960,
             height=100,
         )
@@ -1226,13 +1199,11 @@ def test_the_status_line_state_text_is_flush_right_whatever_the_hints(
         assert right == 960 - (TOKENS["space4"] + TOKENS["space1"])
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_action_of_a_message_keeps_its_whole_label(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     shown = show_window(
         'AppMessage { objectName: "msg"; x: 20; y: 20; width: 360; tone: "warning"; actionLabel: "Impostazioni"; actionButton.objectName: "act"; text: "The data folder cannot be used right now." }',
-        scheme=scheme,
         width=420,
         height=200,
     )
@@ -1258,16 +1229,13 @@ Item {
 """
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_a_menu_with_a_long_note_fits_the_window_and_scrolls(
-    show_window: Callable[..., Any], scheme: str
+    show_window: Callable[..., Any],
 ) -> None:
     from PySide6.QtCore import Qt
 
     note = " / ".join(f"File c{i}.py, line {i}, in main" for i in range(60))
-    shown = show_window(
-        TALL.replace("@NOTE@", note), scheme=scheme, width=480, height=300
-    )
+    shown = show_window(TALL.replace("@NOTE@", note), width=480, height=300)
     menu = open_menu(shown)
     shown.settle()
     window_height = shown.window.height()

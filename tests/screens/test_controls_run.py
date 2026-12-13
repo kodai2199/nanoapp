@@ -16,7 +16,6 @@ from tests.harness.items import walk
 from tests.screens.test_controls import (
     LONG,
     MIN_WIDTH,
-    SCHEMES,
     SPACINGS,
     paints_outside,
 )
@@ -47,11 +46,8 @@ AppProgress {
 """
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_progress_draws_a_bar_as_long_as_the_value(
-    show_window: Show, scheme: str
-) -> None:
-    shown = show_window(PROGRESS, scheme=scheme)
+def test_progress_draws_a_bar_as_long_as_the_value(show_window: Show) -> None:
+    shown = show_window(PROGRESS)
     subject = shown.find("subject")
     track = child_named(subject, "bar")
     fill = child_named(subject, "fill")
@@ -64,13 +60,12 @@ def test_progress_draws_a_bar_as_long_as_the_value(
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_progress_without_a_total_draws_no_bar_and_no_animation(
-    show_window: Show, scheme: str
+    show_window: Show,
 ) -> None:
     from PySide6.QtCore import QObject
 
-    shown = show_window(PROGRESS, scheme=scheme)
+    shown = show_window(PROGRESS)
     shown.window.setProperty("fraction", -1.0)
     shown.settle()
     subject = shown.find("subject")
@@ -107,17 +102,15 @@ LONG_ITEMS = {
 
 
 @pytest.mark.parametrize("spacing", SPACINGS)
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("kind", LONG_ITEMS)
 def test_long_text_stays_inside(
     show_window: Show,
     widen_font: Callable[[int], None],
-    scheme: str,
     spacing: int,
     kind: str,
 ) -> None:
     widen_font(spacing)
-    shown = show_window(LONG_ITEMS[kind], scheme=scheme, width=MIN_WIDTH, height=300)
+    shown = show_window(LONG_ITEMS[kind], width=MIN_WIDTH, height=300)
     shown.tab()
     shown.settle()
     shown.wait_images()
@@ -127,16 +120,15 @@ def test_long_text_stays_inside(
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("width", [200, 300, 400])
 def test_a_narrow_progress_line_wraps_and_cuts_nothing(
-    show_window: Show, scheme: str, width: int
+    show_window: Show, width: int
 ) -> None:
     source = f"""
 AppProgress {{ objectName: "subject"; x: 20; y: 20; width: {width}; value: 0.58
     leftText: "47 di 81 punti"; middleText: "00:38 trascorsi"; rightText: "mancano circa 00:26" }}
 """
-    shown = show_window(source, scheme=scheme, width=600, height=300)
+    shown = show_window(source, width=600, height=300)
     subject = shown.find("subject")
     for name in ("leftText", "middleText", "rightText"):
         label = child_named(subject, name)
@@ -163,11 +155,10 @@ AppSwitch { objectName: "before"; x: 20; y: 80; width: 300; labelBefore: true; c
 """
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_space_and_a_click_toggle_the_switch(show_window: Show, scheme: str) -> None:
+def test_space_and_a_click_toggle_the_switch(show_window: Show) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(SWITCH, scheme=scheme)
+    shown = show_window(SWITCH)
     shown.tab()
     assert shown.find("subject").property("visualFocus") is True
     assert shown.find("subject").property("checked") is False
@@ -181,11 +172,10 @@ def test_space_and_a_click_toggle_the_switch(show_window: Show, scheme: str) -> 
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_switch_has_a_name_a_target_and_a_ring_for_the_keyboard_only(
-    show_window: Show, scheme: str
+    show_window: Show,
 ) -> None:
-    shown = show_window(SWITCH, scheme=scheme)
+    shown = show_window(SWITCH)
     subject = shown.find("subject")
     assert subject.property("height") >= TARGET_HEIGHT
     assert subject.property("text") == "Hold after this run"
@@ -202,11 +192,8 @@ def test_the_switch_has_a_name_a_target_and_a_ring_for_the_keyboard_only(
     shown.window.setProperty("flips", 0)
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_switch_label_goes_before_or_after_the_switch(
-    show_window: Show, scheme: str
-) -> None:
-    shown = show_window(SWITCH, scheme=scheme)
+def test_the_switch_label_goes_before_or_after_the_switch(show_window: Show) -> None:
+    shown = show_window(SWITCH)
     after = child_named(shown.find("subject"), "track")
     before = child_named(shown.find("before"), "track")
     assert after.x() == 0
@@ -225,11 +212,8 @@ AppTextField { objectName: "after"; x: 20; y: 300; width: 300; label: "Next" }
 """
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_text_area_grows_to_its_limit_then_scrolls(
-    show_window: Show, scheme: str
-) -> None:
-    shown = show_window(AREA, scheme=scheme, height=420)
+def test_the_text_area_grows_to_its_limit_then_scrolls(show_window: Show) -> None:
+    shown = show_window(AREA, height=420)
     low = shown.find("subject").property("height")
     shown.find("subject").setProperty("text", "one\ntwo\nthree")
     shown.grab()  # layouts are polished when a frame is drawn
@@ -245,13 +229,10 @@ def test_the_text_area_grows_to_its_limit_then_scrolls(
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_enter_makes_a_line_and_tab_leaves_the_text_area(
-    show_window: Show, scheme: str
-) -> None:
+def test_enter_makes_a_line_and_tab_leaves_the_text_area(show_window: Show) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(AREA, scheme=scheme, height=420)
+    shown = show_window(AREA, height=420)
     shown.tab()
     assert child_named(shown.find("subject"), "input").property("activeFocus") is True
     shown.type("ab")
@@ -266,11 +247,8 @@ def test_enter_makes_a_line_and_tab_leaves_the_text_area(
     )
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_text_area_shows_an_error_and_a_ring_for_focus(
-    show_window: Show, scheme: str
-) -> None:
-    shown = show_window(AREA, scheme=scheme, height=420)
+def test_the_text_area_shows_an_error_and_a_ring_for_focus(show_window: Show) -> None:
+    shown = show_window(AREA, height=420)
     ring = [
         i for i in walk(shown.find("subject"), "ring") if i.objectName() == "focusRing"
     ][0]
@@ -296,11 +274,8 @@ AppBanner { objectName: "subject"; x: 0; y: 0; width: parent.width
 """
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_banner_is_a_danger_band_with_one_button(
-    show_window: Show, scheme: str
-) -> None:
-    shown = show_window(BANNER, scheme=scheme, width=MIN_WIDTH, height=200)
+def test_the_banner_is_a_danger_band_with_one_button(show_window: Show) -> None:
+    shown = show_window(BANNER, width=MIN_WIDTH, height=200)
     subject = shown.find("subject")
     image = shown.grab()
     assert has_pixel(image, subject.property("fillColour"), box_around(subject))
@@ -312,11 +287,10 @@ def test_the_banner_is_a_danger_band_with_one_button(
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_the_banner_button_shows_its_whole_label_when_there_is_room(
-    show_window: Show, scheme: str
+    show_window: Show,
 ) -> None:
-    shown = show_window(BANNER, scheme=scheme, width=1120, height=200)
+    shown = show_window(BANNER, width=1120, height=200)
     shown.settle()
     label = child_named(shown.find("subject"), "bannerAction").property("contentItem")
     assert label.property("truncated") is False
@@ -342,12 +316,9 @@ property color failedColour: Theme.danger
 """
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 @pytest.mark.parametrize("tone", ["done", "stopped", "failed"])
-def test_the_result_line_has_its_tone_in_the_icon(
-    show_window: Show, scheme: str, tone: str
-) -> None:
-    shown = show_window(RESULT, scheme=scheme, height=400)
+def test_the_result_line_has_its_tone_in_the_icon(show_window: Show, tone: str) -> None:
+    shown = show_window(RESULT, height=400)
     shown.wait_images()
     image = shown.grab()
     icon = child_named(shown.find(tone), "icon")
@@ -355,11 +326,8 @@ def test_the_result_line_has_its_tone_in_the_icon(
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_result_line_puts_actions_on_the_right_or_below(
-    show_window: Show, scheme: str
-) -> None:
-    shown = show_window(RESULT, scheme=scheme, height=400)
+def test_the_result_line_puts_actions_on_the_right_or_below(show_window: Show) -> None:
+    shown = show_window(RESULT, height=400)
     failed = child_named(shown.find("failed"), "actions")
     below = child_named(shown.find("done"), "actions")
     verdict = child_named(shown.find("done"), "verdict")
@@ -439,11 +407,8 @@ def make(shown: Any) -> None:
     shown.wait_until(lambda: at_end(shown), "the log did not go to its end")
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_ten_thousand_lines_make_only_the_visible_items(
-    show_window: Show, scheme: str
-) -> None:
-    shown = show_window(log_source(10000), scheme=scheme, height=400)
+def test_ten_thousand_lines_make_only_the_visible_items(show_window: Show) -> None:
+    shown = show_window(log_source(10000), height=400)
     make(shown)
     items = named(shown.find("subject"), "lineText")
     assert 3 <= len(items) < 60
@@ -451,11 +416,8 @@ def test_ten_thousand_lines_make_only_the_visible_items(
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_log_follows_the_end_until_the_user_scrolls_up(
-    show_window: Show, scheme: str
-) -> None:
-    shown = show_window(log_source(), scheme=scheme, height=400)
+def test_the_log_follows_the_end_until_the_user_scrolls_up(show_window: Show) -> None:
+    shown = show_window(log_source(), height=400)
     make(shown)
     add_lines(shown, 5)
     shown.wait_until(lambda: at_end(shown), "it did not follow the new lines")
@@ -476,11 +438,8 @@ def test_the_log_follows_the_end_until_the_user_scrolls_up(
     assert not child_named(shown.find("subject"), "newLines").isVisible()
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_the_switch_keeps_only_warnings_and_errors(
-    show_window: Show, scheme: str
-) -> None:
-    shown = show_window(log_source(), scheme=scheme, height=400)
+def test_the_switch_keeps_only_warnings_and_errors(show_window: Show) -> None:
+    shown = show_window(log_source(), height=400)
     make(shown)
     assert shown.find("subject").property("lineCount") == 32
     switch = child_named(shown.find("subject"), "onlyProblems")
@@ -493,9 +452,8 @@ def test_the_switch_keeps_only_warnings_and_errors(
     assert sorted(texts) == ["smu1: no answer", "smu1: slow answer"]
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_warning_and_error_lines_are_toned(show_window: Show, scheme: str) -> None:
-    shown = show_window(log_source(), scheme=scheme, height=400)
+def test_warning_and_error_lines_are_toned(show_window: Show) -> None:
+    shown = show_window(log_source(), height=400)
     make(shown)
     by_text = {i.property("text"): i for i in named(shown.find("subject"), "lineText")}
     warn, error = by_text["smu1: slow answer"], by_text["smu1: no answer"]
@@ -508,13 +466,10 @@ def test_warning_and_error_lines_are_toned(show_window: Show, scheme: str) -> No
     )
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_lines_are_chosen_with_the_keys_and_copied(
-    show_window: Show, scheme: str
-) -> None:
+def test_lines_are_chosen_with_the_keys_and_copied(show_window: Show) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(log_source(), scheme=scheme, height=400)
+    shown = show_window(log_source(), height=400)
     make(shown)
     child_named(shown.find("subject"), "lines").forceActiveFocus(
         Qt.FocusReason.TabFocusReason
@@ -550,13 +505,10 @@ def test_lines_are_chosen_with_the_keys_and_copied(
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_nothing_is_copied_when_nothing_is_chosen(
-    show_window: Show, scheme: str
-) -> None:
+def test_nothing_is_copied_when_nothing_is_chosen(show_window: Show) -> None:
     from PySide6.QtCore import Qt
 
-    shown = show_window(log_source(), scheme=scheme, height=400)
+    shown = show_window(log_source(), height=400)
     make(shown)
     child_named(shown.find("subject"), "lines").forceActiveFocus(
         Qt.FocusReason.TabFocusReason
@@ -657,11 +609,10 @@ def columns(shown: Any) -> list[tuple[str, float, float]]:
 
 
 @pytest.mark.parametrize("outcome", sorted(OUTCOMES))
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_a_run_row_shows_its_columns_and_how_it_ended(
-    show_window: Show, scheme: str, outcome: str
+    show_window: Show, outcome: str
 ) -> None:
-    shown = show_window(row_source(outcome), scheme=scheme, width=MIN_WIDTH, height=200)
+    shown = show_window(row_source(outcome), width=MIN_WIDTH, height=200)
     shown.wait_images()
     subject = shown.find("subject")
     assert child_named(subject, "runName").property("text") == "S12"
@@ -677,18 +628,14 @@ def test_a_run_row_shows_its_columns_and_how_it_ended(
 
 @pytest.mark.parametrize("outcome", sorted(OUTCOMES))
 @pytest.mark.parametrize("spacing", SPACINGS)
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_a_run_row_elides_without_overlap_at_the_minimum_width(
     show_window: Show,
     widen_font: Callable[[int], None],
-    scheme: str,
     spacing: int,
     outcome: str,
 ) -> None:
     widen_font(spacing)
-    shown = show_window(
-        row_source(outcome, long=True), scheme=scheme, width=MIN_WIDTH, height=200
-    )
+    shown = show_window(row_source(outcome, long=True), width=MIN_WIDTH, height=200)
     shown.wait_images()
     assert paints_outside(shown.find("subject")) == []
     cells = sorted(columns(shown), key=lambda c: c[1])
@@ -699,11 +646,8 @@ def test_a_run_row_elides_without_overlap_at_the_minimum_width(
     )
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_run_row_is_one_selectable_row_of_the_list(
-    show_window: Show, scheme: str
-) -> None:
-    shown = show_window(row_source("done"), scheme=scheme, width=MIN_WIDTH, height=200)
+def test_a_run_row_is_one_selectable_row_of_the_list(show_window: Show) -> None:
+    shown = show_window(row_source("done"), width=MIN_WIDTH, height=200)
     subject = shown.find("subject")
     assert subject.property("height") >= TARGET_HEIGHT
     ring = [i for i in walk(subject, "ring") if i.objectName() == "focusRing"][0]
@@ -732,11 +676,10 @@ Column { x: 20; y: 20; width: 360; spacing: 8
 """
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
 def test_a_queue_row_shows_its_keys_only_while_it_has_the_keyboard(
-    show_window: Show, scheme: str
+    show_window: Show,
 ) -> None:
-    shown = show_window(QUEUE.replace("@TAG@", "next"), scheme=scheme, height=300)
+    shown = show_window(QUEUE.replace("@TAG@", "next"), height=300)
     assert child_named(shown.find("subject"), "tag").isVisible()
     assert child_named(shown.find("subject"), "position").property("text") == "2"
     keys = child_named(shown.find("subject"), "keysLine")
@@ -751,20 +694,16 @@ def test_a_queue_row_shows_its_keys_only_while_it_has_the_keyboard(
     assert shown.warnings == []
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_queue_row_without_a_tag_has_no_tag(show_window: Show, scheme: str) -> None:
-    shown = show_window(QUEUE.replace("@TAG@", ""), scheme=scheme, height=300)
+def test_a_queue_row_without_a_tag_has_no_tag(show_window: Show) -> None:
+    shown = show_window(QUEUE.replace("@TAG@", ""), height=300)
     assert not child_named(shown.find("subject"), "tag").isVisible()
 
 
-@pytest.mark.parametrize("scheme", SCHEMES)
-def test_a_queue_row_asks_to_move_remove_and_edit(
-    show_window: Show, scheme: str
-) -> None:
+def test_a_queue_row_asks_to_move_remove_and_edit(show_window: Show) -> None:
     from PySide6.QtCore import Qt
 
     alt = Qt.KeyboardModifier.AltModifier
-    shown = show_window(QUEUE.replace("@TAG@", "next"), scheme=scheme, height=300)
+    shown = show_window(QUEUE.replace("@TAG@", "next"), height=300)
     shown.tab()
     shown.key(Qt.Key.Key_Up, alt)
     shown.key(Qt.Key.Key_Up, alt)

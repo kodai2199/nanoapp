@@ -1378,6 +1378,18 @@ it = "Questo sistema non ha un cestino dove spostarlo ({reason}), quindi non è 
 en = "A name cannot contain a slash or a backslash."
 it = "Un nome non può contenere una barra o una barra rovesciata."
 
+[project-open]
+en = "This project is open. Leave it first, then rename it."
+it = "Questo progetto è aperto. Uscire prima dal progetto, poi rinominarlo."
+
+[project-in-run]
+en = "A run is writing in this project. Wait for it to end, then rename it."
+it = "Una misura sta scrivendo in questo progetto. Attendere che finisca, poi rinominarlo."
+
+[count-changed]
+en = "The number of runs changed while you were deciding (now {count}). Nothing was removed; look again and confirm once more."
+it = "Il numero di misure è cambiato mentre si decideva (ora {count}). Non è stato rimosso nulla: controllare di nuovo e confermare ancora."
+
 [same-project]
 en = "The run is already in that project."
 it = "La misura è già in quel progetto."

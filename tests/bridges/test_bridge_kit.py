@@ -341,10 +341,9 @@ def test_a_released_bridge_does_nothing(
         called = bytes(slot.name()).decode()
         arguments = [SLOT_ARGUMENTS[bytes(t).decode()] for t in slot.parameterTypes()]
         getattr(bridge, called)(*arguments)
-        if (
-            called != "copyReport"
-        ):  # copying the report to the clipboard says so, whatever the state
-            assert done == [], called
+        if called == "copyReport":
+            done.clear()  # copying the report to the clipboard says so, whatever the state
+        assert done == [], called
     for connected in (
         shared.shell.projectChanged,
         shared.shell.userChanged,

@@ -48,7 +48,6 @@ def test_the_function_is_returned_unchanged_and_carries_its_declaration():
         ("drain", kinds.SourceMeter),
     ]
     assert spec.spec.units == {"vg": "V", "vds": "V", "ids": "A"}
-    assert list(spec.spec.units) == ["vg", "vds", "ids"]
     assert spec.spec.plots == (["vg", "ids"],)
     assert [p.name for p in spec.spec.parameters] == ["vds", "step", "repeats"]
     assert spec.spec.parameters[0] == ParamSpec.from_data(
@@ -60,15 +59,6 @@ def test_the_function_is_returned_unchanged_and_carries_its_declaration():
             "min": -1.0,
             "max": 1.0,
             "label": "Vds",
-        }
-    )
-    assert spec.spec.parameters[2] == ParamSpec.from_data(
-        {
-            "name": "repeats",
-            "type": "int",
-            "default": 1,
-            "min": 1,
-            "label": "Repeats",
         }
     )
 

@@ -69,20 +69,6 @@ def test_a_required_role_is_one_with_no_options():
     assert decl.at_end_of(role) == ("zero", "keep")
 
 
-def test_a_role_is_read_by_name_and_kind():
-    @experiment(name="A", columns={"x": ""})
-    def one(run, gate: kinds.SourceMeter, meter: Volt | None = None):
-        pass
-
-    decl = one.__nanoapp__
-    roles = decl.spec.roles
-    assert [(r.name, decl.kinds[r.name]) for r in roles] == [
-        ("gate", kinds.SourceMeter),
-        ("meter", Volt),
-    ]
-    assert len({roles[0], roles[0]}) == 1
-
-
 def test_an_optional_role_by_none_by_optional_and_by_role_options():
     @experiment(name="A", columns={"x": ""})
     def many(

@@ -368,7 +368,7 @@ def test_two_starts_racing_exactly_one_wins(control):
         thread.join(WAIT)
     assert sorted(kind for kind, _ in outcomes) == ["ok", "refused"]
     assert [d for k, d in outcomes if k == "refused"] == [["run-active"]]
-    assert len(b.spy.loans) == 1
+    assert len(b.spy.lent) == 1
     assert b.rc.stop()
     b.rc.wait(WAIT)
     b.settled()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from operator import attrgetter
 from typing import Any
 
 from nanoapp_core.errors import Refused
@@ -34,21 +35,23 @@ class Calls:
         self._refresh = refresh
 
     def attempt(self, method: str, *args: Any) -> Problem | None:
-        """Call the core; None when it worked, else the problem of why not."""
+        """Call the core (`method` is the part's and the method's name, "channels.bind"); None when
+        it worked, else the problem of why not."""
         live = self._live()
+        action = method.rpartition(".")[2]
         if live is None or self._closing():
             return Problem("closed")
         try:
-            getattr(live, method)(*args)
+            attrgetter(method)(live)(*args)
         except Refused as error:
             return error.problem or Problem("error", {"detail": str(error)})
         except OSError as error:
-            log.warning("Bench %s failed: %s", method, error, exc_info=error)
+            log.warning("Bench %s failed: %s", action, error, exc_info=error)
             return Problem("os-error", {"reason": reason(error)})
         except (
             Exception
         ) as error:  # the field says it in place (`setLimit`): not the action's guard
-            self._internal(method, error)
+            self._internal(action, error)
             return Problem("internal", {"detail": f"{type(error).__name__}: {error}"})
         return None
 

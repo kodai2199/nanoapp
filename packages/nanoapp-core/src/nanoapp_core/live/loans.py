@@ -430,7 +430,7 @@ class Loans:
                 if reclaimed is not None:
                     why = "was in a run that did not end"
                     for role in loan.roles:
-                        self._lose_lent(
+                        self._channels.lose(
                             role, f"{why}: {reclaimed}" if reclaimed else why
                         )
                     return
@@ -460,12 +460,12 @@ class Loans:
                 for role in loan.roles:
                     target = self._channels.target(role)
                     if target is not None and target.instrument in named:
-                        self._lose_lent(role, None)
+                        self._channels.lose(role, None)
         except Exception:
             traceback.print_exc(file=sys.stderr)
             with self._lock:
                 for role in loan.roles:
-                    self._lose_lent(role, None)
+                    self._channels.lose(role, None)
 
     def _note_kept(
         self, loan: _Lent, result: RunResult, only: Collection[str] | None = None
@@ -514,11 +514,7 @@ class Loans:
             log.warning("a run kept %s, which no lent channel has", sorted(unmatched))
             for role in loan.roles if only is None else only:
                 if role not in matched:
-                    self._lose_lent(role, None)
-
-    def _lose_lent(self, role: str, why: Problem | None) -> None:
-        """A lent role is not known to be at zero. Caller holds the lock."""
-        self._channels.lose(role, why)
+                    self._channels.lose(role, None)
 
     def _note_safe(self, loan: _Lent, only: Collection[str] | None = None) -> None:
         """A run ended safe: each lent role (of `only`, if given) is at its safe state, the

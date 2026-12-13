@@ -224,7 +224,7 @@ def test_a_driver_that_cannot_be_made_safe_is_listed_by_the_bench_until_zero(
     ]  # only the driver that failed: the other was made safe
     assert "not-safe" in [r.code for r in view.waiting] and not view.ready
     assert rig.role("drain").output == 0.1  # the last value known
-    rig.live.zero()
+    rig.live.zeroing.zero()
     rig.wait_until(
         lambda v: v.zero.state == "idle" and not v.zero.not_safe,
         what="the zero to clear it",
@@ -283,10 +283,10 @@ def test_a_role_accepted_with_incomplete_limits_runs_under_the_limits_it_has(
     roles = project(gate=("m:a", {"max_voltage": 1.0}), drain=("n:a", SLOW))
     rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles)
     rig.connected("m", "n")
-    rig.live.warn("gate")
+    rig.live.channels.warn("gate")
     rig.now += 11.0
     rig.wait_until(lambda v: rig.role("gate").warning_remaining == 0.0)
-    rig.live.accept("gate")
+    rig.live.channels.accept("gate")
     loan, runner = borrow(rig)
     assert loan.accepted == frozenset({"gate"})
     assert loan.bench.instruments["m"].limits_for("a") == {"max_voltage": 1.0}
@@ -339,7 +339,7 @@ def test_a_borrowing_runner_never_connects_and_names_an_instrument_not_connected
     make_rig, tmp_path, calls
 ):
     rig = bench_rig(make_rig, tmp_path)
-    rig.live.disconnect("m")
+    rig.live.connections.disconnect("m")
     rig.wait_until(lambda v: rig.instrument_view("m").state != "connected")
     calls.clear()
     data = {

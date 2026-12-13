@@ -24,7 +24,7 @@ def calls(screen: BenchScreen, name: str) -> list[tuple[Any, ...]]:
 def adds_instruments(screen: BenchScreen) -> None:
     """Make the fake core take an added instrument into its view."""
     live = screen.live
-    add = live.add_instrument
+    add = live.connections.add_instrument
 
     def adding(name: str, driver: str, address: str) -> None:
         add(name, driver, address)
@@ -34,7 +34,7 @@ def adds_instruments(screen: BenchScreen) -> None:
             + (bench_fake.instrument(name=name, address=address, channels=()),),
         )
 
-    live.add_instrument = adding
+    live.connections.add_instrument = adding
 
 
 # --- the sheet --------------------------------------------------------------------------------------
@@ -436,14 +436,14 @@ def test_confirming_removes_the_instrument_and_the_focus_stays_usable(
 ) -> None:
     screen = ready(bench_screen)
     live = screen.live
-    remove = live.remove_instrument
+    remove = live.connections.remove_instrument
 
     def removing(name: str) -> None:
         remove(name)
         live.current = replace(live.current, instruments=(), roles=(), ready=False,
                                next="add-instrument")  # fmt: skip
 
-    live.remove_instrument = removing
+    live.connections.remove_instrument = removing
     screen.focus_on(screen.handle("instruments.grid"))
     screen.key(Qt.Key.Key_Delete)
     dialog = screen.open_at("popups.dialogs.remove")

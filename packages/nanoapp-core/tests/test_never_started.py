@@ -36,7 +36,7 @@ def test_a_start_the_worker_refuses_with_problems_makes_nothing_safe(
     # the channel kept before stays kept, at what it was
     assert bench.role("gate").kept == (0.5, "V") and bench.role("gate").output == 0.5
     assert filemeter.last(tmp_path / "m")["a"] == 0.5
-    assert [h.role for h in bench.live.kept()] == ["gate"]
+    assert [h.role for h in bench.live.channels.kept()] == ["gate"]
 
 
 def test_a_run_whose_experiment_never_ran_makes_nothing_safe(

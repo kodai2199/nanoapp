@@ -30,8 +30,8 @@ class Zeroing:
         self._state = "idle"
         self._unsafe: list[NotSafe] = []
         self._open: set[str] = set()
-        self._event = threading.Event()
-        self._event.set()
+        self.idle = threading.Event()  # set while no zero is in progress
+        self.idle.set()
 
     def wire(
         self,
@@ -72,10 +72,6 @@ class Zeroing:
         """A zero is in progress."""
         return self._state == "running"
 
-    def wait(self, seconds: float) -> bool:
-        """Wait for a zero in progress to end; True when none is."""
-        return self._event.wait(seconds)
-
     def pending(self) -> list[str]:
         """The instruments that have not finished the zero in progress."""
         return sorted(self._open)
@@ -94,10 +90,10 @@ class Zeroing:
             self._state = "running"
             self._unsafe = []
             self._open = {a.name for a in agents}
-            self._event.clear()
+            self.idle.clear()
             if not agents:
                 self._state = "idle"
-                self._event.set()
+                self.idle.set()
             for agent in agents:
                 self._walks.request_zero(agent)
         for agent in agents:
@@ -249,7 +245,7 @@ class Zeroing:
             if self._open:
                 return
             self._state = "idle"  # `not_safe` tells a failed one, in the view
-            self._event.set()
+            self.idle.set()
         self._notify.mark("zero", "roles", "ready")
 
     def check_idle(self) -> None:

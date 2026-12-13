@@ -543,7 +543,7 @@ def test_check_and_start_agree_on_the_parameters(control, request_, problem):
     with pytest.raises(RunRefused) as caught:
         b.rc.start(request_)
     assert dict(caught.value.problems) == dict(problems)
-    assert b.spy.loans == [] and b.awake.calls == [] and b.rc.view().state == "idle"
+    assert b.spy.lent == [] and b.awake.calls == [] and b.rc.view().state == "idle"
 
 
 def test_an_unknown_experiment_is_a_blocker(control):
@@ -554,7 +554,7 @@ def test_an_unknown_experiment_is_a_blocker(control):
     with pytest.raises(RunRefused):
         b.rc.start(request)
     assert b.rc.folder_name(request) == ""
-    assert b.spy.loans == []
+    assert b.spy.lent == []
 
 
 def refused_codes(b, request, *codes):
@@ -564,7 +564,7 @@ def refused_codes(b, request, *codes):
     with pytest.raises(RunRefused) as caught:
         b.rc.start(request)
     assert caught.value.blockers == blockers
-    assert b.spy.loans == [] and b.spy.given == [] and b.awake.calls == []
+    assert b.spy.lent == [] and b.spy.given == [] and b.awake.calls == []
     assert b.rc.view().state == "idle" and b.rc.view().safe is None
 
 
@@ -583,7 +583,7 @@ def test_an_instrument_that_is_not_connected_refuses_the_start(
 ):
     roles = project(gate=("m:a", SLOW), drain=("n:a", SLOW))
     rig = bench_rig(make_rig, tmp_path, names=("m", "n"), roles=roles)
-    rig.live.disconnect("n")
+    rig.live.connections.disconnect("n")
     rig.wait_until(lambda v: rig.instrument_view("n").state != "connected")
     refused_codes(control(rig), tagged(), "not-connected")
 
@@ -595,10 +595,10 @@ def test_a_role_without_limits_refuses_the_start_until_it_is_accepted(
     rig = bench_rig(make_rig, tmp_path, names=("m",), roles=roles)
     b = control(rig)
     refused_codes(b, tagged(), "no-limits", "limits-incomplete")
-    rig.live.warn("drain")
+    rig.live.channels.warn("drain")
     rig.now += 11.0
     rig.wait_until(lambda v: rig.role("drain").warning_remaining == 0.0)
-    rig.live.accept("drain")
+    rig.live.channels.accept("drain")
     rig.wait_until(lambda v: rig.role("drain").accepted, what="the acceptance")
     assert b.rc.check(tagged())[2] == ()
     result = run_to_the_end(b, tagged())
@@ -611,7 +611,7 @@ def test_a_role_without_limits_refuses_the_start_until_it_is_accepted(
 
 def test_an_output_that_is_not_zero_refuses_the_start(make_rig, tmp_path, control):
     rig = two_rig(make_rig, tmp_path)
-    rig.live.set("gate", "2")
+    rig.live.walks.set("gate", "2")
     rig.wait_until(
         lambda v: rig.role("gate").output == 2.0 and rig.role("gate").walk is None,
         what="the output at 2 V",
@@ -626,7 +626,7 @@ def test_a_second_start_while_a_run_goes_is_refused_and_check_says_why(control):
     with pytest.raises(RunRefused) as caught:
         b.rc.start(tagged())
     assert [x.code for x in caught.value.blockers][0] == "run-active"
-    assert len(b.spy.loans) == 1 and len(b.awake.calls) == 1
+    assert len(b.spy.lent) == 1 and len(b.awake.calls) == 1
     assert b.rc.stop()
     b.rc.wait(WAIT)
     b.settled()
@@ -646,7 +646,7 @@ def test_close_during_a_run_ends_it_safely_and_is_idempotent(control):
     b.settled()
     with pytest.raises(RunRefused):
         b.rc.start(tagged())
-    assert len(b.spy.loans) == 1
+    assert len(b.spy.lent) == 1
 
 
 def test_abandon_kills_the_experiment_then_reclaims_while_the_runner_hangs(
@@ -821,7 +821,7 @@ def test_a_start_after_the_close_is_refused_with_the_code_closed(control):
     with pytest.raises(RunRefused) as caught:
         b.rc.start(Request(exp("ignores_stop"), {}))
     assert [x.code for x in caught.value.blockers] == ["project-closing"]
-    assert b.spy.loans == []
+    assert b.spy.lent == []
 
 
 # 8. the runner's two additions, with no run going

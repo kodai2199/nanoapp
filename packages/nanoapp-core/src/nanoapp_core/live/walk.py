@@ -190,10 +190,6 @@ class Walks:
         threads += [a.thread for a in agents if a.thread is not None]
         return threads
 
-    def take_agent(self, name: str) -> _Agent:
-        """Take the agent of `name` out of the bench. Caller holds the lock."""
-        return self.agents.pop(name)
-
     # The agent record is written only here. The other parts name what happened and
     # these methods set the fields. Each says which lock it needs; none takes `_lock`,
     # and `plock` is taken inside `_lock`, never the other way.

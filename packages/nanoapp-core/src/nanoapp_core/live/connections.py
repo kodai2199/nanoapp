@@ -220,7 +220,7 @@ class Connections:
             roles = self._channels.roles_on(name)
             self.remove(name)
             self._channels.forget(roles)
-            agent = self._walks.take_agent(name)
+            agent = self._walks.agents.pop(name)
             self.status.pop(name, None)
             gone = self.removing[name] = threading.Event()
         self._walks.wish_not_connected(agent)

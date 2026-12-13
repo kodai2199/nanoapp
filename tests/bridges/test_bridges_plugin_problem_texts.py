@@ -85,9 +85,6 @@ def test_an_instrument_whose_environment_cannot_be_built_says_so_in_both_languag
     assert screen.instrument("smu1").property("statusFull") == english
 
 
-# F3: the Add instrument sheet's searched lines
-
-
 def searched_lines(screen: BenchScreen) -> list[str]:
     return [str(x.property("text")) for x in screen.items("searchedLine")]
 
@@ -136,37 +133,6 @@ def test_a_problem_the_model_list_already_says_is_not_said_again(
 
 
 # F5 and F6: the Plugins row's state says the cause, its why the detail
-
-
-def set_problem(app: Any, problem: dict[str, Any]) -> None:
-    plugins = app.bridges.plugins
-    items: list[Any] = [dict(i) for i in plugins.items]
-    for item in items:
-        if item["name"] == "broken":
-            item["problem"] = problem
-    plugins.items = items
-
-
-def state_of(app: Any, title: str) -> str:
-    return str(row(app, title).property("stateText"))
-
-
-STATES = {
-    "duplicate": (
-        {"name": "ghost", "other": "/a/ghost"},
-        "Ignored: same name as another",
-        "Ignorato: stesso nome di un altro",
-    ),
-    "not-generated": (
-        {"ref": "m:f", "file": "/a/pyproject.toml", "folder": "/a"},
-        "Not generated",
-        "Non generato",
-    ),
-    "from-the-future": ({}, "Cannot be used", "Non utilizzabile"),
-}
-
-
-# F7: the language note
 
 
 def set_note(app: Any, languages: list[str]) -> None:

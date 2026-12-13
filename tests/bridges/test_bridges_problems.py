@@ -93,9 +93,6 @@ def test_the_problem_follows_the_folder_and_the_refresh(
     assert changes == ["not-writable", ""]
 
 
-# --- a damaged settings file ---
-
-
 def damaged_folders(
     tmp_path: Path, content: bytes = b'{"data_folder": "/lab"'
 ) -> SystemFolders:

@@ -45,9 +45,6 @@ def open_page(run_set: RunSet) -> None:
     until(lambda: run_set.run.experiment.get("ref") == REF, what="the form")
 
 
-# Which screen shows.
-
-
 def test_the_screen_follows_user_project_and_section(
     nav: Navigator, run_set: RunSet
 ) -> None:
@@ -84,9 +81,6 @@ def test_the_experiment_page_shows_until_the_user_goes_back_to_the_list(
         "plug:mod:exp", {}, "r", {}
     )  # a past run's parameters too
     assert nav.screen == "experiment"
-
-
-# What may open.
 
 
 def test_a_sheet_opens_by_name_with_its_arguments_once(nav: Navigator) -> None:
@@ -129,9 +123,6 @@ def test_a_new_project_needs_a_user_and_no_open_project(
     assert [name for name, _ in seen] == ["newProject", "newUser"]
 
 
-# Back.
-
-
 def test_back_steps_by_where_the_window_is(nav: Navigator, run_set: RunSet) -> None:
     assert nav.backStep() == ""  # nothing to go back to outside a project
     assert nav.sidebarStep() == ""
@@ -145,9 +136,6 @@ def test_back_steps_by_where_the_window_is(nav: Navigator, run_set: RunSet) -> N
     nav.chooseSection("overview")
     assert nav.backStep() == "leave"
     assert nav.sidebarStep() == "leave"
-
-
-# Leaving.
 
 
 def test_leaving_goes_through_the_bench_and_remembers_where_to(
@@ -194,9 +182,6 @@ def test_a_user_picked_in_the_side_bar_is_chosen_unless_it_is_the_one_in_hand(
     assert not nav.chooseUser(first, False)
     assert not nav.chooseUser(second, True)
     assert run_set.shell.user == second
-
-
-# Going to runs.
 
 
 def test_show_run_opens_the_experiment_the_run_came_from(

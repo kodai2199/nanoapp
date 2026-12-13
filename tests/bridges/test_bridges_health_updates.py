@@ -132,9 +132,6 @@ def kit(
     bridge.release()
 
 
-# --- at start-up -------------------------------------------------------------------------
-
-
 def test_start_asks_off_the_gui_thread_and_offers_a_newer_release(kit: Kit) -> None:
     kit.net.gate = threading.Event()
     checking: list[bool] = []
@@ -205,9 +202,6 @@ def test_a_switch_that_cannot_be_saved_changes_nothing_and_says_why(
     assert kit.bridge.message["action"] == "setEnabled"
 
 
-# --- dismissing ----------------------------------------------------------------------------
-
-
 def test_dismiss_hides_the_release_until_a_newer_one_is_out(
     kit: Kit, plugins_set: PluginsSet, tmp_path: Path
 ) -> None:
@@ -229,9 +223,6 @@ def test_dismiss_hides_the_release_until_a_newer_one_is_out(
     for one in (again, later):
         one.shutdown()
         one.release()
-
-
-# --- how --------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -280,9 +271,6 @@ def test_only_a_self_updating_install_can_update(kit: Kit) -> None:
     assert kit.seen == [("not-self", {})] and kit.net.asked == []
 
 
-# --- the outcome of the last hand-over ----------------------------------------------------------
-
-
 def test_the_outcome_of_a_hand_over_is_told_once(
     kit: Kit, plugins_set: PluginsSet, tmp_path: Path
 ) -> None:
@@ -313,9 +301,6 @@ def test_a_failed_update_says_why_and_whether_it_was_put_back(kit: Kit) -> None:
     assert "error: no solution" in out["reason"]
 
 
-# --- the page -------------------------------------------------------------------------------------
-
-
 def test_open_page_shows_the_releases_page(
     kit: Kit, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -335,9 +320,6 @@ def test_open_page_shows_the_releases_page(
         "cannot-open",
         {"path": "https://example.org/releases/v0.8.0"},
     )
-
-
-# --- update ----------------------------------------------------------------------------------------
 
 
 def offered(kit: Kit) -> None:
@@ -560,9 +542,6 @@ def test_the_real_gate_asks_the_leaving_question_for_a_run(kit: Kit) -> None:
     assert run.leaving == "" and kit.quit == [] and kit.handover.started == []
 
 
-# --- end ------------------------------------------------------------------------------------------------
-
-
 def test_closing_waits_for_a_job_and_leaves_no_thread(kit: Kit) -> None:
     kit.net.gate = threading.Event()
     kit.bridge.start()
@@ -578,9 +557,6 @@ def test_closing_waits_for_a_job_and_leaves_no_thread(kit: Kit) -> None:
     assert len(kit.net.threads) == 1 and not kit.bridge.busy
     kit.bridge.release()
     assert kit.bridge.available == {} and kit.leave == []
-
-
-# --- the folder of a prepared update (review fix 10) ---------------------------------------
 
 
 def test_cancel_update_removes_the_prepared_folder(kit: Kit, tmp_path: Path) -> None:

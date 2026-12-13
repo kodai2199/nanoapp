@@ -126,12 +126,6 @@ def test_plugins_and_experiments_refuse_each_other_for_one_plugin(
     assert asked == []
 
 
-# --- a starting queue entry and a check in flight count (item 2) -------------------------
-
-
-# --- item 3: a reread that had to wait is made when the hub goes idle -------------------------
-
-
 def test_a_folder_added_during_a_check_is_read_when_the_check_ends(
     plugins_set: PluginsSet, tmp_path: Path
 ) -> None:
@@ -161,9 +155,6 @@ def test_a_folder_added_during_a_check_is_read_when_the_check_ends(
     finally:
         gate.set()
         queue.shutdown()
-
-
-# --- item 11: the bench's own instruments ----------------------------------------------------
 
 
 def test_a_plugin_whose_driver_the_bench_runs_is_in_use(
@@ -196,9 +187,6 @@ def test_a_plugin_whose_driver_the_bench_runs_is_in_use(
         queue.shutdown()
 
 
-# --- item 8: remove is a job; the use is asked again right before the folder moves -----------
-
-
 def _clone(ps: PluginsSet, name: str = "delta") -> Path:
     folder = make_plugin(ps.settings / "plugins" / name, name)
     sources._write(
@@ -226,9 +214,6 @@ def test_remove_asks_again_whether_the_plugin_is_in_use_when_the_job_runs(
     ps.settle()
     assert ps.seen[-1] == ("in-use", {})
     assert moved == [] and folder.is_dir()
-
-
-# --- item 9: an add cut short leaves nothing behind --------------------------------------------
 
 
 def test_the_leftovers_of_a_cut_short_add_are_removed_when_the_bridge_starts(

@@ -287,9 +287,6 @@ def test_a_second_way_out_replaces_the_first(leave: Leave) -> None:
     until(lambda: _shell(leave).project == "h", what="the second way out")
 
 
-# Nothing starts or is added while leaving.
-
-
 @pytest.mark.parametrize("stage", ["asking", "stopping"])
 def test_nothing_starts_or_is_added_while_leaving(leave: Leave, stage: str) -> None:
     leave.going()
@@ -336,9 +333,6 @@ def test_wrong_calls_are_refused_with_a_code(leave: Leave) -> None:
         ("leaveConfirm", "impossible-state"),
     ]
     assert leave.run.leaving == "stopping"
-
-
-# A run that will not end.
 
 
 def clocked(leave: Leave) -> list[float]:
@@ -680,9 +674,6 @@ def test_reload_is_refused_in_run_while_a_run_goes_or_the_queue_is_on(
     assert leave.live.called("zero") == [] and not bench.closing
     assert len(leave.qs.rs.live.made) == 1  # nothing was reopened
     assert leave.run.leaving == ""  # and no question took the place of the person's own
-
-
-# --- quitting while a Plugins job changes a plugin (M7 item 9) ---------------------------
 
 
 def test_quit_anyway_closes_and_a_job_that_ends_first_lets_it_through(

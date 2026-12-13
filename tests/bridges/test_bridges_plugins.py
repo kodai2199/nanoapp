@@ -124,9 +124,6 @@ def test_the_environment_state_is_ready_to_prepare_or_failed(
     assert failure["facts"]["detail"] == "error: no such thing"  # the tool's words only
 
 
-# --- add from a folder, forget -------------------------------------------------------------
-
-
 def test_a_folder_is_added_where_it_is_and_forgotten_without_touching_it(
     plugins_set: PluginsSet, tmp_path: Path
 ) -> None:
@@ -159,9 +156,6 @@ def test_a_refusal_is_the_message_until_the_next_action(
     assert ps.plugins.message == {} and told == [1, 1]
 
 
-# --- hide ----------------------------------------------------------------------------------
-
-
 def test_a_shipped_plugin_is_hidden_and_shown_again(plugins_set: PluginsSet) -> None:
     ps = plugins_set
     make_plugin(ps.shipped / "alpha", "alpha")
@@ -178,9 +172,6 @@ def test_a_shipped_plugin_is_hidden_and_shown_again(plugins_set: PluginsSet) -> 
     assert [action for action, _ in ps.done] == ["hide", "hide"]
     ps.plugins.hide(str(ps.settings / "nowhere"), True)
     assert ps.seen == [("not-found", {"what": "plugin"})]
-
-
-# --- remove --------------------------------------------------------------------------------
 
 
 def clone_on_record(ps: PluginsSet, name: str = "delta") -> Path:
@@ -217,9 +208,6 @@ def test_a_plugin_the_trash_refuses_stays(
     )
 
 
-# --- show the folder -----------------------------------------------------------------------
-
-
 def test_a_listed_folder_is_shown_and_no_other(
     plugins_set: PluginsSet, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -250,9 +238,6 @@ def test_a_file_manager_that_does_not_open_says_it_could_not_be_opened(
     monkeypatch.setattr(settings, "open_folder", lambda folder: False)
     ps.plugins.showFolder(ps.item("alpha")["path"])
     assert ps.seen[0][0] == "cannot-open"
-
-
-# --- in use --------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("queued", [False, True], ids=["a run", "a queued entry"])
@@ -345,9 +330,6 @@ def _instrument(name: str, driver: str):
     )
 
 
-# --- the bench reads the plugins again -------------------------------------------------------
-
-
 def test_the_experiments_are_read_again_after_a_change(
     plugins_set: PluginsSet,
 ) -> None:
@@ -398,9 +380,6 @@ def test_a_control_is_kept_while_a_run_goes_or_an_entry_waits(
     ps.rs.base.bench.hub.queue.current = make_queue_view()  # none waits, a run goes
     ps.plugins.addFolder(str(make_plugin(tmp_path / "two", "two")))
     assert len(ps.rs.controls.made) == 1 and ps.names() == ["one", "two"]
-
-
-# --- the app's bridges ---------------------------------------------------------------------
 
 
 def test_a_slot_that_blows_up_says_internal_and_leaves_the_bridge_alive(

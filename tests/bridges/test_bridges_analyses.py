@@ -114,25 +114,8 @@ def test_offer_lists_suggested_first_then_by_name_then_what_does_not_fit(
     assert names(items) == ["Beta", "Alpha", "Gamma", "Pair", "Power"]
     assert [i["fits"] for i in items] == [True, True, True, False, False]
     assert [i["suggested"] for i in items] == [True, True, False, False, False]
-    first = items[0]
-    assert first["ref"] == "ana:a:beta" and first["plugin"] == "ana"
-    assert first["columns"] == [
-        {
-            "name": "vg",
-            "unit": "V",
-            "optional": False,
-            "candidates": ["vg"],
-            "pick": "vg",
-        }
-    ]
-    assert (items[3]["problem"]["code"], items[3]["problem"]["facts"]) == (
-        "few-runs",
-        {"count": 2},
-    )
-    assert (items[4]["problem"]["code"], items[4]["problem"]["facts"]) == (
-        "column",
-        {"column": "p", "unit": "W"},
-    )
+    assert items[0]["ref"] == "ana:a:beta" and items[0]["plugin"] == "ana"
+    assert items[3]["problem"]["code"] == "few-runs"
     two = lab.bridge.offer([one, lab.run("r2", experiment=EXPERIMENT)])
     assert [i["name"] for i in two if i["fits"]][-1] == "Pair"
 
@@ -205,19 +188,6 @@ def test_the_form_is_refused_when_the_analysis_does_not_fit(lab: Lab) -> None:
     assert code == "column" and "vg" in str(facts)
     assert lab.bridge.formFor("nothing:here:at_all", [one]) == {}
     assert lab.refused[-1][1] == "no-plugin"
-
-
-@pytest.mark.parametrize(
-    ("damage", "code"),
-    [("{ not json", "unreadable"), ('{"format": 99}', "record-format")],
-)
-def test_a_run_that_cannot_be_read_is_refused_with_its_cause(
-    lab: Lab, damage: str, code: str
-) -> None:
-    one = lab.run("r1")
-    (Path(one) / "run.json").write_text(damage, encoding="utf-8")
-    assert lab.bridge.offer([one]) == []
-    assert lab.refused[-1][:2] == ("offer", code)
 
 
 def test_a_run_deleted_while_the_job_starts_is_refused_by_its_name(

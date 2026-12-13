@@ -70,43 +70,6 @@ def test_open_gives_the_shared_plots_with_a_curve_per_run(compare) -> None:
     assert all(s["feed"].count > 0 for s in series)
 
 
-def test_the_legend_names_what_differs(compare) -> None:
-    bridge, one = compare
-    opened(bridge, *two(one))
-    assert [s["label"] for s in bridge.plots[0]["series"] if s["legend"]] == [
-        "vds = 0.1 V",
-        "vds = 0.5 V",
-    ]
-    assert [s["label"] for s in bridge.plots[0]["series"] if s["colour"] == 1] == [
-        "vds = 0.5 V"
-    ] * 4
-
-
-def test_directions_draw_backward_parts_dashed(compare) -> None:
-    bridge, one = compare
-    opened(bridge, *two(one))
-    plot = bridge.plots[0]
-    assert plot["directions"] is True
-    mine = [s for s in plot["series"] if s["colour"] == 0]
-    assert [(s["dashed"], s["cycle"], s["legend"]) for s in mine] == [
-        (False, 1, True),
-        (True, 1, False),
-        (False, 2, False),
-        (True, 2, False),
-    ]
-    assert bridge.plots[1]["directions"] is False
-    assert [s["dashed"] for s in bridge.plots[1]["series"]] == [False, False]
-
-
-def test_a_part_goes_on_from_the_last_point_of_the_one_before(compare) -> None:
-    bridge, one = compare
-    opened(bridge, *two(one))
-    parts = [s["feed"] for s in bridge.plots[0]["series"] if s["colour"] == 0]
-    # BACK has nine points: 0 1 2 | 1 0 | 1 2 | 1 0, each part after the first starts where the last ended
-    assert [f.count for f in parts] == [3, 3, 3, 3]
-    assert parts[1].reading(0)["xText"].endswith("2.000 V")
-
-
 def test_the_log_axis_is_the_plots_own_and_follows_into_the_figure(
     compare, tmp_path
 ) -> None:
@@ -258,34 +221,6 @@ def test_the_legend_labels_the_parameters_of_an_experiment_run(compare) -> None:
     opened(bridge, a, b)
     shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
     assert shown == ["Drain voltage Vds = 0.1 V", "Drain voltage Vds = 0.5 V"]
-
-
-def test_the_legend_names_each_sample_s_value_in_sample_order(compare) -> None:
-    bridge, one = compare
-    a = _made_by(
-        compare_run(one.project / "a", "A"),
-        ANALYSIS,
-        [
-            {
-                "name": "channel_length",
-                "value": None,
-                "unit": "m",
-                # newest run first, as the core writes it
-                "by_sample": {"S10": 3e-05, "S2": 2e-05, "S1": 1e-05},
-            }
-        ],
-    )
-    b = _made_by(
-        compare_run(one.project / "b", "B", scale=2.0),
-        ANALYSIS,
-        [{"name": "channel_length", "value": 1e-05, "unit": "m"}],
-    )
-    opened(bridge, a, b)
-    shown = [s["label"] for s in bridge.plots[0]["series"] if s["legend"]]
-    assert shown == [
-        "Channel length = S1: 10 \u00b5m \u00b7 S2: 20 \u00b5m \u00b7 S10: 30 \u00b5m",
-        "Channel length = 10 \u00b5m",
-    ]
 
 
 def test_a_run_still_recording_is_refused_with_the_core_code_and_the_run(

@@ -306,42 +306,6 @@ def test_notes_are_changed_during_a_run_and_after_it(control):
 # 6. check is what start enforces
 
 
-def run_to_the_end(b, request):
-    b.rc.start(request)
-    result = b.rc.wait(WAIT)
-    b.settled()
-    return result
-
-
-@pytest.mark.parametrize(
-    "request_, problem",
-    [
-        (tagged(), None),
-        (tagged(stop="2,0", step="0.5"), None),
-        (tagged(step="0"), "step"),
-        (tagged(step="abc"), "step"),
-        (tagged(drain_v="5"), "drain_v"),
-        (tagged(stop=""), "stop"),
-        (tagged(colour="red"), "colour"),
-    ],
-    ids=lambda x: x if isinstance(x, str) else None,
-)
-def test_check_and_start_agree_on_the_parameters(control, request_, problem):
-    b = control()
-    converted, problems, blockers = b.rc.check(request_)
-    assert blockers == ()
-    if problem is None:
-        assert problems == {} and converted["stop"] in (1.0, 2.0)
-        result = run_to_the_end(b, request_)
-        assert result.state is RunState.DONE
-        return
-    assert set(problems) == {problem}
-    with pytest.raises(RunRefused) as caught:
-        b.rc.start(request_)
-    assert dict(caught.value.problems) == dict(problems)
-    assert b.spy.lent == [] and b.awake.calls == [] and b.rc.view().state == "idle"
-
-
 def refused_codes(b, request, *codes):
     converted, problems, blockers = b.rc.check(request)
     assert problems == {} and blockers

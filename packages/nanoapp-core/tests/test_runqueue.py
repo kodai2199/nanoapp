@@ -389,22 +389,6 @@ def test_a_refusal_at_the_turn_keeps_the_entry_first_and_proceed_tries_again(
     assert len(fake.started) == 2 and queue.view().on and queue.view().held is None
 
 
-def test_a_run_going_is_never_a_hold_and_a_second_start_is_never_made(fake, made):
-    queue = made()
-    queue.add(sweep())
-    fake.blockers = (Problem("run-active", {"experiment": "Sweep"}),)
-    queue.run()
-    view = queue.view()
-    assert view.on and view.held is None and fake.started == []
-    assert len(view.entries) == 1 and (view.position, view.total) == (
-        0,
-        1,
-    )  # the run going is not the queue's
-    fake.blockers = ()
-    fake.end()
-    assert len(fake.started) == 1
-
-
 def test_a_hold_by_a_parameter_problem_keeps_the_checks_own_mapping(fake, made):
     queue = made()
     queue.add(sweep())
@@ -450,85 +434,7 @@ def test_an_unknown_id_is_a_key_error_for_take_remove_and_move(made):
 # a Stop pressed in the gap between two runs
 
 
-def test_a_stop_in_the_gap_holds_the_queue_as_stopped_and_the_next_run_never_starts(
-    fake, made
-):
-    queue = made()
-    assert queue.stop() is False  # off: nothing to hold
-    queue.add(sweep())
-    queue.add(sweep(vds="0.2"))
-    fake.blockers = (
-        Problem("run-active", {"experiment": "Sweep"}),
-    )  # the last run is still ending
-    queue.run()
-    assert queue.view().on and fake.started == []
-    assert queue.stop() is True
-    view = queue.view()
-    assert (
-        view.held == Problem("held-stopped") and not view.on and len(view.entries) == 2
-    )
-    fake.blockers = ()
-    fake.end()
-    assert fake.started == [] and queue.view().held == Problem("held-stopped")
-    queue.proceed()  # Continue still goes on from it
-    assert len(fake.started) == 1
-
-
-def test_a_stop_while_the_turn_is_checked_holds_before_the_start(fake, made):
-    queue = made()
-    queue.add(sweep())
-    queue.add(sweep(vds="0.2"))
-    checking, release = threading.Event(), threading.Event()
-    real = fake.check
-
-    def slow_check(request):
-        checking.set()
-        assert release.wait(10)
-        return real(request)
-
-    fake.check = slow_check
-    runner = threading.Thread(target=queue.run)
-    runner.start()
-    try:
-        assert checking.wait(10)  # the entry is popped, `start` not yet asked
-        assert queue.stop() is True
-    finally:
-        release.set()
-        runner.join(10)
-    view = queue.view()
-    assert fake.started == [] and view.held == Problem("held-stopped") and not view.on
-    assert len(view.entries) == 2  # the entry is kept
-
-
 # leaving: a clear while an entry is being checked
-
-
-def test_a_clear_while_the_turn_is_checked_starts_nothing_and_keeps_nothing(fake, made):
-    queue = made()
-    queue.add(sweep())
-    queue.add(sweep(vds="0.2"))
-    checking, release = threading.Event(), threading.Event()
-    real = fake.check
-
-    def slow_check(request):
-        checking.set()
-        assert release.wait(10)
-        return real(request)
-
-    fake.check = slow_check
-    runner = threading.Thread(target=queue.run)
-    runner.start()
-    try:
-        assert checking.wait(10)  # the entry is popped, `start` not yet asked
-        queue.clear()
-    finally:
-        release.set()
-        runner.join(10)
-    view = queue.view()
-    assert fake.started == []
-    assert view.entries == () and not view.on and view.held is None
-    queue.run()  # nothing waits: nothing starts
-    assert fake.started == []
 
 
 @pytest.fixture

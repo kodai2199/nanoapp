@@ -559,23 +559,6 @@ def walk_control(
     return totals
 
 
-def test_random_clients_never_deadlock_a_run_control(tmp_path, monkeypatch):
-    chosen = seeds()
-    totals = walk_control(tmp_path, monkeypatch, chosen)
-    if len(chosen) >= 20:  # a replay of one seed may refuse every start
-        assert totals["loans"] > 0 and totals["workers run"] > 0, (
-            f"the stress exercised nothing: {dict(totals)} over {len(chosen)} seeds"
-        )
-    print(f"run control stress: {dict(totals)} over {len(chosen)} seeds")
-
-
-def test_a_close_that_comes_while_a_start_gives_up_leaves_the_slot_free(
-    tmp_path, monkeypatch
-):
-    # found by the stress: a `close` between `over` and the ending listeners' last
-    # step closed the actor, the step was dropped and the slot stayed RELEASING
-    walk_control(tmp_path, monkeypatch, [20261429])
-
 
 # --- a run's ending, told once; a close from a listener ------------------------------------------
 

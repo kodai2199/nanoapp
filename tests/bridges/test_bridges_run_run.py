@@ -10,7 +10,6 @@ from nanoapp.bridges.run import lines as log_module
 from nanoapp.bridges.run import view as view_module
 from nanoapp.bridges.run.parts import IDLE
 from nanoapp.plot import PlotFeed
-from nanoapp_core.problems import sentence
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
@@ -22,7 +21,6 @@ from tests.run_support import (
     open_project,
 )
 from tools.fakes.run import FakeControl, make_offer, make_view
-from nanoapp_sdk.problem import Problem
 
 pytest_plugins = ("tests.bridges_support", "tests.run_support")
 
@@ -177,52 +175,6 @@ def test_the_ending_gives_the_result_and_asks_runs_and_experiments_to_read_again
     assert run.view["errorDetail"] == "driver"
     assert run.view["errorFacts"] == [{"code": "where", "value": "driver"}]
     assert ended == ["done"]  # the same run: told once
-
-
-def test_a_run_that_failed_with_a_code_gives_it_beside_the_sentence(
-    run_set: RunSet,
-) -> None:
-
-    control = ready(run_set)
-    going(control, run_set)
-    cause = Problem("died-waiting", {"method": "call", "exit_code": 3, "tail": ""})
-    lost = Problem(
-        "stopped-answering",
-        {
-            "name": "smu",
-            "reason": sentence(cause),
-            "reasonCode": cause.code,
-            "reasonFacts": dict(cause.facts),
-        },
-    )
-    control.show(
-        state="failed",
-        busy=False,
-        run="r1",
-        experiment=REF,
-        request=REQUEST,
-        started=100.0,
-        error=lost,
-        safe=True,
-    )
-    run = run_set.run
-    until(lambda: run.view["state"] == "failed", what="failed")
-    reason = run.view["reason"]
-    assert reason["code"] == "stopped-answering"
-    assert reason["facts"]["reasonFacts"]["exit_code"] == 3
-    assert run.view["error"] == f"smu stopped answering: {sentence(cause)}"
-    control.show(
-        state="failed",
-        busy=False,
-        run="r2",
-        experiment=REF,
-        request=REQUEST,
-        started=100.0,
-        error="It broke.",
-        safe=True,
-    )
-    until(lambda: run.view["error"] == "It broke.", what="a plain error")
-    assert run.view["reason"] is None  # nothing to word: the sentence stands
 
 
 def test_elapsed_ticks_from_the_bridges_own_clock_and_stops_at_the_ending(

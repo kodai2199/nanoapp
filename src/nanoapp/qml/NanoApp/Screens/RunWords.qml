@@ -223,80 +223,6 @@ QtObject {
         }
     }
 
-    function reason(code, detail) {
-        switch (code) {
-        case "not-found":
-            return qsTr("it is not in this project any more")
-        case "unreadable":
-            return qsTr("its record cannot be read")
-        case "other-format":
-            return qsTr("it was written by another development version of NanoApp")
-        case "in-run":
-            return qsTr("it is still being measured")
-        case "no-run":
-            return qsTr("there is no run to do it for")
-        case "no-trash":
-            return detail !== "" ? qsTr("this computer has no trash (%1)").arg(detail) : qsTr("this computer has no trash")
-        case "not-writable":
-            return qsTr("the folder cannot be written to")
-        case "os-error":
-            return detail !== "" ? qsTr("the system said: %1").arg(detail) : qsTr("the system refused")
-        case "invalid":
-            // Compare says what it lacked in `detail`; the export formats say nothing
-            return detail === "fewer than two runs" ? qsTr("at least two runs are needed")
-                : detail === "nothing compared" ? qsTr("no runs are compared yet")
-                : qsTr("that format is not known")
-        case "not-here":
-            return qsTr("this project does not offer its experiment")
-        case "no-inputs":
-            return qsTr("a run it read is gone")
-        case "nothing-shared":
-            return qsTr("these runs have no plot in common")
-        case "still-recording":
-            return detail !== "" ? qsTr("run %1 is still being recorded; compare it once it has finished").arg(detail)
-                : qsTr("a run is still being recorded; compare it once it has finished")
-        case "busy":
-            return qsTr("it is being written")
-        default:
-            return qsTr("something went wrong inside NanoApp")
-        }
-    }
-
-    // What the sheet of a change says under its fields when `edit` or `move` is refused: a sentence for each code.
-    function tidyReason(action, code, detail) {
-        switch (code) {
-        case "not-found":
-            return qsTr("The run is not in the list any more.")
-        case "in-run":
-            return qsTr("A run is going: it cannot be changed until it ends.")
-        case "unreadable":
-            return qsTr("The record of the run cannot be read.")
-        case "other-format":
-            return qsTr("The run was written by another development version of NanoApp.")
-        case "not-writable":
-            return qsTr("The folder cannot be written to.")
-        case "os-error":
-            return detail !== "" ? qsTr("The system said: %1").arg(detail) : qsTr("The system refused.")
-        case "invalid":
-            return action === "edit" ? qsTr("Name and Sample are one line of at most 80 characters.")
-                : qsTr("That name cannot be used for a project.")
-        case "same-project":
-            return qsTr("The run is already in that project.")
-        case "not-a-project":
-            return qsTr("That project is not there any more.")
-        case "exists":
-            return qsTr("There is already a project called “%1”.").arg(detail)
-        case "empty-name":
-            return qsTr("Give the project a name.")
-        case "separator":
-            return qsTr("A project name cannot hold a slash or a backslash.")
-        case "not-here":
-            return qsTr("This project does not offer the experiment of that run.")
-        default:
-            return qsTr("Something went wrong inside NanoApp.")
-        }
-    }
-
     // A switch parameter's value, as a person reads it.
     function yesNo(on) {
         return on ? qsTr("yes") : qsTr("no")
@@ -310,10 +236,6 @@ QtObject {
         const quantities = note.parts.map(part => qsTr("%1 in %2 and in %3").arg(part.name)
             .arg(part.a !== "" ? part.a : qsTr("no unit")).arg(part.b !== "" ? part.b : qsTr("no unit")))
         return qsTr("Plot %1 against %2 left out: not the same quantity (%3).").arg(note.y).arg(note.x).arg(quantities.join("; "))
-    }
-
-    function refusal(action, code, detail) {
-        return qsTr("Could not %1: %2.").arg(verb(action)).arg(reason(code, detail))
     }
 
     // The label of one fact of a failure (`Run.view.errorFacts`); a code nobody named shows as it is.
@@ -349,12 +271,6 @@ QtObject {
         return (mid ? qsTr("%1 kept on", "in the middle of a line") : qsTr("%1 kept on")).arg(name)
     }
 
-    // A problem the bridge said (a run's reason, a record's, a log line's, a not-safe item) in the app's language,
-    // else the sentence the run or the record keeps for it (a failure nobody coded: a plugin's own words).
-    function saidOr(problem, sentence) {
-        return Messages.has(problem) ? Messages.said(problem) : (sentence ?? "")
-    }
-
     // A core log line in the app's language: the words of its `key` and `args` (the line's facts), or of `said`, the problem it
     // carries as the bridge said it; else `text`, the line as written (a line without a key, a key nobody worded).
     function logText(key, args, text, said) {
@@ -375,13 +291,13 @@ QtObject {
         case "safe":
             return facts.name !== undefined ? qsTr("%1 is at its safe state").arg(facts.name) : text
         case "not-safe":
-            return facts.name !== undefined && facts.problem !== undefined ? qsTr("%1: could not be brought to its safe state: %2").arg(facts.name).arg(saidOr(said, facts.problem)) : text
+            return facts.name !== undefined && facts.problem !== undefined ? qsTr("%1: could not be brought to its safe state: %2").arg(facts.name).arg(Messages.said(said, facts.problem)) : text
         case "stopped-answering":
-            return saidOr(said, text)
+            return Messages.said(said, text)
         case "run-error":
-            return saidOr(said, text)
+            return Messages.said(said, text)
         case "not-declared": // a plugin's warning, before the run exists
-            return saidOr(said, text)
+            return Messages.said(said, text)
         case "no-limits":
             return qsTr("The user accepted a run without limits and takes responsibility for any damage.")
         case "layout-again":

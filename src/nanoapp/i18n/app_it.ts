@@ -1436,70 +1436,6 @@
         <translation>Pronto</translation>
     </message>
     <message>
-        <source>enter a value</source>
-        <translation>inserire un valore</translation>
-    </message>
-    <message>
-        <source>not a number</source>
-        <translation>non è un numero</translation>
-    </message>
-    <message>
-        <source>a whole number</source>
-        <translation>un numero intero</translation>
-    </message>
-    <message>
-        <source>at least %1</source>
-        <translation>almeno %1</translation>
-    </message>
-    <message>
-        <source>at most %1</source>
-        <translation>al massimo %1</translation>
-    </message>
-    <message>
-        <source>choose one of the list</source>
-        <translation>scegliere uno della lista</translation>
-    </message>
-    <message>
-        <source>not a parameter of this experiment</source>
-        <translation>non è un parametro di questo esperimento</translation>
-    </message>
-    <message>
-        <source>choose a file</source>
-        <translation>scegliere un file</translation>
-    </message>
-    <message>
-        <source>the file name cannot be used</source>
-        <translation>il nome del file non può essere usato</translation>
-    </message>
-    <message>
-        <source>must be a %1 file</source>
-        <translation>deve essere un file %1</translation>
-    </message>
-    <message>
-        <source> or </source>
-        <translation> o </translation>
-    </message>
-    <message>
-        <source>larger than %1 kB</source>
-        <translation>più grande di %1 kB</translation>
-    </message>
-    <message>
-        <source>cannot be read: %1</source>
-        <translation>non si può leggere: %1</translation>
-    </message>
-    <message>
-        <source>not a file on this computer</source>
-        <translation>non è un file su questo PC</translation>
-    </message>
-    <message>
-        <source>changed on disk: read it again</source>
-        <translation>cambiato sul disco: rileggerlo</translation>
-    </message>
-    <message>
-        <source>not a valid value</source>
-        <translation>non è un valore valido</translation>
-    </message>
-    <message>
         <source>1 byte</source>
         <translation>1 byte</translation>
     </message>
@@ -1574,10 +1510,6 @@
     <message>
         <source>%1 = %2</source>
         <translation>%1 = %2</translation>
-    </message>
-    <message>
-        <source>Could not %1: %2</source>
-        <translation>Non è stato possibile %1: %2</translation>
     </message>
     <message>
         <source>%1, …</source>
@@ -3248,150 +3180,6 @@
         <translation>farlo</translation>
     </message>
     <message>
-        <source>it is not in this project any more</source>
-        <translation>non è più in questo progetto</translation>
-    </message>
-    <message>
-        <source>its record cannot be read</source>
-        <translation>i suoi dati non si possono leggere</translation>
-    </message>
-    <message>
-        <source>it was written by another development version of NanoApp</source>
-        <translation>è stata scritta da un’altra versione di sviluppo di NanoApp</translation>
-    </message>
-    <message>
-        <source>it is still being measured</source>
-        <translation>è ancora in corso</translation>
-    </message>
-    <message>
-        <source>there is no run to do it for</source>
-        <translation>non c’è nessuna misura su cui farlo</translation>
-    </message>
-    <message>
-        <source>this computer has no trash (%1)</source>
-        <translation>questo computer non ha un cestino (%1)</translation>
-    </message>
-    <message>
-        <source>this computer has no trash</source>
-        <translation>questo computer non ha un cestino</translation>
-    </message>
-    <message>
-        <source>the folder cannot be written to</source>
-        <translation>nella cartella non si può scrivere</translation>
-    </message>
-    <message>
-        <source>the system said: %1</source>
-        <translation>il sistema ha risposto: %1</translation>
-    </message>
-    <message>
-        <source>the system refused</source>
-        <translation>il sistema ha rifiutato</translation>
-    </message>
-    <message>
-        <source>at least two runs are needed</source>
-        <translation>servono almeno due misure</translation>
-    </message>
-    <message>
-        <source>no runs are compared yet</source>
-        <translation>nessuna misura è ancora confrontata</translation>
-    </message>
-    <message>
-        <source>that format is not known</source>
-        <translation>formato non riconosciuto</translation>
-    </message>
-    <message>
-        <source>this project does not offer its experiment</source>
-        <translation>questo progetto non offre il suo esperimento</translation>
-    </message>
-    <message>
-        <source>a run it read is gone</source>
-        <translation>una misura letta non c’è più</translation>
-    </message>
-    <message>
-        <source>these runs have no plot in common</source>
-        <translation>queste misure non hanno nessun grafico in comune</translation>
-    </message>
-    <message>
-        <source>run %1 is still being recorded; compare it once it has finished</source>
-        <translation>la misura %1 è ancora in registrazione: confrontarla a registrazione conclusa</translation>
-    </message>
-    <message>
-        <source>a run is still being recorded; compare it once it has finished</source>
-        <translation>una misura è ancora in registrazione: confrontarla a registrazione conclusa</translation>
-    </message>
-    <message>
-        <source>it is being written</source>
-        <translation>è in corso di scrittura</translation>
-    </message>
-    <message>
-        <source>something went wrong inside NanoApp</source>
-        <translation>qualcosa è andato storto dentro NanoApp</translation>
-    </message>
-    <message>
-        <source>The run is not in the list any more.</source>
-        <translation>La misura non è più nell’elenco.</translation>
-    </message>
-    <message>
-        <source>A run is going: it cannot be changed until it ends.</source>
-        <translation>Una misura è in corso: non si può modificare finché non termina.</translation>
-    </message>
-    <message>
-        <source>The record of the run cannot be read.</source>
-        <translation>I dati della misura non si possono leggere.</translation>
-    </message>
-    <message>
-        <source>The run was written by another development version of NanoApp.</source>
-        <translation>La misura è stata scritta da un’altra versione di sviluppo di NanoApp.</translation>
-    </message>
-    <message>
-        <source>The folder cannot be written to.</source>
-        <translation>Nella cartella non si può scrivere.</translation>
-    </message>
-    <message>
-        <source>The system said: %1</source>
-        <translation>Il sistema ha risposto: %1</translation>
-    </message>
-    <message>
-        <source>The system refused.</source>
-        <translation>Il sistema ha rifiutato.</translation>
-    </message>
-    <message>
-        <source>Name and Sample are one line of at most 80 characters.</source>
-        <translation>Nome e Campione sono una sola riga di al massimo 80 caratteri.</translation>
-    </message>
-    <message>
-        <source>That name cannot be used for a project.</source>
-        <translation>Quel nome non si può usare per un progetto.</translation>
-    </message>
-    <message>
-        <source>The run is already in that project.</source>
-        <translation>La misura è già in quel progetto.</translation>
-    </message>
-    <message>
-        <source>That project is not there any more.</source>
-        <translation>Quel progetto non esiste più.</translation>
-    </message>
-    <message>
-        <source>There is already a project called “%1”.</source>
-        <translation>Esiste già un progetto chiamato “%1”.</translation>
-    </message>
-    <message>
-        <source>Give the project a name.</source>
-        <translation>Dare un nome al progetto.</translation>
-    </message>
-    <message>
-        <source>A project name cannot hold a slash or a backslash.</source>
-        <translation>Il nome di un progetto non può contenere barre o barre inverse.</translation>
-    </message>
-    <message>
-        <source>This project does not offer the experiment of that run.</source>
-        <translation>Questo progetto non offre l’esperimento di quella misura.</translation>
-    </message>
-    <message>
-        <source>Something went wrong inside NanoApp.</source>
-        <translation>Qualcosa è andato storto dentro NanoApp.</translation>
-    </message>
-    <message>
         <source>yes</source>
         <translation>sì</translation>
     </message>
@@ -3410,10 +3198,6 @@
     <message>
         <source>Plot %1 against %2 left out: not the same quantity (%3).</source>
         <translation>Grafico %1 contro %2 escluso: non è la stessa grandezza (%3).</translation>
-    </message>
-    <message>
-        <source>Could not %1: %2.</source>
-        <translation>Non è stato possibile %1: %2.</translation>
     </message>
     <message>
         <source>Error</source>

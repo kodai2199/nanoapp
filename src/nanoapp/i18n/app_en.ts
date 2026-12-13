@@ -1436,70 +1436,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>enter a value</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>not a number</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>a whole number</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>at least %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>at most %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>choose one of the list</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>not a parameter of this experiment</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>choose a file</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>the file name cannot be used</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>must be a %1 file</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> or </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>larger than %1 kB</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>cannot be read: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>not a file on this computer</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>changed on disk: read it again</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>not a valid value</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>1 byte</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1573,10 +1509,6 @@
     </message>
     <message>
         <source>%1 = %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Could not %1: %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3248,150 +3180,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>it is not in this project any more</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>its record cannot be read</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>it was written by another development version of NanoApp</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>it is still being measured</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>there is no run to do it for</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>this computer has no trash (%1)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>this computer has no trash</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>the folder cannot be written to</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>the system said: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>the system refused</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>at least two runs are needed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>no runs are compared yet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>that format is not known</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>this project does not offer its experiment</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>a run it read is gone</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>these runs have no plot in common</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>run %1 is still being recorded; compare it once it has finished</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>a run is still being recorded; compare it once it has finished</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>it is being written</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>something went wrong inside NanoApp</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The run is not in the list any more.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A run is going: it cannot be changed until it ends.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The record of the run cannot be read.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The run was written by another development version of NanoApp.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The folder cannot be written to.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The system said: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The system refused.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Name and Sample are one line of at most 80 characters.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>That name cannot be used for a project.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The run is already in that project.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>That project is not there any more.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>There is already a project called “%1”.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Give the project a name.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>A project name cannot hold a slash or a backslash.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This project does not offer the experiment of that run.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Something went wrong inside NanoApp.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>yes</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3409,10 +3197,6 @@
     </message>
     <message>
         <source>Plot %1 against %2 left out: not the same quantity (%3).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Could not %1: %2.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

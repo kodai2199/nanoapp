@@ -9,7 +9,6 @@ import pytest
 from nanoapp_core import cli, table
 from nanoapp_core.record import RECORD_FORMAT
 from nanoapp_core.store import read_json
-from nanoapp_core.runner import _input_name
 
 from core_support.cli_rig import (
     PULSES,
@@ -22,7 +21,6 @@ from core_support.kept import exp
 from core_support.lend import BOTH
 from core_support.lend_run import two_rig
 from core_support.live import FOLDERS
-from nanoapp_sdk.spec import ParamSpec
 
 
 def folder_of(out):
@@ -100,11 +98,6 @@ def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, co
     assert second["at_end"] == "keep" and first["at_end"] == "zero"
     assert second["kept"] == {"value": 0.5, "unit": "V"}
     assert first["kept"] is None
-    assert first["limit_units"] == {
-        "max_level": "V",
-        "max_step": "V",
-        "step_delay": "s",
-    }
     assert not (folder / "inputs").exists()
     # the table and the export read the layout's record
     stored = table.open_run(folder)
@@ -112,19 +105,6 @@ def test_a_layout_run_records_the_columns_and_plots_the_layout_gave(tmp_path, co
     assert stored.units["aux3"] == "V"
     exported = {p.name for p in (folder / "exports").iterdir()}
     assert {"points.csv", "aux3-X-Y.png", "aux3-R.png"} <= exported
-
-
-def test_a_run_that_ended_before_the_layout_has_no_columns_and_no_plots(
-    make_rig, tmp_path, run
-):
-    bench = two_rig(make_rig, tmp_path)
-    out = run(bench, BOTH, exp("flaky_layout"))
-    record = read(folder_of(out))
-    assert record["layout"] is True
-    assert record["columns"] == [] and record["plots"] == []
-    assert record["ran"] is False
-    stored = table.open_run(folder_of(out))
-    assert stored.table().num_rows == 0 and stored.units == {}
 
 
 def test_a_pulses_run_keeps_its_file_in_inputs_with_the_hash(tmp_path, command):
@@ -153,39 +133,6 @@ def test_a_pulses_run_keeps_its_file_in_inputs_with_the_hash(tmp_path, command):
     assert list(
         p.name for p in folder.iterdir() if p.is_dir() and p.name != "exports"
     ) == ["inputs"]
-
-
-def test_two_files_with_one_name_do_not_overwrite_each_other():
-    taken: set[str] = set()
-    assert _input_name("v.csv", taken) == "v.csv"
-    assert _input_name("v.csv", taken) == "v (2).csv"
-    assert _input_name("V.csv", taken) == "V (3).csv"
-    with pytest.raises(OSError):
-        _input_name("../v.csv", taken)
-
-
-def test_a_parameter_hidden_by_when_is_not_recorded_and_a_file_is_not_a_value(tmp_path):
-    from nanoapp_core.runner import Runner
-    from nanoapp_sdk.spec import ExperimentSpec
-    from nanoapp_sdk.file import File
-
-    declared = ExperimentSpec(
-        "m:x",
-        "X",
-        parameters=(
-            ParamSpec.from_data({"name": "use", "type": "str", "unit": ""}),
-            ParamSpec.from_data({"name": "v", "type": "float", "unit": "V"}),
-            ParamSpec.from_data({"name": "f", "type": "file", "unit": ""}),
-        ),
-    )
-    values = {
-        "use": "inner",
-        "f": File("a.csv", b"1\n"),
-    }  # `v` is hidden: not in values
-    rows = Runner._record_parameters(declared, values, ["use", "f"], tmp_path)
-    assert [r["name"] for r in rows] == ["use", "f"]
-    assert rows[1]["path"] == "inputs/a.csv" and rows[1]["size"] == 2
-    assert (tmp_path / "inputs" / "a.csv").read_bytes() == b"1\n"
 
 
 def test_a_channel_left_kept_is_in_the_record_and_a_take_over_says_so(

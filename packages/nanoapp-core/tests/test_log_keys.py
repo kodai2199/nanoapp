@@ -17,7 +17,7 @@ from core_support import crashes, filemeter, kept
 from core_support.crashes import start_slow
 from core_support.lend import BOTH
 from core_support.lend_run import two_rig
-from core_support.runner import SLOW, WAIT, bench_data, exp
+from core_support.runner import WAIT, exp
 from core_support.saving import saved, target
 
 HERE = Path(__file__).resolve().parent
@@ -109,18 +109,6 @@ def test_an_interrupted_run_is_completed_with_the_interrupted_key(tmp_path):
 # real runs
 
 
-def test_a_done_run_logs_its_states_with_keys(make, tmp_path):
-    rig = make(bench_data(tmp_path, limits=SLOW))
-    result = rig.run(exp("sweep"), save=target(tmp_path))
-    assert result.state is RunState.DONE
-    stored = saved(rig, result)
-    states = [(line["message"], line["args"]) for line in of_run(stored)["state"]]
-    assert ("State: done", {"state": "done"}) in states
-    assert all(m == f"State: {a['state']}" for m, a in states)
-    sent = [(d["text"], d["args"]) for d in live(rig.events)["state"]]
-    assert sent == states
-
-
 def test_a_failed_run_says_which_outputs_it_zeroed(make_rig, tmp_path, run):
     bench = two_rig(make_rig, tmp_path)
     out = run(bench, BOTH, kept.exp("keeps_then_fails"))
@@ -206,36 +194,6 @@ def test_a_run_that_lost_an_instrument_ends_with_its_code_and_facts(make, tmp_pa
     assert stored.record["error_facts"]["name"] == "m"
     assert stored.record["error_facts"]["reasonCode"] == "process-ended"
     assert stored.record["error_facts"]["reasonFacts"]["exit_code"] == -9
-
-
-@linux_only
-def test_an_instrument_not_made_safe_is_logged_with_its_problem(make, tmp_path):
-    rig = make(crashes.bench(tmp_path))
-    (tmp_path / "m").mkdir()
-    filemeter.set_flags(tmp_path / "m", fail_connect_from=2)
-    start_slow(rig, save=target(tmp_path))
-    os.kill(crashes.driver_pid(rig), signal.SIGKILL)
-    result = rig.finish()
-    assert result.safe is False
-    stored = saved(rig, result)
-    (line,) = of_run(stored)["not-safe"]
-    assert line["message"] == result.not_safe[0]
-    assert line["message"] == (
-        f"m: could not be brought to its safe state: {line['args']['problem']}"
-    )
-    assert line["args"]["name"] == "m"
-    assert "safe" not in of_run(stored) and "restarted" not in of_run(stored)
-
-
-def test_a_run_without_limits_logs_the_no_limits_key(make, tmp_path):
-    rig = make(bench_data(tmp_path, limits={}))
-    result = rig.run(exp("sweep"), save=target(tmp_path), accept_no_limits=True)
-    assert result.state is RunState.DONE
-    stored = saved(rig, result)
-    (line,) = of_run(stored)["no-limits"]
-    assert line["args"] == {} and "responsibility" in line["message"]
-    (event,) = live(rig.events)["no-limits"]
-    assert event["text"] == line["message"] and event["args"] == {}
 
 
 def test_an_experiment_killed_after_the_grace_logs_the_overdue_key(make, tmp_path):

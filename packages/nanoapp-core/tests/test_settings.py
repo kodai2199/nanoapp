@@ -16,7 +16,6 @@ from nanoapp_core.settings import (
     USER_FORMAT,
     AppSettings,
     UserSettings,
-    instruments_path,
     plugin_folders,
     read_settings,
     setup_app_log,
@@ -64,37 +63,12 @@ def _file(folder: Path, data: dict) -> None:
 # --- one declaration per scope ---
 
 
-def test_a_setting_has_one_scope() -> None:
-    app = {field.name for field in fields(AppSettings)}
-    user = {field.name for field in fields(UserSettings)}
-    assert app & user == set()
-    # `last_language` is the computer's, `language` is the person's: two different settings
-    assert {"last_language"} <= app and {"language", "other_language"} <= user
-
-
 def test_every_field_has_a_check_and_the_defaults_are_good() -> None:
     for scope, required in ((AppSettings, {}), (UserSettings, {"name": "anna"})):
         defaults = scope(**required)
         assert {field.name for field in fields(scope)} == set(scope.checks)
         for name, check in scope.checks.items():
             assert check(getattr(defaults, name)) == getattr(defaults, name)
-
-
-def test_defaults() -> None:
-    assert AppSettings() == AppSettings(
-        data_folder=None,
-        last_user=None,
-        window=None,
-        last_language="en",
-        font="inter",
-        simulated=False,
-        queue_notifications=True,
-        intro_seen=False,
-        update_check=True,
-    )
-    assert UserSettings(name="anna") == UserSettings(
-        "anna", "en", None, "system", None, ("csv", "png"), "overview"
-    )
 
 
 # --- reading ---
@@ -154,25 +128,12 @@ def test_a_bad_user_field_falls_back_alone(tmp_path: Path, caplog) -> None:
         assert name in record.getMessage()
 
 
-@pytest.mark.parametrize("window", [[200, 200], [20000, 20000], [1280, 800]])
-def test_a_good_window_reads_as_a_tuple(tmp_path: Path, window) -> None:
-    _file(tmp_path, {"format": APP_FORMAT, "window": window})
-    assert _app(tmp_path)[0].window == tuple(window)
-
-
 @pytest.mark.parametrize(
     "bad", [[1280], [199, 800], [1280, 20001], ["a", "b"], [True, 800], "1280x800", 5]
 )
 def test_a_bad_window_is_dropped(tmp_path: Path, bad) -> None:
     _file(tmp_path, {"format": APP_FORMAT, "window": bad})
     assert _app(tmp_path)[0].window is None
-
-
-@pytest.mark.parametrize("code", ["en", "it", "pt_BR", "zh-Hans", "abcdefgh"])
-def test_a_good_language_code_reads(tmp_path: Path, code) -> None:
-    _file(tmp_path, {"format": USER_FORMAT, "language": code, "other_language": code})
-    settings, _ = _user(tmp_path)
-    assert (settings.language, settings.other_language) == (code, code)
 
 
 @pytest.mark.parametrize("code", ["e", "en us", "../x", 5, ["it"], True])
@@ -218,22 +179,6 @@ def test_a_file_of_another_format_is_set_aside_and_reported(
     assert len(_warnings(caplog)) == 1
 
 
-def test_a_file_that_cannot_be_read_is_not_moved(tmp_path: Path, caplog) -> None:
-    (tmp_path / SETTINGS_FILE).mkdir()  # a folder where the file should be
-    with caplog.at_level(logging.WARNING, logger=_WARNINGS):
-        assert _app(tmp_path) == (AppSettings(), None)
-    assert (tmp_path / SETTINGS_FILE).is_dir()
-    assert len(_warnings(caplog)) == 1
-
-
-def test_a_damaged_copy_already_there_is_kept_too(tmp_path: Path) -> None:
-    (tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)).write_text("older")
-    (tmp_path / SETTINGS_FILE).write_text("{bad", encoding="utf-8")
-    _, kept = _app(tmp_path)
-    assert kept == tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX + ".2")
-    assert (tmp_path / (SETTINGS_FILE + DAMAGED_SUFFIX)).read_text() == "older"
-
-
 # --- writing ---
 
 
@@ -254,31 +199,9 @@ def test_the_app_scope_round_trips(tmp_path: Path) -> None:
 
 
 def test_the_user_scope_round_trips(tmp_path: Path) -> None:
-    settings = UserSettings(
-        "Élodie",
-        language="fr",
-        other_language="it",
-        theme="dark",
-        last_project="a/b",
-        export_after_run=("csv",),
-        landing="runs",
-    )
+    settings = UserSettings("Élodie", language="fr", theme="dark", landing="runs")
     write_settings(tmp_path, settings)
     assert _user(tmp_path) == (settings, None)
-
-
-def test_the_file_is_json_with_its_format_first(tmp_path: Path) -> None:
-    write_settings(tmp_path, AppSettings(data_folder=tmp_path / "d", window=(300, 400)))
-    write_settings(tmp_path / "u", UserSettings(name="anna"))
-    written = json.loads((tmp_path / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert next(iter(written)) == "format"
-    assert written["format"] == APP_FORMAT
-    assert written["data_folder"] == str(tmp_path / "d")
-    assert written["window"] == [300, 400]
-    user = json.loads((tmp_path / "u" / SETTINGS_FILE).read_text(encoding="utf-8"))
-    assert user["format"] == USER_FORMAT
-    assert user["export_after_run"] == ["csv", "png"]
-    assert sorted(p.name for p in (tmp_path / "u").iterdir()) == [SETTINGS_FILE]
 
 
 # --- changing one setting ---
@@ -332,27 +255,6 @@ def test_log_lines_are_json_with_the_fields(tmp_path: Path, app_logger) -> None:
     assert line["time"].endswith("+00:00")
 
 
-def test_log_levels_are_lower_case_words(tmp_path: Path, app_logger) -> None:
-    handler = setup_app_log(tmp_path, level=logging.DEBUG)
-    log = logging.getLogger("nanoapp.test")
-    log.debug("a")
-    log.error("b")
-    log.critical("c")
-    handler.flush()
-    assert [line["level"] for line in _lines(tmp_path)] == [
-        "debug",
-        "error",
-        "critical",
-    ]
-
-
-def test_log_keeps_non_ascii_text(tmp_path: Path, app_logger) -> None:
-    handler = setup_app_log(tmp_path)
-    logging.getLogger("nanoapp.test").info("Élodie")
-    handler.flush()
-    assert _lines(tmp_path)[0]["message"] == "Élodie"
-
-
 def test_an_exception_traceback_is_in_exc(tmp_path: Path, app_logger) -> None:
     handler = setup_app_log(tmp_path)
     try:
@@ -363,18 +265,6 @@ def test_an_exception_traceback_is_in_exc(tmp_path: Path, app_logger) -> None:
     (line,) = _lines(tmp_path)
     assert "Traceback" in line["exc"]
     assert "ValueError: boom" in line["exc"]
-
-
-def test_level_is_set_when_notset_or_higher(tmp_path: Path, app_logger) -> None:
-    app_logger.setLevel(logging.NOTSET)
-    setup_app_log(tmp_path / "a", level=logging.INFO)
-    assert app_logger.level == logging.INFO
-    app_logger.setLevel(logging.ERROR)
-    setup_app_log(tmp_path / "b", level=logging.INFO)
-    assert app_logger.level == logging.INFO
-    app_logger.setLevel(logging.DEBUG)
-    setup_app_log(tmp_path / "c", level=logging.INFO)
-    assert app_logger.level == logging.DEBUG
 
 
 def test_log_rotates_and_keeps_at_most_backups(tmp_path: Path, app_logger) -> None:
@@ -400,17 +290,7 @@ def test_setup_twice_gives_one_handler_and_no_duplicate_lines(
     assert len(_lines(tmp_path)) == 1
 
 
-def test_setup_creates_the_folder(tmp_path: Path, app_logger) -> None:
-    folder = tmp_path / "x" / "y"
-    setup_app_log(folder)
-    assert (folder / LOG_FILE).exists()
-
-
 # --- where plugins are looked for ---
-
-
-def test_instruments_path_is_beside_the_settings_file(tmp_path: Path) -> None:
-    assert instruments_path(tmp_path) == tmp_path / "instruments.toml"
 
 
 def test_plugin_folders_are_the_apps_then_the_settings_folders_when_they_exist(

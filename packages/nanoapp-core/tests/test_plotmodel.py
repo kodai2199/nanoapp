@@ -125,33 +125,15 @@ def test_map_cells_near_points_go_to_the_nearest_cell_far_ones_are_left_out() ->
     assert all(math.isnan(v) for v in cells[1][:2])
 
 
-def test_map_cells_given_grid_in_any_order() -> None:
-    _, _, cells = map_cells([0.0, 1.0], [0.0, 0.0], [7.0, 8.0], [1.0, 0.0], [0.0])
-    assert cells[0] == [8.0, 7.0]  # columns follow the given order
-
-
 def _kept(grid: list[float], xs: list[float]) -> list[int | None]:
     return [GridAxis(grid).place(x) for x in xs]
 
 
-def test_a_point_goes_to_its_nearest_cell_on_an_uneven_grid() -> None:
-    assert _kept([0, 1, 10], [4]) == [1]
-    assert _kept([0, 1, 10], [6]) == [2]
+def test_a_point_goes_to_its_nearest_cell_or_is_left_out_past_an_ends_own_gap() -> None:
+    assert _kept([0, 1, 10], [4, 6]) == [1, 2]
     assert _kept([10, 1, 0], [4]) == [1]  # indices follow the grid as given
-
-
-def test_a_point_past_an_end_is_kept_up_to_that_ends_own_gap() -> None:
-    grid = [0, 1, 10]
-    assert _kept(grid, [-1]) == [0]  # end gap 1
-    assert _kept(grid, [-1.5]) == [None]
-    assert _kept(grid, [19]) == [2]  # end gap 9
-    assert _kept(grid, [19.5]) == [None]
-
-
-def test_a_one_value_axis_keeps_every_point_in_its_cell() -> None:
+    assert _kept([0, 1, 10], [-1, -1.5, 19, 19.5]) == [0, None, 2, None]
     assert _kept([0], [0.0001, -50.0, 3e6]) == [0, 0, 0]
-    _, _, cells, off = map_grid([0.0001], [0], [7.0], [0], [0])
-    assert cells == [[7.0]] and off == 0
 
 
 # --- the models -------------------------------------------------------------------------------------

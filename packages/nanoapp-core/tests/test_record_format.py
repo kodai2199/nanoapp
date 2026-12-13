@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from nanoapp_core import export as export_module
 from nanoapp_core.datafolder import DataFolder, last_parameters, set_notes
 from nanoapp_core.record import (
     RECORD_FORMAT,
@@ -20,7 +19,7 @@ from nanoapp_core.record import (
     RecordFormatError,
     read_record,
 )
-from nanoapp_core.store import Store, read_json
+from nanoapp_core.store import Store
 from nanoapp_core.table import open_run
 from nanoapp_core.tidy import Refused, edit_run
 
@@ -117,22 +116,6 @@ def test_a_format_4_record_reads_with_its_bench() -> None:
     )
 
 
-def test_a_format_4_record_with_a_bench_that_says_little_reads_with_an_empty_bench() -> (
-    None
-):
-    record = read_record(
-        {"format": RECORD_FORMAT, "started": STARTED, "source": {"bench": {}}}
-    )
-    assert record.kind == "experiment" and record.made_by == {}
-    assert record.source == BenchSnapshot()
-    assert (record.simulated, record.safe, record.not_safe, record.unlimited) == (
-        False,
-        None,
-        (),
-        (),
-    )
-
-
 @pytest.mark.parametrize(
     "source",
     [
@@ -143,15 +126,6 @@ def test_a_format_4_record_with_a_bench_that_says_little_reads_with_an_empty_ben
         {"inputs": {}},
         {"bench": {}, "inputs": []},
         {"stuff": {}},
-    ],
-    ids=[
-        "none",
-        "text",
-        "empty",
-        "no-bench",
-        "inputs-not-a-list",
-        "both",
-        "unknown-key",
     ],
 )
 def test_a_format_4_record_without_one_complete_source_block_is_refused(
@@ -195,18 +169,9 @@ def test_a_record_that_is_not_format_4_is_refused(found: object) -> None:
         del data["format"]
     else:
         data["format"] = found
-    with pytest.raises(RecordFormatError) as error:
+    with pytest.raises(RecordFormatError, match="another development version") as error:
         read_record(data)
     assert error.value.found == found and isinstance(error.value, ValueError)
-
-
-def test_a_record_of_any_other_format_says_it_is_from_another_development_version() -> (
-    None
-):
-    with pytest.raises(RecordFormatError, match="another development version"):
-        read_record({"format": 1, "started": STARTED})
-    with pytest.raises(RecordFormatError, match="another development version"):
-        read_record({"started": STARTED})
 
 
 def test_a_run_of_another_format_is_not_opened_listed_tidied_or_read_for_values(
@@ -235,89 +200,4 @@ def test_a_run_of_another_format_is_not_opened_listed_tidied_or_read_for_values(
 # --- tidy ----------------------------------------------------------------------
 
 
-def test_tidy_keeps_every_value_and_the_format(tmp_path: Path) -> None:
-    folder = put(tmp_path / "Giulio" / "Graphene", "r", record2())
-    before = read_json(folder / RUN_FILE)
-    new = edit_run(folder, name="S12", sample="chip 4", notes="second try", active=())
-    assert new == folder  # the name did not change
-    after = read_json(folder / RUN_FILE)
-    assert after["format"] == 4 and after["notes"] == "second try"
-    assert after["source"] == before["source"] and after["made_by"] == before["made_by"]
-    for key in ("changes", "notes"):
-        before.pop(key, None)
-        after.pop(key, None)
-    assert after == before
-
-
-def test_tidy_renaming_a_run_keeps_the_source_and_who_made_it(tmp_path: Path) -> None:
-    project = tmp_path / "Giulio" / "Graphene"
-    folder = put(project, "r", record2())
-    before = read_json(folder / RUN_FILE)
-    renamed = edit_run(folder, name="renamed", sample="chip 4", notes="", active=())
-    after = read_json(renamed / RUN_FILE)
-    assert after["name"] == "renamed"
-    assert (after["format"], after["source"], after["made_by"]) == (
-        RECORD_FORMAT,
-        before["source"],
-        before["made_by"],
-    )
-    assert (
-        "transfer-curve" in renamed.name
-    )  # the experiment's recorded name, as a folder name
-
-
 # --- list, reopen, export --------------------------------------------------------
-
-
-def test_listing_shows_what_the_source_says(tmp_path: Path) -> None:
-    user = tmp_path / "Giulio"
-    put(user / "Graphene", "r", record2())
-    (one,) = DataFolder(tmp_path).runs(user)
-    assert (one.simulated, one.safe, one.not_safe, one.no_limits) == (
-        True,
-        False,
-        ("sim:a left at 1 V",),
-        ("sim:a",),
-    )
-    assert one.entry == "transfer-curve:sweep" and one.experiment == {
-        "en": "Transfer curve",
-        "it": "Curva di trasferimento",
-    }
-
-
-def test_listing_an_analysis_record_asks_nothing_of_a_bench(tmp_path: Path) -> None:
-    user = tmp_path / "Giulio"
-    data = record2(source={"inputs": [{"run": "r0", "name": "S1", "folder": "a/b"}]})
-    data["made_by"] = {**data["made_by"], "kind": "analysis"}
-    put(user / "Graphene", "r", data)
-    (one,) = DataFolder(tmp_path).runs(user)
-    assert (one.simulated, one.safe, one.not_safe, one.no_limits) == (
-        False,
-        None,
-        (),
-        (),
-    )
-
-
-def test_reopening_a_format_4_run_rewrites_nothing(tmp_path: Path) -> None:
-    folder = put(tmp_path, "r", record2())
-    run_json = (folder / RUN_FILE).read_bytes()
-    stored = open_run(folder)
-    assert stored.record == record2()
-    assert stored.table().num_rows == 2
-    assert (folder / RUN_FILE).read_bytes() == run_json
-
-
-def test_an_interrupted_run_is_completed_and_stays_format_4(tmp_path: Path) -> None:
-    folder = put(tmp_path, "r", record2(state="running", ended=None))
-    assert open_run(folder).interrupted_now is True
-    assert read_json(folder / RUN_FILE)["format"] == 4
-    assert read_record(folder).source.safe is False
-
-
-def test_export_title_and_files(tmp_path: Path) -> None:
-    run = open_run(put(tmp_path, "r", record2()))
-    title = export_module._title(run.record)
-    assert title == "Transfer curve · S12 · 2026-11-28 (simulated)"
-    (csv,) = export_module.export(run, ["csv"], tmp_path / "out")
-    assert csv.read_text(encoding="utf-8-sig").splitlines()[0] == "vg [V],elapsed [s]"

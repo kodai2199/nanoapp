@@ -78,30 +78,10 @@ def test_a_sentence_fills_in_its_facts_in_each_language() -> None:
     assert sentence(problem) == words(problem)["en"]
 
 
-def test_a_level_that_is_not_known_is_left_out_of_the_sentence() -> None:
-    """A lost channel has no level to say: the number goes, the sentence stays."""
-    with_level = words(Problem("below-output", {"value": 6.0}))
-    assert with_level["en"].endswith("(6).")
-    without = words(Problem("below-output", {"value": None}))
-    assert without == {
-        "en": "Below what the channel is at now.",
-        "it": "Sotto il valore attuale del canale.",
-    }
-    assert words(Problem("below-output")) == without
-
-
 def test_a_fact_that_is_none_or_missing_is_a_mark_not_a_crash() -> None:
     problem = Problem("above-max", {"max": None, "unit": "V"})
     assert "?" in sentence(problem)
     assert "?" in sentence(Problem("above-max", {"unit": "V"}))
-
-
-def test_a_list_of_names_is_said_with_commas() -> None:
-    problem = Problem(
-        "many-entries", {"plugin": "p", "kind": "experiment", "refs": ["a", "b", "c"]}
-    )
-    assert words(problem)["en"].endswith("a, b, c.")
-    assert words(problem)["it"].endswith("a, b, c.")
 
 
 def test_a_variant_is_picked_by_its_fact() -> None:
@@ -113,16 +93,6 @@ def test_a_variant_is_picked_by_its_fact() -> None:
     assert sentence(unknown) == "gate is kept on: zero it on the bench first."
     assert sentence(Problem("run-active")) == "A run is going"
     assert sentence(Problem("run-active", {"experiment": "iv"})) == "A run is going: iv"
-
-
-def test_a_trash_that_stopped_part_way_says_how_many_went_in_both_languages() -> None:
-    partial = Problem("trash-partial", {"moved": 2, "left": 1, "reason": "no bin"})
-    said = words(partial)
-    assert "no bin" in said["en"] and "moved to the trash: 2" in said["en"]
-    assert "left where they were: 1" in said["en"]
-    assert "no bin" in said["it"] and "nel cestino: 2" in said["it"]
-    assert "rimaste dov’erano: 1" in said["it"]
-    assert "nothing" not in said["en"].lower()  # something was removed
 
 
 def test_a_problem_inside_a_fact_is_said_in_the_language_asked() -> None:

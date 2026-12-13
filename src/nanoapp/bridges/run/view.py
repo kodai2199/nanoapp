@@ -13,7 +13,7 @@ from typing import Any
 from nanoapp_core.problems import Problem, reason_text
 from PySide6.QtCore import QObject, QTimer
 
-from nanoapp.bridges.base import said
+from nanoapp.bridges.base import told
 from nanoapp.bridges.run.check import RunCheck
 from nanoapp.bridges.run.leave import RunLeave
 from nanoapp.bridges.run.lines import RunLog
@@ -28,7 +28,9 @@ FINAL = ("done", "stopped", "failed")
 def _reason(error: object) -> dict[str, Any]:
     """`reason`, the run's error said as a problem (a lost instrument's, for instance), so the
     screen words it in its language; nothing for a plain sentence, which `error` carries."""
-    return {"reason": said(error)} if isinstance(error, Problem) else {}
+    return (
+        {"reason": told(error.code, error.facts)} if isinstance(error, Problem) else {}
+    )
 
 
 def _detail_text(detail: object) -> str:

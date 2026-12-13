@@ -9,6 +9,7 @@ from nanoapp.bridges import run as run_module
 from nanoapp.bridges.run import lines as log_module
 from nanoapp.bridges.run import view as view_module
 from nanoapp.plot import PlotFeed
+from nanoapp_core.problems import sentence
 from nanoapp_core.runcontrol import Request
 
 from tests.bridges_support import settle, until
@@ -199,13 +200,14 @@ def test_a_run_that_failed_with_a_code_gives_it_beside_the_sentence(
 
     control = ready(run_set)
     going(control, run_set)
+    cause = Problem("died-waiting", {"method": "call", "exit_code": 3, "tail": ""})
     lost = Problem(
         "stopped-answering",
         {
             "name": "smu",
-            "reason": "it ended",
-            "reasonCode": "died-waiting",
-            "reasonFacts": {"method": "call", "exit_code": 3, "tail": ""},
+            "reason": sentence(cause),
+            "reasonCode": cause.code,
+            "reasonFacts": dict(cause.facts),
         },
     )
     control.show(
@@ -223,7 +225,7 @@ def test_a_run_that_failed_with_a_code_gives_it_beside_the_sentence(
     reason = run.result["reason"]
     assert reason["code"] == "stopped-answering"
     assert reason["facts"]["reasonFacts"]["exit_code"] == 3
-    assert run.result["error"] == "smu stopped answering: it ended"
+    assert run.result["error"] == f"smu stopped answering: {sentence(cause)}"
     assert reason["words"]["en"] == run.result["error"]
     control.show(
         state="failed",
@@ -394,8 +396,10 @@ def test_log_lines_arrive_in_batches_per_turn_and_clear_at_the_next_start(
         "text",
         "key",
         "args",
+        "said",
     }
     assert log.data(first, log.KEY) == "" and log.data(first, log.ARGS) == {}
+    assert log.data(first, log.SAID) == {}
     assert log.data(log.index(299, 0), log.TEXT) == "line 299"
     going(control, run_set, started=200.0, run="r2")
     assert log.rowCount() == 0

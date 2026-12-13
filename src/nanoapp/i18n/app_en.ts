@@ -3662,14 +3662,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 (%2): %3</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1: %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>State: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3687,10 +3679,6 @@
     </message>
     <message>
         <source>%1: could not be brought to its safe state: %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 stopped answering: %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

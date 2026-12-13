@@ -265,7 +265,7 @@ def test_a_driver_that_refuses_to_be_made_safe_is_said_as_the_plugin_s(make, tmp
     assert entry.code == "driver-said"
     assert entry.facts["role"] == "gate" and entry.facts["where"] == "m:a"
     assert sentence(entry) == (
-        f"gate (m:a): the plugin says: “{entry.facts['detail']}”"
+        f"gate (m:a): The plugin says: “{entry.facts['detail']}”"
     )
     assert "told to fail" in entry.facts["detail"]
     # the saved log says it with the same facts, so the record can word it

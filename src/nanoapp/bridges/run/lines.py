@@ -13,6 +13,7 @@ from PySide6.QtCore import (
     QTimer,
 )
 
+from nanoapp.bridges.base import told_line
 from nanoapp.formatting import clock
 from nanoapp.bridges.run.parts import cut
 
@@ -22,12 +23,12 @@ OLDER_LINES = "Older lines are in the log file only."
 
 class LogModel(QAbstractListModel):
     """The run's log lines: roles `time`, `level`, `source`, `text` (the core's English words) and
-    `key`, `args` (the line's code and facts, "" and {} for a line that has none: the QML words
-    it). Appended in batches; at `LOG_CAP` the oldest go and the first line says so (key
+    `key`, `args` (the line's code and facts, "" and {} for a line that has none) and `said` (the
+    problem the line carries, said as `base.told` does, {} for none). Appended in batches; at `LOG_CAP` the oldest go and the first line says so (key
     `older-lines`)."""
 
-    TIME, LEVEL, SOURCE, TEXT, KEY, ARGS = (
-        Qt.ItemDataRole.UserRole + n for n in range(1, 7)
+    TIME, LEVEL, SOURCE, TEXT, KEY, ARGS, SAID = (
+        Qt.ItemDataRole.UserRole + n for n in range(1, 8)
     )
 
     def __init__(self, parent: QObject | None = None) -> None:
@@ -43,6 +44,7 @@ class LogModel(QAbstractListModel):
             self.TEXT: b"text",
             self.KEY: b"key",
             self.ARGS: b"args",
+            self.SAID: b"said",
         }
 
     def rowCount(
@@ -60,10 +62,11 @@ class LogModel(QAbstractListModel):
             self.TEXT: "text",
             self.KEY: "key",
             self.ARGS: "args",
+            self.SAID: "said",
         }
         key = names.get(role)  # type: ignore[call-overload]
         return (
-            self._rows[index.row()].get(key, "" if key != "args" else {})
+            self._rows[index.row()].get(key, {} if key in ("args", "said") else "")
             if key
             else None
         )
@@ -110,6 +113,7 @@ class LogModel(QAbstractListModel):
                         "text": OLDER_LINES,
                         "key": "older-lines",
                         "args": {},
+                        "said": {},
                     },
                 )
                 self.endInsertRows()
@@ -131,14 +135,16 @@ class RunLog(QObject):
 
     def receive(self, run: str, line: dict) -> None:
         """One line of the core's log (`run` is the feed's, unused: the log is the shown run's)."""
+        key = str(line.get("key") or "")
+        args = line.get("args")
+        args = dict(args) if isinstance(args, dict) else {}
         self._pending.append(
             {
                 **{k: str(line.get(k, "")) for k in ("level", "source", "text")},
                 "time": clock(line.get("time", "")),  # the core's stamp, local HH:MM:SS
-                "key": str(line.get("key") or ""),
-                "args": dict(args)
-                if isinstance(args := line.get("args"), dict)
-                else {},
+                "key": key,
+                "args": args,
+                "said": told_line(key, args),
             }
         )
         if not self._timer.isActive():

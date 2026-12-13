@@ -164,7 +164,7 @@ en = "{instrument} connecting"
 it = "{instrument}: connessione in corso"
 
 [died-waiting]
-by = "tail"
+by = "tail,name"
 
 [died-waiting.short_en]
 none = "Process ended"
@@ -175,12 +175,16 @@ none = "Processo terminato"
 some = "Processo terminato"
 
 [died-waiting.en]
-none = "The plugin’s process ({name}) ended while it was asked “{method}” (exit code {exit_code})."
-some = "The plugin’s process ({name}) ended while it was asked “{method}” (exit code {exit_code}). The process says: “{tail:lines}”"
+"none+none" = "The plugin’s process ended while it was asked “{method}” (exit code {exit_code})."
+"none+some" = "The plugin’s process ({name}) ended while it was asked “{method}” (exit code {exit_code})."
+"some+none" = "The plugin’s process ended while it was asked “{method}” (exit code {exit_code}). The process says: “{tail:lines}”"
+"some+some" = "The plugin’s process ({name}) ended while it was asked “{method}” (exit code {exit_code}). The process says: “{tail:lines}”"
 
 [died-waiting.it]
-none = "Il processo del plugin ({name}) è terminato mentre gli si chiedeva “{method}” (codice di uscita {exit_code})."
-some = "Il processo del plugin ({name}) è terminato mentre gli si chiedeva “{method}” (codice di uscita {exit_code}). Il processo riporta: “{tail:lines}”"
+"none+none" = "Il processo del plugin è terminato mentre gli si chiedeva “{method}” (codice di uscita {exit_code})."
+"none+some" = "Il processo del plugin ({name}) è terminato mentre gli si chiedeva “{method}” (codice di uscita {exit_code})."
+"some+none" = "Il processo del plugin è terminato mentre gli si chiedeva “{method}” (codice di uscita {exit_code}). Il processo riporta: “{tail:lines}”"
+"some+some" = "Il processo del plugin ({name}) è terminato mentre gli si chiedeva “{method}” (codice di uscita {exit_code}). Il processo riporta: “{tail:lines}”"
 
 [driver-said]
 by = "role"
@@ -195,11 +199,11 @@ some = "Il plugin riporta: “{detail}”"
 
 [driver-said.en]
 none = "The plugin says: “{detail}”"
-some = "{role} ({where}): the plugin says: “{detail}”"
+some = "{role} ({where}): The plugin says: “{detail}”"
 
 [driver-said.it]
 none = "Il plugin riporta: “{detail}”"
-some = "{role} ({where}): il plugin riporta: “{detail}”"
+some = "{role} ({where}): Il plugin riporta: “{detail}”"
 
 [duplicate]
 en = "{name} is already provided by {other}; this folder is ignored"
@@ -915,7 +919,7 @@ it = "La misura viene ancora portata allo stato sicuro e gli strumenti potrebber
 
 [stopped-answering]
 en = "{name} stopped answering: {reason}"
-it = "{name} non risponde più: {reason}"
+it = "Strumento {name} non risponde più: {reason}"
 
 [taken]
 en = "That channel is used by {role}."
@@ -1003,10 +1007,10 @@ it = "Il registro non si può leggere: {reason}"
 by = "noun,last"
 
 [worker-exited.en]
-"analysis+none" = "The analysis’s process ended unexpectedly (exit code {exit_code})."
-"analysis+some" = "The analysis’s process ended unexpectedly (exit code {exit_code}). Its last lines: {last}"
-other = "The experiment’s process ended unexpectedly (exit code {exit_code})."
-"experiment+some" = "The experiment’s process ended unexpectedly (exit code {exit_code}). Its last lines: {last}"
+"analysis+none" = "The analysis's process ended unexpectedly (exit code {exit_code})."
+"analysis+some" = "The analysis's process ended unexpectedly (exit code {exit_code}). Its last lines: {last}"
+other = "The experiment's process ended unexpectedly (exit code {exit_code})."
+"experiment+some" = "The experiment's process ended unexpectedly (exit code {exit_code}). Its last lines: {last}"
 
 [worker-exited.it]
 "analysis+none" = "Il processo dell’analisi si è interrotto all’improvviso (codice di uscita {exit_code})."

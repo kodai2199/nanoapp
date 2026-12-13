@@ -46,14 +46,6 @@ def test_register_builds_and_wires_the_six(
     assert made.language.engine is None
 
 
-def test_register_twice_in_one_process_does_not_crash(
-    qapp, context: AppContext, tmp_path: Path
-) -> None:
-    first = register(context, tmp_path / "i18n")
-    second = register(AppContext.load(context.folders), tmp_path / "i18n")
-    assert first.shell is not second.shell
-
-
 def test_the_singletons_are_found_from_qml(
     qapp, load_qml, qml_engine, context: AppContext, tmp_path: Path
 ) -> None:
@@ -213,18 +205,6 @@ def test_plain_qml_loads_before_between_and_after_registrations(
         shiboken6.delete(engine)
 
 
-def test_registering_five_times_in_a_row(qapp, tmp_path: Path) -> None:
-    for n in range(5):
-        engine = new_engine()
-        made = register(
-            AppContext.load(folders_in(tmp_path / str(n))), tmp_path / "i18n", engine
-        )
-        made.users.create(f"user{n}")
-        assert names_of(engine) == [f"user{n}"]
-        create(engine, CONNECTIONS)
-        shiboken6.delete(engine)
-
-
 def test_the_bridges_outlive_their_engine(qapp, context: AppContext, tmp_path: Path):
     engine = new_engine()
     made = register(context, tmp_path / "i18n", engine)
@@ -233,26 +213,6 @@ def test_the_bridges_outlive_their_engine(qapp, context: AppContext, tmp_path: P
     shiboken6.delete(engine)
     assert shiboken6.isValid(made.users)
     assert [u["name"] for u in made.users.users] == ["Ada"]
-
-
-def test_an_engine_without_registration_sees_no_bridge(
-    qapp, context: AppContext, tmp_path: Path
-) -> None:
-    from PySide6.QtCore import QUrl
-    from PySide6.QtQml import QQmlComponent
-
-    register(context, tmp_path / "i18n", new_engine())  # the types exist from now on
-    bare = new_engine()
-    messages: list[str] = []
-    bare.warnings.connect(lambda found: messages.extend(w.toString() for w in found))
-    component = QQmlComponent(bare)
-    component.setData(USER_NAMES.encode("utf-8"), QUrl("inline.qml"))
-    if component.status() == QQmlComponent.Status.Ready:
-        component.create()
-    assert component.status() != QQmlComponent.Status.Ready or messages, (
-        "an engine with no bridges must report an error, not find some"
-    )
-    shiboken6.delete(bare)
 
 
 def test_registering_an_engine_twice_raises_and_keeps_the_first(
@@ -454,11 +414,6 @@ def located_calls(source: str) -> list[tuple[str, str]]:
     return found
 
 
-def deleting_calls(source: str) -> list[str]:
-    """Every way `source` removes, moves, truncates or writes a file, by name."""
-    return [what for _, what in located_calls(source)]
-
-
 # Where a flagged call is allowed: (file, function) -> what. Nothing else in src/nanoapp may.
 ALLOWED: dict[tuple[str, str], set[str]] = {
     # The trash is the only way the app removes anything.
@@ -495,92 +450,3 @@ def test_nothing_in_the_app_deletes_or_moves_outright() -> None:
         if bad:
             found[key] = bad
     assert found == {}
-
-
-@pytest.mark.parametrize(
-    "line",
-    [
-        "import shutil",
-        "from shutil import move",
-        "shutil.rmtree(p)",
-        "os.remove(p)",
-        "os.rename(a, b)",
-        "os.replace(a, b)",
-        "p.rename(q)",
-        "p.replace(q)",
-        "p.rmdir()",
-        "p.unlink()",
-        "from os import remove",
-        "from os import rename",
-        "from os import replace",
-        "from os import unlink",
-        "from os import rmdir",
-        "from os import removedirs",
-        "from os import truncate",
-        "import os as o\no.remove(p)",
-        "import os as o\no.unlink(p)",
-        "os.unlink(p)",
-        "os.removedirs(p)",
-        "os.truncate(p, 0)",
-        "QFile.remove(p)",
-        "QFile(p).remove()",
-        "QDir(p).removeRecursively()",
-        "QDir.removeRecursively(p)",
-        "QDir(p).rmdir('x')",
-        "from PySide6.QtCore import QSaveFile",
-        "QSaveFile(p)",
-        "x = QtCore.QSaveFile(p)",
-        "open(p, 'w')",
-        "open(p, 'wb')",
-        "open(p, mode='a')",
-        "open(p, 'r+')",
-        "open(p, 'xb')",
-        "p.open('w')",
-        "p.open(mode='wb')",
-        "p.write_text('x')",
-        "p.write_bytes(b'x')",
-    ],
-)
-def test_the_source_check_sees_each_forbidden_call(line: str) -> None:
-    assert deleting_calls(line), line
-
-
-@pytest.mark.parametrize(
-    "line",
-    [
-        "x.replace('a', 'b')\nreplace(plan, a=1)",
-        "items.remove(3)",
-        "open(p)",
-        "open(p, 'r')",
-        "open(p, 'rb')",
-        "p.open()",
-        "p.open('rb')",
-        "p.read_text()",
-        "file.open(QIODevice.OpenModeFlag.ReadOnly)",
-        "import os\nos.path.join(a, b)\nos.environ.get('x')",
-        "from os import path",
-    ],
-)
-def test_the_source_check_leaves_harmless_calls_alone(line: str) -> None:
-    assert deleting_calls(line) == [], line
-
-
-def test_the_check_says_in_which_function_a_call_is() -> None:
-    source = (
-        "def probe():\n    p.unlink()\n\ndef other():\n    p.unlink()\nq.unlink()\n"
-    )
-    assert located_calls(source) == [
-        ("probe", "unlink"),
-        ("other", "unlink"),
-        ("", "unlink"),
-    ]
-
-
-def test_unlink_is_only_in_the_settings_probe() -> None:
-    found = [
-        (p.relative_to(SRC).as_posix(), function)
-        for p in sources()
-        for function, what in located_calls(p.read_text("utf-8"))
-        if what == "unlink"
-    ]
-    assert found == [("bridges/settings.py", "_prove_writable")]

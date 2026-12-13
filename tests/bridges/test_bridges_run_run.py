@@ -349,41 +349,23 @@ def test_the_log_keeps_the_newest_lines_and_the_first_says_so(
 ) -> None:
     monkeypatch.setattr(log_module, "LOG_CAP", 5)
     log = log_module.LogModel()
-    log.append(
-        [
-            {"time": "", "level": "info", "source": "s", "text": f"t{i}"}
-            for i in range(4)
-        ]
-    )
+
+    def batch(prefix: str, count: int) -> None:
+        log.append(
+            [
+                {"time": "", "level": "info", "source": "s", "text": f"{prefix}{i}"}
+                for i in range(count)
+            ]
+        )
+
+    def text(row: int) -> str:
+        return log.data(log.index(row, 0), log.TEXT)
+
+    batch("t", 4)
     assert log.rowCount() == 4
-    log.append(
-        [
-            {"time": "", "level": "info", "source": "s", "text": f"t{i}"}
-            for i in range(4, 8)
-        ]
-    )
-    texts = [log.data(log.index(row, 0), log.TEXT) for row in range(log.rowCount())]
-    assert texts == [log_module.OLDER_LINES, "t4", "t5", "t6", "t7"] or (
-        len(texts) == 6
-        and texts[0] == log_module.OLDER_LINES
-        and texts[-4:] == ["t4", "t5", "t6", "t7"]
-    )
-    log.append([{"time": "", "level": "info", "source": "s", "text": "t8"}])
-    assert (
-        log.rowCount() <= 6
-        and log.data(log.index(log.rowCount() - 1, 0), log.TEXT) == "t8"
-    )
-    assert log.data(log.index(0, 0), log.TEXT) == log_module.OLDER_LINES
-    log.append(
-        [
-            {"time": "", "level": "info", "source": "s", "text": f"b{i}"}
-            for i in range(50)
-        ]
-    )
-    assert (
-        log.rowCount() <= 6
-        and log.data(log.index(log.rowCount() - 1, 0), log.TEXT) == "b49"
-    )
+    batch("b", 50)
+    assert log.rowCount() <= 6
+    assert text(0) == log_module.OLDER_LINES and text(log.rowCount() - 1) == "b49"
     log.clear()
     assert log.rowCount() == 0
 

@@ -347,7 +347,8 @@ class RunQueue:
         self, request: Request, target: str
     ) -> tuple[Mapping | None, Problem | None]:
         """`(spec, problem)` of a pick's setting named `role[i].setting`: series-invalid when the
-        setting is unknown, the pick is not made, or its `when` does not hold in the request as it stands."""
+        setting is unknown, the pick is not made, or its `when` does not hold in the request as
+        it stands."""
         role, index, setting = _SETTING.match(target).groups()
         look = getattr(self._control, "spec", lambda ref: None)
         found = look(request.experiment)
@@ -361,9 +362,7 @@ class RunQueue:
             return None, Problem("series-invalid", {"target": target})
         pick = _pick_of(request, role, index)
         if pick is None:
-            return None, Problem(
-                "series-invalid", {"target": target.partition(".")[0]}
-            )
+            return None, Problem("series-invalid", {"target": target.partition(".")[0]})
         try:
             shown = shown_values(decl.settings, dict(pick.settings), form=False)
         except Exception:

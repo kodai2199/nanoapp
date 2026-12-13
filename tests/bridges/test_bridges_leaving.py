@@ -342,7 +342,10 @@ def test_wrong_calls_are_refused_with_a_code(leave: Leave) -> None:
     leave.run.leaveConfirm()
     leave.run.leaveStay()  # too late: the run is being stopped
     leave.run.leaveConfirm()
-    assert refused[-2:] == [("leaveStay", "impossible-state"), ("leaveConfirm", "impossible-state")]
+    assert refused[-2:] == [
+        ("leaveStay", "impossible-state"),
+        ("leaveConfirm", "impossible-state"),
+    ]
     assert leave.run.leaving == "stopping"
 
 

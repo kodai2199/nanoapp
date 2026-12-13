@@ -90,10 +90,13 @@ AppRow {
         Layout.preferredWidth: 0
         Layout.minimumWidth: root.minimums[column] ?? 0
         Layout.horizontalStretchFactor: Theme.runColumns[column]
+        readonly property alias hover: hover
+        readonly property alias tip: tip
         HoverHandler {
             id: hover
         }
         AppToolTip {
+            id: tip
             text: cell.full
             visible: hover.hovered && (cell.truncated || cell.full !== cell.text)
         }

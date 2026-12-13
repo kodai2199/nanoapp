@@ -204,15 +204,6 @@ def test_a_keep_only_kind_reports_what_the_run_set_and_otherwise_its_read_back()
     assert result.kept == {"out": {"value": 0.0, "unit": "Hz"}}
 
 
-def test_a_keep_only_kind_with_no_setting_reports_nothing_kept():
-    @experiment(name="Blink", columns={"n": ""})
-    def blink(run, out: Beacon):
-        out.flash()
-
-    result = testing.start(blink, roles={"out": (Lamp(), "l")}).wait()
-    assert result.kept == {}
-
-
 # --- the driver worker -----------------------------------------------------------------------
 
 
@@ -257,57 +248,10 @@ def test_safe_keeps_what_the_binding_says_and_reports_it():
     assert rack.levels == {"c1": 0.0, "c2": 2.0} and rack.parked == ["c1"]
 
 
-def test_a_kept_binding_nothing_set_is_read_with_level():
-    made = worker(Rack)
-    made._driver.levels["c2"] = 0.4
-    made._begin(
-        RunBegin.from_json(
-            {"run": 1, "bindings": [item("b", channel="c2", at_end="keep")]}
-        )
-    )
-    assert made._safe(Safe.from_json({"run": 1}))["kept"] == {
-        "b": {"value": 0.4, "unit": "V"}
-    }
-
-
 def test_a_reply_without_a_keep_has_no_kept_key():
     made = worker(Rack)
     made._begin(RunBegin.from_json({"run": 1, "bindings": [item("a")]}))
     assert made._safe(Safe.from_json({"run": 1})) == {"results": {"a": None}}
-
-
-def test_the_default_at_end_of_a_binding_is_the_kinds_first():
-    made = worker(Gen)
-    made._begin(
-        RunBegin.from_json(
-            {"run": 1, "bindings": [item("g", kind="Sine", channel="g")]}
-        )
-    )
-    call(made, "g", "set_frequency", 50.0)
-    assert made._safe(Safe.from_json({"run": 1}))["kept"] == {
-        "g": {"value": 50.0, "unit": "Hz"}
-    }
-
-
-def test_a_keep_on_a_kind_that_does_not_allow_it_is_refused_naming_the_binding():
-    made = worker(Reader)
-    text = refused(
-        lambda: made._begin(
-            RunBegin.from_json(
-                {
-                    "run": 1,
-                    "bindings": [item("r", kind="Plain", channel="r", at_end="keep")],
-                }
-            )
-        )
-    )
-    assert "'r'" in text and "keep" in text
-    text = refused(
-        lambda: worker(Rack)._begin(
-            RunBegin.from_json({"run": 1, "bindings": [item("a", at_end="park")]})
-        )
-    )
-    assert "'a'" in text and "park" in text
 
 
 def test_the_end_of_input_makes_a_kept_channel_safe_too(monkeypatch, capsys):

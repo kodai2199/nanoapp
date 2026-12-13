@@ -7,14 +7,18 @@ them; the manifest holds their ``to_data`` and ``from_data`` reads it back (a da
 block is refused with ``ManifestError`` naming the entry and the field), and the core
 reads them there: a field added to a kind or a role is one edit here, plus its use.
 What a parameter's value may be lives in ``nanoapp_sdk.values``.
+
+A class writes itself with ``_dump`` (its fields in declared order, those still at
+their default left out) and reads itself with a ``{field: reader}`` table: a field
+added to a class is one line in its table, and a test fails when it is missing.
 """
 
 from __future__ import annotations
 
 import copy
 import math
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import MISSING, dataclass, field, fields
 from typing import Any, ClassVar
 
 from nanoapp_sdk import values
@@ -40,6 +44,7 @@ __all__ = [
 FORMAT = 2  # the format of the blocks written and the only one read
 SHAPES = ("one", "optional", "list")
 _AT_ENDS = ("zero", "keep")
+_TYPES = ("float", "int", "bool", "str", "file")
 
 
 class ManifestError(ValueError):
@@ -56,69 +61,289 @@ class ManifestError(ValueError):
     """
 
 
-def _fail(message: str) -> ManifestError:
-    return ManifestError(message)
+# --- readers: each takes (value, what) and returns the value or raises ManifestError ---
+
+
+def _word(value: object, what: str) -> str:
+    if not isinstance(value, str) or not value:
+        raise ManifestError(f"{what} must be text that is not empty")
+    return value
+
+
+def _text(value: object, what: str) -> str:
+    if not isinstance(value, str):
+        raise ManifestError(f"{what} must be text")
+    return value
+
+
+def _label(value: object, what: str) -> str | dict:
+    """A label as written: text, or one text per language."""
+    if not isinstance(value, (str, dict)):
+        raise ManifestError(f"{what} must be text or a table")
+    return value
+
+
+def _flag(value: object, what: str) -> bool:
+    if not isinstance(value, bool):
+        raise ManifestError(f"{what} must be true or false")
+    return value
+
+
+def _number(value: object, what: str) -> float:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+    ):
+        raise ManifestError(f"{what} must be a number")
+    return value
+
+
+def _count(value: object, what: str) -> int:
+    if type(value) is not int or value < 0:
+        raise ManifestError(f"{what} must be a whole number, 0 or more")
+    return value
+
+
+def _one_of(options: tuple[str, ...]) -> Callable:
+    def read(value: object, what: str) -> str:
+        if not isinstance(value, str) or value not in options:
+            raise ManifestError(f"{what} {value!r} is not one of {list(options)}")
+        return value
+
+    return read
+
+
+def _list(value: object, what: str) -> list | tuple:
+    if not isinstance(value, (list, tuple)):
+        raise ManifestError(f"{what} must be a list")
+    return value
 
 
 def _strings(value: object, what: str) -> tuple[str, ...]:
-    if not isinstance(value, (list, tuple)) or not all(
-        isinstance(item, str) for item in value
-    ):
-        raise _fail(f"{what} must be a list of names")
+    if not all(isinstance(item, str) for item in _list(value, what)):
+        raise ManifestError(f"{what} must list names")
     return tuple(value)
 
 
-def _at_ends(value: object, where: str) -> tuple[str, ...]:
-    ends = _strings(value, f"{where} at_end")
+def _at_ends(value: object, what: str) -> tuple[str, ...]:
+    ends = _strings(value, what)
     if any(end not in _AT_ENDS for end in ends):
-        raise _fail(f'{where} at_end may only list "zero" and "keep"')
+        raise ManifestError(f'{what} may only list "zero" and "keep"')
     return ends
 
 
-def _text(value: object, what: str) -> str | None:
-    if value is not None and not isinstance(value, str):
-        raise _fail(f"{what} must be text")
-    return value
-
-
-def _label(value: object, what: str) -> str | dict | None:
-    """A label as written: text, or one text per language."""
-    if value is not None and not isinstance(value, (str, dict)):
-        raise _fail(f"{what} must be text or a table")
-    return value
-
-
-def _tables(value: object, what: str) -> tuple[dict, ...]:
-    if not isinstance(value, (list, tuple)) or not all(
-        isinstance(item, dict) for item in value
-    ):
-        raise _fail(f"{what} must be a list of tables")
-    return tuple(value)
-
-
-def _params(value: object, what: str) -> tuple[ParamSpec, ...]:
-    return tuple(ParamSpec.from_data(table) for table in _tables(value, what))
-
-
-def _flag(data: dict, key: str, where: str) -> bool:
-    value = data.get(key, False)
-    if not isinstance(value, bool):
-        raise _fail(f"{where} {key} must be true or false")
-    return value
-
-
 def _triple(value: object, what: str) -> tuple[str, str, str]:
-    if (
-        not isinstance(value, (list, tuple))
-        or len(value) != 3
-        or not all(isinstance(item, str) for item in value)
-    ):
-        raise _fail(f"{what} must be (name, unit, method)")
-    return (value[0], value[1], value[2])
+    if not isinstance(value, (list, tuple)) or len(value) != 3:
+        raise ManifestError(f"{what} must be (name, unit, method)")
+    return (_text(value[0], what), _text(value[1], what), _text(value[2], what))
+
+
+def _triples(value: object, what: str) -> tuple[tuple[str, str, str], ...]:
+    return tuple(_triple(item, what) for item in _list(value, what))
+
+
+def _table(value: object, what: str) -> dict:
+    if not isinstance(value, Mapping):
+        raise ManifestError(f"{what} must be a table")
+    return copy.deepcopy(dict(value))
+
+
+def _labels(value: object, what: str) -> dict:
+    table = _table(value, what)
+    if not all(isinstance(item, (str, dict)) for item in table.values()):
+        raise ManifestError(f"{what} must hold text or tables")
+    return table
+
+
+def _any(value: object, what: str) -> Any:
+    return copy.deepcopy(value)
+
+
+def _plots(value: object, what: str) -> tuple[Any, ...]:
+    """Plots as written: a pair ``[x, y]``, or a table of options."""
+    return copy.deepcopy(tuple(_list(value, what)))
+
+
+def _optional(read: Callable) -> Callable:
+    return lambda value, what: None if value is None else read(value, what)
+
+
+def _one(cls: type) -> Callable:
+    """A reader for one nested table, read by `cls.from_data`."""
+    return lambda value, what: cls.from_data(value)
+
+
+def _each(cls: type) -> Callable:
+    """A reader for a list of `cls` tables whose names differ."""
+
+    def read(value: object, what: str) -> tuple:
+        items = _list(value, what)
+        if not all(isinstance(item, Mapping) for item in items):
+            raise ManifestError(f"{what} must list tables")
+        found = tuple(cls.from_data(item) for item in items)
+        names = [item.name for item in found]
+        for name in names:
+            if names.count(name) > 1:
+                raise ManifestError(f"{cls._noun} {name} is declared twice")
+        return found
+
+    return read
+
+
+# --- writing and reading a class as a table --------------------------------------------
+
+
+def _plain(value: object) -> object:
+    """`value` as the plain data a manifest holds: lists, tables, fresh copies."""
+    if hasattr(value, "to_data"):
+        return value.to_data()
+    if isinstance(value, (list, tuple)):
+        return [_plain(item) for item in value]
+    if isinstance(value, Mapping):
+        return {key: _plain(item) for key, item in value.items()}
+    return value
+
+
+def _dump(obj: Any, always: Iterable[str] = ()) -> dict:
+    """The table of a dataclass: its fields in declared order, each left out while it
+    holds its default, except a field without one and those `always` names."""
+    data: dict = {}
+    for item in fields(obj):
+        value = getattr(obj, item.name)
+        if item.default is not MISSING:
+            default = item.default
+        elif item.default_factory is not MISSING:
+            default = item.default_factory()
+        else:
+            default = MISSING
+        if item.name in always or default is MISSING or value != default:
+            data[item.name] = _plain(value)
+    return data
+
+
+class _Data:
+    """The reading and writing of a spec as the table the manifest holds.
+
+    A subclass sets `_noun` (named in errors), `_readers` (one reader per field) and
+    `_must` (fields written even while at their default), `_needed` (fields a table must
+    hold though the class has a default for them); `_check` refuses a table whose
+    fields do not fit together.
+    """
+
+    _noun: ClassVar[str]
+    _readers: ClassVar[dict[str, Callable]]
+    _must: ClassVar[tuple[str, ...]] = ()
+    _needed: ClassVar[tuple[str, ...]] = ()
+
+    @classmethod
+    def from_data(cls, data: object):
+        """The spec a table holds, or `ManifestError` naming what is wrong."""
+        if not isinstance(data, Mapping):
+            raise ManifestError(f"a {cls._noun} must be a table")
+        name = data.get("name")
+        where = f"{cls._noun} {name}" if isinstance(name, str) and name else cls._noun
+        found: dict = {}
+        for item in fields(cls):
+            if item.name in data:
+                read = cls._readers[item.name]
+                found[item.name] = read(data[item.name], f"{where} {item.name}")
+            elif item.name in cls._needed or (
+                item.default is MISSING and item.default_factory is MISSING
+            ):
+                raise ManifestError(f"{where} has no {item.name}")
+        spec = cls(**found)
+        spec._check()
+        return spec
+
+    def to_data(self) -> dict:
+        return _dump(self, self._always())
+
+    def _always(self) -> tuple[str, ...]:
+        return self._must
+
+    def _check(self) -> None:
+        pass
+
+
+def _role_name(value: object, what: str) -> str:
+    name = _word(value, what)
+    if "[" in name or "]" in name:
+        raise ManifestError(
+            f"{what} must not have [ or ] (they mark one channel of a list: x[0])"
+        )
+    return name
 
 
 @dataclass(frozen=True)
-class KindSpec:
+class When(_Data):
+    """A field that shows only while the field called `name` holds one of `values`."""
+
+    name: str
+    values: tuple
+
+    _noun = "when"
+    _readers = {"name": _word, "values": lambda value, what: tuple(_list(value, what))}
+
+
+@dataclass(frozen=True)
+class ParamSpec(_Data):
+    """One parameter of an experiment, an analysis or a role's settings.
+
+    `type` is "float", "int", "bool", "str" or "file". A file has `suffixes` and
+    `max_kb` and no default; `optional` says the value may be None. `label`, `help` and
+    `group` are text, or one text per language. `to_data` is the table the manifest and
+    the protocol hold; `from_data` reads it back.
+    """
+
+    name: str
+    type: str
+    suffixes: tuple[str, ...] | None = None  # a file's two come first in the table
+    max_kb: int | None = None
+    unit: str | None = None
+    default: Any = None
+    optional: bool = False
+    min: float | None = None
+    max: float | None = None
+    choices: tuple | None = None
+    choice_labels: Mapping[str, Any] | None = None
+    label: str | dict | None = None
+    help: str | dict | None = None
+    group: str | dict | None = None
+    folded: bool = False
+    when: When | None = None
+    remember: str | None = None
+
+    _noun = "parameter"
+    _readers = {
+        "name": _word,
+        "type": _one_of(_TYPES),
+        "suffixes": _strings,
+        "max_kb": _count,
+        "unit": _text,
+        "default": _any,
+        "optional": _flag,
+        "min": _number,
+        "max": _number,
+        "choices": lambda value, what: tuple(_any(_list(value, what), what)),
+        "choice_labels": _table,
+        "label": _label,
+        "help": _label,
+        "group": _label,
+        "folded": _flag,
+        "when": _one(When),
+        "remember": _text,
+    }
+
+    def convert(
+        self, value: object, *, form: bool = False
+    ) -> tuple[object, Problem | None]:
+        """`(converted, problem)`, exactly one of them None; see `values.convert`."""
+        return values.convert(self, value, form)
+
+
+@dataclass(frozen=True)
+class KindSpec(_Data):
     """A kind a driver declares: its methods, limits, readings and setting."""
 
     name: str
@@ -150,88 +375,53 @@ class KindSpec:
             self.at_end and "zero" not in self.at_end
         )
 
-    @classmethod
-    def from_data(cls, data: object) -> KindSpec:
-        if not isinstance(data, dict):
-            raise _fail("each kinds item must be a table")
-        name = data.get("name")
-        if not isinstance(name, str) or not name:
-            raise _fail("kind has no name")
-        where = f"kind {name}"
-        labels = data.get("field_labels", {})
-        if not isinstance(labels, dict) or not all(
-            isinstance(v, (str, dict)) for v in labels.values()
-        ):
-            raise _fail(f"{where} field_labels must be a table of text or tables")
-        units = data.get("limit_units", {})
-        if not isinstance(units, dict):
-            raise _fail(f"{where} limit_units must be a table")
-        readings = data.get("readings", ())
-        if not isinstance(readings, (list, tuple)):
-            raise _fail(f"{where} readings must be a list")
-        setting = data.get("setting")
-        if "methods" not in data:
-            raise _fail(f"{where} has no methods")
-        zero = data.get("zero", 0.0)
-        if (
-            isinstance(zero, bool)
-            or not isinstance(zero, (int, float))
-            or not math.isfinite(zero)
-        ):
-            raise _fail(f"{where} zero must be a number")
-        return cls(
-            name=name,
-            label=_label(data.get("label"), f"{where} label"),
-            field_labels=dict(labels),
-            methods=_strings(data["methods"], f"{where} methods"),
-            limits=_strings(data.get("limits", ()), f"{where} limits"),
-            limit_units=dict(units),
-            readings=tuple(_triple(r, f"{where} readings") for r in readings),
-            setting=None if setting is None else _triple(setting, f"{where} setting"),
-            level=_text(data.get("level"), f"{where} level"),
-            bound=_text(data.get("bound"), f"{where} bound"),
-            zero=float(zero),
-            safe=_text(data.get("safe"), f"{where} safe"),
-            at_end=_at_ends(data.get("at_end", ()), where),
-            whole_instrument=_flag(data, "whole_instrument", where),
-            by_methods=_flag(data, "by_methods", where),
-        )
-
-    def to_data(self) -> dict:
-        """The block as written: empty keys left out, except name, methods, zero and
-        at_end."""
-        data: dict = {"name": self.name}
-        for key, value in (
-            ("label", self.label),
-            ("field_labels", dict(self.field_labels)),
-            ("methods", list(self.methods)),
-            ("limits", list(self.limits)),
-            ("limit_units", dict(self.limit_units)),
-            ("readings", [list(r) for r in self.readings]),
-            ("setting", None if self.setting is None else list(self.setting)),
-            ("level", self.level),
-            ("bound", self.bound),
-            ("zero", float(self.zero)),
-            ("safe", self.safe),
-            ("at_end", list(self.at_end)),
-            ("whole_instrument", self.whole_instrument),
-            ("by_methods", self.by_methods),
-        ):
-            if key in ("name", "methods", "zero", "at_end") or value:
-                data[key] = value
-        return data
+    _noun = "kind"
+    _must = ("methods", "zero", "at_end")
+    _needed = ("methods",)
+    _readers = {
+        "name": _word,
+        "label": _label,
+        "field_labels": _labels,
+        "methods": _strings,
+        "limits": _strings,
+        "limit_units": _table,
+        "readings": _triples,
+        "setting": _triple,
+        "level": _text,
+        "bound": _text,
+        "zero": _number,
+        "safe": _text,
+        "at_end": _at_ends,
+        "whole_instrument": _flag,
+        "by_methods": _flag,
+    }
 
 
 @dataclass(frozen=True)
-class ChannelSpec:
+class ChannelSpec(_Data):
     """A channel of a driver and the kinds it plays."""
 
     name: str
     kinds: tuple[str, ...] = ()
 
+    _noun = "channel"
+    _must = ("kinds",)
+    _readers = {"name": _word, "kinds": _strings}
+
+
+class _Block(_Data):
+    """A block the manifest holds for one entry: its table starts with the entry, the
+    `kind` of block and the `format`."""
+
+    kind: ClassVar[str]
+
+    def to_data(self) -> dict:
+        data = super().to_data()
+        return {"entry": data.pop("entry"), "kind": self.kind, "format": FORMAT, **data}
+
 
 @dataclass(frozen=True)
-class DriverSpec:
+class DriverSpec(_Block):
     """A driver entry: the kinds it declares, the channels that play them."""
 
     entry: str
@@ -285,74 +475,33 @@ class DriverSpec:
             return Problem("missing-methods", {"lacking": list(lacking)})
         return None
 
-    @classmethod
-    def from_data(cls, block: dict) -> DriverSpec:
-        raw_kinds = block.get("kinds", ())
-        raw_channels = block.get("channels", ())
-        if not isinstance(raw_kinds, (list, tuple)):
-            raise _fail("kinds must be a list")
-        if not isinstance(raw_channels, (list, tuple)):
-            raise _fail("channels must be a list")
-        kinds: list[KindSpec] = []
-        for data in raw_kinds:
-            if isinstance(data, str):
-                raise _fail("kinds must be tables, not names")
-            kind = KindSpec.from_data(data)
-            if any(kind.name == other.name for other in kinds):
-                raise _fail(f"kind {kind.name} is declared twice")
-            kinds.append(kind)
-        channels: list[ChannelSpec] = []
-        for item in raw_channels:
-            if (
-                not isinstance(item, dict)
-                or not isinstance(item.get("name"), str)
-                or not item["name"]
-            ):
-                raise _fail("a channel in channels has no name")
-            name = item["name"]
-            if any(name == other.name for other in channels):
-                raise _fail(f"channel {name} is declared twice")
-            played = _strings(item.get("kinds", ()), f"channel {name} kinds")
-            for kind_name in played:
-                if not any(kind_name == k.name for k in kinds):
-                    raise _fail(
-                        f"channel {name} plays {kind_name}, which is not among kinds"
-                    )
-            channels.append(ChannelSpec(name, played))
-        return cls(
-            entry=_entry(block),
-            name=_title(block),
-            kinds=tuple(kinds),
-            channels=tuple(channels),
-            simulated=_flag(block, "simulated", "driver"),
-            discover=_flag(block, "discover", "driver"),
-        )
+    _noun = "driver"
+    _must = ("kinds", "channels")
+    _readers = {
+        "entry": _word,
+        "name": _label,
+        "kinds": _each(KindSpec),
+        "channels": _each(ChannelSpec),
+        "simulated": _flag,
+        "discover": _flag,
+    }
 
-    def to_data(self) -> dict:
-        data: dict = {
-            "entry": self.entry,
-            "kind": "driver",
-            "format": FORMAT,
-            "name": self.name,
-            "kinds": [k.to_data() for k in self.kinds],
-            "channels": [
-                {"name": c.name, "kinds": list(c.kinds)} for c in self.channels
-            ],
-        }
-        if self.simulated:
-            data["simulated"] = True
-        if self.discover:
-            data["discover"] = True
-        return data
+    def _check(self) -> None:
+        for channel in self.channels:
+            for name in channel.kinds:
+                if self.kind_named(name) is None:
+                    raise ManifestError(
+                        f"channel {channel.name} plays {name}, which is not among kinds"
+                    )
 
 
 @dataclass(frozen=True)
-class RoleSpec:
+class RoleSpec(_Data):
     """An experiment role: an instrument of one kind the experiment asks for."""
 
     name: str
     kind: str
-    methods: tuple[str, ...]
+    methods: tuple[str, ...] = ()
     shape: str = "one"  # "one" | "optional" | "list"
     min: int = 0
     max: int | None = None
@@ -361,121 +510,64 @@ class RoleSpec:
     label: str | dict | None = None
     help: str | dict | None = None
 
-    @classmethod
-    def from_data(cls, item: object) -> RoleSpec:
-        if not isinstance(item, dict):
-            raise _fail("each roles item must be a table")
-        name, kind = item.get("name"), item.get("kind")
-        if not isinstance(name, str) or not name:
-            raise _fail("a role has no name")
-        where = f"role {name}"
-        if "[" in name or "]" in name:
-            raise _fail(
-                f"{where} name must not have [ or ] "
-                f"(they mark one channel of a list: x[0])"
-            )
-        if not isinstance(kind, str) or not kind:
-            raise _fail(f"{where} has no kind")
-        shape = item.get("shape", "one")
-        if not isinstance(shape, str) or shape not in SHAPES:
-            raise _fail(f"{where} shape {shape!r} is not one of {list(SHAPES)}")
-        low, high = item.get("min", 0), item.get("max")
-        if type(low) is not int:
-            raise _fail(f"{where} min must be a whole number")
-        if high is not None and type(high) is not int:
-            raise _fail(f"{where} max must be a whole number")
-        if low < 0:
-            raise _fail(f"{where} min must not be negative")
-        if high is not None and high < low:
-            raise _fail(f"{where} max must not be below min")
-        at_end = item.get("at_end")
-        return cls(
-            name=name,
-            kind=kind,
-            methods=_strings(item.get("methods", ()), f"{where} methods"),
-            shape=shape,
-            min=low,
-            max=high,
-            at_end=None if at_end is None else _at_ends(at_end, where),
-            settings=_params(item.get("settings", ()), f"{where} settings"),
-            label=item.get("label"),
-            help=item.get("help"),
-        )
+    _noun = "role"
+    _must = ("methods",)
+    _readers = {
+        "name": _role_name,
+        "kind": _word,
+        "methods": _strings,
+        "shape": _one_of(SHAPES),
+        "min": _count,
+        "max": _optional(_count),
+        "at_end": _at_ends,
+        "settings": _each(ParamSpec),
+        "label": _label,
+        "help": _label,
+    }
 
-    def to_data(self) -> dict:
-        data: dict = {
-            "name": self.name,
-            "kind": self.kind,
-            "methods": list(self.methods),
-        }
-        if self.shape != "one":
-            data["shape"] = self.shape
-        if self.min:
-            data["min"] = self.min
-        if self.max is not None:
-            data["max"] = self.max
-        if self.at_end is not None:
-            data["at_end"] = list(self.at_end)
-        if self.settings:
-            data["settings"] = [s.to_data() for s in self.settings]
-        for key in ("label", "help"):
-            if getattr(self, key) is not None:
-                data[key] = getattr(self, key)
-        return data
+    def _check(self) -> None:
+        if self.max is not None and self.max < self.min:
+            raise ManifestError(f"role {self.name} max must not be below min")
 
 
 @dataclass(frozen=True)
-class ColumnSpec:
+class ColumnSpec(_Data):
     """One column a run, or an analysis, writes."""
 
     name: str
-    unit: str
+    unit: str = ""
     label: str | dict | None = None
 
-    @classmethod
-    def from_data(cls, item: object) -> ColumnSpec:
-        if not isinstance(item, dict) or not isinstance(item.get("name"), str):
-            raise _fail("columns must list tables with a name")
-        return cls(str(item["name"]), str(item.get("unit", "")), item.get("label"))
-
-    def to_data(self) -> dict:
-        data: dict = {"name": self.name, "unit": self.unit}
-        if self.label is not None:
-            data["label"] = self.label
-        return data
+    _noun = "column"
+    _must = ("unit",)
+    _readers = {"name": _word, "unit": _text, "label": _label}
 
 
-def _columns(block: dict) -> tuple[ColumnSpec, ...]:
-    raw = block.get("columns", ())
-    if not isinstance(raw, (list, tuple)):
-        raise _fail("columns must list tables with a name")
-    return tuple(ColumnSpec.from_data(item) for item in raw)
+class _Measured(_Block):
+    """An experiment or an analysis: what they write and what they ask."""
 
+    _shared = {
+        "entry": _word,
+        "name": _label,
+        "columns": _each(ColumnSpec),
+        "plots": _plots,
+        "layout": _flag,
+        "check": _flag,
+        "in_name": _strings,
+        "parameters": _each(ParamSpec),
+    }
 
-def _plots(block: dict) -> tuple[Any, ...]:
-    """Plots as written: a pair ``[x, y]``, or a table of options."""
-    plots = block.get("plots", ())
-    if not isinstance(plots, (list, tuple)):
-        raise _fail("plots must be a list")
-    return tuple(plots)
+    @property
+    def units(self) -> dict[str, str]:
+        """Column name -> unit, in order (empty when `layout` decides)."""
+        return {column.name: column.unit for column in self.columns}
 
-
-def _entry(block: dict) -> str:
-    entry = block.get("entry")
-    if not isinstance(entry, str) or not entry:
-        raise _fail("a generated block has no entry")
-    return entry
-
-
-def _title(block: dict) -> str | dict:
-    name = block.get("name")
-    if not isinstance(name, (str, dict)):
-        raise _fail("it has no name")
-    return name
+    def _always(self) -> tuple[str, ...]:
+        return self._must if self.layout else self._must + ("columns", "plots")
 
 
 @dataclass(frozen=True)
-class ExperimentSpec:
+class ExperimentSpec(_Measured):
     """An experiment entry. `columns` and `plots` are empty when `layout` decides
     them while the run goes."""
 
@@ -484,69 +576,23 @@ class ExperimentSpec:
     roles: tuple[RoleSpec, ...] = ()
     columns: tuple[ColumnSpec, ...] = ()
     plots: tuple[Any, ...] = ()
-    parameters: tuple[ParamSpec, ...] = ()
     layout: bool = False
     check: bool = False
     confirm: bool = False
     in_name: tuple[str, ...] = ()
     analyses: tuple[str, ...] = ()
+    parameters: tuple[ParamSpec, ...] = ()
 
     kind = "experiment"
 
-    @property
-    def units(self) -> dict[str, str]:
-        """Column name -> unit, in order (empty when `layout` decides)."""
-        return {column.name: column.unit for column in self.columns}
-
-    @classmethod
-    def from_data(cls, block: dict) -> ExperimentSpec:
-        roles = block.get("roles", ())
-        if not isinstance(roles, (list, tuple)):
-            raise _fail("roles must be a list")
-        found: list[RoleSpec] = []
-        for item in roles:
-            role = RoleSpec.from_data(item)
-            if any(role.name == other.name for other in found):
-                raise _fail(f"role {role.name} declared twice")
-            found.append(role)
-        return cls(
-            entry=_entry(block),
-            name=_title(block),
-            roles=tuple(found),
-            columns=_columns(block),
-            plots=_plots(block),
-            parameters=_params(block.get("parameters", ()), "parameters"),
-            layout=bool(block.get("layout", False)),
-            check=bool(block.get("check", False)),
-            confirm=bool(block.get("confirm", False)),
-            in_name=_strings(block.get("in_name", ()), "in_name"),
-            analyses=_strings(block.get("analyses", ()), "analyses"),
-        )
-
-    def to_data(self) -> dict:
-        data: dict = {
-            "entry": self.entry,
-            "kind": "experiment",
-            "format": FORMAT,
-            "name": self.name,
-            "roles": [r.to_data() for r in self.roles],
-        }
-        if not self.layout:
-            data["columns"] = [c.to_data() for c in self.columns]
-            data["plots"] = [_plot_data(p) for p in self.plots]
-        for key in ("layout", "check", "confirm"):
-            if getattr(self, key):
-                data[key] = True
-        if self.in_name:
-            data["in_name"] = list(self.in_name)
-        if self.analyses:
-            data["analyses"] = list(self.analyses)
-        data["parameters"] = [p.to_data() for p in self.parameters]
-        return data
-
-
-def _plot_data(plot: Any) -> Any:
-    return dict(plot) if isinstance(plot, dict) else list(plot)
+    _noun = "experiment"
+    _must = ("roles", "parameters")
+    _readers = {
+        **_Measured._shared,
+        "roles": _each(RoleSpec),
+        "confirm": _flag,
+        "analyses": _strings,
+    }
 
 
 @dataclass(frozen=True)
@@ -561,20 +607,10 @@ class RunsSpec:
     optional: tuple[str, ...] = ()
 
     @classmethod
-    def from_data(cls, runs: object) -> RunsSpec:
-        if not isinstance(runs, dict):
-            raise _fail("runs must be a table")
-        argument = runs.get("argument")
-        if not isinstance(argument, str) or not argument:
-            raise _fail("runs has no argument")
-        low, high = runs.get("min", 1), runs.get("max")
-        if type(low) is not int or low < 0:
-            raise _fail("runs min must be a whole number")
-        if high is not None and (type(high) is not int or high < low):
-            raise _fail("runs max must be a whole number, not below min")
-        wanted = runs.get("columns")
-        if not isinstance(wanted, dict):
-            raise _fail("runs columns must be a table")
+    def from_data(cls, data: object) -> RunsSpec:
+        if not isinstance(data, Mapping):
+            raise ManifestError("runs must be a table")
+        wanted = _table(data.get("columns"), "runs columns")
         units: dict[str, str] = {}
         optional: list[str] = []
         for column, unit in wanted.items():
@@ -582,10 +618,18 @@ class RunsSpec:
                 if unit.get("optional"):
                     optional.append(column)
                 unit = unit.get("unit")
-            if not isinstance(unit, str):
-                raise _fail(f"runs column {column} has no unit")
-            units[column] = unit
-        return cls(argument, low, high, units, tuple(optional))
+            units[column] = _text(unit, f"runs column {column} unit")
+        low = _count(data.get("min", 1), "runs min")
+        high = _optional(_count)(data.get("max"), "runs max")
+        if high is not None and high < low:
+            raise ManifestError("runs max must not be below min")
+        return cls(
+            _word(data.get("argument"), "runs argument"),
+            low,
+            high,
+            units,
+            tuple(optional),
+        )
 
     def to_data(self) -> dict:
         data: dict = {"argument": self.argument, "min": self.min}
@@ -599,7 +643,7 @@ class RunsSpec:
 
 
 @dataclass(frozen=True)
-class AnalysisSpec:
+class AnalysisSpec(_Measured):
     """An analysis entry. An analysis has no roles and no instruments: it reads
     finished runs. `columns` and `plots` are empty when `layout` decides them."""
 
@@ -608,51 +652,17 @@ class AnalysisSpec:
     runs: RunsSpec
     columns: tuple[ColumnSpec, ...] = ()
     plots: tuple[Any, ...] = ()
-    parameters: tuple[ParamSpec, ...] = ()
     layout: bool = False
     check: bool = False
     in_name: tuple[str, ...] = ()
+    parameters: tuple[ParamSpec, ...] = ()
 
     kind = "analysis"
     roles: ClassVar[tuple[RoleSpec, ...]] = ()  # the engine and the form ask for them
 
-    @property
-    def units(self) -> dict[str, str]:
-        """Column name -> unit, in order (empty when `layout` decides)."""
-        return {column.name: column.unit for column in self.columns}
-
-    @classmethod
-    def from_data(cls, block: dict) -> AnalysisSpec:
-        return cls(
-            entry=_entry(block),
-            name=_title(block),
-            runs=RunsSpec.from_data(block.get("runs")),
-            columns=_columns(block),
-            plots=_plots(block),
-            parameters=_params(block.get("parameters", ()), "parameters"),
-            layout=bool(block.get("layout", False)),
-            check=bool(block.get("check", False)),
-            in_name=_strings(block.get("in_name", ()), "in_name"),
-        )
-
-    def to_data(self) -> dict:
-        data: dict = {
-            "entry": self.entry,
-            "kind": "analysis",
-            "format": FORMAT,
-            "name": self.name,
-            "runs": self.runs.to_data(),
-        }
-        if not self.layout:
-            data["columns"] = [c.to_data() for c in self.columns]
-            data["plots"] = [_plot_data(p) for p in self.plots]
-        for key in ("layout", "check"):
-            if getattr(self, key):
-                data[key] = True
-        if self.in_name:
-            data["in_name"] = list(self.in_name)
-        data["parameters"] = [p.to_data() for p in self.parameters]
-        return data
+    _noun = "analysis"
+    _must = ("parameters",)
+    _readers = {**_Measured._shared, "runs": _one(RunsSpec)}
 
 
 Spec = ExperimentSpec | DriverSpec | AnalysisSpec
@@ -667,116 +677,18 @@ def spec_from_data(block: object) -> Spec:
     """Read one generated block: the right spec for its ``kind``, or ``ManifestError``
     naming the entry and the field that is wrong."""
     if not isinstance(block, dict):
-        raise _fail("a generated block must be a table")
+        raise ManifestError("a generated block must be a table")
     entry = block.get("entry", "?")
-    reader = _BY_KIND.get(block.get("kind"))
+    kind = block.get("kind")
+    reader = _BY_KIND.get(kind) if isinstance(kind, str) else None
     try:
         if reader is None:
-            raise _fail(
-                f"kind {block.get('kind')!r} is not experiment, driver or analysis"
-            )
+            raise ManifestError(f"kind {kind!r} is not experiment, driver or analysis")
         version = block.get("format")
         if type(version) is not int or version != FORMAT:
-            raise _fail(f"out of date (it has format {version!r}, SDK writes {FORMAT})")
+            raise ManifestError(
+                f"out of date (it has format {version!r}, SDK writes {FORMAT})"
+            )
         return reader.from_data(block)
     except ManifestError as error:
         raise ManifestError(f"{entry}: {error}") from None
-
-
-@dataclass(frozen=True)
-class When:
-    """A field that shows only while the field called `name` holds one of `values`."""
-
-    name: str
-    values: tuple
-
-    def to_data(self) -> dict:
-        return {"name": self.name, "values": list(self.values)}
-
-
-@dataclass(frozen=True)
-class ParamSpec:
-    """One parameter of an experiment, an analysis or a role's settings.
-
-    `type` is "float", "int", "bool", "str" or "file". A file has `suffixes` and
-    `max_kb` and no default; `optional` says the value may be None. `label`, `help` and
-    `group` are text, or one text per language. `to_data` is the table the manifest and
-    the protocol hold; `from_data` reads it back.
-
-    """
-
-    name: str
-    type: str
-    unit: str | None = None
-    default: Any = None
-    optional: bool = False
-    min: float | None = None
-    max: float | None = None
-    choices: tuple | None = None
-    choice_labels: Mapping[str, Any] | None = None
-    label: str | dict | None = None
-    help: str | dict | None = None
-    group: str | dict | None = None
-    folded: bool = False
-    when: When | None = None
-    remember: str | None = None
-    suffixes: tuple[str, ...] | None = None
-    max_kb: int | None = None
-
-    def to_data(self) -> dict:
-        """The table the manifest and the protocol hold: only what is set, in order."""
-        data: dict = {"name": self.name, "type": self.type}
-        if self.type == "file":
-            order = ("suffixes", "max_kb")
-        else:
-            order = (
-                "unit",
-                "default",
-                "optional",
-                "min",
-                "max",
-                "choices",
-                "choice_labels",
-            )
-        for key in order:
-            value = getattr(self, key)
-            if value is None or (key == "optional" and not value):
-                continue
-            data[key] = list(value) if key in ("suffixes", "choices") else value
-        for key in ("label", "help", "group"):
-            if getattr(self, key) is not None:
-                data[key] = getattr(self, key)
-        if self.folded:
-            data["folded"] = True
-        if self.when is not None:
-            data["when"] = self.when.to_data()
-        if self.remember is not None:
-            data["remember"] = self.remember
-        return copy.deepcopy(data)
-
-    @classmethod
-    def from_data(cls, data: object) -> ParamSpec:
-        """The parameter a table holds, or `ManifestError` naming what is wrong."""
-        if not isinstance(data, Mapping):
-            raise ManifestError("each parameters item must be a table")
-        name, kind = data.get("name"), data.get("type")
-        if not isinstance(name, str) or not name:
-            raise ManifestError("a parameter has no name")
-        if kind not in ("float", "int", "bool", "str", "file"):
-            raise ManifestError(f"parameter {name} has the type {kind!r}")
-        fields = {key: data[key] for key in cls.__dataclass_fields__ if key in data}
-        when = fields.pop("when", None)
-        if when is not None:
-            if not isinstance(when, Mapping) or not isinstance(when.get("name"), str):
-                raise ManifestError(f"parameter {name} when must name a field")
-            fields["when"] = When(when["name"], tuple(when.get("values", ())))
-        for key in ("choices", "suffixes"):
-            if fields.get(key) is not None:
-                fields[key] = tuple(fields[key])
-        return cls(**copy.deepcopy(fields))
-
-    def convert(
-        self, value: object, *, form: bool = False
-    ) -> tuple[object, Problem | None]:
-        """`(converted, problem)`, exactly one of them None; see `values.convert`."""
-        return values.convert(self, value, form)

@@ -98,7 +98,7 @@ def test_driver_without_kinds_or_channels():
         ({"kinds": "SourceMeter"}, "kinds"),
         ({"kinds": [3]}, "kinds"),
         ({"kinds": [{"methods": []}]}, "name"),
-        ({"channels": [{"kinds": []}]}, "channels"),
+        ({"channels": [{"kinds": []}]}, "channel"),
         ({"channels": [{"name": "a", "kinds": "x"}]}, "kinds"),
         ({"channels": [{"name": "a", "kinds": ["Nope"]}]}, "Nope"),
         ({"channels": 4}, "channels"),

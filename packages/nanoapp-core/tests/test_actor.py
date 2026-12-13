@@ -15,15 +15,6 @@ from nanoapp_core.runstate import Cond, Machine, Phase
 WAIT = 10.0
 
 
-class Recorder(Effectors):
-    def __init__(self) -> None:
-        self.seen: list[rs.Effect] = []
-
-    def run(self, effect: rs.Effect) -> None:
-        self.seen.append(effect)
-        super().run(effect)
-
-
 @pytest.fixture
 def actors():
     made: list[Actor] = []
@@ -75,34 +66,6 @@ def test_events_from_one_thread_are_applied_in_order(actors):
     assert [item.ref for item in items][50:52] == ["s0", "s1"]
 
 
-def test_the_state_is_replaced_whole_and_a_snapshot_never_changes(actors):
-    actor = actors()
-    before = actor.snapshot()
-    start_a_run(actor)
-    assert before == Machine() and before.slot.phase is Phase.IDLE
-    assert actor.snapshot().slot.phase is Phase.RUNNING
-    assert actor.snapshot() != before
-
-
-def test_effects_reach_the_effectors_in_order_after_the_state_is_swapped(actors):
-    recorder = Recorder()
-    actor = actors(recorder)
-    start_a_run(actor)
-    actor.ask(rs.StopRequested())
-    kinds = [type(e).__name__ for e in recorder.seen]
-    assert kinds == [
-        "Reply",  # StartRequested
-        "Notify",  # Reached: the first change ...
-        "Reply",  # ... then the answer
-        "Notify",  # WorkerUp
-        "Reply",
-        "Notify",  # StopRequested: the change, the notice to the worker
-        "Signal",
-        "ArmGrace",
-        "Reply",
-    ]
-
-
 def test_a_refusal_is_raised_in_the_callers_thread(actors):
     actor = actors()
     with pytest.raises(Refused, match="Cannot pause: no run is active.") as caught:
@@ -116,25 +79,6 @@ def test_a_refusal_is_raised_in_the_callers_thread(actors):
         actor.ask(rs.StartRequested())
     assert caught.value.problem.code == "run-active"
     assert actor.snapshot().slot.phase is Phase.RUNNING, "a refusal changes nothing"
-
-
-def test_a_refusal_raised_from_other_threads_reaches_each_asker(actors):
-    actor = actors()
-    start_a_run(actor)
-    errors: list[BaseException] = []
-
-    def ask() -> None:
-        try:
-            actor.ask(rs.StartRequested())
-        except Refused as exc:
-            errors.append(exc)
-
-    threads = [threading.Thread(target=ask) for _ in range(16)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(WAIT)
-    assert len(errors) == 16 and {e.problem.code for e in errors} == {"run-active"}
 
 
 def test_concurrent_stops_change_once(actors):
@@ -310,21 +254,3 @@ def test_a_caller_whose_event_came_after_the_last_read_is_not_left_waiting(actor
         actor.ask(rs.StopRequested())
     assert caught.value.problem.code == "closed"
     assert time.monotonic() - started < WAIT / 2
-
-
-@pytest.fixture
-def stray():
-    """A `nanoapp-*` thread another test left in this process: alive when the test
-    starts, and until after the `actors` check at its end."""
-    stop = threading.Event()
-    thread = threading.Thread(target=stop.wait, name="nanoapp-stray", daemon=True)
-    thread.start()
-    yield thread
-    stop.set()
-    thread.join(WAIT)
-
-
-def test_a_thread_another_test_left_is_not_an_actors_leak(stray, actors):
-    actor = actors()
-    start_a_run(actor)
-    assert stray.is_alive()

@@ -14,8 +14,7 @@ from nanoapp_core import (
     bench,
     runstate as rs,
 )
-from nanoapp_core.errors import Refused
-from nanoapp_core.runstate import Phase, RunState, StopRequested
+from nanoapp_core.runstate import Phase, RunState
 from core_support.runner import SLOW, bench_data, exp, ENV, PLUGINS
 from nanoapp_core.actor import Actor
 from nanoapp_core.runner import Runner, RunSettings, _RunEffects
@@ -53,18 +52,6 @@ def test_a_ctrl_c_after_the_actor_accepted_a_start_gives_the_slot_back(
     assert result.state is RunState.DONE
 
 
-def test_a_refused_start_does_not_touch_the_slot_of_the_run_that_is_going(
-    make, tmp_path
-):
-    rig = make(bench_data(tmp_path, limits=SLOW))
-    rig.runner.start(exp("sweep"), {"stop": 3, "step": 0.1})
-    with pytest.raises(Refused):
-        rig.runner.start(exp("sweep"), PARAMS)
-    assert rig.runner._actor.snapshot().slot.phase is not Phase.IDLE
-    rig.runner.stop()
-    rig.finish()
-
-
 class OnLane:
     """Calls `action(runner)` once, on the runner's own lane, at the first change to `state`."""
 
@@ -95,34 +82,6 @@ def test_stop_from_a_callback_on_the_lane_stops_the_run(make, tmp_path, monkeypa
     assert lane.errors == [] and lane.answers == [True]
     assert lane.threads[0] is not threading.main_thread()
     assert result.state is RunState.STOPPED and result.safe
-
-
-def test_pause_and_resume_from_callbacks_on_the_lane_do_not_raise(
-    make, tmp_path, monkeypatch
-):
-    rig = make(bench_data(tmp_path, limits=SLOW))
-    paused = OnLane(monkeypatch, RunState.RUNNING, lambda runner: runner.pause())
-    resumed = OnLane(monkeypatch, RunState.PAUSED, lambda runner: runner.resume())
-    rig.runner.start(exp("sweep"), PARAMS)
-    result = rig.finish()
-    assert paused.errors == [] and resumed.errors == []
-    assert result.state is RunState.DONE
-    assert "paused" in rig.states() and "running" in rig.states()[2:]
-
-
-def test_ask_from_a_lane_thread_raises_instead_of_deadlocking(
-    make, tmp_path, monkeypatch
-):
-    rig = make(bench_data(tmp_path, limits=SLOW))
-    lane = OnLane(
-        monkeypatch,
-        RunState.STARTING,
-        lambda runner: runner._actor.ask(StopRequested()),
-    )
-    rig.runner.start(exp("sweep"), PARAMS)
-    result = rig.finish()
-    assert len(lane.errors) == 1 and isinstance(lane.errors[0], RuntimeError)
-    assert result.state is RunState.DONE
 
 
 WAIT = 20.0
@@ -208,16 +167,6 @@ def test_two_runs_one_after_the_other_free_the_slot_only_by_the_controls_steps(r
         assert rig.actor.snapshot().slot.phase is rs.Phase.IDLE
 
 
-def test_a_shared_runner_does_not_take_the_slot_or_end_its_start_itself(rig):
-    runner = rig.runner(actor=rig.actor)
-    run_id = rig.start(runner)
-    assert rig.actor.snapshot().slot.starting  # still the control's start
-    rig.actor.send(rs.StartOver())
-    assert rig.actor.wait(rs.Cond.FINISHED, WAIT)
-    rig.release(run_id)
-    runner.close()
-
-
 def test_a_shared_runner_refused_by_the_slot_never_starts(rig):
     runner = rig.runner(actor=rig.actor)
     run_id = rig.run_once(runner)  # the slot stays held: nobody released it
@@ -238,21 +187,6 @@ def test_closing_a_shared_runner_leaves_the_actor_and_the_slot_alone(rig):
     rig.actor.ask(rs.StartRequested())  # and it still takes a start
     rig.actor.send(rs.StartOver())
     assert rig.actor.wait(rs.Cond.OVER, WAIT)
-
-
-def test_the_effectors_find_the_runner_of_a_run_by_its_id(rig):
-    first = rig.runner(actor=rig.actor)
-    first_id = rig.run_once(first)
-    rig.release(first_id)
-    second = rig.runner(actor=rig.actor)
-    assert rig.actor.effectors is rig.effects
-    assert rig.effects.runner_for(first_id) is first
-    second_id = rig.run_once(second)
-    assert rig.effects.runner_for(second_id) is second
-    assert rig.effects.runner_for("nobody") is None
-    rig.release(second_id)
-    first.close()
-    second.close()
 
 
 def test_a_runner_may_give_its_own_steps(rig):

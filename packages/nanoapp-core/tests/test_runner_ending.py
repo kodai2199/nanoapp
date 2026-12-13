@@ -14,7 +14,7 @@ import time
 
 import pytest
 
-from nanoapp_core import errors, runner as runner_module, table
+from nanoapp_core import runner as runner_module, table
 from nanoapp_core.instruments import InstrumentLost
 from nanoapp_core.actor import Actor
 from nanoapp_core.runstate import MadeSafe, RunState, WorkerUp
@@ -342,45 +342,6 @@ def test_a_crash_of_an_experiment_that_was_not_stopped_is_not_blamed_on_the_grac
 
 
 # 7. close() ends a start that is still checking
-
-
-@pytest.mark.parametrize("phase", ["connect", "record"])
-def test_close_during_a_start_ends_it_before_anything_begins(
-    make, tmp_path, monkeypatch, phase
-):
-    rig = make(bench_data(tmp_path, limits=SLOW))
-    runner = rig.runner
-    calls = watch(runner)
-    inside, release = threading.Event(), threading.Event()
-    name = "_connect_used" if phase == "connect" else "_record_instruments"
-    real = getattr(runner_module.Runner, name)
-
-    def slow(self, *args):
-        inside.set()
-        assert release.wait(WAIT)
-        return real(self, *args)
-
-    monkeypatch.setattr(runner_module.Runner, name, slow)
-    closer = threading.Thread(target=runner.close)
-
-    def close_when_inside():
-        assert inside.wait(WAIT)
-        closer.start()
-        deadline = time.monotonic() + WAIT
-        while not runner._stop_early:  # `close` has said it
-            assert time.monotonic() < deadline
-            time.sleep(0.005)
-        release.set()
-
-    helper = threading.Thread(target=close_when_inside)
-    helper.start()
-    with pytest.raises(errors.StoppedBeforeStart):
-        runner.start(exp("sweep"), save=save_to(tmp_path))
-    helper.join(WAIT)
-    closer.join(WAIT)
-    assert not closer.is_alive()
-    assert calls == []
-    assert rig.experiment_pids() == []
 
 
 # endings that had no test

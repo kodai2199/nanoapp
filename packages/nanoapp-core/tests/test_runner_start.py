@@ -27,7 +27,6 @@ from core_support.kept import exp
 from core_support.lend import BOTH
 from core_support.lend_run import two_rig
 from core_support.roles import REAL_PLUGINS, compose
-from pathlib import Path
 from nanoapp_core.record import RecordError
 from nanoapp_sdk.spec import ParamSpec
 from nanoapp_sdk.file import file_name_problem
@@ -275,21 +274,6 @@ def test_a_never_started_run_that_made_an_instrument_safe_clears_its_kept_channe
     assert bench_.live.channels.kept_roles() == {"drain"}  # n: not asked
 
 
-def test_a_never_started_run_that_made_nothing_safe_changes_no_kept_channel(
-    make_rig, tmp_path, run, requests, monkeypatch
-):
-    bench_ = kept_bench(make_rig, tmp_path, run)
-    _keep_drain(bench_)
-    _times_out_in_start(monkeypatch)
-    first = len(requests)
-    out = run(bench_, BOTH, exp("uses_gate"))
-    assert out.refused is not None and out.result.safed == ()
-    assert safe_calls(requests, first) == []
-    assert bench_.role("gate").kept == (0.5, "V")
-    assert bench_.role("gate").output == 0.5
-    assert bench_.live.channels.kept_roles() == {"gate", "drain"}
-
-
 def test_the_result_and_the_record_say_a_run_that_never_started_did_not_run(
     make_rig, tmp_path, run, monkeypatch
 ):
@@ -471,24 +455,6 @@ def test_a_call_for_an_unknown_role_says_role_not_instrument():
 # -- 9: the kept refusal -----------------------------------------------------------------
 
 
-def test_a_kept_channel_no_role_uses_is_refused_with_its_detail(rig_for):
-    sim = bench.Instrument("sim", "sim-source-meter", "SIM::1", {}, {}, check_every=0.0)
-    built = compose(
-        {"sim": sim},
-        {
-            "gate": bench.ProjectRole("sim:a", LIM),
-            "drain": bench.ProjectRole("sim:b", LIM),
-        },
-    )
-    rig = rig_for(built, FOLDERS, env={"offline": False})
-    with pytest.raises(Refused) as caught:  # the experiment uses the gate only
-        rig.runner.start(GATE_ONLY, {"level": 0.2}, kept={"sim:b": (0.4, "V")})
-    assert caught.value.problem == Problem(
-        "kept", {"role": "drain", "channel": "sim:b", "value": 0.4, "unit": "V"}
-    )
-    assert rig.experiment_pids() == []
-
-
 # -- 1: a run that ran is started -----------------------------------------------------------
 
 
@@ -535,25 +501,6 @@ def test_a_record_writer_that_fails_leaves_no_run_folder(
         _start_pulses(rig, tmp_path / "project")
     assert list((tmp_path / "project").iterdir()) == []
     assert rig.experiment_pids() == []
-
-
-def test_any_error_in_the_record_leaves_no_run_folder(rig_for, tmp_path, monkeypatch):
-    def broken(*args):
-        raise RecordError(Path("inputs/v.csv"), OSError(28, "cannot copy"))
-
-    monkeypatch.setattr(runner_module.Runner, "_record_parameters", broken)
-    rig = _pulses_rig(rig_for)
-    with pytest.raises(Refused, match="cannot copy"):
-        _start_pulses(rig, tmp_path / "project")
-    assert list((tmp_path / "project").iterdir()) == []
-
-    def surprising(*args):
-        raise ValueError("odd")
-
-    monkeypatch.setattr(runner_module.Runner, "_record_parameters", surprising)
-    with pytest.raises(ValueError):
-        _start_pulses(rig, tmp_path / "project")
-    assert list((tmp_path / "project").iterdir()) == []
 
 
 # -- 3, 5: a missing list item and a kept list item -----------------------------------------

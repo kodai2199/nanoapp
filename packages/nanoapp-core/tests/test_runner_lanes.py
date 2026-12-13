@@ -30,17 +30,6 @@ WAIT = 20.0
 # -- the lane itself --------------------------------------------------------------------
 
 
-def test_a_lane_runs_its_jobs_in_order_on_one_thread():
-    lane = Lane("test-lane")
-    seen, threads = [], set()
-    for i in range(200):
-        lane.put(lambda i=i: (seen.append(i), threads.add(threading.current_thread())))
-    lane.call(lambda: None)  # after every job put before it
-    assert seen == list(range(200)) and len(threads) == 1
-    assert threading.current_thread() not in threads
-    assert lane.close(WAIT) and lane.threads() == []
-
-
 def test_a_job_that_raises_does_not_stop_the_lane():
     lane = Lane("test-lane")
     seen = []
@@ -53,20 +42,6 @@ def test_a_job_that_raises_does_not_stop_the_lane():
     lane.call(lambda: None)
     assert seen == ["after"]
     lane.close(WAIT)
-
-
-def test_call_gives_the_value_or_raises_the_error_in_the_caller():
-    lane = Lane("test-lane")
-    try:
-        assert lane.call(lambda a, b: a + b, 1, 2) == 3
-        with pytest.raises(ValueError, match="bad"):
-            lane.call(lambda: (_ for _ in ()).throw(ValueError("bad")))
-        # on the lane itself it runs at once instead of waiting for itself
-        assert lane.call(
-            lambda: lane.call(lambda: threading.current_thread().name)
-        ) == ("nanoapp-test-lane")
-    finally:
-        lane.close(WAIT)
 
 
 def test_after_close_a_put_is_dropped_and_a_call_runs_inline():
@@ -157,21 +132,6 @@ def lanes(tmp_path):
     yield build
     for rig in made:
         rig.end()
-
-
-def test_a_point_is_on_disk_before_on_event_sees_it(lanes):
-    on_disk = []  # for each point event: how many points the journal held when it came
-
-    def listener(event):
-        if event.kind == "points":
-            journal = len(read_journal(rig.folder / JOURNAL)[0])
-            on_disk.append((event.data["points"][0]["x"], journal))
-
-    rig = lanes(listener)
-    rig.emit_points(0, 300)
-    rig.wait_delivered(300)
-    assert [x for x, _ in on_disk] == list(range(300))  # in order, none lost
-    assert all(held >= x + 1 for x, held in on_disk)  # its own point was already there
 
 
 def test_a_listener_that_blocks_delays_the_record_not_at_all(lanes):

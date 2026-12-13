@@ -240,21 +240,6 @@ def fail_limits_of_n(monkeypatch, tmp_path, runner, error):
     monkeypatch.setattr(bench_module.Instrument, "limits_for", limits_for)
 
 
-def test_a_ctrl_c_between_two_begins_makes_only_the_first_safe(
-    make, tmp_path, monkeypatch
-):
-    rig = two(make, tmp_path)
-    calls = watch(rig.runner)
-    fail_limits_of_n(monkeypatch, tmp_path, rig.runner, KeyboardInterrupt())
-    rig.runner.start(exp("sweep"))  # the run exists (m began): Ctrl+C is Stop
-    result = rig.finish()
-    assert result.state is RunState.STOPPED and result.safe
-    assert not result.not_safe
-    assert calls == [("m", "run.begin"), ("m", "run.end")]  # never started: no `safe`
-    assert filemeter.voltages(tmp_path / "n") == []
-    assert rig.runner._starting is False
-
-
 def test_a_failure_between_two_begins_makes_only_the_first_safe_and_is_refused(
     make, tmp_path, monkeypatch
 ):

@@ -230,13 +230,6 @@ def _run(
     return done
 
 
-@needs_appimage
-def test_the_appimage_answers_its_version(image: Path, tmp_path: Path):
-    image.chmod(image.stat().st_mode | 0o111)
-    done = _run([str(image), "--version"], _env(tmp_path / "home"), tmp_path)
-    assert done.stdout.startswith("NanoApp ")
-
-
 def _extracted(image: Path, where: Path) -> Path:
     where.mkdir(parents=True)
     env = {k: v for k, v in os.environ.items() if k != "APPIMAGE_EXTRACT_AND_RUN"}

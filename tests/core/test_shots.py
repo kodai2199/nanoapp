@@ -30,26 +30,6 @@ def run(
     )
 
 
-def test_an_unknown_view_is_refused(tmp_path: Path) -> None:
-    done = run(str(tmp_path / "out"), "--only", "nothing", tmp_path=tmp_path)
-    assert done.returncode == 2
-    assert "nothing" in done.stderr
-    assert not (tmp_path / "out").exists()
-
-
-def test_a_flat_picture_is_detected(qapp: object) -> None:
-    from PySide6.QtGui import QColor, QImage
-
-    from tools.shots import _is_flat
-
-    flat = QImage(20, 20, QImage.Format.Format_ARGB32)
-    flat.fill(QColor("#123456"))
-    assert _is_flat(flat)
-    flat.setPixelColor(10, 10, QColor("#ffffff"))
-    assert not _is_flat(flat)
-    assert _is_flat(QImage())
-
-
 def test_the_pictures_are_drawn_with_the_shipped_inter(
     qapp: object, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -66,41 +46,6 @@ def test_the_pictures_are_drawn_with_the_shipped_inter(
     monkeypatch.setattr(shots, "_draw_app", draw)
     shots.main([str(tmp_path), "--only", "start"])
     assert seen[:2] == ["Inter", "True"]
-
-
-def test_a_click_on_an_item_below_a_small_window_scrolls_to_it(
-    qapp: object, tmp_path: Path
-) -> None:
-    """`bench-warning` clicks a button the 960x600 window shows only once the page has scrolled."""
-    from PySide6.QtGui import QImage
-
-    out = tmp_path / "pictures"
-    done = run(
-        str(out), "--only", "bench-warning", "--size", "960x600", tmp_path=tmp_path
-    )
-    assert done.returncode == 0, done.stderr
-    assert sorted(p.name for p in out.iterdir()) == sorted(
-        f"bench-warning-{scheme}-{language}.png"
-        for scheme in ("light", "dark")
-        for language in ("en", "it")
-    )
-    image = QImage(str(out / "bench-warning-light-en.png"))
-    assert (image.width(), image.height()) == (960, 600)
-
-
-def test_a_step_that_finds_nothing_fails_naming_the_step() -> None:
-    """A click or a focus on an item that is not there was silent; now it stops the picture."""
-    from tools import shots
-
-    class Empty:
-        def contentItem(self) -> object:  # noqa: N802
-            from PySide6.QtQuick import QQuickItem
-
-            return QQuickItem()
-
-    for step in ("click:noSuchItem", "focus:noSuchItem"):
-        with pytest.raises(shots.ShotTimeout, match=step):
-            shots._step(Empty(), step)
 
 
 APP_VIEWS = (

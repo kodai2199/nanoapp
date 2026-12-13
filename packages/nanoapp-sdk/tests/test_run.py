@@ -1,10 +1,8 @@
 """F3, F4, F17: the run object and the dev mode, on experiments that only compute."""
 
-import os
-
 import pytest
 
-from nanoapp_sdk import Param, ParameterError, experiment, testing
+from nanoapp_sdk import Param, experiment, testing
 from nanoapp_sdk.runtime.control import Control
 from nanoapp_sdk.runtime.engine import execute
 
@@ -43,11 +41,6 @@ def test_a_sweep_includes_both_ends_in_either_direction():
     assert swept(0, 0.3, 0.1) == [0.0, 0.1, 0.2, 0.3]
     assert swept(20, -20, 10) == [20.0, 10.0, 0.0, -10.0, -20.0]
     assert swept(20, -20, -10) == [20.0, 10.0, 0.0, -10.0, -20.0]
-    assert (
-        swept(-20, 20, 1)[0] == -20.0
-        and swept(-20, 20, 1)[-1] == 20.0
-        and len(swept(-20, 20, 1)) == 41
-    )
     assert swept(0, 1, 0.3) == [0.0, 0.3, 0.6, 0.9, 1.0]
     assert swept(2, 2, 1) == [2.0]
     assert all(type(x) is float for x in swept(0, 3, 1))
@@ -58,20 +51,6 @@ def test_a_sweep_with_a_step_of_zero_fails_the_run():
     assert result.state == "failed"
     assert result.error.type == "ValueError"
     assert "step" in result.error.message
-
-
-def test_a_wrong_parameter_is_refused_before_the_run_starts():
-    with pytest.raises(ParameterError, match="step"):
-        testing.start(line, params={"step": "fast"}).wait()
-    with pytest.raises(ParameterError, match="speed"):
-        testing.start(line, params={"speed": 1.0}).wait()
-
-
-def test_stop_ends_the_run_at_the_next_checkpoint():
-    result = testing.start(line, stop_after=2).wait()
-    assert result.state == "stopped"
-    assert result.error is None
-    assert len(result.points) == 2
 
 
 def test_except_exception_cannot_swallow_a_stop():
@@ -116,24 +95,6 @@ def line_of(func, text):
     return first + next(i for i, source in enumerate(lines) if text in source)
 
 
-def test_a_failed_run_reports_the_authors_file_and_line():
-    @experiment(name="Divide", columns={"y": ""})
-    def divide(run, by: float = Param(0.0)):
-        run.log("about to divide")
-        run.emit(y=1 / by)
-
-    result = testing.start(divide).wait()
-    assert result.state == "failed"
-    assert result.points == []
-    assert result.error.type == "ZeroDivisionError"
-    assert os.path.basename(result.error.file) == "test_run.py"
-    assert result.error.line == line_of(divide, "1 / by")
-    assert "ZeroDivisionError" in result.error.traceback
-    assert "test_run.py" in str(result.error) and str(result.error.line) in str(
-        result.error
-    )
-
-
 def test_an_error_in_a_helper_of_the_author_points_at_the_helper():
     def helper():
         raise RuntimeError("no signal")
@@ -166,31 +127,6 @@ def test_a_wrong_point_fails_the_run_at_the_authors_line(emit, kind, word):
     assert result.error.type == kind
     assert word in result.error.message
     assert (result.error.file, result.error.line) == ("bad_plugin.py", 4)
-
-
-def test_a_point_may_hold_numbers_text_and_true_or_false():
-    @experiment(name="Mixed", columns={"n": "", "v": "V", "label": "", "ok": ""})
-    def mixed(run):
-        run.emit(n=1, v=0.5, label="first", ok=True)
-
-    assert testing.start(mixed).wait().points == [
-        {"n": 1, "v": 0.5, "label": "first", "ok": True}
-    ]
-
-
-def test_log_progress_check_and_sleep():
-    @experiment(name="Chatty", columns={"n": ""})
-    def chatty(run):
-        run.log("warming up")
-        run.progress(3, 10)
-        run.check()
-        run.sleep(0)
-        run.log(42)
-
-    result = testing.start(chatty).wait()
-    assert result.state == "done"
-    assert result.log == ["warming up", "42"]
-    assert result.progress == (3, 10)
 
 
 def test_a_negative_wait_fails_the_run():

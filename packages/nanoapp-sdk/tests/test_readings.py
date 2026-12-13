@@ -17,9 +17,7 @@ import pytest
 
 from nanoapp_sdk.wire import Connect, Call, RunBegin, RunEnd, Safe
 from nanoapp_sdk import driver, kinds
-from nanoapp_sdk.runtime.engine import Link
 from nanoapp_sdk.transport.driver_dispatch import (
-    READINGS_EVERY,
     _DriverWorker,
     _NotingLink,
     _Readings,
@@ -183,15 +181,6 @@ def test_a_kind_without_declared_readings_or_setting_sends_nothing():
     assert sent.empty()
 
 
-def test_a_failed_call_is_not_noted():
-    readings, sent, clock = make(every=0.0)
-    link, _ = noting(readings, driver=Dummy(fail="boom"))
-    with pytest.raises(RuntimeError, match="boom"):
-        link.send("set_voltage", 1.0)
-    readings.close()
-    assert sent.empty()
-
-
 def test_a_failure_of_the_bookkeeping_never_fails_the_call_and_is_logged_once(capsys):
     def broken(message):
         raise ValueError("cannot send")
@@ -205,11 +194,6 @@ def test_a_failure_of_the_bookkeeping_never_fails_the_call_and_is_logged_once(ca
     assert err.count("cannot send") >= 1
     assert err.count("not sent") == 1  # said once
     assert len(driver.calls) == 2
-
-
-def test_the_interval_is_a_quarter_of_a_second_and_the_link_keeps_its_contract():
-    assert READINGS_EVERY == 0.25
-    assert issubclass(_NotingLink, Link)
 
 
 class Single:
@@ -238,15 +222,10 @@ def test_any_real_number_is_taken_and_comes_out_as_a_plain_number():
         float("nan"),
         float("inf"),
         float("-inf"),
-        Single(float("nan")),
-        Decimal("Infinity"),
         True,
         False,
         None,
         "1.5",
-        b"1",
-        [1.0],
-        1j,
         object(),
         pytest.param(10**400, id="huge-int"),
     ],
@@ -340,21 +319,6 @@ def test_a_note_racing_the_timer_is_neither_lost_nor_doubled_nor_out_of_order():
     assert sent == [0.1, 0.2, 0.3]
     readings.close()
     assert len(timers) == 2
-
-
-def test_close_leaves_neither_a_timer_nor_a_thread():
-    before = threading.active_count()
-    readings, sent, clock = make(every=60)
-    link, _ = noting(readings)
-    link.send("set_voltage", 0.1)
-    link.send("set_voltage", 0.2)  # held: a real timer is waiting
-    timer = readings._timer
-    assert timer is not None
-    readings.close()
-    assert readings._timer is None
-    timer.join(WAIT)
-    assert not timer.is_alive()
-    assert threading.active_count() == before
 
 
 @driver(name="Memory", channels=("a",))

@@ -42,7 +42,10 @@ def calls(screen: BenchScreen, name: str) -> list[tuple[Any, ...]]:
 
 def switch(screen: BenchScreen, language: str) -> None:
     screen.handle("shell.nav.languageSwitch").activated.emit(language)
-    until(lambda: screen.shown.bridges.language.language == language, what="language")
+    until(
+        lambda: screen.shown.bridges.language.snapshot["language"] == language,
+        what="language",
+    )
     screen.shown.settle()
 
 

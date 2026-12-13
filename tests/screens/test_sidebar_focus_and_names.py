@@ -168,7 +168,7 @@ def test_the_finder_commands_and_the_dialogs_carry_the_one_name(
 ) -> None:
     populate(tmp_path / "data")
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
-    assert app.bridges.language.setLanguage(code)
+    assert act(app.bridges.language, "setLanguage", code=code)["ok"]
     app.settle()
     appearance = "Appearance" if code == "en" else "Aspetto"
     language = "Language" if code == "en" else "Lingua"

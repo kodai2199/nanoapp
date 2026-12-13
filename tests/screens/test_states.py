@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from tests.bridges_support import act
 from tests.conftest import ShownApp
 from tests.harness.items import walk
 from tests.screens.test_screens import (
@@ -173,7 +174,9 @@ def press_hint(app: ShownApp, state: str, label: str) -> None:
             lambda: app.bridges.shell.user == "" and app.find("userSelect").isVisible(),
             label,
         )
-        assert app.bridges.shell.chooseUser(user)  # back where the state was
+        assert act(app.bridges.shell, "chooseUser", folder=user)[
+            "ok"
+        ]  # back where the state was
         app.wait_until(
             lambda: app.focus_name() in ("projectGrid", "mainButton"), "back on start"
         )
@@ -497,10 +500,13 @@ def test_scheme_and_language_switch_live_in_every_state_and_overlay(
         open_overlay(app, overlay)
     index = app.find("projectGrid").property("currentIndex")
     project, user = app.bridges.shell.project, app.bridges.shell.user
-    assert app.bridges.shell.setScheme("dark") or app.bridges.shell.scheme == "dark"
-    assert app.bridges.language.setLanguage("it")
+    assert (
+        act(app.bridges.shell, "setScheme", value="dark")["ok"]
+        or app.bridges.shell.snapshot["scheme"] == "dark"
+    )
+    assert act(app.bridges.language, "setLanguage", code="it")["ok"]
     app.settle()
-    assert app.bridges.language.setLanguage("en")
+    assert act(app.bridges.language, "setLanguage", code="en")["ok"]
     app.bridges.shell.setScheme("light")
     app.settle()
     assert (app.bridges.shell.project, app.bridges.shell.user) == (project, user)
@@ -585,7 +591,7 @@ def test_the_folder_warning_never_clips_its_action(
 ) -> None:
     (tmp_path / "file").write_text("x", encoding="utf-8")
     app = start_app(data=tmp_path / "file" / "data")
-    assert app.bridges.language.setLanguage(code)
+    assert act(app.bridges.language, "setLanguage", code=code)["ok"]
     app.settle()
     button = app.find("folderWarningAction")
     assert button.isVisible()
@@ -612,7 +618,10 @@ def test_every_bench_state_keeps_a_usable_focus_and_its_hints_in_both_schemes_an
     app = screen.shown
     app.find("schemeSwitch").activated.emit(scheme)
     app.find("languageSwitch").activated.emit(language)
-    until(lambda: app.bridges.language.language == language, what="the language")
+    until(
+        lambda: app.bridges.language.snapshot["language"] == language,
+        what="the language",
+    )
     app.settle()
     for name, make in views.items():
         screen.show(make())

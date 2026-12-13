@@ -48,12 +48,12 @@ ApplicationWindow {
     readonly property bool showsExperimentPage: Navigator.showsExperimentPage
     // A run goes or the queue is on: the run bar shows then, on every screen but the run's own page.
     readonly property bool runGoing: Run.busy || Queue.on
-    readonly property bool onRunPage: win.inProject && Shell.section === "experiments" && win.showsExperimentPage && Run.runShown
+    readonly property bool onRunPage: win.inProject && Shell.snapshot.section === "experiments" && win.showsExperimentPage && Run.runShown
 
     // The screen of the section the project shows.
-    readonly property var sectionScreen: Shell.section === "overview" ? shell.overview
-        : Shell.section === "runs" ? shell.runsScreen
-        : Shell.section === "experiments" ? (win.showsExperimentPage ? shell.experimentPage : shell.experiments) : shell.bench
+    readonly property var sectionScreen: Shell.snapshot.section === "overview" ? shell.overview
+        : Shell.snapshot.section === "runs" ? shell.runsScreen
+        : Shell.snapshot.section === "experiments" ? (win.showsExperimentPage ? shell.experimentPage : shell.experiments) : shell.bench
 
     // The guide page of the screen in hand (what Help's Open guide opens).
     readonly property string guidePage: Navigator.guidePage
@@ -89,13 +89,13 @@ ApplicationWindow {
         const reason = win.byKeyboard ? Qt.TabFocusReason : Qt.MouseFocusReason
         if (win.selecting) {
             shell.select.focusMain(reason)
-        } else if (win.inProject && Shell.section === "overview") {
+        } else if (win.inProject && Shell.snapshot.section === "overview") {
             if (!shell.overview.focusMain(reason))
                 shell.nav.focusSection(reason)
-        } else if (win.inProject && Shell.section === "runs") {
+        } else if (win.inProject && Shell.snapshot.section === "runs") {
             if (!shell.runsScreen.focusMain(reason))
                 shell.nav.focusSection(reason)
-        } else if (win.inProject && Shell.section === "experiments") {
+        } else if (win.inProject && Shell.snapshot.section === "experiments") {
             if (!win.sectionScreen.focusMain(reason))
                 shell.nav.focusSection(reason)
         } else if (win.inProject) {
@@ -123,9 +123,9 @@ ApplicationWindow {
 
     // Esc, Alt+Left: one step back; the first screen of a section leaves the project.
     function back() {
-        if (Shell.section === "runs" && shell.runsScreen.back())
+        if (Shell.snapshot.section === "runs" && shell.runsScreen.back())
             return
-        if (Shell.section === "experiments" && !win.showsExperimentPage && shell.experiments.back())
+        if (Shell.snapshot.section === "experiments" && !win.showsExperimentPage && shell.experiments.back())
             return
         const step = Navigator.backStep()
         if (step === "page") {
@@ -231,7 +231,7 @@ ApplicationWindow {
     // Projects slide in.
     function chooseFromSelect(folder) {
         shell.select.beginLeave()
-        if (Shell.chooseUser(folder)) {
+        if (Shell.act("chooseUser", {folder}).ok) {
             shell.start.enter()
             shell.select.playLeave()
         } else {
@@ -240,8 +240,8 @@ ApplicationWindow {
         win.changed()
     }
 
-    width: Shell.windowWidth
-    height: Shell.windowHeight
+    width: Shell.snapshot.windowWidth
+    height: Shell.snapshot.windowHeight
     minimumWidth: Theme.windowMinWidth
     minimumHeight: Theme.windowMinHeight
     flags: win.ownFrame ? Qt.Window | Qt.FramelessWindowHint
@@ -249,7 +249,7 @@ ApplicationWindow {
     visible: true
     color: Theme.surfaceCanvas
     title: RunWords.titlePrefix(Queue.held, Run.state, Run.busy, Queue.on, Queue.position, Queue.total)
-           + (win.inProject ? qsTr("NanoApp - %1").arg(Shell.project) : qsTr("NanoApp"))
+           + (win.inProject ? qsTr("NanoApp - %1").arg(Shell.snapshot.project) : qsTr("NanoApp"))
 
     Component.onCompleted: {
         commands.register()
@@ -287,11 +287,11 @@ ApplicationWindow {
         id: sizeTimer
         interval: Theme.durationNormal * 3
         onTriggered: {
-            if (win.width !== Shell.windowWidth || win.height !== Shell.windowHeight)
-                Shell.saveWindowSize(win.width, win.height)
+            if (win.width !== Shell.snapshot.windowWidth || win.height !== Shell.snapshot.windowHeight)
+                Shell.act("saveWindowSize", {width: win.width, height: win.height})
         }
     }
-    onShowsExperimentPageChanged: if (win.inProject && Shell.section === "experiments") win.changed()
+    onShowsExperimentPageChanged: if (win.inProject && Shell.snapshot.section === "experiments") win.changed()
     onWidthChanged: sizeTimer.restart()
     onHeightChanged: sizeTimer.restart()
 

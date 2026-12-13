@@ -13,6 +13,7 @@ from tests.harness.items import checked, walk
 from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_analysis_wording_window import edit_record
+from tests.bridges_support import act
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -114,7 +115,7 @@ def opened(runs_screen: Make, folder: str = "r-refused") -> RunsScreen:
 
 
 def say(screen: RunsScreen, code: str) -> None:
-    assert screen.shown.bridges.language.setLanguage(code)
+    assert act(screen.shown.bridges.language, "setLanguage", code=code)["ok"]
     screen.shown.settle()
 
 

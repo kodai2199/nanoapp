@@ -10,7 +10,7 @@ QtObject {
 
     required property var win
 
-    readonly property bool runsOpened: Shell.section === "runs" && Runs.opened.folder !== undefined && Runs.opened.outcome !== "running"
+    readonly property bool runsOpened: Shell.snapshot.section === "runs" && Runs.opened.folder !== undefined && Runs.opened.outcome !== "running"
 
     // Commands of a run and the queue, only while they can act (the finder lists them as they are).
     readonly property var runCommands: {
@@ -37,7 +37,7 @@ QtObject {
             list.push({ id: "queue-add", title: qsTr("Add to queue") }) // lint-ok: queue-add is a command's id, not shown
         if (!Queue.on && !Run.busy && !asking && Queue.waiting > 0)
             list.push({ id: "queue-run", title: qsTr("Run the queue") }) // lint-ok: queue-run is a command's id, not shown
-        if ((root.runsOpened || (Shell.section !== "runs" && Run.runShown && Run.result.state !== undefined)) && !Run.busy && !asking) {
+        if ((root.runsOpened || (Shell.snapshot.section !== "runs" && Run.runShown && Run.result.state !== undefined)) && !Run.busy && !asking) {
             list.push({ id: "export-csv", title: qsTr("Export as CSV") }, // lint-ok: export-csv is a command's id, not shown
                 { id: "export-feather", title: qsTr("Export as Feather") }, // lint-ok: export-feather is a command's id, not shown
                 { id: "export-png", title: qsTr("Export as PNG") }) // lint-ok: export-png is a command's id, not shown
@@ -102,9 +102,9 @@ QtObject {
         } else if (id === "bench-zero") {
             Bench.zero()
         } else if (id.startsWith("scheme-")) {
-            Shell.setScheme(id.substring(7))
+            Shell.act("setScheme", {value: id.substring(7)})
         } else if (id.startsWith("language-")) {
-            Language.setLanguage(id.substring(9))
+            Language.act("setLanguage", {code: id.substring(9)})
         }
     }
 
@@ -125,9 +125,9 @@ QtObject {
                           { id: "bench-disconnect", title: qsTr("Disconnect all") },  // lint-ok: bench-disconnect are codes or formats, not shown
                           { id: "bench-zero", title: qsTr("All outputs to 0 V") })  // lint-ok: bench-zero are codes or formats, not shown
         }
-        for (const entry of Language.languages)
+        for (const entry of Language.snapshot.languages)
             commands.push({ id: "language-" + entry.code, title: qsTr("Language: %1").arg(entry.name) })  // lint-ok: language- is a code or a format, not shown
-        if (!root.win.inProject && Shell.user !== "")
+        if (!root.win.inProject && Shell.snapshot.user !== "")
             commands.push({ id: "switch-user", title: qsTr("Switch user") })  // lint-ok: switch-user is a command id, not shown
         if (root.win.inProject) {
             commands.push({ id: "section-overview", title: qsTr("Go to the overview") }, // lint-ok: section-overview is a code, not shown

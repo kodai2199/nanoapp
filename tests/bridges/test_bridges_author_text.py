@@ -6,7 +6,7 @@ from typing import Any
 from nanoapp.bridges import AppContext, register
 from nanoapp.bridges._text import column_label, in_language
 
-from tests.bridges_support import FakeFactory, Set, enter_project, until
+from tests.bridges_support import FakeFactory, Set, act, enter_project, until
 from tests.run_support import FakeControls
 from tools.fakes.run import make_offer
 
@@ -89,7 +89,7 @@ def test_author_text_follows_the_language_with_no_restart(
             ["Drain voltage", "Points", "tag"],
         )
         assert seen() == english
-        assert made.language.setLanguage("it")
+        assert act(made.language, "setLanguage", code="it")["ok"]
         assert seen() == (
             "Curva di trasferimento",
             [
@@ -100,10 +100,10 @@ def test_author_text_follows_the_language_with_no_restart(
             ["Tensione di drain", "Points", "tag"],
         )
         assert 1 in changes and 2 in changes
-        assert made.language.setLanguage("en")
+        assert act(made.language, "setLanguage", code="en")["ok"]
         assert seen() == english
     finally:
-        made.language.setLanguage("en")
+        act(made.language, "setLanguage", code="en")
         made.close()
 
 
@@ -143,10 +143,10 @@ def test_plots_are_named_from_the_column_labels_in_the_apps_language(
         made.experiments.open("plug:mod:exp")
         until(lambda: made.run.folderName, what="the first check")
         assert made.run.experiment["columns"] == {"vg": "Vg", "ids": "Current"}
-        assert made.language.setLanguage("it")
+        assert act(made.language, "setLanguage", code="it")["ok"]
         assert made.run.experiment["columns"] == {"vg": "Vg", "ids": "Corrente"}
     finally:
-        made.language.setLanguage("en")
+        act(made.language, "setLanguage", code="en")
         made.close()
 
 

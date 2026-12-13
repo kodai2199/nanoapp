@@ -9,21 +9,24 @@ Item {
 
     required property var win
 
+    readonly property string dataFolder: Shell.snapshot.dataFolder
+    readonly property string section: Shell.snapshot.section
+    readonly property string user: Shell.snapshot.user
+    onDataFolderChanged: Qt.callLater(root.win.ensureUser)
+    // A section set from the code (a test, a link): the focus follows it, as after a key.
+    onSectionChanged: { if (root.win.inProject) root.win.changed() }
+    onUserChanged: {
+        root.win.commands.register()
+        if (root.user === "") {
+            Qt.callLater(root.win.ensureUser)
+        } else {
+            root.win.previousUser = root.user
+            root.win.changed()
+        }
+    }
     Connections {
         target: Shell
-        function onDataFolderChanged() { Qt.callLater(root.win.ensureUser) }
-        // A section set from the code (a test, a link): the focus follows it, as after a key.
-        function onSectionChanged() { if (root.win.inProject) root.win.changed() }
-        function onUserChanged() {
-            root.win.commands.register()
-            if (Shell.user === "") {
-                Qt.callLater(root.win.ensureUser)
-            } else {
-                root.win.previousUser = Shell.user
-                root.win.changed()
-            }
-        }
-        function onRefusedProblem(action, problem) { root.win.fail(problem, "shell") }  // lint-ok: the name of a bridge, not shown
+        function onEvents(event) { if (!event.ok) root.win.fail(event.problem, "shell") }  // lint-ok: the name of a bridge, not shown
     }
     Connections {
         target: Users
@@ -84,9 +87,8 @@ Item {
     }
     Connections {
         target: Language
-        function onRefusedProblem(action, problem) { root.win.fail(problem, "language") }  // lint-ok: the name of a bridge, not shown
+        function onEvents(event) { if (!event.ok) root.win.fail(event.problem, "language") }  // lint-ok: the name of a bridge, not shown
         function onLanguageChanged() { root.win.commands.register() }
-        function onLanguagesChanged() { root.win.commands.register() }
     }
 
     Connections {

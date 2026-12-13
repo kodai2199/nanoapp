@@ -32,83 +32,19 @@ Module {
     Component {
         name: "Shell"
         accessSemantics: "reference"
-        prototype: "Bridge"
+        prototype: "Domain"
         exports: ["NanoApp.Bridge/Shell 1.0"]
         isCreatable: false
         isSingleton: true
         exportMetaObjectRevisions: [256]
-        Property { name: "user"; type: "QString"; notify: "userChanged"; index: 0; isReadonly: true }
-        Property { name: "userName"; type: "QString"; notify: "userNameChanged"; index: 1; isReadonly: true }
-        Property { name: "project"; type: "QString"; notify: "projectChanged"; index: 2; isReadonly: true }
-        Property { name: "lastProject"; type: "QString"; notify: "lastProjectChanged"; index: 3; isReadonly: true }
-        Property { name: "landing"; type: "QString"; notify: "landingChanged"; index: 4; isReadonly: true }
-        Property { name: "section"; type: "QString"; notify: "sectionChanged"; index: 5; isReadonly: true }
-        Property { name: "scheme"; type: "QString"; notify: "schemeChanged"; index: 6; isReadonly: true }
-        Property { name: "font"; type: "QString"; notify: "fontChanged"; index: 7; isReadonly: true }
-        Property { name: "fontFamily"; type: "QString"; notify: "fontFamilyChanged"; index: 8; isReadonly: true }
-        Property { name: "windowWidth"; type: "int"; notify: "windowSizeChanged"; index: 9; isReadonly: true }
-        Property { name: "windowHeight"; type: "int"; notify: "windowSizeChanged"; index: 10; isReadonly: true }
-        Property { name: "dataFolder"; type: "QString"; notify: "dataFolderChanged"; index: 11; isReadonly: true }
-        Property { name: "guideFile"; type: "QString"; index: 12; isReadonly: true; isConstant: true }
-        Property { name: "version"; type: "QString"; index: 13; isReadonly: true; isConstant: true }
-        Property { name: "settingsProblem"; type: "QString"; notify: "settingsProblemChanged"; index: 14; isReadonly: true }
         Signal { name: "userChanged" }
-        Signal { name: "userNameChanged" }
         Signal { name: "projectChanged" }
         Signal { name: "sectionChanged" }
         Signal { name: "lastProjectChanged" }
-        Signal { name: "landingChanged" }
-        Signal { name: "schemeChanged" }
-        Signal { name: "windowSizeChanged" }
-        Signal { name: "fontChanged" }
-        Signal { name: "fontFamilyChanged" }
         Signal { name: "dataFolderChanged" }
-        Signal { name: "settingsProblemChanged" }
         Signal {
             name: "userChosen"
             Parameter { name: "arg1"; type: "QString" }
-        }
-        Method { name: "restore"; type: "bool" }
-        Method {
-            name: "chooseUser"
-            type: "bool"
-            Parameter { name: "folder"; type: "QString" }
-        }
-        Method { name: "leaveUser" }
-        Method {
-            name: "chooseProject"
-            type: "bool"
-            Parameter { name: "path"; type: "QString" }
-        }
-        Method {
-            name: "setSection"
-            type: "bool"
-            Parameter { name: "name"; type: "QString" }
-        }
-        Method {
-            name: "setLanding"
-            type: "bool"
-            Parameter { name: "value"; type: "QString" }
-        }
-        Method { name: "leaveProject" }
-        Method {
-            name: "setScheme"
-            type: "bool"
-            Parameter { name: "value"; type: "QString" }
-        }
-        Method {
-            name: "setFont"
-            type: "bool"
-            Parameter { name: "value"; type: "QString" }
-        }
-        Method {
-            name: "openGuide"
-            Parameter { name: "page"; type: "QString" }
-        }
-        Method {
-            name: "saveWindowSize"
-            Parameter { name: "width"; type: "int" }
-            Parameter { name: "height"; type: "int" }
         }
     }
     Component {
@@ -205,22 +141,12 @@ Module {
     Component {
         name: "Language"
         accessSemantics: "reference"
-        prototype: "Bridge"
+        prototype: "Domain"
         exports: ["NanoApp.Bridge/Language 1.0"]
         isCreatable: false
         isSingleton: true
         exportMetaObjectRevisions: [256]
-        Property { name: "language"; type: "QString"; notify: "languageChanged"; index: 0; isReadonly: true }
-        Property { name: "languages"; type: "QVariantList"; notify: "languagesChanged"; index: 1; isReadonly: true }
-        Property { name: "pair"; type: "QVariantList"; notify: "pairChanged"; index: 2; isReadonly: true }
         Signal { name: "languageChanged" }
-        Signal { name: "languagesChanged" }
-        Signal { name: "pairChanged" }
-        Method {
-            name: "setLanguage"
-            type: "bool"
-            Parameter { name: "code"; type: "QString" }
-        }
     }
     Component {
         name: "Finder"

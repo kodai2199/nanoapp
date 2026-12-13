@@ -24,7 +24,7 @@ AppSidebar {
     property bool selecting: false
     // Why New user is disabled; empty when it is not.
     property string blockedReason
-    readonly property var chosen: Users.users.find(user => user.folder === Shell.user)
+    readonly property var chosen: Users.users.find(user => user.folder === Shell.snapshot.user)
     // The focus is on a user's row: Enter shows that user's projects.
     readonly property bool onUser: Window.window?.activeFocusItem?.objectName === "userRow"
 
@@ -37,7 +37,7 @@ AppSidebar {
     signal userMenu(var row, Item anchor, point where)
     signal settings
     signal help
-    // A section of the project was chosen: Enter, a click or its key (the frame sets Shell.section).
+    // A section of the project was chosen: Enter, a click or its key (the frame sets Shell.snapshot.section).
     signal sectionChosen(string name)
     // a section row's menu asked for (right click, Menu key, Shift+F10): its name, title and key caps, `where` in `anchor`.
     signal sectionMenu(string name, string title, var keys, Item anchor, point where)
@@ -61,7 +61,7 @@ AppSidebar {
     function runsText(runs, last) {
         if (runs === 0)
             return qsTr("No runs yet")
-        return last !== "" ? qsTr("%n run(s) · %1", "", runs).arg(Format.day(last, false, Language.language))
+        return last !== "" ? qsTr("%n run(s) · %1", "", runs).arg(Format.day(last, false, Language.snapshot.language))
                            : qsTr("%n run(s)", "", runs)
     }
 
@@ -170,7 +170,7 @@ AppSidebar {
             title: modelData.name
             subtitle: root.runsText(modelData.runs, modelData.lastRun)
             initials: modelData.initials
-            selected: modelData.folder === Shell.user
+            selected: modelData.folder === Shell.snapshot.user
             hasMenu: true
             menuLabel: qsTr("User menu")
             onClicked: root.userPicked(modelData.folder)
@@ -200,7 +200,7 @@ AppSidebar {
         objectName: "userProjectCard"
         visible: root.inProject
         initials: root.chosen?.initials ?? ""
-        userName: Shell.userName
+        userName: Shell.snapshot.userName
         Layout.fillWidth: true
         onClicked: root.cardMenu(card, Qt.point(0, card.height))
         onActivated: root.cardMenu(card, Qt.point(0, card.height))
@@ -211,7 +211,7 @@ AppSidebar {
         objectName: "backRow"
         visible: root.inProject
         small: true
-        title: Shell.section === "overview" ? qsTr("All projects") : qsTr("Overview")
+        title: Shell.snapshot.section === "overview" ? qsTr("All projects") : qsTr("Overview")
         iconName: "arrow-left"
         keys: [KeyLabels.esc]
         onClicked: root.back()
@@ -232,7 +232,7 @@ AppSidebar {
         iconName: "cable"
         small: true
         keys: ["1"]
-        selected: Shell.section === "bench"
+        selected: Shell.snapshot.section === "bench"
         hasMenu: true
         menuLabel: qsTr("Section menu")
         onMenuRequested: where => root.sectionMenu("bench", title, keys, benchRow, where) // lint-ok: code or format, not shown
@@ -247,7 +247,7 @@ AppSidebar {
         iconName: "flask-conical"
         small: true
         keys: ["2"]
-        selected: Shell.section === "experiments"
+        selected: Shell.snapshot.section === "experiments"
         hasMenu: true
         menuLabel: qsTr("Section menu")
         onMenuRequested: where => root.sectionMenu("experiments", title, keys, experimentsRow, where) // lint-ok: code or format, not shown
@@ -263,7 +263,7 @@ AppSidebar {
         iconName: "list"
         small: true
         keys: ["3"]
-        selected: Shell.section === "runs"
+        selected: Shell.snapshot.section === "runs"
         hasMenu: true
         menuLabel: qsTr("Section menu")
         onMenuRequested: where => root.sectionMenu("runs", title, keys, runsRow, where) // lint-ok: code or format, not shown
@@ -306,9 +306,9 @@ AppSidebar {
                 id: languageSwitch
                 objectName: "languageSwitch"
                 label: qsTr("Language")
-                currentValue: Language.language
-                model: Language.pair.map(entry => ({ value: entry.code, text: entry.code.toUpperCase() }))
-                onActivated: value => Language.setLanguage(value)
+                currentValue: Language.snapshot.language
+                model: Language.snapshot.pair.map(entry => ({ value: entry.code, text: entry.code.toUpperCase() }))
+                onActivated: value => Language.act("setLanguage", {code: value})
                 Layout.fillWidth: true
             }
             AppSegmented {
@@ -329,7 +329,7 @@ AppSidebar {
                 currentValue: Theme.dark ? "dark" : "light"  // lint-ok: a code or a format, not shown
                 model: [{ value: "light", text: qsTr("Light"), iconName: "sun" },  // lint-ok: light are codes or formats, not shown
                         { value: "dark", text: qsTr("Dark"), iconName: "moon" }]  // lint-ok: dark are codes or formats, not shown
-                onActivated: value => Shell.setScheme(value)
+                onActivated: value => Shell.act("setScheme", {value})
                 Layout.fillWidth: true
             }
         }

@@ -33,7 +33,8 @@ def switch(screen: ExperimentsScreen, language: str) -> None:
     if language != "en":
         screen.handle("shell.nav.languageSwitch").activated.emit(language)
         screen.wait(
-            lambda: screen.shown.bridges.language.language == language, language
+            lambda: screen.shown.bridges.language.snapshot["language"] == language,
+            language,
         )
     screen.shown.settle()
 

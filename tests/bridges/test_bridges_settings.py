@@ -23,7 +23,7 @@ def test_a_good_folder_switches_everything(bridges: Set, tmp_path: Path) -> None
     bridges.users.create("old")
     bridges.shell.chooseUser("old")
     make_project(bridges, "g")
-    assert bridges.shell.chooseProject("g")
+    assert act(bridges.shell, "chooseProject", path="g")["ok"]
     old_data_folder = bridges.context.data_folder
     target = tmp_path / "new data" / "deeper"
     (target.parent).mkdir()
@@ -37,7 +37,7 @@ def test_a_good_folder_switches_everything(bridges: Set, tmp_path: Path) -> None
 
     assert not failures and "settings" in changes and "shell" in changes
     assert bridges.settings.snapshot["dataFolder"] == str(target)
-    assert bridges.shell.dataFolder == str(target)
+    assert bridges.shell.snapshot["dataFolder"] == str(target)
     assert not bridges.settings.snapshot["isDefault"]
     assert bridges.context.data_folder is not old_data_folder
     assert bridges.context.data_folder.path == target
@@ -112,7 +112,7 @@ def test_a_path_that_is_a_file_is_refused_with_the_reason(
 ) -> None:
     bridges.users.create("a")
     bridges.shell.chooseUser("a")
-    before = (bridges.context.data_folder.path, bridges.shell.dataFolder)
+    before = (bridges.context.data_folder.path, bridges.shell.snapshot["dataFolder"])
     afile = tmp_path / "afile"
     afile.write_text("x", encoding="utf-8")
     failures = collect(bridges.settings)
@@ -121,7 +121,10 @@ def test_a_path_that_is_a_file_is_refused_with_the_reason(
     assert [code for code, _ in failures] == ["not-writable", "not-writable"]
     assert all(facts["reason"] for _, facts in failures)
     assert afile.read_text(encoding="utf-8") == "x"
-    assert (bridges.context.data_folder.path, bridges.shell.dataFolder) == before
+    assert (
+        bridges.context.data_folder.path,
+        bridges.shell.snapshot["dataFolder"],
+    ) == before
     assert bridges.shell.user == "a"
     assert bridges.context.settings.data_folder is None
 

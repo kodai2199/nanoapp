@@ -190,11 +190,14 @@ def test_scheme_and_language_switch_live_without_losing_the_focus(
     name = shown.focus_name()
     for scheme in ("dark", "light"):
         screen.handle("shell.nav.schemeSwitch").activated.emit(scheme)
-        until(lambda scheme=scheme: shown.bridges.shell.scheme == scheme, what=scheme)
+        until(
+            lambda scheme=scheme: shown.bridges.shell.snapshot["scheme"] == scheme,
+            what=scheme,
+        )
         shown.settle()
         assert shown.focus_item() == target, (state, scheme, name)
     screen.handle("shell.nav.languageSwitch").activated.emit("it")
-    until(lambda: shown.bridges.language.language == "it", what="Italian")
+    until(lambda: shown.bridges.language.snapshot["language"] == "it", what="Italian")
     shown.settle()
     assert shown.focus_item() == target, (state, "it")
     assert (
@@ -206,7 +209,7 @@ def test_scheme_and_language_switch_live_without_losing_the_focus(
         .startswith(("Ready", "Not ready", "Opening"))
     )
     screen.handle("shell.nav.languageSwitch").activated.emit("en")
-    until(lambda: shown.bridges.language.language == "en", what="English")
+    until(lambda: shown.bridges.language.snapshot["language"] == "en", what="English")
     assert shown.focus_item() == target
     assert shown.warnings == []
 
@@ -234,7 +237,10 @@ def test_the_header_status_in_italian_has_real_plurals(bench_screen: Make) -> No
         == "Not ready · 2 instruments not reachable"
     )
     screen.handle("shell.nav.languageSwitch").activated.emit("it")
-    until(lambda: screen.shown.bridges.language.language == "it", what="Italian")
+    until(
+        lambda: screen.shown.bridges.language.snapshot["language"] == "it",
+        what="Italian",
+    )
     screen.shown.settle()
     assert (
         screen.handle("header.status").property("text")
@@ -256,7 +262,8 @@ def test_the_simulated_switch_lines_up_with_the_other_settings(
     screen = ready(bench_screen, bench_fake.view())
     screen.handle("shell.nav.languageSwitch").activated.emit(language)
     until(
-        lambda: screen.shown.bridges.language.language == language, what="the language"
+        lambda: screen.shown.bridges.language.snapshot["language"] == language,
+        what="the language",
     )
     screen.ctrl(Qt.Key.Key_Comma)
     screen.open_at("shell.settings")

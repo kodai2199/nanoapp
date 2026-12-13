@@ -19,7 +19,7 @@ import pytest
 from nanoapp_core.record import Input
 from PySide6.QtCore import QRectF
 
-from tests.bridges_support import until
+from tests.bridges_support import act, until
 from tests.harness.items import Handle
 from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import Rig, make_record_run, stamp
@@ -477,7 +477,7 @@ def test_the_card_shows_every_sample_s_value_in_full_at_the_smallest_window(
         read_two(project, THREE)
 
     screen = runs_screen(made)
-    assert screen.shown.bridges.language.setLanguage(code)
+    assert act(screen.shown.bridges.language, "setLanguage", code=code)["ok"]
     window = screen.shown.window
     window.resize(960, 600)
     screen.shown.wait_until(lambda: window.width() == 960, "the minimum width")

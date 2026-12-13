@@ -91,7 +91,7 @@ QtObject {
     readonly property int focusWidth: 2
 
     // Type, in pixels
-    // Bound from outside like `scheme` (the window binds it to Shell.fontFamily, and does not
+    // Bound from outside like `scheme` (the window binds it to Shell.snapshot.fontFamily, and does not
     // when that is empty, so the application font's family stays).
     property string fontFamily: Application.font.family
     readonly property int textDisplay: 28

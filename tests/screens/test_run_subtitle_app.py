@@ -35,7 +35,7 @@ def named(project: Path, stored: str, parts: dict | None) -> None:
 
 def language(screen: RunsScreen, code: str) -> None:
     screen.handle("shell.nav.languageSwitch").activated.emit(code)
-    until(lambda: screen.shown.bridges.language.language == code, what=code)
+    until(lambda: screen.shown.bridges.language.snapshot["language"] == code, what=code)
     screen.shown.settle()
 
 

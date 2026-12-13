@@ -55,7 +55,9 @@ def start(
 def segment_labels(app: ShownApp) -> list:
     """The labels of the side bar's switch, left to right."""
     switch = app.find("languageSwitch")
-    codes = {entry["code"].upper() for entry in app.bridges.language.languages}
+    codes = {
+        entry["code"].upper() for entry in app.bridges.language.snapshot["languages"]
+    }
     found = [
         item
         for item in walk(switch, "the language switch")
@@ -108,7 +110,9 @@ def test_the_side_bar_shows_at_most_two_readable_segments(
     draw(app)
     assert shown_codes(app) == expected
     check_switch_fits(app)
-    assert [e["code"].upper() for e in app.bridges.language.pair] == expected
+    assert [
+        e["code"].upper() for e in app.bridges.language.snapshot["pair"]
+    ] == expected
 
 
 def test_the_side_bar_holds_the_language_chosen_last(
@@ -118,7 +122,7 @@ def test_the_side_bar_holds_the_language_chosen_last(
     draw(app)
     assert shown_codes(app) == ["EN", "FR"]
     app.find("languageSwitch").activated.emit("fr")
-    app.wait_until(lambda: app.bridges.language.language == "fr", "French")
+    app.wait_until(lambda: app.bridges.language.snapshot["language"] == "fr", "French")
     draw(app)
     assert shown_codes(app) == ["EN", "FR"]
     check_switch_fits(app)
@@ -148,13 +152,13 @@ def test_a_language_picked_in_settings_by_keyboard_moves_the_side_bar(
     open_settings(app)
     assert shown_codes(app) == ["EN", "IT"]
     app.key(keys()[0].Key_Down)  # en -> de
-    app.wait_until(lambda: app.bridges.language.language == "de", "German")
+    app.wait_until(lambda: app.bridges.language.snapshot["language"] == "de", "German")
     app.settle()
     draw(app)
     assert app.find("settingsLanguage").property("currentValue") == "de"
     assert shown_codes(app) == ["EN", "DE"]
     app.key(keys()[0].Key_Up)  # back to English: the pair keeps German
-    app.wait_until(lambda: app.bridges.language.language == "en", "English")
+    app.wait_until(lambda: app.bridges.language.snapshot["language"] == "en", "English")
     app.settle()
     draw(app)
     assert shown_codes(app) == ["EN", "DE"]
@@ -170,7 +174,9 @@ def test_the_finder_language_commands_update_the_pair(
     app.type("Language: Port")
     app.settle()
     app.key(keys()[0].Key_Return)
-    app.wait_until(lambda: app.bridges.language.language == "pt", "Portuguese")
+    app.wait_until(
+        lambda: app.bridges.language.snapshot["language"] == "pt", "Portuguese"
+    )
     app.settle()
     draw(app)
     assert shown_codes(app) == ["EN", "PT"]
@@ -186,7 +192,9 @@ def test_both_switches_fit_at_every_width(
     app.wait_until(lambda: app.window.width() == size[0], "the size")
     if language != "en":
         app.find("languageSwitch").activated.emit(language)
-        app.wait_until(lambda: app.bridges.language.language == language, language)
+        app.wait_until(
+            lambda: app.bridges.language.snapshot["language"] == language, language
+        )
     draw(app)
     assert shown_codes(app) == ["EN", language.upper() if language != "en" else "IT"]
     check_switch_fits(app)

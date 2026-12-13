@@ -108,7 +108,7 @@ OverviewCard {
                 Layout.minimumWidth: 0
             }
             AppLabel {
-                text: Format.day(runRow.modelData.when, false, Language.language)
+                text: Format.day(runRow.modelData.when, false, Language.snapshot.language)
                 role: "detail"
                 color: Theme.textMuted
             }

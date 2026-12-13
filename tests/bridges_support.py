@@ -74,6 +74,20 @@ def act(bridge: Any, name: str, /, **args: Any) -> dict[str, Any]:
     return bridge.act(name, args)
 
 
+def watch(bridge: Any, field: str) -> list[Any]:
+    """The values ``field`` of the bridge's snapshot takes from now on, each when it changes."""
+    seen: list[Any] = []
+    last = [bridge.snapshot[field]]
+
+    def changed() -> None:
+        if bridge.snapshot[field] != last[0]:
+            last[0] = bridge.snapshot[field]
+            seen.append(last[0])
+
+    bridge.snapshotChanged.connect(changed)
+    return seen
+
+
 def collect(bridge: Any) -> list[tuple[str, dict[str, Any]]]:
     """The ``(code, facts)`` pairs of the problems the bridge refuses with from now on."""
     seen: list[tuple[str, dict[str, Any]]] = []
@@ -131,7 +145,7 @@ def make_set(qapp: Any, tmp_path: Path, folders: SystemFolders) -> Callable[...,
         if one.bench is not None and shiboken6.isValid(one.bench):
             one.bench.shutdown()
         if shiboken6.isValid(one.language):
-            one.language.setLanguage("en")
+            act(one.language, "setLanguage", code="en")
 
 
 @pytest.fixture

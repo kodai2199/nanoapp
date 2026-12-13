@@ -15,7 +15,7 @@ from PySide6.QtCore import Qt
 
 from tools.fakes import run as run_fake
 from nanoapp.bridges import run as run_module
-from tests.bridges_support import until
+from tests.bridges_support import act, until
 from tests.harness.page import go, open_run, PageScreen
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page import inside_window, type_over
@@ -598,7 +598,7 @@ def test_a_failed_run_says_the_kept_channel_it_brought_to_zero(
 ) -> None:
     page = open_run(experiments_screen, "failed")
     screen = page.screen
-    screen.shown.bridges.language.setLanguage(code)
+    act(screen.shown.bridges.language, "setLanguage", code=code)
     control = screen.seams.controls[-1]
     view = replace(control.scene.view, keep_zeroed=("gate",))
     control.scene = replace(control.scene, view=view)
@@ -623,7 +623,7 @@ def test_the_result_line_wraps_the_kept_and_zeroed_part_instead_of_cutting_it(
 ) -> None:
     page = open_run(experiments_screen, "failed", size=size)
     screen = page.screen
-    screen.shown.bridges.language.setLanguage(code)
+    act(screen.shown.bridges.language, "setLanguage", code=code)
     control = screen.seams.controls[-1]
     view = replace(control.scene.view, keep_zeroed=("gate",))
     control.scene = replace(control.scene, view=view)

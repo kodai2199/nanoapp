@@ -106,7 +106,7 @@ def test_a_section_row_opens_its_menu_three_ways(
     assert items[1]["text"] == f"Go to {section.capitalize()}"
     assert items[1]["keys"] == [key]
     close_menu(inside)
-    assert inside.bridges.shell.landing == "overview"
+    assert inside.bridges.shell.snapshot["landing"] == "overview"
 
 
 def test_the_overview_and_the_other_rows_have_no_such_menu(inside: ShownApp) -> None:
@@ -119,7 +119,7 @@ def test_the_menu_checks_and_unchecks_where_a_project_opens(inside: ShownApp) ->
     shell = inside.bridges.shell
     open_row_menu(inside, "experimentsRow", "click")
     inside.key(keys()[0].Key_Return)  # the first entry: open this when a project opens
-    inside.wait_until(lambda: shell.landing == "experiments", "the landing set")
+    inside.wait_until(lambda: shell.snapshot["landing"] == "experiments", "the landing set")
     inside.wait_until(lambda: not open_state(inside, "menu"), "the menu closed")
     # The same row says so, and no other row does.
     assert open_row_menu(inside, "experimentsRow", "menu")[0]["checked"] is True
@@ -129,14 +129,14 @@ def test_the_menu_checks_and_unchecks_where_a_project_opens(inside: ShownApp) ->
     # Checking another one moves it.
     open_row_menu(inside, "runsRow", "menu")
     inside.key(keys()[0].Key_Return)
-    inside.wait_until(lambda: shell.landing == "runs", "the landing moved")
+    inside.wait_until(lambda: shell.snapshot["landing"] == "runs", "the landing moved")
     inside.wait_until(lambda: not open_state(inside, "menu"), "the menu closed")
     assert open_row_menu(inside, "experimentsRow", "menu")[0]["checked"] is False
     close_menu(inside)
     # Unchecking goes back to the overview.
     assert open_row_menu(inside, "runsRow", "menu")[0]["checked"] is True
     inside.key(keys()[0].Key_Return)
-    inside.wait_until(lambda: shell.landing == "overview", "the landing back")
+    inside.wait_until(lambda: shell.snapshot["landing"] == "overview", "the landing back")
 
 
 def test_go_to_opens_the_section(inside: ShownApp) -> None:
@@ -146,14 +146,14 @@ def test_go_to_opens_the_section(inside: ShownApp) -> None:
     inside.wait_until(
         lambda: inside.bridges.shell.section == "runs", "the Runs section"
     )
-    assert inside.bridges.shell.landing == "overview"
+    assert inside.bridges.shell.snapshot["landing"] == "overview"
 
 
 def test_a_project_then_opens_where_the_menu_said(inside: ShownApp) -> None:
     shell = inside.bridges.shell
     open_row_menu(inside, "benchRow", "click")
     inside.key(keys()[0].Key_Return)
-    inside.wait_until(lambda: shell.landing == "bench", "the landing set")
+    inside.wait_until(lambda: shell.snapshot["landing"] == "bench", "the landing set")
     shell.leaveProject()
     inside.wait_until(lambda: shell.project == "", "out of the project")
     inside.click(cards(inside)[0])
@@ -195,10 +195,10 @@ def test_a_choice_in_settings_applies_at_once_and_the_menu_follows(
         inside.tab()
     assert inside.focus_name() == "settingsLanding"
     inside.key(keys()[0].Key_Down)  # overview -> bench
-    inside.wait_until(lambda: shell.landing == "bench", "the choice applied")
+    inside.wait_until(lambda: shell.snapshot["landing"] == "bench", "the choice applied")
     assert choice.property("currentValue") == "bench"
     inside.key(keys()[0].Key_End)
-    inside.wait_until(lambda: shell.landing == "last", "the last choice applied")
+    inside.wait_until(lambda: shell.snapshot["landing"] == "last", "the last choice applied")
     inside.key(keys()[0].Key_Escape)
     inside.wait_until(lambda: not open_state(inside, "settingsSheet"), "closed")
     for row in ("benchRow", "experimentsRow", "runsRow"):

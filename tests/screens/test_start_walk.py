@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 
-from tests.bridges_support import gone, until, worker_token  # noqa: F401
+from tests.bridges_support import act, gone, until, worker_token  # noqa: F401
 from tests.harness.keys import SLOW, Keys
 from tests.screens.test_experiment_page_real import (
     Start,
@@ -59,16 +59,16 @@ def open_page(keys: Keys) -> None:
 def refused_in_both(keys: Keys, name: str, english: str, italian: str) -> None:
     """The message is up in English; switched to Italian it is said again, with no English left."""
     language = keys.bridges.language
-    assert language.setLanguage("en")
+    assert act(language, "setLanguage", code="en")["ok"]
     keys.wait(lambda: english in message(keys), f"{name}: the message in English")
     keys.shown.settle()
     shoot(keys, f"{name}-en")
-    assert language.setLanguage("it")
+    assert act(language, "setLanguage", code="it")["ok"]
     keys.wait(lambda: italian in message(keys), f"{name}: the message in Italian")
     assert english not in message(keys)
     keys.shown.settle()
     shoot(keys, f"{name}-it")
-    assert language.setLanguage("en")
+    assert act(language, "setLanguage", code="en")["ok"]
     keys.shown.settle()
     assert english in message(keys), f"{name}: back in English: {message(keys)!r}"
 
@@ -90,7 +90,7 @@ def noted_in_both(keys: Keys, name: str, english: str, italian: str) -> None:
     """The cause is on the line under Start, in both languages, and the red message does not say it again."""
     language = keys.bridges.language
     for code, words in (("en", english), ("it", italian), ("en", english)):
-        assert language.setLanguage(code)
+        assert act(language, "setLanguage", code=code)["ok"]
         wait_line(keys, name, code, words)
         keys.shown.settle()
         assert message(keys) == "", (

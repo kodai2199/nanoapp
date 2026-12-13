@@ -50,13 +50,12 @@ def test_every_bridge_is_described_with_its_members() -> None:
     )
     for name in ("Shell", "Users", "Projects", "Settings", "Language", "Finder"):
         assert f'exports: ["NanoApp.Bridge/{name} 1.0"]' in text
-    assert 'name: "chooseUser"' in text
-    assert 'name: "languages"; type: "QVariantList"' in text
+    assert 'name: "act"' in text
+    assert 'name: "snapshot"; type: "QVariantMap"' in text
     for member in (
         'name: "find"',
         'name: "go"',
         'name: "setCommands"',
-        'name: "restore"',
     ):
         assert member in text
     assert text.count('name: "openFolder"') == 2  # Users and Projects
@@ -95,12 +94,12 @@ def test_the_real_members_are_clean(tmp_path: Path) -> None:
     qml = tmp_path / "Good.qml"
     qml.write_text(
         "import QtQuick\nimport NanoApp.Bridge\n\nItem {\n"
-        "    property string who: Shell.userName\n"
+        "    property string who: Shell.snapshot.userName\n"
         "    property var all: Users.users\n"
-        "    property var start: Shell.windowWidth\n"
+        "    property var start: Shell.snapshot.windowWidth\n"
         "    Component.onCompleted: {\n"
         '        Users.create("x")\n'
-        '        Language.setLanguage("it")\n'
+        '        Language.act("setLanguage", {"code": "it"})\n'
         '        Projects.create("a")\n'
         '        Settings.act("openDataFolder", {})\n'
         '        Users.openFolder("x")\n'
@@ -108,7 +107,7 @@ def test_the_real_members_are_clean(tmp_path: Path) -> None:
         '        Finder.setCommands([{"id": "a", "title": "b"}])\n'
         '        Finder.find("x")\n'
         '        Finder.go({"kind": "user"})\n'
-        "        Shell.restore()\n"
+        '        Shell.act("setScheme", {"value": "dark"})\n'
         "    }\n"
         "    Connections {\n"
         "        target: Users\n"

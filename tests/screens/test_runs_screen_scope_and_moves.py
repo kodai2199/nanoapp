@@ -228,7 +228,10 @@ def test_the_columns_of_all_projects_fit_at_the_three_widths_in_both_languages(
     screen.wait(lambda: len(screen.runs.rows) == 7, "every run")
     for code in ("en", "it"):
         screen.handle("shell.nav.languageSwitch").activated.emit(code)
-        until(lambda: screen.shown.bridges.language.language == code, what=code)
+        until(
+            lambda: screen.shown.bridges.language.snapshot["language"] == code,
+            what=code,
+        )
         screen.shown.settle()
         window.grabWindow()
         screen.shown.settle()
@@ -976,7 +979,10 @@ def test_no_ending_word_or_tag_runs_under_the_menu_button_or_past_the_table(
         screen.shown.click_at(screen.visible("scopeSwitch"), across=0.75)
         screen.wait(lambda: screen.runs.scope == "all", "the scope")
     screen.handle("shell.nav.languageSwitch").activated.emit(language)
-    until(lambda: screen.shown.bridges.language.language == language, what=language)
+    until(
+        lambda: screen.shown.bridges.language.snapshot["language"] == language,
+        what=language,
+    )
     screen.wait(lambda: len(screen.runs.rows) >= 3, "the runs")
     screen.shown.settle()
     window.grabWindow()

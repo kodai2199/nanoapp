@@ -10,9 +10,10 @@ from PySide6.QtCore import (
     QCoreApplication,
     QObject,
     QTranslator,
+    Signal,
 )
 
-from nanoapp.bridges.base import Bridge, action, refuse, state
+from nanoapp.bridges.base import Domain, acts, refuse
 from nanoapp.bridges.context import AppContext
 from nanoapp.bridges.shell import Shell
 
@@ -47,14 +48,15 @@ def _scan(i18n_dir: Path) -> list[dict[str, str]]:
     return [{"code": code, "name": NATIVE_NAMES.get(code, code)} for code in ordered]
 
 
-class Language(Bridge):
-    """The interface language. ``engine`` is set by the app and may stay None."""
+class Language(Domain):
+    """The interface language. ``engine`` is set by the app and may stay None.
 
-    language = state(str, "en")
-    languages = state("QVariantList", [])
-    # English and one other language, the side bar's switch (the language in use if not English,
-    # else the one last chosen, Italian by default); English alone when no other is installed.
-    pair = state("QVariantList", [])
+    ``snapshot``: ``language``, ``languages`` and ``pair``: English and one other language, the
+    side bar's switch (the language in use if not English, else the one last chosen, Italian by
+    default); English alone when no other is installed.
+    """
+
+    languageChanged = Signal()  # for the bridges that word their texts, which relabel
 
     def __init__(
         self,
@@ -68,6 +70,7 @@ class Language(Bridge):
         self._i18n_dir = Path(i18n_dir)
         self.engine: Any = None
         self.languages = _scan(self._i18n_dir)
+        self.language = "en"
         self._translator: QTranslator | None = None
         self._apply(context.settings.last_language)
         shell.userChosen.connect(self._on_user_chosen)
@@ -92,9 +95,12 @@ class Language(Bridge):
                 return [self._entry("en")]
         return [self._entry("en"), self._entry(other)]
 
-    def _refresh_pair(self) -> None:
-        pair = self._compute_pair()
-        self.pair = pair
+    def _build(self) -> dict[str, Any]:
+        return {
+            "language": self.language,
+            "languages": self.languages,
+            "pair": self._compute_pair(),
+        }
 
     def _available(self, code: str) -> bool:
         return any(entry["code"] == code for entry in self.languages)
@@ -115,10 +121,13 @@ class Language(Bridge):
             translator.deleteLater()
         if self.engine is not None:
             self.engine.retranslate()
-        if code != self.language:
+        changed = code != self.language
+        if changed:
             self._context.language = code
             self.language = code
-        self._refresh_pair()
+        self.publish()
+        if changed:
+            self.languageChanged.emit()
 
     def close(self) -> None:
         """Remove the translator this bridge installed; safe to call again."""
@@ -131,8 +140,8 @@ class Language(Bridge):
         user = self._shell.current_user()
         self._apply(user.settings.language if user is not None else "en")
 
-    @action("setLanguage", str, result=bool, nothing=False)
-    def setLanguage(self, code: str) -> bool:
+    @acts("setLanguage")
+    def set_language(self, code: str) -> None:
         """Use ``code``; kept as the chosen user's language and as the last one used here."""
         if not self._available(code):
             refuse("invalid-value", value=code)
@@ -144,5 +153,3 @@ class Language(Bridge):
             write("user", "other_language", remember)
         write("app", "last_language", code)
         self._apply(code)
-        self._refresh_pair()
-        return True

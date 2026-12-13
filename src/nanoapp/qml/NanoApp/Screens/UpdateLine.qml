@@ -40,10 +40,10 @@ ColumnLayout {
             return qsTr("Updated to %1.").arg(outcome.version)
         const reason = root.firstLine(outcome.reason) !== "" ? root.firstLine(outcome.reason) : qsTr("see the log")
         if (outcome.restored === true)
-            return qsTr("The update to %1 failed: %2. %3 is still here.").arg(outcome.version).arg(reason).arg(Shell.version)
+            return qsTr("The update to %1 failed: %2. %3 is still here.").arg(outcome.version).arg(reason).arg(Shell.snapshot.appVersion)
         if (outcome.restored === false)
             return qsTr("The update to %1 failed: %2, and %3 could not be put back: run the install line again.")
-                .arg(outcome.version).arg(reason).arg(Shell.version)
+                .arg(outcome.version).arg(reason).arg(Shell.snapshot.appVersion)
         return qsTr("The update to %1 failed: %2.").arg(outcome.version).arg(reason)
     }
 
@@ -96,7 +96,7 @@ ColumnLayout {
             AppLabel {
                 id: updateText
                 objectName: "updateText"
-                text: root.offered ? qsTr("NanoApp %1 is out. You have %2.").arg(Updates.available.version).arg(Shell.version) : ""
+                text: root.offered ? qsTr("NanoApp %1 is out. You have %2.").arg(Updates.available.version).arg(Shell.snapshot.appVersion) : ""
                 wrap: true
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter

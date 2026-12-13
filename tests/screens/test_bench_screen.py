@@ -694,7 +694,10 @@ def test_the_limit_labels_do_not_elide_and_the_long_form_stays_as_description(
 
     screen = ready(bench_screen)
     screen.handle("shell.nav.languageSwitch").activated.emit(language)
-    until(lambda: screen.shown.bridges.language.language == language, what="language")
+    until(
+        lambda: screen.shown.bridges.language.snapshot["language"] == language,
+        what="language",
+    )
     screen.shown.settle()
     for role in ("gate", "drain"):
         fields = screen.limits(role)
@@ -793,7 +796,10 @@ def test_the_readings_and_the_set_to_row_never_elide_at_the_default_width(
 ) -> None:
     screen = ready(bench_screen)
     screen.handle("shell.nav.languageSwitch").activated.emit(language)
-    until(lambda: screen.shown.bridges.language.language == language, what="language")
+    until(
+        lambda: screen.shown.bridges.language.snapshot["language"] == language,
+        what="language",
+    )
     screen.shown.settle()
     for role in ("gate", "drain"):
         card = screen.card(role)
@@ -813,7 +819,7 @@ MIN_WIDTH = 960  # Theme.windowMinWidth
 
 def language(screen: BenchScreen, code: str) -> None:
     screen.handle("shell.nav.languageSwitch").activated.emit(code)
-    until(lambda: screen.shown.bridges.language.language == code, what=code)
+    until(lambda: screen.shown.bridges.language.snapshot["language"] == code, what=code)
     screen.shown.settle()
 
 

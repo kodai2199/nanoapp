@@ -175,7 +175,10 @@ def test_the_in_a_run_tags_and_line_fit_in_italian_at_the_smallest_width(
 
     screen = ready(bench_screen, bench_with_a_gap())
     screen.handle("shell.nav.languageSwitch").activated.emit("it")
-    until(lambda: screen.shown.bridges.language.language == "it", what="Italian")
+    until(
+        lambda: screen.shown.bridges.language.snapshot["language"] == "it",
+        what="Italian",
+    )
     screen.show(running(bench_with_a_gap()), lambda: screen.in_run_lines())
     window = screen.shown.window
     window.resize(960, 600)

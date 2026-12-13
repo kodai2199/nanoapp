@@ -113,7 +113,7 @@ AppDialog {
 
     AppLabel {
         objectName: "helpVersion"
-        text: qsTr("NanoApp %1").arg(Shell.version)
+        text: qsTr("NanoApp %1").arg(Shell.snapshot.appVersion)
         color: Theme.textMuted
         Layout.topMargin: Theme.space2
         Layout.fillWidth: true
@@ -122,9 +122,9 @@ AppDialog {
     buttons: [
         AppButton {
             objectName: "openGuide"
-            visible: Shell.guideFile !== ""
+            visible: Shell.snapshot.guideFile !== ""
             text: qsTr("Open guide")
-            onClicked: Shell.openGuide(root.page)
+            onClicked: Shell.act("openGuide", {page: root.page})
         },
         AppButton {
             id: closeHelp

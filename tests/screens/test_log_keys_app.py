@@ -12,7 +12,7 @@ from PySide6.QtGui import QGuiApplication
 from tools.fakes import run as run_fake
 from nanoapp.bridges.run import lines as log_module
 
-from tests.bridges_support import until
+from tests.bridges_support import act, until
 from tests.harness.page import open_run
 from tests.harness.experiments import Make as ExperimentsMake
 from tests.run_support import RunSet
@@ -139,8 +139,8 @@ def shown_lines(screen: RunsScreen) -> list[str]:
 def open_keyed(runs_screen: Make, language: str) -> RunsScreen:
     screen = runs_screen(prepare)
     if language != "en":
-        screen.shown.bridges.language.setLanguage(language)
-        until(lambda: screen.shown.bridges.language.language == language)
+        act(screen.shown.bridges.language, "setLanguage", code=language)
+        until(lambda: screen.shown.bridges.language.snapshot["language"] == language)
     screen.open_run("keyed")
     screen.wait(lambda: len(shown_lines(screen)) == len(KEYED), "the lines")
     return screen
@@ -173,7 +173,7 @@ def test_a_saved_runs_keyed_lines_read_in_english(runs_screen: Make) -> None:
 
 def test_a_saved_runs_lines_follow_the_language(runs_screen: Make) -> None:
     screen = open_keyed(runs_screen, "en")
-    screen.shown.bridges.language.setLanguage("it")
+    act(screen.shown.bridges.language, "setLanguage", code="it")
     screen.wait(lambda: shown_lines(screen)[0] == "core: Stato: completata", "Italian")
 
 
@@ -190,8 +190,8 @@ def test_a_keyed_live_line_reads_in_italian_and_is_copied_so(
 ) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen
-    screen.shown.bridges.language.setLanguage("it")
-    until(lambda: screen.shown.bridges.language.language == "it")
+    act(screen.shown.bridges.language, "setLanguage", code="it")
+    until(lambda: screen.shown.bridges.language.snapshot["language"] == "it")
     before = page.run.log.rowCount()
     say_keyed(page, "smu is at its safe state", "safe", {"name": "smu"})
     until(lambda: page.run.log.rowCount() == before + 1, what="the line")
@@ -207,7 +207,7 @@ def test_a_keyed_live_line_reads_in_italian_and_is_copied_so(
     assert (
         QGuiApplication.clipboard().text().endswith("core: Strumento smu in sicurezza")
     )
-    screen.shown.bridges.language.setLanguage("en")
+    act(screen.shown.bridges.language, "setLanguage", code="en")
     screen.wait(
         lambda: page.log_texts()[-1] == "core: smu is at its safe state",
         "the line in English",
@@ -219,7 +219,7 @@ def test_an_unkeyed_live_line_shows_as_written_in_italian(
 ) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen
-    screen.shown.bridges.language.setLanguage("it")
+    act(screen.shown.bridges.language, "setLanguage", code="it")
     before = page.run.log.rowCount()
     page.screen.seams.controls[-1].on_log(run_fake.RUN, hub_line("Point 41"))
     until(lambda: page.run.log.rowCount() == before + 1, what="the line")
@@ -285,7 +285,7 @@ def test_a_worker_or_plugin_line_reads_in_the_language_across_a_switch(
         control.on_log(run, hub_line(text, key, args))
         until(lambda: page.run.log.rowCount() == before + 1, what="the line")
     for language in ("en", "it", "en"):
-        screen.shown.bridges.language.setLanguage(language)
+        act(screen.shown.bridges.language, "setLanguage", code=language)
         want = [line[3][0 if language == "en" else 1] for line in WORKER_LINES]
         screen.wait(
             lambda want=want: page.log_texts()[-len(want) :] == want,

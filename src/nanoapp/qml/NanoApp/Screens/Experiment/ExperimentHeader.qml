@@ -48,8 +48,8 @@ AppContentHeader {
     linkName: "backButton" // lint-ok: an item's name, not shown
     onCrumbClicked: root.backRequested()
     title: root.experiment.name ?? ""
-    subtitle: root.info.mine && Run.runName !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.runName).arg(Shell.userName).arg(root.projectName)
-        : qsTr("%1 · %2").arg(Shell.userName).arg(root.projectName)
+    subtitle: root.info.mine && Run.runName !== "" ? qsTr("Run %1 · %2 · %3").arg(Run.runName).arg(Shell.snapshot.userName).arg(root.projectName)
+        : qsTr("%1 · %2").arg(Shell.snapshot.userName).arg(root.projectName)
     beside: AppTag {
         id: stateTag
         objectName: "stateTag"

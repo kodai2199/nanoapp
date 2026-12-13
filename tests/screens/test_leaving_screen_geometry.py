@@ -67,9 +67,11 @@ def italian_at(screen: ExperimentsScreen, size: tuple[int, int]) -> None:
     shown = screen.shown
     shown.window.resize(*size)
     shown.wait_until(lambda: shown.window.width() == size[0], "the size")
-    if shown.bridges.language.language != "it":
+    if shown.bridges.language.snapshot["language"] != "it":
         shown.find("languageSwitch").activated.emit("it")
-        shown.wait_until(lambda: shown.bridges.language.language == "it", "Italian")
+        shown.wait_until(
+            lambda: shown.bridges.language.snapshot["language"] == "it", "Italian"
+        )
     draw(screen)
 
 
@@ -87,7 +89,7 @@ def test_the_leaving_sheet_fits_in_italian(
 ) -> None:
     screen = make_state(experiments_screen)  # type: ignore[operator]
     italian_at(screen, size)
-    assert screen.shown.bridges.language.language == "it"
+    assert screen.shown.bridges.language.snapshot["language"] == "it"
     dialog = screen.find(SHEET)
     assert dialog.property("opened") is True
     box = QRectF(*(float(dialog.property(p)) for p in ("x", "y", "width", "height")))

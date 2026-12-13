@@ -16,7 +16,7 @@ from nanoapp_core.search import Searched
 from nanoapp.bridges.base import said
 
 from tests.harness.bench import BenchScreen, Make, open_add, ready
-from tests.bridges_support import until
+from tests.bridges_support import act, until
 from tests.screens.test_core_texts_app import open_plugins, switch, why
 from tests.screens.test_settings_pages import Pages, row
 from nanoapp_sdk.problem import Problem
@@ -34,8 +34,8 @@ def failed_build(cause: str, detail: str = "", timeout: float | None = None) -> 
 
 
 def language(screen: BenchScreen, code: str) -> None:
-    screen.shown.bridges.language.setLanguage(code)
-    until(lambda: screen.shown.bridges.language.language == code, what=code)
+    act(screen.shown.bridges.language, "setLanguage", code=code)
+    until(lambda: screen.shown.bridges.language.snapshot["language"] == code, what=code)
     screen.shown.settle()
 
 

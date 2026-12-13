@@ -87,10 +87,6 @@ for _member in (
     MEMBERS[f"MapItem.{_member}"] = (
         "MapItem is made in QML by AppMap, which reads it through its id (M6.4 step 8)"
     )
-MEMBERS["Shell.restore"] = (
-    "the app opens on the user-select screen now (m4_shell 1.1); the tests' start helper picks the last user "
-    "with it without writing the settings"
-)
 MEMBERS["MapBar.colourScale"] = (
     "MapBar is made in QML by AppMap, which sets it (M6.4 step 8)"
 )
@@ -219,9 +215,9 @@ def bridge_members() -> list[tuple[str, str, str]]:
     for name, (base, members, notifiers) in parsed.items():
         if name in ("Bridge", "Domain"):
             continue
-        inherited = parsed.get(base, ("", [], set()))[1]
+        _, inherited, inherited_notifiers = parsed.get(base, ("", [], set()))
         for kind, member in members + inherited:
-            if kind == "Signal" and member in notifiers:
+            if kind == "Signal" and member in notifiers | inherited_notifiers:
                 continue  # read through its property
             found.append((name, kind, member))
     return found

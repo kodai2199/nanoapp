@@ -213,8 +213,8 @@ Rectangle {
 
                     objectName: "runRow"
                     width: list.width
-                    when: columns.whenCompact ? Format.shortWhen(modelData.when, Language.language) : Format.when(modelData.when, Language.language)
-                    whenLong: columns.whenCompact ? Format.longWhen(modelData.when, Language.language) : ""
+                    when: columns.whenCompact ? Format.shortWhen(modelData.when, Language.snapshot.language) : Format.when(modelData.when, Language.snapshot.language)
+                    whenLong: columns.whenCompact ? Format.longWhen(modelData.when, Language.snapshot.language) : ""
                     whenCompact: columns.whenCompact
                     whenFullWidth: columns.whenFullWidth
                     whenShortWidth: columns.whenShortWidth

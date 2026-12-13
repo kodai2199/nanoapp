@@ -21,6 +21,7 @@ from tests.screens.test_screens import (
     titles,
     wait_project,
 )
+from tests.bridges_support import act
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -168,7 +169,7 @@ def test_the_sheet_tells_how_things_fit_together_in_two_languages(
     Key, _ = keys()
     app = alice(start_app, tmp_path)
     for code, names in (("en", _ENGLISH), ("it", _ITALIAN)):
-        app.bridges.language.setLanguage(code)
+        act(app.bridges.language, "setLanguage", code=code)
         app.settle()
         open_help(app)
         lines = texts(app, "helpFits")
@@ -182,7 +183,7 @@ def test_the_sheet_tells_how_things_fit_together_in_two_languages(
         assert texts(app, "helpChain"), code
         app.key(Key.Key_Escape)
         app.wait_until(lambda: help_gone(app), "closed")
-    app.bridges.language.setLanguage("en")
+    act(app.bridges.language, "setLanguage", code="en")
     app.settle()
     open_help(app)
     assert "User" in texts(app, "helpChain")[0] and "Runs" in texts(app, "helpChain")[0]
@@ -195,9 +196,9 @@ def test_the_sheet_names_the_version_in_both_languages(
 
     Key, _ = keys()
     app = alice(start_app, tmp_path)
-    assert app.bridges.shell.version == __version__
+    assert app.bridges.shell.snapshot["appVersion"] == __version__
     for code in ("en", "it"):
-        app.bridges.language.setLanguage(code)
+        act(app.bridges.language, "setLanguage", code=code)
         app.settle()
         open_help(app)
         assert texts(app, "helpVersion") == [f"NanoApp {__version__}"], code
@@ -232,7 +233,7 @@ def test_the_guide_row_is_absent_until_a_guide_ships(
 
     monkeypatch.setattr(shell_module, "GUIDE_FILE", tmp_path / "guide" / "index.html")
     app = alice(start_app, tmp_path)
-    assert app.bridges.shell.guideFile == ""
+    assert app.bridges.shell.snapshot["guideFile"] == ""
     open_help(app)
     assert named(app, "openGuide") == []
 
@@ -252,7 +253,7 @@ def test_the_guide_row_opens_the_guide_that_ships(
         settings_module, "open_folder", lambda path: asked.append(Path(path)) or True
     )
     app = alice(start_app, tmp_path)
-    assert app.bridges.shell.guideFile == str(guide)
+    assert app.bridges.shell.snapshot["guideFile"] == str(guide)
     open_help(app)
     row = named(app, "openGuide")
     assert len(row) == 1
@@ -264,7 +265,7 @@ def test_the_shipped_guide_file_exists_when_the_bridge_names_one(
     start_app: Start, tmp_path: Path
 ) -> None:
     app = alice(start_app, tmp_path)
-    path = app.bridges.shell.guideFile
+    path = app.bridges.shell.snapshot["guideFile"]
     assert path == "" or Path(path).is_file()
 
 
@@ -296,7 +297,7 @@ def open_guide_asked(
     )
     one = make_set()
     one.context.language = language
-    one.shell.openGuide(page)
+    act(one.shell, "openGuide", page=page)
     return asked
 
 

@@ -22,7 +22,7 @@ from PySide6.QtGui import QDesktopServices
 
 from nanoapp.bridges import run as run_module
 from nanoapp.bridges import settings as settings_module
-from tests.bridges_support import until
+from tests.bridges_support import act, until
 from tests.conftest import ShownApp
 from tests.harness.items import walk
 from tests.plugins_support import Remote, fake_ensure, make_plugin, needs_git
@@ -557,7 +557,8 @@ def test_the_doctor_checks_when_the_page_opens_and_words_every_line(
     app.wait_until(lambda: lines(app), "the checks")
     assert pages.checks.calls == 1
     assert (
-        text_of(app, "doctorHeading") == f"NanoApp {app.bridges.shell.version} · Linux"
+        text_of(app, "doctorHeading")
+        == f"NanoApp {app.bridges.shell.snapshot['appVersion']} · Linux"
     )
     # a plugin the list does not hold keeps its folder name as its label
     assert lines(app) == [
@@ -616,7 +617,9 @@ def test_copy_the_report_puts_the_text_on_the_clipboard(
     app.wait_until(lambda: lines(app), "the checks")
     app.click(app.find("copyReport"))
     app.wait_until(lambda: len(copied) == 1, "the copy")
-    assert copied[0].startswith(f"NanoApp {app.bridges.shell.version}\nSystem: linux")
+    assert copied[0].startswith(
+        f"NanoApp {app.bridges.shell.snapshot['appVersion']}\nSystem: linux"
+    )
     assert text_of(app, "doctorNotice") == "The report is copied."
 
 
@@ -681,7 +684,10 @@ def test_the_updates_page_says_the_version_and_the_switch_follows_the_setting(
     Key = keys()[0]
     app = Releases(pages).open(available=False)
     section(app, "updates")
-    assert text_of(app, "updatesVersion") == f"NanoApp {app.bridges.shell.version}"
+    assert (
+        text_of(app, "updatesVersion")
+        == f"NanoApp {app.bridges.shell.snapshot['appVersion']}"
+    )
     switch = app.find("updatesEnabled")
     assert switch.property("checked") is True
     assert switch.property("label") == "Look for a new version once a day"
@@ -701,7 +707,7 @@ def test_a_new_version_is_said_and_update_prepares_the_hand_over(
     app = kit.open()
     section(app, "updates")
     assert text_of(app, "updatesState") == (
-        f"NanoApp 9.9.0 is out. You have {app.bridges.shell.version}."
+        f"NanoApp 9.9.0 is out. You have {app.bridges.shell.snapshot['appVersion']}."
     )
     button = app.find("updateNow")
     assert button.property("text") == "Update to 9.9.0" and button.property("enabled")
@@ -755,8 +761,8 @@ def test_a_package_manager_install_shows_its_command_to_select(pages: Pages) -> 
 
 def test_every_new_page_has_italian_words(pages: Pages, tmp_path: Path) -> None:
     app = pages.open()
-    app.bridges.language.setLanguage("it")
-    app.wait_until(lambda: app.bridges.language.language == "it", "Italian")
+    act(app.bridges.language, "setLanguage", code="it")
+    app.wait_until(lambda: app.bridges.language.snapshot["language"] == "it", "Italian")
     model = app.find("settingsSections").property("model").toVariant()
     assert [m["text"] for m in model] == [
         "Generale",
@@ -765,7 +771,7 @@ def test_every_new_page_has_italian_words(pages: Pages, tmp_path: Path) -> None:
         "Diagnostica",
         "Aggiornamenti",
     ]
-    app.bridges.language.setLanguage("en")
+    act(app.bridges.language, "setLanguage", code="en")
 
 
 def test_the_git_dialog_keeps_what_was_typed_when_the_add_is_refused(
@@ -818,9 +824,9 @@ def test_the_plugins_page_shows_the_notes_as_notes_in_both_languages(
     (note_label,) = [i for i in named(app, "settingsPlugins", "pluginNote")]
     assert note_label.property("text") == shown_row.property("note")
     assert not [i for i in named(app, "settingsPlugins", "pluginWhy")]
-    app.bridges.language.setLanguage("it")
+    act(app.bridges.language, "setLanguage", code="it")
     app.wait_until(
         lambda: "non è installato" in str(row(app, "Alpha").property("note")), "Italian"
     )
     assert "“gone:x”" in str(row(app, "Alpha").property("note"))
-    app.bridges.language.setLanguage("en")
+    act(app.bridges.language, "setLanguage", code="en")

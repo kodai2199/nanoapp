@@ -94,7 +94,7 @@ Item {
                         id: notSafeBanner
                     rightInset: runBar.visible ? 0 : Theme.titleInsetRight
                         objectName: "notSafeBanner"
-                        visible: root.win.inProject && Shell.section !== "bench" && bench.notSafe.length > 0
+                        visible: root.win.inProject && Shell.snapshot.section !== "bench" && bench.notSafe.length > 0
                         text: bench.notSafeBanner.text
                         actionLabel: bench.notSafeBanner.back ? qsTr("All outputs to 0 V") : qsTr("Try again")
                         onAction: Bench.zero()
@@ -148,7 +148,7 @@ Item {
                             id: overview
                             windowActions: root.win.actions
                             anchors.fill: parent
-                            visible: root.win.inProject && Shell.section === "overview"
+                            visible: root.win.inProject && Shell.snapshot.section === "overview"
                             prevItem: nav.lastTop
                             nextItem: nav.firstFoot
                             onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
@@ -164,7 +164,7 @@ Item {
                             id: bench
                             windowActions: root.win.actions
                             anchors.fill: parent
-                            visible: root.win.inProject && Shell.section === "bench"
+                            visible: root.win.inProject && Shell.snapshot.section === "bench"
                             prevItem: nav.lastTop
                             nextItem: nav.firstFoot
                             onEnterSidebar: nav.focusBench(Qt.TabFocusReason)
@@ -178,7 +178,7 @@ Item {
                             id: runsScreen
                             windowActions: root.win.actions
                             anchors.fill: parent
-                            visible: root.win.inProject && Shell.section === "runs"
+                            visible: root.win.inProject && Shell.snapshot.section === "runs"
                             prevItem: nav.lastTop
                             nextItem: nav.firstFoot
                             onEnterSidebar: nav.focusSection(Qt.TabFocusReason)
@@ -190,7 +190,7 @@ Item {
                             id: experimentsStack
                             objectName: "experimentsStack"
                             anchors.fill: parent
-                            visible: root.win.inProject && Shell.section === "experiments"
+                            visible: root.win.inProject && Shell.snapshot.section === "experiments"
                             currentIndex: root.win.showsExperimentPage ? 1 : 0
 
                             ExperimentsScreen {
@@ -250,7 +250,7 @@ Item {
     Binding {
         target: Theme
         property: "scheme"
-        value: Shell.scheme
+        value: Shell.snapshot.scheme
     }
     Binding {
         target: Theme
@@ -278,7 +278,7 @@ Item {
     Binding {
         target: Theme
         property: "fontFamily"
-        value: Shell.fontFamily
-        when: Shell.fontFamily !== ""
+        value: Shell.snapshot.fontFamily
+        when: Shell.snapshot.fontFamily !== ""
     }
 }

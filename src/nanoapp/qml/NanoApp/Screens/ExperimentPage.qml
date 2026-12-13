@@ -50,7 +50,7 @@ FocusScope {
     readonly property Item backButton: header.backButton
     readonly property Item firstItem: backButton
     readonly property Item lastItem: side.plotCard.plotItem
-    readonly property string projectName: Shell.project.split("/").join(" / ")
+    readonly property string projectName: Shell.snapshot.project.split("/").join(" / ")
     readonly property bool overlayOpen: dialogs.overlayOpen
     readonly property alias body: body
     readonly property alias header: header

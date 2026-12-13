@@ -17,6 +17,7 @@ from tests.screens.test_experiment_page_queue import (
     text_of,
     visible_one,
 )
+from tests.bridges_support import act
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -151,7 +152,7 @@ def test_the_changed_summary_is_worded_in_italian_with_lines_translated_by_the_b
     experiments_screen: Make,
 ) -> None:
     page = form_page(experiments_screen, "queue")
-    page.screen.shown.bridges.language.setLanguage("it")
+    act(page.screen.shown.bridges.language, "setLanguage", code="it")
     old = ({"en": "81 points", "it": "81 punti"},)
     new = ({"en": "161 points", "it": "161 punti"},)
     core_says(page, held=held_for("confirm-changed", {"shown": old, "now": new}))
@@ -160,6 +161,6 @@ def test_the_changed_summary_is_worded_in_italian_with_lines_translated_by_the_b
         == "Quello che verrebbe eseguito è cambiato da quando è in coda"
     )
     assert lines_of(page) == ["Prima: 81 punti", "Ora: 161 punti"]
-    page.screen.shown.bridges.language.setLanguage("en")
+    act(page.screen.shown.bridges.language, "setLanguage", code="en")
     page.screen.shown.settle()
     assert lines_of(page) == ["Was: 81 points", "Now: 161 points"]

@@ -12,6 +12,7 @@ from nanoapp_core.problems import Problem
 from tests.harness.runs import Make
 from tests.screens.test_analyse_form_language import open_use_form
 from tests.screens.test_runs_analysis_parameters import card, read_two
+from tests.bridges_support import act
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -44,11 +45,11 @@ def say(form: Any, problem: object) -> str:
 
 def test_an_analysis_code_is_worded_in_both_languages(runs_screen: Make) -> None:
     screen = card(runs_screen(read_two))
-    assert screen.shown.bridges.language.setLanguage("en")
+    assert act(screen.shown.bridges.language, "setLanguage", code="en")["ok"]
     form = open_use_form(screen)
     facts, english, italian = CODED["unit-differs"]
     assert say(form, told("unit-differs", **facts)) == english
-    assert screen.shown.bridges.language.setLanguage("it")
+    assert act(screen.shown.bridges.language, "setLanguage", code="it")["ok"]
     screen.wait(lambda: form.property("error") == italian, "the Italian words")
 
 
@@ -56,13 +57,13 @@ def test_what_the_plugin_said_is_quoted_apart_in_the_language_of_the_day(
     runs_screen: Make,
 ) -> None:
     screen = card(runs_screen(read_two))
-    assert screen.shown.bridges.language.setLanguage("en")
+    assert act(screen.shown.bridges.language, "setLanguage", code="en")["ok"]
     form = open_use_form(screen)
     failure = said(Problem("error", {"detail": "ValueError: the fit did not converge"}))
     assert say(form, {"kind": "failure", "error": failure}) == (
         "The analysis failed. The plugin says: “ValueError: the fit did not converge”"
     )
-    assert screen.shown.bridges.language.setLanguage("it")
+    assert act(screen.shown.bridges.language, "setLanguage", code="it")["ok"]
     screen.wait(
         lambda: (
             form.property("error")

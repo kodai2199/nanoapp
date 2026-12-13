@@ -82,7 +82,7 @@ FocusScope {
             return Runs.loading ? qsTr("Reading the runs…") : qsTr("No runs yet")
         if (Runs.filter.trim() !== "")
             return qsTr("%1 of %n run(s)", "", Runs.total).arg(Runs.rows.length)
-        return root.lastStamp !== "" ? qsTr("%n run(s) · last %1", "", Runs.total).arg(Format.longWhen(root.lastStamp, Language.language))
+        return root.lastStamp !== "" ? qsTr("%n run(s) · last %1", "", Runs.total).arg(Format.longWhen(root.lastStamp, Language.snapshot.language))
             : RunWords.runsText(Runs.total)
     }
 
@@ -312,7 +312,7 @@ FocusScope {
                     variant: "accent"
                     keys: [KeyLabels.enter]
                     KeyNavigation.tab: root.nextItem
-                    onClicked: Shell.setSection("experiments")  // lint-ok: a code or a format, not shown
+                    onClicked: Shell.act("setSection", {name: "experiments"})
                 }
             }
             AppEmptyState {

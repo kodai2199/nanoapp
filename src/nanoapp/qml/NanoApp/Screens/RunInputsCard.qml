@@ -63,7 +63,7 @@ AppCard {
                 id: whenLabel
                 objectName: "inputWhen"
                 visible: text !== ""
-                text: (row.modelData.when ?? "") !== "" ? Format.when(row.modelData.when, Language.language) : ""
+                text: (row.modelData.when ?? "") !== "" ? Format.when(row.modelData.when, Language.snapshot.language) : ""
                 role: "muted"
             }
             Item {

@@ -26,10 +26,10 @@ ColumnLayout {
             id: languageChoice
             objectName: "settingsLanguage"
             accessibleName: qsTr("Language")
-            currentValue: Language.language
-            model: Language.languages.map(entry => ({ value: entry.code, text: entry.name }))
+            currentValue: Language.snapshot.language
+            model: Language.snapshot.languages.map(entry => ({ value: entry.code, text: entry.name }))
             implicitWidth: Theme.settingChoiceWidth
-            onActivated: value => Language.setLanguage(value)
+            onActivated: value => Language.act("setLanguage", {code: value})
         }
     }
     Rectangle {
@@ -46,12 +46,12 @@ ColumnLayout {
             id: appearance
             objectName: "settingsAppearance"
             label: qsTr("Appearance")
-            currentValue: Shell.scheme
+            currentValue: Shell.snapshot.scheme
             model: [{ value: "system", text: qsTr("System") },  // lint-ok: system is a code or a format, not shown
                     { value: "light", text: qsTr("Light") },  // lint-ok: light is a code or a format, not shown
                     { value: "dark", text: qsTr("Dark") }]  // lint-ok: dark is a code or a format, not shown
             implicitWidth: Theme.settingChoiceWidth
-            onActivated: value => Shell.setScheme(value)
+            onActivated: value => Shell.act("setScheme", {value})
         }
     }
     Rectangle {
@@ -61,7 +61,7 @@ ColumnLayout {
     }
     AppSettingRow {
         objectName: "settingsLandingRow"
-        visible: Shell.user !== ""
+        visible: Shell.snapshot.user !== ""
         title: qsTr("When a project opens")
         note: qsTr("Kept for each user.")
         Layout.topMargin: Theme.space3
@@ -69,18 +69,18 @@ ColumnLayout {
         AppComboBox {
             objectName: "settingsLanding"
             accessibleName: qsTr("When a project opens")
-            currentValue: Shell.landing
+            currentValue: Shell.snapshot.landing
             model: [{ value: "overview", text: qsTr("Overview") },  // lint-ok: code overview, not shown
                     { value: "bench", text: qsTr("Bench") },  // lint-ok: code bench, not shown
                     { value: "experiments", text: qsTr("Experiments") },  // lint-ok: code experiments, not shown
                     { value: "runs", text: qsTr("Runs") },  // lint-ok: code runs, not shown
                     { value: "last", text: qsTr("The section I left") }]  // lint-ok: code last, not shown
             implicitWidth: Theme.settingChoiceWidth
-            onActivated: value => Shell.setLanding(value)
+            onActivated: value => Shell.act("setLanding", {value})
         }
     }
     Rectangle {
-        visible: Shell.user !== ""
+        visible: Shell.snapshot.user !== ""
         color: Theme.divider
         Layout.fillWidth: true
         Layout.preferredHeight: Theme.borderWidth
@@ -93,10 +93,10 @@ ColumnLayout {
         AppSegmented {
             objectName: "settingsFont"
             label: qsTr("Font")
-            currentValue: Shell.font
+            currentValue: Shell.snapshot.font
             model: [{ value: "inter", text: qsTr("Inter") }, { value: "system", text: qsTr("System") }]  // lint-ok: inter and system are codes or formats, not shown
             implicitWidth: Theme.settingChoiceWidth
-            onActivated: value => Shell.setFont(value)
+            onActivated: value => Shell.act("setFont", {value})
         }
     }
     Rectangle {

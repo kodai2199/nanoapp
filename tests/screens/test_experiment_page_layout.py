@@ -53,9 +53,11 @@ def draw(page: PageScreen) -> None:
 
 def speak(page: PageScreen, language: str) -> None:
     shown = page.screen.shown
-    if shown.bridges.language.language != language:
+    if shown.bridges.language.snapshot["language"] != language:
         page.handle("shell.nav.languageSwitch").activated.emit(language)
-        shown.wait_until(lambda: shown.bridges.language.language == language, language)
+        shown.wait_until(
+            lambda: shown.bridges.language.snapshot["language"] == language, language
+        )
     draw(page)
 
 

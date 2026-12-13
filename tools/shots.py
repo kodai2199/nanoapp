@@ -931,7 +931,7 @@ def _draw_steps(
         if window is None:
             problems.extend(running.warnings or ["the app did not load"])
             return None
-        running.bridges.shell.setScheme(scheme)
+        running.bridges.shell.act("setScheme", {"value": scheme})
         window.show()
         QTest.qWaitForWindowExposed(window)
         window.requestActivate()
@@ -960,7 +960,7 @@ def _draw_steps(
             _step(window, step, work)
             if not landed and running.bridges.shell.project:  # opened on its overview
                 landed = True
-                running.bridges.shell.setSection(view.section)
+                running.bridges.shell.act("setSection", {"name": view.section})
             if view.runs:
                 _after_runs_step(window, running, view, step)
             if seams is not None:
@@ -1024,7 +1024,7 @@ def _draw_steps(
             context.live_factory.stopped.set()
         for live in benches:  # a bench held open or closed must end before the app does
             _release(live)
-        running.bridges.language.setLanguage("en")
+        running.bridges.language.act("setLanguage", {"code": "en"})
         running.close()
         QGuiApplication.processEvents()
 

@@ -18,6 +18,7 @@ from tests.harness.experiments import blocked, ExperimentsScreen, Make, offer
 from tests.harness.items import walk
 from nanoapp.bridges.base import said
 from nanoapp_sdk.problem import Problem
+from tests.bridges_support import act
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -201,7 +202,7 @@ def test_the_header_counts_read_in_both_languages_with_one_and_two(
     for text in en:
         assert text in subtitle
     assert "(s)" not in subtitle
-    screen.shown.bridges.language.setLanguage("it")
+    act(screen.shown.bridges.language, "setLanguage", code="it")
     screen.wait(
         lambda: it[0] in str(screen.visible("header").property("subtitle")),
         "the header in Italian",
@@ -850,7 +851,7 @@ def test_a_refusal_is_worded_again_when_the_language_changes(
         ),
         "the refusal in English",
     )
-    language.setLanguage("it")
+    act(language, "setLanguage", code="it")
     screen.wait(
         lambda: (
             screen.visible("messageBar").property("text")
@@ -858,7 +859,7 @@ def test_a_refusal_is_worded_again_when_the_language_changes(
         ),
         "the refusal in Italian",
     )
-    language.setLanguage("en")
+    act(language, "setLanguage", code="en")
     screen.wait(
         lambda: str(screen.visible("messageBar").property("text")).startswith(
             "The plugin “plug” could not"
@@ -869,7 +870,7 @@ def test_a_refusal_is_worded_again_when_the_language_changes(
 
 def test_the_lock_file_has_one_name_in_italian(experiments_screen: Make) -> None:
     screen = experiments_screen(LISTED)
-    screen.shown.bridges.language.setLanguage("it")
+    act(screen.shown.bridges.language, "setLanguage", code="it")
     screen.experiments.prepareFailed.emit("plug", build_refused("lock-outdated"))
     screen.wait(
         lambda: (
@@ -903,7 +904,7 @@ def test_the_header_reads_every_cause_whole_at_both_sizes(
     )
     screen = experiments_screen((*_bad_plugins(12), BROKEN, other), size=size)
     if lang == "it":
-        screen.shown.bridges.language.setLanguage("it")
+        act(screen.shown.bridges.language, "setLanguage", code="it")
         screen.wait(
             lambda: "trovato" in str(screen.visible("header").property("subtitle")),
             "Italian",

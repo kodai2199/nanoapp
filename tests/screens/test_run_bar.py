@@ -15,6 +15,7 @@ from tools.fakes import run as run_fake
 from tests.harness.page import go, open_page, open_run
 from tests.screens.test_leaving_screen import ends
 from tests.screens.test_screens import box
+from tests.bridges_support import act
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -144,7 +145,7 @@ def test_the_progress_and_the_buttons_are_never_cut(
     experiments_screen: Make, code: str, width: int
 ) -> None:
     screen = running(experiments_screen)
-    screen.shown.bridges.language.setLanguage(code)
+    act(screen.shown.bridges.language, "setLanguage", code=code)
     window = screen.shown.window
     window.resize(width, 720)
     screen.shown.wait_until(lambda: window.width() == width, f"{width} wide")
@@ -268,7 +269,7 @@ def test_the_bar_says_paused_while_the_run_is_paused(
 ) -> None:
     page = open_run(experiments_screen, "running")
     screen = page.screen
-    screen.shown.bridges.language.setLanguage(code)
+    act(screen.shown.bridges.language, "setLanguage", code=code)
     elsewhere(screen)
     assert text(screen, "runBarTitle").startswith(running_word)
     go(page, "paused")

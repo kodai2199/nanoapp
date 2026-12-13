@@ -19,6 +19,7 @@ from tests.screens.test_runs_analysis_parameters import (
     form_cells,
     headings,
 )
+from tests.bridges_support import act
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -270,7 +271,7 @@ def test_the_sample_cards_draw_the_device_fields_and_their_values_reach_the_requ
         lab=[analysis_block("a:cond", "Conductance", FIT, parameters=device_params())]
     )
     screen = runs_screen(apart if several else world)
-    assert screen.shown.bridges.language.setLanguage(code)
+    assert act(screen.shown.bridges.language, "setLanguage", code=code)["ok"]
     started.folder = screen.rows()[0]["folder"]
     open_form(screen, 3 if several else 2)
     labels = {

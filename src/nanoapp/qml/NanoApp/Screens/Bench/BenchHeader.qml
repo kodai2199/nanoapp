@@ -32,8 +32,8 @@ AppContentHeader {
 
     wrapTexts: true
     nextItem: root.afterLinks
-    initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
-    crumbs: [Shell.userName, Messages.projectCrumb(Shell.project)]
+    initials: Users.users.find(user => user.folder === Shell.snapshot.user)?.initials ?? ""
+    crumbs: [Shell.snapshot.userName, Messages.projectCrumb(Shell.snapshot.project)]
     linkedCrumbs: [0, 1]
     onCrumbPicked: index => index === 0 ? Bench.leave() : root.overviewRequested()
     title: qsTr("Bench")

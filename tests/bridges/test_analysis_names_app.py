@@ -16,7 +16,7 @@ from nanoapp_core.table import StoredRun
 
 from nanoapp.bridges import compare as compare_bridge
 from nanoapp.bridges._text import analysis_name
-from tests.bridges_support import Set, until
+from tests.bridges_support import Set, act, until
 from tests.runs_support import Rig
 
 pytest_plugins = ("tests.bridges_support", "tests.runs_support")
@@ -45,8 +45,8 @@ def analysis(rig: Rig, folder: str, parts: dict | None, stored: str) -> Path:
 
 
 def set_language(bridges: Set, code: str) -> None:
-    bridges.language.setLanguage(code)
-    until(lambda: bridges.language.language == code, what="the language")
+    act(bridges.language, "setLanguage", code=code)
+    until(lambda: bridges.language.snapshot["language"] == code, what="the language")
 
 
 def names(rig: Rig) -> dict[str, str]:

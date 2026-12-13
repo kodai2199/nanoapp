@@ -12,7 +12,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtQml import QQmlEngine, QQmlExpression
 
-from tests.bridges_support import until
+from tests.bridges_support import act, until
 from tests.harness.experiments import ExperimentsScreen, Make
 from tests.harness.page import open_run, page
 from tests.runs_support import quick_run
@@ -448,7 +448,7 @@ def test_the_runs_card_says_paused_while_the_run_is_paused(
         lambda: says(screen, "runsState").startswith("Paused: "), "paused"
     )
     assert "S12" in says(screen, "runsState")
-    screen.shown.bridges.language.setLanguage("it")
+    act(screen.shown.bridges.language, "setLanguage", code="it")
     screen.shown.wait_until(
         lambda: says(screen, "runsState").startswith("In pausa: "), "Italian"
     )

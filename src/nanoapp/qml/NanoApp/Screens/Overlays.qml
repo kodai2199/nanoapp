@@ -124,7 +124,7 @@ Item {
     function openSectionMenu(name, title, keys, anchor, where) {
         root.menuTarget = { kind: "section", name: name }
         menu.items = [
-            { id: "landing", text: qsTr("Open this when a project opens"), checked: Shell.landing === name },  // lint-ok: id landing of menu entry, not shown
+            { id: "landing", text: qsTr("Open this when a project opens"), checked: Shell.snapshot.landing === name },  // lint-ok: id landing of menu entry, not shown
             { id: "go", text: qsTr("Go to %1").arg(title), keys: keys, iconName: "chevron-right" }  // lint-ok: id go of menu entry, not shown
         ]
         menu.openAt(anchor, where)
@@ -158,7 +158,7 @@ Item {
             return
         if (target.kind === "section") {
             if (id === "landing")
-                Shell.setLanding(Shell.landing === target.name ? "overview" : target.name)  // lint-ok: codes, not shown
+                Shell.act("setLanding", {value: Shell.snapshot.landing === target.name ? "overview" : target.name})
             else if (id === "go")
                 root.win.chooseSection(target.name)
         } else if (target.kind === "card") {
@@ -170,7 +170,7 @@ Item {
         else if (id === "trash")
             target.kind === "user" ? root.askRemoveUser(target.row) : root.askRemoveProject(target.row)
         else if (id === "open")
-            Shell.chooseProject(target.row.path)
+            Shell.act("chooseProject", {path: target.row.path})
         else if (id === "rename")
             root.askRenameProject(target.row)
     }
@@ -200,7 +200,7 @@ Item {
             if (folder === "")
                 return
             close()
-            Shell.chooseUser(folder)
+            Shell.act("chooseUser", {folder})
             root.win.changed()
         }
     }

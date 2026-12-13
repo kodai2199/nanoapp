@@ -327,7 +327,7 @@ QtObject {
     }
     // A time is shown as the log card shows times, not as ISO text.
     function factValue(code, value) {
-        return code === "time" ? (Format.clock(value, Language.language) || value) : value
+        return code === "time" ? (Format.clock(value, Language.snapshot.language) || value) : value
     }
 
     // What a kept channel is called: its role as the bench names it ("Gate", "Sources 1"), never the binding name.

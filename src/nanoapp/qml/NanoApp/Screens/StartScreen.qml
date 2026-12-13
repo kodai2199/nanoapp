@@ -14,7 +14,7 @@ FocusScope {
     property string message
     property bool settingsWarningClosed: false
     readonly property bool blocked: Settings.snapshot.problem !== ""
-    readonly property bool welcome: Users.users.length === 0 || Shell.user === ""
+    readonly property bool welcome: Users.users.length === 0 || Shell.snapshot.user === ""
     readonly property bool noProjects: !root.welcome && Projects.projects.length === 0
     readonly property string query: find.text.trim().toLowerCase()
     readonly property var rows: Projects.projects.filter(
@@ -56,11 +56,11 @@ FocusScope {
         const count = Projects.projects.length
         if (count === 0)
             return qsTr("No projects yet")
-        const last = Projects.projects.find(project => project.path === Shell.lastProject)
+        const last = Projects.projects.find(project => project.path === Shell.snapshot.lastProject)
         if (!last)
             return qsTr("%n project(s)", "", count)
         return last.lastRun !== ""
-            ? qsTr("%n project(s) · last opened %1, %2", "", count).arg(last.name).arg(Format.longDay(last.lastRun, Language.language))
+            ? qsTr("%n project(s) · last opened %1, %2", "", count).arg(last.name).arg(Format.longDay(last.lastRun, Language.snapshot.language))
             : qsTr("%n project(s) · last opened %1", "", count).arg(last.name)
     }
 
@@ -96,7 +96,7 @@ FocusScope {
     function open(index) {
         const row = root.rows[index]
         if (row)
-            Shell.chooseProject(row.path)
+            Shell.act("chooseProject", {path: row.path})
     }
 
     function activate(index) {
@@ -170,13 +170,11 @@ FocusScope {
     onShowGridChanged: root.viewChanged()
     onCurrentChanged: if (current) root.currentPath = current.path
 
-    Connections {
-        target: Shell
-        function onUserChanged() {
-            root.currentPath = Shell.lastProject
-            find.text = ""
-            root.reselect()
-        }
+    readonly property string user: Shell.snapshot.user
+    onUserChanged: {
+        root.currentPath = Shell.snapshot.lastProject
+        find.text = ""
+        root.reselect()
     }
 
     // While the entrance plays, input is ignored.
@@ -199,8 +197,8 @@ FocusScope {
 
         AppContentHeader {
             objectName: "startHeader"
-            initials: root.welcome ? "" : (Users.users.find(user => user.folder === Shell.user)?.initials ?? "")
-            crumbs: root.welcome ? [] : [Shell.userName]
+            initials: root.welcome ? "" : (Users.users.find(user => user.folder === Shell.snapshot.user)?.initials ?? "")
+            crumbs: root.welcome ? [] : [Shell.snapshot.userName]
             keepCrumbRow: true
             title: root.welcome ? qsTr("Welcome to NanoApp") : qsTr("Projects")
             subtitle: root.subtitle
@@ -248,9 +246,9 @@ FocusScope {
             Layout.bottomMargin: visible ? Theme.space3 : 0
         }
         AppMessage {
-            visible: Shell.settingsProblem !== "" && !root.settingsWarningClosed
+            visible: Shell.snapshot.settingsProblem !== "" && !root.settingsWarningClosed
             tone: "warning"
-            text: Messages.damagedSettings(Shell.settingsProblem)
+            text: Messages.damagedSettings(Shell.snapshot.settingsProblem)
             closeLabel: qsTr("Close")
             onClosed: root.settingsWarningClosed = true
             Layout.fillWidth: true
@@ -388,7 +386,7 @@ FocusScope {
                 title: modelData.name
                 tag: modelData.last ? qsTr("Last opened") : ""
                 leftText: root.runsText(modelData.runs)
-                rightText: modelData.lastRun !== "" ? Format.day(modelData.lastRun, true, Language.language) : ""
+                rightText: modelData.lastRun !== "" ? Format.day(modelData.lastRun, true, Language.snapshot.language) : ""
                 hasMenu: true
                 menuLabel: qsTr("Project menu")
             }

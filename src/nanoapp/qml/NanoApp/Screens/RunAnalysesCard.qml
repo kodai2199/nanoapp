@@ -45,7 +45,7 @@ AppCard {
             }
             AppLabel {
                 id: whenLabel
-                text: Format.when(row.modelData.when, Language.language)
+                text: Format.when(row.modelData.when, Language.snapshot.language)
                 role: "muted"
                 height: nameButton.height
                 verticalAlignment: Text.AlignVCenter

@@ -21,6 +21,7 @@ from tests.screens.test_runs_screen_scope_and_moves import (
     click_row,
     open_menu,
 )
+from tests.bridges_support import act
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -344,13 +345,13 @@ def test_the_open_sheet_rewords_the_analyses_at_once_when_the_language_changes(
     )
     screen = runs_screen(world)
     language = screen.shown.bridges.language
-    assert language.setLanguage("en")
+    assert act(language, "setLanguage", code="en")["ok"]
     ask(screen)
     assert labels(screen) == ["lab", "Mobility", "Threshold"]
     for code, names in (
         ("it", ["Mobilità", "Soglia"]),
         ("en", ["Mobility", "Threshold"]),
     ):
-        assert language.setLanguage(code)
+        assert act(language, "setLanguage", code=code)["ok"]
         screen.wait(lambda: labels(screen) == ["lab", *names], f"{names} shown at once")
         assert sheet(screen).property("opened")

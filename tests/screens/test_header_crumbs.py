@@ -13,6 +13,7 @@ from tests.conftest import ShownApp
 from tests.harness.items import Handle, walk
 from tests.screens.test_moving_around import HEADERS, alice, go_to, inside
 from tests.screens.test_screens import context, populate
+from tests.bridges_support import act
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -60,7 +61,7 @@ def test_the_crumb_names_the_project_in_english_and_in_italian(
         "Alice",
         "Project: Curves",
     ]
-    app.bridges.language.setLanguage("it")
+    act(app.bridges.language, "setLanguage", code="it")
     app.wait_until(
         lambda: (
             app.find(header).property("crumbs").toVariant()
@@ -68,7 +69,7 @@ def test_the_crumb_names_the_project_in_english_and_in_italian(
         ),
         "the Italian crumb",
     )
-    app.bridges.language.setLanguage("en")
+    act(app.bridges.language, "setLanguage", code="en")
     app.wait_until(
         lambda: (
             app.find(header).property("crumbs").toVariant()
@@ -90,8 +91,10 @@ def test_long_crumbs_elide_at_the_smallest_window_and_keep_their_prefix(
     assert folder != "" and app.bridges.shell.chooseUser(folder)
     app.wait_until(lambda: app.bridges.shell.user == user, "the user")
     assert app.bridges.projects.create(project) != ""
-    app.bridges.language.setLanguage(language)
-    app.wait_until(lambda: app.bridges.language.language == language, "the language")
+    act(app.bridges.language, "setLanguage", code=language)
+    app.wait_until(
+        lambda: app.bridges.language.snapshot["language"] == language, "the language"
+    )
     app.window.resize(960, 600)
     app.wait_until(lambda: app.window.width() == 960, "the minimum size")
     assert app.bridges.shell.chooseProject(project)

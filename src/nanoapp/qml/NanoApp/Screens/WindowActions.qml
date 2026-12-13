@@ -28,12 +28,12 @@ AppActions {
         { id: "new-project", key: "Ctrl+N", label: qsTr("new project"), enabled: !root.win.inProject, run: () => root.win.askNewProject() }, // lint-ok: Ctrl+N, new-project are codes and key names, not shown
         { id: "new-user", key: "Ctrl+U", label: qsTr("new user"), enabled: !root.win.inProject, run: () => root.win.askNewUser() }, // lint-ok: Ctrl+U, new-user are codes and key names, not shown
         { id: "find-projects", key: "F3", label: qsTr("find"), enabled: !root.win.inProject && root.start.findField.visible, run: () => root.start.focusFind() }, // lint-ok: F3, find-projects are codes and key names, not shown
-        { id: "find-runs", key: "F3", silent: true, enabled: root.win.inProject && Shell.section === "runs" && !root.shell.runsScreen.opened, run: () => root.shell.runsScreen.focusFind() }, // lint-ok: a section code, not shown
-        { id: "find-experiments", key: "F3", silent: true, enabled: root.win.inProject && Shell.section === "experiments" && !root.win.showsExperimentPage, run: () => root.shell.experiments.focusFind() }, // lint-ok: a section code, not shown
+        { id: "find-runs", key: "F3", silent: true, enabled: root.win.inProject && Shell.snapshot.section === "runs" && !root.shell.runsScreen.opened, run: () => root.shell.runsScreen.focusFind() }, // lint-ok: a section code, not shown
+        { id: "find-experiments", key: "F3", silent: true, enabled: root.win.inProject && Shell.snapshot.section === "experiments" && !root.win.showsExperimentPage, run: () => root.shell.experiments.focusFind() }, // lint-ok: a section code, not shown
         { id: "clear-filter", key: "Esc", label: qsTr("clear the filter"), enabled: !root.win.inProject && root.start.query !== "", run: () => { root.start.clearFilter(); root.start.focusMain() } }, // lint-ok: Esc, clear-filter are codes and key names, not shown
         // Out of an empty find field first: back to the cards, as before.
-        { id: "leave-find", key: "Esc", silent: true, enabled: !root.win.inProject && Shell.user !== "" && root.start.findField.field.activeFocus, run: () => root.start.focusMain() }, // lint-ok: a name or a code, not shown
-        { id: "switch-user", key: "Esc", label: qsTr("switch user"), enabled: !root.win.inProject && Shell.user !== "", run: () => root.win.switchUser() }, // lint-ok: Esc, switch-user are codes and key names, not shown
+        { id: "leave-find", key: "Esc", silent: true, enabled: !root.win.inProject && Shell.snapshot.user !== "" && root.start.findField.field.activeFocus, run: () => root.start.focusMain() }, // lint-ok: a name or a code, not shown
+        { id: "switch-user", key: "Esc", label: qsTr("switch user"), enabled: !root.win.inProject && Shell.snapshot.user !== "", run: () => root.win.switchUser() }, // lint-ok: Esc, switch-user are codes and key names, not shown
         { id: "back", key: "Esc", silent: true, enabled: root.win.inProject, run: () => root.win.back() }, // lint-ok: a name or a code, not shown
         { id: "back-alt", key: "Alt+Left", silent: true, enabled: root.win.inProject, run: () => root.win.back() }, // lint-ok: a name or a code, not shown
         { id: "section-1", key: "1", silent: true, enabled: root.win.inProject, run: () => root.win.chooseSection("bench") }, // lint-ok: codes, not shown

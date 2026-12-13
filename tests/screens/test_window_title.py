@@ -10,6 +10,7 @@ from nanoapp_sdk.problem import Problem
 from tests.harness.page import open_run, PageScreen
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_queue import core_says
+from tests.bridges_support import act
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -49,7 +50,7 @@ def test_the_title_starts_with_what_goes(
     experiments_screen: Make, code: str, state: str
 ) -> None:
     page = open_run(experiments_screen, state)
-    page.screen.shown.bridges.language.setLanguage(code)
+    act(page.screen.shown.bridges.language, "setLanguage", code=code)
     want = PREFIXES[code][state] + PLAIN
     page.screen.shown.wait_until(
         lambda: title(page) == want, f"{want!r}, is {title(page)!r}"

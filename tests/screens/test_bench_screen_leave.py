@@ -9,7 +9,7 @@ from PySide6.QtCore import Qt
 
 from tools.fakes import bench as bench_fake
 from tests.harness.bench import BenchScreen, Make
-from tests.bridges_support import until
+from tests.bridges_support import act, until
 from tests.harness.items import walk
 from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
@@ -181,7 +181,7 @@ def test_a_worker_that_ended_is_worded_in_the_language_on_the_leaving_sheet(
     assert rows(screen) == [
         "drain could not be brought to zero: The plugin’s process (smu1) ended while it was asked “set” (exit code 3)."
     ]
-    screen.shown.bridges.language.setLanguage("it")
+    act(screen.shown.bridges.language, "setLanguage", code="it")
     until(
         lambda: (
             rows(screen)
@@ -205,7 +205,7 @@ def test_what_a_driver_said_on_the_leaving_sheet_is_labelled_the_plugin_s(
     assert rows(screen) == [
         "drain could not be brought to zero: The plugin says: “relay stuck closed on channel a”"
     ]
-    screen.shown.bridges.language.setLanguage("it")
+    act(screen.shown.bridges.language, "setLanguage", code="it")
     until(
         lambda: (
             rows(screen)

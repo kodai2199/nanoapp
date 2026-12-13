@@ -21,7 +21,7 @@ FocusScope {
     property Item nextItem
     readonly property Item firstItem: header.firstLink ?? backButton
     readonly property Item lastItem: logCard.lastItem
-    readonly property string when: Format.longWhen(root.run.when ?? "", Language.language)
+    readonly property string when: Format.longWhen(root.run.when ?? "", Language.snapshot.language)
     // What the run's name says that its title does not: an analysis result's name starts with its
     // analysis (the title), so only the rest ("2 runs") is new; a name equal to the title says nothing.
     readonly property string nameBeyondTitle: {
@@ -392,7 +392,7 @@ FocusScope {
                     RunLogCard {
                         id: logCard
                         tabTarget: root.nextItem
-                        lines: Runs.log.map(line => ({ time: Format.clock(line.time, Language.language), level: line.level, source: line.source, text: RunWords.logText(line.key, line.args, line.text, line.said) }))
+                        lines: Runs.log.map(line => ({ time: Format.clock(line.time, Language.snapshot.language), level: line.level, source: line.source, text: RunWords.logText(line.key, line.args, line.text, line.said) }))
                         onCopied: text => root.copyText(text)
                     }
                 }

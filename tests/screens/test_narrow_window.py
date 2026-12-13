@@ -88,7 +88,8 @@ def open_runs(
     if language != "en":
         screen.find("languageSwitch").activated.emit(language)
         screen.wait(
-            lambda: screen.shown.bridges.language.language == language, language
+            lambda: screen.shown.bridges.language.snapshot["language"] == language,
+            language,
         )
     if scope == "all":
         screen.runs.scope = "all"

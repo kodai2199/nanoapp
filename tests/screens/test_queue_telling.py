@@ -50,7 +50,7 @@ def test_a_hold_from_none_tells_once_with_the_run_that_waits(
     experiments_screen: Make, code: str, told: tuple[str, str]
 ) -> None:
     page = open_run(experiments_screen, "queue")
-    page.screen.shown.bridges.language.setLanguage(code)
+    act(page.screen.shown.bridges.language, "setLanguage", code=code)
     sent = listen(page)
     assert alerts(page) == 0
     core_says(page, held=Problem("held-stopped"))
@@ -76,7 +76,7 @@ def test_a_hold_point_tells_what_you_asked(
     experiments_screen: Make, code: str, told: tuple[str, str]
 ) -> None:
     page = open_run(experiments_screen, "queue")
-    page.screen.shown.bridges.language.setLanguage(code)
+    act(page.screen.shown.bridges.language, "setLanguage", code=code)
     sent = listen(page)
     core_says(page, held=Problem("held-point"))
     settle(page)

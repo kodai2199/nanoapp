@@ -223,7 +223,7 @@ FocusScope {
     function mainAction() {
         const code = Bench.todo.code
         if (code === "experiments")
-            Shell.setSection("experiments") // lint-ok: a code, not shown
+            Shell.act("setSection", {name: "experiments"})
         else if (code === "add-instrument")
             root.openAdd()
         else if (code === "choose-channel")

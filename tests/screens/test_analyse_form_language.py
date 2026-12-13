@@ -16,6 +16,7 @@ from tests.screens.test_runs_analysis_parameters import (
     headings,
     read_two,
 )
+from tests.bridges_support import act
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -44,7 +45,7 @@ def test_the_open_analysis_form_follows_a_language_switch_and_keeps_what_was_typ
     runs_screen: Make,
 ) -> None:
     screen = card(runs_screen(read_two))
-    assert screen.shown.bridges.language.setLanguage("en")
+    assert act(screen.shown.bridges.language, "setLanguage", code="en")["ok"]
     form = open_use_form(screen)
     assert words(screen, form)["title"] == "Threshold voltage"
     # settings first (two), then the first sample's fields: the third is S1's channel length
@@ -52,7 +53,7 @@ def test_the_open_analysis_form_follows_a_language_switch_and_keeps_what_was_typ
     screen.type_into(length, "2e-5")
     typed = form.property("values").toVariant()["channel_length"]
     assert typed["S1"] == "2e-5"
-    assert screen.shown.bridges.language.setLanguage("it")
+    assert act(screen.shown.bridges.language, "setLanguage", code="it")["ok"]
     screen.wait(lambda: form.property("title") == "Tensione di soglia", "the title")
     screen.shown.settle()
     shown = words(screen, form)

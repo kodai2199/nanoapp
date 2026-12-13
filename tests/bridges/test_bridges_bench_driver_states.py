@@ -27,6 +27,7 @@ from nanoapp.bridges.bench.convert import convert
 from tests.bridges_support import (
     FakeFactory,
     Set,
+    act,
     enter_project,
     real_factory,
     settle,
@@ -378,7 +379,7 @@ def test_a_project_inside_a_project_is_refused(
     bench_set: Set, fake_live: FakeFactory
 ) -> None:
     enter_and_leave(bench_set, "a")
-    assert not bench_set.shell.chooseProject("a/c")
+    assert not act(bench_set.shell, "chooseProject", path="a/c")["ok"]
     assert seeds(fake_live) == []
 
 

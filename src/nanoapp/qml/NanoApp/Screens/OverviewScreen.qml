@@ -177,12 +177,12 @@ FocusScope {
             objectName: "overviewHeader"
             prevItem: root.prevItem
             nextItem: mainButton
-            initials: Users.users.find(user => user.folder === Shell.user)?.initials ?? ""
-            crumbs: [Shell.userName]
+            initials: Users.users.find(user => user.folder === Shell.snapshot.user)?.initials ?? ""
+            crumbs: [Shell.snapshot.userName]
             linkedCrumbs: [0]
             onCrumbPicked: Bench.leave()
-            title: Shell.project
-            subtitle: OverviewWords.subtitle(Runs.runCount, Runs.latest.length > 0 ? Format.day(Runs.latest[0].when, true, Language.language) : "")
+            title: Shell.snapshot.project
+            subtitle: OverviewWords.subtitle(Runs.runCount, Runs.latest.length > 0 ? Format.day(Runs.latest[0].when, true, Language.snapshot.language) : "")
             Layout.fillWidth: true
             Layout.bottomMargin: Theme.space5
 

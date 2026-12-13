@@ -17,7 +17,7 @@ ColumnLayout {
 
     AppLabel {
         objectName: "updatesVersion"
-        text: qsTr("NanoApp %1").arg(Shell.version)
+        text: qsTr("NanoApp %1").arg(Shell.snapshot.appVersion)
         role: "name"
         Layout.fillWidth: true
     }
@@ -40,7 +40,7 @@ ColumnLayout {
         objectName: "updatesState"
         status: Updates.checking ? "busy" : root.out ? "accent" : Updates.enabled ? "ok" : "idle"
         text: Updates.checking ? qsTr("Looking for a new version…")
-            : root.out ? qsTr("NanoApp %1 is out. You have %2.").arg(Updates.available.version).arg(Shell.version)
+            : root.out ? qsTr("NanoApp %1 is out. You have %2.").arg(Updates.available.version).arg(Shell.snapshot.appVersion)
             : Updates.enabled ? qsTr("NanoApp is up to date.") : qsTr("Not looking for a new version.")
         Layout.fillWidth: true
     }

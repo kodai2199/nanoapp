@@ -40,7 +40,7 @@ def test_register_builds_and_wires_the_six(
 ) -> None:
     made = register(context, tmp_path / "i18n")
     assert isinstance(made, Bridges)
-    assert made.language.languages == [{"code": "en", "name": "English"}]
+    assert made.language.snapshot["languages"] == [{"code": "en", "name": "English"}]
     made.users.create("a")
     assert made.shell.chooseUser("a")
     assert made.projects.create("g") == "g"
@@ -65,9 +65,9 @@ def test_the_singletons_are_found_from_qml(
         import QtQml
         import NanoApp.Bridge
         QtObject {
-            property string scheme: Shell.scheme
+            property string scheme: Shell.snapshot.scheme
             property int users: Users.users.length
-            property string lang: Language.language
+            property string lang: Language.snapshot.language
             property int projects: Projects.projects.length
             property bool isDefault: Settings.snapshot.isDefault
         }

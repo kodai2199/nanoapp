@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from typing import Any
 from pathlib import Path
 
 from nanoapp_core.datafolder import User
 from nanoapp_core.settings import FONTS, LANDINGS, THEMES
-from PySide6.QtCore import Property, QObject, Signal
+from PySide6.QtCore import QObject, Signal
 
 from nanoapp import __version__, fonts
-from nanoapp.bridges.base import Bridge, action, refuse
+from nanoapp.bridges.base import Domain, acts, refuse
 from nanoapp.bridges.context import AppContext
 
 log = logging.getLogger("nanoapp.app")
@@ -25,21 +26,14 @@ GUIDE_FILE = Path(__file__).resolve().parent.parent / "guide" / "index.html"
 GUIDE_PAGES = ("start", "bench", "experiments", "run", "runs", "settings")
 
 
-class Shell(Bridge):
+class Shell(Domain):
     """Who is working and where. The other bridges follow its signals."""
 
     userChanged = Signal()
-    userNameChanged = Signal()
     projectChanged = Signal()
     sectionChanged = Signal()
     lastProjectChanged = Signal()
-    landingChanged = Signal()
-    schemeChanged = Signal()
-    windowSizeChanged = Signal()
-    fontChanged = Signal()
-    fontFamilyChanged = Signal()
     dataFolderChanged = Signal()
-    settingsProblemChanged = Signal()  # a user's damaged settings file was set aside
     userChosen = Signal(str)
 
     def __init__(self, context: AppContext, parent: QObject | None = None) -> None:
@@ -58,7 +52,7 @@ class Shell(Bridge):
         self._font_family = self._family_of(context.settings.font)
         # The gate of the project (the Bench bridge sets it): every way out of an open project asks it.
         self.gate: Callable[[Callable[[], None]], bool] | None = None
-        self.fontFamilyChanged.connect(self.apply_font)
+        self.publish()
 
     # Python side, for the other bridges.
 
@@ -84,12 +78,9 @@ class Shell(Bridge):
         self._user = user
         if renamed is not None and self.previous_project == renamed[0]:
             self.previous_project = renamed[1]
+        self.publish()
         if user.settings.last_project != before.settings.last_project:
             self.lastProjectChanged.emit()
-        if user.settings.landing != before.settings.landing:
-            self.landingChanged.emit()
-        if user.settings.name != before.settings.name:
-            self.userNameChanged.emit()
 
     def gated(self, change: Callable[[], None]) -> bool:
         """Ask the gate to make ``change`` once the open bench has closed safely.
@@ -102,6 +93,7 @@ class Shell(Bridge):
     def data_folder_changed(self) -> None:
         """The data folder is another one: leave the user and tell the QML."""
         self.leaveUser()
+        self.publish()
         self.dataFolderChanged.emit()
 
     @staticmethod
@@ -119,42 +111,48 @@ class Shell(Bridge):
         font.setFamily(self._font_family)
         QGuiApplication.setFont(font)
 
-    # Properties.
+    # What other bridges read; QML reads `snapshot`.
 
-    def _get_user(self) -> str:
-        return "" if self._user is None else self._user.folder.name
-
-    def _get_user_name(self) -> str:
-        return "" if self._user is None else self._user.settings.name
-
-    def _get_last_project(self) -> str:
+    @property
+    def lastProject(self) -> str:
         return "" if self._user is None else self._user.settings.last_project or ""
 
-    def _get_landing(self) -> str:
-        return "overview" if self._user is None else self._user.settings.landing
+    @property
+    def user(self) -> str:
+        return "" if self._user is None else self._user.folder.name
 
-    def _get_project(self) -> str:
+    @property
+    def project(self) -> str:
         return self._project
 
-    def _get_section(self) -> str:
+    @property
+    def section(self) -> str:
         return self._section
 
-    def _get_scheme(self) -> str:
-        return self._scheme
+    def _guide_file(self) -> str:
+        """The guide's file when one ships, else ``""``."""
+        return str(GUIDE_FILE) if GUIDE_FILE.is_file() else ""
 
-    def _get_font(self) -> str:
-        return self._context.settings.font
-
-    def _get_font_family(self) -> str:
-        return self._font_family
-
-    def _get_width(self) -> int:
-        window = self._context.settings.window
-        return (window or DEFAULT_SIZE)[0]
-
-    def _get_height(self) -> int:
-        window = self._context.settings.window
-        return (window or DEFAULT_SIZE)[1]
+    def _build(self) -> dict[str, Any]:
+        user, settings = self._user, self._context.settings
+        window = settings.window or DEFAULT_SIZE
+        return {
+            "user": self.user,
+            "userName": "" if user is None else user.settings.name,
+            "project": self._project,
+            "lastProject": self.lastProject,
+            "landing": "overview" if user is None else user.settings.landing,
+            "section": self._section,
+            "scheme": self._scheme,
+            "font": settings.font,
+            "fontFamily": self._font_family,
+            "windowWidth": window[0],
+            "windowHeight": window[1],
+            "dataFolder": str(self._context.data_folder.path),
+            "guideFile": self._guide_file(),
+            "appVersion": __version__,
+            "settingsProblem": self._context.settings_problem,
+        }
 
     def _start(self) -> tuple[str, str]:
         """The user and project to start in (folder, path), each ``""`` when there is none.
@@ -183,37 +181,13 @@ class Shell(Bridge):
         except OSError, ValueError:
             return "", ""
 
-    def _get_guide_file(self) -> str:
-        """The guide's file when one ships, else ``""``."""
-        return str(GUIDE_FILE) if GUIDE_FILE.is_file() else ""
-
-    def _get_data_folder(self) -> str:
-        return str(self._context.data_folder.path)
-
-    user = Property(str, _get_user, notify=userChanged)
-    userName = Property(str, _get_user_name, notify=userNameChanged)
-    project = Property(str, _get_project, notify=projectChanged)
-    lastProject = Property(str, _get_last_project, notify=lastProjectChanged)
-    landing = Property(str, _get_landing, notify=landingChanged)
-    section = Property(str, _get_section, notify=sectionChanged)
-    scheme = Property(str, _get_scheme, notify=schemeChanged)
-    font = Property(str, _get_font, notify=fontChanged)
-    fontFamily = Property(str, _get_font_family, notify=fontFamilyChanged)
-    windowWidth = Property(int, _get_width, notify=windowSizeChanged)
-    windowHeight = Property(int, _get_height, notify=windowSizeChanged)
-    dataFolder = Property(str, _get_data_folder, notify=dataFolderChanged)
-    guideFile = Property(str, lambda self: self._get_guide_file(), constant=True)
-    version = Property(str, lambda self: __version__, constant=True)
-    settingsProblem = Property(
-        str, lambda self: self._context.settings_problem, notify=settingsProblemChanged
-    )
-
     def _set_project(self, project: str) -> None:
         if project != self._project:
             self._project = project
             section = self._landing_section() if project else "overview"
             moved = self._section != section
             self._section = section  # a project is opened or left
+            self.publish()
             self.projectChanged.emit()
             if moved:
                 self.sectionChanged.emit()
@@ -230,17 +204,16 @@ class Shell(Bridge):
     def _set_scheme(self, scheme: str) -> None:
         if scheme != self._scheme:
             self._scheme = scheme
-            self.schemeChanged.emit()
+            self.publish()
 
     # Slots.
 
-    @action("restore", result=bool, nothing=False)
     def restore(self) -> bool:
         """Choose the user `_start` names (not its project); whether one was chosen."""
         user, _ = self._start()
         return bool(user) and self._choose(user, remember=False)
 
-    @action("chooseUser", str, result=bool, nothing=False)
+    @acts("chooseUser")
     def chooseUser(self, folder: str) -> bool:
         """Work as the user in ``folder``: first use writes the settings, the project is cleared.
 
@@ -262,28 +235,26 @@ class Shell(Bridge):
         self._user = user
         self._set_project("")
         self._set_scheme(user.settings.theme)
-        self.landingChanged.emit()
+        self.publish()
         self.userChanged.emit()
         self.lastProjectChanged.emit()
-        self.userNameChanged.emit()
         self.userChosen.emit(folder)
         return True
 
-    @action("leaveUser")
+    @acts("leaveUser")
     def leaveUser(self) -> None:
         """Work as nobody: no user, no project, the scheme chosen for the session."""
         if self._project and self.gated(self.leaveUser):
             return
         if self._user is not None:
             self._user = None
-            self.landingChanged.emit()
+            self.publish()
             self.userChanged.emit()
             self.lastProjectChanged.emit()
-            self.userNameChanged.emit()
         self._set_project("")
         self._set_scheme(self._session_scheme)
 
-    @action("chooseProject", str, result=bool, nothing=False)
+    @acts("chooseProject")
     def chooseProject(self, path: str) -> bool:
         """Work in ``path``, one of the user's projects; remembered in the settings."""
         user = self._user
@@ -295,12 +266,12 @@ class Shell(Bridge):
             and self.gated(lambda: self.chooseProject(path))
         ):
             return True
-        self.previous_project = self._get_last_project()
+        self.previous_project = self.lastProject
         self._context.write_setting("user", "last_project", path)
         self._set_project(path)
         return True
 
-    @action("setSection", str, result=bool, nothing=False)
+    @acts("setSection")
     def setSection(self, name: str) -> bool:
         """Show ``"overview"``, ``"bench"``, ``"experiments"`` or ``"runs"`` of the open project; the live bench is untouched."""
         if name not in SECTIONS:
@@ -309,10 +280,11 @@ class Shell(Bridge):
             self._left[self._user.folder.name] = name
         if name != self._section:
             self._section = name
+            self.publish()
             self.sectionChanged.emit()
         return True
 
-    @action("setLanding", str, result=bool, nothing=False)
+    @acts("setLanding")
     def setLanding(self, value: str) -> bool:
         """Open projects on ``value``, one of `LANDINGS`; kept in the user's settings."""
         if value not in LANDINGS:
@@ -320,14 +292,14 @@ class Shell(Bridge):
         self._context.write_setting("user", "landing", value)
         return self._user is not None
 
-    @action("leaveProject")
+    @acts("leaveProject")
     def leaveProject(self) -> None:
         """Work in no project (an open bench closes first, see `gated`)."""
         if self._project and self.gated(self.leaveProject):
             return
         self._set_project("")
 
-    @action("setScheme", str, result=bool, nothing=False)
+    @acts("setScheme")
     def setScheme(self, value: str) -> bool:
         """Use ``"system"``, ``"light"`` or ``"dark"``; kept in the settings when there is a user."""
         if value not in THEMES:
@@ -338,18 +310,18 @@ class Shell(Bridge):
         self._set_scheme(value)
         return True
 
-    @action("setFont", str, result=bool, nothing=False)
+    @acts("setFont")
     def setFont(self, value: str) -> bool:
         """Use ``"inter"`` or ``"system"`` as the typeface; saved in the app settings."""
         if value not in FONTS:
             refuse("invalid-value", value=value)
         if value != self._context.settings.font:
             self._context.write_setting("app", "font", value)
-            self.fontChanged.emit()
         family = self._family_of(value)
         if family != self._font_family:
             self._font_family = family
-            self.fontFamilyChanged.emit()
+            self.apply_font()
+        self.publish()
         return True
 
     def _guide_page(self, page: str) -> Path:
@@ -370,7 +342,7 @@ class Shell(Bridge):
                 return found
         return GUIDE_FILE
 
-    @action("openGuide", str)
+    @acts("openGuide")
     def openGuide(self, page: str) -> None:
         """Open the guide page of the screen in hand in the system's browser (through `Settings`'s `open_folder`).
 
@@ -378,13 +350,13 @@ class Shell(Bridge):
         """
         from nanoapp.bridges import settings
 
-        if not self._get_guide_file():
+        if not self._guide_file():
             refuse("not-found", what="folder", name=str(GUIDE_FILE))
         target = self._guide_page(page)
         if not settings.open_folder(target):
             refuse("cannot-open", path=str(target))
 
-    @action("saveWindowSize", int, int)
+    @acts("saveWindowSize")
     def saveWindowSize(self, width: int, height: int) -> None:
         """Remember the window's size; a size outside 200 to 20000 is ignored."""
         if not (MIN_SIZE <= width <= MAX_SIZE and MIN_SIZE <= height <= MAX_SIZE):
@@ -392,4 +364,4 @@ class Shell(Bridge):
         if self._context.settings.window == (width, height):
             return
         self._remember("window", (width, height))
-        self.windowSizeChanged.emit()
+        self.publish()

@@ -11,7 +11,7 @@ import pytest
 
 from nanoapp_core.record import RUN_FILE
 from nanoapp_core.store import Store
-from tests.bridges_support import Set, until
+from tests.bridges_support import Set, act, until
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -46,8 +46,8 @@ def titles(bridges: Set, text: str) -> list[str]:
 
 
 def speak(bridges: Set, code: str) -> None:
-    bridges.language.setLanguage(code)
-    until(lambda: bridges.language.language == code, what="the language")
+    act(bridges.language, "setLanguage", code=code)
+    until(lambda: bridges.language.snapshot["language"] == code, what="the language")
 
 
 def test_an_analysis_title_does_not_repeat_what_its_name_says(bridges: Set) -> None:

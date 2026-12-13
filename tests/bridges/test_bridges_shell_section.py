@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.bridges_support import Set, collect, make_project
+from tests.bridges_support import Set, act, collect, make_project
 
 pytest_plugins = ("tests.bridges_support",)
 
@@ -36,9 +36,9 @@ def test_each_section_can_be_chosen_and_the_change_is_told_once(inside: Set) -> 
 def test_another_name_is_refused_and_changes_nothing(inside: Set) -> None:
     shell = inside.shell
     failures = collect(shell)
-    assert shell.setSection("runs")
+    assert act(shell, "setSection", name="runs")["ok"]
     for name in ("", "Runs", "settings", "bench "):
-        assert not shell.setSection(name)
+        assert not act(shell, "setSection", name=name)["ok"]
     assert shell.section == "runs"
     assert [code for code, _ in failures] == ["invalid-value"] * 4
 

@@ -117,7 +117,7 @@ def test_nothing_is_shown_while_no_update_is_out(app: ShownApp) -> None:
 
 def test_the_line_names_both_versions_and_has_three_buttons(app: ShownApp) -> None:
     offer(app)
-    version = app.bridges.shell.version
+    version = app.bridges.shell.snapshot["appVersion"]
     assert (
         app.find("updateText").property("text")
         == f"NanoApp 0.8.0 is out. You have {version}."
@@ -268,7 +268,7 @@ def test_a_failed_update_says_why_and_that_the_old_version_is_still_here(
         "failed 0.8.0 2 restored\n",
         "resolving\nerror: no solution found\n",
     )
-    version = app.bridges.shell.version
+    version = app.bridges.shell.snapshot["appVersion"]
     # the first line of what the log ended with
     assert text == f"The update to 0.8.0 failed: resolving. {version} is still here."
 

@@ -10,7 +10,7 @@ from nanoapp_core import doctor as core_doctor
 from nanoapp_core.problems import Problem
 
 from nanoapp.bridges.base import said
-from tests.bridges_support import until
+from tests.bridges_support import act, until
 from tests.conftest import ShownApp
 from tests.screens.test_settings_pages import Pages, lines, rows, section
 
@@ -18,8 +18,8 @@ pytest_plugins = ("tests.bridges_support", "tests.screens.test_settings_pages")
 
 
 def switch(app: ShownApp, language: str) -> None:
-    app.bridges.language.setLanguage(language)
-    until(lambda: app.bridges.language.language == language)
+    act(app.bridges.language, "setLanguage", code=language)
+    until(lambda: app.bridges.language.snapshot["language"] == language)
     app.settle()
 
 

@@ -498,7 +498,9 @@ def test_the_finder_goes_to_a_user_and_runs_a_command(
         "the command",
     )
     app.key(Key.Key_Return)
-    app.wait_until(lambda: app.bridges.shell.scheme == "dark", "the command ran")
+    app.wait_until(
+        lambda: app.bridges.shell.snapshot["scheme"] == "dark", "the command ran"
+    )
 
 
 def test_a_project_gone_since_the_finder_listed_it_says_so(
@@ -791,21 +793,24 @@ def test_settings_apply_once_and_survive_a_new_start(
     app.wait_until(lambda: open_state(app, "settingsSheet"), "the sheet")
     assert app.focus_name() == "settingsLanguage"
     app.find("settingsAppearance").activated.emit("dark")
-    app.wait_until(lambda: app.bridges.shell.scheme == "dark", "dark")
-    before = app.bridges.shell.fontFamily
+    app.wait_until(lambda: app.bridges.shell.snapshot["scheme"] == "dark", "dark")
+    before = app.bridges.shell.snapshot["fontFamily"]
     app.find("settingsFont").activated.emit("system")
-    app.wait_until(lambda: app.bridges.shell.font == "system", "the system font")
+    app.wait_until(
+        lambda: app.bridges.shell.snapshot["font"] == "system", "the system font"
+    )
     assert ctx.settings.font == "system"
-    assert app.bridges.shell.fontFamily != before or before == ""
+    assert app.bridges.shell.snapshot["fontFamily"] != before or before == ""
     app.find("settingsLanguage").activated.emit("it")
-    app.wait_until(lambda: app.bridges.language.language == "it", "Italian")
+    app.wait_until(lambda: app.bridges.language.snapshot["language"] == "it", "Italian")
     app.key(Key.Key_Escape)
     app.wait_until(lambda: not open_state(app, "settingsSheet"), "closed")
     assert app.focus_name() == "projectGrid"
     app.running.close()
     again = start_app(context=ctx)
     assert (
-        again.bridges.language.language == "it" and again.bridges.shell.font == "system"
+        again.bridges.language.snapshot["language"] == "it"
+        and again.bridges.shell.snapshot["font"] == "system"
     )
 
 
@@ -942,7 +947,7 @@ def test_nothing_is_elided_at_the_default_size_in_either_language(
     populate(tmp_path / "data")
     app = start_app(context=context(tmp_path, tmp_path / "data", "Alice"))
     for code in ("en", "it"):
-        assert app.bridges.language.setLanguage(code)
+        assert act(app.bridges.language, "setLanguage", code=code)["ok"]
         app.settle()
         elided = [
             (item.objectName(), item.property("text"))
@@ -1000,15 +1005,15 @@ def test_scheme_and_language_switch_live_without_losing_the_selection(
     app.key(Key.Key_Right)
     index = app.find("projectGrid").property("currentIndex")
     app.find("schemeSwitch").activated.emit("dark")
-    app.wait_until(lambda: app.bridges.shell.scheme == "dark", "dark")
+    app.wait_until(lambda: app.bridges.shell.snapshot["scheme"] == "dark", "dark")
     app.find("languageSwitch").activated.emit("it")
-    app.wait_until(lambda: app.bridges.language.language == "it", "Italian")
+    app.wait_until(lambda: app.bridges.language.snapshot["language"] == "it", "Italian")
     app.settle()
     assert app.find("projectGrid").property("currentIndex") == index
     assert app.find("mainButton").property("text").startswith("Apri ")
     app.find("languageSwitch").activated.emit("en")
     app.find("schemeSwitch").activated.emit("light")
-    app.wait_until(lambda: app.bridges.language.language == "en", "English")
+    app.wait_until(lambda: app.bridges.language.snapshot["language"] == "en", "English")
     assert (
         app.find("projectGrid").property("currentIndex") == index and app.warnings == []
     )

@@ -403,7 +403,7 @@ class Bridge(QObject, metaclass=_Kit):
 
 def acts(name: str) -> Callable[[Callable], Callable]:
     """Mark a `Domain` method as the action ``name`` for ``act``. It takes the QML map's keys as
-    keywords, and returns a map for the event's ``detail`` (or nothing)."""
+    keywords, and returns a map for the event's ``detail`` (any other return stays with Python callers)."""
 
     def mark(method: Callable) -> Callable:
         method._act_name = name  # type: ignore[attr-defined]
@@ -452,10 +452,11 @@ class Domain(Bridge):
         try:
             if method is None:
                 refuse("internal", detail=f"no action {name}")
+            made = method(self, **args)
             event: dict[str, Any] = {
                 "action": name,
                 "ok": True,
-                "detail": method(self, **args) or {},
+                "detail": made if isinstance(made, dict) else {},
             }
         except Exception as error:
             event = {

@@ -5,7 +5,7 @@ import NanoApp.Bridge
 // One translated sentence for every failure code of the bridges: what went wrong and what to do.
 QtObject {
     // The sentence for a damaged settings file, whose copy is kept at `path`.
-    // Not a failure a bridge signals: `Shell.settingsProblem` says it.
+    // Not a failure a bridge signals: `Shell.snapshot.settingsProblem` says it.
     function damagedSettings(path) {
         return qsTr("The settings file could not be read, so NanoApp started with the default settings. A copy of the file is kept in %1.").arg(path)
     }
@@ -28,12 +28,12 @@ QtObject {
     // A problem (`{code, facts, words, short}` as a bridge says it) in the app's language: its
     // sentence, or "" for none (an empty map). QML never builds a sentence from the facts.
     function said(problem) {
-        return problem?.words?.[Language.language] ?? problem?.words?.en ?? ""
+        return problem?.words?.[Language.snapshot.language] ?? problem?.words?.en ?? ""
     }
 
     // The problem in a few words, for a card of two lines.
     function saidShort(problem) {
-        return problem?.short?.[Language.language] ?? problem?.short?.en ?? ""
+        return problem?.short?.[Language.snapshot.language] ?? problem?.short?.en ?? ""
     }
 
     // A refused action of the Runs screen, in one sentence: what was refused, then why.

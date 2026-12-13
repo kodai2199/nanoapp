@@ -234,7 +234,7 @@ Item {
                 AppLabel {
                     required property var modelData
 
-                    text: Format.when(modelData.when, Language.language)
+                    text: Format.when(modelData.when, Language.snapshot.language)
                     font.features: Theme.tabularDigits
                 }
             }
@@ -248,7 +248,7 @@ Item {
                 AppLabel {
                     required property var modelData
 
-                    text: Format.shortWhen(modelData.when, Language.language)
+                    text: Format.shortWhen(modelData.when, Language.snapshot.language)
                     font.features: Theme.tabularDigits
                 }
             }

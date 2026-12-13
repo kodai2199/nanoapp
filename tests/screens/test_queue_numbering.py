@@ -12,6 +12,7 @@ from tests.harness.page import open_run
 from tests.harness.experiments import Make
 from tests.screens.test_experiment_page_queue import core_says
 from tests.screens.test_window_title import PLAIN, title
+from tests.bridges_support import act
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -32,7 +33,7 @@ def test_a_run_begun_with_start_is_not_run_one_of_the_queue(
 ) -> None:
     page = open_run(experiments_screen, "running")
     shown = page.screen.shown
-    shown.bridges.language.setLanguage(code)
+    act(shown.bridges.language, "setLanguage", code=code)
     core_says(page, entries=run_fake.entries(0.3), on=True, position=0, total=1)
     shown.wait_until(
         lambda: title(page) == alone + PLAIN, f"{alone!r}, {title(page)!r}"

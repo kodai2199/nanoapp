@@ -24,6 +24,7 @@ from tests.harness.runs import Make, RunsScreen
 from tests.runs_support import make_record_run, stamp
 from tests.screens.test_runs_analysis_parameters import analysis_run
 from tests.screens.test_runs_screen_scope_and_moves import SHIFT, click_row
+from tests.bridges_support import act
 
 pytest_plugins = (
     "tests.bridges_support",
@@ -116,7 +117,7 @@ def real(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 
 
 def language(screen: RunsScreen, code: str) -> None:
-    assert screen.shown.bridges.language.setLanguage(code)
+    assert act(screen.shown.bridges.language, "setLanguage", code=code)["ok"]
     screen.shown.settle()
 
 

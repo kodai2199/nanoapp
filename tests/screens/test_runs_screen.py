@@ -419,7 +419,10 @@ def test_no_header_word_of_the_list_is_elided_at_the_minimum_width_in_both_langu
     screen.wait(lambda: screen.shown.window.width() == 960, "the size")
     for code in ("en", "it"):
         screen.handle("shell.nav.languageSwitch").activated.emit(code)
-        until(lambda: screen.shown.bridges.language.language == code, what=code)
+        until(
+            lambda: screen.shown.bridges.language.snapshot["language"] == code,
+            what=code,
+        )
         screen.shown.settle()
         screen.shown.window.grabWindow()  # layouts are polished by the next frame
         screen.shown.settle()
@@ -591,7 +594,10 @@ def test_the_ending_takes_what_its_tags_need_and_no_tag_is_ever_cut(
         screen.wait(lambda w=width: screen.shown.window.width() == w, "the size")
         for code in ("en", "it"):
             screen.handle("shell.nav.languageSwitch").activated.emit(code)
-            until(lambda c=code: screen.shown.bridges.language.language == c, what=code)
+            until(
+                lambda c=code: screen.shown.bridges.language.snapshot["language"] == c,
+                what=code,
+            )
             screen.shown.settle()
             screen.shown.window.grabWindow()  # layouts are polished by the next frame
             screen.shown.settle()
@@ -664,7 +670,7 @@ def test_the_running_runs_chip_says_paused_while_the_run_is_paused(
     ]
     bridges.runs._context.active_runs = lambda: {Path(folder)}
     screen.handle("shell.nav.languageSwitch").activated.emit(code)
-    until(lambda: bridges.language.language == code, what=code)
+    until(lambda: bridges.language.snapshot["language"] == code, what=code)
     bridges.runs.reload()
     screen.settle_list()
 

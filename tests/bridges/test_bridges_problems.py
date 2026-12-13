@@ -132,7 +132,7 @@ def test_a_damaged_file_is_set_aside_at_start_and_the_copy_is_reported(
     assert kept.read_bytes() == b'{"data_folder": "/lab"'
     assert context.settings_problem == str(kept)
     bridges: Set = make_set(context)
-    assert bridges.shell.settingsProblem == str(kept)
+    assert bridges.shell.snapshot["settingsProblem"] == str(kept)
     # The first save replaces the damaged file; the copy stays as it was.
     bridges.users.create("Anna")
     bridges.shell.chooseUser("Anna")
@@ -150,7 +150,7 @@ def test_a_good_or_missing_file_reports_nothing(make_set, tmp_path: Path) -> Non
     )
     context = AppContext.load(folders)
     assert context.settings_problem == ""
-    assert make_set(context).shell.settingsProblem == ""
+    assert make_set(context).shell.snapshot["settingsProblem"] == ""
     assert not (folders.settings / (SETTINGS_FILE + DAMAGED_SUFFIX)).exists()
 
 

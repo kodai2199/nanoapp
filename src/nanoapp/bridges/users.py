@@ -90,7 +90,7 @@ class Users(Bridge):
             )
         rows.sort(key=lambda row: (not row["last"], row["name"].casefold()))
         self.users = rows
-        self._shell.settingsProblemChanged.emit()  # listing may set a damaged file aside
+        self._shell.publish()  # listing may set a damaged file aside
 
     @action("create", str, result=str, nothing="")
     def create(self, name: str) -> str:

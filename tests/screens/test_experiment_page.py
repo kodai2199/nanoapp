@@ -522,8 +522,18 @@ BLOCKERS = [
         "drain needs a channel",
         "Go to the bench",
     ),
-    ("not-connected", {"role": "gate", "instrument": "smu1"}, "smu1 is not connected", "Go to the bench"),
-    ("limits-incomplete", {"role": "gate"}, "gate has incomplete limits", "Go to the bench"),
+    (
+        "not-connected",
+        {"role": "gate", "instrument": "smu1"},
+        "smu1 is not connected",
+        "Go to the bench",
+    ),
+    (
+        "limits-incomplete",
+        {"role": "gate"},
+        "gate has incomplete limits",
+        "Go to the bench",
+    ),
     ("no-limits", {"role": "gate"}, "gate has no limits", "Go to the bench"),
     (
         "output-not-zero",

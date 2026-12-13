@@ -118,7 +118,10 @@ BLOCKERS = [
         ("sources[0]", "lockin1:aux1", 0.5, "V"),
         "Sources 1 is kept on at 0.500 V: zero it on the bench first.",
     ),
-    (("aux1", "lockin1:aux1", None, "V"), "aux1 is kept on: zero it on the bench first."),
+    (
+        ("aux1", "lockin1:aux1", None, "V"),
+        "aux1 is kept on: zero it on the bench first.",
+    ),
 ]
 
 
@@ -126,7 +129,10 @@ BLOCKERS = [
 def test_the_line_under_start_names_the_kept_channel_and_offers_the_bench(
     experiments_screen: Make, detail_: tuple, text: str
 ) -> None:
-    screen, page = opened(experiments_screen, (Problem("kept", dict(zip(("role", "channel", "value", "unit"), detail_))),))
+    screen, page = opened(
+        experiments_screen,
+        (Problem("kept", dict(zip(("role", "channel", "value", "unit"), detail_))),),
+    )
     until(lambda: page.run.blocker.get("code") == "kept", what="the blocker")
     screen.shown.settle()
     assert under_start(screen) == (text, "Go to the bench")

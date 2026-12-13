@@ -667,8 +667,8 @@ en = "{instrument} is not connected"
 it = "Nessuna connessione con {instrument}"
 
 [not-declared]
-en = "The plugin “{plugin}” is not declared for {system}; it may not work here."
-it = "Il plugin “{plugin}” non è dichiarato per {system}: qui potrebbe non funzionare."
+en = "The plugin “{plugin}” is not declared for {system:system}; it may not work here."
+it = "Il plugin “{plugin}” non è dichiarato per {system:system}: qui potrebbe non funzionare."
 short_en = "Not declared for {system:system}"
 short_it = "Non dichiarato per {system:system}"
 

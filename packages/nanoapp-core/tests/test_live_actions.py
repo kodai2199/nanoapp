@@ -12,6 +12,7 @@ from nanoapp_core import bench, environments
 from core_support import live as support
 from core_support.live import FULL, files, instrument, project
 from core_support.lend import refused
+from nanoapp_core.problems import sentence
 from nanoapp_sdk.problem import Problem
 from nanoapp_core.errors import Refused
 
@@ -201,7 +202,7 @@ def test_an_instrument_that_cannot_be_reached_says_why_and_can_be_tried_again(
     support.filemeter.set_flags(tmp_path / "m1", fail_connect_from=1)
     rig = two_meters(make_rig, tmp_path, roles=project(gate="m1:a"))
     view = rig.wait_until(lambda v: v.instruments[0].state == "not reachable")
-    assert "told to fail" in view.instruments[0].reason
+    assert "told to fail" in sentence(view.instruments[0].reason)
     assert rig.instrument_view("m2").state == "not connected"
     assert view.next == "connect" or view.next == ""
     support.filemeter.set_flags(tmp_path / "m1")
@@ -237,10 +238,10 @@ def test_bind_saves_connects_and_refuses(make_rig, tmp_path):
     assert rig.instrument_view("m2").state == "not connected"
     before = files(rig)
     assert refused(rig.live.bind, "nothing", "m1:a").code == "not-found"
-    assert refused(rig.live.bind, "drain", "m1:z").code == "unknown-channel"
-    assert refused(rig.live.bind, "drain", "zz:a").code == "unknown-channel"
-    assert refused(rig.live.bind, "drain", "m1").code == "unknown-channel"
-    assert refused(rig.live.bind, "stage", "m1:a").code == "wrong-kind"
+    assert refused(rig.live.bind, "drain", "m1:z").code == "no-such-channel"
+    assert refused(rig.live.bind, "drain", "zz:a").code == "no-such-channel"
+    assert refused(rig.live.bind, "drain", "m1").code == "no-such-channel"
+    assert refused(rig.live.bind, "stage", "m1:a").code == "not-this-kind"
     assert refused(rig.live.bind, "drain", "m1:a") == Problem("taken", {"role": "gate"})
     assert files(rig) == before
 
@@ -257,7 +258,7 @@ def test_a_whole_instrument_role_binds_the_instrument(make_rig, tmp_path):
     rig = two_meters(make_rig, tmp_path)
     rig.live.bind("inst", "m2")
     assert rig.role("inst").channel == "m2"
-    assert refused(rig.live.bind, "inst", "m2:a").code == "unknown-channel"
+    assert refused(rig.live.bind, "inst", "m2:a").code == "no-such-channel"
 
 
 def test_unbinding_keeps_the_limits(make_rig, tmp_path):
@@ -325,7 +326,7 @@ def test_a_bad_limit_is_refused_with_its_reason_and_nothing_is_saved(
     )
     before = files(rig)
     assert refused(rig.live.set_limit, "gate", limit, text) == Problem(
-        "invalid", {"detail": reason}
+        "invalid", {"reason": reason}
     )
     assert files(rig) == before
 
@@ -461,7 +462,7 @@ def test_pause_ends_the_bench_runs_and_resume_begins_them_again(make_rig, tmp_pa
     assert rig.live.pids() == [pid]  # connected, the same worker
     assert rig.role("gate").readings[0].value is None  # the readings stopped
     assert refused(rig.live.set, "gate", "1") == Problem("busy", {"name": "gate"})
-    assert refused(rig.live.zero).code == "busy"
+    assert refused(rig.live.zero) == Problem("paused")
     # a run of someone else may begin now: the instrument has no run of ours
     run = [{"name": "gate", "channel": "a", "kind": "SourceMeter", "limits": FULL}]
     instruments = rig.live.instruments
@@ -500,7 +501,7 @@ def test_a_pause_is_refused_while_a_walk_or_a_zero_goes_on_or_a_channel_is_off_z
     rig.waits.hold(rig.waits.steps + 1)
     rig.live.zero()
     rig.waits.wait_for_steps(rig.waits.steps + 1)
-    assert refused(rig.live.pause_live) == Problem("busy", {"name": "zeroing"})
+    assert refused(rig.live.pause_live) == Problem("zeroing")
     rig.waits.release()
     rig.wait_until(lambda v: v.zero.state == "idle", what="the zero to end")
     assert rig.live.pause_live().wait(support.WAIT)  # at zero: allowed

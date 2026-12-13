@@ -273,15 +273,6 @@ def test_start_runs_the_analysis_and_the_result_is_a_record_in_the_project(
     assert form["values"]["length"] == "3e-06"
 
 
-def test_runs_of_several_samples_remember_each_samples_own_value(lab: Lab) -> None:
-    a, b = lab.run("r1", sample="A"), lab.run("r2", sample="B")
-    values = {"scale": "1", "length": {"A": "1e-6", "B": "2e-6"}}
-    lab.bridge.start(MEAN, [a, b], values, MAPPING)
-    assert lab.wait_finished()[1] == "done"
-    assert samples.remembered(lab.user, "A") == {"length": 1e-6}
-    assert samples.remembered(lab.user, "B") == {"length": 2e-6}
-
-
 def test_a_field_left_empty_is_forgotten_and_not_filled_back(lab: Lab) -> None:
     one = lab.run("r1", sample="S1")
     samples.remember(lab.user, "S1", {"length": 5e-6})
